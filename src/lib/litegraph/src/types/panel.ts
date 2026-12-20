@@ -9,7 +9,7 @@ import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 export type PanelWidgetCallback = (
   name: string | undefined,
   value: TWidgetValue,
-  options: PanelWidgetOptions
+  options: PanelWidgetOptions,
 ) => void
 
 /**
@@ -65,7 +65,7 @@ export interface Panel extends HTMLDivElement {
     name: string,
     value: TWidgetValue,
     options?: PanelWidgetOptions,
-    callback?: PanelWidgetCallback
+    callback?: PanelWidgetCallback,
   ): PanelWidget
   inner_showCodePad?(property: string): void
 }

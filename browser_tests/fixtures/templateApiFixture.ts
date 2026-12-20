@@ -8,5 +8,5 @@ export const templateApiFixture = base.extend<{
 }>({
   templateApi: async ({ page }, use) => {
     await use(createTemplateHelper(page))
-  }
+  },
 })

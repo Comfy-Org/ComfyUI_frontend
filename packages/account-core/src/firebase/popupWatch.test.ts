@@ -20,7 +20,7 @@ const sdk = vi.hoisted(() => {
       _auth: unknown,
       _provider: unknown,
       _authType: unknown,
-      _eventId?: string
+      _eventId?: string,
     ) {
       return { window: state.windows.shift() ?? null }
     }
@@ -29,7 +29,7 @@ const sdk = vi.hoisted(() => {
 })
 
 vi.mock<unknown>(import('firebase/auth'), () => ({
-  browserPopupRedirectResolver: sdk.BrowserPopupRedirectResolver
+  browserPopupRedirectResolver: sdk.BrowserPopupRedirectResolver,
 }))
 
 interface ResolverUnderTest {
@@ -40,7 +40,7 @@ interface ResolverUnderTest {
     auth: unknown,
     provider: unknown,
     authType: string,
-    eventId?: string
+    eventId?: string,
   ) => Promise<unknown>
 }
 
@@ -76,7 +76,7 @@ async function startSignIn(
   loaded: Awaited<ReturnType<typeof load>>,
   eventId: string,
   callbacks?: PopupWatchCallbacks,
-  { open = true } = {}
+  { open = true } = {},
 ) {
   const provider = {}
   const popupWindow = { closed: false }
@@ -90,7 +90,7 @@ async function startSignIn(
       loaded.auth,
       provider,
       'signInViaPopup',
-      eventId
+      eventId,
     )
   }
   const outcome = loaded.runWatchedPopup(
@@ -101,7 +101,7 @@ async function startSignIn(
         settle = { resolve, reject }
       })
     },
-    callbacks ?? {}
+    callbacks ?? {},
   )
   await vi.advanceTimersByTimeAsync(0)
   return {
@@ -110,7 +110,7 @@ async function startSignIn(
     close: () => {
       popupWindow.closed = true
     },
-    settle: () => settle
+    settle: () => settle,
   }
 }
 
@@ -183,7 +183,7 @@ describe('runWatchedPopup', () => {
     const popup = await startSignIn(loaded, 'e1', {
       onAbandoned: vi.fn(),
       onResumed,
-      discardLateResult: () => true
+      discardLateResult: () => true,
     })
     popup.close()
     await vi.advanceTimersByTimeAsync(100)
@@ -205,7 +205,7 @@ describe('runWatchedPopup', () => {
     const popup = await startSignIn(loaded, 'e1', {
       onAbandoned: vi.fn(),
       onResumed: () => order.push('resumed'),
-      discardLateResult: () => false
+      discardLateResult: () => false,
     })
     popup.close()
     await vi.advanceTimersByTimeAsync(100)
@@ -222,7 +222,7 @@ describe('runWatchedPopup', () => {
     const popup = await startSignIn(loaded, 'e1', {
       onAbandoned: vi.fn(),
       onResumed,
-      discardLateResult: () => false
+      discardLateResult: () => false,
     })
     popup.close()
     await vi.advanceTimersByTimeAsync(100)
@@ -240,7 +240,7 @@ describe('runWatchedPopup', () => {
       onAbandoned: vi.fn(),
       discardLateResult: () => {
         throw new Error('host bug')
-      }
+      },
     })
     popup.close()
     await vi.advanceTimersByTimeAsync(100)
@@ -256,7 +256,7 @@ describe('runWatchedPopup', () => {
       discardLateResult: () => false,
       onResumed: () => {
         throw new Error('host bug')
-      }
+      },
     })
     popup.close()
     await vi.advanceTimersByTimeAsync(100)
@@ -280,17 +280,17 @@ describe('runWatchedPopup', () => {
           loaded.auth,
           provider,
           'signInViaPopup',
-          'e1'
+          'e1',
         )
         await loaded.resolver._openPopup(
           loaded.auth,
           provider,
           'signInViaPopup',
-          'e2'
+          'e2',
         )
         return new Promise(() => {})
       },
-      { onAbandoned, discardLateResult: () => true }
+      { onAbandoned, discardLateResult: () => true },
     )
     await vi.advanceTimersByTimeAsync(0)
 
@@ -298,7 +298,7 @@ describe('runWatchedPopup', () => {
     await vi.advanceTimersByTimeAsync(500)
     expect(
       onAbandoned,
-      'the replaced window is no longer watched'
+      'the replaced window is no longer watched',
     ).not.toHaveBeenCalled()
 
     second.closed = true
@@ -308,7 +308,7 @@ describe('runWatchedPopup', () => {
     loaded.manager.onEvent(result('e1'))
     expect(
       firebaseOnEvent,
-      'the replaced popup’s event id is Firebase’s again'
+      'the replaced popup’s event id is Firebase’s again',
     ).toHaveBeenCalledWith(result('e1'))
   })
 
@@ -328,11 +328,11 @@ describe('runWatchedPopup', () => {
           otherAuth,
           provider,
           'signInViaPopup',
-          'e9'
+          'e9',
         )
         return new Promise(() => {})
       },
-      { onAbandoned }
+      { onAbandoned },
     )
     await vi.advanceTimersByTimeAsync(0)
 
@@ -352,17 +352,17 @@ describe('runWatchedPopup', () => {
       loaded,
       'e1',
       { onAbandoned: first },
-      { open: false }
+      { open: false },
     )
     const b = await startSignIn(
       loaded,
       'e2',
       { onAbandoned: second },
-      { open: false }
+      { open: false },
     )
     a.settle().reject({ code: 'auth/cancelled-popup-request' })
     await expect(a.outcome).rejects.toMatchObject({
-      code: 'auth/cancelled-popup-request'
+      code: 'auth/cancelled-popup-request',
     })
 
     await a.openPopup()
@@ -371,7 +371,7 @@ describe('runWatchedPopup', () => {
     await vi.advanceTimersByTimeAsync(500)
     expect(
       second,
-      'the stray first window is not this sign-in'
+      'the stray first window is not this sign-in',
     ).not.toHaveBeenCalled()
 
     b.close()
@@ -383,28 +383,28 @@ describe('runWatchedPopup', () => {
   it('keeps watching the live popup when Firebase opens the cancelled one’s window after it', async () => {
     const live = vi.fn()
     const loaded = await load()
-    const cancelled = await startSignIn(
+    const canceled = await startSignIn(
       loaded,
       'e1',
       { onAbandoned: vi.fn() },
-      { open: false }
+      { open: false },
     )
     const current = await startSignIn(
       loaded,
       'e2',
       { onAbandoned: live },
-      { open: false }
+      { open: false },
     )
-    cancelled.settle().reject({ code: 'auth/cancelled-popup-request' })
-    await expect(cancelled.outcome).rejects.toBeTruthy()
+    canceled.settle().reject({ code: 'auth/cancelled-popup-request' })
+    await expect(canceled.outcome).rejects.toBeTruthy()
 
     await current.openPopup()
-    await cancelled.openPopup()
-    cancelled.close()
+    await canceled.openPopup()
+    canceled.close()
     await vi.advanceTimersByTimeAsync(500)
     expect(
       live,
-      'the stray window opened last is not this sign-in'
+      'the stray window opened last is not this sign-in',
     ).not.toHaveBeenCalled()
 
     current.close()
@@ -448,7 +448,7 @@ describe('runWatchedPopup', () => {
     const loaded = await load()
     const popup = await startSignIn(loaded, 'e1', {
       onAbandoned: vi.fn(),
-      discardLateResult: () => true
+      discardLateResult: () => true,
     })
     popup.close()
     await vi.advanceTimersByTimeAsync(100)
@@ -462,7 +462,7 @@ describe('runWatchedPopup', () => {
 
   it('stops watching when the sign-in fails', async () => {
     const popup = await startSignIn(await load(), 'e1', {
-      onAbandoned: vi.fn()
+      onAbandoned: vi.fn(),
     })
 
     popup.settle().reject(new Error('denied'))
@@ -496,10 +496,10 @@ describe('runWatchedPopup', () => {
           loaded.auth,
           provider,
           'signInViaPopup',
-          'e1'
+          'e1',
         )
       },
-      { onAbandoned }
+      { onAbandoned },
     )
 
     expect(vi.getTimerCount()).toBe(0)

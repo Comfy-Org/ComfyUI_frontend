@@ -7,15 +7,19 @@ import type { Ref } from 'vue'
 
 import Menu from './Menu.vue'
 import ContextMenu from './ContextMenu.vue'
+import MenuGroup from './MenuGroup.vue'
+import MenuItemPrimitive from './MenuItem.vue'
+import MenuLabel from './MenuLabel.vue'
+import MenuSeparator from './MenuSeparator.vue'
 import type { MenuItem } from './types'
 
 describe('Menu', () => {
   it('renders item badges in nested menus', async () => {
     render(Menu, {
       props: {
-        items: [{ label: 'More', items: [{ label: 'Run', badge: 'Beta' }] }]
+        items: [{ label: 'More', items: [{ label: 'Run', badge: 'Beta' }] }],
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
@@ -24,7 +28,7 @@ describe('Menu', () => {
 
     expect(await screen.findByText('Beta')).toBeVisible()
     expect(screen.getByRole('menuitem', { name: 'Run' })).toHaveTextContent(
-      'Beta'
+      'Beta',
     )
   })
 
@@ -33,9 +37,9 @@ describe('Menu', () => {
     render(Menu, {
       props: {
         open: true,
-        items: [{ label: 'Zoom', command, pressAndHoldInterval: 50 }]
+        items: [{ label: 'Zoom', command, pressAndHoldInterval: 50 }],
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     const item = await screen.findByRole('menuitem', { name: 'Zoom' })
     vi.useFakeTimers()
@@ -44,7 +48,7 @@ describe('Menu', () => {
     })
     const user = userEvent.setup({
       advanceTimers: vi.advanceTimersByTime,
-      pointerEventsCheck: 0
+      pointerEventsCheck: 0,
     })
 
     await user.pointer({ keys: '[MouseLeft>][/MouseLeft]', target: item })
@@ -57,7 +61,7 @@ describe('Menu', () => {
     const item = { label: 'Rename', command: vi.fn() }
     render(Menu, {
       props: { open: true, items: [item], onActivate },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
@@ -73,14 +77,14 @@ describe('Menu', () => {
       gesture: 'a 100 ms hold',
       role: 'menuitem',
       checked: undefined,
-      hold: 100
+      hold: 100,
     },
     {
       gesture: 'a 100 ms hold',
       role: 'menuitemcheckbox',
       checked: false,
-      hold: 100
-    }
+      hold: 100,
+    },
   ] as const)(
     'emits one activate event for $gesture on a press-and-hold $role',
     async ({ role, checked, hold }) => {
@@ -93,17 +97,17 @@ describe('Menu', () => {
               label: 'Zoom',
               command: vi.fn(),
               pressAndHoldInterval: 50,
-              checked
-            }
+              checked,
+            },
           ],
-          onActivate
+          onActivate,
         },
-        slots: { trigger: '<button>Open</button>' }
+        slots: { trigger: '<button>Open</button>' },
       })
       const item = await screen.findByRole(role, { name: 'Zoom' })
       const user = userEvent.setup({
         advanceTimers: vi.advanceTimersByTime,
-        pointerEventsCheck: 0
+        pointerEventsCheck: 0,
       })
 
       await user.pointer({ keys: '[MouseLeft>]', target: item })
@@ -111,7 +115,7 @@ describe('Menu', () => {
       await user.pointer({ keys: '[/MouseLeft]', target: item })
 
       expect(onActivate).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('does not add a click command after press-and-hold repeats', async () => {
@@ -119,9 +123,9 @@ describe('Menu', () => {
     render(Menu, {
       props: {
         open: true,
-        items: [{ label: 'Zoom', command, pressAndHoldInterval: 50 }]
+        items: [{ label: 'Zoom', command, pressAndHoldInterval: 50 }],
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     const item = await screen.findByRole('menuitem', { name: 'Zoom' })
     vi.useFakeTimers()
@@ -130,7 +134,7 @@ describe('Menu', () => {
     })
     const user = userEvent.setup({
       advanceTimers: vi.advanceTimersByTime,
-      pointerEventsCheck: 0
+      pointerEventsCheck: 0,
     })
 
     await user.pointer({ keys: '[MouseLeft>]', target: item })
@@ -146,10 +150,10 @@ describe('Menu', () => {
       props: {
         open: true,
         items: [
-          { label: 'Zoom', command, disabled: true, pressAndHoldInterval: 50 }
-        ]
+          { label: 'Zoom', command, disabled: true, pressAndHoldInterval: 50 },
+        ],
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     const item = await screen.findByRole('menuitem', { name: 'Zoom' })
     vi.useFakeTimers()
@@ -158,7 +162,7 @@ describe('Menu', () => {
     })
     const user = userEvent.setup({
       advanceTimers: vi.advanceTimersByTime,
-      pointerEventsCheck: 0
+      pointerEventsCheck: 0,
     })
 
     await user.pointer({ keys: '[MouseLeft>]', target: item })
@@ -173,9 +177,9 @@ describe('Menu', () => {
     render(Menu, {
       props: {
         open: true,
-        items: [{ label: 'Zoom', command, pressAndHoldInterval: 50 }]
+        items: [{ label: 'Zoom', command, pressAndHoldInterval: 50 }],
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     const item = await screen.findByRole('menuitem', { name: 'Zoom' })
     vi.useFakeTimers()
@@ -184,7 +188,7 @@ describe('Menu', () => {
     })
     const user = userEvent.setup({
       advanceTimers: vi.advanceTimersByTime,
-      pointerEventsCheck: 0
+      pointerEventsCheck: 0,
     })
 
     await user.pointer({ keys: '[MouseLeft>]', target: item })
@@ -203,8 +207,8 @@ describe('Menu', () => {
       slots: {
         trigger: '<button>Open</button>',
         default: () =>
-          h(DropdownMenuItem, { onSelect: command }, () => 'Rename')
-      }
+          h(DropdownMenuItem, { onSelect: command }, () => 'Rename'),
+      },
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     const trigger = screen.getByRole('button', { name: 'Open' })
@@ -224,9 +228,9 @@ describe('Menu', () => {
     render(Menu, {
       props: {
         items: [{ label: 'Run' }],
-        modal: false
+        modal: false,
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     await userEvent.click(screen.getByRole('button', { name: 'Open' }))
     await screen.findByRole('menu')
@@ -236,30 +240,30 @@ describe('Menu', () => {
   it('disables commandless actions', async () => {
     render(Menu, {
       props: {
-        items: [{ label: 'Unavailable' }]
+        items: [{ label: 'Unavailable' }],
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Open' }))
 
     expect(
-      await screen.findByRole('menuitem', { name: 'Unavailable' })
+      await screen.findByRole('menuitem', { name: 'Unavailable' }),
     ).toHaveAttribute('aria-disabled', 'true')
   })
 
   it.for([
     { kind: 'string', label: 'Run' },
-    { kind: 'getter', label: () => 'Run' }
+    { kind: 'getter', label: () => 'Run' },
   ])(
     'renders a $kind label, runs a command, and dismisses with Escape',
     async ({ label }) => {
       const command = vi.fn()
       render(Menu, {
         props: {
-          items: [{ label, command }]
+          items: [{ label, command }],
         },
-        slots: { trigger: '<button>Open</button>' }
+        slots: { trigger: '<button>Open</button>' },
       })
       const user = userEvent.setup({ pointerEventsCheck: 0 })
 
@@ -273,12 +277,12 @@ describe('Menu', () => {
       await screen.findByRole('menu')
       await user.keyboard('{Escape}')
       expect(screen.queryByRole('menu')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
     { kind: 'boolean', visible: false },
-    { kind: 'getter', visible: () => false }
+    { kind: 'getter', visible: () => false },
   ])('hides separators with $kind visibility', async ({ visible }) => {
     render(Menu, {
       props: {
@@ -287,10 +291,10 @@ describe('Menu', () => {
           { separator: true },
           { label: 'Inspect' },
           { separator: true, visible },
-          { label: 'Delete', visible }
-        ]
+          { label: 'Delete', visible },
+        ],
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Open' }))
@@ -298,7 +302,7 @@ describe('Menu', () => {
 
     expect(screen.getAllByRole('separator')).toHaveLength(1)
     expect(
-      screen.queryByRole('menuitem', { name: 'Delete' })
+      screen.queryByRole('menuitem', { name: 'Delete' }),
     ).not.toBeInTheDocument()
   })
 
@@ -306,16 +310,16 @@ describe('Menu', () => {
     const { rerender } = render(Menu, {
       props: {
         items: [{ label: 'Run' }],
-        open: true
+        open: true,
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     await screen.findByRole('menu')
 
     await rerender({ open: false })
 
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
   })
 
@@ -327,21 +331,21 @@ describe('Menu', () => {
           {
             label: 'Submenu',
             class: () => 'submenu-class',
-            items: [{ label: 'Child' }]
-          }
-        ]
+            items: [{ label: 'Child' }],
+          },
+        ],
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
     await user.click(screen.getByRole('button', { name: 'Open' }))
 
     expect(await screen.findByRole('menuitem', { name: 'Action' })).toHaveClass(
-      'action-class'
+      'action-class',
     )
     expect(screen.getByRole('menuitem', { name: 'Submenu' })).toHaveClass(
-      'submenu-class'
+      'submenu-class',
     )
   })
 
@@ -357,11 +361,11 @@ describe('Menu', () => {
             shortcut: () => shortcut.value,
             command: () => {
               checked.value = !checked.value
-            }
-          }
-        ]
+            },
+          },
+        ],
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     await user.click(screen.getByRole('button', { name: 'Open' }))
@@ -390,26 +394,26 @@ describe('Menu', () => {
                 {
                   value: 'comfortable',
                   label: 'Comfortable',
-                  command: vi.fn()
+                  command: vi.fn(),
                 },
                 {
                   value: 'compact',
                   label: 'Compact',
-                  command: selectCompact
-                }
-              ]
-            }
-          }
-        ]
+                  command: selectCompact,
+                },
+              ],
+            },
+          },
+        ],
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
     await user.click(screen.getByRole('button', { name: 'Open' }))
     await user.keyboard('{ArrowDown}{ArrowRight}')
     const comfortable = await screen.findByRole('menuitemradio', {
-      name: 'Comfortable'
+      name: 'Comfortable',
     })
     const compact = screen.getByRole('menuitemradio', { name: 'Compact' })
 
@@ -422,9 +426,9 @@ describe('Menu', () => {
   it('toggles closed and reopens from its trigger', async () => {
     render(Menu, {
       props: {
-        items: [{ label: 'Run' }]
+        items: [{ label: 'Run' }],
       },
-      slots: { trigger: '<button>Open</button>' }
+      slots: { trigger: '<button>Open</button>' },
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     const trigger = screen.getByRole('button', { name: 'Open' })
@@ -433,7 +437,7 @@ describe('Menu', () => {
     await screen.findByRole('menu')
     await user.click(trigger)
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
     await user.click(trigger)
     expect(await screen.findByRole('menuitem', { name: 'Run' })).toBeVisible()
@@ -445,7 +449,7 @@ describe('Menu', () => {
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByRole('button', { name: 'Target' })
+      target: screen.getByRole('button', { name: 'Target' }),
     })
     await screen.findByRole('menu')
     await vi.advanceTimersByTimeAsync(100)
@@ -459,25 +463,25 @@ describe('Menu', () => {
 
   it.for([
     { name: 'an outside element', target: 'Outside' },
-    { name: 'the element it opened from', target: 'Target' }
+    { name: 'the element it opened from', target: 'Target' },
   ])('dismisses a context menu when $name is pressed', async ({ target }) => {
     renderContextMenu({ outside: '<button>Outside</button>' })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByRole('button', { name: 'Target' })
+      target: screen.getByRole('button', { name: 'Target' }),
     })
     expect(
-      await screen.findByRole('menuitem', { name: 'Inspect' })
+      await screen.findByRole('menuitem', { name: 'Inspect' }),
     ).toBeVisible()
 
     await user.pointer({
       keys: '[MouseLeft>]',
-      target: screen.getByRole('button', { name: target, hidden: true })
+      target: screen.getByRole('button', { name: target, hidden: true }),
     })
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
   })
 
@@ -491,14 +495,14 @@ describe('Menu', () => {
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByRole('button', { name: 'Target' })
+      target: screen.getByRole('button', { name: 'Target' }),
     })
     await screen.findByRole('menu')
     expect(open.value).toBe(true)
     open.value = false
 
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
     expect(onKeydown).not.toHaveBeenCalled()
   })
@@ -509,13 +513,13 @@ describe('Menu', () => {
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByRole('button', { name: 'Target' })
+      target: screen.getByRole('button', { name: 'Target' }),
     })
     await screen.findByRole('menu')
     await user.keyboard('{Escape}')
 
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
   })
 
@@ -525,7 +529,7 @@ describe('Menu', () => {
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByRole('button', { name: 'Target' })
+      target: screen.getByRole('button', { name: 'Target' }),
     })
     await screen.findByRole('menu')
 
@@ -538,22 +542,139 @@ describe('Menu', () => {
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByRole('button', { name: 'Target' })
+      target: screen.getByRole('button', { name: 'Target' }),
     })
     await nextTick()
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
+  it('uses ariaLabel over label when provided on a menu action', async () => {
+    render(Menu, {
+      props: {
+        open: true,
+        items: [
+          {
+            label: 'workflow.json',
+            ariaLabel: 'workflow.json, Agent is waiting for your answer',
+            command: vi.fn(),
+          },
+        ],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+
+    const item = await screen.findByRole('menuitem', {
+      name: 'workflow.json, Agent is waiting for your answer',
+    })
+    expect(item).toHaveTextContent('workflow.json')
+  })
+
+  it('shows a submenu filter search results in place of its items', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(320)
+    const add = vi.fn()
+    render(Menu, {
+      props: {
+        items: [
+          {
+            label: 'Add Node',
+            items: [{ label: 'loaders', items: [] }],
+            filter: {
+              placeholder: 'Search Nodes',
+              emptyLabel: 'No Results',
+              search: (query) =>
+                'load vae'.includes(query.trim())
+                  ? [{ label: 'Load VAE', command: add }]
+                  : [],
+            },
+          },
+        ],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await user.hover(await screen.findByRole('menuitem', { name: 'Add Node' }))
+    const filter = await screen.findByRole('searchbox', {
+      name: 'Search Nodes',
+    })
+    await user.type(filter, 'vae')
+
+    expect(screen.queryByRole('menuitem', { name: 'loaders' })).toBeNull()
+    await user.click(screen.getByRole('menuitem', { name: 'Load VAE' }))
+    expect(add).toHaveBeenCalledOnce()
+  })
+
+  it('says so when a submenu filter finds nothing', async () => {
+    render(Menu, {
+      props: {
+        items: [
+          {
+            label: 'Add Node',
+            items: [{ label: 'loaders', items: [] }],
+            filter: {
+              placeholder: 'Search Nodes',
+              emptyLabel: 'No Results',
+              search: () => [],
+            },
+          },
+        ],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await user.hover(await screen.findByRole('menuitem', { name: 'Add Node' }))
+    await user.type(
+      await screen.findByRole('searchbox', { name: 'Search Nodes' }),
+      'zzz',
+    )
+
+    expect(screen.getByText('No Results')).toBeVisible()
+  })
+
+  it('keeps a filtered submenu open while the caret moves in its query', async () => {
+    render(Menu, {
+      props: {
+        items: [
+          {
+            label: 'Add Node',
+            items: [{ label: 'loaders', items: [] }],
+            filter: {
+              placeholder: 'Search Nodes',
+              emptyLabel: 'No Results',
+              search: () => [],
+            },
+          },
+        ],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await user.hover(await screen.findByRole('menuitem', { name: 'Add Node' }))
+    const filter = await screen.findByRole('searchbox', {
+      name: 'Search Nodes',
+    })
+    await user.type(filter, 'load vae')
+    await user.keyboard('{ArrowLeft}{ArrowLeft}x')
+
+    expect(filter).toBeVisible()
+    expect(filter).toHaveValue('load vxae')
+  })
+
   it('keeps a context menu open when its own submenu is clicked', async () => {
     renderContextMenu({
-      model: [{ label: 'More', items: [{ label: 'Child' }] }]
+      model: [{ label: 'More', items: [{ label: 'Child' }] }],
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByRole('button', { name: 'Target' })
+      target: screen.getByRole('button', { name: 'Target' }),
     })
     await user.hover(await screen.findByRole('menuitem', { name: 'More' }))
     const child = await screen.findByRole('menuitem', { name: 'Child' })
@@ -562,12 +683,54 @@ describe('Menu', () => {
     expect(screen.getByRole('menuitem', { name: 'Child' })).toBeVisible()
     expect(screen.getByRole('menuitem', { name: 'More' })).toBeVisible()
   })
+
+  it('skips MenuLabel during keyboard navigation across MenuGroup sections', async () => {
+    const onSelectFirst = vi.fn()
+    const onSelectSecond = vi.fn()
+    render(Menu, {
+      slots: {
+        trigger: '<button>Open</button>',
+        default: () => [
+          h(MenuGroup, { 'aria-labelledby': 'first-group-label' }, () => [
+            h(MenuLabel, { id: 'first-group-label' }, () => 'Your skills'),
+            h(MenuItemPrimitive, { onSelect: onSelectFirst }, () => 'First'),
+          ]),
+          h(MenuSeparator),
+          h(MenuGroup, { 'aria-labelledby': 'second-group-label' }, () => [
+            h(MenuLabel, { id: 'second-group-label' }, () => 'Comfy skills'),
+            h(MenuItemPrimitive, { onSelect: onSelectSecond }, () => 'Second'),
+          ]),
+        ],
+      },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    const first = await screen.findByRole('menuitem', { name: 'First' })
+    const second = screen.getByRole('menuitem', { name: 'Second' })
+
+    expect(
+      screen.getByRole('group', { name: 'Your skills' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('group', { name: 'Comfy skills' }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('menuitem')).toEqual([first, second])
+
+    await user.keyboard('{ArrowDown}')
+    await waitFor(() => expect(first).toHaveFocus())
+    await user.keyboard('{ArrowDown}')
+    await waitFor(() => expect(second).toHaveFocus())
+    await user.keyboard('{Enter}')
+    expect(onSelectSecond).toHaveBeenCalledOnce()
+    expect(onSelectFirst).not.toHaveBeenCalled()
+  })
 })
 
 function renderContextMenu({
   model = [{ label: 'Inspect' }],
   open = ref(false),
-  outside = ''
+  outside = '',
 }: {
   model?: MenuItem[]
   open?: Ref<boolean>
@@ -577,7 +740,7 @@ function renderContextMenu({
     defineComponent({
       components: { ContextMenu },
       setup: () => ({ model, open }),
-      template: `<ContextMenu v-model:open="open" :model><button>Target</button></ContextMenu>${outside}`
-    })
+      template: `<ContextMenu v-model:open="open" :model><button>Target</button></ContextMenu>${outside}`,
+    }),
   )
 }

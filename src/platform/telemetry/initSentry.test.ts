@@ -3,7 +3,7 @@ import {
   BrowserClient,
   defaultStackParser,
   init as sentryInit,
-  makeFetchTransport
+  makeFetchTransport,
 } from '@sentry/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createApp } from 'vue'
@@ -13,10 +13,12 @@ vi.mock(import('@sentry/vue'), { spy: true })
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
-import { initSentry } from './initSentry'
+import { initSentry, resolveSentryEnvironment } from './initSentry'
+import { resetSentryRepeatCapForTests } from './sentryRepeatCap'
 
 beforeEach(() => {
   vi.mocked(sentryInit).mockReturnValue(undefined)
+  resetSentryRepeatCapForTests()
 })
 
 function initOptions(isCloud: boolean) {
@@ -24,7 +26,7 @@ function initOptions(isCloud: boolean) {
     app: createApp({}),
     dsn: 'https://public@example.invalid/1',
     enabled: true,
-    isCloud
+    isCloud,
   })
   return vi.mocked(sentryInit).mock.lastCall![0]!
 }
@@ -35,7 +37,7 @@ function nonCloudFilter(event: Event) {
     stackParser: defaultStackParser,
     transport: makeFetchTransport,
     integrations: [],
-    denyUrls: options.denyUrls
+    denyUrls: options.denyUrls,
   })
   const integrations = Array.isArray(options.integrations)
     ? options.integrations
@@ -45,7 +47,7 @@ function nonCloudFilter(event: Event) {
       current && integration.processEvent
         ? integration.processEvent(current as Event, {}, client)
         : current,
-    event
+    event,
   )
 }
 
@@ -56,10 +58,10 @@ function eventFrom(filename: string) {
         {
           type: 'Error',
           value: 'boom',
-          stacktrace: { frames: [{ filename }] }
-        }
-      ]
-    }
+          stacktrace: { frames: [{ filename }] },
+        },
+      ],
+    },
   }
 }
 
@@ -92,7 +94,7 @@ it.for([
   'moz-extension://abcdef/content.js',
   'safari-extension://abcdef/content.js',
   'safari-web-extension://abcdef/content.js',
-  'ms-browser-extension://abcdef/content.js'
+  'ms-browser-extension://abcdef/content.js',
 ])('drops non-cloud errors whose stack originates in %s', (filename) => {
   expect(nonCloudFilter(eventFrom(filename))).toBeNull()
 })
@@ -107,7 +109,7 @@ it('installs the third-party error filter in the send sanitizer', () => {
     app: createApp({}),
     dsn: 'https://public@example.invalid/1',
     enabled: true,
-    isCloud: false
+    isCloud: false,
   })
 
   const options = vi.mocked(sentryInit).mock.calls.at(-1)?.[0]
@@ -115,10 +117,10 @@ it('installs the third-party error filter in the send sanitizer', () => {
   expect(
     beforeSend?.(
       fromPartial({
-        message: 'Invalid call to runtime.sendMessage(). Tab not found.'
+        message: 'Invalid call to runtime.sendMessage(). Tab not found.',
       }),
-      {}
-    )
+      {},
+    ),
   ).toBeNull()
 })
 
@@ -128,16 +130,36 @@ it('groups WorkspaceApiError events in the send sanitizer', () => {
     503,
     'unavailable',
     undefined,
-    'listWorkspaces'
+    'listWorkspaces',
   )
 
   expect(
     initOptions(true).beforeSend?.(fromPartial({}), {
-      originalException: error
-    })
+      originalException: error,
+    }),
   ).toMatchObject({
-    fingerprint: ['WorkspaceApiError', 'listWorkspaces', '503', 'unavailable']
+    fingerprint: ['WorkspaceApiError', 'listWorkspaces', '503', 'unavailable'],
   })
+})
+
+it('caps outgoing redacted fingerprints as one signature', () => {
+  const beforeSend = initOptions(true).beforeSend
+  assert.exists(beforeSend)
+  const kept = Array.from({ length: 4 }, (_, token) =>
+    Boolean(
+      beforeSend(
+        fromPartial({
+          fingerprint: [
+            'asset',
+            `https://files.example/image.png?token=${token}`,
+          ],
+        }),
+        {},
+      ),
+    ),
+  )
+
+  expect(kept).toEqual([true, true, true, false])
 })
 
 it('redacts URL secrets from events, breadcrumbs, and spans', () => {
@@ -145,7 +167,7 @@ it('redacts URL secrets from events, breadcrumbs, and spans', () => {
     app: createApp({}),
     dsn: 'https://public@example.invalid/1',
     enabled: true,
-    isCloud: true
+    isCloud: true,
   })
 
   const options = vi.mocked(sentryInit).mock.calls.at(-1)?.[0]
@@ -153,11 +175,11 @@ it('redacts URL secrets from events, breadcrumbs, and spans', () => {
   expect(
     options?.beforeBreadcrumb?.({
       message: `fetch ${secretUrl}`,
-      data: { url: secretUrl }
-    })
+      data: { url: secretUrl },
+    }),
   ).toMatchObject({
     message: 'fetch https://example.com/model.glb',
-    data: { url: 'https://example.com/model.glb' }
+    data: { url: 'https://example.com/model.glb' },
   })
   expect(
     options?.beforeSend?.(
@@ -169,7 +191,7 @@ it('redacts URL secrets from events, breadcrumbs, and spans', () => {
           url: secretUrl,
           query_string: 'token=private',
           data: { source: secretUrl },
-          headers: { referer: secretUrl }
+          headers: { referer: secretUrl },
         },
         exception: {
           values: [
@@ -177,14 +199,14 @@ it('redacts URL secrets from events, breadcrumbs, and spans', () => {
               type: `AssetError ${secretUrl}`,
               value: `failed ${secretUrl}`,
               stacktrace: {
-                frames: [{ filename: secretUrl, abs_path: secretUrl }]
-              }
-            }
-          ]
-        }
+                frames: [{ filename: secretUrl, abs_path: secretUrl }],
+              },
+            },
+          ],
+        },
       }),
-      {}
-    )
+      {},
+    ),
   ).toMatchObject({
     tags: { source: 'https://example.com/model.glb' },
     extra: { source: 'https://example.com/model.glb' },
@@ -193,7 +215,7 @@ it('redacts URL secrets from events, breadcrumbs, and spans', () => {
       url: 'https://example.com/model.glb',
       query_string: '[Redacted]',
       data: { source: 'https://example.com/model.glb' },
-      headers: { referer: 'https://example.com/model.glb' }
+      headers: { referer: 'https://example.com/model.glb' },
     },
     exception: {
       values: [
@@ -204,20 +226,20 @@ it('redacts URL secrets from events, breadcrumbs, and spans', () => {
             frames: [
               {
                 filename: 'https://example.com/model.glb',
-                abs_path: 'https://example.com/model.glb'
-              }
-            ]
-          }
-        }
-      ]
-    }
+                abs_path: 'https://example.com/model.glb',
+              },
+            ],
+          },
+        },
+      ],
+    },
   })
   expect(
     options?.beforeSendSpan?.(
       fromPartial({
         data: {
           source: secretUrl,
-          sources: [secretUrl, null, 'safe']
+          sources: [secretUrl, null, 'safe'],
         },
         description: `GET ${secretUrl}`,
         span_id: '1234567890abcdef',
@@ -228,38 +250,76 @@ it('redacts URL secrets from events, breadcrumbs, and spans', () => {
             trace_id: '1234567890abcdef1234567890abcdef',
             span_id: '1234567890abcdef',
             sampled: true,
-            attributes: { source: secretUrl }
-          }
-        ]
-      })
-    )
+            attributes: { source: secretUrl },
+          },
+        ],
+      }),
+    ),
   ).toMatchObject({
     description: 'GET https://example.com/model.glb',
     data: {
       source: 'https://example.com/model.glb',
-      sources: ['https://example.com/model.glb', null, 'safe']
+      sources: ['https://example.com/model.glb', null, 'safe'],
     },
-    links: [{ attributes: { source: 'https://example.com/model.glb' } }]
+    links: [{ attributes: { source: 'https://example.com/model.glb' } }],
   })
+})
+
+it('redacts URL secrets from error fingerprints', () => {
+  const failure = new Error(
+    'Widget serializer failed for https://alice:password@files.example/image.png?token=privateAlpha#secretFragment',
+  )
+  const beforeSend = initOptions(true).beforeSend
+  assert.exists(beforeSend)
+
+  const event = beforeSend(
+    fromPartial({
+      fingerprint: [
+        'widget_serialization_failed',
+        failure.name,
+        failure.message,
+      ],
+      exception: { values: [{ type: failure.name, value: failure.message }] },
+    }),
+    { originalException: failure },
+  )
+
+  expect(event).toMatchObject({
+    fingerprint: [
+      'widget_serialization_failed',
+      'Error',
+      'Widget serializer failed for https://files.example/image.png',
+    ],
+    exception: {
+      values: [
+        {
+          value: 'Widget serializer failed for https://files.example/image.png',
+        },
+      ],
+    },
+  })
+  expect(JSON.stringify(event)).not.toMatch(
+    /alice|password|privateAlpha|secretFragment/,
+  )
 })
 
 it.for([
   {
     kind: 'tuple',
     queryString: [['token', 'private']] satisfies [string, string][],
-    expected: [['token', '[Redacted]']]
+    expected: [['token', '[Redacted]']],
   },
   {
     kind: 'record',
     queryString: { token: 'private' },
-    expected: { token: '[Redacted]' }
-  }
+    expected: { token: '[Redacted]' },
+  },
 ])('redacts $kind Sentry query strings', ({ queryString, expected }) => {
   const beforeSend = initOptions(true).beforeSend
   assert.exists(beforeSend)
 
   expect(
-    beforeSend(fromPartial({ request: { query_string: queryString } }), {})
+    beforeSend(fromPartial({ request: { query_string: queryString } }), {}),
   ).toMatchObject({ request: { query_string: expected } })
 })
 
@@ -268,7 +328,7 @@ it('redacts URL secrets from sampled transactions', () => {
     app: createApp({}),
     dsn: 'https://public@example.invalid/1',
     enabled: true,
-    isCloud: true
+    isCloud: true,
   })
 
   const options = vi.mocked(sentryInit).mock.calls.at(-1)?.[0]
@@ -283,12 +343,12 @@ it('redacts URL secrets from sampled transactions', () => {
         tags: { source: secretUrl },
         extra: { source: secretUrl },
         contexts: {
-          trace: { trace_id: 'abc', span_id: 'def', source: secretUrl }
+          trace: { trace_id: 'abc', span_id: 'def', source: secretUrl },
         },
-        request: { url: secretUrl, headers: { Referer: secretUrl } }
+        request: { url: secretUrl, headers: { Referer: secretUrl } },
       }),
-      {}
-    )
+      {},
+    ),
   ).toMatchObject({
     transaction: '/callback',
     tags: { source: 'https://example.com/model.glb' },
@@ -297,12 +357,71 @@ it('redacts URL secrets from sampled transactions', () => {
       trace: {
         trace_id: 'abc',
         span_id: 'def',
-        source: 'https://example.com/model.glb'
-      }
+        source: 'https://example.com/model.glb',
+      },
     },
     request: {
       url: 'https://example.com/model.glb',
-      headers: { Referer: 'https://example.com/model.glb' }
-    }
+      headers: { Referer: 'https://example.com/model.glb' },
+    },
+  })
+})
+
+it.for([
+  ['cloud.comfy.org', 'production'],
+  ['stagingcloud.comfy.org', 'staging'],
+  ['testcloud.comfy.org', 'test'],
+  ['pr-123.testenvs.comfy.org', 'preview'],
+  ['example.com', undefined],
+] as const)('maps cloud host %s to Sentry environment %s', ([host, env]) => {
+  expect(resolveSentryEnvironment(host)).toBe(env)
+})
+
+it('sets the Sentry environment from the hostname on cloud only', () => {
+  vi.stubGlobal('location', { hostname: 'stagingcloud.comfy.org' })
+  try {
+    expect(initOptions(true).environment).toBe('staging')
+    expect(initOptions(false).environment).toBeUndefined()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('tags every Sentry event with the frontend commit', () => {
+  expect(initOptions(true).initialScope).toEqual({
+    tags: { frontend_commit: __COMFYUI_FRONTEND_COMMIT__ },
+  })
+  expect(initOptions(false).initialScope).toEqual({
+    tags: expect.objectContaining({
+      frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
+    }),
+  })
+})
+
+it.for(['electronAPI', '__comfyDesktop2'])(
+  'identifies Desktop from the %s bridge on local Sentry events',
+  (bridge) => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32')
+    vi.stubGlobal(bridge, {})
+    expect(initOptions(false).initialScope).toEqual({
+      tags: {
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
+        distribution: __DISTRIBUTION__,
+        desktop_host: 'true',
+        os_platform: 'Win32',
+      },
+    })
+  },
+)
+
+it('reports a browser host and unknown platform when neither is exposed', () => {
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('')
+  expect(initOptions(false).initialScope).toEqual({
+    tags: {
+      frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
+      distribution: __DISTRIBUTION__,
+      desktop_host: 'false',
+      os_platform: 'unknown',
+    },
   })
 })

@@ -7,11 +7,11 @@ import Button from '@comfyorg/design-system/button/Button'
 import AgentPaywallPlanNote from '@/workbench/extensions/agent/components/agent/message/AgentPaywallPlanNote.vue'
 import {
   DEFAULT_AGENT_PAYWALL_PRESENTATION,
-  toAgentPaywallRemediation
+  toAgentPaywallRemediation,
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {
   AgentPaywallAction,
-  AgentPaywallPresentation
+  AgentPaywallPresentation,
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 
 const { presentation = DEFAULT_AGENT_PAYWALL_PRESENTATION, message } =
@@ -29,20 +29,21 @@ const bodyKeys: Record<AgentPaywallPresentation['kind'], string> = {
   member: 'agent.paywall.body.member',
   salesManaged: 'agent.paywall.body.salesManaged',
   local: 'agent.paywall.body.local',
-  unavailable: 'agent.paywall.body.subscriptionRequired'
+  unavailable: 'agent.paywall.body.subscriptionRequired',
+  unresolved: 'agent.paywall.body.subscriptionRequired',
 }
 const hasNoPlan = computed(
-  () => presentation.kind === 'subscribed' && !!presentation.planCreditLine
+  () => presentation.kind === 'subscribed' && !!presentation.planCreditLine,
 )
 const bodyKey = computed(() =>
-  hasNoPlan.value ? bodyKeys.local : bodyKeys[presentation.kind]
+  hasNoPlan.value ? bodyKeys.local : bodyKeys[presentation.kind],
 )
 const showUpgrade = computed(
-  () => presentation.kind === 'subscribed' && presentation.showUpgrade
+  () => presentation.kind === 'subscribed' && presentation.showUpgrade,
 )
 const remediation = computed(() => toAgentPaywallRemediation(presentation))
 const showSubscribe = computed(
-  () => remediation.value === 'subscribe' || hasNoPlan.value
+  () => remediation.value === 'subscribe' || hasNoPlan.value,
 )
 const showAddCredits = computed(() => remediation.value === 'addCredits')
 </script>
@@ -63,7 +64,11 @@ const showAddCredits = computed(() => remediation.value === 'addCredits')
           {{ $t('agent.paywall.title') }}
         </p>
         <p class="m-0 text-muted-foreground">
-          {{ message || $t(bodyKey) }}
+          {{
+            presentation.kind === 'unavailable' && message
+              ? message
+              : $t(bodyKey)
+          }}
         </p>
         <AgentPaywallPlanNote :presentation />
       </div>

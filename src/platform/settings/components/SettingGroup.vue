@@ -6,7 +6,7 @@
         {{
           $t(
             `settingsCategories.${normalizeI18nKey(group.category)}`,
-            group.category
+            group.category,
           )
         }}
         &#8250;
@@ -16,7 +16,7 @@
       }}
     </h3>
     <div
-      v-for="setting in group.settings.filter((s) => !s.deprecated)"
+      v-for="setting in group.settings"
       :key="setting.id"
       :data-setting-id="setting.id"
       class="setting-item mb-3"

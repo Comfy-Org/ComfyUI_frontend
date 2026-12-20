@@ -19,7 +19,7 @@ test.describe(
       await comfyPage.workflow.loadWorkflow('default')
       await expectElementScreenshot(
         comfyPage.canvas,
-        'mobile-default-workflow.png'
+        'mobile-default-workflow.png',
       )
     })
 
@@ -27,29 +27,30 @@ test.describe(
       await comfyPage.settings.setSetting('Comfy.Graph.CanvasMenu', true)
 
       const minimapButton = comfyPage.page.getByTestId(
-        TestIds.canvas.toggleMinimapButton
+        TestIds.canvas.toggleMinimapButton,
       )
       await expect(minimapButton).toBeVisible()
 
       await expectElementScreenshot(
         comfyPage.canvas,
-        'mobile-graph-canvas-toolbar.png'
+        'mobile-graph-canvas-toolbar.png',
       )
     })
 
     test('@mobile settings dialog', async ({ comfyPage }) => {
       await comfyPage.settingDialog.open()
+      await comfyPage.settingDialog.root.getByRole('button').first().focus()
       await expectElementScreenshot(
         comfyPage.settingDialog.root,
         'mobile-settings-dialog.png',
         {
           mask: [
             comfyPage.settingDialog.root.getByTestId(
-              TestIds.user.currentUserIndicator
-            )
-          ]
-        }
+              TestIds.user.currentUserIndicator,
+            ),
+          ],
+        },
       )
     })
-  }
+  },
 )

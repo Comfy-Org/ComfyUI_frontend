@@ -23,8 +23,8 @@ const mockUseSubscriptionCheckout = vi.hoisted(() => vi.fn())
 vi.mock(
   import('@/platform/billing/composables/useSubscriptionCheckout'),
   () => ({
-    useSubscriptionCheckout: mockUseSubscriptionCheckout
-  })
+    useSubscriptionCheckout: mockUseSubscriptionCheckout,
+  }),
 )
 
 const i18n = createI18n({
@@ -36,16 +36,16 @@ const i18n = createI18n({
       subscription: {
         plansForWorkspace: 'Plans for {workspace}',
         teamWorkspace: 'Team Workspace',
-        personalWorkspace: 'Personal Workspace'
+        personalWorkspace: 'Personal Workspace',
       },
       credits: {
         topUp: {
           insufficientTitle: 'Insufficient Credits',
-          insufficientMessage: 'You have run out of credits.'
-        }
-      }
-    }
-  }
+          insufficientMessage: 'You have run out of credits.',
+        },
+      },
+    },
+  },
 })
 
 const PricingTableStub = {
@@ -53,7 +53,7 @@ const PricingTableStub = {
   template: `<div data-testid="pricing-table">
     <button data-testid="subscribe-btn" @click="$emit('subscribe', { tierKey: 'standard', billingCycle: 'yearly' })">Subscribe</button>
     <button data-testid="resubscribe-btn" @click="$emit('resubscribe')">Resubscribe</button>
-  </div>`
+  </div>`,
 }
 
 const AddPaymentPreviewStub = {
@@ -61,21 +61,21 @@ const AddPaymentPreviewStub = {
   template: `<div data-testid="add-payment-preview">
     <button data-testid="add-card-btn" @click="$emit('addCreditCard')">Add Card</button>
     <button @click="$emit('back')">Back</button>
-  </div>`
+  </div>`,
 }
 
 const TransitionPreviewStub = {
   name: 'SubscriptionTransitionPreviewWorkspace',
   template: `<div data-testid="transition-preview">
     <button data-testid="confirm-btn" @click="$emit('confirm')">Confirm</button>
-  </div>`
+  </div>`,
 }
 
 const SuccessStub = {
   name: 'SubscriptionSuccessWorkspace',
   template: `<div data-testid="success">
     <button data-testid="success-close-btn" @click="$emit('close')">Done</button>
-  </div>`
+  </div>`,
 }
 
 function renderComponent(
@@ -86,7 +86,7 @@ function renderComponent(
     isPersonal?: boolean
     initialCheckout?: SubscriptionCheckoutSelection
     creditsLocked?: boolean
-  } = {}
+  } = {},
 ) {
   return render(SubscriptionRequiredDialogContentWorkspace, {
     props: {
@@ -99,20 +99,20 @@ function renderComponent(
         : {}),
       ...(props.initialCheckout
         ? { initialCheckout: props.initialCheckout }
-        : {})
+        : {}),
     },
     global: {
       plugins: [getActivePinia()!, i18n],
       stubs: {
         CreditsLockedNotice: {
-          template: '<div data-testid="credits-locked-notice" />'
+          template: '<div data-testid="credits-locked-notice" />',
         },
         PricingTableWorkspace: PricingTableStub,
         SubscriptionAddPaymentPreviewWorkspace: AddPaymentPreviewStub,
         SubscriptionTransitionPreviewWorkspace: TransitionPreviewStub,
-        SubscriptionSuccessWorkspace: SuccessStub
-      }
-    }
+        SubscriptionSuccessWorkspace: SuccessStub,
+      },
+    },
   })
 }
 
@@ -134,7 +134,7 @@ describe('SubscriptionRequiredDialogContentWorkspace', () => {
       handleAddCreditCard: mockHandleAddCreditCard,
       handleConfirmTransition: mockHandleConfirmTransition,
       handleResubscribe: mockHandleResubscribe,
-      handleSuccessClose: mockHandleSuccessClose
+      handleSuccessClose: mockHandleSuccessClose,
     })
     mockCheckoutStep.value = 'pricing'
     mockPreviewData.value = null
@@ -159,13 +159,13 @@ describe('SubscriptionRequiredDialogContentWorkspace', () => {
   it('passes the surface, not the copy reason, into subscription checkout', () => {
     renderComponent({
       reason: 'out_of_credits',
-      paymentIntentSource: 'agent_paywall'
+      paymentIntentSource: 'agent_paywall',
     })
 
     expect(mockUseSubscriptionCheckout).toHaveBeenCalledWith(
       expect.any(Function),
       'agent_paywall',
-      { tierPlanType: 'team' }
+      { tierPlanType: 'team' },
     )
     expect(screen.getByText('Insufficient Credits')).toBeInTheDocument()
   })
@@ -176,7 +176,7 @@ describe('SubscriptionRequiredDialogContentWorkspace', () => {
     expect(mockUseSubscriptionCheckout).toHaveBeenCalledWith(
       expect.any(Function),
       undefined,
-      { tierPlanType: 'personal' }
+      { tierPlanType: 'personal' },
     )
   })
 
@@ -184,7 +184,7 @@ describe('SubscriptionRequiredDialogContentWorkspace', () => {
     const initialCheckout = {
       planMode: 'personal',
       tierKey: 'creator',
-      billingCycle: 'monthly'
+      billingCycle: 'monthly',
     } as const
 
     renderComponent({ isPersonal: true, initialCheckout })
@@ -263,7 +263,7 @@ describe('SubscriptionRequiredDialogContentWorkspace', () => {
 
     expect(mockHandleSubscribeClick).toHaveBeenCalledWith({
       tierKey: 'standard',
-      billingCycle: 'yearly'
+      billingCycle: 'yearly',
     })
   })
 

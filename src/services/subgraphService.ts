@@ -1,12 +1,12 @@
 import type {
   ExportedSubgraph,
   ExportedSubgraphInstance,
-  Subgraph
+  LGraph,
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
 import { normalizeSubgraphDefinitionIds } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
-import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import { useLitegraphService } from './litegraphService'
@@ -18,7 +18,7 @@ export const useSubgraphService = () => {
   function registerLitegraphNode(
     nodeDef: ComfyNodeDefV1,
     subgraph: Subgraph,
-    exportedSubgraph: ExportedSubgraph
+    exportedSubgraph: ExportedSubgraph,
   ) {
     const instanceData: ExportedSubgraphInstance = {
       id: -1,
@@ -29,13 +29,13 @@ export const useSubgraphService = () => {
       outputs: [],
       flags: {},
       order: 0,
-      mode: 0
+      mode: 0,
     }
 
     useLitegraphService().registerSubgraphNodeDef(
       nodeDef,
       subgraph,
-      instanceData
+      instanceData,
     )
   }
 
@@ -53,32 +53,30 @@ export const useSubgraphService = () => {
       description: exportedSubgraph.description || `Subgraph node for ${name}`,
       category: 'subgraph',
       output_node: false,
-      python_module: 'nodes'
+      python_module: 'nodes',
     }
 
     nodeDefStore.addNodeDef(nodeDef)
     return nodeDef
   }
 
-  /** Loads all exported subgraph definitions from workflow */
-  function loadSubgraphs(graphData: ComfyWorkflowJSON) {
+  /** Loads all exported subgraph definitions from workflow into `graph`. */
+  function loadSubgraphs(graphData: ComfyWorkflowJSON, graph: LGraph) {
     const subgraphs = graphData.definitions?.subgraphs
     if (!subgraphs) return
 
     const normalized = normalizeSubgraphDefinitionIds(
       subgraphs,
-      graphData.nodes
+      graphData.nodes,
     )
     graphData.definitions!.subgraphs = normalized.subgraphs
     if (normalized.rootNodes) graphData.nodes = normalized.rootNodes
-    // Assertion: overriding Zod schema
     const exportedSubgraphs = normalized.subgraphs as ExportedSubgraph[]
     const missingSubgraphs = exportedSubgraphs.filter(
-      ({ id }) => !useApp().rootGraph.subgraphs.has(id)
+      ({ id }) => !graph.subgraphs.has(id),
     )
-    const createdSubgraphs =
-      useApp().rootGraph.createSubgraphs(missingSubgraphs)
-    const loadedSubgraphs = new Map(useApp().rootGraph.subgraphs)
+    const createdSubgraphs = graph.createSubgraphs(missingSubgraphs)
+    const loadedSubgraphs = new Map(graph.subgraphs)
     for (const [index, data] of missingSubgraphs.entries()) {
       loadedSubgraphs.set(data.id, createdSubgraphs[index])
     }
@@ -94,7 +92,7 @@ export const useSubgraphService = () => {
   /** Registers a new subgraph (e.g. user converted from nodes) */
   function registerNewSubgraph(
     subgraph: Subgraph,
-    exportedSubgraph: ExportedSubgraph
+    exportedSubgraph: ExportedSubgraph,
   ) {
     const nodeDef = createNodeDef(exportedSubgraph)
     registerLitegraphNode(nodeDef, subgraph, exportedSubgraph)
@@ -102,6 +100,6 @@ export const useSubgraphService = () => {
 
   return {
     loadSubgraphs,
-    registerNewSubgraph
+    registerNewSubgraph,
   }
 }

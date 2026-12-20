@@ -13,7 +13,7 @@ describe('useSearchQueryTracking', () => {
 
   function track(
     query: Ref<string>,
-    results: Ref<{ length: number }>
+    results: Ref<{ length: number }>,
   ): EffectScope {
     const scope = effectScope()
     scope.run(() => {
@@ -43,7 +43,7 @@ describe('useSearchQueryTracking', () => {
       query: 'hello',
       query_length: 5,
       result_count: 3,
-      has_results: true
+      has_results: true,
     })
   })
 
@@ -58,8 +58,24 @@ describe('useSearchQueryTracking', () => {
       query: 'nothingmatches',
       query_length: 14,
       result_count: 0,
-      has_results: false
+      has_results: false,
     })
+  })
+
+  it('sends nothing when the caller turns it off at fire time', async () => {
+    const query = ref('')
+    let enabled = true
+    const scope = effectScope()
+    scope.run(() => {
+      useSearchQueryTracking('templates', query, ref(['a']), () => enabled)
+    })
+    scopes.push(scope)
+
+    query.value = 'flux'
+    enabled = false
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(useTelemetry()?.trackSearchQuery).not.toHaveBeenCalled()
   })
 
   it('skips empty queries', async () => {
@@ -93,7 +109,7 @@ describe('useSearchQueryTracking', () => {
       query: 'x'.repeat(100),
       query_length: 250,
       result_count: 1,
-      has_results: true
+      has_results: true,
     })
   })
 })

@@ -7,6 +7,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useAppModeStore } from '@/stores/appModeStore'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { t } from '@/i18n'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 const DIALOG_KEY = 'global-share-workflow'
 
@@ -32,11 +33,11 @@ export function useShareDialog() {
     if (isAppDefault && outputs.length === 0) {
       const dialog = showConfirmDialog({
         headerProps: {
-          title: t('shareNoOutputs.title')
+          title: t('shareNoOutputs.title'),
         },
         props: {
           promptText: t('shareNoOutputs.message'),
-          preserveNewlines: true
+          preserveNewlines: true,
         },
         footerProps: {
           cancelText: t('g.cancel'),
@@ -46,8 +47,8 @@ export function useShareDialog() {
           onConfirm: () => {
             dialogStore.closeDialog(dialog)
             share()
-          }
-        }
+          },
+        },
       })
       return
     }
@@ -58,23 +59,24 @@ export function useShareDialog() {
   function showShareDialog() {
     useTelemetry()?.trackShareFlow({
       step: 'dialog_opened',
-      ...shareFlowContext.value
+      ...shareFlowContext.value,
     })
     dialogService.showLayoutDialog({
       key: DIALOG_KEY,
       component: ShareWorkflowDialogContent,
       props: {
-        onClose: hide
-      }
+        onClose: hide,
+      },
     })
   }
 
   function show() {
+    if (blockForSignUp()) return
     showNoOutputsDialogIfRequired(showShareDialog)
   }
 
   return {
     show,
-    hide
+    hide,
   }
 }

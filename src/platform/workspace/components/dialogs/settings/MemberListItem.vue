@@ -4,7 +4,7 @@
     :class="
       cn(
         'grid w-full items-center border-b border-border/30 p-2 last:border-0',
-        isSingleSeatPlan ? 'grid-cols-1' : gridCols
+        isSingleSeatPlan ? 'grid-cols-1' : gridCols,
       )
     "
   >
@@ -41,11 +41,7 @@
         cn('text-sm text-muted-foreground', !showCreditsColumn && 'text-right')
       "
     >
-      {{
-        member.role === 'owner'
-          ? $t('workspaceSwitcher.roleOwner')
-          : $t('workspaceSwitcher.roleMember')
-      }}
+      {{ roleLabel }}
     </span>
     <div v-if="showCreditsColumn" class="text-sm tabular-nums">
       <div v-if="hasCreditLimit" class="flex flex-col gap-1">
@@ -104,7 +100,7 @@ const {
   showCreditsColumn = false,
   canManageMembers = false,
   isSingleSeatPlan = false,
-  menuItems = []
+  menuItems = [],
 } = defineProps<{
   member: WorkspaceMember
   isCurrentUser: boolean
@@ -118,10 +114,15 @@ const {
 }>()
 
 const { n, t } = useI18n()
+const roleLabel = computed(() => {
+  if (member.role === 'owner') return t('workspaceSwitcher.roleOwner')
+  if (member.workspaceAdmin) return t('workspaceSwitcher.roleWorkspaceAdmin')
+  return t('workspaceSwitcher.roleMember')
+})
 const hasCreditLimit = computed(
   () =>
     member.monthlyCreditLimit !== null &&
-    member.monthlyCreditLimit !== undefined
+    member.monthlyCreditLimit !== undefined,
 )
 const hasCreditUsage = computed(() => member.creditsUsedThisMonth !== undefined)
 const creditsLabel = computed(() => {
@@ -142,11 +143,11 @@ const creditUsagePercent = computed(() => {
 const creditUsageValueText = computed(() =>
   t('subscription.monthlyUsageProgress', {
     used: n(member.creditsUsedThisMonth ?? 0),
-    total: n(member.monthlyCreditLimit ?? 0)
-  })
+    total: n(member.monthlyCreditLimit ?? 0),
+  }),
 )
 
 const memberInitial = computed(() =>
-  (member.name?.trim() || member.email).charAt(0).toUpperCase()
+  (member.name?.trim() || member.email).charAt(0).toUpperCase(),
 )
 </script>

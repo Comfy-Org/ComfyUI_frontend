@@ -53,7 +53,7 @@
 import AppMultiSelect from '@/components/common/AppMultiSelect.vue'
 import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
-import type { TemplateSortMode } from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 
 const {
   modelOptions,
@@ -63,7 +63,7 @@ const {
   modelFilterLabel,
   useCaseFilterLabel,
   runsOnFilterLabel,
-  triggerClass = ''
+  triggerClass = '',
 } = defineProps<{
   modelOptions: SelectOption[]
   useCaseOptions: SelectOption[]
@@ -76,18 +76,18 @@ const {
 }>()
 
 const selectedModels = defineModel<SelectOption[]>('selectedModels', {
-  required: true
+  required: true,
 })
 const selectedUseCases = defineModel<SelectOption[]>('selectedUseCases', {
-  required: true
+  required: true,
 })
 const selectedRunsOn = defineModel<SelectOption[]>('selectedRunsOn', {
-  required: true
+  required: true,
 })
 const sortSelection = defineModel<TemplateSortMode>('sortSelection', {
-  required: true
+  required: true,
 })
 const modelSearchText = defineModel<string>('modelSearchText', {
-  required: true
+  required: true,
 })
 </script>

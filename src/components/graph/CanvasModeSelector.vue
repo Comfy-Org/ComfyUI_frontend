@@ -5,7 +5,6 @@
         ref="buttonRef"
         variant="secondary"
         class="group rounded-none! bg-transparent p-0 transition-none! hover:rounded-lg! hover:bg-accent!"
-        :style="buttonStyles"
         :aria-label="$t('graphCanvasMenu.canvasMode')"
         aria-haspopup="menu"
         :aria-expanded="isOpen"
@@ -28,7 +27,7 @@
       :class="
         cn(
           menuContentClass,
-          'w-auto min-w-39 select-none data-[state=closed]:animate-none data-[state=open]:animate-none'
+          'w-auto min-w-39 select-none data-[state=closed]:animate-none data-[state=open]:animate-none',
         )
       "
       @open-auto-focus.prevent="onPopoverShow"
@@ -100,17 +99,12 @@ import Button from '@comfyorg/design-system/button/Button'
 import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
 import {
   menuButtonClass,
-  menuContentClass
+  menuContentClass,
 } from '@comfyorg/design-system/lib/menu/menuStyles'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
-interface Props {
-  buttonStyles?: Record<string, string>
-}
-
-defineProps<Props>()
 const buttonRef = ref<ComponentPublicInstance | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
 const isOpen = ref(false)
@@ -123,19 +117,19 @@ const isCanvasReadOnly = computed(() => canvasStore.canvas?.read_only ?? false)
 const currentModeIcon = computed(() =>
   isCanvasReadOnly.value
     ? 'icon-[lucide--hand]'
-    : 'icon-[lucide--mouse-pointer-2]'
+    : 'icon-[lucide--mouse-pointer-2]',
 )
 
 const unlockCommandText = computed(() =>
   commandStore
     .formatKeySequence(commandStore.getCommand('Comfy.Canvas.Unlock'))
-    .toUpperCase()
+    .toUpperCase(),
 )
 
 const lockCommandText = computed(() =>
   commandStore
     .formatKeySequence(commandStore.getCommand('Comfy.Canvas.Lock'))
-    .toUpperCase()
+    .toUpperCase(),
 )
 
 const setMode = (mode: 'select' | 'hand') => {
@@ -150,7 +144,7 @@ const setMode = (mode: 'select' | 'hand') => {
 async function onPopoverShow() {
   await nextTick()
   const checkedItem = menuRef.value?.querySelector<HTMLElement>(
-    '[aria-checked="true"]'
+    '[aria-checked="true"]',
   )
   checkedItem?.focus()
 }

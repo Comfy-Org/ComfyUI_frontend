@@ -3,18 +3,19 @@ import { fromZodError } from 'zod-validation-error'
 
 import {
   BUILT_IN_THEME_PRESETS,
-  DEFAULT_THEME_PRESET
+  DEFAULT_THEME_PRESET,
 } from '@comfyorg/theme-core/builtInThemePresets'
 import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import { themePresetSchema } from '@comfyorg/theme-core/themePresetSchema'
 import type {
   ThemePreset,
-  ThemePresets
+  ThemePresets,
 } from '@comfyorg/theme-core/themePresetSchema'
 
 import { downloadBlob } from '@/base/common/downloadUtil'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useApp } from '@/scripts/appInstance'
 import { uploadFile } from '@/scripts/utils'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -39,8 +40,11 @@ function availableCustomPresetId(id: string, presets: ThemePresets) {
 function persistSplashColors() {
   try {
     const body = getComputedStyle(document.body)
-    localStorage.setItem('comfy-splash-bg', body.backgroundColor)
-    localStorage.setItem('comfy-splash-fg', body.color)
+    if (
+      safeLocalStorage.setItem('comfy-splash-bg', body.backgroundColor) !== 'ok'
+    )
+      return
+    safeLocalStorage.setItem('comfy-splash-fg', body.color)
   } catch {
     return
   }
@@ -53,13 +57,13 @@ export const useThemeService = () => {
   const {
     toastErrorHandler,
     wrapWithErrorHandling,
-    wrapWithErrorHandlingAsync
+    wrapWithErrorHandlingAsync,
   } = useErrorHandling()
 
   async function persistCustomThemePresets() {
     await settingStore.set(
       'Comfy.CustomColorPalettes',
-      themeStore.customPresets
+      themeStore.customPresets,
     )
   }
 
@@ -68,7 +72,7 @@ export const useThemeService = () => {
       ? settingStore.get('Comfy.CustomColorPalettes')
       : {}
     const conflicts = Object.keys(presets).filter((id) =>
-      Object.hasOwn(BUILT_IN_THEME_PRESETS, id)
+      Object.hasOwn(BUILT_IN_THEME_PRESETS, id),
     )
     const migrated = { ...presets }
     const previousId = settingStore.exists('Comfy.ColorPalette')
@@ -89,7 +93,7 @@ export const useThemeService = () => {
 
     await settingStore.setMany({
       'Comfy.CustomColorPalettes': migrated,
-      ...(activeId !== previousId ? { 'Comfy.ColorPalette': activeId } : {})
+      ...(activeId !== previousId ? { 'Comfy.ColorPalette': activeId } : {}),
     })
   }
 
@@ -135,8 +139,10 @@ export const useThemeService = () => {
         style: root.style,
         canvas: useApp().canvas,
         dataTypes: nodeDefStore.nodeDataTypes,
-        backgroundImage: settingStore.get('Comfy.Canvas.BackgroundImage')
+        backgroundImage: settingStore.get('Comfy.Canvas.BackgroundImage'),
       })
+      if (theme.stylesheet) root.dataset.theme = theme.stylesheet
+      else delete root.dataset.theme
       themeStore.activePresetId = id
     } finally {
       requestAnimationFrame(() =>
@@ -144,7 +150,7 @@ export const useThemeService = () => {
           if (themeSwitch !== latestThemeSwitch) return
           delete root.dataset.paletteSwitching
           persistSplashColors()
-        })
+        }),
       )
     }
   }
@@ -158,8 +164,8 @@ export const useThemeService = () => {
     downloadBlob(
       preset.id + '.json',
       new Blob([JSON.stringify(toRaw(preset), null, 2)], {
-        type: 'application/json'
-      })
+        type: 'application/json',
+      }),
     )
   }
 
@@ -175,11 +181,11 @@ export const useThemeService = () => {
     loadCustomThemePresets: wrapWithErrorHandlingAsync(loadCustomThemePresets),
     addCustomThemePreset: wrapWithErrorHandlingAsync(addCustomThemePreset),
     deleteCustomThemePreset: wrapWithErrorHandlingAsync(
-      deleteCustomThemePreset
+      deleteCustomThemePreset,
     ),
     setActiveTheme: wrapWithErrorHandlingAsync(setActiveTheme),
     exportThemePreset: wrapWithErrorHandling(exportThemePreset),
-    importThemePreset: wrapWithErrorHandlingAsync(importThemePreset)
+    importThemePreset: wrapWithErrorHandlingAsync(importThemePreset),
   }
 }
 
@@ -191,6 +197,6 @@ export function useLegacyColorPaletteService() {
     deleteCustomColorPalette: service.deleteCustomThemePreset,
     loadColorPalette: service.setActiveTheme,
     exportColorPalette: service.exportThemePreset,
-    importColorPalette: service.importThemePreset
+    importColorPalette: service.importThemePreset,
   }
 }

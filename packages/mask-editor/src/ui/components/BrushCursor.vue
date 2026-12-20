@@ -1,6 +1,6 @@
 <template>
   <div
-    id="maskEditor_brush"
+    class="maskEditor_brush"
     data-testid="brush-cursor"
     :style="{
       position: 'absolute',
@@ -10,15 +10,15 @@
       left: `${brushLeft}px`,
       top: `${brushTop}px`,
       borderRadius: borderRadius,
-      pointerEvents: 'none'
+      pointerEvents: 'none',
     }"
   >
     <div
-      id="maskEditor_brushPreviewGradient"
+      class="maskEditor_brushPreviewGradient"
       data-testid="brush-cursor-gradient"
       :style="{
         display: gradientVisible ? 'block' : 'none',
-        background: gradientBackground
+        background: gradientBackground,
       }"
     ></div>
   </div>
@@ -40,7 +40,7 @@ const store = useMaskEditorStore()
 const {
   left: containerOffsetLeft,
   top: containerOffsetTop,
-  update: updateContainerOffset
+  update: updateContainerOffset,
 } = useElementBounding(() => containerRef)
 
 watch(() => store.cursorPoint, updateContainerOffset, { flush: 'sync' })

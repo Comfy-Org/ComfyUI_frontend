@@ -2,7 +2,7 @@ import type {
   Subgraph,
   SubgraphInput,
   SubgraphNode,
-  SubgraphOutput
+  SubgraphOutput,
 } from './entityRegistry'
 
 import type { IBaseWidget } from './widgets'
@@ -36,6 +36,11 @@ export interface SubgraphEventMap extends LGraphEventMap {
   }
 
   'inputs-reordered': {
+    subgraph: Subgraph
+    oldOrder: readonly string[]
+    newOrder: readonly string[]
+  }
+  'outputs-reordered': {
     subgraph: Subgraph
     oldOrder: readonly string[]
     newOrder: readonly string[]

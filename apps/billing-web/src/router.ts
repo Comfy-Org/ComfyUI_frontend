@@ -5,36 +5,39 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { ADD_CREDITS_DEFAULT_CENTS } from '@comfyorg/account-core/billing'
 import type {
   WebEntryBounceReason,
-  WebEntryBounceTarget
+  WebEntryBounceTarget,
 } from '@comfyorg/account-core/billing'
-import type { SessionSnapshot } from '@comfyorg/account-core/session'
 import type {
   BillingEntry,
   BillingIntent,
-  ReturnTarget
+  ReturnTarget,
 } from '@comfyorg/billing-contract'
 import {
   BILLING_INTENTS,
+  ENTRY_PARAM_OPERATION,
   billingIntentPath,
   buildReturnUrl,
+  isContractIdentifier,
   parseBillingEntry,
-  resolveReturnTarget
+  resolveReturnTarget,
 } from '@comfyorg/billing-contract'
 
-import { pricingTableUrl } from '@/checkout/cloudLinks'
+import { platformPlansUrl } from '@/checkout/platformLinks'
+import { TOPUP_RETURN_PATH } from '@/checkout/topupRequest'
 import { awaitCheckoutUiVariant } from '@/config/checkoutUi'
 import { BILLING_WEB_ENV } from '@/config/env'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { HANDOFF_PATH, handoffTab, isHandoffPath } from '@/handoff/handoffTab'
+import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import {
   billingWebLivePhase,
   billingWebPhase,
-  onBillingWebEntryWorkspace
+  onBillingWebEntryWorkspace,
 } from '@/session/billingWebAuth'
 import {
   reportEntryBounced,
   reportEntryReceived,
-  reportEntryRejected
+  reportEntryRejected,
 } from '@/telemetry/webEntryTelemetry'
 import BillingHomeView from '@/views/BillingHomeView.vue'
 import CheckoutRouteView from '@/views/CheckoutRouteView.vue'
@@ -54,7 +57,7 @@ const APP_ENTRY_PATH = '/'
 export const SIGN_IN_PATH = '/sign-in'
 
 /** Where hosted top-up checkouts from Desktop and local builds land; shipped builds keep this URL. */
-export const TOPUP_RETURN_PATH = '/return/topup'
+export { TOPUP_RETURN_PATH }
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -70,35 +73,35 @@ const INTENT_VIEWS: Record<BillingIntent, Component> = {
   'top-up': TopupRouteView,
   'payment-methods': PaymentMethodsView,
   invoices: InvoicesView,
-  result: ResultView
+  result: ResultView,
 }
 
 const routes: RouteRecordRaw[] = [
   {
     path: APP_ENTRY_PATH,
     name: 'billing',
-    component: BillingHomeView
+    component: BillingHomeView,
   },
   {
     path: SIGN_IN_PATH,
     name: 'sign-in',
-    component: SignInView
+    component: SignInView,
   },
   {
     path: HANDOFF_PATH,
     name: 'handoff',
-    component: HandoffEndedView
+    component: HandoffEndedView,
   },
   {
     path: TOPUP_RETURN_PATH,
     name: 'topup-return',
     component: TopupReturnView,
-    meta: { public: true }
+    meta: { public: true },
   },
   ...BILLING_INTENTS.map((intent) => ({
     path: billingIntentPath(intent),
     name: intent,
-    component: INTENT_VIEWS[intent]
+    component: INTENT_VIEWS[intent],
   })),
   {
     // A URL the contract does not describe is an entry error, not a redirect:
@@ -107,17 +110,15 @@ const routes: RouteRecordRaw[] = [
     // matched; this record keeps the table total so the router stays quiet.
     path: '/:pathMatch(.*)*',
     name: 'entry-error',
-    component: EntryErrorView
-  }
+    component: EntryErrorView,
+  },
 ]
 
-export type BillingWebSessionPhase = SessionSnapshot['phase']
-
-const HANDOFF_ENTRY = { product: 'comfyui', return_to: 'comfyui_credits' }
+const HANDOFF_ENTRY = { product: 'comfyui', return_to: 'platform_billing' }
 
 function handoffEntryPath(
   intent: BillingIntent,
-  extra: Record<string, string> = {}
+  extra: Record<string, string> = {},
 ): string {
   const query = new URLSearchParams({ ...HANDOFF_ENTRY, ...extra })
   return `${billingIntentPath(intent)}?${query}`
@@ -128,13 +129,47 @@ function handoffAmount(amount: LocationQuery[string] | undefined): string {
   return typeof amount === 'string' ? amount : ''
 }
 
-function handoffLanding({
-  intent,
-  amount_cents: amount
-}: LocationQuery): string {
+function handoffPlanChoice(
+  plan: LocationQuery[string] | undefined,
+  stop: LocationQuery[string] | undefined,
+): Record<string, string> | undefined {
+  if (typeof plan !== 'string' || plan === '') return undefined
+  if (stop === undefined) return { plan }
+  return { plan, team_credit_stop_id: typeof stop === 'string' ? stop : '' }
+}
+
+const HANDOFF_AUTO_TOP_UP_PARAMS = [
+  'auto_top_up_threshold_credits',
+  'auto_top_up_target_credits',
+  'auto_top_up_monthly_budget_cents',
+] as const
+
+function handoffAutoTopUp(query: LocationQuery): Record<string, string> {
+  return Object.fromEntries(
+    HANDOFF_AUTO_TOP_UP_PARAMS.flatMap((param) =>
+      param in query
+        ? [[param, typeof query[param] === 'string' ? query[param] : '']]
+        : [],
+    ),
+  )
+}
+
+function handoffLanding(query: LocationQuery): string {
+  const { intent, amount_cents: amount } = query
   if (intent === 'subscription') return handoffEntryPath('subscription')
+  if (intent === 'checkout') {
+    const choice = handoffPlanChoice(query.plan, query.team_credit_stop_id)
+    if (!choice) return APP_ENTRY_PATH
+    const operationId = query[ENTRY_PARAM_OPERATION]
+    if (typeof operationId === 'string' && isContractIdentifier(operationId))
+      choice[ENTRY_PARAM_OPERATION] = operationId
+    return handoffEntryPath('checkout', choice)
+  }
   if (intent !== 'top-up') return APP_ENTRY_PATH
-  return handoffEntryPath('top-up', { amount_cents: handoffAmount(amount) })
+  return handoffEntryPath('top-up', {
+    amount_cents: handoffAmount(amount),
+    ...handoffAutoTopUp(query),
+  })
 }
 
 const isPlanlessCheckout = (entry: BillingEntry) =>
@@ -164,17 +199,17 @@ interface HostDestination {
 /** Echoes the host's own workspace back, leaving this tab's binding alone. */
 function returnHref(
   target: ReturnTarget,
-  entry: BillingEntry
+  entry: BillingEntry,
 ): string | undefined {
   return buildReturnUrl({
     target,
     environment: BILLING_WEB_ENV,
-    workspace: entry.workspaceId
+    workspace: entry.workspaceId,
   })?.href
 }
 
 const CHECKOUT_PATH = billingIntentPath('checkout')
-const CHECKOUT_FALLBACK_RETURN: ReturnTarget = 'comfyui_credits'
+const CHECKOUT_FALLBACK_RETURN: ReturnTarget = 'platform_billing'
 
 const linkUrl = (fullPath: string) =>
   new URL(fullPath, 'https://billing.invalid')
@@ -187,11 +222,6 @@ function followsLinkReturn(url: URL): boolean {
   )
 }
 
-/**
- * A checkout's `return_to` is optional. One that is missing, outside the
- * registry, or without a destination in this family is ignored, never
- * followed, and the checkout returns to Plan & Credits instead.
- */
 function withCheckoutReturn(fullPath: string): string {
   const url = linkUrl(fullPath)
   if (url.pathname !== CHECKOUT_PATH || followsLinkReturn(url)) return fullPath
@@ -199,22 +229,14 @@ function withCheckoutReturn(fullPath: string): string {
   return `${url.pathname}${url.search}`
 }
 
-/**
- * Where a checkout that names no plan goes to have one picked. Platform has
- * no pricing table, so its link goes back to its own `return_to`, or to
- * Platform's billing page when that is not one billing may follow.
- */
 function planPicker(
   entry: BillingEntry,
-  followsReturn: boolean
+  followsReturn: boolean,
 ): HostDestination {
   if (entry.product !== 'platform')
     return {
-      href: pricingTableUrl(
-        entry.teamCreditStopId === undefined ? 'default' : 'team',
-        entry.workspaceId
-      ),
-      to: 'pricing_table'
+      href: platformPlansUrl(entry, entry.workspaceId),
+      to: 'pricing_table',
     }
   const to = followsReturn ? entry.returnTo : 'platform_billing'
   return { href: returnHref(to, entry), to }
@@ -247,7 +269,7 @@ export function createBillingRouter(
     | BillingWebSessionPhase
     | Promise<BillingWebSessionPhase> = billingWebPhase,
   onEntryWorkspace: (workspaceId: string) => void = onBillingWebEntryWorkspace,
-  leave: (href: string) => void = leaveForHost
+  leave: (href: string) => void = leaveForHost,
 ) {
   const router = createRouter({ history, routes })
   let latestNavigation = 0
@@ -261,7 +283,7 @@ export function createBillingRouter(
   /** False once the link has left this tab for its host. */
   function sendToHost(
     { href, to }: HostDestination,
-    reason: WebEntryBounceReason
+    reason: WebEntryBounceReason,
   ): boolean {
     if (href === undefined) return recordUnknownReturn()
     reportEntryBounced({ reason, to })
@@ -275,7 +297,7 @@ export function createBillingRouter(
     if (returnRewritten)
       reportEntryBounced({
         reason: 'return_target_rewritten',
-        to: entry.returnTo
+        to: entry.returnTo,
       })
     if (entry.workspaceId !== undefined && handoffTab.value === undefined)
       onEntryWorkspace(entry.workspaceId)
@@ -288,7 +310,7 @@ export function createBillingRouter(
    */
   function readPlanless(
     arrival: Arrival,
-    pickPlanAt: HostDestination
+    pickPlanAt: HostDestination,
   ): boolean | Promise<boolean> {
     const kept = fullPageKeepsPlanless()
     if (kept === false) return sendToHost(pickPlanAt, 'planless_checkout')
@@ -313,13 +335,13 @@ export function createBillingRouter(
     if (entry.intent === 'pricing')
       return sendToHost(
         { href: returnHref(entry.returnTo, entry), to: entry.returnTo },
-        'pricing_link'
+        'pricing_link',
       )
     const arrival = { entry, returnRewritten: readable !== fullPath }
     if (isPlanlessCheckout(entry))
       return readPlanless(
         arrival,
-        planPicker(entry, followsLinkReturn(linkUrl(fullPath)))
+        planPicker(entry, followsLinkReturn(linkUrl(fullPath))),
       )
     return admitEntry(arrival)
   }

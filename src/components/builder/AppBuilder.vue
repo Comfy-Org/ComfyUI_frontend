@@ -12,6 +12,7 @@ import { useResolvedSelectedInputs } from '@/components/builder/useResolvedSelec
 import type { ResolvedSelection } from '@/components/builder/useResolvedSelectedInputs'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -23,7 +24,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { DOMWidgetImpl } from '@/scripts/domWidget'
 import { renameWidget } from '@/utils/widgetUtil'
 import { useAppMode } from '@/composables/useAppMode'
@@ -52,12 +53,12 @@ const resolvedInputs = useResolvedSelectedInputs()
 const outputsWithState = computed<[NodeId, string][]>(() =>
   appModeStore.selectedOutputs.map((nodeId) => [
     nodeId,
-    app.rootGraph.getNodeById(nodeId)?.title ?? String(nodeId)
-  ])
+    useApp().rootGraph.getNodeById(nodeId)?.title ?? String(nodeId),
+  ]),
 )
 
 function getHovered(
-  e: MouseEvent
+  e: MouseEvent,
 ): undefined | [LGraphNode, undefined] | [LGraphNode, IBaseWidget] {
   const { graph } = canvas
   if (!canvas || !graph) return
@@ -71,12 +72,12 @@ function getHovered(
 
   const widget = node.getWidgetOnPos(e.canvasX, e.canvasY, false)
 
-  if (widget || node.constructor.nodeData?.output_node) return [node, widget]
+  if (widget || nodeDefinition(node)?.output_node) return [node, widget]
 }
 
 function getNodeBounding(nodeId: NodeId) {
   if (settingStore.get('Comfy.VueNodes.Enabled')) return undefined
-  const node = app.rootGraph.getNodeById(nodeId)
+  const node = useApp().rootGraph.getNodeById(nodeId)
   if (!node) return
 
   const titleOffset =
@@ -86,7 +87,7 @@ function getNodeBounding(nodeId: NodeId) {
     width: `${node.size[0]}px`,
     height: `${node.size[1] + titleOffset}px`,
     left: `${node.pos[0]}px`,
-    top: `${node.pos[1] - titleOffset}px`
+    top: `${node.pos[1] - titleOffset}px`,
   }
 }
 
@@ -105,7 +106,7 @@ function getWidgetBounding(entry: ResolvedSelection): BoundStyle | undefined {
     width: `${node.size[0] - marginX * 2}px`,
     height: `${height}px`,
     left: `${node.pos[0] + marginX}px`,
-    top: `${node.pos[1] + widget.y + (margin ?? 0)}px`
+    top: `${node.pos[1] + widget.y + (margin ?? 0)}px`,
   }
 }
 
@@ -129,7 +130,7 @@ function handleClick(e: MouseEvent) {
 
   if (!widget) {
     if (!isSelectOutputsMode.value) return
-    if (!node.constructor.nodeData?.output_node)
+    if (!nodeDefinition(node)?.output_node)
       return canvasInteractions.forwardEventToCanvas(e)
     const index = appModeStore.selectedOutputs.findIndex((id) => id === node.id)
     if (index === -1) appModeStore.selectedOutputs.push(node.id)
@@ -148,12 +149,12 @@ function handleClick(e: MouseEvent) {
 }
 
 function nodeToDisplayTuple(
-  n: LGraphNode
+  n: LGraphNode,
 ): [NodeId, MaybeRef<BoundStyle> | undefined, boolean] {
   return [
     n.id,
     getNodeBounding(n.id),
-    appModeStore.selectedOutputs.some((id) => n.id === id)
+    appModeStore.selectedOutputs.some((id) => n.id === id),
   ]
 }
 
@@ -162,9 +163,9 @@ const renderedOutputs = computed(() => {
   return canvas
     .graph!.nodes.filter(
       (n) =>
-        n.constructor.nodeData?.output_node &&
+        nodeDefinition(n)?.output_node &&
         n.mode === LGraphEventMode.ALWAYS &&
-        !n.has_errors
+        !n.has_errors,
     )
     .map(nodeToDisplayTuple)
 })
@@ -174,9 +175,9 @@ const renderedInputs = computed<[string, MaybeRef<BoundStyle> | undefined][]>(
       (entry) =>
         [entry.widgetId, getWidgetBounding(entry)] as [
           string,
-          MaybeRef<BoundStyle> | undefined
-        ]
-    )
+          MaybeRef<BoundStyle> | undefined,
+        ],
+    ),
 )
 </script>
 <template>
@@ -275,7 +276,7 @@ const renderedInputs = computed<[string, MaybeRef<BoundStyle> | undefined][]>(
               cn(
                 dragClass,
                 'my-2 rounded-lg bg-warning/40 p-2',
-                index === 0 && 'ring-2 ring-warning'
+                index === 0 && 'ring-2 ring-warning',
               )
             "
             :title
@@ -308,7 +309,7 @@ const renderedInputs = computed<[string, MaybeRef<BoundStyle> | undefined][]>(
       :class="
         cn(
           'pointer-events-auto absolute size-full',
-          hoveringSelectable ? 'cursor-pointer' : 'cursor-grab'
+          hoveringSelectable ? 'cursor-pointer' : 'cursor-grab',
         )
       "
       @pointerdown="handleDown"
@@ -333,7 +334,7 @@ const renderedInputs = computed<[string, MaybeRef<BoundStyle> | undefined][]>(
             :class="
               cn(
                 'fixed rounded-2xl ring-5 ring-warning',
-                !isSelected && 'ring-warning/50'
+                !isSelected && 'ring-warning/50',
               )
             "
           >

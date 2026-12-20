@@ -7,7 +7,7 @@
         variant="muted-textonly"
         size="icon"
         :aria-label="$t('g.refresh')"
-        @click="withLoadFailureToast(() => modelStore.refresh())"
+        @click="refreshLibrary()"
       >
         <i class="icon-[lucide--refresh-cw]" />
       </Button>
@@ -22,6 +22,18 @@
       >
         <i class="icon-[lucide--cloud-download]" />
       </Button>
+      <Button
+        v-if="bootDeploymentId"
+        :tooltip="$t('sideToolbar.addModelsToDeployment')"
+        tooltip-side="bottom"
+        variant="muted-textonly"
+        size="icon"
+        :aria-label="$t('sideToolbar.addModelsToDeployment')"
+        data-testid="model-library-add-to-deployment"
+        @click="showDeploymentUploadDialog()"
+      >
+        <i class="icon-[lucide--plus]" />
+      </Button>
     </template>
     <template #header>
       <SidebarTopArea>
@@ -31,12 +43,12 @@
           :clear-label="$t('g.clear')"
           :accessible-label="
             $t('g.searchPlaceholder', {
-              subject: $t('sideToolbar.labels.models')
+              subject: $t('sideToolbar.labels.models'),
             })
           "
           :placeholder="
             $t('g.searchPlaceholder', {
-              subject: $t('sideToolbar.labels.models')
+              subject: $t('sideToolbar.labels.models'),
             })
           "
           @search="handleSearch"
@@ -48,7 +60,7 @@
         >
           {{
             $t('sideToolbar.searchResultsCapped', {
-              limit: SEARCH_RESULT_LIMIT
+              limit: SEARCH_RESULT_LIMIT,
             })
           }}
         </p>
@@ -56,7 +68,21 @@
     </template>
     <template #body>
       <ElectronDownloadItems v-if="isDesktop" />
+      <WorkspaceLibrarySection
+        v-if="bootDeploymentId && flags.runtimeLibraryModelsEnabled"
+        :search-query="activeSearchQuery"
+      />
 
+      <p
+        v-if="hasNoMatches"
+        class="px-4 pt-3 pb-1 text-xs text-muted-foreground"
+      >
+        {{
+          $t('sideToolbar.modelLibraryTab.noMatch', {
+            query: activeSearchQuery.trim(),
+          })
+        }}
+      </p>
       <TreeExplorer
         v-model:expanded-keys="expandedKeys"
         class="model-lib-tree-explorer"
@@ -70,33 +96,50 @@
           />
         </template>
       </TreeExplorer>
+      <SidebarAskAgentRow
+        v-if="agentQuery"
+        :label="$t(MODEL_SEARCH_ROW_KEYS.label)"
+        :divided="!hasNoMatches"
+        @click="askAgentAboutSearch"
+      />
     </template>
   </SidebarTabTemplate>
 </template>
 
 <script setup lang="ts">
+import { createTermSearch } from '@/platform/searchRanking/termSearch'
 import { computed, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 import TreeExplorer from '@/components/common/TreeExplorer.vue'
+import SidebarAskAgentRow from '@/components/sidebar/tabs/SidebarAskAgentRow.vue'
 import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
+import {
+  MODEL_SEARCH_ROW_KEYS,
+  modelSearchAgentContext,
+} from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import ElectronDownloadItems from '@/components/sidebar/tabs/modelLibrary/ElectronDownloadItems.vue'
 import ModelPreview from '@/components/sidebar/tabs/modelLibrary/ModelPreview.vue'
+import WorkspaceLibrarySection from '@/components/sidebar/tabs/modelLibrary/WorkspaceLibrarySection.vue'
 import Button from '@comfyorg/design-system/button/Button'
-import { startModelLoaderDrag } from '@/composables/node/startModelNodeDragFromAsset'
+import { startModelLoaderDrag } from '@/composables/node/startModelLoaderDrag'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTreeExpansion } from '@/composables/useTreeExpansion'
+import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useDeploymentModelsFrame } from '@/platform/workspace/platformFrame/useDeploymentModelsFrame'
+import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAssetDownloadStore } from '@/stores/assetDownloadStore'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import type { ComfyModelDef } from '@/stores/modelStore'
 import {
   ModelFolder,
   ResourceState,
   getModelPreviewUrl,
-  useModelStore
+  useModelStore,
 } from '@/stores/modelStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
@@ -105,11 +148,14 @@ import { buildTree } from '@/utils/treeUtil'
 
 const modelStore = useModelStore()
 const modelToNodeStore = useModelToNodeStore()
+const workspaceLibrary = useDeploymentLibraryModelsStore()
 const settingStore = useSettingStore()
 const toast = useToast()
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
 const assetDownloadStore = useAssetDownloadStore()
+const { bootDeploymentId } = useDeploymentModelsFrame()
+const { showDeploymentUploadDialog } = useModelUpload()
 const searchBoxRef = ref()
 const searchQuery = ref<string>('')
 /**
@@ -127,21 +173,36 @@ const { toggleNodeOnEvent } = useTreeExpansion(expandedKeys)
 // query is the path to the tail.
 const SEARCH_RESULT_LIMIT = 500
 
+const modelSearch = computed(() =>
+  createTermSearch(modelStore.models, (model) => model.searchable),
+)
+
 const searchResults = computed<{ models: ComfyModelDef[]; capped: boolean }>(
   () => {
-    const search = activeSearchQuery.value.toLocaleLowerCase()
-    if (!search) return { models: [], capped: false }
-    const matches: ComfyModelDef[] = []
-    for (const model of modelStore.models) {
-      if (!model.searchable.includes(search)) continue
-      if (matches.length === SEARCH_RESULT_LIMIT) {
-        return { models: matches, capped: true }
-      }
-      matches.push(model)
+    if (!activeSearchQuery.value.trim()) return { models: [], capped: false }
+    const matches = modelSearch.value(activeSearchQuery.value)
+    return {
+      models: matches.slice(0, SEARCH_RESULT_LIMIT),
+      capped: matches.length > SEARCH_RESULT_LIMIT,
     }
-    return { models: matches, capped: false }
-  }
+  },
 )
+
+const hasNoMatches = computed(
+  () =>
+    activeSearchQuery.value.trim() !== '' &&
+    searchResults.value.models.length === 0,
+)
+
+const askAgentPort = useAskAgentPort()
+const agentQuery = computed(() =>
+  askAgentPort.canAskAgent.value ? activeSearchQuery.value.trim() : '',
+)
+function askAgentAboutSearch() {
+  void askAgentPort.askAgentAboutIssues(
+    modelSearchAgentContext(agentQuery.value),
+  )
+}
 
 const handleSearch = async (query: string) => {
   autoExpandedSearchKeys.clear()
@@ -161,7 +222,7 @@ const root = computed<TreeNode<ModelOrFolder>>(() => {
     ? searchResults.value.models
     : [...modelStore.visibleModelFolders, ...modelStore.models]
   return buildTree(allNodes, (modelOrFolder: ModelOrFolder) =>
-    modelOrFolder.key.split('/')
+    modelOrFolder.key.split('/'),
   )
 })
 
@@ -193,7 +254,7 @@ watch(root, (newRoot) => {
 const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
   const nameFormat = settingStore.get('Comfy.ModelLibrary.NameFormat')
   const fillNodeInfo = (
-    node: TreeNode<ModelOrFolder>
+    node: TreeNode<ModelOrFolder>,
   ): TreeExplorerNode<ComfyModelDef> => {
     const children = node.children?.map(fillNodeInfo)
     const folder = node.data instanceof ModelFolder ? node.data : undefined
@@ -241,7 +302,7 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
         } else {
           toggleNodeOnEvent(e, node)
         }
-      }
+      },
     }
   }
 
@@ -257,7 +318,7 @@ function hasPreviewDetails(model: ComfyModelDef) {
       model.description ||
       model.usage_hint ||
       model.trigger_phrase ||
-      model.image
+      model.image,
     )
   )
 }
@@ -296,7 +357,7 @@ watch(
       }
     })
   },
-  { deep: true }
+  { deep: true },
 )
 
 watch(
@@ -304,7 +365,7 @@ watch(
   (completed) => {
     if (!completed) return
     void modelStore.refreshModelFolder(completed.modelType)
-  }
+  },
 )
 
 async function withLoadFailureToast(action: () => Promise<unknown>) {
@@ -314,9 +375,14 @@ async function withLoadFailureToast(action: () => Promise<unknown>) {
     console.error('Model library load failed', error)
     toast.error(t('g.error'), {
       description: t('sideToolbar.modelLibraryLoadFailed'),
-      duration: 5000
+      duration: 5000,
     })
   }
+}
+
+async function refreshLibrary() {
+  workspaceLibrary.refreshLoaded()
+  await withLoadFailureToast(() => modelStore.refresh())
 }
 
 onMounted(async () => {
@@ -336,6 +402,6 @@ watch(
   () => flags.assetsEnabled,
   async (enabled) => {
     if (enabled) await withLoadFailureToast(() => modelStore.loadModels())
-  }
+  },
 )
 </script>

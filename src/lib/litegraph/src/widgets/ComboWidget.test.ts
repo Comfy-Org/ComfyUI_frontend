@@ -14,7 +14,7 @@ interface MockWidgetConfig extends Omit<IComboWidget, 'options'> {
 }
 
 function createMockWidgetConfig(
-  overrides: Partial<MockWidgetConfig> = {}
+  overrides: Partial<MockWidgetConfig> = {},
 ): MockWidgetConfig {
   return {
     type: 'combo',
@@ -22,14 +22,14 @@ function createMockWidgetConfig(
     value: '',
     options: { values: [] },
     y: 0,
-    ...overrides
+    ...overrides,
   }
 }
 
 function setupIncrementDecrementTest() {
   const mockCanvas = {
     ds: { scale: 1 },
-    last_mouseclick: 1
+    last_mouseclick: 1,
   } as LGraphCanvasType
   const mockEvent = {} as CanvasPointerEvent
   return { mockCanvas, mockEvent }
@@ -49,9 +49,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'fast',
-          options: { values: ['fast', 'slow', 'medium'] }
+          options: { values: ['fast', 'slow', 'medium'] },
         }),
-        node
+        node,
       )
 
       expect(widget._displayValue).toBe('fast')
@@ -66,11 +66,11 @@ describe('ComboWidget', () => {
             values: {
               hq: 'High Quality',
               mq: 'Medium Quality',
-              lq: 'Low Quality'
-            }
-          }
+              lq: 'Low Quality',
+            },
+          },
         }),
-        node
+        node,
       )
 
       expect(widget._displayValue).toBe('High Quality')
@@ -82,9 +82,9 @@ describe('ComboWidget', () => {
           name: 'mode',
           value: 'fast',
           options: { values: ['fast', 'slow'] },
-          computedDisabled: true
+          computedDisabled: true,
         }),
-        node
+        node,
       )
 
       expect(widget._displayValue).toBe('')
@@ -92,7 +92,7 @@ describe('ComboWidget', () => {
 
     it.for([
       { source: 'static', values: ['0', '1', '42'] },
-      { source: 'callback', values: () => [0, 1, 42] }
+      { source: 'callback', values: () => [0, 1, 42] },
     ])(
       'converts numeric values from $source options to display text',
       ({ values }) => {
@@ -100,13 +100,13 @@ describe('ComboWidget', () => {
           createMockWidgetConfig({
             name: 'index',
             value: 42,
-            options: { values }
+            options: { values },
           }),
-          node
+          node,
         )
 
         expect(widget._displayValue).toBe('42')
-      }
+      },
     )
 
     it('renders numeric zero without an option label formatter', () => {
@@ -114,12 +114,74 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'index',
           value: 0,
-          options: { values: [0, 1] }
+          options: { values: [0, 1] },
         }),
-        node
+        node,
       )
 
       expect(widget._displayValue).toBe('0')
+    })
+
+    it.for([
+      { case: 'null value', value: null, values: ['a'], expected: '' },
+      { case: 'boolean value', value: true, values: ['a'], expected: 'true' },
+      {
+        case: 'object values mapping to a number',
+        value: 'two',
+        values: { two: 2 },
+        expected: '2',
+      },
+      {
+        case: 'object values missing the key',
+        value: 'gone',
+        values: { two: 2 },
+        expected: '',
+      },
+      {
+        case: 'object values with an inherited key',
+        value: 'constructor',
+        values: { two: 2 },
+        expected: '',
+      },
+      {
+        case: 'value that cannot become a string',
+        value: Object.create(null),
+        values: ['a'],
+        expected: '',
+      },
+      {
+        case: 'object values with a value that cannot become a key',
+        value: Object.create(null),
+        values: { two: 2 },
+        expected: '',
+      },
+    ])('returns display text for $case', ({ value, values, expected }) => {
+      widget = new ComboWidget(
+        createMockWidgetConfig({
+          name: 'mode',
+          value: value as unknown as string,
+          options: { values: values as unknown as string[] },
+        }),
+        node,
+      )
+
+      expect(widget._displayValue).toBe(expected)
+    })
+
+    it('returns display text when an option label formatter returns a non-string', () => {
+      widget = new ComboWidget(
+        createMockWidgetConfig({
+          name: 'mode',
+          value: 'a',
+          options: {
+            values: ['a'],
+            getOptionLabel: () => 7 as unknown as string,
+          },
+        }),
+        node,
+      )
+
+      expect(widget._displayValue).toBe('7')
     })
   })
 
@@ -129,9 +191,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'medium',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       expect(widget.canIncrement()).toBe(true)
@@ -143,9 +205,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'fast',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       expect(widget.canDecrement()).toBe(false)
@@ -157,9 +219,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'slow',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       expect(widget.canIncrement()).toBe(false)
@@ -171,9 +233,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'only',
-          options: { values: ['only'] }
+          options: { values: ['only'] },
         }),
-        node
+        node,
       )
 
       expect(widget.canIncrement()).toBe(false)
@@ -185,12 +247,26 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 1,
-          options: { values: [1, 'other', 1] }
+          options: { values: [1, 'other', 1] },
         }),
-        node
+        node,
       )
 
       expect(widget.canIncrement()).toBe(true)
+      expect(widget.canDecrement()).toBe(false)
+    })
+
+    it('returns false instead of throwing when values are missing', () => {
+      widget = new ComboWidget(
+        createMockWidgetConfig({
+          name: 'mode',
+          value: 'a',
+          options: { values: undefined as unknown as string[] },
+        }),
+        node,
+      )
+
+      expect(widget.canIncrement()).toBe(false)
       expect(widget.canDecrement()).toBe(false)
     })
 
@@ -200,9 +276,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'b',
-          options: { values: valuesFn }
+          options: { values: valuesFn },
         }),
-        node
+        node,
       )
 
       // Function values are legacy - should be permissive (return false)
@@ -212,13 +288,30 @@ describe('ComboWidget', () => {
   })
 
   describe('incrementValue / decrementValue', () => {
+    it('leaves the value alone when the combo has no values', () => {
+      widget = new ComboWidget(
+        createMockWidgetConfig({
+          value: 'kept',
+          options: { values: [] },
+        }),
+        node,
+      )
+
+      const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
+
+      widget.incrementValue({ e: mockEvent, node, canvas: mockCanvas })
+      widget.decrementValue({ e: mockEvent, node, canvas: mockCanvas })
+
+      expect(widget.value).toBe('kept')
+    })
+
     it('incrementing a numeric combo steps to the next option', () => {
       widget = new ComboWidget(
         createMockWidgetConfig({
           value: 8,
-          options: { values: [6, 8, 10] }
+          options: { values: [6, 8, 10] },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -232,9 +325,9 @@ describe('ComboWidget', () => {
       widget = new ComboWidget(
         createMockWidgetConfig({
           value: 10,
-          options: { values: [6, 8, 10] }
+          options: { values: [6, 8, 10] },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -248,9 +341,9 @@ describe('ComboWidget', () => {
       widget = new ComboWidget(
         createMockWidgetConfig({
           value: 6,
-          options: { values: [6, 8, 10] }
+          options: { values: [6, 8, 10] },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -264,9 +357,9 @@ describe('ComboWidget', () => {
       widget = new ComboWidget(
         createMockWidgetConfig({
           value: 2,
-          options: { values: ['1', '2', '3'] }
+          options: { values: ['1', '2', '3'] },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -285,9 +378,9 @@ describe('ComboWidget', () => {
       widget = new ComboWidget(
         createMockWidgetConfig({
           value: '8',
-          options: { values: [6, 8, 10] }
+          options: { values: [6, 8, 10] },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -306,9 +399,9 @@ describe('ComboWidget', () => {
       widget = new ComboWidget(
         createMockWidgetConfig({
           value: '1',
-          options: { values: [1, '1', 2] }
+          options: { values: [1, '1', 2] },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -328,9 +421,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'fast',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -341,7 +434,7 @@ describe('ComboWidget', () => {
       expect(setValueSpy).toHaveBeenCalledWith('medium', {
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
       expect(mockCanvas.last_mouseclick).toBe(0) // Avoid double click event
     })
@@ -351,9 +444,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'medium',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -364,7 +457,7 @@ describe('ComboWidget', () => {
       expect(setValueSpy).toHaveBeenCalledWith('fast', {
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
       expect(mockCanvas.last_mouseclick).toBe(0)
     })
@@ -374,9 +467,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'slow',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -388,7 +481,7 @@ describe('ComboWidget', () => {
       expect(setValueSpy).toHaveBeenCalledWith('slow', {
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
     })
 
@@ -397,9 +490,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'fast',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -411,7 +504,7 @@ describe('ComboWidget', () => {
       expect(setValueSpy).toHaveBeenCalledWith('fast', {
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
     })
 
@@ -423,11 +516,11 @@ describe('ComboWidget', () => {
           options: {
             values: {
               hq: 'High Quality',
-              mq: 'Medium Quality'
-            }
-          }
+              mq: 'Medium Quality',
+            },
+          },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -439,7 +532,7 @@ describe('ComboWidget', () => {
       expect(setValueSpy).toHaveBeenCalledWith(1, {
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
     })
 
@@ -447,13 +540,13 @@ describe('ComboWidget', () => {
       const values = {
         0: 'Low Quality',
         1: 'Medium Quality',
-        2: 'High Quality'
+        2: 'High Quality',
       }
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
 
       widget = new ComboWidget(
         createMockWidgetConfig({ value: 1, options: { values } }),
-        node
+        node,
       )
 
       expect(widget.canIncrement()).toBe(true)
@@ -467,7 +560,7 @@ describe('ComboWidget', () => {
 
       widget = new ComboWidget(
         createMockWidgetConfig({ value: 1, options: { values } }),
-        node
+        node,
       )
 
       widget.decrementValue({ e: mockEvent, node, canvas: mockCanvas })
@@ -484,14 +577,14 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'medium',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       const mockCanvas = {
         ds: { scale: 1 },
-        last_mouseclick: 0
+        last_mouseclick: 0,
       } as LGraphCanvasType
       const mockEvent = { canvasX: 60 } as CanvasPointerEvent // 60 - 50 = 10 < 40 (left arrow)
       node.pos = [50, 50]
@@ -502,7 +595,7 @@ describe('ComboWidget', () => {
       expect(decrementSpy).toHaveBeenCalledWith({
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
     })
 
@@ -511,14 +604,14 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'medium',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       const mockCanvas = {
         ds: { scale: 1 },
-        last_mouseclick: 0
+        last_mouseclick: 0,
       } as LGraphCanvasType
       const mockEvent = { canvasX: 240 } as CanvasPointerEvent
       node.pos = [50, 50]
@@ -530,7 +623,7 @@ describe('ComboWidget', () => {
       expect(incrementSpy).toHaveBeenCalledWith({
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
     })
 
@@ -539,9 +632,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'medium',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -561,8 +654,8 @@ describe('ComboWidget', () => {
         expect.objectContaining({
           scale: 1,
           event: mockEvent,
-          className: 'dark'
-        })
+          className: 'dark',
+        }),
       )
     })
 
@@ -575,11 +668,11 @@ describe('ComboWidget', () => {
             values: {
               hq: 'High Quality',
               mq: 'Medium Quality',
-              lq: 'Low Quality'
-            }
-          }
+              lq: 'Low Quality',
+            },
+          },
         }),
-        node
+        node,
       )
 
       const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -600,8 +693,8 @@ describe('ComboWidget', () => {
         expect.objectContaining({
           scale: 1,
           event: mockEvent,
-          className: 'dark'
-        })
+          className: 'dark',
+        }),
       )
     })
 
@@ -610,9 +703,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'fast',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -639,7 +732,7 @@ describe('ComboWidget', () => {
       expect(setValueSpy).toHaveBeenCalledWith('slow', {
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
     })
 
@@ -648,9 +741,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'index',
           value: 1,
-          options: { values: [0, 1] }
+          options: { values: [0, 1] },
         }),
-        node
+        node,
       )
 
       const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -676,7 +769,7 @@ describe('ComboWidget', () => {
       expect(setValueSpy).toHaveBeenCalledWith(0, {
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
     })
 
@@ -689,11 +782,11 @@ describe('ComboWidget', () => {
             values: {
               hq: 'High Quality',
               mq: 'Medium Quality',
-              lq: 'Low Quality'
-            }
-          }
+              lq: 'Low Quality',
+            },
+          },
         }),
-        node
+        node,
       )
 
       const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -720,7 +813,7 @@ describe('ComboWidget', () => {
       expect(setValueSpy).toHaveBeenCalledWith(1, {
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
     })
 
@@ -729,9 +822,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'fast',
-          options: { values: ['fast', 'slow'] }
+          options: { values: ['fast', 'slow'] },
         }),
-        node
+        node,
       )
 
       const mockCanvas = { ds: { scale: 0.5 } } as LGraphCanvasType
@@ -749,8 +842,8 @@ describe('ComboWidget', () => {
       expect(mockContextMenu).toHaveBeenCalledWith(
         expect.any(Array),
         expect.objectContaining({
-          scale: 1 // Math.max(1, 0.5) = 1
-        })
+          scale: 1, // Math.max(1, 0.5) = 1
+        }),
       )
     })
 
@@ -764,9 +857,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'a',
-          options: { values: valuesFn }
+          options: { values: valuesFn },
         }),
-        node
+        node,
       )
 
       const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -783,7 +876,7 @@ describe('ComboWidget', () => {
 
       expect(deprecationCallback).toHaveBeenCalledWith(
         'Using a function for values is deprecated. Use an array of unique values instead.',
-        undefined
+        undefined,
       )
 
       LiteGraph.onDeprecationWarning = originalCallbacks
@@ -808,10 +901,10 @@ describe('ComboWidget', () => {
             value: HASH_FILENAME,
             options: {
               values: [HASH_FILENAME],
-              getOptionLabel: mockGetOptionLabel
-            }
+              getOptionLabel: mockGetOptionLabel,
+            },
           }),
-          node
+          node,
         )
 
         expect(widget._displayValue).toBe('Beautiful Sunset.png')
@@ -823,9 +916,9 @@ describe('ComboWidget', () => {
           createMockWidgetConfig({
             name: 'image',
             value: HASH_FILENAME,
-            options: { values: [HASH_FILENAME] }
+            options: { values: [HASH_FILENAME] },
           }),
-          node
+          node,
         )
 
         expect(widget._displayValue).toBe(HASH_FILENAME)
@@ -840,11 +933,11 @@ describe('ComboWidget', () => {
             value: HASH_FILENAME,
             options: {
               values: [HASH_FILENAME],
-              getOptionLabel: mockGetOptionLabel
+              getOptionLabel: mockGetOptionLabel,
             },
-            computedDisabled: true
+            computedDisabled: true,
           }),
-          node
+          node,
         )
 
         expect(widget._displayValue).toBe('')
@@ -855,7 +948,7 @@ describe('ComboWidget', () => {
         [HASH_FILENAME, HASH_FILENAME],
         [0, '0'],
         [null, ''],
-        [undefined, '']
+        [undefined, ''],
       ] as const)(
         'keeps a safe label when the formatter throws for %j',
         ([value, expected]) => {
@@ -869,19 +962,19 @@ describe('ComboWidget', () => {
               value: HASH_FILENAME,
               options: {
                 values: [HASH_FILENAME],
-                getOptionLabel: mockGetOptionLabel
-              }
+                getOptionLabel: mockGetOptionLabel,
+              },
             }),
-            node
+            node,
           )
 
           Reflect.set(widget, 'value', value)
           expect(widget._displayValue).toBe(expected)
           expect(console.error).toHaveBeenCalledWith(
             'Failed to map value:',
-            expect.any(Error)
+            expect.any(Error),
           )
-        }
+        },
       )
 
       it('should format non-hash filenames using getOptionLabel', () => {
@@ -893,10 +986,10 @@ describe('ComboWidget', () => {
             value: 'regular-file.png',
             options: {
               values: ['regular-file.png'],
-              getOptionLabel: mockGetOptionLabel
-            }
+              getOptionLabel: mockGetOptionLabel,
+            },
           }),
-          node
+          node,
         )
 
         expect(widget._displayValue).toBe('Formatted regular-file.png')
@@ -913,12 +1006,12 @@ describe('ComboWidget', () => {
             options: {
               values: {
                 hq: 'High Quality',
-                mq: 'Medium Quality'
+                mq: 'Medium Quality',
               },
-              getOptionLabel: mockGetOptionLabel
-            }
+              getOptionLabel: mockGetOptionLabel,
+            },
           }),
-          node
+          node,
         )
 
         // getOptionLabel should take precedence over object value mapping
@@ -935,10 +1028,10 @@ describe('ComboWidget', () => {
             value: 42,
             options: {
               values: ['0', '1', '42'],
-              getOptionLabel: mockGetOptionLabel
-            }
+              getOptionLabel: mockGetOptionLabel,
+            },
           }),
-          node
+          node,
         )
 
         expect(widget._displayValue).toBe('Number: 42')
@@ -954,10 +1047,10 @@ describe('ComboWidget', () => {
             value: 0,
             options: {
               values: [0, 1],
-              getOptionLabel: mockGetOptionLabel
-            }
+              getOptionLabel: mockGetOptionLabel,
+            },
           }),
-          node
+          node,
         )
 
         expect(widget._displayValue).toBe('Number: 0')
@@ -978,10 +1071,10 @@ describe('ComboWidget', () => {
             value: HASH_FILENAME,
             options: {
               values: [HASH_FILENAME, HASH_FILENAME_2],
-              getOptionLabel: mockGetOptionLabel
-            }
+              getOptionLabel: mockGetOptionLabel,
+            },
           }),
-          node
+          node,
         )
 
         const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -1006,8 +1099,8 @@ describe('ComboWidget', () => {
           expect.objectContaining({
             scale: 1,
             event: mockEvent,
-            className: 'dark'
-          })
+            className: 'dark',
+          }),
         )
 
         expect(mockAddItem).toHaveBeenCalledWith(
@@ -1015,16 +1108,16 @@ describe('ComboWidget', () => {
           HASH_FILENAME,
           expect.objectContaining({
             callback: expect.any(Function),
-            className: 'dark'
-          })
+            className: 'dark',
+          }),
         )
         expect(mockAddItem).toHaveBeenCalledWith(
           'Mountain Vista.jpg',
           HASH_FILENAME_2,
           expect.objectContaining({
             callback: expect.any(Function),
-            className: 'dark'
-          })
+            className: 'dark',
+          }),
         )
       })
 
@@ -1040,10 +1133,10 @@ describe('ComboWidget', () => {
             value: HASH_FILENAME,
             options: {
               values: [HASH_FILENAME, HASH_FILENAME_2],
-              getOptionLabel: mockGetOptionLabel
-            }
+              getOptionLabel: mockGetOptionLabel,
+            },
           }),
-          node
+          node,
         )
 
         const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -1073,7 +1166,7 @@ describe('ComboWidget', () => {
         expect(setValueSpy).toHaveBeenCalledWith(HASH_FILENAME_2, {
           e: mockEvent,
           node,
-          canvas: mockCanvas
+          canvas: mockCanvas,
         })
       })
 
@@ -1086,10 +1179,10 @@ describe('ComboWidget', () => {
             value: 1,
             options: {
               values: [0, 1],
-              getOptionLabel: mockGetOptionLabel
-            }
+              getOptionLabel: mockGetOptionLabel,
+            },
           }),
-          node
+          node,
         )
 
         const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -1117,14 +1210,14 @@ describe('ComboWidget', () => {
         expect(mockAddItem).toHaveBeenCalledWith(
           'Number: 0',
           { content: 'Number: 0', value: 0 },
-          expect.objectContaining({ callback: expect.any(Function) })
+          expect.objectContaining({ callback: expect.any(Function) }),
         )
         capturedCallback?.({ content: 'Number: 0', value: 0 })
 
         expect(setValueSpy).toHaveBeenCalledWith(0, {
           e: mockEvent,
           node,
-          canvas: mockCanvas
+          canvas: mockCanvas,
         })
       })
 
@@ -1145,10 +1238,10 @@ describe('ComboWidget', () => {
             value: hash1,
             options: {
               values: [hash1, hash2, hash3],
-              getOptionLabel: mockGetOptionLabel
-            }
+              getOptionLabel: mockGetOptionLabel,
+            },
           }),
-          node
+          node,
         )
 
         const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -1177,24 +1270,24 @@ describe('ComboWidget', () => {
           hash1,
           expect.objectContaining({
             callback: expect.any(Function),
-            className: 'dark'
-          })
+            className: 'dark',
+          }),
         )
         expect(mockAddItem).toHaveBeenCalledWith(
           'sunset.png',
           hash2,
           expect.objectContaining({
             callback: expect.any(Function),
-            className: 'dark'
-          })
+            className: 'dark',
+          }),
         )
         expect(mockAddItem).toHaveBeenCalledWith(
           'mountain.png',
           hash3,
           expect.objectContaining({
             callback: expect.any(Function),
-            className: 'dark'
-          })
+            className: 'dark',
+          }),
         )
 
         const setValueSpy = vi.spyOn(widget, 'setValue')
@@ -1206,7 +1299,7 @@ describe('ComboWidget', () => {
         expect(setValueSpy).toHaveBeenCalledWith(hash2, {
           e: mockEvent,
           node,
-          canvas: mockCanvas
+          canvas: mockCanvas,
         })
       })
 
@@ -1224,10 +1317,10 @@ describe('ComboWidget', () => {
             value: HASH_FILENAME,
             options: {
               values: [HASH_FILENAME, HASH_FILENAME_2],
-              getOptionLabel: mockGetOptionLabel
-            }
+              getOptionLabel: mockGetOptionLabel,
+            },
           }),
-          node
+          node,
         )
 
         const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -1253,20 +1346,20 @@ describe('ComboWidget', () => {
           HASH_FILENAME,
           expect.objectContaining({
             callback: expect.any(Function),
-            className: 'dark'
-          })
+            className: 'dark',
+          }),
         )
         expect(mockAddItem).toHaveBeenCalledWith(
           HASH_FILENAME_2,
           HASH_FILENAME_2,
           expect.objectContaining({
             callback: expect.any(Function),
-            className: 'dark'
-          })
+            className: 'dark',
+          }),
         )
         expect(console.error).toHaveBeenCalledWith(
           'Failed to map value:',
-          expect.any(Error)
+          expect.any(Error),
         )
       })
 
@@ -1276,10 +1369,10 @@ describe('ComboWidget', () => {
             name: 'image',
             value: HASH_FILENAME,
             options: {
-              values: [HASH_FILENAME, HASH_FILENAME_2]
-            }
+              values: [HASH_FILENAME, HASH_FILENAME_2],
+            },
           }),
-          node
+          node,
         )
 
         const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -1300,8 +1393,8 @@ describe('ComboWidget', () => {
           expect.objectContaining({
             scale: 1,
             event: mockEvent,
-            className: 'dark'
-          })
+            className: 'dark',
+          }),
         )
       })
     })
@@ -1313,9 +1406,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: '',
-          options: { values: [] }
+          options: { values: [] },
         }),
-        node
+        node,
       )
 
       expect(widget._displayValue).toBe('')
@@ -1329,9 +1422,9 @@ describe('ComboWidget', () => {
           name: 'mode',
           value: 'test',
           // @ts-expect-error - Testing with intentionally invalid null value
-          options: { values: null }
+          options: { values: null },
         }),
-        node
+        node,
       )
 
       const mockCanvas = { ds: { scale: 1 } } as LGraphCanvasType
@@ -1342,7 +1435,7 @@ describe('ComboWidget', () => {
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
       expect(console.error).toHaveBeenCalledWith(
-        '[ComboWidget]: values is required'
+        '[ComboWidget]: values is required',
       )
       expect(widget.value).toBe('test')
     })
@@ -1352,9 +1445,9 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'nonexistent',
-          options: { values: ['fast', 'medium', 'slow'] }
+          options: { values: ['fast', 'medium', 'slow'] },
         }),
-        node
+        node,
       )
 
       const { mockCanvas, mockEvent } = setupIncrementDecrementTest()
@@ -1366,7 +1459,7 @@ describe('ComboWidget', () => {
       expect(setValueSpy).toHaveBeenCalledWith('fast', {
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
     })
   })

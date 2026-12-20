@@ -4,10 +4,11 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   buildPromotedWidgetExecutionSources,
   hasActivePromotedWidgetConsumer,
-  resolveActivePromotedWidgetConsumers
+  resolveActivePromotedWidgetConsumers,
 } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
 import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
-import { resolveWidgetValueAsset } from '@/platform/assets/utils/resolveWidgetValueAsset'
+import { resolveWidgetValueAsset } from '@/platform/assets/integration/resolveWidgetValueAsset'
+import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -15,7 +16,7 @@ import type {
   MissingMediaCandidate,
   MissingMediaViewModel,
   MissingMediaGroup,
-  MediaType
+  MediaType,
 } from './types'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -24,7 +25,7 @@ import {
   collectAllNodes,
   getExecutionIdByNode,
   getNodeByExecutionId,
-  isExecutionPathActive
+  isExecutionPathActive,
 } from '@/utils/graphTraversalUtil'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { resolveComboValues } from '@/utils/litegraphUtil'
@@ -43,7 +44,7 @@ function isEditableValueOwner(node: LGraphNode, widget: IBaseWidget): boolean {
 }
 
 function mediaTypeFromSpec(
-  spec: InputSpecV2 | undefined
+  spec: InputSpecV2 | undefined,
 ): MediaType | undefined {
   if (!spec || !isComboInputSpec(spec)) return undefined
   if (spec.video_upload) return 'video'
@@ -61,7 +62,7 @@ function mediaTypeFromSpec(
  * options unless an output annotation needs generated-history verification.
  */
 export function scanAllMediaCandidates(
-  rootGraph: LGraph
+  rootGraph: LGraph,
 ): MissingMediaCandidate[] {
   const allNodes = collectAllNodes(rootGraph)
   const candidates: MissingMediaCandidate[] = []
@@ -82,20 +83,22 @@ export function scanAllMediaCandidates(
 
 function resolveMediaMissingState(
   widget: IComboWidget,
-  value: string
+  value: string,
 ): boolean | undefined {
+  const { filepath, rootFolder } = parseAnnotatedPath(value)
+  if (guestShareFileUrl(filepath)) return false
   if (useFeatureFlags().flags.assetsEnabled) return undefined
   const options = resolveComboValues(widget)
-  const { filepath, rootFolder } = parseAnnotatedPath(value)
   if (rootFolder !== 'input') return options.includes(value) ? false : undefined
-  return !options.includes(value) && !options.includes(filepath)
+  if (options.includes(value) || options.includes(filepath)) return false
+  return filepath.includes('/') ? undefined : true
 }
 
 /** Scan media; includeTemp is only for known deletions, not verification. */
 export function scanNodeMediaCandidates(
   rootGraph: LGraph,
   node: LGraphNode,
-  { includeTemp = false }: { includeTemp?: boolean } = {}
+  { includeTemp = false }: { includeTemp?: boolean } = {},
 ): MissingMediaCandidate[] {
   if (!node.widgets?.length) return []
 
@@ -110,7 +113,7 @@ export function scanNodeMediaCandidates(
     if (!isComboWidget(widget)) continue
 
     const mediaType = mediaTypeFromSpec(
-      nodeDefStore.getInputSpecForWidget(node, widget.name)
+      nodeDefStore.getInputSpecForWidget(node, widget.name),
     )
     if (!mediaType) continue
     if (!isEditableValueOwner(node, widget)) continue
@@ -133,13 +136,13 @@ export function scanNodeMediaCandidates(
       widgetName: widget.name,
       mediaType,
       name: value,
-      isMissing
+      isMissing,
     }
     if (node.isSubgraphNode()) {
       const consumers = resolveActivePromotedWidgetConsumers(node, widget.name)
       candidate.promotedSources = buildPromotedWidgetExecutionSources(
         executionId,
-        consumers
+        consumers,
       )
     }
     candidates.push(candidate)
@@ -150,7 +153,7 @@ export function scanNodeMediaCandidates(
 
 export function isMissingMediaCandidateScopeActive(
   rootGraph: LGraph | null | undefined,
-  candidate: MissingMediaCandidate
+  candidate: MissingMediaCandidate,
 ): boolean {
   if (!rootGraph) return false
 
@@ -160,7 +163,7 @@ export function isMissingMediaCandidateScopeActive(
   const node = getNodeByExecutionId(rootGraph, executionId)
   if (!node) return false
   const widget = node.widgets?.find(
-    (candidateWidget) => candidateWidget.name === candidate.widgetName
+    (candidateWidget) => candidateWidget.name === candidate.widgetName,
   )
   if (!widget) return false
 
@@ -169,7 +172,7 @@ export function isMissingMediaCandidateScopeActive(
 
 export function isMissingMediaCandidateActive(
   rootGraph: LGraph | null | undefined,
-  candidate: MissingMediaCandidate
+  candidate: MissingMediaCandidate,
 ): boolean {
   return (
     candidate.isMissing === true &&
@@ -180,7 +183,7 @@ export function isMissingMediaCandidateActive(
 /** Resolve pending candidates against the asset store, then a remote hash lookup when assets are enabled. */
 export async function verifyMediaCandidates(
   candidates: MissingMediaCandidate[],
-  { signal }: { signal?: AbortSignal } = {}
+  { signal }: { signal?: AbortSignal } = {},
 ): Promise<void> {
   if (signal?.aborted) return
   const pending = candidates.filter((c) => c.isMissing === undefined)
@@ -190,8 +193,8 @@ export async function verifyMediaCandidates(
         const asset = await resolveWidgetValueAsset(name, { signal })
         const isMissing = asset === undefined ? undefined : asset === null
         for (const candidate of candidateGroup) candidate.isMissing = isMissing
-      }
-    )
+      },
+    ),
   )
   const firstRejection = results.find((r) => r.status === 'rejected')
   if (firstRejection && !signal?.aborted) throw firstRejection.reason
@@ -199,7 +202,7 @@ export async function verifyMediaCandidates(
 
 /** Group confirmed-missing candidates by file name into view models. */
 export function groupCandidatesByName(
-  candidates: MissingMediaCandidate[]
+  candidates: MissingMediaCandidate[],
 ): MissingMediaViewModel[] {
   const map = new Map<string, MissingMediaViewModel>()
   for (const c of candidates) {
@@ -208,7 +211,7 @@ export function groupCandidatesByName(
       existing.referencingNodes.push({
         nodeId: c.nodeId,
         nodeType: c.nodeType,
-        widgetName: c.widgetName
+        widgetName: c.widgetName,
       })
     } else {
       map.set(c.name, {
@@ -216,8 +219,8 @@ export function groupCandidatesByName(
         mediaType: c.mediaType,
         representative: c,
         referencingNodes: [
-          { nodeId: c.nodeId, nodeType: c.nodeType, widgetName: c.widgetName }
-        ]
+          { nodeId: c.nodeId, nodeType: c.nodeType, widgetName: c.widgetName },
+        ],
       })
     }
   }
@@ -226,7 +229,7 @@ export function groupCandidatesByName(
 
 /** Group confirmed-missing candidates by media type. */
 export function groupCandidatesByMediaType(
-  candidates: MissingMediaCandidate[]
+  candidates: MissingMediaCandidate[],
 ): MissingMediaGroup[] {
   const grouped = groupBy(candidates, (c) => c.mediaType)
   const order: MediaType[] = ['image', 'video', 'audio']
@@ -234,6 +237,6 @@ export function groupCandidatesByMediaType(
     .filter((t) => t in grouped)
     .map((mediaType) => ({
       mediaType,
-      items: groupCandidatesByName(grouped[mediaType])
+      items: groupCandidatesByName(grouped[mediaType]),
     }))
 }

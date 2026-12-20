@@ -23,18 +23,18 @@ async function setupSizing({ left = 400, right = 200, total = 1000 } = {}) {
             storageKey: leftKey,
             visible: true,
             minWidth: 300,
-            defaultWidth: () => left
+            defaultWidth: () => left,
           },
           {
             id: 'right',
             storageKey: 'right',
             visible: rightVisible,
             minWidth: 0,
-            defaultWidth: () => right
-          }
+            defaultWidth: () => right,
+          },
         ],
         containerWidth,
-        160
+        160,
       )
       return { ...sizing, leftVisible }
     },
@@ -47,17 +47,17 @@ async function setupSizing({ left = 400, right = 200, total = 1000 } = {}) {
         <div data-panel-id="right" data-testid="right" />
         <output data-testid="sizes">{{ panelPercentages }}</output>
       </div>
-    `
+    `,
   })
   const leftWidth = ref(left)
   const rightWidth = ref(right)
   vi.spyOn(
     screen.getByTestId('left'),
-    'getBoundingClientRect'
+    'getBoundingClientRect',
   ).mockImplementation(() => new DOMRect(0, 0, leftWidth.value, 600))
   vi.spyOn(
     screen.getByTestId('right'),
-    'getBoundingClientRect'
+    'getBoundingClientRect',
   ).mockImplementation(() => new DOMRect(0, 0, rightWidth.value, 600))
   await nextTick()
   await nextTick()
@@ -68,7 +68,7 @@ async function setupSizing({ left = 400, right = 200, total = 1000 } = {}) {
     leftVisible,
     leftKey,
     leftWidth,
-    rightWidth
+    rightWidth,
   }
 }
 
@@ -85,18 +85,18 @@ describe('pixel panel sizing', () => {
               storageKey: 'left',
               visible: true,
               minWidth: 300,
-              defaultWidth: () => 600
+              defaultWidth: () => 600,
             },
             {
               id: 'right',
               storageKey: 'right',
               visible: true,
               minWidth: 0,
-              defaultWidth: () => 300
-            }
+              defaultWidth: () => 300,
+            },
           ],
           total,
-          160
+          160,
         )
         const layout = ref<number[]>([])
         return { ...sizing, total, layout }
@@ -110,7 +110,7 @@ describe('pixel panel sizing', () => {
           <SplitterPanel id="right" :order="3" :ref="panelRefs.last" :default-size="panelPercentages[2]" />
         </SplitterGroup>
         <output data-testid="layout">{{ layout }}</output>
-      `
+      `,
     })
     await expect
       .poll(() => JSON.parse(screen.getByTestId('layout').textContent))
@@ -130,7 +130,7 @@ describe('pixel panel sizing', () => {
     { stored: '0', expected: 400 },
     { stored: '-10', expected: 400 },
     { stored: 'NaN', expected: 400 },
-    { stored: 'Infinity', expected: 400 }
+    { stored: 'Infinity', expected: 400 },
   ])(
     'restores or replaces stored width $stored',
     async ({ stored, expected }) => {
@@ -138,7 +138,7 @@ describe('pixel panel sizing', () => {
       await setupSizing()
       await nextTick()
       expect(localStorage.getItem('left')).toBe(String(expected))
-    }
+    },
   )
 
   it('reserves center space without overwriting widths when the container narrows', async () => {
@@ -156,7 +156,7 @@ describe('pixel panel sizing', () => {
     containerWidth.value = 1000
     await nextTick()
     expect(JSON.parse(screen.getByTestId('sizes').textContent)).toEqual([
-      40, 60, 0
+      40, 60, 0,
     ])
   })
 
@@ -176,7 +176,7 @@ describe('pixel panel sizing', () => {
     const { leftVisible, rightWidth } = await setupSizing()
     const leftHandle = screen.getByRole('button', { name: 'Left handle' })
     leftHandle.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
     )
 
     leftVisible.value = false
@@ -195,7 +195,7 @@ describe('pixel panel sizing', () => {
     const { leftWidth } = await setupSizing()
     const handle = screen.getByRole('button', { name: 'Left handle' })
     handle.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
     )
     leftWidth.value = 510
     handle.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
@@ -208,30 +208,30 @@ describe('pixel panel sizing', () => {
     { name: 'unchanged', width: 400, key: 'left', expected: '400' },
     { name: 'hidden', width: 0, key: 'left', expected: '400' },
     { name: 'new key', width: 520, key: 'other', expected: '400' },
-    { name: 'resized', width: 520, key: 'left', expected: '520' }
+    { name: 'resized', width: 520, key: 'left', expected: '520' },
   ])(
     'handles repeated keyboard starts with $name panel',
     async ({ width, key, expected }) => {
       const { leftWidth, leftKey } = await setupSizing()
       const handle = screen.getByRole('button', { name: 'Left handle' })
       handle.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
       )
       leftWidth.value = width
       handle.dispatchEvent(
         new KeyboardEvent('keydown', {
           key: 'ArrowRight',
           bubbles: true,
-          repeat: true
-        })
+          repeat: true,
+        }),
       )
       leftKey.value = key
       handle.dispatchEvent(
-        new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true })
+        new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }),
       )
       await nextTick()
       expect(localStorage.getItem('left')).toBe(expected)
-    }
+    },
   )
 
   it('loads a new storage key without overwriting the previous tab', async () => {
@@ -251,12 +251,12 @@ describe('pixel panel sizing', () => {
     const { leftWidth, leftKey } = await setupSizing()
     const handle = screen.getByRole('button', { name: 'Left handle' })
     handle.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
     )
     leftWidth.value = 520
     leftKey.value = 'other'
     handle.dispatchEvent(
-      new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true })
+      new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }),
     )
     await nextTick()
 

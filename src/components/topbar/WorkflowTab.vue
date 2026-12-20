@@ -7,7 +7,7 @@
         :class="
           cn(
             'workflow-tab group/tab relative h-full min-w-22.5 motion-safe:transition-[flex-shrink] motion-safe:duration-200 motion-safe:ease-out',
-            isActiveTab ? 'shrink-0' : 'shrink'
+            isActiveTab ? 'shrink-0' : 'shrink',
           )
         "
         v-bind="$attrs"
@@ -17,84 +17,55 @@
       >
         <TabsTrigger
           :value="workflowOption.workflow.path"
-          class="h-full w-full py-2 pr-2 pl-3"
+          as-child
+          class="h-full w-full gap-0 px-2 py-2"
         >
-          <template v-if="showModeIcon">
-            <i
-              v-if="isBuilderState"
-              data-testid="workflow-mode-icon"
-              class="icon-[lucide--hammer] bg-muted-foreground"
-            />
-            <i
-              v-else-if="workflowOption.workflow.initialMode === 'app'"
-              data-testid="workflow-mode-icon"
-              class="icon-[lucide--panels-top-left] bg-primary"
-            />
-          </template>
-          <WorkflowAgentTargetIndicator
-            :workflow-path="workflowOption.workflow.path"
-          />
-          <span
-            class="workflow-label inline-block max-w-[150px] truncate font-inter text-sm leading-none font-normal text-inherit"
+          <button
+            :id="resolvedTriggerId"
+            type="button"
+            :aria-description="popoverStatusDescription"
           >
-            {{ workflowOption.workflow.filename }}
-          </span>
-          <span
-            :class="
-              cn(
-                'relative size-4 shrink-0 group-focus-within/tab:invisible',
-                revealsCloseOnHover && 'group-hover/tab:invisible'
-              )
-            "
-          >
-            <span
-              v-if="isAgentAwaitingApproval"
-              role="img"
-              :aria-label="t('g.agentNeedsApproval')"
-              class="absolute top-1/2 left-1/2 z-10 size-2 -translate-1/2 rounded-full bg-warning"
-            />
-            <i
-              v-else-if="isAgentEditing"
-              role="img"
-              :aria-label="t('g.agentWorking')"
-              class="absolute top-1/2 left-1/2 z-10 icon-[lucide--loader-circle] -translate-1/2 text-muted-foreground motion-safe:animate-spin"
-            />
-            <span
-              v-else-if="showUnseenAgentDot"
-              role="img"
-              :aria-label="t('g.agentModified')"
-              data-testid="agent-modified-indicator"
-              class="absolute top-1/2 left-1/2 z-10 size-2 -translate-1/2 rounded-full bg-primary"
-            />
-            <i
-              v-else-if="workflowStatus"
-              role="img"
-              :aria-label="workflowStatusLabel"
-              :class="
-                cn(
-                  'absolute top-1/2 left-1/2 z-10 -translate-1/2',
-                  workflowStatusIconClasses[workflowStatus]
-                )
-              "
-            />
-            <span
-              v-else-if="shouldShowUnsavedIndicator"
-              data-testid="workflow-dirty-indicator"
-              :class="
-                cn(
-                  'absolute top-1/2 left-1/2 z-10 size-2 -translate-1/2 rounded-full',
-                  isActiveTab ? 'bg-foreground' : 'bg-muted-foreground'
-                )
-              "
-            />
-          </span>
+            <span class="flex-1" />
+            <span class="inline-flex min-w-0 items-center gap-2">
+              <template v-if="showModeIcon">
+                <i
+                  v-if="isBuilderState"
+                  data-testid="workflow-mode-icon"
+                  class="order-first icon-[lucide--hammer] bg-muted-foreground"
+                />
+                <i
+                  v-else-if="workflowOption.workflow.initialMode === 'app'"
+                  data-testid="workflow-mode-icon"
+                  class="order-first icon-[lucide--panels-top-left] bg-primary"
+                />
+              </template>
+              <span
+                class="workflow-label inline-block max-w-[150px] truncate font-inter text-sm leading-none font-normal text-inherit"
+              >
+                {{ workflowOption.workflow.filename }}
+              </span>
+              <WorkflowTabStatus class="order-first" :status="primaryStatus" />
+              <span class="size-4 shrink-0" />
+            </span>
+            <span class="@container/close-space relative flex-1 self-stretch">
+              <span
+                v-if="shouldShowUnsavedIndicator"
+                data-testid="workflow-dirty-indicator"
+                :class="
+                  cn(
+                    'absolute top-1/2 right-[calc(100%+0.25rem)] z-10 size-2 -translate-y-1/2 rounded-full group-focus-within/tab:right-[max(calc(100%+0.25rem),1rem)] group-hover/tab:right-[max(calc(100%+0.25rem),1rem)] @max-[0.25rem]/close-space:group-focus-within/tab:invisible @max-[0.25rem]/close-space:group-hover/tab:invisible',
+                    isActiveTab ? 'bg-foreground' : 'bg-muted-foreground',
+                  )
+                "
+              />
+            </span>
+          </button>
         </TabsTrigger>
         <Button
           :class="
             cn(
-              'close-button absolute top-1/2 right-2 size-4 -translate-y-1/2 rounded-none p-0 group-focus-within/tab:visible',
+              'close-button absolute top-1/2 right-2 size-4 -translate-y-1/2 rounded-none p-0 group-focus-within/tab:visible group-hover/tab:visible',
               closeButtonVisibility,
-              revealsCloseOnHover && 'group-hover/tab:visible'
             )
           "
           variant="muted-textonly"
@@ -116,15 +87,18 @@
     v-model:clicked="popoverClicked"
     :anchor="workflowTabRef"
     :hovered="popoverHovered"
+    :focused="popoverFocusPreview"
     :workflow-filename="workflowOption.workflow.filename"
     :thumbnail-url="thumbnailUrl"
     :is-active-tab="isActiveTab"
+    :statuses="popoverStatuses"
   />
 </template>
 
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import { ContextMenuRoot, ContextMenuTrigger } from 'reka-ui'
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -133,7 +107,7 @@ import ContextMenuContent from '@comfyorg/design-system/menu/ContextMenuContent'
 import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
 import {
   usePragmaticDraggable,
-  usePragmaticDroppable
+  usePragmaticDroppable,
 } from '@/composables/usePragmaticDragAndDrop'
 import { useWorkflowActionsMenu } from '@/composables/useWorkflowActionsMenu'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -142,18 +116,19 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workfl
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumbnail'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import type { WorkflowExecutionStatus } from '@/stores/executionStore'
-import {
-  useExecutionStore,
-  WORKFLOW_STATUS_I18N_KEYS
-} from '@/stores/executionStore'
+import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { WorkflowMenuItem } from '@/types/workflowMenuItem'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import {
+  TAB_POPOVER_STATUS_I18N_KEYS,
+  resolvePrimaryTabStatus,
+  resolveTabPopoverStatuses,
+} from './workflowTabStatus'
 import WorkflowTabPopover from './WorkflowTabPopover.vue'
-import WorkflowAgentTargetIndicator from './WorkflowAgentTargetIndicator.vue'
+import WorkflowTabStatus from './WorkflowTabStatus.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -166,12 +141,14 @@ const {
   workflowOption,
   isFirst,
   isLast,
-  compact = false
+  compact = false,
+  triggerId,
 } = defineProps<{
   workflowOption: WorkflowOption
   isFirst: boolean
   isLast: boolean
   compact?: boolean
+  triggerId?: string
 }>()
 
 const emit = defineEmits<{
@@ -186,18 +163,22 @@ const workspaceStore = useWorkspaceStore()
 const workflowStore = useWorkflowStore()
 const settingStore = useSettingStore()
 const executionStore = useExecutionStore()
+const tabActivity = useWorkflowTabActivityStore()
 const workflowTabRef = ref<HTMLElement | null>(null)
+const fallbackTriggerId = `workflow-tab-trigger-${useId()}`
+const resolvedTriggerId = computed(() => triggerId ?? fallbackTriggerId)
 const popoverOpen = ref(false)
 const popoverHovered = ref(false)
+const popoverFocused = ref(false)
 const popoverClicked = ref(false)
 const workflowThumbnail = useWorkflowThumbnail()
 
 // Use computed refs to cache autosave settings
 const autoSaveSetting = computed(() =>
-  settingStore.get('Comfy.Workflow.AutoSave')
+  settingStore.get('Comfy.Workflow.AutoSave'),
 )
 const autoSaveDelay = computed(() =>
-  settingStore.get('Comfy.Workflow.AutoSaveDelay')
+  settingStore.get('Comfy.Workflow.AutoSaveDelay'),
 )
 
 const shouldShowUnsavedIndicator = computed(() => {
@@ -237,59 +218,48 @@ const isActiveTab = computed(() => {
 
 const showModeIcon = computed(() => !compact || isActiveTab.value)
 
-const workflowStatusIconClasses: Record<WorkflowExecutionStatus, string> = {
-  running:
-    'text-foreground icon-[lucide--loader-circle] motion-safe:animate-spin',
-  completed: 'icon-[lucide--circle-check] text-success',
-  failed: 'icon-[lucide--octagon-alert] text-destructive'
-}
-
-const tabActivity = useWorkflowTabActivityStore()
-
-const isAgentAwaitingApproval = computed(() =>
-  tabActivity.awaitingApprovalPaths.has(workflowOption.workflow.path)
-)
-
-const isAgentEditing = computed(() =>
-  tabActivity.editingPaths.has(workflowOption.workflow.path)
-)
-
-// The active tab doesn't badge its own status - the user is already looking
-// at it. Background tabs surface the recorded execution status.
 const workflowStatus = computed(() =>
   isActiveTab.value
     ? undefined
-    : executionStore.getWorkflowStatus(workflowOption.workflow)
+    : executionStore.getWorkflowStatus(workflowOption.workflow),
 )
 
-// A failed run outranks the unseen-changes dot so the failure isn't masked.
-const showUnseenAgentDot = computed(
-  () =>
-    tabActivity.unseenModifiedPaths.has(workflowOption.workflow.path) &&
-    workflowStatus.value !== 'failed'
+const statusSignals = computed(() => {
+  const path = workflowOption.workflow.path
+  return {
+    awaitingApproval: tabActivity.awaitingApprovalPaths.has(path),
+    agentWorking: tabActivity.editingPaths.has(path),
+    agentReplied: tabActivity.unseenModifiedPaths.has(path),
+    editWaiting: tabActivity.waitingEditPaths.has(path),
+    workflowStatus: workflowStatus.value,
+    unsaved: shouldShowUnsavedIndicator.value,
+  }
+})
+
+const primaryStatus = computed(() =>
+  resolvePrimaryTabStatus(statusSignals.value),
 )
 
-const workflowStatusLabel = computed(() =>
-  workflowStatus.value
-    ? t(WORKFLOW_STATUS_I18N_KEYS[workflowStatus.value])
-    : undefined
+const popoverStatuses = computed(() =>
+  isActiveTab.value ? [] : resolveTabPopoverStatuses(statusSignals.value),
 )
 
-const hasStatusIndicator = computed(
-  () =>
-    isAgentAwaitingApproval.value ||
-    isAgentEditing.value ||
-    showUnseenAgentDot.value ||
-    workflowStatus.value !== undefined ||
-    shouldShowUnsavedIndicator.value
+const popoverStatusDescription = computed(() =>
+  popoverStatuses.value.length > 0
+    ? popoverStatuses.value
+        .map((status) => t(TAB_POPOVER_STATUS_I18N_KEYS[status]))
+        .join(', ')
+    : undefined,
 )
 
-const revealsCloseOnHover = computed(
-  () => isActiveTab.value || !compact || !hasStatusIndicator.value
+const popoverFocusPreview = computed(
+  () => popoverFocused.value && popoverStatuses.value.length > 0,
 )
 
 const closeButtonVisibility = computed(() =>
-  isActiveTab.value && !hasStatusIndicator.value ? 'visible' : 'invisible'
+  isActiveTab.value && !shouldShowUnsavedIndicator.value
+    ? 'visible'
+    : 'invisible',
 )
 
 const thumbnailUrl = computed(() => {
@@ -305,6 +275,21 @@ const handleMouseLeave = () => {
   popoverHovered.value = false
 }
 
+const handleFocusIn = () => {
+  popoverClicked.value = false
+  popoverFocused.value = true
+}
+
+const handleFocusOut = (event: FocusEvent) => {
+  const nextTarget = event.relatedTarget
+  if (nextTarget instanceof Node && workflowTabRef.value?.contains(nextTarget))
+    return
+  popoverFocused.value = false
+}
+
+useEventListener(workflowTabRef, 'focusin', handleFocusIn)
+useEventListener(workflowTabRef, 'focusout', handleFocusOut)
+
 const handleClick = () => {
   if (!popoverOpen.value) popoverClicked.value = true
   popoverOpen.value = !popoverOpen.value
@@ -314,7 +299,7 @@ const onCloseWorkflow = (option: WorkflowOption) =>
   useWorkflowService().closeWorkflows([option.workflow], {
     warnIfUnsaved: !workspaceStore.shiftDown,
     hint: t('sideToolbar.workflowTab.dirtyCloseHint'),
-    initiator: 'user'
+    initiator: 'user',
   })
 
 const commandStore = useCommandStore()
@@ -322,7 +307,7 @@ const workflow = computed(() => workflowOption.workflow)
 
 const { menuItems: baseMenuItems } = useWorkflowActionsMenu(
   () => commandStore.execute('Comfy.RenameWorkflow'),
-  { includeDelete: false, workflow }
+  { includeDelete: false, workflow },
 )
 
 const contextMenuItems = computed<WorkflowMenuItem[]>(() => [
@@ -332,7 +317,7 @@ const contextMenuItems = computed<WorkflowMenuItem[]>(() => [
     id: 'close-tab',
     label: t('tabMenu.closeTab'),
     icon: 'icon-[lucide--x]',
-    command: () => onCloseWorkflow(workflowOption)
+    command: () => onCloseWorkflow(workflowOption),
   },
   {
     id: 'close-tabs-to-left',
@@ -342,10 +327,10 @@ const contextMenuItems = computed<WorkflowMenuItem[]>(() => [
       subIcon: 'icon-[lucide--arrow-left]',
       positionX: 'right',
       positionY: 'bottom',
-      subIconScale: 0.5
+      subIconScale: 0.5,
     },
     command: () => emit('closeToLeft'),
-    disabled: isFirst
+    disabled: isFirst,
   },
   {
     id: 'close-tabs-to-right',
@@ -355,10 +340,10 @@ const contextMenuItems = computed<WorkflowMenuItem[]>(() => [
       subIcon: 'icon-[lucide--arrow-right]',
       positionX: 'right',
       positionY: 'bottom',
-      subIconScale: 0.5
+      subIconScale: 0.5,
     },
     command: () => emit('closeToRight'),
-    disabled: isLast
+    disabled: isLast,
   },
   {
     id: 'close-other-tabs',
@@ -368,11 +353,11 @@ const contextMenuItems = computed<WorkflowMenuItem[]>(() => [
       subIcon: 'icon-[lucide--move-horizontal]',
       positionX: 'right',
       positionY: 'bottom',
-      subIconScale: 0.5
+      subIconScale: 0.5,
     },
     command: () => emit('closeOthers'),
-    disabled: isFirst && isLast
-  }
+    disabled: isFirst && isLast,
+  },
 ])
 
 const tabGetter = () => workflowTabRef.value as HTMLElement
@@ -380,27 +365,27 @@ const tabGetter = () => workflowTabRef.value as HTMLElement
 usePragmaticDraggable(tabGetter, {
   getInitialData: () => {
     return {
-      workflowKey: workflowOption.workflow.key
+      workflowKey: workflowOption.workflow.key,
     }
-  }
+  },
 })
 
 usePragmaticDroppable(tabGetter, {
   getData: () => {
     return {
-      workflowKey: workflowOption.workflow.key
+      workflowKey: workflowOption.workflow.key,
     }
   },
   onDrop: (e) => {
     const fromIndex = workflowStore.openWorkflows.findIndex(
-      (wf) => wf.key === e.source.data.workflowKey
+      (wf) => wf.key === e.source.data.workflowKey,
     )
     const toIndex = workflowStore.openWorkflows.findIndex(
-      (wf) => wf.key === e.location.current.dropTargets[0]?.data.workflowKey
+      (wf) => wf.key === e.location.current.dropTargets[0]?.data.workflowKey,
     )
     if (fromIndex !== toIndex) {
       workflowStore.reorderWorkflows(fromIndex, toIndex)
     }
-  }
+  },
 })
 </script>

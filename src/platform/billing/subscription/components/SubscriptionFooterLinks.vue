@@ -55,7 +55,7 @@ import { platformLink } from '@/platform/workspace/utils/platformLink'
 const {
   showInvoiceHistory = true,
   showUsageActivity = true,
-  showPlansLink = false
+  showPlansLink = false,
 } = defineProps<{
   showInvoiceHistory?: boolean
   showUsageActivity?: boolean
@@ -81,8 +81,11 @@ function handleFullUsageActivity() {
 
 function handleOpenPartnerNodesInfo() {
   window.open(
-    buildDocsUrl(docsPaths.partnerNodesPricing, { includeLocale: true }),
-    '_blank'
+    buildDocsUrl(docsPaths.partnerNodesPricing, {
+      campaign: 'subscription_footer',
+      includeLocale: true,
+    }),
+    '_blank',
   )
 }
 </script>

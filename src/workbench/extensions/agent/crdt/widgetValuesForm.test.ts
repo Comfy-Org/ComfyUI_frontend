@@ -11,15 +11,16 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import {
   classifyWidgetValuesForm,
   provenWidgetValuesForm,
+  replicatedWidgetValues,
   resetWidgetFormSuppressionTally,
   valueWidgetsOnly,
   widgetFormSuppressionTally,
-  widgetValuesFormVerdict
+  widgetValuesFormVerdict,
 } from './widgetValuesForm'
 
 function nodeDef(
   name: string,
-  required: NonNullable<ComfyNodeDefV1['input']>['required']
+  required: NonNullable<ComfyNodeDefV1['input']>['required'],
 ): ComfyNodeDefV1 {
   return {
     name,
@@ -31,7 +32,7 @@ function nodeDef(
     output: [],
     output_name: [],
     output_is_list: [],
-    output_node: false
+    output_node: false,
   }
 }
 
@@ -47,7 +48,7 @@ function nodeWith(type: string, build: (node: LGraphNode) => void): LGraphNode {
  */
 function detachedNodeWith(
   type: string,
-  build: (node: LGraphNode) => void
+  build: (node: LGraphNode) => void,
 ): LGraphNode {
   const node = new LGraphNode(type, type)
   node.serialize_widgets = true
@@ -64,7 +65,7 @@ function recordNoValueClasses(count: number): void {
   Array.from({ length: count }, (_, index) =>
     nodeWith(`OnlyButton${index}`, (node) => {
       node.addWidget('button', 'refresh', 'refresh', () => {})
-    })
+    }),
   ).forEach((node) => {
     provenWidgetValuesForm(node, {}, serializedOf(node))
   })
@@ -84,23 +85,55 @@ describe('the proven widget form', () => {
 
     expect(widgetValuesFormVerdict(node)).toEqual({
       declared: true,
-      form: { order: ['steps', 'prompt'] }
+      form: { order: ['steps', 'prompt'] },
     })
     expect(widgetFormSuppressionTally()).toEqual([])
   })
 
-  it('declares nothing for a value-dependent layout, which the catalog owns', () => {
+  it('declares the live form for a value-dependent layout', () => {
     useNodeDefStore().addNodeDef(
-      nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] })
+      nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] }),
     )
     const node = nodeWith('Dynamic', (n) => {
       n.addWidget('combo', 'mode', 'a', () => {}, { values: ['a'] })
       n.addWidget('number', 'mode.steps', 4, () => {})
     })
 
+    expect(widgetValuesFormVerdict(node)).toEqual({
+      declared: true,
+      form: { order: ['mode', 'mode.steps'] },
+    })
+  })
+
+  it('suppresses a dynamic combo whose nested layout is value-dependent', () => {
+    useNodeDefStore().addNodeDef(
+      nodeDef('NestedAutogrow', {
+        mode: [
+          'COMFY_DYNAMICCOMBO_V3',
+          {
+            options: [
+              {
+                key: 'advanced',
+                inputs: {
+                  required: {
+                    rows: ['COMFY_AUTOGROW_V3', {}],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    const node = nodeWith('NestedAutogrow', (n) => {
+      n.addWidget('combo', 'mode', 'advanced', () => {}, {
+        values: ['advanced'],
+      })
+    })
+
     expect(widgetValuesFormVerdict(node)).toMatchObject({
       declared: false,
-      reason: 'value_dependent_layout'
+      reason: 'value_dependent_layout',
     })
   })
 
@@ -112,12 +145,12 @@ describe('the proven widget form', () => {
       id: 1,
       type: 'Uninstalled',
       widgets_values: ['real value'],
-      widgets_values_named: { real_name: 'real value' }
+      widgets_values_named: { real_name: 'real value' },
     })
 
     expect(widgetValuesFormVerdict(node)).toMatchObject({
       declared: false,
-      reason: 'shell_last_serialization'
+      reason: 'shell_last_serialization',
     })
   })
 })
@@ -128,17 +161,18 @@ describe('invariant 3 — the wire values still fit the live widgets', () => {
       n.addWidget('text', 'filename', 'clip', () => {})
       const hidden = n.addWidget('text', 'vhslatentpreview', 'x', () => {})
       hidden.serialize = false
+      hidden.options.serialize = false
       n.onSerialize = (data: ISerialisedNode) => {
         data.widgets_values_named = {
           ...data.widgets_values_named,
-          vhslatentpreview: 'x'
+          vhslatentpreview: 'x',
         }
       }
     })
 
     expect(widgetValuesFormVerdict(node)).toEqual({
       declared: true,
-      form: { order: ['filename'] }
+      form: { order: ['filename'] },
     })
   })
 
@@ -153,7 +187,7 @@ describe('invariant 3 — the wire values still fit the live widgets', () => {
 
     expect(widgetValuesFormVerdict(node)).toEqual({
       declared: true,
-      form: { order: ['prompt'] }
+      form: { order: ['prompt'] },
     })
   })
 
@@ -172,7 +206,7 @@ describe('invariant 3 — the wire values still fit the live widgets', () => {
 
     expect(widgetValuesFormVerdict(node)).toEqual({
       declared: true,
-      form: { order: ['2', '1'] }
+      form: { order: ['2', '1'] },
     })
   })
 })
@@ -197,7 +231,7 @@ describe('the last writer of the payload', () => {
 
     expect(widgetValuesFormVerdict(node)).toMatchObject({
       declared: false,
-      reason: 'hook_changed_serialized_widgets'
+      reason: 'hook_changed_serialized_widgets',
     })
   })
 })
@@ -214,7 +248,7 @@ describe('positional compatibility data', () => {
 
     expect(widgetValuesFormVerdict(node)).toEqual({
       declared: true,
-      form: { order: ['prompt', 'extra'] }
+      form: { order: ['prompt', 'extra'] },
     })
   })
 
@@ -226,7 +260,7 @@ describe('positional compatibility data', () => {
 
     expect(widgetValuesFormVerdict(node)).toEqual({
       declared: true,
-      form: { order: ['prompt'] }
+      form: { order: ['prompt'] },
     })
   })
 })
@@ -239,7 +273,7 @@ describe('the Agent wire value filter', () => {
     const named = Object.create(null) as Record<string, unknown>
     Object.defineProperty(named, '__proto__', {
       value: 'safe',
-      enumerable: true
+      enumerable: true,
     })
 
     const values = valueWidgetsOnly(node, named)
@@ -255,7 +289,7 @@ describe('the Agent wire value filter', () => {
     })
 
     expect(valueWidgetsOnly(node, { shared: 'value' })).toEqual({
-      shared: 'value'
+      shared: 'value',
     })
   })
 })
@@ -266,18 +300,19 @@ describe('guards on the value filter', () => {
       n.addWidget('text', 'prompt', 'a', () => {})
       const hidden = n.addWidget('text', 'hidden', 'b', () => {})
       hidden.serialize = false
+      hidden.options.serialize = false
     })
 
     expect(
       classifyWidgetValuesForm(
         node,
         { prompt: 'a', hidden: 'b' },
-        serializedOf(node)
-      )
+        serializedOf(node),
+      ),
     ).toMatchObject({
       declared: false,
       reason: 'declared_keys_disagree',
-      detail: { undeclared: ['hidden'] }
+      detail: { undeclared: ['hidden'] },
     })
   })
 
@@ -292,16 +327,30 @@ describe('guards on the value filter', () => {
     const values: Record<string, unknown> = { prompt: 'a' }
     Object.defineProperty(values, 'residue', {
       value: 'b',
-      enumerable: false
+      enumerable: false,
     })
 
     expect(
-      classifyWidgetValuesForm(node, values, serializedOf(node))
+      classifyWidgetValuesForm(node, values, serializedOf(node)),
     ).toMatchObject({
       declared: false,
       reason: 'declared_keys_disagree',
-      detail: { unvalued: ['residue'] }
+      detail: { unvalued: ['residue'] },
     })
+  })
+
+  it('adds a prompt-only value to the semantic widget snapshot', () => {
+    const node = nodeWith('PromptOnly', (n) => {
+      const prompt = n.addWidget('number', 'prompt', 7, () => {})
+      prompt.serialize = false
+      prompt.options.serialize = true
+      n.addWidget('number', 'saved', 11, () => {})
+    })
+    const serialized = serializedOf(node)
+
+    expect(
+      replicatedWidgetValues(node, serialized.widgets_values_named!),
+    ).toEqual({ prompt: 7, saved: 11 })
   })
 })
 
@@ -315,12 +364,12 @@ describe('the legitimate shapes a producer cannot describe', () => {
       classifyWidgetValuesForm(
         node,
         { prompt: 'a', vanished: 'b' },
-        serializedOf(node)
-      )
+        serializedOf(node),
+      ),
     ).toMatchObject({
       declared: false,
       reason: 'value_has_no_live_widget',
-      detail: { names: ['vanished'] }
+      detail: { names: ['vanished'] },
     })
   })
 
@@ -332,7 +381,7 @@ describe('the legitimate shapes a producer cannot describe', () => {
 
     expect(widgetValuesFormVerdict(node)).toMatchObject({
       declared: false,
-      reason: 'unnamed_value_widget'
+      reason: 'unnamed_value_widget',
     })
   })
 
@@ -344,7 +393,7 @@ describe('the legitimate shapes a producer cannot describe', () => {
 
     expect(widgetValuesFormVerdict(node)).toMatchObject({
       declared: false,
-      reason: 'duplicate_widget_name'
+      reason: 'duplicate_widget_name',
     })
   })
 
@@ -355,7 +404,7 @@ describe('the legitimate shapes a producer cannot describe', () => {
 
     expect(widgetValuesFormVerdict(node)).toMatchObject({
       declared: false,
-      reason: 'no_value_widgets'
+      reason: 'no_value_widgets',
     })
   })
 })
@@ -374,7 +423,7 @@ describe('the invariant channel', () => {
 
     expect(provenWidgetValuesForm(node, values, serialized)).toBeUndefined()
     expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining('Agent widget form invariant 3')
+      expect.stringContaining('Agent widget form invariant 3'),
     )
   })
 
@@ -397,11 +446,11 @@ describe('the invariant channel', () => {
 
     expect(reporter).toHaveBeenCalledWith(
       expect.stringContaining('Agent widget form invariant 3'),
-      expect.objectContaining({ nodeType: 'Shrinking' })
+      expect.objectContaining({ nodeType: 'Shrinking' }),
     )
     const [message] = reporter.mock.calls[0] as [string]
     expect(message).toContain(
-      'docs/adr/WIDGET-SERIALIZATION-0047-agent-wire-widget-form-is-proven-not-derived.md'
+      'docs/adr/WIDGET-SERIALIZATION-agent-wire-widget-form-is-proven-not-derived.md',
     )
     expect(message).not.toContain('Shrinking')
   })
@@ -409,16 +458,13 @@ describe('the invariant channel', () => {
 
 describe('invariant 4 — the undeclared-form production signal', () => {
   it('reports the class and the reason, once per pair', () => {
-    useNodeDefStore().addNodeDef(
-      nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] })
-    )
     const build = (n: LGraphNode) => {
-      n.addWidget('combo', 'mode', 'a', () => {}, { values: ['a'] })
-      n.addWidget('number', 'mode.steps', 4, () => {})
+      n.addWidget('text', 'prompt', 'a', () => {})
+      n.addWidget('text', 'prompt', 'b', () => {})
     }
-    const values = { mode: 'a', 'mode.steps': 4 }
-    const first = nodeWith('Dynamic', build)
-    const repeat = nodeWith('Dynamic', build)
+    const values = { prompt: 'b' }
+    const first = detachedNodeWith('Duplicated', build)
+    const repeat = detachedNodeWith('Duplicated', build)
 
     provenWidgetValuesForm(first, values, serializedOf(first))
     provenWidgetValuesForm(repeat, values, serializedOf(repeat))
@@ -427,20 +473,20 @@ describe('invariant 4 — the undeclared-form production signal', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
         message: expect.stringContaining(
-          'object-shaped widget values with no declared form'
-        )
+          'object-shaped widget values with no declared form',
+        ),
       }),
       expect.objectContaining({
         errorType: 'agent_widget_form_undeclared',
         surface: 'agent',
         level: 'warning',
-        tags: { node_type: 'Dynamic', reason: 'value_dependent_layout' },
+        tags: { node_type: 'Duplicated', reason: 'duplicate_widget_name' },
         fingerprint: [
           'agent_widget_form_undeclared',
-          'value_dependent_layout',
-          'Dynamic'
-        ]
-      })
+          'duplicate_widget_name',
+          'Duplicated',
+        ],
+      }),
     )
   })
 
@@ -468,52 +514,42 @@ describe('invariant 4 — the undeclared-form production signal', () => {
       expect.objectContaining({
         tags: {
           node_type: 'DuplicatedAfterButtons',
-          reason: 'duplicate_widget_name'
-        }
-      })
+          reason: 'duplicate_widget_name',
+        },
+      }),
     )
   })
 
   it('keeps a per-class tally a bulk pass can read without telemetry', () => {
-    useNodeDefStore().addNodeDef(
-      nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] })
-    )
-    function dynamic(n: LGraphNode) {
-      n.addWidget('combo', 'mode', 'a', () => {}, { values: ['a'] })
-    }
-    const first = nodeWith('Dynamic', dynamic)
-    const repeat = nodeWith('Dynamic', dynamic)
     const duplicated = detachedNodeWith('Duplicated', (n) => {
       n.addWidget('text', 'prompt', 'a', () => {})
       n.addWidget('text', 'prompt', 'b', () => {})
     })
 
-    provenWidgetValuesForm(first, { mode: 'a' }, serializedOf(first))
-    provenWidgetValuesForm(repeat, { mode: 'a' }, serializedOf(repeat))
     provenWidgetValuesForm(
       duplicated,
       { prompt: 'b' },
-      serializedOf(duplicated)
+      serializedOf(duplicated),
     )
 
     expect(widgetFormSuppressionTally()).toEqual([
-      { nodeType: 'Dynamic', reason: 'value_dependent_layout', count: 2 },
-      { nodeType: 'Duplicated', reason: 'duplicate_widget_name', count: 1 }
+      { nodeType: 'Duplicated', reason: 'duplicate_widget_name', count: 1 },
     ])
   })
 
-  it('classifies and tallies for a bulk pass without reporting', () => {
+  it('classifies a dynamic layout for a bulk pass without reporting', () => {
     useNodeDefStore().addNodeDef(
-      nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] })
+      nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] }),
     )
     const node = nodeWith('Dynamic', (n) => {
       n.addWidget('combo', 'mode', 'a', () => {}, { values: ['a'] })
     })
 
-    expect(widgetValuesFormVerdict(node)).toMatchObject({ declared: false })
+    expect(widgetValuesFormVerdict(node)).toEqual({
+      declared: true,
+      form: { order: ['mode'] },
+    })
     expect(reportError).not.toHaveBeenCalled()
-    expect(widgetFormSuppressionTally()).toEqual([
-      { nodeType: 'Dynamic', reason: 'value_dependent_layout', count: 1 }
-    ])
+    expect(widgetFormSuppressionTally()).toEqual([])
   })
 })

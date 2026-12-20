@@ -16,7 +16,7 @@ export async function runTransform(
     workflow?: string
     featureFlags?: Record<string, unknown>
     force?: boolean
-  } = {}
+  } = {},
 ): Promise<void> {
   header('Transform Codegen → Conventions')
 
@@ -38,7 +38,7 @@ export async function runTransform(
     testName,
     tags,
     workflow: options.workflow,
-    featureFlags: options.featureFlags
+    featureFlags: options.featureFlags,
   })
 
   console.log('  Transforms applied:')
@@ -52,8 +52,8 @@ export async function runTransform(
   if (!options.output && outputPath === filePath) {
     console.log(
       pc.red(
-        '  Refusing to overwrite input file. Pass --output or use a *.raw.spec.ts input.'
-      )
+        '  Refusing to overwrite input file. Pass --output or use a *.raw.spec.ts input.',
+      ),
     )
     process.exit(1)
   }
@@ -62,7 +62,7 @@ export async function runTransform(
   } catch (error) {
     if (isAlreadyExistsError(error)) {
       console.log(
-        pc.red(`  Refusing to overwrite existing file: ${outputPath}`)
+        pc.red(`  Refusing to overwrite existing file: ${outputPath}`),
       )
       console.log(pc.dim('  Pass --force to overwrite.'))
       process.exit(1)
@@ -72,7 +72,7 @@ export async function runTransform(
 
   if (!formatFile(outputPath)) {
     console.log(
-      pc.yellow(`  ⚠️  Could not format ${outputPath} — run pnpm format`)
+      pc.yellow(`  ⚠️  Could not format ${outputPath} — run pnpm format`),
     )
   }
 

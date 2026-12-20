@@ -14,10 +14,9 @@ const test = mergeTests(desktopTemplateInputsFixture, templateApiFixture)
 const OFFICIAL_TEMPLATE = 'desktop-inputs'
 const CUSTOM_TEMPLATE = 'extension-inputs'
 const WORKFLOW = 'browser_tests/assets/nodes/single_ksampler.json'
-/** A LoadImage node bound to `bare_photo.png`, which no input folder holds. */
 const WORKFLOW_MISSING_INPUT =
-  'browser_tests/assets/missing/missing_media_bare_filename.json'
-const MISSING_INPUT = 'bare_photo.png'
+  'browser_tests/assets/missing/missing_media_single.json'
+const MISSING_INPUT = 'nonexistent_test_image_12345.png'
 
 /** Names the missing-media scan has confirmed, once it has finished. */
 async function confirmedMissingNames(page: Page): Promise<string[]> {
@@ -26,7 +25,7 @@ async function confirmedMissingNames(page: Page): Promise<string[]> {
       .activeWorkflow
     return (
       workflow?.pendingWarnings?.missingMediaCandidates?.map(
-        (candidate) => candidate.name
+        (candidate) => candidate.name,
       ) ?? []
     )
   })
@@ -38,7 +37,7 @@ function missingAsset(): ComfyTemplateInputAsset {
     filename: 'subject.png',
     mediaType: 'image',
     previewUrl: 'https://host.invalid/subject.png',
-    availability: 'missing'
+    availability: 'missing',
   }
 }
 
@@ -46,13 +45,13 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
   test.use({
     initialSettings: {
       'Comfy.RightSidePanel.ShowErrorsTab': true,
-      'Comfy.Workflow.ShowMissingMediaWarning': true
-    }
+      'Comfy.Workflow.ShowMissingMediaWarning': true,
+    },
   })
 
   test.beforeEach(async ({ page }) => {
     await page.route('https://host.invalid/subject.png', (route) =>
-      route.fulfill({ path: 'browser_tests/assets/example.webp' })
+      route.fulfill({ path: 'browser_tests/assets/example.webp' }),
     )
   })
 
@@ -60,13 +59,13 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
     comfyPage,
     templateApi,
     templateInputHost,
-    seedTemplateInputs
+    seedTemplateInputs,
   }) => {
     await seedTemplateInputs([
-      { templateId: OFFICIAL_TEMPLATE, assets: [missingAsset()] }
+      { templateId: OFFICIAL_TEMPLATE, assets: [missingAsset()] },
     ])
     templateApi.configure(
-      withTemplates([makeTemplate({ name: OFFICIAL_TEMPLATE })])
+      withTemplates([makeTemplate({ name: OFFICIAL_TEMPLATE })]),
     )
     await templateApi.mock()
     await templateApi.mockWorkflow(OFFICIAL_TEMPLATE, WORKFLOW)
@@ -90,16 +89,16 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
     comfyPage,
     templateApi,
     templateInputHost,
-    seedTemplateInputs
+    seedTemplateInputs,
   }) => {
     await seedTemplateInputs([
       {
         templateId: OFFICIAL_TEMPLATE,
-        assets: [{ ...missingAsset(), filename: MISSING_INPUT }]
-      }
+        assets: [{ ...missingAsset(), filename: MISSING_INPUT }],
+      },
     ])
     templateApi.configure(
-      withTemplates([makeTemplate({ name: OFFICIAL_TEMPLATE })])
+      withTemplates([makeTemplate({ name: OFFICIAL_TEMPLATE })]),
     )
     await templateApi.mock()
     await templateApi.mockWorkflow(OFFICIAL_TEMPLATE, WORKFLOW_MISSING_INPUT)
@@ -118,7 +117,7 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
       filename: MISSING_INPUT,
       progress: 0.4,
       status: 'downloading',
-      templateInputs: [{ templateId: OFFICIAL_TEMPLATE, assetId: 'asset-a' }]
+      templateInputs: [{ templateId: OFFICIAL_TEMPLATE, assetId: 'asset-a' }],
     })
 
     await expect
@@ -126,7 +125,7 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
       .toContain(MISSING_INPUT)
 
     await expect(
-      comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+      comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
     ).toBeHidden()
   })
 
@@ -134,16 +133,16 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
     comfyPage,
     templateApi,
     templateInputHost,
-    seedTemplateInputs
+    seedTemplateInputs,
   }) => {
     await seedTemplateInputs([
       {
         templateId: OFFICIAL_TEMPLATE,
-        assets: [{ ...missingAsset(), filename: MISSING_INPUT }]
-      }
+        assets: [{ ...missingAsset(), filename: MISSING_INPUT }],
+      },
     ])
     templateApi.configure(
-      withTemplates([makeTemplate({ name: OFFICIAL_TEMPLATE })])
+      withTemplates([makeTemplate({ name: OFFICIAL_TEMPLATE })]),
     )
     await templateApi.mock()
     await templateApi.mockWorkflow(OFFICIAL_TEMPLATE, WORKFLOW_MISSING_INPUT)
@@ -156,7 +155,7 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
       .click()
 
     await expect(
-      comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+      comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
     ).toBeVisible()
     await expect
       .poll(() => confirmedMissingNames(comfyPage.page))
@@ -168,12 +167,12 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
     comfyPage,
     templateApi,
     templateInputHost,
-    seedTemplateInputs
+    seedTemplateInputs,
   }) => {
     // Seeded exactly like the first-party case, so the only difference left is
     // the module the template is served under.
     await seedTemplateInputs([
-      { templateId: CUSTOM_TEMPLATE, assets: [missingAsset()] }
+      { templateId: CUSTOM_TEMPLATE, assets: [missingAsset()] },
     ])
     const template = makeTemplate({ name: CUSTOM_TEMPLATE })
     templateApi.configure(
@@ -183,16 +182,16 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
           moduleName: 'some-extension',
           title: 'Extension Templates',
           type: 'image',
-          templates: [template]
-        }
-      ])
+          templates: [template],
+        },
+      ]),
     )
     await templateApi.mock()
     // An extension's templates are served from the API, not the default
     // `/templates` path, so `mockWorkflow` would not reach this one.
     await comfyPage.page.route(
       `**/api/workflow_templates/some-extension/${CUSTOM_TEMPLATE}.json`,
-      (route) => route.fulfill({ status: 200, path: WORKFLOW })
+      (route) => route.fulfill({ status: 200, path: WORKFLOW }),
     )
 
     await comfyPage.command.executeCommand('Comfy.BrowseTemplates')

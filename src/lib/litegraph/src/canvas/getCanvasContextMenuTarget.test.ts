@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCanvasContextMenuTarget } from '@/lib/litegraph/src/canvas/getCanvasContextMenuTarget'
 import {
   drawHiddenLinkBadges,
-  layoutHiddenLinkBadges
+  layoutHiddenLinkBadges,
 } from '@/lib/litegraph/src/canvas/linkBadges'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
@@ -12,7 +12,7 @@ import { LLink } from '@/lib/litegraph/src/LLink'
 import { Reroute } from '@/lib/litegraph/src/Reroute'
 import {
   LinkMarkerShape,
-  LinkRenderType
+  LinkRenderType,
 } from '@comfyorg/graph-model/globalEnums'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -21,11 +21,11 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
 
 const { mockQueryRerouteAtPoint } = vi.hoisted(() => ({
-  mockQueryRerouteAtPoint: vi.fn<() => unknown>(() => null)
+  mockQueryRerouteAtPoint: vi.fn<() => unknown>(() => null),
 }))
 
 vi.mock<unknown>(
@@ -33,9 +33,10 @@ vi.mock<unknown>(
 
   () => ({
     layoutStore: {
-      queryRerouteAtPoint: mockQueryRerouteAtPoint
-    }
-  })
+      applyOperations: vi.fn(),
+      queryRerouteAtPoint: mockQueryRerouteAtPoint,
+    },
+  }),
 )
 
 describe('getCanvasContextMenuTarget', () => {
@@ -61,16 +62,16 @@ describe('getCanvasContextMenuTarget', () => {
     return getCanvasContextMenuTarget(canvas, 10, 20)
   }
 
-  function createLink(id: number, centre: [number, number] = [12, 18]): LLink {
+  function createLink(id: number, center: [number, number] = [12, 18]): LLink {
     const link = new LLink(toLinkId(id), 'MODEL', 4, 0, 5, 0)
-    link._pos = centre
+    link._pos = center
     graph.links.set(link.id, link)
     return link
   }
 
   function hide(link: LLink): void {
     useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
-      hidden: true
+      hidden: true,
     })
   }
 
@@ -90,7 +91,7 @@ describe('getCanvasContextMenuTarget', () => {
 
     expect(mockQueryRerouteAtPoint).toHaveBeenCalledWith(graph.rootGraph.id, {
       x: 10,
-      y: 20
+      y: 20,
     })
     expect(graph.getReroute).toHaveBeenCalledWith(9)
     expect(graph.getRerouteOnPos).not.toHaveBeenCalled()
@@ -109,7 +110,7 @@ describe('getCanvasContextMenuTarget', () => {
     expect(graph.getRerouteOnPos).toHaveBeenCalledWith(
       10,
       20,
-      canvas._visibleReroutes
+      canvas._visibleReroutes,
     )
     expect(target.reroute).toBe(fallback)
   })
@@ -123,7 +124,7 @@ describe('getCanvasContextMenuTarget', () => {
     expect(graph.getRerouteOnPos).toHaveBeenCalledWith(
       10,
       20,
-      canvas._visibleReroutes
+      canvas._visibleReroutes,
     )
     expect(target.reroute).toBe(fallback)
   })
@@ -164,8 +165,8 @@ describe('getCanvasContextMenuTarget', () => {
         presentation: { hidden: true },
         startPos: [-10, 20],
         endPos: [200, 20],
-        color: '#cab8ff'
-      }
+        color: '#cab8ff',
+      },
     ])
     drawHiddenLinkBadges(canvas.ctx, canvas, [0, 0, 800, 600])
     const target = resolve()
@@ -189,16 +190,16 @@ describe('getCanvasContextMenuTarget', () => {
         presentation: { hidden: true },
         startPos: [-10, 20],
         endPos: [200, 20],
-        color: '#cab8ff'
-      }))
+        color: '#cab8ff',
+      })),
     )
     useLinkPresentationStore().patch(graphScopeOf(graph), links[2].id, {
-      hidden: false
+      hidden: false,
     })
 
     const target = resolve()
 
-    expect(target.stackedLinks).toEqual([links[0], links[1]])
+    expect(target.stack?.links).toEqual([links[0], links[1]])
     expect(target.link).toBeUndefined()
   })
 
@@ -236,8 +237,8 @@ describe('getCanvasContextMenuTarget', () => {
         presentation: { hidden: true },
         startPos: [-10, 20],
         endPos: [200, 20],
-        color: '#cab8ff'
-      }
+        color: '#cab8ff',
+      },
     ])
     drawHiddenLinkBadges(canvas.ctx, canvas, [0, 0, 800, 600])
 
@@ -249,7 +250,7 @@ describe('getCanvasContextMenuTarget', () => {
     expect(graph.getRerouteOnPos).toHaveBeenCalledWith(
       10,
       20,
-      canvas._visibleReroutes
+      canvas._visibleReroutes,
     )
   })
 

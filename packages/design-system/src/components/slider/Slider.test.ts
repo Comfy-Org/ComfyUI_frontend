@@ -29,11 +29,18 @@ describe('Slider', () => {
 
   it('exposes min/max/step via ARIA on the thumb', async () => {
     render(Slider, {
-      props: { modelValue: [10], min: 0, max: 200, step: 5 }
+      props: {
+        modelValue: [10],
+        min: 0,
+        max: 200,
+        step: 5,
+        ariaLabel: 'Spacing',
+      },
     })
     await flush()
 
     const thumb = screen.getByRole('slider')
+    expect(thumb).toHaveAccessibleName('Spacing')
     expect(thumb).toHaveAttribute('aria-valuemin', '0')
     expect(thumb).toHaveAttribute('aria-valuemax', '200')
     expect(thumb).toHaveAttribute('aria-valuenow', '10')
@@ -49,8 +56,8 @@ describe('Slider', () => {
         min: 0,
         max: 100,
         step: 1,
-        'onUpdate:modelValue': onUpdate
-      }
+        'onUpdate:modelValue': onUpdate,
+      },
     })
     await flush()
 
@@ -72,8 +79,8 @@ describe('Slider', () => {
         min: 0,
         max: 100,
         step: 1,
-        'onUpdate:modelValue': onUpdate
-      }
+        'onUpdate:modelValue': onUpdate,
+      },
     })
     await flush()
 
@@ -95,8 +102,8 @@ describe('Slider', () => {
         min: 0,
         max: 100,
         step: 10,
-        'onUpdate:modelValue': onUpdate
-      }
+        'onUpdate:modelValue': onUpdate,
+      },
     })
     await flush()
 
@@ -108,7 +115,7 @@ describe('Slider', () => {
 
   it('marks the root as disabled when disabled prop is set', async () => {
     const { container } = render(Slider, {
-      props: { modelValue: [30], disabled: true }
+      props: { modelValue: [30], disabled: true },
     })
     await flush()
 
@@ -128,8 +135,8 @@ describe('Slider', () => {
         max: 100,
         step: 1,
         disabled: true,
-        'onUpdate:modelValue': onUpdate
-      }
+        'onUpdate:modelValue': onUpdate,
+      },
     })
     await flush()
 

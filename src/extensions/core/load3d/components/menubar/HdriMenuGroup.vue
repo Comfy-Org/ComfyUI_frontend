@@ -76,7 +76,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   SUPPORTED_HDRI_EXTENSIONS,
-  SUPPORTED_HDRI_EXTENSIONS_ACCEPT
+  SUPPORTED_HDRI_EXTENSIONS_ACCEPT,
 } from '@comfyorg/viewport3d/load3d/constants'
 import type { LightConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 
@@ -95,11 +95,11 @@ const { t } = useI18n()
 
 const hdriPath = computed(() => config.value?.hdri?.hdriPath ?? '')
 const fileActionLabel = computed(() =>
-  hdriPath.value ? t('load3d.hdri.changeFile') : t('load3d.hdri.uploadFile')
+  hdriPath.value ? t('load3d.hdri.changeFile') : t('load3d.hdri.uploadFile'),
 )
 const hdriEnabled = computed(() => config.value?.hdri?.enabled ?? false)
 const hdriShowAsBackground = computed(
-  () => config.value?.hdri?.showAsBackground ?? false
+  () => config.value?.hdri?.showAsBackground ?? false,
 )
 
 const hdriFileRef = ref<HTMLInputElement | null>(null)

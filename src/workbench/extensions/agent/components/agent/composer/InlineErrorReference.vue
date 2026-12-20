@@ -5,12 +5,13 @@ import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
 import {
   inlineReferenceChipClass,
   inlineReferenceRemoveAnchorClass,
   inlineReferenceRemoveBadgeClass,
-  inlineReferenceRemoveButtonClass
+  inlineReferenceRemoveButtonClass,
 } from './inlineReferenceChipStyles'
 
 const { context, removeLabel, countLabel } = defineProps<{
@@ -22,7 +23,7 @@ const emit = defineEmits<{ remove: [] }>()
 
 const isError = computed(() => context.severity === 'error')
 const problemList = computed(() =>
-  context.problems.map((problem) => problem.message).join('\n')
+  context.problems.map((problem) => problem.message).join('\n'),
 )
 </script>
 
@@ -38,9 +39,10 @@ const problemList = computed(() =>
       :class="
         cn(
           'size-3',
-          isError
-            ? 'icon-[lucide--circle-alert]'
-            : 'icon-[lucide--triangle-alert]'
+          (context.entryPoint && ENTRY_POINTS[context.entryPoint].icon) ??
+            (isError
+              ? 'icon-[lucide--circle-alert]'
+              : 'icon-[lucide--triangle-alert]'),
         )
       "
     />

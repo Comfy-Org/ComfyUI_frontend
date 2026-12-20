@@ -5,9 +5,8 @@ import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetBoundingBox from './WidgetBoundingBox.vue'
 
@@ -17,9 +16,9 @@ const i18n = createI18n({
   messages: {
     en: {
       boundingBox: { x: 'X', y: 'Y', width: 'Width', height: 'Height' },
-      widgetHistory: { undo: 'Undo', redo: 'Redo' }
-    }
-  }
+      widgetHistory: { undo: 'Undo', redo: 'Redo' },
+    },
+  },
 })
 
 vi.mock(import('@/scripts/app'))
@@ -30,7 +29,7 @@ const ScrubableNumberInputStub = defineComponent({
     modelValue: { type: Number, default: 0 },
     min: { type: Number, default: 0 },
     step: { type: Number, default: 1 },
-    disabled: { type: Boolean, default: false }
+    disabled: { type: Boolean, default: false },
   },
 
   emits: ['update:modelValue'],
@@ -43,28 +42,24 @@ const ScrubableNumberInputStub = defineComponent({
       :data-step="step"
       @input="$emit('update:modelValue', Number(($event.target).value))"
     />
-  `
+  `,
 })
 
-function renderBox(
-  initial: Bounds,
-  disabled = false,
-  widget?: SimplifiedWidget
-) {
+function renderBox(initial: Bounds, disabled = false, widgetId?: WidgetId) {
   const value = ref<Bounds>(initial)
   const editEnds: unknown[] = []
   const onEditEnd = (field: unknown) => editEnds.push(field)
   const Harness = defineComponent({
     components: { WidgetBoundingBox },
-    setup: () => ({ value, disabled, widget, onEditEnd }),
+    setup: () => ({ value, disabled, widgetId, onEditEnd }),
     template:
-      '<WidgetBoundingBox v-model="value" :disabled="disabled" :widget="widget" @edit-end="onEditEnd" />'
+      '<WidgetBoundingBox v-model="value" :disabled="disabled" :widget-id="widgetId" @edit-end="onEditEnd" />',
   })
   const utils = render(Harness, {
     global: {
       plugins: [i18n],
-      stubs: { ScrubableNumberInput: ScrubableNumberInputStub }
-    }
+      stubs: { ScrubableNumberInput: ScrubableNumberInputStub },
+    },
   })
   return { ...utils, value, editEnds }
 }
@@ -83,7 +78,7 @@ describe('WidgetBoundingBox', () => {
   describe('Initial values', () => {
     it('displays the initial bounds across four inputs', () => {
       renderBox({ x: 10, y: 20, width: 300, height: 400 })
-      const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
+      const inputs = screen.getAllByRole<HTMLInputElement>('spinbutton')
       expect(inputs.map((i) => i.value)).toEqual(['10', '20', '300', '400'])
     })
   })
@@ -102,7 +97,7 @@ describe('WidgetBoundingBox', () => {
   describe('v-model updates', () => {
     it('updates x immutably, preserving y/width/height', async () => {
       const { value } = renderBox({ x: 10, y: 20, width: 100, height: 200 })
-      const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
+      const inputs = screen.getAllByRole<HTMLInputElement>('spinbutton')
       const user = userEvent.setup()
       await user.clear(inputs[0])
       await user.type(inputs[0], '55')
@@ -110,14 +105,14 @@ describe('WidgetBoundingBox', () => {
         x: 55,
         y: 20,
         width: 100,
-        height: 200
+        height: 200,
       })
     })
 
     it('updates height immutably without mutating the original bounds', async () => {
       const initial = { x: 10, y: 20, width: 100, height: 200 }
       const { value } = renderBox(initial)
-      const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
+      const inputs = screen.getAllByRole<HTMLInputElement>('spinbutton')
       const user = userEvent.setup()
       await user.clear(inputs[3])
       await user.type(inputs[3], '500')
@@ -146,15 +141,11 @@ describe('WidgetBoundingBox', () => {
 
 describe('WidgetBoundingBox node history', () => {
   const start: Bounds = { x: 0, y: 0, width: 512, height: 512 }
-  const standalone: SimplifiedWidget = {
-    name: 'box',
-    type: 'boundingbox',
-    value: start,
-    nodeLocatorId: createNodeLocatorId(null, toNodeId('1'))
-  }
+  const registerStandalone = () =>
+    registerTestWidget({ name: 'box', type: 'boundingbox', value: start })
 
   it('undoes and redoes a field edit when used as its own widget', async () => {
-    const { value } = renderBox(start, false, standalone)
+    const { value } = renderBox(start, false, registerStandalone())
     const user = userEvent.setup()
     await user.type(screen.getByTestId('bounding-box-x'), '5')
 
@@ -166,7 +157,7 @@ describe('WidgetBoundingBox node history', () => {
   })
 
   it('undoes consecutive changes to one field as a single step', async () => {
-    const { value } = renderBox(start, false, standalone)
+    const { value } = renderBox(start, false, registerStandalone())
     const user = userEvent.setup()
     await user.type(screen.getByTestId('bounding-box-width'), '12')
     expect(value.value.width).toBe(51212)

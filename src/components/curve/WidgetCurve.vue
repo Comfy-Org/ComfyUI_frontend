@@ -38,12 +38,17 @@ import { computed, nextTick, watch } from 'vue'
 
 import {
   singleValueExtractor,
-  useUpstreamValue
+  useUpstreamValue,
 } from '@/composables/useUpstreamValue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  widgetLinkedUpstream,
+  widgetNodeLocatorId,
+  widgetOptions,
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
 
@@ -59,8 +64,8 @@ import { CURVE_INTERPOLATIONS } from '@comfyorg/graph-model/curve'
 import type { CurveData, CurveInterpolation } from '@comfyorg/graph-model/curve'
 import type { PointTuple as CurvePoint } from '@comfyorg/shared-frontend-utils/geometry'
 
-const { widget, nodeId } = defineProps<{
-  widget: SimplifiedWidget
+const { widgetId, nodeId } = defineProps<{
+  widgetId: WidgetId
   nodeId?: NodeId
 }>()
 
@@ -68,17 +73,17 @@ const modelValue = defineModel<CurveData>({
   default: () => ({
     points: [
       [0, 0],
-      [1, 1]
+      [1, 1],
     ],
-    interpolation: 'monotone_cubic'
-  })
+    interpolation: 'monotone_cubic',
+  }),
 })
 
-const isDisabled = computed(() => !!widget.options?.disabled)
+const isDisabled = computed(() => !!widgetOptions(widgetId).disabled)
 
 const nodeOutputStore = useNodeOutputStore()
 const histogram = computed(() => {
-  const locatorId = widget.nodeLocatorId
+  const locatorId = widgetNodeLocatorId(widgetId)
   if (!locatorId) return null
   const output = nodeOutputStore.nodeOutputs[locatorId]
   const data = output?.histogram
@@ -87,17 +92,17 @@ const histogram = computed(() => {
 })
 
 const upstreamValue = useUpstreamValue(
-  () => widget.linkedUpstream,
-  singleValueExtractor(isCurveData)
+  () => widgetLinkedUpstream(widgetId),
+  singleValueExtractor(isCurveData),
 )
 
 const { canUndo, canRedo, undo, redo, commit, discardHistory } =
   useWidgetValueHistory({
-    scope: () => widgetHistoryScope(widget, nodeId),
+    scope: () => widgetHistoryScope(widgetId, nodeId),
     read: () => modelValue.value,
     apply: (value) => {
       if (isCurveData(value)) modelValue.value = value
-    }
+    },
   })
 
 function commitAfterUpdate() {
@@ -114,7 +119,7 @@ watch(upstreamValue, (upstream) => {
 const effectiveCurve = computed(() =>
   isDisabled.value && upstreamValue.value
     ? upstreamValue.value
-    : modelValue.value
+    : modelValue.value,
 )
 
 function onPointsChange(points: CurvePoint[]) {
@@ -125,7 +130,7 @@ function onInterpolationChange(value: unknown) {
   if (typeof value !== 'string') return
   modelValue.value = {
     ...modelValue.value,
-    interpolation: value as CurveInterpolation
+    interpolation: value as CurveInterpolation,
   }
   commitAfterUpdate()
 }

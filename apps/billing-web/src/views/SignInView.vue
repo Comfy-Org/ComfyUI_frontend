@@ -36,7 +36,7 @@ const {
   signInWith,
   submitEmail,
   retryMint,
-  retryAvailability
+  retryAvailability,
 } = useSignInController(() => {
   if (route.name !== 'sign-in') return
   void router.replace(safeReturnTo(route.query.returnTo))
@@ -61,11 +61,11 @@ async function showEmail(show: boolean): Promise<void> {
 const secureContext = window.isSecureContext ?? true
 
 const sessionFailed = computed(
-  () => state.value.step === 'signedIn' && state.value.mintFailed === true
+  () => state.value.step === 'signedIn' && state.value.mintFailed === true,
 )
 /** Signed in on the shared session, but refused this workspace: no sign-in to offer. */
 const sessionOnly = computed(
-  () => sessionFailed.value && identityStatus.value !== 'ready'
+  () => sessionFailed.value && identityStatus.value !== 'ready',
 )
 
 const form = computed(() => {
@@ -81,7 +81,7 @@ const noticeKey = computed(() => {
 const progressKey = computed(() =>
   state.value.step === 'pending' && state.value.provider !== 'email'
     ? 'auth.signIn.pending'
-    : 'auth.signIn.signingIn'
+    : 'auth.signIn.signingIn',
 )
 const blocked = computed(() => busy.value || identityStatus.value !== 'ready')
 /**
@@ -95,7 +95,7 @@ const WORKSPACE_REFUSAL_COPY: Readonly<
 > = {
   ACCESS_DENIED: 'ACCESS_DENIED',
   SSO_REQUIRED: 'ACCESS_DENIED',
-  WORKSPACE_NOT_FOUND: 'WORKSPACE_NOT_FOUND'
+  WORKSPACE_NOT_FOUND: 'WORKSPACE_NOT_FOUND',
 }
 const refusalCopy = computed(() => {
   const code = sessionFailureCode.value
@@ -104,7 +104,7 @@ const refusalCopy = computed(() => {
 const sessionErrorMessage = computed(() =>
   refusalCopy.value
     ? coded('failure', refusalCopy.value)
-    : t('auth.signIn.sessionError')
+    : t('auth.signIn.sessionError'),
 )
 
 /**
@@ -118,14 +118,14 @@ const appReturnLink = computed(() => {
   const url = buildReturnUrl({
     target: arrival.returnTo,
     environment: BILLING_WEB_ENV,
-    workspace: undefined
+    workspace: undefined,
   })
   if (!url) return undefined
   return {
     href: url.href,
     label: t('hosted.returnTo', {
-      product: coded('product', arrival.product)
-    })
+      product: coded('product', arrival.product),
+    }),
   }
 })
 
@@ -134,11 +134,13 @@ const {
   email: ssoEmail,
   leaving: leavingForSso,
   signOutFailed,
-  continueWithSso
+  continueWithSso,
 } = useSsoRequiredRefusal({
   code: sessionFailureCode,
   organizationId: ssoOrganizationId,
-  returnTo: computed(() => new URL(route.fullPath, window.location.origin).href)
+  returnTo: computed(
+    () => new URL(route.fullPath, window.location.origin).href,
+  ),
 })
 
 const leavingPage = computed(() => leaving.value || leavingForSso.value)

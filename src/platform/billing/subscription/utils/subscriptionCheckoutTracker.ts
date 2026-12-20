@@ -2,17 +2,18 @@ import type { SubscriptionCheckoutType } from '@comfyorg/account-core/billing'
 import type { SubscriptionDuration } from '@comfyorg/ingest-types'
 import {
   getTierPrice,
-  toTierKey
+  toTierKey,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type {
   IngestSubscriptionTier,
-  TierKey
+  TierKey,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type {
   PaymentIntentSource,
   ResubscribeClickMetadata,
-  SubscriptionSuccessMetadata
+  SubscriptionSuccessMetadata,
 } from '@comfyorg/telemetry/types'
 
 const PENDING_SUBSCRIPTION_CHECKOUT_MAX_AGE_MS = 6 * 60 * 60 * 1000
@@ -22,7 +23,7 @@ const VALID_TIER_KEYS: ReadonlySet<string> = new Set([
   'standard',
   'creator',
   'pro',
-  'founder'
+  'founder',
 ])
 const VALID_PAYMENT_INTENT_SOURCES = {
   subscription_required: true,
@@ -39,7 +40,7 @@ const VALID_PAYMENT_INTENT_SOURCES = {
   upload_model_upgrade: true,
   team_upgrade_resume: true,
   free_tier_quota: true,
-  agent_paywall: true
+  agent_paywall: true,
 } satisfies Record<PaymentIntentSource, true>
 
 export const PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY =
@@ -118,33 +119,6 @@ const createAttemptId = (): string => {
   return `attempt-${Date.now()}`
 }
 
-type CheckoutStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
-
-const getStorage = (): CheckoutStorage | null => {
-  let storage: unknown
-
-  try {
-    storage = globalThis.localStorage
-  } catch {
-    return null
-  }
-
-  return isCheckoutStorage(storage) ? storage : null
-}
-
-function isCheckoutStorage(value: unknown): value is CheckoutStorage {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    'getItem' in value &&
-    typeof value.getItem === 'function' &&
-    'setItem' in value &&
-    typeof value.setItem === 'function' &&
-    'removeItem' in value &&
-    typeof value.removeItem === 'function'
-  )
-}
-
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object'
 }
@@ -163,7 +137,7 @@ const getCheckoutValue = (tier: TierKey, cycle: BillingCycle): number => {
 }
 
 const getTierFromStatus = (
-  status: SubscriptionStatusSnapshot
+  status: SubscriptionStatusSnapshot,
 ): TierKey | null => {
   const subscriptionTier = status.subscription_tier
   if (!subscriptionTier) {
@@ -174,7 +148,7 @@ const getTierFromStatus = (
 }
 
 const getCycleFromStatus = (
-  status: SubscriptionStatusSnapshot
+  status: SubscriptionStatusSnapshot,
 ): BillingCycle | null => {
   if (status.subscription_duration === 'ANNUAL') {
     return 'yearly'
@@ -191,7 +165,7 @@ const isExpired = (attempt: PendingSubscriptionCheckoutAttempt): boolean =>
   Date.now() - attempt.started_at_ms > PENDING_SUBSCRIPTION_CHECKOUT_MAX_AGE_MS
 
 const isCheckoutAttemptCore = (
-  value: Record<string, unknown>
+  value: Record<string, unknown>,
 ): value is Record<string, unknown> & {
   attempt_id: string
   started_at_ms: number
@@ -209,7 +183,7 @@ const isCheckoutAttemptCore = (
   (value.checkout_type === 'new' || value.checkout_type === 'change')
 
 const optionalCheckoutAttemptFields = (
-  candidate: Record<string, unknown>
+  candidate: Record<string, unknown>,
 ): Partial<PendingSubscriptionCheckoutAttempt> => ({
   ...(isTierKey(candidate.previous_tier)
     ? { previous_tier: candidate.previous_tier }
@@ -239,11 +213,11 @@ const optionalCheckoutAttemptFields = (
   candidate.workspace_id === null
     ? { workspace_id: candidate.workspace_id }
     : {}),
-  ...(candidate.start_reported === true ? { start_reported: true } : {})
+  ...(candidate.start_reported === true ? { start_reported: true } : {}),
 })
 
 const normalizeAttempt = (
-  value: unknown
+  value: unknown,
 ): PendingSubscriptionCheckoutAttempt | null => {
   if (!isUnknownRecord(value) || !isCheckoutAttemptCore(value)) return null
 
@@ -253,7 +227,7 @@ const normalizeAttempt = (
     tier: value.tier,
     cycle: value.cycle,
     checkout_type: value.checkout_type,
-    ...optionalCheckoutAttemptFields(value)
+    ...optionalCheckoutAttemptFields(value),
   }
 }
 
@@ -265,48 +239,23 @@ const isPaymentIntentSource = (value: unknown): value is PaymentIntentSource =>
   Object.hasOwn(VALID_PAYMENT_INTENT_SOURCES, value)
 
 export const clearPendingSubscriptionCheckoutAttempt = (): void => {
-  const storage = getStorage()
-  if (!storage) {
-    return
-  }
-
-  try {
-    storage.removeItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
-    storage.removeItem(PENDING_SUBSCRIPTION_CHECKOUT_TERMINAL_STORAGE_KEY)
-  } catch {
-    return
-  }
+  const removal = safeLocalStorage.remove(
+    PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
+  )
+  safeLocalStorage.remove(PENDING_SUBSCRIPTION_CHECKOUT_TERMINAL_STORAGE_KEY)
+  if (!removal.ok) return
+  const remaining = safeLocalStorage.read(
+    PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
+  )
+  if (!remaining.ok || remaining.value !== null) return
   dispatchPendingCheckoutChangeEvent()
-}
-
-const persistClampedStartTime = (
-  storage: CheckoutStorage,
-  attempt: PendingSubscriptionCheckoutAttempt
-) => {
-  try {
-    storage.setItem(
-      PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
-      JSON.stringify(attempt)
-    )
-  } catch {
-    return
-  }
 }
 
 export const getPendingSubscriptionCheckoutAttempt =
   (): PendingSubscriptionCheckoutAttempt | null => {
-    const storage = getStorage()
-    if (!storage) {
-      return null
-    }
-
-    let rawAttempt: string | null
-
-    try {
-      rawAttempt = storage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
-    } catch {
-      return null
-    }
+    const rawAttempt = safeLocalStorage.getItem(
+      PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
+    )
 
     if (!rawAttempt) {
       return null
@@ -325,7 +274,10 @@ export const getPendingSubscriptionCheckoutAttempt =
         isUnknownRecord(parsed) &&
         parsed.started_at_ms !== attempt.started_at_ms
       ) {
-        persistClampedStartTime(storage, attempt)
+        safeLocalStorage.setItem(
+          PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
+          JSON.stringify(attempt),
+        )
       }
 
       return attempt
@@ -336,12 +288,12 @@ export const getPendingSubscriptionCheckoutAttempt =
   }
 
 const isPendingCheckoutTerminal = (
-  value: unknown
+  value: unknown,
 ): value is PendingCheckoutTerminal =>
   value === 'completion_missing' || value === 'recovery_unreachable'
 
 const parsePendingCheckoutTerminalClaim = (
-  rawClaim: string
+  rawClaim: string,
 ): PendingCheckoutTerminalClaim | null => {
   try {
     const value: unknown = JSON.parse(rawClaim)
@@ -359,23 +311,19 @@ const parsePendingCheckoutTerminalClaim = (
 }
 
 export const getPendingCheckoutTerminal = (
-  attemptId: string
+  attemptId: string,
 ): PendingCheckoutTerminal | null => {
-  try {
-    const rawClaim = getStorage()?.getItem(
-      PENDING_SUBSCRIPTION_CHECKOUT_TERMINAL_STORAGE_KEY
-    )
-    if (!rawClaim) return null
-    const claim = parsePendingCheckoutTerminalClaim(rawClaim)
-    return claim?.attempt_id === attemptId ? claim.terminal : null
-  } catch {
-    return null
-  }
+  const rawClaim = safeLocalStorage.getItem(
+    PENDING_SUBSCRIPTION_CHECKOUT_TERMINAL_STORAGE_KEY,
+  )
+  if (!rawClaim) return null
+  const claim = parsePendingCheckoutTerminalClaim(rawClaim)
+  return claim?.attempt_id === attemptId ? claim.terminal : null
 }
 
 export const claimPendingCheckoutTerminal = (
   attemptId: string,
-  terminal: PendingCheckoutTerminal
+  terminal: PendingCheckoutTerminal,
 ): PendingSubscriptionCheckoutAttempt | null => {
   const attempt = getPendingSubscriptionCheckoutAttempt()
   if (
@@ -385,12 +333,12 @@ export const claimPendingCheckoutTerminal = (
     return null
   }
 
-  try {
-    getStorage()?.setItem(
+  if (
+    safeLocalStorage.setItem(
       PENDING_SUBSCRIPTION_CHECKOUT_TERMINAL_STORAGE_KEY,
-      JSON.stringify({ attempt_id: attemptId, terminal })
-    )
-  } catch {
+      JSON.stringify({ attempt_id: attemptId, terminal }),
+    ) !== 'ok'
+  ) {
     return null
   }
 
@@ -401,7 +349,7 @@ export const hasPendingSubscriptionCheckoutAttempt = (): boolean =>
   getPendingSubscriptionCheckoutAttempt() !== null
 
 const createPendingSubscriptionCheckoutAttempt = (
-  input: PendingSubscriptionCheckoutAttemptInput
+  input: PendingSubscriptionCheckoutAttemptInput,
 ): PendingSubscriptionCheckoutAttempt => {
   return {
     attempt_id: createAttemptId(),
@@ -425,24 +373,19 @@ const createPendingSubscriptionCheckoutAttempt = (
     ...(input.workspace_id !== undefined
       ? { workspace_id: input.workspace_id }
       : {}),
-    ...(input.start_reported ? { start_reported: true } : {})
+    ...(input.start_reported ? { start_reported: true } : {}),
   }
 }
 
 const persistPendingSubscriptionCheckoutAttempt = (
-  attempt: PendingSubscriptionCheckoutAttempt
+  attempt: PendingSubscriptionCheckoutAttempt,
 ): PendingSubscriptionCheckoutAttempt => {
-  const storage = getStorage()
-  if (!storage) {
-    return attempt
-  }
-
-  try {
-    storage.setItem(
+  if (
+    safeLocalStorage.setItem(
       PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
-      JSON.stringify(attempt)
-    )
-  } catch {
+      JSON.stringify(attempt),
+    ) !== 'ok'
+  ) {
     return attempt
   }
   dispatchPendingCheckoutChangeEvent()
@@ -451,15 +394,15 @@ const persistPendingSubscriptionCheckoutAttempt = (
 }
 
 export const recordPendingSubscriptionCheckoutAttempt = (
-  input: PendingSubscriptionCheckoutAttemptInput
+  input: PendingSubscriptionCheckoutAttemptInput,
 ): PendingSubscriptionCheckoutAttempt =>
   persistPendingSubscriptionCheckoutAttempt(
-    createPendingSubscriptionCheckoutAttempt(input)
+    createPendingSubscriptionCheckoutAttempt(input),
   )
 
 const didAttemptSucceed = (
   attempt: PendingSubscriptionCheckoutAttempt,
-  status: SubscriptionStatusSnapshot
+  status: SubscriptionStatusSnapshot,
 ): boolean => {
   if (!status.is_active) {
     return false
@@ -481,7 +424,7 @@ const didAttemptSucceed = (
 }
 
 export const consumePendingSubscriptionCheckoutSuccess = (
-  status: SubscriptionStatusSnapshot
+  status: SubscriptionStatusSnapshot,
 ):
   | (SubscriptionSuccessMetadata &
       Pick<
@@ -528,9 +471,9 @@ export const consumePendingSubscriptionCheckoutSuccess = (
           item_category: 'subscription',
           item_variant: attempt.cycle,
           price: value,
-          quantity: 1
-        }
-      ]
-    }
+          quantity: 1,
+        },
+      ],
+    },
   }
 }

@@ -10,7 +10,7 @@
         'group gap-2 select-none',
         selected
           ? 'ring-3 ring-muted-foreground ring-inset'
-          : 'hover:bg-accent/20'
+          : 'hover:bg-accent/20',
       )
     "
     :data-selected="selected"
@@ -24,7 +24,10 @@
     <div
       class="relative aspect-square overflow-hidden"
       @click.stop="handlePreviewClick"
-      @dblclick.stop="(fileKind === 'image' || isHdr) && handleZoomClick()"
+      @dblclick.stop="
+        (fileKind === 'image' || fileKind === 'video' || isHdr) &&
+        handleZoomClick()
+      "
     >
       <!-- Loading State -->
       <div v-if="loading" class="size-full animate-pulse rounded-lg bg-muted" />
@@ -57,13 +60,13 @@
             'group-hover:pointer-events-auto group-hover:opacity-100',
             'focus-visible:pointer-events-auto focus-visible:opacity-100',
             !selected &&
-              'bg-transparent text-white shadow-sm ring-2 ring-white ring-inset hover:bg-white/20'
+              'bg-transparent text-white shadow-sm ring-2 ring-white ring-inset hover:bg-white/20',
           )
         "
         :aria-label="
           $t('assetBrowser.ariaLabel.assetCard', {
             name: getAssetDisplayName(asset),
-            type: fileKind
+            type: fileKind,
           })
         "
         :aria-pressed="selected ?? false"
@@ -83,8 +86,8 @@
             'absolute top-2 right-2 z-1 flex flex-wrap justify-end gap-2',
             'pointer-events-none opacity-0 transition-opacity',
             'group-hover:pointer-events-auto group-hover:opacity-100',
-            'group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100',
-            'touch:pointer-events-auto touch:opacity-100'
+            '[.group:has(:focus-visible)_&]:pointer-events-auto [.group:has(:focus-visible)_&]:opacity-100',
+            'touch:pointer-events-auto touch:opacity-100',
           )
         "
       >
@@ -158,31 +161,31 @@ import { computed, defineAsyncComponent, provide, ref, toRef } from 'vue'
 import IconGroup from '@comfyorg/design-system/button-group/IconGroup'
 import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
 import Button from '@comfyorg/design-system/button/Button'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   formatDuration,
   formatSize,
   getFilenameDetails,
   getMediaTypeFromFilename,
-  isPreviewableMediaType
+  isPreviewableMediaType,
 } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 
-import { getAssetType } from '@/platform/assets/composables/media/assetMappers'
+import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import {
   getAssetInlineMediaUrl,
   getAssetUrl,
-  resolveMediaSrc
+  resolveMediaSrc,
 } from '@/platform/assets/utils/assetUrlUtil'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   getAssetDisplayName,
-  resolveDisplayImageDimensions
-} from '@/platform/assets/utils/assetMetadataUtils'
-import type { MediaKind } from '@/platform/assets/schemas/mediaAssetSchema'
-import { MediaAssetKey } from '@/platform/assets/schemas/mediaAssetSchema'
+  resolveDisplayImageDimensions,
+} from '@comfyorg/assets-core/metadata'
+import type { MediaKind } from '@comfyorg/assets-core/media'
+import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import MediaTitle from '@comfyorg/design-system/media/MediaTitle'
 
 type PreviewKind = ReturnType<typeof getMediaTypeFromFilename>
@@ -194,8 +197,8 @@ const mediaComponents = {
     image: defineAsyncComponent(() => import('./MediaImageTop.vue')),
     '3D': defineAsyncComponent(() => import('./Media3DTop.vue')),
     text: defineAsyncComponent(() => import('./MediaTextTop.vue')),
-    other: defineAsyncComponent(() => import('./MediaOtherTop.vue'))
-  }
+    other: defineAsyncComponent(() => import('./MediaOtherTop.vue')),
+  },
 }
 
 function getTopComponent(kind: PreviewKind) {
@@ -208,7 +211,7 @@ const {
   selected,
   showOutputCount,
   outputCount,
-  showNativeVideoControls = true
+  showNativeVideoControls = true,
 } = defineProps<{
   asset?: AssetItem
   loading?: boolean
@@ -222,7 +225,7 @@ const assetsStore = useAssetsStore()
 
 // Get deletion state from store
 const isDeleting = computed(() =>
-  asset ? assetsStore.isAssetDeleting(asset.id) : false
+  asset ? assetsStore.isAssetDeleting(asset.id) : false,
 )
 
 const emit = defineEmits<{
@@ -258,7 +261,7 @@ const previewKind = computed((): PreviewKind => {
 })
 
 const canInspect = computed(
-  () => isPreviewableMediaType(fileKind.value) || isHdr.value
+  () => isPreviewableMediaType(fileKind.value) || isHdr.value,
 )
 
 // Get filename without extension
@@ -290,13 +293,13 @@ const adaptedAsset = computed(() => {
     duration: asset.user_metadata?.duration
       ? Number(asset.user_metadata.duration)
       : undefined,
-    dimensions: imageDimensions.value
+    dimensions: imageDimensions.value,
   }
 })
 
 provide(MediaAssetKey, {
   asset: toRef(() => adaptedAsset.value),
-  context: toRef(() => ({ type: assetType.value }))
+  context: toRef(() => ({ type: assetType.value })),
 })
 
 const formattedDuration = computed(() => {
@@ -313,7 +316,7 @@ const formattedDuration = computed(() => {
 })
 
 const displayImageDimensions = computed(() =>
-  resolveDisplayImageDimensions(asset, imageDimensions.value)
+  resolveDisplayImageDimensions(asset, imageDimensions.value),
 )
 
 const format = computed(() => {
@@ -328,7 +331,7 @@ const metaInfo = computed(() => {
 
   if (fileKind.value === 'image' && displayImageDimensions.value) {
     parts.push(
-      `${displayImageDimensions.value.width}x${displayImageDimensions.value.height}`
+      `${displayImageDimensions.value.width}x${displayImageDimensions.value.height}`,
     )
   } else if (asset.size && ['video', 'audio', '3D'].includes(fileKind.value)) {
     parts.push(formatSize(asset.size))

@@ -8,6 +8,9 @@ on:
     paths:
       - 'package.json'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,12 +22,12 @@ jobs:
       is_prerelease: ${{ steps.check_prerelease.outputs.is_prerelease }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
@@ -62,7 +65,7 @@ jobs:
           pnpm build
           pnpm zipdist
       - name: Upload dist artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: dist-files
           path: |
@@ -75,22 +78,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download dist artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist-files
       - name: Create release token
         id: release_token
         if: vars.RELEASE_APP_CLIENT_ID != ''
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-        with:
+        with: &release_token_inputs
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
+          permission-workflows: write
       - name: Create release
         id: create_release
+        continue-on-error: true
         uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b # v2.5.0
-        with:
-          token: ${{ steps.release_token.outputs.token || secrets.PR_GH_TOKEN }}
+        with: &release_inputs
+          token: ${{ steps.retry_token.outputs.token || steps.release_token.outputs.token || secrets.PR_GH_TOKEN }}
           files: |
             dist.zip
             dist-desktop.zip
@@ -103,17 +108,56 @@ jobs:
           prerelease: >-
             ${{ needs.build.outputs.is_prerelease == 'true' }}
           generate_release_notes: true
+      - name: Wait for release token rate limit reset
+        if: steps.create_release.outcome == 'failure'
+        continue-on-error: true
+        timeout-minutes: 65
+        env:
+          GH_TOKEN: ${{ steps.retry_token.outputs.token || steps.release_token.outputs.token || secrets.PR_GH_TOKEN }}
+        run: |
+          quota=$(gh api rate_limit --jq '.resources.core | "\(.remaining) \(.reset)"')
+          read -r remaining reset <<<"$quota"
+          wait_seconds=$((reset - $(date +%s) + 5))
+          if ((remaining < 100 && wait_seconds > 0)); then
+            echo "$remaining API calls left; waiting ${wait_seconds}s for the reset."
+            sleep "$wait_seconds"
+          fi
+      - name: Refresh release token
+        id: retry_token
+        if: >-
+          steps.create_release.outcome == 'failure' &&
+          vars.RELEASE_APP_CLIENT_ID != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with: *release_token_inputs
+      - name: Retry create release
+        if: steps.create_release.outcome == 'failure'
+        uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b # v2.5.0
+        with: *release_inputs
 
   publish_types:
+    name: Publish @comfyorg/comfyui-frontend-types
     needs: build
+    runs-on: ubuntu-latest
     permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/release-npm-types.yaml
-    with:
-      version: ${{ needs.build.outputs.version }}
-      ref: ${{ github.event.pull_request.merge_commit_sha }}
-    secrets: inherit
+      actions: write
+    steps:
+      - name: Dispatch the trusted types publish workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          RUN_ID=$(gh api --method POST \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/release-npm-types.yaml/dispatches" \
+            -f ref=main \
+            -F return_run_details=true \
+            -f "inputs[version]=$VERSION" \
+            -f "inputs[dist_tag]=latest" \
+            -f "inputs[ref]=$MERGE_SHA" \
+            --jq '.workflow_run_id')
+          gh run watch "$RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15
 
   # GITHUB_TOKEN releases emit no events, so the reconciler's own trigger never fires.
   enforce_latest:
@@ -124,6 +168,7 @@ jobs:
     uses: ./.github/workflows/release-enforce-latest.yaml
     secrets:
       PR_GH_TOKEN: ${{ secrets.PR_GH_TOKEN }}
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
   comment_release_summary:
     name: Comment Release Summary
@@ -138,7 +183,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout merge commit
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 2

@@ -8,7 +8,7 @@ const getLocators = (page: Page) => ({
   trigger: page.getByRole('button', { name: 'Canvas Mode' }),
   menu: page.getByRole('menu', { name: 'Canvas Mode' }),
   selectItem: page.getByRole('menuitemradio', { name: 'Select' }),
-  handItem: page.getByRole('menuitemradio', { name: 'Hand' })
+  handItem: page.getByRole('menuitemradio', { name: 'Hand' }),
 })
 
 const MODES = [
@@ -16,14 +16,14 @@ const MODES = [
     label: 'Select',
     activateCommand: 'Comfy.Canvas.Unlock',
     isReadOnly: false,
-    iconPattern: /lucide--mouse-pointer-2/
+    iconPattern: /lucide--mouse-pointer-2/,
   },
   {
     label: 'Hand',
     activateCommand: 'Comfy.Canvas.Lock',
     isReadOnly: true,
-    iconPattern: /lucide--hand/
-  }
+    iconPattern: /lucide--hand/,
+  },
 ]
 
 test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
@@ -35,7 +35,7 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
 
   test.describe('Trigger button', () => {
     test('visible in canvas toolbar with ARIA markup', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { trigger } = getLocators(comfyPage.page)
       await expect(trigger).toBeVisible()
@@ -44,7 +44,7 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
 
     for (const mode of MODES) {
       test(`shows ${mode.label}-mode icon on trigger button`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.command.executeCommand(mode.activateCommand)
         const { trigger } = getLocators(comfyPage.page)
@@ -56,7 +56,7 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
 
   test.describe('Menu lifecycle', () => {
     test('closes on viewport resize rather than leaving a detached menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const selector = new CanvasModeSelector(comfyPage.page)
 
@@ -118,13 +118,13 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
   test.describe('Mode switching', () => {
     for (const mode of MODES) {
       test(`clicking "${mode.label}" sets canvas readOnly=${mode.isReadOnly}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         if (!mode.isReadOnly) {
           await comfyPage.command.executeCommand('Comfy.Canvas.Lock')
         }
         const { trigger, menu, selectItem, handItem } = getLocators(
-          comfyPage.page
+          comfyPage.page,
         )
         const item = mode.isReadOnly ? handItem : selectItem
         await trigger.click()
@@ -139,11 +139,11 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
     }
 
     test('clicking the currently active item is a no-op', async ({
-      comfyPage
+      comfyPage,
     }) => {
       expect(
         await comfyPage.canvasOps.isReadOnly(),
-        'Precondition: canvas starts in Select mode'
+        'Precondition: canvas starts in Select mode',
       ).toBe(false)
       const { trigger, menu, selectItem } = getLocators(comfyPage.page)
       await trigger.click()
@@ -157,10 +157,10 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
 
   test.describe('ARIA state', () => {
     test('aria-checked marks Select active on default load', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { trigger, menu, selectItem, handItem } = getLocators(
-        comfyPage.page
+        comfyPage.page,
       )
       await trigger.click()
       await comfyPage.nextFrame()
@@ -171,11 +171,11 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
 
     for (const mode of MODES) {
       test(`tabindex=0 is on the active "${mode.label}" item`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.command.executeCommand(mode.activateCommand)
         const { trigger, menu, selectItem, handItem } = getLocators(
-          comfyPage.page
+          comfyPage.page,
         )
         await trigger.click()
         await comfyPage.nextFrame()
@@ -193,7 +193,7 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
   test.describe('Keyboard navigation', () => {
     test('ArrowDown moves focus from Select to Hand', async ({ comfyPage }) => {
       const { trigger, menu, selectItem, handItem } = getLocators(
-        comfyPage.page
+        comfyPage.page,
       )
       await trigger.click()
       await comfyPage.nextFrame()
@@ -203,10 +203,10 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
     })
 
     test('Escape closes menu and restores focus to trigger', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { trigger, menu, selectItem, handItem } = getLocators(
-        comfyPage.page
+        comfyPage.page,
       )
       await trigger.click()
       await comfyPage.nextFrame()
@@ -222,11 +222,11 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
   test.describe('Focus management on open', () => {
     for (const mode of MODES) {
       test(`auto-focuses the checked "${mode.label}" item on open`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.command.executeCommand(mode.activateCommand)
         const { trigger, menu, selectItem, handItem } = getLocators(
-          comfyPage.page
+          comfyPage.page,
         )
         const item = mode.isReadOnly ? handItem : selectItem
         await trigger.click()
@@ -239,11 +239,11 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
 
   test.describe('Keybinding integration', { tag: '@keyboard' }, () => {
     test("'H' locks canvas and updates trigger icon to Hand", async ({
-      comfyPage
+      comfyPage,
     }) => {
       expect(
         await comfyPage.canvasOps.isReadOnly(),
-        'Precondition: canvas starts unlocked'
+        'Precondition: canvas starts unlocked',
       ).toBe(false)
       await comfyPage.keyboard.press('KeyH')
       expect(await comfyPage.canvasOps.isReadOnly()).toBe(true)
@@ -253,12 +253,12 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
     })
 
     test("'V' unlocks canvas and updates trigger icon to Select", async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.command.executeCommand('Comfy.Canvas.Lock')
       expect(
         await comfyPage.canvasOps.isReadOnly(),
-        'Precondition: canvas starts locked'
+        'Precondition: canvas starts locked',
       ).toBe(true)
       await comfyPage.keyboard.press('KeyV')
       expect(await comfyPage.canvasOps.isReadOnly()).toBe(false)
@@ -270,10 +270,10 @@ test.describe('CanvasModeSelector', { tag: '@canvas' }, () => {
 
   test.describe('Shortcut hint display', () => {
     test('menu items show non-empty keyboard shortcut text', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { trigger, menu, selectItem, handItem } = getLocators(
-        comfyPage.page
+        comfyPage.page,
       )
       await trigger.click()
       await comfyPage.nextFrame()

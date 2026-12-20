@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { injectTreeRootContext } from 'reka-ui'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useSubgraphStore } from '@/stores/subgraphStore'
 import type { RenderedTreeExplorerNode } from '@/types/treeExplorerTypes'
 
 import TreeExplorerV2 from './TreeExplorerV2.vue'
@@ -21,12 +22,12 @@ const i18n = createI18n({
         nodeLibraryTab: {
           sections: {
             favoriteNode: 'Add to favorites',
-            unfavoriteNode: 'Remove from favorites'
-          }
-        }
-      }
-    }
-  }
+            unfavoriteNode: 'Remove from favorites',
+          },
+        },
+      },
+    },
+  },
 })
 
 const nodeDef = new ComfyNodeDefImpl({
@@ -39,7 +40,7 @@ const nodeDef = new ComfyNodeDefImpl({
   output_is_list: [],
   output_node: false,
   python_module: 'nodes',
-  description: ''
+  description: '',
 })
 
 const node: RenderedTreeExplorerNode<ComfyNodeDefImpl> = {
@@ -48,7 +49,7 @@ const node: RenderedTreeExplorerNode<ComfyNodeDefImpl> = {
   type: 'node',
   icon: 'icon-[comfy--node]',
   totalLeaves: 1,
-  data: nodeDef
+  data: nodeDef,
 }
 
 const root: RenderedTreeExplorerNode<ComfyNodeDefImpl> = {
@@ -57,28 +58,28 @@ const root: RenderedTreeExplorerNode<ComfyNodeDefImpl> = {
   type: 'folder',
   icon: 'icon-[lucide--folder]',
   totalLeaves: 1,
-  children: [node]
+  children: [node],
 }
 
 const TreeVirtualizerStub = defineComponent({
   inheritAttrs: false,
   props: {
     estimateSize: { type: Number, required: true },
-    textContent: { type: Function, required: true }
+    textContent: { type: Function, required: true },
   },
   setup(_, { slots }) {
     const tree = injectTreeRootContext()
     return () => slots.default?.({ item: tree.expandedItems.value[0] })
-  }
+  },
 })
 
 async function renderTree() {
   render(TreeExplorerV2, {
     global: {
       plugins: [i18n],
-      stubs: { TreeVirtualizer: TreeVirtualizerStub }
+      stubs: { TreeVirtualizer: TreeVirtualizerStub },
     },
-    props: { root, showContextMenu: true }
+    props: { root, showContextMenu: true },
   })
   await nextTick()
   const treeItem = screen.getByRole('treeitem', { name: /Test Node/ })
@@ -88,12 +89,12 @@ async function renderTree() {
   })
   const user = userEvent.setup({
     advanceTimers: vi.advanceTimersByTime,
-    delay: 1
+    delay: 1,
   })
   await user.pointer({
     keys: '[TouchA>]',
     target: treeItem,
-    coords: { x: 20, y: 20 }
+    coords: { x: 20, y: 20 },
   })
   return { treeItem, user }
 }
@@ -104,7 +105,7 @@ describe('TreeExplorerV2 touch context menu', () => {
     await vi.advanceTimersByTimeAsync(700)
 
     expect(
-      screen.getByRole('menuitem', { name: 'Add to favorites' })
+      screen.getByRole('menuitem', { name: 'Add to favorites' }),
     ).toBeInTheDocument()
   })
 
@@ -116,7 +117,7 @@ describe('TreeExplorerV2 touch context menu', () => {
     await vi.advanceTimersByTimeAsync(700)
 
     expect(
-      screen.queryByRole('menuitem', { name: 'Add to favorites' })
+      screen.queryByRole('menuitem', { name: 'Add to favorites' }),
     ).not.toBeInTheDocument()
   })
 
@@ -126,12 +127,128 @@ describe('TreeExplorerV2 touch context menu', () => {
     await user.pointer({
       pointerName: 'TouchA',
       target: treeItem,
-      coords: { x: 40, y: 40 }
+      coords: { x: 40, y: 40 },
     })
     await vi.advanceTimersByTimeAsync(700)
 
     expect(
-      screen.queryByRole('menuitem', { name: 'Add to favorites' })
+      screen.queryByRole('menuitem', { name: 'Add to favorites' }),
     ).not.toBeInTheDocument()
+  })
+})
+
+function makeNode(
+  name: string,
+  label: string,
+): RenderedTreeExplorerNode<ComfyNodeDefImpl> {
+  return {
+    key: name,
+    label,
+    type: 'node',
+    icon: 'icon-[comfy--node]',
+    totalLeaves: 1,
+    data: new ComfyNodeDefImpl({
+      name,
+      display_name: label,
+      category: 'test',
+      input: {},
+      output: [],
+      output_name: [],
+      output_is_list: [],
+      output_node: false,
+      python_module: 'nodes',
+      description: '',
+    }),
+  }
+}
+
+function stubMissingJsdomLayoutSoVirtualizerRendersRows() {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300)
+  onTestFinished(() => {
+    vi.restoreAllMocks()
+  })
+}
+
+describe('TreeExplorerV2 typeahead', () => {
+  it('moves focus to the item whose label starts with the typed key', async () => {
+    stubMissingJsdomLayoutSoVirtualizerRendersRows()
+    const errors: unknown[] = []
+    const typeaheadRoot: RenderedTreeExplorerNode<ComfyNodeDefImpl> = {
+      key: 'root',
+      label: 'Root',
+      type: 'folder',
+      icon: 'icon-[lucide--folder]',
+      totalLeaves: 2,
+      children: [
+        makeNode('Alpha', 'Alpha Node'),
+        makeNode('Beta', 'Beta Node'),
+      ],
+    }
+    render(TreeExplorerV2, {
+      global: {
+        plugins: [i18n],
+        config: { errorHandler: (err) => errors.push(err) },
+      },
+      props: { root: typeaheadRoot },
+    })
+    const user = userEvent.setup()
+
+    const alpha = await screen.findByRole('treeitem', { name: /Alpha Node/ })
+    alpha.focus()
+    await user.keyboard('b')
+
+    expect(errors).toEqual([])
+
+    await vi.waitFor(() => {
+      expect(screen.getByRole('treeitem', { name: /Beta Node/ })).toHaveFocus()
+    })
+    expect(errors).toEqual([])
+  })
+})
+
+describe('TreeExplorerV2 context menu order', () => {
+  function readMenuEntries(menu: HTMLElement): string[] {
+    const separators = new Set(within(menu).queryAllByRole('separator'))
+    return [...within(menu).queryAllByRole('menuitem'), ...separators]
+      .sort((a, b) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+      )
+      .map((el) => (separators.has(el) ? '---' : el.textContent.trim()))
+  }
+
+  async function openContextMenu() {
+    render(TreeExplorerV2, {
+      global: {
+        plugins: [i18n],
+        stubs: { TreeVirtualizer: TreeVirtualizerStub },
+      },
+      props: { root, showContextMenu: true },
+    })
+    await nextTick()
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByRole('treeitem', { name: /Test Node/ }),
+    })
+    return screen.findByRole('menu')
+  }
+
+  it('places Delete last after a separator for user blueprints', async () => {
+    vi.spyOn(useSubgraphStore(), 'isUserBlueprint').mockReturnValue(true)
+
+    const menu = await openContextMenu()
+
+    expect(readMenuEntries(menu)).toEqual(['Add to favorites', '---', 'Delete'])
+  })
+
+  it('omits the separator when Delete is hidden', async () => {
+    vi.spyOn(useSubgraphStore(), 'isUserBlueprint').mockReturnValue(false)
+
+    const menu = await openContextMenu()
+
+    expect(readMenuEntries(menu)).toEqual(['Add to favorites'])
   })
 })

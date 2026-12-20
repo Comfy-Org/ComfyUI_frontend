@@ -12,7 +12,10 @@
       />
 
       <!-- User Details -->
-      <h3 class="my-0 mb-1 truncate text-base font-bold text-foreground">
+      <h3
+        class="my-0 mb-1 max-w-full truncate text-base font-bold text-foreground"
+        :title="userDisplayName ?? undefined"
+      >
         {{ userDisplayName || $t('g.user') }}
       </h3>
       <p v-if="userEmail" class="my-0 truncate text-sm text-muted-foreground">
@@ -76,11 +79,23 @@
       </PopoverRoot>
     </div>
 
+    <CreateProjectButton v-if="!accountActionsOnly" class="mx-4 mb-2" />
+
     <!-- Credits Section -->
 
     <div v-if="!accountActionsOnly" class="flex items-center gap-2 px-4 py-2">
       <i class="icon-[lucide--coins] text-sm text-credit" />
-      <Skeleton v-if="isLoadingBalance" class="h-5 w-16" />
+      <Skeleton
+        v-if="isLoadingBalance || !hasResolvedCapabilities"
+        class="h-5 w-16"
+      />
+      <span
+        v-else-if="balanceMissingReason"
+        class="text-base font-semibold text-muted-foreground"
+        data-testid="credits-balance-unavailable"
+        :title="balanceMissingReason"
+        >—<span class="sr-only">{{ balanceMissingReason }}</span></span
+      >
       <span v-else class="text-base font-semibold text-foreground">{{
         displayedCredits
       }}</span>
@@ -110,7 +125,7 @@
         variant="secondary"
         size="sm"
         :loading="isUpdatingPayment"
-        @click="updatePayment"
+        @click="updatePayment('workspace_popover')"
       >
         {{ $t('workspacePanel.billingStatus.updatePayment') }}
       </Button>
@@ -254,7 +269,7 @@
 
 <script setup lang="ts">
 import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { BILLING_ACTION_NAME } from '@/platform/telemetry/billingActionNames'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -266,20 +281,21 @@ import WorkspaceSwitcherPopover from '@/platform/account/components/WorkspaceSwi
 import Button from '@comfyorg/design-system/button/Button'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   canDesktopHostSwitchWorkspace,
-  isDesktopHostSignedIn
+  isDesktopHostSignedIn,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 
 import { useExternalLink } from '@/composables/useExternalLink'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
 import SubscribeButton from '@/platform/billing/subscription/components/SubscribeButton.vue'
+import CreateProjectButton from '@/platform/workspace/projects/CreateProjectButton.vue'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { paymentIntentSourceForAddCreditsClick } from '@/platform/telemetry/utils/paymentIntentSource'
+import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { addCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
@@ -299,10 +315,10 @@ const {
   initState,
   workspaceName,
   isInPersonalWorkspace: isPersonalWorkspace,
-  activeWorkspace
+  activeWorkspace,
 } = storeToRefs(workspaceStore)
 const activeWorkspaceSummary = computed(() =>
-  activeWorkspace.value ? billingState.getSummary(activeWorkspace.value) : null
+  activeWorkspace.value ? billingState.getSummary(activeWorkspace.value) : null,
 )
 const { permissions, canReactivatePlan, canOpenPricingSurface } = useAccountUI()
 const {
@@ -310,15 +326,22 @@ const {
   topUpDenial,
   hasResolvedCapabilities,
   canSubscribeSelfServe,
-  paymentRecoveryAvailable
+  canViewWorkspaceUsage,
+  paymentRecoveryAvailable,
 } = useBillingCapabilities()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
+reportShownWhile(
+  'workspace_popover',
+  paymentRecoveryAvailable,
+  () => !accountActionsOnly,
+)
 const addCredits = computed(() =>
   addCreditsAvailability({
     resolved: hasResolvedCapabilities.value,
     canTopUp: canTopUp.value,
-    denial: topUpDenial.value
-  })
+    denial: topUpDenial.value,
+  }),
 )
 const refusalReasonId = useId()
 
@@ -331,7 +354,7 @@ const { accountActionsOnly = false } = defineProps<{
 }>()
 
 const { payment: processingPayment } = useProcessingTopupPayment(
-  () => !accountActionsOnly
+  () => !accountActionsOnly,
 )
 
 const { buildDocsUrl, docsPaths } = useExternalLink()
@@ -341,10 +364,10 @@ const {
   userEmail,
   userPhotoUrl,
   handleSignOut,
-  isApiKeyLogin
+  isApiKeyLogin,
 } = useCurrentUser()
 const isDesktopHostWorkspaceFixed = computed(
-  () => isDesktopHostSignedIn() && !canDesktopHostSwitchWorkspace()
+  () => isDesktopHostSignedIn() && !canDesktopHostSwitchWorkspace(),
 )
 const settingsDialog = useSettingsDialog()
 const { showTopUpCreditsDialog } = useBillingDialogs()
@@ -354,14 +377,23 @@ const {
   canAccessSubscriptionFeatures,
   subscription,
   balance,
+  balanceReadFailed,
   isLoading,
-  fetchBalance
+  fetchBalance,
 } = useBillingContext()
+const isBalanceUnavailable = computed(
+  () => balanceReadFailed.value && !isLoading.value && !balance.value,
+)
 
 const isCancelled = computed(() => subscription.value?.isCancelled ?? false)
 const subscriptionDialog = useSubscriptionDialog()
 
-const { locale } = useI18n()
+const { locale, t } = useI18n()
+const balanceMissingReason = computed(() => {
+  if (!canViewWorkspaceUsage.value)
+    return t('profileMenu.balanceHiddenFromMembers')
+  return isBalanceUnavailable.value ? t('profileMenu.balanceUnavailable') : ''
+})
 const isLoadingBalance = isLoading
 
 const displayedCredits = computed(() => {
@@ -375,8 +407,8 @@ const displayedCredits = computed(() => {
     locale: locale.value,
     numberOptions: {
       minimumFractionDigits: 0,
-      maximumFractionDigits: 2
-    }
+      maximumFractionDigits: 2,
+    },
   })
 })
 
@@ -385,18 +417,18 @@ const showPlansAndPricing = canOpenPricingSurface
 // through settings instead (see showLocalPlansAndCredits below), regardless
 // of subscription status.
 const showLocalPlansAndCredits = computed(
-  () => !isCloud && permissions.value.canManageSubscription
+  () => !isCloud && permissions.value.canManageSubscription,
 )
 const hasDelinquentSubscription = computed(
   () =>
     (billingStatus.value === 'payment_failed' ||
       billingStatus.value === 'paused') &&
-    Boolean(subscription.value?.planSlug)
+    Boolean(subscription.value?.planSlug),
 )
 const showManagePlan = computed(
   () =>
     permissions.value.canManageSubscription &&
-    (canAccessSubscriptionFeatures.value || hasDelinquentSubscription.value)
+    (canAccessSubscriptionFeatures.value || hasDelinquentSubscription.value),
 )
 
 const showSubscribeAction = computed(
@@ -408,7 +440,7 @@ const showSubscribeAction = computed(
       (!canAccessSubscriptionFeatures.value &&
         !hasDelinquentSubscription.value &&
         canSubscribeSelfServe.value &&
-        canTopUp.value))
+        canTopUp.value)),
 )
 
 const handleOpenUserSettings = () => {
@@ -451,22 +483,25 @@ const handleOpenPlanCreditsSettings = () => {
 const handleTopUp = () => {
   useTelemetry()?.trackAddApiCreditButtonClicked({ source: 'avatar_menu' })
   showTopUpCreditsDialog({
-    source: paymentIntentSourceForAddCreditsClick('avatar_menu')
+    source: paymentIntentSourceForAddCreditsClick('avatar_menu'),
   })
   emit('close')
 }
 
 const handleOpenPartnerNodesInfo = () => {
   window.open(
-    buildDocsUrl(docsPaths.partnerNodesPricing, { includeLocale: true }),
-    '_blank'
+    buildDocsUrl(docsPaths.partnerNodesPricing, {
+      campaign: 'user_menu',
+      includeLocale: true,
+    }),
+    '_blank',
   )
   emit('close')
 }
 
 const handleLogout = async () => {
-  await handleSignOut()
   emit('close')
+  await handleSignOut()
 }
 
 const handleCreateWorkspace = () => {

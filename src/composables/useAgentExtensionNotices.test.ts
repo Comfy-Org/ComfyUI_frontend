@@ -19,9 +19,9 @@ function renderNotices() {
   return render(
     {
       setup: useAgentExtensionNotices,
-      template: '<div />'
+      template: '<div />',
     },
-    { global: { plugins: [testI18n] } }
+    { global: { plugins: [testI18n] } },
   )
 }
 
@@ -29,12 +29,14 @@ describe('useAgentExtensionNotices', () => {
   it('waits for settings and late registration, then announces only unseen extensions', async () => {
     const extensionStore = useExtensionStore()
     const settingStore = useSettingStore()
-    const setSetting = vi.spyOn(settingStore, 'set').mockResolvedValue()
+    const setSetting = vi
+      .spyOn(settingStore, 'setInBackground')
+      .mockImplementation(() => {})
     vi.mocked(api.getSettings).mockResolvedValue({
       'Comfy.Extension.SeenAgentExtensions': [
         'agent.tools.seen',
-        'agent.absent.toolbar'
-      ]
+        'agent.absent.toolbar',
+      ],
     } as Partial<Settings> as Settings)
     extensionStore.holdNewCustomNodes()
     renderNotices()
@@ -44,8 +46,8 @@ describe('useAgentExtensionNotices', () => {
       name: 'agent.tools.new',
       provenance: {
         createdBy: 'comfy-agent',
-        summary: 'Adds a tools sidebar'
-      }
+        summary: 'Adds a tools sidebar',
+      },
     })
     await settingStore.load()
     await nextTick()
@@ -56,25 +58,25 @@ describe('useAgentExtensionNotices', () => {
 
     expect(useToast().toasts[0]).toMatchObject({
       title: 'Your agent added agent.tools.new',
-      description: 'Adds a tools sidebar'
+      description: 'Adds a tools sidebar',
     })
     expect(useToast().toasts).toHaveLength(1)
     expect(useToast().toasts[0].actions.map(({ label }) => label)).toEqual([
       'Manage extensions',
-      'Disable extension'
+      'Disable extension',
     ])
     expect(setSetting).toHaveBeenCalledWith(
       'Comfy.Extension.SeenAgentExtensions',
-      ['agent.tools.seen', 'agent.absent.toolbar', 'agent.tools.new']
+      ['agent.tools.seen', 'agent.absent.toolbar', 'agent.tools.new'],
     )
   })
 
   it('announces nothing before settings arrive, with no late registration hold', async () => {
     const extensionStore = useExtensionStore()
     const settingStore = useSettingStore()
-    vi.spyOn(settingStore, 'set').mockResolvedValue()
+    vi.spyOn(settingStore, 'setInBackground').mockImplementation(() => {})
     vi.mocked(api.getSettings).mockResolvedValue({
-      'Comfy.Extension.SeenAgentExtensions': ['agent.tools.early']
+      'Comfy.Extension.SeenAgentExtensions': ['agent.tools.early'],
     } as Partial<Settings> as Settings)
     extensionStore.registerExtension({ name: 'agent.tools.early' })
 
@@ -83,7 +85,7 @@ describe('useAgentExtensionNotices', () => {
 
     expect(
       useToast().toasts,
-      'announcing on an empty seen history re-announces a seen extension'
+      'announcing on an empty seen history re-announces a seen extension',
     ).toEqual([])
 
     await settingStore.load()
@@ -98,7 +100,7 @@ describe('useAgentExtensionNotices', () => {
     vi.mocked(api.getSettings).mockResolvedValue({} as Settings)
     await settingStore.load()
     settingStore.settingValues['Comfy.Extension.SeenAgentExtensions'] = [
-      'agent.tools.sidebar'
+      'agent.tools.sidebar',
     ]
     extensionStore.registerExtension({ name: 'agent.tools.sidebar' })
 
@@ -111,7 +113,9 @@ describe('useAgentExtensionNotices', () => {
   it('announces an extension when no seen history exists yet', async () => {
     const extensionStore = useExtensionStore()
     const settingStore = useSettingStore()
-    const setSetting = vi.spyOn(settingStore, 'set').mockResolvedValue()
+    const setSetting = vi
+      .spyOn(settingStore, 'setInBackground')
+      .mockImplementation(() => {})
     vi.mocked(api.getSettings).mockResolvedValue({} as Settings)
     await settingStore.load()
     extensionStore.registerExtension({ name: 'agent.tools.first' })
@@ -120,15 +124,15 @@ describe('useAgentExtensionNotices', () => {
     await nextTick()
 
     expect(useToast().toasts[0]).toMatchObject({
-      title: 'Your agent added agent.tools.first'
+      title: 'Your agent added agent.tools.first',
     })
     expect(setSetting).toHaveBeenCalledWith(
       'Comfy.Extension.SeenAgentExtensions',
-      ['agent.tools.first']
+      ['agent.tools.first'],
     )
   })
 
-  it('keeps the page open and reports an explicitly refused disable', async () => {
+  it('keeps the page open and the unconfirmed disable when the save returns 403', async () => {
     const settingStore = useSettingStore()
     vi.mocked(api.getSettings).mockResolvedValue({} as Settings)
     vi.mocked(api.storeSetting).mockResolvedValue(new Response())
@@ -137,6 +141,7 @@ describe('useAgentExtensionNotices', () => {
       .thenResolve(new Response(null, { status: 403, statusText: 'Forbidden' }))
     await settingStore.load()
     settingStore.settingValues['Comfy.Extension.SeenAgentExtensions'] = []
+    settingStore.settingValues['Comfy.Extension.Disabled'] = []
     const reload = vi.spyOn(window.location, 'reload').mockReturnValue()
     renderNotices()
 
@@ -146,20 +151,21 @@ describe('useAgentExtensionNotices', () => {
     await notice.actions[1].onClick()
 
     expect(reload).not.toHaveBeenCalled()
-    expect(settingStore.get('Comfy.Extension.Disabled')).toBeUndefined()
+    expect(settingStore.get('Comfy.Extension.Disabled')).toEqual([
+      'agent.tools.sidebar',
+    ])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: 'Failed to disable extension: 403 Forbidden'
+        message: 'Failed to store disabled extension names: 403 Forbidden',
       }),
       {
         surface: 'platform',
-        errorType: 'failure_disabling_agent_extension',
-        context: { extension_name: 'agent.tools.sidebar' }
-      }
+        errorType: 'failure_saving_extension_name_setting',
+      },
     )
     expect(useToast().toasts.at(-1)).toMatchObject({
       kind: 'error',
-      title: "Couldn't disable the extension. Try again."
+      title: "Couldn't disable the extension. Try again.",
     })
   })
 })

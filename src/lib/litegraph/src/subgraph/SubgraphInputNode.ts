@@ -1,16 +1,16 @@
+import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
 import type {
   LGraphNode,
   LinkConnector,
   SubgraphInput,
-  SubgraphOutput
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
-import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import {
   linkIdReservations,
-  mintLinkId
+  mintLinkId,
 } from '@/lib/litegraph/src/idAllocation'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 
@@ -18,14 +18,14 @@ import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 import type {
   DefaultConnectionColors,
   ISlotType,
-  Positionable
+  Positionable,
 } from '@comfyorg/graph-model/interfaces'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { findFreeSlotOfType } from '@/lib/litegraph/src/utils/collections'
 import { nextUniqueName } from '@/lib/litegraph/src/strings'
@@ -40,6 +40,7 @@ export class SubgraphInputNode
   implements Positionable
 {
   readonly id: NodeId = SUBGRAPH_INPUT_ID
+  readonly slotDirection = 'output'
 
   readonly emptySlot: EmptySubgraphInput = new EmptySubgraphInput(this)
 
@@ -51,40 +52,16 @@ export class SubgraphInputNode
     return [...this.slots, this.emptySlot]
   }
 
-  get slotAnchorX() {
-    const [x, , width] = this.boundingRect
-    return x + width - SubgraphIONodeBase.roundedRadius
+  protected override fitSize(width: number, height: number): Point {
+    const [requestedWidth, requestedHeight] = this.size
+    return [Math.max(requestedWidth, width), Math.max(requestedHeight, height)]
   }
 
-  override onPointerDown(
-    e: CanvasPointerEvent,
-    pointer: CanvasPointer,
-    linkConnector: LinkConnector
+  protected override dragNewLink(
+    linkConnector: LinkConnector,
+    slot: SubgraphInput,
   ): void {
-    // Left-click handling for dragging connections
-    if (e.button === 0) {
-      for (const slot of this.allSlots) {
-        // Check if click is within the full slot area (including label)
-        if (slot.boundingRect.containsXy(e.canvasX, e.canvasY)) {
-          pointer.onDragStart = () => {
-            linkConnector.dragNewFromSubgraphInput(this.subgraph, this, slot)
-          }
-          pointer.onDragEnd = (eUp) => {
-            linkConnector.dropLinks(this.subgraph, eUp)
-          }
-          pointer.onDoubleClick = () => {
-            this.handleSlotDoubleClick(slot, e)
-          }
-          pointer.finally = () => {
-            linkConnector.reset(true)
-          }
-        }
-      }
-      // Check for right-click
-    } else if (e.button === 2) {
-      const slot = this.getSlotInPosition(e.canvasX, e.canvasY)
-      if (slot) this.showSlotContextMenu(slot, e)
-    }
+    linkConnector.dragNewFromSubgraphInput(this.subgraph, this, slot)
   }
 
   /** @inheritdoc */
@@ -100,7 +77,7 @@ export class SubgraphInputNode
   canConnectTo(
     inputNode: NodeLike,
     input: INodeInputSlot,
-    fromSlot: SubgraphInput
+    fromSlot: SubgraphInput,
   ): boolean {
     return inputNode.canConnectTo(this, input, fromSlot)
   }
@@ -109,7 +86,7 @@ export class SubgraphInputNode
     fromSlot: SubgraphInput,
     inputNode: LGraphNode,
     input: INodeInputSlot,
-    afterRerouteId: RerouteId | undefined
+    afterRerouteId: RerouteId | undefined,
   ): LLink {
     const { subgraph } = this
 
@@ -121,7 +98,8 @@ export class SubgraphInputNode
 
     const linkId = mintLinkId(
       subgraph.state,
-      linkIdReservations(subgraph.rootGraph)
+      linkIdReservations(subgraph.rootGraph),
+      idMintModeFor(subgraph),
     )
 
     return new LLink(
@@ -131,7 +109,7 @@ export class SubgraphInputNode
       outputIndex,
       inputNode.id,
       inputIndex,
-      afterRerouteId
+      afterRerouteId,
     )
   }
 
@@ -141,7 +119,7 @@ export class SubgraphInputNode
     slot: number,
     target_node: LGraphNode,
     target_slotType: ISlotType,
-    optsIn?: { afterRerouteId?: RerouteId }
+    optsIn?: { afterRerouteId?: RerouteId },
   ): LLink | undefined {
     const inputSlot = target_node.findInputByType(target_slotType)
     if (!inputSlot) return
@@ -153,7 +131,7 @@ export class SubgraphInputNode
       const uniqueName = nextUniqueName(inputSlot.slot.name, existingNames)
       const newSubgraphInput = this.subgraph.addInput(
         uniqueName,
-        String(inputSlot.slot.type)
+        String(inputSlot.slot.type),
       )
       const newSlotIndex = this.slots.indexOf(newSubgraphInput)
       if (newSlotIndex === -1) {
@@ -166,7 +144,7 @@ export class SubgraphInputNode
     return this.slots[slot].connect(
       inputSlot.slot,
       target_node,
-      optsIn?.afterRerouteId
+      optsIn?.afterRerouteId,
     )
   }
 
@@ -178,7 +156,7 @@ export class SubgraphInputNode
     return findFreeSlotOfType(
       this.slots,
       type,
-      (slot) => slot.linkIds.length > 0
+      (slot) => slot.linkIds.length > 0,
     )?.slot
   }
 
@@ -187,7 +165,7 @@ export class SubgraphInputNode
   _disconnectNodeInput(
     node: LGraphNode,
     input: INodeInputSlot,
-    link: LLink | undefined
+    link: LLink | undefined,
   ): void {
     const { subgraph } = this
 
@@ -197,7 +175,7 @@ export class SubgraphInputNode
       subgraph,
       'input',
       node.id,
-      inputIndex
+      inputIndex,
     )) {
       subgraph.removeFloatingLink(floatingLink)
     }
@@ -215,7 +193,7 @@ export class SubgraphInputNode
       console.warn(
         'disconnectNodeInput: subgraphInput not found',
         this,
-        subgraphInputIndex
+        subgraphInputIndex,
       )
       return
     }
@@ -227,7 +205,7 @@ export class SubgraphInputNode
     } else {
       console.warn(
         'disconnectNodeInput: link ID not found in subgraphInput linkIds',
-        link.id
+        link.id,
       )
     }
 
@@ -235,7 +213,7 @@ export class SubgraphInputNode
       subgraphInput._widget = undefined
     }
     subgraphInput.events.dispatch('input-disconnected', {
-      input: subgraphInput
+      input: subgraphInput,
     })
 
     if (inputIndex !== -1) {
@@ -244,7 +222,7 @@ export class SubgraphInputNode
         inputIndex,
         false,
         link,
-        subgraphInput
+        subgraphInput,
       )
     }
   }
@@ -257,7 +235,7 @@ export class SubgraphInputNode
       | INodeOutputSlot
       | SubgraphInput
       | SubgraphOutput,
-    editorAlpha?: number
+    editorAlpha?: number,
   ): void {
     const { roundedRadius } = SubgraphIONodeBase
     const transform = ctx.getTransform()
@@ -274,7 +252,7 @@ export class SubgraphInputNode
       roundedRadius,
       roundedRadius,
       Math.PI * 1.5,
-      0
+      0,
     )
 
     // Straight line to bottom
@@ -287,7 +265,7 @@ export class SubgraphInputNode
       height - roundedRadius,
       roundedRadius,
       0,
-      Math.PI * 0.5
+      Math.PI * 0.5,
     )
     ctx.stroke()
 

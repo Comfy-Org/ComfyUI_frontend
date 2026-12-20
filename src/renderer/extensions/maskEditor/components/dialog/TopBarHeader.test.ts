@@ -8,12 +8,12 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
 
 const mockSaver = vi.hoisted(() => ({
-  save: vi.fn().mockResolvedValue(undefined)
+  save: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock(
   import('@/renderer/extensions/maskEditor/composables/useMaskEditorSaver'),
-  () => ({ useMaskEditorSaver: () => mockSaver })
+  () => ({ useMaskEditorSaver: () => mockSaver }),
 )
 
 const i18n = createI18n({
@@ -25,16 +25,18 @@ const i18n = createI18n({
       maskEditor: {
         title: 'Mask Editor',
         invert: 'Invert',
+        invertMask: 'Invert Mask',
         clear: 'Clear',
         undo: 'Undo',
         redo: 'Redo',
+        image: 'Image',
         rotateLeft: 'Rotate Left',
         rotateRight: 'Rotate Right',
         mirrorHorizontal: 'Mirror Horizontal',
-        mirrorVertical: 'Mirror Vertical'
-      }
-    }
-  }
+        mirrorVertical: 'Mirror Vertical',
+      },
+    },
+  },
 })
 
 const renderHeader = () => render(TopBarHeader, { global: { plugins: [i18n] } })
@@ -84,7 +86,7 @@ describe('TopBarHeader', () => {
     expect(useMaskEditorStore().brushVisible).toBe(true)
     expect(console.error).toHaveBeenCalledWith(
       '[TopBarHeader] Save failed:',
-      expect.any(Error)
+      expect.any(Error),
     )
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
@@ -97,7 +99,7 @@ describe('TopBarHeader', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'global-mask-editor'
+      key: 'global-mask-editor',
     })
   })
 })

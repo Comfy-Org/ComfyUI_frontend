@@ -17,12 +17,12 @@ import type {
   ComponentWidget,
   ComponentWidgetCustomProps,
   DOMWidget,
-  DOMWidgetOptions
+  DOMWidgetOptions,
 } from '@/types/domWidget'
 import { generateUUID } from '@/utils/formatUtil'
 
 function readDomWidgetValue<V extends object | string>(
-  options: DOMWidgetOptions<V>
+  options: DOMWidgetOptions<V>,
 ): V {
   const { getValue } = options
   return (
@@ -33,18 +33,18 @@ function readDomWidgetValue<V extends object | string>(
 
 function writeDomWidgetValue<V extends object | string>(
   options: DOMWidgetOptions<V>,
-  value: V
+  value: V,
 ): void {
   const { setValue } = options
   if (typeof setValue === 'function') setValue.call(options, value)
 }
 
 export const isDOMWidget = <T extends HTMLElement, V extends object | string>(
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): widget is DOMWidget<T, V> => 'element' in widget && !!widget.element
 
 export const isComponentWidget = <V extends object | string>(
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): widget is ComponentWidget<V> => 'component' in widget && !!widget.component
 
 type BaseDOMWidgetInit<V extends object | string> = Pick<
@@ -54,12 +54,12 @@ type BaseDOMWidgetInit<V extends object | string> = Pick<
 
 type DOMWidgetInit<
   T extends HTMLElement,
-  V extends object | string
+  V extends object | string,
 > = BaseDOMWidgetInit<V> & Pick<DOMWidget<T, V>, 'element'>
 
 type ComponentWidgetInit<
   V extends object | string,
-  P extends ComponentWidgetCustomProps
+  P extends ComponentWidgetCustomProps,
 > = Omit<BaseDOMWidgetInit<V>, 'type'> & {
   type?: string
 } & Pick<ComponentWidget<V, P>, 'component' | 'inputSpec' | 'props'>
@@ -105,7 +105,7 @@ abstract class BaseDOMWidgetImpl<V extends object | string>
     widget_width: number,
     y: number,
     widget_height: number,
-    lowQuality?: boolean
+    lowQuality?: boolean,
   ): void {
     const isVisible = this.isVisible()
 
@@ -118,7 +118,7 @@ abstract class BaseDOMWidgetImpl<V extends object | string>
         this.margin,
         y + this.margin,
         widget_width - this.margin * 2,
-        (this.computedHeight ?? widget_height) - 2 * this.margin
+        (this.computedHeight ?? widget_height) - 2 * this.margin,
       )
       ctx.fill()
       ctx.fillStyle = originalFillStyle
@@ -147,29 +147,13 @@ export class DOMWidgetImpl<T extends HTMLElement, V extends object | string>
     this.element = obj.element
   }
 
-  override createCopyForNode(node: LGraphNode): this {
-    const Widget = this.constructor as new (init: DOMWidgetInit<T, V>) => this
-    const cloned = new Widget({
-      node,
-      name: this.name,
-      type: this.type,
-      element: this.element,
-      options: this.options
-    })
-    cloned.value = this.value
-    // Preserve the Y position from the original widget to maintain proper positioning
-    // when widgets are promoted through subgraph nesting
-    cloned.y = this.y
-    return cloned
-  }
-
   /** Extract DOM widget size info */
   override computeLayoutSize() {
     if (this.type === 'hidden') {
       return {
         minHeight: 0,
         maxHeight: 0,
-        minWidth: 0
+        minWidth: 0,
       }
     }
 
@@ -195,14 +179,14 @@ export class DOMWidgetImpl<T extends HTMLElement, V extends object | string>
     return {
       minHeight: isNaN(minHeight) ? 50 : minHeight,
       maxHeight: isNaN(maxHeight) ? undefined : maxHeight,
-      minWidth: 0
+      minWidth: 0,
     }
   }
 }
 
 export class ComponentWidgetImpl<
   V extends object | string,
-  P extends ComponentWidgetCustomProps = ComponentWidgetCustomProps
+  P extends ComponentWidgetCustomProps = ComponentWidgetCustomProps,
 >
   extends BaseDOMWidgetImpl<V>
   implements ComponentWidget<V, P>
@@ -214,31 +198,11 @@ export class ComponentWidgetImpl<
   constructor(obj: ComponentWidgetInit<V, P>) {
     super({
       type: 'custom',
-      ...obj
+      ...obj,
     })
     this.component = obj.component
     this.inputSpec = obj.inputSpec
     this.props = obj.props
-  }
-
-  override createCopyForNode(node: LGraphNode): this {
-    const Widget = this.constructor as new (
-      init: ComponentWidgetInit<V, P>
-    ) => this
-    const cloned = new Widget({
-      node,
-      name: this.name,
-      type: this.type,
-      component: this.component,
-      inputSpec: this.inputSpec,
-      props: this.props,
-      options: this.options
-    })
-    cloned.value = this.value
-    // Preserve the Y position from the original widget to maintain proper positioning
-    // when widgets are promoted through subgraph nesting
-    cloned.y = this.y
-    return cloned
   }
 
   override computeLayoutSize() {
@@ -247,7 +211,7 @@ export class ComponentWidgetImpl<
     return {
       minHeight,
       maxHeight,
-      minWidth: 0
+      minWidth: 0,
     }
   }
 
@@ -271,7 +235,10 @@ export const addWidget = (node: LGraphNode, widget: BaseDOMWidget) => {
   })
 
   node.onRemoved = useChainCallback(node.onRemoved, () => {
-    widget.onRemove?.()
+    const stillOwned =
+      node.widgets?.includes(widget) ||
+      useDomWidgetStore().widgetStates.has(widget.id)
+    if (stillOwned) widget.onRemove?.()
   })
 
   node.onResize = useChainCallback(node.onResize, () => {
@@ -282,20 +249,20 @@ export const addWidget = (node: LGraphNode, widget: BaseDOMWidget) => {
 
 LGraphNode.prototype.addDOMWidget = function <
   T extends HTMLElement,
-  V extends object | string
+  V extends object | string,
 >(
   this: LGraphNode,
   name: string,
   type: string,
   element: T,
-  options: DOMWidgetOptions<V> = {}
+  options: DOMWidgetOptions<V> = {},
 ): DOMWidget<T, V> {
   const widget = new DOMWidgetImpl({
     node: this,
     name,
     type,
     element,
-    options: { hideOnZoom: true, ...options }
+    options: { hideOnZoom: true, ...options },
   })
   // Note: Before `LGraphNode.configure` is called, `this.id` is always `-1`.
   addWidget(this, widget as unknown as BaseDOMWidget)
@@ -310,7 +277,7 @@ LGraphNode.prototype.addDOMWidget = function <
     set(this: DOMWidgetImpl<T, V>, v: V) {
       writeDomWidgetValue(this.options, v)
       this.callback?.(this.value)
-    }
+    },
   })
 
   return widget

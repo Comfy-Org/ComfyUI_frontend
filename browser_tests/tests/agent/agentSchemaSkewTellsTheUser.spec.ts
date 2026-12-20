@@ -8,7 +8,8 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
+  sendUnsavedWorkflowPromptAndWaitForSubscribe,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -24,7 +25,7 @@ const ADDED_NODE_ID = 9103
 const NODE_TEXT = 'the agent says it added this'
 
 const CATALOG: WidgetCatalog = {
-  types: { MarkdownNote: { widget_order: ['text'] } }
+  types: { MarkdownNote: { widget_order: ['text'] } },
 }
 const SEED: WorkflowJSON = {
   nodes: [
@@ -39,10 +40,10 @@ const SEED: WorkflowJSON = {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: [NODE_TEXT]
-    }
+      widgets_values: [NODE_TEXT],
+    },
   ],
-  links: []
+  links: [],
 }
 
 const SEND_LABEL = enMessages.agent.send
@@ -56,7 +57,7 @@ test.describe(
   () => {
     test('a turn the agent reports as done surfaces the incompatible-version notice instead of a silently empty canvas', async ({
       page,
-      toast
+      toast,
     }) => {
       test.setTimeout(60_000)
       const host = new HostDoc(WORKFLOW_ID, SEED, CATALOG)
@@ -72,7 +73,7 @@ test.describe(
       })
 
       await page.route('**/api/agent/threads?*', (route) =>
-        route.fulfill(jsonRoute(emptyAgentThreadList()))
+        route.fulfill(jsonRoute(emptyAgentThreadList())),
       )
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() === 'POST') {
@@ -82,8 +83,8 @@ test.describe(
             body: JSON.stringify({
               thread_id: THREAD_ID,
               message_id: MESSAGE_ID,
-              workflow_id: WORKFLOW_ID
-            })
+              workflow_id: WORKFLOW_ID,
+            }),
           })
         }
         return route.fulfill(jsonRoute([]))
@@ -93,8 +94,8 @@ test.describe(
       await bootAgentApp(page, true, {
         settings: {
           'Comfy.VueNodes.Enabled': true,
-          'Comfy.Graph.CanvasInfo': false
-        }
+          'Comfy.Graph.CanvasInfo': false,
+        },
       })
 
       const panel = page.locator('#agent-panel-root')
@@ -102,7 +103,7 @@ test.describe(
       await expect(topbarActions).toHaveAttribute(
         'data-agent-gate-settled',
         'true',
-        { timeout: 8_000 }
+        { timeout: 8_000 },
       )
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -112,7 +113,7 @@ test.describe(
       await page.route('**/api/userdata/*', (route) => {
         const request = route.request()
         const path = decodeURIComponent(
-          new URL(request.url()).pathname.split('/userdata/')[1]
+          new URL(request.url()).pathname.split('/userdata/')[1],
         )
         if (request.method() !== 'POST' || !path.startsWith('workflows/'))
           return route.fallback()
@@ -120,7 +121,7 @@ test.describe(
         const saved: UserDataFullInfo = {
           path,
           modified: Date.now(),
-          size: request.postDataBuffer()?.length ?? 0
+          size: request.postDataBuffer()?.length ?? 0,
         }
         return route.fulfill(jsonRoute(saved))
       })
@@ -136,36 +137,27 @@ test.describe(
                     created_at: '2026-09-01T00:00:00Z',
                     updated_at: '2026-09-01T00:00:00Z',
                     created_by: 'test-user-e2e',
-                    latest_version: 1
-                  }
+                    latest_version: 1,
+                  },
                 ],
           pagination: {
             has_more: false,
             limit: 100,
             offset: 0,
-            total: savedName === undefined ? 0 : 1
-          }
+            total: savedName === undefined ? 0 : 1,
+          },
         }
         return route.fulfill(jsonRoute(workflows))
       })
 
-      const picker = panel.getByRole('button', {
-        name: enMessages.agent.switchWorkflow
+      await sendUnsavedWorkflowPromptAndWaitForSubscribe(
+        panel,
+        hostSocket,
+        'Rebuild the workflow.',
+      )
+      await expect(toast.withText(SYNC_FAILED_TITLE)).toBeVisible({
+        timeout: 15_000,
       })
-      await picker.click()
-      await page
-        .getByRole('menuitemradio', { name: 'Unsaved Workflow', exact: true })
-        .click()
-      await expect(picker).toHaveText('Unsaved Workflow')
-
-      await expect.poll(() => hostSocket.connectionCount()).toBeGreaterThan(0)
-
-      const composer = agentPanel.composer
-      await composer.fill('Rebuild the workflow.')
-      await panel.getByRole('button', { name: SEND_LABEL }).click()
-      await expect(
-        panel.getByText('Rebuild the workflow.').first()
-      ).toBeVisible()
 
       hostSocket.send({
         type: 'agent_active_tab',
@@ -173,8 +165,8 @@ test.describe(
           workflow_id: WORKFLOW_ID,
           name: 'Unsaved Workflow',
           thread_id: THREAD_ID,
-          message_id: MESSAGE_ID
-        }
+          message_id: MESSAGE_ID,
+        },
       })
       hostSocket.send({
         type: 'agent_tool_call',
@@ -184,8 +176,8 @@ test.describe(
           status: 'success',
           duration_ms: 120,
           thread_id: THREAD_ID,
-          message_id: MESSAGE_ID
-        }
+          message_id: MESSAGE_ID,
+        },
       })
 
       hostSocket.send({
@@ -193,25 +185,25 @@ test.describe(
         data: {
           delta: 'Rebuilt the workflow.',
           thread_id: THREAD_ID,
-          message_id: MESSAGE_ID
-        }
+          message_id: MESSAGE_ID,
+        },
       })
       hostSocket.send({
         type: 'agent_message_done',
-        data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null }
+        data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
       })
 
       await expect(
-        panel.getByRole('button', { name: SEND_LABEL })
+        panel.getByRole('button', { name: SEND_LABEL }),
       ).toBeVisible()
       await expect(panel.getByRole('button', { name: STOP_LABEL })).toHaveCount(
-        0
+        0,
       )
       await expect(
         panel.getByRole('button', {
           name: enMessages.agent.workedNotConfirmedOnCanvas,
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
 
       await expect
@@ -219,13 +211,13 @@ test.describe(
         .toContain(String(ADDED_NODE_ID))
 
       await expect(toast.withText(SYNC_FAILED_TITLE)).toBeVisible({
-        timeout: 15_000
+        timeout: 15_000,
       })
       await expect(toast.withText(SYNC_FAILED_DETAIL)).toBeVisible()
 
       await expect(vueNodes.getNodeLocator(String(ADDED_NODE_ID))).toHaveCount(
-        0
+        0,
       )
     })
-  }
+  },
 )

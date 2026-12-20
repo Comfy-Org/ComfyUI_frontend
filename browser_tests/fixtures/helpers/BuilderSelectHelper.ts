@@ -1,9 +1,18 @@
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
+import type { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { dragByIndex } from '@e2e/fixtures/utils/dragAndDrop'
+
+type ComfyPageHost = ComfyPageCore & {
+  readonly vueNodes: VueNodeHelpers
+  readonly nodeOps: NodeOperationsHelper
+  readonly canvasOps: CanvasHelper
+}
 
 export class BuilderSelectHelper {
   /** All IoItem locators in the current step sidebar. */
@@ -13,11 +22,11 @@ export class BuilderSelectHelper {
   /** All widget label locators in the preview/arrange sidebar. */
   public readonly previewWidgetLabels: Locator
 
-  constructor(private readonly comfyPage: ComfyPage) {
+  constructor(private readonly comfyPage: ComfyPageHost) {
     this.inputItems = this.page.getByTestId(TestIds.builder.ioItem)
     this.inputItemTitles = this.page.getByTestId(TestIds.builder.ioItemTitle)
     this.previewWidgetLabels = this.page.getByTestId(
-      TestIds.builder.widgetLabel
+      TestIds.builder.widgetLabel,
     )
   }
 
@@ -32,7 +41,7 @@ export class BuilderSelectHelper {
   getInputItemMenu(title: string): Locator {
     return this.inputItems
       .filter({
-        has: this.inputItemTitles.getByText(title, { exact: true })
+        has: this.inputItemTitles.getByText(title, { exact: true }),
       })
       .getByTestId(TestIds.builder.widgetActionsMenu)
   }
@@ -70,8 +79,8 @@ export class BuilderSelectHelper {
       .click()
 
     const input = this.page
-      .getByTestId(TestIds.builder.ioItemTitle)
       .getByRole('textbox')
+      .and(this.page.getByTestId(TestIds.builder.ioItemTitle))
     await expect(input).toBeFocused()
     await input.fill(newName)
     await this.page.keyboard.press('Enter')
@@ -90,8 +99,8 @@ export class BuilderSelectHelper {
     await titleEl.dblclick()
 
     const input = this.page
-      .getByTestId(TestIds.builder.ioItemTitle)
       .getByRole('textbox')
+      .and(this.page.getByTestId(TestIds.builder.ioItemTitle))
     await input.fill(newName)
     await this.page.keyboard.press('Enter')
     await this.comfyPage.nextFrame()
@@ -138,7 +147,7 @@ export class BuilderSelectHelper {
   getInputItemSubtitle(title: string): Locator {
     return this.inputItems
       .filter({
-        has: this.inputItemTitles.getByText(title, { exact: true })
+        has: this.inputItemTitles.getByText(title, { exact: true }),
       })
       .getByTestId(TestIds.builder.ioItemSubtitle)
   }
@@ -172,7 +181,7 @@ export class BuilderSelectHelper {
     const nodeRef = nodeRefs[0]
     await nodeRef.centerOnNode()
     const nodeLocator = this.comfyPage.vueNodes.getNodeLocator(
-      String(nodeRef.id)
+      String(nodeRef.id),
     )
     // oxlint-disable-next-line playwright/no-force-option -- Node container has conditional pointer-events:none that blocks actionability
     await nodeLocator.click({ force: true })

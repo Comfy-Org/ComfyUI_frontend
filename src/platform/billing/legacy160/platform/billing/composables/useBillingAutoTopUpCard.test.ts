@@ -5,16 +5,19 @@ import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
 
 import type { AutoReloadSettings } from '@comfyorg/billing-core'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
-import { useAuthStore } from '@/stores/authStore'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
 
 vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/platform/billing/api/billingApi'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 async function switchBillingScope(actorId: string, workspaceId: string) {
   stubFirebaseAuthHarness()
@@ -31,8 +34,8 @@ async function switchBillingScope(actorId: string, workspaceId: string) {
         id: workspaceId,
         name: workspaceId,
         type: 'personal',
-        role: 'owner'
-      } as (typeof store.workspaces)[number]
+        role: 'owner',
+      } as (typeof store.workspaces)[number],
     ]
   }
   const generation = store.workspaceTransitionGeneration
@@ -42,7 +45,7 @@ async function switchBillingScope(actorId: string, workspaceId: string) {
       id: workspaceId,
       name: workspaceId,
       type: 'personal',
-      role: 'owner'
+      role: 'owner',
     }
   })
   await store.switchWorkspace(workspaceId)
@@ -51,9 +54,10 @@ async function switchBillingScope(actorId: string, workspaceId: string) {
 }
 
 function settingsWith(
-  status: AutoReloadSettings['status']
+  status: AutoReloadSettings['status'],
 ): AutoReloadSettings {
   return {
+    auto_top_up_conflict: false,
     card_expiry: null,
     configured: status !== 'off',
     cycle_resets_at: '2026-11-28T00:00:00Z',
@@ -75,7 +79,7 @@ function settingsWith(
     spent_this_cycle_cents: 0,
     status,
     target_credits: 6275,
-    threshold_credits: 1000
+    threshold_credits: 1000,
   }
 }
 
@@ -85,7 +89,7 @@ function heldReads() {
     () =>
       new Promise<AutoReloadSettings>((resolve) => {
         held.push(resolve)
-      })
+      }),
   )
   return {
     async answer(index: number, status: AutoReloadSettings['status']) {
@@ -94,7 +98,7 @@ function heldReads() {
       await nextTick()
       await Promise.resolve()
     },
-    count: () => held.length
+    count: () => held.length,
   }
 }
 
@@ -116,7 +120,7 @@ describe('useBillingAutoTopUpCard across a workspace switch', () => {
     await reads.answer(0, 'failed')
     expect(card.state.value).toMatchObject({
       kind: 'loaded',
-      settings: { status: 'failed' }
+      settings: { status: 'failed' },
     })
 
     await switchBillingScope('actor-a', 'workspace-b')
@@ -129,7 +133,7 @@ describe('useBillingAutoTopUpCard across a workspace switch', () => {
     await reads.answer(1, 'on')
     expect(card.state.value).toMatchObject({
       kind: 'loaded',
-      settings: { status: 'on' }
+      settings: { status: 'on' },
     })
   })
 
@@ -147,7 +151,7 @@ describe('useBillingAutoTopUpCard across a workspace switch', () => {
     await reads.answer(1, 'on')
     expect(card.state.value).toMatchObject({
       kind: 'loaded',
-      settings: { status: 'on' }
+      settings: { status: 'on' },
     })
   })
 
@@ -169,7 +173,7 @@ describe('useBillingAutoTopUpCard across a workspace switch', () => {
   it('shows loading while a failed read is retried', async () => {
     await switchBillingScope('actor-a', 'workspace-a')
     vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(
-      new Error('auto reload down')
+      new Error('auto reload down'),
     )
     const card = mountRead()
     card.ensureRead()
@@ -203,20 +207,180 @@ describe('useBillingAutoTopUpCard across a workspace switch', () => {
   it('keeps the last settings when a refresh of the same workspace fails', async () => {
     await switchBillingScope('actor-a', 'workspace-a')
     vi.mocked(billingApi.getBillingAutoReload).mockResolvedValueOnce(
-      settingsWith('failed')
+      settingsWith('failed'),
     )
     const card = mountRead()
     card.ensureRead()
     await vi.waitFor(() => expect(card.state.value.kind).toBe('loaded'))
 
     vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(
-      new Error('auto reload down')
+      new Error('auto reload down'),
     )
     await card.retry()
 
     expect(card.state.value).toMatchObject({
       kind: 'loaded',
-      settings: { status: 'failed' }
+      settings: { status: 'failed' },
     })
   })
+})
+
+describe('useBillingAutoTopUpCard while a billing operation holds the workspace', () => {
+  let scope: EffectScope
+
+  afterEach(() => scope.stop())
+
+  function mountRead() {
+    scope = effectScope()
+    return scope.run(() => useBillingAutoTopUpCard())!
+  }
+
+  const busy = () =>
+    new WorkspaceApiError(
+      'a subscription change is already in progress',
+      409,
+      'SUBSCRIPTION_CHANGE_IN_PROGRESS',
+      undefined,
+      'getBillingAutoReload',
+    )
+
+  it('does not report the busy answer, keeps the last settings and reads again', async () => {
+    await switchBillingScope('actor-a', 'workspace-a')
+    vi.mocked(billingApi.getBillingAutoReload).mockResolvedValueOnce(
+      settingsWith('on'),
+    )
+    const card = mountRead()
+    card.ensureRead()
+    await vi.waitFor(() => expect(card.state.value.kind).toBe('loaded'))
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(busy())
+    await card.retry()
+
+    expect(reportError).not.toHaveBeenCalled()
+    expect(card.state.value).toMatchObject({
+      kind: 'loaded',
+      settings: { status: 'on' },
+    })
+
+    vi.mocked(billingApi.getBillingAutoReload).mockResolvedValueOnce(
+      settingsWith('failed'),
+    )
+    await vi.advanceTimersByTimeAsync(5_000)
+    await vi.waitFor(() =>
+      expect(card.state.value).toMatchObject({
+        kind: 'loaded',
+        settings: { status: 'failed' },
+      }),
+    )
+    expect(billingApi.getBillingAutoReload).toHaveBeenCalledTimes(3)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('stops reading again after a few busy answers in a row', async () => {
+    await switchBillingScope('actor-a', 'workspace-a')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.mocked(billingApi.getBillingAutoReload).mockRejectedValue(busy())
+    const card = mountRead()
+    card.ensureRead()
+    await vi.waitFor(() => expect(card.state.value.kind).toBe('unavailable'))
+
+    for (let i = 0; i < 6; i++) await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(billingApi.getBillingAutoReload).toHaveBeenCalledTimes(4)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('still reports any other failed read', async () => {
+    await switchBillingScope('actor-a', 'workspace-a')
+    vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'boom',
+        500,
+        undefined,
+        undefined,
+        'getBillingAutoReload',
+      ),
+    )
+    const card = mountRead()
+    card.ensureRead()
+    await vi.waitFor(() => expect(card.state.value.kind).toBe('unavailable'))
+
+    expect(reportError).toHaveBeenCalledWith(expect.any(WorkspaceApiError), {
+      errorType: 'auto_top_up_read_failed',
+      surface: 'billing',
+    })
+  })
+})
+
+describe('useBillingAutoTopUpCard when a read gets no answer', () => {
+  let scope: EffectScope
+
+  afterEach(() => scope.stop())
+
+  function mountRead() {
+    scope = effectScope()
+    return scope.run(() => useBillingAutoTopUpCard())!
+  }
+
+  const noAnswer: Array<[string, () => unknown]> = [
+    ['timed out', () => new DOMException('signal timed out', 'TimeoutError')],
+    ['was aborted', () => new DOMException('signal is aborted', 'AbortError')],
+    [
+      'failed to fetch',
+      () =>
+        new WorkspaceApiError(
+          'Failed to fetch',
+          undefined,
+          undefined,
+          undefined,
+          'getBillingAutoReload',
+        ),
+    ],
+  ]
+
+  it.for(noAnswer)(
+    'keeps the last settings out of Sentry when the read %s',
+    async ([, error]) => {
+      await switchBillingScope('actor-a', 'workspace-a')
+      vi.mocked(billingApi.getBillingAutoReload).mockResolvedValueOnce(
+        settingsWith('on'),
+      )
+      const card = mountRead()
+      card.ensureRead()
+      await vi.waitFor(() => expect(card.state.value.kind).toBe('loaded'))
+
+      const failure = error()
+      vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(failure)
+      await card.retry()
+
+      expect(reportError).toHaveBeenCalledWith(failure, {
+        errorType: 'auto_top_up_read_failed',
+        surface: 'billing',
+        sentryMode: 'never',
+      })
+      expect(card.state.value).toMatchObject({
+        kind: 'loaded',
+        settings: { status: 'on' },
+      })
+    },
+  )
+
+  it.for(noAnswer)(
+    'shows the card as unavailable when the first read %s',
+    async ([, error]) => {
+      await switchBillingScope('actor-a', 'workspace-a')
+      const failure = error()
+      vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(failure)
+      const card = mountRead()
+      card.ensureRead()
+      await vi.waitFor(() => expect(card.state.value.kind).toBe('unavailable'))
+
+      expect(reportError).toHaveBeenCalledWith(failure, {
+        errorType: 'auto_top_up_read_failed',
+        surface: 'billing',
+        sentryMode: 'never',
+      })
+    },
+  )
 })

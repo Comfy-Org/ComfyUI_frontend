@@ -1,4 +1,5 @@
 import { isCloud } from '@/platform/distribution/types'
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 const REPLAY_KEY = 'Comfy.OnboardingReplay'
@@ -11,11 +12,11 @@ interface ReplayRequest {
 
 function reportStorageError(
   error: unknown,
-  operation: 'writing' | 'reading' | 'clearing'
+  operation: 'writing' | 'reading' | 'clearing',
 ) {
   reportError(error, {
     surface: 'platform',
-    errorType: `error_${operation}_onboarding_replay_request`
+    errorType: `error_${operation}_onboarding_replay_request`,
   })
 }
 
@@ -32,25 +33,22 @@ function isReplayRequest(value: unknown): value is ReplayRequest {
 }
 
 function writeReplayRequest(request: ReplayRequest): boolean {
-  try {
-    sessionStorage.setItem(REPLAY_KEY, JSON.stringify(request))
-    return true
-  } catch (error) {
-    reportStorageError(error, 'writing')
-    return false
-  }
+  const outcome = safeSessionStorage.write(REPLAY_KEY, JSON.stringify(request))
+  if (outcome.result === 'ok') return true
+  reportStorageError(outcome.error, 'writing')
+  return false
 }
 
 function readReplayRequest(
-  ownerId: string | undefined
+  ownerId: string | undefined,
 ): ReplayRequest | undefined {
   if (ownerId === undefined) return
   try {
-    const stored = sessionStorage.getItem(REPLAY_KEY)
+    const stored = safeSessionStorage.getItem(REPLAY_KEY)
     if (stored === null) return
     const request: unknown = JSON.parse(stored)
     if (!isReplayRequest(request) || request.ownerId !== ownerId) {
-      sessionStorage.removeItem(REPLAY_KEY)
+      safeSessionStorage.removeItem(REPLAY_KEY)
       return
     }
     return request
@@ -61,16 +59,14 @@ function readReplayRequest(
 
 function consumeReplayRequest(
   gate: 'survey' | 'firstRun',
-  ownerId: string | undefined
+  ownerId: string | undefined,
 ): void {
   const request = readReplayRequest(ownerId)
   if (!request) return
   const next = { ...request, [gate]: false }
-  try {
-    sessionStorage.setItem(REPLAY_KEY, JSON.stringify(next))
-  } catch (error) {
-    reportStorageError(error, 'clearing')
-  }
+  const outcome = safeSessionStorage.write(REPLAY_KEY, JSON.stringify(next))
+  if (outcome.result === 'ok') return
+  reportStorageError(outcome.error, 'clearing')
 }
 
 export function isSurveyReplayRequested(ownerId: string | undefined): boolean {
@@ -87,37 +83,35 @@ export function restoreSurveyReplayRequest(ownerId: string | undefined): void {
   writeReplayRequest({
     ownerId: current.ownerId,
     survey: true,
-    firstRun: current.firstRun
+    firstRun: current.firstRun,
   })
 }
 
 export function isFirstRunReplayRequested(
-  ownerId: string | undefined
+  ownerId: string | undefined,
 ): boolean {
   return readReplayRequest(ownerId)?.firstRun === true
 }
 
 export function consumeFirstRunReplayRequest(
-  ownerId: string | undefined
+  ownerId: string | undefined,
 ): void {
   consumeReplayRequest('firstRun', ownerId)
 }
 
 export function requestOnboardingReplay(ownerId: string | undefined): boolean {
   if (!isCloud) return true
-  if (ownerId === undefined) return false
+  if (ownerId === undefined || !safeSessionStorage.isPersistent) return false
   return writeReplayRequest({
     ownerId,
     survey: true,
-    firstRun: true
+    firstRun: true,
   })
 }
 
 export function clearOnboardingReplay(ownerId?: string): void {
-  try {
-    sessionStorage.removeItem(REPLAY_KEY)
-  } catch (error) {
-    reportStorageError(error, 'clearing')
-    if (ownerId) writeReplayRequest({ ownerId, survey: false, firstRun: false })
-  }
+  const removal = safeSessionStorage.remove(REPLAY_KEY)
+  if (removal.ok) return
+  reportStorageError(removal.error, 'clearing')
+  if (ownerId) writeReplayRequest({ ownerId, survey: false, firstRun: false })
 }

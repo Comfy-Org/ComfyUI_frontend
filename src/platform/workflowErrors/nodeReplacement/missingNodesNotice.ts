@@ -1,18 +1,28 @@
-import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import type {
+  MissingNodeType,
+  WorkflowOpening,
+} from '@/platform/workflowErrors/nodeReplacement/types'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
-type MissingNodesNotice = (nodeTypes: readonly MissingNodeType[]) => void
+type MissingNodesNotice = (
+  rootGraphId: RootGraphId,
+  nodeTypes: readonly MissingNodeType[],
+  opening: WorkflowOpening,
+) => void
 
-const showErrorOverlay: MissingNodesNotice = () =>
-  useExecutionErrorStore().showErrorOverlay()
+const showErrorOverlay: MissingNodesNotice = (rootGraphId) =>
+  useErrorOverlayStore().showErrorOverlay(rootGraphId)
 
 let notice: MissingNodesNotice = showErrorOverlay
 
 /** Tells the user that a workflow just opened needs nodes this editor lacks: the error overlay, unless a surface set its own notice. */
 export function showMissingNodesNotice(
-  nodeTypes: readonly MissingNodeType[]
+  rootGraphId: RootGraphId,
+  nodeTypes: readonly MissingNodeType[],
+  opening: WorkflowOpening = 'brought_in',
 ): void {
-  notice(nodeTypes)
+  notice(rootGraphId, nodeTypes, opening)
 }
 
 /** Replaces the notice `showMissingNodesNotice` gives; the returned function puts the error overlay back. */

@@ -6,26 +6,26 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
-import type { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { ApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
 import { anonymousApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
 import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   DEFAULT_RETRY_POLICY,
-  NO_RETRY_POLICY
+  NO_RETRY_POLICY,
 } from '@comfyorg/api-client/retryPolicy'
+import { clearStatusRetryBudget } from '@comfyorg/api-client/statusRetryTelemetry'
 
 const { addBreadcrumb } = vi.hoisted(() => ({
-  addBreadcrumb: vi.fn()
+  addBreadcrumb: vi.fn(),
 }))
 
 vi.mock(import('@sentry/vue'), () => ({ addBreadcrumb }))
@@ -42,14 +42,6 @@ vi.mock(import('@/platform/distribution/types'), () => mockDistribution)
 // vi.mocked(store.action), not by mocking the store modules themselves.
 vi.mock(import('firebase/auth'))
 
-const mockFeatureFlags = vi.hoisted(() => ({
-  flags: { unifiedCloudAuthEnabled: true }
-}))
-vi.mock(import('@/composables/useFeatureFlags'), () => ({
-  useFeatureFlags: () =>
-    fromPartial<ReturnType<typeof useFeatureFlags>>(mockFeatureFlags)
-}))
-
 import { api } from '@/scripts/api'
 
 function mockPendingFetch() {
@@ -64,7 +56,7 @@ function mockPendingFetch() {
       }
 
       signal.addEventListener('abort', () => reject(signal.reason), {
-        once: true
+        once: true,
       })
     })
   })
@@ -72,7 +64,7 @@ function mockPendingFetch() {
 
 const fetchTimeoutRejection = {
   status: 'rejected',
-  reason: { name: 'TimeoutError', message: 'Fetch timeout' }
+  reason: { name: 'TimeoutError', message: 'Fetch timeout' },
 }
 
 describe('api.fetchApi', () => {
@@ -92,7 +84,7 @@ describe('api.fetchApi', () => {
 
       expect(onAuthHeader).toHaveBeenCalledExactlyOnceWith(false)
       expect(vi.mocked(global.fetch).mock.calls[0][1]).not.toHaveProperty(
-        'onAuthHeader'
+        'onAuthHeader',
       )
     })
 
@@ -102,7 +94,7 @@ describe('api.fetchApi', () => {
       vi.spyOn(firebaseIdentity, 'onTokenChanged').mockReturnValue(() => {})
       useAuthStore().isInitialized = true
       vi.mocked(useAuthStore().getAuthHeader).mockResolvedValue({
-        Authorization: 'Bearer tokenA'
+        Authorization: 'Bearer tokenA',
       })
       vi.mocked(global.fetch).mockResolvedValue(new Response())
       const onAuthHeader = vi.fn()
@@ -116,16 +108,16 @@ describe('api.fetchApi', () => {
       vi.mocked(global.fetch).mockResolvedValue(new Response())
 
       await api.fetchApi('/test', {
-        headers: {}
+        headers: {},
       })
 
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringContaining('/test'),
         expect.objectContaining({
           headers: {
-            'Comfy-User': 'test-user'
-          }
-        })
+            'Comfy-User': 'test-user',
+          },
+        }),
       )
     })
 
@@ -137,7 +129,7 @@ describe('api.fetchApi', () => {
 
       expect(global.fetch).toHaveBeenCalled()
       const callHeaders = vi.mocked(global.fetch).mock.calls[0][1]?.headers
-      expect(callHeaders).toEqual(headers)
+      expect(new Headers(callHeaders).get('Comfy-User')).toBe('test-user')
     })
 
     it('should add Comfy-User header with array headers', async () => {
@@ -157,8 +149,8 @@ describe('api.fetchApi', () => {
       await api.fetchApi('/test', {
         headers: {
           'Content-Type': 'application/json',
-          'X-Custom': 'value'
-        }
+          'X-Custom': 'value',
+        },
       })
 
       expect(global.fetch).toHaveBeenCalledWith(
@@ -167,9 +159,9 @@ describe('api.fetchApi', () => {
           headers: {
             'Content-Type': 'application/json',
             'X-Custom': 'value',
-            'Comfy-User': 'test-user'
-          }
-        })
+            'Comfy-User': 'test-user',
+          },
+        }),
       )
     })
 
@@ -178,17 +170,17 @@ describe('api.fetchApi', () => {
 
       await api.fetchApi('/test', {
         headers: {
-          'Comfy-User': 'fennec-girl'
-        }
+          'Comfy-User': 'fennec-girl',
+        },
       })
 
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringContaining('/test'),
         expect.objectContaining({
           headers: {
-            'Comfy-User': 'test-user'
-          }
-        })
+            'Comfy-User': 'test-user',
+          },
+        }),
       )
     })
   })
@@ -224,8 +216,8 @@ describe('api.fetchApi', () => {
       const release = provideWebSessionRequests(
         fromPartial<WebSessionRequests>({
           scope: async () => ({ session: fromPartial({}), epoch: 1 }),
-          send
-        })
+          send,
+        }),
       )
       const onAuthScheme = vi.fn()
 
@@ -250,9 +242,9 @@ describe('api.fetchApi', () => {
           provideWebSessionRequests(
             fromPartial<WebSessionRequests>({
               scope: async () => ({ session: fromPartial({}), epoch: 1 }),
-              send
-            })
-          )
+              send,
+            }),
+          ),
         )
         return send
       }
@@ -267,7 +259,7 @@ describe('api.fetchApi', () => {
       it('recovers from a 503 with exactly two sends', async () => {
         const send = provideSessionSending(
           unavailable(),
-          new Response('ok', { status: 200 })
+          new Response('ok', { status: 200 }),
         )
 
         const pending = api.fetchApi('/test')
@@ -281,7 +273,7 @@ describe('api.fetchApi', () => {
         const send = provideSessionSending(
           unavailable(),
           unavailable(),
-          unavailable()
+          unavailable(),
         )
 
         const pending = api.fetchApi('/test')
@@ -293,7 +285,7 @@ describe('api.fetchApi', () => {
 
       it('rejects with the timeout, not the last 503, when it fires mid-backoff', async () => {
         const send = provideSessionSending(
-          new Response(null, { status: 503, headers: { 'Retry-After': '5' } })
+          new Response(null, { status: 503, headers: { 'Retry-After': '5' } }),
         )
 
         const settled = api
@@ -308,7 +300,7 @@ describe('api.fetchApi', () => {
       it('rejects with the caller reason when it cancels mid-backoff', async () => {
         const controller = new AbortController()
         const send = provideSessionSending(
-          new Response(null, { status: 503, headers: { 'Retry-After': '5' } })
+          new Response(null, { status: 503, headers: { 'Retry-After': '5' } }),
         )
 
         const settled = api
@@ -338,12 +330,142 @@ describe('api.fetchApi', () => {
         expect(response.status).toBe(503)
         expect(send).toHaveBeenCalledOnce()
       })
+
+      describe('on a write the sign-in check refused', () => {
+        const trackedRetries = () =>
+          vi.mocked(useTelemetry()!.trackFetchStatusRetry)
+
+        function signInRefusal(
+          message = 'authentication service unavailable',
+          headers: Record<string, string> = { 'Retry-After': '5' },
+        ) {
+          return new Response(
+            JSON.stringify({ code: 'unavailable', message }),
+            { status: 503, headers },
+          )
+        }
+
+        beforeEach(() => clearStatusRetryBudget())
+
+        it('sends a Run once more 5 to 5.25 seconds later and returns its answer', async () => {
+          const send = provideSessionSending(
+            signInRefusal(),
+            new Response('{}', { status: 200 }),
+          )
+
+          const pending = api.fetchApi('/prompt', {
+            method: 'POST',
+            body: '{}',
+          })
+          await vi.advanceTimersByTimeAsync(4_999)
+          expect(send).toHaveBeenCalledOnce()
+          await vi.advanceTimersByTimeAsync(251)
+
+          expect((await pending).status).toBe(200)
+          expect(send).toHaveBeenCalledTimes(2)
+          expect(trackedRetries()).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              method: 'POST',
+              route: '/prompt',
+              attempts: 2,
+              final_status: 200,
+              outcome: 'recovered',
+            }),
+          )
+        })
+
+        it('returns the second refusal when the stall outlasts the resend', async () => {
+          const send = provideSessionSending(signInRefusal(), signInRefusal())
+
+          const pending = api.fetchApi('/queue', {
+            method: 'POST',
+            body: '{}',
+          })
+          await vi.advanceTimersByTimeAsync(5_250)
+
+          expect((await pending).status).toBe(503)
+          expect(send).toHaveBeenCalledTimes(2)
+          expect(trackedRetries()).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              route: '/queue',
+              attempts: 2,
+              final_status: 503,
+              outcome: 'failed',
+            }),
+          )
+        })
+
+        it.for([
+          {
+            name: 'a 503 with another message',
+            answer: () => signInRefusal('down'),
+          },
+          {
+            name: 'a 503 without Retry-After',
+            answer: () => signInRefusal(undefined, {}),
+          },
+          {
+            name: 'a 500 with the sign-in message',
+            answer: () =>
+              new Response(
+                JSON.stringify({
+                  message: 'authentication service unavailable',
+                }),
+                { status: 500, headers: { 'Retry-After': '5' } },
+              ),
+          },
+        ])('sends a Run once on $name', async ({ answer }) => {
+          const send = provideSessionSending(answer())
+
+          const pending = api.fetchApi('/prompt', {
+            method: 'POST',
+            body: '{}',
+          })
+          await vi.advanceTimersByTimeAsync(10_000)
+
+          expect(send).toHaveBeenCalledOnce()
+          expect(trackedRetries()).not.toHaveBeenCalled()
+          await pending
+        })
+
+        it('sends once when skipStatusRetry is set', async () => {
+          const send = provideSessionSending(signInRefusal())
+
+          const response = await api.fetchApi('/prompt', {
+            method: 'POST',
+            body: '{}',
+            skipStatusRetry: true,
+          })
+
+          expect(response.status).toBe(503)
+          expect(send).toHaveBeenCalledOnce()
+        })
+
+        it('sends nothing more when the caller aborts during the wait', async () => {
+          const controller = new AbortController()
+          const send = provideSessionSending(signInRefusal())
+
+          const settled = api
+            .fetchApi('/prompt', {
+              method: 'POST',
+              body: '{}',
+              signal: controller.signal,
+            })
+            .catch((reason: unknown) => reason)
+          await vi.advanceTimersByTimeAsync(1_000)
+          controller.abort('run cancelled')
+          await vi.advanceTimersByTimeAsync(10_000)
+
+          expect(await settled).toBe('run cancelled')
+          expect(send).toHaveBeenCalledOnce()
+        })
+      })
     })
 
     it('reports cloud-auth-header when a header was attached', async () => {
       signInOnCloud()
       vi.mocked(useAuthStore().getAuthHeader).mockResolvedValue({
-        Authorization: 'Bearer tokenA'
+        Authorization: 'Bearer tokenA',
       })
       vi.mocked(global.fetch).mockResolvedValue(new Response())
       const onAuthScheme = vi.fn()
@@ -352,7 +474,7 @@ describe('api.fetchApi', () => {
 
       expect(onAuthScheme).toHaveBeenCalledExactlyOnceWith('cloud-auth-header')
       expect(vi.mocked(global.fetch).mock.calls[0][1]?.headers).toMatchObject({
-        Authorization: 'Bearer tokenA'
+        Authorization: 'Bearer tokenA',
       })
     })
 
@@ -373,14 +495,14 @@ describe('api.fetchApi', () => {
       // Agrees with the existing boolean rather than contradicting it.
       expect(onAuthHeader).toHaveBeenCalledExactlyOnceWith(false)
       expect(
-        vi.mocked(global.fetch).mock.calls[0][1]?.headers
+        vi.mocked(global.fetch).mock.calls[0][1]?.headers,
       ).not.toHaveProperty('Authorization')
     })
 
     it('reports none when getting the cloud auth header throws', async () => {
       signInOnCloud()
       vi.mocked(useAuthStore().getAuthHeader).mockRejectedValue(
-        new Error('auth store unavailable')
+        new Error('auth store unavailable'),
       )
       vi.mocked(global.fetch).mockResolvedValue(new Response())
       const onAuthScheme = vi.fn()
@@ -393,19 +515,19 @@ describe('api.fetchApi', () => {
     it('is not broken by a throwing onAuthCredential callback', async () => {
       signInOnCloud()
       vi.mocked(useAuthStore().getAuthHeader).mockResolvedValue({
-        Authorization: 'Bearer tokenA'
+        Authorization: 'Bearer tokenA',
       })
       vi.mocked(global.fetch).mockResolvedValue(new Response('ok'))
 
       const response = await api.fetchApi('/test', {
         onAuthCredential: () => {
           throw new Error('callback bug')
-        }
+        },
       })
 
       expect(await response.text()).toBe('ok')
       expect(vi.mocked(global.fetch).mock.calls[0][1]?.headers).toMatchObject({
-        Authorization: 'Bearer tokenA'
+        Authorization: 'Bearer tokenA',
       })
     })
 
@@ -429,8 +551,8 @@ describe('api.fetchApi', () => {
       const release = provideWebSessionRequests(
         fromPartial<WebSessionRequests>({
           scope: async () => ({ session: fromPartial({}), epoch: 1 }),
-          send: vi.fn().mockResolvedValue(new Response())
-        })
+          send: vi.fn().mockResolvedValue(new Response()),
+        }),
       )
       try {
         await api.fetchApi('/test', { onAuthCredential: session })
@@ -440,14 +562,14 @@ describe('api.fetchApi', () => {
 
       expect(
         [offCloud, bearer, apiKey, missing, session].map(
-          (callback) => callback.mock.calls
-        )
+          (callback) => callback.mock.calls,
+        ),
       ).toEqual([
         [['none']],
         [['bearer']],
         [['api-key']],
         [['none']],
-        [['session-cookie']]
+        [['session-cookie']],
       ])
     })
 
@@ -457,7 +579,7 @@ describe('api.fetchApi', () => {
       await api.fetchApi('/test', { onAuthScheme: vi.fn() })
 
       expect(vi.mocked(global.fetch).mock.calls[0][1]).not.toHaveProperty(
-        'onAuthScheme'
+        'onAuthScheme',
       )
     })
   })
@@ -469,22 +591,22 @@ describe('api.fetchApi', () => {
         authHeader: null,
         expectedAuthorization: null,
         expectedRetryOn401: false,
-        expectedRetryDecisions: 0
+        expectedRetryDecisions: 0,
       },
       {
         name: 'authenticated request applies the header and retry decision',
         authHeader: { Authorization: 'Bearer token' },
         expectedAuthorization: 'Bearer token',
         expectedRetryOn401: true,
-        expectedRetryDecisions: 1
-      }
+        expectedRetryDecisions: 1,
+      },
     ])('$name', async (row) => {
       mockDistribution.isCloud = true
       const provider: ApiAuthProvider = {
         ...anonymousApiAuthProvider,
         getAuthHeader: vi.fn().mockResolvedValue(row.authHeader),
         shouldRetryOn401: vi.fn().mockResolvedValue(true),
-        fetch: vi.fn().mockResolvedValue(new Response())
+        fetch: vi.fn().mockResolvedValue(new Response()),
       }
       api.setAuthProvider(provider)
 
@@ -492,25 +614,25 @@ describe('api.fetchApi', () => {
 
       const [, init, retryOn401] = vi.mocked(provider.fetch).mock.calls[0]
       expect(new Headers(init.headers).get('Authorization')).toBe(
-        row.expectedAuthorization
+        row.expectedAuthorization,
       )
       expect(retryOn401).toBe(row.expectedRetryOn401)
       expect(provider.shouldRetryOn401).toHaveBeenCalledTimes(
-        row.expectedRetryDecisions
+        row.expectedRetryDecisions,
       )
       expect(global.fetch).not.toHaveBeenCalled()
     })
 
     it.for([
       { skipStatusRetry: true, expected: NO_RETRY_POLICY },
-      { skipStatusRetry: undefined, expected: undefined }
+      { skipStatusRetry: undefined, expected: undefined },
     ])(
       'passes retry policy $expected when skipStatusRetry is $skipStatusRetry',
       async ({ skipStatusRetry, expected }) => {
         mockDistribution.isCloud = true
         const provider: ApiAuthProvider = {
           ...anonymousApiAuthProvider,
-          fetch: vi.fn().mockResolvedValue(new Response())
+          fetch: vi.fn().mockResolvedValue(new Response()),
         }
         api.setAuthProvider(provider)
 
@@ -520,8 +642,71 @@ describe('api.fetchApi', () => {
           .calls[0]
         expect(retryPolicy).toBe(expected)
         expect(init).not.toHaveProperty('skipStatusRetry')
-      }
+      },
     )
+  })
+
+  describe('request auth headers for extensions', () => {
+    function installTokenProvider(
+      authHeader: Awaited<ReturnType<ApiAuthProvider['getAuthHeader']>>,
+    ) {
+      mockDistribution.isCloud = true
+      const provider: ApiAuthProvider = {
+        ...anonymousApiAuthProvider,
+        getAuthHeader: vi
+          .fn<ApiAuthProvider['getAuthHeader']>()
+          .mockResolvedValue(authHeader),
+        getAuthToken: vi.fn().mockResolvedValue('token'),
+        fetch: vi.fn().mockResolvedValue(new Response()),
+      }
+      api.setAuthProvider(provider)
+      return provider
+    }
+
+    it('returns the token header fetchApi attaches', async () => {
+      const provider = installTokenProvider({ Authorization: 'Bearer token' })
+
+      await api.fetchApi('/upload/image', { method: 'POST' })
+      const [, init] = vi.mocked(provider.fetch).mock.calls[0]
+
+      expect(new Headers(init.headers).get('Authorization')).toBe(
+        'Bearer token',
+      )
+      expect(await api.getRequestAuthHeaders({ method: 'POST' })).toEqual({
+        Authorization: 'Bearer token',
+      })
+    })
+
+    it('returns no headers off-cloud or signed out', async () => {
+      expect(await api.getRequestAuthHeaders()).toEqual({})
+      installTokenProvider(null)
+      expect(await api.getRequestAuthHeaders()).toEqual({})
+    })
+
+    describe('deprecated getAuthStore', () => {
+      it('resolves undefined off-cloud, as before', async () => {
+        expect(await api.getAuthStore()).toBeUndefined()
+      })
+
+      it('gives the upload header as the old auth store did', async () => {
+        installTokenProvider({ Authorization: 'Bearer token' })
+
+        const authStore = await api.getAuthStore()
+
+        expect(await authStore?.getAuthHeader()).toEqual({
+          Authorization: 'Bearer token',
+        })
+        expect(await authStore?.getAuthToken()).toBe('token')
+      })
+
+      it('gives a null header when signed out, as before', async () => {
+        installTokenProvider(null)
+
+        const authStore = await api.getAuthStore()
+
+        expect(await authStore?.getAuthHeader()).toBeNull()
+      })
+    })
   })
 
   describe('socketAuthParams', () => {
@@ -530,21 +715,21 @@ describe('api.fetchApi', () => {
         name: 'a web session takes its workspace and no token',
         scope: { session: fromPartial({}), epoch: 1, workspaceId: 'ws-1' },
         token: 'cloud-token',
-        expected: 'workspace_id=ws-1'
+        expected: 'workspace_id=ws-1',
       },
       {
         name: 'a web session with no one signed in opens nothing',
         scope: undefined,
         token: undefined,
-        expected: null
-      }
+        expected: null,
+      },
     ])('$name', async ({ scope, token, expected }) => {
       api.setAuthProvider({
         ...anonymousApiAuthProvider,
-        getAuthToken: vi.fn().mockResolvedValue(token)
+        getAuthToken: vi.fn().mockResolvedValue(token),
       })
       const release = provideWebSessionRequests(
-        fromPartial<WebSessionRequests>({ scope: async () => scope })
+        fromPartial<WebSessionRequests>({ scope: async () => scope }),
       )
 
       try {
@@ -558,7 +743,7 @@ describe('api.fetchApi', () => {
     it('takes the cloud token without a web session', async () => {
       api.setAuthProvider({
         ...anonymousApiAuthProvider,
-        getAuthToken: vi.fn().mockResolvedValue('cloud-token')
+        getAuthToken: vi.fn().mockResolvedValue('cloud-token'),
       })
 
       expect((await api.socketAuthParams())?.get('token')).toBe('cloud-token')
@@ -574,8 +759,8 @@ describe('api.fetchApi', () => {
       expect(global.fetch).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          cache: 'no-cache'
-        })
+          cache: 'no-cache',
+        }),
       )
     })
 
@@ -588,9 +773,9 @@ describe('api.fetchApi', () => {
         expect.any(String),
         expect.objectContaining({
           headers: expect.objectContaining({
-            'Comfy-User': 'test-user'
-          })
-        })
+            'Comfy-User': 'test-user',
+          }),
+        }),
       )
     })
 
@@ -602,8 +787,8 @@ describe('api.fetchApi', () => {
       expect(global.fetch).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          cache: 'force-cache'
-        })
+          cache: 'force-cache',
+        }),
       )
     })
 
@@ -616,7 +801,7 @@ describe('api.fetchApi', () => {
 
       expect(mockFetch).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ redirect: 'error' })
+        expect.objectContaining({ redirect: 'error' }),
       )
     })
   })
@@ -629,7 +814,7 @@ describe('api.fetchApi', () => {
 
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringContaining('/api/test/route'),
-        expect.any(Object)
+        expect.any(Object),
       )
     })
   })
@@ -644,7 +829,7 @@ describe('api.fetchApi', () => {
 
       const request = api.fetchApi(
         '/userdata/private%20workflow.json?directory=secret',
-        { method: 'post' }
+        { method: 'post' },
       )
       const settled = Promise.allSettled([request])
       await vi.advanceTimersByTimeAsync(60_000)
@@ -654,14 +839,14 @@ describe('api.fetchApi', () => {
         {
           route: '/userdata/:resource',
           method: 'POST',
-          timeout_ms: 60_000
-        }
+          timeout_ms: 60_000,
+        },
       )
       expect(addBreadcrumb).toHaveBeenCalledExactlyOnceWith({
         category: 'fetch',
         message: 'Timeout on POST /userdata/:resource',
         level: 'warning',
-        data: { timeout_ms: 60_000 }
+        data: { timeout_ms: 60_000 },
       })
     })
 
@@ -677,8 +862,8 @@ describe('api.fetchApi', () => {
         {
           route: '/other',
           method: 'GET',
-          timeout_ms: 60_000
-        }
+          timeout_ms: 60_000,
+        },
       )
     })
 
@@ -694,8 +879,8 @@ describe('api.fetchApi', () => {
         {
           route: '/video_metadata',
           method: 'GET',
-          timeout_ms: 60_000
-        }
+          timeout_ms: 60_000,
+        },
       )
     })
 
@@ -703,7 +888,7 @@ describe('api.fetchApi', () => {
       mockPendingFetch()
 
       const request = api.fetchApi('/upload/image', {
-        timeoutMs: 120_000
+        timeoutMs: 120_000,
       })
       const settled = Promise.allSettled([request])
       await vi.advanceTimersByTimeAsync(60_000)
@@ -716,8 +901,8 @@ describe('api.fetchApi', () => {
         {
           route: '/upload/:resource',
           method: 'GET',
-          timeout_ms: 120_000
-        }
+          timeout_ms: 120_000,
+        },
       )
     })
 
@@ -734,8 +919,8 @@ describe('api.fetchApi', () => {
         {
           route: '/assets',
           method: 'GET',
-          timeout_ms: 60_000
-        }
+          timeout_ms: 60_000,
+        },
       )
     })
 
@@ -785,7 +970,7 @@ describe('api.fetchApi', () => {
       vi.spyOn(firebaseIdentity, 'onTokenChanged').mockReturnValue(() => {})
       useAuthStore().isInitialized = true
       vi.mocked(useAuthStore().getAuthHeader).mockResolvedValue({
-        Authorization: 'Bearer tokenA'
+        Authorization: 'Bearer tokenA',
       })
     })
 
@@ -796,7 +981,7 @@ describe('api.fetchApi', () => {
     it('ends the initial timeout before re-minting and gives the retry a fresh window', async () => {
       vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockImplementation(
         () =>
-          new Promise((resolve) => setTimeout(() => resolve('tokenB'), 30_000))
+          new Promise((resolve) => setTimeout(() => resolve('tokenB'), 30_000)),
       )
 
       let fetchCall = 0
@@ -804,7 +989,7 @@ describe('api.fetchApi', () => {
         fetchCall++
         if (fetchCall === 1) {
           return new Promise((resolve) =>
-            setTimeout(() => resolve({ status: 401 } as Response), 40_000)
+            setTimeout(() => resolve({ status: 401 } as Response), 40_000),
           )
         }
         const signal = init?.signal
@@ -827,7 +1012,7 @@ describe('api.fetchApi', () => {
       await vi.advanceTimersByTimeAsync(100_000)
 
       expect(await settled).toMatchObject([
-        { status: 'fulfilled', value: { status: 200 } }
+        { status: 'fulfilled', value: { status: 200 } },
       ])
       expect(fetchCall).toBe(2)
       expect(useTelemetry()?.trackFetchTimeout).not.toHaveBeenCalled()

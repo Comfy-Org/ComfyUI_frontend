@@ -1,20 +1,17 @@
 import type { WebSocketRoute } from '@playwright/test'
 import { mergeTests } from '@playwright/test'
-import type { z } from 'zod'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import type {
   RawJobListItem,
-  zJobsListResponse
-} from '@comfyorg/api-client/jobTypes'
-
-type JobsListResponse = z.infer<typeof zJobsListResponse>
+  JobsListResponse,
+} from '@comfyorg/api-client/jobs/jobTypes'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
@@ -26,7 +23,7 @@ const HISTORY_ROUTE = /\/api\/jobs\?[^/]*status=completed/
 function jobsResponse(jobs: RawJobListItem[]): JobsListResponse {
   return {
     jobs,
-    pagination: { offset: 0, limit: 200, total: jobs.length, has_more: false }
+    pagination: { offset: 0, limit: 200, total: jobs.length, has_more: false },
   }
 }
 
@@ -34,7 +31,7 @@ async function mockJobsRoute(
   comfyPage: ComfyPage,
   pattern: RegExp,
   body: string,
-  status: number = 200
+  status: number = 200,
 ): Promise<() => number> {
   let count = 0
   await comfyPage.page.route(pattern, async (route) => {
@@ -42,7 +39,7 @@ async function mockJobsRoute(
     await route.fulfill({
       status,
       contentType: 'application/json',
-      body
+      body,
     })
   })
   return () => count
@@ -56,24 +53,26 @@ type Scenario = {
   queueBody: (jobId: string) => string
   /** Whether the active job state should still be reflected after reconnect. */
   expectsActiveAfter: boolean
+  reconnects?: number
 }
 
 const scenarios: Scenario[] = [
   {
     name: 'clears stale active job when queue is empty after reconnect',
     queueBody: () => emptyJobsBody,
-    expectsActiveAfter: false
+    expectsActiveAfter: false,
+    reconnects: 3,
   },
   {
     name: 'preserves active job when the job is still in the queue',
     queueBody: (jobId) =>
       JSON.stringify(
         jobsResponse([
-          { id: jobId, status: 'in_progress', create_time: Date.now() }
-        ])
+          { id: jobId, status: 'in_progress', create_time: Date.now() },
+        ]),
       ),
-    expectsActiveAfter: true
-  }
+    expectsActiveAfter: true,
+  },
 ]
 
 /**
@@ -84,24 +83,48 @@ async function triggerReconnect(
   comfyPage: ComfyPage,
   ws: WebSocketRoute,
   scenario: Scenario,
-  jobId: string
+  jobId: string,
 ): Promise<void> {
   await mockJobsRoute(comfyPage, HISTORY_ROUTE, emptyJobsBody)
   const queueFetches = await mockJobsRoute(
     comfyPage,
     QUEUE_ROUTE,
-    scenario.queueBody(jobId)
+    scenario.queueBody(jobId),
   )
   const fetchesBeforeClose = queueFetches()
   await ws.close()
   await expect.poll(queueFetches).toBeGreaterThan(fetchesBeforeClose)
 }
 
+async function reconnectScenario(
+  comfyPage: ComfyPage,
+  ws: WebSocketRoute,
+  nextWebSocket: () => Promise<WebSocketRoute>,
+  scenario: Scenario,
+  jobId: string,
+): Promise<void> {
+  const detailReads = await mockJobsRoute(
+    comfyPage,
+    new RegExp(`/api/jobs/${jobId}$`),
+    '{}',
+    404,
+  )
+  const { reconnects = 1 } = scenario
+  let socket = ws
+  for (let pass = 1; ; pass++) {
+    const nextSocket = pass < reconnects ? nextWebSocket() : undefined
+    await triggerReconnect(comfyPage, socket, scenario, jobId)
+    if (!nextSocket) return
+    await expect.poll(detailReads).toBeGreaterThanOrEqual(2 * pass)
+    socket = await nextSocket
+  }
+}
+
 test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
   test('keeps the visible workflow running status when cleanup forgets one job', async ({
     comfyPage,
     getWebSocket,
-    nextWebSocket
+    nextWebSocket,
   }) => {
     const ws = await getWebSocket()
     const exec = new ExecutionHelper(comfyPage, ws)
@@ -113,15 +136,12 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
         await comfyPage.workflow.waitForWorkflowIdle()
 
         const orphanedJobId = await exec.run()
-        exec.executionStart(orphanedJobId)
 
         await comfyPage.workflow.loadWorkflow('nodes/single_save_image_node')
         await comfyPage.workflow.waitForWorkflowIdle()
 
         const sharedStaleJobId = await exec.run()
         const runningJobId = await exec.run()
-        exec.executionStart(sharedStaleJobId)
-        exec.executionStart(runningJobId)
 
         await comfyPage.workflow.newBlankWorkflow()
         await comfyPage.workflow.waitForWorkflowIdle()
@@ -140,7 +160,7 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
           orphanedIndicator,
           sharedIndicator,
           staleJobIds: [orphanedJobId, sharedStaleJobId],
-          runningJobId
+          runningJobId,
         }
       })
 
@@ -150,10 +170,10 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
         queueBody: () =>
           JSON.stringify(
             jobsResponse([
-              { id: runningJobId, status: 'in_progress', create_time: 0 }
-            ])
+              { id: runningJobId, status: 'in_progress', create_time: 0 },
+            ]),
           ),
-        expectsActiveAfter: true
+        expectsActiveAfter: true,
       }
       const staleJobReads = await Promise.all(
         staleJobIds.map((staleJobId) =>
@@ -161,9 +181,9 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
             comfyPage,
             new RegExp(`/api/jobs/${staleJobId}$`),
             '{}',
-            404
-          )
-        )
+            404,
+          ),
+        ),
       )
 
       let socket = ws
@@ -173,7 +193,7 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
           comfyPage,
           socket,
           remainingJobScenario,
-          runningJobId
+          runningJobId,
         )
         await expect
           .poll(() => staleJobReads.map((reads) => reads() >= 2 * pass))
@@ -183,11 +203,11 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
 
       await expect(
         orphanedIndicator,
-        'the workflow whose only job went unreadable must release its badge'
+        'the workflow whose only job went unreadable must release its badge',
       ).toBeHidden()
       await expect(
         sharedIndicator,
-        'the same cleanup batch must leave the still-running sibling alone'
+        'the same cleanup batch must leave the still-running sibling alone',
       ).toBeVisible()
     })
   })
@@ -199,61 +219,57 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
     })
 
     for (const scenario of scenarios) {
-      test(scenario.name, async ({ comfyPage, getWebSocket }) => {
-        const ws = await getWebSocket()
-        const exec = new ExecutionHelper(comfyPage, ws)
+      test(
+        scenario.name,
+        async ({ comfyPage, getWebSocket, nextWebSocket }) => {
+          const ws = await getWebSocket()
+          const exec = new ExecutionHelper(comfyPage, ws)
 
-        const jobId = await exec.run()
-        exec.executionStart(jobId)
+          const jobId = await exec.run()
 
-        // Skeleton visibility is the deterministic sync point: it appears
-        // once both `storeJob` (HTTP) and `executionStart` (WS) have been
-        // processed, regardless of arrival order.
-        const firstSkeleton = comfyPage.appMode.outputHistory.skeletons.first()
-        await expect(firstSkeleton).toBeVisible()
-
-        await triggerReconnect(comfyPage, ws, scenario, jobId)
-
-        if (scenario.expectsActiveAfter) {
+          const firstSkeleton =
+            comfyPage.appMode.outputHistory.skeletons.first()
           await expect(firstSkeleton).toBeVisible()
-        } else {
-          await expect(comfyPage.appMode.outputHistory.skeletons).toHaveCount(0)
-        }
-      })
+
+          await reconnectScenario(comfyPage, ws, nextWebSocket, scenario, jobId)
+
+          if (scenario.expectsActiveAfter) {
+            await expect(firstSkeleton).toBeVisible()
+          } else {
+            await expect(comfyPage.appMode.outputHistory.skeletons).toHaveCount(
+              0,
+            )
+          }
+        },
+      )
     }
 
     test('preserves active job when the queue endpoint fails on reconnect', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const exec = new ExecutionHelper(comfyPage, ws)
 
       const jobId = await exec.run()
-      exec.executionStart(jobId)
 
       const firstSkeleton = comfyPage.appMode.outputHistory.skeletons.first()
       await expect(firstSkeleton).toBeVisible()
 
       await mockJobsRoute(comfyPage, HISTORY_ROUTE, emptyJobsBody)
 
-      // Prime queueStore.runningTasks with the active job — a WS status
-      // event drives GraphView.onStatus -> queueStore.update().
       const primer = await mockJobsRoute(
         comfyPage,
         QUEUE_ROUTE,
         JSON.stringify(
           jobsResponse([
-            { id: jobId, status: 'in_progress', create_time: Date.now() }
-          ])
-        )
+            { id: jobId, status: 'in_progress', create_time: Date.now() },
+          ]),
+        ),
       )
       exec.status(1)
       await expect.poll(primer).toBeGreaterThanOrEqual(1)
 
-      // Swap to a failing handler so the reconnect-driven fetch 500s.
-      // The fix should preserve runningTasks from the priming call rather
-      // than overwriting it with empty/error state.
       await comfyPage.page.unroute(QUEUE_ROUTE)
       const failed = await mockJobsRoute(comfyPage, QUEUE_ROUTE, '{}', 500)
 
@@ -267,35 +283,37 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
 
   test.describe('vue node execution indicator', { tag: '@vue-nodes' }, () => {
     for (const scenario of scenarios) {
-      test(scenario.name, async ({ comfyPage, getWebSocket }) => {
-        const ws = await getWebSocket()
-        const exec = new ExecutionHelper(comfyPage, ws)
+      test(
+        scenario.name,
+        async ({ comfyPage, getWebSocket, nextWebSocket }) => {
+          const ws = await getWebSocket()
+          const exec = new ExecutionHelper(comfyPage, ws)
 
-        const ksamplerNode =
-          await comfyPage.vueNodes.getFixtureByTitle('KSampler')
-        await expect(ksamplerNode.root).toBeVisible()
+          const ksamplerNode =
+            await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+          await expect(ksamplerNode.root).toBeVisible()
 
-        const jobId = await exec.run()
-        exec.executionStart(jobId)
-        exec.progressState(jobId, {
-          [KSAMPLER_NODE]: {
-            value: 0,
-            max: 1,
-            state: 'running',
-            node_id: KSAMPLER_NODE,
-            display_node_id: KSAMPLER_NODE,
-            prompt_id: jobId
-          }
-        })
+          const jobId = await exec.run()
+          exec.progressState(jobId, {
+            [KSAMPLER_NODE]: {
+              value: 0,
+              max: 1,
+              state: 'running',
+              node_id: KSAMPLER_NODE,
+              display_node_id: KSAMPLER_NODE,
+              prompt_id: jobId,
+            },
+          })
 
-        await expect(ksamplerNode.executionOutline).toBeVisible()
+          await expect(ksamplerNode.executionOutline).toBeVisible()
 
-        await triggerReconnect(comfyPage, ws, scenario, jobId)
+          await reconnectScenario(comfyPage, ws, nextWebSocket, scenario, jobId)
 
-        await expect(ksamplerNode.executionOutline).toBeVisible({
-          visible: scenario.expectsActiveAfter
-        })
-      })
+          await expect(ksamplerNode.executionOutline).toBeVisible({
+            visible: scenario.expectsActiveAfter,
+          })
+        },
+      )
     }
   })
 })

@@ -1,7 +1,7 @@
 import type {
   Bounds,
   Point2D as Point,
-  Size2D as Size
+  Size2D as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeId } from './nodeId'
 import type { GroupId } from './groupId'
@@ -31,13 +31,12 @@ export interface SlotLayout {
   bounds: Bounds
 }
 
+/** A slot's measured hit area relative to its owner, centered on the link anchor. */
 export interface SlotOffset {
   index: SlotIndex
   type: SlotDirection
-  position: Point
+  bounds: Bounds
 }
-
-export type SlotOffsetMode = 'expanded' | 'collapsed'
 
 export interface GroupLayout {
   id: GroupId

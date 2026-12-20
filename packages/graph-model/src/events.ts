@@ -2,7 +2,7 @@ import type {
   LGraphGroup,
   LGraphNode,
   LinkReleaseContextExtended,
-  Rectangle
+  Rectangle,
 } from './entityRegistry'
 /**
  * Event interfaces for event extension
@@ -10,7 +10,7 @@ import type {
 
 import type {
   HasBoundingRect,
-  PointTuple as Point
+  PointTuple as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 /** For Canvas*Event - adds graph space co-ordinates (property names are shipped) */
@@ -53,7 +53,7 @@ interface LegacyMouseEvent {
 export interface CanvasPointerEvent extends PointerEvent, CanvasMouseEvent {}
 
 /** MouseEvent with canvasX/Y and deltaX/Y properties */
-interface CanvasMouseEvent
+export interface CanvasMouseEvent
   extends MouseEvent, Readonly<CanvasPointerExtensions>, LegacyMouseEvent {}
 
 export type CanvasEventDetail =

@@ -21,7 +21,7 @@ import { computed } from 'vue'
 
 import { useTextFileContent } from '@/composables/useTextFileContent'
 
-import type { AssetMeta } from '@/platform/assets/schemas/mediaAssetSchema'
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 
 const MAX_SNIPPET_LENGTH = 1000
 
@@ -30,7 +30,7 @@ const { asset } = defineProps<{
 }>()
 
 const { textContent } = useTextFileContent(() => ({
-  url: asset.preview_url || asset.src
+  url: asset.preview_url || asset.src,
 }))
 
 const snippet = computed(() => textContent.value.slice(0, MAX_SNIPPET_LENGTH))

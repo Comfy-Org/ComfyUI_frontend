@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useComfyHubService } from '@/platform/workflow/sharing/services/comfyHubService'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
@@ -16,8 +17,8 @@ const cachedUserId = ref<string | null>(null)
 let inflightFetch: Promise<ComfyHubProfile | null> | null = null
 
 function getCurrentWorkspaceId(): string {
-  const workspaceJson = sessionStorage.getItem(
-    WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE
+  const workspaceJson = safeSessionStorage.getItem(
+    WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
   )
   if (!workspaceJson) {
     throw new Error('Unable to determine current workspace')
@@ -50,7 +51,7 @@ export function useComfyHubProfileGate() {
     getMyProfile,
     requestAssetUploadUrl,
     uploadFileToPresignedUrl,
-    createProfile: createComfyHubProfile
+    createProfile: createComfyHubProfile,
   } = useComfyHubService()
 
   function syncCachedProfileWithCurrentUser(): void {
@@ -127,13 +128,13 @@ export function useComfyHubProfileGate() {
       const contentType = data.profilePicture.type || 'application/octet-stream'
       const upload = await requestAssetUploadUrl({
         filename: data.profilePicture.name,
-        contentType
+        contentType,
       })
 
       await uploadFileToPresignedUrl({
         uploadUrl: upload.uploadUrl,
         file: data.profilePicture,
-        contentType
+        contentType,
       })
 
       avatarToken = upload.token
@@ -144,7 +145,7 @@ export function useComfyHubProfileGate() {
       username: data.username,
       displayName: data.name,
       description: data.description,
-      avatarToken
+      avatarToken,
     })
 
     hasProfile.value = true
@@ -159,6 +160,6 @@ export function useComfyHubProfileGate() {
     isFetchingProfile,
     checkProfile,
     fetchProfile,
-    createProfile
+    createProfile,
   }
 }

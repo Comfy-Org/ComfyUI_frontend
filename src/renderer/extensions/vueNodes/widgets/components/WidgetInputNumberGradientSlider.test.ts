@@ -6,10 +6,10 @@ import { createI18n } from 'vue-i18n'
 
 import type { ColorStop } from '@comfyorg/graph-model/interfaces'
 import type { IWidgetGradientSliderOptions } from '@comfyorg/graph-model/widgets'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetInputNumberGradientSlider from './WidgetInputNumberGradientSlider.vue'
-import { createMockWidget } from './widgetTestUtils'
+import { registerTestWidget } from './widgetTestUtils'
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
 
@@ -21,52 +21,49 @@ const GradientSliderStub = defineComponent({
     min: { type: Number, default: undefined },
     max: { type: Number, default: undefined },
     step: { type: Number, default: undefined },
-    disabled: { type: Boolean, default: undefined }
+    disabled: { type: Boolean, default: undefined },
   },
   template: `<div data-testid="gradient-slider"
     :data-stops="JSON.stringify(stops)"
     :data-min="String(min)"
     :data-max="String(max)"
     :data-step="String(step)"
-    :data-disabled="String(disabled)" />`
+    :data-disabled="String(disabled)" />`,
 })
 
 const WidgetLayoutFieldStub = defineComponent({
   name: 'WidgetLayoutField',
   props: { widget: { type: Object, default: () => ({}) } },
-  template: '<div data-testid="layout-field"><slot /></div>'
+  template: '<div data-testid="layout-field"><slot /></div>',
 })
 
 function makeWidget(
   value: number,
-  options: Partial<IWidgetGradientSliderOptions> = {}
-): SimplifiedWidget<number, IWidgetGradientSliderOptions> {
-  return createMockWidget<number>({
+  options: Partial<IWidgetGradientSliderOptions> = {},
+): WidgetId {
+  return registerTestWidget({
     value,
     name: 'grad',
     type: 'gradientslider',
-    options: options
-  }) as SimplifiedWidget<number, IWidgetGradientSliderOptions>
+    options,
+  })
 }
 
-function renderComponent(
-  widget: SimplifiedWidget<number, IWidgetGradientSliderOptions>,
-  modelValue: number
-) {
+function renderComponent(widgetId: WidgetId, modelValue: number) {
   return render(WidgetInputNumberGradientSlider, {
     global: {
       plugins: [i18n],
       stubs: {
         GradientSlider: GradientSliderStub,
-        WidgetLayoutField: WidgetLayoutFieldStub
-      }
+        WidgetLayoutField: WidgetLayoutFieldStub,
+      },
     },
-    props: { widget, modelValue }
+    props: { widgetId, modelValue },
   })
 }
 
 const getGradientSlider = () => screen.getByTestId('gradient-slider')
-const getNumberInput = () => screen.getByRole('spinbutton') as HTMLInputElement
+const getNumberInput = () => screen.getByRole<HTMLInputElement>('spinbutton')
 
 describe('WidgetInputNumberGradientSlider', () => {
   describe('Value updates', () => {
@@ -86,9 +83,9 @@ describe('WidgetInputNumberGradientSlider', () => {
       const { emitted } = render(WidgetInputNumberGradientSlider, {
         global: {
           plugins: [i18n],
-          stubs: { WidgetLayoutField: WidgetLayoutFieldStub }
+          stubs: { WidgetLayoutField: WidgetLayoutFieldStub },
         },
-        props: { widget: makeWidget(42), modelValue: 42 }
+        props: { widgetId: makeWidget(42), modelValue: 42 },
       })
 
       const slider = await screen.findByRole('slider', { name: 'grad' })
@@ -129,7 +126,7 @@ describe('WidgetInputNumberGradientSlider', () => {
     it('uses black-to-white default when gradient_stops is absent', () => {
       renderComponent(makeWidget(0), 0)
       const stops = JSON.parse(
-        getGradientSlider().dataset.stops!
+        getGradientSlider().dataset.stops!,
       ) as ColorStop[]
       expect(stops).toHaveLength(2)
       expect(stops[0]).toMatchObject({ offset: 0, color: [0, 0, 0] })
@@ -140,11 +137,11 @@ describe('WidgetInputNumberGradientSlider', () => {
       const custom: ColorStop[] = [
         { offset: 0, color: [255, 0, 0] },
         { offset: 0.5, color: [0, 255, 0] },
-        { offset: 1, color: [0, 0, 255] }
+        { offset: 1, color: [0, 0, 255] },
       ]
       renderComponent(makeWidget(0, { gradient_stops: custom }), 0)
       const stops = JSON.parse(
-        getGradientSlider().dataset.stops!
+        getGradientSlider().dataset.stops!,
       ) as ColorStop[]
       expect(stops).toEqual(custom)
     })
@@ -153,7 +150,7 @@ describe('WidgetInputNumberGradientSlider', () => {
       const tooFew: ColorStop[] = [{ offset: 0, color: [255, 0, 0] }]
       renderComponent(makeWidget(0, { gradient_stops: tooFew }), 0)
       const stops = JSON.parse(
-        getGradientSlider().dataset.stops!
+        getGradientSlider().dataset.stops!,
       ) as ColorStop[]
       expect(stops).toHaveLength(2)
       expect(stops[0].color).toEqual([0, 0, 0])

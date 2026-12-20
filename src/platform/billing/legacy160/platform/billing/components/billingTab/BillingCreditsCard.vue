@@ -23,7 +23,7 @@
             :class="
               cn(
                 'text-2xl font-medium text-foreground',
-                state.kind === 'unavailable' && 'text-muted-foreground'
+                state.kind === 'unavailable' && 'text-muted-foreground',
               )
             "
             data-testid="billing-credits-available"
@@ -50,7 +50,19 @@
               $t(
                 'workspacePanel.billingTab.credits.overdrawn',
                 { count: credits(-state.availableCents) },
-                overdrawnCredits
+                overdrawnCredits,
+              )
+            }}
+          </p>
+          <p
+            v-else-if="pendingUsageCredits > 0"
+            class="m-0 text-sm text-muted-foreground"
+          >
+            {{
+              $t(
+                'workspacePanel.billingTab.credits.pendingUsage',
+                { count: pendingUsageCredits.toLocaleString(locale) },
+                pendingUsageCredits,
               )
             }}
           </p>
@@ -139,7 +151,7 @@ import { useI18n } from 'vue-i18n'
 
 import {
   centsToCredits,
-  formatCreditsFromCents
+  formatCreditsFromCents,
 } from '@/base/credits/comfyCredits'
 import Button from '@comfyorg/design-system/button/Button'
 import AddCreditsButton from '@/platform/billing/legacy160/platform/billing/components/AddCreditsButton.vue'
@@ -153,7 +165,7 @@ const {
   state,
   addCredits,
   planCreditNote,
-  addCreditsVariant = 'secondary'
+  addCreditsVariant = 'secondary',
 } = defineProps<{
   state: CreditsCardState
   addCredits: AddCreditsAvailability
@@ -176,11 +188,15 @@ function credits(cents: number) {
   return formatCreditsFromCents({
     cents,
     locale: locale.value,
-    numberOptions: WHOLE
+    numberOptions: WHOLE,
   })
 }
 
 const overdrawnCredits = computed(() =>
-  state.kind === 'unavailable' ? 0 : centsToCredits(-state.availableCents)
+  state.kind === 'unavailable' ? 0 : centsToCredits(-state.availableCents),
+)
+
+const pendingUsageCredits = computed(() =>
+  state.kind === 'plan' ? centsToCredits(state.pendingChargesCents ?? 0) : 0,
 )
 </script>

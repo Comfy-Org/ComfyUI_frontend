@@ -4,11 +4,14 @@ import { nextTick, watch } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import {
+  NODE_PICKING_BANNER_CLEARANCE,
+  useCanvasStore,
+} from '@/renderer/core/canvas/canvasStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
 
 function setup() {
@@ -34,7 +37,7 @@ function setup() {
 describe('canvas node picking', () => {
   it.for([
     { selectedCount: 1, bounds: [60, 160, 130, 140] },
-    { selectedCount: 0, bounds: [60, 160, 360, 300] }
+    { selectedCount: 0, bounds: [60, 160, 360, 300] },
   ])(
     'frames positional bounds with $selectedCount selected nodes',
     ({ selectedCount, bounds }) => {
@@ -44,10 +47,33 @@ describe('canvas node picking', () => {
       store.startNodePicking()
 
       expect(animate).toHaveBeenCalledWith(bounds, {
-        viewport: [0, 0, 800, 600]
+        viewport: [
+          0,
+          NODE_PICKING_BANNER_CLEARANCE,
+          800,
+          600 - NODE_PICKING_BANNER_CLEARANCE,
+        ],
       })
-    }
+    },
   )
+
+  it('frames below the selection-mode banner so it cannot cover the top node', () => {
+    const { store, animate } = setup()
+
+    store.startNodePicking()
+
+    const [, top] = animate.mock.calls[0][1]!.viewport!
+    expect(top).toBeGreaterThanOrEqual(90)
+  })
+
+  it('keeps the full height when the canvas is too short to give up the banner strip', () => {
+    const { store, canvas, animate } = setup()
+    vi.spyOn(canvas.ds, 'getViewportSize').mockReturnValue([800, 150])
+
+    store.startNodePicking()
+
+    expect(animate.mock.calls[0][1]!.viewport).toEqual([0, 0, 800, 150])
+  })
 
   it('holds notifications for the duration of node picking', async () => {
     const { store } = setup()
@@ -83,7 +109,7 @@ describe('canvas node picking', () => {
     const stop = watch(
       () => store.selectedItems,
       () => pickingAtDeselection.push(store.isPickingNodes),
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
     onTestFinished(stop)
 

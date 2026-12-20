@@ -16,7 +16,7 @@ const {
   maxSelectable,
   uploadable,
   disabled,
-  accept
+  accept,
 } = defineProps<FormDropdownInputProps>()
 
 const { t } = useI18n()
@@ -30,8 +30,8 @@ const theButtonStyle = computed(() =>
   cn(
     'border-0 bg-input text-muted-foreground outline-none',
     disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-muted',
-    selectedItems.length > 0 && 'text-foreground'
-  )
+    selectedItems.length > 0 && 'text-foreground',
+  ),
 )
 
 const buttonRef = ref<HTMLButtonElement>()
@@ -57,33 +57,37 @@ function showPicker() {
   }
 }
 
-defineExpose({ focus, showPicker })
+defineExpose({ focus, showPicker, anchor: buttonRef })
 </script>
 
 <template>
   <div
     :class="
       cn(WidgetInputBaseClass, 'flex text-xs leading-none', {
-        'cursor-not-allowed opacity-50 outline-node-border': disabled
+        'cursor-not-allowed opacity-50 outline-node-border': disabled,
       })
     "
   >
     <button
       :id="inputId"
       ref="buttonRef"
+      data-part="dropdown-trigger"
       :class="
         cn(
           theButtonStyle,
           'flex h-8 min-w-0 flex-1 items-center justify-between gap-1 px-2',
           {
             'rounded-l-lg': uploadable,
-            'rounded-lg': !uploadable
-          }
+            'rounded-lg': !uploadable,
+          },
         )
       "
       @click="emit('select-click', $event)"
     >
-      <span class="min-w-0 flex-1 truncate py-2 text-left">
+      <span
+        class="min-w-0 flex-1 truncate py-2 text-left"
+        data-part="dropdown-summary"
+      >
         <span v-if="!selectedItems.length">
           {{ placeholder }}
         </span>
@@ -96,7 +100,7 @@ defineExpose({ focus, showPicker })
         :class="
           cn(
             'text-muted-foreground transition-transform duration-200',
-            isOpen && 'rotate-180'
+            isOpen && 'rotate-180',
           )
         "
       />
@@ -108,9 +112,10 @@ defineExpose({ focus, showPicker })
         cn(
           theButtonStyle,
           'relative',
-          'flex size-8 items-center justify-center rounded-r-lg border-l border-node-border'
+          'flex size-8 items-center justify-center rounded-r-lg border-l border-node-border',
         )
       "
+      data-part="dropdown-upload"
     >
       <Loader v-if="isUploading" size="sm" />
       <i v-else class="icon-[lucide--folder-search]" aria-hidden="true" />

@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex flex-1 flex-col gap-6 text-sm text-muted-foreground',
-        isTypeMismatchError && 'min-h-full justify-center'
+        isTypeMismatchError && 'min-h-full justify-center',
       )
     "
   >
@@ -130,8 +130,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cn } from '@comfyorg/tailwind-utils'
-import type { AssetMetadata } from '@/platform/assets/schemas/assetSchema'
-import type { UploadModelTypeMismatch } from '@/platform/assets/composables/useUploadModelWizard'
+import type { AssetMetadata } from '@comfyorg/assets-core/schema'
+import type { UploadModelTypeMismatch } from '@/platform/assets/types/modelImport'
 
 const { typeMismatch } = defineProps<{
   result: 'processing' | 'success' | 'error'
@@ -147,6 +147,6 @@ const isTypeMismatchError = computed(() => typeMismatch != null)
 const actualModelTypeLabel = computed(
   () =>
     typeMismatch?.importedModelTypeLabel ??
-    t('assetBrowser.missingModelImportUnknownType')
+    t('assetBrowser.missingModelImportUnknownType'),
 )
 </script>

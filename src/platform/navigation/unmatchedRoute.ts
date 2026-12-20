@@ -25,7 +25,7 @@ export function unmatchedRouteRedirect(to: RouteLocation): RouteLocationRaw {
     surface: 'platform',
     errorType: 'unmatched_route',
     level: 'warning',
-    context: { path: to.path.slice(0, MAX_REPORTED_PATH_LENGTH) }
+    context: { path: to.path.slice(0, MAX_REPORTED_PATH_LENGTH) },
   })
 
   return '/'

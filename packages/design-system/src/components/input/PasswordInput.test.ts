@@ -11,9 +11,9 @@ it('reveals and hides the password', async () => {
     props: {
       modelValue: 'secret',
       hidePasswordLabel: 'Hide password',
-      showPasswordLabel: 'Show password'
+      showPasswordLabel: 'Show password',
     },
-    attrs: { 'aria-label': 'Password' }
+    attrs: { 'aria-label': 'Password' },
   })
 
   const input = screen.getByLabelText('Password')
@@ -36,7 +36,7 @@ it('updates a controlled parent model when edited', async () => {
     template: `
       <PasswordInput v-model="password" aria-label="Password" hide-password-label="Hide password" show-password-label="Show password" />
       <output>{{ password }}</output>
-    `
+    `,
   })
   render(Harness)
 

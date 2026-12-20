@@ -9,14 +9,14 @@ import {
   zAgentMessages,
   zAgentTurnAccepted,
   zAgentWsEvent,
-  zPersistedToolCallSummary
+  zPersistedToolCallSummary,
 } from './agentApiSchema'
 import type { ZodTypeAny } from 'zod'
 
 const fixtureText = import.meta.glob('./__fixtures__/agent/*.jsonl', {
   query: '?raw',
   import: 'default',
-  eager: true
+  eager: true,
 })
 
 function jsonlLines(path: string): unknown[] {
@@ -53,13 +53,13 @@ describe('agentApiSchema fixture gate', () => {
           const result = zAgentWsEvent.safeParse(frame)
           if (!result.success) {
             throw new Error(
-              `${path} line ${index} (${frame.type}) failed: ${result.error.message}`
+              `${path} line ${index} (${frame.type}) failed: ${result.error.message}`,
             )
           }
         } else {
           expect(
             zAgentWsEvent.safeParse(frame).success,
-            `${path} line ${index} (${frame.type}) must stay foreign to the agent union`
+            `${path} line ${index} (${frame.type}) must stay foreign to the agent union`,
           ).toBe(false)
         }
       })
@@ -74,12 +74,11 @@ describe('agentApiSchema fixture gate', () => {
       ([index, line]) => {
         const schema = restSchemaFor(line)
         const result = schema.safeParse(line.body)
-        if (!result.success) {
-          throw new Error(
-            `rest line ${index} (op=${line.op} status=${line.status}) failed: ${result.error.message}`
-          )
-        }
-      }
+        expect(
+          result.error,
+          `rest line ${index} (op=${line.op} status=${line.status})`,
+        ).toBeUndefined()
+      },
     )
   })
 })
@@ -95,7 +94,7 @@ function restSchemaFor(line: RestLine): ZodTypeAny {
 describe('agentApiSchema contract subtleties', () => {
   const doneBase = {
     type: 'agent_message_done',
-    data: { message_id: 'm1', thread_id: 't1' }
+    data: { message_id: 'm1', thread_id: 't1' },
   }
 
   it('accepts a null skill on tool-call frames', () => {
@@ -107,8 +106,8 @@ describe('agentApiSchema contract subtleties', () => {
         status: 'success',
         skill: null,
         message_id: 'm1',
-        thread_id: 't1'
-      }
+        thread_id: 't1',
+      },
     })
 
     expect(parsed).toMatchObject({ data: { skill: null } })
@@ -126,8 +125,8 @@ describe('agentApiSchema contract subtleties', () => {
         doc_seq: 8,
         doc_lineage_seq: 3,
         message_id: 'm1',
-        thread_id: 't1'
-      }
+        thread_id: 't1',
+      },
     })
 
     expect(parsed).toMatchObject({
@@ -135,8 +134,8 @@ describe('agentApiSchema contract subtleties', () => {
         workflow_id: 'wf-1',
         op_ids: ['op-1', 'op-2'],
         doc_seq: 8,
-        doc_lineage_seq: 3
-      }
+        doc_lineage_seq: 3,
+      },
     })
   })
 
@@ -154,14 +153,14 @@ describe('agentApiSchema contract subtleties', () => {
         job_id: 123,
         job_workflow_id: null,
         message_id: 'm1',
-        thread_id: 't1'
-      }
+        thread_id: 't1',
+      },
     })
 
     assert(parsed.type === 'agent_tool_call')
     expect(parsed.data).toMatchObject({
       tool_call_id: 'call-1',
-      status: 'success'
+      status: 'success',
     })
     expect(parsed.data.workflow_id).toBeUndefined()
     expect(parsed.data.op_ids).toBeUndefined()
@@ -179,13 +178,72 @@ describe('agentApiSchema contract subtleties', () => {
         job_id: 'job\n2',
         job_workflow_id: 'wf-1',
         message_id: 'm2',
-        thread_id: 't1'
-      }
+        thread_id: 't1',
+      },
     })
 
     assert(controlCharacterParsed.type === 'agent_tool_call')
     expect(controlCharacterParsed.data.job_id).toBeUndefined()
     expect(controlCharacterParsed.data.job_workflow_id).toBe('wf-1')
+  })
+
+  it('keeps the download file name on a bash tool-call frame', () => {
+    const parsed = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: 'call-1',
+        tool_name: 'bash',
+        status: 'running',
+        download: 'flux1-dev.safetensors',
+        message_id: 'm1',
+        thread_id: 't1',
+      },
+    })
+
+    assert(parsed.type === 'agent_tool_call')
+    expect(parsed.data.download).toBe('flux1-dev.safetensors')
+  })
+
+  it.for([
+    { label: 'non-string', download: 42 },
+    { label: 'empty', download: '' },
+    { label: 'newline', download: 'a\nb.safetensors' },
+    { label: 'escape character', download: 'a\u001bb.safetensors' },
+  ])(
+    'drops a $label download instead of the whole tool-call frame',
+    ({ download }) => {
+      const parsed = zAgentWsEvent.parse({
+        type: 'agent_tool_call',
+        data: {
+          tool_call_id: 'call-1',
+          tool_name: 'bash',
+          status: 'running',
+          download,
+          message_id: 'm1',
+          thread_id: 't1',
+        },
+      })
+
+      assert(parsed.type === 'agent_tool_call')
+      expect(parsed.data.download).toBeUndefined()
+    },
+  )
+
+  it('drops a download longer than the contract allows', () => {
+    const parsed = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: 'call-1',
+        tool_name: 'bash',
+        status: 'running',
+        download: `${'a'.repeat(254)}😀tail`,
+        message_id: 'm1',
+        thread_id: 't1',
+      },
+    })
+
+    assert(parsed.type === 'agent_tool_call')
+    expect(parsed.data.download).toBeUndefined()
   })
 
   it('clamps an over-long skill instead of dropping the tool-call frame', () => {
@@ -197,8 +255,8 @@ describe('agentApiSchema contract subtleties', () => {
         status: 'running',
         skill: 'a'.repeat(300),
         message_id: 'm1',
-        thread_id: 't1'
-      }
+        thread_id: 't1',
+      },
     })
 
     assert(parsed.type === 'agent_tool_call')
@@ -214,8 +272,8 @@ describe('agentApiSchema contract subtleties', () => {
         status: 'running',
         skill: `${'a'.repeat(255)}😀tail`,
         message_id: 'm1',
-        thread_id: 't1'
-      }
+        thread_id: 't1',
+      },
     })
 
     assert(parsed.type === 'agent_tool_call')
@@ -228,7 +286,7 @@ describe('agentApiSchema contract subtleties', () => {
       tool_call_id: 'call-1',
       tool_name: 'load_skill',
       status: 'success',
-      skill: 'a'.repeat(300)
+      skill: 'a'.repeat(300),
     })
 
     expect(parsed.skill).toBe('a'.repeat(256))
@@ -240,7 +298,7 @@ describe('agentApiSchema contract subtleties', () => {
       tool_call_id: null,
       tool_name: 'search_nodes',
       status: 'success',
-      duration_ms: null
+      duration_ms: null,
     })
 
     expect(parsed.success).toBe(true)
@@ -250,13 +308,13 @@ describe('agentApiSchema contract subtleties', () => {
     const noStatusKey = zPersistedToolCallSummary.safeParse({
       id: 'audit-row-uuid-1',
       tool_call_id: 'call-1',
-      tool_name: 'search_nodes'
+      tool_name: 'search_nodes',
     })
     const nullStatus = zPersistedToolCallSummary.safeParse({
       id: 'audit-row-uuid-1',
       tool_call_id: 'call-1',
       tool_name: 'search_nodes',
-      status: null
+      status: null,
     })
 
     expect(noStatusKey.success).toBe(true)
@@ -275,11 +333,11 @@ describe('agentApiSchema contract subtleties', () => {
             seq: 1,
             role: 'assistant',
             status: 'complete',
-            content: { text: 'Done', tool_calls: toolCalls }
-          }
-        ])
+            content: { text: 'Done', tool_calls: toolCalls },
+          },
+        ]),
       ).not.toThrow()
-    }
+    },
   )
 
   it('keeps a whole transcript readable when a persisted tool-call row is malformed', () => {
@@ -293,9 +351,9 @@ describe('agentApiSchema contract subtleties', () => {
         status: 'complete',
         content: {
           text: 'Done',
-          tool_calls: [{ unexpected: 'shape' }]
-        }
-      }
+          tool_calls: [{ unexpected: 'shape' }],
+        },
+      },
     ])
 
     expect(parsed[0].content?.tool_calls).toEqual([{ unexpected: 'shape' }])
@@ -305,8 +363,8 @@ describe('agentApiSchema contract subtleties', () => {
     expect(
       zAgentWsEvent.safeParse({
         ...doneBase,
-        data: { ...doneBase.data, usage: null }
-      }).success
+        data: { ...doneBase.data, usage: null },
+      }).success,
     ).toBe(true)
   })
 
@@ -319,18 +377,18 @@ describe('agentApiSchema contract subtleties', () => {
         total_tokens: 4918,
         cache_read_input_tokens: 35596,
         cache_creation_input_tokens: 0,
-        charge_micro_usd: 6038
-      }
+        charge_micro_usd: 6038,
+      },
     },
     {
       name: 'partially populated',
-      usage: { input_tokens: 1, output_tokens: 2 }
+      usage: { input_tokens: 1, output_tokens: 2 },
     },
-    { name: 'empty', usage: {} }
+    { name: 'empty', usage: {} },
   ])('accepts $name agent_message_done usage', ({ usage }) => {
     const parsed = zAgentWsEvent.parse({
       ...doneBase,
-      data: { ...doneBase.data, usage }
+      data: { ...doneBase.data, usage },
     })
 
     assert(parsed.type === 'agent_message_done')
@@ -343,11 +401,11 @@ describe('agentApiSchema contract subtleties', () => {
     { name: 'string token count', usage: { input_tokens: '4493' } },
     { name: 'negative charge', usage: { charge_micro_usd: -1 } },
     { name: 'zero charge', usage: { charge_micro_usd: 0 } },
-    { name: 'fractional charge', usage: { charge_micro_usd: 1.5 } }
+    { name: 'fractional charge', usage: { charge_micro_usd: 1.5 } },
   ])('degrades $name usage instead of failing the done frame', ({ usage }) => {
     const parsed = zAgentWsEvent.parse({
       ...doneBase,
-      data: { ...doneBase.data, usage }
+      data: { ...doneBase.data, usage },
     })
 
     assert(parsed.type === 'agent_message_done')
@@ -361,7 +419,7 @@ describe('agentApiSchema contract subtleties', () => {
 
   it('rejects an unknown event type in the union while isAgentEvent stays false', () => {
     expect(zAgentWsEvent.safeParse({ type: 'status', data: {} }).success).toBe(
-      false
+      false,
     )
     expect(isAgentEvent('status')).toBe(false)
   })
@@ -369,7 +427,7 @@ describe('agentApiSchema contract subtleties', () => {
   it('accepts extra additive keys in event data', () => {
     const parsed = parseAgentWsEvent({
       type: 'agent_active_tab',
-      data: { workflow_id: 'w1', future_field: true }
+      data: { workflow_id: 'w1', future_field: true },
     })
     expect(parsed.success).toBe(true)
   })
@@ -379,40 +437,40 @@ describe('agentApiSchema contract subtleties', () => {
       tool_call_id: 'call-1',
       tool_name: 'add_node',
       message_id: 'm1',
-      thread_id: 't1'
+      thread_id: 't1',
     }
 
     for (const status of ['running', 'success', 'error']) {
       expect(
         zAgentWsEvent.safeParse({
           type: 'agent_tool_call',
-          data: { ...data, status }
-        }).success
+          data: { ...data, status },
+        }).success,
       ).toBe(true)
     }
     expect(
       zAgentWsEvent.safeParse({
         type: 'agent_tool_call',
-        data: { ...data, tool_call_id: undefined, status: 'success' }
-      }).success
+        data: { ...data, tool_call_id: undefined, status: 'success' },
+      }).success,
     ).toBe(false)
     expect(
       zAgentWsEvent.safeParse({
         type: 'agent_tool_call',
-        data: { ...data, status: 'success', args: [] }
-      }).success
+        data: { ...data, status: 'success', args: [] },
+      }).success,
     ).toBe(false)
   })
 
   it.for([
     ['no_funds', 'PAYMENT_REQUIRED'],
     ['manual_block', 'PAYMENT_REQUIRED'],
-    ['funds_unavailable', 'SERVICE_UNAVAILABLE']
+    ['funds_unavailable', 'SERVICE_UNAVAILABLE'],
   ] as const)('accepts the Agent admission reason %s', ([reason, type]) => {
     expect(
       zAgentError.safeParse({
-        error: { message: 'actionable message', type, reason }
-      }).success
+        error: { message: 'actionable message', type, reason },
+      }).success,
     ).toBe(true)
   })
 
@@ -422,9 +480,9 @@ describe('agentApiSchema contract subtleties', () => {
         error: {
           message: 'unknown denial',
           type: 'PAYMENT_REQUIRED',
-          reason: 'subscription_inactive'
-        }
-      }).success
+          reason: 'subscription_inactive',
+        },
+      }).success,
     ).toBe(false)
   })
 
@@ -437,7 +495,8 @@ describe('agentApiSchema contract subtleties', () => {
     'agent_message_draft',
     'agent_thinking',
     'agent_thinking_draft',
-    'agent_tool_call'
+    'agent_tool_call',
+    'agent_turn_status',
   ])('recognizes %s as an Agent event', (type) => {
     expect(isAgentEvent(type)).toBe(true)
   })
@@ -446,14 +505,14 @@ describe('agentApiSchema contract subtleties', () => {
     'does not recognize %s as an Agent event',
     (type) => {
       expect(isAgentEvent(type)).toBe(false)
-    }
+    },
   )
 
   it('parses an agent_message_draft frame, including the empty draft that withdraws one', () => {
     for (const text of ['Here is your video', '']) {
       const parsed = parseAgentWsEvent({
         type: 'agent_message_draft',
-        data: { thread_id: 'th-1', message_id: 'message-1', text }
+        data: { thread_id: 'th-1', message_id: 'message-1', text },
       })
       expect(parsed.success).toBe(true)
     }
@@ -462,10 +521,10 @@ describe('agentApiSchema contract subtleties', () => {
   it('rejects an agent_message_draft frame without a string text', () => {
     for (const data of [
       { thread_id: 'th-1', message_id: 'message-1' },
-      { thread_id: 'th-1', message_id: 'message-1', text: 42 }
+      { thread_id: 'th-1', message_id: 'message-1', text: 42 },
     ]) {
       expect(
-        parseAgentWsEvent({ type: 'agent_message_draft', data }).success
+        parseAgentWsEvent({ type: 'agent_message_draft', data }).success,
       ).toBe(false)
     }
   })
@@ -480,17 +539,17 @@ describe('agentApiSchema contract subtleties', () => {
         kind: 'run_approval',
         context: {
           workflow_id: 'workflow-1',
-          workflow_name: 'Portrait workflow'
+          workflow_name: 'Portrait workflow',
         },
         prompt: 'Run workflow “Portrait workflow”?',
         options: [
           { id: 'run', label: 'Run' },
-          { id: 'cancel', label: 'Cancel' }
+          { id: 'cancel', label: 'Cancel' },
         ],
         min_selections: 1,
         max_selections: 1,
-        allow_other: false
-      }
+        allow_other: false,
+      },
     })
     expect(pending.type).toBe('agent_ask')
 
@@ -501,8 +560,8 @@ describe('agentApiSchema contract subtleties', () => {
         message_id: 'message-1',
         ask_id: 'turn-1:call-1',
         status: 'answered',
-        selected: ['run']
-      }
+        selected: ['run'],
+      },
     })
     expect(resolved.type).toBe('agent_ask_resolved')
   })
@@ -521,22 +580,22 @@ describe('agentApiSchema contract subtleties', () => {
         kind: 'run_approval',
         context: {
           workflow_id: 'workflow-1',
-          workflow_name: 'Portrait workflow'
+          workflow_name: 'Portrait workflow',
         },
         prompt: 'Run workflow “Portrait workflow”?',
         options: [
           { id: 'run', label: 'Run' },
-          { id: 'cancel', label: 'Cancel' }
+          { id: 'cancel', label: 'Cancel' },
         ],
         min_selections: 1,
         max_selections: 1,
-        allow_other: false
-      }
+        allow_other: false,
+      },
     })
 
     expect(parsed.pending_ask).toMatchObject({
       kind: 'run_approval',
-      ask_id: 'turn-1:call-1'
+      ask_id: 'turn-1:call-1',
     })
   })
 
@@ -546,8 +605,8 @@ describe('agentApiSchema contract subtleties', () => {
       data: {
         workflow_id: 'wf-1',
         node_locator_id: '42',
-        thread_id: 'th-1'
-      }
+        thread_id: 'th-1',
+      },
     })
     expect(parsed.success).toBe(true)
     if (parsed.success)
@@ -555,20 +614,20 @@ describe('agentApiSchema contract subtleties', () => {
     expect(
       zAgentWsEvent.safeParse({
         type: 'agent_active_tab',
-        data: { workflow_id: 'wf-1', thread_id: 'th-1' }
-      }).success
+        data: { workflow_id: 'wf-1', thread_id: 'th-1' },
+      }).success,
     ).toBe(true)
     expect(
       zAgentWsEvent.safeParse({
         type: 'agent_active_tab',
-        data: { thread_id: 'th-1' }
-      }).success
+        data: { thread_id: 'th-1' },
+      }).success,
     ).toBe(false)
     expect(
       zAgentWsEvent.safeParse({
         type: 'agent_active_tab',
-        data: { workflow_id: 'wf-1', node_locator_id: 'invalid:42' }
-      }).success
+        data: { workflow_id: 'wf-1', node_locator_id: 'invalid:42' },
+      }).success,
     ).toBe(false)
   })
 
@@ -577,10 +636,10 @@ describe('agentApiSchema contract subtleties', () => {
     { name: 'an empty pack name', data: { pack: '' } },
     {
       name: 'a bidi override in the pack name',
-      data: { pack: 'evil\u202Epack' }
+      data: { pack: 'evil\u202Epack' },
     },
     { name: 'a newline in the pack name', data: { pack: 'two\nlines' } },
-    { name: 'no restart flag', data: { restart_required: undefined } }
+    { name: 'no restart flag', data: { restart_required: undefined } },
   ])('rejects an agent_extension_changed frame with $name', ({ data }) => {
     const parsed = zAgentWsEvent.safeParse({
       type: 'agent_extension_changed',
@@ -591,8 +650,96 @@ describe('agentApiSchema contract subtleties', () => {
         pack: 'comfy-cushions',
         agent_created: false,
         restart_required: true,
-        ...data
+        ...data,
+      },
+    })
+
+    expect(parsed.success).toBe(false)
+  })
+
+  it.for([
+    {
+      name: 'wait without limit',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+      },
+      expectedLimit: undefined,
+    },
+    {
+      name: 'wait with server limit',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 1,
+        wait_seconds: 12,
+        limit: 4,
+      },
+      expectedLimit: 4,
+    },
+    {
+      name: 'pause phase',
+      data: {
+        phase: 'pause',
+        reason: 'no_funds',
+        position: 0,
+        wait_seconds: 60,
+      },
+      expectedLimit: undefined,
+    },
+    {
+      name: 'fail phase',
+      data: {
+        phase: 'fail',
+        reason: 'paused_expired',
+        position: 0,
+        wait_seconds: 0,
+      },
+      expectedLimit: undefined,
+    },
+  ])(
+    'parses an agent_turn_status frame for $name',
+    ({ data, expectedLimit }) => {
+      const parsed = parseAgentWsEvent({
+        type: 'agent_turn_status',
+        data: {
+          thread_id: 'th-1',
+          message_id: 'm-1',
+          ...data,
+        },
+      })
+
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'agent_turn_status') {
+        expect(parsed.data.data.phase).toBe(data.phase)
+        expect(parsed.data.data.reason).toBe(data.reason)
+        expect(parsed.data.data.limit).toBe(expectedLimit)
       }
+    },
+  )
+
+  it.for([
+    { name: 'an unknown phase', data: { phase: 'queued' } },
+    { name: 'a negative position', data: { position: -1 } },
+    { name: 'a negative wait_seconds', data: { wait_seconds: -5 } },
+    { name: 'a zero limit', data: { limit: 0 } },
+    { name: 'a non-integer limit', data: { limit: 2.5 } },
+    { name: 'a missing thread_id', data: { thread_id: undefined } },
+    { name: 'a missing message_id', data: { message_id: undefined } },
+  ])('rejects an agent_turn_status frame with $name', ({ data }) => {
+    const parsed = parseAgentWsEvent({
+      type: 'agent_turn_status',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        thread_id: 'th-1',
+        message_id: 'm-1',
+        ...data,
+      },
     })
 
     expect(parsed.success).toBe(false)
@@ -606,8 +753,8 @@ describe('agentApiSchema contract subtleties', () => {
         seq: 3,
         role: 'assistant',
         status: 'interrupted',
-        turn_id: 'x1'
-      }).success
+        turn_id: 'x1',
+      }).success,
     ).toBe(true)
   })
 
@@ -619,8 +766,8 @@ describe('agentApiSchema contract subtleties', () => {
         seq: 0,
         role: 'user',
         status: 'complete',
-        turn_id: 'x1'
-      }).success
+        turn_id: 'x1',
+      }).success,
     ).toBe(true)
   })
 })

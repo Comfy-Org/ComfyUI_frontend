@@ -12,6 +12,8 @@ import { resolveRunErrorMessage } from '@/platform/workflowErrors/errorCatalog/e
 import { buildSupportUrl } from '@/platform/support/config'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 defineEmits<{ navigateControls: [] }>()
 
@@ -19,14 +21,17 @@ const { t } = useI18n()
 const appModeStore = useAppModeStore()
 const { setMode } = useAppMode()
 const executionErrorStore = useExecutionErrorStore()
+const errorOverlayStore = useErrorOverlayStore()
+const canvasStore = useCanvasStore()
 const { buildDocsUrl, staticUrls } = useExternalLink()
 const { allErrorGroups } = useErrorGroups('')
 const { copyToClipboard } = useCopyToClipboard()
 
 const guideUrl = buildDocsUrl('troubleshooting/overview', {
-  includeLocale: true
+  campaign: 'mobile_error',
+  includeLocale: true,
 })
-const supportUrl = buildSupportUrl()
+const supportUrl = buildSupportUrl('bug')
 
 const inputNodeIds = computed(() => {
   const ids = new Set()
@@ -34,14 +39,18 @@ const inputNodeIds = computed(() => {
   return ids
 })
 
+const surfacedNodeErrors = computed(
+  () => executionErrorStore.viewedDiagnostics?.surfacedNodeErrors ?? null,
+)
+
 const accessibleNodeErrors = computed(() =>
-  Object.keys(executionErrorStore.surfacedNodeErrors ?? {}).filter((k) =>
-    inputNodeIds.value.has(k)
-  )
+  Object.keys(surfacedNodeErrors.value ?? {}).filter((k) =>
+    inputNodeIds.value.has(k),
+  ),
 )
 const accessibleErrors = computed(() =>
   accessibleNodeErrors.value.flatMap((k) => {
-    const nodeError = executionErrorStore.surfacedNodeErrors?.[k]
+    const nodeError = surfacedNodeErrors.value?.[k]
     if (!nodeError) return []
 
     return nodeError.errors.flatMap((error) => {
@@ -49,23 +58,23 @@ const accessibleErrors = computed(() =>
       if (!extra_info) return []
 
       const selectedInput = appModeStore.selectedInputs.find(
-        ([id, name]) => id == k && extra_info.input_name === name
+        ([id, name]) => id == k && extra_info.input_name === name,
       )
       if (!selectedInput) return []
 
       const resolvedDisplay = resolveRunErrorMessage({
         kind: 'node_validation',
         error,
-        nodeDisplayName: nodeError.class_type
+        nodeDisplayName: nodeError.class_type,
       })
 
       return [
         resolvedDisplay.displayDetails ??
           resolvedDisplay.displayMessage ??
-          `${selectedInput[1]}: ${error.message}`
+          `${selectedInput[1]}: ${error.message}`,
       ]
     })
-  })
+  }),
 )
 const allErrors = computed(() =>
   allErrorGroups.value.flatMap((group) => {
@@ -81,9 +90,9 @@ const allErrors = computed(() =>
         return e.details
           ? `${c.title} (${e.details}): ${e.message}`
           : `${c.title}: ${e.message}`
-      })
+      }),
     )
-  })
+  }),
 )
 
 function copy(obj: unknown) {
@@ -176,7 +185,7 @@ function copy(obj: unknown) {
       <Button
         variant="textonly"
         size="lg"
-        @click="executionErrorStore.dismissErrorOverlay()"
+        @click="errorOverlayStore.dismissErrorOverlay(canvasStore.rootGraphId)"
       >
         {{ t('g.dismiss') }}
       </Button>

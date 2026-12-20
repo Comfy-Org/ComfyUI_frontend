@@ -1,4 +1,4 @@
-import { createSharedComposable, useEventListener } from '@vueuse/core'
+import { createSharedComposable, until, useEventListener } from '@vueuse/core'
 import { ref } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -8,6 +8,7 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
+import { serverReportsBootId } from '@/platform/customNodes/serverBootId'
 
 export const useApplyChanges = createSharedComposable(() => {
   const comfyManagerStore = useComfyManagerStore()
@@ -17,6 +18,18 @@ export const useApplyChanges = createSharedComposable(() => {
   const isRestarting = ref(false)
   const isRestartCompleted = ref(false)
 
+  let flagsArrivedThisConnection = false
+  useEventListener(api, 'feature_flags', () => {
+    flagsArrivedThisConnection = true
+  })
+  async function coreOwnsTheRestartRefresh(): Promise<boolean> {
+    if (!serverReportsBootId()) return false
+    if (!api.serverFeatureFlagsSettled.value) {
+      await until(api.serverFeatureFlagsSettled).toBe(true)
+    }
+    return flagsArrivedThisConnection && serverReportsBootId()
+  }
+
   async function applyChanges(onClose?: () => void) {
     if (isRestarting.value) return
 
@@ -24,13 +37,15 @@ export const useApplyChanges = createSharedComposable(() => {
     isRestartCompleted.value = false
 
     const originalToastSetting = settingStore.get(
-      'Comfy.Toast.DisableReconnectingToast'
+      'Comfy.Toast.DisableReconnectingToast',
     )
     const onReconnect = async () => {
       try {
         comfyManagerStore.setStale()
-        await useCommandStore().execute('Comfy.RefreshNodeDefinitions')
-        await useWorkflowService().reloadCurrentWorkflow()
+        if (!(await coreOwnsTheRestartRefresh())) {
+          await useCommandStore().execute('Comfy.RefreshNodeDefinitions')
+          await useWorkflowService().reloadCurrentWorkflow()
+        }
         runFullConflictAnalysis().catch((err) => {
           console.error('[useApplyChanges] Conflict analysis failed:', err)
         })
@@ -40,12 +55,12 @@ export const useApplyChanges = createSharedComposable(() => {
         try {
           await settingStore.set(
             'Comfy.Toast.DisableReconnectingToast',
-            originalToastSetting
+            originalToastSetting,
           )
         } catch (err) {
           console.error(
             '[useApplyChanges] Failed to restore reconnect toast setting:',
-            err
+            err,
           )
         }
         isRestarting.value = false
@@ -62,11 +77,12 @@ export const useApplyChanges = createSharedComposable(() => {
       api,
       'reconnected',
       () => {
+        flagsArrivedThisConnection = false
         clearTimeout(reconnectTimeout)
         hasReconnected = true
         void onReconnect()
       },
-      { once: true }
+      { once: true },
     )
 
     const RECONNECT_TIMEOUT_MS = 120_000 // 2 minutes
@@ -81,12 +97,12 @@ export const useApplyChanges = createSharedComposable(() => {
         try {
           await settingStore.set(
             'Comfy.Toast.DisableReconnectingToast',
-            originalToastSetting
+            originalToastSetting,
           )
         } catch (err) {
           console.error(
             '[useApplyChanges] Failed to restore reconnect toast setting:',
-            err
+            err,
           )
         }
         isRestarting.value = false
@@ -98,12 +114,12 @@ export const useApplyChanges = createSharedComposable(() => {
       try {
         await settingStore.set(
           'Comfy.Toast.DisableReconnectingToast',
-          originalToastSetting
+          originalToastSetting,
         )
       } catch (restoreErr) {
         console.error(
           '[useApplyChanges] Failed to restore reconnect toast setting:',
-          restoreErr
+          restoreErr,
         )
       } finally {
         isRestarting.value = false

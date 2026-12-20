@@ -1,13 +1,11 @@
 <template>
   <div
-    ref="root"
     :class="
       cn(
         'flex max-h-[calc(100dvh-2rem)] min-h-0 w-[min(400px,95vw)] flex-col rounded-2xl border bg-background text-sm text-foreground shadow-md',
-        ui.root
+        ui.root,
       )
     "
-    :style="{ transform: `translateY(${growth / 2}px)` }"
     data-testid="add-credits-dialog"
     :data-step="state.step"
   >
@@ -27,7 +25,7 @@
         :class="
           cn(
             buttonVariants({ variant: 'muted-textonly', size: 'icon' }),
-            ui.close
+            ui.close,
           )
         "
         :aria-label="translate('close')"
@@ -43,7 +41,7 @@
       :reissues="
         state.step === 'checkout_blocked' && state.checkoutUrl === undefined
       "
-      :can-reissue="canTopUp"
+      :can-reissue="dialog.canReopen.value"
       :translate
       :ui
       @follow="dialog.followBlockedLink"
@@ -56,47 +54,51 @@
       :bounds
       :negative-balance-credits
       :plan-line
+      :can-choose-plan
       :support-url
       :translate
       :format
       :ui
-      @preset="dialog.pickPreset"
-      @type="dialog.typeAmount"
+      @preset="pickPreset"
+      @type="typeAmount"
       @continue="dialog.continueToCheckout"
+      @choose-plan="emit('choosePlan')"
     >
       <template #description><slot name="description" /></template>
       <template #autoTopUp>
         <AddCreditsAutoTopUpCard
-          v-if="autoTopUpOffer.kind === 'checkbox' && billingUrl"
+          v-if="autoTopUpOffer.kind === 'checkbox' && billingLink"
           v-model:checked="autoTopUpFields.checked.value"
           :rules="autoTopUpOffer.rules"
           :default-card="autoTopUpOffer.defaultCard"
+          :limit-includes-tax="autoTopUpOffer.limitIncludesTax ?? false"
           :input="autoTopUpFields.input.value"
           :values="autoTopUpFields.values.value"
           :errors="autoTopUpFields.errors.value"
-          :billing-url
+          :billing-url="billingLink"
           :locked="dialog.amountView.value?.locked ?? false"
           :translate
           :format
           :ui
           @edit="autoTopUpFields.edit"
+          @open-billing="openBilling"
         />
         <p
-          v-else-if="autoTopUpOffer.kind === 'on'"
+          v-else-if="autoTopUpOffer.kind === 'on' && billingLink"
           :class="cn('m-0 text-muted-foreground', ui.line)"
           data-testid="add-credits-auto-top-up-is-on"
         >
           {{ translate('autoTopUp.isOn') }}
-          <a
-            :href="billingUrl"
-            target="_blank"
+          <AddCreditsBillingLink
+            :to="billingLink"
             rel="noopener noreferrer"
-            class="text-inherit underline"
+            inline
+            @click="openBilling"
             >{{ translate('autoTopUp.manage')
             }}<i
               class="ml-0.5 icon-[lucide--arrow-up-right] size-3"
               aria-hidden="true"
-          /></a>
+          /></AddCreditsBillingLink>
         </p>
       </template>
       <template #notice="scope"><slot name="notice" v-bind="scope" /></template>
@@ -106,8 +108,11 @@
       v-else-if="state.step === 'checkout_opened'"
       :amount-cents="state.amountCents"
       :credits="openedCredits"
+      :tax-at-checkout="taxAddedAtCheckout(dialog.openedQuote.value)"
       :refusal="state.refusal"
-      :can-reopen="canTopUp && !addCreditsRefusalBlocks(state.refusal)"
+      :can-reopen="
+        dialog.canReopen.value && !addCreditsRefusalBlocks(state.refusal)
+      "
       :support-url
       :translate
       :format
@@ -116,25 +121,17 @@
       @close="emit('close')"
     />
     <AddCreditsAutoTopUpResultStep
-      v-else-if="state.step === 'auto_top_up_on'"
-      :settings="state.settings"
-      :link-url="billingUrl"
+      v-else-if="autoTopUpResult"
+      v-bind="autoTopUpResult"
       :translate
       :format
       :ui
       @close="emit('close')"
-    />
-    <AddCreditsAutoTopUpResultStep
-      v-else-if="state.step === 'auto_top_up_failed'"
-      :link-url="failedSetupUrl"
-      :translate
-      :format
-      :ui
-      @close="emit('close')"
+      @open-billing="openBilling"
     />
     <AddCreditsAutoTopUpOfferStep
       v-else-if="offerSetupUrl"
-      :setup-url="offerSetupUrl"
+      :setup-url="linkTo(offerSetupUrl)"
       :translate
       :ui
       @set-up="setUpAutoTopUp"
@@ -144,9 +141,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, watch } from 'vue'
 import type { Component } from 'vue'
-import { useResizeObserver, useWindowSize } from '@vueuse/core'
 
 import type {
   AddCreditsAutoTopUpOffer,
@@ -154,14 +150,15 @@ import type {
   AddCreditsPendingTopup,
   AddCreditsPlanLine,
   AddCreditsTranslate,
-  CapabilityDenialReason
+  CapabilityDenialReason,
 } from '@comfyorg/account-core/billing'
 import {
+  ADD_CREDITS_DEFAULT_CENTS,
   ADD_CREDITS_FALLBACK_BOUNDS,
   addCreditsRefusalBlocks,
   addCreditsRefusalForDenial,
   initialAddCreditsAmount,
-  translateAddCreditsDefault
+  translateAddCreditsDefault,
 } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -170,10 +167,14 @@ import AddCreditsAmountStep from './AddCreditsAmountStep.vue'
 import AddCreditsAutoTopUpCard from './AddCreditsAutoTopUpCard.vue'
 import AddCreditsAutoTopUpResultStep from './AddCreditsAutoTopUpResultStep.vue'
 import AddCreditsAutoTopUpOfferStep from './AddCreditsAutoTopUpOfferStep.vue'
+import AddCreditsBillingLink from './AddCreditsBillingLink.vue'
 import AddCreditsBlockedStep from './AddCreditsBlockedStep.vue'
 import AddCreditsOpenedStep from './AddCreditsOpenedStep.vue'
-import type { AddCreditsUi } from './addCreditsPresentation'
-import { addCreditsFormat } from './addCreditsPresentation'
+import type {
+  AddCreditsBillingLinkTarget,
+  AddCreditsUi,
+} from './addCreditsPresentation'
+import { addCreditsFormat, taxAddedAtCheckout } from './addCreditsPresentation'
 import type { AddCreditsPorts } from './useAddCreditsDialog'
 import { useAddCreditsAutoTopUp } from './useAddCreditsAutoTopUp'
 import { useAddCreditsDialog } from './useAddCreditsDialog'
@@ -186,17 +187,20 @@ const {
   maxTopupCents,
   suggestedTopupCents,
   negativeBalanceCredits,
+  quoteScope,
   pendingTopup,
   planLine,
+  canChoosePlan = false,
   autoTopUp = { kind: 'hidden' },
   billingUrl,
   autoTopUpSetupHidden = false,
+  hostOpensBilling = false,
   opensIn = 'tab',
   supportUrl,
   locale,
   translate = translateAddCreditsDefault,
   titleAs = 'h2',
-  ui = {}
+  ui = {},
 } = defineProps<{
   ports: AddCreditsPorts
   canTopUp: boolean
@@ -205,12 +209,18 @@ const {
   maxTopupCents?: number
   suggestedTopupCents?: number | null
   negativeBalanceCredits?: number
+  /** Names the authenticated account behind the quote, e.g. the workspace; a change requests a fresh quote. */
+  quoteScope?: string
   pendingTopup?: AddCreditsPendingTopup
   planLine?: AddCreditsPlanLine
+  /** Offers "Choose a plan" in the plan callout; pass the server's `can_open_plans` fact. */
+  canChoosePlan?: boolean
   autoTopUp?: AddCreditsAutoTopUpOffer
   billingUrl?: string
   /** Withdraws a setup link the dialog already holds, e.g. once Platform links stop being offered. */
   autoTopUpSetupHidden?: boolean
+  /** Renders every billing link as a button, with no URL in the page, for a host that opens billing itself on `openBilling` and `setUpAutoTopUp`. */
+  hostOpensBilling?: boolean
   opensIn?: 'tab' | 'browser'
   supportUrl: string
   locale: string
@@ -223,7 +233,21 @@ const emit = defineEmits<{
   close: []
   setUpAutoTopUp: []
   declineAutoTopUp: []
+  openBilling: []
+  choosePlan: []
 }>()
+
+function linkTo<Url extends string | undefined>(
+  url: Url,
+): Url | AddCreditsBillingLinkTarget {
+  return url && hostOpensBilling ? true : url
+}
+
+const billingLink = computed(() => linkTo(billingUrl))
+
+function openBilling() {
+  if (hostOpensBilling) emit('openBilling')
+}
 
 function setUpAutoTopUp() {
   emit('setUpAutoTopUp')
@@ -237,7 +261,7 @@ function declineAutoTopUp() {
 
 const bounds = computed<AddCreditsBounds>(() => ({
   minCents: minTopupCents ?? ADD_CREDITS_FALLBACK_BOUNDS.minCents,
-  maxCents: maxTopupCents ?? ADD_CREDITS_FALLBACK_BOUNDS.maxCents
+  maxCents: maxTopupCents ?? ADD_CREDITS_FALLBACK_BOUNDS.maxCents,
 }))
 
 const autoTopUpOffer = computed<AddCreditsAutoTopUpOffer>(() => {
@@ -249,57 +273,81 @@ const autoTopUpOffer = computed<AddCreditsAutoTopUpOffer>(() => {
 
 const autoTopUpFields = useAddCreditsAutoTopUp(
   autoTopUpOffer,
-  () => dialog.pickedCents.value
+  () => dialog.pickedCents.value,
 )
+
+const openingAmountCents = computed(() =>
+  Math.min(
+    suggestedTopupCents ?? ADD_CREDITS_DEFAULT_CENTS,
+    bounds.value.maxCents,
+  ),
+)
+let amountEditedByUser = false
 
 const dialog = useAddCreditsDialog({
   ports,
-  initialAmount: initialAddCreditsAmount(suggestedTopupCents),
+  initialAmount: initialAddCreditsAmount(openingAmountCents.value),
   autoTopUp: autoTopUpFields.request,
+  balanceCredits: () => negativeBalanceCredits,
+  quoteScope: () => quoteScope,
   facts: () => ({
     bounds: bounds.value,
     canTopUp,
     canTopUpRefusal: addCreditsRefusalForDenial(topUpDenial),
-    ...(pendingTopup === undefined ? {} : { pendingTopup })
+    ...(pendingTopup === undefined ? {} : { pendingTopup }),
   }),
-  onLanded: () => emit('close')
+  onLanded: () => emit('close'),
 })
 const state = dialog.state
 
-const failedSetupUrl = computed(() =>
-  state.value.step === 'auto_top_up_failed' && !autoTopUpSetupHidden
-    ? state.value.setupUrl
-    : undefined
-)
+function pickPreset(cents: number) {
+  amountEditedByUser = true
+  dialog.pickPreset(cents)
+}
+
+function typeAmount(input: string) {
+  amountEditedByUser = true
+  dialog.typeAmount(input)
+}
+
+watch(openingAmountCents, (cents) => {
+  if (amountEditedByUser) return
+  const amount = initialAddCreditsAmount(cents)
+  if (amount.kind === 'preset') dialog.pickPreset(amount.cents)
+  else dialog.typeAmount(amount.input)
+})
+
+const autoTopUpResult = computed(() => {
+  const current = state.value
+  if (current.step === 'auto_top_up_on')
+    return { settings: current.settings, linkUrl: billingLink.value }
+  if (current.step === 'auto_top_up_unconfirmed')
+    return { unconfirmed: true, linkUrl: billingLink.value }
+  if (current.step === 'auto_top_up_failed')
+    return {
+      consentChanged: current.consentChanged,
+      linkUrl: linkTo(
+        autoTopUpSetupHidden || current.consentChanged
+          ? undefined
+          : current.setupUrl,
+      ),
+    }
+  return undefined
+})
 const offerSetupUrl = computed(() =>
   state.value.step === 'auto_top_up_offer' && !autoTopUpSetupHidden
     ? state.value.setupUrl
-    : undefined
+    : undefined,
 )
 
 watch(
   () => state.value.step === 'auto_top_up_offer' && autoTopUpSetupHidden,
   (withdrawn) => {
     if (withdrawn) emit('close')
-  }
+  },
 )
 
 const format = computed(() => addCreditsFormat(locale))
-
-const VIEWPORT_GUTTER_PX = 16
-const root = useTemplateRef('root')
-const defaultHeight = ref<number>()
-const height = ref(0)
-const { height: viewportHeight } = useWindowSize()
-useResizeObserver(root, ([entry]) => {
-  height.value = entry.borderBoxSize[0]?.blockSize ?? entry.contentRect.height
-  defaultHeight.value ??= height.value
-})
-const growth = computed(() => {
-  if (defaultHeight.value === undefined) return 0
-  const room = viewportHeight.value - 2 * VIEWPORT_GUTTER_PX - height.value
-  return Math.max(0, Math.min(height.value - defaultHeight.value, room))
-})
 
 const blockedUrl = computed(() => {
   const current = state.value
@@ -314,16 +362,19 @@ const title = computed(() => {
   if (state.value.step === 'auto_top_up_failed') {
     return translate('autoTopUpFailed.title')
   }
+  if (state.value.step === 'auto_top_up_unconfirmed') {
+    return translate('autoTopUpUnconfirmed.title')
+  }
   if (state.value.step === 'checkout_opened') {
     return translate(
-      opensIn === 'browser' ? 'opened.titleBrowser' : 'opened.title'
+      opensIn === 'browser' ? 'opened.titleBrowser' : 'opened.title',
     )
   }
   return translate(blockedUrl.value === null ? 'title' : 'blocked.title')
 })
 
 const openedCredits = computed(() => {
-  const quote = dialog.quote.value
+  const quote = dialog.openedQuote.value
   return quote?.status === 'ok' ? format.value.count(quote.credits) : '—'
 })
 </script>

@@ -5,11 +5,11 @@ import type {
   BillingOpStatusResponse,
   BillingPlansResponse,
   BillingStatusResponse,
-  CreateTopupCheckoutResponse,
+  CreateTopupResponse,
   PaymentPortalResponse,
   PreviewSubscribeResponse,
   ResubscribeResponse,
-  SavedPaymentMethod
+  SavedPaymentMethod,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
@@ -17,39 +17,22 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import {
   cloudAppExpect,
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { CancelSubscriptionDialog } from '@e2e/fixtures/components/CancelSubscriptionDialog'
-import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
+import type { WorkspaceStore } from '@e2e/types/globals'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
-import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
+import { billingClient } from '@e2e/fixtures/utils/billingClient'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
 import { member, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * The SDK rails held against the legacy flow they replace: each row either
- * runs a mixed-rail session end to end, or runs the same scenario with the
- * rails off and on and asserts the customer sees the same thing.
- *
- * The transport tells the rails apart: the SDK runs on `fetch` and keys every
- * write, the legacy workspace client runs on axios' XHR adapter and keys none.
- */
-interface Rails {
-  subscription: boolean
-  topup: boolean
-}
-
-const RAILS_OFF: Rails = { subscription: false, topup: false }
-const SUBSCRIPTION_RAIL_ONLY: Rails = { subscription: true, topup: false }
-
 const OPERATION_ID = 'op-e2e-parity'
 const PORTAL_URL = 'https://billing.example/portal'
 
-const TOPUP_CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_test_parity'
 const TOPUP_MICROS = 10_000
 /** What the Creator upgrade grants on the server. */
 const SUBSCRIPTION_GRANT_MICROS = 20_000
@@ -60,7 +43,7 @@ const SAVED_CARD = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: true
+  is_default: true,
 } satisfies SavedPaymentMethod
 
 const STANDARD_ANNUAL_PLAN = createPlan({
@@ -68,19 +51,19 @@ const STANDARD_ANNUAL_PLAN = createPlan({
   tier: 'STANDARD',
   duration: 'ANNUAL',
   priceCents: 19_200,
-  monthlyCredits: 4_200
+  monthlyCredits: 4_200,
 })
 const CREATOR_ANNUAL_PLAN = createPlan({
   slug: 'creator-annual',
   tier: 'CREATOR',
   duration: 'ANNUAL',
   priceCents: 33_600,
-  monthlyCredits: 7_400
+  monthlyCredits: 7_400,
 })
 
 const PLAN_CATALOG = {
   current_plan_slug: 'standard-annual',
-  plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN]
+  plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN],
 } satisfies BillingPlansResponse
 
 const UPGRADE_QUOTE = {
@@ -92,7 +75,7 @@ const UPGRADE_QUOTE = {
   cost_next_period_cents: CREATOR_ANNUAL_PLAN.price_cents,
   credits_today_cents: CREATOR_ANNUAL_PLAN.credits_cents,
   credits_next_period_cents: CREATOR_ANNUAL_PLAN.credits_cents,
-  new_plan: CREATOR_ANNUAL_PLAN
+  new_plan: CREATOR_ANNUAL_PLAN,
 } satisfies PreviewSubscribeResponse
 
 const ACTIVE_STANDARD = {
@@ -110,26 +93,26 @@ const ACTIVE_STANDARD = {
   scheduled_change: null,
   next_charge: null,
   max_seats: 1,
-  occupied_seats: 1
+  occupied_seats: 1,
 } satisfies BillingStatusResponse
 
-const CANCELLED_STANDARD = {
+const CANCELED_STANDARD = {
   ...ACTIVE_STANDARD,
   subscription_status: 'canceled',
-  cancel_at: '2099-02-20T00:00:00Z'
+  cancel_at: '2099-02-20T00:00:00Z',
 } satisfies BillingStatusResponse
 
 const ACTIVE_CREATOR = {
   ...ACTIVE_STANDARD,
   subscription_tier: 'CREATOR',
-  plan_slug: 'creator-annual'
+  plan_slug: 'creator-annual',
 } satisfies BillingStatusResponse
 
 const SETTLED_OPERATION = {
   id: OPERATION_ID,
   status: 'succeeded',
   started_at: '2026-09-21T00:00:00Z',
-  completed_at: '2026-09-21T00:00:05Z'
+  completed_at: '2026-09-21T00:00:05Z',
 } satisfies BillingOpStatusResponse
 
 /** The credits tile's shape, with every half carrying the one total. */
@@ -139,7 +122,7 @@ function balance(micros: number): BillingBalanceResponse {
     currency: 'usd',
     effective_balance_micros: micros,
     cloud_credit_balance_micros: 0,
-    prepaid_balance_micros: micros
+    prepaid_balance_micros: micros,
   }
 }
 
@@ -166,23 +149,18 @@ interface ParityRoutes {
 }
 
 interface ParitySetup {
-  rails: Rails
   status?: BillingStatusResponse
   paymentMethods?: SavedPaymentMethod[]
 }
 
 async function setupParity(
   page: Page,
-  {
-    rails,
-    status = ACTIVE_STANDARD,
-    paymentMethods = [SAVED_CARD]
-  }: ParitySetup
+  { status = ACTIVE_STANDARD, paymentMethods = [SAVED_CARD] }: ParitySetup,
 ): Promise<ParityRoutes> {
   const ws = workspace('personal', 'owner')
   const server: BillingServer = {
     status,
-    balanceMicros: OPENING_BALANCE_MICROS
+    balanceMicros: OPENING_BALANCE_MICROS,
   }
   const routes = {
     topupRequests: [] as Request[],
@@ -192,7 +170,7 @@ async function setupParity(
     cancelRequests: [] as Request[],
     portalRequests: [] as Request[],
     statusRequests: [] as Request[],
-    balanceRequests: [] as Request[]
+    balanceRequests: [] as Request[],
   }
 
   await page.addInitScript(() => {
@@ -204,10 +182,10 @@ async function setupParity(
           ? {
               set href(destination: string) {
                 opened.push(destination)
-              }
+              },
             }
           : Reflect.get(target, property),
-      set: () => true
+      set: () => true,
     })
     window.open = (url?: string | URL) => {
       if (url) opened.push(String(url))
@@ -221,24 +199,17 @@ async function setupParity(
       member({
         email: CLOUD_SELF_EMAIL,
         role: 'owner',
-        is_original_owner: true
-      })
+        is_original_owner: true,
+      }),
     ],
     features: {
       billing_control_enabled: true,
-      unified_cloud_auth: true,
-      billing_sdk_subscription_enabled: rails.subscription,
-      billing_sdk_topup_enabled: rails.topup
     } satisfies RemoteConfig,
-    billingCapabilities: createWorkspaceBillingCapabilities(ws)
-  })
-  await new FeatureFlagHelper(page).seedServerFlags({
-    billing_sdk_subscription_enabled: rails.subscription,
-    billing_sdk_topup_enabled: rails.topup
+    billingCapabilities: createWorkspaceBillingCapabilities(ws),
   })
 
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/billing/status', (route) => {
     routes.statusRequests.push(route.request())
@@ -249,10 +220,10 @@ async function setupParity(
     return route.fulfill(jsonRoute(balance(server.balanceMicros)))
   })
   await page.route('**/api/billing/plans', (route) =>
-    route.fulfill(jsonRoute(PLAN_CATALOG))
+    route.fulfill(jsonRoute(PLAN_CATALOG)),
   )
   await page.route('**/api/billing/payment-methods', (route) =>
-    route.fulfill(jsonRoute(paymentMethods))
+    route.fulfill(jsonRoute(paymentMethods)),
   )
   await page.route('**/api/billing/preview-subscribe', (route) => {
     routes.previewRequests.push(route.request())
@@ -263,14 +234,14 @@ async function setupParity(
     server.status = ACTIVE_CREATOR
     server.balanceMicros += SUBSCRIPTION_GRANT_MICROS
     return route.fulfill(
-      jsonRoute({ billing_op_id: OPERATION_ID, status: 'subscribed' })
+      jsonRoute({ billing_op_id: OPERATION_ID, status: 'subscribed' }),
     )
   })
   await page.route('**/api/billing/subscription/cancel', (route) => {
     routes.cancelRequests.push(route.request())
-    server.status = CANCELLED_STANDARD
+    server.status = CANCELED_STANDARD
     return route.fulfill(
-      jsonRoute({ billing_op_id: OPERATION_ID, status: 'pending' })
+      jsonRoute({ billing_op_id: OPERATION_ID, status: 'pending' }),
     )
   })
   await page.route('**/api/billing/subscription/resubscribe', (route) => {
@@ -279,26 +250,31 @@ async function setupParity(
     return route.fulfill(
       jsonRoute({
         billing_op_id: OPERATION_ID,
-        status: 'pending'
-      } satisfies ResubscribeResponse)
+        status: 'pending',
+      } satisfies ResubscribeResponse),
     )
   })
   await page.route('**/api/billing/payment-portal', (route) => {
     routes.portalRequests.push(route.request())
     return route.fulfill(
-      jsonRoute({ url: PORTAL_URL } satisfies PaymentPortalResponse)
+      jsonRoute({ url: PORTAL_URL } satisfies PaymentPortalResponse),
     )
   })
-  await page.route('**/api/billing/topup/checkout', (route) => {
+  await page.route('**/api/billing/topup', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
     routes.topupRequests.push(route.request())
+    server.balanceMicros += TOPUP_MICROS
     return route.fulfill(
       jsonRoute({
-        checkout_url: TOPUP_CHECKOUT_URL
-      } satisfies CreateTopupCheckoutResponse)
+        billing_op_id: OPERATION_ID,
+        topup_id: 'topup-e2e',
+        status: 'completed',
+        amount_cents: 5_000,
+      } satisfies CreateTopupResponse),
     )
   })
   await page.route('**/api/billing/ops/**', (route) =>
-    route.fulfill(jsonRoute(SETTLED_OPERATION))
+    route.fulfill(jsonRoute(SETTLED_OPERATION)),
   )
 
   return {
@@ -306,19 +282,14 @@ async function setupParity(
     ...routes,
     openedUrls: () =>
       page.evaluate(
-        () => (window as unknown as { __openedUrls: string[] }).__openedUrls
-      )
+        () => (window as unknown as { __openedUrls: string[] }).__openedUrls,
+      ),
   }
 }
 
 /** The SDK transport sends this header; the legacy axios client never does. */
 function idempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
-}
-
-/** Which transport issued the request, and so which rail served it. */
-function transport(request: Request): string {
-  return request.resourceType()
 }
 
 async function bootApp(page: Page) {
@@ -341,15 +312,19 @@ async function openPlanAndCredits(page: Page): Promise<Locator> {
   return dialog.getByRole('main')
 }
 
-async function buyFiftyDollars(page: Page, routes: ParityRoutes) {
-  const dialog = new TopUpCreditsDialog(page)
-  await dialog.open()
-  await dialog.continueButton.click()
-  await expect(dialog.openedHeading).toBeVisible()
-  await expect.poll(() => routes.openedUrls()).toContain(TOPUP_CHECKOUT_URL)
-  routes.server.balanceMicros += TOPUP_MICROS
-  await returnToTab(page)
-  await expect(dialog.root).toBeHidden()
+async function buyFiftyDollars(page: Page): Promise<Locator> {
+  const dialog = page.locator('[data-dialog-key="top-up-credits"]')
+  await page.evaluate(() => {
+    void (
+      window.app!.extensionManager as WorkspaceStore
+    ).dialog.showTopUpCreditsDialog()
+  })
+  await dialog.getByRole('button', { name: 'Add credits', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Pay $50.00' }).click()
+  await expect(dialog).toBeHidden()
+  const settings = page.getByTestId('settings-dialog')
+  await expect(settings).toBeVisible()
+  return settings.getByRole('main')
 }
 
 /** A customer coming back to this tab from another one. */
@@ -363,7 +338,7 @@ const successSummary = (page: Page) =>
 
 async function confirmCreatorUpgrade(page: Page) {
   await cloudAppExpect(
-    page.getByRole('heading', { name: 'Confirm your upgrade' })
+    page.getByRole('heading', { name: 'Confirm your upgrade' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Confirm upgrade' }).click()
 }
@@ -381,21 +356,18 @@ function creditsLabel(micros: number): string {
  * Opens the portal from Plan & Credits, changes the plan on the server as the
  * portal would, and comes back: the panel must re-read and show the change.
  */
-async function expectPortalReturnRefresh(
-  page: Page,
-  rails: Rails,
-  expectedTransport: 'xhr' | 'fetch'
-) {
-  const routes = await setupParity(page, { rails })
+async function expectPortalReturnRefresh(page: Page) {
+  const expectedTransport = 'sdk'
+  const routes = await setupParity(page, {})
   await bootApp(page)
   const panel = await openPlanAndCredits(page)
   await expect(panel.getByText(/Renews on/)).toBeVisible()
 
   await panel.getByRole('button', { name: 'Billing & invoices' }).click()
   await expect.poll(() => routes.openedUrls()).toEqual([PORTAL_URL])
-  expect(routes.portalRequests.map(transport)).toEqual([expectedTransport])
+  expect(routes.portalRequests.map(billingClient)).toEqual([expectedTransport])
 
-  routes.server.status = CANCELLED_STANDARD
+  routes.server.status = CANCELED_STANDARD
   const readsBeforeReturn = routes.statusRequests.length
   await returnToTab(page)
 
@@ -403,24 +375,19 @@ async function expectPortalReturnRefresh(
   await expect(panel.getByText(/Renews on/)).toBeHidden()
   const readsOnReturn = routes.statusRequests.slice(readsBeforeReturn)
   expect(readsOnReturn.length).toBeGreaterThan(0)
-  expect(new Set(readsOnReturn.map(transport))).toEqual(
-    new Set([expectedTransport])
+  expect(new Set(readsOnReturn.map(billingClient))).toEqual(
+    new Set([expectedTransport]),
   )
 }
 
-async function topUpThenUpgrade(
-  page: Page,
-  routes: ParityRoutes
-): Promise<Locator> {
+async function topUpThenUpgrade(page: Page): Promise<Locator> {
   await bootApp(page)
-  await buyFiftyDollars(page, routes)
-
-  const panel = await openPlanAndCredits(page)
+  const panel = await buyFiftyDollars(page)
   await expect(
-    panel.getByRole('heading', { name: 'Standard Yearly' })
+    panel.getByRole('heading', { name: 'Standard Yearly' }),
   ).toBeVisible()
   await expect(totalCredits(panel)).toContainText(
-    creditsLabel(OPENING_BALANCE_MICROS + TOPUP_MICROS)
+    creditsLabel(OPENING_BALANCE_MICROS + TOPUP_MICROS),
   )
   await panel.getByRole('button', { name: 'Upgrade Plan' }).click()
   await page
@@ -442,37 +409,11 @@ async function topUpThenUpgrade(
 test.describe('Billing rail parity', { tag: '@cloud' }, () => {
   test.beforeEach(({ page }) => keepPricingTableInApp(page))
 
-  test.describe('with only the subscription rail on', () => {
-    test('mints checkout on the legacy transport and refreshes the balance', async ({
-      page
-    }) => {
-      const routes = await setupParity(page, { rails: SUBSCRIPTION_RAIL_ONLY })
-      await bootApp(page)
-      const readsBeforePurchase = routes.balanceRequests.length
-
-      await buyFiftyDollars(page, routes)
-
-      expect(routes.topupRequests).toHaveLength(1)
-      const [checkout] = routes.topupRequests
-      expect(transport(checkout)).toBe('xhr')
-      expect(idempotencyKey(checkout)).toBeUndefined()
-      expect(checkout.postDataJSON()).toEqual({
-        amount_cents: 5_000,
-        return_url: expect.any(String),
-        idempotency_key: expect.stringMatching(/^[0-9a-f-]{36}$/i)
-      })
-      expect(routes.balanceRequests.length).toBeGreaterThan(readsBeforePurchase)
-      const panel = await openPlanAndCredits(page)
-      await expect(totalCredits(panel)).toContainText(
-        creditsLabel(OPENING_BALANCE_MICROS + TOPUP_MICROS)
-      )
-      expect(routes.subscribeRequests).toHaveLength(0)
-    })
-
+  test.describe('on the SDK rail', () => {
     test('subscribes on the SDK transport and names the new plan', async ({
-      page
+      page,
     }) => {
-      const routes = await setupParity(page, { rails: SUBSCRIPTION_RAIL_ONLY })
+      const routes = await setupParity(page, {})
       await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
 
       await confirmCreatorUpgrade(page)
@@ -482,54 +423,48 @@ test.describe('Billing rail parity', { tag: '@cloud' }, () => {
       await expect(successSummary(page)).toContainText('$336')
       expect(routes.subscribeRequests).toHaveLength(1)
       const [subscribe] = routes.subscribeRequests
-      expect(transport(subscribe)).toBe('fetch')
+      expect(billingClient(subscribe)).toBe('sdk')
       expect(idempotencyKey(subscribe)).toBeTruthy()
       expect(subscribe.postDataJSON()).toMatchObject({
         plan_slug: 'creator-annual',
-        idempotency_key: idempotencyKey(subscribe)
+        idempotency_key: idempotencyKey(subscribe),
       })
       expect(routes.previewRequests.length).toBeGreaterThan(0)
-      expect(routes.previewRequests.map(transport)).not.toContain('xhr')
+      expect(routes.previewRequests.map(billingClient)).not.toContain('legacy')
       expect(routes.topupRequests).toHaveLength(0)
     })
 
     test('completes a top-up and then a subscribe in one session, and totals both', async ({
-      page
+      page,
     }) => {
-      const routes = await setupParity(page, { rails: SUBSCRIPTION_RAIL_ONLY })
-      const panel = await topUpThenUpgrade(page, routes)
+      const routes = await setupParity(page, {})
+      const panel = await topUpThenUpgrade(page)
 
-      expect(routes.topupRequests.map(transport)).toEqual(['xhr'])
-      expect(routes.subscribeRequests.map(transport)).toEqual(['fetch'])
+      expect(routes.topupRequests.map(billingClient)).toEqual(['sdk'])
+      expect(routes.subscribeRequests.map(billingClient)).toEqual(['sdk'])
       await expect(
-        panel.getByRole('heading', { name: 'Creator Yearly' })
+        panel.getByRole('heading', { name: 'Creator Yearly' }),
       ).toBeVisible()
       await expect(totalCredits(panel)).toContainText(
         creditsLabel(
-          OPENING_BALANCE_MICROS + TOPUP_MICROS + SUBSCRIPTION_GRANT_MICROS
-        )
+          OPENING_BALANCE_MICROS + TOPUP_MICROS + SUBSCRIPTION_GRANT_MICROS,
+        ),
       )
     })
   })
 
   test.describe('returning from the billing portal', () => {
-    test('re-reads the plan on the legacy transport and renders the change', async ({
-      page
-    }) => {
-      await expectPortalReturnRefresh(page, RAILS_OFF, 'xhr')
-    })
-
     test('re-reads the plan on the SDK transport and renders the same change', async ({
-      page
+      page,
     }) => {
-      await expectPortalReturnRefresh(page, SUBSCRIPTION_RAIL_ONLY, 'fetch')
+      await expectPortalReturnRefresh(page)
     })
   })
 
   test('resumes a cancelled plan on the SDK transport without charging again', async ({
-    page
+    page,
   }) => {
-    const routes = await setupParity(page, { rails: SUBSCRIPTION_RAIL_ONLY })
+    const routes = await setupParity(page, {})
     await bootApp(page)
 
     const cancelDialog = new CancelSubscriptionDialog(page)
@@ -542,10 +477,10 @@ test.describe('Billing rail parity', { tag: '@cloud' }, () => {
 
     await expect(panel.getByText(/Renews on/)).toBeVisible()
     await expect(panel.getByText(/Ends on/)).toBeHidden()
-    expect(routes.cancelRequests.map(transport)).toEqual(['fetch'])
+    expect(routes.cancelRequests.map(billingClient)).toEqual(['sdk'])
     expect(routes.resubscribeRequests).toHaveLength(1)
     const [resume] = routes.resubscribeRequests
-    expect(transport(resume)).toBe('fetch')
+    expect(billingClient(resume)).toBe('sdk')
     expect(idempotencyKey(resume)).toBeTruthy()
     expect(routes.subscribeRequests).toHaveLength(0)
     expect(routes.topupRequests).toHaveLength(0)

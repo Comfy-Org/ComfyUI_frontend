@@ -9,7 +9,7 @@ import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
@@ -27,7 +27,7 @@ export function progressTextFrame(nodeId: string, text: string): Buffer {
   return frame
 }
 
-interface NonValueWidgetRigConfig {
+export interface NonValueWidgetRigConfig {
   catalog: WidgetCatalog
   messageId: string
   nodeDefs: Record<string, ComfyNodeDef>
@@ -48,7 +48,7 @@ export class AgentNonValueWidgetRig {
     private readonly page: Page,
     private readonly config: NonValueWidgetRigConfig,
     host: HostDoc,
-    hostSocket: AgentFollowerHostSocket
+    hostSocket: AgentFollowerHostSocket,
   ) {
     this.host = host
     this.hostSocket = hostSocket
@@ -57,14 +57,14 @@ export class AgentNonValueWidgetRig {
 
   static async boot(
     page: Page,
-    config: NonValueWidgetRigConfig
+    config: NonValueWidgetRigConfig,
   ): Promise<AgentNonValueWidgetRig> {
     const host = new HostDoc(config.workflowId, config.seed, config.catalog)
     const hostSocket = new AgentFollowerHostSocket(
       page,
       config.workflowId,
       host,
-      'apply'
+      'apply',
     )
     await hostSocket.install()
 
@@ -75,25 +75,24 @@ export class AgentNonValueWidgetRig {
         await mockAgentTurnApi(page, {
           message_id: config.messageId,
           thread_id: config.threadId,
-          workflow_id: config.workflowId
+          workflow_id: config.workflowId,
         })
         await mockWorkflowPersistence(page, config.workflowId)
-      }
+      },
     })
 
     const agentPanel = new AgentPanel(page)
     await agentPanel.open()
-    await agentPanel.selectWorkflow()
     await agentPanel.sendMessage('hello')
     hostSocket.send({
       type: 'agent_message_done',
-      data: { message_id: config.messageId, thread_id: config.threadId }
+      data: { message_id: config.messageId, thread_id: config.threadId },
     })
     await hostSocket.waitForSubscribe()
 
     const rig = new AgentNonValueWidgetRig(page, config, host, hostSocket)
     await expect(
-      rig.vueNodes.getNodeLocator(String(config.visibleNodeId))
+      rig.vueNodes.getNodeLocator(String(config.visibleNodeId)),
     ).toBeVisible()
     return rig
   }
@@ -119,10 +118,10 @@ export class AgentNonValueWidgetRig {
     return this.page.evaluate(
       ({ nodeId, name }) => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => String(candidate.id) === nodeId
+          (candidate) => String(candidate.id) === nodeId,
         )
         const widget = node?.widgets?.find(
-          (candidate) => candidate.name === name
+          (candidate) => candidate.name === name,
         )
         if (!widget) throw new Error(`Expected ${name} on node ${nodeId}`)
         widget.serialize = undefined
@@ -130,8 +129,28 @@ export class AgentNonValueWidgetRig {
           throw new Error(`serialize stayed absent on ${name}`)
         }
       },
-      { nodeId: String(nodeId), name }
+      { nodeId: String(nodeId), name },
     )
+  }
+
+  startRun(jobId: string): void {
+    this.hostSocket.sendExecution({
+      type: 'execution_start',
+      data: { prompt_id: jobId, timestamp: Date.now() },
+    })
+    this.hostSocket.send({
+      type: 'agent_tool_call',
+      data: {
+        thread_id: this.config.threadId,
+        message_id: this.config.messageId,
+        tool_call_id: `call-run-${jobId}`,
+        tool_name: 'run',
+        status: 'success',
+        duration_ms: 40,
+        job_id: jobId,
+        job_workflow_id: this.config.workflowId,
+      },
+    })
   }
 
   widgetValue(nodeId: number, name: string): Promise<unknown> {
@@ -140,29 +159,49 @@ export class AgentNonValueWidgetRig {
         window
           .app!.graph.nodes.find((node) => String(node.id) === nodeId)
           ?.widgets?.find((widget) => widget.name === name)?.value,
-      { nodeId: String(nodeId), name }
+      { nodeId: String(nodeId), name },
     )
   }
 
   editSeed(value: number): Promise<void> {
+    return this.editSeedOnNode(String(this.config.samplerNodeId), value)
+  }
+
+  editSeedOnNode(nodeId: string, value: number): Promise<void> {
     return this.page.evaluate(
       ({ nodeId, value }) => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => String(candidate.id) === nodeId
+          (candidate) => String(candidate.id) === nodeId,
         )
         const widget = node?.widgets?.find(
-          (candidate) => candidate.name === 'seed'
+          (candidate) => candidate.name === 'seed',
         )
         if (!widget) throw new Error(`Expected a seed widget on node ${nodeId}`)
         widget.value = value
       },
-      { nodeId: String(this.config.samplerNodeId), value }
+      { nodeId, value },
     )
   }
 
-  seedField(): Locator {
+  async addPromptOnlySampler(): Promise<string> {
+    const nodeId = await this.page.evaluate(() => {
+      const node = window.LiteGraph!.createNode('KSampler')
+      if (!node) throw new Error('KSampler is not a registered node type')
+      const seed = node.widgets?.find((widget) => widget.name === 'seed')
+      if (!seed) throw new Error('Expected seed on KSampler')
+      seed.options.serialize = true
+      seed.serialize = false
+      node.pos = [320, 160]
+      window.app!.graph.add(node)
+      return String(node.id)
+    })
+    await nextFrame(this.page)
+    return nodeId
+  }
+
+  seedField(nodeId = String(this.config.samplerNodeId)): Locator {
     return this.vueNodes
-      .getNodeLocator(String(this.config.samplerNodeId))
+      .getNodeLocator(nodeId)
       .getByRole('spinbutton', { name: 'seed', exact: true })
   }
 }

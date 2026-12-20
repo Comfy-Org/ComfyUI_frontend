@@ -2,24 +2,22 @@ import { useRafFn } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   calculateMinimapScale,
-  enforceMinimumBounds
+  enforceMinimumBounds,
 } from '@/renderer/core/spatial/boundsCalculator'
-import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
+import type { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 
 import type {
   SizedExtents as MinimapBounds,
-  Bounds as ViewportTransform
+  Bounds as ViewportTransform,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { MinimapCanvas } from '@/renderer/extensions/minimap/types'
 
 export function useMinimapViewport(
   canvas: Ref<MinimapCanvas | null>,
-  graph: Ref<LGraph | null>,
   width: number,
-  height: number
+  height: number,
 ) {
   const bounds = ref<MinimapBounds>({
     minX: 0,
@@ -27,7 +25,7 @@ export function useMinimapViewport(
     maxX: 0,
     maxY: 0,
     width: 0,
-    height: 0
+    height: 0,
   })
 
   const scale = ref(1)
@@ -35,12 +33,12 @@ export function useMinimapViewport(
     x: 0,
     y: 0,
     width: 0,
-    height: 0
+    height: 0,
   })
 
   const canvasDimensions = ref({
     width: 0,
-    height: 0
+    height: 0,
   })
 
   const updateCanvasDimensions = () => {
@@ -52,23 +50,8 @@ export function useMinimapViewport(
 
     canvasDimensions.value = {
       width: canvasEl.clientWidth || canvasEl.width / dpr,
-      height: canvasEl.clientHeight || canvasEl.height / dpr
+      height: canvasEl.clientHeight || canvasEl.height / dpr,
     }
-  }
-
-  const calculateGraphBounds = (): MinimapBounds => {
-    const dataSource = new MinimapDataSource(graph.value)
-
-    if (!dataSource.hasData()) {
-      return { minX: 0, minY: 0, maxX: 100, maxY: 100, width: 100, height: 100 }
-    }
-
-    const sourceBounds = dataSource.getBounds()
-    return enforceMinimumBounds(sourceBounds)
-  }
-
-  const calculateScale = () => {
-    return calculateMinimapScale(bounds.value, width, height)
   }
 
   const updateViewport = () => {
@@ -105,9 +88,12 @@ export function useMinimapViewport(
     viewportTransform.value = { x, y, width: w, height: h }
   }
 
-  const updateBounds = () => {
-    bounds.value = calculateGraphBounds()
-    scale.value = calculateScale()
+  const updateBounds = (source: MinimapDataSource) => {
+    const nextBounds = source.getBounds()
+    bounds.value = source.hasData()
+      ? enforceMinimumBounds(nextBounds)
+      : nextBounds
+    scale.value = calculateMinimapScale(bounds.value, width, height)
   }
 
   const centerViewOn = (worldX: number, worldY: number) => {
@@ -131,8 +117,10 @@ export function useMinimapViewport(
 
     c.setDirty(true, true)
   }
-  const { resume: startViewportSync, pause: stopViewportSync } =
-    useRafFn(updateViewport)
+  const { resume: startViewportSync, pause: stopViewportSync } = useRafFn(
+    updateViewport,
+    { immediate: false },
+  )
 
   return {
     bounds: computed(() => bounds.value),
@@ -144,6 +132,6 @@ export function useMinimapViewport(
     updateBounds,
     centerViewOn,
     startViewportSync,
-    stopViewportSync
+    stopViewportSync,
   }
 }

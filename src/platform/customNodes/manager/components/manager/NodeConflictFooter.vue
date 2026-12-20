@@ -37,9 +37,10 @@ const dialogStore = useDialogStore()
 const handleConflictInfoClick = () => {
   window.open(
     buildDocsUrl('/troubleshooting/custom-node-issues', {
-      includeLocale: true
+      campaign: 'node_conflict_footer',
+      includeLocale: true,
     }),
-    '_blank'
+    '_blank',
   )
 }
 const handleButtonClick = () => {

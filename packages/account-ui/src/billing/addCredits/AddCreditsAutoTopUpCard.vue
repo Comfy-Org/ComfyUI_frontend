@@ -74,23 +74,30 @@
         <p v-else class="m-0 text-muted-foreground">
           {{ translate('autoTopUp.limitOff', { max: maxLimit }) }}
         </p>
+        <p
+          v-if="limitIncludesTax"
+          class="m-0 text-muted-foreground"
+          data-testid="add-credits-auto-top-up-limit-tax"
+        >
+          {{ translate('autoTopUp.limitIncludesTax') }}
+        </p>
       </div>
       <p
         class="m-0 text-muted-foreground"
         data-testid="add-credits-auto-top-up-consent"
       >
         <template v-for="(part, index) in consent" :key="index">
-          <a
+          <AddCreditsBillingLink
             v-if="part === BILLING_TOKEN"
-            :href="billingUrl"
-            target="_blank"
+            :to="billingUrl"
             rel="noopener noreferrer"
-            class="text-inherit underline"
+            inline
+            @click="emit('openBilling')"
             >{{ translate('autoTopUp.billing')
             }}<i
               class="ml-0.5 icon-[lucide--arrow-up-right] size-3"
               aria-hidden="true"
-          /></a>
+          /></AddCreditsBillingLink>
           <template v-else>{{ part }}</template>
         </template>
       </p>
@@ -108,7 +115,7 @@ import type {
   AutoTopUpField,
   AutoTopUpFormInput,
   AutoTopUpFormValues,
-  AutoTopUpRules
+  AutoTopUpRules,
 } from '@comfyorg/account-core/billing'
 import { eachTopUpAtLeastCents } from '@comfyorg/account-core/billing'
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
@@ -116,17 +123,23 @@ import Switch from '@comfyorg/design-system/switch/Switch'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import AddCreditsAmountField from './AddCreditsAmountField.vue'
-import type { AddCreditsFormat, AddCreditsUi } from './addCreditsPresentation'
+import AddCreditsBillingLink from './AddCreditsBillingLink.vue'
+import type {
+  AddCreditsBillingLinkTarget,
+  AddCreditsFormat,
+  AddCreditsUi,
+} from './addCreditsPresentation'
 import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
 import {
   BILLING_TOKEN,
   autoTopUpConsentParts,
-  autoTopUpFieldMessage
+  autoTopUpFieldMessage,
 } from './addCreditsPresentation'
 
 const {
   rules,
   defaultCard,
+  limitIncludesTax = false,
   input,
   values,
   errors,
@@ -134,14 +147,15 @@ const {
   locked,
   translate,
   format,
-  ui
+  ui,
 } = defineProps<{
   rules: AutoTopUpRules
   defaultCard: AutoTopUpDefaultCard | null
+  limitIncludesTax?: boolean
   input: AutoTopUpFormInput
   values: AutoTopUpFormValues
   errors: AutoTopUpErrors
-  billingUrl: string
+  billingUrl: AddCreditsBillingLinkTarget
   locked: boolean
   translate: AddCreditsTranslate
   format: AddCreditsFormat
@@ -152,6 +166,7 @@ const checked = defineModel<boolean>('checked', { required: true })
 
 const emit = defineEmits<{
   edit: AutoTopUpEdit
+  openBilling: []
 }>()
 
 const checkboxId = useId()
@@ -165,16 +180,16 @@ const targetHint = computed(() => {
     ? undefined
     : translate('autoTopUp.targetHint', {
         target: format.count(values.targetCredits),
-        amount: format.money(cents)
+        amount: format.money(cents),
       })
 })
 
 const consentMax = computed(() =>
-  format.dollars(values.budgetCents ?? rules.maxMonthlyBudgetCents)
+  format.dollars(values.budgetCents ?? rules.maxMonthlyBudgetCents),
 )
 
 const consent = computed(() =>
-  autoTopUpConsentParts(defaultCard, consentMax.value, translate)
+  autoTopUpConsentParts(defaultCard, consentMax.value, translate),
 )
 
 function messageFor(field: AutoTopUpField): string | undefined {

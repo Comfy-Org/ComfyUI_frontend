@@ -1,8 +1,9 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import type {
   AgentMessage,
-  AgentThreadListResponse
+  AgentThreadListResponse,
 } from '@comfyorg/ingest-types'
 import { zAgentTurnAccepted } from '@comfyorg/ingest-types/zod'
 
@@ -18,12 +19,13 @@ import {
   reopenAfterReload,
   resolvedImageRefs,
   sendTurn,
-  serveHistory
+  serveHistory,
 } from '@e2e/fixtures/helpers/agentAttachmentRehydration'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
-const THREAD_KEY = StorageKeys.agentThread('personal')
+const THREAD_KEY = StorageKeys.agentThread(agentStorageScope())
 
 /** PM-1643 / PM-717 item 3: persisted attachment presentation after reload. */
 test.describe.configure({ timeout: 120_000 })
@@ -32,17 +34,17 @@ test.use({ connectWebSocketToServer: false })
 test(
   'previews a refreshed attachment whose only surviving name is an extensionless ref',
   { tag: ['@cloud', '@ui'] },
-  async ({ page, promptHistory, workflowSelection }, testInfo) => {
-    await page.route(`**/view?filename=${BARE_DIGEST}&type=input`, (route) =>
-      route.fulfill({ path: assetPath('image64x64.webp') })
+  async ({ page, promptHistory }, testInfo) => {
+    await page.route(`**/view?filename=${BARE_DIGEST}&type=input*`, (route) =>
+      route.fulfill({ path: assetPath('image64x64.webp') }),
     )
     await serveHistory(page, promptHistory.requests, resolvedImageRefs)
 
-    const panel = await openAgentPanel(page, workflowSelection)
+    const panel = await openAgentPanel(page)
     await dropLibraryAsset(page, panel, {
       displayName: 'Beach photo.png',
       ref: BARE_DIGEST,
-      kind: 'image'
+      kind: 'image',
     })
     await sendTurn(panel, 'upscale this')
     await expect.poll(() => promptHistory.requests.length).toBe(1)
@@ -51,7 +53,7 @@ test(
     // The live label proves the drag/drop name is shown before persistence is
     // involved; the PM-1705 case below covers the rehydrated contract.
     await expect(
-      panel.getByRole('img', { name: 'Beach photo.png', exact: true })
+      panel.getByRole('img', { name: 'Beach photo.png', exact: true }),
     ).toBeVisible()
 
     const reopened = await reopenAfterReload(panel, page)
@@ -59,34 +61,35 @@ test(
     const preview = reopened.getByTestId('reply-image-preview')
     await expect(preview).toHaveCount(1, { timeout: 10_000 })
     await expect(preview).toHaveJSProperty('naturalWidth', 64)
-    // figcaption is the compact grey tile the grid falls back to, and nothing
+    // figcaption is the compact gray tile the grid falls back to, and nothing
     // else in the panel renders one.
     await expect(reopened.locator('figcaption')).toHaveCount(0)
     await testInfo.attach('extensionless-ref-after-reload.png', {
       body: await reopened.screenshot(),
-      contentType: 'image/png'
+      contentType: 'image/png',
     })
-  }
+  },
 )
 
 test(
   'drops a blank attachment name the API let through onto a refreshed turn',
   { tag: ['@cloud', '@ui'] },
-  async ({ page, promptHistory, workflowSelection }) => {
-    await page.route(`**/view?filename=${PLAIN_FILENAME}&type=input`, (route) =>
-      route.fulfill({ path: assetPath('image64x64.webp') })
+  async ({ page, promptHistory }) => {
+    await page.route(
+      `**/view?filename=${PLAIN_FILENAME}&type=input*`,
+      (route) => route.fulfill({ path: assetPath('image64x64.webp') }),
     )
     // The persisted row contains a blank attachment name.
     await serveHistory(page, promptHistory.requests, (posted) => ({
       text: posted.content,
-      attachments: ['', ...(posted.attachments ?? [])]
+      attachments: ['', ...(posted.attachments ?? [])],
     }))
 
-    const panel = await openAgentPanel(page, workflowSelection)
+    const panel = await openAgentPanel(page)
     await dropLibraryAsset(page, panel, {
       displayName: PLAIN_FILENAME,
       ref: PLAIN_FILENAME,
-      kind: 'image'
+      kind: 'image',
     })
     await sendTurn(panel, 'describe this')
     await expect.poll(() => promptHistory.requests.length).toBe(1)
@@ -94,19 +97,19 @@ test(
     const reopened = await reopenAfterReload(panel, page)
 
     await expect(reopened.getByTestId('reply-image-preview')).toHaveCount(1, {
-      timeout: 10_000
+      timeout: 10_000,
     })
     await expect(reopened.locator('figcaption')).toHaveCount(0)
-  }
+  },
 )
 
 /** PM-1705 / cloud #10854: expected display name beside its storage ref. */
 test(
   'labels a refreshed attachment with the filename the user attached',
   { tag: ['@cloud', '@ui'] },
-  async ({ page, promptHistory, workflowSelection }) => {
-    await page.route(`**/view?filename=${BARE_DIGEST}&type=input`, (route) =>
-      route.fulfill({ path: assetPath('image64x64.webp') })
+  async ({ page, promptHistory }) => {
+    await page.route(`**/view?filename=${BARE_DIGEST}&type=input*`, (route) =>
+      route.fulfill({ path: assetPath('image64x64.webp') }),
     )
     await serveHistory(page, promptHistory.requests, (posted) => ({
       ...resolvedImageRefs(posted),
@@ -115,16 +118,16 @@ test(
           name: BARE_DIGEST,
           display_name: 'Beach photo.png',
           id: 'asset-rehydrated',
-          kind: 'image'
-        }
-      ]
+          kind: 'image',
+        },
+      ],
     }))
 
-    const panel = await openAgentPanel(page, workflowSelection)
+    const panel = await openAgentPanel(page)
     await dropLibraryAsset(page, panel, {
       displayName: 'Beach photo.png',
       ref: BARE_DIGEST,
-      kind: 'image'
+      kind: 'image',
     })
     await sendTurn(panel, 'upscale this')
     await expect.poll(() => promptHistory.requests.length).toBe(1)
@@ -132,9 +135,9 @@ test(
     const reopened = await reopenAfterReload(panel, page)
 
     await expect(
-      reopened.getByRole('img', { name: 'Beach photo.png', exact: true })
+      reopened.getByRole('img', { name: 'Beach photo.png', exact: true }),
     ).toBeVisible({ timeout: 10_000 })
-  }
+  },
 )
 
 /**
@@ -145,19 +148,19 @@ test(
 test(
   'resumes a thread left mid-turn once, with its attachment',
   { tag: ['@cloud', '@agent', '@ui'] },
-  async ({ page, promptHistory, workflowSelection }) => {
+  async ({ page, promptHistory }) => {
     const serverTurnId = 'e2e-server-turn'
     const persistedAssistantRowId = 'e2e-server-assistant-row'
     const otherThreadId = 'e2e-other-thread'
     let attachmentThreadId = ''
 
-    await page.route(`**/view?filename=${BARE_DIGEST}&type=input`, (route) =>
-      route.fulfill({ path: assetPath('image64x64.webp') })
+    await page.route(`**/view?filename=${BARE_DIGEST}&type=input*`, (route) =>
+      route.fulfill({ path: assetPath('image64x64.webp') }),
     )
     await page.route('**/api/agent/threads?*', (route) => {
       const listed = [
         { id: attachmentThreadId, title: 'Attachment thread' },
-        { id: otherThreadId, title: 'Other thread' }
+        { id: otherThreadId, title: 'Other thread' },
       ].filter((thread) => thread.id !== '')
       const threads: AgentThreadListResponse = {
         threads: listed.map(({ id, title }) => ({
@@ -169,14 +172,14 @@ test(
           message_count: 0,
           created_at: '2026-09-11T10:00:00Z',
           updated_at: '2026-09-11T10:00:00Z',
-          last_message_at: '2026-09-11T10:00:00Z'
+          last_message_at: '2026-09-11T10:00:00Z',
         })),
         pagination: {
           offset: 0,
           limit: 100,
           total: listed.length,
-          has_more: false
-        }
+          has_more: false,
+        },
       }
       return route.fulfill(jsonRoute(threads))
     })
@@ -196,7 +199,7 @@ test(
           seq: 1,
           role: 'user',
           status: 'complete',
-          content: resolvedImageRefs(posted)
+          content: resolvedImageRefs(posted),
         },
         {
           id: liveTurnId,
@@ -205,7 +208,7 @@ test(
           seq: 2,
           role: 'assistant',
           status: 'complete',
-          content: {}
+          content: {},
         },
         {
           id: persistedAssistantRowId,
@@ -214,24 +217,24 @@ test(
           seq: 3,
           role: 'assistant',
           status: 'streaming',
-          content: {}
-        }
+          content: {},
+        },
       ]
       return route.fulfill(jsonRoute(messages))
     })
 
-    const panel = await openAgentPanel(page, workflowSelection)
+    const panel = await openAgentPanel(page)
     await dropLibraryAsset(page, panel, {
       displayName: 'Beach photo.png',
       ref: BARE_DIGEST,
-      kind: 'image'
+      kind: 'image',
     })
     const turnAccepted = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
         /\/api\/agent\/threads\/[^/]+\/messages$/.test(
-          new URL(response.url()).pathname
-        )
+          new URL(response.url()).pathname,
+        ),
     )
     await sendTurn(panel, 'upscale this')
     const accepted = zAgentTurnAccepted.parse(await (await turnAccepted).json())
@@ -243,10 +246,12 @@ test(
       .not.toBeNull()
     const storedThreadId = await page.evaluate(
       (key) => localStorage.getItem(key),
-      THREAD_KEY
+      THREAD_KEY,
     )
-    if (storedThreadId === null)
-      throw new Error('Expected the accepted turn to persist its thread ID')
+    assert(
+      storedThreadId !== null,
+      'Expected the accepted turn to persist its thread ID',
+    )
     expect(storedThreadId).toBe(accepted.thread_id)
     attachmentThreadId = storedThreadId
 
@@ -255,49 +260,53 @@ test(
         .getByRole('button', { name: enMessages.agent.showChatHistory })
         .click()
 
+    const recentHistory = panel.getByRole('region', {
+      name: enMessages.agent.historyRecent,
+    })
+
     await openHistory()
-    await panel
+    await recentHistory
       .getByRole('button', { name: 'Other thread', exact: true })
       .click()
     await expect(
-      panel.getByRole('button', { name: enMessages.agent.send, exact: true })
+      panel.getByRole('button', { name: enMessages.agent.send, exact: true }),
     ).toBeVisible()
 
     await openHistory()
-    await panel
+    await recentHistory
       .getByRole('button', { name: 'Attachment thread', exact: true })
       .click()
 
     await expect(panel.getByTestId('reply-image-preview')).toHaveCount(1)
     await expect(panel.getByTestId('user-message-bubble')).toHaveCount(1)
     await expect(panel.getByTestId('user-message-bubble')).toContainText(
-      'upscale this'
+      'upscale this',
     )
     const attachment = panel.getByRole('img', {
       name: 'Beach photo.png',
-      exact: true
+      exact: true,
     })
     await expect(attachment).toBeVisible()
     await expect(attachment).toHaveJSProperty('naturalWidth', 64)
     await expect(
-      panel.getByRole('button', { name: enMessages.agent.stop, exact: true })
+      panel.getByRole('button', { name: enMessages.agent.stop, exact: true }),
     ).toBeVisible()
     await expect(
-      panel.getByRole('button', { name: enMessages.agent.send, exact: true })
+      panel.getByRole('button', { name: enMessages.agent.send, exact: true }),
     ).toHaveCount(0)
     const cancelRequest = page.waitForRequest(
       (request) =>
         request.method() === 'POST' &&
         /\/api\/agent\/threads\/[^/]+\/messages\/[^/]+\/cancel$/.test(
-          new URL(request.url()).pathname
-        )
+          new URL(request.url()).pathname,
+        ),
     )
     await panel
       .getByRole('button', { name: enMessages.agent.stop, exact: true })
       .click()
     const canceled = await cancelRequest
     expect(new URL(canceled.url()).pathname).toBe(
-      `/api/agent/threads/${accepted.thread_id}/messages/${liveTurnId}/cancel`
+      `/api/agent/threads/${accepted.thread_id}/messages/${liveTurnId}/cancel`,
     )
-  }
+  },
 )

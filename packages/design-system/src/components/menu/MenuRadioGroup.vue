@@ -2,7 +2,7 @@
 import { createReusableTemplate } from '@vueuse/core'
 import { DropdownMenuRadioGroup } from 'reka-ui'
 
-import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip.vue'
 
 import MenuItemContent from './MenuItemContent.vue'
 import MenuRadioItem from './MenuRadioItem.vue'
@@ -18,7 +18,7 @@ const emit = defineEmits<{ select: [event: Event] }>()
 const [DefineItem, ReuseItem] = createReusableTemplate<{
   option: MenuRadioOption<T>
 }>({
-  props: { option: { type: Object, required: true } }
+  props: { option: { type: Object, required: true } },
 })
 
 function select(option: MenuRadioOption<T>, event: Event) {
@@ -35,7 +35,7 @@ function select(option: MenuRadioOption<T>, event: Event) {
         :item="{
           label: option.label,
           icon: option.icon,
-          checked: selected === option.value
+          checked: selected === option.value,
         }"
         :has-submenu="false"
       />

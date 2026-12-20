@@ -45,7 +45,7 @@ const PERMANENT_ERROR_CODES: ReadonlySet<SessionErrorCode> = new Set([
   'SSO_REQUIRED',
   'WORKSPACE_NOT_FOUND',
   'INVALID_FIREBASE_TOKEN',
-  'NOT_AUTHENTICATED'
+  'NOT_AUTHENTICATED',
 ])
 
 export function isPermanentSessionError(code: SessionErrorCode): boolean {
@@ -66,10 +66,7 @@ export type SessionResult =
        * reason keeps the TOKEN_EXCHANGE_FAILED code and its handling.
        */
       readonly reason?: ExchangeFailureReason
-      /**
-       * Non-identifying detail for `reason`: the failing schema field paths,
-       * or `expires_in_ms=<n>` (local clock) for an expiry rejected on arrival.
-       */
+      /** Non-identifying detail for `reason`: schema paths, or `expires_in_ms=<n>[,clock_skew_ms=<n>]`. */
       readonly detail?: string
     }
 
@@ -130,7 +127,7 @@ export interface CrossTabRefreshPort<Message = AccountCredential> {
   /** Messages cross a serialization boundary; the client validates them. */
   onCredential: (
     key: string,
-    callback: (message: unknown) => void
+    callback: (message: unknown) => void,
   ) => () => void
 }
 

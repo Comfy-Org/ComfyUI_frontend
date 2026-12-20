@@ -98,7 +98,7 @@ const { download } = defineProps<{
 }>()
 
 const downloadProgressPercent = computed(() =>
-  Number(((download.progress ?? 0) * 100).toFixed(1))
+  Number(((download.progress ?? 0) * 100).toFixed(1)),
 )
 
 const getDownloadLabel = (savePath: string) => {

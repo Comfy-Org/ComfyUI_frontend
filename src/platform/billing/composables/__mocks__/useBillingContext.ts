@@ -10,12 +10,14 @@ function createBillingContextMock(): BillingContext {
     isInitialized: ref(false),
     isLoading: ref(false),
     error: ref(null),
+    balanceReadFailed: computed(() => false),
     subscription: computed(() => null),
     balance: computed(() => null),
     plans: computed(() => []),
     currentPlanSlug: computed(() => null),
     teamCreditStops: computed(() => null),
     subscriptionPaymentRecovery: computed(() => null),
+    statusPaymentRecovery: computed(() => null),
     currentTeamCreditStop: computed(() => null),
     maxSeats: computed(() => null),
     occupiedSeats: computed(() => null),
@@ -45,10 +47,10 @@ function createBillingContextMock(): BillingContext {
     topup: vi.fn(async () => {}),
     fetchPlans: vi.fn(async () => {}),
     reconcileSubscriptionSuccess: vi.fn(async () => {}),
-    whenRoutingKnown: vi.fn(async () => true)
+    whenRoutingKnown: vi.fn(async () => true),
   }
 }
 
 export const useBillingContext = vi.fn<typeof realUseBillingContext>(
-  createBillingContextMock
+  createBillingContextMock,
 )

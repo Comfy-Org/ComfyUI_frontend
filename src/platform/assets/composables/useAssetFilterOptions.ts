@@ -4,9 +4,9 @@ import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import type { OwnershipFilterOption } from '@/platform/assets/types/filterTypes'
-import { getAssetBaseModels } from '@/platform/assets/utils/assetMetadataUtils'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { OwnershipFilterOption } from '@comfyorg/assets-core/filtering'
+import { getAssetBaseModels } from '@comfyorg/assets-core/metadata'
 
 /**
  * Composable that extracts available filter options from asset data
@@ -18,7 +18,7 @@ export function useAssetFilterOptions(assets: MaybeRefOrGetter<AssetItem[]>) {
   const ownershipOptions = computed<OwnershipFilterOption[]>(() => [
     { name: t('assetBrowser.ownershipAll'), value: 'all' },
     { name: t('assetBrowser.ownershipMyModels'), value: 'my-models' },
-    { name: t('assetBrowser.ownershipPublicModels'), value: 'public-models' }
+    { name: t('assetBrowser.ownershipPublicModels'), value: 'public-models' },
   ])
   /**
    * Extract unique file formats from asset names
@@ -37,7 +37,7 @@ export function useAssetFilterOptions(assets: MaybeRefOrGetter<AssetItem[]>) {
 
     return uniqueExtensions.sort().map((format) => ({
       name: `.${format}`,
-      value: format
+      value: format,
     }))
   })
 
@@ -53,13 +53,13 @@ export function useAssetFilterOptions(assets: MaybeRefOrGetter<AssetItem[]>) {
 
     return uniqueModels.sort().map((model) => ({
       name: model,
-      value: model
+      value: model,
     }))
   })
 
   return {
     availableFileFormats,
     availableBaseModels,
-    ownershipOptions
+    ownershipOptions,
   }
 }

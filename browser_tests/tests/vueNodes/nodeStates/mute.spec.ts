@@ -2,12 +2,13 @@ import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 const MUTE_HOTKEY = 'Control+m'
 const MUTE_OPACITY = '0.5'
+const UNMUTED_OPACITY = '0.999'
 
 test.describe('Vue Node Mute', { tag: '@vue-nodes' }, () => {
   test(
@@ -26,11 +27,11 @@ test.describe('Vue Node Mute', { tag: '@vue-nodes' }, () => {
 
       await comfyPage.page.keyboard.press(MUTE_HOTKEY)
       await expect(checkpointNode).toHaveCSS('opacity', MUTE_OPACITY)
-      await expect(unselectedNode).toHaveCSS('opacity', '1')
+      await expect(unselectedNode).toHaveCSS('opacity', UNMUTED_OPACITY)
       await expectRegionScreenshot(
         comfyPage.page,
         [checkpointNode],
-        'vue-node-muted-state.png'
+        'vue-node-muted-state.png',
       )
 
       await comfyPage.page
@@ -40,17 +41,17 @@ test.describe('Vue Node Mute', { tag: '@vue-nodes' }, () => {
       await comfyPage.page.keyboard.press(MUTE_HOTKEY)
       await expect(checkpointNode).toHaveCSS('opacity', MUTE_OPACITY)
       await expect(ksamplerNode).toHaveCSS('opacity', MUTE_OPACITY)
-      await expect(unselectedNode).toHaveCSS('opacity', '1')
+      await expect(unselectedNode).toHaveCSS('opacity', UNMUTED_OPACITY)
 
       await comfyPage.page.keyboard.press(MUTE_HOTKEY)
-      await expect(checkpointNode).toHaveCSS('opacity', '1')
-      await expect(ksamplerNode).toHaveCSS('opacity', '1')
-      await expect(unselectedNode).toHaveCSS('opacity', '1')
+      await expect(checkpointNode).toHaveCSS('opacity', UNMUTED_OPACITY)
+      await expect(ksamplerNode).toHaveCSS('opacity', UNMUTED_OPACITY)
+      await expect(unselectedNode).toHaveCSS('opacity', UNMUTED_OPACITY)
 
       await comfyPage.page.keyboard.press(MUTE_HOTKEY)
       await expect(checkpointNode).toHaveCSS('opacity', MUTE_OPACITY)
       await expect(ksamplerNode).toHaveCSS('opacity', MUTE_OPACITY)
-      await expect(unselectedNode).toHaveCSS('opacity', '1')
+      await expect(unselectedNode).toHaveCSS('opacity', UNMUTED_OPACITY)
 
       const checkpoint =
         await comfyPage.nodeOps.getNodeRefByTitle('Load Checkpoint')
@@ -61,6 +62,6 @@ test.describe('Vue Node Mute', { tag: '@vue-nodes' }, () => {
       await expect
         .poll(() => ksampler.getProperty('mode'))
         .toBe(LGraphEventMode.NEVER)
-    }
+    },
   )
 })

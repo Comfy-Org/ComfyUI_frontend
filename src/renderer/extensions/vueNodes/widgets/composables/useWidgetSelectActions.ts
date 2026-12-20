@@ -5,21 +5,28 @@ import type { UploadImageResponse } from '@comfyorg/ingest-types'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { resolveWidgetValueAsset } from '@/platform/assets/utils/resolveWidgetValueAsset'
+import { resolveWidgetValueAsset } from '@/platform/assets/integration/resolveWidgetValueAsset'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { FormDropdownItem } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import { api } from '@/scripts/api'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
-import { isExtensionlessVideo } from '@/utils/mediaUploadUtil'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
+import {
+  isExtensionlessVideo,
+  isUntypedOrVideoWithoutExtension,
+} from '@/utils/mediaUploadUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 const BYTES_PER_MB = 1024 * 1024
 interface UploadResponse extends UploadImageResponse {
@@ -29,17 +36,17 @@ interface UploadResponse extends UploadImageResponse {
 function buildUploadErrorMessage(resp: Response) {
   if (resp.status === 413) {
     const maxUploadSize = api.getServerFeature<number>(
-      ServerFeatureFlag.MAX_UPLOAD_SIZE
+      ServerFeatureFlag.MAX_UPLOAD_SIZE,
     )
     return typeof maxUploadSize === 'number' && maxUploadSize > 0
       ? t('g.uploadFileTooLargeWithLimit', {
-          limit: Math.round(maxUploadSize / BYTES_PER_MB)
+          limit: Math.round(maxUploadSize / BYTES_PER_MB),
         })
       : t('g.uploadFileTooLarge')
   }
 
   return t('g.uploadFailed', {
-    reason: resp.statusText || `HTTP ${resp.status}`
+    reason: resp.statusText || `HTTP ${resp.status}`,
   })
 }
 
@@ -47,11 +54,8 @@ function toUploadedPath({ subfolder, name }: UploadResponse) {
   return subfolder ? `${subfolder}/${name}` : name
 }
 
-function addMissingOptionValues(
-  widget: SimplifiedWidget<string | undefined>,
-  paths: (string | undefined)[]
-) {
-  const values = widget.options?.values
+function addMissingOptionValues(id: WidgetId, paths: (string | undefined)[]) {
+  const values = useWidgetValueStore().getWidget(id)?.options.values
   if (!Array.isArray(values)) return
   for (const path of paths) if (!values.includes(path)) values.push(path)
 }
@@ -59,10 +63,11 @@ function addMissingOptionValues(
 interface UseWidgetSelectActionsOptions {
   modelValue: Ref<string | undefined>
   dropdownItems: MaybeRefOrGetter<readonly FormDropdownItem[]>
-  widget: MaybeRefOrGetter<SimplifiedWidget<string | undefined>>
+  widgetId: MaybeRefOrGetter<WidgetId>
   uploadFolder: MaybeRefOrGetter<ResultItemType | undefined>
   uploadSubfolder: MaybeRefOrGetter<string | undefined>
   locatorId?: MaybeRefOrGetter<NodeLocatorId | undefined>
+  videoOnly?: MaybeRefOrGetter<boolean>
 }
 
 export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
@@ -89,9 +94,9 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
         filename,
         preview_id: asset.preview_id,
         subfolder,
-        type: isResultItemType(type) ? type : undefined
+        type: isResultItemType(type) ? type : undefined,
       })
-    }
+    },
   )
 
   void showHdrPreviewIfApplicable(modelValue.value)
@@ -111,8 +116,9 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
 
   async function uploadFile(
     file: File,
+    timeoutMs: number,
     isPasted: boolean = false,
-    formFields: Partial<{ type: ResultItemType }> = {}
+    formFields: Partial<{ type: ResultItemType }> = {},
   ) {
     const body = new FormData()
     body.append('image', file)
@@ -125,7 +131,8 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
 
     const resp = await api.fetchApi('/upload/image', {
       method: 'POST',
-      body
+      body,
+      timeoutMs,
     })
 
     if (resp.status !== 200) {
@@ -144,8 +151,9 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
 
   async function uploadFiles(files: File[]): Promise<UploadResponse[]> {
     const folder = toValue(options.uploadFolder) ?? 'input'
+    const timeoutMs = uploadTimeoutMs(files)
     const uploadPromises = files.map((file) =>
-      uploadFile(file, false, { type: folder })
+      uploadFile(file, timeoutMs, false, { type: folder }),
     )
     return (await Promise.all(uploadPromises)).filter((data) => !!data)
   }
@@ -156,14 +164,18 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
       filename: upload.name,
       preview_id: upload.asset.preview_id,
       subfolder: upload.subfolder,
-      type: isResultItemType(upload.type) ? upload.type : undefined
+      type: isResultItemType(upload.type) ? upload.type : undefined,
     })
   }
 
   const handleFilesUpdate = wrapWithErrorHandlingAsync(
     async (files: File[]) => {
+      if (blockForSignUp()) return
       if (files.length === 0) return
-      if (files.some(isExtensionlessVideo)) {
+      const isRejectedVideo = toValue(options.videoOnly)
+        ? isUntypedOrVideoWithoutExtension
+        : isExtensionlessVideo
+      if (files.some(isRejectedVideo)) {
         toast.warning(t('g.videoFilenameExtensionRequired'))
         return
       }
@@ -176,18 +188,19 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
         return
       }
 
-      const widget = toValue(options.widget)
-      addMissingOptionValues(widget, uploadedPaths)
-      modelValue.value = uploadedPaths[0]
-      widget.callback?.(uploadedPaths[0])
+      const id = toValue(options.widgetId)
+      addMissingOptionValues(id, uploadedPaths)
+      const [uploadedPath] = uploadedPaths
+      if (modelValue.value === uploadedPath) setWidgetValue(id, uploadedPath)
+      else modelValue.value = uploadedPath
       showUploadPreview(uploadedResponses[0])
 
       useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
-    }
+    },
   )
 
   return {
     updateSelectedItems,
-    handleFilesUpdate
+    handleFilesUpdate,
   }
 }

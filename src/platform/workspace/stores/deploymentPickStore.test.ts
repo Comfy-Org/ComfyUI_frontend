@@ -1,6 +1,6 @@
 import type {
   ReleaseUnsupportedPack,
-  ReleaseUnsupportedPacks
+  ReleaseUnsupportedPacks,
 } from '@comfyorg/ingest-types'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,7 +9,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type {
   WorkspaceDeployment,
-  WorkspaceDeploymentList
+  WorkspaceDeploymentList,
 } from '@/platform/workspace/api/workspaceApi'
 
 import { DEPLOYMENT_LISTING_BACKSTOP_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
@@ -19,7 +19,7 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   readDeploymentHint,
   setDeploymentHint,
-  setUnconfirmedCloudHint
+  setUnconfirmedCloudHint,
 } from '@/platform/workspace/deploymentHint'
 
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -32,17 +32,18 @@ const mockWorkspaceApi = vi.hoisted(() => ({
   clearDeployment: vi.fn(),
   setDefaultDeployment: vi.fn(),
   clearDefaultDeployment: vi.fn(),
-  getReleaseUnsupportedPacks: vi.fn()
+  getReleaseUnsupportedPacks: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@/platform/workspace/api/workspaceApi'), () => ({
-  workspaceApi: mockWorkspaceApi
+  workspaceApi: mockWorkspaceApi,
 }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 const listing: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   picked_deployment_id: 'dep-2',
   pick_source: 'browser',
   items: [
@@ -54,7 +55,7 @@ const listing: WorkspaceDeploymentList = {
       release_version: 2,
       status: 'ready',
       can_start: false,
-      created_at: '2026-10-01T00:00:00Z'
+      created_at: '2026-10-01T00:00:00Z',
     },
     {
       deployment_id: 'dep-1',
@@ -64,9 +65,9 @@ const listing: WorkspaceDeploymentList = {
       release_version: 1,
       status: 'stopped',
       can_start: true,
-      created_at: '2026-09-20T00:00:00Z'
-    }
-  ]
+      created_at: '2026-09-20T00:00:00Z',
+    },
+  ],
 }
 
 describe('useDeploymentPickStore', () => {
@@ -76,21 +77,20 @@ describe('useDeploymentPickStore', () => {
     vi.mocked(reportError).mockImplementation(() => undefined)
     mockWorkspaceApi.getReleaseUnsupportedPacks.mockResolvedValue({
       release_id: null,
-      packs: []
+      packs: [],
     })
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     Object.defineProperty(window, 'location', {
       value: { reload, origin: 'http://localhost' },
       writable: true,
-      configurable: true
+      configurable: true,
     })
   })
 
   it.for([
     new WorkspaceApiError('Service unavailable', 503),
-    new WorkspaceApiError('Network Error'),
     new WorkspaceApiError('Bad request', 400),
-    new TypeError('Network unavailable')
+    new TypeError('Network unavailable'),
   ])('reports a failed deployment lookup once: %s', async (error) => {
     mockWorkspaceApi.listDeployments.mockRejectedValue(error)
     const store = useDeploymentPickStore()
@@ -102,11 +102,32 @@ describe('useDeploymentPickStore', () => {
     expect(store.bootDeployment).toBeUndefined()
     expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
       surface: 'workspace',
-      errorType: 'error_loading_deployment_listing'
+      errorType: 'error_loading_deployment_listing',
     })
   })
 
-  it('reports a lookup the server refuses for the session as a denied warning', async () => {
+  it.for([
+    new WorkspaceApiError('Failed to fetch'),
+    new WorkspaceApiError('Load failed'),
+    new WorkspaceApiError('signal timed out'),
+    new WorkspaceApiError('timeout of 30000ms exceeded'),
+  ])('keeps a lookup that got no response out of Sentry: %s', async (error) => {
+    mockWorkspaceApi.listDeployments.mockRejectedValue(error)
+    const store = useDeploymentPickStore()
+
+    const boot = store.loadOnce()
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+    await boot
+    await store.load()
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
+      surface: 'workspace',
+      errorType: 'error_loading_deployment_listing',
+      sentryMode: 'never',
+    })
+  })
+
+  it('keeps a lookup the server refuses for the session out of Sentry, as a denied warning', async () => {
     const error = new WorkspaceApiError('invalid session cookie', 401)
     mockWorkspaceApi.listDeployments.mockRejectedValue(error)
     const store = useDeploymentPickStore()
@@ -118,8 +139,37 @@ describe('useDeploymentPickStore', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
       surface: 'workspace',
       errorType: 'error_loading_deployment_listing',
+      sentryMode: 'never',
       level: 'warning',
-      tags: { status: 401, outcome: 'denied' }
+      tags: { status: 401, outcome: 'denied' },
+    })
+  })
+
+  it('still reports a later Sentry-bound failure after a Datadog-only 401 on the same page', async () => {
+    const refused = new WorkspaceApiError('invalid session cookie', 401)
+    const outage = new WorkspaceApiError('Service unavailable', 503)
+    mockWorkspaceApi.listDeployments.mockRejectedValue(refused)
+    const store = useDeploymentPickStore()
+
+    const boot = store.loadOnce()
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+    await boot
+    mockWorkspaceApi.listDeployments.mockRejectedValue(outage)
+    const reload = store.load()
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+    await reload
+
+    expect(reportError).toHaveBeenCalledTimes(2)
+    expect(reportError).toHaveBeenNthCalledWith(1, refused, {
+      surface: 'workspace',
+      errorType: 'error_loading_deployment_listing',
+      sentryMode: 'never',
+      level: 'warning',
+      tags: { status: 401, outcome: 'denied' },
+    })
+    expect(reportError).toHaveBeenNthCalledWith(2, outage, {
+      surface: 'workspace',
+      errorType: 'error_loading_deployment_listing',
     })
   })
 
@@ -137,7 +187,7 @@ describe('useDeploymentPickStore', () => {
     expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledTimes(5)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
       surface: 'workspace',
-      errorType: 'error_loading_deployment_listing'
+      errorType: 'error_loading_deployment_listing',
     })
   })
 
@@ -147,7 +197,7 @@ describe('useDeploymentPickStore', () => {
     mockWorkspaceApi.listDeployments.mockReturnValueOnce(
       new Promise<WorkspaceDeploymentList>((_, r) => {
         reject = r
-      })
+      }),
     )
     const store = useDeploymentPickStore()
     const stale = store.load()
@@ -164,14 +214,14 @@ describe('useDeploymentPickStore', () => {
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
       surface: 'workspace',
-      errorType: 'error_loading_deployment_listing'
+      errorType: 'error_loading_deployment_listing',
     })
   })
 
   it.for([
     new WorkspaceApiError('Service unavailable', 503),
     new WorkspaceApiError('Gateway timeout', 504),
-    new WorkspaceApiError('timeout of 30000ms exceeded')
+    new WorkspaceApiError('timeout of 30000ms exceeded'),
   ])(
     'retries a transient boot lookup failure and boots on the listing: %s',
     async (error) => {
@@ -194,7 +244,7 @@ describe('useDeploymentPickStore', () => {
       expect(settled).toHaveBeenCalledOnce()
       expect(store.bootDeployment?.deployment_id).toBe('dep-2')
       expect(reportError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('gives up on the boot lookup after three attempts', async () => {
@@ -213,7 +263,7 @@ describe('useDeploymentPickStore', () => {
 
   it.for([
     new WorkspaceApiError('Bad request', 400),
-    new TypeError('Network unavailable')
+    new TypeError('Network unavailable'),
   ])(
     'does not retry a lookup failure that is not transient: %s',
     async (error) => {
@@ -225,12 +275,12 @@ describe('useDeploymentPickStore', () => {
       await boot
 
       expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('does not retry a lookup the switcher asks for', async () => {
     mockWorkspaceApi.listDeployments.mockRejectedValue(
-      new WorkspaceApiError('Service unavailable', 503)
+      new WorkspaceApiError('Service unavailable', 503),
     )
     const store = useDeploymentPickStore()
 
@@ -243,7 +293,7 @@ describe('useDeploymentPickStore', () => {
 
   it('stops retrying the boot lookup once the workspace changes', async () => {
     mockWorkspaceApi.listDeployments.mockRejectedValue(
-      new WorkspaceApiError('Service unavailable', 503)
+      new WorkspaceApiError('Service unavailable', 503),
     )
     const store = useDeploymentPickStore()
 
@@ -254,12 +304,15 @@ describe('useDeploymentPickStore', () => {
     await boot
 
     expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledOnce()
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', [])
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: [],
+    })
   })
 
   it('boots on Comfy Cloud, quietly, when ingest has no deployment routes (404)', async () => {
     mockWorkspaceApi.listDeployments.mockRejectedValue(
-      new WorkspaceApiError('Not found', 404)
+      new WorkspaceApiError('Not found', 404),
     )
     const store = useDeploymentPickStore()
 
@@ -288,7 +341,7 @@ describe('useDeploymentPickStore', () => {
 
   it('does not report an expected rollout refusal as an error', async () => {
     mockWorkspaceApi.listDeployments.mockRejectedValueOnce(
-      new WorkspaceApiError('Outside rollout', 403)
+      new WorkspaceApiError('Outside rollout', 403),
     )
     const store = useDeploymentPickStore()
 
@@ -317,7 +370,10 @@ describe('useDeploymentPickStore', () => {
 
     await store.load()
 
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', [])
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: [],
+    })
     expect(store.state.phase).toBe('ready')
     expect(store.isVisible).toBe(true)
     expect(store.deployments).toHaveLength(2)
@@ -349,7 +405,7 @@ describe('useDeploymentPickStore', () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
       picked_deployment_id: undefined,
-      gone_picked_deployment_id: 'dep-gone'
+      gone_picked_deployment_id: 'dep-gone',
     })
     const store = useDeploymentPickStore()
     await store.loadOnce()
@@ -364,21 +420,21 @@ describe('useDeploymentPickStore', () => {
       mockWorkspaceApi.listDeployments.mockResolvedValue({
         ...listing,
         picked_deployment_id: 'dep-unlisted',
-        pick_source: pickSource
+        pick_source: pickSource,
       } satisfies WorkspaceDeploymentList)
       const store = useDeploymentPickStore()
 
       await store.loadOnce()
 
       expect(store.goneDeployment).toBeNull()
-    }
+    },
   )
 
   it('keeps saying the pick is gone after the one listing that reported it', async () => {
     const onCloud = {
       ...listing,
       picked_deployment_id: undefined,
-      pick_source: undefined
+      pick_source: undefined,
     }
     mockWorkspaceApi.listDeployments
       .mockResolvedValueOnce({ ...onCloud, gone_picked_deployment_id: 'dep-x' })
@@ -393,11 +449,239 @@ describe('useDeploymentPickStore', () => {
     expect(store.bootDeployment).toBeNull()
   })
 
+  describe('forgetting a gone pick', () => {
+    const goneListing = {
+      ...listing,
+      picked_deployment_id: undefined,
+      pick_source: undefined,
+      gone_picked_deployment_id: 'dep-gone',
+    }
+
+    it('replaces the gone pick with Comfy Cloud, without a reload', async () => {
+      mockWorkspaceApi.listDeployments
+        .mockResolvedValueOnce(goneListing)
+        .mockResolvedValue({
+          ...goneListing,
+          gone_picked_deployment_id: undefined,
+          pick_source: 'browser',
+        })
+      mockWorkspaceApi.clearDeployment.mockResolvedValue(undefined)
+      const store = useDeploymentPickStore()
+      await store.loadOnce()
+
+      await store.forgetGonePick()
+
+      expect(mockWorkspaceApi.clearDeployment).toHaveBeenCalledExactlyOnceWith(
+        'ws-1',
+        { signal: expect.any(AbortSignal) },
+      )
+      expect(reload).not.toHaveBeenCalled()
+      expect(store.goneDeployment).toBe('pick')
+      expect(store.followsWorkspace).toBe(false)
+    })
+
+    it('leaves the pick alone when only a listing older than the one shown said it was gone', async () => {
+      let answerOlder: (reply: WorkspaceDeploymentList) => void = () => {}
+      mockWorkspaceApi.listDeployments
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            answerOlder = resolve
+          }),
+        )
+        .mockResolvedValue({
+          ...goneListing,
+          gone_picked_deployment_id: undefined,
+        })
+      const store = useDeploymentPickStore()
+      const older = store.loadOnce()
+      await store.load()
+      answerOlder(goneListing)
+      await older
+      expect(store.goneDeployment).toBe('pick')
+
+      await store.forgetGonePick()
+
+      expect(mockWorkspaceApi.clearDeployment).not.toHaveBeenCalled()
+    })
+
+    it.for([
+      { when: 'its pick is listed', reply: listing },
+      {
+        when: 'only the workspace default is gone',
+        reply: {
+          ...listing,
+          picked_deployment_id: undefined,
+          pick_source: undefined,
+          gone_default_deployment_id: 'dep-gone',
+        },
+      },
+    ] satisfies { when: string; reply: WorkspaceDeploymentList }[])(
+      'leaves the pick alone when $when',
+      async ({ reply }) => {
+        mockWorkspaceApi.listDeployments.mockResolvedValue(reply)
+        const store = useDeploymentPickStore()
+        await store.loadOnce()
+
+        await store.forgetGonePick()
+
+        expect(mockWorkspaceApi.clearDeployment).not.toHaveBeenCalled()
+      },
+    )
+
+    it('is cancelled, unreported, by a pick the person makes meanwhile', async () => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(goneListing)
+      mockWorkspaceApi.pickDeployment.mockResolvedValue(undefined)
+      let forgetSignal: AbortSignal | undefined
+      mockWorkspaceApi.clearDeployment.mockImplementation(
+        (_workspaceId: string, options: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            forgetSignal = options.signal
+            options.signal.addEventListener('abort', () =>
+              reject(new WorkspaceApiError('canceled')),
+            )
+          }),
+      )
+      const store = useDeploymentPickStore()
+      await store.loadOnce()
+
+      const forgetting = store.forgetGonePick()
+      await store.pick('dep-1')
+      await forgetting
+
+      expect(forgetSignal?.aborted).toBe(true)
+      expect(reportError).not.toHaveBeenCalled()
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('sends one request when asked again while the first is in flight', async () => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(goneListing)
+      let answer: () => void = () => {}
+      mockWorkspaceApi.clearDeployment.mockReturnValue(
+        new Promise<void>((resolve) => {
+          answer = resolve
+        }),
+      )
+      const store = useDeploymentPickStore()
+      await store.loadOnce()
+
+      const first = store.forgetGonePick()
+      await store.forgetGonePick()
+      answer()
+      await first
+
+      expect(mockWorkspaceApi.clearDeployment).toHaveBeenCalledOnce()
+    })
+
+    it('does not send a second request when the listing after it fails', async () => {
+      mockWorkspaceApi.listDeployments
+        .mockResolvedValueOnce(goneListing)
+        .mockRejectedValue(new WorkspaceApiError('Service unavailable', 503))
+      mockWorkspaceApi.clearDeployment.mockResolvedValue(undefined)
+      const store = useDeploymentPickStore()
+      await store.loadOnce()
+
+      await store.forgetGonePick()
+      await store.forgetGonePick()
+
+      expect(mockWorkspaceApi.clearDeployment).toHaveBeenCalledOnce()
+    })
+
+    it('can be asked again after a request that faile', async () => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(goneListing)
+      mockWorkspaceApi.clearDeployment
+        .mockRejectedValueOnce(
+          new WorkspaceApiError('Service unavailable', 503),
+        )
+        .mockResolvedValue(undefined)
+      const store = useDeploymentPickStore()
+      await store.loadOnce()
+
+      await store.forgetGonePick()
+      await store.forgetGonePick()
+
+      expect(mockWorkspaceApi.clearDeployment).toHaveBeenCalledTimes(2)
+    })
+
+    it('is cancelled, unreported, when the workspace change', async () => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(goneListing)
+      mockWorkspaceApi.clearDeployment.mockImplementation(
+        (_workspaceId: string, options: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            options.signal.addEventListener('abort', () =>
+              reject(new WorkspaceApiError('canceled')),
+            )
+          }),
+      )
+      const store = useDeploymentPickStore()
+      await store.loadOnce()
+
+      const forgetting = store.forgetGonePick()
+      Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-2' })
+      await forgetting
+
+      expect(reportError).not.toHaveBeenCalled()
+      expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledOnce()
+    })
+
+    it('does not start while a pick is in flight', async () => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(goneListing)
+      mockWorkspaceApi.pickDeployment.mockReturnValue(new Promise(() => {}))
+      const store = useDeploymentPickStore()
+      await store.loadOnce()
+      void store.pick('dep-1')
+
+      await store.forgetGonePick()
+
+      expect(mockWorkspaceApi.clearDeployment).not.toHaveBeenCalled()
+    })
+
+    it('reports a failure as a warning and keeps the page as it was', async () => {
+      const error = new WorkspaceApiError('Service unavailable', 503)
+      mockWorkspaceApi.listDeployments.mockResolvedValue(goneListing)
+      mockWorkspaceApi.clearDeployment.mockRejectedValue(error)
+      const store = useDeploymentPickStore()
+      await store.loadOnce()
+
+      await store.forgetGonePick()
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
+        surface: 'workspace',
+        errorType: 'error_forgetting_gone_deployment_pick',
+        level: 'warning',
+      })
+      expect(store.state.phase).toBe('ready')
+    })
+
+    it.for([
+      new WorkspaceApiError('Failed to fetch'),
+      new WorkspaceApiError('Unauthorized', 401),
+      new WorkspaceApiError('Forbidden', 403),
+      new WorkspaceApiError('Not found', 404),
+    ])(
+      'keeps a failure the listing would keep out of Sentry out of it too: %s',
+      async (error) => {
+        mockWorkspaceApi.listDeployments.mockResolvedValue(goneListing)
+        mockWorkspaceApi.clearDeployment.mockRejectedValue(error)
+        const store = useDeploymentPickStore()
+        await store.loadOnce()
+
+        await store.forgetGonePick()
+
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
+          surface: 'workspace',
+          errorType: 'error_forgetting_gone_deployment_pick',
+          level: 'warning',
+          sentryMode: 'never',
+        })
+      },
+    )
+  })
+
   it('stops saying the pick is gone once a later listing shows a picked deployment', async () => {
     const onCloud = {
       ...listing,
       picked_deployment_id: undefined,
-      pick_source: undefined
+      pick_source: undefined,
     }
     mockWorkspaceApi.listDeployments
       .mockResolvedValueOnce({ ...onCloud, gone_picked_deployment_id: 'dep-x' })
@@ -420,33 +704,33 @@ describe('useDeploymentPickStore', () => {
       now: 'its deployment on another Release',
       next: {
         ...listing,
-        items: [{ ...listing.items[0], release_id: 'r-3' }, listing.items[1]]
+        items: [{ ...listing.items[0], release_id: 'r-3' }, listing.items[1]],
       },
-      change: 'release'
+      change: 'release',
     },
     {
       now: 'another deployment with another Release',
       next: { ...listing, picked_deployment_id: 'dep-1' },
-      change: 'deployment'
+      change: 'deployment',
     },
     {
       now: 'another deployment of the same Release',
       next: {
         ...listing,
         picked_deployment_id: 'dep-1',
-        items: [listing.items[0], { ...listing.items[1], release_id: 'r-2' }]
+        items: [listing.items[0], { ...listing.items[1], release_id: 'r-2' }],
       },
-      change: null
+      change: null,
     },
     {
       now: 'Comfy Cloud',
       next: {
         ...listing,
         picked_deployment_id: undefined,
-        pick_source: undefined
+        pick_source: undefined,
       },
-      change: 'deployment'
-    }
+      change: 'deployment',
+    },
   ] satisfies {
     now: string
     next: WorkspaceDeploymentList
@@ -464,14 +748,14 @@ describe('useDeploymentPickStore', () => {
       await store.load()
 
       expect(store.changeSinceBoot).toBe(change)
-    }
+    },
   )
 
   it('follows the workspace default when the browser has no pick of its own', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
       pick_source: 'workspace_default',
-      default_deployment_id: 'dep-2'
+      default_deployment_id: 'dep-2',
     })
     const store = useDeploymentPickStore()
     await store.load()
@@ -499,7 +783,7 @@ describe('useDeploymentPickStore', () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
       picked_deployment_id: 'dep-1',
-      default_deployment_id: 'dep-2'
+      default_deployment_id: 'dep-2',
     })
     mockWorkspaceApi.clearDeployment.mockResolvedValue(undefined)
     const store = useDeploymentPickStore()
@@ -508,7 +792,7 @@ describe('useDeploymentPickStore', () => {
     await expect(store.followWorkspace()).resolves.toBeNull()
 
     expect(mockWorkspaceApi.clearDeployment).toHaveBeenCalledWith('ws-1', {
-      follow: 'workspace'
+      follow: 'workspace',
     })
     expect(reload).toHaveBeenCalledOnce()
   })
@@ -518,13 +802,13 @@ describe('useDeploymentPickStore', () => {
       ...listing,
       picked_deployment_id: 'dep-2',
       pick_source: 'browser',
-      default_deployment_id: 'dep-2'
+      default_deployment_id: 'dep-2',
     } satisfies WorkspaceDeploymentList
     mockWorkspaceApi.listDeployments
       .mockResolvedValueOnce(ownPickOfDefault)
       .mockResolvedValue({
         ...ownPickOfDefault,
-        pick_source: 'workspace_default'
+        pick_source: 'workspace_default',
       })
     const cleared = deferred<void>()
     mockWorkspaceApi.clearDeployment.mockReturnValue(cleared.promise)
@@ -547,7 +831,7 @@ describe('useDeploymentPickStore', () => {
   it('an owner sets the picked deployment as the workspace default and the listing refreshes', async () => {
     Object.assign(useTeamWorkspaceStore(), {
       workspaceId: 'ws-1',
-      activeWorkspace: { id: 'ws-1', role: 'owner' }
+      activeWorkspace: { id: 'ws-1', role: 'owner' },
     })
     mockWorkspaceApi.listDeployments
       .mockResolvedValueOnce(listing)
@@ -560,7 +844,7 @@ describe('useDeploymentPickStore', () => {
     await expect(store.setDefault('dep-2')).resolves.toBeNull()
 
     expect(mockWorkspaceApi.setDefaultDeployment).toHaveBeenCalledWith('ws-1', {
-      deployment_id: 'dep-2'
+      deployment_id: 'dep-2',
     })
     expect(reload).not.toHaveBeenCalled()
     expect(store.state.phase).toBe('ready')
@@ -580,7 +864,7 @@ describe('useDeploymentPickStore', () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
       picked_deployment_id: undefined,
-      pick_source: undefined
+      pick_source: undefined,
     })
     mockWorkspaceApi.setDefaultDeployment.mockResolvedValue(undefined)
     const store = useDeploymentPickStore()
@@ -594,13 +878,13 @@ describe('useDeploymentPickStore', () => {
   it('an owner clears a workspace default that no longer exists without reloading a browser that already runs on Comfy Cloud', async () => {
     Object.assign(useTeamWorkspaceStore(), {
       workspaceId: 'ws-1',
-      activeWorkspace: { id: 'ws-1', role: 'owner' }
+      activeWorkspace: { id: 'ws-1', role: 'owner' },
     })
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
       picked_deployment_id: undefined,
       pick_source: undefined,
-      gone_default_deployment_id: 'dep-gone'
+      gone_default_deployment_id: 'dep-gone',
     })
     mockWorkspaceApi.clearDefaultDeployment.mockResolvedValue(undefined)
     const store = useDeploymentPickStore()
@@ -620,14 +904,14 @@ describe('useDeploymentPickStore', () => {
     mockWorkspaceApi.setDefaultDeployment.mockRejectedValue(
       new WorkspaceApiError(
         'only a workspace owner can set the default deployment',
-        403
-      )
+        403,
+      ),
     )
     const store = useDeploymentPickStore()
     await store.load()
 
     await expect(store.setDefault('dep-1')).resolves.toBe(
-      'only a workspace owner can set the default deployment'
+      'only a workspace owner can set the default deployment',
     )
     expect(store.state.phase).toBe('ready')
     expect(store.defaultDeploymentId).toBeNull()
@@ -639,8 +923,8 @@ describe('useDeploymentPickStore', () => {
       new WorkspaceApiError(
         'not enabled for this account yet',
         403,
-        'FORBIDDEN'
-      )
+        'FORBIDDEN',
+      ),
     )
     const store = useDeploymentPickStore()
     await store.load()
@@ -657,7 +941,7 @@ describe('useDeploymentPickStore', () => {
     await expect(store.pick('dep-1')).resolves.toBeNull()
 
     expect(mockWorkspaceApi.pickDeployment).toHaveBeenCalledWith('ws-1', {
-      deployment_id: 'dep-1'
+      deployment_id: 'dep-1',
     })
     expect(reload).toHaveBeenCalledOnce()
   })
@@ -674,7 +958,7 @@ describe('useDeploymentPickStore', () => {
 
     expect(store.isSwitching).toBe(false)
     await vi.waitFor(() =>
-      expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledTimes(2)
+      expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledTimes(2),
     )
   })
 
@@ -696,14 +980,14 @@ describe('useDeploymentPickStore', () => {
     mockWorkspaceApi.pickDeployment.mockRejectedValue(
       new WorkspaceApiError(
         "deployment dep-1 is not one of this workspace's",
-        422
-      )
+        422,
+      ),
     )
     const store = useDeploymentPickStore()
     await store.load()
 
     await expect(store.pick('dep-1')).resolves.toBe(
-      "deployment dep-1 is not one of this workspace's"
+      "deployment dep-1 is not one of this workspace's",
     )
     expect(store.state.phase).toBe('ready')
     expect(store.pickedDeploymentId).toBe('dep-2')
@@ -725,7 +1009,7 @@ describe('useDeploymentPickStore', () => {
     mockWorkspaceApi.listDeployments.mockReturnValue(
       new Promise<WorkspaceDeploymentList>((r) => {
         resolve = r
-      })
+      }),
     )
     const store = useDeploymentPickStore()
     const loading = store.load()
@@ -750,10 +1034,10 @@ describe('useDeploymentPickStore', () => {
     expect(store.pickedDeploymentId).toBeNull()
 
     await store.load()
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
-      'ws-2',
-      []
-    )
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith('ws-2', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: [],
+    })
     expect(store.state.phase).toBe('hidden')
   })
 
@@ -765,10 +1049,10 @@ describe('useDeploymentPickStore', () => {
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-2' })
     await store.loadOnce()
 
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
-      'ws-2',
-      []
-    )
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith('ws-2', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: [],
+    })
     expect(store.pickedDeploymentId).toBe('dep-2')
   })
 
@@ -799,7 +1083,7 @@ describe('useDeploymentPickStore', () => {
     })
 
     it('stops waiting for a stalled listing and never picks when it eventually answers', async () => {
-      vi.useFakeTimers()
+      vi.useFakeTimers({ shouldAdvanceTime: false })
       const listed = deferred<WorkspaceDeploymentList>()
       mockWorkspaceApi.listDeployments.mockReturnValue(listed.promise)
       const store = useDeploymentPickStore()
@@ -825,7 +1109,7 @@ describe('useDeploymentPickStore', () => {
         (_id: string, _payload: unknown, signal?: AbortSignal) => {
           selectionSignal = signal
           return selected.promise
-        }
+        },
       )
       const store = useDeploymentPickStore()
       const settled = vi.fn()
@@ -859,10 +1143,10 @@ describe('useDeploymentPickStore', () => {
         expect(mockWorkspaceApi.pickDeployment).toHaveBeenCalledExactlyOnceWith(
           'ws-1',
           { deployment_id: 'dep-1' },
-          expect.any(AbortSignal)
+          expect.any(AbortSignal),
         )
         expect(reload).toHaveBeenCalledOnce()
-      }
+      },
     )
 
     it('waits for the first listing, then picks and reloads', async () => {
@@ -871,17 +1155,173 @@ describe('useDeploymentPickStore', () => {
       const store = useDeploymentPickStore()
 
       await expect(store.pickFromLink('dep-1')).resolves.toEqual({
-        kind: 'picked'
+        kind: 'picked',
       })
 
       expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledOnce()
       expect(mockWorkspaceApi.pickDeployment).toHaveBeenCalledWith(
         'ws-1',
         {
-          deployment_id: 'dep-1'
+          deployment_id: 'dep-1',
         },
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it.for([
+      { retainsOwnership: true, outcome: 'timedOut' },
+      { retainsOwnership: false, outcome: 'superseded' },
+    ])(
+      'releases an acknowledged deployment pick when URL cleanup stalls ($outcome)',
+      async ({ retainsOwnership, outcome }) => {
+        vi.useFakeTimers({ shouldAdvanceTime: false })
+        const cleanup = deferred<void>()
+        mockWorkspaceApi.listDeployments
+          .mockResolvedValueOnce(listing)
+          .mockResolvedValueOnce({ ...listing, picked_deployment_id: 'dep-1' })
+        mockWorkspaceApi.pickDeployment.mockResolvedValue(undefined)
+        const store = useDeploymentPickStore()
+        let isCurrent = true
+        const beforeReload = vi.fn(() => cleanup.promise)
+        const settled = vi.fn()
+
+        const linked = store.pickFromLink('dep-1', {
+          isCurrent: () => isCurrent,
+          beforeReload,
+        })
+        void linked.then(settled)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(beforeReload).toHaveBeenCalledOnce()
+        isCurrent = retainsOwnership
+
+        await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+
+        expect(store.isSwitching).toBe(false)
+        expect(settled).toHaveBeenCalledExactlyOnceWith({ kind: outcome })
+        expect(store.pickedDeploymentId).toBe('dep-1')
+        expect(store.changeSinceBoot).toBe('deployment')
+
+        cleanup.resolve()
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(reload).not.toHaveBeenCalled()
+      },
+    )
+
+    it('refreshes the saved pick without reloading a newer workflow link', async () => {
+      const selection = deferred<void>()
+      const requested = deferred<void>()
+      const refreshStarted = deferred<void>()
+      const refreshed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments
+        .mockResolvedValueOnce(listing)
+        .mockImplementationOnce(() => {
+          refreshStarted.resolve()
+          return refreshed.promise
+        })
+      mockWorkspaceApi.pickDeployment.mockImplementationOnce(() => {
+        requested.resolve()
+        return selection.promise
+      })
+      const store = useDeploymentPickStore()
+      let isCurrent = true
+      const beforeReload = vi.fn(async () => {})
+      const linked = store.pickFromLink('dep-1', {
+        isCurrent: () => isCurrent,
+        beforeReload,
+      })
+      await requested.promise
+      isCurrent = false
+      selection.resolve()
+
+      await refreshStarted.promise
+      expect(store.isSwitching).toBe(true)
+      refreshed.resolve({ ...listing, picked_deployment_id: 'dep-1' })
+      await expect(linked).resolves.toEqual({ kind: 'superseded' })
+      expect(store.pickedDeploymentId).toBe('dep-1')
+      expect(store.changeSinceBoot).toBe('deployment')
+      expect(store.isSwitching).toBe(false)
+      expect(beforeReload).not.toHaveBeenCalled()
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('releases a superseded deployment switch when reconciliation stalls', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const selected = deferred<void>()
+      const refreshed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments
+        .mockResolvedValueOnce(listing)
+        .mockReturnValueOnce(refreshed.promise)
+      mockWorkspaceApi.pickDeployment.mockReturnValueOnce(selected.promise)
+      const store = useDeploymentPickStore()
+      let isCurrent = true
+      const settled = vi.fn()
+
+      const linked = store.pickFromLink('dep-1', { isCurrent: () => isCurrent })
+      void linked.then(settled)
+      await vi.advanceTimersByTimeAsync(0)
+      isCurrent = false
+      selected.resolve()
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS - 1)
+      expect(store.isSwitching).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(store.isSwitching).toBe(false)
+      expect(settled).toHaveBeenCalledExactlyOnceWith({ kind: 'superseded' })
+
+      refreshed.resolve({ ...listing, picked_deployment_id: 'dep-1' })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(store.pickedDeploymentId).toBe('dep-1')
+      expect(store.changeSinceBoot).toBe('deployment')
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('keeps the newer boot hint when a superseded pick refresh answers during reload', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const selected = deferred<void>()
+      const refreshed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments
+        .mockResolvedValueOnce(listing)
+        .mockReturnValueOnce(refreshed.promise)
+      mockWorkspaceApi.pickDeployment.mockReturnValueOnce(selected.promise)
+      mockWorkspaceApi.clearDeployment.mockResolvedValue(undefined)
+      const store = useDeploymentPickStore()
+      let isCurrent = true
+
+      const linked = store.pickFromLink('dep-1', { isCurrent: () => isCurrent })
+      await vi.advanceTimersByTimeAsync(0)
+      isCurrent = false
+      selected.resolve()
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+      await expect(linked).resolves.toEqual({ kind: 'superseded' })
+
+      await store.pick(null)
+      expect(reload).toHaveBeenCalledOnce()
+      expect(readDeploymentHint('ws-1')).toBe('cloud')
+
+      refreshed.resolve({ ...listing, picked_deployment_id: 'dep-1' })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(readDeploymentHint('ws-1')).toBe('cloud')
+    })
+
+    it('reloads when a late listing finds the linked deployment already picked', async () => {
+      const listed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments.mockReturnValue(listed.promise)
+      const store = useDeploymentPickStore()
+      const listingLoad = store.loadOnce()
+      store.bootOnComfyCloud()
+
+      const linked = store.pickFromLink('dep-2')
+      listed.resolve(listing)
+      await listingLoad
+
+      await expect(linked).resolves.toEqual({ kind: 'picked' })
+      expect(store.bootDeployment).toBeNull()
+      expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
       expect(reload).toHaveBeenCalledOnce()
     })
 
@@ -890,7 +1330,7 @@ describe('useDeploymentPickStore', () => {
       const store = useDeploymentPickStore()
 
       await expect(store.pickFromLink('dep-2')).resolves.toEqual({
-        kind: 'unchanged'
+        kind: 'unchanged',
       })
       expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
       expect(reload).not.toHaveBeenCalled()
@@ -900,16 +1340,16 @@ describe('useDeploymentPickStore', () => {
     // so the person learns why nothing changed.
     it("hands back the server's refusal when the account is outside the rollout", async () => {
       mockWorkspaceApi.listDeployments.mockRejectedValue(
-        new WorkspaceApiError('not enabled for this account yet', 403)
+        new WorkspaceApiError('not enabled for this account yet', 403),
       )
       mockWorkspaceApi.pickDeployment.mockRejectedValue(
-        new WorkspaceApiError('not enabled for this account yet', 403)
+        new WorkspaceApiError('not enabled for this account yet', 403),
       )
       const store = useDeploymentPickStore()
 
       await expect(store.pickFromLink('dep-1')).resolves.toEqual({
         kind: 'refused',
-        message: 'not enabled for this account yet'
+        message: 'not enabled for this account yet',
       })
       expect(store.state.phase).toBe('hidden')
       expect(reload).not.toHaveBeenCalled()
@@ -918,13 +1358,13 @@ describe('useDeploymentPickStore', () => {
     it("hands back a refused pick and keeps the listing's pick", async () => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
       mockWorkspaceApi.pickDeployment.mockRejectedValue(
-        new WorkspaceApiError('deployment not found', 422)
+        new WorkspaceApiError('deployment not found', 422),
       )
       const store = useDeploymentPickStore()
 
       await expect(store.pickFromLink('dep-gone')).resolves.toEqual({
         kind: 'refused',
-        message: 'deployment not found'
+        message: 'deployment not found',
       })
       expect(store.state.phase).toBe('ready')
       expect(store.pickedDeploymentId).toBe('dep-2')
@@ -939,13 +1379,13 @@ describe('useDeploymentPickStore', () => {
       const store = useDeploymentPickStore()
 
       await expect(store.pickFromLink(null)).resolves.toEqual({
-        kind: 'picked'
+        kind: 'picked',
       })
 
       expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledOnce()
       expect(mockWorkspaceApi.clearDeployment).toHaveBeenCalledExactlyOnceWith(
         'ws-1',
-        { signal: expect.any(AbortSignal) }
+        { signal: expect.any(AbortSignal) },
       )
       expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
       expect(readDeploymentHint('ws-1')).toBe('cloud')
@@ -958,12 +1398,12 @@ describe('useDeploymentPickStore', () => {
         answer: {
           ...listing,
           picked_deployment_id: undefined,
-          pick_source: undefined
-        }
+          pick_source: undefined,
+        },
       },
       {
         name: 'its own pick of Comfy Cloud',
-        answer: { ...listing, picked_deployment_id: undefined }
+        answer: { ...listing, picked_deployment_id: undefined },
       },
       {
         name: 'a default that is gone',
@@ -971,9 +1411,9 @@ describe('useDeploymentPickStore', () => {
           ...listing,
           picked_deployment_id: undefined,
           pick_source: 'workspace_default' as const,
-          gone_default_deployment_id: 'dep-gone'
-        }
-      }
+          gone_default_deployment_id: 'dep-gone',
+        },
+      },
     ])(
       'does nothing when the browser already runs on Comfy Cloud: $name',
       async ({ answer }) => {
@@ -981,21 +1421,21 @@ describe('useDeploymentPickStore', () => {
         const store = useDeploymentPickStore()
 
         await expect(store.pickFromLink(null)).resolves.toEqual({
-          kind: 'unchanged'
+          kind: 'unchanged',
         })
         expect(mockWorkspaceApi.clearDeployment).not.toHaveBeenCalled()
         expect(reload).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('does nothing when the account cannot pick a deployment', async () => {
       mockWorkspaceApi.listDeployments.mockRejectedValue(
-        new WorkspaceApiError('not enabled for this account yet', 403)
+        new WorkspaceApiError('not enabled for this account yet', 403),
       )
       const store = useDeploymentPickStore()
 
       await expect(store.pickFromLink(null)).resolves.toEqual({
-        kind: 'unchanged'
+        kind: 'unchanged',
       })
       expect(mockWorkspaceApi.clearDeployment).not.toHaveBeenCalled()
       expect(reload).not.toHaveBeenCalled()
@@ -1003,13 +1443,13 @@ describe('useDeploymentPickStore', () => {
 
     it('still asks when the listing failed, since the pick is unknown', async () => {
       mockWorkspaceApi.listDeployments.mockRejectedValue(
-        new WorkspaceApiError('Bad request', 400)
+        new WorkspaceApiError('Bad request', 400),
       )
       mockWorkspaceApi.clearDeployment.mockResolvedValue(undefined)
       const store = useDeploymentPickStore()
 
       await expect(store.pickFromLink(null)).resolves.toEqual({
-        kind: 'picked'
+        kind: 'picked',
       })
       expect(mockWorkspaceApi.clearDeployment).toHaveBeenCalledOnce()
       expect(reload).toHaveBeenCalledOnce()
@@ -1039,7 +1479,7 @@ describe('useDeploymentPickStore', () => {
         (_id: string, options?: { signal?: AbortSignal }) => {
           signal = options?.signal
           return cleared.promise
-        }
+        },
       )
       const store = useDeploymentPickStore()
       const settled = vi.fn()
@@ -1059,13 +1499,13 @@ describe('useDeploymentPickStore', () => {
     it("hands back the server's refusal and keeps the listing's pick", async () => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
       mockWorkspaceApi.clearDeployment.mockRejectedValue(
-        new WorkspaceApiError('workspace not found', 404)
+        new WorkspaceApiError('workspace not found', 404),
       )
       const store = useDeploymentPickStore()
 
       await expect(store.pickFromLink(null)).resolves.toEqual({
         kind: 'refused',
-        message: 'workspace not found'
+        message: 'workspace not found',
       })
       expect(store.state.phase).toBe('ready')
       expect(store.pickedDeploymentId).toBe('dep-2')
@@ -1097,7 +1537,7 @@ describe('useDeploymentPickStore', () => {
 
     it('stays hidden while it reloads for an account the last answer hid', async () => {
       mockWorkspaceApi.listDeployments.mockRejectedValueOnce(
-        new WorkspaceApiError('not enabled for this account yet', 403)
+        new WorkspaceApiError('not enabled for this account yet', 403),
       )
       const store = useDeploymentPickStore()
       await store.load()
@@ -1113,7 +1553,7 @@ describe('useDeploymentPickStore', () => {
     it('keeps the last listing on screen until the new one lands', async () => {
       mockWorkspaceApi.listDeployments.mockResolvedValueOnce({
         ...listing,
-        default_deployment_id: 'dep-1'
+        default_deployment_id: 'dep-1',
       })
       const store = useDeploymentPickStore()
       await store.load()
@@ -1134,11 +1574,11 @@ describe('useDeploymentPickStore', () => {
     it('shows the new default at once while the listing refreshes after an owner changes it', async () => {
       Object.assign(useTeamWorkspaceStore(), {
         workspaceId: 'ws-1',
-        activeWorkspace: { id: 'ws-1', role: 'owner' }
+        activeWorkspace: { id: 'ws-1', role: 'owner' },
       })
       mockWorkspaceApi.listDeployments.mockResolvedValueOnce({
         ...listing,
-        default_deployment_id: 'dep-1'
+        default_deployment_id: 'dep-1',
       })
       mockWorkspaceApi.setDefaultDeployment.mockResolvedValue(undefined)
       const store = useDeploymentPickStore()
@@ -1148,7 +1588,7 @@ describe('useDeploymentPickStore', () => {
       mockWorkspaceApi.listDeployments.mockReturnValue(listed.promise)
       const setting = store.setDefault('dep-2')
       await vi.waitFor(() =>
-        expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledTimes(2)
+        expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledTimes(2),
       )
       expect(store.defaultDeploymentId).toBe('dep-2')
       expect(store.isSwitching).toBe(false)
@@ -1194,14 +1634,14 @@ describe('useDeploymentPickStore', () => {
           mockWorkspaceApi.listDeployments.mockResolvedValueOnce(listing)
           await store.load()
           expect(store.isVisible).toBe(true)
-        }
+        },
       },
       {
         later: 'nothing more answers',
         async afterRefusal(store: ReturnType<typeof useDeploymentPickStore>) {
           expect(store.isVisible).toBe(false)
-        }
-      }
+        },
+      },
     ])(
       'keeps the switcher locked when a refresh is refused while a pick is in flight and $later',
       async ({ afterRefusal }) => {
@@ -1213,7 +1653,7 @@ describe('useDeploymentPickStore', () => {
         const picking = store.pick('dep-1')
 
         mockWorkspaceApi.listDeployments.mockRejectedValueOnce(
-          new WorkspaceApiError('not enabled for this account yet', 403)
+          new WorkspaceApiError('not enabled for this account yet', 403),
         )
         await store.load()
         expect(store.isVisible).toBe(false)
@@ -1229,7 +1669,7 @@ describe('useDeploymentPickStore', () => {
         await picking
         expect(mockWorkspaceApi.pickDeployment).toHaveBeenCalledOnce()
         expect(reload).toHaveBeenCalledOnce()
-      }
+      },
     )
 
     it('hides itself when a pick refused after a refresh said the account left the rollout', async () => {
@@ -1240,7 +1680,7 @@ describe('useDeploymentPickStore', () => {
       mockWorkspaceApi.pickDeployment.mockReturnValueOnce(put.promise)
       const picking = store.pick('dep-1')
       mockWorkspaceApi.listDeployments.mockRejectedValueOnce(
-        new WorkspaceApiError('not enabled for this account yet', 403)
+        new WorkspaceApiError('not enabled for this account yet', 403),
       )
       await store.load()
 
@@ -1265,10 +1705,10 @@ describe('useDeploymentPickStore', () => {
       await reloading
 
       put.reject(
-        new WorkspaceApiError("deployment is not one of this workspace's", 422)
+        new WorkspaceApiError("deployment is not one of this workspace's", 422),
       )
       await expect(picking).resolves.toBe(
-        "deployment is not one of this workspace's"
+        "deployment is not one of this workspace's",
       )
       expect(store.state.phase).toBe('ready')
       expect(store.defaultDeploymentId).toBe('dep-1')
@@ -1283,18 +1723,18 @@ describe('useDeploymentPickStore', () => {
       ['a 403', new WorkspaceApiError('not enabled for this account yet', 403)],
       [
         'a 404 (ingest without the routes)',
-        new WorkspaceApiError('404 page not found', 404)
+        new WorkspaceApiError('404 page not found', 404),
       ],
       ['a 500', new WorkspaceApiError('Failed to list deployments', 500)],
       [
         'a 503',
         new WorkspaceApiError(
           'could not list deployments from comfy-deploy; try again',
-          503
-        )
+          503,
+        ),
       ],
       ['a network error', new WorkspaceApiError('Network Error')],
-      ['no signed-in user', new Error('User not authenticated')]
+      ['no signed-in user', new Error('User not authenticated')],
     ] as const)(
       'hides itself on a first load that fails with %s',
       async ([, err]) => {
@@ -1303,7 +1743,7 @@ describe('useDeploymentPickStore', () => {
         await store.load()
         expect(store.state.phase).toBe('hidden')
         expect(store.isVisible).toBe(false)
-      }
+      },
     )
 
     it('hides a shown listing and stops retrying when a refresh gets a 404', async () => {
@@ -1322,10 +1762,10 @@ describe('useDeploymentPickStore', () => {
     it.for([
       { answer: 'a 403', status: 403, refused: true },
       { answer: 'a 404', status: 404, refused: true },
-      { answer: 'a 503', status: 503, refused: false }
+      { answer: 'a 503', status: 503, refused: false },
     ])('treats $answer as final: $refused', async ({ status, refused }) => {
       mockWorkspaceApi.listDeployments.mockRejectedValue(
-        new WorkspaceApiError('listing failed', status)
+        new WorkspaceApiError('listing failed', status),
       )
       const store = useDeploymentPickStore()
       await store.load()
@@ -1340,8 +1780,8 @@ describe('useDeploymentPickStore', () => {
       mockWorkspaceApi.listDeployments.mockRejectedValueOnce(
         new WorkspaceApiError(
           'could not list deployments from comfy-deploy; try again',
-          503
-        )
+          503,
+        ),
       )
       await store.load()
       expect(store.state.phase).toBe('ready')
@@ -1355,7 +1795,7 @@ describe('useDeploymentPickStore', () => {
       await store.load()
 
       mockWorkspaceApi.listDeployments.mockRejectedValueOnce(
-        new WorkspaceApiError('not enabled for this account yet', 403)
+        new WorkspaceApiError('not enabled for this account yet', 403),
       )
       await store.load()
       expect(store.isVisible).toBe(false)
@@ -1364,7 +1804,7 @@ describe('useDeploymentPickStore', () => {
     it('ends the switch when the refresh after a new default fails', async () => {
       Object.assign(useTeamWorkspaceStore(), {
         workspaceId: 'ws-1',
-        activeWorkspace: { id: 'ws-1', role: 'owner' }
+        activeWorkspace: { id: 'ws-1', role: 'owner' },
       })
       mockWorkspaceApi.listDeployments
         .mockResolvedValueOnce(listing)
@@ -1380,21 +1820,21 @@ describe('useDeploymentPickStore', () => {
 
     it.for([
       ['sets', 'dep-2', 'dep-2'],
-      ['clears', null, null]
+      ['clears', null, null],
     ] as const)(
       'shows the default an owner %s even when the refresh after it fails',
       async ([, target, shown]) => {
         Object.assign(useTeamWorkspaceStore(), {
           workspaceId: 'ws-1',
-          activeWorkspace: { id: 'ws-1', role: 'owner' }
+          activeWorkspace: { id: 'ws-1', role: 'owner' },
         })
         mockWorkspaceApi.listDeployments
           .mockResolvedValueOnce({ ...listing, default_deployment_id: 'dep-1' })
           .mockRejectedValueOnce(
             new WorkspaceApiError(
               'could not list deployments from comfy-deploy; try again',
-              503
-            )
+              503,
+            ),
           )
         mockWorkspaceApi.setDefaultDeployment.mockResolvedValue(undefined)
         mockWorkspaceApi.clearDefaultDeployment.mockResolvedValue(undefined)
@@ -1407,7 +1847,7 @@ describe('useDeploymentPickStore', () => {
         expect(store.state.phase).toBe('ready')
         // This browser has its own pick, so the new default does not reload it.
         expect(reload).not.toHaveBeenCalled()
-      }
+      },
     )
   })
 
@@ -1417,7 +1857,7 @@ describe('useDeploymentPickStore', () => {
       release_id: 'r-1',
       status: 'stopped',
       can_start: true,
-      created_at: '2026-09-20T00:00:00Z'
+      created_at: '2026-09-20T00:00:00Z',
     }
 
     it.for([
@@ -1425,26 +1865,26 @@ describe('useDeploymentPickStore', () => {
         answer: 'shows it queued',
         outcome: 'is still named',
         items: [{ ...stopped, status: 'queued', can_start: false }],
-        named: ['dep-1']
+        named: ['dep-1'],
       },
       {
         answer: 'shows it ready',
         outcome: 'is still named',
         items: [{ ...stopped, status: 'ready', can_start: false }],
-        named: ['dep-1']
+        named: ['dep-1'],
       },
       {
         answer: 'offers Start on it again',
         outcome: 'is no longer named',
         items: [{ ...stopped, status: 'failed', can_start: true }],
-        named: []
+        named: [],
       },
       {
         answer: 'no longer lists it',
         outcome: 'is no longer named',
         items: [],
-        named: []
-      }
+        named: [],
+      },
     ])(
       '$outcome on the listing after one that $answer',
       async ({ items, named }) => {
@@ -1452,17 +1892,20 @@ describe('useDeploymentPickStore', () => {
         store.followStart('dep-1')
         mockWorkspaceApi.listDeployments.mockResolvedValue({
           ...listing,
-          items
+          items,
         })
 
         await store.load()
         await store.load()
 
         expect(mockWorkspaceApi.listDeployments.mock.calls).toEqual([
-          ['ws-1', ['dep-1']],
-          ['ws-1', named]
+          [
+            'ws-1',
+            { startedDeploymentIds: ['dep-1'], refusedDeploymentIds: [] },
+          ],
+          ['ws-1', { startedDeploymentIds: named, refusedDeploymentIds: [] }],
         ])
-      }
+      },
     )
 
     it('is still named after a listing asked for before its start offers Start on it', async () => {
@@ -1476,13 +1919,13 @@ describe('useDeploymentPickStore', () => {
       await loading
       mockWorkspaceApi.listDeployments.mockResolvedValue({
         ...listing,
-        items: [stopped]
+        items: [stopped],
       })
       await store.load()
 
       expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
         'ws-1',
-        ['dep-1']
+        { startedDeploymentIds: ['dep-1'], refusedDeploymentIds: [] },
       )
     })
   })
@@ -1495,28 +1938,28 @@ describe('useDeploymentPickStore', () => {
           mockWorkspaceApi.listDeployments.mockRejectedValueOnce(
             new WorkspaceApiError(
               'could not list deployments from comfy-deploy; try again',
-              503
-            )
-          )
+              503,
+            ),
+          ),
       ],
       [
         'answers first',
         () =>
           mockWorkspaceApi.listDeployments.mockResolvedValueOnce({
             ...listing,
-            default_deployment_id: 'dep-2'
-          })
-      ]
+            default_deployment_id: 'dep-2',
+          }),
+      ],
     ] as const)(
       'keeps a new default when a listing asked for before it lands last and the refresh %s',
       async ([, queueRefresh]) => {
         Object.assign(useTeamWorkspaceStore(), {
           workspaceId: 'ws-1',
-          activeWorkspace: { id: 'ws-1', role: 'owner' }
+          activeWorkspace: { id: 'ws-1', role: 'owner' },
         })
         mockWorkspaceApi.listDeployments.mockResolvedValueOnce({
           ...listing,
-          default_deployment_id: 'dep-1'
+          default_deployment_id: 'dep-1',
         })
         mockWorkspaceApi.setDefaultDeployment.mockResolvedValue(undefined)
         const store = useDeploymentPickStore()
@@ -1535,7 +1978,7 @@ describe('useDeploymentPickStore', () => {
         await reloading
         expect(store.defaultDeploymentId).toBe('dep-2')
         expect(store.state.phase).toBe('ready')
-      }
+      },
     )
 
     it('keeps the newer listing when an older one lands after it', async () => {
@@ -1558,8 +2001,8 @@ describe('useDeploymentPickStore', () => {
       {
         newer: 'shows a deployment picked',
         reply: { picked_deployment_id: 'dep-1', pick_source: 'browser' },
-        gone: null
-      }
+        gone: null,
+      },
     ] satisfies {
       newer: string
       reply: Partial<WorkspaceDeploymentList>
@@ -1574,7 +2017,7 @@ describe('useDeploymentPickStore', () => {
             ...listing,
             picked_deployment_id: undefined,
             pick_source: undefined,
-            ...reply
+            ...reply,
           })
         const store = useDeploymentPickStore()
         const first = store.load()
@@ -1584,12 +2027,12 @@ describe('useDeploymentPickStore', () => {
           ...listing,
           picked_deployment_id: undefined,
           pick_source: undefined,
-          gone_picked_deployment_id: 'dep-gone'
+          gone_picked_deployment_id: 'dep-gone',
         })
         await first
 
         expect(store.goneDeployment).toBe(gone)
-      }
+      },
     )
 
     it('stays visible when an older listing fails after a newer one answered', async () => {
@@ -1602,7 +2045,7 @@ describe('useDeploymentPickStore', () => {
       await store.load()
 
       older.reject(
-        new WorkspaceApiError('not enabled for this account yet', 403)
+        new WorkspaceApiError('not enabled for this account yet', 403),
       )
       await first
       expect(store.isVisible).toBe(true)
@@ -1613,7 +2056,7 @@ describe('useDeploymentPickStore', () => {
     // so two listings are in flight on the first load.
     it.for([
       ['a 503', new WorkspaceApiError('upstream', 503)],
-      ['a network error', new Error('Network Error')]
+      ['a network error', new Error('Network Error')],
     ] as const)(
       'shows an older listing that answered when the newer one fails with %s',
       async ([, error]) => {
@@ -1632,7 +2075,7 @@ describe('useDeploymentPickStore', () => {
         await second
         expect(store.state.phase).toBe('ready')
         expect(store.pickedDeploymentId).toBe('dep-2')
-      }
+      },
     )
 
     it('shows an older listing that answered while the newer one never answers', async () => {
@@ -1674,7 +2117,7 @@ describe('useDeploymentPickStore', () => {
       await first
 
       newer.reject(
-        new WorkspaceApiError('not enabled for this account yet', 403)
+        new WorkspaceApiError('not enabled for this account yet', 403),
       )
       await second
       expect(store.state.phase).toBe('hidden')
@@ -1691,7 +2134,7 @@ describe('useDeploymentPickStore', () => {
       const second = store.load()
 
       older.reject(
-        new WorkspaceApiError('not enabled for this account yet', 403)
+        new WorkspaceApiError('not enabled for this account yet', 403),
       )
       await first
       // A refusal is an answer about the account, unlike a plain failure.
@@ -1728,7 +2171,7 @@ describe('useDeploymentPickStore', () => {
       mockWorkspaceApi.listDeployments.mockResolvedValue({
         ...listing,
         picked_deployment_id: undefined,
-        pick_source: undefined
+        pick_source: undefined,
       })
       const store = useDeploymentPickStore()
       await store.load()
@@ -1742,7 +2185,7 @@ describe('useDeploymentPickStore', () => {
       mockWorkspaceApi.listDeployments.mockResolvedValue({
         ...listing,
         pick_source: 'workspace_default',
-        default_deployment_id: 'dep-2'
+        default_deployment_id: 'dep-2',
       })
       const store = useDeploymentPickStore()
       await store.load()
@@ -1778,7 +2221,7 @@ describe('useDeploymentPickStore', () => {
         hintBefore: 'unknown',
         respond: () =>
           mockWorkspaceApi.listDeployments.mockResolvedValue(listing),
-        hintAfter: 'deployment'
+        hintAfter: 'deployment',
       },
       {
         answer: 'a listing on Comfy Cloud, after a boot on a deployment',
@@ -1787,9 +2230,9 @@ describe('useDeploymentPickStore', () => {
           mockWorkspaceApi.listDeployments.mockResolvedValue({
             ...listing,
             picked_deployment_id: null,
-            pick_source: null
+            pick_source: null,
           }),
-        hintAfter: 'cloud'
+        hintAfter: 'cloud',
       },
       {
         answer: 'a listing on Comfy Cloud, with no hint',
@@ -1798,64 +2241,64 @@ describe('useDeploymentPickStore', () => {
           mockWorkspaceApi.listDeployments.mockResolvedValue({
             ...listing,
             picked_deployment_id: null,
-            pick_source: null
+            pick_source: null,
           }),
-        hintAfter: 'cloud'
+        hintAfter: 'cloud',
       },
       {
         answer: 'a 403',
         hintBefore: 'deployment',
         respond: () =>
           mockWorkspaceApi.listDeployments.mockRejectedValue(
-            new WorkspaceApiError('Outside rollout', 403)
+            new WorkspaceApiError('Outside rollout', 403),
           ),
-        hintAfter: 'cloud'
+        hintAfter: 'cloud',
       },
       {
         answer: 'a 404',
         hintBefore: 'unknown',
         respond: () =>
           mockWorkspaceApi.listDeployments.mockRejectedValue(
-            new WorkspaceApiError('Not found', 404)
+            new WorkspaceApiError('Not found', 404),
           ),
-        hintAfter: 'cloud'
+        hintAfter: 'cloud',
       },
       {
         answer: 'a 403, after a failure left Comfy Cloud unconfirmed',
         hintBefore: 'unconfirmed',
         respond: () =>
           mockWorkspaceApi.listDeployments.mockRejectedValue(
-            new WorkspaceApiError('Outside rollout', 403)
+            new WorkspaceApiError('Outside rollout', 403),
           ),
-        hintAfter: 'cloud'
+        hintAfter: 'cloud',
       },
       ...(['deployment', 'cloud', 'unconfirmed'] as const).map((hint) => ({
         answer: `a transient failure, with the hint at ${hint}`,
         hintBefore: hint,
         respond: () =>
           mockWorkspaceApi.listDeployments.mockRejectedValue(
-            new WorkspaceApiError('Service unavailable', 503)
+            new WorkspaceApiError('Service unavailable', 503),
           ),
-        hintAfter: hint
+        hintAfter: hint,
       })),
       {
         answer: 'a transient failure, with no hint',
         hintBefore: 'unknown',
         respond: () =>
           mockWorkspaceApi.listDeployments.mockRejectedValue(
-            new WorkspaceApiError('Service unavailable', 503)
+            new WorkspaceApiError('Service unavailable', 503),
           ),
-        hintAfter: 'unconfirmed'
+        hintAfter: 'unconfirmed',
       },
       {
         answer: 'a failure that is not transient, with no hint',
         hintBefore: 'unknown',
         respond: () =>
           mockWorkspaceApi.listDeployments.mockRejectedValue(
-            new WorkspaceApiError('Bad request', 400)
+            new WorkspaceApiError('Bad request', 400),
           ),
-        hintAfter: 'unknown'
-      }
+        hintAfter: 'unknown',
+      },
     ])(
       'keeps the hint in step with the boot listing: $answer',
       async ({ hintBefore, respond, hintAfter }) => {
@@ -1868,14 +2311,14 @@ describe('useDeploymentPickStore', () => {
         await boot
 
         expect(readDeploymentHint('ws-1')).toBe(hintAfter)
-      }
+      },
     )
 
     it.for<{ why: string; arrange: () => void; hintAfter: HintState }>([
       {
         why: 'this browser last booted on a deployment',
         arrange: () => seedHint('deployment'),
-        hintAfter: 'deployment'
+        hintAfter: 'deployment',
       },
       {
         why: 'the page opened from a deployment link',
@@ -1884,13 +2327,13 @@ describe('useDeploymentPickStore', () => {
             value: {
               reload,
               origin: 'http://localhost',
-              search: '?deployment=dep-1'
+              search: '?deployment=dep-1',
             },
             writable: true,
-            configurable: true
+            configurable: true,
           }),
-        hintAfter: 'unknown'
-      }
+        hintAfter: 'unknown',
+      },
     ])(
       'leaves the hint alone and still reports a transient failure when $why',
       async ({ arrange, hintAfter }) => {
@@ -1906,21 +2349,21 @@ describe('useDeploymentPickStore', () => {
         expect(readDeploymentHint('ws-1')).toBe(hintAfter)
         expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
           surface: 'workspace',
-          errorType: 'error_loading_deployment_listing'
+          errorType: 'error_loading_deployment_listing',
         })
-      }
+      },
     )
 
     it('never writes the unconfirmed Comfy Cloud hint where an older frontend would read a deployment id', async () => {
       mockWorkspaceApi.listDeployments.mockRejectedValue(
-        new WorkspaceApiError('Service unavailable', 503)
+        new WorkspaceApiError('Service unavailable', 503),
       )
 
       await useDeploymentPickStore().load()
 
       expect(readDeploymentHint('ws-1')).toBe('unconfirmed')
       expect(localStorage.getItem('Comfy.Workspace.DeploymentHint.ws-1')).toBe(
-        null
+        null,
       )
     })
 
@@ -1935,7 +2378,7 @@ describe('useDeploymentPickStore', () => {
         respond: () =>
           mockWorkspaceApi.listDeployments.mockResolvedValueOnce(listing),
         legacyHint: 'dep-2',
-        hintAfter: 'deployment'
+        hintAfter: 'deployment',
       },
       {
         answer: 'Comfy Cloud',
@@ -1943,25 +2386,25 @@ describe('useDeploymentPickStore', () => {
           mockWorkspaceApi.listDeployments.mockResolvedValueOnce({
             ...listing,
             picked_deployment_id: null,
-            pick_source: null
+            pick_source: null,
           }),
         legacyHint: 'cloud',
-        hintAfter: 'cloud'
+        hintAfter: 'cloud',
       },
       {
         answer: 'a 403',
         respond: () =>
           mockWorkspaceApi.listDeployments.mockRejectedValueOnce(
-            new WorkspaceApiError('Outside rollout', 403)
+            new WorkspaceApiError('Outside rollout', 403),
           ),
         legacyHint: 'cloud',
-        hintAfter: 'cloud'
-      }
+        hintAfter: 'cloud',
+      },
     ])(
       'replaces the unconfirmed Comfy Cloud hint a failure left once a listing answers with $answer',
       async ({ respond, legacyHint, hintAfter }) => {
         mockWorkspaceApi.listDeployments.mockRejectedValueOnce(
-          new WorkspaceApiError('Service unavailable', 503)
+          new WorkspaceApiError('Service unavailable', 503),
         )
         const store = useDeploymentPickStore()
 
@@ -1972,17 +2415,17 @@ describe('useDeploymentPickStore', () => {
 
         expect(readDeploymentHint('ws-1')).toBe(hintAfter)
         expect(
-          localStorage.getItem('Comfy.Workspace.DeploymentHint.ws-1')
+          localStorage.getItem('Comfy.Workspace.DeploymentHint.ws-1'),
         ).toBe(legacyHint)
         expect(
-          localStorage.getItem('Comfy.Workspace.UnconfirmedCloudHint.ws-1')
+          localStorage.getItem('Comfy.Workspace.UnconfirmedCloudHint.ws-1'),
         ).toBeNull()
-      }
+      },
     )
 
     it.for([
       { legacyHint: 'dep-1', hint: 'deployment' },
-      { legacyHint: 'cloud', hint: 'cloud' }
+      { legacyHint: 'cloud', hint: 'cloud' },
     ])(
       'reads the hint an older frontend wrote over an unconfirmed Comfy Cloud hint: $legacyHint',
       ({ legacyHint, hint }) => {
@@ -1990,7 +2433,7 @@ describe('useDeploymentPickStore', () => {
         localStorage.setItem('Comfy.Workspace.DeploymentHint.ws-1', legacyHint)
 
         expect(readDeploymentHint('ws-1')).toBe(hint)
-      }
+      },
     )
 
     it('keeps the hint per workspace', async () => {
@@ -2007,7 +2450,7 @@ describe('useDeploymentPickStore', () => {
       listed: WorkspaceDeploymentList
       hintBefore: HintState
       act: (
-        store: ReturnType<typeof useDeploymentPickStore>
+        store: ReturnType<typeof useDeploymentPickStore>,
       ) => Promise<unknown>
       hintAfter: HintState
     }>([
@@ -2016,58 +2459,58 @@ describe('useDeploymentPickStore', () => {
         listed: listing,
         hintBefore: 'cloud',
         act: (store) => store.pick('dep-1'),
-        hintAfter: 'deployment'
+        hintAfter: 'deployment',
       },
       {
         action: 'picking Comfy Cloud',
         listed: listing,
         hintBefore: 'deployment',
         act: (store) => store.pick(null),
-        hintAfter: 'cloud'
+        hintAfter: 'cloud',
       },
       {
         action: 'picking from a link',
         listed: listing,
         hintBefore: 'cloud',
         act: (store) => store.pickFromLink('dep-1'),
-        hintAfter: 'deployment'
+        hintAfter: 'deployment',
       },
       {
         action: 'following a workspace with a default',
         listed: { ...listing, default_deployment_id: 'dep-1' },
         hintBefore: 'cloud',
         act: (store) => store.followWorkspace(),
-        hintAfter: 'deployment'
+        hintAfter: 'deployment',
       },
       {
         action: 'following a workspace with no default',
         listed: listing,
         hintBefore: 'deployment',
         act: (store) => store.followWorkspace(),
-        hintAfter: 'cloud'
+        hintAfter: 'cloud',
       },
       {
         action: 'setting a default while following the workspace',
         listed: {
           ...listing,
           picked_deployment_id: undefined,
-          pick_source: undefined
+          pick_source: undefined,
         },
         hintBefore: 'cloud',
         act: (store) => store.setDefault('dep-1'),
-        hintAfter: 'deployment'
+        hintAfter: 'deployment',
       },
       {
         action: 'clearing the default while following the workspace',
         listed: {
           ...listing,
           pick_source: 'workspace_default',
-          default_deployment_id: 'dep-2'
+          default_deployment_id: 'dep-2',
         },
         hintBefore: 'deployment',
         act: (store) => store.setDefault(null),
-        hintAfter: 'cloud'
-      }
+        hintAfter: 'cloud',
+      },
     ])(
       'sets the hint for the next boot before reloading: $action',
       async ({ listed, hintBefore, act, hintAfter }) => {
@@ -2080,14 +2523,14 @@ describe('useDeploymentPickStore', () => {
         await store.load()
         seedHint(hintBefore)
         reload.mockImplementation(() =>
-          expect(readDeploymentHint('ws-1')).toBe(hintAfter)
+          expect(readDeploymentHint('ws-1')).toBe(hintAfter),
         )
 
         await act(store)
 
         expect(reload).toHaveBeenCalledOnce()
         expect(readDeploymentHint('ws-1')).toBe(hintAfter)
-      }
+      },
     )
 
     it('loads the listing when localStorage throws', async () => {
@@ -2095,7 +2538,7 @@ describe('useDeploymentPickStore', () => {
         getItem: () => null,
         setItem: () => {
           throw new DOMException('quota', 'QuotaExceededError')
-        }
+        },
       })
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
       const store = useDeploymentPickStore()
@@ -2111,20 +2554,20 @@ describe('useDeploymentPickStore', () => {
       folder: 'ComfyUI-NVIDIA-VFX',
       registry_id: 'comfyui-nvidia-vfx',
       repository: 'https://github.com/NVIDIA/ComfyUI-NVIDIA-VFX',
-      cause: 'needs a GPU'
+      cause: 'needs a GPU',
     }
     const seedvr: ReleaseUnsupportedPack = {
       folder: 'seedvr2_videoupscaler',
       registry_id: '',
       repository: 'https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler',
-      cause: "No module named 'cv2'"
+      cause: "No module named 'cv2'",
     }
 
     it('asks once the page boots on a deployment and matches a pack of its Release by registry id, then folder', async () => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
       mockWorkspaceApi.getReleaseUnsupportedPacks.mockResolvedValue({
         release_id: 'r-2',
-        packs: [vfx, seedvr]
+        packs: [vfx, seedvr],
       })
       const store = useDeploymentPickStore()
 
@@ -2156,7 +2599,7 @@ describe('useDeploymentPickStore', () => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
       mockWorkspaceApi.getReleaseUnsupportedPacks.mockResolvedValue({
         release_id: 'r-2',
-        packs: [folderOnly, vfx]
+        packs: [folderOnly, vfx],
       })
       const store = useDeploymentPickStore()
 
@@ -2173,23 +2616,23 @@ describe('useDeploymentPickStore', () => {
           mockWorkspaceApi.listDeployments.mockResolvedValue({
             ...listing,
             picked_deployment_id: undefined,
-            pick_source: undefined
-          })
+            pick_source: undefined,
+          }),
       },
       {
         name: 'the account outside the rollout',
         answer: () =>
           mockWorkspaceApi.listDeployments.mockRejectedValue(
-            new WorkspaceApiError('Outside rollout', 403)
-          )
+            new WorkspaceApiError('Outside rollout', 403),
+          ),
       },
       {
         name: 'an ingest without deployment routes',
         answer: () =>
           mockWorkspaceApi.listDeployments.mockRejectedValue(
-            new WorkspaceApiError('Not found', 404)
-          )
-      }
+            new WorkspaceApiError('Not found', 404),
+          ),
+      },
     ])('does not ask on Comfy Cloud: $name', async ({ answer }) => {
       answer()
       const store = useDeploymentPickStore()
@@ -2213,7 +2656,7 @@ describe('useDeploymentPickStore', () => {
     it.for([
       new WorkspaceApiError('Bad gateway', 502),
       new WorkspaceApiError('Network Error'),
-      new TypeError('packs is not an array')
+      new TypeError('packs is not an array'),
     ])(
       'matches nothing and reports once when the ask fails: %s',
       async (error) => {
@@ -2228,9 +2671,9 @@ describe('useDeploymentPickStore', () => {
         expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
           surface: 'workspace',
           errorType: 'error_loading_release_unsupported_packs',
-          level: 'warning'
+          level: 'warning',
         })
-      }
+      },
     )
 
     it("keeps the boot build's packs when a later listing names another deployment", async () => {
@@ -2239,7 +2682,7 @@ describe('useDeploymentPickStore', () => {
         .mockResolvedValue({ ...listing, picked_deployment_id: 'dep-1' })
       mockWorkspaceApi.getReleaseUnsupportedPacks.mockResolvedValue({
         release_id: 'r-2',
-        packs: [vfx]
+        packs: [vfx],
       })
       const store = useDeploymentPickStore()
       await store.loadOnce()
@@ -2255,14 +2698,14 @@ describe('useDeploymentPickStore', () => {
 
     it.for([
       { name: 'the listing still says the boot Release', laterRelease: 'r-2' },
-      { name: 'the listing says the new Release', laterRelease: 'r-3' }
+      { name: 'the listing says the new Release', laterRelease: 'r-3' },
     ])(
       'matches nothing when the answer is for another Release than the page booted on: $name',
       async ({ laterRelease }) => {
         const answer = deferred<ReleaseUnsupportedPacks>()
         mockWorkspaceApi.listDeployments.mockResolvedValueOnce(listing)
         mockWorkspaceApi.getReleaseUnsupportedPacks.mockReturnValue(
-          answer.promise
+          answer.promise,
         )
         const store = useDeploymentPickStore()
         await store.loadOnce()
@@ -2272,8 +2715,8 @@ describe('useDeploymentPickStore', () => {
           ...listing,
           items: [
             { ...listing.items[0], release_id: laterRelease },
-            listing.items[1]
-          ]
+            listing.items[1],
+          ],
         })
         await store.load()
         answer.resolve({ release_id: 'r-3', packs: [vfx] })
@@ -2283,14 +2726,14 @@ describe('useDeploymentPickStore', () => {
         expect(store.bootDeployment?.release_id).toBe('r-2')
         expect(store.unsupportedPackFor('comfyui-nvidia-vfx')).toBeUndefined()
         expect(reportError).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('matches nothing when the answer names no Release', async () => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
       mockWorkspaceApi.getReleaseUnsupportedPacks.mockResolvedValue({
         release_id: null,
-        packs: [vfx]
+        packs: [vfx],
       })
       const store = useDeploymentPickStore()
 
@@ -2305,7 +2748,7 @@ describe('useDeploymentPickStore', () => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
       mockWorkspaceApi.getReleaseUnsupportedPacks.mockResolvedValue({
         release_id: 'r-2',
-        packs: [vfx]
+        packs: [vfx],
       })
       const store = useDeploymentPickStore()
       await store.loadOnce()
@@ -2319,22 +2762,22 @@ describe('useDeploymentPickStore', () => {
       delete getActivePinia()?.state.value[store.$id]
       mockWorkspaceApi.listDeployments.mockResolvedValue({
         ...listing,
-        picked_deployment_id: 'dep-1'
+        picked_deployment_id: 'dep-1',
       })
       mockWorkspaceApi.getReleaseUnsupportedPacks.mockResolvedValue({
         release_id: 'r-1',
-        packs: [seedvr]
+        packs: [seedvr],
       })
       const reloaded = useDeploymentPickStore()
       await reloaded.loadOnce()
       await vi.advanceTimersByTimeAsync(0)
 
       expect(mockWorkspaceApi.getReleaseUnsupportedPacks).toHaveBeenCalledTimes(
-        2
+        2,
       )
       expect(reloaded.unsupportedPackFor('comfyui-nvidia-vfx')).toBeUndefined()
       expect(reloaded.unsupportedPackFor('seedvr2_videoupscaler')).toEqual(
-        seedvr
+        seedvr,
       )
     })
   })

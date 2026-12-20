@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 
 vi.mock(import('firebase/auth'), { spy: true })
@@ -6,36 +6,31 @@ vi.mock(import('firebase/auth'), { spy: true })
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   BillingStatusResponse,
-  PreviewSubscribeResponse
+  PreviewSubscribeResponse,
 } from '@comfyorg/billing-core'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   fakeBillingSdk,
   serverCode,
-  settledOperation
+  settledOperation,
 } from '@/platform/billing/sdk/billingSdkTestUtils'
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
 import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 const flagState = vi.hoisted(() => ({
-  billingSdkSubscriptionEnabled: false,
-  unifiedCloudAuthEnabled: true
+  billingSdkRailEnabled: false,
 }))
 vi.mock<unknown>(import('@/composables/useFeatureFlags'), () => ({
   useFeatureFlags: () => ({
     flags: {
-      billingSdkTopupRailEnabled: false,
-      get billingSdkSubscriptionRailEnabled() {
-        return (
-          flagState.billingSdkSubscriptionEnabled &&
-          flagState.unifiedCloudAuthEnabled
-        )
-      }
-    }
-  })
+      get billingSdkRailEnabled() {
+        return flagState.billingSdkRailEnabled
+      },
+    },
+  }),
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -47,13 +42,13 @@ vi.mock<unknown>(
       plans: { value: [] },
       currentPlanSlug: { value: null },
       error: { value: null },
-      fetchPlans: vi.fn()
-    })
-  })
+      fetchPlans: vi.fn(),
+    }),
+  }),
 )
 
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
@@ -62,7 +57,7 @@ vi.mock(import('@comfyorg/telemetry'))
 
 const mockCreateBillingSdk = vi.hoisted(() => vi.fn<() => BillingSdk>())
 vi.mock(import('@comfyorg/billing-core/sdk'), () => ({
-  createBillingSdk: mockCreateBillingSdk
+  createBillingSdk: mockCreateBillingSdk,
 }))
 
 const STATUS: BillingStatusResponse = {
@@ -75,18 +70,18 @@ const STATUS: BillingStatusResponse = {
   scheduled_change: null,
   subscription_status: 'canceled',
   subscription_tier: 'CREATOR',
-  plan_slug: 'creator-monthly'
+  plan_slug: 'creator-monthly',
 }
 
 const ROUTE_MISSING = {
   status: 'error',
   code: 'NOT_FOUND',
-  httpStatus: 404
+  httpStatus: 404,
 } as const
 
 const SETTLED = {
   status: 'ok',
-  value: { phase: 'succeeded', operation: settledOperation('succeeded') }
+  value: { phase: 'succeeded', operation: settledOperation('succeeded') },
 } as const
 
 // A subscribe the server activated on the spot, so `requiredPayment` below
@@ -96,8 +91,8 @@ const SETTLED_SUBSCRIBE = {
   value: {
     phase: 'succeeded',
     operation: settledOperation('succeeded', 'subscription'),
-    issuedStatus: 'subscribed'
-  }
+    issuedStatus: 'subscribed',
+  },
 } as const
 
 const PLAN_INFO = {
@@ -107,10 +102,10 @@ const PLAN_INFO = {
   seat_summary: {
     seat_count: 1,
     total_cost_cents: 2000,
-    total_credits_cents: 2000
+    total_credits_cents: 2000,
   },
   slug: 'pro-monthly',
-  tier: 'PRO'
+  tier: 'PRO',
 } as const
 
 const LEGACY_QUOTE: PreviewSubscribeResponse = {
@@ -122,13 +117,13 @@ const LEGACY_QUOTE: PreviewSubscribeResponse = {
   effective_at: '2026-10-01T00:00:00.000Z',
   is_immediate: true,
   new_plan: PLAN_INFO,
-  transition_type: 'upgrade'
+  transition_type: 'upgrade',
 }
 
 const SDK_QUOTE: PreviewSubscribeResponse = {
   ...LEGACY_QUOTE,
   cost_today_cents: 900,
-  transition_type: 'downgrade'
+  transition_type: 'downgrade',
 }
 
 let harness: ReturnType<typeof fakeBillingSdk>
@@ -143,33 +138,32 @@ beforeEach(() => {
   stubFirebaseAuthHarness()
   harness = fakeBillingSdk()
   mockCreateBillingSdk.mockReturnValue(harness.sdk)
-  flagState.billingSdkSubscriptionEnabled = false
-  flagState.unifiedCloudAuthEnabled = true
+  flagState.billingSdkRailEnabled = false
   vi.spyOn(billingApi, 'getBillingStatus').mockResolvedValue(STATUS)
   vi.spyOn(billingApi, 'getBillingBalance').mockResolvedValue({
     amount_micros: 0,
-    currency: 'USD'
+    currency: 'USD',
   })
   vi.spyOn(billingApi, 'cancelSubscription').mockResolvedValue({
     billing_op_id: 'op-legacy',
-    cancel_at: '2099-12-31T12:00:00Z'
+    cancel_at: '2099-12-31T12:00:00Z',
   })
   vi.spyOn(billingApi, 'resubscribe').mockResolvedValue({
     billing_op_id: 'op-legacy',
-    status: 'active'
+    status: 'active',
   })
   vi.spyOn(billingApi, 'getPaymentPortalUrl').mockResolvedValue({
-    url: 'https://portal.legacy.example/session'
+    url: 'https://portal.legacy.example/session',
   })
   vi.spyOn(billingApi, 'subscribe').mockResolvedValue({
     billing_op_id: 'op-legacy',
-    status: 'subscribed'
+    status: 'subscribed',
   })
   vi.spyOn(billingApi, 'previewSubscribe').mockResolvedValue(LEGACY_QUOTE)
   // A tab that opens, so these routing tests are not all reading as blocked.
   vi.spyOn(window, 'open').mockReturnValue(window)
   vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue({
-    status: 'succeeded'
+    status: 'succeeded',
   } as never)
 })
 
@@ -181,20 +175,10 @@ describe('cancel subscription on the billing SDK rail', () => {
     expect(mockCreateBillingSdk).not.toHaveBeenCalled()
   })
 
-  it('stays on the workspace client while unified auth is off', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
-    flagState.unifiedCloudAuthEnabled = false
-
-    await setupBilling().cancelSubscription()
-
-    expect(billingApi.cancelSubscription).toHaveBeenCalledOnce()
-    expect(mockCreateBillingSdk).not.toHaveBeenCalled()
-  })
-
   it('issues through the SDK command while the rail is on', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.cancelSubscription).mockResolvedValue(
-      SETTLED
+      SETTLED,
     )
 
     await setupBilling().cancelSubscription()
@@ -204,9 +188,9 @@ describe('cancel subscription on the billing SDK rail', () => {
   })
 
   it('falls back to the workspace client once when the route is missing', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.cancelSubscription).mockResolvedValue(
-      ROUTE_MISSING
+      ROUTE_MISSING,
     )
     const billing = setupBilling()
 
@@ -220,41 +204,41 @@ describe('cancel subscription on the billing SDK rail', () => {
   it.for([
     [
       { status: 'error', code: 'REQUEST_FAILED', httpStatus: 500 },
-      "We couldn't update your subscription. Please try again."
+      "We couldn't update your subscription. Please try again.",
     ],
     [
       { status: 'error', code: 'SUPERSEDED' },
-      "We couldn't update your subscription. Please try again."
-    ]
+      "We couldn't update your subscription. Please try again.",
+    ],
   ] as const)(
     'reports %o as its own detail instead of retrying on legacy',
     async ([failure, detail]) => {
-      flagState.billingSdkSubscriptionEnabled = true
+      flagState.billingSdkRailEnabled = true
       vi.mocked(harness.sdk.commands.cancelSubscription).mockResolvedValue(
-        failure
+        failure,
       )
       const billing = setupBilling()
 
       await expect(billing.cancelSubscription()).rejects.toBeInstanceOf(
-        WorkspaceApiError
+        WorkspaceApiError,
       )
       expect(billing.error.value).toBe(detail)
       expect(billingApi.cancelSubscription).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('reports an operation that never settled as a failure', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.cancelSubscription).mockResolvedValue({
       status: 'ok',
       value: {
         phase: 'timed_out',
-        operation: settledOperation('timed_out')
-      }
+        operation: settledOperation('timed_out'),
+      },
     })
 
     await expect(setupBilling().cancelSubscription()).rejects.toThrow(
-      "We couldn't update your subscription. Please try again."
+      'Subscription cancellation timed out',
     )
     expect(billingApi.cancelSubscription).not.toHaveBeenCalled()
   })
@@ -275,16 +259,16 @@ describe('cancel telemetry on the billing SDK rail', () => {
         ? {
             stage: event.stage,
             billing_client: event.billing_client,
-            failure_category: event.failure_category
+            failure_category: event.failure_category,
           }
-        : { stage: event.stage, billing_client: event.billing_client }
+        : { stage: event.stage, billing_client: event.billing_client },
     )
   }
 
   it('reports one started and leaves the terminal to the lifecycle when a rail cancel settles an operation', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.cancelSubscription).mockResolvedValue(
-      SETTLED
+      SETTLED,
     )
 
     await setupBilling().cancelSubscription()
@@ -293,10 +277,10 @@ describe('cancel telemetry on the billing SDK rail', () => {
   })
 
   it('reports one started and one succeeded when the server says the cancel already held', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.cancelSubscription).mockResolvedValue({
       status: 'ok',
-      value: { phase: 'succeeded' }
+      value: { phase: 'succeeded' },
     })
 
     await setupBilling().cancelSubscription()
@@ -305,30 +289,30 @@ describe('cancel telemetry on the billing SDK rail', () => {
   })
 
   it('reports a rail cancel that fails before any operation exists', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.cancelSubscription).mockResolvedValue({
       status: 'error',
       code: 'REQUEST_FAILED',
-      httpStatus: 500
+      httpStatus: 500,
     })
 
     await expect(setupBilling().cancelSubscription()).rejects.toBeInstanceOf(
-      WorkspaceApiError
+      WorkspaceApiError,
     )
 
     expect(stages()).toEqual(['started', 'failed'])
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenLastCalledWith(
       expect.objectContaining({
         operation_type: 'cancel',
-        failure_category: 'api_rejected'
-      })
+        failure_category: 'api_rejected',
+      }),
     )
   })
 
   it('closes the refused SDK attempt and starts the workspace client attempt on its own client', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.cancelSubscription).mockResolvedValue(
-      ROUTE_MISSING
+      ROUTE_MISSING,
     )
     const billing = setupBilling()
 
@@ -339,16 +323,16 @@ describe('cancel telemetry on the billing SDK rail', () => {
       {
         stage: 'failed',
         billing_client: 'sdk',
-        failure_category: 'api_rejected'
+        failure_category: 'api_rejected',
       },
-      { stage: 'started', billing_client: 'legacy' }
+      { stage: 'started', billing_client: 'legacy' },
     ])
 
     const firstClick = lifecycle().length
     await billing.cancelSubscription()
 
     expect(lifecycle().slice(firstClick)).toEqual([
-      { stage: 'started', billing_client: 'legacy' }
+      { stage: 'started', billing_client: 'legacy' },
     ])
   })
 })
@@ -362,7 +346,7 @@ describe('resubscribe on the billing SDK rail', () => {
   })
 
   it('issues through the SDK command while the rail is on', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.resubscribe).mockResolvedValue(SETTLED)
 
     await setupBilling().resubscribe()
@@ -372,7 +356,7 @@ describe('resubscribe on the billing SDK rail', () => {
   })
 
   it('falls back to the workspace client when the route is missing', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.resubscribe).mockResolvedValue(ROUTE_MISSING)
 
     await setupBilling().resubscribe()
@@ -386,15 +370,15 @@ describe('subscribe on the billing SDK rail', () => {
     await setupBilling().subscribe('pro-yearly', { promotionCode: 'LAUNCH' })
 
     expect(billingApi.subscribe).toHaveBeenCalledWith('pro-yearly', {
-      promotionCode: 'LAUNCH'
+      promotionCode: 'LAUNCH',
     })
     expect(mockCreateBillingSdk).not.toHaveBeenCalled()
   })
 
   it('maps the host options onto the generated request body', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.subscribe).mockResolvedValue(
-      SETTLED_SUBSCRIBE
+      SETTLED_SUBSCRIBE,
     )
 
     const response = await setupBilling().subscribe('pro-yearly', {
@@ -408,7 +392,7 @@ describe('subscribe on the billing SDK rail', () => {
       teamCreditStopId: 'stop-1',
       billingCycle: 'yearly',
       confirmReactivation: true,
-      prorationAt: '2026-10-01T00:00:00.000Z'
+      prorationAt: '2026-10-01T00:00:00.000Z',
     })
 
     expect(harness.sdk.commands.subscribe).toHaveBeenCalledWith({
@@ -423,19 +407,19 @@ describe('subscribe on the billing SDK rail', () => {
       team_credit_stop_id: 'stop-1',
       billing_cycle: 'yearly',
       confirm_reactivation: true,
-      proration_at: '2026-10-01T00:00:00.000Z'
+      proration_at: '2026-10-01T00:00:00.000Z',
     })
     expect(response).toEqual({
       billing_op_id: 'op-1',
       status: 'subscribed',
       requiredPayment: false,
-      operationObserved: true
+      operationObserved: true,
     })
     expect(billingApi.subscribe).not.toHaveBeenCalled()
   })
 
   it('falls back to the workspace client once when the route is missing', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.subscribe).mockResolvedValue(ROUTE_MISSING)
     const billing = setupBilling()
 
@@ -455,26 +439,26 @@ describe('subscribe on the billing SDK rail', () => {
           stage: 'failed',
           operation_type: 'subscription',
           billing_client: 'sdk',
-          failure_category: 'api_rejected'
+          failure_category: 'api_rejected',
         },
         {
           stage: 'started',
           operation_type: 'subscription',
-          billing_client: 'legacy'
-        }
-      ]
+          billing_client: 'legacy',
+        },
+      ],
     },
-    { caller: 'reported nothing', options: {}, events: [] }
+    { caller: 'reported nothing', options: {}, events: [] },
   ])(
     'moves a start the caller $caller to the workspace client when the route is missing',
     async ({ options, events }) => {
-      flagState.billingSdkSubscriptionEnabled = true
+      flagState.billingSdkRailEnabled = true
       vi.mocked(harness.sdk.commands.subscribe).mockResolvedValue(ROUTE_MISSING)
 
       await setupBilling().subscribe('pro-monthly', options)
 
       const trackBillingEvent = useTelemetry()?.trackBillingEvent
-      if (!trackBillingEvent) throw new Error('Telemetry mock unavailable')
+      assert.exists(trackBillingEvent, 'Telemetry mock unavailable')
       expect(
         vi
           .mocked(trackBillingEvent)
@@ -486,61 +470,61 @@ describe('subscribe on the billing SDK rail', () => {
                   stage: event.stage,
                   operation_type: event.operation_type,
                   billing_client: event.billing_client,
-                  failure_category: event.failure_category
+                  failure_category: event.failure_category,
                 }
               : {
                   stage: event.stage,
                   operation_type: event.operation_type,
-                  billing_client: event.billing_client
-                }
-          )
+                  billing_client: event.billing_client,
+                },
+          ),
       ).toEqual(events)
-    }
+    },
   )
 
   it('surfaces a reactivation block under the code the checkout branches on', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.subscribe).mockResolvedValue({
       status: 'error',
-      code: 'REACTIVATION_CONFIRMATION_REQUIRED'
+      code: 'REACTIVATION_CONFIRMATION_REQUIRED',
     })
 
     await expect(setupBilling().subscribe('pro-monthly')).rejects.toMatchObject(
-      { code: 'REACTIVATION_CONFIRMATION_REQUIRED' }
+      { code: 'REACTIVATION_CONFIRMATION_REQUIRED' },
     )
     expect(billingApi.subscribe).not.toHaveBeenCalled()
   })
 
   it('surfaces a refused transition under the server code', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.subscribe).mockResolvedValue({
       status: 'error',
       code: 'CONFLICT',
       httpStatus: 409,
-      serverCode: serverCode('TRANSITION_NOT_ALLOWED')
+      serverCode: serverCode('TRANSITION_NOT_ALLOWED'),
     })
 
     await expect(setupBilling().subscribe('pro-monthly')).rejects.toMatchObject(
-      { code: 'TRANSITION_NOT_ALLOWED', status: 409 }
+      { code: 'TRANSITION_NOT_ALLOWED', status: 409 },
     )
     expect(billingApi.subscribe).not.toHaveBeenCalled()
   })
 
   it('reports an operation that never settled as a failure', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.subscribe).mockResolvedValue({
       status: 'ok',
       value: {
         phase: 'timed_out',
-        operation: settledOperation('timed_out', 'subscription')
-      }
+        operation: settledOperation('timed_out', 'subscription'),
+      },
     })
 
     await expect(setupBilling().subscribe('pro-monthly')).rejects.toMatchObject(
       {
-        message: "We couldn't update your subscription. Please try again.",
-        code: 'timed_out'
-      }
+        message: 'Subscription verification timed out',
+        code: 'timed_out',
+      },
     )
     expect(billingApi.subscribe).not.toHaveBeenCalled()
   })
@@ -549,40 +533,40 @@ describe('subscribe on the billing SDK rail', () => {
 describe('preview subscribe on the billing SDK rail', () => {
   it('quotes through the workspace client while the rail is off', async () => {
     const quote = await setupBilling().previewSubscribe('pro-yearly', {
-      teamCreditStopId: 'stop-1'
+      teamCreditStopId: 'stop-1',
     })
 
     expect(billingApi.previewSubscribe).toHaveBeenCalledWith('pro-yearly', {
-      teamCreditStopId: 'stop-1'
+      teamCreditStopId: 'stop-1',
     })
     expect(quote).toEqual(LEGACY_QUOTE)
   })
 
   it('quotes through the SDK command while the rail is on', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.previewSubscribe).mockResolvedValue({
       status: 'ok',
-      value: SDK_QUOTE
+      value: SDK_QUOTE,
     })
 
     const quote = await setupBilling().previewSubscribe('pro-yearly', {
       teamCreditStopId: 'stop-1',
-      promotionCode: 'LAUNCH'
+      promotionCode: 'LAUNCH',
     })
 
     expect(harness.sdk.commands.previewSubscribe).toHaveBeenCalledWith({
       planSlug: 'pro-yearly',
       teamCreditStopId: 'stop-1',
-      promotionCode: 'LAUNCH'
+      promotionCode: 'LAUNCH',
     })
     expect(quote).toEqual(SDK_QUOTE)
     expect(billingApi.previewSubscribe).not.toHaveBeenCalled()
   })
 
   it('falls back to the workspace client when the route is missing', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.previewSubscribe).mockResolvedValue(
-      ROUTE_MISSING
+      ROUTE_MISSING,
     )
 
     const quote = await setupBilling().previewSubscribe('pro-yearly')
@@ -604,37 +588,37 @@ describe('payment portal on the billing SDK rail', () => {
 
     expect(billingApi.getPaymentPortalUrl).toHaveBeenCalledOnce()
     expect(portalTab.location.href).toBe(
-      'https://portal.legacy.example/session'
+      'https://portal.legacy.example/session',
     )
   })
 
   it('opens the SDK URL for the current page while the rail is on', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.openPaymentPortal).mockResolvedValue({
       status: 'ok',
-      value: { url: 'https://portal.sdk.example/session' }
+      value: { url: 'https://portal.sdk.example/session' },
     })
 
     await setupBilling().manageSubscription()
 
     expect(harness.sdk.commands.openPaymentPortal).toHaveBeenCalledWith({
-      returnUrl: window.location.href
+      returnUrl: window.location.href,
     })
     expect(billingApi.getPaymentPortalUrl).not.toHaveBeenCalled()
     expect(portalTab.location.href).toBe('https://portal.sdk.example/session')
   })
 
   it('falls back to the workspace client when the route is missing', async () => {
-    flagState.billingSdkSubscriptionEnabled = true
+    flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.commands.openPaymentPortal).mockResolvedValue(
-      ROUTE_MISSING
+      ROUTE_MISSING,
     )
 
     await setupBilling().manageSubscription()
 
     expect(billingApi.getPaymentPortalUrl).toHaveBeenCalledOnce()
     expect(portalTab.location.href).toBe(
-      'https://portal.legacy.example/session'
+      'https://portal.legacy.example/session',
     )
   })
 })
@@ -659,7 +643,7 @@ describe('payment portal telemetry', () => {
     if (trackBillingEvent) vi.mocked(trackBillingEvent).mockClear()
     vi.mocked(window.open).mockReturnValue({
       location: { href: '' },
-      close: vi.fn()
+      close: vi.fn(),
     } as unknown as Window)
   })
 
@@ -669,14 +653,14 @@ describe('payment portal telemetry', () => {
     billingClient: 'sdk' | 'legacy'
   }>([
     { name: 'the SDK rail', railOn: true, billingClient: 'sdk' },
-    { name: 'the workspace client', railOn: false, billingClient: 'legacy' }
+    { name: 'the workspace client', railOn: false, billingClient: 'legacy' },
   ])(
     'reports the portal opening from $name and one return',
     async ({ railOn, billingClient }) => {
-      flagState.billingSdkSubscriptionEnabled = railOn
+      flagState.billingSdkRailEnabled = railOn
       vi.mocked(harness.sdk.commands.openPaymentPortal).mockResolvedValue({
         status: 'ok',
-        value: { url: 'https://portal.sdk.example/session' }
+        value: { url: 'https://portal.sdk.example/session' },
       })
 
       await setupBilling().manageSubscription()
@@ -689,17 +673,17 @@ describe('payment portal telemetry', () => {
           stage: 'opened',
           outcome: 'pending',
           target: 'manage_subscription',
-          billing_client: billingClient
+          billing_client: billingClient,
         },
         {
           operation: 'portal',
           stage: 'returned',
           outcome: 'pending',
           target: 'manage_subscription',
-          billing_client: billingClient
-        }
+          billing_client: billingClient,
+        },
       ])
-    }
+    },
   )
 
   it('reports a blocked portal tab as a failed open', async () => {
@@ -714,14 +698,14 @@ describe('payment portal telemetry', () => {
         outcome: 'failure',
         target: 'manage_subscription',
         failure_category: 'redirect',
-        error_code: 'payment_popup_blocked'
-      }
+        error_code: 'payment_popup_blocked',
+      },
     ])
   })
 
   it('reports a refused portal request as a failed open', async () => {
     vi.mocked(billingApi.getPaymentPortalUrl).mockRejectedValue(
-      new WorkspaceApiError('Forbidden', 403)
+      new WorkspaceApiError('Forbidden', 403),
     )
 
     await expect(setupBilling().manageSubscription()).rejects.toThrow()
@@ -733,8 +717,8 @@ describe('payment portal telemetry', () => {
         stage: 'failed',
         outcome: 'failure',
         target: 'manage_subscription',
-        failure_category: 'api_rejected'
-      }
+        failure_category: 'api_rejected',
+      },
     ])
   })
 })

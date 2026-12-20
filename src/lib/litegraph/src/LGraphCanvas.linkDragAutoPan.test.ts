@@ -28,13 +28,13 @@ describe('LGraphCanvas link drag auto-pan', () => {
       height: 600,
       x: 0,
       y: 0,
-      toJSON: () => {}
+      toJSON: () => {},
     })
 
     const graph = new LGraph()
     canvas = new LGraphCanvas(canvasElement, graph, {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
     vi.spyOn(canvas, 'draw').mockImplementation(() => {})
     canvas.startRendering()
@@ -52,8 +52,8 @@ describe('LGraphCanvas link drag auto-pan', () => {
         buttons: 1,
         clientX,
         clientY,
-        isPrimary: true
-      })
+        isPrimary: true,
+      }),
     )
     canvas.linkConnector.state.connectingTo = 'output'
     canvas['_linkConnectorDrop']()
@@ -65,8 +65,8 @@ describe('LGraphCanvas link drag auto-pan', () => {
         buttons: 1,
         clientX,
         clientY,
-        isPrimary: true
-      })
+        isPrimary: true,
+      }),
     )
   }
 
@@ -117,7 +117,7 @@ describe('LGraphCanvas link drag auto-pan', () => {
       start: () => {
         dragLinkTo(5, 300)
         space('keydown')
-      }
+      },
     },
     {
       name: 'a drag that starts while Space is held',
@@ -125,8 +125,8 @@ describe('LGraphCanvas link drag auto-pan', () => {
         pressLink(5, 300)
         space('keydown')
         movePointer(5, 340)
-      }
-    }
+      },
+    },
   ])('auto-pans $name only once Space is released', ({ start }) => {
     start()
     const offsetWhileSpacePanning = [...canvas.ds.offset]
@@ -148,10 +148,10 @@ describe('LGraphCanvas link drag auto-pan', () => {
 
     const { scale } = canvas.ds
     expect(canvas.graph_mouse[0]).toBeCloseTo(
-      canvas.mouse[0] / scale - canvas.ds.offset[0]
+      canvas.mouse[0] / scale - canvas.ds.offset[0],
     )
     expect(canvas.graph_mouse[1]).toBeCloseTo(
-      canvas.mouse[1] / scale - canvas.ds.offset[1]
+      canvas.mouse[1] / scale - canvas.ds.offset[1],
     )
   })
 
@@ -162,10 +162,10 @@ describe('LGraphCanvas link drag auto-pan', () => {
     vi.advanceTimersByTime(16)
 
     expect(canvas.graph_mouse[0]).toBeCloseTo(
-      canvas.mouse[0] / 2 - canvas.ds.offset[0]
+      canvas.mouse[0] / 2 - canvas.ds.offset[0],
     )
     expect(canvas.graph_mouse[1]).toBeCloseTo(
-      canvas.mouse[1] / 2 - canvas.ds.offset[1]
+      canvas.mouse[1] / 2 - canvas.ds.offset[1],
     )
   })
 

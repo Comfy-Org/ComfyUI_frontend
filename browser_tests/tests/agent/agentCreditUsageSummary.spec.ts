@@ -8,31 +8,25 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 test.describe.configure({ timeout: 120_000 })
 test.use({
   workflowSelectionFeatures: {
-    'agent-credit-usage-summary': 'treatment'
-  }
+    'agent-credit-usage-summary': 'treatment',
+  },
 })
 
 test(
   'shows server-reported Agent credits when a turn completes',
   { tag: ['@cloud', '@ui'] },
-  async ({ page, promptHistory, workflowSelection }) => {
+  async ({ page, promptHistory }) => {
     await expect(
-      page.getByTestId('integrated-tab-bar-actions')
+      page.getByTestId('integrated-tab-bar-actions'),
     ).toHaveAttribute('data-agent-gate-settled', 'true', { timeout: 8_000 })
     const agentPanel = new AgentPanel(page)
     await agentPanel.open()
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
-    await agentPanel.workflowPicker.click()
-    await page
-      .getByRole('menuitemradio', { name: 'Unsaved Workflow', exact: true })
-      .click()
-    await expect.poll(() => workflowSelection.savedPaths.length).toBe(1)
-    workflowSelection.finishSave(true)
 
     await agentPanel.composer.fill('Add a KSampler node.')
     await agentPanel.sendButton.click()
@@ -41,5 +35,5 @@ test(
 
     const liveUsage = agentPanel.root.getByTestId('agent-credit-usage')
     await expect(liveUsage).toHaveText('Agent used 1.27 credits')
-  }
+  },
 )

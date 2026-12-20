@@ -19,6 +19,7 @@ export type CreditsCardState =
   | {
       kind: 'plan'
       availableCents: number
+      pendingChargesCents?: number
       planCents: number
       planPoolCredits: number | null
       topUpCents: number
@@ -37,7 +38,7 @@ const PLAN_USAGE_SHOWN: Record<BillingStatus, boolean> = {
   paid: true,
   payment_failed: true,
   paused: false,
-  inactive: true
+  inactive: true,
 }
 
 /** Maps the served balance and plan state onto the Credits card. */
@@ -66,6 +67,7 @@ export function deriveCreditsCard(facts: CreditsCardFacts): CreditsCardState {
   return {
     kind: 'plan',
     availableCents,
+    pendingChargesCents: overdrawn ? undefined : balance.pendingChargesCents,
     planCents: facts.billingStatus === 'paused' ? 0 : planCents,
     planPoolCredits: planPoolCreditsFor(facts),
     topUpCents,
@@ -73,7 +75,7 @@ export function deriveCreditsCard(facts: CreditsCardFacts): CreditsCardState {
     showUsage: facts.billingStatus
       ? PLAN_USAGE_SHOWN[facts.billingStatus]
       : true,
-    planDate: planDateFor(facts)
+    planDate: planDateFor(facts),
   }
 }
 
@@ -86,7 +88,7 @@ export interface AddCreditsEmphasisFacts {
 
 /** White when out of credits, auto top-up won't refill, and no plan action already takes white. */
 export function addCreditsEmphasis(
-  facts: AddCreditsEmphasisFacts
+  facts: AddCreditsEmphasisFacts,
 ): 'secondary' | 'inverted' {
   const outOfCredits =
     facts.availableCents !== null && facts.availableCents <= 0

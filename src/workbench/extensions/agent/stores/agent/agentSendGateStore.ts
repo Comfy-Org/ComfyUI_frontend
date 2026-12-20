@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 
 import {
   AUTH_INIT_TIMEOUT_MS,
-  FETCH_RESPONSE_HEADERS_TIMEOUT_MS
+  FETCH_RESPONSE_HEADERS_TIMEOUT_MS,
 } from '@comfyorg/api-client/apiTimeouts'
 
 /**
@@ -52,15 +52,6 @@ export const MAX_HOLD_MS =
  * useAgentSession.sendMessage until the POST that carries the message has
  * settled.
  *
- * NOT from the send click, and the gap is not nothing.
- * useAgentDraftSubmission.submit clears the draft before it calls `send`, so
- * anything AgentPanelRoot awaits in between runs with the composer already
- * looking sent and no hold taken — on main that is the first-message consent
- * check and the coach tour it waits on. A mode picked inside that window still
- * precedes the POST. It is one consent round trip on an account's first
- * message; closing it means taking the hold at startSubmission and passing the
- * release through.
- *
  * It exists because that window is not visible anywhere else. The composer's
  * submission looks like it, but New Chat and switching threads both clear it
  * (agentComposerStore.invalidateSubmission) while the POST is still in flight —
@@ -80,7 +71,7 @@ export const MAX_HOLD_MS =
  * discarded a request it may already have queued. Unresolved deliberately —
  * it turns on whether cloud cancels on client disconnect, which needs an
  * experiment against the service rather than a reading of this file, and
- * holding on every ambiguous failure would change behaviour for every failed
+ * holding on every ambiguous failure would change behavior for every failed
  * send.
  */
 export const useAgentSendGateStore = defineStore('agentSendGate', () => {

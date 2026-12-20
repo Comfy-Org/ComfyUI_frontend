@@ -6,7 +6,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { ComfyExtension } from '@/types/comfy'
 
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 
 interface SlotDefaultsExtension extends ComfyExtension {
   suggestionsNumber: { value: number } | null
@@ -28,9 +28,9 @@ function snapshotSlotSpecs(nodeData: ComfyNodeDef): ComfyNodeDef {
     input: input && {
       ...input,
       required: input.required && { ...input.required },
-      optional: input.optional && { ...input.optional }
+      optional: input.optional && { ...input.optional },
     },
-    output: Array.isArray(output) ? [...output] : output
+    output: Array.isArray(output) ? [...output] : output,
   }
 }
 
@@ -44,7 +44,7 @@ function registerPendingSlotTypes(extension: SlotDefaultsExtension) {
       reportError(cause, {
         errorType: 'error_registering_slot_defaults',
         surface: 'graph',
-        context: { nodeType: nodeData.name }
+        context: { nodeType: nodeData.name },
       })
     }
   }
@@ -53,7 +53,7 @@ function registerPendingSlotTypes(extension: SlotDefaultsExtension) {
 
 function registerSlotTypes(
   extension: SlotDefaultsExtension,
-  nodeData: ComfyNodeDef
+  nodeData: ComfyNodeDef,
 ) {
   const nodeId = nodeData.name
   const { inputTypes, outputTypes } = collectRegistrableSlotTypes(nodeData)
@@ -97,7 +97,7 @@ export const slotDefaultsExtension: SlotDefaultsExtension = {
   suggestionsNumber: null,
   init(this: SlotDefaultsExtension) {
     LiteGraph.search_filter_enabled = true
-    this.suggestionsNumber = app.ui.settings.addSetting({
+    this.suggestionsNumber = useApp().ui.settings.addSetting({
       id: 'Comfy.NodeSuggestions.number',
       category: ['Comfy', 'Node Search Box', 'NodeSuggestions'],
       name: 'Number of nodes suggestions',
@@ -106,12 +106,12 @@ export const slotDefaultsExtension: SlotDefaultsExtension = {
       attrs: {
         min: 1,
         max: 100,
-        step: 1
+        step: 1,
       },
       defaultValue: 5,
       onChange: (newVal) => {
         this.setDefaults(newVal)
-      }
+      },
     })
   },
   slot_types_default_out: {},
@@ -140,8 +140,8 @@ export const slotDefaultsExtension: SlotDefaultsExtension = {
     } catch (cause) {
       reportError(cause, {
         errorType: 'error_setting_slot_defaults',
-        surface: 'graph'
+        surface: 'graph',
       })
     }
-  }
+  },
 }

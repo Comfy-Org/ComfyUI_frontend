@@ -6,7 +6,7 @@
       cn(
         'pointer-events-auto absolute flex max-h-96 w-96 flex-col rounded-lg border bg-background shadow-md',
         position === 'bottom-left' && 'bottom-4 left-4',
-        position === 'bottom-right' && 'right-4 bottom-4'
+        position === 'bottom-right' && 'right-4 bottom-4',
       )
     "
   >
@@ -51,12 +51,12 @@
 
     <div
       v-if="$slots['footer-start'] || $slots['footer-end']"
-      class="flex items-center justify-between px-4 pb-4"
+      class="flex flex-wrap items-center justify-between gap-4 px-4 pb-4"
     >
       <div>
         <slot name="footer-start" />
       </div>
-      <div class="flex items-center gap-4">
+      <div class="flex flex-wrap items-center gap-4">
         <slot name="footer-end" />
       </div>
     </div>
@@ -72,7 +72,7 @@ const {
   title,
   subtitle,
   closeLabel,
-  position = 'bottom-left'
+  position = 'bottom-left',
 } = defineProps<{
   icon?: string
   title: string

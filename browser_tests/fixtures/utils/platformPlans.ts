@@ -1,17 +1,17 @@
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-const PLATFORM_PLANS_PATH = '/profile/billing/plans'
+export const PLATFORM_PLANS_PATH = '/profile/billing/plans'
 
 /** Serves the platform Plans page locally, runs `open`, and returns the tab it opened. */
 export async function expectPlatformPlansOpened(
   page: Page,
-  open: () => Promise<void>
+  open: () => Promise<void>,
 ): Promise<Page> {
   await page
     .context()
     .route(`**${PLATFORM_PLANS_PATH}**`, (route) =>
-      route.fulfill({ contentType: 'text/html', body: 'Plans' })
+      route.fulfill({ contentType: 'text/html', body: 'Plans' }),
     )
   const opened = page.context().waitForEvent('page')
   await open()
@@ -20,15 +20,15 @@ export async function expectPlatformPlansOpened(
     .poll(() => new URL(plans.url()).pathname)
     .toBe(PLATFORM_PLANS_PATH)
   expect(new URL(plans.url()).origin, 'opens on the platform host').not.toBe(
-    new URL(page.url()).origin
+    new URL(page.url()).origin,
   )
   await expect(
-    page.locator('[data-dialog-key="subscription-required"]')
+    page.locator('[data-dialog-key="subscription-required"]'),
   ).toHaveCount(0)
   return plans
 }
 
-/** Turns the pricing table fallback on and blocks only the Plans tab, so the app opens the in-app pricing table; a `window.open` stub installed later still handles every other URL. */
+/** Turns the new billing UX off and blocks only the Plans tab, so the app opens the in-app pricing table; a `window.open` stub installed later still handles every other URL. */
 export async function keepPricingTableInApp(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const fetchFeatures = window.fetch.bind(window)
@@ -36,15 +36,15 @@ export async function keepPricingTableInApp(page: Page): Promise<void> {
       const response = await fetchFeatures(input, init)
       const url = new URL(
         input instanceof Request ? input.url : String(input),
-        location.href
+        location.href,
       )
       if (!url.pathname.endsWith('/api/features') || !response.ok) {
         return response
       }
       const features: Record<string, unknown> = await response.json()
       return new Response(
-        JSON.stringify({ ...features, pricing_table_fallback: true }),
-        { status: response.status, headers: response.headers }
+        JSON.stringify({ ...features, billing_new_ux_enabled: false }),
+        { status: response.status, headers: response.headers },
       )
     }
   })
@@ -59,7 +59,7 @@ export async function keepPricingTableInApp(page: Page): Promise<void> {
       get: () => openUnlessPlans,
       set: (replacement: typeof window.open) => {
         open = replacement
-      }
+      },
     })
   }, PLATFORM_PLANS_PATH)
 }

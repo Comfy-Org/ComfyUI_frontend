@@ -1,9 +1,4 @@
-import type {
-  HandoffEnding,
-  HandoffState,
-  TabMarker,
-  TabStorage
-} from '@/handoff/handoffTab'
+import type { HandoffState, TabMarker, TabStorage } from '@/handoff/handoffTab'
 import type { HandoffCapture } from '@/handoff/captureHandoffToken'
 import {
   handoffSessionFrom,
@@ -12,8 +7,9 @@ import {
   readTabMarker,
   sessionEnding,
   writeHandoffState,
-  writeTabMarker
+  writeTabMarker,
 } from '@/handoff/handoffTab'
+import { createTimeoutSignal } from '@/handoff/timeoutSignal'
 
 export interface HandoffBootEnv {
   readonly capture: Extract<HandoffCapture, { kind: 'captured' }>
@@ -40,7 +36,7 @@ function storageWorks(storage: TabStorage): boolean {
   }
 }
 
-function endingFor(status: number): HandoffEnding {
+function endingFor(status: number) {
   if (status === 410) return 'link_unavailable'
   if (status === 403) return 'refused'
   return 'exchange_lost'
@@ -48,7 +44,7 @@ function endingFor(status: number): HandoffEnding {
 
 async function exchange(
   env: HandoffBootEnv,
-  token: string
+  token: string,
 ): Promise<HandoffState> {
   try {
     const response = await env.fetchImpl(
@@ -59,8 +55,8 @@ async function exchange(
         body: JSON.stringify({ token }),
         credentials: 'omit',
         cache: 'no-store',
-        signal: AbortSignal.timeout(env.exchangeTimeoutMs)
-      }
+        signal: createTimeoutSignal(env.exchangeTimeoutMs),
+      },
     )
     if (!response.ok)
       return { kind: 'ended', ending: endingFor(response.status) }
@@ -75,7 +71,7 @@ async function exchange(
 
 const STORAGE_UNAVAILABLE: HandoffState = {
   kind: 'ended',
-  ending: 'storage_unavailable'
+  ending: 'storage_unavailable',
 }
 
 function settle(env: HandoffBootEnv, state: HandoffState): 'handoff' {
@@ -92,18 +88,20 @@ function settle(env: HandoffBootEnv, state: HandoffState): 'handoff' {
 function fromMarker(env: HandoffBootEnv): HandoffState | undefined {
   const marked = readTabMarker(env.marker)
   if (marked === undefined) return undefined
-  if (marked !== 'live') return { kind: 'ended', ending: marked }
-  return { kind: 'ended', ending: 'session_ended' }
+  const needsStoredRecord = marked === 'live' || marked === 'completed'
+  return needsStoredRecord
+    ? { kind: 'ended', ending: 'unconfirmed' }
+    : { kind: 'ended', ending: marked }
 }
 
 function restored(env: HandoffBootEnv, state: HandoffState): HandoffState {
   return state.kind === 'session' && state.session.expiresAt <= env.now()
-    ? sessionEnding(env.storage, state.session, env.now)
+    ? sessionEnding(env.storage, state, env.now)
     : state
 }
 
 export async function runHandoffBootstrap(
-  env: HandoffBootEnv
+  env: HandoffBootEnv,
 ): Promise<HandoffBootOutcome> {
   const read = readHandoffState(env.storage)
   const stored = read === 'unreadable' ? undefined : read

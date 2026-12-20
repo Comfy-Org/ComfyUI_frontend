@@ -10,8 +10,8 @@ test.describe(
     tag: ['@cloud', '@ui'],
     annotation: {
       type: 'issue',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/issues/17358'
-    }
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/issues/17358',
+    },
   },
   () => {
     test.beforeEach(async ({ page }) => {
@@ -21,7 +21,7 @@ test.describe(
           if (key.startsWith('Comfy.Agent.ThreadId:'))
             throw new DOMException(
               'Storage is unavailable',
-              'QuotaExceededError'
+              'QuotaExceededError',
             )
           setItem.call(this, key, value)
         }
@@ -30,21 +30,21 @@ test.describe(
 
     test('keeps the accepted message visible and the turn running', async ({
       acceptedTurns,
-      agentPanel
+      agentPanel,
     }) => {
       const prompt = 'Add a warm sunset behind the subject'
 
       await agentPanel.open()
-      await agentPanel.selectWorkflow()
       await agentPanel.composer.fill(prompt)
       await agentPanel.sendButton.click()
 
+      await expect.poll(() => acceptedTurns).toHaveLength(1)
+      await expect(agentPanel.sendingSpinner).toHaveCount(0)
       await expect(agentPanel.userMessageBubbles).toHaveText([prompt])
       await expect(agentPanel.stopButton).toBeVisible()
       await expect(
-        agentPanel.root.getByText(enMessages.agent.sendFailed)
+        agentPanel.root.getByText(enMessages.agent.sendFailed),
       ).toHaveCount(0)
-      expect(acceptedTurns).toHaveLength(1)
     })
-  }
+  },
 )

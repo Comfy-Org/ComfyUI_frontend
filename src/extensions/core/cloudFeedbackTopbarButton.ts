@@ -8,7 +8,7 @@ function feedbackButton(): ActionBarButton {
     icon: 'icon-[lucide--megaphone] size-4',
     label: t('actionbar.feedback'),
     tooltip: t('actionbar.feedbackTooltip'),
-    onClick: () => openFeedbackDialog('action-bar')
+    onClick: () => openFeedbackDialog('action-bar'),
   }
 }
 
@@ -18,5 +18,5 @@ export const feedbackButtonExtension: ComfyExtension = {
     return useSettingStore().get('Comfy.UI.TabBarLayout') === 'Legacy'
       ? [feedbackButton()]
       : []
-  }
+  },
 }

@@ -8,7 +8,7 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import { app as comfyApp } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useLitegraphService } from '@/services/litegraphService'
 import { ComfyModelDef } from '@/stores/modelStore'
 import type { ModelNodeProvider } from '@/stores/modelToNodeStore'
@@ -27,7 +27,7 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
     getDropEffect: (args): Exclude<DataTransfer['dropEffect'], 'none'> =>
       args.source.data.type === 'tree-explorer-node' ? 'copy' : 'move',
     onDrop: async (event) => {
-      if (isSelectOnly(comfyApp.canvas)) return
+      if (isSelectOnly(useApp().canvas)) return
       const loc = event.location.current.input
       const dndData = event.source.data
 
@@ -43,17 +43,17 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
           // is on the node (top left corner)
           pos[1] += LiteGraph.NODE_TITLE_HEIGHT
           withNodeAddSource('sidebar_drag', () =>
-            litegraphService.addNodeOnGraph(nodeDef, { pos })
+            litegraphService.addNodeOnGraph(nodeDef, { pos }),
           )
         } else if (node.data instanceof ComfyModelDef) {
           const model = node.data
           const pos = basePos
-          const nodeAtPos = comfyApp.canvas.graph?.getNodeOnPos(pos[0], pos[1])
+          const nodeAtPos = useApp().canvas.graph?.getNodeOnPos(pos[0], pos[1])
           let targetProvider: ModelNodeProvider | null = null
           let targetGraphNode: LGraphNode | null = null
           if (nodeAtPos) {
             const providers = modelToNodeStore.getAllNodeProviders(
-              model.directory
+              model.directory,
             )
             for (const provider of providers) {
               if (provider.nodeDef.name === nodeAtPos.comfyClass) {
@@ -66,7 +66,7 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
             const provider = modelToNodeStore.getNodeProvider(model.directory)
             if (provider) {
               targetGraphNode = withNodeAddSource('sidebar_drag', () =>
-                litegraphService.addNodeOnGraph(provider.nodeDef, { pos })
+                litegraphService.addNodeOnGraph(provider.nodeDef, { pos }),
               )
               targetProvider = provider
             }
@@ -74,7 +74,7 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
           if (targetGraphNode && targetProvider) {
             const { key } = targetProvider
             const widget = targetGraphNode.widgets?.find((widget) =>
-              matchesWidgetName(widget.name, key)
+              matchesWidgetName(widget.name, key),
             )
             if (widget) {
               widget.value = model.file_name
@@ -85,6 +85,6 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
           await workflowService.insertWorkflow(workflow, { position: basePos })
         }
       }
-    }
+    },
   })
 }

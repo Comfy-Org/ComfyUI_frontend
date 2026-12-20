@@ -5,12 +5,12 @@ import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpe
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IBaseWidget,
-  IVideoConcatWidget
+  IVideoConcatWidget,
 } from '@comfyorg/graph-model/widgets'
 import { useVideoConcatWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useVideoConcatWidget'
 
 function isVideoConcatWidget(
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): widget is IVideoConcatWidget {
   return widget.type === 'videoconcat'
 }
@@ -25,12 +25,12 @@ function buildConcat({ widgetBeforeAdding = false } = {}) {
   if (!widgetBeforeAdding) graph.add(concat)
   addAutogrow(concat, {
     input: { required: { video: ['VIDEO', {}] } },
-    prefix: 'video'
+    prefix: 'video',
   })
   const widget = useVideoConcatWidget()(concat, {
     type: 'VIDEO_CONCAT',
     name: 'order',
-    source: '0'
+    source: '0',
   })
   assert(isVideoConcatWidget(widget))
   if (widgetBeforeAdding) graph.add(concat)
@@ -38,9 +38,13 @@ function buildConcat({ widgetBeforeAdding = false } = {}) {
     const source = new LGraphNode(title)
     source.addOutput('VIDEO', 'VIDEO')
     graph.add(source)
-    source.connect(0, concat, slot)
+    source.connect(0, concat, slotOf(concat, `0.video${slot}`))
   }
   return { concat, widget }
+}
+
+function slotOf(node: LGraphNode, name: string) {
+  return node.inputs.findIndex((input) => input.name === name)
 }
 
 function clipTitles(concat: LGraphNode, order: string[]) {
@@ -61,20 +65,20 @@ describe('syncConcatOrderWithLinks', () => {
       expect(clipTitles(concat, widget.value.order ?? [])).toEqual([
         'blue',
         'red',
-        'green'
+        'green',
       ])
 
-      concat.disconnectInput(0)
+      concat.disconnectInput(slotOf(concat, '0.video0'))
       await animationFrame()
       await nextTick()
 
-      expect(concat.inputs[0].name).toBe('0.video0')
+      expect(concat.inputs[1].name).toBe('0.video0')
       expect(clipTitles(concat, widget.value.order ?? [])).toEqual([
         'blue',
-        'green'
+        'green',
       ])
       expect(widget.value.order).toEqual(['video1', 'video0'])
-    }
+    },
   )
 
   it('stops following links once the node is removed', async () => {
@@ -83,7 +87,7 @@ describe('syncConcatOrderWithLinks', () => {
     await nextTick()
 
     concat.onRemoved?.()
-    concat.disconnectInput(0)
+    concat.disconnectInput(slotOf(concat, '0.video0'))
     await animationFrame()
     await nextTick()
 

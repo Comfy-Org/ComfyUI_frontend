@@ -21,27 +21,27 @@ const fixtures = vi.hoisted(() => {
   const activeModel = {
     name: 'active-model.safetensors',
     directory: 'checkpoints',
-    url: 'https://example.com/active-model.safetensors'
+    url: 'https://example.com/active-model.safetensors',
   }
   const bypassedModel = {
     name: 'bypassed-model.safetensors',
     directory: 'loras',
-    url: 'https://example.com/bypassed-model.safetensors'
+    url: 'https://example.com/bypassed-model.safetensors',
   }
   const failedModel = {
     name: 'failed-model.safetensors',
     directory: 'checkpoints',
-    url: 'https://example.com/failed-model.safetensors'
+    url: 'https://example.com/failed-model.safetensors',
   }
   const activeDownloadModel = {
     name: 'downloading-model.safetensors',
     directory: 'checkpoints',
-    url: 'https://example.com/downloading-model.safetensors'
+    url: 'https://example.com/downloading-model.safetensors',
   }
   const doneModel = {
     name: 'done-model.safetensors',
     directory: 'checkpoints',
-    url: 'https://example.com/done-model.safetensors'
+    url: 'https://example.com/done-model.safetensors',
   }
   const template = {
     name: 'starter-detail',
@@ -49,7 +49,7 @@ const fixtures = vi.hoisted(() => {
     description: 'Inspect this workflow before opening it.',
     mediaType: 'image',
     mediaSubtype: 'webp',
-    sourceModule: 'default'
+    sourceModule: 'default',
   }
   const prepared = {
     id: template.name,
@@ -66,7 +66,7 @@ const fixtures = vi.hoisted(() => {
             type: 'CheckpointLoaderSimple',
             title: 'Active loader',
             properties: { models: [activeModel] },
-            widgets_values: [activeModel.name]
+            widgets_values: [activeModel.name],
           },
           {
             id: 2,
@@ -74,31 +74,31 @@ const fixtures = vi.hoisted(() => {
             title: 'Bypassed loader',
             mode: 4,
             properties: { models: [bypassedModel] },
-            widgets_values: [bypassedModel.name]
+            widgets_values: [bypassedModel.name],
           },
           ...[failedModel, activeDownloadModel, doneModel].map(
             (model, index) => ({
               id: index + 3,
               type: 'CheckpointLoaderSimple',
               properties: { models: [model] },
-              widgets_values: [model.name]
-            })
-          )
+              widgets_values: [model.name],
+            }),
+          ),
         ],
-        links: []
-      }
-    }
+        links: [],
+      },
+    },
   }
   const customPrepared = {
     ...prepared,
-    sourceModule: 'custom.extension'
+    sourceModule: 'custom.extension',
   }
   const inputAsset = {
     assetId: 'subject-asset',
     filename: 'subject.png',
     mediaType: 'image' as const,
     previewUrl: 'https://example.com/subject.png',
-    availability: 'missing' as const
+    availability: 'missing' as const,
   }
 
   return {
@@ -110,7 +110,7 @@ const fixtures = vi.hoisted(() => {
     failedModel,
     inputAsset,
     prepared,
-    template
+    template,
   }
 })
 
@@ -118,12 +118,14 @@ const runtime = vi.hoisted(() => ({ isCloud: false, isDesktop: false }))
 const mocks = vi.hoisted(() => ({
   filterTemplatesByCategory: vi.fn(() => [fixtures.template]),
   getTemplateDescription: vi.fn(
-    (template: { description: string }) => template.description
+    (template: { description: string }) => template.description,
   ),
   getTemplateThumbnailUrl: vi.fn(() => '/thumbnail.webp'),
   getTemplateTitle: vi.fn((template: { title: string }) => template.title),
   getTemplateInputAssets: vi.fn(
-    async (): Promise<ComfyTemplateInputAsset[] | null> => [fixtures.inputAsset]
+    async (): Promise<ComfyTemplateInputAsset[] | null> => [
+      fixtures.inputAsset,
+    ],
   ),
   isModelDownloadable: vi.fn(() => true),
   loadTemplates: vi.fn(async () => true),
@@ -133,8 +135,8 @@ const mocks = vi.hoisted(() => ({
       downloadId: 'input-download-1',
       filename: fixtures.inputAsset.filename,
       progress: 0,
-      status: 'pending' as const
-    }
+      status: 'pending' as const,
+    },
   })),
   onClose: vi.fn(),
   discardPreparedWorkflowTemplate: vi.fn(),
@@ -152,21 +154,24 @@ const mocks = vi.hoisted(() => ({
         fixtures.activeModel,
         fixtures.failedModel,
         fixtures.activeDownloadModel,
-        fixtures.doneModel
-      ].map((model) => ({ model, fileSize: 1024, gatedRepoUrl: null }))
-    })
+        fixtures.doneModel,
+      ].map((model) => ({ model, fileSize: 1024, gatedRepoUrl: null })),
+    }),
   ),
+  downloadModel: vi.fn(),
   rowDownloadDispose: vi.fn(),
   rowDownloadRequest: vi.fn(),
   rowDownloadStateFor: vi.fn<(model: ModelFile) => TemplateModelDownloadState>(
-    () => ({ status: 'idle', attempt: 0 })
+    () => ({ status: 'idle', attempt: 0 }),
   ),
   trackTemplateLibraryClosed: vi.fn(),
   reportError: vi.fn(),
   modelDownloadNeedsFolderPaths: vi.fn(() => true),
-  loadFolderPathsOnce: vi.fn(async () => ({
-    checkpoints: ['/models/checkpoints']
-  }))
+  loadFolderPathsOnce: vi.fn<
+    () => Promise<Record<string, string[]> | undefined>
+  >(async () => ({
+    checkpoints: ['/models/checkpoints'],
+  })),
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -175,23 +180,24 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isDesktop() {
     return runtime.isDesktop
-  }
+  },
 }))
 
 vi.mock(
   import('@/platform/workflowErrors/missingModel/missingModelDownload'),
   () => ({
+    downloadModel: mocks.downloadModel,
     hostReportsModelDownloadProgress: () => false,
     isModelDownloadable: mocks.isModelDownloadable,
-    modelDownloadNeedsFolderPaths: mocks.modelDownloadNeedsFolderPaths
-  })
+    modelDownloadNeedsFolderPaths: mocks.modelDownloadNeedsFolderPaths,
+  }),
 )
 
 vi.mock(
   import('@/platform/workflowErrors/missingModel/folderPathCache'),
   () => ({
-    loadFolderPathsOnce: mocks.loadFolderPathsOnce
-  })
+    loadFolderPathsOnce: mocks.loadFolderPathsOnce,
+  }),
 )
 
 vi.mock(
@@ -205,9 +211,9 @@ vi.mock(
         allTemplateGroups: computed<WorkflowTemplates[]>(() => []),
         loadTemplates: mocks.loadTemplates,
         selectFirstTemplateCategory: vi.fn(),
-        // Narrowing predicate the dialog never calls; satisfied, not modelled.
+        // Narrowing predicate the dialog never calls; satisfied, not modeled.
         selectTemplateCategory: (
-          category: WorkflowTemplates | null
+          category: WorkflowTemplates | null,
         ): category is WorkflowTemplates => category !== null,
         getTemplateThumbnailUrl: mocks.getTemplateThumbnailUrl,
         getTemplateTitle: mocks.getTemplateTitle,
@@ -215,18 +221,18 @@ vi.mock(
         prepareWorkflowTemplate: mocks.prepareWorkflowTemplate,
         openPreparedWorkflowTemplate: mocks.openPreparedWorkflowTemplate,
         discardPreparedWorkflowTemplate: mocks.discardPreparedWorkflowTemplate,
-        loadWorkflowTemplate: vi.fn(async () => 'loaded')
-      }) as unknown as ReturnType<typeof useTemplateWorkflows>
-  })
+        loadWorkflowTemplate: vi.fn(async () => 'loaded'),
+      }) as unknown as ReturnType<typeof useTemplateWorkflows>,
+  }),
 )
 
 vi.mock(
   import('@/platform/workflow/templates/composables/useTemplateModelAvailability'),
   () => ({
     useTemplateModelAvailability: () => ({
-      resolveAvailability: mocks.resolveAvailability
-    })
-  })
+      resolveAvailability: mocks.resolveAvailability,
+    }),
+  }),
 )
 
 vi.mock(
@@ -237,17 +243,17 @@ vi.mock(
         dispose: mocks.rowDownloadDispose,
         request: mocks.rowDownloadRequest,
         stateFor: mocks.rowDownloadStateFor,
-        canResume: () => false
-      })
-    )
-  })
+        canResume: () => false,
+      }),
+    ),
+  }),
 )
 
 vi.mock(
   import('@/platform/workflow/templates/utils/templateModelMetadata'),
   () => ({
-    resolveTemplateModelMetadata: mocks.resolveTemplateModelMetadata
-  })
+    resolveTemplateModelMetadata: mocks.resolveTemplateModelMetadata,
+  }),
 )
 
 vi.mock(
@@ -260,7 +266,7 @@ vi.mock(
       const selectedModels = ref<string[]>([])
       const selectedUseCases = ref<string[]>([])
       const selectedRunsOn = ref<string[]>([])
-      const sortSelection = ref('default')
+      const sortSelection = ref('newest')
 
       return {
         searchQuery,
@@ -268,6 +274,7 @@ vi.mock(
         selectedUseCases,
         selectedRunsOn,
         sortSelection,
+        categorySort: ref(null),
         hasActiveQuery: computed(() => false),
         activeModels: computed(() => selectedModels.value),
         activeUseCases: computed(() => selectedUseCases.value),
@@ -277,10 +284,10 @@ vi.mock(
         availableRunsOn: computed(() => []),
         filteredCount: computed(() => templates.value.length),
         totalCount: computed(() => templates.value.length),
-        resetFilters: vi.fn()
+        resetFilters: vi.fn(),
       }
-    }) as unknown as typeof useTemplateFiltering
-  })
+    }) as unknown as typeof useTemplateFiltering,
+  }),
 )
 
 vi.mock(
@@ -291,17 +298,17 @@ vi.mock(
       isLoading: ref(false),
       hasMoreItems: computed(() => false),
       loadNextPage: vi.fn(async () => {}),
-      reset: vi.fn()
-    })) as unknown as typeof useLazyPagination
-  })
+      reset: vi.fn(),
+    })) as unknown as typeof useLazyPagination,
+  }),
 )
 
 vi.mock(import('@/composables/useIntersectionObserver'), () => ({
-  useIntersectionObserver: vi.fn()
+  useIntersectionObserver: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mocks.reportError
+  reportError: mocks.reportError,
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -311,13 +318,13 @@ import WorkflowTemplateSelectorDialog from './WorkflowTemplateSelectorDialog.vue
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function samplePrepared({
   strict = true,
   nodeType = 'LoadImage',
-  sourceRevision = '0123456789abcdef0123456789abcdef01234567'
+  sourceRevision = '0123456789abcdef0123456789abcdef01234567',
 }: {
   strict?: boolean
   nodeType?: string
@@ -334,10 +341,10 @@ function samplePrepared({
             ...fixtures.prepared.data.json.nodes[0],
             type: nodeType,
             properties: { models },
-            widgets_values: ['subject.png']
-          }
+            widgets_values: ['subject.png'],
+          },
         ],
-        links: []
+        links: [],
       },
       template: {
         ...fixtures.template,
@@ -348,12 +355,12 @@ function samplePrepared({
               nodeType: 'LoadImage',
               file: 'subject.png',
               mediaType: 'image' as const,
-              sourceRevision: sourceRevision ?? undefined
-            }
-          ]
-        }
-      }
-    }
+              sourceRevision: sourceRevision ?? undefined,
+            },
+          ],
+        },
+      },
+    },
   }
 }
 
@@ -367,35 +374,35 @@ function renderDialog() {
           props: ['modelValue'],
           emits: ['update:modelValue'],
           template:
-            "<button @click=\"$emit('update:modelValue', 'popular')\">Popular</button>"
+            "<button @click=\"$emit('update:modelValue', 'popular')\">Popular</button>",
         },
         CardContainer: {
           inheritAttrs: false,
           template:
-            '<button v-bind="$attrs"><slot name="top" /><slot name="bottom" /></button>'
+            '<button v-bind="$attrs"><slot name="top" /><slot name="bottom" /></button>',
         },
         CardTop: {
           template:
-            '<div><slot /><slot name="top-left" /><slot name="top-right" /></div>'
+            '<div><slot /><slot name="top-left" /><slot name="top-right" /></div>',
         },
         CardBottom: { template: '<div><slot /></div>' },
         TemplatePreview: {
           props: ['isHovered'],
           template:
-            '<div :data-hovered="String(isHovered)"><slot name="overlay" /></div>'
+            '<div :data-hovered="String(isHovered)"><slot name="overlay" /></div>',
         },
         TemplateFilterControls: true,
         AsyncSearchInput: true,
-        Tag: { props: ['label'], template: '<span>{{ label }}</span>' }
-      }
-    }
+        Tag: { props: ['label'], template: '<span>{{ label }}</span>' },
+      },
+    },
   })
 }
 
 async function clickTemplateCard() {
   const user = userEvent.setup()
   const card = await screen.findByTestId(
-    `template-workflow-${fixtures.template.name}`
+    `template-workflow-${fixtures.template.name}`,
   )
   await user.click(card)
   return { card, user }
@@ -406,6 +413,19 @@ async function clickTemplateCardAfterRender() {
   return clickTemplateCard()
 }
 
+function nativeDesktopBridge() {
+  return {
+    isRemote: () => false,
+    getTemplateInputAssets: mocks.getTemplateInputAssets,
+    downloadTemplateInputAsset: mocks.downloadTemplateInputAsset,
+  }
+}
+
+const LOCAL_DESKTOP_HOSTS = [
+  { name: 'native Desktop', isDesktop: false, bridge: nativeDesktopBridge },
+  { name: 'legacy Desktop', isDesktop: true, bridge: () => undefined },
+]
+
 describe('WorkflowTemplateSelectorDialog detail routing', () => {
   beforeEach(() => {
     const workflowTemplatesStore = useWorkflowTemplatesStore()
@@ -413,11 +433,11 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
       enhancedTemplates: [fixtures.template],
       navGroupedTemplates: [
         { id: 'all', label: 'All Templates' },
-        { id: 'popular', label: 'Popular' }
-      ]
+        { id: 'popular', label: 'Popular' },
+      ],
     })
     vi.mocked(
-      workflowTemplatesStore.filterTemplatesByCategory
+      workflowTemplatesStore.filterTemplatesByCategory,
     ).mockImplementation(mocks.filterTemplatesByCategory)
     vi.mocked(workflowTemplatesStore.loadWorkflowTemplates).mockResolvedValue()
     runtime.isCloud = false
@@ -425,97 +445,97 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     mocks.prepareWorkflowTemplate.mockResolvedValue(fixtures.prepared)
     mocks.openPreparedWorkflowTemplate.mockResolvedValue('loaded')
     mocks.resolveAvailability.mockResolvedValue([
-      { model: fixtures.activeModel, status: 'missing' }
+      { model: fixtures.activeModel, status: 'missing' },
     ])
     mocks.rowDownloadStateFor.mockImplementation(() => ({
       status: 'idle',
-      attempt: 0
+      attempt: 0,
     }))
-    vi.stubGlobal('__comfyDesktop2', {
-      isRemote: () => false,
-      getTemplateInputAssets: mocks.getTemplateInputAssets,
-      downloadTemplateInputAsset: mocks.downloadTemplateInputAsset
-    })
+    vi.stubGlobal('__comfyDesktop2', nativeDesktopBridge())
   })
 
-  it.for([
-    { name: 'native Desktop', legacyDesktop: false },
-    { name: 'legacy Desktop', legacyDesktop: true }
-  ])(
+  it.for(LOCAL_DESKTOP_HOSTS)(
     'shows only active requirements when a $name model is missing',
-    async ({ legacyDesktop }) => {
-      runtime.isDesktop = legacyDesktop
-      if (legacyDesktop) vi.stubGlobal('__comfyDesktop2', undefined)
+    async ({ isDesktop, bridge }) => {
+      runtime.isDesktop = isDesktop
+      vi.stubGlobal('__comfyDesktop2', bridge())
       renderDialog()
       await clickTemplateCard()
 
       const detail = await screen.findByRole('article', {
-        name: fixtures.template.title
+        name: fixtures.template.title,
       })
       expect(detail).toHaveFocus()
       expect(mocks.prepareWorkflowTemplate).toHaveBeenCalledWith(
         fixtures.template.name,
-        'default'
+        'default',
       )
       expect(mocks.openPreparedWorkflowTemplate).not.toHaveBeenCalled()
 
       const requirements = within(detail).getByRole('region', {
-        name: 'Template requirements'
+        name: 'Template requirements',
       })
       expect(
-        within(requirements).getByText(fixtures.activeModel.name)
+        within(requirements).getByText(fixtures.activeModel.name),
       ).toBeInTheDocument()
       expect(
-        within(requirements).queryByText(fixtures.bypassedModel.name)
+        within(requirements).queryByText(fixtures.bypassedModel.name),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
-  it('keeps an individual model download inside the mounted Detail', async () => {
-    const { user } = await clickTemplateCardAfterRender()
+  it.for(LOCAL_DESKTOP_HOSTS)(
+    'keeps an individual $name model download inside the mounted Detail',
+    async ({ isDesktop, bridge }) => {
+      runtime.isDesktop = isDesktop
+      vi.stubGlobal('__comfyDesktop2', bridge())
+      const { user } = await clickTemplateCardAfterRender()
 
-    await user.click(
-      await screen.findByRole('button', {
-        name: `Download ${fixtures.activeModel.name}`
-      })
-    )
+      await user.click(
+        await screen.findByRole('button', {
+          name: `Download ${fixtures.activeModel.name}`,
+        }),
+      )
 
-    expect(mocks.rowDownloadRequest).toHaveBeenCalledWith(fixtures.activeModel)
-    expect(
-      screen.getByRole('article', { name: fixtures.template.title })
-    ).toBeInTheDocument()
-    expect(mocks.openPreparedWorkflowTemplate).not.toHaveBeenCalled()
-  })
+      expect(mocks.rowDownloadRequest).toHaveBeenCalledWith(
+        fixtures.activeModel,
+      )
+      expect(
+        screen.getByRole('article', { name: fixtures.template.title }),
+      ).toBeInTheDocument()
+      expect(mocks.openPreparedWorkflowTemplate).not.toHaveBeenCalled()
+    },
+  )
 
   it.for([
     { name: 'the bridge lists none', assets: [] },
-    { name: 'the bridge answers nullish', assets: null }
+    { name: 'the bridge answers nullish', assets: null },
   ])('omits the input inventory when $name', async ({ assets }) => {
     mocks.getTemplateInputAssets.mockResolvedValueOnce(assets)
     await clickTemplateCardAfterRender()
 
     const requirements = await screen.findByRole('region', {
-      name: 'Template requirements'
+      name: 'Template requirements',
     })
     expect(
-      within(requirements).queryByRole('region', { name: 'Input Assets' })
+      within(requirements).queryByRole('region', { name: 'Input Assets' }),
     ).not.toBeInTheDocument()
     expect(
-      within(requirements).getByText(fixtures.activeModel.name)
+      within(requirements).getByText(fixtures.activeModel.name),
     ).toBeVisible()
   })
 
   it('keeps Detail usable when the input lookup rejects', async () => {
     mocks.getTemplateInputAssets.mockRejectedValueOnce(
-      new Error('bridge unavailable')
+      new Error('bridge unavailable'),
     )
     const { user } = await clickTemplateCardAfterRender()
 
     const requirements = await screen.findByRole('region', {
-      name: 'Template requirements'
+      name: 'Template requirements',
     })
     expect(
-      within(requirements).queryByRole('region', { name: 'Input Assets' })
+      within(requirements).queryByRole('region', { name: 'Input Assets' }),
     ).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Just open' }))
@@ -527,10 +547,10 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
   it('shows official input assets as a read-only Detail inventory', async () => {
     const { user } = await clickTemplateCardAfterRender()
     const requirements = await screen.findByRole('region', {
-      name: 'Template requirements'
+      name: 'Template requirements',
     })
     const assets = within(requirements).getByRole('region', {
-      name: 'Input Assets'
+      name: 'Input Assets',
     })
 
     expect(within(assets).getByText(fixtures.inputAsset.filename)).toBeVisible()
@@ -549,7 +569,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
 
     expect(mocks.getTemplateInputAssets).not.toHaveBeenCalled()
     expect(
-      screen.queryByRole('region', { name: 'Input Assets' })
+      screen.queryByRole('region', { name: 'Input Assets' }),
     ).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Just open' }))
@@ -569,7 +589,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     expect(mocks.prepareWorkflowTemplate).toHaveBeenCalledOnce()
     expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
       fixtures.prepared,
-      { downloadAssets: false }
+      { downloadAssets: false },
     )
     expect(mocks.rowDownloadRequest).not.toHaveBeenCalled()
   })
@@ -580,7 +600,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     vi.stubGlobal('__comfyDesktop2', {
       isRemote: () => {
         throw new Error('Host detection failed')
-      }
+      },
     })
 
     await user.click(justOpen)
@@ -588,8 +608,8 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     await waitFor(() =>
       expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
         fixtures.prepared,
-        { downloadAssets: false }
-      )
+        { downloadAssets: false },
+      ),
     )
     expect(mocks.rowDownloadRequest).not.toHaveBeenCalled()
     expect(mocks.downloadTemplateInputAsset).not.toHaveBeenCalled()
@@ -601,15 +621,15 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
         fixtures.activeModel,
         fixtures.failedModel,
         fixtures.activeDownloadModel,
-        fixtures.doneModel
-      ].map((model) => ({ model, status: 'missing' as const }))
+        fixtures.doneModel,
+      ].map((model) => ({ model, status: 'missing' as const })),
     )
     mocks.rowDownloadStateFor.mockImplementation((model) => {
       if (model.name === fixtures.failedModel.name) {
         return {
           status: 'failed',
           attempt: 1,
-          reason: 'error'
+          reason: 'error',
         }
       }
       if (model.name === fixtures.activeDownloadModel.name) {
@@ -619,7 +639,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
           activity: 'active',
           receivedBytes: 1,
           totalBytes: 2,
-          fraction: 0.5
+          fraction: 0.5,
         }
       }
       if (model.name === fixtures.doneModel.name) {
@@ -629,7 +649,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     })
     const { user } = await clickTemplateCardAfterRender()
     await user.click(
-      await screen.findByRole('button', { name: /^Download assets & open/ })
+      await screen.findByRole('button', { name: /^Download assets & open/ }),
     )
 
     await waitFor(() => {
@@ -638,14 +658,14 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     expect(mocks.prepareWorkflowTemplate).toHaveBeenCalledOnce()
     expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
       fixtures.prepared,
-      { downloadAssets: true, inputAssets: [fixtures.inputAsset] }
+      { downloadAssets: true, inputAssets: [fixtures.inputAsset] },
     )
     expect(mocks.rowDownloadRequest.mock.calls).toEqual([
       [fixtures.activeModel],
-      [fixtures.failedModel]
+      [fixtures.failedModel],
     ])
     expect(mocks.rowDownloadRequest.mock.invocationCallOrder[1]).toBeLessThan(
-      mocks.openPreparedWorkflowTemplate.mock.invocationCallOrder[0]
+      mocks.openPreparedWorkflowTemplate.mock.invocationCallOrder[0],
     )
   })
 
@@ -655,19 +675,19 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
         fixtures.activeModel,
         fixtures.failedModel,
         fixtures.activeDownloadModel,
-        fixtures.doneModel
-      ].map((model) => ({ model, status: 'installed' as const }))
+        fixtures.doneModel,
+      ].map((model) => ({ model, status: 'installed' as const })),
     )
     const { user } = await clickTemplateCardAfterRender()
 
     await user.click(
-      await screen.findByRole('button', { name: 'Download assets & open' })
+      await screen.findByRole('button', { name: 'Download assets & open' }),
     )
 
     await waitFor(() => {
       expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
         fixtures.prepared,
-        { downloadAssets: true, inputAssets: [fixtures.inputAsset] }
+        { downloadAssets: true, inputAssets: [fixtures.inputAsset] },
       )
     })
     expect(mocks.rowDownloadRequest).not.toHaveBeenCalled()
@@ -675,7 +695,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
 
   it('opens directly when the host already has the bound pinned sample', async () => {
     mocks.getTemplateInputAssets.mockResolvedValueOnce([
-      { ...fixtures.inputAsset, availability: 'present' }
+      { ...fixtures.inputAsset, availability: 'present' },
     ])
     mocks.resolveAvailability.mockResolvedValueOnce([])
     const prepared = samplePrepared()
@@ -686,7 +706,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     await waitFor(() => {
       expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
         prepared,
-        { downloadAssets: false }
+        { downloadAssets: false },
       )
     })
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
@@ -695,28 +715,28 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
   it.for([
     {
       name: 'missing',
-      asset: { ...fixtures.inputAsset, availability: 'missing' as const }
+      asset: { ...fixtures.inputAsset, availability: 'missing' as const },
     },
     {
       name: 'unknown',
-      asset: { ...fixtures.inputAsset, availability: 'unknown' as const }
+      asset: { ...fixtures.inputAsset, availability: 'unknown' as const },
     },
     {
       name: 'different filename',
       asset: {
         ...fixtures.inputAsset,
         filename: 'other.png',
-        availability: 'present' as const
-      }
+        availability: 'present' as const,
+      },
     },
     {
       name: 'different media type',
       asset: {
         ...fixtures.inputAsset,
         mediaType: 'video' as const,
-        availability: 'present' as const
-      }
-    }
+        availability: 'present' as const,
+      },
+    },
   ])(
     'keeps sample preparation available for $name native inventory',
     async ({ asset }) => {
@@ -727,42 +747,42 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
       const { user } = await clickTemplateCardAfterRender()
 
       await user.click(
-        await screen.findByRole('button', { name: 'Download assets & open' })
+        await screen.findByRole('button', { name: 'Download assets & open' }),
       )
 
       await waitFor(() => {
         expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
           prepared,
-          { downloadAssets: true, inputAssets: [asset] }
+          { downloadAssets: true, inputAssets: [asset] },
         )
       })
-    }
+    },
   )
 
   it('shows only the remaining model size when the sample is already present', async () => {
     const inputAsset = {
       ...fixtures.inputAsset,
-      availability: 'present' as const
+      availability: 'present' as const,
     }
     mocks.getTemplateInputAssets.mockResolvedValueOnce([inputAsset])
     const prepared = samplePrepared()
     prepared.data.json.nodes.push({
       ...fixtures.prepared.data.json.nodes[0],
-      id: 2
+      id: 2,
     })
     mocks.prepareWorkflowTemplate.mockResolvedValueOnce(prepared)
     const { user } = await clickTemplateCardAfterRender()
 
     await user.click(
       await screen.findByRole('button', {
-        name: /Download assets & open.*1 KB/
-      })
+        name: /Download assets & open.*1 KB/,
+      }),
     )
 
     await waitFor(() => {
       expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
         prepared,
-        { downloadAssets: true, inputAssets: [inputAsset] }
+        { downloadAssets: true, inputAssets: [inputAsset] },
       )
     })
     expect(mocks.rowDownloadRequest).toHaveBeenCalledWith(fixtures.activeModel)
@@ -776,7 +796,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     const { user } = await clickTemplateCardAfterRender()
 
     expect(
-      await screen.findByRole('button', { name: 'Download assets & open' })
+      await screen.findByRole('button', { name: 'Download assets & open' }),
     ).toBeEnabled()
     expect(screen.getByText('subject.png')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Just open' }))
@@ -784,7 +804,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     await waitFor(() => {
       expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
         prepared,
-        { downloadAssets: false }
+        { downloadAssets: false },
       )
     })
     expect(mocks.rowDownloadRequest).not.toHaveBeenCalled()
@@ -793,7 +813,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
   it.for([
     { name: 'legacy workflows', strict: false },
     { name: 'unbound catalog samples', nodeType: 'UnsupportedLoader' },
-    { name: 'unpinned catalog samples', sourceRevision: null }
+    { name: 'unpinned catalog samples', sourceRevision: null },
   ])('does not offer an empty sample download for $name', async (options) => {
     mocks.getTemplateInputAssets.mockResolvedValueOnce([])
     mocks.resolveAvailability.mockResolvedValueOnce([])
@@ -805,11 +825,11 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     await waitFor(() => {
       expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
         prepared,
-        { downloadAssets: false }
+        { downloadAssets: false },
       )
     })
     expect(
-      screen.queryByRole('button', { name: 'Download assets & open' })
+      screen.queryByRole('button', { name: 'Download assets & open' }),
     ).not.toBeInTheDocument()
     expect(mocks.rowDownloadRequest).not.toHaveBeenCalled()
   })
@@ -817,35 +837,37 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
   it('applies the resolved model size to the visible row', async () => {
     let resolveMetadata:
       | ((
-          value: Awaited<ReturnType<typeof mocks.resolveTemplateModelMetadata>>
+          value: Awaited<ReturnType<typeof mocks.resolveTemplateModelMetadata>>,
         ) => void)
       | undefined
     mocks.resolveTemplateModelMetadata.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           resolveMetadata = resolve
-        })
+        }),
     )
     renderDialog()
     await clickTemplateCard()
 
     const detail = await screen.findByRole('article', {
-      name: fixtures.template.title
+      name: fixtures.template.title,
     })
     expect(
-      within(detail).getByText(/^Checkpoints · Used by Active loader$/)
+      within(detail).getByText(/^Checkpoints · Used by Active loader$/),
     ).toBeInTheDocument()
 
     resolveMetadata?.({
       status: 'completed',
       entries: [
-        { model: fixtures.activeModel, fileSize: 1024, gatedRepoUrl: null }
-      ]
+        { model: fixtures.activeModel, fileSize: 1024, gatedRepoUrl: null },
+      ],
     })
 
     await waitFor(() => {
       expect(
-        within(detail).getByText(/^Checkpoints · 1 KB · Used by Active loader$/)
+        within(detail).getByText(
+          /^Checkpoints · 1 KB · Used by Active loader$/,
+        ),
       ).toBeInTheDocument()
     })
   })
@@ -855,30 +877,30 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
       name: 'a rejected metadata batch',
       outcome: () =>
         mocks.resolveTemplateModelMetadata.mockRejectedValueOnce(
-          new Error('metadata unavailable')
+          new Error('metadata unavailable'),
         ),
-      reports: true
+      reports: true,
     },
     {
       name: 'an aborted metadata batch',
       outcome: () =>
         mocks.resolveTemplateModelMetadata.mockResolvedValueOnce({
-          status: 'aborted'
+          status: 'aborted',
         }),
-      reports: false
-    }
+      reports: false,
+    },
   ])('keeps Detail usable after $name', async ({ outcome, reports }) => {
     outcome()
     renderDialog()
     await clickTemplateCard()
 
     const detail = await screen.findByRole('article', {
-      name: fixtures.template.title
+      name: fixtures.template.title,
     })
 
     await waitFor(() => {
       expect(
-        within(detail).getByText(/^Checkpoints · Used by Active loader$/)
+        within(detail).getByText(/^Checkpoints · Used by Active loader$/),
       ).toBeInTheDocument()
     })
     expect(detail).toBeInTheDocument()
@@ -896,7 +918,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     const { user } = await clickTemplateCard()
 
     const detail = await screen.findByRole('article', {
-      name: fixtures.template.title
+      name: fixtures.template.title,
     })
     const preview = within(detail).getByTestId('detail-preview')
     expect(preview).toHaveAttribute('data-hovered', 'false')
@@ -910,29 +932,33 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
 
   it.for([
     {
-      name: 'local web',
-      nativeHost: false,
-      remote: undefined,
-      remoteFlag: undefined
-    },
-    {
       name: 'remote Desktop',
       nativeHost: true,
       remote: () => true,
-      remoteFlag: undefined
+      remoteFlag: undefined,
     },
     {
       name: 'older remote Desktop',
       nativeHost: true,
       remote: undefined,
-      remoteFlag: true
-    }
+      remoteFlag: true,
+    },
+    {
+      name: 'Cloud',
+      cloud: true,
+      nativeHost: false,
+      remote: undefined,
+      remoteFlag: undefined,
+    },
   ])(
     'opens directly on $name without resolving local model inventory',
-    async ({ nativeHost, remote, remoteFlag }) => {
+    async ({ cloud = false, nativeHost, remote, remoteFlag }) => {
+      runtime.isCloud = cloud
       vi.stubGlobal(
         '__comfyDesktop2',
-        nativeHost ? { ...window.__comfyDesktop2, isRemote: remote } : undefined
+        nativeHost
+          ? { ...window.__comfyDesktop2, isRemote: remote }
+          : undefined,
       )
       vi.stubGlobal('__comfyDesktop2Remote', remoteFlag)
       renderDialog()
@@ -941,19 +967,101 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
       await waitFor(() => {
         expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
           fixtures.prepared,
-          { downloadAssets: true }
+          { downloadAssets: true },
         )
       })
       expect(screen.queryByRole('article')).not.toBeInTheDocument()
       expect(mocks.resolveAvailability).not.toHaveBeenCalled()
       expect(mocks.getTemplateInputAssets).not.toHaveBeenCalled()
-    }
+    },
   )
+
+  describe('in a browser on a self-hosted ComfyUI', () => {
+    beforeEach(() => {
+      vi.stubGlobal('__comfyDesktop2', undefined)
+    })
+
+    it('opens a template with nothing to prepare without downloading', async () => {
+      mocks.resolveAvailability.mockResolvedValueOnce([
+        { model: fixtures.activeModel, status: 'installed' },
+      ])
+      await clickTemplateCardAfterRender()
+
+      await waitFor(() => {
+        expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
+          fixtures.prepared,
+          { downloadAssets: false },
+        )
+      })
+      expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    })
+
+    it('opens without any download when Just open is chosen', async () => {
+      const { user } = await clickTemplateCardAfterRender()
+      await user.click(await screen.findByRole('button', { name: 'Just open' }))
+
+      await waitFor(() => {
+        expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
+          fixtures.prepared,
+          { downloadAssets: false },
+        )
+      })
+      expect(mocks.downloadModel).not.toHaveBeenCalled()
+      expect(mocks.rowDownloadRequest).not.toHaveBeenCalled()
+    })
+
+    it('offers the choice for catalog samples alone', async () => {
+      mocks.prepareWorkflowTemplate.mockResolvedValueOnce(samplePrepared())
+      mocks.resolveAvailability.mockResolvedValueOnce([])
+      await clickTemplateCardAfterRender()
+
+      expect(
+        await screen.findByRole('button', { name: 'Just open' }),
+      ).toBeVisible()
+      expect(mocks.openPreparedWorkflowTemplate).not.toHaveBeenCalled()
+    })
+
+    it('requests browser downloads before Download assets & open opens the workflow', async () => {
+      const { user } = await clickTemplateCardAfterRender()
+      await user.click(
+        await screen.findByRole('button', { name: /^Download assets & open/ }),
+      )
+
+      await waitFor(() => {
+        expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
+          fixtures.prepared,
+          { downloadAssets: true, inputAssets: [] },
+        )
+      })
+      expect(mocks.downloadModel.mock.calls).toEqual([
+        [fixtures.activeModel, {}],
+      ])
+      expect(mocks.downloadModel.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.openPreparedWorkflowTemplate.mock.invocationCallOrder[0],
+      )
+      expect(mocks.rowDownloadRequest).not.toHaveBeenCalled()
+    })
+
+    it('requests a browser download from a model row without opening the workflow', async () => {
+      const { user } = await clickTemplateCardAfterRender()
+      await user.click(
+        await screen.findByRole('button', {
+          name: `Download ${fixtures.activeModel.name}`,
+        }),
+      )
+
+      expect(mocks.downloadModel.mock.calls).toEqual([
+        [fixtures.activeModel, {}],
+      ])
+      expect(mocks.rowDownloadRequest).not.toHaveBeenCalled()
+      expect(mocks.openPreparedWorkflowTemplate).not.toHaveBeenCalled()
+    })
+  })
 
   it('opens an asset-ready Desktop template directly', async () => {
     mocks.getTemplateInputAssets.mockResolvedValue([])
     mocks.resolveAvailability.mockResolvedValueOnce([
-      { model: fixtures.activeModel, status: 'installed' }
+      { model: fixtures.activeModel, status: 'installed' },
     ])
     renderDialog()
     await clickTemplateCard()
@@ -961,7 +1069,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     await waitFor(() => {
       expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
         fixtures.prepared,
-        { downloadAssets: false }
+        { downloadAssets: false },
       )
     })
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
@@ -970,7 +1078,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
   it('opens directly when inventory cannot confirm missing models or inputs', async () => {
     mocks.getTemplateInputAssets.mockResolvedValue([])
     mocks.resolveAvailability.mockResolvedValueOnce([
-      { model: fixtures.activeModel, status: 'unknown' }
+      { model: fixtures.activeModel, status: 'unknown' },
     ])
     renderDialog()
     await clickTemplateCard()
@@ -985,7 +1093,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
   it('lets a later open proceed after one does not start', async () => {
     mocks.getTemplateInputAssets.mockResolvedValue([])
     mocks.resolveAvailability.mockResolvedValue([
-      { model: fixtures.activeModel, status: 'installed' }
+      { model: fixtures.activeModel, status: 'installed' },
     ])
     mocks.openPreparedWorkflowTemplate.mockResolvedValueOnce('not-started')
     renderDialog()
@@ -1012,7 +1120,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
       () =>
         new Promise((resolve) => {
           resolveAvailability = resolve
-        })
+        }),
     )
     const user = userEvent.setup()
     renderDialog()
@@ -1025,7 +1133,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     resolveAvailability?.([{ model: fixtures.activeModel, status: 'missing' }])
     await waitFor(() => {
       expect(mocks.discardPreparedWorkflowTemplate).toHaveBeenCalledWith(
-        fixtures.prepared
+        fixtures.prepared,
       )
     })
     expect(mocks.openPreparedWorkflowTemplate).not.toHaveBeenCalled()
@@ -1036,11 +1144,11 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     let rejectAvailability: (error: Error) => void = () => {}
     const oldPrepared = {
       ...fixtures.prepared,
-      controller: new AbortController()
+      controller: new AbortController(),
     }
     const newPrepared = {
       ...fixtures.prepared,
-      controller: new AbortController()
+      controller: new AbortController(),
     }
     mocks.prepareWorkflowTemplate
       .mockResolvedValueOnce(oldPrepared)
@@ -1049,11 +1157,11 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
       () =>
         new Promise((_resolve, reject) => {
           rejectAvailability = reject
-        })
+        }),
     )
     const { user } = await clickTemplateCardAfterRender()
     await waitFor(() =>
-      expect(mocks.resolveAvailability).toHaveBeenCalledOnce()
+      expect(mocks.resolveAvailability).toHaveBeenCalledOnce(),
     )
     await clickTemplateCard()
     const justOpen = await screen.findByRole('button', { name: 'Just open' })
@@ -1062,26 +1170,26 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     rejectAvailability(new Error('Old lookup failed'))
     await waitFor(() =>
       expect(mocks.discardPreparedWorkflowTemplate).toHaveBeenCalledWith(
-        oldPrepared
-      )
+        oldPrepared,
+      ),
     )
 
     expect(mocks.discardPreparedWorkflowTemplate).not.toHaveBeenCalledWith(
-      newPrepared
+      newPrepared,
     )
     expect(mocks.reportError).not.toHaveBeenCalled()
     await user.click(justOpen)
     await waitFor(() =>
       expect(mocks.openPreparedWorkflowTemplate).toHaveBeenCalledWith(
         newPrepared,
-        { downloadAssets: false }
-      )
+        { downloadAssets: false },
+      ),
     )
   })
 
   it('discards the prepared workflow when a filter change clears a visible Detail', async () => {
     mocks.resolveAvailability.mockResolvedValueOnce([
-      { model: fixtures.activeModel, status: 'missing' }
+      { model: fixtures.activeModel, status: 'missing' },
     ])
     const user = userEvent.setup()
     renderDialog()
@@ -1093,7 +1201,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
 
     await waitFor(() => {
       expect(mocks.discardPreparedWorkflowTemplate).toHaveBeenCalledWith(
-        fixtures.prepared
+        fixtures.prepared,
       )
     })
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
@@ -1107,20 +1215,20 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
       () =>
         new Promise((resolve) => {
           resolvePreparation = resolve
-        })
+        }),
     )
     const user = userEvent.setup()
     renderDialog()
 
     await user.click(
-      await screen.findByTestId(`template-workflow-${fixtures.template.name}`)
+      await screen.findByTestId(`template-workflow-${fixtures.template.name}`),
     )
     await user.click(screen.getByRole('button', { name: 'Popular' }))
     resolvePreparation?.(fixtures.prepared)
 
     await waitFor(() => {
       expect(mocks.discardPreparedWorkflowTemplate).toHaveBeenCalledWith(
-        fixtures.prepared
+        fixtures.prepared,
       )
     })
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
@@ -1136,7 +1244,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     await screen.findByRole('article', { name: fixtures.template.title })
     scrollContainer.scrollTop = 0
     await user.click(
-      screen.getByRole('button', { name: 'Back to All Templates' })
+      screen.getByRole('button', { name: 'Back to All Templates' }),
     )
 
     await waitFor(() => expect(card).toHaveFocus())
@@ -1150,19 +1258,19 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
     await screen.findByRole('article', { name: fixtures.template.title })
 
     expect(useTemplateModelRowDownloads).toHaveBeenCalledWith({
-      folderPaths: { checkpoints: ['/models/checkpoints'] }
+      folderPaths: { checkpoints: ['/models/checkpoints'] },
     })
   })
 
   it('opens Detail with empty paths when the folder lookup fails', async () => {
-    mocks.loadFolderPathsOnce.mockRejectedValueOnce(new Error('offline'))
+    mocks.loadFolderPathsOnce.mockResolvedValueOnce(undefined)
 
     renderDialog()
     await clickTemplateCard()
 
     await screen.findByRole('article', { name: fixtures.template.title })
     expect(useTemplateModelRowDownloads).toHaveBeenCalledWith({
-      folderPaths: {}
+      folderPaths: {},
     })
   })
 })

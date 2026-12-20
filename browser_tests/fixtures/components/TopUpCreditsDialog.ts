@@ -11,6 +11,7 @@ export class TopUpCreditsDialog extends BaseDialog {
   readonly openedHeading: Locator
   readonly blockedHeading: Locator
   readonly description: Locator
+  readonly presets: Locator
   readonly preset10: Locator
   readonly preset25: Locator
   readonly preset50: Locator
@@ -32,25 +33,26 @@ export class TopUpCreditsDialog extends BaseDialog {
     super(
       page,
       page.getByRole('dialog').filter({
-        has: page.getByTestId('add-credits-dialog')
-      })
+        has: page.getByTestId('add-credits-dialog'),
+      }),
     )
     this.heading = this.root.getByRole('heading', { name: 'Add credits' })
     this.openedHeading = this.root.getByRole('heading', {
-      name: /Checkout opened in/
+      name: /Checkout opened in/,
     })
     this.blockedHeading = this.root.getByRole('heading', {
-      name: "Checkout didn't open"
+      name: "Checkout didn't open",
     })
     this.description = this.root.getByText(
-      "You don't have enough credits to run this workflow."
+      "You don't have enough credits to run this workflow.",
     )
+    this.presets = this.root.getByRole('radiogroup', { name: 'Add credits' })
     this.preset10 = this.root.getByRole('radio', { name: '$10', exact: true })
     this.preset25 = this.root.getByRole('radio', { name: '$25', exact: true })
     this.preset50 = this.root.getByRole('radio', { name: '$50', exact: true })
     this.preset100 = this.root.getByRole('radio', {
       name: '$100',
-      exact: true
+      exact: true,
     })
     this.amountInput = this.root.getByTestId('add-credits-amount-input')
     this.amountError = this.root.getByTestId('add-credits-amount-error')
@@ -62,13 +64,13 @@ export class TopUpCreditsDialog extends BaseDialog {
     this.openedSummary = this.root.getByTestId('add-credits-opened-summary')
     this.negativeBalance = this.root.getByTestId('add-credits-negative-balance')
     this.verifyPaymentLink = this.root.getByRole('link', {
-      name: 'Verify payment'
+      name: 'Verify payment',
     })
     this.contactSupportLink = this.root.getByRole('link', {
-      name: 'Contact support'
+      name: 'Contact support',
     })
     this.autoTopUpCheckbox = this.root.getByRole('checkbox', {
-      name: /Turn on auto top-up/
+      name: /Turn on auto top-up/,
     })
   }
 
@@ -82,7 +84,7 @@ export class TopUpCreditsDialog extends BaseDialog {
     await this.continueButton.click()
     await expect(await checkoutPage).toHaveURL(checkoutUrl)
     await this.page.route('**/api/billing/balance', (route) =>
-      route.fulfill({ json: balance })
+      route.fulfill({ json: balance }),
     )
     await this.page.evaluate(() => window.dispatchEvent(new Event('focus')))
   }

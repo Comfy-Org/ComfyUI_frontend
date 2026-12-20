@@ -15,7 +15,7 @@ const TRACKPAD_DETECTION_THRESHOLD = 50
 /** Creates the `<textarea>` element backing a `customtext` multiline widget. */
 export function createMultilineInputElement(
   value: string,
-  placeholder: string
+  placeholder: string,
 ): HTMLTextAreaElement {
   const element = document.createElement('textarea')
   element.className = 'comfy-multiline-input'
@@ -26,16 +26,46 @@ export function createMultilineInputElement(
   return element
 }
 
+function mirrorElementValueWrites(
+  widget: BaseDOMWidget<string>,
+  element: HTMLTextAreaElement,
+) {
+  const native = Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    'value',
+  )
+  const nativeGet = native?.get
+  const nativeSet = native?.set
+  if (!nativeGet || !nativeSet) return
+  let mirroring = false
+  Object.defineProperty(element, 'value', {
+    configurable: true,
+    get: () => nativeGet.call(element),
+    set: (value: string) => {
+      nativeSet.call(element, value)
+      if (mirroring) return
+      mirroring = true
+      try {
+        widget.options.setValue?.(nativeGet.call(element))
+      } finally {
+        mirroring = false
+      }
+    },
+  })
+}
+
 /**
  * Wires textarea value propagation, trackpad gestures, and middle-button canvas
  * panning onto a `customtext` DOM widget, torn down via the widget's `onRemove`.
  */
 export function bindMultilineTextareaWidget(
   widget: BaseDOMWidget<string>,
-  element: HTMLTextAreaElement
+  element: HTMLTextAreaElement,
 ): void {
   const controller = new AbortController()
   const { signal } = controller
+
+  mirrorElementValueWrites(widget, element)
 
   element.addEventListener(
     'input',
@@ -43,7 +73,7 @@ export function bindMultilineTextareaWidget(
       widget.value = element.value
       widget.callback?.(widget.value)
     },
-    { signal }
+    { signal },
   )
 
   forwardMiddleButtonToCanvas(element, signal)
@@ -52,7 +82,7 @@ export function bindMultilineTextareaWidget(
     'wheel',
     (event: WheelEvent) => {
       const gesturesEnabled = useSettingStore().get(
-        'LiteGraph.Pointer.TrackpadGestures'
+        'LiteGraph.Pointer.TrackpadGestures',
       )
       const deltaX = event.deltaX
       const deltaY = event.deltaY
@@ -100,7 +130,7 @@ export function bindMultilineTextareaWidget(
       event.preventDefault()
       useApp().canvas.processMouseWheel(event)
     },
-    { signal }
+    { signal },
   )
 
   widget.onRemove = useChainCallback(widget.onRemove, () => {
@@ -121,12 +151,10 @@ interface PromotedMultilineWidgetContext {
  * Returns undefined to fall back to the store-backed projection.
  */
 export function createPromotedMultilineWidget(
-  context: PromotedMultilineWidgetContext
+  context: PromotedMultilineWidgetContext,
 ): IBaseWidget | undefined {
   const { subgraphNode, input, widgetId, sourceWidget } = context
 
-  // Only materialize once the host node is settled in its graph; clone/configure
-  // run with a transient id and would leak duplicate DOM widgets.
   const graph = subgraphNode.graph
   if (!graph || graph.getNodeById(subgraphNode.id) !== subgraphNode)
     return undefined
@@ -142,7 +170,7 @@ export function createPromotedMultilineWidget(
 
   const element = createMultilineInputElement(
     readValue(),
-    input.label ?? input.name
+    input.label ?? input.name,
   )
 
   const widget = new DOMWidgetImpl<HTMLTextAreaElement, string>({
@@ -151,14 +179,15 @@ export function createPromotedMultilineWidget(
     type: 'customtext',
     element,
     options: {
+      vueNodeRenderer: 'native',
       hideOnZoom: true,
       minNodeSize: [400, 200],
       getValue: readValue,
       setValue: (value: string) => {
         element.value = value
         widgetStore.setValue(widgetId, value)
-      }
-    }
+      },
+    },
   })
 
   bindMultilineTextareaWidget(widget, element)

@@ -1,27 +1,38 @@
 import type {
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
+import { reactive } from 'vue'
+
 import { t } from '@/i18n'
 import { drawTextInArea } from '@/lib/litegraph/src/draw'
 import { cachedMeasureText } from '@/lib/litegraph/src/utils/textMeasureCache'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import type {
   PointTuple as Point,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type {
+  IBaseWidget,
+  WidgetLayoutSize,
+} from '@comfyorg/graph-model/widgets'
 import type { NodeBindable } from '@/lib/litegraph/src/utils/type'
-import { deriveWidgetRenderState } from '@/lib/litegraph/src/utils/widget'
+import {
+  controlWidgetId,
+  deriveWidgetRenderState,
+} from '@/lib/litegraph/src/utils/widget'
+import { getWidgetSizing } from '@/lib/litegraph/src/utils/widgetLayout'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   ensureUniqueWidgetNames,
-  widgetId
+  ownedWidgetNameKey,
+  widgetId,
+  widgetNameKey,
 } from '@comfyorg/graph-model/widgetId'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import {
@@ -35,7 +46,7 @@ import {
   isWidgetHidden,
   isWidgetHiddenInPanel,
   setWidgetAdvanced,
-  setWidgetHiddenInPanel
+  setWidgetHiddenInPanel,
 } from '@/types/widgetVisibility'
 import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
 
@@ -59,6 +70,27 @@ interface DrawTruncatingTextOptions extends DrawWidgetOptions {
 
 const rawOptionsByShim = new WeakMap<object, object>()
 
+function isPlainDataWrite(
+  target: object,
+  property: string | symbol,
+  descriptor: PropertyDescriptor,
+): descriptor is PropertyDescriptor & { value: unknown } {
+  if (!('value' in descriptor) || typeof property === 'symbol') return false
+  const existing = Object.getOwnPropertyDescriptor(target, property)
+  if (existing)
+    return (
+      'value' in existing &&
+      existing.writable === true &&
+      Object.keys(descriptor).length === 1
+    )
+  return (
+    Object.isExtensible(target) &&
+    descriptor.writable === true &&
+    descriptor.enumerable === true &&
+    descriptor.configurable === true
+  )
+}
+
 /**
  * Extensions sometimes assign a widget's own options facade back to itself
  * (e.g. `widget.options = widget.options || {}`). Unwrap any shim proxy to its
@@ -66,7 +98,7 @@ const rawOptionsByShim = new WeakMap<object, object>()
  * hidden-mirror write in the `hidden` setter recurse through the set trap.
  */
 function unwrapOptionsShim<TOptions extends object>(
-  options: TOptions | undefined
+  options: TOptions | undefined,
 ): TOptions | undefined {
   if (!options) return options
   return (rawOptionsByShim.get(options) ?? options) as TOptions
@@ -77,7 +109,7 @@ const LEGACY_VISIBILITY_KEYS: readonly LegacyVisibilityKey[] = [
   'hidden',
   'hideInPanel',
   'advanced',
-  'canvasOnly'
+  'canvasOnly',
 ]
 
 type BaseWidgetState<TWidget extends IBaseWidget> = WidgetState<
@@ -118,12 +150,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
   declare computedHeight?: number
   declare serialize?: boolean
-  computeLayoutSize?(node: LGraphNode): {
-    minHeight: number
-    maxHeight?: number
-    minWidth: number
-    maxWidth?: number
-  }
+  computeLayoutSize?(node: LGraphNode): WidgetLayoutSize
 
   private _node: LGraphNode
   /** The node that this widget belongs to. */
@@ -131,7 +158,20 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     return this._node
   }
 
-  linkedWidgets?: IBaseWidget[]
+  private _linkedWidgets?: IBaseWidget[]
+  get linkedWidgets(): IBaseWidget[] | undefined {
+    return this._linkedWidgets
+  }
+  set linkedWidgets(value: IBaseWidget[] | undefined) {
+    this._linkedWidgets = value
+    const graphId = this.node.graph?.rootGraph.id
+    const nodeId = this._state.nodeId
+    if (!graphId || nodeId === undefined) return
+    const id = widgetId(graphId, nodeId, this.name)
+    useWidgetValueStore().setWidgetRenderFacts(id, {
+      control: controlWidgetId(this, id),
+    })
+  }
   private _name!: string
   get name(): string {
     return this._name
@@ -148,6 +188,8 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     const nodeId = this._state.nodeId
     if (!graphId || nodeId === undefined) {
       this._name = value
+      if (graphId && this.node.widgets?.includes(this))
+        this.setNodeId(this.node.id)
       return
     }
 
@@ -163,7 +205,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
     const moved = store.renameWidget(
       previousId,
-      widgetId(graphId, nodeId, value)
+      widgetId(graphId, nodeId, value),
     )
     if (!moved) return
 
@@ -190,7 +232,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     const visibility = deriveWidgetVisibility({
       type: this.type,
       advanced: this._visibility.surfaces.canvas === 'advanced',
-      options: this._rawOptions
+      options: this._rawOptions,
     })
     Object.assign(this._visibility.surfaces, visibility.surfaces)
     this._visibility.suppression.byExtension =
@@ -206,7 +248,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
   private applyLegacyVisibilityKey(
     key: LegacyVisibilityKey,
-    value: unknown
+    value: unknown,
   ): void {
     const enabled = value === true
     if (key === 'hidden') {
@@ -216,7 +258,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     } else if (key === 'canvasOnly') {
       applyLegacyCanvasOnlyWrite(this._visibility, {
         type: this.type,
-        options: { ...this._rawOptions, canvasOnly: enabled }
+        options: { ...this._rawOptions, canvasOnly: enabled },
       })
     } else {
       setWidgetAdvanced(this._visibility, enabled, ['vueNode', 'panel'])
@@ -245,7 +287,9 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
         return Reflect.get(target, property, receiver)
       },
       defineProperty: (target, property, descriptor) => {
-        const defined = Reflect.defineProperty(target, property, descriptor)
+        const defined = isPlainDataWrite(target, property, descriptor)
+          ? Reflect.set(reactive(target), property, descriptor.value)
+          : Reflect.defineProperty(target, property, descriptor)
         if (defined && this.isLegacyVisibilityKey(property)) {
           this.applyLegacyVisibilityKey(property, Reflect.get(target, property))
         }
@@ -256,13 +300,13 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
           this.applyLegacyVisibilityKey(property, undefined)
         }
         return Reflect.deleteProperty(target, property)
-      }
+      },
     })
     rawOptionsByShim.set(this._options, this._rawOptions)
   }
 
   private isLegacyVisibilityKey(
-    property: PropertyKey
+    property: PropertyKey,
   ): property is LegacyVisibilityKey {
     return (
       property === 'hidden' ||
@@ -278,6 +322,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   }
   set type(value: TWidget['type']) {
     this.setWidgetType(value)
+    this._state.type = extensionValue(value) ?? this._state.type
   }
 
   private setWidgetType(value: TWidget['type']): void {
@@ -299,7 +344,10 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       configurable: true,
       enumerable: true,
       get: () => this._type,
-      set: (value: TWidget['type']) => this.setWidgetType(value)
+      set: (value: TWidget['type']) => {
+        this.setWidgetType(value)
+        this._state.type = extensionValue(value) ?? this._state.type
+      },
     })
   }
   y: number = 0
@@ -311,6 +359,8 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   private _state: Omit<BaseWidgetState<TWidget>, 'nodeId'> &
     Partial<Pick<BaseWidgetState<TWidget>, 'nodeId'>>
 
+  private hasRefusedRegistration = false
+
   get label(): string | undefined {
     return this._state.label
   }
@@ -320,7 +370,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
   private _visibility: WidgetVisibilityComponent = {
     surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-    suppression: { byExtension: false, byConnection: false }
+    suppression: { byExtension: false, byConnection: false },
   }
 
   get visibility(): WidgetVisibilityComponent {
@@ -348,7 +398,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     applyLegacyAdvancedWrite(
       this._visibility,
       value,
-      this._rawOptions.advanced !== undefined
+      this._rawOptions.advanced !== undefined,
     )
   }
 
@@ -377,18 +427,18 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     canvas?: LGraphCanvas,
     node?: LGraphNode,
     pos?: Point,
-    e?: CanvasPointerEvent
+    e?: CanvasPointerEvent,
   ): void
   mouse?(
     event: CanvasPointerEvent,
     pointerOffset: Point,
-    node: LGraphNode
+    node: LGraphNode,
   ): boolean
   computeSize?(width?: number): Size
   onPointerDown?(
     pointer: CanvasPointer,
     node: LGraphNode,
-    canvas: LGraphCanvas
+    canvas: LGraphCanvas,
   ): boolean
 
   get value(): TWidget['value'] {
@@ -402,37 +452,83 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     const graphId = this.node.graph?.rootGraph.id
     const nodeId = this._state.nodeId
     if (!graphId || nodeId === undefined) return undefined
-    if (!ensureUniqueWidgetNames(this.node.widgets ?? [this])) return undefined
-    return widgetId(graphId, nodeId, this.name)
+    const widgets = this.node.widgets ?? [this]
+    ensureUniqueWidgetNames(widgets)
+    const name = ownedWidgetNameKey(widgets, this)
+    if (name !== undefined) {
+      const id = widgetId(graphId, nodeId, name)
+      const occupant = useWidgetValueStore().getWidget(id)
+      return !occupant || occupant === this._state ? id : undefined
+    }
+    return this.boundWidgetId(graphId, nodeId)
   }
 
-  /**
-   * Associates this widget with a node ID and registers it in the WidgetValueStore.
-   * Once set, value reads/writes will be delegated to the store.
-   */
+  private boundWidgetId(graphId: string, nodeId: NodeId): WidgetId | undefined {
+    const name = widgetNameKey(this)
+    if (name === undefined) return undefined
+    const id = widgetId(graphId, nodeId, name)
+    return useWidgetValueStore().getWidget(id) === this._state ? id : undefined
+  }
+
   setNodeId(nodeId: NodeId): void {
     this.installTypeVisibilityShim()
     const graphId = this.node.graph?.rootGraph.id
     if (!graphId) return
-    if (!ensureUniqueWidgetNames(this.node.widgets ?? [this])) return
+    const widgets = this.node.widgets ?? [this]
+    ensureUniqueWidgetNames(widgets)
+    const name = ownedWidgetNameKey(widgets, this)
+    if (name === undefined) {
+      const refusedName = widgetNameKey(this)
+      if (refusedName !== undefined) this.hasRefusedRegistration = true
+      return
+    }
 
-    const registered = useWidgetValueStore().registerWidget(
-      widgetId(graphId, nodeId, this.name),
+    const store = useWidgetValueStore()
+    const id = widgetId(graphId, nodeId, name)
+
+    const occupant = store.getWidget(id)
+    if (
+      occupant &&
+      occupant !== this._state &&
+      (this._state.nodeId !== undefined ||
+        this.hasRefusedRegistration ||
+        this.nodeBindsStateElsewhere(widgets, occupant))
+    ) {
+      return
+    }
+
+    const registered = store.registerWidget(
+      id,
       {
         disabled: this.disabled,
         label: this.label,
-        name: this.name,
+        name,
         options: this._state.options,
         serialize: this.serialize,
         type: this.type,
         value: this.value,
-        y: this.y
+        y: this.y,
       },
-      deriveWidgetRenderState(this),
-      this._visibility
+      {
+        ...deriveWidgetRenderState(this, id),
+        sizing: getWidgetSizing(this, this.node),
+      },
+      this._visibility,
     )
     if (!registered) return
-    this.bindRegisteredState(nodeId)
+    this.bindRegisteredState(nodeId, name)
+  }
+
+  private nodeBindsStateElsewhere(
+    widgets: readonly IBaseWidget[],
+    state: WidgetState,
+  ): boolean {
+    return widgets.some(
+      (candidate) =>
+        candidate !== this &&
+        candidate instanceof BaseWidget &&
+        candidate._state === state,
+    )
   }
 
   releaseRegisteredState(): void {
@@ -446,10 +542,10 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     store.deleteWidget(id)
   }
 
-  bindRegisteredState(nodeId: NodeId): boolean {
+  bindRegisteredState(nodeId: NodeId, name = this.name): boolean {
     const graphId = this.node.graph?.rootGraph.id
     if (!graphId) return false
-    const id = widgetId(graphId, nodeId, this.name)
+    const id = widgetId(graphId, nodeId, name)
     const state = useWidgetValueStore().getWidget(id)
     if (!state) return false
     this._state = state
@@ -471,7 +567,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     // https://github.com/Comfy-Org/ComfyUI_frontend/blob/df86da3d672628a452baed3df3347a52c0c8d378/src/scripts/domWidget.ts#L125
     this.name = widget.name
     this.installOptionsShim(widget.options)
-    this.type = widget.type
+    this.setWidgetType(widget.type)
 
     // `node` has no setter - Object.assign will throw.
     // TODO: Resolve this workaround. Ref: https://github.com/Comfy-Org/litegraph.js/issues/1022
@@ -495,7 +591,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       'linkedWidgets',
       'name',
       'options',
-      'type'
+      'type',
     ]) {
       delete safeValues[key]
     }
@@ -510,7 +606,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       disabled: disabled ?? false,
       serialize: this.serialize,
       options: this._rawOptions,
-      y: this.y
+      y: this.y,
     }
     if (hidden !== undefined) this.hidden = hidden
   }
@@ -567,7 +663,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
    */
   abstract drawWidget(
     ctx: CanvasRenderingContext2D,
-    options: DrawWidgetOptions
+    options: DrawWidgetOptions,
   ): void
 
   /**
@@ -579,7 +675,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
    */
   protected drawWidgetShape(
     ctx: CanvasRenderingContext2D,
-    { width, showText }: DrawWidgetOptions
+    { width, showText }: DrawWidgetOptions,
   ): void {
     const { height, y } = this
     const { margin } = BaseWidget
@@ -607,7 +703,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   protected drawVueOnlyWarning(
     ctx: CanvasRenderingContext2D,
     { width }: DrawWidgetOptions,
-    label: string
+    label: string,
   ): void {
     const { y, height } = this
 
@@ -627,7 +723,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     ctx.fillText(
       `${label}: ${t('widgets.node2only')}`,
       width / 2,
-      y + height / 2
+      y + height / 2,
     )
 
     ctx.restore()
@@ -636,13 +732,11 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   /**
    * Draws only the widget's name for a row whose control is suppressed by an
    * upstream connection. The connected input slot dot is drawn separately by
-   * slot rendering. Called from LGraphNode via toConcreteWidget, which fallow
-   * cannot resolve.
+   * slot rendering. Called from LGraphNode via toConcreteWidget.
    */
-  // fallow-ignore-next-line unused-class-member
   drawSuppressedRowLabel(
     ctx: CanvasRenderingContext2D,
-    { width }: DrawWidgetOptions
+    { width }: DrawWidgetOptions,
   ): void {
     const { margin } = BaseWidget
     const x = margin * 2 + 5
@@ -650,7 +744,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       x,
       this.y,
       width - x - 2 * margin,
-      this.height * 0.7
+      this.height * 0.7,
     )
     ctx.fillStyle = this.secondary_text_color
     drawTextInArea({ ctx, text: this.displayName, area, align: 'left' })
@@ -664,7 +758,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     ctx,
     width,
     leftPadding = 5,
-    rightPadding = 20
+    rightPadding = 20,
   }: DrawTruncatingTextOptions): void {
     const { height, y } = this
     const { margin } = BaseWidget
@@ -706,7 +800,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
       area.right = x + totalWidth
       area.setWidthRightAnchored(
-        Math.max(totalWidth - gap - cappedLabelWidth, 0)
+        Math.max(totalWidth - gap - cappedLabelWidth, 0),
       )
     } else {
       // Label + value will not fit - scale label first
@@ -741,7 +835,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
    */
   setValue(
     value: TWidget['value'],
-    { e, node, canvas }: WidgetValueOptions = { node: this.node }
+    { e, node, canvas }: WidgetValueOptions = { node: this.node },
   ): void {
     const oldValue = this.value
     const isNumber = this.type === 'number'
@@ -757,23 +851,5 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
     node.onWidgetChanged?.(extensionValue(this.name) ?? '', v, oldValue, this)
     if (node.graph) node.graph.incrementVersion()
-  }
-
-  /**
-   * Clones the widget.
-   * @param node The node that will own the cloned widget.
-   * @returns A new widget with the same properties as the original
-   * @remarks Subclasses with custom constructors must override this method.
-   *
-   * Correctly and safely typing this is currently not possible (practical?) in TypeScript 5.8.
-   */
-  createCopyForNode(node: LGraphNode): this {
-    const WidgetConstructor = this.constructor as new (
-      widget: TWidget,
-      node: LGraphNode
-    ) => this
-    const cloned = new WidgetConstructor(this as unknown as TWidget, node)
-    cloned.value = this.value
-    return cloned
   }
 }

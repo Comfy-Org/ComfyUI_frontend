@@ -1,3 +1,4 @@
+import { serializeItems } from '@/core/graph/clipboard/graphTransfer'
 import { defineStore } from 'pinia'
 
 import { t } from '@/i18n'
@@ -11,14 +12,15 @@ import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkfl
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   ComfyNode,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { NodeError } from '@comfyorg/api-client/types'
+import type { NodeError, UserDataFullInfo } from '@comfyorg/api-client/types'
 import type {
   ComfyNodeDef as ComfyNodeDefV1,
-  InputSpec
+  InputSpec,
 } from '@comfyorg/object-info-parser'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
@@ -28,7 +30,7 @@ import { useDialogService } from '@/services/dialogService'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { UserFile } from '@/stores/userFileStore'
+import type { UserFile, UserFileSaveOptions } from '@/stores/userFileStore'
 import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
@@ -37,7 +39,7 @@ async function confirmOverwrite(name: string): Promise<boolean | null> {
     title: t('subgraphStore.overwriteBlueprintTitle'),
     type: 'overwriteBlueprint',
     message: t('subgraphStore.overwriteBlueprint'),
-    itemList: [name]
+    itemList: [name],
   })
 }
 
@@ -50,7 +52,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
 
     constructor(
       options: { path: string; modified: number; size: number },
-      confirmFirstSave: boolean = false
+      confirmFirstSave: boolean = false,
     ) {
       super(options)
       this.hasPromptedSave = !confirmFirstSave
@@ -59,7 +61,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     validateSubgraph() {
       if (!this.activeState?.definitions)
         throw new Error(
-          'The root graph of a subgraph blueprint must consist of only a single subgraph node'
+          'The root graph of a subgraph blueprint must consist of only a single subgraph node',
         )
       const { subgraphs } = this.activeState.definitions
       const { nodes } = this.activeState
@@ -79,17 +81,23 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         errors[nodes[i].id] = {
           errors: [],
           class_type: nodes[i].type,
-          dependent_outputs: []
+          dependent_outputs: [],
         }
       }
-      useExecutionErrorStore().recordNodeErrors(errors)
+      if (this.graph)
+        useExecutionErrorStore().recordNodeErrors(
+          toRootGraphId(this.graph.id),
+          errors,
+        )
       useCanvasStore().getCanvas().draw(true, true)
       throw new Error(
-        'The root graph of a subgraph blueprint must consist of only a single subgraph node'
+        'The root graph of a subgraph blueprint must consist of only a single subgraph node',
       )
     }
 
-    override async save(): Promise<UserFile> {
+    override async save(
+      options?: Pick<UserFileSaveOptions, 'overwrite'>,
+    ): Promise<UserFile> {
       this.validateSubgraph()
       if (
         !this.hasPromptedSave &&
@@ -100,10 +108,10 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       }
       // Extract metadata from subgraph.extra to workflow.extra before saving
       this.extractMetadataToWorkflowExtra()
-      const ret = await super.save()
+      const ret = await super.save(options)
       // Force reload to update initialState with saved metadata
       registerNodeDef(await this.load({ force: true }), {
-        category: 'Subgraph Blueprints/User'
+        category: 'Subgraph Blueprints/User',
       })
       return ret
     }
@@ -138,7 +146,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       const ret = await super.saveAs(path)
       // Force reload to update initialState with saved metadata
       registerNodeDef(await this.load({ force: true }), {
-        category: 'Subgraph Blueprints/User'
+        category: 'Subgraph Blueprints/User',
       })
       return ret
     }
@@ -149,11 +157,11 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       const loaded = await super.load({ force })
       const st = loaded.activeState
       const sg = (st.definitions?.subgraphs ?? []).find(
-        (sg) => sg.id == st.nodes[0].type
+        (sg) => sg.id == st.nodes[0].type,
       )
       if (!sg)
         throw new Error(
-          'Loaded subgraph blueprint does not contain valid subgraph'
+          'Loaded subgraph blueprint does not contain valid subgraph',
         )
       sg.name = st.nodes[0].title = this.filename
 
@@ -171,7 +179,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     }
     override readonly saveNamePrompt = {
       title: 'subgraphStore.saveBlueprint',
-      message: 'subgraphStore.blueprintNamePrompt'
+      message: 'subgraphStore.blueprintNamePrompt',
     }
     override unload(): void {
       //Skip unloading. Even if a workflow is closed after editing,
@@ -197,14 +205,14 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         const data = await v.data
         if (typeof data !== 'string' || data.trim().length === 0) {
           throw new Error(
-            `Global blueprint '${v.name}' (${k}) returned empty content`
+            `Global blueprint '${v.name}' (${k}) returned empty content`,
           )
         }
         const path = SubgraphBlueprint.basePath + v.name + '.json'
         const blueprint = new SubgraphBlueprint({
           path,
           modified: Date.now(),
-          size: -1
+          size: -1,
         })
         blueprint.originalContent = blueprint.content = data
         blueprint.filename = v.name
@@ -219,12 +227,12 @@ export const useSubgraphStore = defineStore('subgraph', () => {
             display_name: v.name,
             ...(category && { category }),
             ...(v.essentials_category && {
-              essentials_category: v.essentials_category
+              essentials_category: v.essentials_category,
             }),
             search_aliases: v.info.search_aliases,
-            isGlobal: true
+            isGlobal: true,
           },
-          k
+          k,
         )
       }
       const subgraphs = await api.getGlobalSubgraphs()
@@ -246,19 +254,25 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       return Promise.allSettled(filteredEntries.map(loadGlobalBlueprint))
     }
 
+    function isLoadableUserBlueprint(file: UserDataFullInfo) {
+      if (!file.path.endsWith('.json')) return false
+      if (file.size !== 0) return true
+      console.warn('Skipping empty subgraph blueprint', file.path)
+      return false
+    }
     async function loadUserBlueprints() {
       const userSubs = (
         await api.listUserDataFullInfo(SubgraphBlueprint.basePath)
-      ).filter((f) => f.path.endsWith('.json'))
+      ).filter(isLoadableUserBlueprint)
       return Promise.allSettled(userSubs.map(loadBlueprint))
     }
 
     const results = await Promise.allSettled([
       loadInstalledBlueprints(),
-      loadUserBlueprints()
+      loadUserBlueprints(),
     ])
     const settled = results.flatMap((result) =>
-      result.status === 'fulfilled' ? result.value : [result]
+      result.status === 'fulfilled' ? result.value : [result],
     )
 
     const errors = settled.filter((i) => 'reason' in i).map((i) => i.reason)
@@ -270,14 +284,14 @@ export const useSubgraphStore = defineStore('subgraph', () => {
             ? `x${errors.length}`
             : errors
                 .map((e) => getErrorMessage(e) ?? t('g.unknownError'))
-                .join(', ')
+                .join(', '),
       })
     }
   }
   function registerNodeDef(
     workflow: LoadedComfyWorkflow,
     overrides: Partial<ComfyNodeDefV1> = {},
-    name: string = workflow.filename
+    name: string = workflow.filename,
   ) {
     const subgraphNode = workflow.changeTracker.initialState.nodes[0]
     subgraphNode.inputs ??= []
@@ -285,8 +299,8 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     const inputs = Object.fromEntries(
       subgraphNode.inputs.map((i) => [
         i.name,
-        [`${i.type}`, undefined] satisfies InputSpec
-      ])
+        [`${i.type}`, undefined] satisfies InputSpec,
+      ]),
     )
     const workflowExtra = workflow.initialState.extra
     const description =
@@ -313,10 +327,10 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       python_module: 'blueprint',
       search_aliases,
       essentials_category: subgraphDefEssentialsCategory,
-      ...overrides
+      ...overrides,
     }
     nodeDefStore.registerBlueprintNodeDef(
-      new ComfyNodeDefImpl(nodedefv1, { validateInputs: true })
+      new ComfyNodeDefImpl(nodedefv1, { validateInputs: true }),
     )
     subgraphCache[name] = workflow
   }
@@ -329,8 +343,8 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     )
       throw new TypeError('Must have single SubgraphNode selected to publish')
 
-    const { nodes = [], subgraphs = [] } = canvas._serializeItems([
-      subgraphNode
+    const { nodes = [], subgraphs = [] } = serializeItems(canvas, [
+      subgraphNode,
     ])
     if (nodes.length != 1) {
       throw new TypeError('Must have single SubgraphNode selected to publish')
@@ -343,14 +357,14 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       nodes,
       links: [] as never[],
       version: 0.4,
-      definitions: { subgraphs }
+      definitions: { subgraphs },
     }
     const name =
       providedName ??
       (await useDialogService().prompt({
         title: t('subgraphStore.saveBlueprint'),
         message: t('subgraphStore.blueprintNamePrompt'),
-        defaultValue: subgraphNode.title
+        defaultValue: subgraphNode.title,
       }))
     if (!name) return
     const savedBlueprints = await api
@@ -358,10 +372,10 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       .catch((error: unknown) => {
         reportError(error, {
           errorType: 'error_checking_blueprint_overwrite',
-          surface: 'graph'
+          surface: 'graph',
         })
         useToast().error(t('subgraphStore.loadFailure'), {
-          description: getErrorMessage(error) ?? t('g.unknownError')
+          description: getErrorMessage(error) ?? t('g.unknownError'),
         })
       })
     if (!savedBlueprints) return
@@ -375,7 +389,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     const workflow = new SubgraphBlueprint({
       path,
       size: -1,
-      modified: Date.now()
+      modified: Date.now(),
     })
     workflow.originalContent = JSON.stringify(workflowData)
     const loadedWorkflow = await workflow.load()
@@ -384,7 +398,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     useWorkflowStore().attachWorkflow(loadedWorkflow)
     useToast().success(t('subgraphStore.publishSuccess'), {
       description: t('subgraphStore.publishSuccessMessage'),
-      duration: 4000
+      duration: 4000,
     })
   }
   async function editBlueprint(nodeType: string) {
@@ -411,7 +425,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
 
     if (isGlobalBlueprint(name)) {
       useToast().warning(t('subgraphStore.cannotDeleteGlobal'), {
-        duration: 4000
+        duration: 4000,
       })
       return
     }
@@ -421,7 +435,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         title: t('subgraphStore.confirmDeleteTitle'),
         type: 'delete',
         message: t('subgraphStore.confirmDelete'),
-        itemList: [name]
+        itemList: [name],
       }))
     )
       return
@@ -431,14 +445,14 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     nodeDefStore.removeBlueprintNodeDef(nodeType)
   }
   function isSubgraphBlueprint(
-    workflow: unknown
+    workflow: unknown,
   ): workflow is SubgraphBlueprint {
     return workflow instanceof SubgraphBlueprint
   }
 
   function isGlobalBlueprint(name: string): boolean {
     const nodeDef = nodeDefStore.blueprintNodeDefsByName.get(
-      BLUEPRINT_TYPE_PREFIX + name
+      BLUEPRINT_TYPE_PREFIX + name,
     )
     return nodeDef !== undefined && nodeDef.isGlobal === true
   }
@@ -457,6 +471,6 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     isGlobalBlueprint,
     isSubgraphBlueprint,
     isUserBlueprint,
-    publishSubgraph
+    publishSubgraph,
   }
 })

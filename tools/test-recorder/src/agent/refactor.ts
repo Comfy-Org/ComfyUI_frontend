@@ -20,7 +20,7 @@ type Spawner = (
   command: string,
   args: string[],
   cwd: string,
-  timeout: number
+  timeout: number,
 ) => Promise<SpawnResult>
 
 interface RefactorOptions {
@@ -45,7 +45,7 @@ function realSpawn(
   command: string,
   args: string[],
   cwd: string,
-  timeout: number
+  timeout: number,
 ): Promise<SpawnResult> {
   return new Promise((resolve) => {
     const child = nodeSpawn(command, args, { cwd, stdio: 'pipe' })
@@ -81,10 +81,8 @@ function buildPrompt(specPath: string): string {
     'Playwright E2E conventions. Do not touch any other file.',
     '',
     'Read these first and apply what they say:',
+    '- docs/guidance/testing-principles.md',
     '- docs/guidance/playwright.md',
-    '- browser_tests/README.md',
-    '- browser_tests/AGENTS.md',
-    '- browser_tests/FLAKE_PREVENTION_RULES.md',
     '',
     'Keep the test behaviorally identical — same actions, same assertions,',
     'same intent. Only change naming, structure, and style to match',
@@ -102,7 +100,7 @@ function buildPrompt(specPath: string): string {
     'their own lines:',
     SUMMARY_START,
     '(your summary here)',
-    SUMMARY_END
+    SUMMARY_END,
   ].join('\n')
 }
 
@@ -122,7 +120,7 @@ export function parseChangeSummary(stdout: string): string | undefined {
  * first — this never runs silently.
  */
 export async function runAgentRefactor(
-  options: RefactorOptions
+  options: RefactorOptions,
 ): Promise<RefactorResult> {
   const { adapter, specPath, projectRoot, onProgress } = options
   const spawn = options.spawn ?? realSpawn
@@ -133,7 +131,7 @@ export async function runAgentRefactor(
   const progressTimer = onProgress
     ? setInterval(
         () => onProgress(Date.now() - startedAt),
-        PROGRESS_INTERVAL_MS
+        PROGRESS_INTERVAL_MS,
       )
     : undefined
   progressTimer?.unref()

@@ -1,17 +1,18 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import type { CanvasPointerEvent } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
   LGraphNode,
   LinkConnector,
-  ToInputRenderLink
+  LiteGraph,
+  ToInputRenderLink,
 } from '@/lib/litegraph/src/litegraph'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 /**
  * Multi-group autogrow nodes (e.g. the ByteDance Seedance reference node) stack
  * differently typed inputs next to each other — image_1..N, then video_1, audio_1.
- * Every accepted connection inserts a slot, pushing the neighbouring groups down
+ * Every accepted connection inserts a slot, pushing the neighboring groups down
  * by one slot pitch, so the next drop easily lands on an incompatible slot.
  */
 function createTargetNode(graph: LGraph) {
@@ -54,7 +55,7 @@ describe('LinkConnector dropping onto a node', () => {
 
     connector.state.connectingTo = 'input'
     connector.renderLinks.push(
-      new ToInputRenderLink(graph, source, source.outputs[0])
+      new ToInputRenderLink(graph, source, source.outputs[0]),
     )
   })
 
@@ -95,5 +96,19 @@ describe('LinkConnector dropping onto a node', () => {
     connector.dropOnNode(incompatible, dropEventAt(incompatible, 0))
 
     expect(incompatible.inputs[0].link).toBeNull()
+  })
+
+  test('connects when dropped on a Vue nodes slot outside the node body', () => {
+    target.inputs[1].pos = [-10, 20]
+    const event = dropEventAt(target, 1)
+    expect(graph.getNodeOnPos(event.canvasX, event.canvasY)).toBeNull()
+    LiteGraph.vueNodesMode = true
+    onTestFinished(() => {
+      LiteGraph.vueNodesMode = false
+    })
+
+    connector.dropLinks(graph, event)
+
+    expect(target.inputs.some((input) => input.link !== null)).toBe(true)
   })
 })

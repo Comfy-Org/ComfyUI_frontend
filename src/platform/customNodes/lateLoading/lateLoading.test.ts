@@ -1,33 +1,44 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { computed } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import * as workflowService from '@/platform/workflow/core/services/workflowService'
+import {
+  ComfyWorkflow,
+  useWorkflowStore,
+} from '@/platform/workflow/management/stores/workflowStore'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
+import { ChangeTracker } from '@/scripts/changeTracker'
 import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyExtension } from '@/types/comfy'
-import {
-  createMockChangeTracker,
-  createMockLoadedWorkflow
-} from '@/utils/__tests__/litegraphTestUtils'
+import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 
 import {
   importNoticingFetchFailure,
-  loadCustomNodesWithDeadline
+  loadCustomNodesWithDeadline,
 } from './lateLoading'
 import { nodeTypesMayStillArrive } from './lateNodeTypes'
 
@@ -37,14 +48,16 @@ vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/billing/api/billingApi'))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@vueuse/router'), async () => {
+  const { ref } = await import('vue')
+  return { useRouteHash: () => ref('') }
+})
 vi.mock(import('@/extensions/core/index'), () => ({
-  registerCoreExtensions: async () => {}
+  registerCoreExtensions: async () => {},
 }))
 
 const WAIT_MS = 2_000
 const SAVED_STATE = createMockChangeTracker().initialState
-const REBUILT_STATE = { ...SAVED_STATE, last_node_id: 7 }
 const nodeDef = (name: string) => fromPartial<ComfyNodeDef>({ name })
 
 let log: string[] = []
@@ -77,7 +90,7 @@ function packScript(path: string, { ms, extension, fails }: Pack): string {
     `await new Promise((r) => setTimeout(r, ${ms}))`,
     `if (globalThis.fetchTestPack(${JSON.stringify(path)}, import.meta.url)) { ${arrive} }`,
     `export const id = ${scriptCount}`,
-    '//'
+    '//',
   ].join(';\n')
   return `data:text/javascript,${encodeURIComponent(source)}`
 }
@@ -87,7 +100,7 @@ function serve(packs: Record<string, Pack>) {
   for (const [path, pack] of Object.entries(packs))
     fetchFailuresLeft.set(path, pack.fetchFailures ?? 0)
   const urls = Object.fromEntries(
-    Object.entries(packs).map(([path, pack]) => [path, packScript(path, pack)])
+    Object.entries(packs).map(([path, pack]) => [path, packScript(path, pack)]),
   )
   vi.spyOn(api, 'getExtensions').mockResolvedValue(Object.keys(packs))
   vi.spyOn(api, 'fileURL').mockImplementation((path) => urls[path] ?? path)
@@ -98,7 +111,7 @@ function recording(name: string): ComfyExtension {
     name,
     init: () => void log.push(`${name}:init`),
     registerCustomNodes: () => void log.push(`${name}:registerCustomNodes`),
-    setup: () => void log.push(`${name}:setup`)
+    setup: () => void log.push(`${name}:setup`),
   }
 }
 
@@ -108,7 +121,7 @@ function cpuServerUnknown() {
     502,
     'cpu_server_unknown',
     undefined,
-    'getDeploymentCpuServer'
+    'getDeploymentCpuServer',
   )
 }
 
@@ -120,13 +133,13 @@ type Attempt = 'evaluates' | 'throws' | { fetchFails: string }
 const absolute = (path: string) => new URL(path, document.baseURI).href
 
 function swallowedByPreloadHelper(
-  baseModule: () => Promise<unknown>
+  baseModule: () => Promise<unknown>,
 ): Promise<unknown> {
   return baseModule().catch((error: unknown) => {
     window.dispatchEvent(
       Object.assign(new Event('vite:preloadError', { cancelable: true }), {
-        payload: error
-      })
+        payload: error,
+      }),
     )
     return undefined
   })
@@ -157,17 +170,17 @@ function preloadHelperLoader(attempts: Record<string, Attempt[]>) {
             (url) => {
               imported.push(url)
               return swallowedByPreloadHelper(() =>
-                evaluate(ext, attempts[ext][tried])
+                evaluate(ext, attempts[ext][tried]),
               )
-            }
+            },
           )
           return undefined
         } catch (error) {
           return { ext, error }
         }
       },
-      reportFailures: () => {}
-    }
+      reportFailures: () => {},
+    },
   }
 }
 
@@ -182,37 +195,38 @@ async function startEditor(signal?: AbortSignal) {
 
 describe('late custom node loading', () => {
   beforeEach(() => {
+    useWorkflowStore().provideChangeTracker(ChangeTracker)
     vi.useFakeTimers()
     log = []
     vi.mocked(useFeatureFlags().flags).lateCustomNodesEnabled = true
     vi.stubGlobal('fetchTestPack', fetchTestPack)
     vi.stubGlobal('registerTestPack', (name: string) =>
-      useExtensionService().registerExtension(recording(name))
+      useExtensionService().registerExtension(recording(name)),
     )
     vi.mocked(app.getNodeDefs).mockImplementation(async () => ({
-      Server: nodeDef('Server')
+      Server: nodeDef('Server'),
     }))
     vi.mocked(app.fetchNodeDefs).mockImplementation(async () => ({
       ok: true,
-      defs: await app.getNodeDefs()
+      defs: await app.getNodeDefs(),
     }))
     vi.mocked(app.reloadNodeDefs).mockImplementation(async () => {
       log.push('reloadNodeDefs')
       return true
     })
-    vi.mocked(useWorkflowService().reloadCurrentWorkflow).mockImplementation(
-      async () => {
-        log.push(
-          nodeTypesMayStillArrive()
-            ? 'reloadCurrentWorkflow while types may still arrive'
-            : 'reloadCurrentWorkflow'
-        )
-        const workflow = useWorkflowStore().activeWorkflow
-        if (!workflow) return
-        workflow.changeTracker.initialState = REBUILT_STATE
-        workflow.isModified = false
-      }
-    )
+    vi.spyOn(
+      useSubgraphNavigationStore(),
+      'endWorkflowNavigation',
+    ).mockImplementation(() => {})
+    const service = workflowService.useWorkflowService()
+    vi.spyOn(workflowService, 'useWorkflowService').mockReturnValue(service)
+    vi.spyOn(service, 'reloadCurrentWorkflow').mockImplementation(async () => {
+      log.push(
+        nodeTypesMayStillArrive()
+          ? 'reloadCurrentWorkflow while types may still arrive'
+          : 'reloadCurrentWorkflow',
+      )
+    })
   })
 
   it('waits for every script, as today, with the switch off', async () => {
@@ -251,7 +265,7 @@ describe('late custom node loading', () => {
     serve({
       '/extensions/fast/main.js': { ms: 500, extension: 'Fast' },
       '/extensions/a/main.js': { ms: 15_000, extension: 'A' },
-      '/extensions/b/main.js': { ms: 20_000, extension: 'B' }
+      '/extensions/b/main.js': { ms: 20_000, extension: 'B' },
     })
 
     const { isFinished } = await startEditor()
@@ -276,7 +290,7 @@ describe('late custom node loading', () => {
       'reloadNodeDefs',
       'A:setup',
       'B:setup',
-      'reloadCurrentWorkflow'
+      'reloadCurrentWorkflow',
     ])
   })
 
@@ -321,20 +335,156 @@ describe('late custom node loading', () => {
     expect(log).toContain('A:setup')
   })
 
-  it('keeps the unsaved mark and the saved baseline through the rebuild', async () => {
-    const workflow = createMockLoadedWorkflow({
-      isModified: true,
-      changeTracker: createMockChangeTracker({ initialState: SAVED_STATE })
-    })
-    useWorkflowStore().activeWorkflow = workflow
+  it('reconfigures a background tab on its next switch after late types arrive', async () => {
+    const store = useWorkflowStore()
+    const background = store.createNewTemporary('background.json', SAVED_STATE)
+    const visible = store.createNewTemporary('visible.json', SAVED_STATE)
+    const backgroundGraph = new LGraph()
+    background.adoptGraph(backgroundGraph)
+    visible.adoptGraph(new LGraph())
+    store.attachWorkflow(background, 0)
+    store.attachWorkflow(visible, 1)
+    await background.load()
+    store.activeWorkflow = await visible.load()
+    background.isModified = true
+    const backgroundState = background.activeState
+    const tracker = background.changeTracker
+    vi.mocked(app.loadGraphData).mockResolvedValue(true)
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
 
     await startEditor()
     await vi.advanceTimersByTimeAsync(1_000)
 
-    expect(log).toContain('reloadCurrentWorkflow')
-    expect(workflow.isModified).toBe(true)
-    expect(workflow.changeTracker.initialState).toBe(SAVED_STATE)
+    expect(background.graph).toBe(backgroundGraph)
+    expect(background.changeTracker).toBe(tracker)
+    expect(background.activeState).toBe(backgroundState)
+    expect(background.isModified).toBe(true)
+
+    await workflowService.useWorkflowService().openWorkflow(background)
+
+    expect(app.loadGraphData).toHaveBeenCalledWith(
+      backgroundState,
+      true,
+      true,
+      background,
+      expect.objectContaining({ skipAssetScans: true }),
+    )
+  })
+
+  it('waits for queued graph work and reconfigures a tab that became inactive before late types arrived', async () => {
+    const store = useWorkflowStore()
+    const first = store.createNewTemporary('first.json', SAVED_STATE)
+    const second = store.createNewTemporary('second.json', SAVED_STATE)
+    const firstGraph = new LGraph()
+    const secondGraph = new LGraph()
+    first.adoptGraph(firstGraph)
+    second.adoptGraph(secondGraph)
+    store.attachWorkflow(first, 0)
+    store.attachWorkflow(second, 1)
+    store.activeWorkflow = await first.load()
+    let finishGraphWork = () => {}
+    const graphWork = new Promise<void>((resolve) => {
+      finishGraphWork = resolve
+    })
+    vi.mocked(app.enqueueGraphLoad).mockImplementation(async (operation) => {
+      await graphWork
+      return operation()
+    })
+    serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
+
+    await startEditor()
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(first.graph).toBe(firstGraph)
+    expect(second.graph).toBe(secondGraph)
+
+    store.activeWorkflow = await second.load()
+    finishGraphWork()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(first.graph).toBe(firstGraph)
+    expect(second.graph).toBe(secondGraph)
+
+    await workflowService.useWorkflowService().openWorkflow(first)
+
+    expect(app.loadGraphData).toHaveBeenCalledWith(
+      first.activeState,
+      true,
+      true,
+      first,
+      expect.objectContaining({ skipAssetScans: true }),
+    )
+  })
+
+  it('rebuilds the previously visible tab after late types arrive during a remote tab fetch', async () => {
+    const service = workflowService.useWorkflowService()
+    vi.mocked(service.reloadCurrentWorkflow).mockRestore()
+    vi.spyOn(
+      useSubgraphNavigationStore(),
+      'saveCurrentViewport',
+    ).mockImplementation(() => {})
+    vi.spyOn(useSubgraphNavigationStore(), 'updateHash').mockResolvedValue()
+    const store = useWorkflowStore()
+    const previous = store.createNewTemporary('previous.json', SAVED_STATE)
+    const next = new ComfyWorkflow({
+      path: 'workflows/next.json',
+      modified: 0,
+      size: JSON.stringify(SAVED_STATE).length,
+    })
+    const previousGraph = new LGraph()
+    previous.adoptGraph(previousGraph)
+    app.activateRootGraph(previousGraph)
+    store.attachWorkflow(previous, 0)
+    store.attachWorkflow(next, 1)
+    store.activeWorkflow = await previous.load()
+    let graphLoadTail = Promise.resolve()
+    vi.mocked(app.enqueueGraphLoad).mockImplementation((operation) => {
+      const result = graphLoadTail.then(operation)
+      graphLoadTail = result.then(() => {})
+      return result
+    })
+    let finishFetch = (_response: Response) => {}
+    const fetched = new Promise<Response>((resolve) => {
+      finishFetch = resolve
+    })
+    let beginFetch = () => {}
+    const fetching = new Promise<void>((resolve) => {
+      beginFetch = resolve
+    })
+    vi.spyOn(api, 'getUserData').mockImplementationOnce(() => {
+      beginFetch()
+      return fetched
+    })
+    vi.mocked(app.loadGraphData).mockImplementation(
+      async (_data, _clean, _restoreView, workflow) =>
+        app.enqueueGraphLoad(async () => {
+          assert(workflow instanceof ComfyWorkflow)
+          const graph = new LGraph()
+          workflow.adoptGraph(graph)
+          app.activateRootGraph(graph)
+          await store.openWorkflow(workflow)
+          return true
+        }),
+    )
+    serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
+    const opening = service.openWorkflow(next)
+    await fetching
+    expect(next.isLoaded).toBe(false)
+    expect(store.activeWorkflow.path).toBe(previous.path)
+
+    await startEditor()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(isRegistered('A')).toBe(true)
+    expect(next.isLoaded).toBe(false)
+    finishFetch(Response.json(SAVED_STATE))
+    await opening
+    await vi.advanceTimersByTimeAsync(0)
+    expect(store.activeWorkflow.path).toBe(next.path)
+    await service.openWorkflow(previous)
+
+    expect(store.activeWorkflow.path).toBe(previous.path)
+    expect(previous.graph).not.toBe(previousGraph)
+    expect(app.rootGraph).toBe(previous.graph)
   })
 
   it('reports a late script that failed', async () => {
@@ -345,7 +495,7 @@ describe('late custom node loading', () => {
 
     expect(reportError).toHaveBeenCalledOnce()
     expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
-      expect.objectContaining({ ext: '/extensions/a/main.js' })
+      expect.objectContaining({ ext: '/extensions/a/main.js' }),
     ])
   })
 
@@ -366,12 +516,12 @@ describe('late custom node loading', () => {
         init: () => {
           if (name === 'A') throw new Error('init failed')
           log.push(`${name}:init`)
-        }
-      })
+        },
+      }),
     )
     serve({
       '/extensions/a/main.js': { ms: 3_000, extension: 'A' },
-      '/extensions/b/main.js': { ms: 3_000, extension: 'B' }
+      '/extensions/b/main.js': { ms: 3_000, extension: 'B' },
     })
 
     await startEditor()
@@ -383,8 +533,8 @@ describe('late custom node loading', () => {
       expect.objectContaining({ message: 'init failed' }),
       expect.objectContaining({
         errorType: 'late_extension_failed',
-        tags: { extension: 'A', step: 'init' }
-      })
+        tags: { extension: 'A', step: 'init' },
+      }),
     )
   })
 
@@ -392,7 +542,7 @@ describe('late custom node loading', () => {
     serve({
       '/extensions/early/main.js': { ms: 500, extension: 'Twin' },
       '/extensions/late/main.js': { ms: 3_000, extension: 'Twin' },
-      '/extensions/b/main.js': { ms: 3_000, extension: 'B' }
+      '/extensions/b/main.js': { ms: 3_000, extension: 'B' },
     })
 
     await startEditor()
@@ -401,9 +551,11 @@ describe('late custom node loading', () => {
     expect(log).toContain('B:setup')
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: "Extension named 'Twin' already registered."
+        message: "Extension named 'Twin' already registered.",
       }),
-      expect.objectContaining({ tags: { extension: 'Twin', step: 'register' } })
+      expect.objectContaining({
+        tags: { extension: 'Twin', step: 'register' },
+      }),
     )
   })
 
@@ -425,8 +577,8 @@ describe('late custom node loading', () => {
         addCustomNodeDefs: (defs) => {
           log.push(`${name}:addCustomNodeDefs`)
           defs[`${name}Custom`] = nodeDef(`${name}Custom`)
-        }
-      })
+        },
+      }),
     )
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
 
@@ -439,11 +591,11 @@ describe('late custom node loading', () => {
       'A:registerCustomNodes',
       'reloadNodeDefs',
       'A:setup',
-      'reloadCurrentWorkflow'
+      'reloadCurrentWorkflow',
     ])
     expect(app.reloadNodeDefs).toHaveBeenCalledWith({
       Server: nodeDef('Server'),
-      ACustom: nodeDef('ACustom')
+      ACustom: nodeDef('ACustom'),
     })
   })
 
@@ -456,12 +608,12 @@ describe('late custom node loading', () => {
           log.push(`${name}:addCustomNodeDefs`)
           if (name === 'Early') earlyDefs = defs
           else defs[`${name}Custom`] = nodeDef(`${name}Custom`)
-        }
-      })
+        },
+      }),
     )
     serve({
       '/extensions/early/main.js': { ms: 500, extension: 'Early' },
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A' }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A' },
     })
 
     await startEditor()
@@ -474,11 +626,11 @@ describe('late custom node loading', () => {
       'A:registerCustomNodes',
       'reloadNodeDefs',
       'A:setup',
-      'reloadCurrentWorkflow'
+      'reloadCurrentWorkflow',
     ])
     expect(earlyDefs).toEqual({
       Server: nodeDef('Server'),
-      ACustom: nodeDef('ACustom')
+      ACustom: nodeDef('ACustom'),
     })
   })
 
@@ -494,15 +646,15 @@ describe('late custom node loading', () => {
       'A:init',
       'A:registerCustomNodes',
       'A:setup',
-      'reloadCurrentWorkflow'
+      'reloadCurrentWorkflow',
     ])
     expect(nodeTypesMayStillArrive()).toBe(false)
     expect(reportError).toHaveBeenCalledWith(
       fetchFailed,
       expect.objectContaining({
         errorType: 'late_extension_failed',
-        tags: { step: 'getNodeDefs' }
-      })
+        tags: { step: 'getNodeDefs' },
+      }),
     )
   })
 
@@ -518,13 +670,13 @@ describe('late custom node loading', () => {
     expect(useExtensionStore().takeOwedNodeDefHooks()).toBe(true)
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'GET /object_info answered 401' }),
-      expect.objectContaining({ tags: { step: 'getNodeDefs' } })
+      expect.objectContaining({ tags: { step: 'getNodeDefs' } }),
     )
   })
 
   it('owes every extension the next node definitions fetched when the late ones cannot be fetched', async () => {
     vi.mocked(app.getNodeDefs).mockRejectedValueOnce(
-      new TypeError('Failed to fetch')
+      new TypeError('Failed to fetch'),
     )
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
 
@@ -552,8 +704,8 @@ describe('late custom node loading', () => {
     vi.stubGlobal('registerTestPack', (name: string) =>
       useExtensionService().registerExtension({
         ...recording(name),
-        init: () => initDone
-      })
+        init: () => initDone,
+      }),
     )
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
 
@@ -570,7 +722,7 @@ describe('late custom node loading', () => {
       'A:registerCustomNodes',
       'reloadNodeDefs',
       'A:setup',
-      'reloadCurrentWorkflow'
+      'reloadCurrentWorkflow',
     ])
   })
 
@@ -595,8 +747,8 @@ describe('late custom node loading', () => {
     vi.stubGlobal('registerTestPack', (name: string) =>
       useExtensionService().registerExtension({
         ...recording(name),
-        init: () => initDone
-      })
+        init: () => initDone,
+      }),
     )
     const editor = new AbortController()
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
@@ -662,8 +814,8 @@ describe('late custom node loading', () => {
         init: async () => {
           if (name === 'A') await new Promise((done) => setTimeout(done, 4_000))
           log.push(`${name}:init`)
-        }
-      })
+        },
+      }),
     )
     const gone = new AbortController()
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
@@ -684,7 +836,7 @@ describe('late custom node loading', () => {
   it('shows a starting toast that counts the seconds and names the packs still loading, then says they are ready', async () => {
     serve({
       '/extensions/fast/main.js': { ms: 500, extension: 'Fast' },
-      '/extensions/slow-pack/main.js': { ms: 15_000, extension: 'Slow' }
+      '/extensions/slow-pack/main.js': { ms: 15_000, extension: 'Slow' },
     })
 
     await startEditor()
@@ -692,8 +844,8 @@ describe('late custom node loading', () => {
       expect.objectContaining({
         kind: 'loading',
         title: 'Custom nodes are starting... 2 s',
-        description: expect.stringContaining('Waiting for: slow-pack')
-      })
+        description: expect.stringContaining('Waiting for: slow-pack'),
+      }),
     ])
 
     await vi.advanceTimersByTimeAsync(3_000)
@@ -701,19 +853,22 @@ describe('late custom node loading', () => {
 
     await vi.advanceTimersByTimeAsync(10_000)
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ kind: 'info', title: 'Custom nodes are ready' })
+      expect.objectContaining({
+        kind: 'info',
+        title: 'Custom nodes are ready',
+      }),
     ])
   })
 
   it('drops a pack from the waiting list once it arrives, while another is still loading', async () => {
     serve({
       '/extensions/pack-a/main.js': { ms: 5_000, extension: 'A' },
-      '/extensions/pack-b/main.js': { ms: 15_000, extension: 'B' }
+      '/extensions/pack-b/main.js': { ms: 15_000, extension: 'B' },
     })
 
     await startEditor()
     expect(useToast().toasts[0].description).toContain(
-      'Waiting for: pack-a, pack-b'
+      'Waiting for: pack-a, pack-b',
     )
 
     await vi.advanceTimersByTimeAsync(4_000)
@@ -726,17 +881,17 @@ describe('late custom node loading', () => {
       name: 'a late script failed while another arrived',
       packs: {
         '/extensions/a/main.js': { ms: 3_000, extension: 'A' },
-        '/extensions/b/main.js': { ms: 3_000, fails: true }
-      }
+        '/extensions/b/main.js': { ms: 3_000, fails: true },
+      },
     },
     {
       name: 'a late extension cannot register',
       packs: {
         '/extensions/early/main.js': { ms: 500, extension: 'Twin' },
         '/extensions/late/main.js': { ms: 3_000, extension: 'Twin' },
-        '/extensions/b/main.js': { ms: 3_000, extension: 'B' }
-      }
-    }
+        '/extensions/b/main.js': { ms: 3_000, extension: 'B' },
+      },
+    },
   ])(
     'takes the starting toast down without saying ready when $name',
     async ({ packs }) => {
@@ -747,7 +902,7 @@ describe('late custom node loading', () => {
 
       expect(log).toContain('reloadCurrentWorkflow')
       expect(useToast().toasts).toEqual([])
-    }
+    },
   )
 
   it('takes the starting toast down without saying ready when the only late extension fails to set up', async () => {
@@ -756,8 +911,8 @@ describe('late custom node loading', () => {
         ...recording(name),
         setup: () => {
           throw new Error('setup failed')
-        }
-      })
+        },
+      }),
     )
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
 
@@ -791,7 +946,7 @@ describe('late custom node loading', () => {
     expect(useToast().toasts).toEqual([])
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'GET /object_info answered 401' }),
-      expect.objectContaining({ tags: { step: 'getNodeDefs' } })
+      expect.objectContaining({ tags: { step: 'getNodeDefs' } }),
     )
   })
 
@@ -819,7 +974,7 @@ describe('late custom node loading', () => {
 
   it('tries a script that could not be fetched once more after five seconds, and turns it on', async () => {
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 },
     })
 
     await startEditor()
@@ -833,7 +988,7 @@ describe('late custom node loading', () => {
     expect(log).toContain('A:setup')
     expect(reportError).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ title: 'Custom nodes are ready' })
+      expect.objectContaining({ title: 'Custom nodes are ready' }),
     ])
   })
 
@@ -847,12 +1002,12 @@ describe('late custom node loading', () => {
       attempts: {
         '/extensions/a/main.js': [
           {
-            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/a/main.js')}`
+            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/a/main.js')}`,
           },
-          'evaluates'
-        ]
+          'evaluates',
+        ],
       },
-      runs: { '/extensions/a/main.js': 1 }
+      runs: { '/extensions/a/main.js': 1 },
     },
     {
       name: "runs a script that threw once when Safari's fetch failure without a URL arrives with it",
@@ -860,10 +1015,10 @@ describe('late custom node loading', () => {
         '/extensions/a/main.js': ['throws', 'throws'],
         '/extensions/b/main.js': [
           { fetchFails: 'Importing a module script failed.' },
-          'evaluates'
-        ]
+          'evaluates',
+        ],
       },
-      runs: { '/extensions/a/main.js': 1 }
+      runs: { '/extensions/a/main.js': 1 },
     },
     {
       name: 'runs a script that threw once when the fetch failure of a file another script imports arrives with it',
@@ -871,12 +1026,12 @@ describe('late custom node loading', () => {
         '/extensions/a/main.js': ['throws', 'throws'],
         '/extensions/b/main.js': [
           {
-            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/b/dep.js')}`
+            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/b/dep.js')}`,
           },
-          'evaluates'
-        ]
+          'evaluates',
+        ],
       },
-      runs: { '/extensions/a/main.js': 1 }
+      runs: { '/extensions/a/main.js': 1 },
     },
     {
       name: 'runs a main.js that threw once beside a main.js.backup.js that could not be fetched',
@@ -884,16 +1039,16 @@ describe('late custom node loading', () => {
         '/extensions/pack/main.js': ['throws', 'throws'],
         '/extensions/pack/main.js.backup.js': [
           {
-            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/pack/main.js.backup.js')}`
+            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/pack/main.js.backup.js')}`,
           },
-          'evaluates'
-        ]
+          'evaluates',
+        ],
       },
       runs: {
         '/extensions/pack/main.js': 1,
-        '/extensions/pack/main.js.backup.js': 1
-      }
-    }
+        '/extensions/pack/main.js.backup.js': 1,
+      },
+    },
   ])('$name', async ({ attempts, runs: expectedRuns }) => {
     const { runs, loader } = preloadHelperLoader(attempts)
 
@@ -901,7 +1056,7 @@ describe('late custom node loading', () => {
       Object.keys(attempts),
       loader,
       new AbortController().signal,
-      Promise.resolve({ answer: 'none' })
+      Promise.resolve({ answer: 'none' }),
     )
     await vi.advanceTimersByTimeAsync(10_000)
 
@@ -915,17 +1070,17 @@ describe('late custom node loading', () => {
       [main]: ['evaluates', 'evaluates'],
       [backup]: [
         {
-          fetchFails: `Failed to fetch dynamically imported module: ${absolute(backup)}`
+          fetchFails: `Failed to fetch dynamically imported module: ${absolute(backup)}`,
         },
-        'evaluates'
-      ]
+        'evaluates',
+      ],
     })
 
     void loadCustomNodesWithDeadline(
       [main, backup],
       loader,
       new AbortController().signal,
-      Promise.resolve({ answer: 'none' })
+      Promise.resolve({ answer: 'none' }),
     )
     await vi.advanceTimersByTimeAsync(10_000)
 
@@ -935,7 +1090,7 @@ describe('late custom node loading', () => {
 
   it('treats a script that could not be fetched within the wait as late', async () => {
     serve({
-      '/extensions/a/main.js': { ms: 500, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 500, extension: 'A', fetchFailures: 1 },
     })
 
     const { isFinished } = await startEditor()
@@ -954,8 +1109,8 @@ describe('late custom node loading', () => {
       '/extensions/a-pack/main.js': {
         ms: 3_000,
         extension: 'A',
-        fetchFailures: 2
-      }
+        fetchFailures: 2,
+      },
     })
 
     await startEditor()
@@ -966,15 +1121,15 @@ describe('late custom node loading', () => {
         kind: 'warning',
         title: "Some custom nodes didn't start",
         description: 'Reload the page to turn on: a-pack',
-        actions: [expect.objectContaining({ label: 'Reload' })]
-      })
+        actions: [expect.objectContaining({ label: 'Reload' })],
+      }),
     ])
     expect(reload).not.toHaveBeenCalled()
     useToast().toasts[0].actions[0]?.onClick()
     expect(reload).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledOnce()
     expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
-      expect.objectContaining({ ext: '/extensions/a-pack/main.js' })
+      expect.objectContaining({ ext: '/extensions/a-pack/main.js' }),
     ])
   })
 
@@ -984,8 +1139,8 @@ describe('late custom node loading', () => {
       '/extensions/retried/main.js': {
         ms: 3_000,
         extension: 'Retried',
-        fetchFailures: 1
-      }
+        fetchFailures: 1,
+      },
     })
 
     await startEditor()
@@ -1004,8 +1159,8 @@ describe('late custom node loading', () => {
     vi.stubGlobal('registerTestPack', (name: string) =>
       useExtensionService().registerExtension({
         ...recording(name),
-        init: () => initDone
-      })
+        init: () => initDone,
+      }),
     )
     const unhandled = vi.fn()
     process.on('unhandledRejection', unhandled)
@@ -1018,8 +1173,8 @@ describe('late custom node loading', () => {
       '/extensions/retried/main.js': {
         ms: 3_000,
         extension: 'Retried',
-        fetchFailures: 1
-      }
+        fetchFailures: 1,
+      },
     })
 
     await startEditor(editor.signal)
@@ -1045,7 +1200,7 @@ describe('late custom node loading', () => {
   it('stops the retry and says nothing once the editor that started it is gone', async () => {
     const editor = new AbortController()
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 },
     })
 
     await startEditor(editor.signal)
@@ -1063,7 +1218,7 @@ describe('late custom node loading', () => {
     const editor = new AbortController()
     useWorkspaceStore().spinner = true
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 2 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 2 },
     })
 
     await startEditor(editor.signal)
@@ -1079,7 +1234,7 @@ describe('naming the CPU server step', () => {
   function cpuServerAnswers(...steps: ('creating' | 'building' | 'created')[]) {
     for (const step of steps)
       vi.mocked(workspaceApi.getDeploymentCpuServer).mockResolvedValueOnce({
-        cpu_server: step
+        cpu_server: step,
       })
   }
 
@@ -1093,12 +1248,13 @@ describe('naming the CPU server step', () => {
     vi.mocked(useFeatureFlags().flags).lateCustomNodesEnabled = true
     vi.stubGlobal('fetchTestPack', fetchTestPack)
     vi.stubGlobal('registerTestPack', (name: string) =>
-      useExtensionService().registerExtension(recording(name))
+      useExtensionService().registerExtension(recording(name)),
     )
     provideCurrentUser(() => ({
       userEmail: computed(() => null),
       isApiKeyLogin: computed(() => true),
-      isLoggedIn: computed(() => true)
+      isLoggedIn: computed(() => true),
+      resolvedUserInfo: computed(() => null),
     }))
     await useTeamWorkspaceStore().initialize()
   })
@@ -1121,7 +1277,7 @@ describe('naming the CPU server step', () => {
 
     expect(isFinished()).toBe(true)
     expect(startingText()).toContain(
-      'Creating the server for your custom nodes.\nFirst-time setup.'
+      'Creating the server for your custom nodes.\nFirst-time setup.',
     )
     expect(api.fileURL).not.toHaveBeenCalled()
 
@@ -1157,7 +1313,7 @@ describe('naming the CPU server step', () => {
     await vi.advanceTimersByTimeAsync(1_000)
 
     expect(startingText()).toContain(
-      'Building the server for your custom nodes.\nFirst-time setup for this version, takes a few minutes.'
+      'Building the server for your custom nodes.\nFirst-time setup for this version, takes a few minutes.',
     )
   })
 
@@ -1169,13 +1325,13 @@ describe('naming the CPU server step', () => {
     await vi.advanceTimersByTimeAsync(1_000)
 
     expect(startingText()).toBe(
-      'Loading custom nodes.\nThis usually takes under half a minute.\nWaiting for: a'
+      'Loading custom nodes.\nThis usually takes under half a minute.\nWaiting for: a',
     )
   })
 
   it('counts the wait for the first answer within the two seconds', async () => {
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockReturnValueOnce(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     serve({ '/extensions/a/main.js': { ms: 1_500, extension: 'A' } })
 
@@ -1187,7 +1343,7 @@ describe('naming the CPU server step', () => {
 
   it('stops asking about the server once the late scripts are on', async () => {
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockRejectedValue(
-      cpuServerUnknown()
+      cpuServerUnknown(),
     )
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
 
@@ -1204,10 +1360,10 @@ describe('naming the CPU server step', () => {
 
   it('tries a script that could not be fetched again after five seconds while the server step is unknown', async () => {
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockRejectedValue(
-      cpuServerUnknown()
+      cpuServerUnknown(),
     )
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 },
     })
 
     await startEditor()
@@ -1223,7 +1379,7 @@ describe('naming the CPU server step', () => {
       .mockResolvedValueOnce({ cpu_server: 'building' })
       .mockResolvedValueOnce({ cpu_server: 'created' })
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 },
     })
 
     await startEditor()
@@ -1240,7 +1396,7 @@ describe('naming the CPU server step', () => {
       .mockRejectedValueOnce(cpuServerUnknown())
       .mockResolvedValue({ cpu_server: 'building' })
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 },
     })
 
     await startEditor(editor.signal)
@@ -1269,8 +1425,8 @@ describe('naming the CPU server step', () => {
     const editor = new AbortController()
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockReturnValueOnce(
       new Promise((answer) =>
-        setTimeout(() => answer({ cpu_server: 'created' }), 500)
-      )
+        setTimeout(() => answer({ cpu_server: 'created' }), 500),
+      ),
     )
     serve({ '/extensions/a/main.js': { ms: 500, extension: 'A' } })
 
@@ -1307,7 +1463,7 @@ describe('importNoticingFetchFailure', () => {
 
   it('resolves when the script loads', async () => {
     await expect(
-      importNoticingFetchFailure(URL, async () => ({}))
+      importNoticingFetchFailure(URL, async () => ({})),
     ).resolves.toBeUndefined()
   })
 
@@ -1316,35 +1472,35 @@ describe('importNoticingFetchFailure', () => {
     { name: 'nothing', payload: null },
     { name: 'a plain object', payload: { code: 1 } },
     { name: 'an error naming another script', payload: new Error('/b.js') },
-    { name: 'a fetch failure naming it', payload: fetchFailure(URL) }
+    { name: 'a fetch failure naming it', payload: fetchFailure(URL) },
   ])(
     'resolves when the script loads while the helper reports $name',
     async ({ payload }) => {
       const load = async () => {
         window.dispatchEvent(
           Object.assign(new Event('vite:preloadError', { cancelable: true }), {
-            payload
-          })
+            payload,
+          }),
         )
         return {}
       }
 
       await expect(
-        importNoticingFetchFailure(URL, load)
+        importNoticingFetchFailure(URL, load),
       ).resolves.toBeUndefined()
-    }
+    },
   )
 
   it.for<{ name: string; failure: TypeError }>([
     { name: 'the path', failure: fetchFailure(URL) },
-    { name: 'the full URL', failure: fetchFailure(absolute(URL)) }
+    { name: 'the full URL', failure: fetchFailure(absolute(URL)) },
   ])(
     'rejects as not fetched when the swallowed fetch failure names exactly $name of the script',
     async ({ failure }) => {
       await expect(
-        importNoticingFetchFailure(URL, swallowing(failure))
+        importNoticingFetchFailure(URL, swallowing(failure)),
       ).rejects.toMatchObject({ name: 'ScriptNotFetched', cause: failure })
-    }
+    },
   )
 
   it('rejects as not fetched when its own fetch failure names exactly the script', async () => {
@@ -1353,7 +1509,7 @@ describe('importNoticingFetchFailure', () => {
     await expect(
       importNoticingFetchFailure(URL, async () => {
         throw failure
-      })
+      }),
     ).rejects.toMatchObject({ name: 'ScriptNotFetched', cause: failure })
   })
 
@@ -1361,26 +1517,26 @@ describe('importNoticingFetchFailure', () => {
     { name: 'the script threw', failure: new Error('pack failed') },
     {
       name: "Safari's fetch failure has no URL",
-      failure: new TypeError('Importing a module script failed.')
+      failure: new TypeError('Importing a module script failed.'),
     },
     {
       name: 'the fetch failure names a file the script imports',
-      failure: fetchFailure('/extensions/a/dep.js')
+      failure: fetchFailure('/extensions/a/dep.js'),
     },
     {
       name: 'the fetch failure names a longer path starting with the script',
-      failure: fetchFailure(`${URL}.backup.js`)
-    }
+      failure: fetchFailure(`${URL}.backup.js`),
+    },
   ])(
     'rejects without claiming a fetch failure when the helper swallowed it and $name',
     async ({ failure }) => {
       await expect(
-        importNoticingFetchFailure(URL, swallowing(failure))
+        importNoticingFetchFailure(URL, swallowing(failure)),
       ).rejects.toMatchObject({
         name: 'Error',
-        message: `Could not import ${URL}`
+        message: `Could not import ${URL}`,
       })
-    }
+    },
   )
 
   it('rejects with what the script threw when nothing swallowed it', async () => {
@@ -1389,13 +1545,13 @@ describe('importNoticingFetchFailure', () => {
     await expect(
       importNoticingFetchFailure(URL, async () => {
         throw thrown
-      })
+      }),
     ).rejects.toBe(thrown)
   })
 
   it('rejects without claiming a fetch failure when the helper resolved nothing and said nothing', async () => {
     await expect(
-      importNoticingFetchFailure(URL, async () => undefined)
+      importNoticingFetchFailure(URL, async () => undefined),
     ).rejects.toThrow(`Could not import ${URL}`)
   })
 })

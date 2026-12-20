@@ -1,4 +1,3 @@
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { BillingStatus } from '@comfyorg/ingest-types'
 import { createSharedComposable, useTimestamp } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
@@ -8,7 +7,6 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isWithinEnterpriseEndingNotice } from '@/platform/billing/subscription/constants/tierPricing'
 import { isCloud } from '@/platform/distribution/types'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
-import type { SubscriptionTier } from '@comfyorg/billing-core'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { usePlanEnded } from '@/platform/billing/composables/usePlanEnded'
 import { isTopUpDeniedPastDue } from '@/platform/billing/composables/usePaymentRecoveryDialog'
@@ -56,7 +54,7 @@ export interface BillingBannerInputs {
 // are handled by sales, so outOfCredits never applies.
 function deriveEnterpriseBanner(
   inputs: BillingBannerInputs,
-  now: number
+  now: number,
 ): BillingBannerKind | null {
   if (!inputs.canAccessSubscriptionFeatures) return null
   if (!inputs.billingControlEnabled) return null
@@ -65,20 +63,13 @@ function deriveEnterpriseBanner(
   return withinEndingNotice ? 'ending' : null
 }
 
-const PERSONAL_TIERS: ReadonlySet<SubscriptionTier> = new Set([
-  'STANDARD',
-  'CREATOR',
-  'PRO',
-  'FOUNDERS_EDITION'
-])
-
 // The self-serve plans the billing-control notices speak to. Enterprise and
 // unrecognized tiers have no audience, so they fail closed to no notice.
 function billingBannerAudience(
   inputs: Pick<
     BillingBannerInputs,
     'isTeamPlan' | 'isEnterprise' | 'isKnownPersonalTier'
-  >
+  >,
 ): BillingBannerAudience | null {
   if (inputs.isEnterprise) return null
   if (inputs.isTeamPlan) return 'team'
@@ -86,12 +77,12 @@ function billingBannerAudience(
 }
 
 // A self-serve cancellation is user-initiated news, so its ending notice
-// shows at once. A scheduled change is suppressed while cancelled — the
+// shows at once. A scheduled change is suppressed while canceled — the
 // ending notice already owns that window — and is owner-only. It has no
 // personal design yet, so it stays team-only.
 function deriveLifecycleNotice(
   inputs: BillingBannerInputs,
-  audience: BillingBannerAudience
+  audience: BillingBannerAudience,
 ): BillingBannerKind | null {
   if (inputs.isCancelled && inputs.endDate) return 'ending'
   const showsPlanChange =
@@ -118,7 +109,7 @@ function cloudCreditBannersOpen(inputs: BillingBannerInputs): boolean {
 
 function deriveNoticeBanner(
   inputs: BillingBannerInputs,
-  audience: BillingBannerAudience
+  audience: BillingBannerAudience,
 ): BillingBannerKind | null {
   if (!inputs.billingControlEnabled) return null
   const creditsOpen = cloudCreditBannersOpen(inputs)
@@ -138,7 +129,7 @@ function deriveNoticeBanner(
 // plan is read here so the Members panel keeps its personal upsell.
 function hasPlanEnded(
   inputs: BillingBannerInputs,
-  audience: BillingBannerAudience | null
+  audience: BillingBannerAudience | null,
 ): boolean {
   return (
     inputs.isPlanEnded || (audience === 'personal' && inputs.isPlanTerminal)
@@ -147,7 +138,7 @@ function hasPlanEnded(
 
 export function deriveBillingBanner(
   inputs: BillingBannerInputs,
-  now: number = Date.now()
+  now: number = Date.now(),
 ): BillingBannerKind | null {
   if (inputs.billingStatus === 'paused') return 'paused'
   if (!inputs.isLoaded) return null
@@ -159,47 +150,36 @@ export function deriveBillingBanner(
   return audience ? deriveNoticeBanner(inputs, audience) : null
 }
 
-function classifyTier(
-  tier: SubscriptionTier | null | undefined
-): Pick<BillingBannerInputs, 'isEnterprise' | 'isKnownPersonalTier'> {
-  return {
-    isEnterprise: pendingServerFact('BE-25244', tier === 'ENTERPRISE'),
-    isKnownPersonalTier: tier != null && PERSONAL_TIERS.has(tier)
-  }
+function isEndingEnterprise(endingNoticeStartsAt: string | null): boolean {
+  return endingNoticeStartsAt !== null
 }
 
 function readSubscriptionInputs(
-  subscription: SubscriptionInfo | null
+  subscription: SubscriptionInfo | null,
 ): Pick<
   BillingBannerInputs,
-  | 'isEnterprise'
-  | 'isKnownPersonalTier'
-  | 'isLoaded'
-  | 'hasFunds'
-  | 'isCancelled'
-  | 'endDate'
-  | 'hasScheduledChange'
+  'isLoaded' | 'hasFunds' | 'isCancelled' | 'endDate' | 'hasScheduledChange'
 > {
   return {
-    ...classifyTier(subscription?.tier),
     isLoaded: subscription !== null,
     hasFunds: subscription?.hasFunds ?? null,
     isCancelled: subscription?.isCancelled ?? false,
     endDate: subscription?.endDate ?? null,
-    hasScheduledChange: subscription?.scheduledChange != null
+    hasScheduledChange: subscription?.scheduledChange != null,
   }
 }
 
 function useBillingBannerInternal() {
-  const {
-    canAccessSubscriptionFeatures,
-    subscription,
-    isTeamPlan,
-    billingStatus
-  } = useBillingContext()
+  const { canAccessSubscriptionFeatures, subscription, billingStatus } =
+    useBillingContext()
   const { permissions } = useBillingUI()
   const { flags } = useFeatureFlags()
-  const { topUpDenial, runDeniedPaymentPastDue } = useBillingCapabilities()
+  const {
+    topUpDenial,
+    runDeniedPaymentPastDue,
+    billingNoticeAudience,
+    endingNoticeStartsAt,
+  } = useBillingCapabilities()
 
   const { isPlanEnded, isPlanTerminal } = usePlanEnded()
   const planEndedDismissed = ref(false)
@@ -210,7 +190,9 @@ function useBillingBannerInternal() {
 
   const bannerInputs = computed<BillingBannerInputs>(() => ({
     billingControlEnabled: flags.billingControlEnabled,
-    isTeamPlan: isTeamPlan.value,
+    isTeamPlan: billingNoticeAudience.value === 'team',
+    isKnownPersonalTier: billingNoticeAudience.value === 'personal',
+    isEnterprise: isEndingEnterprise(endingNoticeStartsAt.value),
     billingStatus: billingStatus.value,
     canAccessSubscriptionFeatures: canAccessSubscriptionFeatures.value,
     canManage: permissions.value.canManageSubscription,
@@ -223,11 +205,11 @@ function useBillingBannerInternal() {
     runDeniedPastDue: runDeniedPaymentPastDue.value,
     unifiedBillingSettingsEnabled: flags.unifiedBillingSettingsEnabled,
     isActive: subscription.value?.isActive === true,
-    ...readSubscriptionInputs(subscription.value)
+    ...readSubscriptionInputs(subscription.value),
   }))
 
   const kind = computed<BillingBannerKind | null>(() =>
-    isCloud ? deriveBillingBanner(bannerInputs.value, now.value) : null
+    isCloud ? deriveBillingBanner(bannerInputs.value, now.value) : null,
   )
   const lifecycleKind = computed<BillingBannerKind | null>(() =>
     isCloud
@@ -238,16 +220,16 @@ function useBillingBannerInternal() {
             topUpDeniedPastDue: false,
             runDeniedPastDue: false,
             planEndedDismissed: false,
-            planChangeDismissed: false
+            planChangeDismissed: false,
           },
-          now.value
+          now.value,
         )
-      : null
+      : null,
   )
   const audience = computed(() => billingBannerAudience(bannerInputs.value))
 
   const hasExhaustedFunds = computed(
-    () => subscription.value?.hasFunds === false
+    () => subscription.value?.hasFunds === false,
   )
   watch(hasExhaustedFunds, (exhausted) => {
     if (!exhausted) outOfCreditsDismissed.value = false

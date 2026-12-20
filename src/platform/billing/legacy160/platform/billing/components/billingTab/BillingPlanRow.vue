@@ -30,11 +30,8 @@
         <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
       </Button>
       <Button
-        v-else-if="action && plansAvailable"
-        as="a"
-        :href="plansHref"
-        target="_blank"
-        rel="noopener"
+        v-else-if="action"
+        v-bind="plansButton"
         :variant="
           action === 'manage' || addCreditsVariant === 'inverted'
             ? 'secondary'
@@ -42,7 +39,7 @@
         "
         size="md"
         class="shrink-0 no-underline"
-        @click="trackPlans"
+        @click="openPlans"
       >
         {{ $t(`workspacePanel.billingTab.plan.actions.${action}`) }}
         <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
@@ -59,12 +56,13 @@ import Button from '@comfyorg/design-system/button/Button'
 import BillingPlanLifecycle from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingPlanLifecycle.vue'
 import {
   CONTACT_SALES_URL,
-  formatPlanDate
+  formatPlanDate,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
-import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
+import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
+import { isCloud } from '@/platform/distribution/types'
 import type {
   PlanRowAction,
-  PlanRowState
+  PlanRowState,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 
 const {
@@ -72,7 +70,7 @@ const {
   action,
   canManageSubscription,
   salesVariant = 'secondary',
-  addCreditsVariant = 'secondary'
+  addCreditsVariant = 'secondary',
 } = defineProps<{
   state: PlanRowState
   action: PlanRowAction | null
@@ -81,11 +79,7 @@ const {
   addCreditsVariant?: 'inverted' | 'secondary'
 }>()
 
-const {
-  href: plansHref,
-  track: trackPlans,
-  available: plansAvailable
-} = usePlatformHandoff('/profile/billing/plans', { target: 'plans' })
+const { button: plansButton, open: openPlans } = usePlatformPlansLink()
 
 const { t, locale } = useI18n()
 
@@ -110,7 +104,7 @@ const title = computed(() => {
 function activeLine(state: Extract<PlanRowState, { kind: 'active' }>) {
   const key = 'workspacePanel.billingTab.plan'
   const billed = t(`${key}.active.${state.cadence}`, {
-    date: formatPlanDate(state.nextInvoice, locale.value, state.cadence)
+    date: formatPlanDate(state.nextInvoice, locale.value, state.cadence),
   })
   if (!state.scheduledChange) return billed
   const change = t(`${key}.scheduledChange`, {
@@ -118,8 +112,8 @@ function activeLine(state: Extract<PlanRowState, { kind: 'active' }>) {
     date: formatPlanDate(
       state.scheduledChange.effectiveAt,
       locale.value,
-      state.cadence
-    )
+      state.cadence,
+    ),
   })
   return `${billed} ${change}`
 }
@@ -127,7 +121,7 @@ function activeLine(state: Extract<PlanRowState, { kind: 'active' }>) {
 function noPlanLine(state: Extract<PlanRowState, { kind: 'noPlan' }>) {
   const key = 'workspacePanel.billingTab.plan.noPlan'
   if (!canManageSubscription) return ''
-  if (!state.freeRuns) return t(`${key}.line`)
+  if (!state.freeRuns) return t(isCloud ? `${key}.line` : `${key}.localLine`)
   const { remaining, total } = state.freeRuns
   return remaining > 0
     ? t(`${key}.freeRunsLeft`, { remaining, total })
@@ -138,7 +132,7 @@ function endedLine(state: Extract<PlanRowState, { kind: 'ended' }>) {
   const key = 'workspacePanel.billingTab.plan'
   if (!state.endedAt) return t(`${key}.endedNoDate`)
   return t(`${key}.ended`, {
-    date: formatPlanDate(state.endedAt, locale.value, state.cadence)
+    date: formatPlanDate(state.endedAt, locale.value, state.cadence),
   })
 }
 
@@ -153,13 +147,13 @@ const statusLine = computed(() => {
   if (state.kind === 'salesManaged') {
     return state.renewsAt
       ? t(`${key}.salesManaged.renews`, {
-          date: formatPlanDate(state.renewsAt, locale.value, state.cadence)
+          date: formatPlanDate(state.renewsAt, locale.value, state.cadence),
         })
       : t(`${key}.salesManaged.line`)
   }
   if (state.kind === 'ending') {
     return t(`${key}.ending`, {
-      date: formatPlanDate(state.endsAt, locale.value, state.cadence)
+      date: formatPlanDate(state.endsAt, locale.value, state.cadence),
     })
   }
   if (state.kind === 'ended') return endedLine(state)
@@ -171,6 +165,6 @@ const line = computed(() =>
     ? statusLine.value
     : [statusLine.value, t('workspacePanel.billingTab.plan.managedByOwner')]
         .filter(Boolean)
-        .join(' ')
+        .join(' '),
 )
 </script>

@@ -2,11 +2,11 @@ import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geomet
 import type { LLink } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 type SourceNode = Pick<LGraphNode, 'id' | 'graph' | 'widgets'>
 
@@ -18,13 +18,13 @@ interface TargetEndpoint {
 export function applyFirstWidgetValueToGraph(
   node: SourceNode,
   extraLinks: LLink[] = [],
-  transformValue?: (value: WidgetValue) => WidgetValue
+  transformValue?: (value: WidgetValue) => WidgetValue,
 ) {
   const { graph } = node
   if (!graph) return
 
   const linked = [
-    ...useLinkStore().getOutputSlotLinks(graphScopeOf(graph), node.id, 0)
+    ...useLinkStore().getOutputSlotLinks(graphScopeOf(graph), node.id, 0),
   ]
   if (!linked.length) return
 
@@ -36,17 +36,17 @@ export function applyFirstWidgetValueToGraph(
     value = transformValue(value)
   }
 
-  const graphMouse: Point = app.canvas.graph_mouse
+  const graphMouse: Point = useApp().canvas.graph_mouse
 
   const endpoints: TargetEndpoint[] = [
     ...linked.map(({ targetNodeId, targetSlot }) => ({
       targetNodeId,
-      targetSlot
+      targetSlot,
     })),
     ...extraLinks.map((link) => ({
       targetNodeId: link.target_id,
-      targetSlot: link.target_slot
-    }))
+      targetSlot: link.target_slot,
+    })),
   ]
 
   for (const endpoint of endpoints) {
@@ -64,11 +64,11 @@ export function applyFirstWidgetValueToGraph(
     }
 
     const targetWidget = targetNode.widgets?.find(
-      (widget) => widget.name === widgetName
+      (widget) => widget.name === widgetName,
     )
     if (!targetWidget) {
       console.warn(
-        `Unable to find widget "${widgetName}" on node [${targetNode.id}]`
+        `Unable to find widget "${widgetName}" on node [${targetNode.id}]`,
       )
       continue
     }
@@ -76,10 +76,10 @@ export function applyFirstWidgetValueToGraph(
     targetWidget.value = value
     targetWidget.callback?.(
       targetWidget.value,
-      app.canvas,
+      useApp().canvas,
       targetNode,
       graphMouse,
-      {} as CanvasPointerEvent
+      {} as CanvasPointerEvent,
     )
   }
 }

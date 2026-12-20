@@ -1,16 +1,19 @@
-import { watch } from 'vue'
+import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
+import { effectScope, shallowRef, watch } from 'vue'
+import type { EffectScope } from 'vue'
 import type { Router } from 'vue-router'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { t } from '@/i18n'
 import {
   clearPreservedQuery,
-  getPreservedQueryParam
+  getPreservedQueryParam,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.DESKTOP_LOGIN
 const DESKTOP_LOGIN_CODE_KEY = 'desktop_login_code'
@@ -65,7 +68,7 @@ function getCodeState(code: string): CodeRedemptionState {
     attempts: 0,
     approvedUserUid: null,
     settled: false,
-    forceTokenRefresh: false
+    forceTokenRefresh: false,
   }
   codeStates.set(code, fresh)
   return fresh
@@ -87,7 +90,7 @@ function settle(code: string, state: CodeRedemptionState): void {
 function handleTransientFailure(
   code: string,
   state: CodeRedemptionState,
-  reason: string
+  reason: string,
 ): void {
   console.warn(`[DesktopLoginRedemption] Redeem request failed: ${reason}`)
   if (state.attempts < MAX_REDEEM_ATTEMPTS) {
@@ -100,40 +103,86 @@ function handleTransientFailure(
   }
   // Budget spent: drop the code and tell the user instead of failing silently.
   settle(code, state)
+  reportSettledStatus('failed')
   useToast().error(t('desktopLogin.failedSummary'), {
     description: t('desktopLogin.failedDetail'),
-    duration: 6000
+    duration: 6000,
   })
 }
 
-// Explicit approval defeats device-code phishing: a lured click on a leaked
-// link must not bind the victim's session to an attacker's desktop app.
-// Approval is per code *and* account.
 async function confirmRedemption(
+  code: string,
   state: CodeRedemptionState,
-  uid: string
+  uid: string,
 ): Promise<boolean> {
   if (state.approvedUserUid === uid) return true
+  desktopLoginRedemptionStatus.value = 'awaiting_approval'
+  forgetShownOutcome()
   const confirmed = await useDialogService().confirm({
     key: 'global-desktop-login-confirm',
+    type: 'explicitCancel',
     title: t('desktopLogin.confirmSummary'),
-    message: t('desktopLogin.confirmMessage')
+    message: t('desktopLogin.confirmMessage'),
   })
-  if (confirmed !== true) return false
-  state.approvedUserUid = uid
-  return true
+  if (confirmed === true) {
+    state.approvedUserUid = uid
+    return true
+  }
+
+  settle(code, state)
+  reportSettledStatus('declined')
+  if (confirmed === false) void cancelLoginCode(code, uid)
+  return false
+}
+
+function postLoginCode(
+  action: 'redeem' | 'cancel',
+  code: string,
+  idToken: string,
+) {
+  return fetch(api.apiURL(`/auth/desktop-login-codes/${action}`), {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ code }),
+    signal: createTimeoutSignal(REDEEM_TIMEOUT_MS),
+    ...(action === 'cancel' && { keepalive: true }),
+  })
+}
+
+async function cancelLoginCode(code: string, uid: string): Promise<void> {
+  let forceTokenRefresh = false
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const user = useAuthStore().currentUser
+    if (user?.uid !== uid) return
+    try {
+      const token = await user.getIdToken(forceTokenRefresh)
+      const response = await postLoginCode('cancel', code, token)
+      if (response.ok) return
+      if (response.status === 401) forceTokenRefresh = true
+      else if (response.status < 500) break
+    } catch {
+      continue
+    }
+  }
+  console.warn(
+    '[DesktopLoginRedemption] Could not notify Desktop of cancellation',
+  )
 }
 
 function settledForSsoSession(
   code: string,
-  state: CodeRedemptionState
+  state: CodeRedemptionState,
 ): boolean {
   const auth = useAuthStore()
   if (auth.currentUser !== null || !auth.signedInWithSso) return false
   settle(code, state)
+  reportSettledStatus('sso_unavailable')
   useToast().warning(t('desktopLogin.ssoUnavailableSummary'), {
     description: t('desktopLogin.ssoUnavailableDetail'),
-    duration: 8000
+    duration: 8000,
   })
   return true
 }
@@ -141,38 +190,28 @@ function settledForSsoSession(
 async function redeemCode(code: string): Promise<void> {
   const state = getCodeState(code)
   if (state.settled) {
-    // A later navigation can re-capture an already-settled code; drop it.
     clearStashIfHolds(code)
     return
   }
 
   if (settledForSsoSession(code, state)) return
 
-  // No session yet (e.g. code captured on the login page): keep the stash and
-  // let a post-login trigger redeem it.
   const user = useAuthStore().currentUser
   if (!user) return
 
-  // Mid-handoff the imminent hard reload would destroy an open dialog; keep
-  // the stash and let the reloaded app prompt on a stable route.
   if (onAuthHandoffRoute()) return
 
-  if (!(await confirmRedemption(state, user.uid))) {
-    // Declined/dismissed: drop the code without an error.
-    settle(code, state)
+  if (!(await confirmRedemption(code, state, user.uid))) return
+
+  const approvedUser = useAuthStore().currentUser
+  if (!approvedUser || approvedUser.uid !== state.approvedUserUid) {
+    desktopLoginRedemptionStatus.value = 'idle'
     return
   }
 
-  // Approval binds the code to one account: if the session changed while the
-  // dialog was open, keep the code stashed and let the (replayed) auth-change
-  // trigger re-prompt under the now-current account.
-  const approvedUser = useAuthStore().currentUser
-  if (!approvedUser || approvedUser.uid !== state.approvedUserUid) return
-
+  desktopLoginRedemptionStatus.value = 'redeeming'
   state.attempts++
 
-  // Token comes straight from the Firebase user: authStore.getIdToken()
-  // surfaces failures through a modal dialog this background flow must avoid.
   let idToken: string
   try {
     idToken = await approvedUser.getIdToken(state.forceTokenRefresh)
@@ -183,49 +222,176 @@ async function redeemCode(code: string): Promise<void> {
 
   let response: Response
   try {
-    response = await fetch(api.apiURL('/auth/desktop-login-codes/redeem'), {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-        'Content-Type': 'application/json'
-      },
-      // TODO(@comfyorg/ingest-types): type the payload with the generated
-      // request type once the desktop-login-codes openapi addition propagates.
-      body: JSON.stringify({ code }),
-      signal: AbortSignal.timeout(REDEEM_TIMEOUT_MS)
-    })
+    response = await postLoginCode('redeem', code, idToken)
   } catch (error) {
     handleTransientFailure(
       code,
       state,
       error instanceof Error && error.name === 'TimeoutError'
         ? 'request timed out'
-        : 'network error'
+        : 'network error',
     )
     return
   }
 
   if (response.ok) {
     settle(code, state)
+    reportSettledStatus('redeemed')
     useToast().success(t('desktopLogin.successSummary'), {
       description: t('desktopLogin.successDetail'),
-      duration: 4000
+      duration: 4000,
     })
     return
   }
 
   if (TERMINAL_REDEEM_STATUSES.has(response.status)) {
     settle(code, state)
+    reportSettledStatus('expired')
     useToast().error(t('desktopLogin.expiredSummary'), {
       description: t('desktopLogin.expiredDetail'),
-      duration: 6000
+      duration: 6000,
     })
     return
   }
 
-  // A 401 usually means a stale cached id token; mint a fresh one on retry.
   if (response.status === 401) state.forceTokenRefresh = true
   handleTransientFailure(code, state, `status ${response.status}`)
+}
+
+type DesktopLoginRedemptionStatus =
+  | 'idle'
+  | 'awaiting_approval'
+  | 'redeeming'
+  | 'redeemed'
+  | 'failed'
+  | 'expired'
+  | 'declined'
+  | 'sso_unavailable'
+
+export const desktopLoginRedemptionStatus =
+  shallowRef<DesktopLoginRedemptionStatus>('idle')
+
+const IN_FLIGHT_STATUSES: ReadonlySet<DesktopLoginRedemptionStatus> = new Set([
+  'idle',
+  'awaiting_approval',
+  'redeeming',
+])
+
+const SETTLED_STATUSES: ReadonlySet<string> =
+  new Set<DesktopLoginRedemptionStatus>([
+    'redeemed',
+    'failed',
+    'expired',
+    'declined',
+    'sso_unavailable',
+  ])
+
+export function isDesktopLoginRedemptionSettled(
+  status: DesktopLoginRedemptionStatus,
+): boolean {
+  return !IN_FLIGHT_STATUSES.has(status)
+}
+
+let pendingStatusRelease: EffectScope | null = null
+
+function cancelStatusRelease(): void {
+  pendingStatusRelease?.stop()
+  pendingStatusRelease = null
+}
+
+let statusClaimed = false
+
+function onApprovalRoute(): boolean {
+  return activeRouter?.currentRoute.value.name === 'cloud-desktop-login'
+}
+
+const SHOWN_OUTCOME_KEY = 'Comfy.DesktopLogin.ShownOutcome'
+const SHOWN_OUTCOME_TTL_MS = 15 * 60_000
+
+function rememberShownOutcome(status: DesktopLoginRedemptionStatus): void {
+  safeSessionStorage.setItem(
+    SHOWN_OUTCOME_KEY,
+    JSON.stringify({ status, at: Date.now() }),
+  )
+}
+
+function forgetShownOutcome(): void {
+  safeSessionStorage.removeItem(SHOWN_OUTCOME_KEY)
+}
+
+function readShownOutcome(): DesktopLoginRedemptionStatus | null {
+  const raw = safeSessionStorage.getItem(SHOWN_OUTCOME_KEY)
+  if (!raw) return null
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null) return null
+    const { status, at } = parsed as { status?: unknown; at?: unknown }
+    const age = typeof at === 'number' ? Date.now() - at : Infinity
+    if (
+      typeof status !== 'string' ||
+      !SETTLED_STATUSES.has(status) ||
+      age < 0 ||
+      age > SHOWN_OUTCOME_TTL_MS
+    ) {
+      return null
+    }
+    return status as DesktopLoginRedemptionStatus
+  } catch {
+    return null
+  }
+}
+
+function reportSettledStatus(status: DesktopLoginRedemptionStatus): void {
+  if (statusClaimed || onApprovalRoute()) {
+    desktopLoginRedemptionStatus.value = status
+    rememberShownOutcome(status)
+    return
+  }
+  cancelStatusRelease()
+  desktopLoginRedemptionStatus.value = 'idle'
+}
+
+/** Shows the redemption outcome on the current approval-page visit. */
+export function claimDesktopLoginRedemptionStatus(): void {
+  cancelStatusRelease()
+  statusClaimed = true
+}
+
+/**
+ * On an approval-page visit with nothing to approve, shows the outcome this
+ * tab already showed there (the page was reloaded). False when there is none.
+ */
+export function restoreShownDesktopLoginRedemptionStatus(): boolean {
+  const status = readShownOutcome()
+  if (!status) {
+    forgetShownOutcome()
+    return false
+  }
+  desktopLoginRedemptionStatus.value = status
+  return true
+}
+
+export function releaseDesktopLoginRedemptionStatus(): void {
+  cancelStatusRelease()
+  statusClaimed = false
+  forgetShownOutcome()
+  if (isDesktopLoginRedemptionSettled(desktopLoginRedemptionStatus.value)) {
+    desktopLoginRedemptionStatus.value = 'idle'
+    return
+  }
+  const scope = effectScope(true)
+  pendingStatusRelease = scope
+  scope.run(() =>
+    watch(
+      desktopLoginRedemptionStatus,
+      (status) => {
+        if (!isDesktopLoginRedemptionSettled(status)) return
+        cancelStatusRelease()
+        desktopLoginRedemptionStatus.value = 'idle'
+      },
+      { flush: 'sync' },
+    ),
+  )
 }
 
 export function hasPendingDesktopLoginCode(): boolean {
@@ -255,6 +421,8 @@ async function redeemPendingDesktopLoginCode(): Promise<void> {
     } while (retriggerRequested)
   } catch (error) {
     console.error('[DesktopLoginRedemption] Redemption failed:', error)
+    clearPreservedQuery(NAMESPACE)
+    reportSettledStatus('failed')
   } finally {
     draining = false
   }
@@ -269,7 +437,7 @@ function installAuthWatcherOnce(): void {
     () => useAuthStore().currentUser,
     () => {
       void redeemPendingDesktopLoginCode()
-    }
+    },
   )
 }
 

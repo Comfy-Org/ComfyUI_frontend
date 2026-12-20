@@ -2,45 +2,59 @@ import { until } from '@vueuse/core'
 import { defineAsyncComponent, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { i18n } from '@/i18n'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   AgentConsentDecision,
   AgentConsentOfferExit,
-  AgentConsentTrigger
+  AgentConsentTrigger,
 } from '@comfyorg/telemetry/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
+import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useDialogStore } from '@/stores/dialogStore'
+import { entryPointPanelSource } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 import { AGENT_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
+import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import {
   clearPendingSignInAccept,
-  writePendingSignInAccept
+  writePendingSignInAccept,
 } from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
+import type { PendingSignInAccept } from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
-import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
+import {
+  agentConsentErrorTags,
+  useAgentConsentStore,
+} from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
+import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ConsentCardError } from '@/workbench/extensions/agent/types/consentCardError'
 
 export const CONSENT_DIALOG_KEY = 'agent-consent'
+const ERROR_WORKFLOW_RESTORE_TIMEOUT_MS = 10_000
+const SIGNED_IN_USER_TIMEOUT_MS = 10_000
 const CONSENT_MEDIA_BASE = 'https://media.comfy.org/website/comfy-agent'
 const CONSENT_VIDEO_SOURCES = [
   {
     src: `${CONSENT_MEDIA_BASE}/agent-consent-v2-1280.webm`,
-    type: 'video/webm'
+    type: 'video/webm',
   },
   {
     src: `${CONSENT_MEDIA_BASE}/agent-consent-v2-1280.mp4`,
-    type: 'video/mp4'
-  }
+    type: 'video/mp4',
+  },
 ]
 const CONSENT_POSTER_SRC = `${CONSENT_MEDIA_BASE}/agent-consent-v2-poster.jpg`
 
 const AgentConsentCard = defineAsyncComponent(
   () =>
-    import('@/workbench/extensions/agent/components/agent/AgentConsentCard.vue')
+    import('@/workbench/extensions/agent/components/agent/AgentConsentCard.vue'),
 )
 
 export interface ConsentOfferHooks {
@@ -48,13 +62,24 @@ export interface ConsentOfferHooks {
   canShow?: () => boolean
   /** Told when the user turns the card down rather than accepting it. */
   onExit?: (exit: 'declined' | 'dismissed') => void
+  /** Kept with a signed-out Agree so the chip comes back after a sign-in reload. */
+  errorContext?: AgentErrorContext
 }
 
 const CARD_ERROR_TYPE = {
   save: 'agent_consent_setting_write_failure',
   load: 'agent_consent_setting_load_failure',
-  signIn: 'agent_consent_sign_in_failure'
+  signIn: 'agent_consent_sign_in_failure',
 } as const satisfies Record<ConsentCardError, string>
+
+function consentFailureReport(
+  error: unknown,
+): Pick<ReportErrorOptions, 'level' | 'tags'> {
+  const tags = agentConsentErrorTags(error)
+  return error instanceof SessionRevokedError
+    ? { level: 'warning', tags: { ...tags, failure_code: error.code } }
+    : { tags }
+}
 
 export function useAgentConsent() {
   const dialogStore = useDialogStore()
@@ -62,20 +87,21 @@ export function useAgentConsent() {
   const consentStore = useAgentConsentStore()
   const introductionStore = useAgentConsentIntroductionStore()
   const composerStore = useAgentComposerStore()
+  const conversationStore = useAgentConversationStore()
   const toast = useToast()
-  const { isLoggedIn } = useCurrentUser()
+  const { isLoggedIn, resolvedUserInfo } = useCurrentUser()
   const { accepted, identity, isChecking } = storeToRefs(consentStore)
   const { t } = i18n.global
 
   function reportRequestExit(
     exit: AgentConsentOfferExit,
-    trigger: AgentConsentTrigger
+    trigger: AgentConsentTrigger,
   ): void {
     useTelemetry()?.trackAgentConsentOfferExited({
       exit,
       stage: 'request',
       retry_armed: false,
-      trigger
+      trigger,
     })
   }
 
@@ -84,13 +110,11 @@ export function useAgentConsent() {
     persistOnAccept = true,
     expectedIdentity?: string,
     { canShow, onExit }: ConsentOfferHooks = {},
-    initialError: ConsentCardError | '' = ''
+    initialError: ConsentCardError | '' = '',
   ): Promise<boolean> {
+    if ((canShow && !canShow()) || dialogStore.isDialogOpen(CONSENT_DIALOG_KEY))
+      return Promise.resolve(false)
     return new Promise<boolean>((resolve) => {
-      if (canShow && !canShow()) {
-        resolve(false)
-        return
-      }
       let settled = false
       let saving = false
       let shown = false
@@ -100,7 +124,7 @@ export function useAgentConsent() {
       const reportOutcome = (decision: AgentConsentDecision): void => {
         useTelemetry()?.trackAgentConsentResolved({
           decision,
-          save_error_shown: saveErrorShown
+          save_error_shown: saveErrorShown,
         })
       }
 
@@ -111,7 +135,7 @@ export function useAgentConsent() {
           scopeChanged = true
           dialogStore.closeDialog({ key: CONSENT_DIALOG_KEY })
         },
-        { flush: 'sync' }
+        { flush: 'sync' },
       )
 
       const closeWith = (result: boolean): void => {
@@ -134,18 +158,19 @@ export function useAgentConsent() {
         if (kind === 'save') saveErrorShown = true
         reportError(error, {
           surface: 'agent',
-          errorType: CARD_ERROR_TYPE[kind]
+          errorType: CARD_ERROR_TYPE[kind],
+          ...consentFailureReport(error),
         })
         dialogStore.updateDialog({
           key: CONSENT_DIALOG_KEY,
           contentProps: {
             accepting: false,
-            error: kind
+            error: kind,
           },
           dialogComponentProps: {
             closable: true,
-            dismissOnPointerDownOutside: true
-          }
+            dismissOnPointerDownOutside: true,
+          },
         })
       }
 
@@ -164,8 +189,8 @@ export function useAgentConsent() {
           contentProps: { accepting: false, error: '' },
           dialogComponentProps: {
             closable: true,
-            dismissOnPointerDownOutside: true
-          }
+            dismissOnPointerDownOutside: true,
+          },
         })
       }
 
@@ -193,8 +218,8 @@ export function useAgentConsent() {
           contentProps: { accepting: true, error: '' },
           dialogComponentProps: {
             closable: false,
-            dismissOnPointerDownOutside: false
-          }
+            dismissOnPointerDownOutside: false,
+          },
         })
 
         try {
@@ -221,8 +246,8 @@ export function useAgentConsent() {
             t(
               persistOnAccept
                 ? 'agent.consent.body2'
-                : 'agent.consent.body2BeforeSignIn'
-            )
+                : 'agent.consent.body2BeforeSignIn',
+            ),
           ],
           videoSources: CONSENT_VIDEO_SOURCES,
           posterSrc: CONSENT_POSTER_SRC,
@@ -238,10 +263,11 @@ export function useAgentConsent() {
           onReject: () => {
             if (settled) return
             markIntroductionResponded()
+            endAutomaticActivationVisits()
             reportOutcome('rejected')
             onExit?.('declined')
             closeWith(false)
-          }
+          },
         },
         dialogComponentProps: {
           dismissOnPointerDownOutside: true,
@@ -256,47 +282,53 @@ export function useAgentConsent() {
               if (!scopeChanged) onExit?.('dismissed')
             } else reportRequestExit('card_closed_before_mount', trigger)
             resolve(false)
-          }
-        }
+          },
+        },
       })
     })
   }
 
   async function saveAcceptanceAfterSignIn(): Promise<string | null> {
     try {
+      if (!resolvedUserInfo.value)
+        await until(resolvedUserInfo).toBeTruthy({
+          timeout: SIGNED_IN_USER_TIMEOUT_MS,
+        })
       const decisionIdentity = await consentStore.ensureScope()
       if (!decisionIdentity || !(await consentStore.accept(decisionIdentity))) {
         useTelemetry()?.trackAgentConsentResolved({
           decision: 'accept_not_persisted',
-          save_error_shown: false
+          save_error_shown: false,
         })
         return null
       }
       useTelemetry()?.trackAgentConsentResolved({
         decision: 'accepted',
-        save_error_shown: false
+        save_error_shown: false,
       })
       return decisionIdentity
     } catch (error) {
       reportError(error, {
         surface: 'agent',
-        errorType: 'agent_consent_setting_write_failure'
+        errorType: 'agent_consent_setting_write_failure',
+        ...consentFailureReport(error),
       })
       toast.error(t('g.error'), {
-        description: t('agent.consent.saveError')
+        description: t('agent.consent.saveError'),
       })
       return null
     }
   }
 
   function heldDraftText(): string {
-    const held = composerStore.submission
-    return held?.phase === 'pending' ? held.snapshot.prompt.text.trim() : ''
+    const heldId = composerStore.gateHold?.clientMessageId
+    if (heldId === undefined) return ''
+    return conversationStore.getPendingSend(heldId)?.text.trim() ?? ''
   }
 
   async function acceptAfterSignIn(
     trigger: AgentConsentTrigger,
-    hooks: ConsentOfferHooks
+    hooks: ConsentOfferHooks,
   ): Promise<string | null> {
     let cardError: ConsentCardError | '' = ''
     for (;;) {
@@ -306,7 +338,10 @@ export function useAgentConsent() {
         return null
       introductionStore.isContinuingSignIn = true
       try {
-        writePendingSignInAccept(heldDraftText())
+        writePendingSignInAccept({
+          draft: heldDraftText(),
+          errorContext: hooks.errorContext,
+        })
         let signedIn: boolean
         try {
           signedIn = await showSignInDialog()
@@ -314,7 +349,8 @@ export function useAgentConsent() {
           clearPendingSignInAccept()
           reportError(error, {
             surface: 'agent',
-            errorType: 'agent_consent_sign_in_failure'
+            errorType: 'agent_consent_sign_in_failure',
+            ...consentFailureReport(error),
           })
           cardError = 'signIn'
           continue
@@ -328,26 +364,57 @@ export function useAgentConsent() {
     }
   }
 
-  async function resumeAcceptAfterReload(draft: string): Promise<void> {
+  async function errorWorkflowRestored(
+    errorContext: AgentErrorContext,
+    savedIdentity: string,
+  ): Promise<boolean> {
+    const { workflowPath } = errorContext
+    if (workflowPath) {
+      const workflowStore = useWorkflowStore()
+      await until(() => workflowStore.activeWorkflow?.path === workflowPath)
+        .toBe(true, { timeout: ERROR_WORKFLOW_RESTORE_TIMEOUT_MS })
+        .catch(() => {})
+    }
+    return (
+      isLoggedIn.value && accepted.value && identity.value === savedIdentity
+    )
+  }
+
+  async function resumeAcceptAfterReload({
+    draft,
+    errorContext,
+  }: PendingSignInAccept): Promise<void> {
     introductionStore.isContinuingSignIn = true
+    let saved: string | null
     try {
-      await saveAcceptanceAfterSignIn()
+      saved = await saveAcceptanceAfterSignIn()
     } finally {
       introductionStore.isContinuingSignIn = false
     }
+    if (
+      errorContext &&
+      saved &&
+      (await errorWorkflowRestored(errorContext, saved))
+    ) {
+      const panelStore = useAgentPanelStore()
+      panelStore.view = { screen: 'chat' }
+      panelStore.open(entryPointPanelSource(errorContext.entryPoint))
+      panelStore.pendingErrorContext = errorContext
+    }
+    if (errorContext && saved && identity.value !== saved) return
     if (
       draft &&
       !composerStore.draft &&
       composerStore.prompt.references.length === 0 &&
       composerStore.attachments.length === 0 &&
-      !composerStore.submission
+      !composerStore.gateHold
     )
       composerStore.restorePrompt({ text: draft, references: [] }, [])
   }
 
   async function requestConsentForCurrentUser(
     trigger: AgentConsentTrigger,
-    hooks: ConsentOfferHooks
+    hooks: ConsentOfferHooks,
   ): Promise<string | null> {
     let decisionIdentity: string | null = null
     let reading = false
@@ -362,12 +429,13 @@ export function useAgentConsent() {
     } catch (error) {
       reportError(error, {
         surface: 'agent',
-        errorType: 'agent_consent_setting_load_failure'
+        errorType: 'agent_consent_setting_load_failure',
+        ...consentFailureReport(error),
       })
       if (!reading || !decisionIdentity) {
         reportRequestExit('scope_probe_failed', trigger)
         toast.error(t('g.error'), {
-          description: t('agent.consent.loadError')
+          description: t('agent.consent.loadError'),
         })
         return null
       }
@@ -377,7 +445,7 @@ export function useAgentConsent() {
           true,
           decisionIdentity,
           hooks,
-          'load'
+          'load',
         ))
       )
         return null
@@ -399,7 +467,7 @@ export function useAgentConsent() {
   async function withConsent(
     trigger: AgentConsentTrigger,
     onAccept: () => void,
-    hooks: ConsentOfferHooks = {}
+    hooks: ConsentOfferHooks = {},
   ): Promise<void> {
     if (introductionStore.isContinuingSignIn)
       await until(() => introductionStore.isContinuingSignIn).toBe(false)

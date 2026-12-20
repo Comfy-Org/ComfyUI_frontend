@@ -5,18 +5,18 @@ import type {
   BillingPlansResponse,
   BillingStatusResponse,
   PreviewSubscribeResponse,
-  SubscribeResponse
+  SubscribeResponse,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 import {
   cloudAppExpect,
-  cloudAppFixture as test
+  cloudAppFixture as test,
 } from '@e2e/fixtures/cloudAppFixture'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
-import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
+import { billingClient } from '@e2e/fixtures/utils/billingClient'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -30,14 +30,13 @@ import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
  * `POST /billing/subscribe`, so the recorded requests are what separate them:
  * only the SDK transport sends an `Idempotency-Key`, and only on the write —
  * the quote is a read the backend happens to shape as a POST, so it carries
- * none on either rail. What separates the two quotes is the transport that
- * issued them: the SDK runs on `fetch`, the workspace client on axios' XHR.
+ * none on either rail. What separates the two quotes is the client that
+ * issued them, which `billingClient` reads.
  */
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const BOOT_FEATURES = {
   billing_control_enabled: true,
-  unified_cloud_auth: true
 } satisfies RemoteConfig
 
 const STANDARD_ANNUAL_PLAN = createPlan({
@@ -45,7 +44,7 @@ const STANDARD_ANNUAL_PLAN = createPlan({
   tier: 'STANDARD',
   duration: 'ANNUAL',
   priceCents: 19_200,
-  monthlyCredits: 4_200
+  monthlyCredits: 4_200,
 })
 
 const CREATOR_ANNUAL_PLAN = createPlan({
@@ -54,7 +53,7 @@ const CREATOR_ANNUAL_PLAN = createPlan({
   duration: 'ANNUAL',
   priceCents: 33_600,
   monthlyCredits: 7_400,
-  maxSeats: 5
+  maxSeats: 5,
 })
 
 const ACTIVE_STANDARD_STATUS = {
@@ -72,12 +71,12 @@ const ACTIVE_STANDARD_STATUS = {
   scheduled_change: null,
   next_charge: null,
   max_seats: 1,
-  occupied_seats: 1
+  occupied_seats: 1,
 } satisfies BillingStatusResponse
 
 const PLANS = {
   current_plan_slug: 'standard-annual',
-  plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN]
+  plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN],
 } satisfies BillingPlansResponse
 
 const CREATOR_UPGRADE_QUOTE = {
@@ -97,7 +96,7 @@ const CREATOR_UPGRADE_QUOTE = {
     price_cents: STANDARD_ANNUAL_PLAN.price_cents,
     credits_cents: STANDARD_ANNUAL_PLAN.credits_cents,
     seat_summary: STANDARD_ANNUAL_PLAN.seat_summary,
-    period_end: '2099-02-20T00:00:00Z'
+    period_end: '2099-02-20T00:00:00Z',
   },
   new_plan: {
     slug: CREATOR_ANNUAL_PLAN.slug,
@@ -105,8 +104,8 @@ const CREATOR_UPGRADE_QUOTE = {
     duration: CREATOR_ANNUAL_PLAN.duration,
     price_cents: CREATOR_ANNUAL_PLAN.price_cents,
     credits_cents: CREATOR_ANNUAL_PLAN.credits_cents,
-    seat_summary: CREATOR_ANNUAL_PLAN.seat_summary
-  }
+    seat_summary: CREATOR_ANNUAL_PLAN.seat_summary,
+  },
 } satisfies PreviewSubscribeResponse
 
 const CHANGE_OPERATION_ID = 'op-plan-change'
@@ -114,14 +113,14 @@ const CHANGE_OPERATION_ID = 'op-plan-change'
 const SUBSCRIBED_RESPONSE = {
   billing_op_id: CHANGE_OPERATION_ID,
   status: 'subscribed',
-  effective_at: '2026-09-16T00:00:00Z'
+  effective_at: '2026-09-16T00:00:00Z',
 } satisfies SubscribeResponse
 
 const SETTLED_OPERATION = {
   id: CHANGE_OPERATION_ID,
   status: 'succeeded',
   started_at: '2026-09-16T00:00:00Z',
-  completed_at: '2026-09-16T00:00:05Z'
+  completed_at: '2026-09-16T00:00:05Z',
 } satisfies BillingOpStatusResponse
 
 interface PlanChangeRoutes {
@@ -162,18 +161,18 @@ async function setupPlanChange(page: Page): Promise<PlanChangeRoutes> {
 
   await mockCloudBoot(page, {
     features: BOOT_FEATURES,
-    settings: { 'Comfy.TutorialCompleted': true }
+    settings: { 'Comfy.TutorialCompleted': true },
   })
   await mockGraphBootExtras(page)
   await mockBilling(page, {
     workspaceId: ws.id,
     billingStatus: ACTIVE_STANDARD_STATUS,
-    billingCapabilities: createWorkspaceBillingCapabilities(ws)
+    billingCapabilities: createWorkspaceBillingCapabilities(ws),
   })
   await mockWorkspace(page, ws, [])
 
   await page.route('**/api/billing/plans', (route) =>
-    route.fulfill(jsonRoute(PLANS))
+    route.fulfill(jsonRoute(PLANS)),
   )
   await page.route('**/api/billing/preview-subscribe', (route) => {
     previewRequests.push(route.request())
@@ -191,7 +190,7 @@ async function setupPlanChange(page: Page): Promise<PlanChangeRoutes> {
   // Only the SDK rail polls a `subscribed` response; the legacy path reports
   // success straight from the body.
   await page.route(`**/api/billing/ops/${CHANGE_OPERATION_ID}`, (route) =>
-    route.fulfill(jsonRoute(SETTLED_OPERATION))
+    route.fulfill(jsonRoute(SETTLED_OPERATION)),
   )
 
   await bootCloud(page)
@@ -200,7 +199,7 @@ async function setupPlanChange(page: Page): Promise<PlanChangeRoutes> {
     subscribeRequests,
     respondNotFound: () => {
       notFound = true
-    }
+    },
   }
 }
 
@@ -209,31 +208,10 @@ function idempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
 }
 
-/**
- * Which transport issued a request, and so which rail served it: the SDK's
- * runs on `fetch`, the legacy workspace client on axios' XHR adapter. The
- * quote carries no idempotency key on either rail, so this is what tells the
- * two quotes apart.
- */
-function transport(request: Request): string {
-  return request.resourceType()
-}
-
-/**
- * The `?pricing=` deep link quotes the plan as the dialog opens, from the same
- * `onMounted` that assigns `window.app`, so the rail has to be chosen before
- * the page loads rather than after it.
- */
-async function enableSdkRail(page: Page) {
-  await new FeatureFlagHelper(page).seedServerFlags({
-    billing_sdk_subscription_enabled: true
-  })
-}
-
 async function openCreatorUpgrade(page: Page) {
   await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
   await cloudAppExpect(
-    page.getByRole('heading', { name: 'Confirm your upgrade' })
+    page.getByRole('heading', { name: 'Confirm your upgrade' }),
   ).toBeVisible()
 }
 
@@ -246,28 +224,11 @@ const successHeading = (page: Page) =>
 test.describe('Plan change rail (FE-2216)', { tag: '@cloud' }, () => {
   test.beforeEach(({ page }) => keepPricingTableInApp(page))
 
-  test('keeps the legacy calls while the SDK rail is off', async ({ page }) => {
-    test.setTimeout(60_000)
-    const routes = await setupPlanChange(page)
-
-    await openCreatorUpgrade(page)
-    await confirmButton(page).click()
-
-    await expect(successHeading(page)).toBeVisible()
-    expect(routes.subscribeRequests).toHaveLength(1)
-    expect(idempotencyKey(routes.subscribeRequests[0])).toBeUndefined()
-    expect(routes.previewRequests.length).toBeGreaterThan(0)
-    expect(idempotencyKey(routes.previewRequests[0])).toBeUndefined()
-    expect(transport(routes.previewRequests[0])).toBe('xhr')
-    expect(transport(routes.subscribeRequests[0])).toBe('xhr')
-  })
-
   test('issues through the SDK transport while the rail is on', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const routes = await setupPlanChange(page)
-    await enableSdkRail(page)
     await openCreatorUpgrade(page)
 
     await confirmButton(page).click()
@@ -279,22 +240,19 @@ test.describe('Plan change rail (FE-2216)', { tag: '@cloud' }, () => {
     expect(idempotencyKey(issued)).toBeTruthy()
     expect(issued.postDataJSON()).toMatchObject({
       plan_slug: 'creator-annual',
-      idempotency_key: idempotencyKey(issued)
+      idempotency_key: idempotencyKey(issued),
     })
-    expect(transport(issued)).toBe('fetch')
-    // The quote is a read the SDK sends no key for, so the transport is what
-    // shows the rail served it.
+    expect(billingClient(issued)).toBe('sdk')
     const quote = routes.previewRequests.at(-1)!
-    expect(transport(quote)).toBe('fetch')
+    expect(billingClient(quote)).toBe('sdk')
     expect(idempotencyKey(quote)).toBeUndefined()
   })
 
   test('falls back to the legacy call when the SDK route answers 404', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const routes = await setupPlanChange(page)
-    await enableSdkRail(page)
     await openCreatorUpgrade(page)
     routes.respondNotFound()
 
@@ -305,7 +263,7 @@ test.describe('Plan change rail (FE-2216)', { tag: '@cloud' }, () => {
     const [sdkAttempt, legacyAttempt] = routes.subscribeRequests
     expect(idempotencyKey(sdkAttempt)).toBeTruthy()
     expect(idempotencyKey(legacyAttempt)).toBeUndefined()
-    expect(transport(sdkAttempt)).toBe('fetch')
-    expect(transport(legacyAttempt)).toBe('xhr')
+    expect(billingClient(sdkAttempt)).toBe('sdk')
+    expect(billingClient(legacyAttempt)).toBe('legacy')
   })
 })

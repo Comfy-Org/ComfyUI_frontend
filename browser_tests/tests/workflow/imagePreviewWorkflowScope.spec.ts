@@ -5,7 +5,7 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   imageLoadProgress,
   restoreImageSrc,
-  trackHandledImageLoads
+  trackHandledImageLoads,
 } from '@e2e/fixtures/utils/imageLoadSpy'
 
 const VIEW_ROUTE = '**/api/view?**'
@@ -17,6 +17,10 @@ for (const mode of ['canvas', 'vue'] as const) {
     `Image preview workflow scope (${mode} mode)`,
     { tag: mode === 'vue' ? ['@vue-nodes'] : [] },
     () => {
+      test.use({
+        initialSettings: { 'Comfy.Node.DownscaleImagePreviews': false },
+      })
+
       const held: Route[] = []
       let releaseHeld = false
 
@@ -24,7 +28,7 @@ for (const mode of ['canvas', 'vue'] as const) {
         held.length = 0
         releaseHeld = false
         await comfyPage.workflow.setupWorkflowsDirectory({
-          [`${WORKFLOW_B}.json`]: 'nodes/lora_loader_model_only_id_10.json'
+          [`${WORKFLOW_B}.json`]: 'nodes/lora_loader_model_only_id_10.json',
         })
         await comfyPage.page.route(VIEW_ROUTE, async (route) => {
           if (!releaseHeld && route.request().url().includes('example.png'))
@@ -41,7 +45,7 @@ for (const mode of ['canvas', 'vue'] as const) {
       })
 
       test('a late preview load does not land on another workflow node with the same id', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const { page } = comfyPage
         function firstNodeState() {
@@ -51,7 +55,7 @@ for (const mode of ['canvas', 'vue'] as const) {
               ? {
                   id: String(node.id),
                   type: node.type,
-                  imgs: node.imgs?.length
+                  imgs: node.imgs?.length,
                 }
               : null
           })
@@ -63,7 +67,7 @@ for (const mode of ['canvas', 'vue'] as const) {
           await expect(
             comfyPage.vueNodes
               .getNodeLocator(SHARED_NODE.id)
-              .getByTestId('main-image')
+              .getByTestId('main-image'),
           ).toBeAttached()
 
         const workflowsTab = comfyPage.menu.workflowsTab
@@ -77,7 +81,7 @@ for (const mode of ['canvas', 'vue'] as const) {
           .poll(async () => {
             const { started, handled } = await imageLoadProgress(
               page,
-              'example.png'
+              'example.png',
             )
             return started > 0 && handled === started
           })
@@ -85,6 +89,6 @@ for (const mode of ['canvas', 'vue'] as const) {
 
         expect(await firstNodeState()).toEqual(SHARED_NODE)
       })
-    }
+    },
   )
 }

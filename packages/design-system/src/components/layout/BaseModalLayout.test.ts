@@ -14,11 +14,11 @@ function renderLayout(props: Record<string, unknown> = {}) {
         hideLeftPanel: 'Hide left panel',
         showRightPanel: 'Show right panel',
         hideRightPanel: 'Hide right panel',
-        close: 'Close dialog'
+        close: 'Close dialog',
       },
-      ...props
+      ...props,
     },
-    slots: { header: () => h('div', 'header') }
+    slots: { header: () => h('div', 'header') },
   })
 }
 

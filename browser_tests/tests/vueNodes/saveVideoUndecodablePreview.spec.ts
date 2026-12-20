@@ -2,14 +2,14 @@ import { mergeTests } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import {
   addSaveVideo,
   canvasVideo,
   output,
-  videoPreviewSize
+  videoPreviewSize,
 } from '@e2e/fixtures/helpers/nodeOutputPreview'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
@@ -29,18 +29,18 @@ test.describe('Save Video preview', () => {
       [WIDE]: { path: assetPath(`video/${WIDE}`), contentType: 'video/webm' },
       [PORTRAIT]: {
         path: assetPath(`video/${PORTRAIT}`),
-        contentType: 'video/webm'
+        contentType: 'video/webm',
       },
       [PRORES]: {
         path: assetPath(`video/${PRORES}`),
-        contentType: 'video/quicktime'
-      }
+        contentType: 'video/quicktime',
+      },
     })
   })
 
   test('canvas renderer shows the newest run at its own size, or says it cannot be played', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const { page } = comfyPage
     let slowRequested = false
@@ -52,21 +52,22 @@ test.describe('Save Video preview', () => {
         slowRequested = true
         await released
         await route.fulfill({ status: 404 })
-      }
+      },
     )
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
     const nodeId = await addSaveVideo(comfyPage)
     const landscape = { decoded: true, portrait: false }
 
-    execution.executed('', nodeId, output(SLOW))
+    const jobId = await execution.run()
+    execution.executed(jobId, nodeId, output(SLOW))
     await expect
       .poll(() => canvasVideo(page).then(() => slowRequested))
       .toBe(true)
-    execution.executed('', nodeId, output(WIDE))
+    execution.executed(jobId, nodeId, output(WIDE))
     await expect.poll(() => canvasVideo(page)).toEqual(landscape)
     const slowFailed = page.waitForRequest(
       (request) =>
-        request.resourceType() === 'fetch' && request.url().includes(SLOW)
+        request.resourceType() === 'fetch' && request.url().includes(SLOW),
     )
     release()
     await slowFailed
@@ -74,7 +75,7 @@ test.describe('Save Video preview', () => {
     expect(await canvasVideo(page)).toEqual(landscape)
     const wide = await videoPreviewSize(page, nodeId)
 
-    execution.executed('', nodeId, output(PORTRAIT))
+    execution.executed(jobId, nodeId, output(PORTRAIT))
     await expect
       .poll(() => canvasVideo(page))
       .toEqual({ decoded: true, portrait: true })
@@ -83,10 +84,10 @@ test.describe('Save Video preview', () => {
     expect(portrait.nodeWidth).toBe(wide.nodeWidth)
     expect(portrait.minHeight).toBeGreaterThan(wide.minHeight)
 
-    execution.executed('', nodeId, output(PRORES))
+    execution.executed(jobId, nodeId, output(PRORES))
     await expect.poll(() => canvasVideo(page)).toBeNull()
     await expect(
-      page.locator('.comfy-img-preview').getByText(CANT_PLAY)
+      page.locator('.comfy-img-preview').getByText(CANT_PLAY),
     ).toBeVisible()
   })
 
@@ -98,9 +99,10 @@ test.describe('Save Video preview', () => {
       const nodeId = await addSaveVideo(comfyPage)
       const node = comfyPage.vueNodes.getNodeLocator(nodeId)
 
-      execution.executed('', nodeId, output(PRORES))
+      const jobId = await execution.run()
+      execution.executed(jobId, nodeId, output(PRORES))
       await expect(node.getByText(CANT_PLAY)).toBeVisible()
       await expect(node.getByText(PRORES)).toBeVisible()
-    }
+    },
   )
 })

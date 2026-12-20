@@ -1,3 +1,7 @@
+import {
+  safeLocalStorage,
+  safeSessionStorage,
+} from '@/base/storage/safeStorage'
 import { applyTextReplacements as _applyTextReplacements } from '@/utils/searchAndReplace'
 
 import { api } from './api'
@@ -22,14 +26,14 @@ export function clone<T>(obj: T): T {
  */
 export function applyTextReplacements(
   app: { rootGraph: LGraph },
-  value: string
+  value: string,
 ): string {
   return _applyTextReplacements(app.rootGraph, value)
 }
 
 export async function addStylesheet(
   urlOrFile: string,
-  relativeTo?: string
+  relativeTo?: string,
 ): Promise<void> {
   return new Promise((res, rej) => {
     let url
@@ -38,7 +42,7 @@ export async function addStylesheet(
     } else {
       url = new URL(
         urlOrFile,
-        relativeTo ?? `${window.location.protocol}//${window.location.host}`
+        relativeTo ?? `${window.location.protocol}//${window.location.host}`,
       ).toString()
     }
     $el('link', {
@@ -47,7 +51,7 @@ export async function addStylesheet(
       type: 'text/css',
       href: url,
       onload: res,
-      onerror: rej
+      onerror: rej,
     })
   })
 }
@@ -76,8 +80,8 @@ export function prop<T>(
     currentValue: T,
     previousValue: T,
     target: object,
-    name: string
-  ) => void
+    name: string,
+  ) => void,
 ): T {
   let currentValue: T
   Object.defineProperty(target, name, {
@@ -88,7 +92,7 @@ export function prop<T>(
       const prevValue = currentValue
       currentValue = newValue
       onChanged?.(currentValue, prevValue, target, name)
-    }
+    },
   })
   return defaultValue
 }
@@ -96,15 +100,15 @@ export function prop<T>(
 export function getStorageValue(id: string) {
   const clientId = api.clientId ?? api.initialClientId
   return (
-    (clientId && sessionStorage.getItem(`${id}:${clientId}`)) ??
-    localStorage.getItem(id)
+    (clientId && safeSessionStorage.getItem(`${id}:${clientId}`)) ??
+    safeLocalStorage.getItem(id)
   )
 }
 
 export function setStorageValue(id: string, value: string) {
   const clientId = api.clientId ?? api.initialClientId
   if (clientId) {
-    sessionStorage.setItem(`${id}:${clientId}`, value)
+    safeSessionStorage.setItem(`${id}:${clientId}`, value)
   }
-  localStorage.setItem(id, value)
+  safeLocalStorage.setItem(id, value)
 }

@@ -71,7 +71,7 @@ export class HelpCenterHelper {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(releases)
+          body: JSON.stringify(releases),
         })
       } else {
         await route.fallback()
@@ -79,19 +79,16 @@ export class HelpCenterHelper {
     })
   }
 
-  /**
-   * Intercept the Zendesk support URL so it never actually loads in the
-   * new tab opened by the Contact Support command.
-   */
+  /** Keeps the support form opened by Contact Support from loading the real portal. */
   async stubSupportPage(): Promise<void> {
     await this.page
       .context()
-      .route('https://support.comfy.org/**', (route: Route) =>
+      .route('https://comfysupport.portal.usepylon.com/**', (route: Route) =>
         route.fulfill({
           status: 200,
           contentType: 'text/html',
-          body: '<html></html>'
-        })
+          body: '<html></html>',
+        }),
       )
   }
 
@@ -106,8 +103,8 @@ export class HelpCenterHelper {
         route.fulfill({
           status: 200,
           contentType: 'text/html',
-          body: '<html></html>'
-        })
+          body: '<html></html>',
+        }),
       )
   }
 
@@ -119,14 +116,14 @@ export class HelpCenterHelper {
     for (const pattern of [
       'https://comfy.org/**',
       'https://github.com/**',
-      'https://discord.com/invite/comfyorg'
+      'https://discord.com/invite/comfyorg',
     ]) {
       await this.page.context().route(pattern, (route: Route) =>
         route.fulfill({
           status: 200,
           contentType: 'text/html',
-          body: '<html></html>'
-        })
+          body: '<html></html>',
+        }),
       )
     }
   }
@@ -146,7 +143,7 @@ export class HelpCenterHelper {
  */
 export async function waitForPopup(
   page: Page,
-  action: () => Promise<void>
+  action: () => Promise<void>,
 ): Promise<URL> {
   const popupPromise = page.waitForEvent('popup')
   await action()
@@ -158,7 +155,7 @@ export async function waitForPopup(
 }
 
 export function createMockRelease(
-  overrides: Partial<ReleaseNote> = {}
+  overrides: Partial<ReleaseNote> = {},
 ): ReleaseNote {
   return {
     id: 1,
@@ -167,7 +164,7 @@ export function createMockRelease(
     attention: 'medium',
     content: '## New Features\n\n- Added awesome feature',
     published_at: new Date().toISOString(),
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -181,5 +178,5 @@ export const helpCenterFixture = comfyPageFixture.extend<{
 }>({
   helpCenter: async ({ comfyPage }, use) => {
     await use(new HelpCenterHelper(comfyPage.page))
-  }
+  },
 })

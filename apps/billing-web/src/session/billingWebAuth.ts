@@ -4,7 +4,7 @@
  * (`unified_web_session`). Routing never waits for it: until it lands every
  * phase reads `pending`, which is what main shows while Firebase has not
  * answered. Nothing reads either side before then, so the web session path
- * never initialises Firebase it does not need. A probe that is absent or
+ * never initializes Firebase it does not need. A probe that is absent or
  * false settles it at once; otherwise the credentialed read decides, bounded
  * by its own timeout. It is never cut short: falling back to this origin's
  * Firebase would sign in whoever last signed in here, not the Cloud session.
@@ -18,7 +18,8 @@ import type { SignInPort } from '@/auth/useSignInController'
 import { sessionClientPort } from '@/auth/useSignInController'
 import {
   provideHandoffCheckoutUiRead,
-  provideWebSessionCloudRead
+  provideHandoffTopupHostedMethodsRead,
+  provideWebSessionCloudRead,
 } from '@/config/checkoutUi'
 import { CLOUD_BASE_URL } from '@/config/env'
 import { resolveBillingWebIdentity } from '@/config/firebase'
@@ -29,26 +30,27 @@ import {
   endHandoffSession,
   handoffTab,
   liveHandoffSession,
-  sessionTabStorage
+  sessionTabStorage,
 } from '@/handoff/handoffTab'
-import type { BillingWebSessionPhase } from '@/router'
+import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import type { BillingWebClient } from '@/session/billingWebClient'
 import {
   createBillingWebClient,
   createHandoffBillingClient,
-  createWebSessionBillingClient
+  createWebSessionBillingClient,
+  disposeBillingWebClient,
 } from '@/session/billingWebClient'
 import {
   billingWebSessionClient,
   billingWebSessionPhase,
-  useBillingWebSession
+  useBillingWebSession,
 } from '@/session/billingWebSession'
 import type { UnifiedBillingSession } from '@/session/unifiedBillingSession'
 import { createUnifiedBillingSession } from '@/session/unifiedBillingSession'
 import {
   reportSessionEstablished,
   reportSessionFailed,
-  reportSigninRequired
+  reportSigninRequired,
 } from '@/telemetry/webSessionTelemetry'
 
 interface BilledScope {
@@ -67,13 +69,13 @@ const handoffScope = computed<BilledScope | undefined>(() => {
   return (
     session && {
       uid: session.userId,
-      workspace: { id: session.workspace.id, name: session.workspace.name }
+      workspace: { id: session.workspace.id, name: session.workspace.name },
     }
   )
 })
 
 const handoffPhase = computed<BillingWebSessionPhase>(() =>
-  handoffScope.value ? 'authenticated' : 'signed-out'
+  handoffScope.value ? 'authenticated' : 'signed-out',
 )
 
 function unifiedSession(): UnifiedBillingSession {
@@ -81,7 +83,7 @@ function unifiedSession(): UnifiedBillingSession {
     apiBaseUrl: `${CLOUD_BASE_URL}/api`,
     fetchImpl: (...args) => globalThis.fetch(...args),
     loadFirebase: resolveBillingWebIdentity,
-    workspaceId: boundWorkspaceId
+    workspaceId: boundWorkspaceId,
   })
   return unified
 }
@@ -149,7 +151,7 @@ export const billingWebLivePhase = computed<BillingWebSessionPhase | undefined>(
     if (mode.value === 'web-session') return unifiedSession().livePhase.value
     if (mode.value === undefined) return undefined
     return sessionClientState().phase.value
-  }
+  },
 )
 
 /** For views inside the billing shell, which only mounts once decided. */
@@ -179,10 +181,10 @@ export function billingWebSignInPort(): SignInPort {
   watch(billingWebLivePhase, reportSigninRequired, { immediate: true })
   return {
     user: computed(() =>
-      mode.value ? decidedPort(mode.value).user.value : null
+      mode.value ? decidedPort(mode.value).user.value : null,
     ),
     failure: computed(() =>
-      mode.value ? decidedPort(mode.value).failure.value : undefined
+      mode.value ? decidedPort(mode.value).failure.value : undefined,
     ),
     loadIdentity: async () => decidedPort(await decideMode()).loadIdentity(),
     establish: async (user) => {
@@ -192,7 +194,7 @@ export function billingWebSignInPort(): SignInPort {
       if (result.status === 'ok') reportEstablished(decided)
       else reportSessionFailed(result.code)
       return result
-    }
+    },
   }
 }
 
@@ -202,21 +204,38 @@ provideWebSessionCloudRead(() => {
   return (
     scope && {
       uid: scope.uid,
-      read: (url, init) => unifiedSession().sessionGet(url, init)
+      read: (url, init) => unifiedSession().sessionGet(url, init),
     }
   )
 })
 
 provideHandoffCheckoutUiRead(async () => {
-  const read = await createModeBillingClient().capabilities.read()
-  return read.status === 'ok' ? read.value.billingWebCheckoutUi : undefined
+  const client = createModeBillingClient()
+  try {
+    const read = await client.capabilities.read()
+    return read.status === 'ok' ? read.value.billingWebCheckoutUi : undefined
+  } finally {
+    disposeBillingWebClient(client)
+  }
+})
+
+provideHandoffTopupHostedMethodsRead(async () => {
+  const client = createModeBillingClient()
+  try {
+    const read = await client.capabilities.read()
+    return read.status === 'ok'
+      ? read.value.billingWebTopupHostedMethods
+      : undefined
+  } finally {
+    disposeBillingWebClient(client)
+  }
 })
 
 export function createModeBillingClient(): BillingWebClient {
   if (isHandoffTab())
     return createHandoffBillingClient(
       createHandoffBillingSession(sessionTabStorage),
-      () => endHandoffSession(sessionTabStorage)
+      () => endHandoffSession(sessionTabStorage),
     )
   return mode.value === 'web-session'
     ? createWebSessionBillingClient(unifiedSession())

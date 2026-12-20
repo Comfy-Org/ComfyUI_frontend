@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   claimPendingCheckoutTerminal,
@@ -6,14 +6,15 @@ import {
   consumePendingSubscriptionCheckoutSuccess,
   getPendingCheckoutTerminal,
   getPendingSubscriptionCheckoutAttempt,
+  PENDING_SUBSCRIPTION_CHECKOUT_EVENT,
   PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
-  recordPendingSubscriptionCheckoutAttempt
+  recordPendingSubscriptionCheckoutAttempt,
 } from './subscriptionCheckoutTracker'
 
 const activeProStatus = {
   is_active: true,
   subscription_tier: 'PRO',
-  subscription_duration: 'MONTHLY'
+  subscription_duration: 'MONTHLY',
 } as const
 
 describe('subscriptionCheckoutTracker', () => {
@@ -25,7 +26,7 @@ describe('subscriptionCheckoutTracker', () => {
     'subscribe_to_run',
     'upload_model_upgrade',
     'team_upgrade_resume',
-    'free_tier_quota'
+    'free_tier_quota',
   ] as const)(
     'round-trips %s from attempt to success metadata',
     (paymentIntentSource) => {
@@ -33,7 +34,7 @@ describe('subscriptionCheckoutTracker', () => {
         tier: 'pro',
         cycle: 'monthly',
         checkout_type: 'new',
-        payment_intent_source: paymentIntentSource
+        payment_intent_source: paymentIntentSource,
       })
 
       const metadata =
@@ -42,27 +43,27 @@ describe('subscriptionCheckoutTracker', () => {
       expect(metadata).toMatchObject({
         tier: 'pro',
         checkout_type: 'new',
-        payment_intent_source: paymentIntentSource
+        payment_intent_source: paymentIntentSource,
       })
-    }
+    },
   )
 
   it.for([
     {
       name: 'a reported start survives',
       stored: { start_reported: true },
-      startReported: true
+      startReported: true,
     },
     {
       name: 'an attempt stored without it still parses',
       stored: {},
-      startReported: undefined
+      startReported: undefined,
     },
     {
       name: 'a value other than true is dropped',
       stored: { start_reported: 'true' },
-      startReported: undefined
-    }
+      startReported: undefined,
+    },
   ])(
     'round-trips the start marker through storage: $name',
     ({ stored, startReported }) => {
@@ -74,8 +75,8 @@ describe('subscriptionCheckoutTracker', () => {
           tier: 'pro',
           cycle: 'monthly',
           checkout_type: 'new',
-          ...stored
-        })
+          ...stored,
+        }),
       )
 
       const attempt = getPendingSubscriptionCheckoutAttempt()
@@ -85,14 +86,14 @@ describe('subscriptionCheckoutTracker', () => {
       expect(attempt).toMatchObject({ attempt_id: 'attempt-marker' })
       expect(attempt?.start_reported).toBe(startReported)
       expect(consumed?.start_reported).toBe(startReported)
-    }
+    },
   )
 
   it('omits payment_intent_source when the attempt had none', () => {
     recordPendingSubscriptionCheckoutAttempt({
       tier: 'pro',
       cycle: 'monthly',
-      checkout_type: 'new'
+      checkout_type: 'new',
     })
 
     const metadata = consumePendingSubscriptionCheckoutSuccess(activeProStatus)
@@ -105,15 +106,15 @@ describe('subscriptionCheckoutTracker', () => {
     const attempt = recordPendingSubscriptionCheckoutAttempt({
       tier: 'pro',
       cycle: 'monthly',
-      checkout_type: 'new'
+      checkout_type: 'new',
     })
     claimPendingCheckoutTerminal(attempt.attempt_id, 'recovery_unreachable')
 
     expect(consumePendingSubscriptionCheckoutSuccess(activeProStatus)).toEqual(
       expect.objectContaining({
         checkout_attempt_id: attempt.attempt_id,
-        recovery_outcome: 'late_success'
-      })
+        recovery_outcome: 'late_success',
+      }),
     )
   })
 
@@ -123,20 +124,20 @@ describe('subscriptionCheckoutTracker', () => {
       cycle: 'monthly',
       checkout_type: 'change',
       operation: 'resubscribe',
-      previous_cancel_at: '2026-10-01'
+      previous_cancel_at: '2026-10-01',
     })
 
     expect(
       consumePendingSubscriptionCheckoutSuccess({
         ...activeProStatus,
-        cancel_at: '2026-10-01'
-      })
+        cancel_at: '2026-10-01',
+      }),
     ).toBeNull()
     expect(
       consumePendingSubscriptionCheckoutSuccess({
         ...activeProStatus,
-        cancel_at: null
-      })
+        cancel_at: null,
+      }),
     ).toEqual(expect.objectContaining({ operation: 'resubscribe' }))
   })
 
@@ -145,11 +146,11 @@ describe('subscriptionCheckoutTracker', () => {
     (time) => {
       localStorage.setItem(
         PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
-        `{"attempt_id":"invalid-time","started_at_ms":${time},"tier":"pro","cycle":"monthly","checkout_type":"new"}`
+        `{"attempt_id":"invalid-time","started_at_ms":${time},"tier":"pro","cycle":"monthly","checkout_type":"new"}`,
       )
 
       expect(getPendingSubscriptionCheckoutAttempt()).toBeNull()
-    }
+    },
   )
 
   it('persists bounded clock skew as the current start time', () => {
@@ -160,20 +161,20 @@ describe('subscriptionCheckoutTracker', () => {
         started_at_ms: Date.now() + 60_000,
         tier: 'pro',
         cycle: 'monthly',
-        checkout_type: 'new'
-      })
+        checkout_type: 'new',
+      }),
     )
 
     expect(getPendingSubscriptionCheckoutAttempt()).toEqual(
       expect.objectContaining({
         attempt_id: 'future-attempt',
-        started_at_ms: Date.now()
-      })
+        started_at_ms: Date.now(),
+      }),
     )
     vi.advanceTimersByTime(60_000)
 
     expect(getPendingSubscriptionCheckoutAttempt()?.started_at_ms).toBe(
-      Date.now() - 60_000
+      Date.now() - 60_000,
     )
   })
 
@@ -186,13 +187,13 @@ describe('subscriptionCheckoutTracker', () => {
         started_at_ms: startedAt,
         tier: 'pro',
         cycle: 'monthly',
-        checkout_type: 'new'
-      })
+        checkout_type: 'new',
+      }),
     )
 
     expect(getPendingSubscriptionCheckoutAttempt()).toBeNull()
     expect(
-      localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+      localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
     ).toBeNull()
   })
 
@@ -200,34 +201,34 @@ describe('subscriptionCheckoutTracker', () => {
     const staleAttempt = recordPendingSubscriptionCheckoutAttempt({
       tier: 'pro',
       cycle: 'monthly',
-      checkout_type: 'new'
+      checkout_type: 'new',
     })
     const currentAttempt = recordPendingSubscriptionCheckoutAttempt({
       tier: 'pro',
       cycle: 'monthly',
-      checkout_type: 'new'
+      checkout_type: 'new',
     })
 
     expect(
       claimPendingCheckoutTerminal(
         staleAttempt.attempt_id,
-        'recovery_unreachable'
-      )
+        'recovery_unreachable',
+      ),
     ).toBeNull()
     expect(
       claimPendingCheckoutTerminal(
         currentAttempt.attempt_id,
-        'recovery_unreachable'
-      )
+        'recovery_unreachable',
+      ),
     ).toEqual(currentAttempt)
     expect(
       claimPendingCheckoutTerminal(
         currentAttempt.attempt_id,
-        'completion_missing'
-      )
+        'completion_missing',
+      ),
     ).toBeNull()
     expect(getPendingCheckoutTerminal(currentAttempt.attempt_id)).toBe(
-      'recovery_unreachable'
+      'recovery_unreachable',
     )
   })
 
@@ -235,15 +236,67 @@ describe('subscriptionCheckoutTracker', () => {
     const attempt = recordPendingSubscriptionCheckoutAttempt({
       tier: 'pro',
       cycle: 'monthly',
-      checkout_type: 'new'
+      checkout_type: 'new',
     })
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new Error('storage unavailable')
     })
 
     expect(
-      claimPendingCheckoutTerminal(attempt.attempt_id, 'completion_missing')
+      claimPendingCheckoutTerminal(attempt.attempt_id, 'completion_missing'),
     ).toBeNull()
     expect(getPendingCheckoutTerminal(attempt.attempt_id)).toBeNull()
+  })
+
+  it('emits no change event when clearing cannot remove the attempt', () => {
+    recordPendingSubscriptionCheckoutAttempt({
+      tier: 'pro',
+      cycle: 'monthly',
+      checkout_type: 'new',
+    })
+    const onChange = vi.fn()
+    window.addEventListener(PENDING_SUBSCRIPTION_CHECKOUT_EVENT, onChange)
+    onTestFinished(() =>
+      window.removeEventListener(PENDING_SUBSCRIPTION_CHECKOUT_EVENT, onChange),
+    )
+    const blocked = () => {
+      throw new DOMException('blocked', 'SecurityError')
+    }
+    const removeItem = vi
+      .spyOn(localStorage, 'removeItem')
+      .mockImplementation(blocked)
+    const getItem = vi
+      .spyOn(localStorage, 'getItem')
+      .mockImplementation(blocked)
+
+    clearPendingSubscriptionCheckoutAttempt()
+    removeItem.mockRestore()
+    getItem.mockRestore()
+
+    expect(onChange).not.toHaveBeenCalled()
+    expect(
+      localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
+    ).not.toBeNull()
+  })
+
+  it('emits no change event when the removal cannot be verified', () => {
+    recordPendingSubscriptionCheckoutAttempt({
+      tier: 'pro',
+      cycle: 'monthly',
+      checkout_type: 'new',
+    })
+    const onChange = vi.fn()
+    window.addEventListener(PENDING_SUBSCRIPTION_CHECKOUT_EVENT, onChange)
+    onTestFinished(() =>
+      window.removeEventListener(PENDING_SUBSCRIPTION_CHECKOUT_EVENT, onChange),
+    )
+    const getItem = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+
+    clearPendingSubscriptionCheckoutAttempt()
+    getItem.mockRestore()
+
+    expect(onChange).not.toHaveBeenCalled()
   })
 })

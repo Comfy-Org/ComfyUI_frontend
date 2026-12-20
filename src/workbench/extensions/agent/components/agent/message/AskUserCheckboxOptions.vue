@@ -8,20 +8,20 @@ import AskUserOptionLabel from './AskUserOptionLabel.vue'
 import {
   askUserOptionDescribedBy,
   askUserOptionId,
-  askUserOptionRowClass
+  askUserOptionRowClass,
 } from './askUserOptions'
 
 const {
   options,
   idPrefix,
-  labelledBy,
+  labeledBy,
   describedBy,
   disabled = false,
-  full = false
+  full = false,
 } = defineProps<{
   options: AgentAskOption[]
   idPrefix: string
-  labelledBy: string
+  labeledBy: string
   describedBy?: string
   disabled?: boolean
   full?: boolean
@@ -41,7 +41,7 @@ function toggle(id: string): void {
 <template>
   <div
     role="group"
-    :aria-labelledby="labelledBy"
+    :aria-labelledby="labeledBy"
     :aria-describedby="describedBy"
     class="flex flex-col gap-0.5 text-sm/5"
   >

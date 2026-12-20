@@ -1,7 +1,11 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
+import { load3dLazyExtension } from '@/extensions/core/load3d/load3dLazy'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { app } from '@/scripts/app'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
@@ -10,66 +14,66 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 const lazyModules = vi.hoisted(() => {
   const defineExtension = (name: string) => ({
     name,
-    nodeCreated: vi.fn()
+    nodeCreated: vi.fn(),
   })
   return {
     load3d: {
       load3dExtension: {
         ...defineExtension('Comfy.Load3D'),
-        commands: [{ id: 'test.lazy3d.command', function: vi.fn() }]
+        commands: [{ id: 'test.lazy3d.command', function: vi.fn() }],
       },
       preview3DExtension: defineExtension('Comfy.Preview3D'),
       preview3DAdvancedExtension: defineExtension('Comfy.Preview3DAdvanced'),
-      save3DAdvancedExtension: defineExtension('Comfy.Save3DAdvanced')
+      save3DAdvancedExtension: defineExtension('Comfy.Save3DAdvanced'),
     },
     load3dAdvanced: {
-      load3dAdvancedExtension: defineExtension('Comfy.Load3DAdvanced')
+      load3dAdvancedExtension: defineExtension('Comfy.Load3DAdvanced'),
     },
     load3dPreviewExtensions: {
       previewGaussianSplatExtension: defineExtension(
-        'Comfy.PreviewGaussianSplat'
+        'Comfy.PreviewGaussianSplat',
       ),
       previewPointCloudExtension: defineExtension('Comfy.PreviewPointCloud'),
       saveGaussianSplatExtension: defineExtension('Comfy.SaveGaussianSplat'),
-      savePointCloudExtension: defineExtension('Comfy.SavePointCloud')
+      savePointCloudExtension: defineExtension('Comfy.SavePointCloud'),
     },
     saveMesh: { saveMeshExtension: defineExtension('Comfy.SaveGLB') },
     cameraInfo: {
-      cameraInfoExtension: defineExtension('Comfy.CreateCameraInfo')
+      cameraInfoExtension: defineExtension('Comfy.CreateCameraInfo'),
     },
     cameraAngle: { cameraAngleExtension: defineExtension('Comfy.CameraAngle') },
-    lightInfo: { lightInfoExtension: defineExtension('Comfy.CreateLightInfo') }
+    lightInfo: { lightInfoExtension: defineExtension('Comfy.CreateLightInfo') },
   }
 })
 
 vi.mock(import('@/scripts/app'), () => ({
-  app: fromAny({ __mockApp: true })
+  app: fromAny({ __mockApp: true }),
 }))
 vi.mock(import('@/extensions/core/load3d/load3d'), () => lazyModules.load3d)
 vi.mock(
   import('@/extensions/core/load3d/load3dAdvanced'),
-  () => lazyModules.load3dAdvanced
+  () => lazyModules.load3dAdvanced,
 )
 vi.mock(
   import('@/extensions/core/load3d/load3dPreviewExtensions'),
-  () => lazyModules.load3dPreviewExtensions
+  () => lazyModules.load3dPreviewExtensions,
 )
 vi.mock(import('@/extensions/core/load3d/saveMesh'), () => lazyModules.saveMesh)
 vi.mock(
   import('@/extensions/core/load3d/cameraInfo'),
-  () => lazyModules.cameraInfo
+  () => lazyModules.cameraInfo,
 )
 vi.mock(
   import('@/extensions/core/load3d/cameraAngle'),
-  () => lazyModules.cameraAngle
+  () => lazyModules.cameraAngle,
 )
 vi.mock(
   import('@/extensions/core/load3d/lightInfo'),
-  () => lazyModules.lightInfo
+  () => lazyModules.lightInfo,
 )
 
 const lazyExtensions = Object.values(lazyModules).flatMap((module) =>
-  Object.values(module)
+  Object.values(module),
 )
 
 const replayedNodes = () =>
@@ -88,7 +92,7 @@ const LAZY_EXTENSION_REGISTRATION_ORDER = [
   'Comfy.SaveGLB',
   'Comfy.CreateCameraInfo',
   'Comfy.CameraAngle',
-  'Comfy.CreateLightInfo'
+  'Comfy.CreateLightInfo',
 ]
 
 function makeNode(comfyClass: string) {
@@ -111,28 +115,18 @@ function makeWorkflow(rootTypes: string[], subgraphTypes: string[] = []) {
           name: 'Subgraph',
           inputNode: {},
           outputNode: {},
-          nodes: toNodes(subgraphTypes)
-        }
-      ]
-    }
+          nodes: toNodes(subgraphTypes),
+        },
+      ],
+    },
   })
 }
-
-const { load3dLazyExtension } =
-  await import('@/extensions/core/load3d/load3dLazy')
 
 type ComfyWorkflowJSON = Parameters<
   NonNullable<typeof load3dLazyExtension.beforeConfigureGraph>
 >[0]
 
-async function loadLazyExtensionFresh() {
-  vi.resetModules()
-  const { load3dLazyExtension } =
-    await import('@/extensions/core/load3d/load3dLazy')
-  const { useExtensionStore } =
-    await import('@/platform/extensions/stores/extensionStore')
-  const { app } = await import('@/scripts/app')
-  const { reportError } = await import('@comfyorg/telemetry/reportError')
+function useLazyExtension() {
   const extensionStore = useExtensionStore()
   return {
     app,
@@ -143,12 +137,15 @@ async function loadLazyExtensionFresh() {
       load3dLazyExtension.beforeRegisterNodeDef!(
         fromAny<typeof LGraphNode, unknown>({}),
         nodeData,
-        app
+        app,
       ),
     configureGraph: (graphData: ComfyWorkflowJSON) =>
-      load3dLazyExtension.beforeConfigureGraph!(graphData, [], app),
+      load3dLazyExtension.beforeConfigureGraph!(graphData, [], app, {
+        graph: app.rootGraph,
+        workflow: null,
+      }),
     createNode: (node: LGraphNode) =>
-      load3dLazyExtension.nodeCreated!(node, app)
+      load3dLazyExtension.nodeCreated!(node, app),
   }
 }
 
@@ -156,27 +153,26 @@ describe('load3dLazy', () => {
   it.for(['PlainNode', 'Load3D', 'Preview3D', 'SaveGLB', 'CameraAngle'])(
     'does not load the 3D extensions when registering the %s node def',
     async (nodeName) => {
-      const { registeredNames, registerNodeDef } =
-        await loadLazyExtensionFresh()
+      const { registeredNames, registerNodeDef } = useLazyExtension()
 
       await registerNodeDef(makeNodeDef(nodeName))
 
       expect(registeredNames()).toEqual([])
-    }
+    },
   )
 
   it('registers the 3D widgets and settings without loading the 3D extensions', async () => {
     expect(
-      Object.keys(load3dLazyExtension.getCustomWidgets!(fromAny({})))
+      Object.keys(load3dLazyExtension.getCustomWidgets!(fromAny({}))),
     ).toEqual([
       'LOAD_3D',
       'PREVIEW_3D',
       'LOAD_3D_ADVANCED',
       'CAMERA_INFO_STATE',
-      'CAMERA_ANGLE_VIEW'
+      'CAMERA_ANGLE_VIEW',
     ])
     expect(load3dLazyExtension.settings?.map(({ id }) => id)).toContain(
-      'Comfy.Load3D.ShowGrid'
+      'Comfy.Load3D.ShowGrid',
     )
   })
 
@@ -186,56 +182,56 @@ describe('load3dLazy', () => {
       required: { model_file: ['COMBO', {}], image: ['LOAD_3D', {}] },
       expected: {
         model_file: ['COMBO', { mesh_upload: true, upload_subfolder: '3d' }],
-        image: ['LOAD_3D', {}]
-      }
+        image: ['LOAD_3D', {}],
+      },
     },
     {
       name: 'Load3DAdvanced',
       required: { model_file: ['COMBO', {}] },
       expected: {
         model_file: ['COMBO', { mesh_upload: true, upload_subfolder: '3d' }],
-        viewport_state: ['LOAD_3D_ADVANCED', {}]
-      }
+        viewport_state: ['LOAD_3D_ADVANCED', {}],
+      },
     },
     {
       name: 'Load3D',
       required: {},
-      expected: {}
+      expected: {},
     },
     {
       name: 'Preview3D',
       required: { model_file: ['STRING', {}], image: ['STRING', {}] },
-      expected: { model_file: ['STRING', {}], image: ['PREVIEW_3D'] }
+      expected: { model_file: ['STRING', {}], image: ['PREVIEW_3D'] },
     },
     {
       name: 'SaveGLB',
       required: { mesh: ['MESH', {}] },
-      expected: { mesh: ['MESH', {}], image: ['PREVIEW_3D'] }
+      expected: { mesh: ['MESH', {}], image: ['PREVIEW_3D'] },
     },
     {
       name: 'Preview3DAdvanced',
       required: { model_file: ['STRING', {}] },
-      expected: { model_file: ['STRING', {}] }
+      expected: { model_file: ['STRING', {}] },
     },
     {
       name: 'PlainNode',
       required: { model_file: ['COMBO', {}] },
-      expected: { model_file: ['COMBO', {}] }
-    }
+      expected: { model_file: ['COMBO', {}] },
+    },
   ])(
     'patches the $name node def inputs $required to $expected',
     async ({ name, required, expected }) => {
-      const { registerNodeDef } = await loadLazyExtensionFresh()
+      const { registerNodeDef } = useLazyExtension()
       const nodeData = makeNodeDef(name, { input: fromAny({ required }) })
 
       await registerNodeDef(nodeData)
 
       expect(nodeData.input?.required).toEqual(expected)
-    }
+    },
   )
 
   it('adds the PREVIEW_3D input to a SaveGLB node def that has no inputs', async () => {
-    const { registerNodeDef } = await loadLazyExtensionFresh()
+    const { registerNodeDef } = useLazyExtension()
     const nodeData = makeNodeDef('SaveGLB')
 
     await registerNodeDef(nodeData)
@@ -248,35 +244,35 @@ describe('load3dLazy', () => {
       case: 'only non-3D nodes',
       root: ['KSampler'],
       subgraph: [],
-      loads: false
+      loads: false,
     },
     {
       case: 'a root 3D node',
       root: ['KSampler', 'Load3D'],
       subgraph: [],
-      loads: true
+      loads: true,
     },
     {
       case: 'a 3D node in a subgraph',
       root: ['KSampler'],
       subgraph: ['Preview3D'],
-      loads: true
-    }
+      loads: true,
+    },
   ])(
     'before configuring a workflow with $case, loads the 3D extensions: $loads',
     async ({ root, subgraph, loads }) => {
-      const { registeredNames, configureGraph } = await loadLazyExtensionFresh()
+      const { registeredNames, configureGraph } = useLazyExtension()
 
       await configureGraph(makeWorkflow(root, subgraph))
 
       expect(registeredNames()).toEqual(
-        loads ? LAZY_EXTENSION_REGISTRATION_ORDER : []
+        loads ? LAZY_EXTENSION_REGISTRATION_ORDER : [],
       )
-    }
+    },
   )
 
   it('ignores non-3D nodes as they are created', async () => {
-    const { registeredNames, createNode } = await loadLazyExtensionFresh()
+    const { registeredNames, createNode } = useLazyExtension()
 
     await createNode(makeNode('KSampler'))
 
@@ -285,7 +281,7 @@ describe('load3dLazy', () => {
   })
 
   it('loads the 3D extensions for a 3D node created before they loaded and replays their nodeCreated hooks', async () => {
-    const { app, registeredNames, createNode } = await loadLazyExtensionFresh()
+    const { app, registeredNames, createNode } = useLazyExtension()
     const node = makeNode('Load3D')
 
     await createNode(node)
@@ -295,7 +291,7 @@ describe('load3dLazy', () => {
   })
 
   it('replays nodeCreated for every 3D node created while the load is in flight', async () => {
-    const { app, createNode } = await loadLazyExtensionFresh()
+    const { app, createNode } = useLazyExtension()
     const load3dNode = makeNode('Load3D')
     const cameraNode = makeNode('CreateCameraInfo')
 
@@ -304,16 +300,16 @@ describe('load3dLazy', () => {
     expect(replayedNodes()).toEqual(
       lazyExtensions.map(() => [
         [load3dNode, app],
-        [cameraNode, app]
-      ])
+        [cameraNode, app],
+      ]),
     )
   })
 
   it('reports a replayed nodeCreated hook that throws and still replays the others', async () => {
-    const { app, reportError, createNode } = await loadLazyExtensionFresh()
+    const { app, reportError, createNode } = useLazyExtension()
     const cause = new Error('hook failed')
     vi.mocked(
-      lazyModules.load3d.load3dExtension.nodeCreated
+      lazyModules.load3d.load3dExtension.nodeCreated,
     ).mockImplementation(() => {
       throw cause
     })
@@ -322,17 +318,17 @@ describe('load3dLazy', () => {
     await createNode(node)
 
     expect(
-      lazyModules.lightInfo.lightInfoExtension.nodeCreated
+      lazyModules.lightInfo.lightInfoExtension.nodeCreated,
     ).toHaveBeenCalledWith(node, app)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(cause, {
       errorType: 'error_replaying_3d_node_created',
       surface: 'graph',
-      context: { extension: 'Comfy.Load3D' }
+      context: { extension: 'Comfy.Load3D' },
     })
   })
 
   it('does not replay nodeCreated for 3D nodes created after the load completes', async () => {
-    const { configureGraph, createNode } = await loadLazyExtensionFresh()
+    const { configureGraph, createNode } = useLazyExtension()
     await configureGraph(makeWorkflow(['Load3D']))
 
     await createNode(makeNode('Preview3D'))
@@ -341,28 +337,27 @@ describe('load3dLazy', () => {
   })
 
   it('registers but does not replay lazy extensions that are disabled', async () => {
-    const { extensionStore, registeredNames, createNode } =
-      await loadLazyExtensionFresh()
+    const { extensionStore, registeredNames, createNode } = useLazyExtension()
     extensionStore.loadDisabledExtensionNames(['Comfy.Preview3D'])
 
     await createNode(makeNode('Preview3D'))
 
     expect(registeredNames()).toEqual(LAZY_EXTENSION_REGISTRATION_ORDER)
     expect(
-      lazyModules.load3d.preview3DExtension.nodeCreated
+      lazyModules.load3d.preview3DExtension.nodeCreated,
     ).not.toHaveBeenCalled()
     expect(
-      lazyModules.load3d.load3dExtension.nodeCreated
+      lazyModules.load3d.load3dExtension.nodeCreated,
     ).toHaveBeenCalledOnce()
   })
 
   it('keeps disabled lazy core commands after startup without exempting third-party extensions', async () => {
-    const { extensionStore, configureGraph } = await loadLazyExtensionFresh()
+    const { extensionStore, configureGraph } = useLazyExtension()
     extensionStore.registerExtension({ name: 'Comfy.StartupCore' })
     extensionStore.captureCoreExtensions()
     extensionStore.loadDisabledExtensionNames([
       'Comfy.Load3D',
-      'Comfy.ThirdParty'
+      'Comfy.ThirdParty',
     ])
 
     await configureGraph(makeWorkflow(['Load3D']))
@@ -373,23 +368,23 @@ describe('load3dLazy', () => {
 
     useExtensionService().registerExtension({
       name: 'Comfy.ThirdParty',
-      commands: [{ id: 'test.thirdParty.command', function: vi.fn() }]
+      commands: [{ id: 'test.thirdParty.command', function: vi.fn() }],
     })
 
     expect(useCommandStore().isRegistered('test.thirdParty.command')).toBe(
-      false
+      false,
     )
     expect(extensionStore.hasThirdPartyExtensions).toBe(true)
   })
 
   it('rolls back a partial registration when a lazy 3D extension name is taken, then retries once it is free', async () => {
     const { extensionStore, registeredNames, createNode, reportError } =
-      await loadLazyExtensionFresh()
+      useLazyExtension()
     extensionStore.captureCoreExtensions()
     extensionStore.loadDisabledExtensionNames(['Comfy.CreateLightInfo'])
     extensionStore.registerExtension({
       name: 'Comfy.CreateLightInfo',
-      topbarBadges: [{ text: 'Disabled third-party badge' }]
+      topbarBadges: [{ text: 'Disabled third-party badge' }],
     })
     expect(useTopbarBadgeStore().badges).toEqual([])
 
@@ -401,7 +396,7 @@ describe('load3dLazy', () => {
     expect(replayedNodes()).toEqual(lazyExtensions.map(() => []))
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
       errorType: 'error_loading_3d_extensions',
-      surface: 'graph'
+      surface: 'graph',
     })
 
     extensionStore.unregisterExtension('Comfy.CreateLightInfo')
@@ -413,7 +408,7 @@ describe('load3dLazy', () => {
     extensionStore.unregisterExtension('Comfy.CreateLightInfo')
     extensionStore.registerExtension({
       name: 'Comfy.CreateLightInfo',
-      topbarBadges: [{ text: 'Replacement third-party badge' }]
+      topbarBadges: [{ text: 'Replacement third-party badge' }],
     })
 
     expect(useTopbarBadgeStore().badges).toEqual([])

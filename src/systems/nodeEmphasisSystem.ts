@@ -35,7 +35,7 @@ export function useNodeEmphasisSource(source: () => NodeId | undefined): void {
  */
 export function isNodeEmphasized(
   scope: GraphScope | undefined,
-  nodeId: NodeId
+  nodeId: NodeId,
 ): boolean {
   return (
     isSelectedIn(scope, toSelectableKey('node', nodeId)) ||

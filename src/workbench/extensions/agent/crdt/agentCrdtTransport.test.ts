@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createLoggedTransport } from './agentCrdtTransport'
-import { setCrdtDebugEnabled, setCrdtLogLevel } from './crdtDebugGate'
-import { clearDevEvents, devEvents, stringifyDevEvents } from './devPanelLog'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { clearDevEvents, devEvents, stringifyDevEvents } from './crdtLog'
 import type { DocFrameTransport } from './docFrameClient'
 
 describe('createLoggedTransport.send', () => {
@@ -10,7 +11,7 @@ describe('createLoggedTransport.send', () => {
   const base: DocFrameTransport = {
     send: () => true,
     addEventListener: () => {},
-    removeEventListener: () => {}
+    removeEventListener: () => {},
   }
 
   beforeEach(() => {
@@ -18,60 +19,83 @@ describe('createLoggedTransport.send', () => {
   })
 
   it('leaves the frame unparsed while the debug instrument is off', () => {
-    setCrdtDebugEnabled(false)
+    useRemoteConfigStore().acceptConfig(
+      { 'Comfy.Agent.CrdtDebug': false },
+      false,
+    )
     const parse = vi.spyOn(JSON, 'parse')
 
-    expect(createLoggedTransport(base).send(frame)).toBe(true)
+    expect(createLoggedTransport(base, () => false).send(frame)).toBe(true)
 
     expect(parse).not.toHaveBeenCalled()
     parse.mockRestore()
   })
 
-  it('records the parsed frame while the instrument is on', () => {
-    setCrdtDebugEnabled(true)
+  it('reads the diagnostic flag for each outgoing frame', () => {
+    useRemoteConfigStore().acceptConfig(
+      { 'Comfy.Agent.CrdtDebug': true },
+      false,
+    )
+    let enabled = false
+    const transport = createLoggedTransport(base, () => enabled)
+    transport.send(frame)
+    expect(devEvents.value.at(-1)?.detail).toEqual({
+      delivered: true,
+      frame: null,
+      unparsed_chars: 18,
+    })
+    enabled = true
 
-    expect(createLoggedTransport(base).send(frame)).toBe(true)
+    expect(transport.send(frame)).toBe(true)
 
     expect(devEvents.value.at(-1)?.detail).toEqual({
       delivered: true,
-      frame: { type: 'doc_ops' }
+      frame: { type: 'doc_ops' },
     })
   })
 
   it('redacts outbound frame content in both console and stored events', () => {
-    setCrdtDebugEnabled(true)
-    setCrdtLogLevel('trace')
+    useRemoteConfigStore().acceptConfig(
+      { 'Comfy.Agent.CrdtDebug': true },
+      false,
+    )
+    useSettingStore().settingValues['Comfy.Agent.CrdtDebug.Level'] = 'trace'
     const sensitiveFrame = JSON.stringify({
       type: 'doc_ops',
       token: 'secret-token',
-      data: { value: 'secret-prompt', signed_url: 'secret-url' }
+      data: { value: 'secret-prompt', signed_url: 'secret-url' },
     })
 
-    expect(createLoggedTransport(base).send(sensitiveFrame)).toBe(true)
+    expect(createLoggedTransport(base, () => true).send(sensitiveFrame)).toBe(
+      true,
+    )
 
     expect(vi.mocked(console.debug).mock.calls.at(-1)?.at(-1)).toEqual({
       delivered: true,
       frame: {
         type: 'doc_ops',
         token: '[REDACTED]',
-        data: { value: '[REDACTED]', signed_url: '[REDACTED]' }
-      }
+        data: { value: '[REDACTED]', signed_url: '[REDACTED]' },
+      },
     })
     expect(devEvents.value.at(-1)?.detail).toEqual(
-      vi.mocked(console.debug).mock.calls.at(-1)?.at(-1)
+      vi.mocked(console.debug).mock.calls.at(-1)?.at(-1),
     )
     expect(JSON.stringify(vi.mocked(console.debug).mock.calls)).not.toContain(
-      'secret-prompt'
+      'secret-prompt',
     )
     expect(JSON.stringify(vi.mocked(console.debug).mock.calls)).not.toContain(
-      'secret-url'
+      'secret-url',
     )
     expect(JSON.stringify(devEvents.value)).not.toContain('secret-prompt')
   })
 
   it('keeps an unparsed outbound frame out of the buffer and the copied report', () => {
-    setCrdtDebugEnabled(true)
-    const transport = createLoggedTransport(base)
+    useRemoteConfigStore().acceptConfig(
+      { 'Comfy.Agent.CrdtDebug': true },
+      false,
+    )
+    const transport = createLoggedTransport(base, () => true)
 
     expect(transport.send('not json')).toBe(true)
     expect(transport.send('[1,2]')).toBe(true)
@@ -82,7 +106,7 @@ describe('createLoggedTransport.send', () => {
       { delivered: true, frame: null, unparsed_chars: 8 },
       { delivered: true, frame: null, unparsed_chars: 5 },
       { delivered: true, frame: null, unparsed_chars: 4 },
-      { delivered: true, frame: null, unparsed_chars: 21 }
+      { delivered: true, frame: null, unparsed_chars: 21 },
     ])
     const copied = stringifyDevEvents(devEvents.value)
     expect(copied).not.toContain('not json')

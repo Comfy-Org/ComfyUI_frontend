@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import TextTickerMultiLine from './TextTickerMultiLine.vue'
 
 const hoisted = vi.hoisted(() => ({
-  widths: [] as { value: number }[]
+  widths: [] as { value: number }[],
 }))
 
 vi.mock<unknown>(import('@vueuse/core'), () => ({
@@ -13,7 +13,7 @@ vi.mock<unknown>(import('@vueuse/core'), () => ({
     const width = ref(0)
     hoisted.widths.push(width)
     return { width, height: ref(0) }
-  }
+  },
 }))
 
 describe(TextTickerMultiLine, () => {
@@ -26,12 +26,12 @@ describe(TextTickerMultiLine, () => {
 
   function renderComponent(text: string) {
     const result = render(TextTickerMultiLine, {
-      props: { text }
+      props: { text },
     })
     unmountFn = result.unmount
     return {
       ...result,
-      container: result.container as HTMLElement
+      container: result.container as HTMLElement,
     }
   }
 
@@ -44,8 +44,8 @@ describe(TextTickerMultiLine, () => {
     /* oxlint-disable testing-library/no-node-access */
     return Array.from(
       container.querySelectorAll<HTMLElement>(
-        'div.overflow-hidden:not([aria-hidden])'
-      )
+        'div.overflow-hidden:not([aria-hidden])',
+      ),
     )
     /* oxlint-enable testing-library/no-node-access */
   }

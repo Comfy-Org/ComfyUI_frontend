@@ -36,7 +36,7 @@
 import { computed, ref } from 'vue'
 
 import { useRetryableMediaSrc } from '@/composables/media/useRetryableMediaSrc'
-import type { AssetMeta } from '@/platform/assets/schemas/mediaAssetSchema'
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 
 import VideoPlayOverlay from '@comfyorg/design-system/media/VideoPlayOverlay'
 
@@ -50,12 +50,12 @@ const isHovered = ref(false)
 const isPlaying = ref(false)
 
 const { src, status, onError } = useRetryableMediaSrc(
-  () => asset.src || undefined
+  () => asset.src || undefined,
 )
 
 // Show native controls only while actively playing and hovered.
 const shouldShowControls = computed(
-  () => showNativeControls && isPlaying.value && isHovered.value
+  () => showNativeControls && isPlaying.value && isHovered.value,
 )
 
 const onVideoPlay = () => {
@@ -72,6 +72,7 @@ const handleVideoError = () => {
 }
 
 async function onVideoClick(event: MouseEvent) {
+  if (event.detail > 1) return event.preventDefault()
   if (
     event.shiftKey ||
     event.metaKey ||

@@ -1,14 +1,15 @@
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
+import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import type { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   extractWidgetStringValue,
-  parseImageWidgetValue
+  parseImageWidgetValue,
 } from '@/utils/imageUtil'
 
 type LoaderMediaType = 'image' | 'video' | 'audio'
@@ -39,18 +40,18 @@ const LOADER_MEDIA_CONFIG: Partial<Record<string, LoaderMediaConfig>> = {
   LoadImage: {
     widgetName: 'image',
     mediaType: 'image',
-    labelKey: 'linearMode.dragAndDropImage'
+    labelKey: 'linearMode.dragAndDropImage',
   },
   LoadVideo: {
     widgetName: 'file',
     mediaType: 'video',
-    labelKey: 'linearMode.dragAndDropVideo'
+    labelKey: 'linearMode.dragAndDropVideo',
   },
   LoadAudio: {
     widgetName: 'audio',
     mediaType: 'audio',
-    labelKey: 'linearMode.dragAndDropAudio'
-  }
+    labelKey: 'linearMode.dragAndDropAudio',
+  },
 }
 
 function buildMediaUrl(
@@ -58,15 +59,18 @@ function buildMediaUrl(
   filename: string,
   subfolder: string,
   type: string,
-  previewRevision?: (filename: string) => number
+  previewRevision?: (filename: string) => number,
 ) {
   if (!filename) return undefined
+  const guestUrl = guestShareFileUrl(filename)
+  if (guestUrl) return guestUrl
 
   const params = new URLSearchParams({ filename, subfolder, type })
   appendCloudResParam(params, filename)
   const revision = previewRevision?.(filename)
   if (revision) params.set('template_input_revision', String(revision))
-  const previewParam = mediaType === 'image' ? app.getPreviewFormatParam() : ''
+  const previewParam =
+    mediaType === 'image' ? useApp().getPreviewFormatParam() : ''
   return api.apiURL(`/view?${params}${previewParam}`)
 }
 
@@ -84,14 +88,14 @@ export function getLoaderDropIndicator(
     onMaskEdit: (node: LGraphNode) => void
     widgetValueStore: Pick<ReturnType<typeof useWidgetValueStore>, 'getWidget'>
     previewRevision?: (filename: string) => number
-  }
+  },
 ): LoaderDropIndicator | undefined {
   const config = LOADER_MEDIA_CONFIG[node.type]
   if (!config) return undefined
   if (parseWidgetId(id).name !== config.widgetName) return undefined
 
   const stringValue = extractWidgetStringValue(
-    options.widgetValueStore.getWidget(id)?.value
+    options.widgetValueStore.getWidget(id)?.value,
   )
   const { filename, subfolder, type } = stringValue
     ? parseImageWidgetValue(stringValue)
@@ -102,7 +106,7 @@ export function getLoaderDropIndicator(
     filename,
     subfolder,
     type,
-    options.previewRevision
+    options.previewRevision,
   )
 
   return {
@@ -115,6 +119,6 @@ export function getLoaderDropIndicator(
     onMaskEdit:
       config.mediaType === 'image' && mediaUrl
         ? () => options.onMaskEdit(node)
-        : undefined
+        : undefined,
   }
 }

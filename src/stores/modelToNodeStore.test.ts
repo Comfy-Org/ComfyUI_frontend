@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
   ModelNodeProvider,
-  useModelToNodeStore
+  useModelToNodeStore,
 } from '@/stores/modelToNodeStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
@@ -36,7 +36,7 @@ const EXPECTED_DEFAULT_TYPES = [
   'FlashVSR-v1.1',
   'background_removal',
   'frame_interpolation',
-  'film'
+  'film',
 ] as const
 
 function createMockNodeDef(name: string): ComfyNodeDefImpl {
@@ -75,11 +75,11 @@ const MOCK_NODE_NAMES = [
   'LTXICLoRALoaderModelOnly',
   'LoadBackgroundRemovalModel',
   'FrameInterpolationModelLoader',
-  'FILM VFI'
+  'FILM VFI',
 ] as const
 
 const mockNodeDefsByName = Object.fromEntries(
-  MOCK_NODE_NAMES.map((name) => [name, createMockNodeDef(name)])
+  MOCK_NODE_NAMES.map((name) => [name, createMockNodeDef(name)]),
 )
 
 describe('useModelToNodeStore', () => {
@@ -97,7 +97,7 @@ describe('useModelToNodeStore', () => {
       const modelToNodeStore = useModelToNodeStore()
       modelToNodeStore.registerDefaults()
       expect(Object.keys(modelToNodeStore.modelToNodeMap)).toEqual(
-        expect.arrayContaining(['checkpoints', 'diffusion_models'])
+        expect.arrayContaining(['checkpoints', 'diffusion_models']),
       )
     })
   })
@@ -140,7 +140,7 @@ describe('useModelToNodeStore', () => {
       modelToNodeStore.registerDefaults()
 
       expect(
-        modelToNodeStore.getNodeProvider('UnknownType/subfolder')
+        modelToNodeStore.getNodeProvider('UnknownType/subfolder'),
       ).toBeUndefined()
     })
 
@@ -214,7 +214,7 @@ describe('useModelToNodeStore', () => {
       modelToNodeStore.registerDefaults()
 
       const provider = modelToNodeStore.getNodeProvider(
-        'chatterbox/chatterbox_vc'
+        'chatterbox/chatterbox_vc',
       )
       expect(provider).toBeDefined()
       expect(provider?.nodeDef.name).toBe('FL_ChatterboxVC')
@@ -229,7 +229,7 @@ describe('useModelToNodeStore', () => {
       ['FlashVSR-v1.1', 'FlashVSRNode', ''],
       ['background_removal', 'LoadBackgroundRemovalModel', 'bg_removal_name'],
       ['frame_interpolation', 'FrameInterpolationModelLoader', 'model_name'],
-      ['film', 'FILM VFI', 'ckpt_name']
+      ['film', 'FILM VFI', 'ckpt_name'],
     ])(
       'should return correct provider for %s',
       ([modelType, expectedNodeName, expectedKey]) => {
@@ -239,8 +239,33 @@ describe('useModelToNodeStore', () => {
         const provider = modelToNodeStore.getNodeProvider(modelType)
         expect(provider?.nodeDef.name).toBe(expectedNodeName)
         expect(provider?.key).toBe(expectedKey)
-      }
+      },
     )
+
+    it.for([
+      ['unet', 'UNETLoader', 'unet_name'],
+      ['unet/flux', 'UNETLoader', 'unet_name'],
+      ['clip', 'CLIPLoader', 'clip_name'],
+      ['t2i_adapter', 'ControlNetLoader', 'control_net_name'],
+    ])(
+      'resolves the legacy %s folder to the loader of the folder ComfyUI maps it to',
+      ([modelType, expectedNodeName, expectedKey]) => {
+        const modelToNodeStore = useModelToNodeStore()
+
+        const provider = modelToNodeStore.getNodeProvider(modelType)
+        expect(provider?.nodeDef.name).toBe(expectedNodeName)
+        expect(provider?.key).toBe(expectedKey)
+      },
+    )
+
+    it('prefers a provider registered under a legacy folder name over its mapped folder', () => {
+      const modelToNodeStore = useModelToNodeStore()
+      modelToNodeStore.quickRegister('clip', 'CLIPVisionLoader', 'clip_name')
+
+      expect(modelToNodeStore.getNodeProvider('clip')?.nodeDef.name).toBe(
+        'CLIPVisionLoader',
+      )
+    })
 
     it.for(['ultralytics', 'ultralytics/bbox', 'ultralytics/segm'])(
       'should not register %s as a default provider, so the node falls back to its static combo (regression for #8468)',
@@ -249,13 +274,13 @@ describe('useModelToNodeStore', () => {
         modelToNodeStore.registerDefaults()
 
         expect(modelToNodeStore.getNodeProvider(modelType)).toBeUndefined()
-      }
+      },
     )
   })
 
   it('does not treat an auto-loading provider as an asset widget', () => {
     expect(useModelToNodeStore().isModelWidget('FL_ChatterboxVC', '')).toBe(
-      false
+      false,
     )
   })
 
@@ -263,7 +288,10 @@ describe('useModelToNodeStore', () => {
     const store = useModelToNodeStore()
     store.registerNodeProvider(
       'vae',
-      new ModelNodeProvider(createMockNodeDef('MultiVAE'), /^items\.\d+\.file$/)
+      new ModelNodeProvider(
+        createMockNodeDef('MultiVAE'),
+        /^items\.\d+\.file$/,
+      ),
     )
 
     expect(store.isModelWidget('MultiVAE', 'items.3.file')).toBe(true)
@@ -287,15 +315,15 @@ describe('useModelToNodeStore', () => {
         'vae',
         new ModelNodeProvider(
           createMockNodeDef('MultiVAE'),
-          new RegExp(/^items\.\d+\.file$/, flags)
-        )
+          new RegExp(/^items\.\d+\.file$/, flags),
+        ),
       )
 
       expect(store.isModelWidget('MultiVAE', 'items.1.file')).toBe(true)
       expect(store.isModelWidget('MultiVAE', 'items.1.file')).toBe(true)
       expect(store.isModelWidget('MultiVAE', 'items.2.file')).toBe(true)
       expect(store.isModelWidget('MultiVAE', 'items.2.strength')).toBe(false)
-    }
+    },
   )
 
   describe('getAllNodeProviders', () => {
@@ -309,14 +337,16 @@ describe('useModelToNodeStore', () => {
       expect(checkpointProviders).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            nodeDef: expect.objectContaining({ name: 'CheckpointLoaderSimple' })
+            nodeDef: expect.objectContaining({
+              name: 'CheckpointLoaderSimple',
+            }),
           }),
           expect.objectContaining({
             nodeDef: expect.objectContaining({
-              name: 'ImageOnlyCheckpointLoader'
-            })
-          })
-        ])
+              name: 'ImageOnlyCheckpointLoader',
+            }),
+          }),
+        ]),
       )
 
       const loraProviders = modelToNodeStore.getAllNodeProviders('loras')
@@ -324,17 +354,17 @@ describe('useModelToNodeStore', () => {
       expect(loraProviders).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            nodeDef: expect.objectContaining({ name: 'LoraLoader' })
+            nodeDef: expect.objectContaining({ name: 'LoraLoader' }),
           }),
           expect.objectContaining({
-            nodeDef: expect.objectContaining({ name: 'LoraLoaderModelOnly' })
+            nodeDef: expect.objectContaining({ name: 'LoraLoaderModelOnly' }),
           }),
           expect.objectContaining({
             nodeDef: expect.objectContaining({
-              name: 'LTXICLoRALoaderModelOnly'
-            })
-          })
-        ])
+              name: 'LTXICLoRALoaderModelOnly',
+            }),
+          }),
+        ]),
       )
     })
 
@@ -366,7 +396,7 @@ describe('useModelToNodeStore', () => {
       modelToNodeStore.registerDefaults()
 
       const providers = modelToNodeStore.getAllNodeProviders(
-        'checkpoints/subfolder'
+        'checkpoints/subfolder',
       )
       expect(providers).toHaveLength(2)
       expect(providers[0].nodeDef.name).toBe('CheckpointLoaderSimple')
@@ -380,7 +410,7 @@ describe('useModelToNodeStore', () => {
 
       modelToNodeStore.registerNodeProvider(
         'custom_type',
-        providerWithoutNodeDef
+        providerWithoutNodeDef,
       )
 
       const retrieved = modelToNodeStore.getNodeProvider('custom_type')
@@ -392,7 +422,7 @@ describe('useModelToNodeStore', () => {
       const nodeDefStore = useNodeDefStore()
       const customProvider = new ModelNodeProvider(
         nodeDefStore.nodeDefsByName['UNETLoader'],
-        'custom_key'
+        'custom_key',
       )
 
       modelToNodeStore.registerNodeProvider('custom_type', customProvider)
@@ -407,11 +437,11 @@ describe('useModelToNodeStore', () => {
       const nodeDefStore = useNodeDefStore()
       const provider1 = new ModelNodeProvider(
         nodeDefStore.nodeDefsByName['UNETLoader'],
-        'key1'
+        'key1',
       )
       const provider2 = new ModelNodeProvider(
         nodeDefStore.nodeDefsByName['VAELoader'],
-        'key2'
+        'key2',
       )
 
       modelToNodeStore.registerNodeProvider('multi_type', provider1)
@@ -420,7 +450,7 @@ describe('useModelToNodeStore', () => {
       const allProviders = modelToNodeStore.getAllNodeProviders('multi_type')
       expect(allProviders).toHaveLength(2)
       expect(modelToNodeStore.getNodeProvider('multi_type')).toStrictEqual(
-        provider1
+        provider1,
       )
     })
 
@@ -431,7 +461,7 @@ describe('useModelToNodeStore', () => {
 
       const provider = new ModelNodeProvider(
         nodeDefStore.nodeDefsByName['UNETLoader'],
-        'test_key'
+        'test_key',
       )
       modelToNodeStore.registerNodeProvider('new_type', provider)
 
@@ -457,7 +487,7 @@ describe('useModelToNodeStore', () => {
         modelToNodeStore.quickRegister(
           'test_type',
           'NonExistentLoader',
-          'test_param'
+          'test_param',
         )
       }).not.toThrow()
 
@@ -466,7 +496,7 @@ describe('useModelToNodeStore', () => {
 
       expect(() => modelToNodeStore.getRegisteredNodeTypes()).not.toThrow()
       expect(() =>
-        modelToNodeStore.getCategoryForNodeType('NonExistentLoader')
+        modelToNodeStore.getCategoryForNodeType('NonExistentLoader'),
       ).not.toThrow()
 
       // Non-existent nodes are filtered out from registered types
@@ -474,7 +504,7 @@ describe('useModelToNodeStore', () => {
       expect(types['NonExistentLoader']).toBe(undefined)
 
       expect(
-        modelToNodeStore.getCategoryForNodeType('NonExistentLoader')
+        modelToNodeStore.getCategoryForNodeType('NonExistentLoader'),
       ).toBeUndefined()
     })
 
@@ -509,6 +539,23 @@ describe('useModelToNodeStore', () => {
         modelToNodeStore.getAllNodeProviders('checkpoints').length
 
       expect(secondCheckpointCount).toBe(firstCheckpointCount)
+    })
+
+    it('registers defaults added after an earlier partial node definition set', () => {
+      const nodeDefStore = useNodeDefStore()
+      nodeDefStore.nodeDefsByName = {
+        CheckpointLoaderSimple: mockNodeDefsByName.CheckpointLoaderSimple,
+      }
+      const modelToNodeStore = useModelToNodeStore()
+
+      modelToNodeStore.registerDefaults()
+      expect(modelToNodeStore.getNodeProvider('vae')).toBeUndefined()
+
+      nodeDefStore.nodeDefsByName = mockNodeDefsByName
+
+      expect(modelToNodeStore.getNodeProvider('vae')?.nodeDef.name).toBe(
+        'VAELoader',
+      )
     })
 
     it('should not register when nodeDefStore is empty', () => {
@@ -552,10 +599,10 @@ describe('useModelToNodeStore', () => {
       modelToNodeStore.registerDefaults()
 
       expect(
-        modelToNodeStore.getCategoryForNodeType('CheckpointLoaderSimple')
+        modelToNodeStore.getCategoryForNodeType('CheckpointLoaderSimple'),
       ).toBe('checkpoints')
       expect(modelToNodeStore.getCategoryForNodeType('LoraLoader')).toBe(
-        'loras'
+        'loras',
       )
       expect(modelToNodeStore.getCategoryForNodeType('VAELoader')).toBe('vae')
     })
@@ -565,7 +612,7 @@ describe('useModelToNodeStore', () => {
       modelToNodeStore.registerDefaults()
 
       expect(
-        modelToNodeStore.getCategoryForNodeType('NonExistentNode')
+        modelToNodeStore.getCategoryForNodeType('NonExistentNode'),
       ).toBeUndefined()
       expect(modelToNodeStore.getCategoryForNodeType('')).toBeUndefined()
     })
@@ -575,10 +622,10 @@ describe('useModelToNodeStore', () => {
       modelToNodeStore.registerDefaults()
 
       expect(
-        modelToNodeStore.getCategoryForNodeType('LTXICLoRALoaderModelOnly')
+        modelToNodeStore.getCategoryForNodeType('LTXICLoRALoaderModelOnly'),
       ).toBe('loras')
       expect(
-        modelToNodeStore.getRegisteredNodeTypes()['LTXICLoRALoaderModelOnly']
+        modelToNodeStore.getRegisteredNodeTypes()['LTXICLoRALoaderModelOnly'],
       ).toBe('lora_name')
     })
 
@@ -595,7 +642,7 @@ describe('useModelToNodeStore', () => {
       modelToNodeStore.quickRegister(
         'unicorn_styles',
         'StyleModelLoader',
-        'param1'
+        'param1',
       )
       const result2 =
         modelToNodeStore.getCategoryForNodeType('StyleModelLoader')
@@ -607,7 +654,7 @@ describe('useModelToNodeStore', () => {
       const modelToNodeStore = useModelToNodeStore()
 
       const result = modelToNodeStore.getCategoryForNodeType(
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
       expect(result).toBe('checkpoints')
     })
@@ -633,7 +680,7 @@ describe('useModelToNodeStore', () => {
 
       expect(modelToNodeStore.getCategoryForNodeType(null!)).toBeUndefined()
       expect(
-        modelToNodeStore.getCategoryForNodeType(undefined!)
+        modelToNodeStore.getCategoryForNodeType(undefined!),
       ).toBeUndefined()
       expect(modelToNodeStore.getCategoryForNodeType('123')).toBeUndefined()
     })
@@ -643,13 +690,13 @@ describe('useModelToNodeStore', () => {
       modelToNodeStore.registerDefaults()
 
       expect(
-        modelToNodeStore.getCategoryForNodeType('checkpointloadersimple')
+        modelToNodeStore.getCategoryForNodeType('checkpointloadersimple'),
       ).toBeUndefined()
       expect(
-        modelToNodeStore.getCategoryForNodeType('CHECKPOINTLOADERSIMPLE')
+        modelToNodeStore.getCategoryForNodeType('CHECKPOINTLOADERSIMPLE'),
       ).toBeUndefined()
       expect(
-        modelToNodeStore.getCategoryForNodeType('CheckpointLoaderSimple')
+        modelToNodeStore.getCategoryForNodeType('CheckpointLoaderSimple'),
       ).toBe('checkpoints')
     })
   })

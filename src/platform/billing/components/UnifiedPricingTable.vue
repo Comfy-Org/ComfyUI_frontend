@@ -129,7 +129,7 @@
                 {{
                   currentBillingCycle === 'yearly'
                     ? t('subscription.billedYearly', {
-                        total: `$${getAnnualTotal(tier)}`
+                        total: `$${getAnnualTotal(tier)}`,
                       })
                     : t('subscription.billedMonthly')
                 }}
@@ -171,7 +171,7 @@
               <span class="text-sm text-muted-foreground">
                 {{
                   t('subscription.videoEstimate', {
-                    count: n(videoEstimateForTier(tier))
+                    count: n(videoEstimateForTier(tier)),
                   })
                 }}
               </span>
@@ -188,11 +188,11 @@
                   getButtonTextClass(tier),
                   tier.key === 'creator'
                     ? 'border-transparent bg-foreground hover:bg-foreground/90'
-                    : 'border-transparent bg-secondary hover:bg-accent focus:bg-muted'
+                    : 'border-transparent bg-secondary hover:bg-accent focus:bg-muted',
                 )
               "
               :data-dd-action-name="planCtaActionName(tier.key)"
-              @click="() => handleSubscribe(tier.key)"
+              @click="() => choosePlan(() => handleSubscribe(tier.key))"
             >
               {{ getButtonLabel(tier) }}
             </Button>
@@ -252,7 +252,7 @@
                 <span class="text-sm text-muted-foreground">
                   {{
                     t('subscription.videoEstimate', {
-                      count: n(teamVideoEstimate)
+                      count: n(teamVideoEstimate),
                     })
                   }}
                 </span>
@@ -264,7 +264,7 @@
                 :disabled="isTeamButtonDisabled"
                 class="mt-auto h-10 w-full text-sm/normal font-bold"
                 :data-dd-action-name="BILLING_ACTION_NAME.subscribeTeamPlan"
-                @click="handleSubscribeTeam"
+                @click="choosePlan(handleSubscribeTeam)"
               >
                 {{ teamButtonLabel }}
               </Button>
@@ -285,7 +285,7 @@
                 <span class="text-sm text-muted-foreground">
                   {{
                     t('subscription.everythingInPlus', {
-                      plan: t('subscription.tiers.pro.name')
+                      plan: t('subscription.tiers.pro.name'),
                     })
                   }}
                 </span>
@@ -349,37 +349,11 @@
     <div
       class="mt-auto flex min-h-14 flex-col items-center justify-center gap-2 pt-4 text-sm"
     >
-      <div
+      <SignupPaymentNotice
         v-if="showSignupPaymentNotice"
-        role="status"
-        data-testid="pricing-signup-payment-notice"
-        class="flex items-center gap-2 rounded-full bg-foreground px-3 py-1.5 text-background"
-      >
-        <i
-          class="icon-[lucide--circle-alert] bg-background"
-          aria-hidden="true"
-        />
-        <span>
-          {{ signupPaymentTitle }}
-          {{ t('subscription.signupPaymentRecovery.body') }}
-        </span>
-        <a
-          :href="CONTACT_SUPPORT_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="font-inter font-bold text-background no-underline hover:opacity-80"
-        >
-          {{ t('subscription.signupPaymentRecovery.contactSupport') }}
-        </a>
-        <button
-          type="button"
-          class="cursor-pointer border-none bg-transparent p-0 font-inter text-sm font-bold text-background hover:opacity-80 disabled:cursor-default disabled:opacity-60"
-          :disabled="isOpeningPayment"
-          @click="finishPayment"
-        >
-          {{ t('subscription.signupPaymentRecovery.finishPayment') }}
-        </button>
-      </div>
+        :recovery="signupPayment"
+        :title="signupPaymentTitle"
+      />
       <div
         v-else-if="showPastDueNotice"
         role="status"
@@ -392,7 +366,7 @@
             t(
               isOwnerNotice
                 ? 'subscription.pastDueNoticeOwner'
-                : 'subscription.pastDueNoticeMember'
+                : 'subscription.pastDueNoticeMember',
             )
           }}
         </span>
@@ -402,7 +376,7 @@
           type="button"
           class="cursor-pointer border-none bg-transparent p-0 font-inter text-sm font-bold text-background hover:opacity-80 disabled:cursor-default disabled:opacity-60"
           :disabled="isUpdatingPayment"
-          @click="updatePayment"
+          @click="updatePayment('pricing_notice')"
         >
           {{ t('subscription.paymentRecovery.ownerCta') }}
         </button>
@@ -417,7 +391,7 @@
           {{
             t('subscription.scheduledChangeNotice', {
               plan: scheduledPlanChange.planName.value,
-              date: scheduledPlanChange.formattedDate.value
+              date: scheduledPlanChange.formattedDate.value,
             })
           }}
         </span>
@@ -483,8 +457,8 @@ import PricingTierHeading from '@/platform/billing/components/PricingTierHeading
 import Card from '@comfyorg/design-system/card/Card'
 import {
   BILLING_ACTION_NAME,
-  planCtaActionName
-} from '@/platform/telemetry/billingActionNames'
+  planCtaActionName,
+} from '@/platform/billing/utils/billingActionNames'
 import type { PlanAction } from '@comfyorg/ingest-types'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -495,25 +469,26 @@ import CreditSlider from '@/platform/billing/components/credit-slider/CreditSlid
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import SignupPaymentNotice from '@/platform/billing/components/SignupPaymentNotice.vue'
 import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import {
   ENTERPRISE_URL,
   TIER_PRICING,
   amountForBillingCycle,
-  toTierKey
+  toTierKey,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type {
   RegistrySubscriptionTier,
   TierKey,
-  TierPricing
+  TierPricing,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import {
   getStopDiscountedMonthlyUsd,
-  mapApiTeamCreditStops
+  mapApiTeamCreditStops,
 } from '@comfyorg/account-ui/billing/catalog'
 import {
   DEFAULT_TEAM_PLAN_STOP_INDEX,
-  TEAM_PLAN_CREDIT_STOPS
+  TEAM_PLAN_CREDIT_STOPS,
 } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
@@ -523,8 +498,9 @@ import { formatSubscriptionDate } from '@/platform/billing/components/subscripti
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useScheduledPlanChange } from '@/platform/billing/composables/useScheduledPlanChange'
-import { useAuthStore } from '@/stores/authStore'
-import { buildSupportFormUrl } from '@/utils/supportFormUrl'
+import { buildSupportUrl } from '@/platform/support/config'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { productLink } from '@/platform/links/productLink'
 
 type CheckoutTierKey = Exclude<TierKey, 'free' | 'founder'>
 
@@ -534,13 +510,15 @@ interface Props {
   /** Initial plan scope. */
   initialPlanMode?: 'personal' | 'team'
   outstandingPaymentRefusals?: number
+  visible?: boolean
 }
 
 const {
   isLoading,
   loadingTier = null,
   initialPlanMode = 'personal',
-  outstandingPaymentRefusals = 0
+  outstandingPaymentRefusals = 0,
+  visible = true,
 } = defineProps<Props>()
 
 const emit = defineEmits<{
@@ -552,7 +530,7 @@ const emit = defineEmits<{
       billingCycle: BillingCycle
       /** See `isTeamPlanChange`. */
       isChange: boolean
-    }
+    },
   ]
 }>()
 
@@ -587,17 +565,21 @@ const canDowngradeToPersonal = computed(() => {
 const planMode = ref<'personal' | 'team'>(initialPlanMode)
 
 /** The Wan 2.2 i2v template the video estimates are based on. */
-const VIDEO_TEMPLATE_URL =
-  'https://cloud.comfy.org/?template=video_wan2_2_14B_i2v'
+const VIDEO_TEMPLATE_URL = isCloud
+  ? 'https://cloud.comfy.org/?template=video_wan2_2_14B_i2v'
+  : productLink(
+      'https://cloud.comfy.org/?template=video_wan2_2_14B_i2v',
+      'pricing_table',
+    )
 
-/** External footnote destinations — rendered as real links (open in a new tab). */
-const QUESTIONS_URL = 'https://portal.usepylon.com/comfy-org/forms/question'
 const authStore = useAuthStore()
 const questionsUrl = computed(() =>
-  buildSupportFormUrl(QUESTIONS_URL, { email: authStore.userEmail })
+  buildSupportUrl('question', { email: authStore.userEmail }),
 )
-const CONTACT_SUPPORT_URL = 'https://comfy.org/contact/'
-const PRICING_URL = 'https://comfy.org/cloud/pricing/'
+const PRICING_URL = productLink(
+  'https://comfy.org/cloud/pricing/',
+  'pricing_table',
+)
 
 /** Videos-per-credit ratio is constant across tiers; reuse it for the team
  *  plan's template-based estimate until the BE carries a team figure. */
@@ -627,12 +609,12 @@ interface PricingTierConfig {
 
 const allPlanScopeOptions: PlanScopeOption[] = [
   { label: t('subscription.planScope.personal'), value: 'personal' },
-  { label: t('subscription.planScope.team'), value: 'team' }
+  { label: t('subscription.planScope.team'), value: 'team' },
 ]
 
 const billingCycleOptions: BillingCycleOption[] = [
   { label: t('subscription.yearly'), value: 'yearly' },
-  { label: t('subscription.monthly'), value: 'monthly' }
+  { label: t('subscription.monthly'), value: 'monthly' },
 ]
 
 /** Team-plan "Details" column perks (DES-197), shown under "Everything in Pro". */
@@ -640,7 +622,7 @@ const teamDetailPerks: string[] = [
   t('subscription.teamPlan.perkInviteMembers'),
   t('subscription.teamPlan.perkConcurrentRuns'),
   t('subscription.teamPlan.perkSharedPool'),
-  t('subscription.teamPlan.perkRolePermissions')
+  t('subscription.teamPlan.perkRolePermissions'),
 ]
 
 const tiers: PricingTierConfig[] = [
@@ -652,9 +634,9 @@ const tiers: PricingTierConfig[] = [
     featuresHeader: t('subscription.whatsIncluded'),
     features: [
       t('subscription.tiers.standard.feature1'),
-      t('subscription.tiers.standard.feature2')
+      t('subscription.tiers.standard.feature2'),
     ],
-    isPopular: false
+    isPopular: false,
   },
   {
     id: 'CREATOR',
@@ -662,10 +644,10 @@ const tiers: PricingTierConfig[] = [
     name: t('subscription.tiers.creator.name'),
     pricing: TIER_PRICING.creator,
     featuresHeader: t('subscription.everythingInPlus', {
-      plan: t('subscription.tiers.standard.name')
+      plan: t('subscription.tiers.standard.name'),
     }),
     features: [t('subscription.tiers.creator.feature1')],
-    isPopular: true
+    isPopular: true,
   },
   {
     id: 'PRO',
@@ -673,11 +655,11 @@ const tiers: PricingTierConfig[] = [
     name: t('subscription.tiers.pro.name'),
     pricing: TIER_PRICING.pro,
     featuresHeader: t('subscription.everythingInPlus', {
-      plan: t('subscription.tiers.creator.name')
+      plan: t('subscription.tiers.creator.name'),
     }),
     features: [t('subscription.tiers.pro.feature1')],
-    isPopular: false
-  }
+    isPopular: false,
+  },
 ]
 
 const {
@@ -687,17 +669,17 @@ const {
   subscription,
   subscriptionStatus,
   teamCreditStops,
-  currentTeamCreditStop
+  currentTeamCreditStop,
 } = useBillingContext()
 
 const canSelectPersonalPlan = computed(
-  () => !isTeamPlan.value || canDowngradeToPersonal.value
+  () => !isTeamPlan.value || canDowngradeToPersonal.value,
 )
 
 const planScopeOptions = computed(() =>
   canSelectPersonalPlan.value
     ? allPlanScopeOptions
-    : allPlanScopeOptions.filter((option) => option.value === 'team')
+    : allPlanScopeOptions.filter((option) => option.value === 'team'),
 )
 
 watch(
@@ -705,34 +687,70 @@ watch(
   (canSelect) => {
     if (!canSelect) planMode.value = 'team'
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const {
   updatePayment,
+  reportShownWhile,
   isUpdatingPayment,
   paymentRecoveryLock,
-  refreshCapabilities
+  refreshCapabilities,
+  payInvoiceAmount,
+  showPlanChangeRecoveryDialog,
 } = usePaymentRecoveryDialog()
+
 const updatePaymentButtonEl = ref<HTMLElement | null>(null)
-const showPastDueNotice = computed(
-  () => isCloud && paymentRecoveryLock.value !== null
-)
 const isOwnerNotice = computed(() => paymentRecoveryLock.value === 'owner')
-const {
-  subscriptionPaymentRecovery,
-  recoveryPlanTier,
-  isOpeningPayment,
-  finishPayment
-} = useSubscriptionPaymentRecovery()
+const signupPayment = useSubscriptionPaymentRecovery()
+const { subscriptionPaymentRecovery, recoveryPlanTier } = signupPayment
 const showSignupPaymentNotice = computed(
-  () => isCloud && subscriptionPaymentRecovery.value !== null
+  () => isCloud && subscriptionPaymentRecovery.value !== null,
+)
+const plansSettled = ref(false)
+const noPersonalPlanToChoose = computed(
+  () =>
+    plansSettled.value &&
+    planMode.value === 'personal' &&
+    tiers.every((tier) => isButtonDisabled(tier)),
+)
+const teamPlanLockedOnCurrent = computed(
+  () =>
+    plansSettled.value &&
+    planMode.value === 'team' &&
+    !offersTransition(
+      isTeamSubscribed.value && isTeamCurrentPlanSelected.value,
+    ),
+)
+const plansAskForInvoice = computed(
+  () =>
+    isCloud &&
+    isOwnerNotice.value &&
+    payInvoiceAmount.value !== null &&
+    !showSignupPaymentNotice.value &&
+    !noPersonalPlanToChoose.value &&
+    !teamPlanLockedOnCurrent.value,
+)
+const showPastDueNotice = computed(
+  () =>
+    isCloud &&
+    paymentRecoveryLock.value !== null &&
+    (!plansAskForInvoice.value || outstandingPaymentRefusals > 0),
+)
+
+function choosePlan(subscribe: () => void) {
+  if (plansAskForInvoice.value) showPlanChangeRecoveryDialog()
+  else subscribe()
+}
+reportShownWhile(
+  'pricing_notice',
+  () => visible && showPastDueNotice.value && !showSignupPaymentNotice.value,
 )
 const signupPaymentTitle = computed(() => {
   const tierKey = recoveryPlanTier.value && toTierKey(recoveryPlanTier.value)
   return tierKey
     ? t('subscription.signupPaymentRecovery.title', {
-        plan: t(`subscription.tiers.${tierKey}.name`)
+        plan: t(`subscription.tiers.${tierKey}.name`),
       })
     : t('subscription.signupPaymentRecovery.titleNoPlan')
 })
@@ -742,13 +760,13 @@ watch(
     await refreshCapabilities()
     await nextTick()
     updatePaymentButtonEl.value?.focus()
-  }
+  },
 )
 
-const isCancelled = computed(() => subscription.value?.isCancelled ?? false)
+const isCanceled = computed(() => subscription.value?.isCancelled ?? false)
 const scheduledPlanChange = useScheduledPlanChange()
 const showScheduledPlanChange = computed(
-  () => scheduledPlanChange.isDisplayable.value && !isCancelled.value
+  () => scheduledPlanChange.isDisplayable.value && !isCanceled.value,
 )
 
 // An ended subscription still reports its plan slug and tier, so the plan it
@@ -759,7 +777,7 @@ const isEnded = computed(() => subscriptionStatus.value === 'ended')
 // rather than the actor's permission — so it stays a client-side check while
 // permission comes from lifecycleActionPermitted.
 const offersTransition = (isCurrent: boolean): boolean =>
-  !isCurrent || isCancelled.value
+  !isCurrent || isCanceled.value
 
 const currentBillingCycle = ref<BillingCycle>('yearly')
 
@@ -769,7 +787,7 @@ const amountForCurrentCycle = (monthlyAmount: number) =>
   amountForBillingCycle(monthlyAmount, isYearly.value)
 
 const creditsLabelKey = computed(() =>
-  isYearly.value ? 'subscription.yearlyCredits' : 'subscription.monthlyCredits'
+  isYearly.value ? 'subscription.yearlyCredits' : 'subscription.monthlyCredits',
 )
 
 // Team credit stops: backend-sourced when the API supplies them, otherwise the
@@ -783,10 +801,10 @@ const teamStops = computed(() => {
 })
 const teamDefaultStopIndex = computed(
   () =>
-    teamCreditStops.value?.default_stop_index ?? DEFAULT_TEAM_PLAN_STOP_INDEX
+    teamCreditStops.value?.default_stop_index ?? DEFAULT_TEAM_PLAN_STOP_INDEX,
 )
 const defaultTeamStop = computed(
-  () => teamStops.value[teamDefaultStopIndex.value] ?? teamStops.value[0]
+  () => teamStops.value[teamDefaultStopIndex.value] ?? teamStops.value[0],
 )
 
 const teamUsd = ref<number>(defaultTeamStop.value.usd)
@@ -797,19 +815,19 @@ const teamUsd = ref<number>(defaultTeamStop.value.usd)
 const selectedTeamStop = computed(
   () =>
     teamStops.value.find((stop) => stop.usd === teamUsd.value) ??
-    defaultTeamStop.value
+    defaultTeamStop.value,
 )
 const teamCreditsForCurrentCycle = computed(() =>
-  amountForCurrentCycle(selectedTeamStop.value.credits)
+  amountForCurrentCycle(selectedTeamStop.value.credits),
 )
 const teamVideoEstimate = computed(() =>
-  Math.round(teamCreditsForCurrentCycle.value * VIDEO_PER_CREDIT)
+  Math.round(teamCreditsForCurrentCycle.value * VIDEO_PER_CREDIT),
 )
 
 // The team's currently-subscribed stop (null when on no team plan). Matched to
 // the slider stops by list price so the current stop can be disabled.
 const isTeamSubscribed = computed(
-  () => currentTeamCreditStop.value !== null && !isEnded.value
+  () => currentTeamCreditStop.value !== null && !isEnded.value,
 )
 
 // `teamUsd` is seeded at mount from the fallback default; when the API stops
@@ -831,11 +849,11 @@ watch(
     if (!stop) return
     teamUsd.value = stop.stop_usd
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // The CTA — not the slider stop — reflects the current plan: on the active stop
-// it reads "Current plan" (disabled); a cancelled plan re-subscribes on its
+// it reads "Current plan" (disabled); a canceled plan re-subscribes on its
 // stop. Any other stop is locked because the credit stop can't be changed. The
 // subscribed stop must be one of the available stops for the slider to land on
 // it, so match against `teamStops` rather than the hardcoded fallback.
@@ -851,12 +869,12 @@ const isTeamCurrentStopSelected = computed(() => {
 // Yearly and monthly at the same credit stop are distinct plans, so toggling
 // the cycle is a change, not the current plan.
 const subscribedCycle = computed<BillingCycle>(() =>
-  subscription.value?.duration === 'MONTHLY' ? 'monthly' : 'yearly'
+  subscription.value?.duration === 'MONTHLY' ? 'monthly' : 'yearly',
 )
 const isTeamCurrentPlanSelected = computed(
   () =>
     isTeamCurrentStopSelected.value &&
-    currentBillingCycle.value === subscribedCycle.value
+    currentBillingCycle.value === subscribedCycle.value,
 )
 
 const teamButtonLabel = computed(() => {
@@ -865,10 +883,10 @@ const teamButtonLabel = computed(() => {
       ? t('subscription.teamPlan.cta')
       : t('subscription.teamPlan.ctaMonthly')
   }
-  // The exact current plan re-subscribes (cancelled) or reads "Current plan"
+  // The exact current plan re-subscribes (canceled) or reads "Current plan"
   // (active); any other stop or cycle is a change.
   if (isTeamCurrentPlanSelected.value) {
-    return isCancelled.value
+    return isCanceled.value
       ? t('subscription.resubscribe')
       : t('subscription.teamPlan.currentPlan')
   }
@@ -879,30 +897,32 @@ const isTeamButtonDisabled = computed(
   () =>
     isLoading ||
     !offersTransition(
-      isTeamSubscribed.value && isTeamCurrentPlanSelected.value
+      isTeamSubscribed.value && isTeamCurrentPlanSelected.value,
     ) ||
-    !lifecycleActionPermitted.value
+    !lifecycleActionPermitted.value,
 )
 
 // A subscriber moving off their current plan is a prorated change rather than a
 // fresh subscribe; re-subscribe and the locked current plan exit before the
 // change emit, so this drives the prorated transition preview.
 const isTeamPlanChange = computed(
-  () => isTeamSubscribed.value && !isTeamCurrentPlanSelected.value
+  () => isTeamSubscribed.value && !isTeamCurrentPlanSelected.value,
 )
 
 onMounted(() => {
-  void fetchPlans()
+  void fetchPlans().finally(() => {
+    plansSettled.value = true
+  })
 })
 
 function getApiPlanForTier(
   tierKey: CheckoutTierKey,
-  duration: BillingCycle
+  duration: BillingCycle,
 ): Plan | undefined {
   const apiDuration = duration === 'yearly' ? 'ANNUAL' : 'MONTHLY'
   const apiTier = tierKey.toUpperCase() as Plan['tier']
   return apiPlans.value.find(
-    (p) => p.tier === apiTier && p.duration === apiDuration
+    (p) => p.tier === apiTier && p.duration === apiDuration,
   )
 }
 
@@ -919,7 +939,7 @@ const creditsForTier = (tier: PricingTierConfig): number =>
 
 const videoEstimateForTier = (tier: PricingTierConfig): number =>
   Math.round(
-    creditsForTier(tier) * (tier.pricing.videoEstimate / tier.pricing.credits)
+    creditsForTier(tier) * (tier.pricing.videoEstimate / tier.pricing.credits),
   )
 
 const getPlanAction = (tierKey: CheckoutTierKey): PlanAction =>
@@ -935,7 +955,7 @@ const PLAN_ACTION_LABEL_KEYS: Readonly<
   subscribe: 'subscription.subscribeTo',
   change: 'subscription.changeTo',
   downgrade: 'subscription.changeTo',
-  reactivate: 'subscription.resubscribeTo'
+  reactivate: 'subscription.resubscribeTo',
 }
 
 const DENIED_REASON_COPY_KEYS: Readonly<Record<string, string>> = {
@@ -952,7 +972,7 @@ const DENIED_REASON_COPY_KEYS: Readonly<Record<string, string>> = {
   incompatible_transition:
     'subscription.planUnavailable.incompatibleTransition',
   exceeds_max_seats: 'subscription.planUnavailable.exceedsMaxSeats',
-  billing_state_unknown: 'subscription.planUnavailable.billingStateUnknown'
+  billing_state_unknown: 'subscription.planUnavailable.billingStateUnknown',
 }
 
 const getButtonLabel = (tier: PricingTierConfig): string => {
@@ -974,7 +994,7 @@ const getDeniedReasonCopy = (tierKey: CheckoutTierKey): string | undefined => {
   if (plan.denied_reason === 'subscription_change_in_progress') {
     const date = formatSubscriptionDate(
       plan.denied_reason_params?.effective_at,
-      locale.value
+      locale.value,
     )
     return date
       ? t('subscription.planUnavailable.subscriptionChangeScheduled', { date })
@@ -991,7 +1011,7 @@ const getDeniedReasonCopy = (tierKey: CheckoutTierKey): string | undefined => {
 }
 
 const getButtonSeverity = (
-  tier: PricingTierConfig
+  tier: PricingTierConfig,
 ): 'primary' | 'secondary' => {
   if (getPlanAction(tier.key) === 'reactivate') return 'primary'
   if (isSamePlan(tier.key)) return 'secondary'
@@ -1038,7 +1058,7 @@ function handleSubscribeTeam() {
   // the stop alone is no proof there is a subscription left to resume.
   if (
     isTeamSubscribed.value &&
-    isCancelled.value &&
+    isCanceled.value &&
     isTeamCurrentPlanSelected.value
   ) {
     emit('resubscribe')
@@ -1052,12 +1072,12 @@ function handleSubscribeTeam() {
       credits: stop.credits,
       discountedUsd: getStopDiscountedMonthlyUsd(
         stop,
-        currentBillingCycle.value
+        currentBillingCycle.value,
       ),
-      periodChargeUsd: stop.periodChargeUsd
+      periodChargeUsd: stop.periodChargeUsd,
     },
     billingCycle: currentBillingCycle.value,
-    isChange: isTeamPlanChange.value
+    isChange: isTeamPlanChange.value,
   })
 }
 

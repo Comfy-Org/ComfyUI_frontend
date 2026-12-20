@@ -14,6 +14,7 @@ const forwarded = useForwardProps(restProps)
 <template>
   <DropdownMenuSeparator
     v-bind="forwarded"
+    data-part="menu-separator"
     :class="cn('my-1 h-px bg-border/50', className)"
   />
 </template>

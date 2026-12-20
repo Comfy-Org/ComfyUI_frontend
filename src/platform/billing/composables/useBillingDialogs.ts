@@ -2,11 +2,13 @@ import { watch } from 'vue'
 
 import ConfirmationDialogContent from '@/components/dialog/content/ConfirmationDialogContent.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
+import type { PlanProjectChange } from '@comfyorg/ingest-types'
+import { hasProjectChange } from '@/platform/billing/utils/projectChange'
 import type { BillingTopUpDenial } from '@comfyorg/billing-core'
 import type {
   DowngradeToPersonalResult,
   SubscriptionDialogOptions,
-  TopUpCreditsDialogOptions
+  TopUpCreditsDialogOptions,
 } from '@/platform/billing/composables/types'
 import { t } from '@/i18n'
 import { provideBillingDialogs } from '@/platform/billing/subscription/composables/billingDialogsAccess'
@@ -23,7 +25,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {
   isTopUpDeniedPastDue,
-  usePaymentRecoveryDialog
+  usePaymentRecoveryDialog,
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnabled'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
@@ -44,9 +46,9 @@ const DENIED_TOP_UP_OUTCOME: Record<
   tier_not_self_serve: { toast: 'subscription.planUnavailable.salesManaged' },
   not_a_member: { toast: 'subscription.planUnavailable.notAMember' },
   subscription_status_unrecognized: {
-    toast: 'subscription.planUnavailable.billingStateUnknown'
+    toast: 'subscription.planUnavailable.billingStateUnknown',
   },
-  unresolved: { toast: 'subscription.planUnavailable.billingStateUnknown' }
+  unresolved: { toast: 'subscription.planUnavailable.billingStateUnknown' },
 }
 
 export function useBillingDialogs() {
@@ -59,7 +61,7 @@ export function useBillingDialogs() {
       outcome: 'pending',
       payment_intent_source:
         options?.source ??
-        (options?.isInsufficientCredits ? 'out_of_credits' : undefined)
+        (options?.isInsufficientCredits ? 'out_of_credits' : undefined),
     })
     const { canTopUp, topUpDenial, isReady, initialize } =
       useBillingCapabilities()
@@ -78,16 +80,16 @@ export function useBillingDialogs() {
           component: InsufficientCreditsMemberDialog,
           props: {
             onClose: () =>
-              dialogStore.closeDialog({ key: 'insufficient-credits-member' })
+              dialogStore.closeDialog({ key: 'insufficient-credits-member' }),
           },
           dialogComponentProps: {
-            headless: true
-          }
+            headless: true,
+          },
         })
       }
       if (outcome === 'plans') {
         await useSubscriptionDialog().show({
-          reason: options?.source ?? 'out_of_credits'
+          reason: options?.source ?? 'out_of_credits',
         })
       } else if (outcome !== 'handled') {
         useToast().error(t(outcome.toast))
@@ -95,30 +97,31 @@ export function useBillingDialogs() {
       return
     }
 
+    const opensAddCreditsDialog =
+      useFeatureFlags().flags.billingNewUxEnabled || opensLocalBillingHandoff()
     return dialogStore.showDialog({
       key: 'top-up-credits',
-      component:
-        useFeatureFlags().flags.billingNewUxEnabled ||
-        opensLocalBillingHandoff()
-          ? AddCreditsDialogContent
-          : TopUpCreditsDialogContentWorkspace,
+      component: opensAddCreditsDialog
+        ? AddCreditsDialogContent
+        : TopUpCreditsDialogContentWorkspace,
       props: options,
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+        growsDown: opensAddCreditsDialog,
+      },
     })
   }
 
   async function showSubscriptionRequiredDialog(
-    options?: SubscriptionDialogOptions
+    options?: SubscriptionDialogOptions,
   ): Promise<boolean> {
     if (!isCloud) return false
 
     try {
       if (!window.__CONFIG__?.subscription_required) {
-        const { remoteConfigState } =
-          await import('@/platform/remoteConfig/remoteConfig')
-        if (remoteConfigState.value === 'unloaded') {
+        const { useRemoteConfigStore } =
+          await import('@/platform/remoteConfig/remoteConfigStore')
+        if (useRemoteConfigStore().loadState === 'unloaded') {
           const { refreshRemoteConfig } =
             await import('@/platform/remoteConfig/refreshRemoteConfig')
           await refreshRemoteConfig()
@@ -128,12 +131,12 @@ export function useBillingDialogs() {
       if (!window.__CONFIG__?.subscription_required) {
         reportError(
           new Error(
-            'showSubscriptionRequiredDialog: subscription_required gate closed'
+            'showSubscriptionRequiredDialog: subscription_required gate closed',
           ),
           {
             surface: 'billing',
-            errorType: 'error_opening_subscription_dialog_gate_closed'
-          }
+            errorType: 'error_opening_subscription_dialog_gate_closed',
+          },
         )
         return false
       }
@@ -143,7 +146,7 @@ export function useBillingDialogs() {
     } catch (error) {
       reportError(error, {
         surface: 'billing',
-        errorType: 'error_opening_subscription_dialog'
+        errorType: 'error_opening_subscription_dialog',
       })
       return false
     }
@@ -157,11 +160,11 @@ export function useBillingDialogs() {
       props: {
         message: t('subscription.billingComingSoon.message'),
         type: 'info',
-        onConfirm: () => {}
+        onConfirm: () => {},
       },
       dialogComponentProps: {
-        size: 'sm'
-      }
+        size: 'sm',
+      },
     })
   }
 
@@ -169,7 +172,7 @@ export function useBillingDialogs() {
     cancelAt?: string,
     flowAlreadyOpened?: boolean,
     isScopeCurrent?: () => boolean,
-    flowAlreadyConfirmed?: boolean
+    flowAlreadyConfirmed?: boolean,
   ) {
     const { default: component } =
       await import('@/platform/billing/subscription/components/CancelSubscriptionDialogContent.vue')
@@ -178,24 +181,24 @@ export function useBillingDialogs() {
       ...(flowAlreadyOpened !== undefined ? { flowAlreadyOpened } : {}),
       ...(flowAlreadyConfirmed !== undefined ? { flowAlreadyConfirmed } : {}),
       ...(cancelAt !== undefined ? { cancelAt } : {}),
-      ...(isScopeCurrent ? { isScopeCurrent } : {})
+      ...(isScopeCurrent ? { isScopeCurrent } : {}),
     }
     dialogStore.updateDialog({
       key: 'cancel-subscription',
-      contentProps: guardedProps
+      contentProps: guardedProps,
     })
     return dialogStore.showDialog({
       key: 'cancel-subscription',
       component,
       props: guardedProps,
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 
   async function showCancellationFlowDialog(
-    options: CancellationFlowDialogOptions
+    options: CancellationFlowDialogOptions,
   ) {
     const { default: component } =
       await import('@/platform/billing/subscription/components/CancellationFlowDialogContent.vue')
@@ -207,8 +210,8 @@ export function useBillingDialogs() {
       dialogComponentProps: {
         headless: true,
         closable: false,
-        dismissOnPointerDownOutside: false
-      }
+        dismissOnPointerDownOutside: false,
+      },
     })
   }
 
@@ -219,7 +222,7 @@ export function useBillingDialogs() {
     return cancellationFlow.launchCancellationFlow({
       cancelAt,
       launchWorkspaceId,
-      showFlow: showCancellationFlowDialog
+      showFlow: showCancellationFlowDialog,
     })
   }
 
@@ -237,30 +240,36 @@ export function useBillingDialogs() {
     const {
       useDowngradeToPersonal,
       ReactivationConfirmationRequiredError,
-      ReactivationAmountChangedError
+      ReactivationAmountChangedError,
     } = await import('@/platform/billing/composables/useDowngradeToPersonal')
     const {
       hasOtherMembers,
       refreshMembers,
       previewDowngrade,
-      downgradeToPersonal
+      downgradeToPersonal,
     } = useDowngradeToPersonal({
-      paymentIntentSource: options.paymentIntentSource
+      paymentIntentSource: options.paymentIntentSource,
     })
 
     let requiresReactivation = false
     let chargeCents = 0
+    let projectChange: PlanProjectChange | undefined
     try {
       await refreshMembers()
       const preview = await previewDowngrade(options.planSlug)
       requiresReactivation = preview.requiresReactivationConfirmation
       chargeCents = preview.preview.cost_today_cents
-      if (!hasOtherMembers.value && !requiresReactivation) {
+      projectChange = preview.preview.project_change
+      if (
+        !hasOtherMembers.value &&
+        !requiresReactivation &&
+        !hasProjectChange(projectChange)
+      ) {
         return await downgradeToPersonal(options.planSlug)
       }
     } catch (error) {
       useToast().error(t('subscription.downgrade.failed'), {
-        description: getErrorMessage(error) ?? t('g.unknownError')
+        description: getErrorMessage(error) ?? t('g.unknownError'),
       })
       return null
     }
@@ -275,7 +284,7 @@ export function useBillingDialogs() {
         (isOpen) => {
           if (!isOpen) resolveResult(null)
         },
-        { flush: 'sync' }
+        { flush: 'sync' },
       )
       function resolveResult(result: DowngradeToPersonalResult | null) {
         stopWatching()
@@ -291,12 +300,13 @@ export function useBillingDialogs() {
           requiresRemoval: hasOtherMembers.value,
           requiresReactivation,
           chargeCents,
+          projectChange,
           onConfirm: async (planSlug: string, confirmReactivation: boolean) => {
             try {
               const result = await downgradeToPersonal(
                 planSlug,
                 confirmReactivation,
-                chargeCents
+                chargeCents,
               )
               resolveResult(result)
             } catch (error) {
@@ -312,21 +322,26 @@ export function useBillingDialogs() {
               ) {
                 requiresReactivation = true
                 chargeCents = error.preview.cost_today_cents
+                projectChange = error.preview.project_change
                 dialogStore.updateDialog({
                   key: dialogKey,
-                  contentProps: { requiresReactivation, chargeCents }
+                  contentProps: {
+                    requiresReactivation,
+                    chargeCents,
+                    projectChange,
+                  },
                 })
               }
               throw error
             }
-          }
+          },
         },
         dialogComponentProps: {
           headless: true,
           closable: false,
           dismissOnPointerDownOutside: false,
-          onClose: () => resolveResult(null)
-        }
+          onClose: () => resolveResult(null),
+        },
       })
     })
   }
@@ -337,7 +352,7 @@ export function useBillingDialogs() {
     showBillingComingSoonDialog,
     showCancelSubscriptionDialog,
     showCancelSubscriptionFlow,
-    showDowngradeToPersonalDialog
+    showDowngradeToPersonalDialog,
   }
 }
 

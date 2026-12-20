@@ -7,40 +7,41 @@
     <!-- Main Menu Items -->
     <div class="w-full">
       <nav class="flex w-full flex-col gap-2" role="menubar">
-        <button
-          v-for="menuItem in menuItems"
-          v-show="menuItem.visible !== false"
-          :key="menuItem.key"
-          type="button"
-          class="help-menu-item"
-          :class="{ 'more-item': menuItem.key === 'more' }"
-          :data-testid="`help-menu-item-${menuItem.key}`"
-          role="menuitem"
-          @click="menuItem.action"
-          @mouseenter="onMenuItemHover(menuItem.key, $event)"
-          @mouseleave="onMenuItemLeave(menuItem.key)"
-        >
-          <div class="help-menu-icon-container">
-            <div class="help-menu-icon">
-              <component
-                :is="menuItem.icon"
-                v-if="typeof menuItem.icon === 'object'"
-                :size="16"
-              />
-              <i v-else :class="menuItem.icon" />
+        <template v-for="menuItem in menuItems" :key="menuItem.key">
+          <button
+            v-show="menuItem.visible !== false"
+            type="button"
+            class="help-menu-item"
+            :class="{ 'more-item': menuItem.key === 'more' }"
+            :data-testid="`help-menu-item-${menuItem.key}`"
+            role="menuitem"
+            @click="menuItem.action"
+            @mouseenter="onMenuItemHover(menuItem.key, $event)"
+            @mouseleave="onMenuItemLeave(menuItem.key)"
+          >
+            <div class="help-menu-icon-container">
+              <div class="help-menu-icon">
+                <component
+                  :is="menuItem.icon"
+                  v-if="typeof menuItem.icon === 'object'"
+                  :size="16"
+                />
+                <i v-else :class="menuItem.icon" />
+              </div>
+              <div v-if="menuItem.showRedDot" class="menu-red-dot" />
             </div>
-            <div v-if="menuItem.showRedDot" class="menu-red-dot" />
-          </div>
-          <span class="menu-label">{{ menuItem.label }}</span>
-          <i
-            v-if="menuItem.showExternalIcon"
-            class="ml-auto icon-[lucide--external-link] text-primary"
+            <span class="menu-label">{{ menuItem.label }}</span>
+            <i
+              v-if="trailingIcon(menuItem)"
+              :class="cn('ml-auto', trailingIcon(menuItem))"
+            />
+          </button>
+          <ContentDivider
+            v-if="menuItem.key === dividerAfter"
+            role="separator"
+            :width="1"
           />
-          <i
-            v-if="menuItem.key === 'more'"
-            class="ml-auto icon-[lucide--chevron-right]"
-          />
-        </button>
+        </template>
       </nav>
       <div
         class="flex h-4 flex-col items-center justify-between self-stretch p-2"
@@ -116,7 +117,7 @@
               {{
                 $t('g.releaseTitle', {
                   package: 'Comfy',
-                  version: release.version
+                  version: release.version,
                 })
               }}
             </span>
@@ -156,15 +157,18 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
+import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { injectConfigProviderContext } from 'reka-ui'
 import {
   computed,
+  effectScope,
   nextTick,
   onBeforeUnmount,
   onMounted,
   reactive,
-  ref
+  ref,
 } from 'vue'
 import type { CSSProperties, Component } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -186,6 +190,9 @@ import { useManagerDialog } from '@/platform/customNodes/manager/composables/dia
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 // Types
 interface MenuItem {
@@ -207,12 +214,12 @@ const TIME_UNITS = {
   DAY: 24 * 60 * 60 * 1000,
   WEEK: 7 * 24 * 60 * 60 * 1000,
   MONTH: 30 * 24 * 60 * 60 * 1000,
-  YEAR: 365 * 24 * 60 * 60 * 1000
+  YEAR: 365 * 24 * 60 * 60 * 1000,
 } as const
 
 const SUBMENU_CONFIG = {
   DELAY_MS: 100,
-  OFFSET_PX: 8
+  OFFSET_PX: 8,
 } as const
 
 // Composables
@@ -224,6 +231,15 @@ const releaseStore = useReleaseStore()
 const commandStore = useCommandStore()
 const settingStore = useSettingStore()
 const telemetry = useTelemetry()
+const agentPanelStore = useAgentPanelStore()
+const agentPanelScope = effectScope(true)
+const agentPanel = agentPanelScope.run(() => useOpenAgentPanel('help_center'))!
+let isMenuMounted = true
+onBeforeUnmount(() => {
+  isMenuMounted = false
+  if (!agentPanel.isOpening.value) agentPanelScope.stop()
+})
+const composerStore = useAgentComposerStore()
 
 // Track when help center was opened
 const openedAt = ref(Date.now())
@@ -242,7 +258,7 @@ let hoverTimeout: number | null = null
 // Computed
 const hasReleases = computed(() => releaseStore.releases.length > 0)
 const showVersionUpdates = computed(() =>
-  settingStore.get('Comfy.Notification.ShowVersionUpdates')
+  settingStore.get('Comfy.Notification.ShowVersionUpdates'),
 )
 const isDevMode = computed(() => settingStore.get('Comfy.DevMode'))
 
@@ -262,12 +278,13 @@ const moreItems = computed<MenuItem[]>(() => {
         trackResourceClick('docs', true)
         openExternalLink(
           buildDocsUrl('/installation/desktop', {
+            campaign: 'help_center',
             includeLocale: true,
-            platform: true
-          })
+            platform: true,
+          }),
         )
         emit('close')
-      }
+      },
     },
     {
       key: 'dev-tools',
@@ -277,12 +294,12 @@ const moreItems = computed<MenuItem[]>(() => {
       action: () => {
         openDevTools()
         emit('close')
-      }
+      },
     },
     {
       key: 'divider-1',
       type: 'divider',
-      visible: isDesktop
+      visible: isDesktop,
     },
     {
       key: 'reinstall',
@@ -292,7 +309,7 @@ const moreItems = computed<MenuItem[]>(() => {
       action: () => {
         onReinstall()
         emit('close')
-      }
+      },
     },
     {
       key: 'replay-onboarding',
@@ -302,8 +319,8 @@ const moreItems = computed<MenuItem[]>(() => {
       action: () => {
         void commandStore.execute('Comfy.Onboarding.Replay')
         emit('close')
-      }
-    }
+      },
+    },
   ]
 
   // Filter for visible items only
@@ -314,8 +331,10 @@ const hasVisibleMoreItems = computed(() => {
   return !!moreItems.value.length
 })
 
+const showAskAgent = computed(() => !isCloud && agentPanelStore.enabled)
+
 const moreMenuItem = computed(() =>
-  menuItems.value.find((item) => item.key === 'more')
+  menuItems.value.find((item) => item.key === 'more'),
 )
 
 const menuItems = computed<MenuItem[]>(() => {
@@ -332,13 +351,32 @@ const menuItems = computed<MenuItem[]>(() => {
           window.open(
             buildFeedbackTypeformUrl('help-center'),
             '_blank',
-            'noopener,noreferrer'
+            'noopener,noreferrer',
           )
         } else {
           void commandStore.execute('Comfy.ContactSupport')
         }
         emit('close')
-      }
+      },
+    },
+    {
+      key: 'ask-agent',
+      type: 'item',
+      icon: 'icon-[lucide--astroid]',
+      label: t('helpCenter.askAgent'),
+      visible: showAskAgent.value,
+      action: () => {
+        trackResourceClick('agent', false)
+        emit('close')
+        void agentPanel
+          .open()
+          .then((opened) => {
+            if (opened) composerStore.focusAtEnd()
+          })
+          .finally(() => {
+            if (!isMenuMounted) agentPanelScope.stop()
+          })
+      },
     },
     {
       key: 'help',
@@ -349,7 +387,7 @@ const menuItems = computed<MenuItem[]>(() => {
         trackResourceClick('help_feedback', false)
         void commandStore.execute('Comfy.ContactSupport')
         emit('close')
-      }
+      },
     },
     {
       key: 'docs',
@@ -360,9 +398,11 @@ const menuItems = computed<MenuItem[]>(() => {
       action: () => {
         trackResourceClick('docs', true)
         const path = isCloud ? '/get_started/cloud' : '/'
-        openExternalLink(buildDocsUrl(path, { includeLocale: true }))
+        openExternalLink(
+          buildDocsUrl(path, { campaign: 'help_center', includeLocale: true }),
+        )
         emit('close')
-      }
+      },
     },
     {
       key: 'discord',
@@ -374,7 +414,7 @@ const menuItems = computed<MenuItem[]>(() => {
         trackResourceClick('discord', true)
         openExternalLink(staticUrls.discord)
         emit('close')
-      }
+      },
     },
     {
       key: 'github',
@@ -386,8 +426,8 @@ const menuItems = computed<MenuItem[]>(() => {
         trackResourceClick('github', true)
         openExternalLink(staticUrls.github)
         emit('close')
-      }
-    }
+      },
+    },
   ]
 
   // System status page - only in cloud distributions
@@ -402,7 +442,7 @@ const menuItems = computed<MenuItem[]>(() => {
         trackResourceClick('status', true)
         openExternalLink(staticUrls.status)
         emit('close')
-      }
+      },
     })
   }
 
@@ -418,10 +458,10 @@ const menuItems = computed<MenuItem[]>(() => {
         trackResourceClick('manager', false)
         await useManagerDialog().openManager({
           initialTab: ManagerTab.All,
-          showToastOnLegacyError: false
+          showToastOnLegacyError: false,
         })
         emit('close')
-      }
+      },
     })
   }
   // Update ComfyUI - only for non-desktop, non-cloud with new manager UI
@@ -434,7 +474,7 @@ const menuItems = computed<MenuItem[]>(() => {
       action: () => {
         onUpdateComfyUI()
         emit('close')
-      }
+      },
     })
   }
 
@@ -445,11 +485,18 @@ const menuItems = computed<MenuItem[]>(() => {
     label: t('helpCenter.more'),
     visible: hasVisibleMoreItems.value,
     action: () => {}, // No action for more item
-    items: moreItems.value
+    items: moreItems.value,
   })
 
   return items
 })
+
+function trailingIcon({ key, showExternalIcon }: MenuItem): string | null {
+  if (showExternalIcon) return 'icon-[lucide--external-link] text-primary'
+  return key === 'more' ? 'icon-[lucide--chevron-right]' : null
+}
+
+const dividerAfter = computed(() => (showAskAgent.value ? 'help' : null))
 
 // Utility Functions
 const trackResourceClick = (
@@ -460,13 +507,14 @@ const trackResourceClick = (
     | 'help_feedback'
     | 'manager'
     | 'release_notes'
-    | 'status',
-  isExternal: boolean
+    | 'status'
+    | 'agent',
+  isExternal: boolean,
 ): void => {
   telemetry?.trackHelpResourceClicked({
     resource_type: resourceType,
     is_external: isExternal,
-    source: 'help_center'
+    source: 'help_center',
   })
 }
 
@@ -514,7 +562,7 @@ const calculateSubmenuPosition = (button: HTMLElement): CSSProperties => {
   return {
     position: 'fixed',
     top: `${top}px`,
-    left: `${left}px`
+    left: `${left}px`,
   }
 }
 
@@ -531,7 +579,7 @@ const formatReleaseDate = (dateString?: string): string => {
     { unit: TIME_UNITS.WEEK, key: 'weeksAgo' },
     { unit: TIME_UNITS.DAY, key: 'daysAgo' },
     { unit: TIME_UNITS.HOUR, key: 'hoursAgo' },
-    { unit: TIME_UNITS.MINUTE, key: 'minutesAgo' }
+    { unit: TIME_UNITS.MINUTE, key: 'minutesAgo' },
   ]
 
   for (const { unit, key } of timeUnits) {
@@ -547,13 +595,13 @@ const formatReleaseDate = (dateString?: string): string => {
 // Event Handlers
 const onMenuItemHover = async (
   key: string,
-  event: MouseEvent
+  event: MouseEvent,
 ): Promise<void> => {
   if (key !== 'more' || !moreMenuItem.value?.items) return
 
   // Don't show submenu if all items are hidden
   const hasVisibleItems = moreMenuItem.value.items.some(
-    (item) => item.visible !== false
+    (item) => item.visible !== false,
   )
   if (!hasVisibleItems) return
 
@@ -608,7 +656,7 @@ const onUpdateComfyUI = async (): Promise<void> => {
 
   toast.info(t('helpCenter.updateComfyUIStarted'), {
     description: t('helpCenter.updateComfyUIStartedDetail'),
-    duration: 3000
+    duration: 3000,
   })
 
   try {
@@ -617,29 +665,29 @@ const onUpdateComfyUI = async (): Promise<void> => {
 
     if (result === null || error.value) {
       toast.error(t('g.error'), {
-        description: error.value || t('helpCenter.updateComfyUIFailed')
+        description: error.value || t('helpCenter.updateComfyUIFailed'),
       })
       return
     }
 
     toast.success(t('helpCenter.updateComfyUISuccess'), {
       description: t('helpCenter.updateComfyUISuccessDetail'),
-      duration: 3000
+      duration: 3000,
     })
 
     await rebootComfyUI()
   } catch (err) {
     toast.error(t('g.error'), {
-      description: getErrorMessage(err) ?? t('g.unknownError')
+      description: getErrorMessage(err) ?? t('g.unknownError'),
     })
   }
 }
 
 const onReleaseClick = (release: ReleaseNote): void => {
   trackResourceClick('release_notes', true)
-  void releaseStore.handleShowChangelog(release.version)
+  void releaseStore.handleShowChangelog(release.version, 'red_dot')
   const versionAnchor = formatVersionAnchor(release.version)
-  const changelogUrl = `${buildDocsUrl('/changelog', { includeLocale: true })}#${versionAnchor}`
+  const changelogUrl = `${buildDocsUrl('/changelog', { campaign: 'help_center', includeLocale: true })}#${versionAnchor}`
   openExternalLink(changelogUrl)
   emit('close')
 }

@@ -8,7 +8,7 @@ test.describe('Workflow tabs', () => {
   test.describe('Path-backed active-tab identity', () => {
     const pathBackedWorkflowNames = [
       'path-backed-first',
-      'path-backed-second'
+      'path-backed-second',
     ] as const
 
     test.afterEach(async ({ comfyPage }) => {
@@ -18,7 +18,7 @@ test.describe('Workflow tabs', () => {
     })
 
     test('keeps exactly one active tab after selecting several workflows', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const topbar = comfyPage.menu.topbar
       await topbar.newWorkflowButton.click()
@@ -30,7 +30,7 @@ test.describe('Workflow tabs', () => {
     })
 
     test('keeps path-backed active identity after a tab switch', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const topbar = comfyPage.menu.topbar
       const [firstWorkflow, secondWorkflow] = pathBackedWorkflowNames
@@ -46,7 +46,7 @@ test.describe('Workflow tabs', () => {
     })
 
     test('activates a valid neighbor when the active workflow is closed', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const topbar = comfyPage.menu.topbar
       await topbar.newWorkflowButton.click()
@@ -60,7 +60,7 @@ test.describe('Workflow tabs', () => {
     })
 
     test('preserves tab identity across browser reload', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const topbar = comfyPage.menu.topbar
       await topbar.newWorkflowButton.click()
@@ -88,8 +88,8 @@ test.describe('Workflow tabs', () => {
       .poll(() => topbar.getTabNames())
       .toEqual(
         expect.arrayContaining([
-          expect.stringContaining('Unsaved Workflow (2)')
-        ])
+          expect.stringContaining('Unsaved Workflow (2)'),
+        ]),
       )
   })
 
@@ -130,15 +130,15 @@ test.describe('Workflow tabs', () => {
     await expect(contextMenu).toBeVisible()
 
     await expect(
-      contextMenu.getByRole('menuitem', { name: /Close Tab/i }).first()
+      contextMenu.getByRole('menuitem', { name: /Close Tab/i }).first(),
     ).toBeVisible()
     await expect(
-      contextMenu.getByRole('menuitem', { name: /Save/i }).first()
+      contextMenu.getByRole('menuitem', { name: /Save/i }).first(),
     ).toBeVisible()
   })
 
   test('Context menu Close Tab action removes the tab', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const topbar = comfyPage.menu.topbar
 
@@ -159,7 +159,7 @@ test.describe('Workflow tabs', () => {
   })
 
   test('Closing the last tab creates a new default workflow', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const topbar = comfyPage.menu.topbar
 
@@ -196,6 +196,29 @@ test.describe('Workflow tabs', () => {
     await expect(indicator).toBeVisible()
     await expect(closeButton).toBeHidden()
   })
+
+  test(
+    'keeps the unsaved indicator visible on hover when Close fits beside it',
+    {
+      tag: '@ui',
+    },
+    async ({ comfyPage }) => {
+      await comfyPage.workflow.loadWorkflow('nodes/single_ksampler', {
+        fileName: 'W',
+      })
+      const tab = comfyPage.menu.topbar.getWorkflowTab('W')
+      const indicator = tab.getByTestId(TestIds.topbar.workflowDirtyIndicator)
+      const closeButton = tab.getByTestId(TestIds.topbar.closeWorkflowButton)
+
+      await comfyPage.canvas.hover()
+      await expect(indicator).toBeVisible()
+      await expect(closeButton).toBeHidden()
+
+      await tab.hover()
+      await expect(closeButton).toBeVisible()
+      await expect(indicator).toBeVisible()
+    },
+  )
 
   test('Can drag tab to end', async ({ comfyPage }) => {
     const topbar = comfyPage.menu.topbar
@@ -240,7 +263,7 @@ test.describe('Workflow tabs', () => {
   })
 
   test('Multiple tabs can be created, switched, and closed', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const topbar = comfyPage.menu.topbar
 
@@ -280,7 +303,7 @@ test.describe('Workflow tabs', () => {
             .poll(async () => {
               const [activeBox, inactiveBox] = await Promise.all([
                 topbar.getActiveTab().boundingBox(),
-                topbar.tabs.last().boundingBox()
+                topbar.tabs.last().boundingBox(),
               ])
               return activeBox && inactiveBox
                 ? activeBox.width - inactiveBox.width
@@ -291,36 +314,36 @@ test.describe('Workflow tabs', () => {
             .poll(() =>
               topbar.tabStrip.evaluate((strip) => ({
                 fits: strip.scrollWidth <= strip.clientWidth + 1,
-                scrollLeft: strip.scrollLeft
-              }))
+                scrollLeft: strip.scrollLeft,
+              })),
             )
             .toEqual({ fits: true, scrollLeft: 0 })
         })
 
-        await test.step('scroll after inactive tabs reach 90px', async () => {
-          await topbar.openBlankWorkflows(1)
+        await test.step('scroll after two more tabs push every inactive tab to 90px', async () => {
+          await topbar.openBlankWorkflows(2)
           await expect
             .poll(async () => {
               const widths = await topbar.tabs.evaluateAll((tabs) =>
                 tabs
                   .filter(
                     (tab) =>
-                      !tab.querySelector('[role="tab"][aria-selected="true"]')
+                      !tab.querySelector('[role="tab"][aria-selected="true"]'),
                   )
-                  .map((tab) => Math.round(tab.getBoundingClientRect().width))
+                  .map((tab) => Math.round(tab.getBoundingClientRect().width)),
               )
               return widths
             })
-            .toEqual(Array(6).fill(90))
+            .toEqual(Array(7).fill(90))
           await expect
             .poll(() =>
               topbar.tabStrip.evaluate(
-                (strip) => strip.scrollWidth > strip.clientWidth + 1
-              )
+                (strip) => strip.scrollWidth > strip.clientWidth + 1,
+              ),
             )
             .toBe(true)
         })
-      }
+      },
     )
 
     test(
@@ -348,11 +371,11 @@ test.describe('Workflow tabs', () => {
           await expect(topbar.tabs.first()).toBeInViewport({ ratio: 1 })
           await expect(topbar.tabs.last()).not.toBeInViewport({ ratio: 1 })
         })
-      }
+      },
     )
 
     test(
-      'Compact inactive tabs reveal their close button to keyboard only',
+      'Compact inactive tabs reveal their close button on hover and to the keyboard',
       { tag: '@ui' },
       async ({ comfyPage }) => {
         const topbar = comfyPage.menu.topbar
@@ -361,32 +384,32 @@ test.describe('Workflow tabs', () => {
           await topbar.openBlankWorkflows(10)
           await expect(
             topbar.tabs.first(),
-            'strip must overflow'
+            'strip must overflow',
           ).not.toBeInViewport({ ratio: 1 })
         })
 
         const inactiveTab = topbar.getTab(9)
 
-        await test.step('hide Close on inactive tab hover', async () => {
+        await test.step('replace the unsaved dot with Close on hover', async () => {
           await inactiveTab.hover()
           await expect(
-            inactiveTab.getByTestId(TestIds.topbar.workflowDirtyIndicator)
-          ).toBeVisible()
-          await expect(
-            inactiveTab.getByTestId(TestIds.topbar.closeWorkflowButton)
+            inactiveTab.getByTestId(TestIds.topbar.workflowDirtyIndicator),
           ).toBeHidden()
+          await expect(
+            inactiveTab.getByTestId(TestIds.topbar.closeWorkflowButton),
+          ).toBeVisible()
 
           const activeTab = topbar.getActiveTab()
           await activeTab.hover()
           await expect(
-            activeTab.getByTestId(TestIds.topbar.closeWorkflowButton)
+            activeTab.getByTestId(TestIds.topbar.closeWorkflowButton),
           ).toBeVisible()
         })
 
         await test.step('focus and activate Close with the keyboard', async () => {
           const tabCount = await topbar.tabs.count()
           const closeButton = inactiveTab.getByTestId(
-            TestIds.topbar.closeWorkflowButton
+            TestIds.topbar.closeWorkflowButton,
           )
           await inactiveTab.getByRole('tab').focus()
           await comfyPage.page.keyboard.press('Tab')
@@ -395,7 +418,7 @@ test.describe('Workflow tabs', () => {
           await comfyPage.page.keyboard.press('Enter')
           await expect(topbar.tabs).toHaveCount(tabCount - 1)
         })
-      }
+      },
     )
 
     test(
@@ -414,7 +437,7 @@ test.describe('Workflow tabs', () => {
 
         await topbar.closeWorkflowOverflowMenu()
         await expect(topbar.workflowOverflowButton).toBeFocused()
-      }
+      },
     )
   })
 
@@ -426,12 +449,12 @@ test.describe('Workflow tabs', () => {
         if (graph && node) graph.add(node)
       })
       await expect(
-        activeTab.getByTestId('workflow-dirty-indicator')
+        activeTab.getByTestId('workflow-dirty-indicator'),
       ).toHaveCount(1)
     }
 
     test('shows "Close anyway" label and no Cancel button on dirtyClose dialog', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const topbar = comfyPage.menu.topbar
 
@@ -444,16 +467,16 @@ test.describe('Workflow tabs', () => {
       const dialog = comfyPage.page.getByRole('dialog')
       await expect(dialog).toBeVisible()
       await expect(
-        dialog.getByRole('button', { name: 'Close anyway' })
+        dialog.getByRole('button', { name: 'Close anyway' }),
       ).toBeVisible()
       await expect(dialog.getByRole('button', { name: 'Save' })).toBeVisible()
       await expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveCount(
-        0
+        0,
       )
     })
 
     test('clicking "Close anyway" closes the tab without saving', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const topbar = comfyPage.menu.topbar
 
@@ -475,7 +498,7 @@ test.describe('Workflow tabs', () => {
     })
 
     test('dismissing the dialog keeps the modified tab open', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const topbar = comfyPage.menu.topbar
 
@@ -487,7 +510,7 @@ test.describe('Workflow tabs', () => {
 
       const dialog = comfyPage.page.getByRole('dialog', {
         name: 'Save Changes?',
-        exact: true
+        exact: true,
       })
       await expect(dialog).toBeVisible()
       await comfyPage.page.keyboard.press('Escape')

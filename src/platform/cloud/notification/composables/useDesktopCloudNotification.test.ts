@@ -10,13 +10,13 @@ const NotificationHost = defineComponent({
   setup() {
     useDesktopCloudNotification()
     return () => null
-  }
+  },
 })
 
 let settingStore: ReturnType<typeof useSettingStore>
 
 const electron = {
-  getPlatform: vi.fn(() => 'darwin')
+  getPlatform: vi.fn(() => 'darwin'),
 }
 
 const errorReporter = vi.hoisted(() => vi.fn())
@@ -28,21 +28,21 @@ vi.mock(
       DISTRIBUTION: 'desktop',
       isCloud: false,
       isDesktop: true,
-      isNightly: false
-    }) as const
+      isNightly: false,
+    }) as const,
 )
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: errorReporter
+  reportError: errorReporter,
 }))
 
 vi.mock(import('@/services/dialogService'))
 vi.mock(
-  import('@/platform/cloud/notification/composables/useCloudNotificationDialog')
+  import('@/platform/cloud/notification/composables/useCloudNotificationDialog'),
 )
 
 vi.mock<unknown>(import('@/utils/envUtil'), () => ({
-  electronAPI: () => electron
+  electronAPI: () => electron,
 }))
 
 function createDeferred() {
@@ -62,6 +62,7 @@ describe('useDesktopCloudNotification', () => {
     vi.mocked(settingStore.load).mockResolvedValue(undefined)
     vi.mocked(settingStore.set).mockImplementation(async (key, value) => {
       Object.assign(settingStore.settingValues, { [key]: value })
+      return { status: 'saved' }
     })
   })
 
@@ -79,7 +80,7 @@ describe('useDesktopCloudNotification', () => {
     await vi.advanceTimersByTimeAsync(2000)
 
     expect(
-      useCloudNotificationDialog().showCloudNotification
+      useCloudNotificationDialog().showCloudNotification,
     ).not.toHaveBeenCalled()
 
     unmount()
@@ -100,14 +101,14 @@ describe('useDesktopCloudNotification', () => {
 
     expect(settingStore.set).not.toHaveBeenCalled()
     expect(
-      useCloudNotificationDialog().showCloudNotification
+      useCloudNotificationDialog().showCloudNotification,
     ).not.toHaveBeenCalled()
   })
 
   it('marks the notification as shown before awaiting dialog close', async () => {
     const dialogOpen = createDeferred()
     vi.mocked(
-      useCloudNotificationDialog().showCloudNotification
+      useCloudNotificationDialog().showCloudNotification,
     ).mockImplementation(() => dialogOpen.promise)
 
     const { unmount } = render(NotificationHost)
@@ -117,13 +118,13 @@ describe('useDesktopCloudNotification', () => {
 
     expect(settingStore.set).toHaveBeenCalledWith(
       'Comfy.Desktop.CloudNotificationShown',
-      true
+      true,
     )
     expect(
-      vi.mocked(settingStore.set).mock.invocationCallOrder[0]
+      vi.mocked(settingStore.set).mock.invocationCallOrder[0],
     ).toBeLessThan(
       vi.mocked(useCloudNotificationDialog().showCloudNotification).mock
-        .invocationCallOrder[0]
+        .invocationCallOrder[0],
     )
 
     dialogOpen.resolve()
@@ -137,13 +138,14 @@ describe('useDesktopCloudNotification', () => {
     vi.mocked(settingStore.set).mockImplementationOnce(async (key, value) => {
       Object.assign(settingStore.settingValues, { [key]: value })
       await saveSettings.promise
+      return { status: 'saved' }
     })
 
     const { unmount } = render(NotificationHost)
     await vi.advanceTimersByTimeAsync(2000)
 
     expect(
-      settingStore.settingValues['Comfy.Desktop.CloudNotificationShown']
+      settingStore.settingValues['Comfy.Desktop.CloudNotificationShown'],
     ).toBe(true)
     unmount()
     saveSettings.resolve()
@@ -151,19 +153,19 @@ describe('useDesktopCloudNotification', () => {
 
     expect(settingStore.set).toHaveBeenLastCalledWith(
       'Comfy.Desktop.CloudNotificationShown',
-      false
+      false,
     )
     expect(
-      settingStore.settingValues['Comfy.Desktop.CloudNotificationShown']
+      settingStore.settingValues['Comfy.Desktop.CloudNotificationShown'],
     ).toBe(false)
     expect(
-      useCloudNotificationDialog().showCloudNotification
+      useCloudNotificationDialog().showCloudNotification,
     ).not.toHaveBeenCalled()
   })
 
   it('aborts without reporting a stored settings error', async () => {
     vi.spyOn(settingStore, 'error', 'get').mockReturnValue(
-      new Error('load failed')
+      new Error('load failed'),
     )
 
     const { unmount } = render(NotificationHost)
@@ -172,7 +174,7 @@ describe('useDesktopCloudNotification', () => {
     expect(errorReporter).not.toHaveBeenCalled()
     expect(settingStore.set).not.toHaveBeenCalled()
     expect(
-      useCloudNotificationDialog().showCloudNotification
+      useCloudNotificationDialog().showCloudNotification,
     ).not.toHaveBeenCalled()
 
     unmount()
@@ -195,26 +197,26 @@ describe('useDesktopCloudNotification', () => {
           feature_area: 'cloud',
           operation: 'save',
           outcome: 'failed',
-          assert_mode: 'soft'
+          assert_mode: 'soft',
         }),
         context: expect.objectContaining({
           platform: 'darwin',
-          is_disposed: false
+          is_disposed: false,
         }),
-        level: 'error'
-      })
+        level: 'error',
+      }),
     )
     expect(settingStore.set).toHaveBeenNthCalledWith(
       1,
       'Comfy.Desktop.CloudNotificationShown',
-      true
+      true,
     )
     expect(settingStore.set).toHaveBeenLastCalledWith(
       'Comfy.Desktop.CloudNotificationShown',
-      false
+      false,
     )
     expect(
-      useCloudNotificationDialog().showCloudNotification
+      useCloudNotificationDialog().showCloudNotification,
     ).not.toHaveBeenCalled()
 
     unmount()
@@ -223,7 +225,7 @@ describe('useDesktopCloudNotification', () => {
   it('reports a notification failure and resets its shown state', async () => {
     const error = new Error('show failed')
     vi.mocked(
-      useCloudNotificationDialog().showCloudNotification
+      useCloudNotificationDialog().showCloudNotification,
     ).mockRejectedValue(error)
 
     const { unmount } = render(NotificationHost)
@@ -239,18 +241,18 @@ describe('useDesktopCloudNotification', () => {
           feature_area: 'cloud',
           operation: 'render',
           outcome: 'failed',
-          assert_mode: 'soft'
+          assert_mode: 'soft',
         }),
         context: expect.objectContaining({
           platform: 'darwin',
-          is_disposed: false
+          is_disposed: false,
         }),
-        level: 'error'
-      })
+        level: 'error',
+      }),
     )
     expect(settingStore.set).toHaveBeenLastCalledWith(
       'Comfy.Desktop.CloudNotificationShown',
-      false
+      false,
     )
 
     unmount()
@@ -263,13 +265,14 @@ describe('useDesktopCloudNotification', () => {
       const resetError = new Error('reset failed')
       if (failure === 'display') {
         vi.mocked(
-          useCloudNotificationDialog().showCloudNotification
+          useCloudNotificationDialog().showCloudNotification,
         ).mockRejectedValue(initialError)
       }
       vi.mocked(settingStore.set).mockImplementation(async (key, value) => {
         if (!value) throw resetError
         if (failure === 'save') throw initialError
         Object.assign(settingStore.settingValues, { [key]: value })
+        return { status: 'saved' }
       })
 
       const { unmount } = render(NotificationHost)
@@ -283,8 +286,8 @@ describe('useDesktopCloudNotification', () => {
           errorType:
             failure === 'save'
               ? 'cloud_notification_state_save_failed'
-              : 'cloud_notification_show_failed'
-        })
+              : 'cloud_notification_show_failed',
+        }),
       )
       expect(errorReporter).toHaveBeenNthCalledWith(
         2,
@@ -297,17 +300,17 @@ describe('useDesktopCloudNotification', () => {
             feature_area: 'cloud',
             operation: 'save',
             outcome: 'failed',
-            assert_mode: 'soft'
+            assert_mode: 'soft',
           }),
           context: expect.objectContaining({
             platform: 'darwin',
-            is_disposed: false
+            is_disposed: false,
           }),
-          level: 'error'
-        })
+          level: 'error',
+        }),
       )
 
       unmount()
-    }
+    },
   )
 })

@@ -27,7 +27,7 @@ describe('titleMode in node state', () => {
     graph.add(node)
 
     expect(
-      useNodeDataStore().getGraphNodesFor(graph.id, graph.id)[0]?.titleMode
+      useNodeDataStore().getGraphNodesFor(graph.id, graph.id)[0]?.titleMode,
     ).toBe(TitleMode.NO_TITLE)
   })
 })

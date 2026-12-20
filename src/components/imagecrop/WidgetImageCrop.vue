@@ -47,7 +47,7 @@
           :class="
             cn(
               'absolute box-content cursor-move border border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]',
-              isDisabled && 'pointer-events-none opacity-60'
+              isDisabled && 'pointer-events-none opacity-60',
             )
           "
           :style="cropBoxStyle"
@@ -65,7 +65,7 @@
               cn(
                 'absolute',
                 handle.class,
-                isDisabled && 'pointer-events-none opacity-60'
+                isDisabled && 'pointer-events-none opacity-60',
               )
             "
             :style="handle.style"
@@ -142,30 +142,34 @@ import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButton
 import { ASPECT_RATIOS, useImageCrop } from '@/composables/useImageCrop'
 import {
   boundsExtractor,
-  useUpstreamValue
+  useUpstreamValue,
 } from '@/composables/useUpstreamValue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  widgetLinkedUpstream,
+  widgetOptions,
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { cn } from '@comfyorg/tailwind-utils'
 
-const { widget, nodeId } = defineProps<{
-  widget: SimplifiedWidget
+const { widgetId, nodeId } = defineProps<{
+  widgetId: WidgetId
   nodeId: NodeId
 }>()
 
 const modelValue = defineModel<Bounds>({
-  default: () => ({ x: 0, y: 0, width: 512, height: 512 })
+  default: () => ({ x: 0, y: 0, width: 512, height: 512 }),
 })
 
-const isDisabled = computed(() => !!widget.options?.disabled)
+const isDisabled = computed(() => !!widgetOptions(widgetId).disabled)
 
 const upstreamValue = useUpstreamValue(
-  () => widget.linkedUpstream,
-  boundsExtractor()
+  () => widgetLinkedUpstream(widgetId),
+  boundsExtractor(),
 )
 
 const effectiveBounds = computed({
@@ -175,15 +179,15 @@ const effectiveBounds = computed({
       : modelValue.value,
   set: (v) => {
     if (!isDisabled.value) modelValue.value = v
-  }
+  },
 })
 
 const { canUndo, canRedo, undo, redo, commit } = useWidgetValueHistory({
-  scope: () => widgetHistoryScope(widget, nodeId),
+  scope: () => widgetHistoryScope(widgetId, nodeId),
   read: () => modelValue.value,
   apply: (value) => {
     if (isBoundsObject(value)) modelValue.value = value
-  }
+  },
 })
 
 function commitAfterUpdate(mergeKey?: string) {
@@ -212,12 +216,12 @@ const {
   handleDragEnd,
   handleResizeStart,
   handleResizeMove,
-  handleResizeEnd
+  handleResizeEnd,
 } = useImageCrop(nodeId, {
-  widget,
+  widgetId: () => widgetId,
   imageEl,
   containerEl,
   modelValue: effectiveBounds,
-  onEditEnd: () => commitAfterUpdate()
+  onEditEnd: () => commitAfterUpdate(),
 })
 </script>

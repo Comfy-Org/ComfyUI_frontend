@@ -4,11 +4,11 @@ import { useI18n } from 'vue-i18n'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import {
   isEnterprisePlanSlug,
-  isUnknownTier
+  isUnknownTier,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import {
   formatSubscriptionDate,
-  resolveSubscriptionTierKey
+  resolveSubscriptionTierKey,
 } from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
 
 export function useScheduledPlanChange() {
@@ -16,11 +16,11 @@ export function useScheduledPlanChange() {
   const { subscription, plans } = useBillingContext()
 
   const scheduledChange = computed(
-    () => subscription.value?.scheduledChange ?? null
+    () => subscription.value?.scheduledChange ?? null,
   )
 
   const formattedDate = computed(() =>
-    formatSubscriptionDate(scheduledChange.value?.effective_at, locale.value)
+    formatSubscriptionDate(scheduledChange.value?.effective_at, locale.value),
   )
 
   const planName = computed(() => {
@@ -43,9 +43,32 @@ export function useScheduledPlanChange() {
     return t(`subscription.tiers.${resolveSubscriptionTierKey(plan.tier)}.name`)
   })
 
+  const planNameWithPeriod = computed(() => {
+    const target = plans.value.find(
+      ({ slug }) => slug === scheduledChange.value?.plan_slug,
+    )
+    const current = subscription.value
+    const changesOnlyPeriod =
+      target !== undefined &&
+      Boolean(planName.value) &&
+      target.tier === current?.tier &&
+      target.duration !== current.duration
+    return changesOnlyPeriod
+      ? t(`subscription.planWithPeriod.${target.duration.toLowerCase()}`, {
+          plan: planName.value,
+        })
+      : planName.value
+  })
+
   const isDisplayable = computed(
-    () => Boolean(planName.value) && Boolean(formattedDate.value)
+    () => Boolean(planName.value) && Boolean(formattedDate.value),
   )
 
-  return { scheduledChange, planName, formattedDate, isDisplayable }
+  return {
+    scheduledChange,
+    planName,
+    planNameWithPeriod,
+    formattedDate,
+    isDisplayable,
+  }
 }

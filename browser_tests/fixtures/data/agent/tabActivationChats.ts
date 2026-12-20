@@ -2,7 +2,7 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 import {
   agentThreadSummary,
-  agentUserTranscript
+  agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 
 const PORTRAIT_WORKFLOW_ID = 'f0e1d2c3-4b5a-4968-8776-5a4b3c2d1e0f'
@@ -18,16 +18,8 @@ export const LANDSCAPE_NAME = 'Landscape Study'
 export const PORTRAIT_REQUEST = 'Tidy up the portrait study'
 export const LANDSCAPE_REQUEST = 'Widen the landscape study'
 export const UNBOUND_REQUEST = 'What does a KSampler do?'
-const UNRESTORABLE_REQUEST = 'Continue the missing workflow'
+export const UNRESTORABLE_REQUEST = 'Continue the missing workflow'
 export const LANDSCAPE_DRAFT = 'Now add a sunset'
-
-export const tabActivationTranscriptReads = [
-  PORTRAIT_THREAD_ID,
-  LANDSCAPE_THREAD_ID,
-  PORTRAIT_THREAD_ID,
-  UNBOUND_THREAD_ID,
-  LANDSCAPE_THREAD_ID
-]
 
 const EMPTY_WORKFLOW: ComfyWorkflowJSON = {
   last_node_id: 0,
@@ -37,7 +29,7 @@ const EMPTY_WORKFLOW: ComfyWorkflowJSON = {
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 export const tabActivationChats = {
@@ -45,55 +37,55 @@ export const tabActivationChats = {
     {
       id: PORTRAIT_WORKFLOW_ID,
       name: PORTRAIT_NAME,
-      content: EMPTY_WORKFLOW
+      content: EMPTY_WORKFLOW,
     },
     {
       id: LANDSCAPE_WORKFLOW_ID,
       name: LANDSCAPE_NAME,
-      content: EMPTY_WORKFLOW
+      content: EMPTY_WORKFLOW,
     },
     {
       id: UNRESTORABLE_WORKFLOW_ID,
-      name: 'Missing Study'
-    }
+      name: 'Missing Study',
+    },
   ],
   threads: [
     agentThreadSummary(PORTRAIT_THREAD_ID, 'Portrait chat', {
       preview: PORTRAIT_REQUEST,
-      workflow_id: PORTRAIT_WORKFLOW_ID
+      workflow_id: PORTRAIT_WORKFLOW_ID,
     }),
     agentThreadSummary(LANDSCAPE_THREAD_ID, 'Landscape chat', {
       preview: LANDSCAPE_REQUEST,
-      workflow_id: LANDSCAPE_WORKFLOW_ID
+      workflow_id: LANDSCAPE_WORKFLOW_ID,
     }),
     agentThreadSummary(UNBOUND_THREAD_ID, 'Unbound chat', {
-      preview: UNBOUND_REQUEST
+      preview: UNBOUND_REQUEST,
     }),
     agentThreadSummary(UNRESTORABLE_THREAD_ID, 'Missing workflow chat', {
       preview: UNRESTORABLE_REQUEST,
-      workflow_id: UNRESTORABLE_WORKFLOW_ID
-    })
+      workflow_id: UNRESTORABLE_WORKFLOW_ID,
+    }),
   ],
   transcripts: {
     [PORTRAIT_THREAD_ID]: agentUserTranscript(
       PORTRAIT_THREAD_ID,
       PORTRAIT_WORKFLOW_ID,
-      PORTRAIT_REQUEST
+      PORTRAIT_REQUEST,
     ),
     [LANDSCAPE_THREAD_ID]: agentUserTranscript(
       LANDSCAPE_THREAD_ID,
       LANDSCAPE_WORKFLOW_ID,
-      LANDSCAPE_REQUEST
+      LANDSCAPE_REQUEST,
     ),
     [UNBOUND_THREAD_ID]: agentUserTranscript(
       UNBOUND_THREAD_ID,
       '',
-      UNBOUND_REQUEST
+      UNBOUND_REQUEST,
     ),
     [UNRESTORABLE_THREAD_ID]: agentUserTranscript(
       UNRESTORABLE_THREAD_ID,
       UNRESTORABLE_WORKFLOW_ID,
-      UNRESTORABLE_REQUEST
-    )
-  }
+      UNRESTORABLE_REQUEST,
+    ),
+  },
 }

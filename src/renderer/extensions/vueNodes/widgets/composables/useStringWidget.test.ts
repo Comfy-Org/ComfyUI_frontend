@@ -11,7 +11,7 @@ import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSche
 import { useStringWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useStringWidget'
 import {
   useDOMWidgetTestNodes,
-  stubWidgetValueCallbacks
+  stubWidgetValueCallbacks,
 } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 
 const createDOMWidgetNode = useDOMWidgetTestNodes()
@@ -23,7 +23,7 @@ function createStringWidget(node: LGraphNode) {
     type: 'STRING',
     name: 'prompt',
     default: '',
-    multiline: true
+    multiline: true,
   }
   const widget = useStringWidget()(node, inputSpec)
   assert(isDOMWidget(widget))
@@ -54,7 +54,7 @@ describe('useStringWidget (multiline)', () => {
   it('writes the value into the store when no entry exists yet', () => {
     const { widget, callback } = setup()
     expect(useWidgetValueStore().getNodeWidgets('root', toNodeId(1))).toEqual(
-      []
+      [],
     )
     widget.value = 'from-execution'
 
@@ -74,13 +74,18 @@ describe('useStringWidget (multiline)', () => {
 
     const store = useWidgetValueStore()
     expect(
-      store.getWidget(widgetId(graph.id, node.id, 'loras.1.text'))?.value
+      store.getWidget(widgetId(graph.id, node.id, 'loras.1.text'))?.value,
     ).toBe('edited')
     expect(store.getWidget(widgetId(graph.id, node.id, 'prompt'))).toBe(
-      undefined
+      undefined,
     )
-    widget.element.value = 'textarea only'
-    expect(widget.value).toBe('edited')
+    widget.element.value = 'written to the element'
+    expect(
+      store.getWidget(widgetId(graph.id, node.id, 'loras.1.text'))?.value,
+    ).toBe('written to the element')
+    expect(store.getWidget(widgetId(graph.id, node.id, 'prompt'))).toBe(
+      undefined,
+    )
   })
 
   it('keeps a sibling widget value when its own name is made unique while it is added', () => {
@@ -93,11 +98,11 @@ describe('useStringWidget (multiline)', () => {
     widget.value = 'mine'
     expect(
       useWidgetValueStore().getWidget(widgetId(graph.id, node.id, 'prompt#1'))
-        ?.value
+        ?.value,
     ).toBe('mine')
     expect(
       useWidgetValueStore().getWidget(widgetId(graph.id, node.id, 'prompt'))
-        ?.value
+        ?.value,
     ).toBe('sibling')
   })
 
@@ -112,10 +117,10 @@ describe('useStringWidget (multiline)', () => {
     widget.value = 'hidden edit'
 
     expect(
-      store.getWidget(widgetId(graph.id, node.id, 'prompt#1'))?.value
+      store.getWidget(widgetId(graph.id, node.id, 'prompt#1'))?.value,
     ).toBe('hidden edit')
     expect(store.getWidget(widgetId(graph.id, node.id, 'prompt'))?.value).toBe(
-      'sibling'
+      'sibling',
     )
     node.widgets!.push(widget)
     expect(widget.value).toBe('hidden edit')
@@ -132,10 +137,10 @@ describe('useStringWidget (multiline)', () => {
 
     const store = useWidgetValueStore()
     expect(store.getWidget(widgetId(graph.id, node.id, 'renamed'))?.value).toBe(
-      'after'
+      'after',
     )
     expect(store.getWidget(widgetId(graph.id, node.id, 'prompt'))).toBe(
-      undefined
+      undefined,
     )
   })
 
@@ -151,22 +156,8 @@ describe('useStringWidget (multiline)', () => {
     widget.value = 'late'
     expect(
       useWidgetValueStore().getWidget(widgetId(graph.id, node.id, 'prompt'))
-        ?.value
+        ?.value,
     ).toBe('other')
-  })
-
-  it('does not throw when a saved value is restored synchronously during construction', () => {
-    const { graph, node } = setupInGraph()
-    useWidgetValueStore().setNodeWidgetRestoration(graph.id, node.id, {
-      positional: ['restored-value'],
-      restoreNamed: false
-    })
-
-    expect(() => {
-      const widget = createStringWidget(node)
-      expect(widget.value).toBe('restored-value')
-      expect(widget.element.value).toBe('restored-value')
-    }).not.toThrow()
   })
 
   it('fires the input listener callback independently of the value setter', () => {
@@ -180,6 +171,18 @@ describe('useStringWidget (multiline)', () => {
     inputEl.dispatchEvent(new Event('input', { bubbles: true }))
     expect(callback).toHaveBeenCalledTimes(1)
     expect(callback).toHaveBeenCalledWith('hello')
+  })
+
+  it('takes an extension write to its element as the widget value without firing the callback', () => {
+    const { widget, inputEl, callback } = setup()
+    widget.value = 'typed'
+    callback.mockClear()
+
+    inputEl.value = 'typed <lora:B:1.0>'
+
+    expect(widget.value).toBe('typed <lora:B:1.0>')
+    expect(inputEl.value).toBe('typed <lora:B:1.0>')
+    expect(callback).not.toHaveBeenCalled()
   })
 
   it('forwards middle-click pointer events and ctrl+wheel to the canvas while alive', () => {

@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/vue'
 import { expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, onMounted } from 'vue'
+import { computed, defineComponent, h, nextTick, onMounted } from 'vue'
 
 import { i18n } from '@/i18n'
+import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
 import { useAgentPanelRenderStore } from '@/workbench/extensions/agent/stores/agent/agentPanelRenderStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
@@ -26,6 +27,9 @@ const rootModuleLoaded = vi.hoisted(() => {
 const rootMounted = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(
+  import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'),
+)
 vi.mock(import('@/workbench/extensions/agent/AgentPanelRoot.vue'), async () => {
   await rootImport.promise
   rootModuleLoaded.resolve()
@@ -43,15 +47,18 @@ vi.mock(import('@/workbench/extensions/agent/AgentPanelRoot.vue'), async () => {
           h(
             'section',
             { role: 'region', 'aria-label': 'Agent content' },
-            'Agent ready'
+            'Agent ready',
           )
-      }
-    })
+      },
+    }),
   }
 })
 
 it('shows localized loading feedback only while an opened panel waits for its root', async () => {
   vi.useFakeTimers()
+  vi.mocked(useProactiveGreetingAssignment).mockReturnValue(
+    computed(() => undefined),
+  )
   vi.spyOn(useAgentRunModeStore(), 'load').mockResolvedValue()
   const store = useAgentPanelStore()
   store.enabled = true
@@ -64,12 +71,15 @@ it('shows localized loading feedback only while an opened panel waits for its ro
   store.isOpen = true
   await nextTick()
   expect(screen.queryByRole('progressbar', { name: 'Loading' })).toBeNull()
+  expect(
+    screen.getByRole('complementary', { name: 'Comfy Agent' }),
+  ).toBeVisible()
 
   await vi.advanceTimersByTimeAsync(200)
   expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeVisible()
   expect(screen.getByText('Loading')).toBeVisible()
   expect(
-    screen.getByRole('complementary', { name: 'Comfy Agent' })
+    screen.getByRole('complementary', { name: 'Comfy Agent' }),
   ).toBeVisible()
 
   store.isOpen = false
@@ -84,7 +94,7 @@ it('shows localized loading feedback only while an opened panel waits for its ro
 
   store.isOpen = true
   expect(
-    await screen.findByRole('region', { name: 'Agent content' })
+    await screen.findByRole('region', { name: 'Agent content' }),
   ).toBeVisible()
   expect(screen.queryByRole('progressbar', { name: 'Loading' })).toBeNull()
   expect(rootMounted).toHaveBeenCalledOnce()

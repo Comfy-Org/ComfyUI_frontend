@@ -1,16 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getCommonTierBenefits } from '@/platform/billing/subscription/utils/tierBenefits'
-import { remoteConfig } from '@/platform/remoteConfig/remoteConfig'
-
-vi.mock(import('@/platform/remoteConfig/remoteConfig'))
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const translate = (key: string) => `t:${key}`
 const formatNumber = (value: number) => `n:${value}`
 
 describe('getCommonTierBenefits', () => {
   beforeEach(() => {
-    remoteConfig.value = { free_tier_credits: 120 }
+    useRemoteConfigStore().acceptConfig({ free_tier_credits: 120 }, false)
   })
 
   it('includes monthlyCredits only for the free tier when credits are configured', () => {
@@ -21,19 +19,19 @@ describe('getCommonTierBenefits', () => {
       key: 'monthlyCredits',
       type: 'metric',
       value: 'n:120',
-      label: 't:subscription.monthlyCreditsLabel'
+      label: 't:subscription.monthlyCreditsLabel',
     })
 
     const paidBenefits = getCommonTierBenefits(
       'standard',
       translate,
-      formatNumber
+      formatNumber,
     )
     expect(paidBenefits.some((b) => b.key === 'monthlyCredits')).toBe(false)
   })
 
   it('omits monthlyCredits for free tier when remoteConfig has no credits', () => {
-    remoteConfig.value = {}
+    useRemoteConfigStore().acceptConfig({}, false)
 
     const benefits = getCommonTierBenefits('free', translate, formatNumber)
 
@@ -50,9 +48,9 @@ describe('getCommonTierBenefits', () => {
         key: 'maxDuration',
         type: 'metric',
         value: `t:subscription.maxDuration.${tier}`,
-        label: 't:subscription.maxDurationLabel'
+        label: 't:subscription.maxDurationLabel',
       })
-    }
+    },
   )
 
   it('always includes the gpu feature benefit', () => {
@@ -61,7 +59,7 @@ describe('getCommonTierBenefits', () => {
     expect(benefits).toContainEqual({
       key: 'gpu',
       type: 'feature',
-      label: 't:subscription.gpuLabel'
+      label: 't:subscription.gpuLabel',
     })
   })
 
@@ -70,7 +68,7 @@ describe('getCommonTierBenefits', () => {
     (tier) => {
       const benefits = getCommonTierBenefits(tier, translate, formatNumber)
       expect(benefits.some((b) => b.key === 'addCredits')).toBe(true)
-    }
+    },
   )
 
   it('omits the addCredits benefit for the free tier', () => {
@@ -83,7 +81,7 @@ describe('getCommonTierBenefits', () => {
     (tier) => {
       const benefits = getCommonTierBenefits(tier, translate, formatNumber)
       expect(benefits.some((b) => b.key === 'customLoRAs')).toBe(true)
-    }
+    },
   )
 
   it.for(['free', 'standard', 'founder'] as const)(
@@ -91,7 +89,7 @@ describe('getCommonTierBenefits', () => {
     (tier) => {
       const benefits = getCommonTierBenefits(tier, translate, formatNumber)
       expect(benefits.some((b) => b.key === 'customLoRAs')).toBe(false)
-    }
+    },
   )
 
   it('forwards translation params via the provided helpers', () => {

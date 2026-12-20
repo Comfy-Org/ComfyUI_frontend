@@ -20,7 +20,7 @@ class NativeLoraHelper {
   row(number: number) {
     return this.node.getByRole('group', {
       name: `LoRA #${number}`,
-      exact: true
+      exact: true,
     })
   }
 
@@ -32,8 +32,8 @@ class NativeLoraHelper {
     return new WidgetSelectDropdownFixture(
       this.comfyPage.vueNodes.getWidgetRowByLabel(
         host,
-        `LoRA #${number} lora_name`
-      )
+        `LoRA #${number} lora_name`,
+      ),
     )
   }
 
@@ -50,10 +50,10 @@ class NativeLoraHelper {
   async promoteRow(number: number) {
     for (const field of ['lora_name', 'strength', 'enabled']) {
       await this.comfyPage.contextMenu.openFor(
-        this.row(number).getByText(field, { exact: true })
+        this.row(number).getByText(field, { exact: true }),
       )
       await this.comfyPage.contextMenu.clickMenuItemExact(
-        `Promote Widget: LoRA #${number} ${field}`
+        `Promote Widget: LoRA #${number} ${field}`,
       )
     }
   }
@@ -63,10 +63,10 @@ class NativeLoraHelper {
       const label = `LoRA #${number} ${field}`
       const row = this.comfyPage.vueNodes.getWidgetRowByLabel(title, label)
       await this.comfyPage.contextMenu.openFor(
-        row.getByText(label, { exact: true })
+        row.getByText(label, { exact: true }),
       )
       await this.comfyPage.contextMenu.clickMenuItemExact(
-        `Promote Widget: ${label}`
+        `Promote Widget: ${label}`,
       )
     }
   }
@@ -87,7 +87,7 @@ class NativeLoraHelper {
       path,
       draftKey: hashPath(path),
       expected,
-      subject: WEB_SESSION.user.id
+      subject: WEB_SESSION.user.id,
     })
   }
 
@@ -96,23 +96,23 @@ class NativeLoraHelper {
       this.comfyPage.page,
       {
         expectedNodeIds: ['2'],
-        timeoutMs: 30_000
-      }
+        timeoutMs: 30_000,
+      },
     )
     expect(result.outcome, JSON.stringify(result)).toBe('PASS')
     expect(result.outputsByNode['2']).toMatchObject({ text: [expected] })
     await expect(
-      this.comfyPage.vueNodes.getNodeLocator('2').getByRole('textbox')
+      this.comfyPage.vueNodes.getNodeLocator('2').getByRole('textbox'),
     ).toHaveValue(expected)
   }
 }
 
 export const nativeLoraTest = createCloudAssetsFixture(
-  NATIVE_LORA_ASSETS
+  NATIVE_LORA_ASSETS,
 ).extend<{
   lora: NativeLoraHelper
 }>({
   lora: async ({ comfyPage }, use) => {
     await use(new NativeLoraHelper(comfyPage))
-  }
+  },
 })

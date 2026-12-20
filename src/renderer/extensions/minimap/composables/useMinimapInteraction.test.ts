@@ -16,16 +16,16 @@ describe('useMinimapInteraction', () => {
         left: 100,
         top: 50,
         width: 250,
-        height: 200
-      })
+        height: 200,
+      }),
     } as Partial<HTMLDivElement> as HTMLDivElement
 
     mockCanvas = {
       ds: {
         scale: 1,
-        offset: [0, 0]
+        offset: [0, 0],
       },
-      setDirty: vi.fn()
+      setDirty: vi.fn(),
     } as Partial<MinimapCanvas> as MinimapCanvas
 
     centerViewOnMock = vi.fn<(worldX: number, worldY: number) => void>()
@@ -44,7 +44,7 @@ describe('useMinimapInteraction', () => {
       250,
       200,
       centerViewOnMock,
-      canvasRef
+      canvasRef,
     )
 
     expect(interaction.isDragging.value).toBe(false)
@@ -52,7 +52,7 @@ describe('useMinimapInteraction', () => {
       left: 0,
       top: 0,
       width: 250,
-      height: 200
+      height: 200,
     })
   })
 
@@ -69,7 +69,7 @@ describe('useMinimapInteraction', () => {
       250,
       200,
       centerViewOnMock,
-      canvasRef
+      canvasRef,
     )
 
     interaction.updateContainerRect()
@@ -80,7 +80,7 @@ describe('useMinimapInteraction', () => {
       left: 100,
       top: 50,
       width: 250,
-      height: 200
+      height: 200,
     })
   })
 
@@ -97,12 +97,12 @@ describe('useMinimapInteraction', () => {
       250,
       200,
       centerViewOnMock,
-      canvasRef
+      canvasRef,
     )
 
     const event = new PointerEvent('pointerdown', {
       clientX: 150,
-      clientY: 100
+      clientY: 100,
     })
 
     interaction.handlePointerDown(event)
@@ -125,21 +125,21 @@ describe('useMinimapInteraction', () => {
       250,
       200,
       centerViewOnMock,
-      canvasRef
+      canvasRef,
     )
 
     // Start dragging
     interaction.handlePointerDown(
       new PointerEvent('pointerdown', {
         clientX: 150,
-        clientY: 100
-      })
+        clientY: 100,
+      }),
     )
 
     // Move pointer
     const moveEvent = new PointerEvent('pointermove', {
       clientX: 200,
-      clientY: 150
+      clientY: 150,
     })
 
     interaction.handlePointerMove(moveEvent)
@@ -171,12 +171,12 @@ describe('useMinimapInteraction', () => {
       250,
       200,
       centerViewOnMock,
-      canvasRef
+      canvasRef,
     )
 
     const moveEvent = new PointerEvent('pointermove', {
       clientX: 200,
-      clientY: 150
+      clientY: 150,
     })
 
     interaction.handlePointerMove(moveEvent)
@@ -197,15 +197,15 @@ describe('useMinimapInteraction', () => {
       250,
       200,
       centerViewOnMock,
-      canvasRef
+      canvasRef,
     )
 
     // Start dragging
     interaction.handlePointerDown(
       new PointerEvent('pointerdown', {
         clientX: 150,
-        clientY: 100
-      })
+        clientY: 100,
+      }),
     )
 
     expect(interaction.isDragging.value).toBe(true)
@@ -228,13 +228,13 @@ describe('useMinimapInteraction', () => {
       250,
       200,
       centerViewOnMock,
-      canvasRef
+      canvasRef,
     )
 
     const wheelEvent = new WheelEvent('wheel', {
       deltaY: -100,
       clientX: 200,
-      clientY: 150
+      clientY: 150,
     })
     wheelEvent.preventDefault = vi.fn()
 
@@ -258,23 +258,23 @@ describe('useMinimapInteraction', () => {
       250,
       200,
       centerViewOnMock,
-      canvasRef
+      canvasRef,
     )
 
     // Set scale close to minimum
-    mockCanvas.ds.scale = 0.11
+    mockCanvas.ds.scale = 0.011
 
     const wheelEvent = new WheelEvent('wheel', {
       deltaY: 100, // Zoom out
       clientX: 200,
-      clientY: 150
+      clientY: 150,
     })
     wheelEvent.preventDefault = vi.fn()
 
     interaction.handleWheel(wheelEvent)
 
     // Should not go below minimum scale
-    expect(mockCanvas.ds.scale).toBe(0.11)
+    expect(mockCanvas.ds.scale).toBe(0.011)
     expect(centerViewOnMock).not.toHaveBeenCalled()
   })
 
@@ -291,13 +291,13 @@ describe('useMinimapInteraction', () => {
       250,
       200,
       centerViewOnMock,
-      canvasRef
+      canvasRef,
     )
 
     // Should not throw
     expect(() => interaction.updateContainerRect()).not.toThrow()
     expect(() =>
-      interaction.handlePointerDown(new PointerEvent('pointerdown'))
+      interaction.handlePointerDown(new PointerEvent('pointerdown')),
     ).not.toThrow()
   })
 
@@ -314,12 +314,12 @@ describe('useMinimapInteraction', () => {
       250,
       200,
       centerViewOnMock,
-      canvasRef
+      canvasRef,
     )
 
     // Should not throw
     expect(() =>
-      interaction.handlePointerMove(new PointerEvent('pointermove'))
+      interaction.handlePointerMove(new PointerEvent('pointermove')),
     ).not.toThrow()
     expect(() => interaction.handleWheel(new WheelEvent('wheel'))).not.toThrow()
     expect(centerViewOnMock).not.toHaveBeenCalled()

@@ -20,16 +20,16 @@ const injectedAgentPanelModuleTest = base.extend<{
         injected.requests++
         return route.fulfill({
           contentType: 'text/javascript',
-          body: 'export {}'
+          body: 'export {}',
         })
       })
       await use(injected)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 export const agentPanelMissingExportTest = mergeTests(
   agentTest,
-  injectedAgentPanelModuleTest
+  injectedAgentPanelModuleTest,
 )

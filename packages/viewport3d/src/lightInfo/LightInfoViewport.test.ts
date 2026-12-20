@@ -7,7 +7,7 @@ import type { SceneOverlay } from '#/load3d/interfaces'
 import {
   LightInfoViewport,
   lightPositionApplies,
-  targetApplies
+  targetApplies,
 } from './LightInfoViewport'
 import type { LightTransformGizmoMode } from './LightInfoViewport'
 import type { TargetHandle } from '#/cameraInfo/handles/TargetHandle'
@@ -15,11 +15,11 @@ import { createDefaultLight } from './types'
 import type { LightInfoEntry, LightInfoType } from './types'
 
 const { createViewport3dMock } = vi.hoisted(() => ({
-  createViewport3dMock: vi.fn()
+  createViewport3dMock: vi.fn(),
 }))
 
 vi.mock(import('#/load3d/createViewport3d'), () => ({
-  createViewport3d: createViewport3dMock
+  createViewport3d: createViewport3dMock,
 }))
 
 const WIDTH = 800
@@ -28,12 +28,12 @@ const HEIGHT = 600
 const sideLight: LightInfoEntry = {
   ...createDefaultLight('directional'),
   position: { x: 1.8, y: 1.8, z: 0 },
-  target: { x: 0, y: 0, z: 0 }
+  target: { x: 0, y: 0, z: 0 },
 }
 
 const pointLight: LightInfoEntry = {
   ...createDefaultLight('point'),
-  position: { x: -1.2, y: 2, z: 1.2 }
+  position: { x: -1.2, y: 2, z: 1.2 },
 }
 
 function makeCanvas(): HTMLCanvasElement {
@@ -64,7 +64,7 @@ function makeViewportStub() {
     setOverlay: vi.fn((overlay: SceneOverlay) => overlay.attach(scene)),
     setCameraState: vi.fn(),
     forceRender: vi.fn(),
-    remove: vi.fn()
+    remove: vi.fn(),
   }
   createViewport3dMock.mockReturnValue(stub)
   return stub
@@ -76,13 +76,13 @@ function setup(
     onLightsChange?: (lights: LightInfoEntry[]) => void
     onSelectLight?: (index: number) => void
     onEditEnd?: () => void
-  } = {}
+  } = {},
 ) {
   const stub = makeViewportStub()
   const viewport = new LightInfoViewport(
     document.createElement('div'),
     lights,
-    options
+    options,
   )
   viewport.applyLights(lights, 0)
   return { stub, viewport }
@@ -94,10 +94,10 @@ function pointer(
   stub: Stub,
   type: string,
   world: THREE.Vector3Like,
-  button = 0
+  button = 0,
 ): void {
   const ndc = new THREE.Vector3(world.x, world.y, world.z).project(
-    stub.cameraManager.activeCamera
+    stub.cameraManager.activeCamera,
   )
   stub.domElement.dispatchEvent(
     new PointerEvent(type, {
@@ -105,8 +105,8 @@ function pointer(
       clientY: ((1 - ndc.y) / 2) * HEIGHT,
       button,
       pointerId: 1,
-      bubbles: true
-    })
+      bubbles: true,
+    }),
   )
 }
 
@@ -115,7 +115,7 @@ function gizmoControls(handle: TargetHandle): TransformControls {
 }
 
 function lastLights(
-  onLightsChange: ReturnType<typeof vi.fn>
+  onLightsChange: ReturnType<typeof vi.fn>,
 ): LightInfoEntry[] {
   const call = onLightsChange.mock.lastCall
   assert.exists(call)
@@ -124,7 +124,7 @@ function lastLights(
 
 function rounded(position: THREE.Vector3Like): number[] {
   return [position.x, position.y, position.z].map(
-    (v) => Math.round(v * 1000) / 1000 + 0
+    (v) => Math.round(v * 1000) / 1000 + 0,
   )
 }
 
@@ -136,15 +136,15 @@ describe('lightPositionApplies / targetApplies', () => {
   it.for([
     { type: 'directional', position: false, target: true },
     { type: 'point', position: true, target: false },
-    { type: 'spot', position: true, target: true }
+    { type: 'spot', position: true, target: true },
   ] satisfies { type: LightInfoType; position: boolean; target: boolean }[])(
     'a $type light is positionable=$position and aimable=$target',
     ({ type, position, target }) => {
       expect([lightPositionApplies(type), targetApplies(type)]).toEqual([
         position,
-        target
+        target,
       ])
-    }
+    },
   )
 })
 
@@ -153,28 +153,28 @@ describe('LightInfoViewport gizmo visibility', () => {
     {
       type: 'directional',
       mode: 'none',
-      visible: { orbit: true, position: false, target: false }
+      visible: { orbit: true, position: false, target: false },
     },
     {
       type: 'directional',
       mode: 'target',
-      visible: { orbit: true, position: false, target: true }
+      visible: { orbit: true, position: false, target: true },
     },
     {
       type: 'point',
       mode: 'light-position',
-      visible: { orbit: false, position: true, target: false }
+      visible: { orbit: false, position: true, target: false },
     },
     {
       type: 'point',
       mode: 'target',
-      visible: { orbit: false, position: false, target: false }
+      visible: { orbit: false, position: false, target: false },
     },
     {
       type: 'spot',
       mode: 'target',
-      visible: { orbit: false, position: false, target: true }
-    }
+      visible: { orbit: false, position: false, target: true },
+    },
   ] satisfies {
     type: LightInfoType
     mode: LightTransformGizmoMode
@@ -189,9 +189,9 @@ describe('LightInfoViewport gizmo visibility', () => {
       expect({
         orbit: viewport.orbitHandles.isVisible(),
         position: viewport.positionHandle.isVisible(),
-        target: viewport.targetHandle.isVisible()
+        target: viewport.targetHandle.isVisible(),
       }).toEqual(visible)
-    }
+    },
   )
 
   it('hides the orbit handles when gizmos are turned off', () => {
@@ -204,7 +204,7 @@ describe('LightInfoViewport gizmo visibility', () => {
 
   it.for([
     { type: 'point', mode: 'light-position', handle: 'positionHandle' },
-    { type: 'spot', mode: 'target', handle: 'targetHandle' }
+    { type: 'spot', mode: 'target', handle: 'targetHandle' },
   ] satisfies {
     type: LightInfoType
     mode: LightTransformGizmoMode
@@ -227,7 +227,7 @@ describe('LightInfoViewport gizmo visibility', () => {
       viewport.setGizmosVisible(false)
       viewport.setTransformGizmoMode(mode)
       expect(isActive()).toBe(false)
-    }
+    },
   )
 })
 
@@ -237,20 +237,20 @@ describe('LightInfoViewport orbit handle drag', () => {
       handle: 'yaw',
       from: YAW_HANDLE,
       to: { x: 0, y: 0, z: 1.5 },
-      expected: [0, 1.8, 1.8]
+      expected: [0, 1.8, 1.8],
     },
     {
       handle: 'pitch',
       from: PITCH_HANDLE,
       to: { x: 1, y: 0, z: 0 },
-      expected: [2.546, 0, 0]
+      expected: [2.546, 0, 0],
     },
     {
       handle: 'distance',
       from: DISTANCE_HANDLE,
       to: { x: 2.5, y: 2.5, z: 0 },
-      expected: [2.5, 2.5, 0]
-    }
+      expected: [2.5, 2.5, 0],
+    },
   ])(
     're-aims the light when the $handle handle is dragged',
     ({ from, to, expected }) => {
@@ -261,7 +261,7 @@ describe('LightInfoViewport orbit handle drag', () => {
       pointer(stub, 'pointermove', to)
 
       expect(rounded(lastLights(onLightsChange)[0].position)).toEqual(expected)
-    }
+    },
   )
 
   it('reports the end of an edit once an orbit handle drag ends', () => {
@@ -298,7 +298,7 @@ describe('LightInfoViewport orbit handle drag', () => {
 
   it.for([
     { label: 'a right-button press', button: 2, gizmos: true },
-    { label: 'hidden gizmos', button: 0, gizmos: false }
+    { label: 'hidden gizmos', button: 0, gizmos: false },
   ])('ignores handle drags with $label', ({ button, gizmos }) => {
     const onLightsChange = vi.fn()
     const { stub, viewport } = setup([sideLight], { onLightsChange })
@@ -315,7 +315,7 @@ describe('LightInfoViewport hover and selection', () => {
   it.for([
     { over: 'an orbit handle', at: YAW_HANDLE, cursor: 'grab' },
     { over: 'another light', at: pointLight.position, cursor: 'pointer' },
-    { over: 'empty floor', at: { x: -3, y: 0, z: -3 }, cursor: '' }
+    { over: 'empty floor', at: { x: -3, y: 0, z: -3 }, cursor: '' },
   ])('shows a "$cursor" cursor over $over', ({ at, cursor }) => {
     const { stub } = setup([sideLight, pointLight])
 
@@ -336,7 +336,7 @@ describe('LightInfoViewport hover and selection', () => {
   it('selects another light when its marker is clicked', () => {
     const onSelectLight = vi.fn()
     const { stub, viewport } = setup([sideLight, pointLight], {
-      onSelectLight
+      onSelectLight,
     })
 
     pointer(stub, 'pointerdown', pointLight.position)
@@ -351,13 +351,13 @@ describe('LightInfoViewport transform gizmos', () => {
     {
       gizmo: 'position',
       light: pointLight,
-      expected: { position: { x: 3, y: 1, z: -2 } }
+      expected: { position: { x: 3, y: 1, z: -2 } },
     },
     {
       gizmo: 'target',
       light: createDefaultLight('spot'),
-      expected: { target: { x: 3, y: 1, z: -2 } }
-    }
+      expected: { target: { x: 3, y: 1, z: -2 } },
+    },
   ] as const)(
     'writes the dragged $gizmo back to the selected light',
     ({ gizmo, light, expected }) => {
@@ -374,7 +374,7 @@ describe('LightInfoViewport transform gizmos', () => {
       gizmoControls(handle).dispatchEvent({ type: 'objectChange' })
 
       expect(lastLights(onLightsChange)).toEqual([{ ...light, ...expected }])
-    }
+    },
   )
 
   it('ignores gizmo moves when there is no light to edit', () => {
@@ -382,7 +382,7 @@ describe('LightInfoViewport transform gizmos', () => {
     const { viewport } = setup([], { onLightsChange })
 
     gizmoControls(viewport.positionHandle).dispatchEvent({
-      type: 'objectChange'
+      type: 'objectChange',
     })
 
     expect(onLightsChange).not.toHaveBeenCalled()
@@ -390,7 +390,7 @@ describe('LightInfoViewport transform gizmos', () => {
 
   it.for([
     { locked: false, enabled: true },
-    { locked: true, enabled: false }
+    { locked: true, enabled: false },
   ])(
     'restores orbit controls to $enabled after a gizmo drag when locked=$locked',
     ({ locked, enabled }) => {
@@ -403,7 +403,7 @@ describe('LightInfoViewport transform gizmos', () => {
 
       controls.dispatchEvent({ type: 'dragging-changed', value: false })
       expect(stub.controlsManager.controls.enabled).toBe(enabled)
-    }
+    },
   )
 })
 
@@ -432,14 +432,14 @@ describe('LightInfoViewport camera', () => {
       target: new THREE.Vector3(0, -0.5, 0),
       zoom: 1,
       cameraType: 'perspective',
-      fov: 35
+      fov: 35,
     })
   })
 
   it('stops handling pointer input and tears down its gizmos on remove', () => {
     const onSelectLight = vi.fn()
     const { stub, viewport } = setup([sideLight, pointLight], {
-      onSelectLight
+      onSelectLight,
     })
 
     viewport.remove()
@@ -448,7 +448,7 @@ describe('LightInfoViewport camera', () => {
     expect(onSelectLight).not.toHaveBeenCalled()
     expect(stub.remove).toHaveBeenCalledOnce()
     expect(
-      stub.sceneManager.scene.getObjectByName('LightInfoOrbitHandles')
+      stub.sceneManager.scene.getObjectByName('LightInfoOrbitHandles'),
     ).toBeUndefined()
   })
 })

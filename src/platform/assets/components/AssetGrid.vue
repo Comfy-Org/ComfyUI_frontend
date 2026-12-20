@@ -24,20 +24,20 @@
       <p class="text-center text-sm whitespace-pre-wrap">
         {{ emptyMessage ?? $t('assetBrowser.tryAdjustingFilters') }}
       </p>
+      <slot name="emptyAction" />
     </div>
     <VirtualGrid
       v-else
       :items="assetsWithKey"
       :grid-style
       :default-item-height="320"
-      :default-item-width="240"
-      :max-columns
     >
       <template #item="{ item }">
         <AssetCard
           :asset="item"
           :interactive="true"
           :focused="item.id === focusedAssetId"
+          :require-node-provider
           @focus="$emit('assetFocus', $event)"
           @select="$emit('assetSelect', $event)"
           @deleted="$emit('assetDeleted', $event)"
@@ -57,12 +57,19 @@ import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
 import AssetCard from '@/platform/assets/components/AssetCard.vue'
 import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
 
-const { assets, focusedAssetId, emptyTitle, emptyMessage } = defineProps<{
+const {
+  assets,
+  focusedAssetId,
+  emptyTitle,
+  emptyMessage,
+  requireNodeProvider,
+} = defineProps<{
   assets: AssetDisplayItem[]
   loading?: boolean
   focusedAssetId?: string | null
   emptyTitle?: string
   emptyMessage?: string
+  requireNodeProvider?: boolean
 }>()
 
 defineEmits<{
@@ -73,7 +80,7 @@ defineEmits<{
 }>()
 
 const assetsWithKey = computed(() =>
-  assets.map((asset) => ({ ...asset, key: asset.id }))
+  assets.map((asset) => ({ ...asset, key: asset.id })),
 )
 
 const breakpoints = useBreakpoints(breakpointsTailwind)
@@ -89,10 +96,10 @@ const maxColumns = computed(() => {
   return 1
 })
 
-const gridStyle: CSSProperties = {
+const gridStyle = computed<CSSProperties>(() => ({
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(15rem, 1fr))',
+  gridTemplateColumns: `repeat(${maxColumns.value}, minmax(0, 1fr))`,
   gap: '1rem',
-  padding: '0.5rem'
-}
+  padding: '0.5rem',
+}))
 </script>

@@ -18,7 +18,7 @@ const nodeSlotSchema = z.object({
   GUIDER: z.string(),
   SAMPLER: z.string(),
   SIGMAS: z.string(),
-  TAESD: z.string()
+  TAESD: z.string(),
 })
 
 const litegraphBaseSchema = z.object({
@@ -35,9 +35,11 @@ const litegraphBaseSchema = z.object({
     z.literal(RenderShape.BOX),
     z.literal(RenderShape.ROUND),
     z.literal(RenderShape.CARD),
-    z.string()
+    z.string(),
   ]),
   NODE_WIDGET_GAP: z.number(),
+  NODE_LIGHTNESS: z.number().optional(),
+  LINK_STYLE: z.enum(['solid', 'chalk']).optional(),
   NODE_BOX_OUTLINE_COLOR: z.string(),
   NODE_BYPASS_BGCOLOR: z.string(),
   NODE_ERROR_COLOUR: z.string(),
@@ -51,7 +53,7 @@ const litegraphBaseSchema = z.object({
   EVENT_LINK_COLOR: z.string(),
   CONNECTING_LINK_COLOR: z.string(),
   BADGE_FG_COLOR: z.string(),
-  BADGE_BG_COLOR: z.string()
+  BADGE_BG_COLOR: z.string(),
 })
 
 export const comfyBaseSchema = z.object({
@@ -81,8 +83,20 @@ export const comfyBaseSchema = z.object({
   ['interface-floating-panel-shadow']: z.string().optional(),
   ['interface-panel-hover-surface']: z.string().optional(),
   ['interface-panel-selected-surface']: z.string().optional(),
-  ['interface-button-hover-surface']: z.string().optional()
+  ['interface-button-hover-surface']: z.string().optional(),
 })
+
+const pxLength = z.string().regex(/^-?\d+(\.\d+)?px$/)
+
+const pxThemeTokenSchemas = {
+  ['node-header-height']: pxLength,
+  ['node-slot-inset']: pxLength,
+  ['node-slot-block-margin-bottom']: pxLength,
+  ['node-socket-row-overlap']: pxLength,
+}
+
+/** Theme tokens that layout code reads as numbers; each holds a px length. */
+export type PxThemeToken = keyof typeof pxThemeTokenSchemas
 
 /** Design-system theme variables a palette may override: the shadcn/tweakcn contract plus the node layer. */
 export const themeSchema = z
@@ -106,12 +120,20 @@ export const themeSchema = z
     ['node-border']: z.string(),
     ['node-radius']: z.string(),
     ['node-title-font-size']: z.string(),
-    ['node-icon-style']: z.string(),
+    ...pxThemeTokenSchemas,
     ['node-widget-height']: z.string(),
     ['node-widget-radius']: z.string(),
     ['node-widget-border-width']: z.string(),
+    ['node-widget-value']: z.string(),
+    ['node-widget-disabled']: z.string(),
     warning: z.string(),
-    ['shadow-color']: z.string()
+    success: z.string(),
+    ['chart-1']: z.string(),
+    ['chart-2']: z.string(),
+    ['chart-3']: z.string(),
+    ['chart-4']: z.string(),
+    ['chart-5']: z.string(),
+    ['shadow-color']: z.string(),
   })
   .partial()
 
@@ -119,14 +141,14 @@ const colorsSchema = z.object({
   node_slot: nodeSlotSchema,
   litegraph_base: litegraphBaseSchema,
   comfy_base: comfyBaseSchema,
-  theme: themeSchema.optional()
+  theme: themeSchema.optional(),
 })
 
 const partialColorsSchema = z.object({
   node_slot: nodeSlotSchema.partial(),
   litegraph_base: litegraphBaseSchema.partial(),
   comfy_base: comfyBaseSchema.partial(),
-  theme: themeSchema.optional()
+  theme: themeSchema.optional(),
 })
 
 export const themePresetSchema = z
@@ -134,21 +156,21 @@ export const themePresetSchema = z
     id: z.string(),
     name: z.string(),
     colors: partialColorsSchema,
-    light_theme: z.boolean().optional()
+    light_theme: z.boolean().optional(),
+    stylesheet: z.string().optional(),
+    canvas_background_mode: z.enum(['tile', 'cover']).optional(),
   })
   .passthrough()
 
-const completedPresetSchema = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    light_theme: z.boolean().optional(),
-    colors: colorsSchema
-  })
-  .passthrough()
+const completedPresetSchema = themePresetSchema.extend({ colors: colorsSchema })
 
 export type Colors = z.infer<typeof colorsSchema>
 export type ThemeTokens = z.infer<typeof themeSchema>
+
+/** The px value of a resolved theme length token. */
+export function themePx(tokens: ThemeTokens, name: PxThemeToken): number {
+  return parseFloat(tokens[name] ?? '0')
+}
 export type ThemePreset = z.infer<typeof themePresetSchema>
 export type CompletedThemePreset = z.infer<typeof completedPresetSchema>
 export type ThemePresets = Record<string, ThemePreset>

@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import { reactive, ref } from 'vue'
 
+import { useWidgetComponents } from './widgetComponents'
+import { useWidgetPreviewStore } from './widgetPreviewStore'
+
 import { isUuidShapedSubgraphId } from '@/schemas/subgraphIdSchema'
 import type { UUID } from '@/utils/uuid'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
@@ -8,24 +11,31 @@ import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   isWidgetId,
   parseWidgetId,
-  widgetId as createWidgetId
+  widgetId as createWidgetId,
 } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type {
   WidgetState,
-  WidgetStateInit
+  WidgetStateInit,
 } from '@comfyorg/graph-model/widgetState'
 import {
   applyLegacyHiddenWrite,
   deriveWidgetVisibility,
   setWidgetAdvanced,
-  setWidgetHiddenInPanel
+  setWidgetHiddenInPanel,
 } from '@/types/widgetVisibility'
 import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
+import { isEqual } from 'es-toolkit'
 import { emitGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import type {
+  IBaseWidget,
+  IWidgetOptions,
+  WidgetSizing,
+} from '@comfyorg/graph-model/widgets'
 import { coerceRestoredWidgetValue } from '@/lib/litegraph/src/utils/restoredWidgetValue'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { pureRead } from '@/utils/pureRead'
 
 interface ConvertedRestoredValue {
   nodeId: NodeId
@@ -33,9 +43,22 @@ interface ConvertedRestoredValue {
   stored: WidgetValue
 }
 
+interface WidgetPromotion {
+  sourceWidgetId: WidgetId
+  nodePath: readonly NodeId[]
+}
+
+/** A renderer the live widget demands over the one registered for its type. */
+export type WidgetRenderer = 'dom' | 'legacy'
+
 export interface WidgetRenderState {
+  control?: WidgetId
   hasLayoutSize?: boolean
   isDOMWidget?: boolean
+  promotion?: WidgetPromotion
+  renderer?: WidgetRenderer
+  sizing?: WidgetSizing
+  spec?: InputSpecV2
   tooltip?: string
 }
 
@@ -55,7 +78,7 @@ function setNodeScoped<T>(
   graphMap: Map<UUID, Map<NodeId, T>>,
   graphId: UUID,
   nodeId: NodeId,
-  value: T
+  value: T,
 ): void {
   let nodeMap = graphMap.get(graphId)
   if (!nodeMap) {
@@ -68,7 +91,7 @@ function setNodeScoped<T>(
 function clearNodeScoped<T>(
   graphMap: Map<UUID, Map<NodeId, T>>,
   graphId: UUID,
-  nodeId: NodeId
+  nodeId: NodeId,
 ): void {
   const nodeMap = graphMap.get(graphId)
   if (!nodeMap) return
@@ -105,6 +128,7 @@ export function stripGraphPrefix(scopedId: SerializedNodeId): NodeId | null {
 }
 
 export const useWidgetValueStore = defineStore('widgetValue', () => {
+  const components = useWidgetComponents()
   const graphWidgets = ref(new Map<UUID, Map<WidgetId, WidgetEntity>>())
   const graphNodeWidgetOrders = ref(new Map<UUID, Map<NodeId, WidgetId[]>>())
   const convertedRestoredValues = new Map<string, ConvertedRestoredValue>()
@@ -115,7 +139,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
 
   function observeValue<TValue extends WidgetValue>(
     state: WidgetState<TValue>,
-    graphId: UUID
+    graphId: UUID,
   ): void {
     let value = state.value
     Object.defineProperty(state, 'value', {
@@ -134,16 +158,16 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
           nodeId: state.nodeId,
           name: state.name,
           value,
-          previous: oldValue
+          previous: oldValue,
         })
-      }
+      },
     })
   }
 
   function setNodeWidgetRestoration(
     graphId: UUID,
     nodeId: NodeId,
-    restoration: WidgetRestorationState
+    restoration: WidgetRestorationState,
   ): void {
     setNodeScoped(graphWidgetRestorations, graphId, nodeId, restoration)
   }
@@ -151,7 +175,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   function flushConvertedRestoredValues(): void {
     console.warn(
       'Converted saved widget values to their widget type. The workflow file still stores them with the wrong type.',
-      [...convertedRestoredValues.values()]
+      [...convertedRestoredValues.values()],
     )
     convertedRestoredValues.clear()
   }
@@ -160,7 +184,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     graphId: UUID,
     nodeId: NodeId,
     widget: Pick<IBaseWidget, 'name' | 'type' | 'options'>,
-    saved: WidgetValue
+    saved: WidgetValue,
   ): WidgetValue {
     const value = coerceRestoredWidgetValue(widget, saved)
     if (value === saved) return value
@@ -169,7 +193,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     convertedRestoredValues.set(`${graphId}:${nodeId}:${widget.name}`, {
       nodeId,
       input: widget.name,
-      stored: saved
+      stored: saved,
     })
     return value
   }
@@ -179,7 +203,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     graphId: UUID,
     nodeId: NodeId,
     widget: Pick<IBaseWidget, 'name' | 'type' | 'options'>,
-    positionalIndex: number
+    positionalIndex: number,
   ): { value: WidgetValue } | undefined {
     const restoration = graphWidgetRestorations.get(graphId)?.get(nodeId)
     if (!restoration) return
@@ -190,8 +214,8 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
           graphId,
           nodeId,
           widget,
-          restoration.named[widget.name]
-        )
+          restoration.named[widget.name],
+        ),
       }
     }
     if (positionalIndex >= restoration.positional.length) return
@@ -200,8 +224,8 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
         graphId,
         nodeId,
         widget,
-        restoration.positional[positionalIndex]
-      )
+        restoration.positional[positionalIndex],
+      ),
     }
   }
 
@@ -219,7 +243,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   }
 
   function findGraphWidgets(
-    graphId: UUID
+    graphId: UUID,
   ): Map<WidgetId, WidgetEntity> | undefined {
     return graphWidgets.value.get(graphId)
   }
@@ -268,12 +292,12 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   function registerWidget<
     TValue extends WidgetValue = WidgetValue,
     TType extends string = string,
-    TOptions extends IWidgetOptions = IWidgetOptions
+    TOptions extends IWidgetOptions = IWidgetOptions,
   >(
     widgetId: WidgetId,
     init: WidgetStateInit<TValue, TType, TOptions>,
     renderState?: WidgetRenderState,
-    visibility?: WidgetVisibilityComponent
+    visibility?: WidgetVisibilityComponent,
   ): WidgetState<TValue, TType, TOptions> | undefined
   // fallow-ignore-next-line complexity -- existing overload implementation moved upward after this PR removes obsolete mutation-context bookkeeping.
   function registerWidget(
@@ -282,13 +306,13 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     renderState: WidgetRenderState = {},
     visibility: WidgetVisibilityComponent = deriveWidgetVisibility({
       type: init.type,
-      options: init.options
-    })
+      options: init.options,
+    }),
   ): WidgetState | undefined {
     if (!isWidgetId(widgetId)) {
       console.warn(
         'widgetValueStore.registerWidget: ignoring un-keyable widget id',
-        widgetId
+        widgetId,
       )
       return undefined
     }
@@ -296,19 +320,13 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     const { graphId, nodeId, name: storageName } = parseWidgetId(widgetId)
     const widgets = getGraphWidgets(graphId)
     const existing = widgets.get(widgetId)
-    // WidgetId is `graphId:nodeId:name`. A node replacement can reuse the same
-    // numeric nodeId, so a stale entry from the previous occupant may survive in
-    // the store under the same key. The type check distinguishes a live
-    // re-registration (same widget, keep its value) from a recycled key (new
-    // widget type at an old address, overwrite). Without it a text widget
-    // rendered as the prior int type until the next full reload (#13073, #13773).
     if (existing && existing.state.type === init.type) {
       Object.assign(existing.state, {
         ...init,
         name: init.name ?? storageName,
         nodeId,
         value: existing.state.value,
-        y: init.y ?? existing.state.y
+        y: init.y ?? existing.state.y,
       })
       Object.assign(existing.render, renderState)
       Object.assign(existing.visibility.surfaces, visibility.surfaces)
@@ -318,19 +336,20 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
       return existing.state
     }
 
+    if (existing) components.remove(widgetId)
     const state: WidgetState = {
       ...init,
       nodeId,
       name: init.name ?? storageName,
-      y: init.y ?? 0
+      y: init.y ?? 0,
     }
     widgets.set(widgetId, {
       state,
       render: { ...renderState },
       visibility: {
         surfaces: { ...visibility.surfaces },
-        suppression: { ...visibility.suppression }
-      }
+        suppression: { ...visibility.suppression },
+      },
     })
     appendNodeWidgetOrder(widgetId)
     const registered = widgets.get(widgetId)?.state
@@ -346,16 +365,28 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   }
 
   function getWidgetRenderState(
-    widgetId: WidgetId
+    widgetId: WidgetId,
   ): WidgetRenderState | undefined {
     if (!isWidgetId(widgetId)) return undefined
 
     const { graphId } = parseWidgetId(widgetId)
     return graphWidgets.value.get(graphId)?.get(widgetId)?.render
   }
+  /** Writes the given render facts for a widget, skipping the write when none changed. */
+  function setWidgetRenderFacts(
+    widgetId: WidgetId,
+    facts: Partial<WidgetRenderState>,
+  ): void {
+    const render = getWidgetRenderState(widgetId)
+    if (!render) return
+    const changed = Object.entries(facts).some(
+      ([key, value]) => !isEqual(Reflect.get(render, key), value),
+    )
+    if (changed) Object.assign(render, facts)
+  }
 
   function getWidgetVisibility(
-    widgetId: WidgetId
+    widgetId: WidgetId,
   ): WidgetVisibilityComponent | undefined {
     if (!isWidgetId(widgetId)) return undefined
 
@@ -394,7 +425,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
       nodeId: state.nodeId,
       name: state.name,
       value: state.value ?? null,
-      previous: undefined
+      previous: undefined,
     })
   }
 
@@ -407,7 +438,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
 
   function setOptions(
     widgetId: WidgetId,
-    options: WidgetState['options']
+    options: WidgetState['options'],
   ): boolean {
     const state = getWidget(widgetId)
     if (!state) return false
@@ -419,7 +450,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
       const nextVisibility = deriveWidgetVisibility({
         type: state.type,
         advanced: visibility.surfaces.canvas === 'advanced',
-        options: state.options
+        options: state.options,
       })
       Object.assign(visibility.surfaces, nextVisibility.surfaces)
       visibility.suppression.byExtension =
@@ -430,7 +461,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
 
   function updateOptions(
     widgetId: WidgetId,
-    options: Partial<WidgetState['options']>
+    options: Partial<WidgetState['options']>,
   ): boolean {
     const state = getWidget(widgetId)
     if (!state) return false
@@ -450,7 +481,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     return true
   }
 
-  function deleteWidget(widgetId: WidgetId): boolean {
+  function releaseWidget(widgetId: WidgetId): boolean {
     if (!isWidgetId(widgetId)) return false
 
     const { graphId } = parseWidgetId(widgetId)
@@ -458,9 +489,16 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     return graphWidgets.value.get(graphId)?.delete(widgetId) ?? false
   }
 
+  function deleteWidget(widgetId: WidgetId): boolean {
+    if (!isWidgetId(widgetId)) return false
+
+    components.remove(widgetId)
+    return releaseWidget(widgetId)
+  }
+
   function renameWidget(
     oldId: WidgetId,
-    newId: WidgetId
+    newId: WidgetId,
   ): WidgetState | undefined {
     if (!isWidgetId(oldId) || !isWidgetId(newId)) return undefined
     if (oldId === newId) return getWidget(oldId)
@@ -484,6 +522,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     widgets.delete(oldId)
     entity.state.name = name
     widgets.set(newId, entity)
+    components.move(oldId, newId)
     if (index === -1) order.push(newId)
     else order.splice(index, 1, newId)
 
@@ -506,7 +545,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   function reconcileNodeWidgetOrder(
     graphId: UUID,
     localNodeId: NodeId,
-    orderedWidgetIds: readonly WidgetId[]
+    orderedWidgetIds: readonly WidgetId[],
   ): WidgetId[] {
     const currentOrder = getNodeWidgetIds(graphId, localNodeId)
     const currentIds = new Set(currentOrder)
@@ -517,19 +556,19 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
 
   function getNodeWidgetIds(graphId: UUID, localNodeId: NodeId): WidgetId[] {
     return [
-      ...(graphNodeWidgetOrders.value.get(graphId)?.get(localNodeId) ?? [])
+      ...(graphNodeWidgetOrders.value.get(graphId)?.get(localNodeId) ?? []),
     ]
   }
 
   function setNodeWidgetOrder(
     graphId: UUID,
     localNodeId: NodeId,
-    orderedWidgetIds: readonly WidgetId[]
+    orderedWidgetIds: readonly WidgetId[],
   ): void {
     const nextOrder = reconcileNodeWidgetOrder(
       graphId,
       localNodeId,
-      orderedWidgetIds
+      orderedWidgetIds,
     )
     const order = getNodeWidgetOrder(graphId, localNodeId)
     order.splice(0, order.length, ...nextOrder)
@@ -538,11 +577,11 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   function replaceNodeWidgetOrder(
     graphId: UUID,
     localNodeId: NodeId,
-    orderedWidgetIds: readonly WidgetId[]
+    orderedWidgetIds: readonly WidgetId[],
   ): void {
     const widgets = findGraphWidgets(graphId)
     const nextOrder = orderedWidgetIds.filter(
-      (id) => widgets?.get(id)?.state.nodeId === localNodeId
+      (id) => widgets?.get(id)?.state.nodeId === localNodeId,
     )
     const graphOrders = getGraphNodeWidgetOrders(graphId)
     const order = graphOrders.get(localNodeId)
@@ -556,17 +595,12 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     }
   }
 
-  /**
-   * Releases the widget ids tracked for a node, from the store's own record
-   * rather than the node's live widget list — the two diverge once a node drops
-   * widgets without unregistering them. `discardValues` also drops the widget
-   * states; retaining them lets a node that comes back keep what the user set.
-   */
   function releaseNodeWidgets(
     graphId: UUID,
     localNodeId: NodeId,
-    { discardValues }: { discardValues: boolean }
+    { discardValues }: { discardValues: boolean },
   ): void {
+    if (discardValues) components.clearNode(graphId, localNodeId)
     const graphOrders = graphNodeWidgetOrders.value.get(graphId)
     if (!graphOrders) return
 
@@ -582,6 +616,8 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   }
 
   function clearNode(graphId: UUID, nodeId: NodeId): void {
+    components.clearNode(graphId, nodeId)
+    useWidgetPreviewStore().clearNode(graphId, nodeId)
     graphWidgetRestorations.get(graphId)?.delete(nodeId)
     const widgets = graphWidgets.value.get(graphId)
     if (widgets) {
@@ -598,6 +634,8 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   }
 
   function clearGraph(graphId: UUID): void {
+    components.clearGraph(graphId)
+    useWidgetPreviewStore().clearGraph(graphId)
     graphWidgets.value.delete(graphId)
     graphNodeWidgetOrders.value.delete(graphId)
     graphWidgetRestorations.delete(graphId)
@@ -608,15 +646,17 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     setNodeWidgetRestoration,
     clearNodeWidgetRestoration,
     getRestoredWidgetValue,
-    getWidget,
-    getWidgetRenderState,
-    getWidgetVisibility,
+    getWidget: pureRead(getWidget),
+    getWidgetRenderState: pureRead(getWidgetRenderState),
+    setWidgetRenderFacts,
+    getWidgetVisibility: pureRead(getWidgetVisibility),
     setValue,
     restoreValue,
     announceValue,
     setLabel,
     setOptions,
     updateOptions,
+    releaseWidget,
     deleteWidget,
     renameWidget,
     getNodeWidgets,
@@ -626,6 +666,6 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     removeNodeWidgetOrder,
     releaseNodeWidgets,
     clearNode,
-    clearGraph
+    clearGraph,
   }
 })

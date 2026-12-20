@@ -2,12 +2,12 @@ import type {
   ExecutableLGraphNode,
   LGraphCanvas,
   LGraphNode,
-  CanvasPointer
+  CanvasPointer,
 } from './entityRegistry'
 import type {
   Bounds,
   PointTuple as Point,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { CompositorWidgetValue } from './compositor'
 import type { CurveData } from './curve'
@@ -17,7 +17,7 @@ import type { WidgetValue } from './widgetValue'
 import type { WidgetId } from './widgetId'
 import type {
   WidgetSurfaces,
-  WidgetVisibilityComponent
+  WidgetVisibilityComponent,
 } from './widgetVisibility'
 import type { ColorFormat } from './color'
 import type { InputSpec } from '@comfyorg/object-info-parser'
@@ -527,6 +527,18 @@ export interface WidgetCallbackOptions {
   isPartialExecution?: boolean
 }
 
+/** The space a widget asks its node for; the row it occupies never shrinks below the minimums. */
+export interface WidgetLayoutSize {
+  minHeight: number
+  maxHeight?: number
+  minWidth: number
+  maxWidth?: number
+}
+
+export type WidgetSizing =
+  | { kind: 'fixed'; height: number }
+  | ({ kind: 'growable' } & WidgetLayoutSize)
+
 /**
  * The base type for all widgets.  Should not be implemented directly.
  * @template TValue The type of value this widget holds.
@@ -537,7 +549,7 @@ export interface WidgetCallbackOptions {
 export interface IBaseWidget<
   TValue = WidgetValue,
   TType extends string = string,
-  TOptions extends IWidgetOptions = IWidgetOptions
+  TOptions extends IWidgetOptions = IWidgetOptions,
 > {
   [symbol: symbol]: boolean
 
@@ -629,7 +641,7 @@ export interface IBaseWidget<
     canvas?: LGraphCanvas,
     node?: LGraphNode,
     pos?: Point,
-    e?: CanvasPointerEvent
+    e?: CanvasPointerEvent,
   ): void
 
   /**
@@ -642,7 +654,7 @@ export interface IBaseWidget<
   mouse?(
     event: CanvasPointerEvent,
     pointerOffset: Point,
-    node: LGraphNode
+    node: LGraphNode,
   ): boolean
   /**
    * Draw the widget.
@@ -659,7 +671,7 @@ export interface IBaseWidget<
     widget_width: number,
     y: number,
     H: number,
-    lowQuality?: boolean
+    lowQuality?: boolean,
   ): void
 
   /**
@@ -683,15 +695,7 @@ export interface IBaseWidget<
    * @param node The node this widget belongs to.
    * @returns The layout size of the widget.
    */
-  computeLayoutSize?(
-    this: IBaseWidget,
-    node: LGraphNode
-  ): {
-    minHeight: number
-    maxHeight?: number
-    minWidth: number
-    maxWidth?: number
-  }
+  computeLayoutSize?(this: IBaseWidget, node: LGraphNode): WidgetLayoutSize
 
   /**
    * Callback for pointerdown events, allowing custom widgets to register callbacks to occur
@@ -709,7 +713,7 @@ export interface IBaseWidget<
   onPointerDown?(
     pointer: CanvasPointer,
     node: LGraphNode,
-    canvas: LGraphCanvas
+    canvas: LGraphCanvas,
   ): boolean
 
   onRemove?(): void
@@ -717,7 +721,7 @@ export interface IBaseWidget<
   afterQueued?(options?: WidgetCallbackOptions): unknown
   serializeValue?(
     node: ExecutableLGraphNode | LGraphNode,
-    index: number
+    index: number,
   ): unknown
 
   /**

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { useEventListener } from '@vueuse/core'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
@@ -12,18 +13,19 @@ import {
   promoteWidget,
   pruneDisconnected,
   refreshPromotedWidgetRendering,
-  reorderSubgraphInputsByWidgetOrder
+  removePreviewExposure,
+  reorderSubgraphInputsByWidgetOrder,
 } from '@/core/graph/subgraph/promotionUtils'
 import {
   promotedInputSource,
-  promotedInputWidget
+  promotedInputWidget,
 } from '@/core/graph/subgraph/promotedInputWidget'
 import type { PromotedSource } from '@/core/graph/subgraph/promotedInputWidget'
 import type { WidgetItem } from '@/core/graph/subgraph/promotionUtils'
 import type { PreviewExposure } from '@/core/schemas/previewExposureSchema'
 import type {
   INodeInputSlot,
-  ISubgraphInput
+  ISubgraphInput,
 } from '@comfyorg/graph-model/slots'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
@@ -33,7 +35,7 @@ import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchIn
 import { useLitegraphService } from '@/services/litegraphService'
 import {
   getPreviewExposureHostLocator,
-  usePreviewExposureStore
+  usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
 import { deriveWidgetVisibility } from '@/types/widgetVisibility'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -89,9 +91,9 @@ useEventListener(
     'widget-demoted',
     'input-added',
     'removing-input',
-    'inputs-reordered'
+    'inputs-reordered',
   ],
-  refreshPromotedRows
+  refreshPromotedRows,
 )
 
 function promotedRowSource(row: PromotedRow): PromotedSource | undefined {
@@ -111,7 +113,7 @@ const activePromotedRows = computed<PromotedRow[]>({
   },
   set(value: PromotedRow[]) {
     updateActivePromotedRows(value, activePromotedRows.value)
-  }
+  },
 })
 
 function getActivePreviewRows(node: SubgraphNode): PreviewRow[] {
@@ -123,7 +125,7 @@ function getActivePreviewRows(node: SubgraphNode): PreviewRow[] {
     const sourceNode = node.subgraph.getNodeById(exposure.sourceNodeId)
     if (!sourceNode) return []
     const realWidget = getPromotableWidgets(sourceNode).find(
-      (candidate) => candidate.name === exposure.sourcePreviewName
+      (candidate) => candidate.name === exposure.sourcePreviewName,
     )
     return [{ kind: 'preview', node: sourceNode, exposure, realWidget }]
   })
@@ -131,7 +133,7 @@ function getActivePreviewRows(node: SubgraphNode): PreviewRow[] {
 
 function updateActivePromotedRows(
   value: PromotedRow[],
-  currentItems: PromotedRow[]
+  currentItems: PromotedRow[],
 ) {
   const node = activeNode.value
   if (!node) {
@@ -149,7 +151,7 @@ function updateActivePromotedRows(
   if (currentKeys.size === nextKeys.size) {
     reorderSubgraphInputsByWidgetOrder(
       node,
-      value.map((row) => ({ widgetId: row.widget.widgetId }))
+      value.map((row) => ({ widgetId: row.widget.widgetId })),
     )
   }
   refreshActiveNodeRendering()
@@ -192,12 +194,10 @@ const candidateWidgets = computed<WidgetItem[]>(() => {
     })
 })
 const filteredCandidates = computed<WidgetItem[]>(() => {
-  const query = searchQuery.value.toLowerCase()
-  if (!query) return candidateWidgets.value
-  return candidateWidgets.value.filter(
-    ([n, w]: WidgetItem) =>
-      n.title.toLowerCase().includes(query) ||
-      w.name.toLowerCase().includes(query)
+  const matches = createTermMatcher(searchQuery.value)
+  if (!matches) return candidateWidgets.value
+  return candidateWidgets.value.filter(([n, w]: WidgetItem) =>
+    matches([n.title, w.name]),
   )
 })
 
@@ -207,29 +207,24 @@ const recommendedWidgets = computed(() => {
   return filteredCandidates.value.filter(isRecommendedWidget)
 })
 
-function rowMatchesQuery(row: ActiveRow, query: string): boolean {
-  return (
-    row.node.title.toLowerCase().includes(query) ||
-    rowDisplayName(row).toLowerCase().includes(query)
-  )
-}
-
 const filteredActive = computed<ActiveRow[]>(() => {
-  const query = searchQuery.value.toLowerCase()
-  if (!query) return activeRows.value
-  return activeRows.value.filter((row) => rowMatchesQuery(row, query))
+  const matches = createTermMatcher(searchQuery.value)
+  if (!matches) return activeRows.value
+  return activeRows.value.filter((row) =>
+    matches([row.node.title, rowDisplayName(row)]),
+  )
 })
 
 const filteredActivePromoted = computed<PromotedRow[]>(() =>
   filteredActive.value.filter(
-    (row): row is PromotedRow => row.kind === 'promoted'
-  )
+    (row): row is PromotedRow => row.kind === 'promoted',
+  ),
 )
 
 const filteredActivePreviews = computed<PreviewRow[]>(() =>
   filteredActive.value.filter(
-    (row): row is PreviewRow => row.kind === 'preview'
-  )
+    (row): row is PreviewRow => row.kind === 'preview',
+  ),
 )
 
 function refreshActiveNodeRendering() {
@@ -285,13 +280,7 @@ function demoteRow(row: ActiveRow) {
     demoteWidget(row.node, row.realWidget, [subgraphNode])
     return
   }
-  const hostLocator = getPreviewExposureHostLocator(subgraphNode)
-  if (!hostLocator) return
-  previewExposureStore.removeExposure(
-    subgraphNode.rootGraph.id,
-    hostLocator,
-    row.exposure.name
-  )
+  removePreviewExposure(subgraphNode, row.exposure.name)
   refreshActiveNodeRendering()
 }
 

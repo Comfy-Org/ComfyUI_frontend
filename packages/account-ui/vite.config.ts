@@ -17,7 +17,7 @@ const EXTERNAL = [
   /^@vueuse\//,
   /^@comfyorg\/(?!design-system\/|tailwind-utils$)/,
   /^@stripe\//,
-  /^reka-ui$/
+  /^reka-ui$/,
 ]
 
 export default defineConfig(
@@ -25,6 +25,6 @@ export default defineConfig(
     packageDir: fileURLToPath(new URL('.', import.meta.url)),
     external: EXTERNAL,
     plugins: [vue()],
-    cleanVueFileName: true
-  })
+    cleanVueFileName: true,
+  }),
 )

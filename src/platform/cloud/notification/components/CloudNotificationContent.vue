@@ -83,6 +83,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { productLink } from '@/platform/links/productLink'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const { t } = useI18n()
@@ -91,14 +92,14 @@ onMounted(() => {
   // Impression event — uses trackUiButtonClicked as no dedicated impression tracker exists
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'cloud_notification_modal_impression',
-    element_group: 'cloud_notification'
+    element_group: 'cloud_notification',
   })
 })
 
 function onDismiss() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'cloud_notification_continue_locally_clicked',
-    element_group: 'cloud_notification'
+    element_group: 'cloud_notification',
   })
   useDialogStore().closeDialog()
 }
@@ -106,21 +107,16 @@ function onDismiss() {
 function onExplore() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'cloud_notification_explore_cloud_clicked',
-    element_group: 'cloud_notification'
-  })
-
-  const params = new URLSearchParams({
-    utm_source: 'desktop',
-    utm_medium: 'onload-modal',
-    utm_campaign: 'local-to-cloud-conversion',
-    utm_id: 'desktop-onload-modal',
-    utm_source_platform: 'mac-desktop'
+    element_group: 'cloud_notification',
   })
 
   window.open(
-    `https://comfy.org/cloud/?${params}`,
+    productLink(
+      'https://comfy.org/cloud/?utm_id=desktop-onload-modal&utm_source_platform=mac-desktop',
+      'cloud_notification',
+    ),
     '_blank',
-    'noopener,noreferrer'
+    'noopener,noreferrer',
   )
   useDialogStore().closeDialog()
 }

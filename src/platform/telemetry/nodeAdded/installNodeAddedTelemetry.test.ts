@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { ChangeTracker } from '@/scripts/changeTracker'
+import { beginGraphLoad } from '@/core/graph/graphLoadState'
 import { useTelemetry } from '@comfyorg/telemetry'
 
 import { installNodeAddedTelemetry } from './installNodeAddedTelemetry'
@@ -14,25 +14,17 @@ vi.mock(import('@comfyorg/telemetry'))
 function fakeGraph(): LGraph {
   return {
     onNodeAdded: undefined,
-    events: new CustomEventTarget<LGraphEventMap>()
+    events: new CustomEventTarget<LGraphEventMap>(),
   } as unknown as LGraph
 }
 
 function addNode(graph: LGraph, type: string) {
   graph.events.dispatch('node:added', {
-    node: { type } as unknown as LGraphNode
+    node: { type } as unknown as LGraphNode,
   })
 }
 
 describe('installNodeAddedTelemetry', () => {
-  beforeEach(() => {
-    ChangeTracker.isLoadingGraph = false
-  })
-
-  afterEach(() => {
-    ChangeTracker.isLoadingGraph = false
-  })
-
   it('fires trackNodeAdded with the current source on add', () => {
     const graph = fakeGraph()
     installNodeAddedTelemetry(graph)
@@ -43,7 +35,7 @@ describe('installNodeAddedTelemetry', () => {
 
     expect(useTelemetry()?.trackNodeAdded).toHaveBeenCalledExactlyOnceWith({
       node_type: 'KSampler',
-      source: 'sidebar_drag'
+      source: 'sidebar_drag',
     })
   })
 
@@ -55,14 +47,14 @@ describe('installNodeAddedTelemetry', () => {
 
     expect(useTelemetry()?.trackNodeAdded).toHaveBeenCalledWith({
       node_type: 'CheckpointLoader',
-      source: 'unknown'
+      source: 'unknown',
     })
   })
 
   it('skips telemetry during workflow load', () => {
     const graph = fakeGraph()
     installNodeAddedTelemetry(graph)
-    ChangeTracker.isLoadingGraph = true
+    beginGraphLoad(graph)
 
     addNode(graph, 'VAEDecode')
 

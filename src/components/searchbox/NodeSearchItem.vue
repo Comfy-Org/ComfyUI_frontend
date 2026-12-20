@@ -70,22 +70,22 @@ import { formatNumberWithSuffix } from '@/utils/formatUtil'
 
 const settingStore = useSettingStore()
 const showCategory = computed(() =>
-  settingStore.get('Comfy.NodeSearchBoxImpl.ShowCategory')
+  settingStore.get('Comfy.NodeSearchBoxImpl.ShowCategory'),
 )
 const showIdName = computed(() =>
-  settingStore.get('Comfy.NodeSearchBoxImpl.ShowIdName')
+  settingStore.get('Comfy.NodeSearchBoxImpl.ShowIdName'),
 )
 const showNodeFrequency = computed(() =>
-  settingStore.get('Comfy.NodeSearchBoxImpl.ShowNodeFrequency')
+  settingStore.get('Comfy.NodeSearchBoxImpl.ShowNodeFrequency'),
 )
 const nodeFrequencyStore = useNodeFrequencyStore()
 const nodeFrequency = computed(() =>
-  nodeFrequencyStore.getNodeFrequency(props.nodeDef)
+  nodeFrequencyStore.getNodeFrequency(props.nodeDef),
 )
 
 const nodeBookmarkStore = useNodeBookmarkStore()
 const isBookmarked = computed(() =>
-  nodeBookmarkStore.isBookmarked(props.nodeDef)
+  nodeBookmarkStore.isBookmarked(props.nodeDef),
 )
 
 const props = defineProps<{

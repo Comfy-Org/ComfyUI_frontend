@@ -4,7 +4,7 @@
     :class="
       cn(
         'lg-node flex w-[350px] touch-none flex-col rounded-2xl border border-solid border-node-border bg-node pb-1 text-xs text-node-foreground outline-2 outline-transparent contain-layout contain-style',
-        position
+        position,
       )
     "
   >
@@ -32,11 +32,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import { LGraphEventMode, RenderShape } from '@/lib/litegraph/src/litegraph'
 import NodeHeader from '@/renderer/extensions/vueNodes/components/NodeHeader.vue'
@@ -48,10 +48,13 @@ import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/wi
 import { dynamicComboOptionKeys } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { useWidgetStore } from '@/stores/widgetStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { createUuidv4 } from '@/utils/uuid'
 import { matchesWidgetName } from '@/utils/widgetBinding'
 import type { WidgetValueBinding } from '@/utils/widgetBinding'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -59,7 +62,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 const {
   nodeDef,
   position = 'absolute',
-  widgetValues
+  widgetValues,
 } = defineProps<{
   nodeDef: ComfyNodeDefV2
   position?: 'absolute' | 'relative'
@@ -76,8 +79,8 @@ const previewInputs = computed<INodeInputSlot[]>(() =>
       type: input.type,
       shape: input.isOptional ? RenderShape.HollowCircle : undefined,
       boundingRect: [0, 0, 0, 0],
-      link: null
-    }))
+      link: null,
+    })),
 )
 
 const previewOutputs = computed<INodeOutputSlot[]>(() =>
@@ -87,15 +90,15 @@ const previewOutputs = computed<INodeOutputSlot[]>(() =>
         name: output,
         type: output,
         boundingRect: [0, 0, 0, 0],
-        links: []
+        links: [],
       }
     }
     return {
       ...output,
       boundingRect: [0, 0, 0, 0],
-      links: []
+      links: [],
     }
-  })
+  }),
 )
 
 const nodeData = computed<NodeState>(() => ({
@@ -105,31 +108,33 @@ const nodeData = computed<NodeState>(() => ({
   type: nodeDef.name,
   mode: LGraphEventMode.ALWAYS,
   flags: {
-    collapsed: false
+    collapsed: false,
   },
   inputs: previewInputs.value,
   outputs: previewOutputs.value,
-  properties: {}
+  properties: {},
 }))
 
 const widgetInputs = computed(() =>
   Object.entries(nodeDef.inputs || {}).filter(([, input]) =>
-    widgetStore.inputIsWidget(input)
-  )
+    widgetStore.inputIsWidget(input),
+  ),
 )
 
 const resolvedWidgetValues = computed(() =>
   Object.fromEntries(
     (widgetValues ?? []).flatMap(({ selector, value }) => {
       const input = widgetInputs.value.find(([name]) =>
-        matchesWidgetName(name, selector)
+        matchesWidgetName(name, selector),
       )
       return input ? [[input[0], value]] : []
-    })
-  )
+    }),
+  ),
 )
 
-const previewWidgets = computed<WidgetGridItem[]>(() =>
+const previewGraphId = createUuidv4()
+
+const previewWidgetEntries = computed(() =>
   widgetInputs.value
     .filter(([, input]) => !input.hidden && !input.advanced)
     .map(([name, input]) => {
@@ -150,11 +155,37 @@ const previewWidgets = computed<WidgetGridItem[]>(() =>
           ? [leadValue, ...comboValues.filter((option) => option !== leadValue)]
           : comboValues
       return {
-        visible: true,
-        renderKey: `preview:${nodeDef.name}:${name}`,
-        vueComponent: getComponent(type) ?? WidgetLegacy,
-        simplified: { name, type, value, options: { values }, spec: input }
+        id: widgetId(previewGraphId, nodeData.value.id, name),
+        name,
+        type,
+        value,
+        values,
+        spec: input,
       }
-    })
+    }),
+)
+
+watch(
+  previewWidgetEntries,
+  (entries, _, onCleanup) => {
+    const store = useWidgetValueStore()
+    for (const { id, type, value, values, spec } of entries)
+      store.registerWidget(id, { type, value, options: { values } }, { spec })
+    onCleanup(() => store.clearGraph(previewGraphId))
+  },
+  { immediate: true },
+)
+
+const previewWidgets = computed<WidgetGridItem[]>(() =>
+  previewWidgetEntries.value.map(({ id, name, type, value, spec }) => ({
+    visible: true,
+    renderKey: `preview:${nodeDef.name}:${name}`,
+    vueComponent: getComponent(type) ?? WidgetLegacy,
+    widgetId: id,
+    name,
+    type,
+    value,
+    spec,
+  })),
 )
 </script>

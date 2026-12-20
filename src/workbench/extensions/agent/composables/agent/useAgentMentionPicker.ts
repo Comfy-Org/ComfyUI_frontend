@@ -1,3 +1,4 @@
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -6,7 +7,7 @@ import type { WorkflowReferenceOption } from '@/workbench/extensions/agent/types
 import type {
   MentionPickerEvent,
   MentionPickerState,
-  MentionSection
+  MentionSection,
 } from './mentionPickerState'
 import { transitionMentionPicker } from './mentionPickerState'
 import type { SelectedNode } from './useCanvasSelection'
@@ -36,6 +37,7 @@ interface MentionPickerOptions {
   selectionTags: () => SelectedNode[]
   workflows: () => WorkflowReferenceOption[]
   skills: () => SkillReferenceMetadata[]
+  comfySkills?: () => SkillReferenceMetadata[]
   skillsEnabled: () => boolean
   assets: () => ComposerAttachment[]
   nodeReferenceDisabledReason: () => string | undefined
@@ -44,12 +46,32 @@ interface MentionPickerOptions {
   selectWorkflow: (
     workflow: WorkflowReferenceOption,
     from: number,
-    to: number
+    to: number,
   ) => Promise<boolean>
+  selectSkill: (skill: SkillReferenceMetadata, from: number, to: number) => void
   pickNode: (node: SelectedNode) => void
   pickAsset: (asset: ComposerAttachment) => void
   requestWorkflows: () => void
 }
+
+export type MentionMatch =
+  | { kind: 'section'; id: 'nodes' | 'workflows'; label: string }
+  | { kind: 'back'; id: 'back'; label: string }
+  | { kind: 'node'; id: string; label: string; node: SelectedNode }
+  | { kind: 'asset'; id: string; label: string; asset: ComposerAttachment }
+  | {
+      kind: 'skill'
+      id: string
+      label: string
+      skill: SkillReferenceMetadata
+      group: 'user' | 'comfy'
+    }
+  | {
+      kind: 'workflow'
+      id: string
+      label: string
+      workflow: WorkflowReferenceOption
+    }
 
 export function useAgentMentionPicker(options: MentionPickerOptions) {
   const { t } = useI18n()
@@ -57,75 +79,68 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
     options.nodeReferenceDisabledReason()
       ? []
       : [...options.getMentionNodes()].sort((a, b) =>
-          a.title.localeCompare(b.title)
-        )
+          a.title.localeCompare(b.title),
+        ),
   )
 
   const mention = ref<MentionPickerState>({ status: 'closed' })
   const mentionSection = computed(() =>
-    mention.value.status === 'open' ? mention.value.section : 'root'
+    mention.value.status === 'open' ? mention.value.section : 'root',
   )
   const mentionQuery = computed(() =>
-    mention.value.status === 'open' ? mention.value.query : null
+    mention.value.status === 'open' ? mention.value.query : null,
   )
   const mentionActive = computed(() =>
-    mention.value.status === 'open' ? mention.value.activeIndex : 0
+    mention.value.status === 'open' ? mention.value.activeIndex : 0,
   )
 
-  type MentionMatch =
-    | { kind: 'section'; id: 'nodes' | 'workflows'; label: string }
-    | { kind: 'back'; id: 'back'; label: string }
-    | { kind: 'node'; id: string; label: string; node: SelectedNode }
-    | { kind: 'asset'; id: string; label: string; asset: ComposerAttachment }
-    | {
-        kind: 'skill'
-        id: string
-        label: string
-        skill: SkillReferenceMetadata
-      }
-    | {
-        kind: 'workflow'
-        id: string
-        label: string
-        workflow: WorkflowReferenceOption
-      }
-
   const stagedKeys = computed(
-    () => new Set(options.selectionTags().map((tag) => selectedNodeKey(tag)))
+    () => new Set(options.selectionTags().map((tag) => selectedNodeKey(tag))),
   )
 
   function getMentionMatches(
     section: MentionSection,
-    query: string
+    query: string,
   ): MentionMatch[] {
-    const search = query.toLowerCase()
+    const matches = createTermMatcher(query) ?? (() => true)
     if (section === 'skills') {
-      return options
+      const userMatches: MentionMatch[] = options
         .skills()
-        .filter(({ name }) => name.toLowerCase().includes(search))
+        .filter(({ name }) => matches([name]))
         .map((skill) => ({
           kind: 'skill',
           id: skill.name,
           label: skill.name,
-          skill
+          skill,
+          group: 'user',
         }))
+      const comfyMatches: MentionMatch[] = (options.comfySkills?.() ?? [])
+        .filter(({ name }) => matches([name]))
+        .map((skill) => ({
+          kind: 'skill',
+          id: skill.name,
+          label: skill.name,
+          skill,
+          group: 'comfy',
+        }))
+      return [...userMatches, ...comfyMatches]
     }
     if (section === 'root') {
       const sections: MentionMatch[] = [
         { kind: 'section', id: 'nodes', label: t('agent.nodes') },
-        { kind: 'section', id: 'workflows', label: t('agent.workflows') }
+        { kind: 'section', id: 'workflows', label: t('agent.workflows') },
       ]
       return [
         ...options
           .assets()
-          .filter((asset) => asset.name.toLowerCase().includes(search))
+          .filter((asset) => matches([asset.name]))
           .map((asset): MentionMatch => ({
             kind: 'asset',
             id: asset.id,
             label: asset.name,
-            asset
+            asset,
           })),
-        ...sections.filter(({ label }) => label.toLowerCase().includes(search))
+        ...sections.filter(({ label }) => matches([label])),
       ]
     }
 
@@ -137,15 +152,14 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
           .filter(
             (node) =>
               !stagedKeys.value.has(selectedNodeKey(node)) &&
-              (node.title.toLowerCase().includes(search) ||
-                node.id.includes(search))
+              matches([node.title, node.id]),
           )
           .map((node): MentionMatch => ({
             kind: 'node',
             id: selectedNodeKey(node),
             label: node.title,
-            node
-          }))
+            node,
+          })),
       ]
     }
 
@@ -153,13 +167,13 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
       back,
       ...options
         .workflows()
-        .filter(({ name }) => name.toLowerCase().includes(search))
+        .filter(({ name }) => matches([name]))
         .map((workflow): MentionMatch => ({
           kind: 'workflow',
           id: workflow.id ?? workflow.tabPath,
           label: workflow.name,
-          workflow
-        }))
+          workflow,
+        })),
     ]
   }
 
@@ -174,8 +188,8 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
       (mentionSection.value === 'skills' ||
         mentionQuery.value === '' ||
         mentionMatches.value.some(
-          (match) => match.kind !== 'back' && !isNodeReferenceDisabled(match)
-        ))
+          (match) => match.kind !== 'back' && !isNodeReferenceDisabled(match),
+        )),
   )
   const mentionActiveNode = computed(() => {
     if (!mentionVisible.value) return undefined
@@ -183,12 +197,12 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
     return match?.kind === 'node' ? match.node : undefined
   })
   const skillQueryEmpty = computed(
-    () => mentionSection.value === 'skills' && mentionQuery.value === ''
+    () => mentionSection.value === 'skills' && mentionQuery.value === '',
   )
   const mentionHasResults = computed(() =>
     mentionSection.value === 'skills'
       ? mentionMatches.value.length > 0
-      : mentionSection.value === 'root' || mentionMatches.value.length > 1
+      : mentionSection.value === 'root' || mentionMatches.value.length > 1,
   )
 
   function duplicatedTitles(nodes: SelectedNode[]): Set<string> {
@@ -209,17 +223,17 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
 
   function firstMentionMatchIndex(
     section: MentionSection,
-    query: string
+    query: string,
   ): number {
     return getMentionMatches(section, query).findIndex(
-      (match) => match.kind !== 'back' && !isNodeReferenceDisabled(match)
+      (match) => match.kind !== 'back' && !isNodeReferenceDisabled(match),
     )
   }
 
   function updateMentionQuery(
     trigger: '@' | '/',
     start: number,
-    query: string
+    query: string,
   ): void {
     dispatchMention({
       type: 'queryChanged',
@@ -232,15 +246,15 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
           : mentionSection.value === 'skills'
             ? 'root'
             : mentionSection.value,
-        query
-      )
+        query,
+      ),
     })
   }
 
   function mentionTrigger(
     text: string,
     caret: number,
-    collapsed: boolean
+    collapsed: boolean,
   ): { trigger: '@' | '/'; start: number } | undefined {
     const at = triggerStart(text, caret, '@')
     const slash =
@@ -263,12 +277,12 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
     updateMentionQuery(
       open.trigger,
       open.start,
-      text.slice(open.start + 1, caret)
+      text.slice(open.start + 1, caret),
     )
   }
 
   watch(
-    () => options.skills(),
+    () => [options.skills(), options.comfySkills?.() ?? []] as const,
     (_next, previous) => {
       const state = mention.value
       if (
@@ -277,21 +291,20 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
         state.activeIndex < 0
       )
         return
-      const selected = previous
-        .filter(({ name }) =>
-          name.toLowerCase().includes(state.query.toLowerCase())
-        )
+      const matches = createTermMatcher(state.query) ?? (() => true)
+      const selected = [...previous[0], ...previous[1]]
+        .filter(({ name }) => matches([name]))
         .at(state.activeIndex)
       const index = getMentionMatches('skills', state.query).findIndex(
-        (match) => match.id === selected?.name
+        (match) => match.id === selected?.name,
       )
       dispatchMention({
         type: 'highlighted',
         index:
-          index >= 0 ? index : firstMentionMatchIndex('skills', state.query)
+          index >= 0 ? index : firstMentionMatchIndex('skills', state.query),
       })
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   function isNodeReferenceDisabled(match: MentionMatch): boolean {
@@ -312,11 +325,11 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
       ) {
         dispatchMention({
           type: 'nodesUnavailable',
-          firstMatchIndex: firstMentionMatchIndex('root', mention.value.query)
+          firstMatchIndex: firstMentionMatchIndex('root', mention.value.query),
         })
       }
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   watch(
@@ -326,12 +339,12 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
         dispatchMention({ type: 'closed' })
       else if (enabled) syncMention()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   function selectMentionSection(
     section: Exclude<MentionSection, 'root' | 'skills'>,
     from: number,
-    to: number
+    to: number,
   ): void {
     options.editor()?.replaceText(from, to, '')
     dispatchMention({ type: 'sectionSelected', section })
@@ -345,7 +358,7 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
       selectMentionSection(
         match.id,
         state.start + 1,
-        state.start + 1 + state.query.length
+        state.start + 1 + state.query.length,
       )
       return
     }
@@ -354,13 +367,11 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
       return
     }
     if (match.kind === 'skill') {
-      options
-        .editor()
-        ?.selectSkill(
-          match.skill,
-          state.start,
-          state.start + 1 + state.query.length
-        )
+      options.selectSkill(
+        match.skill,
+        state.start,
+        state.start + 1 + state.query.length,
+      )
       dispatchMention({ type: 'closed' })
       return
     }
@@ -369,7 +380,7 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
         await options.selectWorkflow(
           match.workflow,
           state.start,
-          state.start + 1 + state.query.length
+          state.start + 1 + state.query.length,
         )
       )
         dispatchMention({ type: 'closed' })
@@ -405,7 +416,7 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
         dispatchMention({
           type: 'highlightMoved',
           direction: event.key === 'ArrowDown' ? 1 : -1,
-          disabled: matches.map(isMentionDisabled)
+          disabled: matches.map(isMentionDisabled),
         })
         return true
       }
@@ -449,6 +460,6 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
     onComposerKeyup,
     close: () => dispatchMention({ type: 'closed' }),
     highlight: (index: number) =>
-      dispatchMention({ type: 'highlighted', index })
+      dispatchMention({ type: 'highlighted', index }),
   }
 }

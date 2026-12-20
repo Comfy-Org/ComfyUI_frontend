@@ -3,7 +3,6 @@ import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSche
 
 interface LitegraphServiceAccess {
   addNodeInput(node: LGraphNode, inputSpec: InputSpec): void
-  updatePreviews(node: LGraphNode, callback?: () => void): void
   fitView(): void
 }
 
@@ -12,7 +11,7 @@ export let useLitegraphServiceAccess: () => LitegraphServiceAccess
 
 /** Called by `litegraphService` when it loads. */
 export function provideLitegraphService(
-  useService: () => LitegraphServiceAccess
+  useService: () => LitegraphServiceAccess,
 ): void {
   useLitegraphServiceAccess = useService
 }

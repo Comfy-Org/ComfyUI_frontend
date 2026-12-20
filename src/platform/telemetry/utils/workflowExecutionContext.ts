@@ -1,6 +1,6 @@
 import type {
   ExecutionContext,
-  WorkflowExecutionContext
+  WorkflowExecutionContext,
 } from '@comfyorg/telemetry/types'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 
@@ -15,8 +15,8 @@ export function toWorkflowExecutionContext(
   {
     executableNodeCount,
     executionScope,
-    viewMode
-  }: WorkflowExecutionContextOptions
+    viewMode,
+  }: WorkflowExecutionContextOptions,
 ): WorkflowExecutionContext {
   return {
     workflow_type: executionContext.is_template ? 'template' : 'custom',
@@ -26,6 +26,6 @@ export function toWorkflowExecutionContext(
     executable_node_count: executableNodeCount,
     custom_node_count: executionContext.custom_node_count,
     api_node_count: executionContext.api_node_count,
-    subgraph_count: executionContext.subgraph_count
+    subgraph_count: executionContext.subgraph_count,
   }
 }

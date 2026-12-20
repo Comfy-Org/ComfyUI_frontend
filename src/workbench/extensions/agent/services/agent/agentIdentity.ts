@@ -15,7 +15,7 @@ const MAX_ATTEMPTS = 8
  */
 const MAX_REPORTED_FAILURES = MAX_ATTEMPTS
 
-interface AgentIdentityDeps {
+export interface AgentIdentityDeps {
   getIdentity(): Promise<{ userId: string }>
   onSocketOpen(listener: () => void): () => void
   isRetryable(error: unknown): boolean
@@ -31,14 +31,14 @@ export type AgentIdentityState =
   | { status: 'resolved'; userId: string }
   | { status: 'rejected' }
 
-interface ResolvedAgentIdentity {
+export interface ResolvedAgentIdentity {
   reset(): void
   state: Readonly<Ref<AgentIdentityState>>
   stop(): void
 }
 
 export function resolveAgentIdentity(
-  deps: AgentIdentityDeps
+  deps: AgentIdentityDeps,
 ): ResolvedAgentIdentity {
   const state = ref<AgentIdentityState>({ status: 'pending' })
   let inFlight = false
@@ -93,8 +93,8 @@ export function resolveAgentIdentity(
       deps.onFailure(
         new Error(
           `Agent identity lookup still failing after ${totalFailures} attempts; further failure reports suppressed`,
-          { cause: error }
-        )
+          { cause: error },
+        ),
       )
     }
     if (failures >= MAX_ATTEMPTS) {
@@ -152,6 +152,6 @@ export function resolveAgentIdentity(
       generation += 1
       stopListening()
       cancelRetry()
-    }
+    },
   }
 }

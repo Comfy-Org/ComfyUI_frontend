@@ -1,13 +1,13 @@
 import type { Locator, Page, Route } from '@playwright/test'
 import type {
   BillingCapabilities,
-  BillingStatusResponse
+  BillingStatusResponse,
 } from '@comfyorg/ingest-types'
 
 import type { Plan } from '@comfyorg/billing-core'
 import type {
   Member,
-  WorkspaceWithRole
+  WorkspaceWithRole,
 } from '@/platform/workspace/api/workspaceApi'
 
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
@@ -16,13 +16,16 @@ import {
   DEFAULT_TEAM_MEMBERS,
   TEAM_BILLING_STATUS,
   TEAM_PRO_PLAN,
-  TEAM_WORKSPACE
+  TEAM_WORKSPACE,
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudAuthHelper } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { mockCloudBootRoutes } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { mockWorkspaceTokenMint } from '@e2e/fixtures/utils/workspaceMocks'
+import {
+  mockWorkspaceList,
+  mockWorkspaceTokenMint,
+} from '@e2e/fixtures/utils/workspaceMocks'
 
 interface RoleChangeRequest {
   url: string
@@ -46,17 +49,17 @@ export class CloudWorkspaceMockHelper {
   constructor(private readonly page: Page) {}
 
   async openPlanAndCreditsSettings(
-    navLabel = 'Plan & Credits'
+    navLabel = 'Plan & Credits',
   ): Promise<Locator> {
     await this.page.goto(
-      process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
+      process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188',
     )
     await this.page.waitForFunction(
       () => !!window.app?.extensionManager,
       null,
       {
-        timeout: 45_000
-      }
+        timeout: 45_000,
+      },
     )
     await this.page
       .getByRole('button', { name: /^Settings/ })
@@ -75,13 +78,13 @@ export class CloudWorkspaceMockHelper {
     members: Member[] = DEFAULT_TEAM_MEMBERS,
     activeWorkspace: WorkspaceWithRole = TEAM_WORKSPACE,
     billingStatus: BillingStatusResponse = TEAM_BILLING_STATUS,
-    capabilityOverrides: Partial<BillingCapabilities> = {}
+    capabilityOverrides: Partial<BillingCapabilities> = {},
   ): Promise<MemberMockState> {
     const state = await this.mockBoot(
       members,
       activeWorkspace,
       billingStatus,
-      capabilityOverrides
+      capabilityOverrides,
     )
     await new CloudAuthHelper(this.page).mockAuth()
     await this.page.addInitScript((workspaceId) => {
@@ -95,30 +98,24 @@ export class CloudWorkspaceMockHelper {
     members: Member[],
     activeWorkspace: WorkspaceWithRole,
     billingStatus: BillingStatusResponse,
-    capabilityOverrides: Partial<BillingCapabilities> = {}
+    capabilityOverrides: Partial<BillingCapabilities> = {},
   ): Promise<MemberMockState> {
     const state: MemberMockState = {
       members: members.map((m) => ({ ...m })),
-      patches: []
+      patches: [],
     }
     const { page } = this
 
     await mockCloudBootRoutes(page, {
       features: CLOUD_REMOTE_CONFIG,
-      // A non-empty settings payload with TutorialCompleted marks the user as
-      // returning, so the new-user Templates dialog never auto-opens to block
-      // the Settings button. Errors tab off suppresses the model-folder 401
-      // toast.
       settings: {
         'Comfy.TutorialCompleted': true,
-        'Comfy.RightSidePanel.ShowErrorsTab': false
-      }
+        'Comfy.RightSidePanel.ShowErrorsTab': false,
+      },
     })
     await mockWorkspaceTokenMint(page, activeWorkspace)
 
-    await page.route('**/api/workspaces', (r) =>
-      r.fulfill(jsonRoute({ workspaces: [activeWorkspace] }))
-    )
+    await mockWorkspaceList(page, [activeWorkspace])
 
     await page.route('**/api/workspace/members**', (route: Route) => {
       const request = route.request()
@@ -129,23 +126,21 @@ export class CloudWorkspaceMockHelper {
         state.patches.push({ url, role })
         const member = state.members.find((m) => m.id === id)
         if (member) member.role = role
-        // Echo the updated row like the real BE; the store merges only the role
-        // locally, so the response body shape is not load-bearing.
         return route.fulfill(jsonRoute(member))
       }
       return route.fulfill(
         jsonRoute({
           members: state.members,
-          pagination: { offset: 0, limit: 50, total: state.members.length }
-        })
+          pagination: { offset: 0, limit: 50, total: state.members.length },
+        }),
       )
     })
     await page.route('**/api/workspace/invites', (r) =>
-      r.fulfill(jsonRoute({ invites: [] }))
+      r.fulfill(jsonRoute({ invites: [] })),
     )
 
     await page.route('**/api/billing/status', (r) =>
-      r.fulfill(jsonRoute(billingStatus))
+      r.fulfill(jsonRoute(billingStatus)),
     )
     await page.route('**/api/billing/capabilities', (r) => {
       if (r.request().method() !== 'GET') return r.fallback()
@@ -153,13 +148,13 @@ export class CloudWorkspaceMockHelper {
         jsonRoute(
           createWorkspaceBillingCapabilities(
             activeWorkspace,
-            capabilityOverrides
-          )
-        )
+            capabilityOverrides,
+          ),
+        ),
       )
     })
     await page.route('**/api/billing/payment-portal', (r) =>
-      r.fulfill(jsonRoute({ url: 'https://billing.example/portal' }))
+      r.fulfill(jsonRoute({ url: 'https://billing.example/portal' })),
     )
     await page.route('**/api/billing/balance', (r) =>
       r.fulfill(
@@ -168,9 +163,9 @@ export class CloudWorkspaceMockHelper {
           currency: 'usd',
           effective_balance_micros: 6000,
           cloud_credit_balance_micros: 5000,
-          prepaid_balance_micros: 1000
-        })
-      )
+          prepaid_balance_micros: 1000,
+        }),
+      ),
     )
     const currentPlan: Plan =
       billingStatus.plan_slug && billingStatus.plan_slug !== TEAM_PRO_PLAN.slug
@@ -182,16 +177,16 @@ export class CloudWorkspaceMockHelper {
                 ? TEAM_PRO_PLAN.tier
                 : (billingStatus.subscription_tier ?? TEAM_PRO_PLAN.tier),
             duration:
-              billingStatus.subscription_duration ?? TEAM_PRO_PLAN.duration
+              billingStatus.subscription_duration ?? TEAM_PRO_PLAN.duration,
           }
         : TEAM_PRO_PLAN
     await page.route('**/api/billing/plans', (r) =>
       r.fulfill(
         jsonRoute({
           current_plan_slug: currentPlan.slug,
-          plans: [currentPlan]
-        })
-      )
+          plans: [currentPlan],
+        }),
+      ),
     )
 
     return state

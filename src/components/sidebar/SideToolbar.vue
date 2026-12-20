@@ -19,8 +19,8 @@
           'overflow-hidden border-r border-border/50 shadow-md': isConnected,
           'pointer-events-none overflow-hidden opacity-0': isHidden,
           '-translate-x-8': isHidden && sidebarLocation === 'left',
-          'translate-x-8': isHidden && sidebarLocation === 'right'
-        }
+          'translate-x-8': isHidden && sidebarLocation === 'right',
+        },
       )
     "
     :style="{ maxWidth: isHidden ? '0px' : 'var(--sidebar-width)' }"
@@ -37,7 +37,7 @@
         data-testid="sidebar-top-group"
         :class="groupClasses"
       >
-        <ComfyMenuButton />
+        <ComfyMenuButton v-if="!hideMenuButton" />
         <SidebarExtensionTabButton
           v-for="tab in tabs"
           :key="tab.id"
@@ -52,7 +52,7 @@
 
       <div ref="bottomToolbarRef" :class="cn('mt-auto', groupClasses)">
         <SidebarLogoutIcon v-if="userStore.isMultiUserServer" :is-small />
-        <SidebarHelpCenterIcon :is-small />
+        <SidebarHelpCenterIcon :is-small :is-visible="!isHidden" />
         <SidebarBottomPanelToggleButton
           v-if="!isCloud && !hideWorkspaceToggles"
           :is-small
@@ -62,8 +62,13 @@
         <CurrentUserButton
           v-if="showProfileButton"
           :show-arrow="false"
-          :side="sidebarLocation === 'left' ? 'right' : 'left'"
+          :side="profileSide"
           class="flex w-full shrink-0 justify-center pb-1"
+        />
+        <LoginButton
+          v-else-if="showLoginButton"
+          :side="profileSide"
+          class="mb-1 shrink-0"
         />
       </div>
     </div>
@@ -84,7 +89,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -93,8 +98,9 @@ import ComfyMenuButton from '@/components/sidebar/ComfyMenuButton.vue'
 import SidebarBottomPanelToggleButton from '@/components/sidebar/SidebarBottomPanelToggleButton.vue'
 import SidebarSettingsButton from '@/components/sidebar/SidebarSettingsButton.vue'
 import SidebarShortcutsToggleButton from '@/components/sidebar/SidebarShortcutsToggleButton.vue'
-import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
+import LoginButton from '@/platform/auth/components/LoginButton.vue'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isCloud, isDesktop, isNightly } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -102,30 +108,32 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
-import { useUserStore } from '@/stores/userStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import SidebarHelpCenterIcon from './SidebarHelpCenterIcon.vue'
 import SidebarExtensionTabButton from './SidebarExtensionTabButton.vue'
-import SidebarLogoutIcon from './SidebarLogoutIcon.vue'
+import SidebarLogoutIcon from '@/platform/localUsers/SidebarLogoutIcon.vue'
 import SidebarTemplatesButton from './SidebarTemplatesButton.vue'
 
 const {
   visibleTabIds,
   forceConnected = false,
-  hideWorkspaceToggles = false
+  hideWorkspaceToggles = false,
+  hideMenuButton = false,
 } = defineProps<{
   visibleTabIds?: string[]
   forceConnected?: boolean
   hideWorkspaceToggles?: boolean
+  hideMenuButton?: boolean
 }>()
 
 const NightlySurveyController =
   isNightly && !isCloud && !isDesktop
     ? defineAsyncComponent(
-        () => import('@/platform/surveys/NightlySurveyController.vue')
+        () => import('@/platform/surveys/NightlySurveyController.vue'),
       )
     : undefined
 
@@ -136,7 +144,10 @@ const userStore = useUserStore()
 const { isLoggedIn } = useCurrentUser()
 const { flags } = useFeatureFlags()
 const showProfileButton = computed(
-  () => flags.billingNewUxEnabled && isLoggedIn.value
+  () => flags.billingNewUxEnabled && isLoggedIn.value,
+)
+const showLoginButton = computed(
+  () => flags.billingNewUxEnabled && !isLoggedIn.value && !isCloud,
 )
 const commandStore = useCommandStore()
 const canvasStore = useCanvasStore()
@@ -145,10 +156,13 @@ const topToolbarRef = ref<HTMLElement>()
 const bottomToolbarRef = ref<HTMLElement>()
 
 const isSmall = computed(
-  () => settingStore.get('Comfy.Sidebar.Size') === 'small'
+  () => settingStore.get('Comfy.Sidebar.Size') === 'small',
 )
 const sidebarLocation = computed<'left' | 'right'>(() =>
-  settingStore.get('Comfy.Sidebar.Location')
+  settingStore.get('Comfy.Sidebar.Location'),
+)
+const profileSide = computed(() =>
+  sidebarLocation.value === 'left' ? 'right' : 'left',
 )
 const sidebarStyle = computed(() => settingStore.get('Comfy.Sidebar.Style'))
 const isConnected = computed(
@@ -156,7 +170,7 @@ const isConnected = computed(
     forceConnected ||
     selectedTab.value ||
     isOverflowing.value ||
-    sidebarStyle.value === 'connected'
+    sidebarStyle.value === 'connected',
 )
 
 const tabs = computed(() => {
@@ -184,22 +198,22 @@ const onTabClick = async (item: SidebarTabExtension) => {
   if (isNodeLibraryTab)
     telemetry?.trackUiButtonClicked({
       button_id: 'sidebar_tab_node_library_selected',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
   else if (isModelLibraryTab)
     telemetry?.trackUiButtonClicked({
       button_id: 'sidebar_tab_model_library_selected',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
   else if (isWorkflowsTab)
     telemetry?.trackUiButtonClicked({
       button_id: 'sidebar_tab_workflows_selected',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
   else if (isAssetsTab)
     telemetry?.trackUiButtonClicked({
       button_id: 'sidebar_tab_assets_media_selected',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
 
   await commandStore.commands
@@ -221,8 +235,8 @@ const groupClasses = computed(() =>
     'sidebar-item-group flex shrink-0 flex-col items-center overflow-hidden',
     isConnected.value
       ? 'border border-transparent'
-      : 'pointer-events-auto floating-panel p-0'
-  )
+      : 'pointer-events-auto floating-panel p-0',
+  ),
 )
 
 const CANVAS_GUTTER_VAR = '--comfy-canvas-gutter'
@@ -268,11 +282,18 @@ onMounted(() => {
 
   const overflowObserver = useResizeObserver(
     sideToolbarRef.value,
-    checkOverflow
+    checkOverflow,
   )
 
   checkOverflow()
-  watch(showProfileButton, checkOverflow)
+  watch([showProfileButton, showLoginButton], checkOverflow)
+  watch(
+    () => hideMenuButton,
+    async () => {
+      await nextTick()
+      checkOverflow()
+    },
+  )
 
   onBeforeUnmount(() => {
     overflowObserver.stop()
@@ -290,7 +311,7 @@ onMounted(() => {
             sidebarRight === undefined
               ? undefined
               : sidebarRight + canvasGutter(),
-            null
+            null,
           ]
         } else {
           canvasStore.canvas.fpsInfoLocation = null
@@ -298,17 +319,12 @@ onMounted(() => {
         canvasStore.canvas.setDirty(false, true)
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 })
 </script>
 
 <style>
-/* Global CSS variables for sidebar
- * These variables need to be global (not scoped) because they are used by
- * teleported components like WhatsNewPopup that render outside the sidebar
- * but need to reference sidebar dimensions for proper positioning.
- */
 :root {
   --sidebar-padding: 4px;
   --sidebar-icon-size: 1rem;
@@ -329,16 +345,16 @@ onMounted(() => {
   --sidebar-item-height: var(--sidebar-default-item-height);
 }
 
-:root:has(.side-tool-bar-container.small-sidebar) {
+.side-tool-bar-container.small-sidebar {
   --sidebar-width: var(--sidebar-small-floating-width);
   --sidebar-item-height: var(--sidebar-small-item-height);
 }
 
-:root:has(.side-tool-bar-container.connected-sidebar) {
+.side-tool-bar-container.connected-sidebar {
   --sidebar-width: var(--sidebar-default-connected-width);
 }
 
-:root:has(.side-tool-bar-container.small-sidebar.connected-sidebar) {
+.side-tool-bar-container.small-sidebar.connected-sidebar {
   --sidebar-width: var(--sidebar-small-connected-width);
 }
 </style>

@@ -85,14 +85,14 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import ComfyImage from '@/components/common/ComfyImage.vue'
 import Button from '@comfyorg/design-system/button/Button'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 import {
   isAudioResult,
   isImageResult,
   isTextResult,
-  isVideoResult
-} from '@/utils/resultItem'
+  isVideoResult,
+} from '@comfyorg/api-client/results/resultItem'
 
 import ResultAudio from './ResultAudio.vue'
 import ResultText from './ResultText.vue'
@@ -126,7 +126,7 @@ watch(
       void nextTick(() => dialogRef.value?.focus())
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const neighborImageUrls = computed(() => {
@@ -135,7 +135,7 @@ const neighborImageUrls = computed(() => {
   return [-1, 1]
     .map(
       (step) =>
-        props.allGalleryItems[(props.activeIndex + step + count) % count]
+        props.allGalleryItems[(props.activeIndex + step + count) % count],
     )
     .filter(isImageResult)
     .map(resultItemUrl)
@@ -150,7 +150,7 @@ watch(
       image.src = url
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function close() {
@@ -186,7 +186,7 @@ function handleKeyDown(event: KeyboardEvent) {
   const actions: Record<string, () => void> = {
     ArrowLeft: () => navigateImage(-1),
     ArrowRight: () => navigateImage(1),
-    Escape: () => close()
+    Escape: () => close(),
   }
 
   const action = actions[event.key]

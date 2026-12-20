@@ -9,26 +9,22 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   AgentMessages,
   AgentTurnAccepted,
-  AgentWsEvent
+  AgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { parseServerDocFrame } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import {
   parseAgentWsEvent,
-  zAgentTurnAccepted
+  zAgentTurnAccepted,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
-import {
-  agentTest,
-  bootAgentApp,
-  mockWorkflowPersistence
-} from '@e2e/fixtures/agentPanelFixture'
+import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { emptySeed } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { mockEmptyAgentThreadList } from '@e2e/fixtures/utils/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -40,8 +36,6 @@ const SUBSCRIBE_TIMEOUT = 15_000
 const SEND_LABEL = enMessages.agent.send
 const STOP_LABEL = enMessages.agent.stop
 const NEW_CHAT_LABEL = enMessages.agent.newChat
-const SWITCH_WORKFLOW_LABEL = enMessages.agent.switchWorkflow
-const HOME_WORKFLOW_ID = '00000000-0000-4000-8000-000000000000'
 
 export interface AgentBoundWorkflow {
   workflowId: string
@@ -56,7 +50,7 @@ interface AgentThread {
 
 const zDocSubscribe = z.object({
   type: z.literal('doc_subscribe'),
-  data: z.object({ workflow_id: z.string(), state_vector_b64: z.string() })
+  data: z.object({ workflow_id: z.string(), state_vector_b64: z.string() }),
 })
 
 export class AgentTwoSessionCrdtHarness {
@@ -81,7 +75,7 @@ export class AgentTwoSessionCrdtHarness {
   addEmptyWorkflow(
     workflowId: string,
     name: string,
-    catalog: WidgetCatalog
+    catalog: WidgetCatalog,
   ): AgentBoundWorkflow {
     const host = new HostDoc(workflowId, emptySeed, catalog)
     this.hosts.set(workflowId, host)
@@ -101,35 +95,22 @@ export class AgentTwoSessionCrdtHarness {
           type: 'status',
           data: {
             status: { exec_info: { queue_remaining: 0 } },
-            sid: SOCKET_SID
-          }
-        })
+            sid: SOCKET_SID,
+          },
+        }),
       )
     })
     const objectInfoLoaded = this.page.waitForResponse((response) =>
-      new URL(response.url()).pathname.endsWith('/api/object_info')
+      new URL(response.url()).pathname.endsWith('/api/object_info'),
     )
     await Promise.all([
       objectInfoLoaded,
       bootAgentApp(this.page, true, {
         settings: { 'Comfy.Graph.CanvasInfo': false },
-        objectInfo: 'server'
-      })
+        objectInfo: 'server',
+      }),
     ])
     await this.agentPanel.open(PANEL_MOUNT_TIMEOUT)
-    await this.selectHomeTarget()
-  }
-
-  private async selectHomeTarget(): Promise<void> {
-    await mockWorkflowPersistence(this.page, HOME_WORKFLOW_ID)
-    const picker = this.panel.getByRole('button', {
-      name: SWITCH_WORKFLOW_LABEL
-    })
-    await picker.click()
-    await this.page
-      .getByRole('menuitemradio', { name: 'Unsaved Workflow', exact: true })
-      .click()
-    await expect(picker).toHaveText('Unsaved Workflow')
   }
 
   private async startThread(prompt: string): Promise<AgentThread> {
@@ -137,8 +118,8 @@ export class AgentTwoSessionCrdtHarness {
       (response) =>
         response.request().method() === 'POST' &&
         /\/api\/agent\/threads\/[^/]+\/messages$/.test(
-          new URL(response.url()).pathname
-        )
+          new URL(response.url()).pathname,
+        ),
     )
     await this.panel.getByRole('textbox').fill(prompt)
     await this.panel.getByRole('button', { name: SEND_LABEL }).click()
@@ -149,7 +130,7 @@ export class AgentTwoSessionCrdtHarness {
 
   private async bindViaActiveTab(
     thread: AgentThread,
-    bound: AgentBoundWorkflow
+    bound: AgentBoundWorkflow,
   ): Promise<void> {
     const before = this.subscribeCount(bound.workflowId)
     this.send(
@@ -159,9 +140,9 @@ export class AgentTwoSessionCrdtHarness {
           workflow_id: bound.workflowId,
           name: bound.name,
           thread_id: thread.threadId,
-          message_id: thread.messageId
-        }
-      })
+          message_id: thread.messageId,
+        },
+      }),
     )
     await this.waitForSubscribe(bound, before + 1)
   }
@@ -170,20 +151,20 @@ export class AgentTwoSessionCrdtHarness {
     this.send(
       this.stamp({
         type: 'agent_message_done',
-        data: { message_id: thread.messageId, thread_id: thread.threadId }
-      })
+        data: { message_id: thread.messageId, thread_id: thread.threadId },
+      }),
     )
     await expect(
-      this.panel.getByRole('button', { name: SEND_LABEL })
+      this.panel.getByRole('button', { name: SEND_LABEL }),
     ).toBeVisible()
     await expect(
-      this.panel.getByRole('button', { name: STOP_LABEL })
+      this.panel.getByRole('button', { name: STOP_LABEL }),
     ).toHaveCount(0)
   }
 
   async runBoundTurn(
     prompt: string,
-    bound: AgentBoundWorkflow
+    bound: AgentBoundWorkflow,
   ): Promise<AgentThread> {
     const thread = await this.startThread(prompt)
     await this.bindViaActiveTab(thread, bound)
@@ -203,13 +184,13 @@ export class AgentTwoSessionCrdtHarness {
 
   async canvasNodeIds(): Promise<string[]> {
     return (await this.vueNodes.getNodeIds()).sort(
-      (left, right) => Number(left) - Number(right)
+      (left, right) => Number(left) - Number(right),
     )
   }
 
   async canvasNodeIdsWhenSettled(
     expected: readonly string[],
-    timeout: number
+    timeout: number,
   ): Promise<string[]> {
     let observed: string[] | undefined
     try {
@@ -219,7 +200,7 @@ export class AgentTwoSessionCrdtHarness {
             observed = await this.canvasNodeIds()
             return observed
           },
-          { timeout }
+          { timeout },
         )
         .toEqual(expected)
     } catch (error) {
@@ -234,12 +215,12 @@ export class AgentTwoSessionCrdtHarness {
 
   private async waitForSubscribe(
     { workflowId, name }: AgentBoundWorkflow,
-    target: number
+    target: number,
   ): Promise<void> {
     try {
       await expect
         .poll(() => this.subscribeCount(workflowId), {
-          timeout: SUBSCRIBE_TIMEOUT
+          timeout: SUBSCRIBE_TIMEOUT,
         })
         .toBeGreaterThanOrEqual(target)
     } catch {
@@ -268,7 +249,7 @@ export class AgentTwoSessionCrdtHarness {
     const parsed = parseAgentWsEvent(event)
     if (!parsed.success)
       throw new Error(
-        `harness frame ${event.type} is not a valid agent event: ${parsed.error.message}`
+        `harness frame ${event.type} is not a valid agent event: ${parsed.error.message}`,
       )
     return parsed.data
   }
@@ -281,7 +262,7 @@ export class AgentTwoSessionCrdtHarness {
     const host = this.hosts.get(workflowId)
     if (host === undefined) {
       this.droppedSubscribes.push(
-        `doc_subscribe for ${workflowId}, which no host serves`
+        `doc_subscribe for ${workflowId}, which no host serves`,
       )
       return
     }
@@ -290,7 +271,7 @@ export class AgentTwoSessionCrdtHarness {
       this.send(host.catchUp(stateVector))
     } catch (error) {
       this.droppedSubscribes.push(
-        `doc_subscribe for ${workflowId} failed to answer: ${String(error)}`
+        `doc_subscribe for ${workflowId} failed to answer: ${String(error)}`,
       )
       return
     }
@@ -306,12 +287,12 @@ export class AgentTwoSessionCrdtHarness {
         this.threadCounter += 1
         const accepted: AgentTurnAccepted = {
           thread_id: `thread-${this.threadCounter}`,
-          message_id: `msg-${this.threadCounter}`
+          message_id: `msg-${this.threadCounter}`,
         }
         return route.fulfill({
           status: 202,
           contentType: 'application/json',
-          body: JSON.stringify(accepted)
+          body: JSON.stringify(accepted),
         })
       }
       const history: AgentMessages = []
@@ -321,9 +302,9 @@ export class AgentTwoSessionCrdtHarness {
       route.fulfill(
         jsonRoute({
           data: [],
-          pagination: { has_more: false, limit: 100, offset: 0, total: 0 }
-        } satisfies WorkflowListResponse)
-      )
+          pagination: { has_more: false, limit: 100, offset: 0, total: 0 },
+        } satisfies WorkflowListResponse),
+      ),
     )
   }
 }
@@ -339,5 +320,5 @@ export const agentTwoSessionCrdtTest = agentTest.extend<TwoSessionFixtures>({
   twoSessionCrdt: async ({ page }, use) => {
     const harness = new AgentTwoSessionCrdtHarness(page)
     await use(harness)
-  }
+  },
 })

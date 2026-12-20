@@ -3,17 +3,17 @@ import { describe, expect, it, vi } from 'vitest'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
   getPreviewExposureHostLocator,
-  usePreviewExposureStore
+  usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import { CANVAS_IMAGE_PREVIEW_WIDGET } from './canvasImagePreviewTypes'
+import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { usePromotedPreviews } from './usePromotedPreviews'
 
 function createSetup() {
@@ -27,7 +27,7 @@ function addInteriorNode(
   options: {
     id: number
     previewMediaType?: 'image' | 'video' | 'audio' | 'model'
-  } = { id: 10 }
+  } = { id: 10 },
 ): LGraphNode {
   const node = new LGraphNode('test')
   node.id = toNodeId(options.id)
@@ -41,13 +41,13 @@ function addInteriorNode(
 function seedOutputs(
   subgraphId: string,
   nodeIds: Array<number | string>,
-  filename = 'output.png'
+  filename = 'output.png',
 ) {
   const store = useNodeOutputStore()
   for (const nodeId of nodeIds) {
     const locatorId = createNodeLocatorId(subgraphId, toNodeId(nodeId))
     store.nodeOutputs[locatorId] = {
-      images: [{ filename }]
+      images: [{ filename }],
     }
   }
 }
@@ -58,7 +58,7 @@ function outputItems(...filenames: string[]) {
 
 function seedPreviewImages(
   subgraphId: string,
-  entries: Array<{ nodeId: number | string; urls: string[] }>
+  entries: Array<{ nodeId: number | string; urls: string[] }>,
 ) {
   const store = useNodeOutputStore()
   for (const { nodeId, urls } of entries) {
@@ -70,7 +70,7 @@ function seedPreviewImages(
 function exposePreview(
   setup: ReturnType<typeof createSetup>,
   sourceNodeId: string,
-  sourcePreviewName = CANVAS_IMAGE_PREVIEW_WIDGET
+  sourcePreviewName = CANVAS_IMAGE_PREVIEW_WIDGET,
 ) {
   const hostLocator = getPreviewExposureHostLocator(setup.subgraphNode)
   expect(hostLocator).not.toBeNull()
@@ -78,7 +78,7 @@ function exposePreview(
   usePreviewExposureStore().addExposure(
     setup.subgraphNode.rootGraph.id,
     hostLocator,
-    { sourceNodeId, sourcePreviewName }
+    { sourceNodeId, sourcePreviewName },
   )
 }
 
@@ -131,24 +131,25 @@ describe(usePromotedPreviews, () => {
 
   it('returns image preview for promoted $$ widget with outputs', () => {
     const { setup, items } = arrangePromotedPreview({
-      previewMediaType: 'image'
+      previewMediaType: 'image',
     })
 
     const { promotedPreviews } = usePromotedPreviews(() => setup.subgraphNode)
     expect(promotedPreviews.value).toEqual([
       {
+        name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         type: 'image',
-        items
-      }
+        items,
+      },
     ])
   })
 
   it('returns video type when interior node has video previewMediaType', () => {
     const { setup } = arrangePromotedPreview({
       previewMediaType: 'video',
-      filename: 'output.webm'
+      filename: 'output.webm',
     })
 
     const { promotedPreviews } = usePromotedPreviews(() => setup.subgraphNode)
@@ -157,7 +158,7 @@ describe(usePromotedPreviews, () => {
 
   it.for([
     { bucket: 'video', filename: 'output.webm', expected: 'video' },
-    { bucket: 'audio', filename: 'output.flac', expected: 'audio' }
+    { bucket: 'audio', filename: 'output.flac', expected: 'audio' },
   ])(
     'infers promoted $expected output without a node media hint',
     ({ bucket, filename, expected }) => {
@@ -167,7 +168,7 @@ describe(usePromotedPreviews, () => {
       useNodeOutputStore().nodeOutputs[
         createNodeLocatorId(setup.subgraph.id, toNodeId(10))
       ] = {
-        [bucket]: [{ filename }]
+        [bucket]: [{ filename }],
       }
 
       const { promotedPreviews } = usePromotedPreviews(() => setup.subgraphNode)
@@ -175,10 +176,10 @@ describe(usePromotedPreviews, () => {
       expect(promotedPreviews.value).toEqual([
         expect.objectContaining({
           type: expected,
-          items: outputItems(filename)
-        })
+          items: outputItems(filename),
+        }),
       ])
-    }
+    },
   )
 
   it('defaults preview type to image when previewMediaType is unset', () => {
@@ -186,11 +187,11 @@ describe(usePromotedPreviews, () => {
 
     const { promotedPreviews } = usePromotedPreviews(() => setup.subgraphNode)
     expect(promotedPreviews.value).toEqual([
-      expect.objectContaining({ type: 'image', items })
+      expect.objectContaining({ type: 'image', items }),
     ])
   })
 
-  it('returns separate entries for multiple promoted $$ widgets', () => {
+  it('names each promoted preview by its exposure, not its shared leaf name', () => {
     const setup = createSetup()
     addInteriorNode(setup, { id: 10, previewMediaType: 'image' })
     addInteriorNode(setup, { id: 20, previewMediaType: 'image' })
@@ -202,8 +203,16 @@ describe(usePromotedPreviews, () => {
 
     const { promotedPreviews } = usePromotedPreviews(() => setup.subgraphNode)
     expect(promotedPreviews.value).toEqual([
-      expect.objectContaining({ items: outputItems('a.png') }),
-      expect.objectContaining({ items: outputItems('b.png') })
+      expect.objectContaining({
+        name: CANVAS_IMAGE_PREVIEW_WIDGET,
+        sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
+        items: outputItems('a.png'),
+      }),
+      expect.objectContaining({
+        name: `${CANVAS_IMAGE_PREVIEW_WIDGET}_1`,
+        sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
+        items: outputItems('b.png'),
+      }),
     ])
   })
 
@@ -214,17 +223,18 @@ describe(usePromotedPreviews, () => {
 
     const blobUrl = 'blob:http://localhost/glsl-preview'
     seedPreviewImages(setup.subgraph.id, [
-      { nodeId: toNodeId(10), urls: [blobUrl] }
+      { nodeId: toNodeId(10), urls: [blobUrl] },
     ])
 
     const { promotedPreviews } = usePromotedPreviews(() => setup.subgraphNode)
     expect(promotedPreviews.value).toEqual([
       {
+        name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         type: 'preview',
-        url: blobUrl
-      }
+        url: blobUrl,
+      },
     ])
   })
 
@@ -232,12 +242,12 @@ describe(usePromotedPreviews, () => {
     const { setup } = arrangePromotedPreview({ previewMediaType: 'image' })
     const blobUrl = 'blob:http://localhost/live'
     seedPreviewImages(setup.subgraph.id, [
-      { nodeId: toNodeId(10), urls: ['blob:http://localhost/stale', blobUrl] }
+      { nodeId: toNodeId(10), urls: ['blob:http://localhost/stale', blobUrl] },
     ])
 
     const { promotedPreviews } = usePromotedPreviews(() => setup.subgraphNode)
     expect(promotedPreviews.value).toEqual([
-      expect.objectContaining({ type: 'preview', url: blobUrl })
+      expect.objectContaining({ type: 'preview', url: blobUrl }),
     ])
   })
 
@@ -251,16 +261,17 @@ describe(usePromotedPreviews, () => {
 
     const blobUrl = 'blob:http://localhost/glsl-preview'
     seedPreviewImages(setup.subgraph.id, [
-      { nodeId: toNodeId(10), urls: [blobUrl] }
+      { nodeId: toNodeId(10), urls: [blobUrl] },
     ])
 
     expect(promotedPreviews.value).toEqual([
       {
+        name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         type: 'preview',
-        url: blobUrl
-      }
+        url: blobUrl,
+      },
     ])
   })
 
@@ -285,7 +296,7 @@ describe(usePromotedPreviews, () => {
     const innerSetup = createSetup()
     const leafNode = addInteriorNode(innerSetup, {
       id: 10,
-      previewMediaType: 'image'
+      previewMediaType: 'image',
     })
 
     const outerSetup = createSetup()
@@ -295,32 +306,33 @@ describe(usePromotedPreviews, () => {
     const store = usePreviewExposureStore()
     const innerHostLocator = getPreviewExposureHostLocator(innerHost)
     const outerHostLocator = getPreviewExposureHostLocator(
-      outerSetup.subgraphNode
+      outerSetup.subgraphNode,
     )
     expect(innerHostLocator).not.toBeNull()
     expect(outerHostLocator).not.toBeNull()
     if (!innerHostLocator || !outerHostLocator) return
     store.addExposure(outerSetup.subgraphNode.rootGraph.id, innerHostLocator, {
       sourceNodeId: String(leafNode.id),
-      sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET
+      sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET,
     })
     store.addExposure(outerSetup.subgraphNode.rootGraph.id, outerHostLocator, {
       sourceNodeId: String(innerHost.id),
-      sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET
+      sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET,
     })
 
     seedOutputs(innerSetup.subgraph.id, [leafNode.id], 'leaf.png')
 
     const { promotedPreviews } = usePromotedPreviews(
-      () => outerSetup.subgraphNode
+      () => outerSetup.subgraphNode,
     )
     expect(promotedPreviews.value).toEqual([
       {
+        name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         type: 'image',
-        items: outputItems('leaf.png')
-      }
+        items: outputItems('leaf.png'),
+      },
     ])
   })
 
@@ -328,7 +340,7 @@ describe(usePromotedPreviews, () => {
     const innerSetup = createSetup()
     const leafNode = addInteriorNode(innerSetup, {
       id: 10,
-      previewMediaType: 'image'
+      previewMediaType: 'image',
     })
 
     const outerSetup = createSetup()
@@ -347,15 +359,15 @@ describe(usePromotedPreviews, () => {
     const store = usePreviewExposureStore()
     store.addExposure(firstHost.rootGraph.id, firstHostLocator, {
       sourceNodeId: String(innerHost.id),
-      sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET
+      sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET,
     })
     store.addExposure(firstHost.rootGraph.id, secondHostLocator, {
       sourceNodeId: String(innerHost.id),
-      sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET
+      sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET,
     })
     store.addExposure(firstHost.rootGraph.id, nestedLocator, {
       sourceNodeId: String(leafNode.id),
-      sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET
+      sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET,
     })
 
     const outputStore = useNodeOutputStore()
@@ -364,28 +376,30 @@ describe(usePromotedPreviews, () => {
         if (executionId === firstLeafExecutionId) return ['blob:first']
         if (executionId === secondLeafExecutionId) return ['blob:second']
         return undefined
-      }
+      },
     )
 
     expect(usePromotedPreviews(() => firstHost).promotedPreviews.value).toEqual(
       [
         {
+          name: CANVAS_IMAGE_PREVIEW_WIDGET,
           sourceNodeId: '10',
           sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
           type: 'preview',
-          url: 'blob:first'
-        }
-      ]
+          url: 'blob:first',
+        },
+      ],
     )
     expect(
-      usePromotedPreviews(() => secondHost).promotedPreviews.value
+      usePromotedPreviews(() => secondHost).promotedPreviews.value,
     ).toEqual([
       {
+        name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         type: 'preview',
-        url: 'blob:second'
-      }
+        url: 'blob:second',
+      },
     ])
   })
 })

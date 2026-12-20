@@ -8,11 +8,11 @@ describe('buildOutputsExportRequest', () => {
     expect(
       buildOutputsExportRequest([
         { filename: 'a.png', id: 'asset-a' },
-        { filename: 'b.png', id: 'asset-b' }
-      ])
+        { filename: 'b.png', id: 'asset-b' },
+      ]),
     ).toEqual({
       asset_ids: ['asset-a', 'asset-b'],
-      naming_strategy: 'preserve'
+      naming_strategy: 'preserve',
     })
   })
 
@@ -20,30 +20,32 @@ describe('buildOutputsExportRequest', () => {
     { name: 'there are no outputs', outputs: [] },
     {
       name: 'an output has no asset id',
-      outputs: [{ filename: 'a.png', id: 'asset-a' }, { filename: 'b.png' }]
-    }
+      outputs: [{ filename: 'a.png', id: 'asset-a' }, { filename: 'b.png' }],
+    },
   ] satisfies { name: string; outputs: DownloadableOutput[] }[])(
     'returns nothing when $name',
     ({ outputs }) => {
       expect(buildOutputsExportRequest(outputs)).toBeUndefined()
-    }
+    },
   )
 })
 
 describe('outputFileUrl', () => {
   it.for([
     {
+      case: 'with its subfolder and type',
       output: { filename: 'a.png', subfolder: 'shots', type: 'temp' },
-      expected: '/api/view?filename=a.png&subfolder=shots&type=temp'
+      expected: '/api/view?filename=a.png&subfolder=shots&type=temp',
     },
     {
+      case: 'with default subfolder and type',
       output: { filename: 'a.png' },
-      expected: '/api/view?filename=a.png&subfolder=&type=output'
-    }
-  ] satisfies { output: DownloadableOutput; expected: string }[])(
-    'points $output.filename at the view endpoint',
+      expected: '/api/view?filename=a.png&subfolder=&type=output',
+    },
+  ] satisfies { case: string; output: DownloadableOutput; expected: string }[])(
+    'points $output.filename at the view endpoint $case',
     ({ output, expected }) => {
       expect(outputFileUrl(output)).toBe(expected)
-    }
+    },
   )
 })

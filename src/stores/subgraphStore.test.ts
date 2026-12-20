@@ -1,19 +1,34 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { ref } from 'vue'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
 import {
+  createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { ChangeTracker } from '@/scripts/changeTracker'
+import { ASSERTION_FAILURE_PREFIX } from '@/base/assert'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import type { GlobalSubgraphData } from '@comfyorg/api-client/ComfyApi'
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
+import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { api } from '@/scripts/api'
 import { app as comfyApp } from '@/scripts/app'
 import { useDialogService } from '@/services/dialogService'
@@ -25,7 +40,7 @@ import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 
 const mockDistributionTypes = vi.hoisted(() => ({
   isCloud: false,
-  isDesktop: false
+  isDesktop: false,
 }))
 vi.mock(import('@/platform/distribution/types'), () => mockDistributionTypes)
 
@@ -37,37 +52,36 @@ vi.mock(import('@/services/dialogService'))
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     canvas: {
-      _deserializeItems: vi.fn((i) => i),
       ds: { visible_area: [0, 0, 0, 0] },
-      selected_nodes: null
+      selected_nodes: null,
     },
-    loadGraphData: vi.fn()
-  }
+    loadGraphData: vi.fn(),
+  },
 }))
 
 const mockGraph = {
   nodes: [{ type: '123' }],
-  definitions: { subgraphs: [{ id: '123' }] }
+  definitions: { subgraphs: [{ id: '123' }] },
 }
 
 describe('useSubgraphStore', () => {
   let store: ReturnType<typeof useSubgraphStore>
   async function mockFetch(
     filenames: Record<string, unknown>,
-    globalSubgraphs: Record<string, GlobalSubgraphData> = {}
+    globalSubgraphs: Record<string, GlobalSubgraphData> = {},
   ) {
     vi.mocked(api.listUserDataFullInfo).mockResolvedValue(
       Object.keys(filenames).map((filename) => ({
         path: filename,
         modified: new Date().getTime(),
-        size: 1 // size !== -1 for remote workflows
-      }))
+        size: 1, // size !== -1 for remote workflows
+      })),
     )
     vi.mocked(api).getUserData = vi.fn((f) =>
       Promise.resolve({
         status: 200,
-        text: () => Promise.resolve(JSON.stringify(filenames[f.slice(10)]))
-      } as Response)
+        text: () => Promise.resolve(JSON.stringify(filenames[f.slice(10)])),
+      } as Response),
     )
     vi.mocked(api.getGlobalSubgraphs).mockResolvedValue(globalSubgraphs)
     return await store.fetchSubgraphs()
@@ -80,83 +94,97 @@ describe('useSubgraphStore', () => {
   }
 
   beforeEach(() => {
+    useWorkflowStore().provideChangeTracker(ChangeTracker)
+    resetReportedWorkflowStateAnomaliesForTests()
     vi.mocked(useDialogService().prompt).mockResolvedValue('testname')
     vi.mocked(useDialogService().confirm).mockResolvedValue(true)
     mockDistributionTypes.isCloud = false
     mockDistributionTypes.isDesktop = false
     vi.mocked(useCanvasStore().getCanvas).mockImplementation(
-      () => comfyApp.canvas
+      () => comfyApp.canvas,
     )
     store = useSubgraphStore()
   })
 
   function selectSubgraphNodeToPublish() {
-    const subgraph = createTestSubgraph()
+    const rootGraph = createTestRootGraph()
+    const cleanup = enableSubgraphNodeCreation(rootGraph)
+    onTestFinished(cleanup)
+    const subgraph = rootGraph.createSubgraph(
+      createTestSubgraph().asSerialisable(),
+    )
     const subgraphNode = createTestSubgraphNode(subgraph)
     const graph = subgraphNode.graph!
     graph.add(subgraphNode)
-    vi.mocked(comfyApp.canvas).selectedItems = new Set([subgraphNode])
-    vi.mocked(comfyApp.canvas)._serializeItems = vi.fn(() => {
-      const serializedSubgraph = fromPartial<ExportedSubgraph>({
-        ...subgraph.serialize(),
-        links: [],
-        groups: [],
-        version: 1
-      })
-      return {
-        nodes: [subgraphNode.serialize()],
-        subgraphs: [serializedSubgraph]
-      }
+    const previousCanvas = comfyApp.canvas
+    const canvas = createCanvas(graph)
+    onTestFinished(() => {
+      comfyApp.canvas = previousCanvas
+      canvas.unbindEvents()
+      canvas.canvas.remove()
     })
-    //mock saving of file
-    vi.mocked(api.storeUserData).mockResolvedValue({
-      status: 200,
-      json: () =>
-        Promise.resolve({
-          path: 'subgraphs/testname.json',
-          modified: Date.now(),
-          size: 2
-        })
-    } as Response)
+    comfyApp.canvas = canvas
+    canvas.selectItems([subgraphNode])
+    vi.mocked(api.storeUserData).mockResolvedValue(
+      Response.json({
+        path: 'subgraphs/testname.json',
+        modified: Date.now(),
+        size: 2,
+      }),
+    )
+    return { subgraph, subgraphNode }
   }
 
   it.for([
     { confirmed: true, storeCalls: 1 },
-    { confirmed: false, storeCalls: 0 }
+    { confirmed: false, storeCalls: 0 },
   ])(
     'requires confirmation before replacing an unloaded blueprint (confirmed: $confirmed)',
     async ({ confirmed, storeCalls }) => {
       selectSubgraphNodeToPublish()
       vi.mocked(useDialogService().confirm).mockResolvedValue(confirmed)
       vi.mocked(api.listUserDataFullInfo).mockResolvedValue([
-        { path: 'testname.json', modified: 1, size: 1 }
+        { path: 'testname.json', modified: 1, size: 1 },
       ])
       vi.mocked(api.getUserData).mockImplementation(async () =>
-        Response.json(mockGraph)
+        Response.json(mockGraph),
       )
       await store.publishSubgraph()
       expect(useDialogService().confirm).toHaveBeenCalledWith(
         expect.objectContaining({
           type: 'overwriteBlueprint',
-          itemList: ['testname']
-        })
+          itemList: ['testname'],
+        }),
       )
       expect(api.storeUserData).toHaveBeenCalledTimes(storeCalls)
-    }
+    },
   )
   it('publishes a new filename without overwrite confirmation', async () => {
-    selectSubgraphNodeToPublish()
+    const { subgraph } = selectSubgraphNodeToPublish()
     vi.mocked(api.listUserDataFullInfo).mockResolvedValue([
-      { path: 'another-blueprint.json', modified: 1, size: 1 }
+      { path: 'another-blueprint.json', modified: 1, size: 1 },
     ])
     vi.mocked(api.getUserData).mockImplementation(async () =>
-      Response.json(mockGraph)
+      Response.json(mockGraph),
     )
 
     await store.publishSubgraph()
 
     expect(useDialogService().confirm).not.toHaveBeenCalled()
-    expect(api.storeUserData).toHaveBeenCalledTimes(1)
+    expect(api.storeUserData).toHaveBeenCalledExactlyOnceWith(
+      'subgraphs/testname.json',
+      expect.any(String),
+      expect.anything(),
+    )
+    const saved = zComfyWorkflow.parse(
+      JSON.parse(String(vi.mocked(api.storeUserData).mock.calls[0][1])),
+    )
+    expect(saved.nodes).toEqual([
+      expect.objectContaining({ type: subgraph.id, title: 'testname' }),
+    ])
+    expect(saved.definitions?.subgraphs).toEqual([
+      expect.objectContaining({ id: subgraph.id }),
+    ])
   })
 
   it('does not publish when existing filenames cannot be checked', async () => {
@@ -168,14 +196,14 @@ describe('useSubgraphStore', () => {
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(listingError, {
       errorType: 'error_checking_blueprint_overwrite',
-      surface: 'graph'
+      surface: 'graph',
     })
     expect(api.storeUserData).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
-        description: 'Blueprint listing unavailable'
-      })
+        description: 'Blueprint listing unavailable',
+      }),
     ])
   })
 
@@ -198,24 +226,24 @@ describe('useSubgraphStore', () => {
                 { name: 'autogrow', type: 'COMFY_AUTOGROW_V3', link: null },
                 { name: 'match', type: 'COMFY_MATCHTYPE_V3', link: null },
                 { name: 'group', type: 'COMFY_DYNAMICGROUP_V3', link: null },
-                { name: 'image', type: 'IMAGE', link: null }
+                { name: 'image', type: 'IMAGE', link: null },
               ],
               outputs: [
                 { name: 'matched', type: 'COMFY_MATCHTYPE_V3', links: null },
-                { name: 'image', type: 'IMAGE', links: null }
-              ]
-            }
-          ]
-        }
+                { name: 'image', type: 'IMAGE', links: null },
+              ],
+            },
+          ],
+        },
       })
 
       const blueprintDef = useNodeDefStore().nodeDefs.find(
-        (def) => def.name === 'SubgraphBlueprint.dynamic-boundaries'
+        (def) => def.name === 'SubgraphBlueprint.dynamic-boundaries',
       )
       expect(blueprintDef).toBeDefined()
       expect(blueprintDef?.inputTypes).toEqual(['IMAGE'])
       expect(blueprintDef?.outputTypes).toEqual(['IMAGE'])
-    }
+    },
   )
   it('should remove deleted blueprints from the node library', async () => {
     await mockFetch({ 'test.json': mockGraph })
@@ -230,12 +258,20 @@ describe('useSubgraphStore', () => {
     expect(comfyApp.loadGraphData).toHaveBeenCalled()
   })
   it('should allow subgraphs to be added to graph', async () => {
-    //mock
-    await mockFetch({ 'test.json': mockGraph })
-    const res = useLitegraphService().addNodeOnGraph({
-      name: 'SubgraphBlueprint.test'
-    } as ComfyNodeDefV1)
-    expect(res).toBeTruthy()
+    const { subgraphNode } = selectSubgraphNodeToPublish()
+    const graph = subgraphNode.graph!
+    await mockFetch({ 'test.json': graph.serialize() })
+    graph.remove(subgraphNode)
+    const nodeDef = useNodeDefStore().nodeDefs.find(
+      (definition) => definition.name === 'SubgraphBlueprint.test',
+    )
+    assert.exists(nodeDef)
+
+    const inserted = useLitegraphService().addNodeOnGraph(nodeDef)
+
+    assert.exists(inserted)
+    expect(graph.nodes).toEqual([inserted])
+    expect(inserted.title).toBe('test')
   })
   it('should return a deep copy from getBlueprint so mutations do not corrupt the cache', async () => {
     await mockFetch({ 'test.json': mockGraph })
@@ -258,9 +294,9 @@ describe('useSubgraphStore', () => {
         global_test: {
           name: 'Global Test Blueprint',
           info: { node_pack: 'comfy_essentials' },
-          data: JSON.stringify(mockGraph)
-        }
-      }
+          data: JSON.stringify(mockGraph),
+        },
+      },
     )
     expect(store.isGlobalBlueprint('global_test')).toBe(true)
   })
@@ -282,9 +318,9 @@ describe('useSubgraphStore', () => {
           global_bp: {
             name: 'Global Blueprint',
             info: { node_pack: 'comfy_essentials' },
-            data: JSON.stringify(mockGraph)
-          }
-        }
+            data: JSON.stringify(mockGraph),
+          },
+        },
       )
       expect(store.isUserBlueprint('SubgraphBlueprint.global_bp')).toBe(false)
     })
@@ -306,12 +342,12 @@ describe('useSubgraphStore', () => {
           global_bp: {
             name: 'Global Blueprint',
             info: { node_pack: 'some-uuid-string' },
-            data: JSON.stringify(mockGraph)
-          }
-        }
+            data: JSON.stringify(mockGraph),
+          },
+        },
       )
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.global_bp'
+        (d) => d.name === 'SubgraphBlueprint.global_bp',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.isGlobal).toBe(true)
@@ -320,7 +356,7 @@ describe('useSubgraphStore', () => {
     it('should not set isGlobal flag on user blueprints', async () => {
       await mockFetch({ 'user-blueprint.json': mockGraph })
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.user-blueprint'
+        (d) => d.name === 'SubgraphBlueprint.user-blueprint',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.isGlobal).toBeUndefined()
@@ -333,12 +369,12 @@ describe('useSubgraphStore', () => {
           global_bp: {
             name: 'Global Blueprint',
             info: { node_pack: 'comfyui-ltx-video-0fbc55c6-long-uuid' },
-            data: JSON.stringify(mockGraph)
-          }
-        }
+            data: JSON.stringify(mockGraph),
+          },
+        },
       )
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.global_bp'
+        (d) => d.name === 'SubgraphBlueprint.global_bp',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.python_module).toBe('blueprint')
@@ -353,13 +389,13 @@ describe('useSubgraphStore', () => {
         broken_blueprint: {
           name: 'Broken Blueprint',
           info: { node_pack: 'test_pack' },
-          data: ''
-        }
-      }
+          data: '',
+        },
+      },
     )
     expect(console.error).toHaveBeenCalledWith(
       'Failed to load subgraph blueprint',
-      expect.any(Error)
+      expect.any(Error),
     )
     expect(useNodeDefStore().blueprintNodeDefsByName.size).toBe(0)
   })
@@ -368,18 +404,18 @@ describe('useSubgraphStore', () => {
     {
       source: 'user',
       failedListing: 'listUserDataFullInfo',
-      survivingBlueprint: 'SubgraphBlueprint.installed_test'
+      survivingBlueprint: 'SubgraphBlueprint.installed_test',
     },
     {
       source: 'installed',
       failedListing: 'getGlobalSubgraphs',
-      survivingBlueprint: 'SubgraphBlueprint.user_test'
-    }
+      survivingBlueprint: 'SubgraphBlueprint.user_test',
+    },
   ] as const)(
     'loads the other blueprint source and reports a failed $source listing',
     async ({ failedListing, survivingBlueprint }) => {
       vi.mocked(api[failedListing]).mockRejectedValueOnce(
-        new Error('Listing failed')
+        new Error('Listing failed'),
       )
 
       await mockFetch(
@@ -388,22 +424,74 @@ describe('useSubgraphStore', () => {
           installed_test: {
             name: 'Installed Test',
             info: { node_pack: 'test_pack' },
-            data: JSON.stringify(mockGraph)
-          }
-        }
+            data: JSON.stringify(mockGraph),
+          },
+        },
       )
 
       expect([...useNodeDefStore().blueprintNodeDefsByName.keys()]).toEqual([
-        survivingBlueprint
+        survivingBlueprint,
       ])
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           description: 'Listing failed',
-          kind: 'error'
-        })
+          kind: 'error',
+        }),
       ])
-    }
+    },
   )
+
+  it('does not report an empty user blueprint as a load failure', async () => {
+    const userBlueprints = [
+      {
+        path: 'Image Edit.json/move/subgraphs/my subgraph.json',
+        content: '',
+      },
+      { path: 'corrupt.json', content: '{' },
+      { path: 'kept.json', content: JSON.stringify(mockGraph) },
+      {
+        path: 'unsized.json',
+        content: JSON.stringify(mockGraph),
+        listsSize: false,
+      },
+    ]
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValue(
+      userBlueprints.map(({ path, content, listsSize }) =>
+        listsSize === false
+          ? fromPartial<UserDataFullInfo>({ path, modified: Date.now() })
+          : { path, modified: Date.now(), size: content.length },
+      ),
+    )
+    vi.mocked(api.getUserData).mockImplementation(async (file) => {
+      const blueprint = userBlueprints.find(
+        ({ path }) => `subgraphs/${path}` === file,
+      )
+      return new Response(blueprint?.content ?? '', { status: 200 })
+    })
+    vi.mocked(api.getGlobalSubgraphs).mockResolvedValue({})
+
+    await store.fetchSubgraphs()
+
+    expect(userBlueprintNames()).toEqual(
+      expect.arrayContaining([
+        'SubgraphBlueprint.kept',
+        'SubgraphBlueprint.unsized',
+      ]),
+    )
+    expect(userBlueprintNames()).toHaveLength(2)
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'error',
+        description: 'Workflow content is not valid JSON',
+      }),
+    ])
+    expect(console.error).toHaveBeenCalledWith(
+      `${ASSERTION_FAILURE_PREFIX}Workflow content is not valid JSON`,
+    )
+    expect(console.error).not.toHaveBeenCalledWith(
+      `${ASSERTION_FAILURE_PREFIX}Workflow content is missing or empty`,
+    )
+  })
 
   it('should handle global blueprint with rejected data promise gracefully', async () => {
     await mockFetch(
@@ -413,17 +501,17 @@ describe('useSubgraphStore', () => {
           name: 'Failing Blueprint',
           info: { node_pack: 'test_pack' },
           data: fromAny<string, unknown>(
-            Promise.reject(new Error('Network error'))
-          )
-        }
-      }
+            Promise.reject(new Error('Network error')),
+          ),
+        },
+      },
     )
     expect(console.error).toHaveBeenCalledWith(
       'Failed to load subgraph blueprint',
-      expect.any(Error)
+      expect.any(Error),
     )
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ description: 'Network error', kind: 'error' })
+      expect.objectContaining({ description: 'Network error', kind: 'error' }),
     ])
     expect(useNodeDefStore().blueprintNodeDefsByName.size).toBe(0)
   })
@@ -435,14 +523,14 @@ describe('useSubgraphStore', () => {
         broken: {
           name: 'Broken',
           info: { node_pack: 'test_pack' },
-          data: ''
+          data: '',
         },
         valid: {
           name: 'Valid Blueprint',
           info: { node_pack: 'test_pack' },
-          data: JSON.stringify(mockGraph)
-        }
-      }
+          data: JSON.stringify(mockGraph),
+        },
+      },
     )
     expect(console.error).toHaveBeenCalled()
     expect(useNodeDefStore().blueprintNodeDefsByName.size).toBe(1)
@@ -453,22 +541,22 @@ describe('useSubgraphStore', () => {
       const mockGraphWithAliases = {
         nodes: [{ type: '123' }],
         definitions: {
-          subgraphs: [{ id: '123' }]
+          subgraphs: [{ id: '123' }],
         },
         extra: {
-          BlueprintSearchAliases: ['alias1', 'alias2', 'my workflow']
-        }
+          BlueprintSearchAliases: ['alias1', 'alias2', 'my workflow'],
+        },
       }
       await mockFetch({ 'test-with-aliases.json': mockGraphWithAliases })
 
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.test-with-aliases'
+        (d) => d.name === 'SubgraphBlueprint.test-with-aliases',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.search_aliases).toEqual([
         'alias1',
         'alias2',
-        'my workflow'
+        'my workflow',
       ])
     })
 
@@ -480,15 +568,15 @@ describe('useSubgraphStore', () => {
             name: 'Global With Aliases',
             info: {
               node_pack: 'comfy_essentials',
-              search_aliases: ['global alias', 'test alias']
+              search_aliases: ['global alias', 'test alias'],
             },
-            data: JSON.stringify(mockGraph)
-          }
-        }
+            data: JSON.stringify(mockGraph),
+          },
+        },
       )
 
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.global_with_aliases'
+        (d) => d.name === 'SubgraphBlueprint.global_with_aliases',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.search_aliases).toEqual(['global alias', 'test alias'])
@@ -498,7 +586,7 @@ describe('useSubgraphStore', () => {
       await mockFetch({ 'test.json': mockGraph })
 
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.test'
+        (d) => d.name === 'SubgraphBlueprint.test',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.search_aliases).toBeUndefined()
@@ -508,79 +596,43 @@ describe('useSubgraphStore', () => {
       const mockGraphWithDescription = {
         nodes: [{ type: '123' }],
         definitions: {
-          subgraphs: [{ id: '123' }]
+          subgraphs: [{ id: '123' }],
         },
         extra: {
-          BlueprintDescription: 'This is a test blueprint'
-        }
+          BlueprintDescription: 'This is a test blueprint',
+        },
       }
       await mockFetch({
-        'test-with-description.json': mockGraphWithDescription
+        'test-with-description.json': mockGraphWithDescription,
       })
 
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.test-with-description'
+        (d) => d.name === 'SubgraphBlueprint.test-with-description',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.description).toBe('This is a test blueprint')
     })
 
     it('should not duplicate metadata in both workflow extra and subgraph extra when publishing', async () => {
-      const subgraph = createTestSubgraph()
-      const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
-      graph.add(subgraphNode)
-
-      // Set metadata on the subgraph's extra (as the commands do)
+      const { subgraph } = selectSubgraphNodeToPublish()
       subgraph.extra = {
         BlueprintDescription: 'Test description',
-        BlueprintSearchAliases: ['alias1', 'alias2']
+        BlueprintSearchAliases: ['alias1', 'alias2'],
       }
-
-      vi.mocked(comfyApp.canvas).selectedItems = new Set([subgraphNode])
-      vi.mocked(comfyApp.canvas)._serializeItems = vi.fn(() => {
-        const serializedSubgraph = fromPartial<ExportedSubgraph>({
-          ...subgraph.serialize(),
-          links: [],
-          groups: [],
-          version: 1
-        })
-        return {
-          nodes: [subgraphNode.serialize()],
-          subgraphs: [serializedSubgraph]
-        }
-      })
-
-      let savedWorkflowData: Record<string, unknown> | null = null
-      vi.mocked(api.storeUserData).mockImplementation(async (_path, data) => {
-        savedWorkflowData = JSON.parse(data as string)
-        return {
-          status: 200,
-          json: () =>
-            Promise.resolve({
-              path: 'subgraphs/testname.json',
-              modified: Date.now(),
-              size: 2
-            })
-        } as Response
-      })
 
       await mockFetch({ 'testname.json': mockGraph })
       await store.publishSubgraph()
 
-      expect(savedWorkflowData).not.toBeNull()
-
-      // Metadata should be in top-level extra
-      expect(savedWorkflowData!.extra).toEqual({
+      expect(api.storeUserData).toHaveBeenCalledOnce()
+      const savedWorkflowData = zComfyWorkflow.parse(
+        JSON.parse(String(vi.mocked(api.storeUserData).mock.calls[0][1])),
+      )
+      expect(savedWorkflowData.extra).toEqual({
         BlueprintDescription: 'Test description',
-        BlueprintSearchAliases: ['alias1', 'alias2']
+        BlueprintSearchAliases: ['alias1', 'alias2'],
       })
 
-      // Metadata should NOT be in subgraph's extra
-      const definitions = savedWorkflowData!.definitions as {
-        subgraphs: Array<{ extra?: Record<string, unknown> }>
-      }
-      const subgraphExtra = definitions.subgraphs[0]?.extra
+      const subgraphExtra = savedWorkflowData.definitions?.subgraphs[0]?.extra
       expect(subgraphExtra?.BlueprintDescription).toBeUndefined()
       expect(subgraphExtra?.BlueprintSearchAliases).toBeUndefined()
     })
@@ -591,8 +643,8 @@ describe('useSubgraphStore', () => {
       const mockGraphWithCategory = {
         nodes: [{ type: '123' }],
         definitions: {
-          subgraphs: [{ id: '123', category: 'Image Processing' }]
-        }
+          subgraphs: [{ id: '123', category: 'Image Processing' }],
+        },
       }
       await mockFetch(
         {},
@@ -600,13 +652,13 @@ describe('useSubgraphStore', () => {
           categorized: {
             name: 'Categorized Blueprint',
             info: { node_pack: 'test_pack' },
-            data: JSON.stringify(mockGraphWithCategory)
-          }
-        }
+            data: JSON.stringify(mockGraphWithCategory),
+          },
+        },
       )
 
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.categorized'
+        (d) => d.name === 'SubgraphBlueprint.categorized',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.category).toBe('Subgraph Blueprints/Image Processing')
@@ -616,13 +668,13 @@ describe('useSubgraphStore', () => {
       const mockGraphWithCategory = {
         nodes: [{ type: '123' }],
         definitions: {
-          subgraphs: [{ id: '123', category: 'Image Processing' }]
-        }
+          subgraphs: [{ id: '123', category: 'Image Processing' }],
+        },
       }
       await mockFetch({ 'user-bp.json': mockGraphWithCategory })
 
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.user-bp'
+        (d) => d.name === 'SubgraphBlueprint.user-bp',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.category).toBe('Subgraph Blueprints/User')
@@ -635,13 +687,13 @@ describe('useSubgraphStore', () => {
           no_cat_global: {
             name: 'No Category Global',
             info: { node_pack: 'test_pack' },
-            data: JSON.stringify(mockGraph)
-          }
-        }
+            data: JSON.stringify(mockGraph),
+          },
+        },
       )
 
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.no_cat_global'
+        (d) => d.name === 'SubgraphBlueprint.no_cat_global',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.category).toBe('Subgraph Blueprints')
@@ -651,8 +703,8 @@ describe('useSubgraphStore', () => {
       const mockGraphWithCategory = {
         nodes: [{ type: '123' }],
         definitions: {
-          subgraphs: [{ id: '123', category: 'Image Processing' }]
-        }
+          subgraphs: [{ id: '123', category: 'Image Processing' }],
+        },
       }
       await mockFetch(
         {},
@@ -661,15 +713,15 @@ describe('useSubgraphStore', () => {
             name: 'Override Blueprint',
             info: {
               node_pack: 'test_pack',
-              category: 'Custom Category'
+              category: 'Custom Category',
             },
-            data: JSON.stringify(mockGraphWithCategory)
-          }
-        }
+            data: JSON.stringify(mockGraphWithCategory),
+          },
+        },
       )
 
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.bp_override'
+        (d) => d.name === 'SubgraphBlueprint.bp_override',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.category).toBe('Subgraph Blueprints/Custom Category')
@@ -684,10 +736,10 @@ describe('useSubgraphStore', () => {
           subgraphs: [
             {
               ...mockGraph.definitions.subgraphs[0],
-              essentials_category: 'Image Tools'
-            }
-          ]
-        }
+              essentials_category: 'Image Tools',
+            },
+          ],
+        },
       }
       await mockFetch(
         {},
@@ -696,12 +748,12 @@ describe('useSubgraphStore', () => {
             name: 'Precedence Blueprint',
             info: { node_pack: 'test_pack' },
             data: JSON.stringify(graphWithEssentials),
-            essentials_category: 'Video Generation'
-          }
-        }
+            essentials_category: 'Video Generation',
+          },
+        },
       )
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.bp_precedence'
+        (d) => d.name === 'SubgraphBlueprint.bp_precedence',
       )
       expect(nodeDef?.essentials_category).toBe('Video Generation')
     })
@@ -714,12 +766,12 @@ describe('useSubgraphStore', () => {
             name: 'Test Essentials Blueprint',
             info: { node_pack: 'test_pack', category: 'Test Category' },
             data: JSON.stringify(mockGraph),
-            essentials_category: 'Image Generation'
-          }
-        }
+            essentials_category: 'Image Generation',
+          },
+        },
       )
       const nodeDef = useNodeDefStore().nodeDefs.find(
-        (d) => d.name === 'SubgraphBlueprint.bp_essentials'
+        (d) => d.name === 'SubgraphBlueprint.bp_essentials',
       )
       expect(nodeDef).toBeDefined()
       expect(nodeDef?.essentials_category).toBe('Image Generation')
@@ -728,12 +780,12 @@ describe('useSubgraphStore', () => {
 
   describe('global blueprint filtering', () => {
     function globalBlueprint(
-      overrides: Partial<GlobalSubgraphData['info']> = {}
+      overrides: Partial<GlobalSubgraphData['info']> = {},
     ): GlobalSubgraphData {
       return {
         name: 'Filtered Blueprint',
         info: { node_pack: 'test_pack', ...overrides },
-        data: JSON.stringify(mockGraph)
+        data: JSON.stringify(mockGraph),
       }
     }
 
@@ -741,8 +793,8 @@ describe('useSubgraphStore', () => {
       await mockFetch(
         {},
         {
-          bp: globalBlueprint({ requiresCustomNodes: ['custom-node-pack'] })
-        }
+          bp: globalBlueprint({ requiresCustomNodes: ['custom-node-pack'] }),
+        },
       )
       expect(store.isGlobalBlueprint('bp')).toBe(false)
     })
@@ -752,8 +804,8 @@ describe('useSubgraphStore', () => {
       await mockFetch(
         {},
         {
-          bp: globalBlueprint({ requiresCustomNodes: ['custom-node-pack'] })
-        }
+          bp: globalBlueprint({ requiresCustomNodes: ['custom-node-pack'] }),
+        },
       )
       expect(store.isGlobalBlueprint('bp')).toBe(true)
     })
@@ -768,9 +820,9 @@ describe('useSubgraphStore', () => {
         {},
         {
           bp: globalBlueprint({
-            includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud]
-          })
-        }
+            includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud],
+          }),
+        },
       )
       expect(store.isGlobalBlueprint('bp')).toBe(false)
     })
@@ -780,9 +832,9 @@ describe('useSubgraphStore', () => {
         {},
         {
           bp: globalBlueprint({
-            includeOnDistributions: [TemplateIncludeOnDistributionEnum.Local]
-          })
-        }
+            includeOnDistributions: [TemplateIncludeOnDistributionEnum.Local],
+          }),
+        },
       )
       expect(store.isGlobalBlueprint('bp')).toBe(true)
     })
@@ -793,9 +845,9 @@ describe('useSubgraphStore', () => {
         {},
         {
           bp: globalBlueprint({
-            includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop]
-          })
-        }
+            includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop],
+          }),
+        },
       )
       expect(store.isGlobalBlueprint('bp')).toBe(true)
     })

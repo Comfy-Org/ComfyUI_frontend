@@ -22,28 +22,28 @@ const STEPS: CoachStep[] = [
     target: '#panel',
     title: 'Meet the agent',
     body: 'Build and run workflows.',
-    placement: 'left-center'
+    placement: 'left-center',
   },
   {
     card: 'workflow',
     target: '#composer',
     title: 'Choose a workflow',
     body: 'Choose what to edit.',
-    placement: 'left-end'
+    placement: 'left-end',
   },
   {
     card: 'history',
     target: '#history',
     title: 'Previous chats',
     body: 'Continue an earlier chat.',
-    placement: 'left-start'
-  }
+    placement: 'left-start',
+  },
 ]
 const LAST = STEPS.length - 1
 const rectangles: Record<string, DOMRect> = {
   panel: new DOMRect(950, 60, 420, 700),
   composer: new DOMRect(966, 600, 388, 144),
-  history: new DOMRect(970, 104, 24, 24)
+  history: new DOMRect(970, 104, 24, 24),
 }
 const tooltipRect = new DOMRect(998, 105, 84, 22)
 const ARROW_SIZE = 16
@@ -60,7 +60,7 @@ function cardPlacement(card: HTMLElement, target: DOMRect) {
       right <= window.innerWidth - 8 &&
       bottom <= window.innerHeight - 8,
     besideTarget:
-      right <= target.left && top < target.bottom && bottom > target.top
+      right <= target.left && top < target.bottom && bottom > target.top,
   }
 }
 
@@ -81,13 +81,13 @@ function mount(steps = STEPS) {
           steps,
           storageKey: KEY,
           coach,
-          replay: () => coach.value?.restart()
+          replay: () => coach.value?.restart(),
         }
       },
       template:
-        '<button>Outside tour</button><div id="panel" /><div id="composer" /><div id="history" data-testid="history" /><button data-testid="coach-restart" @click="replay" /><OnboardingCoach ref="coach" :steps="steps" :storage-key="storageKey" />'
+        '<button>Outside tour</button><div id="panel" /><div id="composer" /><div id="history" data-testid="history" /><button data-testid="coach-restart" @click="replay" /><OnboardingCoach ref="coach" :steps="steps" :storage-key="storageKey" />',
     },
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
 }
 
@@ -107,20 +107,20 @@ beforeEach(() => {
           0,
           0,
           this.getAttribute('role') === 'dialog' ? 307 : 0,
-          this.getAttribute('role') === 'dialog' ? 184 : 0
+          this.getAttribute('role') === 'dialog' ? 184 : 0,
         )
       )
-    }
+    },
   )
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(
     function (this: HTMLElement) {
       return this.getBoundingClientRect().width
-    }
+    },
   )
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(
     function (this: HTMLElement) {
       return this.getBoundingClientRect().height
-    }
+    },
   )
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1400)
   vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800)
@@ -156,24 +156,34 @@ describe('OnboardingCoach', () => {
     await screen.findByRole('dialog', { name: STEPS[LAST].title })
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Done' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Done' })).toBeVisible(),
     )
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
   })
 
-  it.for([...STEPS.keys()].slice(0, LAST))(
-    'dismisses through Skip from card index %i',
-    async (index) => {
-      const user = userEvent.setup()
-      mount()
-      await screen.findByRole('dialog', { name: STEPS[0].title })
-      for (let i = 0; i < index; i++)
-        await user.click(screen.getByRole('button', { name: 'Next' }))
-      await user.click(screen.getByRole('button', { name: 'Skip' }))
-      expect(screen.queryByRole('dialog')).toBeNull()
-      expect(localStorage.getItem(KEY)).toBe('true')
-    }
-  )
+  it('dismisses through Skip on card 1', async () => {
+    const user = userEvent.setup()
+    mount()
+    await screen.findByRole('dialog', { name: STEPS[0].title })
+
+    await user.click(screen.getByRole('button', { name: 'Skip' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(localStorage.getItem(KEY)).toBe('true')
+  })
+
+  it('dismisses through Skip on card 2', async () => {
+    const user = userEvent.setup()
+    mount()
+    await screen.findByRole('dialog', { name: STEPS[0].title })
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await screen.findByRole('dialog', { name: STEPS[1].title })
+
+    await user.click(screen.getByRole('button', { name: 'Skip' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(localStorage.getItem(KEY)).toBe('true')
+  })
 
   it('returns to the previous card without completing the tour', async () => {
     const user = userEvent.setup()
@@ -184,12 +194,12 @@ describe('OnboardingCoach', () => {
 
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(
-      await screen.findByRole('dialog', { name: STEPS[1].title })
+      await screen.findByRole('dialog', { name: STEPS[1].title }),
     ).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Back' }))
 
     expect(
-      await screen.findByRole('dialog', { name: STEPS[0].title })
+      await screen.findByRole('dialog', { name: STEPS[0].title }),
     ).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
     expect(localStorage.getItem(KEY)).toBe('false')
@@ -225,25 +235,30 @@ describe('OnboardingCoach', () => {
     expect(skip).toHaveFocus()
   })
 
+  async function expectPlacedOnTarget(step: CoachStep) {
+    const dialog = await screen.findByRole('dialog', { name: step.title })
+    const targetRect = rectangles[step.target.slice(1)]
+    await waitFor(() =>
+      expect(cardPlacement(dialog, targetRect)).toEqual({
+        inViewport: true,
+        besideTarget: true,
+      }),
+    )
+    const spotlight = screen.getByTestId('agent-coach-spotlight')
+    expect(parseFloat(spotlight.style.left)).toBe(targetRect.left)
+    expect(parseFloat(spotlight.style.top)).toBe(targetRect.top)
+    expect(parseFloat(spotlight.style.width)).toBe(targetRect.width)
+  }
+
   it('places each card against its intended surface and moves the spotlight with it', async () => {
     const user = userEvent.setup()
     mount()
-    for (const [index, step] of STEPS.entries()) {
-      const dialog = await screen.findByRole('dialog', { name: step.title })
-      const targetRect = rectangles[step.target.slice(1)]
-      await waitFor(() =>
-        expect(cardPlacement(dialog, targetRect)).toEqual({
-          inViewport: true,
-          besideTarget: true
-        })
-      )
-      const spotlight = screen.getByTestId('agent-coach-spotlight')
-      expect(parseFloat(spotlight.style.left)).toBe(targetRect.left)
-      expect(parseFloat(spotlight.style.top)).toBe(targetRect.top)
-      expect(parseFloat(spotlight.style.width)).toBe(targetRect.width)
-      if (index < LAST)
-        await user.click(screen.getByRole('button', { name: 'Next' }))
-    }
+
+    await expectPlacedOnTarget(STEPS[0])
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await expectPlacedOnTarget(STEPS[1])
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await expectPlacedOnTarget(STEPS[2])
   })
 
   it.for(STEPS)(
@@ -259,11 +274,11 @@ describe('OnboardingCoach', () => {
         expect(
           parseFloat(dialog.style.top) +
             parseFloat(arrow.style.top) +
-            ARROW_SIZE / 2
-        ).toBeCloseTo(targetRect.top + targetRect.height / 2, 0)
+            ARROW_SIZE / 2,
+        ).toBeCloseTo(targetRect.top + targetRect.height / 2, 0),
       )
       expect(arrow).not.toHaveStyle({ visibility: 'hidden' })
-    }
+    },
   )
 
   it('hides the arrow when the target center is outside the arrow reach', async () => {
@@ -272,14 +287,14 @@ describe('OnboardingCoach', () => {
     try {
       mount([STEPS[0]])
       const dialog = await screen.findByRole('dialog', {
-        name: STEPS[0].title
+        name: STEPS[0].title,
       })
       await waitFor(() => expect(dialog.style.opacity).toBe('1'))
       expect(
-        parseFloat(dialog.style.left) + dialog.offsetWidth
+        parseFloat(dialog.style.left) + dialog.offsetWidth,
       ).toBeLessThanOrEqual(rectangles.panel.left)
       expect(screen.getByTestId('agent-coach-arrow')).toHaveStyle({
-        visibility: 'hidden'
+        visibility: 'hidden',
       })
     } finally {
       rectangles.panel = panel
@@ -292,12 +307,12 @@ describe('OnboardingCoach', () => {
     try {
       mount([STEPS[0]])
       const dialog = await screen.findByRole('dialog', {
-        name: STEPS[0].title
+        name: STEPS[0].title,
       })
       await waitFor(() => expect(dialog.style.opacity).toBe('1'))
       expect(parseFloat(dialog.style.left)).toBe(8)
       expect(screen.getByTestId('agent-coach-arrow')).not.toHaveStyle({
-        visibility: 'hidden'
+        visibility: 'hidden',
       })
     } finally {
       rectangles.panel = panel
@@ -336,14 +351,14 @@ describe('OnboardingCoach', () => {
     try {
       mount([STEPS[0]])
       const dialog = await screen.findByRole('dialog', {
-        name: STEPS[0].title
+        name: STEPS[0].title,
       })
       await waitFor(() => expect(dialog.style.opacity).toBe('1'))
       expect(
-        parseFloat(dialog.style.left) + dialog.offsetWidth
+        parseFloat(dialog.style.left) + dialog.offsetWidth,
       ).toBeGreaterThan(rectangles.panel.left)
       expect(screen.getByTestId('agent-coach-arrow')).toHaveStyle({
-        visibility: 'hidden'
+        visibility: 'hidden',
       })
     } finally {
       rectangles.panel = panel
@@ -354,7 +369,7 @@ describe('OnboardingCoach', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     mount()
     const dialog = await screen.findByRole('dialog', {
-      name: STEPS[0].title
+      name: STEPS[0].title,
     })
     await user.click(screen.getByTestId('agent-coach-scrim'))
     expect(dialog).toHaveAttribute('data-nudged')
@@ -366,14 +381,16 @@ describe('OnboardingCoach', () => {
 
   it('shows the target in its hover state with its tooltip inside the spotlight', async () => {
     const user = userEvent.setup()
-    const steps = STEPS.map((step, index) =>
-      index === LAST ? { ...step, tooltip: 'Show chat history' } : step
-    )
+    const steps = [
+      STEPS[0],
+      STEPS[1],
+      { ...STEPS[LAST], tooltip: 'Show chat history' },
+    ]
     mount(steps)
     const history = screen.getByTestId('history')
     await screen.findByRole('dialog', { name: STEPS[0].title })
-    for (let i = 0; i < LAST; i++)
-      await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
     await screen.findByRole('dialog', { name: STEPS[LAST].title })
 
     expect(screen.getByRole('tooltip')).toHaveTextContent('Show chat history')
@@ -383,10 +400,10 @@ describe('OnboardingCoach', () => {
       expect(parseFloat(spotlight.style.left)).toBe(rectangles.history.left - 4)
       expect(parseFloat(spotlight.style.top)).toBe(rectangles.history.top - 4)
       expect(parseFloat(spotlight.style.width)).toBe(
-        tooltipRect.right - rectangles.history.left + 8
+        tooltipRect.right - rectangles.history.left + 8,
       )
       expect(parseFloat(spotlight.style.height)).toBe(
-        rectangles.history.height + 8
+        rectangles.history.height + 8,
       )
     })
 
@@ -400,10 +417,10 @@ describe('OnboardingCoach', () => {
     mount()
     const dialog = await screen.findByRole('dialog', { name: STEPS[0].title })
     vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(
-      700
+      700,
     )
     vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(
-      240
+      240,
     )
     window.innerWidth = 700
     window.innerHeight = 240
@@ -411,49 +428,20 @@ describe('OnboardingCoach', () => {
     await waitFor(() => {
       expect(parseFloat(dialog.style.left)).toBeGreaterThanOrEqual(8)
       expect(
-        parseFloat(dialog.style.left) + dialog.offsetWidth
+        parseFloat(dialog.style.left) + dialog.offsetWidth,
       ).toBeLessThanOrEqual(window.innerWidth - 8)
       expect(
-        parseFloat(dialog.style.top) + dialog.offsetHeight
+        parseFloat(dialog.style.top) + dialog.offsetHeight,
       ).toBeLessThanOrEqual(window.innerHeight - 8)
       expect(parseFloat(dialog.style.top)).toBeGreaterThanOrEqual(8)
     })
-  })
-
-  it.for([
-    {
-      label: 'shows and announces the hold notice when one is set',
-      holdNotice: 'Held',
-      description: 'Build and run workflows. Held'
-    },
-    {
-      label: 'shows no hold notice by default',
-      holdNotice: undefined,
-      description: 'Build and run workflows.'
-    }
-  ])('$label', async ({ holdNotice, description }) => {
-    render(
-      {
-        components: { OnboardingCoach },
-        setup: () => ({ steps: STEPS, holdNotice }),
-        template:
-          '<div id="panel" /><div id="composer" /><div id="history" /><OnboardingCoach :steps="steps" storage-key="coach-hold" :hold-notice="holdNotice" />'
-      },
-      { global: { plugins: [i18n] } }
-    )
-    const dialog = await screen.findByRole('dialog', { name: STEPS[0].title })
-
-    expect(
-      screen.queryByTestId('agent-coach-hold-notice')?.textContent.trim()
-    ).toBe(holdNotice)
-    expect(dialog).toHaveAccessibleDescription(description)
   })
 
   it('neither completes the tour nor signals the overlay while its target is absent', async () => {
     const overlay = useOnboardingOverlayStore()
     render(OnboardingCoach, {
       props: { steps: STEPS, storageKey: KEY },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await nextTick()
     await nextTick()
@@ -488,7 +476,7 @@ describe('OnboardingCoach', () => {
     const lateSteps = [{ ...STEPS[0], target: '#late-shown-panel' }]
     render(OnboardingCoach, {
       props: { steps: lateSteps, storageKey },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await nextTick()
     await nextTick()
@@ -506,10 +494,9 @@ describe('OnboardingCoach', () => {
     const user = userEvent.setup()
     mount()
     await screen.findByRole('dialog', { name: STEPS[0].title })
-    for (const index of STEPS.keys())
-      await user.click(
-        screen.getByRole('button', { name: index === LAST ? 'Done' : 'Next' })
-      )
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(telemetry().trackAgentOnboardingShown).toHaveBeenCalledTimes(1)
 
     // `reportedShown` latches per tour. A replay reuses the mounted component,
@@ -524,46 +511,94 @@ describe('OnboardingCoach', () => {
     const user = userEvent.setup()
     mount()
     await screen.findByRole('dialog', { name: STEPS[0].title })
-    for (const index of STEPS.keys())
-      await user.click(
-        screen.getByRole('button', { name: index === LAST ? 'Done' : 'Next' })
-      )
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(telemetry().trackAgentOnboardingShown).toHaveBeenCalledTimes(1)
   })
 
+  function expectStepReported(step: number, card: string, action: string) {
+    expect(telemetry().trackAgentOnboardingStep.mock.calls).toEqual([
+      [{ step, card, total: STEPS.length, action }],
+    ])
+  }
+
+  async function mountForStepTelemetry() {
+    const user = userEvent.setup()
+    mount()
+    await screen.findByRole('dialog', { name: STEPS[0].title })
+    return user
+  }
+
   it.for([
-    { advance: 0, dismiss: 'Next', step: 1, card: 'intro', action: 'next' },
-    { advance: 1, dismiss: 'Next', step: 2, card: 'workflow', action: 'next' },
-    { advance: 2, dismiss: 'Done', step: 3, card: 'history', action: 'finish' },
-    { advance: 0, dismiss: 'Skip', step: 1, card: 'intro', action: 'skip' },
-    { advance: 1, dismiss: 'Skip', step: 2, card: 'workflow', action: 'skip' },
-    { advance: 2, dismiss: 'Escape', step: 3, card: 'history', action: 'skip' },
-    { advance: 1, dismiss: 'Escape', step: 2, card: 'workflow', action: 'skip' }
+    { button: 'Next', action: 'next' },
+    { button: 'Skip', action: 'skip' },
   ])(
-    'reports $dismiss on card $step as action $action',
-    async ({ advance, dismiss, step, card, action }) => {
-      const user = userEvent.setup()
-      mount()
-      await screen.findByRole('dialog', { name: STEPS[0].title })
-      for (let i = 0; i < advance; i++)
-        await user.click(screen.getByRole('button', { name: 'Next' }))
+    'reports $button on card 1 as action $action',
+    async ({ button, action }) => {
+      const user = await mountForStepTelemetry()
       telemetry().trackAgentOnboardingStep.mockClear()
 
-      if (dismiss === 'Escape') await user.keyboard('{Escape}')
-      else await user.click(screen.getByRole('button', { name: dismiss }))
+      await user.click(screen.getByRole('button', { name: button }))
 
-      expect(telemetry().trackAgentOnboardingStep.mock.calls).toEqual([
-        [{ step, card, total: STEPS.length, action }]
-      ])
-    }
+      expectStepReported(1, 'intro', action)
+    },
   )
+
+  it.for([
+    { button: 'Next', action: 'next' },
+    { button: 'Skip', action: 'skip' },
+  ])(
+    'reports $button on card 2 as action $action',
+    async ({ button, action }) => {
+      const user = await mountForStepTelemetry()
+      await user.click(screen.getByRole('button', { name: 'Next' }))
+      telemetry().trackAgentOnboardingStep.mockClear()
+
+      await user.click(screen.getByRole('button', { name: button }))
+
+      expectStepReported(2, 'workflow', action)
+    },
+  )
+
+  it('reports Done on card 3 as action finish', async () => {
+    const user = await mountForStepTelemetry()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    telemetry().trackAgentOnboardingStep.mockClear()
+
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+
+    expectStepReported(3, 'history', 'finish')
+  })
+
+  it('reports Escape on card 2 as action skip', async () => {
+    const user = await mountForStepTelemetry()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    telemetry().trackAgentOnboardingStep.mockClear()
+
+    await user.keyboard('{Escape}')
+
+    expectStepReported(2, 'workflow', 'skip')
+  })
+
+  it('reports Escape on card 3, the last card, as action finish', async () => {
+    const user = await mountForStepTelemetry()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    telemetry().trackAgentOnboardingStep.mockClear()
+
+    await user.keyboard('{Escape}')
+
+    expectStepReported(3, 'history', 'finish')
+  })
 
   it('waits for a late target without letting Escape complete an unseen tour', async () => {
     const storageKey = 'coach-late-target-test'
     const lateSteps = [{ ...STEPS[0], target: '#late-panel' }]
     render(OnboardingCoach, {
       props: { steps: lateSteps, storageKey },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await nextTick()
     await nextTick()
@@ -577,7 +612,7 @@ describe('OnboardingCoach', () => {
     document.body.appendChild(target)
 
     const dialog = await screen.findByRole('dialog', {
-      name: lateSteps[0].title
+      name: lateSteps[0].title,
     })
     await waitFor(() => expect(dialog).toBeVisible())
     expect(useOnboardingOverlayStore().active).toBe(true)
@@ -586,16 +621,16 @@ describe('OnboardingCoach', () => {
   function mountWithFinished(
     storageKey: string,
     onFinished: () => void,
-    steps = STEPS
+    steps = STEPS,
   ) {
     return render(
       {
         components: { OnboardingCoach },
         setup: () => ({ steps, storageKey, onFinished }),
         template:
-          '<div id="panel" /><div id="composer" /><div id="history" /><OnboardingCoach :steps="steps" :storage-key="storageKey" @finished="onFinished" />'
+          '<div id="panel" /><div id="composer" /><div id="history" /><OnboardingCoach :steps="steps" :storage-key="storageKey" @finished="onFinished" />',
       },
-      { global: { plugins: [i18n] } }
+      { global: { plugins: [i18n] } },
     )
   }
 
@@ -609,8 +644,8 @@ describe('OnboardingCoach', () => {
       new StorageEvent('storage', {
         key: 'coach-elsewhere',
         newValue: 'true',
-        storageArea: localStorage
-      })
+        storageArea: localStorage,
+      }),
     )
 
     await waitFor(() => expect(onFinished).toHaveBeenCalled())
@@ -639,6 +674,32 @@ describe('OnboardingCoach', () => {
     expect(onFinished).toHaveBeenCalledOnce()
   })
 
+  it('reports Escape on an earlier card as a skip', async () => {
+    const onFinished = vi.fn()
+    mountWithFinished('coach-escape-skip', onFinished)
+    await screen.findByRole('dialog', { name: STEPS[0].title })
+    await userEvent.keyboard('{Escape}')
+    await nextTick()
+    await nextTick()
+
+    expect(onFinished).toHaveBeenCalledExactlyOnceWith('skip')
+  })
+
+  it('reports Escape on the last card as a finish', async () => {
+    const user = userEvent.setup()
+    const onFinished = vi.fn()
+    mountWithFinished('coach-escape-finish', onFinished)
+    await screen.findByRole('dialog', { name: STEPS[0].title })
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await screen.findByRole('dialog', { name: STEPS[LAST].title })
+    await user.keyboard('{Escape}')
+    await nextTick()
+    await nextTick()
+
+    expect(onFinished).toHaveBeenCalledExactlyOnceWith('finish')
+  })
+
   it('reports a later completion in another tab after a replay', async () => {
     const onFinished = vi.fn()
     const coach = ref<{ restart: () => void } | null>(null)
@@ -647,9 +708,9 @@ describe('OnboardingCoach', () => {
         components: { OnboardingCoach },
         setup: () => ({ steps: STEPS, coach, onFinished }),
         template:
-          '<div id="panel" /><OnboardingCoach ref="coach" :steps="steps" storage-key="coach-replay-elsewhere" @finished="onFinished" />'
+          '<div id="panel" /><OnboardingCoach ref="coach" :steps="steps" storage-key="coach-replay-elsewhere" @finished="onFinished" />',
       },
-      { global: { plugins: [i18n] } }
+      { global: { plugins: [i18n] } },
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Skip' }))
     coach.value?.restart()
@@ -660,8 +721,8 @@ describe('OnboardingCoach', () => {
       new StorageEvent('storage', {
         key: 'coach-replay-elsewhere',
         newValue: 'true',
-        storageArea: localStorage
-      })
+        storageArea: localStorage,
+      }),
     )
 
     await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(2))
@@ -672,9 +733,9 @@ describe('OnboardingCoach', () => {
       render(OnboardingCoach, {
         props: {
           steps: [{ ...STEPS[0], target }],
-          storageKey: `coach-missing-${target}`
+          storageKey: `coach-missing-${target}`,
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
     it('reports only once the grace period has passed', async () => {
@@ -688,10 +749,10 @@ describe('OnboardingCoach', () => {
         surface: 'agent',
         errorType: 'failure_locating_agent_coach_target',
         level: 'warning',
-        context: { target: '#never-a', step: 1 }
+        context: { target: '#never-a', step: 1 },
       })
       expect(
-        useTelemetry()!.trackAgentOnboardingNotShown
+        useTelemetry()!.trackAgentOnboardingNotShown,
       ).toHaveBeenCalledExactlyOnceWith({ reason: 'target_missing', step: 1 })
     })
 
@@ -714,11 +775,11 @@ describe('OnboardingCoach', () => {
         props: {
           steps: [
             { ...STEPS[0], target: '#found-e' },
-            { ...STEPS[1], target: '#never-e' }
+            { ...STEPS[1], target: '#never-e' },
           ],
-          storageKey: 'coach-missing-rearm'
+          storageKey: 'coach-missing-rearm',
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
       await user.click(await screen.findByRole('button', { name: 'Next' }))
 
@@ -728,7 +789,7 @@ describe('OnboardingCoach', () => {
         surface: 'agent',
         errorType: 'failure_locating_agent_coach_target',
         level: 'warning',
-        context: { target: '#never-e', step: 2 }
+        context: { target: '#never-e', step: 2 },
       })
     })
 
@@ -761,13 +822,13 @@ describe('OnboardingCoach', () => {
         props: {
           steps: [
             { ...STEPS[0], target: '#late-g' },
-            { ...STEPS[1], target: '#never-g' }
+            { ...STEPS[1], target: '#never-g' },
           ],
           storageKey: 'coach-stalled',
           onStalled,
-          onFinished
+          onFinished,
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       await vi.advanceTimersByTimeAsync(7_000)

@@ -3,10 +3,11 @@
     class="flex w-[211px] flex-col gap-2 rounded-lg border border-border/50 bg-background p-2 shadow-md"
   >
     <ColorPickerSaturationValue
-      v-model:saturation="hsva.s"
-      v-model:value="hsva.v"
+      :saturation="hsva.s"
+      :value="hsva.v"
       :hue="hsva.h"
-      :aria-label="saturationBrightnessLabel"
+      :aria-label="saturationValueLabel"
+      @update="updateSaturationValue"
     />
     <ColorPickerSlider v-model="hsva.h" type="hue" :aria-label="hueLabel" />
     <ColorPickerSlider
@@ -15,7 +16,7 @@
       type="alpha"
       :hue="hsva.h"
       :saturation="hsva.s"
-      :brightness="hsva.v"
+      :hsv-value="hsva.v"
       :aria-label="alphaLabel"
     />
     <div class="flex items-center gap-1">
@@ -113,8 +114,8 @@ const {
   redLabel,
   greenLabel,
   blueLabel,
-  saturationBrightnessLabel,
-  formatLabel
+  saturationValueLabel,
+  formatLabel,
 } = defineProps<{
   alpha?: boolean
   hexLabel: string
@@ -124,20 +125,24 @@ const {
   redLabel: string
   greenLabel: string
   blueLabel: string
-  saturationBrightnessLabel: string
+  saturationValueLabel: string
   formatLabel: string
 }>()
 
 const hsva = defineModel<HSVA>('hsva', { required: true })
 const displayMode = defineModel<'hex' | 'rgba'>('displayMode', {
-  required: true
+  required: true,
 })
 
 const channelLabels = computed(() => ({
   r: redLabel,
   g: greenLabel,
-  b: blueLabel
+  b: blueLabel,
 }))
+
+function updateSaturationValue(saturation: number, value: number) {
+  hsva.value = { ...hsva.value, s: saturation, v: value }
+}
 
 const { hex, rgb, alpha: alphaField } = useColorPicker(hsva)
 </script>
