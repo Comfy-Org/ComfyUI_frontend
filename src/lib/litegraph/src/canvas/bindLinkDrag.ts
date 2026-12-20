@@ -5,7 +5,8 @@ import type { RenderLink } from './RenderLink'
 
 interface LinkPress {
   pointerId?: number
-  onBlur?: () => void
+  interrupt: () => void
+  onInterrupt?: () => void
 }
 
 const interruptedLinks = new WeakSet<RenderLink>()
@@ -48,20 +49,20 @@ export function trackLinkPress(
 ) {
   const pending =
     !started && connector.isConnecting ? connector.renderLinks.at(0) : undefined
-  const press: LinkPress = { pointerId }
+  const press: LinkPress = { pointerId, interrupt }
   linkPresses.set(connector, press)
-  let blurred = false
-  return { blur, finish }
+  let wasInterrupted = false
+  return { interrupt, finish }
 
-  function blur() {
-    blurred = true
-    press.onBlur?.()
+  function interrupt() {
+    wasInterrupted = true
+    press.onInterrupt?.()
   }
 
   function finish() {
     linkPresses.delete(connector)
     const interrupted =
-      blurred && connector.isConnecting
+      wasInterrupted && connector.isConnecting
         ? connector.renderLinks.at(0)
         : undefined
     if (interrupted && interrupted === pending) return
@@ -87,7 +88,7 @@ export function bindLinkDrag(
   pointer.finally = finalize
 
   function cancelDrag() {
-    press.blur()
+    press.interrupt()
     pointer.reset()
   }
 

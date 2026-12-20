@@ -157,6 +157,18 @@ describe('hidden link visibility during slot drags', () => {
     },
   )
 
+  it('releases Space panning when the slot pointer cancels before blur', async () => {
+    const f = createFixture()
+    f.slot(f.source).drag()
+    await nextTick()
+    f.canvas.processKey(new KeyboardEvent('keydown', { key: ' ' }))
+    expect(f.canvas.read_only).toBe(true)
+    finish('pointercancel')
+    window.dispatchEvent(new Event('blur'))
+    expect(f.canvas.read_only).toBe(false)
+    expect(f.canvas.dragging_canvas).toBe(false)
+  })
+
   it('cancels the slot drag and hides revealed links on window blur', async () => {
     const f = createFixture()
     f.slot(f.source).drag()

@@ -195,6 +195,24 @@ describe('LGraphCanvas link drag auto-pan', () => {
     },
   )
 
+  it.for([false, true])(
+    'restores read_only=%s when the initiating pointer cancels before blur',
+    (readOnly) => {
+      dragLinkTo(300, 300)
+      canvas.read_only = readOnly
+      space('keydown')
+      expect(canvas.dragging_canvas).toBe(true)
+      canvas.processMouseCancel(
+        new PointerEvent('pointercancel', { isPrimary: true }),
+      )
+      window.dispatchEvent(new Event('blur'))
+
+      expect(canvas.linkConnector.isConnecting).toBe(false)
+      expect(canvas.read_only).toBe(readOnly)
+      expect(canvas.dragging_canvas).toBe(false)
+    },
+  )
+
   it.for(['pointerup', 'pointercancel'] as const)(
     'keeps blur cleanup on the original link press after a second primary pointer sends %s',
     (end) => {

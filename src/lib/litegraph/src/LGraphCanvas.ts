@@ -3907,6 +3907,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   processMouseCancel(e?: PointerEvent): void {
     if (e && isOtherLinkPointer(this.linkConnector, e)) return
+    const press = getLinkPress(this.linkConnector)
+    if (press?.pointerId !== undefined) press.interrupt()
     console.warn('Pointer cancel!')
     this.pointer.reset()
     if (clearRevealedLinks(this)) this.dirty_bgcanvas = true
@@ -3973,7 +3975,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (e.type == 'keyup' && e.key === ' ') {
       const held = this._spaceKeyHeld
       const press = getLinkPress(this.linkConnector)
-      if (press) delete press.onBlur
+      if (press) delete press.onInterrupt
       this._spaceKeyHeld = null
       if (held) {
         if (!this._dragZoomStart) this.editing.endGesture()
@@ -4004,7 +4006,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
         this.editing.beginGesture()
         if (press) {
-          press.onBlur = () => {
+          press.onInterrupt = () => {
             const held = this._spaceKeyHeld
             if (!held) return
             this._spaceKeyHeld = null

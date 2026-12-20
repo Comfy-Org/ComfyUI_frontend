@@ -685,6 +685,7 @@ export function useSlotLinkInteraction({
 
     raf.flush()
     toCanvasPointerEvent(event)
+    linkPress?.interrupt()
     cleanupInteraction()
     useApp().canvas.setDirty(true, true)
   }
@@ -929,7 +930,7 @@ export function useSlotLinkInteraction({
         capture: true,
       }),
       useEventListener('blur', () => {
-        linkPress?.blur()
+        linkPress?.interrupt()
         cleanupInteraction()
         canvas.setDirty(true, true)
       }),
