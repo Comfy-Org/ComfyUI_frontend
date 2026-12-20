@@ -1,5 +1,6 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+
 import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
 
 function isUserHiddenWidgetSlot(input: INodeInputSlot): boolean {

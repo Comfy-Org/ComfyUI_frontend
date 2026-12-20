@@ -1,11 +1,10 @@
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { isString } from 'es-toolkit/predicate'
 
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
-
-import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 
 /**
  * Node property that saves which promoted inputs the user hid on a subgraph
