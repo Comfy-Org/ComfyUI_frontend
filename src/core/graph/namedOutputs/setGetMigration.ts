@@ -187,6 +187,7 @@ export function setGetSkipReason(node: LGraphNode): SetGetSkipReason {
   const name = setGetName(node)
   const graph = node.graph
   if (!family || !graph || !name) return 'unnamed'
+  if (ambiguousForDescendants(graph, family, name)) return 'duplicate'
   const settersIn = (scope: LGraph) =>
     namesOf(scope, family.set)
       .filter((setter) => setGetName(setter) === name)
@@ -204,6 +205,24 @@ export function setGetSkipReason(node: LGraphNode): SetGetSkipReason {
   )
     ? 'refused'
     : 'unfed'
+}
+
+function ambiguousForDescendants(
+  graph: LGraph,
+  family: SetGetFamily,
+  name: string,
+): boolean {
+  if (family.get !== 'GetNode') return false
+  const subgraphs = [...graph.rootGraph.subgraphs.values()]
+  const graphs = [graph.rootGraph, ...subgraphs]
+  return subgraphs.some(
+    (subgraph) =>
+      orphanGetters(subgraph, family).some(
+        (getter) => setGetName(getter) === name,
+      ) &&
+      ancestorGraphs(subgraph, graphs).has(graph) &&
+      scopedSetterGraphs(subgraph, graphs, name).length > 1,
+  )
 }
 
 function instanceGraphs(subgraph: LGraph): LGraph[] {

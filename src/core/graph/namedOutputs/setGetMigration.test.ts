@@ -581,6 +581,28 @@ describe('convertSetGetNodesToNamedLinks', () => {
     expect(setGetSkipReason(innerGetter)).toBe('noSetter')
   })
 
+  it('explains a nested Get and both ancestor Set nodes as duplicates when two ancestor graphs set its name', () => {
+    const inner = createTestSubgraph()
+    const graph = inner.rootGraph
+    const outer = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(inner.id, inner)
+    graph.subgraphs.set(outer.id, outer)
+    outer.add(createTestSubgraphNode(inner, { parentGraph: outer }))
+    graph.add(createTestSubgraphNode(outer))
+    const rootSetter = addSetGet(graph, 'SetNode', 'clip')
+    const outerSetter = addSetGet(outer, 'SetNode', 'clip')
+    createTestNode(graph, [], ['CLIP'], 'Loader').connect(0, rootSetter, 0)
+    createTestNode(outer, [], ['CLIP'], 'Loader').connect(0, outerSetter, 0)
+    const innerGetter = addSetGet(inner, 'GetNode', 'clip')
+    innerGetter.connect(0, createTestNode(inner, ['CLIP'], [], 'Encoder'), 0)
+
+    convertSetGetNodesToNamedLinks(createHost(), graph)
+
+    expect(
+      [rootSetter, outerSetter, innerGetter].map(setGetSkipReason),
+    ).toEqual(['duplicate', 'duplicate', 'duplicate'])
+  })
+
   it('pairs names exactly, leaving a Get whose name differs by whitespace connected', () => {
     const graph = new LGraph()
     const loader = createTestNode(graph, [], ['CLIP'], 'Loader')

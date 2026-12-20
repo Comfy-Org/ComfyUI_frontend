@@ -368,3 +368,20 @@ test(
       .toMatchObject({ originId: String(getter) })
   },
 )
+
+test(
+  'reports duplicate ancestor setters as the reason Repair left their names unchanged',
+  { tag: ['@canvas', '@subgraph', '@vue-nodes'] },
+  async ({ comfyPage }) => {
+    const { canvasOps, contextMenu } = comfyPage
+    await comfyPage.workflow.loadWorkflow('links/set_get_ambiguous_ancestor')
+    const { x, y } = await canvasOps.canvasPosToClientPos([550, 420])
+    await canvasOps.rightClick(x, y)
+    await contextMenu.waitForOpen()
+    await contextMenu.menuItem('Convert Set/Get Nodes to Named Links').click()
+
+    await expect(
+      comfyPage.toast.withText('Converted 2 Set/Get nodes to named links'),
+    ).toContainText('name set more than once (3)')
+  },
+)
