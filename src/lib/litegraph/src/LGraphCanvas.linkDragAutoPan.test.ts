@@ -195,6 +195,36 @@ describe('LGraphCanvas link drag auto-pan', () => {
     },
   )
 
+  it('restores editing after a Space-panned link drag loses focus during zoom', () => {
+    canvas.dragZoomEnabled = true
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.processMouseDown(
+      new PointerEvent('pointerdown', {
+        buttons: 1,
+        ctrlKey: true,
+        shiftKey: true,
+      }),
+    )
+    window.dispatchEvent(new Event('blur'))
+    canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
+
+    expect(canvas.read_only).toBe(false)
+    expect(canvas.linkConnector.isConnecting).toBe(false)
+  })
+
+  it('preserves a canvas lock applied during a Space-panned link drag', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.read_only = true
+    window.dispatchEvent(new Event('blur'))
+    space('keyup')
+
+    expect(canvas.read_only).toBe(true)
+    expect(canvas.dragging_canvas).toBe(false)
+    expect(canvas.linkConnector.isConnecting).toBe(false)
+  })
+
   it('cancels the link and stops auto-pan when the window loses focus', () => {
     dragLinkTo(5, 300)
     expect(canvas.linkConnector.isConnecting).toBe(true)
