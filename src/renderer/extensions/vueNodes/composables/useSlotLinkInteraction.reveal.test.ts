@@ -176,6 +176,24 @@ describe('hidden link visibility during slot drags', () => {
     expect(f.canvas.dragging_canvas).toBe(false)
   })
 
+  it('keeps the last drag origin when the source output is removed before cancellation', async () => {
+    const f = createFixture()
+    f.source.addOutput('other', 'MODEL')
+    f.slot(f.source).drag()
+    await nextTick()
+    const link = f.canvas.linkConnector.renderLinks.at(0)
+    assert.exists(link)
+    const origin = [...link.fromPos]
+
+    f.source.removeOutput(0)
+    f.source.pos = [600, 400]
+    movePointer(1)
+    finish('pointercancel')
+
+    expect(link.fromPos).toEqual(origin)
+    expect(f.canvas.linkConnector.isConnecting).toBe(false)
+  })
+
   it('cancels the slot drag and hides revealed links on window blur', async () => {
     const f = createFixture()
     f.slot(f.source).drag()

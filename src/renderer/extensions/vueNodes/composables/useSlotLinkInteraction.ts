@@ -209,11 +209,14 @@ export function useSlotLinkInteraction({
       return toPoint(x, y)
     }
 
+    const { fromSlotIndex } = link
+    if (fromSlotIndex < 0) return null
+
     const nodeId = link.node.id
     const isInputFrom = link.toType === 'output'
     const graph = useApp().canvas.graph
     const layout = graph
-      ? getGraphSlotLayout(graph, nodeId, link.fromSlotIndex, isInputFrom)
+      ? getGraphSlotLayout(graph, nodeId, fromSlotIndex, isInputFrom)
       : null
     if (layout) return layout.position
 
