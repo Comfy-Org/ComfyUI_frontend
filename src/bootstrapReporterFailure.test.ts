@@ -16,12 +16,12 @@ it('logs the initialization failure when the reporter cannot load', async () => 
     expect.objectContaining({
       cause: expect.objectContaining({
         cause: expect.objectContaining({
-          message: 'Reporter chunk unavailable'
-        })
-      })
+          message: 'Reporter chunk unavailable',
+        }),
+      }),
     }),
     expect.objectContaining({
-      cause: expect.objectContaining({ message: 'Reporter chunk unavailable' })
-    })
+      cause: expect.objectContaining({ message: 'Reporter chunk unavailable' }),
+    }),
   )
 })

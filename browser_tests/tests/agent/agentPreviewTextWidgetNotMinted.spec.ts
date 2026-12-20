@@ -41,7 +41,7 @@ const previewNodeDef: ComfyNodeDef = {
   input: { required: { source: ['*', {}] } },
   output: [],
   output_is_list: [],
-  output_name: []
+  output_name: [],
 }
 
 const samplerNodeDef: ComfyNodeDef = {
@@ -54,19 +54,19 @@ const samplerNodeDef: ComfyNodeDef = {
   input: {
     required: {
       seed: ['INT', { default: 0, min: 0, max: 2147483647 }],
-      steps: ['INT', { default: 20, min: 1, max: 10000 }]
-    }
+      steps: ['INT', { default: 20, min: 1, max: 10000 }],
+    },
   },
   output: ['LATENT'],
   output_is_list: [false],
-  output_name: ['LATENT']
+  output_name: ['LATENT'],
 }
 
 const catalog: WidgetCatalog = {
   types: {
     [PREVIEW_TYPE]: { widget_order: [] },
-    [SAMPLER_TYPE]: { widget_order: ['seed', 'steps'] }
-  }
+    [SAMPLER_TYPE]: { widget_order: ['seed', 'steps'] },
+  },
 }
 
 const seed: WorkflowJSON = {
@@ -82,7 +82,7 @@ const seed: WorkflowJSON = {
       inputs: [{ name: 'source', type: '*', link: null }],
       outputs: [],
       properties: {},
-      widgets_values: []
+      widgets_values: [],
     },
     {
       id: SAMPLER_NODE_ID,
@@ -95,14 +95,14 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
       properties: {},
-      widgets_values: [SEED_VALUE, 20]
-    }
+      widgets_values: [SEED_VALUE, 20],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 const rigConfig = {
@@ -110,18 +110,18 @@ const rigConfig = {
   messageId: MESSAGE_ID,
   nodeDefs: {
     [PREVIEW_TYPE]: previewNodeDef,
-    [SAMPLER_TYPE]: samplerNodeDef
+    [SAMPLER_TYPE]: samplerNodeDef,
   },
   samplerNodeId: SAMPLER_NODE_ID,
   seed,
   threadId: THREAD_ID,
   visibleNodeId: PREVIEW_NODE_ID,
-  workflowId: WORKFLOW_ID
+  workflowId: WORKFLOW_ID,
 }
 
 function sendTextOutput(
   hostSocket: AgentFollowerHostSocket,
-  text: string
+  text: string,
 ): void {
   hostSocket.sendExecution({
     type: 'executed',
@@ -129,8 +129,8 @@ function sendTextOutput(
       prompt_id: JOB_ID,
       node: String(PREVIEW_NODE_ID),
       display_node: String(PREVIEW_NODE_ID),
-      output: { text: [text] }
-    }
+      output: { text: [text] },
+    },
   })
 }
 
@@ -140,7 +140,7 @@ test.describe(
   () => {
     test('execution text output mints nothing and never tells the user an edit was rejected', async ({
       page,
-      toast
+      toast,
     }) => {
       test.setTimeout(60_000)
       const rig = await AgentNonValueWidgetRig.boot(page, rigConfig)
@@ -174,11 +174,11 @@ test.describe(
 
       await test.step('no rejection toast, hand edit still on screen', async () => {
         const rejectionToast = toast.toastErrors.filter({
-          hasText: 'Widget edit was rejected and was not saved'
+          hasText: 'Widget edit was rejected and was not saved',
         })
         await expect(rejectionToast).toHaveCount(0)
         await expect(rig.seedField()).toHaveValue(String(EDITED_SEED_VALUE))
       })
     })
-  }
+  },
 )

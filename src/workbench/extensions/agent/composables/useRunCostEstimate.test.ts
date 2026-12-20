@@ -20,11 +20,11 @@ const estimateGraphRunCost =
 
 vi.mock(import('@/composables/node/useNodePricing'), () => ({
   useNodePricing: () =>
-    fromPartial<ReturnType<typeof useNodePricing>>({ estimateGraphRunCost })
+    fromPartial<ReturnType<typeof useNodePricing>>({ estimateGraphRunCost }),
 }))
 vi.mock(import('@/scripts/api'))
 const rootGraph = vi.hoisted(() => ({
-  ref: undefined as Ref<object | undefined> | undefined
+  ref: undefined as Ref<object | undefined> | undefined,
 }))
 
 vi.mock(import('@/scripts/app'), async () => {
@@ -38,8 +38,8 @@ vi.mock(import('@/scripts/app'), async () => {
       },
       get isGraphReady() {
         return graphRef.value !== undefined
-      }
-    })
+      },
+    }),
   }
 })
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -54,7 +54,7 @@ const costEstimate = (minUsd: number): ApiNodeCostEstimate => ({
   unpriced: [],
   coverage: 'complete',
   isLowerBound: false,
-  approximate: false
+  approximate: false,
 })
 
 function mountEstimate(isEstimable: Ref<boolean>) {
@@ -67,8 +67,8 @@ function mountEstimate(isEstimable: Ref<boolean>) {
           seen.value = estimate.value
           return null
         }
-      }
-    })
+      },
+    }),
   )
   return seen
 }
@@ -78,7 +78,7 @@ const deferredRead = () => {
   estimateGraphRunCost.mockReturnValueOnce(
     new Promise<ApiNodeCostEstimate>((r) => {
       resolve = r
-    })
+    }),
   )
   return () => resolve
 }
@@ -93,7 +93,7 @@ describe('useRunCostEstimate', () => {
 
     expect(seen.value).toEqual({
       status: 'available',
-      estimate: costEstimate(0.05)
+      estimate: costEstimate(0.05),
     })
   })
 
@@ -135,7 +135,7 @@ describe('useRunCostEstimate', () => {
     expect(reportError).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledWith(
       cause,
-      expect.objectContaining({ surface: 'agent' })
+      expect.objectContaining({ surface: 'agent' }),
     )
   })
 
@@ -154,7 +154,7 @@ describe('useRunCostEstimate', () => {
 
     expect(seen.value).toEqual({
       status: 'available',
-      estimate: costEstimate(0.05)
+      estimate: costEstimate(0.05),
     })
   })
 
@@ -166,7 +166,7 @@ describe('useRunCostEstimate', () => {
     await nextTick()
     expect(seen.value).toEqual({
       status: 'available',
-      estimate: costEstimate(0.05)
+      estimate: costEstimate(0.05),
     })
 
     estimateGraphRunCost.mockResolvedValue(costEstimate(0.1))
@@ -177,7 +177,7 @@ describe('useRunCostEstimate', () => {
 
     expect(seen.value).toEqual({
       status: 'available',
-      estimate: costEstimate(0.1)
+      estimate: costEstimate(0.1),
     })
   })
 })

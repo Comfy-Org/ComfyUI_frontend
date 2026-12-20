@@ -72,8 +72,8 @@ export class LightInfoOverlay implements SceneOverlay {
       new THREE.MeshStandardMaterial({
         color: SPHERE_COLOR,
         roughness: 0.8,
-        metalness: 0
-      })
+        metalness: 0,
+      }),
     )
     this.sphere.castShadow = true
     this.sphere.receiveShadow = true
@@ -83,8 +83,8 @@ export class LightInfoOverlay implements SceneOverlay {
       new THREE.MeshStandardMaterial({
         color: GROUND_COLOR,
         roughness: 1,
-        metalness: 0
-      })
+        metalness: 0,
+      }),
     )
     this.ground.rotation.x = -Math.PI / 2
     this.ground.position.y = GROUND_Y
@@ -98,7 +98,7 @@ export class LightInfoOverlay implements SceneOverlay {
     this.ambientLight = new THREE.HemisphereLight(
       AMBIENT_SKY_COLOR,
       AMBIENT_GROUND_COLOR,
-      AMBIENT_INTENSITY
+      AMBIENT_INTENSITY,
     )
   }
 
@@ -188,7 +188,7 @@ export class LightInfoOverlay implements SceneOverlay {
       }
       const marker = new THREE.Mesh(
         new THREE.SphereGeometry(MARKER_RADIUS, 16, 16),
-        new THREE.MeshBasicMaterial({ color: 0xffffff })
+        new THREE.MeshBasicMaterial({ color: 0xffffff }),
       )
       marker.name = `LightInfoEmitterMarker${i}`
       const helper = createHelper(light)
@@ -246,7 +246,7 @@ export class LightInfoOverlay implements SceneOverlay {
     marker.userData.handleType = String(index)
     ;(marker.material as THREE.MeshBasicMaterial).color.copy(color)
     marker.scale.setScalar(
-      index === this.selectedIndex ? MARKER_SELECTED_SCALE : 1
+      index === this.selectedIndex ? MARKER_SELECTED_SCALE : 1,
     )
   }
 
@@ -263,7 +263,7 @@ export class LightInfoOverlay implements SceneOverlay {
 }
 
 function hasTargetObject(
-  light: SceneLight
+  light: SceneLight,
 ): light is THREE.DirectionalLight | THREE.SpotLight {
   return (
     light instanceof THREE.DirectionalLight || light instanceof THREE.SpotLight

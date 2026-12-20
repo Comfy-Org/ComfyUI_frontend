@@ -17,7 +17,7 @@ const forwardedProps = useForwardProps(restProps)
     :class="
       cn(
         'mt-1 text-sm wrap-break-word whitespace-pre-line text-muted-foreground',
-        className
+        className,
       )
     "
   >

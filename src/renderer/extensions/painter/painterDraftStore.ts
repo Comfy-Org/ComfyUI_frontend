@@ -39,7 +39,7 @@ export const usePainterDraftStore = defineStore('painterDraft', () => {
   function markUploaded(
     id: WidgetId,
     uploaded: PainterDraft | undefined,
-    path: string
+    path: string,
   ) {
     const current = drafts.get(id)
     if (current === uploaded) drafts.set(id, { mask: path })
@@ -64,6 +64,6 @@ export const usePainterDraftStore = defineStore('painterDraft', () => {
     markUploaded,
     discardDraft,
     watchLiveDrawing,
-    captureLiveDrawing
+    captureLiveDrawing,
   }
 })

@@ -5,11 +5,11 @@ import {
   addNode,
   createCanvas,
   pointerEvent,
-  selectedTitles
+  selectedTitles,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import type {
   PointerEventOptions,
-  PointerEventType
+  PointerEventType,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -32,7 +32,7 @@ vi.mock(import('@/renderer/extensions/vueNodes/layout/useNodeDrag'), () => {
     startDrag: vi.fn(),
     handleDrag: vi.fn(),
     endDrag: vi.fn(),
-    cancelDrag: vi.fn()
+    cancelDrag: vi.fn(),
   }
   return { useNodeDrag: () => drag }
 })
@@ -41,10 +41,10 @@ vi.mock(
   import('@/renderer/extensions/vueNodes/composables/useNodeZIndex'),
   () => {
     const zIndex: ReturnType<typeof useNodeZIndex> = {
-      bringNodeToFront: vi.fn()
+      bringNodeToFront: vi.fn(),
     }
     return { useNodeZIndex: () => zIndex }
-  }
+  },
 )
 
 const DRIFT = CanvasPointer.maxClickDrift
@@ -77,7 +77,7 @@ function mountNode(nodeState: NodeState) {
     type: PointerEventType,
     x: number,
     y: number,
-    options?: PointerEventOptions
+    options?: PointerEventOptions,
   ) {
     const event = pointerEvent(type, x, y, options)
     element.dispatchEvent(event)
@@ -96,7 +96,7 @@ function mountNode(nodeState: NodeState) {
     release: (x: number, y: number, options?: PointerEventOptions) =>
       dispatch('pointerup', x, y, options),
     cancel: (options?: PointerEventOptions) =>
-      dispatch('pointercancel', 0, 0, options)
+      dispatch('pointercancel', 0, 0, options),
   }
 }
 
@@ -111,7 +111,7 @@ function contextMenuOn(element: Element) {
 function controlNodePointerEvents() {
   const handles = ref(true)
   useCanvasInteractions().shouldHandleNodePointerEvents = computed(
-    () => handles.value
+    () => handles.value,
   )
   return () => {
     handles.value = false
@@ -136,20 +136,20 @@ describe('useNodePointerInteractions', () => {
       click: 'a plain click replacing the selection',
       modifiers: {},
       preselect: ['Second'],
-      emitted: [['First']]
+      emitted: [['First']],
     },
     {
       click: 'a shift click adding a node',
       modifiers: { shiftKey: true },
       preselect: ['Second'],
-      emitted: [['First', 'Second']]
+      emitted: [['First', 'Second']],
     },
     {
       click: 'a ctrl click removing a node',
       modifiers: { ctrlKey: true },
       preselect: ['First', 'Second'],
-      emitted: [['Second']]
-    }
+      emitted: [['Second']],
+    },
   ])(
     '$click reports selection changes like the classic canvas',
     async ({ modifiers, preselect, emitted }) => {
@@ -157,7 +157,7 @@ describe('useNodePointerInteractions', () => {
       const node = mountNode(createNodeState({ id: first.id }))
       const byTitle: Record<string, LGraphNode> = {
         First: first,
-        Second: second
+        Second: second,
       }
       canvas.selectItems(preselect.map((title) => byTitle[title]))
       const reported: Positionable[][] = []
@@ -169,9 +169,9 @@ describe('useNodePointerInteractions', () => {
       node.release(10, 10, modifiers)
 
       expect(reported).toEqual(
-        emitted.map((titles) => titles.map((title) => byTitle[title]))
+        emitted.map((titles) => titles.map((title) => byTitle[title])),
       )
-    }
+    },
   )
 
   it('press brings the node to front before release', async () => {
@@ -226,7 +226,7 @@ describe('useNodePointerInteractions', () => {
       links: new Map(),
       nodes: new Map(),
       reroutes: new Map(),
-      subgraphs: new Map()
+      subgraphs: new Map(),
     })
     const { bringNodeToFront } = useNodeZIndex()
     const node = mountNode(createNodeState({ id: first.id }))
@@ -257,7 +257,7 @@ describe('useNodePointerInteractions', () => {
 
   it.for([
     { name: 'plain', modifiers: {}, selected: ['First'] },
-    { name: 'ctrl', modifiers: { ctrlKey: true }, selected: ['Second'] }
+    { name: 'ctrl', modifiers: { ctrlKey: true }, selected: ['Second'] },
   ])(
     'a $name second click inside the double-click window is a click',
     async ({ modifiers, selected }) => {
@@ -271,7 +271,7 @@ describe('useNodePointerInteractions', () => {
       node.release(10, 10, modifiers)
 
       expect(selectedTitles(canvas)).toEqual(selected)
-    }
+    },
   )
 
   it('movement inside the click drift stays a click and never flags a drag', async () => {
@@ -342,7 +342,7 @@ describe('useNodePointerInteractions', () => {
 
   it.for([
     { canvasAllowsInteraction: true },
-    { canvasAllowsInteraction: false }
+    { canvasAllowsInteraction: false },
   ])(
     'a node whose classic onMouseDown returns true neither selects nor drags when canvas allow_interaction is $canvasAllowsInteraction',
     async ({ canvasAllowsInteraction }) => {
@@ -355,7 +355,7 @@ describe('useNodePointerInteractions', () => {
       canvas.select(second)
       onTestFinished(() => {
         window.dispatchEvent(
-          new PointerEvent('pointercancel', { pointerId: 1 })
+          new PointerEvent('pointercancel', { pointerId: 1 }),
         )
       })
 
@@ -365,7 +365,7 @@ describe('useNodePointerInteractions', () => {
 
       expect(useNodeDrag().startDrag).not.toHaveBeenCalled()
       expect(selectedTitles(canvas)).toEqual(['Second'])
-    }
+    },
   )
 
   it('plain drag of a selected node keeps the multi-selection', async () => {
@@ -422,8 +422,8 @@ describe('useNodePointerInteractions', () => {
       new PointerEvent('pointerdown', {
         bubbles: true,
         buttons: 1,
-        pointerId: 1
-      })
+        pointerId: 1,
+      }),
     )
 
     expect(node.element.hasPointerCapture(1)).toBe(false)
@@ -439,7 +439,7 @@ describe('useNodePointerInteractions', () => {
 
     node.element.releasePointerCapture(1)
     node.element.dispatchEvent(
-      new PointerEvent('lostpointercapture', { pointerId: 1 })
+      new PointerEvent('lostpointercapture', { pointerId: 1 }),
     )
     node.release(40, 10)
 
@@ -454,7 +454,7 @@ describe('useNodePointerInteractions', () => {
     node.press(10, 10)
 
     node.element.dispatchEvent(
-      new PointerEvent('lostpointercapture', { pointerId: 2 })
+      new PointerEvent('lostpointercapture', { pointerId: 2 }),
     )
     node.move(40, 10)
 
@@ -545,7 +545,7 @@ describe('useNodePointerInteractions', () => {
       expect(endDrag).not.toHaveBeenCalled()
       expect(cancelDrag).not.toHaveBeenCalled()
       expect(layoutStore.isDraggingVueNodes.value).toBe(true)
-    }
+    },
   )
 
   it('cancel while dragging cancels the drag without ending it', async () => {
@@ -575,7 +575,7 @@ describe('useNodePointerInteractions', () => {
     node.move(40, 10)
 
     expect(() =>
-      node.pointerHandlers.onPointerup(pointerEvent('pointerup', 40, 10))
+      node.pointerHandlers.onPointerup(pointerEvent('pointerup', 40, 10)),
     ).toThrow('end failed')
 
     expect(layoutStore.isDraggingVueNodes.value).toBe(false)
@@ -612,7 +612,7 @@ describe('useNodePointerInteractions', () => {
   it('pinned node selects on click without raising or capturing', async () => {
     const { canvas, second } = await setup()
     const node = mountNode(
-      createNodeState({ id: second.id, flags: { pinned: true } })
+      createNodeState({ id: second.id, flags: { pinned: true } }),
     )
 
     node.press(310, 10)
@@ -660,7 +660,7 @@ describe('useNodePointerInteractions', () => {
   it('forwards presses to the canvas while node pointer events are disabled', async () => {
     const { canvas, first } = await setup()
     useCanvasInteractions().shouldHandleNodePointerEvents = computed(
-      () => false
+      () => false,
     )
     const node = mountNode(createNodeState({ id: first.id }))
 
@@ -714,7 +714,7 @@ describe('useNodePointerInteractions', () => {
     const up = node.release(40, 10)
 
     expect(useCanvasInteractions().forwardEventToCanvas).toHaveBeenCalledWith(
-      up
+      up,
     )
     expect(useNodeDrag().endDrag).toHaveBeenCalledExactlyOnceWith(up, first.id)
     expect(layoutStore.isDraggingVueNodes.value).toBe(false)

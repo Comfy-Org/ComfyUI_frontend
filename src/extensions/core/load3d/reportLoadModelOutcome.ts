@@ -9,7 +9,7 @@ import type { LoadModelOutcome } from '@comfyorg/viewport3d/load3d/interfaces'
  */
 export function reportLoadModelOutcome(
   outcome: LoadModelOutcome,
-  { silentOnNotFound = false }: { silentOnNotFound?: boolean } = {}
+  { silentOnNotFound = false }: { silentOnNotFound?: boolean } = {},
 ): void {
   if (outcome === 'unknown-type') {
     useToast().warning(t('toastMessages.couldNotDetermineFileType'))

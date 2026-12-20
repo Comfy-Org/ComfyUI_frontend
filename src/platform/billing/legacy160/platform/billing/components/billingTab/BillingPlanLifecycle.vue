@@ -9,7 +9,7 @@
     >
       {{
         $t('workspacePanel.billingTab.plan.actions.stay', {
-          plan: stay.planName
+          plan: stay.planName,
         })
       }}
     </Button>
@@ -83,12 +83,12 @@ import {
   PLAN_CONFIRM_CLOSED,
   reducePlanConfirm,
   resumeIntent,
-  stayIntent
+  stayIntent,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planLifecycle'
 import type {
   PlanConfirmEvent,
   PlanConfirmState,
-  PlanLifecycleIntent
+  PlanLifecycleIntent,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planLifecycle'
 import { formatPlanDate } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 import type { PlanRowState } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
@@ -116,22 +116,22 @@ function copyFor(intent: PlanLifecycleIntent) {
     return {
       title: t(`${key}.stayConfirm.title`, { plan: intent.targetPlanName }),
       body: t(`${key}.stayConfirm.bodyNoAmount`, { current: intent.planName }),
-      confirm: t(`${key}.actions.stay`, { plan: intent.planName })
+      confirm: t(`${key}.actions.stay`, { plan: intent.planName }),
     }
   }
   return {
     title: t(`${key}.resumeConfirm.title`, { plan: intent.planName }),
     body: t(`${key}.resumeConfirm.body`, {
-      date: formatPlanDate(intent.renewsAt, locale.value, null)
+      date: formatPlanDate(intent.renewsAt, locale.value, null),
     }),
-    confirm: t(`${key}.actions.resume`)
+    confirm: t(`${key}.actions.resume`),
   }
 }
 
 const copy = computed(() =>
   confirm.value.phase === 'closed'
     ? { title: '', body: '', confirm: '' }
-    : copyFor(confirm.value.intent)
+    : copyFor(confirm.value.intent),
 )
 
 function onOpenChange(open: boolean) {

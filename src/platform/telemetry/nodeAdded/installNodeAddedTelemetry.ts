@@ -13,7 +13,7 @@ export function installNodeAddedTelemetry(graph: LGraph): void {
     if (isGraphLoading(graph)) return
     useTelemetry()?.trackNodeAdded({
       node_type: node.type,
-      source: getCurrentNodeAddSource()
+      source: getCurrentNodeAddSource(),
     })
   })
 }

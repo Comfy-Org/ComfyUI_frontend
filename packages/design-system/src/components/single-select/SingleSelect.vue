@@ -32,9 +32,9 @@
         cn(
           selectTriggerVariants({
             size,
-            border: invalid ? 'invalid' : 'none'
+            border: invalid ? 'invalid' : 'none',
           }),
-          attrsClass
+          attrsClass,
         )
       "
     >
@@ -42,7 +42,7 @@
         :class="
           cn(
             'flex flex-1 items-center gap-2 overflow-hidden py-2 pl-2',
-            size === 'md' ? 'text-xs' : 'text-sm'
+            size === 'md' ? 'text-xs' : 'text-sm',
           )
         "
       >
@@ -105,7 +105,7 @@ import {
   SelectTrigger,
   SelectValue,
   SelectViewport,
-  SelectPortal
+  SelectPortal,
 } from 'reka-ui'
 import { ref } from 'vue'
 
@@ -114,7 +114,7 @@ import {
   selectDropdownClass,
   selectItemVariants,
   selectTriggerVariants,
-  stopEscapeToDocument
+  stopEscapeToDocument,
 } from '@comfyorg/design-system/select.variants'
 import type { SingleSelectProps } from './types'
 import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsClass'
@@ -124,7 +124,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import SearchableSingleSelect from './SearchableSingleSelect.vue'
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 const { attrsClass, attrsWithoutClass } = useAttrsClass()
 
@@ -143,11 +143,11 @@ const {
   listMaxHeight = '28rem',
   popoverMinWidth,
   popoverMaxWidth,
-  contentStyle
+  contentStyle,
 } = defineProps<SingleSelectProps>()
 
 const selectedItem = defineModel<string | number | undefined>({
-  required: true
+  required: true,
 })
 
 const isOpen = ref(false)
@@ -161,6 +161,6 @@ function onContentKeydown(event: KeyboardEvent) {
 
 const optionStyle = usePopoverSizing({
   minWidth: popoverMinWidth,
-  maxWidth: popoverMaxWidth
+  maxWidth: popoverMaxWidth,
 })
 </script>

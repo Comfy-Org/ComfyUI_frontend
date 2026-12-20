@@ -17,7 +17,7 @@ const clipboard = vi.hoisted(() => ({
   text: '',
   copy: vi.fn<VueUse.UseClipboardReturn<true>['copy']>(async (value) => {
     clipboard.text = typeof value === 'string' ? value : ''
-  })
+  }),
 }))
 
 vi.mock(import('@vueuse/core'), { spy: true })
@@ -30,14 +30,14 @@ beforeEach(() => {
     copied: ref(false),
     copyPending: ref(false),
     isSupported: computed(() => true),
-    text: ref('')
+    text: ref(''),
   })
   vi.mocked(VueUse.useClipboardItems).mockReturnValue({
     copy: vi.fn(),
     copied: ref(false),
     isSupported: computed(() => false),
     content: ref([]),
-    read: vi.fn()
+    read: vi.fn(),
   })
 })
 
@@ -52,10 +52,10 @@ function renderMessage(props: ComponentProps<typeof UserMessage>) {
         ReplyAssetGroup: {
           props: ['assets'],
           template:
-            '<div data-testid="reply-asset-group" :data-assets="JSON.stringify(assets)" />'
-        }
-      }
-    }
+            '<div data-testid="reply-asset-group" :data-assets="JSON.stringify(assets)" />',
+        },
+      },
+    },
   })
 }
 
@@ -66,7 +66,7 @@ function stubbedAssets(): {
   label?: string
 }[] {
   return JSON.parse(
-    screen.getByTestId('reply-asset-group').dataset.assets ?? '[]'
+    screen.getByTestId('reply-asset-group').dataset.assets ?? '[]',
   )
 }
 
@@ -80,18 +80,18 @@ describe('UserMessage', () => {
           id: 'missing',
           name: 'Deleted workflow',
           unavailable: true,
-          textOffset: 0
+          textOffset: 0,
         },
-        { id: 'available', name: 'Available', textOffset: 0 }
-      ]
+        { id: 'available', name: 'Available', textOffset: 0 },
+      ],
     })
     const unavailable = screen.getByRole('button', {
-      name: 'Deleted workflow (unavailable)'
+      name: 'Deleted workflow (unavailable)',
     })
     expect(unavailable).toHaveAttribute('aria-disabled', 'true')
     expect(unavailable).toHaveAttribute(
       'aria-description',
-      t('agent.workflowReferenceUnavailableReason')
+      t('agent.workflowReferenceUnavailableReason'),
     )
     await userEvent.tab()
     expect(unavailable).toHaveFocus()
@@ -99,10 +99,10 @@ describe('UserMessage', () => {
     await userEvent.click(unavailable)
     expect(view.emitted().openReferenceWorkflow).toBeUndefined()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Open Available' })
+      screen.getByRole('button', { name: 'Open Available' }),
     )
     expect(view.emitted().openReferenceWorkflow).toEqual([
-      ['available', 'Available']
+      ['available', 'Available'],
     ])
   })
   it('renders submitted workflow references inline with the prompt snapshot', () => {
@@ -110,19 +110,19 @@ describe('UserMessage', () => {
       text: 'Use  and compare with  today.',
       workflowReferences: [
         { id: 'wf-1', name: 'Workflow 1', textOffset: 4 },
-        { id: 'wf-2', name: 'Workflow 2', textOffset: 22 }
-      ]
+        { id: 'wf-2', name: 'Workflow 2', textOffset: 22 },
+      ],
     })
 
     const bubble = screen.getByTestId('user-message-bubble')
     expect(bubble).toHaveTextContent(
-      /^Use Workflow 1 and compare with Workflow 2 today\.$/
+      /^Use Workflow 1 and compare with Workflow 2 today\.$/,
     )
     expect(
-      within(bubble).getByRole('button', { name: 'Open Workflow 1' })
+      within(bubble).getByRole('button', { name: 'Open Workflow 1' }),
     ).toBeVisible()
     expect(
-      within(bubble).getByRole('button', { name: 'Open Workflow 2' })
+      within(bubble).getByRole('button', { name: 'Open Workflow 2' }),
     ).toBeVisible()
   })
 
@@ -132,8 +132,8 @@ describe('UserMessage', () => {
       const view = renderMessage({
         text: 'Compare this',
         workflowReferences: [
-          { id: 'wf-reference', name: 'Reference', textOffset: 0 }
-        ]
+          { id: 'wf-reference', name: 'Reference', textOffset: 0 },
+        ],
       })
 
       const chip = screen.getByRole('button', { name: 'Open Reference' })
@@ -144,9 +144,9 @@ describe('UserMessage', () => {
       }
 
       expect(view.emitted('openReferenceWorkflow')).toEqual([
-        ['wf-reference', 'Reference']
+        ['wf-reference', 'Reference'],
       ])
-    }
+    },
   )
 
   it('renders a caption-only placeholder tile for a preview-less attachment', () => {
@@ -168,9 +168,9 @@ describe('UserMessage', () => {
           name: 'clip.mp4',
           ref: 'upload_clip.mp4',
           previewUrl: 'blob:poster',
-          mediaUrl: 'blob:video'
-        }
-      ]
+          mediaUrl: 'blob:video',
+        },
+      ],
     })
 
     expect(stubbedAssets()).toEqual([
@@ -179,14 +179,14 @@ describe('UserMessage', () => {
         url: 'blob:song',
         filename: 'upload_song.mp3',
         kind: 'audio',
-        label: 'song.mp3'
+        label: 'song.mp3',
       },
       {
         url: 'blob:video',
         filename: 'upload_clip.mp4',
         kind: 'video',
-        label: 'clip.mp4'
-      }
+        label: 'clip.mp4',
+      },
     ])
     expect(screen.getByText('use these')).toBeInTheDocument()
   })
@@ -199,9 +199,9 @@ describe('UserMessage', () => {
           name: 'plate.exr',
           ref: 'a1b2c3',
           kind: 'image',
-          previewUrl: '/api/assets/p-1/content'
-        }
-      ]
+          previewUrl: '/api/assets/p-1/content',
+        },
+      ],
     })
 
     expect(stubbedAssets()).toEqual([
@@ -209,15 +209,15 @@ describe('UserMessage', () => {
         url: '/api/assets/p-1/content',
         filename: 'a1b2c3',
         kind: 'image',
-        label: 'plate.exr'
-      }
+        label: 'plate.exr',
+      },
     ])
   })
 
   it('never points a sent EXR without a stored preview at its raw file', () => {
     renderMessage({
       text: '',
-      attachments: [{ name: 'plate.exr', ref: 'a1b2c3', kind: 'image' }]
+      attachments: [{ name: 'plate.exr', ref: 'a1b2c3', kind: 'image' }],
     })
 
     expect(screen.queryByTestId('reply-asset-group')).not.toBeInTheDocument()
@@ -237,17 +237,17 @@ describe('UserMessage', () => {
         {
           name: 'ComfyUI_00002_.png',
           ref: 'ComfyUI_00002_.png',
-          previewUrl: 'blob:comfy/correct-batch-output-2'
-        }
-      ]
+          previewUrl: 'blob:comfy/correct-batch-output-2',
+        },
+      ],
     })
 
     expect(stubbedAssets()).toEqual([
       {
         url: 'blob:comfy/correct-batch-output-2',
         filename: 'ComfyUI_00002_.png',
-        kind: 'image'
-      }
+        kind: 'image',
+      },
     ])
   })
 
@@ -266,21 +266,21 @@ describe('UserMessage', () => {
         content: {
           text: 'upscale this',
           attachments: [bareDigest],
-          attachment_refs: [{ name: bareDigest, id: 'asset-9', kind }]
-        }
+          attachment_refs: [{ name: bareDigest, id: 'asset-9', kind }],
+        },
       }
       const { userAttachments } = normalizeAgentTranscript([persisted])
 
       renderMessage({
         text: 'upscale this',
-        attachments: userAttachments.get(toTurnId('turn-a'))
+        attachments: userAttachments.get(toTurnId('turn-a')),
       })
 
       const grid = screen.queryByTestId('reply-asset-group')
       expect(JSON.parse(grid?.dataset.assets ?? '[]')).toEqual([
-        expect.objectContaining({ kind })
+        expect.objectContaining({ kind }),
       ])
-    }
+    },
   )
 
   it('uses the resolved kind for both a renamed grid asset and its lightbox identity', () => {
@@ -290,20 +290,20 @@ describe('UserMessage', () => {
         {
           name: 'renamed-video.mp4',
           ref: 'stored-image.png',
-          kind: 'video'
-        }
-      ]
+          kind: 'video',
+        },
+      ],
     })
 
     expect(stubbedAssets()).toEqual([
       {
         url: expect.stringContaining(
-          '/view?filename=stored-image.png&type=input'
+          '/view?filename=stored-image.png&type=input',
         ),
         filename: 'stored-image.png',
         kind: 'video',
-        label: 'renamed-video.mp4'
-      }
+        label: 'renamed-video.mp4',
+      },
     ])
   })
 
@@ -312,19 +312,19 @@ describe('UserMessage', () => {
       text: '',
       attachments: [
         { name: 'song.mp3', ref: 'upload_song.mp3' },
-        { name: 'notes.md', ref: 'upload_notes.md' }
-      ]
+        { name: 'notes.md', ref: 'upload_notes.md' },
+      ],
     })
 
     expect(stubbedAssets()).toEqual([
       {
         url: expect.stringContaining(
-          '/view?filename=upload_song.mp3&type=input'
+          '/view?filename=upload_song.mp3&type=input',
         ),
         filename: 'upload_song.mp3',
         kind: 'audio',
-        label: 'song.mp3'
-      }
+        label: 'song.mp3',
+      },
     ])
     expect(screen.getByText('notes.md')).toBeInTheDocument()
   })
@@ -337,7 +337,7 @@ describe('UserMessage', () => {
     const copyButton = screen.getByRole('button', { name: t('agent.copy') })
     await user.hover(copyButton)
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      t('agent.copy')
+      t('agent.copy'),
     )
     await user.click(copyButton)
 
@@ -348,7 +348,7 @@ describe('UserMessage', () => {
   it('copies a reference-only message with readable workflow names', async () => {
     renderMessage({
       text: '',
-      workflowReferences: [{ id: 'wf', name: 'Portrait', textOffset: 0 }]
+      workflowReferences: [{ id: 'wf', name: 'Portrait', textOffset: 0 }],
     })
     await userEvent.click(screen.getByRole('button', { name: t('agent.copy') }))
     expect(clipboard.text).toBe('@[Workflow: Portrait]')
@@ -361,18 +361,18 @@ describe('UserMessage', () => {
       const { emitted } = renderMessage({
         text: '',
         workflowReferences,
-        editable
+        editable,
       })
       if (!editable) {
         expect(
-          screen.queryByRole('button', { name: t('g.edit') })
+          screen.queryByRole('button', { name: t('g.edit') }),
         ).not.toBeInTheDocument()
         return
       }
 
       await userEvent.click(screen.getByRole('button', { name: t('g.edit') }))
       expect(emitted().edit).toEqual([[{ text: '', workflowReferences }]])
-    }
+    },
   )
 
   it('reaches and triggers the copy action by keyboard alone', async () => {
@@ -394,7 +394,7 @@ describe('UserMessage', () => {
     const editButton = screen.getByRole('button', { name: t('g.edit') })
     await user.hover(editButton)
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      t('g.edit')
+      t('g.edit'),
     )
     await user.click(editButton)
 
@@ -405,7 +405,7 @@ describe('UserMessage', () => {
     renderMessage({ text: 'make it cinematic' })
 
     expect(
-      screen.queryByRole('button', { name: t('g.edit') })
+      screen.queryByRole('button', { name: t('g.edit') }),
     ).not.toBeInTheDocument()
   })
 
@@ -419,7 +419,7 @@ describe('UserMessage', () => {
   it('shows a sending spinner for a pending send and hides error alerts (O0-01)', () => {
     renderMessage({
       text: 'sending prompt',
-      pending: { clientMessageId: 'cm-1', status: 'sending' }
+      pending: { clientMessageId: 'cm-1', status: 'sending' },
     })
 
     const spinner = screen.getByTestId('pending-send-spinner')
@@ -432,18 +432,18 @@ describe('UserMessage', () => {
   it('clears the sending spinner once the message is accepted without adding a per-message status region', async () => {
     const view = renderMessage({
       text: 'sending prompt',
-      pending: { clientMessageId: 'cm-live', status: 'sending' }
+      pending: { clientMessageId: 'cm-live', status: 'sending' },
     })
 
     expect(screen.getByTestId('pending-send-spinner')).toHaveAttribute(
       'aria-hidden',
-      'true'
+      'true',
     )
     expect(screen.queryByRole('status')).toBeNull()
 
     await view.rerender({
       text: 'sending prompt',
-      pending: undefined
+      pending: undefined,
     })
 
     expect(screen.queryByTestId('pending-send-spinner')).toBeNull()
@@ -454,7 +454,7 @@ describe('UserMessage', () => {
     renderMessage({
       text: '',
       attachments: [{ name: 'clip.bin' }],
-      pending: { clientMessageId: 'cm-1', status: 'sending' }
+      pending: { clientMessageId: 'cm-1', status: 'sending' },
     })
 
     expect(screen.getByTestId('pending-send-spinner')).toBeVisible()
@@ -465,8 +465,8 @@ describe('UserMessage', () => {
       text: 'failed prompt',
       pending: {
         clientMessageId: 'cm-2',
-        status: 'sending'
-      }
+        status: 'sending',
+      },
     })
 
     await view.rerender({
@@ -477,16 +477,16 @@ describe('UserMessage', () => {
         failure: {
           kind: 'network',
           message:
-            "Message didn't reach the server. Check your connection and try again."
-        }
-      }
+            "Message didn't reach the server. Check your connection and try again.",
+        },
+      },
     })
 
     expect(screen.queryByTestId('pending-send-spinner')).toBeNull()
     const status = screen.getByTestId('pending-send-error')
     expect(status).toHaveAttribute('role', 'alert')
     expect(status).toHaveTextContent(
-      "Message didn't reach the server. Check your connection and try again."
+      "Message didn't reach the server. Check your connection and try again.",
     )
     expect(screen.getByRole('button', { name: t('g.retry') })).toBeEnabled()
     expect(screen.getByRole('button', { name: t('g.delete') })).toBeEnabled()
@@ -500,14 +500,14 @@ describe('UserMessage', () => {
         status: 'failed',
         failure: {
           kind: 'request',
-          message: 'Message failed to send: server exploded'
-        }
-      }
+          message: 'Message failed to send: server exploded',
+        },
+      },
     })
 
     expect(screen.getByTestId('pending-send-error')).toHaveAttribute(
       'role',
-      'status'
+      'status',
     )
     await userEvent.click(screen.getByRole('button', { name: t('g.retry') }))
     await userEvent.click(screen.getByRole('button', { name: t('g.delete') }))
@@ -524,16 +524,16 @@ describe('UserMessage', () => {
         pending: {
           clientMessageId: `cm-${kind}`,
           status: 'failed',
-          failure: { kind, message }
-        }
+          failure: { kind, message },
+        },
       })
 
       expect(screen.getByTestId('pending-send-error')).toHaveTextContent(
-        message
+        message,
       )
       expect(screen.getByRole('button', { name: t('g.retry') })).toBeEnabled()
       expect(screen.getByRole('button', { name: t('g.delete') })).toBeEnabled()
-    }
+    },
   )
 
   it.for(['disowned', 'target_unavailable'] as const)(
@@ -544,18 +544,18 @@ describe('UserMessage', () => {
         pending: {
           clientMessageId: `cm-${kind}`,
           status: 'failed',
-          failure: { kind, message: 'This workflow is no longer available.' }
-        }
+          failure: { kind, message: 'This workflow is no longer available.' },
+        },
       })
 
       expect(screen.queryByRole('button', { name: t('g.retry') })).toBeNull()
       await userEvent.click(
-        screen.getByRole('button', { name: t('agent.newChat') })
+        screen.getByRole('button', { name: t('agent.newChat') }),
       )
       await userEvent.click(screen.getByRole('button', { name: t('g.delete') }))
       expect(emitted().newChat).toEqual([[]])
       expect(emitted().deletePending).toEqual([[`cm-${kind}`]])
-    }
+    },
   )
 
   it('renders AgentPaywallCard for paywall failures and hides it when paywallResolved (O0-04)', async () => {
@@ -567,20 +567,20 @@ describe('UserMessage', () => {
         status: 'failed',
         failure: {
           kind: 'paywall',
-          message: "You're out of credits."
+          message: "You're out of credits.",
         },
-        paywallResolved: false
-      }
+        paywallResolved: false,
+      },
     })
 
     expect(
-      screen.getByRole('button', { name: t('agent.paywall.addCredits') })
+      screen.getByRole('button', { name: t('agent.paywall.addCredits') }),
     ).toBeVisible()
     await userEvent.click(
-      screen.getByRole('button', { name: t('agent.paywall.addCredits') })
+      screen.getByRole('button', { name: t('agent.paywall.addCredits') }),
     )
     expect(view.emitted().paywallAction).toEqual([
-      ['addCredits', 'refused_send']
+      ['addCredits', 'refused_send'],
     ])
     expect(screen.getByRole('button', { name: t('g.retry') })).toBeEnabled()
     expect(screen.getByRole('button', { name: t('g.delete') })).toBeEnabled()
@@ -593,14 +593,14 @@ describe('UserMessage', () => {
         status: 'failed',
         failure: {
           kind: 'paywall',
-          message: "You're out of credits."
+          message: "You're out of credits.",
         },
-        paywallResolved: true
-      }
+        paywallResolved: true,
+      },
     })
 
     expect(
-      screen.queryByRole('button', { name: t('agent.paywall.addCredits') })
+      screen.queryByRole('button', { name: t('agent.paywall.addCredits') }),
     ).toBeNull()
     expect(screen.getByRole('button', { name: t('g.retry') })).toBeEnabled()
   })
@@ -614,13 +614,13 @@ describe('UserMessage', () => {
         failure: {
           kind: 'request',
           message: 'Message failed to send: Unreadable agent response body',
-          retryable: false
-        }
-      }
+          retryable: false,
+        },
+      },
     })
 
     expect(screen.getByTestId('pending-send-error')).toHaveTextContent(
-      'Message failed to send: Unreadable agent response body'
+      'Message failed to send: Unreadable agent response body',
     )
     expect(screen.queryByRole('button', { name: t('g.retry') })).toBeNull()
     expect(screen.getByRole('button', { name: t('g.delete') })).toBeEnabled()

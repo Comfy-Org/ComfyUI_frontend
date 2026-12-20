@@ -21,12 +21,12 @@ import ModelInfoPanel from './ModelInfoPanel.vue'
 
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: () => ({
-    copyToClipboard: vi.fn()
-  })
+    copyToClipboard: vi.fn(),
+  }),
 }))
 
 const mockDistribution = vi.hoisted(
-  (): { isCloud: typeof DistributionTypes.isCloud } => ({ isCloud: false })
+  (): { isCloud: typeof DistributionTypes.isCloud } => ({ isCloud: false }),
 )
 vi.mock(import('@/platform/distribution/types'), () => mockDistribution)
 
@@ -37,8 +37,8 @@ vi.mock(import('@/platform/assets/composables/useModelTypes'), async () => {
       modelTypes: ref([{ name: 'Checkpoint', value: 'checkpoints' }]),
       isLoading: ref(false),
       error: ref(null),
-      fetchModelTypes: vi.fn()
-    })
+      fetchModelTypes: vi.fn(),
+    }),
   }
 })
 
@@ -47,12 +47,12 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 describe('ModelInfoPanel', () => {
   const createMockAsset = (
-    overrides: Partial<AssetDisplayItem> = {}
+    overrides: Partial<AssetDisplayItem> = {},
   ): AssetDisplayItem => ({
     id: 'test-id',
     name: 'test-model.safetensors',
@@ -66,7 +66,7 @@ describe('ModelInfoPanel', () => {
     secondaryText: 'A test model description',
     badges: [],
     stats: {},
-    ...overrides
+    ...overrides,
   })
 
   afterEach(() => {
@@ -77,8 +77,8 @@ describe('ModelInfoPanel', () => {
     return render(ModelInfoPanel, {
       props: { asset },
       global: {
-        plugins: [getActivePinia()!, i18n]
-      }
+        plugins: [getActivePinia()!, i18n],
+      },
     })
   }
 
@@ -86,7 +86,7 @@ describe('ModelInfoPanel', () => {
     vi.useFakeTimers()
     const asset = createMockAsset({
       is_immutable: false,
-      user_metadata: { user_description: 'Original description' }
+      user_metadata: { user_description: 'Original description' },
     })
     let resolveSave!: (saved: boolean) => void
     const save = vi
@@ -94,31 +94,31 @@ describe('ModelInfoPanel', () => {
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolveSave = resolve
-        })
+        }),
       )
       .mockResolvedValue(true)
     const { rerender } = renderPanel(asset)
     const description = screen.getByPlaceholderText(
-      'assetBrowser.modelInfo.descriptionPlaceholder'
+      'assetBrowser.modelInfo.descriptionPlaceholder',
     )
     await fireEvent.update(description, 'First edit')
     await vi.advanceTimersByTimeAsync(500)
     const savedAsset = {
       ...asset,
-      user_metadata: { user_description: 'First edit' }
+      user_metadata: { user_description: 'First edit' },
     }
     await rerender({ asset: savedAsset })
     await fireEvent.update(description, 'Newer edit')
     resolveSave(true)
     await rerender({
-      asset: { ...savedAsset, user_metadata: { ...savedAsset.user_metadata } }
+      asset: { ...savedAsset, user_metadata: { ...savedAsset.user_metadata } },
     })
     expect(description).toHaveValue('Newer edit')
     await vi.advanceTimersByTimeAsync(500)
     expect(save).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: asset.id }),
       { user_description: 'Newer edit' },
-      undefined
+      undefined,
     )
   })
 
@@ -126,7 +126,7 @@ describe('ModelInfoPanel', () => {
     vi.useFakeTimers()
     const asset = createMockAsset({
       is_immutable: false,
-      user_metadata: { user_description: 'Original description' }
+      user_metadata: { user_description: 'Original description' },
     })
     const save = vi
       .spyOn(useAssetsStore(), 'updateAssetMetadata')
@@ -134,7 +134,7 @@ describe('ModelInfoPanel', () => {
       .mockResolvedValue(true)
     const { rerender, unmount } = renderPanel(asset)
     const description = screen.getByPlaceholderText(
-      'assetBrowser.modelInfo.descriptionPlaceholder'
+      'assetBrowser.modelInfo.descriptionPlaceholder',
     )
     await fireEvent.update(description, 'Unsaved edit')
     await vi.advanceTimersByTimeAsync(500)
@@ -147,7 +147,7 @@ describe('ModelInfoPanel', () => {
     unmount()
     renderPanel(asset)
     const reopenedDescription = screen.getByPlaceholderText(
-      'assetBrowser.modelInfo.descriptionPlaceholder'
+      'assetBrowser.modelInfo.descriptionPlaceholder',
     )
     expect(reopenedDescription).toHaveValue('Unsaved edit')
     await fireEvent.update(reopenedDescription, 'Retry edit')
@@ -155,7 +155,7 @@ describe('ModelInfoPanel', () => {
     expect(save).toHaveBeenLastCalledWith(
       asset,
       { user_description: 'Retry edit' },
-      undefined
+      undefined,
     )
   })
 
@@ -163,7 +163,7 @@ describe('ModelInfoPanel', () => {
     vi.useFakeTimers()
     const asset = createMockAsset({
       is_immutable: false,
-      user_metadata: { user_description: 'Original description' }
+      user_metadata: { user_description: 'Original description' },
     })
     let persisted = asset
     let deliverFirstResponse!: () => void
@@ -182,23 +182,23 @@ describe('ModelInfoPanel', () => {
     const panel = renderPanel(asset)
     await fireEvent.update(
       screen.getByPlaceholderText(
-        'assetBrowser.modelInfo.descriptionPlaceholder'
+        'assetBrowser.modelInfo.descriptionPlaceholder',
       ),
-      'First edit'
+      'First edit',
     )
     await vi.advanceTimersByTimeAsync(500)
     await fireEvent.update(
       screen.getByPlaceholderText(
-        'assetBrowser.modelInfo.descriptionPlaceholder'
+        'assetBrowser.modelInfo.descriptionPlaceholder',
       ),
-      'Older queued edit'
+      'Older queued edit',
     )
     await vi.advanceTimersByTimeAsync(500)
     await panel.rerender({ asset: createMockAsset({ id: 'other-model' }) })
     panel.unmount()
     const reopened = renderPanel(persisted)
     const description = screen.getByPlaceholderText(
-      'assetBrowser.modelInfo.descriptionPlaceholder'
+      'assetBrowser.modelInfo.descriptionPlaceholder',
     )
     await fireEvent.update(description, 'Newest edit after reopening')
     await vi.advanceTimersByTimeAsync(500)
@@ -207,14 +207,14 @@ describe('ModelInfoPanel', () => {
     await reopened.rerender({ asset: persisted })
 
     expect(persisted.user_metadata?.user_description).toBe(
-      'Newest edit after reopening'
+      'Newest edit after reopening',
     )
     expect(description).toHaveValue('Newest edit after reopening')
   })
 
   it.for([
     { transition: 'workspace', nextWorkspace: 'workspace-2', nextIdentity: 1 },
-    { transition: 'identity', nextWorkspace: 'workspace-1', nextIdentity: 2 }
+    { transition: 'identity', nextWorkspace: 'workspace-1', nextIdentity: 2 },
   ])(
     'drops old drafts and late follow-up writes after a $transition change',
     async ({ nextWorkspace, nextIdentity }) => {
@@ -223,14 +223,14 @@ describe('ModelInfoPanel', () => {
       const identity = ref(1)
       const workspaceStore = useTeamWorkspaceStore()
       vi.spyOn(workspaceStore, 'workspaceId', 'get').mockImplementation(
-        () => workspace.value
+        () => workspace.value,
       )
       vi.spyOn(workspaceStore, 'identityGeneration', 'get').mockImplementation(
-        () => identity.value
+        () => identity.value,
       )
       const asset = createMockAsset({
         is_immutable: false,
-        user_metadata: { user_description: 'Saved description' }
+        user_metadata: { user_description: 'Saved description' },
       })
       let resolveSave!: (saved: boolean) => void
       const save = vi
@@ -238,12 +238,12 @@ describe('ModelInfoPanel', () => {
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolveSave = resolve
-          })
+          }),
         )
         .mockResolvedValue(true)
       renderPanel(asset)
       const description = screen.getByPlaceholderText(
-        'assetBrowser.modelInfo.descriptionPlaceholder'
+        'assetBrowser.modelInfo.descriptionPlaceholder',
       )
       await fireEvent.update(description, 'First edit')
       await vi.advanceTimersByTimeAsync(500)
@@ -257,7 +257,7 @@ describe('ModelInfoPanel', () => {
 
       expect(description).toHaveValue('Saved description')
       expect(save).toHaveBeenCalledTimes(1)
-    }
+    },
   )
 
   it.for([true, false])(
@@ -266,7 +266,7 @@ describe('ModelInfoPanel', () => {
       vi.useFakeTimers()
       const asset = createMockAsset({
         is_immutable: false,
-        user_metadata: { user_description: 'Original description' }
+        user_metadata: { user_description: 'Original description' },
       })
       let resolveSave!: (saved: boolean) => void
       const save = vi
@@ -274,12 +274,12 @@ describe('ModelInfoPanel', () => {
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolveSave = resolve
-          })
+          }),
         )
         .mockResolvedValue(true)
       const { rerender } = renderPanel(asset)
       const description = screen.getByPlaceholderText(
-        'assetBrowser.modelInfo.descriptionPlaceholder'
+        'assetBrowser.modelInfo.descriptionPlaceholder',
       )
       await fireEvent.update(description, 'First edit')
       await vi.advanceTimersByTimeAsync(500)
@@ -290,8 +290,8 @@ describe('ModelInfoPanel', () => {
       await rerender({
         asset: {
           ...asset,
-          user_metadata: { user_description: 'First edit' }
-        }
+          user_metadata: { user_description: 'First edit' },
+        },
       })
       expect(description).toHaveValue('Newer edit')
       await vi.advanceTimersByTimeAsync(500)
@@ -299,9 +299,9 @@ describe('ModelInfoPanel', () => {
       expect(save).toHaveBeenLastCalledWith(
         expect.objectContaining({ id: asset.id }),
         { user_description: 'Newer edit' },
-        undefined
+        undefined,
       )
-    }
+    },
   )
 
   it.for([true, false])(
@@ -310,12 +310,12 @@ describe('ModelInfoPanel', () => {
       vi.useFakeTimers()
       const asset = createMockAsset({
         is_immutable: false,
-        user_metadata: { user_description: 'Original description' }
+        user_metadata: { user_description: 'Original description' },
       })
       const otherAsset = createMockAsset({
         id: 'other-model',
         is_immutable: false,
-        user_metadata: { user_description: 'Other description' }
+        user_metadata: { user_description: 'Other description' },
       })
       let resolveSave!: (saved: boolean) => void
       const save = vi
@@ -323,12 +323,12 @@ describe('ModelInfoPanel', () => {
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolveSave = resolve
-          })
+          }),
         )
         .mockResolvedValue(true)
       const { rerender } = renderPanel(asset)
       const description = screen.getByPlaceholderText(
-        'assetBrowser.modelInfo.descriptionPlaceholder'
+        'assetBrowser.modelInfo.descriptionPlaceholder',
       )
       await fireEvent.update(description, 'First edit')
       await vi.advanceTimersByTimeAsync(500)
@@ -341,30 +341,30 @@ describe('ModelInfoPanel', () => {
       expect(save).toHaveBeenLastCalledWith(
         otherAsset,
         { user_description: 'Other model edit' },
-        undefined
+        undefined,
       )
       resolveSave(saved)
       await vi.advanceTimersByTimeAsync(500)
       expect(save).toHaveBeenLastCalledWith(
         expect.objectContaining({ id: asset.id }),
         { user_description: 'Queued edit' },
-        undefined
+        undefined,
       )
       await rerender({
         asset: {
           ...otherAsset,
-          user_metadata: { user_description: 'Refreshed description' }
-        }
+          user_metadata: { user_description: 'Refreshed description' },
+        },
       })
       expect(description).toHaveValue('Refreshed description')
-    }
+    },
   )
 
   describe('Basic Info Section', () => {
     it('renders basic info section', () => {
       renderPanel(createMockAsset())
       expect(
-        screen.getByText('assetBrowser.modelInfo.basicInfo')
+        screen.getByText('assetBrowser.modelInfo.basicInfo'),
       ).toBeInTheDocument()
     })
 
@@ -372,24 +372,24 @@ describe('ModelInfoPanel', () => {
       const asset = createMockAsset({ name: 'my-model.safetensors' })
       renderPanel(asset)
       expect(
-        screen.getAllByText('my-model.safetensors').length
+        screen.getAllByText('my-model.safetensors').length,
       ).toBeGreaterThanOrEqual(1)
     })
 
     it('prefers user_metadata.filename over asset.name for filename field', () => {
       const asset = createMockAsset({
         name: 'registry-display-name',
-        user_metadata: { filename: 'checkpoints/real-file.safetensors' }
+        user_metadata: { filename: 'checkpoints/real-file.safetensors' },
       })
       renderPanel(asset)
       expect(
-        screen.getByText('checkpoints/real-file.safetensors')
+        screen.getByText('checkpoints/real-file.safetensors'),
       ).toBeInTheDocument()
     })
 
     it('displays name from user_metadata when present', () => {
       const asset = createMockAsset({
-        user_metadata: { name: 'My Custom Model' }
+        user_metadata: { name: 'My Custom Model' },
       })
       renderPanel(asset)
       expect(screen.getByText('My Custom Model')).toBeInTheDocument()
@@ -399,31 +399,31 @@ describe('ModelInfoPanel', () => {
       const asset = createMockAsset({ name: 'fallback-model.safetensors' })
       renderPanel(asset)
       expect(
-        screen.getAllByText('fallback-model.safetensors').length
+        screen.getAllByText('fallback-model.safetensors').length,
       ).toBeGreaterThanOrEqual(1)
     })
 
     it('renders source link when source_arn is present', () => {
       const asset = createMockAsset({
-        user_metadata: { source_arn: 'civitai:model:123:version:456' }
+        user_metadata: { source_arn: 'civitai:model:123:version:456' },
       })
       renderPanel(asset)
       const link = screen.getByRole('link')
       expect(link).toHaveAttribute(
         'href',
-        'https://civitai.com/models/123?modelVersionId=456'
+        'https://civitai.com/models/123?modelVersionId=456',
       )
       expect(link).toHaveAttribute('target', '_blank')
     })
 
     it('displays Civitai icon for Civitai source', () => {
       const asset = createMockAsset({
-        user_metadata: { source_arn: 'civitai:model:123:version:456' }
+        user_metadata: { source_arn: 'civitai:model:123:version:456' },
       })
       renderPanel(asset)
       expect(screen.getByRole('img')).toHaveAttribute(
         'src',
-        '/assets/images/civitai.svg'
+        '/assets/images/civitai.svg',
       )
     })
 
@@ -437,14 +437,14 @@ describe('ModelInfoPanel', () => {
     it('renders model tagging section', () => {
       renderPanel(createMockAsset())
       expect(
-        screen.getByText('assetBrowser.modelInfo.modelTagging')
+        screen.getByText('assetBrowser.modelInfo.modelTagging'),
       ).toBeInTheDocument()
     })
 
     it('renders model type field', () => {
       renderPanel(createMockAsset())
       expect(
-        screen.getByText('assetBrowser.modelInfo.modelType')
+        screen.getByText('assetBrowser.modelInfo.modelType'),
       ).toBeInTheDocument()
     })
 
@@ -472,10 +472,10 @@ describe('ModelInfoPanel', () => {
       mockDistribution.isCloud = true
       renderPanel(createMockAsset({ is_immutable: true }))
       expect(
-        screen.getByText('assetBrowser.modelInfo.modelTypeImmutableReadonly')
+        screen.getByText('assetBrowser.modelInfo.modelTypeImmutableReadonly'),
       ).toBeInTheDocument()
       expect(
-        screen.queryByText('assetBrowser.modelInfo.modelTypeCoreReadonly')
+        screen.queryByText('assetBrowser.modelInfo.modelTypeCoreReadonly'),
       ).not.toBeInTheDocument()
     })
 
@@ -485,24 +485,24 @@ describe('ModelInfoPanel', () => {
       const field = screen.getByText('Checkpoint')
       expect(field).toHaveAttribute('aria-disabled', 'true')
       expect(field).toHaveAccessibleDescription(
-        'assetBrowser.modelInfo.modelTypeCoreReadonly'
+        'assetBrowser.modelInfo.modelTypeCoreReadonly',
       )
     })
 
     it('renders base models field', () => {
       const asset = createMockAsset({
-        user_metadata: { base_model: ['SDXL'] }
+        user_metadata: { base_model: ['SDXL'] },
       })
       renderPanel(asset)
       expect(
-        screen.getByText('assetBrowser.modelInfo.compatibleBaseModels')
+        screen.getByText('assetBrowser.modelInfo.compatibleBaseModels'),
       ).toBeInTheDocument()
     })
 
     it('renders additional tags field', () => {
       renderPanel(createMockAsset())
       expect(
-        screen.getByText('assetBrowser.modelInfo.additionalTags')
+        screen.getByText('assetBrowser.modelInfo.additionalTags'),
       ).toBeInTheDocument()
     })
   })
@@ -510,7 +510,7 @@ describe('ModelInfoPanel', () => {
   describe('Model Description Section', () => {
     it('renders trigger phrases when present', () => {
       const asset = createMockAsset({
-        user_metadata: { trained_words: ['trigger1', 'trigger2'] }
+        user_metadata: { trained_words: ['trigger1', 'trigger2'] },
       })
       renderPanel(asset)
       expect(screen.getByText('trigger1')).toBeInTheDocument()
@@ -520,14 +520,14 @@ describe('ModelInfoPanel', () => {
     it('renders description section', () => {
       renderPanel(createMockAsset())
       expect(
-        screen.getByText('assetBrowser.modelInfo.modelDescription')
+        screen.getByText('assetBrowser.modelInfo.modelDescription'),
       ).toBeInTheDocument()
     })
 
     it('does not render trigger phrases field when empty', () => {
       renderPanel(createMockAsset())
       expect(
-        screen.queryByText('assetBrowser.modelInfo.triggerPhrases')
+        screen.queryByText('assetBrowser.modelInfo.triggerPhrases'),
       ).not.toBeInTheDocument()
     })
   })
@@ -536,13 +536,13 @@ describe('ModelInfoPanel', () => {
     it('renders all three section labels', () => {
       renderPanel(createMockAsset())
       expect(
-        screen.getByText('assetBrowser.modelInfo.basicInfo')
+        screen.getByText('assetBrowser.modelInfo.basicInfo'),
       ).toBeInTheDocument()
       expect(
-        screen.getByText('assetBrowser.modelInfo.modelTagging')
+        screen.getByText('assetBrowser.modelInfo.modelTagging'),
       ).toBeInTheDocument()
       expect(
-        screen.getByText('assetBrowser.modelInfo.modelDescription')
+        screen.getByText('assetBrowser.modelInfo.modelDescription'),
       ).toBeInTheDocument()
     })
   })
@@ -554,43 +554,43 @@ describe('ModelInfoPanel', () => {
         listProjectsByRole.editor,
         'proj-studio',
         true,
-        true
+        true,
       ],
       [
         'editor on another member mutable asset',
         listProjectsByRole.editor,
         'proj-studio',
         false,
-        false
+        false,
       ],
       [
         'project admin on another member mutable asset',
         listProjectsByRole.projectAdmin,
         'proj-studio',
         true,
-        true
+        true,
       ],
       [
         'viewer with explicit can_modify true overrides read-only project',
         listProjectsByRole.viewer,
         'proj-studio',
         true,
-        true
+        true,
       ],
       [
         'projects off honors explicit can_modify false',
         null,
         null,
         false,
-        false
+        false,
       ],
       [
         'projects off defaults to true when can_modify is absent',
         null,
         null,
         undefined,
-        true
-      ]
+        true,
+      ],
     ] as const)(
       'gates rename and model-type edit controls for %s',
       async ([, response, projectId, canModify, expected]) => {
@@ -603,10 +603,10 @@ describe('ModelInfoPanel', () => {
             store.select(projectId)
           }
           renderPanel(
-            createMockAsset({ is_immutable: false, can_modify: canModify })
+            createMockAsset({ is_immutable: false, can_modify: canModify }),
           )
           const editNameButton = screen.queryByRole('button', {
-            name: 'assetBrowser.modelInfo.editDisplayName'
+            name: 'assetBrowser.modelInfo.editDisplayName',
           })
           const modelTypeSelect = screen.queryByRole('combobox')
           expect(editNameButton !== null).toBe(expected)
@@ -614,45 +614,45 @@ describe('ModelInfoPanel', () => {
         } finally {
           setSelectedProjectId(undefined)
         }
-      }
+      },
     )
 
     it('closes the display name editor and ignores edits when permission is revoked mid-edit', async () => {
       try {
         mockDistribution.isCloud = true
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-          listProjectsByRole.editor
+          listProjectsByRole.editor,
         )
         const store = useProjectsStore()
         await store.load()
         store.select('proj-studio')
         const saveSpy = vi.spyOn(useAssetsStore(), 'updateAssetMetadata')
         const { rerender } = renderPanel(
-          createMockAsset({ is_immutable: false, can_modify: true })
+          createMockAsset({ is_immutable: false, can_modify: true }),
         )
 
         const user = userEvent.setup()
         await user.click(
           screen.getByRole('button', {
-            name: 'assetBrowser.modelInfo.editDisplayName'
-          })
+            name: 'assetBrowser.modelInfo.editDisplayName',
+          }),
         )
         expect(
-          screen.getByDisplayValue('test-model.safetensors')
+          screen.getByDisplayValue('test-model.safetensors'),
         ).toBeInTheDocument()
 
         await rerender({
-          asset: createMockAsset({ is_immutable: false, can_modify: false })
+          asset: createMockAsset({ is_immutable: false, can_modify: false }),
         })
         await nextTick()
 
         expect(
-          screen.queryByDisplayValue('test-model.safetensors')
+          screen.queryByDisplayValue('test-model.safetensors'),
         ).not.toBeInTheDocument()
         expect(
           screen.queryByRole('button', {
-            name: 'assetBrowser.modelInfo.editDisplayName'
-          })
+            name: 'assetBrowser.modelInfo.editDisplayName',
+          }),
         ).not.toBeInTheDocument()
         expect(saveSpy).not.toHaveBeenCalled()
       } finally {
@@ -664,28 +664,28 @@ describe('ModelInfoPanel', () => {
       [
         'is_immutable true with can_modify true is read-only',
         { can_modify: true, is_immutable: true },
-        false
+        false,
       ],
       [
         'can_modify true with is_immutable missing is editable',
         { can_modify: true, is_immutable: undefined },
-        true
+        true,
       ],
       [
         'can_modify false with is_immutable false is read-only',
         { can_modify: false, is_immutable: false },
-        false
+        false,
       ],
       [
         'absent can_modify with is_immutable missing stays read-only',
         { can_modify: undefined, is_immutable: undefined },
-        false
+        false,
       ],
       [
         'absent can_modify with is_immutable false stays editable',
         { can_modify: undefined, is_immutable: false },
-        true
-      ]
+        true,
+      ],
     ] as const)(
       'applies item-fact-first editability when %s',
       ([, overrides, expected]) => {
@@ -694,11 +694,11 @@ describe('ModelInfoPanel', () => {
 
         expect(
           screen.queryByRole('button', {
-            name: 'assetBrowser.modelInfo.editDisplayName'
-          }) !== null
+            name: 'assetBrowser.modelInfo.editDisplayName',
+          }) !== null,
         ).toBe(expected)
         expect(screen.queryByRole('combobox') !== null).toBe(expected)
-      }
+      },
     )
 
     it('persists metadata edits when can_modify is true and is_immutable is omitted', async () => {
@@ -706,7 +706,7 @@ describe('ModelInfoPanel', () => {
       try {
         const asset = createMockAsset({
           can_modify: true,
-          is_immutable: undefined
+          is_immutable: undefined,
         })
         const saveSpy = vi
           .spyOn(useAssetsStore(), 'updateAssetMetadata')
@@ -714,7 +714,7 @@ describe('ModelInfoPanel', () => {
         renderPanel(asset)
 
         const textarea = screen.getByPlaceholderText(
-          'assetBrowser.modelInfo.descriptionPlaceholder'
+          'assetBrowser.modelInfo.descriptionPlaceholder',
         )
         await fireEvent.update(textarea, 'Updated description')
         await vi.advanceTimersByTimeAsync(500)
@@ -730,7 +730,7 @@ describe('ModelInfoPanel', () => {
       try {
         const asset = createMockAsset({
           can_modify: false,
-          is_immutable: false
+          is_immutable: false,
         })
         const saveSpy = vi
           .spyOn(useAssetsStore(), 'updateAssetMetadata')
@@ -751,7 +751,7 @@ describe('ModelInfoPanel', () => {
       try {
         const asset = createMockAsset({
           can_modify: true,
-          is_immutable: false
+          is_immutable: false,
         })
         const saveSpy = vi
           .spyOn(useAssetsStore(), 'updateAssetMetadata')
@@ -759,15 +759,15 @@ describe('ModelInfoPanel', () => {
         const { rerender } = renderPanel(asset)
 
         const textarea = screen.getByPlaceholderText(
-          'assetBrowser.modelInfo.descriptionPlaceholder'
+          'assetBrowser.modelInfo.descriptionPlaceholder',
         )
         await fireEvent.update(textarea, 'Pending description')
         await rerender({
           asset: createMockAsset({
             id: asset.id,
             can_modify: false,
-            is_immutable: false
-          })
+            is_immutable: false,
+          }),
         })
         await vi.advanceTimersByTimeAsync(500)
 
@@ -782,13 +782,13 @@ describe('ModelInfoPanel', () => {
       try {
         const asset = createMockAsset({
           can_modify: true,
-          is_immutable: false
+          is_immutable: false,
         })
         const refreshedAsset = createMockAsset({
           id: asset.id,
           can_modify: true,
           is_immutable: false,
-          user_metadata: { name: 'Refreshed name' }
+          user_metadata: { name: 'Refreshed name' },
         })
         const saveSpy = vi
           .spyOn(useAssetsStore(), 'updateAssetMetadata')
@@ -796,7 +796,7 @@ describe('ModelInfoPanel', () => {
         const { rerender } = renderPanel(asset)
 
         const textarea = screen.getByPlaceholderText(
-          'assetBrowser.modelInfo.descriptionPlaceholder'
+          'assetBrowser.modelInfo.descriptionPlaceholder',
         )
         await fireEvent.update(textarea, 'Queued description')
         await rerender({ asset: refreshedAsset })
@@ -807,9 +807,9 @@ describe('ModelInfoPanel', () => {
           refreshedAsset,
           expect.objectContaining({
             name: 'Refreshed name',
-            user_description: 'Queued description'
+            user_description: 'Queued description',
           }),
-          undefined
+          undefined,
         )
       } finally {
         vi.useRealTimers()
@@ -822,7 +822,7 @@ describe('ModelInfoPanel', () => {
         const asset = createMockAsset({
           can_modify: true,
           is_immutable: false,
-          user_metadata: { user_description: 'Original description' }
+          user_metadata: { user_description: 'Original description' },
         })
         let cachedDescription = 'Original description'
         let resolveFirstSave!: () => void
@@ -843,7 +843,7 @@ describe('ModelInfoPanel', () => {
         const { rerender } = renderPanel(asset)
 
         const textarea = screen.getByPlaceholderText(
-          'assetBrowser.modelInfo.descriptionPlaceholder'
+          'assetBrowser.modelInfo.descriptionPlaceholder',
         )
         await fireEvent.update(textarea, 'First description')
         await vi.advanceTimersByTimeAsync(500)
@@ -853,21 +853,21 @@ describe('ModelInfoPanel', () => {
           asset: createMockAsset({
             id: asset.id,
             can_modify: false,
-            is_immutable: false
-          })
+            is_immutable: false,
+          }),
         })
         await rerender({
           asset: createMockAsset({
             id: asset.id,
             can_modify: true,
-            is_immutable: false
-          })
+            is_immutable: false,
+          }),
         })
         await fireEvent.update(
           screen.getByPlaceholderText(
-            'assetBrowser.modelInfo.descriptionPlaceholder'
+            'assetBrowser.modelInfo.descriptionPlaceholder',
           ),
-          'Newer description'
+          'Newer description',
         )
         await vi.advanceTimersByTimeAsync(500)
         expect(saveSpy).toHaveBeenCalledTimes(1)
@@ -879,7 +879,7 @@ describe('ModelInfoPanel', () => {
         expect(saveSpy).toHaveBeenLastCalledWith(
           expect.objectContaining({ id: asset.id }),
           expect.objectContaining({ user_description: 'Newer description' }),
-          undefined
+          undefined,
         )
         expect(cachedDescription).toBe('Newer description')
       } finally {
@@ -892,7 +892,7 @@ describe('ModelInfoPanel', () => {
       try {
         const asset = createMockAsset({
           can_modify: true,
-          is_immutable: false
+          is_immutable: false,
         })
         let resolveFirstSave!: (saved: boolean) => void
         const saveSpy = vi
@@ -900,7 +900,7 @@ describe('ModelInfoPanel', () => {
           .mockReturnValueOnce(
             new Promise((resolve) => {
               resolveFirstSave = resolve
-            })
+            }),
           )
         const { useAssetMetadataStore } =
           await import('@/platform/assets/stores/assetMetadataStore')
@@ -908,7 +908,7 @@ describe('ModelInfoPanel', () => {
         const { rerender } = renderPanel(asset)
 
         const textarea = screen.getByPlaceholderText(
-          'assetBrowser.modelInfo.descriptionPlaceholder'
+          'assetBrowser.modelInfo.descriptionPlaceholder',
         )
         await fireEvent.update(textarea, 'First description')
         await vi.advanceTimersByTimeAsync(500)
@@ -918,8 +918,8 @@ describe('ModelInfoPanel', () => {
           asset: createMockAsset({
             id: asset.id,
             can_modify: false,
-            is_immutable: false
-          })
+            is_immutable: false,
+          }),
         })
         resolveFirstSave(true)
         await vi.advanceTimersByTimeAsync(1000)
@@ -936,7 +936,7 @@ describe('ModelInfoPanel', () => {
       try {
         const asset = createMockAsset({
           can_modify: true,
-          is_immutable: false
+          is_immutable: false,
         })
         const saveSpy = vi
           .spyOn(useAssetsStore(), 'updateAssetMetadata')
@@ -944,7 +944,7 @@ describe('ModelInfoPanel', () => {
         const { unmount } = renderPanel(asset)
 
         const textarea = screen.getByPlaceholderText(
-          'assetBrowser.modelInfo.descriptionPlaceholder'
+          'assetBrowser.modelInfo.descriptionPlaceholder',
         )
         await fireEvent.update(textarea, 'Pending description')
         unmount()
@@ -953,8 +953,8 @@ describe('ModelInfoPanel', () => {
           createMockAsset({
             id: asset.id,
             can_modify: false,
-            is_immutable: false
-          })
+            is_immutable: false,
+          }),
         )
         await vi.advanceTimersByTimeAsync(500)
 
@@ -969,13 +969,13 @@ describe('ModelInfoPanel', () => {
       try {
         const asset = createMockAsset({
           can_modify: true,
-          is_immutable: false
+          is_immutable: false,
         })
         const reopenedAsset = createMockAsset({
           id: asset.id,
           can_modify: true,
           is_immutable: false,
-          user_metadata: { name: 'Reopened name' }
+          user_metadata: { name: 'Reopened name' },
         })
         const saveSpy = vi
           .spyOn(useAssetsStore(), 'updateAssetMetadata')
@@ -983,7 +983,7 @@ describe('ModelInfoPanel', () => {
         const { unmount } = renderPanel(asset)
 
         const textarea = screen.getByPlaceholderText(
-          'assetBrowser.modelInfo.descriptionPlaceholder'
+          'assetBrowser.modelInfo.descriptionPlaceholder',
         )
         await fireEvent.update(textarea, 'Queued description')
         unmount()
@@ -996,9 +996,9 @@ describe('ModelInfoPanel', () => {
           reopenedAsset,
           expect.objectContaining({
             name: 'Reopened name',
-            user_description: 'Queued description'
+            user_description: 'Queued description',
           }),
-          undefined
+          undefined,
         )
       } finally {
         vi.useRealTimers()
@@ -1008,12 +1008,12 @@ describe('ModelInfoPanel', () => {
     it('blames core rather than immutability off-cloud when can_modify is true and is_immutable is missing', () => {
       mockDistribution.isCloud = false
       renderPanel(
-        createMockAsset({ can_modify: true, is_immutable: undefined })
+        createMockAsset({ can_modify: true, is_immutable: undefined }),
       )
 
       const field = screen.getByText('Checkpoint')
       expect(field).toHaveAccessibleDescription(
-        'assetBrowser.modelInfo.modelTypeCoreReadonly'
+        'assetBrowser.modelInfo.modelTypeCoreReadonly',
       )
     })
   })

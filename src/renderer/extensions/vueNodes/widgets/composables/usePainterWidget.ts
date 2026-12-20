@@ -1,7 +1,7 @@
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   getNodeWidgetValue,
-  setNodeWidgetValue
+  setNodeWidgetValue,
 } from '@/core/graph/widgets/nodeWidgetValues'
 import { uploadPainterDrawing } from '@/renderer/extensions/painter/uploadPainterDrawing'
 import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraftStore'
@@ -24,7 +24,7 @@ function transparentImage(node: LGraphNode): Promise<Blob | null> {
 
 async function serializePainterValue(
   node: LGraphNode,
-  name: string
+  name: string,
 ): Promise<string> {
   const stored = getNodeWidgetValue(node, name)
   const value = typeof stored === 'string' ? stored : ''
@@ -58,7 +58,7 @@ export const usePainterWidget = (): ComfyWidgetConstructorV2 => {
       inputSpec.name,
       inputSpec.default,
       null,
-      { hideInPanel: true }
+      { hideInPanel: true },
     )
     widget.serializeValue = () => serializePainterValue(node, widget.name)
     return widget

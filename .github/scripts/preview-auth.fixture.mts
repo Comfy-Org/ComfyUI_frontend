@@ -44,7 +44,7 @@ const server = createServer((req, res) => {
   if (req.url !== '/api/auth/session') {
     res.writeHead(200, {
       'Content-Type': 'text/html',
-      'x-frontend-version': process.env.HEAD_SHA
+      'x-frontend-version': process.env.HEAD_SHA,
     })
     const prompt = req.url === '/legacy' ? legacyLogin : login
     res.end(status === 'authenticated' ? member : prompt + form)
@@ -56,13 +56,13 @@ const server = createServer((req, res) => {
 function session(
   method: string | undefined,
   status: ReturnType<typeof sessionStatus>,
-  res: ServerResponse
+  res: ServerResponse,
 ) {
   if (method === 'POST') {
     events.push('create')
     res.setHeader(
       'Set-Cookie',
-      '__Host-comfy_session=fixture; Secure; HttpOnly; Path=/'
+      '__Host-comfy_session=fixture; Secure; HttpOnly; Path=/',
     )
     res.end('{}')
   } else if (status !== 'authenticated') {
@@ -95,7 +95,7 @@ try {
         'create',
         'authenticated',
         'logout',
-        'session_revoked'
+        'session_revoked',
       ])
     }
   } finally {

@@ -20,7 +20,7 @@
       {{
         t('videoEdit.timecode', {
           current: formatTimecode(currentTime),
-          total: formatTimecode(totalDuration)
+          total: formatTimecode(totalDuration),
         })
       }}
     </span>

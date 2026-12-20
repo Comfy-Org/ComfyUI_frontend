@@ -16,7 +16,7 @@ export function useSelectionMenuOptions() {
     copySelection,
     duplicateSelection,
     deleteSelection,
-    renameSelection
+    renameSelection,
   } = useSelectionOperations()
 
   const {
@@ -24,7 +24,7 @@ export function useSelectionMenuOptions() {
     distributeOptions,
     applyAlign,
     applyDistribute,
-    canDistribute
+    canDistribute,
   } = useNodeArrangement()
 
   const { convertToSubgraph, unpackSubgraph, addSubgraphToLibrary } =
@@ -35,7 +35,7 @@ export function useSelectionMenuOptions() {
   const { canTidy, tidyUp } = useSelectionGrid()
 
   const getBasicSelectionOptions = ({
-    canDuplicate
+    canDuplicate,
   }: {
     canDuplicate: boolean
   }): MenuOption[] => {
@@ -43,20 +43,20 @@ export function useSelectionMenuOptions() {
       {
         id: 'rename',
         label: t('contextMenu.Rename'),
-        action: renameSelection
+        action: renameSelection,
       },
       {
         id: 'copy',
         label: t('contextMenu.Copy'),
         shortcut: 'Ctrl+C',
-        action: copySelection
+        action: copySelection,
       },
       {
         id: 'duplicate',
         label: t('contextMenu.Duplicate'),
         shortcut: 'Ctrl+D',
-        action: duplicateSelection
-      }
+        action: duplicateSelection,
+      },
     ]
     return canDuplicate
       ? options
@@ -65,7 +65,7 @@ export function useSelectionMenuOptions() {
 
   const getSubgraphOptions = ({
     hasSubgraphs,
-    hasMultipleSelection
+    hasMultipleSelection,
   }: {
     hasSubgraphs: boolean
     hasMultipleSelection: boolean
@@ -75,7 +75,7 @@ export function useSelectionMenuOptions() {
       label: t('contextMenu.Convert to Subgraph'),
       icon: 'icon-[lucide--shrink]',
       action: convertToSubgraph,
-      badge: BadgeVariant.NEW
+      badge: BadgeVariant.NEW,
     }
 
     const options: MenuOption[] = []
@@ -87,14 +87,14 @@ export function useSelectionMenuOptions() {
           id: 'addSubgraphToLibrary',
           label: t('contextMenu.Add Subgraph to Library'),
           icon: 'icon-[lucide--folder-plus]',
-          action: addSubgraphToLibrary
+          action: addSubgraphToLibrary,
         })
       }
       options.push({
         id: 'unpackSubgraph',
         label: t('contextMenu.Unpack Subgraph'),
         icon: 'icon-[lucide--expand]',
-        action: unpackSubgraph
+        action: unpackSubgraph,
       })
     }
 
@@ -106,8 +106,8 @@ export function useSelectionMenuOptions() {
       id: 'frameNodes',
       label: t('g.frameNodes'),
       icon: 'icon-[lucide--frame]',
-      action: frameNodes
-    }
+      action: frameNodes,
+    },
   ]
 
   const getAlignmentOptions = (alignTo?: LGraphNode): MenuOption[] => [
@@ -119,9 +119,9 @@ export function useSelectionMenuOptions() {
       submenu: alignOptions.map((align) => ({
         label: align.localizedName,
         icon: align.icon,
-        action: () => applyAlign(align, alignTo)
+        action: () => applyAlign(align, alignTo),
       })),
-      action: () => {}
+      action: () => {},
     },
     {
       id: 'distribute',
@@ -132,17 +132,17 @@ export function useSelectionMenuOptions() {
       submenu: distributeOptions.map((distribute) => ({
         label: distribute.localizedName,
         icon: distribute.icon,
-        action: () => applyDistribute(distribute)
+        action: () => applyDistribute(distribute),
       })),
-      action: () => {}
+      action: () => {},
     },
     {
       id: 'tidyUp',
       label: t('g.tidyUp'),
       icon: 'icon-[lucide--layout-dashboard]',
       disabled: !canTidy.value,
-      action: () => tidyUp()
-    }
+      action: () => tidyUp(),
+    },
   ]
 
   const getDeleteOption = (disabled: boolean): MenuOption => ({
@@ -151,7 +151,7 @@ export function useSelectionMenuOptions() {
     icon: 'icon-[lucide--trash-2]',
     shortcut: 'Delete',
     disabled,
-    action: deleteSelection
+    action: deleteSelection,
   })
 
   return {
@@ -159,6 +159,6 @@ export function useSelectionMenuOptions() {
     getSubgraphOptions,
     getMultipleNodesOptions,
     getDeleteOption,
-    getAlignmentOptions
+    getAlignmentOptions,
   }
 }

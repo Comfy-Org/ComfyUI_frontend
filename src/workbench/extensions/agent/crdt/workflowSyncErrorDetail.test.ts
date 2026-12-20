@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatWorkflowSyncErrorDetail,
-  workflowSyncErrorTelemetryCode
+  workflowSyncErrorTelemetryCode,
 } from './workflowSyncErrorDetail'
 
 const translate = (key: string): string => {
@@ -20,19 +20,19 @@ const translate = (key: string): string => {
 describe('formatWorkflowSyncErrorDetail', () => {
   it('falls back to the localized copy alone when there is no raw message', () => {
     expect(formatWorkflowSyncErrorDetail(translate, undefined)).toBe(
-      'Your canvas is unchanged.'
+      'Your canvas is unchanged.',
     )
   })
 
   it('appends a short raw message as extra context after the localized copy', () => {
     expect(
-      formatWorkflowSyncErrorDetail(translate, 'Expected schema 2, found 1')
+      formatWorkflowSyncErrorDetail(translate, 'Expected schema 2, found 1'),
     ).toBe('Your canvas is unchanged. (Expected schema 2, found 1)')
   })
 
   it('uses the catalog-mismatch copy when the code names that reason', () => {
     expect(
-      formatWorkflowSyncErrorDetail(translate, undefined, 'catalog_mismatch')
+      formatWorkflowSyncErrorDetail(translate, undefined, 'catalog_mismatch'),
     ).toBe('Your node catalog is incompatible.')
   })
 
@@ -41,20 +41,24 @@ describe('formatWorkflowSyncErrorDetail', () => {
       formatWorkflowSyncErrorDetail(
         translate,
         'the document was minted under a different widget catalog; retrying will not help',
-        'catalog_mismatch'
-      )
+        'catalog_mismatch',
+      ),
     ).toBe('Your node catalog is incompatible.')
   })
 
   it('uses the reload copy when this page is older than the document', () => {
     expect(
-      formatWorkflowSyncErrorDetail(translate, undefined, 'stale_client_schema')
+      formatWorkflowSyncErrorDetail(
+        translate,
+        undefined,
+        'stale_client_schema',
+      ),
     ).toBe('Reload the page to see the latest changes.')
   })
 
   it('uses the ahead-of-service copy when the document is older than this page', () => {
     expect(
-      formatWorkflowSyncErrorDetail(translate, undefined, 'stale_host_schema')
+      formatWorkflowSyncErrorDetail(translate, undefined, 'stale_host_schema'),
     ).toBe('This page is ahead of the agent service.')
   })
 
@@ -63,8 +67,8 @@ describe('formatWorkflowSyncErrorDetail', () => {
       formatWorkflowSyncErrorDetail(
         translate,
         undefined,
-        'schema_version_mismatch'
-      )
+        'schema_version_mismatch',
+      ),
     ).toBe('Your canvas is unchanged.')
   })
 
@@ -85,14 +89,14 @@ describe('workflowSyncErrorTelemetryCode', () => {
     'catalog_mismatch',
     'unsupported',
     'stale_client_schema',
-    'stale_host_schema'
+    'stale_host_schema',
   ] as const)('keeps the known code %s', (code) => {
     expect(workflowSyncErrorTelemetryCode(code)).toBe(code)
   })
 
   it('collapses an unknown or missing code to other, so the tag stays a closed set', () => {
     expect(workflowSyncErrorTelemetryCode('wf-123 refused for user 9')).toBe(
-      'other'
+      'other',
     )
     expect(workflowSyncErrorTelemetryCode(undefined)).toBe('other')
   })

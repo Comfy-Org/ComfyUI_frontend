@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   ISerialisedNode,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -48,12 +48,12 @@ function nodeDef(name: string): ComfyNodeDefV1 {
     input: {
       required: {
         latent: ['LATENT', {}],
-        seed: ['INT', { default: 0 }]
-      }
+        seed: ['INT', { default: 0 }],
+      },
     },
     output: ['LATENT'],
     output_name: ['LATENT'],
-    output_node: false
+    output_node: false,
   }
 }
 
@@ -69,7 +69,7 @@ function serializedNode(id: number, type: string): ISerialisedNode {
     inputs: [{ name: 'latent', type: 'LATENT', link: null }],
     outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
     properties: {},
-    widgets_values: [id]
+    widgets_values: [id],
   }
 }
 
@@ -86,7 +86,7 @@ const workflow = (): SerialisableGraph => ({
   nodes: [
     serializedNode(1, INSTALLED),
     serializedNode(2, INSTALLED),
-    serializedNode(3, LATE)
+    serializedNode(3, LATE),
   ],
   links: [
     {
@@ -95,10 +95,10 @@ const workflow = (): SerialisableGraph => ({
       origin_slot: 0,
       target_id: 2,
       target_slot: 0,
-      type: 'LATENT'
-    }
+      type: 'LATENT',
+    },
   ],
-  extra: {}
+  extra: {},
 })
 
 /**
@@ -121,7 +121,7 @@ function installLateDefinition() {
  * deferred to a microtask, so flush before unsubscribing.
  */
 async function operationsAddedBy(
-  action: () => void | Promise<void>
+  action: () => void | Promise<void>,
 ): Promise<LayoutOperation[]> {
   const operations: LayoutOperation[] = []
   const unsubscribe = layoutStore.onChange((change) => {
@@ -141,8 +141,8 @@ function layoutEntities(graph: LGraph) {
   return {
     nodeCount: layoutStore.nodeCount,
     layouts: graph.nodes.map((node) =>
-      layoutStore.getNodeLayout(graph.rootGraph.id, node.id)
-    )
+      layoutStore.getNodeLayout(graph.rootGraph.id, node.id),
+    ),
   }
 }
 
@@ -197,7 +197,7 @@ describe('registering a node definition while a graph is already loaded', () => 
     const seedState = store.getWidget(widgetId(GRAPH_ID, toNodeId(1), 'seed'))
     const widgetNamesByNode = () =>
       graph.nodes.map((node) =>
-        store.getNodeWidgets(GRAPH_ID, node.id).map((state) => state.name)
+        store.getNodeWidgets(GRAPH_ID, node.id).map((state) => state.name),
       )
     expect(seedState).toBeDefined()
     const namesBefore = widgetNamesByNode()
@@ -205,7 +205,7 @@ describe('registering a node definition while a graph is already loaded', () => 
     await installLateDefinition()
 
     expect(store.getWidget(widgetId(GRAPH_ID, toNodeId(1), 'seed'))).toBe(
-      seedState
+      seedState,
     )
     expect(widgetNamesByNode()).toEqual(namesBefore)
   })
@@ -222,7 +222,7 @@ describe('registering a node definition while a graph is already loaded', () => 
     expect(graph.serialize()).toEqual(serializedBefore)
     expect(graph._version).toBe(versionBefore)
     expect(
-      graph.nodes.every((node, index) => node === nodesBefore[index])
+      graph.nodes.every((node, index) => node === nodesBefore[index]),
     ).toBe(true)
     expect(graph.nodes.map((node) => node.constructor)).toEqual(classesBefore)
   })
@@ -233,14 +233,14 @@ describe('registering a node definition while a graph is already loaded', () => 
 
     const added = LiteGraph.createNode(LATE)
     expect(added).not.toBeNull()
-    if (!added) throw new Error('Failed to create late-registered node')
+    assert.exists(added, 'Failed to create late-registered node')
     graph.add(added)
     const link = graph.nodes[0].connect(0, added, 0)
     expect(link).toBeTruthy()
 
     expect((added.widgets ?? []).map((widget) => widget.name)).toEqual([
       'seed',
-      'control_after_generate'
+      'control_after_generate',
     ])
     const serialized = added.serialize()
     expect(serialized.type).toBe(LATE)
@@ -248,7 +248,7 @@ describe('registering a node definition while a graph is already loaded', () => 
     expect(serialized.inputs?.[0]).toMatchObject({
       name: 'latent',
       type: 'LATENT',
-      link: link?.id
+      link: link?.id,
     })
     expect(graph.serialize().nodes).toHaveLength(4)
   })
@@ -289,10 +289,10 @@ describe('a node whose type was unknown when the graph loaded', () => {
     const reloaded = graph.getNodeById(toNodeId(3))
     expect(reloaded!.has_errors).toBeFalsy()
     expect(
-      reloaded!.widgets?.map((widget) => [widget.name, widget.value])
+      reloaded!.widgets?.map((widget) => [widget.name, widget.value]),
     ).toEqual([
       ['seed', 3],
-      ['control_after_generate', 'randomize']
+      ['control_after_generate', 'randomize'],
     ])
   })
 })

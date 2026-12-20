@@ -5,7 +5,7 @@ import {
   LATE_THINKING_TEXT,
   PERSISTED_AFTER_TOOL_TEXT,
   TURN_THINKING_TEXT,
-  agentTurnLockTest as test
+  agentTurnLockTest as test,
 } from '@e2e/fixtures/agentTurnLockFixture'
 
 test.describe.configure({ timeout: 180_000 })
@@ -17,8 +17,8 @@ test(
     tag: ['@cloud', '@ui'],
     annotation: {
       type: 'source',
-      description: 'https://linear.app/comfyorg/issue/FRONT-3659'
-    }
+      description: 'https://linear.app/comfyorg/issue/FRONT-3659',
+    },
   },
   async ({ turnLock, getAgentSocket }) => {
     const prompt = 'add an audio output node'
@@ -51,11 +51,11 @@ test(
       await expect(turnLock.agentPanel.activityRows).toHaveText([
         TURN_THINKING_TEXT,
         /Add node/,
-        LATE_THINKING_TEXT
+        LATE_THINKING_TEXT,
       ])
       await expect(
-        turnLock.panel.getByText(PERSISTED_AFTER_TOOL_TEXT)
+        turnLock.panel.getByText(PERSISTED_AFTER_TOOL_TEXT),
       ).toBeVisible()
     })
-  }
+  },
 )

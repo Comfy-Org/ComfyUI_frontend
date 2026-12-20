@@ -13,7 +13,7 @@ import type { MissingModelViewModel } from '@/platform/workflowErrors/missingMod
 export function getModelStateKey(
   modelName: string,
   directory: string | null,
-  isAssetSupported: boolean
+  isAssetSupported: boolean,
 ): string {
   const prefix = isAssetSupported ? 'supported' : 'unsupported'
   return `${prefix}::${directory ?? ''}::${modelName}`
@@ -21,14 +21,14 @@ export function getModelStateKey(
 
 export function getNodeDisplayLabel(
   nodeId: string | number,
-  fallback: string
+  fallback: string,
 ): string {
   const graph = useApp().rootGraphOrUndefined
   if (!graph) return fallback
   const node = getNodeByExecutionId(graph, String(nodeId))
   return resolveNodeDisplayName(node, {
     emptyLabel: fallback,
-    untitledLabel: fallback
+    untitledLabel: fallback,
   })
 }
 
@@ -52,7 +52,7 @@ export function useMissingModelInteractions() {
     key: string,
     modelName: string,
     referencingNodes: MissingModelViewModel['referencingNodes'],
-    directory: string | null
+    directory: string | null,
   ) {
     const value = store.selectedLibraryModel[key]
     if (!value || !useApp().rootGraphOrUndefined) return
@@ -61,14 +61,14 @@ export function useMissingModelInteractions() {
       const providers = modelToNodeStore.getAllNodeProviders(directory)
       void Promise.allSettled(
         providers.map((provider) =>
-          assetsStore.updateModelsForNodeType(provider.nodeDef.name)
-        )
+          assetsStore.updateModelsForNodeType(provider.nodeDef.name),
+        ),
       ).then((results) => {
         for (const r of results) {
           if (r.status === 'rejected') {
             console.warn(
               '[Missing Model] Failed to refresh model cache:',
-              r.reason
+              r.reason,
             )
           }
         }
@@ -83,7 +83,7 @@ export function useMissingModelInteractions() {
   function replaceModelOnNodes(
     modelName: string,
     referencingNodes: MissingModelViewModel['referencingNodes'],
-    value: string
+    value: string,
   ) {
     const graph = useApp().rootGraphOrUndefined
     if (!graph) return
@@ -107,7 +107,7 @@ export function useMissingModelInteractions() {
     store.removeMissingModelByNameOnNodes(
       toRootGraphId(graph.id),
       modelName,
-      nodeIdSet
+      nodeIdSet,
     )
   }
 
@@ -123,7 +123,7 @@ export function useMissingModelInteractions() {
     key: string,
     taskId: string,
     modelType: string | undefined,
-    filename: string
+    filename: string,
   ) {
     store.importTaskIds[key] = taskId
     if (modelType) {
@@ -154,6 +154,6 @@ export function useMissingModelInteractions() {
     confirmLibrarySelect,
     replaceModelOnNodes,
     getDownloadStatus,
-    handleUploadedModelImport
+    handleUploadedModelImport,
   }
 }

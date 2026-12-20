@@ -6,18 +6,18 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
 import {
   getBuildTimeComfyCloudBaseUrl,
-  getComfyCloudBaseUrl
+  getComfyCloudBaseUrl,
 } from '@/config/comfyApi'
 import * as distributionTypes from '@/platform/distribution/types'
 import { localOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import {
   handleDesktopWorkflowHandoff,
-  stageDesktopWorkflowHandoff
+  stageDesktopWorkflowHandoff,
 } from '@/platform/openOnCloud/desktopWorkflowRelay'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { api } from '@/scripts/api'
@@ -27,13 +27,13 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@/platform/openOnCloud/localOpenOnCloudRollout'), async () => {
   const { shallowRef } = await import('vue')
   return {
-    localOpenOnCloudRollout: shallowRef({ open_on_cloud_enabled: true })
+    localOpenOnCloudRollout: shallowRef({ open_on_cloud_enabled: true }),
   }
 })
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: false,
   isDesktop: true,
-  isNightly: false
+  isNightly: false,
 }))
 
 const { happyDOM } = window as unknown as { happyDOM: DetachedWindowAPI }
@@ -82,7 +82,7 @@ describe(handleDesktopWorkflowHandoff, () => {
 
   it.for([
     { isCloud: false, url: 'http://127.0.0.1:8000/?workflow=a#graph' },
-    { isCloud: true, url: 'https://cloud.comfy.org/?workflow=a#graph' }
+    { isCloud: true, url: 'https://cloud.comfy.org/?workflow=a#graph' },
   ])(
     'leaves an ordinary boot untouched on isCloud=$isCloud',
     async ({ isCloud, url }) => {
@@ -107,14 +107,14 @@ describe(handleDesktopWorkflowHandoff, () => {
       expect(sessionStorage).toHaveLength(0)
       expect(window.location.href).toBe(url)
       expect(splash.textContent).toBe('Loading')
-    }
+    },
   )
 
   it('explains why the relay cannot continue while Open on Cloud is off', async () => {
     const { relay } = await stagedRelay()
     openAt(relay)
     vi.mocked(fetch).mockResolvedValue(
-      Response.json({ open_on_cloud_enabled: false })
+      Response.json({ open_on_cloud_enabled: false }),
     )
     const replace = relayed()
     const splash = showSplash()
@@ -127,7 +127,7 @@ describe(handleDesktopWorkflowHandoff, () => {
     expect(replace).not.toHaveBeenCalled()
     expect(api.user).toBe('desktop-user')
     expect(splash.textContent).toBe(
-      'Open on Comfy Cloud is currently unavailable for this editor.'
+      'Open on Comfy Cloud is currently unavailable for this editor.',
     )
     expect(splash.getAttribute('aria-label')).toBe(splash.textContent)
   })
@@ -140,16 +140,16 @@ describe(handleDesktopWorkflowHandoff, () => {
     await expect(handleDesktopWorkflowHandoff()).resolves.toBe(true)
 
     expect(new URL(record.destination).origin).toBe(
-      new URL(getComfyCloudBaseUrl()).origin
+      new URL(getComfyCloudBaseUrl()).origin,
     )
     expect(replace).toHaveBeenCalledExactlyOnceWith(record.destination)
     expect(api.deleteUserData).toHaveBeenCalledExactlyOnceWith(
-      expect.stringMatching(/^open-on-cloud\/[\da-f-]{36}\.json$/)
+      expect.stringMatching(/^open-on-cloud\/[\da-f-]{36}\.json$/),
     )
     expect(api.storeUserData).toHaveBeenCalledWith(
       expect.any(String),
       expect.anything(),
-      expect.objectContaining({ overwrite: false })
+      expect.objectContaining({ overwrite: false }),
     )
   })
 
@@ -185,7 +185,7 @@ describe(handleDesktopWorkflowHandoff, () => {
     expect(replace).toHaveBeenCalledExactlyOnceWith(record.destination)
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
       '/api/features',
-      expect.objectContaining({ cache: 'no-store' })
+      expect.objectContaining({ cache: 'no-store' }),
     )
   })
 
@@ -196,7 +196,7 @@ describe(handleDesktopWorkflowHandoff, () => {
     onTestFinished(() => rollout.mockRestore())
 
     await expect(
-      stageDesktopWorkflowHandoff('portrait', defaultGraph)
+      stageDesktopWorkflowHandoff('portrait', defaultGraph),
     ).resolves.toBeUndefined()
 
     expect(api.storeUserData).not.toHaveBeenCalled()
@@ -206,7 +206,7 @@ describe(handleDesktopWorkflowHandoff, () => {
     useRemoteConfigStore().acceptConfig({ open_on_cloud_enabled: false }, false)
 
     await expect(
-      stageDesktopWorkflowHandoff('portrait', defaultGraph)
+      stageDesktopWorkflowHandoff('portrait', defaultGraph),
     ).resolves.toBeUndefined()
 
     expect(api.storeUserData).not.toHaveBeenCalled()
@@ -217,7 +217,7 @@ describe(handleDesktopWorkflowHandoff, () => {
     trusted.searchParams.set('ff', 'open_on_cloud_enabled:true')
     const features = {
       comfy_cloud_base_url: trusted.href,
-      open_on_cloud_enabled: true
+      open_on_cloud_enabled: true,
     }
     useRemoteConfigStore().acceptConfig(features, false)
     const { relay, record } = await stagedRelay()
@@ -231,7 +231,7 @@ describe(handleDesktopWorkflowHandoff, () => {
 
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
       '/api/features',
-      expect.objectContaining({ cache: 'no-store' })
+      expect.objectContaining({ cache: 'no-store' }),
     )
     expect(replace).toHaveBeenCalledExactlyOnceWith(record.destination)
   })
@@ -242,8 +242,8 @@ describe(handleDesktopWorkflowHandoff, () => {
     vi.mocked(fetch).mockResolvedValue(
       Response.json({
         comfy_cloud_base_url: 'https://custom-cloud.example.com',
-        open_on_cloud_enabled: true
-      })
+        open_on_cloud_enabled: true,
+      }),
     )
     const replace = relayed()
 
@@ -265,29 +265,29 @@ describe(handleDesktopWorkflowHandoff, () => {
         const url = new URL(relay)
         url.searchParams.set('desktop_workflow', 'not-a-uuid')
         return url.href
-      }
+      },
     },
     {
       name: 'a relay page on a public origin',
       arrange: (relay) => {
         const url = new URL(relay)
         return `https://comfy.example.com/${url.search}`
-      }
+      },
     },
     {
       name: 'a transfer the server no longer has',
       arrange: () => {
         vi.mocked(api.getUserData).mockResolvedValue(
-          new Response(null, { status: 404 })
+          new Response(null, { status: 404 }),
         )
-      }
+      },
     },
     {
       name: 'an expired transfer',
       deleteAttempts: 1,
       arrange: () => {
         vi.setSystemTime(Date.now() + 11 * 60_000)
-      }
+      },
     },
     {
       name: 'a destination outside Comfy Cloud',
@@ -296,33 +296,33 @@ describe(handleDesktopWorkflowHandoff, () => {
         vi.mocked(api.getUserData).mockResolvedValue(
           Response.json({
             destination: 'https://evil.example/#desktop_workflow=x',
-            expiresAt: Date.now() + 60_000
-          })
+            expiresAt: Date.now() + 60_000,
+          }),
         )
-      }
+      },
     },
     {
       name: 'a transfer with malformed JSON',
       deleteAttempts: 1,
       arrange: () => {
         vi.mocked(api.getUserData).mockResolvedValue(new Response('{'))
-      }
+      },
     },
     {
       name: 'a transfer that cannot be removed',
       deleteAttempts: 1,
       arrange: () => {
         vi.mocked(api.deleteUserData).mockResolvedValue(
-          new Response(null, { status: 500 })
+          new Response(null, { status: 500 }),
         )
-      }
+      },
     },
     {
       name: 'a server that cannot be reached',
       arrange: () => {
         vi.mocked(api.getUserData).mockRejectedValue(new TypeError('offline'))
-      }
-    }
+      },
+    },
   ])(
     'refuses $name and says the transfer failed',
     async ({ arrange, deleteAttempts = 0 }) => {
@@ -336,6 +336,6 @@ describe(handleDesktopWorkflowHandoff, () => {
       expect(replace).not.toHaveBeenCalled()
       expect(api.deleteUserData).toHaveBeenCalledTimes(deleteAttempts)
       expect(splash.textContent).not.toBe('')
-    }
+    },
   )
 })

@@ -4,7 +4,7 @@
       class="flex size-full items-center justify-center p-4"
       :style="{
         backgroundImage: 'url(/assets/images/default-template.png)',
-        backgroundRepeat: 'round'
+        backgroundRepeat: 'round',
       }"
     >
       <audio

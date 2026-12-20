@@ -12,9 +12,9 @@ import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 /** Registers a story's widget under a graph of its own until the story unmounts. */
 export function useStoryWidget<
   TValue extends WidgetValue,
-  TOptions extends IWidgetOptions
+  TOptions extends IWidgetOptions,
 >(
-  init: () => WidgetStateInit<TValue, string, TOptions> & { name: string }
+  init: () => WidgetStateInit<TValue, string, TOptions> & { name: string },
 ): WidgetId {
   const graphId = createUuidv4()
   const id = widgetId(graphId, toNodeId(1), init().name)

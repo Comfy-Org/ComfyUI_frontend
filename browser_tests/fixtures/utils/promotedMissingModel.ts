@@ -38,7 +38,7 @@ export const NESTED_PROMOTED_MISSING_MODEL_WORKFLOW: PromotedMissingModelWorkflo
     hostNodeId: 4,
     hostNodeTitle: 'Outer Subgraph with Promoted Missing Model',
     sharedDefinitionSiblingHostNodeId: 3,
-    sharedDefinitionSiblingHostNodeTitle: 'Resolved Shared Outer Subgraph'
+    sharedDefinitionSiblingHostNodeTitle: 'Resolved Shared Outer Subgraph',
   }
 
 export function getMissingModelLabel(group: Locator, modelName: string) {
@@ -47,7 +47,7 @@ export function getMissingModelLabel(group: Locator, modelName: string) {
 
 export async function expectSingleMissingModelReference(
   group: Locator,
-  modelName: string
+  modelName: string,
 ) {
   await expectMissingModelReferenceCount(group, modelName, 1)
 }
@@ -55,7 +55,7 @@ export async function expectSingleMissingModelReference(
 export async function expectMissingModelReferenceCount(
   group: Locator,
   modelName: string,
-  count: number
+  count: number,
 ) {
   await expect(getMissingModelLabel(group, modelName)).toHaveCount(1)
   const badge = group.getByTestId(TestIds.dialogs.missingModelReferenceCount)
@@ -70,12 +70,12 @@ export async function expectMissingModelReferenceCount(
 export async function loadPromotedMissingModelAndOpenErrorsTab(
   comfyPage: ComfyPage,
   workflow: PromotedMissingModelWorkflow,
-  modelName: string
+  modelName: string,
 ): Promise<Locator> {
   await loadWorkflowAndOpenErrorsTab(comfyPage, workflow.workflowName)
 
   const missingModelGroup = comfyPage.page.getByTestId(
-    TestIds.dialogs.missingModelsGroup
+    TestIds.dialogs.missingModelsGroup,
   )
   await expectSingleMissingModelReference(missingModelGroup, modelName)
   return missingModelGroup
@@ -86,7 +86,7 @@ export async function loadPromotedMissingModelWithHostValuesAndOpenErrorsTab(
   workflow: PromotedMissingModelWorkflow,
   hostValues: Record<number, string>,
   modelName: string,
-  expectedReferenceCount: number
+  expectedReferenceCount: number,
 ): Promise<Locator> {
   await loadPromotedMissingModelWithHostValues(comfyPage, workflow, hostValues)
 
@@ -96,12 +96,12 @@ export async function loadPromotedMissingModelWithHostValuesAndOpenErrorsTab(
   await expect(errorOverlay).toBeHidden()
 
   const missingModelGroup = comfyPage.page.getByTestId(
-    TestIds.dialogs.missingModelsGroup
+    TestIds.dialogs.missingModelsGroup,
   )
   await expectMissingModelReferenceCount(
     missingModelGroup,
     modelName,
-    expectedReferenceCount
+    expectedReferenceCount,
   )
   return missingModelGroup
 }
@@ -109,26 +109,26 @@ export async function loadPromotedMissingModelWithHostValuesAndOpenErrorsTab(
 export async function expectNoMissingModelUi(comfyPage: ComfyPage) {
   const panel = new PropertiesPanel(comfyPage.page)
   await expect(
-    comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+    comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
   ).toBeHidden()
   await panel.open(comfyPage.actionbar.propertiesButton)
   await expect(
-    panel.root.getByTestId(TestIds.propertiesPanel.errorsTab)
+    panel.root.getByTestId(TestIds.propertiesPanel.errorsTab),
   ).toBeHidden()
   await expect(
-    comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup)
+    comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup),
   ).toBeHidden()
 }
 
 export async function selectVueComboPromotedModelByTitle(
   comfyPage: ComfyPage,
   nodeTitle: string,
-  modelName: string
+  modelName: string,
 ) {
   await comfyPage.vueNodes.selectComboOption(
     nodeTitle,
     PROMOTED_MODEL_WIDGET_NAME,
-    modelName
+    modelName,
   )
 }
 
@@ -136,26 +136,26 @@ export async function selectVueAssetPromotedModel(
   comfyPage: ComfyPage,
   workflow: PromotedMissingModelWorkflow,
   currentModelName: string,
-  modelName: string
+  modelName: string,
 ) {
   await selectModelFromFormDropdown(
     comfyPage.vueNodes
       .getNodeByTitle(workflow.hostNodeTitle)
       .getByRole('button', { name: PROMOTED_MODEL_WIDGET_NAME, exact: true }),
     currentModelName,
-    modelName
+    modelName,
   )
 }
 
 export async function selectSectionComboPromotedModel(
   comfyPage: ComfyPage,
   workflow: PromotedMissingModelWorkflow,
-  modelName: string
+  modelName: string,
 ) {
   const panel = await openHostNodeParametersPanel(comfyPage, workflow)
   const combo = panel.contentArea.getByRole('combobox', {
     name: PROMOTED_MODEL_WIDGET_NAME,
-    exact: true
+    exact: true,
   })
   await combo.click()
   await comfyPage.page
@@ -167,42 +167,42 @@ export async function selectSectionAssetPromotedModel(
   comfyPage: ComfyPage,
   workflow: PromotedMissingModelWorkflow,
   currentModelName: string,
-  modelName: string
+  modelName: string,
 ) {
   const panel = await openHostNodeParametersPanel(comfyPage, workflow)
   await selectModelFromFormDropdown(
     panel.contentArea.getByRole('button', {
       name: currentModelName,
-      exact: true
+      exact: true,
     }),
     currentModelName,
-    modelName
+    modelName,
   )
 }
 
 export async function setLegacyPromotedComboModel(
   comfyPage: ComfyPage,
   workflow: PromotedMissingModelWorkflow,
-  modelName: string
+  modelName: string,
 ) {
   await setPromotedHostWidgetValue(
     comfyPage,
     workflow.hostNodeId,
     PROMOTED_MODEL_WIDGET_NAME,
     modelName,
-    { useSetValue: true }
+    { useSetValue: true },
   )
 }
 
 export async function selectLegacyPromotedAssetModel(
   comfyPage: ComfyPage,
   workflow: PromotedMissingModelWorkflow,
-  assetId: string
+  assetId: string,
 ) {
   await clickLegacyHostPromotedWidget(comfyPage, workflow)
 
   const modal = comfyPage.page.locator(
-    '[data-component-id="AssetBrowserModal"]'
+    '[data-component-id="AssetBrowserModal"]',
   )
   await expect(modal).toBeVisible()
   const assetCard = modal.locator(`[data-asset-id="${assetId}"]`)
@@ -218,23 +218,23 @@ export async function expectResolvedPromotedModelSuppressesStaleInteriorErrors(
     subgraphNodeIdToEnter: string
     nodeTitle: string
   }>,
-  resolvedModelName: string
+  resolvedModelName: string,
 ) {
   await loadPromotedMissingModelWithHostValues(comfyPage, workflow, {
-    [workflow.hostNodeId]: resolvedModelName
+    [workflow.hostNodeId]: resolvedModelName,
   })
 
   const promotedModelCombo = comfyPage.vueNodes
     .getNodeByTitle(workflow.hostNodeTitle)
     .getByRole('combobox', { name: PROMOTED_MODEL_WIDGET_NAME, exact: true })
   await expect(promotedModelCombo).toHaveText(
-    resolvedModelName.replace(/\.safetensors$/, '')
+    resolvedModelName.replace(/\.safetensors$/, ''),
   )
   await expectNoMissingModelUi(comfyPage)
 
   for (const step of expectedStaleInteriorWidgets) {
     await comfyPage.subgraph.enterSubgraphWithFallback(
-      step.subgraphNodeIdToEnter
+      step.subgraphNodeIdToEnter,
     )
     await comfyPage.nextFrame()
 
@@ -243,11 +243,11 @@ export async function expectResolvedPromotedModelSuppressesStaleInteriorErrors(
 
     const staleCombo = node.getByRole('combobox', {
       name: PROMOTED_MODEL_WIDGET_NAME,
-      exact: true
+      exact: true,
     })
     await expect(
       staleCombo,
-      `${step.nodeTitle} should suppress the stale linked interior widget`
+      `${step.nodeTitle} should suppress the stale linked interior widget`,
     ).toHaveCount(0)
     await expectNoMissingModelUi(comfyPage)
   }
@@ -255,7 +255,7 @@ export async function expectResolvedPromotedModelSuppressesStaleInteriorErrors(
 
 async function openHostNodeParametersPanel(
   comfyPage: ComfyPage,
-  workflow: PromotedMissingModelWorkflow
+  workflow: PromotedMissingModelWorkflow,
 ): Promise<PropertiesPanel> {
   await comfyPage.vueNodes.selectNode(String(workflow.hostNodeId))
   const panel = new PropertiesPanel(comfyPage.page)
@@ -268,7 +268,7 @@ async function openHostNodeParametersPanel(
 async function loadPromotedMissingModelWithHostValues(
   comfyPage: ComfyPage,
   workflow: PromotedMissingModelWorkflow,
-  hostValues: Record<number, string>
+  hostValues: Record<number, string>,
 ) {
   const graphData = readPromotedMissingModelWorkflow(workflow.workflowName)
   for (const [hostNodeId, value] of Object.entries(hostValues)) {
@@ -281,17 +281,17 @@ async function loadPromotedMissingModelWithHostValues(
 
 function readPromotedMissingModelWorkflow(workflowName: string) {
   return JSON.parse(
-    readFileSync(assetPath(`${workflowName}.json`), 'utf-8')
+    readFileSync(assetPath(`${workflowName}.json`), 'utf-8'),
   ) as RootWorkflowData
 }
 
 function setRootHostWidgetValue(
   graphData: RootWorkflowData,
   hostNodeId: number,
-  value: string
+  value: string,
 ) {
   const hostNode = graphData.nodes.find(
-    (node) => Number(node.id) === hostNodeId
+    (node) => Number(node.id) === hostNodeId,
   )
   if (!hostNode) throw new Error(`Expected host node ${hostNodeId}`)
 
@@ -302,25 +302,25 @@ function setRootHostWidgetValue(
 
   hostNode.widgets_values = {
     ...hostNode.widgets_values,
-    [PROMOTED_MODEL_WIDGET_NAME]: value
+    [PROMOTED_MODEL_WIDGET_NAME]: value,
   }
 }
 
 async function selectModelFromFormDropdown(
   trigger: Locator,
   currentModelName: string,
-  nextModelName: string
+  nextModelName: string,
 ) {
   await expect(trigger).toBeVisible()
   await expect(trigger).toContainText(currentModelName)
   await WidgetSelectDropdownFixture.fromTrigger(trigger).selectOption(
-    nextModelName
+    nextModelName,
   )
 }
 
 async function clickLegacyHostPromotedWidget(
   comfyPage: ComfyPage,
-  workflow: PromotedMissingModelWorkflow
+  workflow: PromotedMissingModelWorkflow,
 ) {
   const hostNode = await comfyPage.nodeOps.getNodeRefById(workflow.hostNodeId)
   await hostNode.centerOnNode()

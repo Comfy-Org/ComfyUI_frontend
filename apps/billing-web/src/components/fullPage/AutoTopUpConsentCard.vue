@@ -17,23 +17,23 @@ const credits = (count: number) => count.toLocaleString(locale.value)
 const rule = computed(() =>
   t('checkout.fullPage.autoTopUp.rule', {
     threshold: credits(consent.thresholdCredits),
-    target: credits(consent.targetCredits)
-  })
+    target: credits(consent.targetCredits),
+  }),
 )
 
 const CONSENT_KEYS = {
   default: {
     limit: 'checkout.fullPage.autoTopUp.consentDefaultCard',
-    noLimit: 'checkout.fullPage.autoTopUp.consentDefaultCardNoLimit'
+    noLimit: 'checkout.fullPage.autoTopUp.consentDefaultCardNoLimit',
   },
   none: {
     limit: 'checkout.fullPage.autoTopUp.consentNoCard',
-    noLimit: 'checkout.fullPage.autoTopUp.consentNoCardNoLimit'
+    noLimit: 'checkout.fullPage.autoTopUp.consentNoCardNoLimit',
   },
   unknown: {
     limit: 'checkout.fullPage.autoTopUp.consentEitherCard',
-    noLimit: 'checkout.fullPage.autoTopUp.consentEitherCardNoLimit'
-  }
+    noLimit: 'checkout.fullPage.autoTopUp.consentEitherCardNoLimit',
+  },
 } as const
 
 const consentLine = computed(() => {
@@ -50,7 +50,7 @@ const consentLine = computed(() => {
         consent.hostedCard
           ? 'checkout.fullPage.autoTopUp.originalWorkspaceMaximum'
           : 'checkout.fullPage.autoTopUp.workspaceMaximum',
-        { amount }
+        { amount },
       )
     : amount
   if (consent.hostedCard)
@@ -58,7 +58,7 @@ const consentLine = computed(() => {
       consent.hostedCard === 'save'
         ? 'checkout.fullPage.autoTopUp.saveCard'
         : 'checkout.fullPage.autoTopUp.existingCard',
-      { max }
+      { max },
     )
   return t(keys.limit, { ...named, max })
 })

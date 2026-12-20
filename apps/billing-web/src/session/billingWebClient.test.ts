@@ -2,13 +2,13 @@ import { datadogRum } from '@datadog/browser-rum'
 
 import type {
   BillingCapabilitiesResponse,
-  BillingStatusResponse
+  BillingStatusResponse,
 } from '@comfyorg/ingest-types'
 import type { BillingSession } from '@comfyorg/account-core/billing'
 import type { BillingClient } from '@comfyorg/account-ui/billing'
 import type {
   AccountCredential,
-  SessionSnapshot
+  SessionSnapshot,
 } from '@comfyorg/account-core/session'
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 
@@ -22,13 +22,13 @@ import {
   handoffTab,
   readHandoffState,
   sessionTabStorage,
-  writeHandoffState
+  writeHandoffState,
 } from '@/handoff/handoffTab'
 import type { BillingWebClient } from '@/session/billingWebClient'
 import {
   createBillingWebClient,
   createHandoffBillingClient,
-  disposeBillingWebClient
+  disposeBillingWebClient,
 } from '@/session/billingWebClient'
 import { createResubscribeTelemetry } from '@/telemetry/resubscribeTelemetry'
 import { createSubscriptionCheckoutTelemetry } from '@/telemetry/subscriptionCheckoutTelemetry'
@@ -38,29 +38,29 @@ const h = vi.hoisted(() => ({
   checkoutUiRead: (): Promise<CheckoutUiVariant | undefined> =>
     Promise.resolve(undefined),
   hostedMethodsRead: (): Promise<boolean | undefined> =>
-    Promise.resolve(undefined)
+    Promise.resolve(undefined),
 }))
 
 vi.mock(import('@/config/checkoutUi'), () => ({
   provideWebSessionCloudRead: vi.fn(),
   provideHandoffCheckoutUiRead(
-    read: () => Promise<CheckoutUiVariant | undefined>
+    read: () => Promise<CheckoutUiVariant | undefined>,
   ) {
     h.checkoutUiRead = read
   },
   provideHandoffTopupHostedMethodsRead(
-    read: () => Promise<boolean | undefined>
+    read: () => Promise<boolean | undefined>,
   ) {
     h.hostedMethodsRead = read
-  }
+  },
 }))
 
 vi.mock(import('@/entry/workspaceBinding'), () => ({
-  boundWorkspaceId: () => h.boundWorkspaceId
+  boundWorkspaceId: () => h.boundWorkspaceId,
 }))
 
 vi.mock(import('@/config/stripeKey'), () => ({
-  billingWebStripeKey: () => undefined
+  billingWebStripeKey: () => undefined,
 }))
 
 vi.mock(import('@datadog/browser-rum'))
@@ -71,13 +71,13 @@ const CREDENTIAL: AccountCredential = {
   expiresAt: Date.now() + 3_600_000,
   uid: 'uid-1',
   workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
-  role: 'owner'
+  role: 'owner',
 }
 
 const SIGNED_IN: SessionSnapshot = {
   phase: 'authenticated',
   user: { uid: 'uid-1', getIdToken: async () => 'id-token' },
-  session: CREDENTIAL
+  session: CREDENTIAL,
 }
 
 function signedInSession() {
@@ -89,7 +89,7 @@ function signedInSession() {
       return () => listeners.delete(listener)
     },
     ensureFresh: vi.fn(),
-    remint: vi.fn()
+    remint: vi.fn(),
   }
   return { session, listeners }
 }
@@ -103,7 +103,7 @@ const MEMBERS = [
   ['plans', (client: BillingClient) => client.plans.read],
   ['paymentMethods', (client: BillingClient) => client.paymentMethods.read],
   ['topup', (client: BillingClient) => client.topup.createTopupCheckout],
-  ['commands', (client: BillingClient) => client.commands.subscribe]
+  ['commands', (client: BillingClient) => client.commands.subscribe],
 ] as const
 
 describe('workspace targeting', () => {
@@ -119,7 +119,7 @@ describe('workspace targeting', () => {
 
     expect(session.ensureFresh).toHaveBeenCalledWith(
       undefined,
-      expect.objectContaining({ workspaceId: 'ws-1' })
+      expect.objectContaining({ workspaceId: 'ws-1' }),
     )
   })
 
@@ -132,7 +132,7 @@ describe('workspace targeting', () => {
 
     expect(session.ensureFresh).toHaveBeenCalledWith(
       undefined,
-      expect.objectContaining({ workspaceId: 'ws-team' })
+      expect.objectContaining({ workspaceId: 'ws-team' }),
     )
   })
 
@@ -145,7 +145,7 @@ describe('workspace targeting', () => {
 
     expect(session.ensureFresh).toHaveBeenCalledWith(
       undefined,
-      expect.objectContaining({ workspaceId: 'ws-team' })
+      expect.objectContaining({ workspaceId: 'ws-team' }),
     )
   })
 })
@@ -166,7 +166,7 @@ describe('createBillingWebClient', () => {
 
     expect(
       listeners.size,
-      'a retained reader goes on serving the previous scope'
+      'a retained reader goes on serving the previous scope',
     ).toBe(0)
   })
 })
@@ -180,7 +180,7 @@ const STATUS_BODY = {
   occupied_seats: 1,
   scheduled_change: null,
   next_charge: null,
-  team_credit_stop: null
+  team_credit_stop: null,
 } satisfies BillingStatusResponse
 
 /** The network edge: the billing routes the lifecycle reads, answered by route. */
@@ -190,13 +190,13 @@ function stubBillingRoutes(operation: Record<string, unknown>) {
     '/api/billing/subscribe': { billing_op_id: 'op_1', status: 'subscribed' },
     '/api/billing/subscription/resubscribe': {
       billing_op_id: 'op_1',
-      status: 'active'
+      status: 'active',
     },
     '/api/billing/ops/op_1': {
       id: 'op_1',
       started_at: '2026-09-14T00:00:00.000Z',
-      ...operation
-    }
+      ...operation,
+    },
   }
   vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
     const url = String(input)
@@ -204,7 +204,7 @@ function stubBillingRoutes(operation: Record<string, unknown>) {
     const body = answers[new URL(url).pathname]
     return new Response(JSON.stringify(body ?? {}), {
       status: body === undefined ? 404 : 200,
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json' },
     })
   })
 }
@@ -213,7 +213,7 @@ function authenticatedSession(): BillingSession {
   const { session } = signedInSession()
   vi.mocked(session.ensureFresh).mockResolvedValue({
     status: 'ok',
-    session: CREDENTIAL
+    session: CREDENTIAL,
   })
   return session
 }
@@ -225,7 +225,7 @@ describe('billing status wire compatibility', () => {
   it('reads older status without an end date through the authenticated billing web client', async () => {
     const body = { ...STATUS_BODY, ended_at: undefined }
     vi.mocked(fetch).mockResolvedValue(
-      new Response(JSON.stringify(body), { status: 200 })
+      new Response(JSON.stringify(body), { status: 200 }),
     )
     const client = createBillingWebClient(authenticatedSession())
 
@@ -233,7 +233,7 @@ describe('billing status wire compatibility', () => {
 
     expect(result).toMatchObject({
       status: 'ok',
-      value: { status: { has_funds: true } }
+      value: { status: { has_funds: true } },
     })
     expect(client.status.getSnapshot()?.status).not.toHaveProperty('ended_at')
     disposeBillingWebClient(client)
@@ -242,8 +242,8 @@ describe('billing status wire compatibility', () => {
   it('rejects a malformed supplied end date through the authenticated billing web client', async () => {
     vi.mocked(fetch).mockResolvedValue(
       new Response(JSON.stringify({ ...STATUS_BODY, ended_at: 'not-a-date' }), {
-        status: 200
-      })
+        status: 200,
+      }),
     )
     const client = createBillingWebClient(authenticatedSession())
 
@@ -252,7 +252,7 @@ describe('billing status wire compatibility', () => {
     expect(result).toEqual({
       status: 'error',
       code: 'MALFORMED_RESPONSE',
-      httpStatus: 200
+      httpStatus: 200,
     })
     expect(client.status.getSnapshot()).toBeUndefined()
     disposeBillingWebClient(client)
@@ -263,7 +263,7 @@ describe('SDK operation telemetry', () => {
   beforeEach(() => {
     vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
       clientToken: 'pub',
-      applicationId: 'app'
+      applicationId: 'app',
     })
   })
 
@@ -275,7 +275,7 @@ describe('SDK operation telemetry', () => {
     {
       name: 'a success',
       serverStatus: { status: 'succeeded' },
-      terminal: { stage: 'succeeded', outcome: 'success' }
+      terminal: { stage: 'succeeded', outcome: 'success' },
     },
     {
       name: 'a decline, with the bank reason',
@@ -284,8 +284,8 @@ describe('SDK operation telemetry', () => {
         stage: 'failed',
         outcome: 'failure',
         failure_category: 'provider_decline',
-        decline_reason: 'card_declined'
-      }
+        decline_reason: 'card_declined',
+      },
     },
     {
       name: 'an operation the server parks for reconciliation',
@@ -293,9 +293,9 @@ describe('SDK operation telemetry', () => {
       terminal: {
         stage: 'failed',
         outcome: 'failure',
-        failure_category: 'reconciliation_needed'
-      }
-    }
+        failure_category: 'reconciliation_needed',
+      },
+    },
   ])(
     'reports an issued operation from its start to $name, as the SDK on billing web',
     async ({ serverStatus, terminal }) => {
@@ -312,7 +312,7 @@ describe('SDK operation telemetry', () => {
         presentation: 'hosted',
         resumed: false,
         billing_client: 'sdk',
-        billing_surface: 'billing_web'
+        billing_surface: 'billing_web',
       }
       const sent = vi
         .mocked(datadogRum.addAction)
@@ -320,21 +320,21 @@ describe('SDK operation telemetry', () => {
       expect(sent).toEqual([
         {
           name: 'billing.operation.started',
-          context: { ...common, stage: 'started', outcome: 'pending' }
+          context: { ...common, stage: 'started', outcome: 'pending' },
         },
         {
           name: `billing.operation.${terminal.stage}`,
-          context: { ...common, ...terminal, duration_ms: expect.any(Number) }
-        }
+          context: { ...common, ...terminal, duration_ms: expect.any(Number) },
+        },
       ])
-    }
+    },
   )
 
   it('reports a retryable decline inside an issued operation, as the SDK on billing web', async () => {
     stubBillingRoutes({
       status: 'pending',
       authentication_state: 'failed_retryable',
-      decline_reason: 'card_declined'
+      decline_reason: 'card_declined',
     })
     const client = createBillingWebClient(authenticatedSession())
     onTestFinished(() => disposeBillingWebClient(client))
@@ -354,9 +354,9 @@ describe('SDK operation telemetry', () => {
           resumed: false,
           decline_reason: 'card_declined',
           billing_client: 'sdk',
-          billing_surface: 'billing_web'
-        }
-      )
+          billing_surface: 'billing_web',
+        },
+      ),
     )
   })
 
@@ -370,29 +370,29 @@ describe('SDK operation telemetry', () => {
       run: (client) =>
         createSubscriptionCheckoutTelemetry({ ui: 'embedded' }).run(
           { cycle: 'monthly', checkoutType: 'new' },
-          () => client.commands.subscribe({ plan_slug: 'creator_monthly' })
+          () => client.commands.subscribe({ plan_slug: 'creator_monthly' }),
         ),
       sequence: [
         'billing.subscription_checkout.intent',
         'billing.subscription_checkout.started',
         'billing.operation.started',
         'billing.operation.succeeded',
-        'billing.subscription_checkout.succeeded'
-      ]
+        'billing.subscription_checkout.succeeded',
+      ],
     },
     {
       name: 'a resubscribe',
       run: (client) =>
         createResubscribeTelemetry().run(undefined, () =>
-          client.commands.resubscribe()
+          client.commands.resubscribe(),
         ),
       sequence: [
         'billing.resubscribe.started',
         'billing.operation.started',
         'billing.operation.succeeded',
-        'billing.resubscribe.succeeded'
-      ]
-    }
+        'billing.resubscribe.succeeded',
+      ],
+    },
   ])(
     'reports $name once on each stream, over the real SDK',
     async ({ run, sequence }) => {
@@ -402,9 +402,9 @@ describe('SDK operation telemetry', () => {
       await run(client)
 
       expect(
-        vi.mocked(datadogRum.addAction).mock.calls.map(([name]) => name)
+        vi.mocked(datadogRum.addAction).mock.calls.map(([name]) => name),
       ).toEqual(sequence)
-    }
+    },
   )
 })
 
@@ -414,12 +414,12 @@ describe('createHandoffBillingClient', () => {
       ...signedInSession().session,
       ensureFresh: vi.fn(async () => ({
         status: 'ok' as const,
-        session: CREDENTIAL
+        session: CREDENTIAL,
       })),
       remint: vi.fn(async () => ({
         status: 'error' as const,
-        code: 'NOT_AUTHENTICATED' as const
-      }))
+        code: 'NOT_AUTHENTICATED' as const,
+      })),
     }
   }
 
@@ -428,27 +428,27 @@ describe('createHandoffBillingClient', () => {
     {
       name: 'a POST that is never retried',
       call: (c: BillingClient) =>
-        c.commands.openPaymentPortal({ returnUrl: 'https://example.test' })
-    }
+        c.commands.openPaymentPortal({ returnUrl: 'https://example.test' }),
+    },
   ])(
     'ends the handoff when Cloud refuses the scoped session on $name',
     async ({ call }) => {
       vi.mocked(fetch).mockResolvedValue(
         new Response(JSON.stringify({ code: 'INVALID_CREDENTIAL' }), {
-          status: 401
-        })
+          status: 401,
+        }),
       )
       const onSessionRefused = vi.fn()
       const client = createHandoffBillingClient(
         handoffSession(),
-        onSessionRefused
+        onSessionRefused,
       )
 
       await call(client)
 
       expect(onSessionRefused).toHaveBeenCalled()
       disposeBillingWebClient(client)
-    }
+    },
   )
 
   it.for([
@@ -456,36 +456,36 @@ describe('createHandoffBillingClient', () => {
     'sso_required',
     'account_outside_organization',
     'personal_workspace_disabled',
-    'workspace_access_denied'
+    'workspace_access_denied',
   ])(
     'ends the handoff when Cloud refuses the whole session with 403 %s',
     async (code) => {
       vi.mocked(fetch).mockResolvedValue(
-        new Response(JSON.stringify({ code }), { status: 403 })
+        new Response(JSON.stringify({ code }), { status: 403 }),
       )
       const onSessionRefused = vi.fn()
       const client = createHandoffBillingClient(
         handoffSession(),
-        onSessionRefused
+        onSessionRefused,
       )
 
       await client.credits.read()
 
       expect(onSessionRefused).toHaveBeenCalled()
       disposeBillingWebClient(client)
-    }
+    },
   )
 
   it('keeps the handoff on 403 BILLING_FORBIDDEN, which Cloud also answers for one request', async () => {
     vi.mocked(fetch).mockResolvedValue(
       new Response(JSON.stringify({ code: 'BILLING_FORBIDDEN' }), {
-        status: 403
-      })
+        status: 403,
+      }),
     )
     const onSessionRefused = vi.fn()
     const client = createHandoffBillingClient(
       handoffSession(),
-      onSessionRefused
+      onSessionRefused,
     )
 
     await client.credits.read()
@@ -496,12 +496,12 @@ describe('createHandoffBillingClient', () => {
 
   it('keeps the handoff on a 401 from a route that does not take scoped sessions', async () => {
     vi.mocked(fetch).mockResolvedValue(
-      new Response(JSON.stringify({ code: 'UNAUTHORIZED' }), { status: 401 })
+      new Response(JSON.stringify({ code: 'UNAUTHORIZED' }), { status: 401 }),
     )
     const onSessionRefused = vi.fn()
     const client = createHandoffBillingClient(
       handoffSession(),
-      onSessionRefused
+      onSessionRefused,
     )
 
     await client.credits.read()
@@ -518,8 +518,8 @@ describe('createHandoffBillingClient', () => {
       userId: 'uid-1',
       email: 'a@example.com',
       workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
-      role: 'owner'
-    }
+      role: 'owner',
+    },
   }
 
   const CAN_TOP_UP = {
@@ -552,7 +552,7 @@ describe('createHandoffBillingClient', () => {
       can_view_pending_invites: false,
       can_view_team_usage: false,
       can_view_workspace_usage: false,
-      can_view_unallocated_usage: false
+      can_view_unallocated_usage: false,
     },
     expires_at: '2099-01-01T00:00:00Z',
     resolved_for: { user_id: 'uid-1', workspace_id: 'ws-1' },
@@ -560,8 +560,8 @@ describe('createHandoffBillingClient', () => {
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
-    }
+      can_top_up: false,
+    },
   } satisfies BillingCapabilitiesResponse
 
   function openHandoffTab(): BillingWebClient {
@@ -574,11 +574,11 @@ describe('createHandoffBillingClient', () => {
     })
     stubBillingRoutes({ status: 'succeeded' })
     respondToFetch(/\/api\/billing\/capabilities$/, () =>
-      Response.json(CAN_TOP_UP)
+      Response.json(CAN_TOP_UP),
     )
     const client = createHandoffBillingClient(
       createHandoffBillingSession(sessionTabStorage),
-      () => endHandoffSession(sessionTabStorage)
+      () => endHandoffSession(sessionTabStorage),
     )
     onTestFinished(() => disposeBillingWebClient(client))
     return client
@@ -587,7 +587,7 @@ describe('createHandoffBillingClient', () => {
   it('offers hosted methods from the active handoff capability without another identity', async () => {
     openHandoffTab()
     respondToFetch(/\/api\/billing\/capabilities$/, () =>
-      Response.json({ ...CAN_TOP_UP, billing_web_topup_hosted_methods: true })
+      Response.json({ ...CAN_TOP_UP, billing_web_topup_hosted_methods: true }),
     )
 
     await expect(h.hostedMethodsRead()).resolves.toBe(true)
@@ -595,7 +595,7 @@ describe('createHandoffBillingClient', () => {
     const reads = fetchRequests(/\/api\/billing\/capabilities$/)
     expect(reads).toHaveLength(1)
     expect(reads[0].headers.get('Authorization')).toBe(
-      'Bearer comfy-scoped-session-1'
+      'Bearer comfy-scoped-session-1',
     )
     expect(fetchRequests()).toHaveLength(1)
     expect(fetchRequests(/\/api\/features$/)).toHaveLength(0)
@@ -613,7 +613,7 @@ describe('createHandoffBillingClient', () => {
       let peakListeners = 0
       vi.spyOn(
         handoffBillingSession,
-        'createHandoffBillingSession'
+        'createHandoffBillingSession',
       ).mockImplementation((...args) => {
         const session = createSession(...args)
         return {
@@ -626,27 +626,27 @@ describe('createHandoffBillingClient', () => {
               stop()
               listeners -= 1
             }
-          }
+          },
         }
       })
       respondToFetch(/\/api\/billing\/capabilities$/, () =>
         outcome === 'success'
           ? Response.json({
               ...CAN_TOP_UP,
-              billing_web_topup_hosted_methods: true
+              billing_web_topup_hosted_methods: true,
             })
-          : new Response(null, { status: 500 })
+          : new Response(null, { status: 500 }),
       )
       await expect(h.hostedMethodsRead()).resolves.toBe(
-        outcome === 'success' ? true : undefined
+        outcome === 'success' ? true : undefined,
       )
       expect(listeners).toBe(0)
       await expect(h.checkoutUiRead()).resolves.toBe(
-        outcome === 'success' ? 'full_page' : undefined
+        outcome === 'success' ? 'full_page' : undefined,
       )
       expect(peakListeners).toBeGreaterThan(0)
       expect(listeners).toBe(0)
-    }
+    },
   )
 
   function howTheSessionEnds(): HandoffState | undefined {
@@ -660,7 +660,7 @@ describe('createHandoffBillingClient', () => {
     kind: 'ended',
     ending: 'completed',
     workspace: 'Personal',
-    reference
+    reference,
   })
 
   const SERVER_ERROR = () => new Response(null, { status: 500 })
@@ -676,13 +676,13 @@ describe('createHandoffBillingClient', () => {
       route: /\/api\/billing\/subscribe$/,
       send: (client) =>
         client.commands.subscribe({ plan_slug: 'creator_monthly' }),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a top-up on the card on file, which starts a payment',
       route: /\/api\/billing\/topup$/,
       send: (client) => client.topup.createTopupCheckout({ amountCents: 2500 }),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a pay-once top-up, which starts a payment',
@@ -691,9 +691,9 @@ describe('createHandoffBillingClient', () => {
         client.topup.createInteractiveTopup({
           amountCents: 2500,
           payment: { savedPaymentMethodId: 'pm_1' },
-          idempotencyKey: 'key-1'
+          idempotencyKey: 'key-1',
         }),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a hosted top-up checkout, which starts a payment',
@@ -701,56 +701,56 @@ describe('createHandoffBillingClient', () => {
       send: (client) =>
         client.topup.createHostedTopupCheckout({
           amountCents: 2500,
-          returnUrl: 'https://testbilling.comfy.org/return/topup'
+          returnUrl: 'https://testbilling.comfy.org/return/topup',
         }),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a keep-subscription request, which charges nothing',
       route: /\/api\/billing\/subscription\/resubscribe$/,
       send: (client) => client.commands.resubscribe(),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a subscription cancellation, which charges nothing',
       route: /\/api\/billing\/subscription\/cancel$/,
       send: (client) => client.commands.cancelSubscription(),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a payment portal request, which charges nothing',
       route: /\/api\/billing\/payment-portal$/,
       send: (client) =>
         client.commands.openPaymentPortal({
-          returnUrl: 'https://example.test'
+          returnUrl: 'https://example.test',
         }),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'an operation cancellation, which charges nothing',
       route: /\/api\/billing\/ops\/op_9\/cancel$/,
       send: (client) => client.commands.cancelOperation('op_9'),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a workspace invite, which charges nothing',
       route: /\/api\/workspace\/invites$/,
       send: (client) => client.invites.createInvite('b@example.com'),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a subscription preview, which charges nothing',
       route: /\/api\/billing\/preview-subscribe$/,
       send: (client) =>
         client.commands.previewSubscribe({ planSlug: 'creator_monthly' }),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a top-up quote, which charges nothing',
       route: /\/api\/billing\/topup\/quote$/,
       send: (client) => client.topup.quoteTopup({ amountCents: 2500 }),
-      ended: LINK
-    }
+      ended: LINK,
+    },
   ])(
     'ends as $ended.ending after a server error on $name',
     async ({ route, send, ended }) => {
@@ -761,7 +761,7 @@ describe('createHandoffBillingClient', () => {
 
       expect(fetchRequests({ method: 'POST', url: route })).toHaveLength(1)
       expect(howTheSessionEnds()).toEqual(ended)
-    }
+    },
   )
 
   const TOPUP = /\/api\/billing\/topup$/
@@ -772,7 +772,7 @@ describe('createHandoffBillingClient', () => {
       billing_op_id: operationId,
       topup_id: operationId,
       status: 'pending',
-      amount_cents: 2500
+      amount_cents: 2500,
     })
   const REFUSED = () =>
     Response.json({ code: 'INVALID_AMOUNT', message: 'no' }, { status: 400 })
@@ -782,8 +782,8 @@ describe('createHandoffBillingClient', () => {
       Response.json({
         id: operationId,
         started_at: '2026-09-14T00:00:00.000Z',
-        ...outcome
-      })
+        ...outcome,
+      }),
     )
   }
 
@@ -797,7 +797,7 @@ describe('createHandoffBillingClient', () => {
     {
       name: 'a session that only read',
       run: (client) => client.credits.read(),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a top-up the card declined',
@@ -806,7 +806,7 @@ describe('createHandoffBillingClient', () => {
         operationEnds('op_1', DECLINED)
         return topUp(client)
       },
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a subscription the card declined',
@@ -814,7 +814,7 @@ describe('createHandoffBillingClient', () => {
         operationEnds('op_1', DECLINED)
         return client.commands.subscribe({ plan_slug: 'creator_monthly' })
       },
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a top-up Cloud refused',
@@ -822,27 +822,27 @@ describe('createHandoffBillingClient', () => {
         respondToFetch({ method: 'POST', url: TOPUP }, REFUSED)
         return topUp(client)
       },
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a top-up on which Cloud refused the session itself',
       run: (client) => {
         respondToFetch({ method: 'POST', url: TOPUP }, () =>
-          Response.json({ code: 'INVALID_CREDENTIAL' }, { status: 401 })
+          Response.json({ code: 'INVALID_CREDENTIAL' }, { status: 401 }),
         )
         return topUp(client)
       },
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a top-up the network dropped',
       run: (client) => {
         respondToFetch({ method: 'POST', url: TOPUP }, () =>
-          Promise.reject(new TypeError('offline'))
+          Promise.reject(new TypeError('offline')),
         )
         return topUp(client)
       },
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a top-up accepted in a shape the tab cannot follow',
@@ -850,7 +850,7 @@ describe('createHandoffBillingClient', () => {
         respondToFetch({ method: 'POST', url: TOPUP }, () => Response.json({}))
         return topUp(client)
       },
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a session that ended while the top-up request was still out',
@@ -861,7 +861,7 @@ describe('createHandoffBillingClient', () => {
         })
         return topUp(client)
       },
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a hosted top-up checkout the customer was sent to',
@@ -871,15 +871,15 @@ describe('createHandoffBillingClient', () => {
           () =>
             Response.json({
               checkout_url: 'https://checkout.stripe.com/c/pay/cs_1',
-              session_id: 'cs_1'
-            })
+              session_id: 'cs_1',
+            }),
         )
         return client.topup.createHostedTopupCheckout({
           amountCents: 2500,
-          returnUrl: 'https://testbilling.comfy.org/return/topup'
+          returnUrl: 'https://testbilling.comfy.org/return/topup',
         })
       },
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a top-up that went through',
@@ -887,69 +887,69 @@ describe('createHandoffBillingClient', () => {
         respondToFetch({ method: 'POST', url: TOPUP }, topUpStarted('op_1'))
         return topUp(client)
       },
-      ended: completed('op_1')
+      ended: completed('op_1'),
     },
     {
       name: 'a top-up that went through before a later one was declined',
       run: async (client) => {
         respondToFetch({ method: 'POST', url: TOPUP }, topUpStarted('op_2'))
         respondToFetch({ method: 'POST', url: TOPUP }, topUpStarted('op_1'), {
-          times: 1
+          times: 1,
         })
         operationEnds('op_2', DECLINED)
         await topUp(client)
         return topUp(client)
       },
-      ended: completed('op_1')
+      ended: completed('op_1'),
     },
     {
       name: 'a top-up that went through before a later one got a server error',
       run: async (client) => {
         respondToFetch({ method: 'POST', url: TOPUP }, SERVER_ERROR)
         respondToFetch({ method: 'POST', url: TOPUP }, topUpStarted('op_1'), {
-          times: 1
+          times: 1,
         })
         await topUp(client)
         return topUp(client)
       },
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a server error on a top-up that Cloud then refused on the retry',
       run: async (client) => {
         respondToFetch({ method: 'POST', url: TOPUP }, REFUSED)
         respondToFetch({ method: 'POST', url: TOPUP }, SERVER_ERROR, {
-          times: 1
+          times: 1,
         })
         await topUp(client)
         return topUp(client)
       },
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a server error on a top-up whose retry was declined',
       run: async (client) => {
         respondToFetch({ method: 'POST', url: TOPUP }, topUpStarted('op_1'))
         respondToFetch({ method: 'POST', url: TOPUP }, SERVER_ERROR, {
-          times: 1
+          times: 1,
         })
         operationEnds('op_1', DECLINED)
         await topUp(client)
         return topUp(client)
       },
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a server error on a top-up whose retry went through',
       run: async (client) => {
         respondToFetch({ method: 'POST', url: TOPUP }, topUpStarted('op_1'))
         respondToFetch({ method: 'POST', url: TOPUP }, SERVER_ERROR, {
-          times: 1
+          times: 1,
         })
         await topUp(client)
         return topUp(client)
       },
-      ended: completed('op_1')
+      ended: completed('op_1'),
     },
     {
       name: 'a subscription the customer cancelled',
@@ -959,31 +959,32 @@ describe('createHandoffBillingClient', () => {
           () =>
             Response.json({
               billing_op_id: 'op_1',
-              cancel_at: '2026-10-24T12:00:00Z'
-            })
+              cancel_at: '2026-10-24T12:00:00Z',
+            }),
         )
         return client.commands.cancelSubscription()
       },
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a subscription the customer kept',
       run: (client) => client.commands.resubscribe(),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a payment portal the customer opened',
       run: (client) => {
         respondToFetch(
           { method: 'POST', url: /\/api\/billing\/payment-portal$/ },
-          () => Response.json({ url: 'https://billing.stripe.com/p/session/1' })
+          () =>
+            Response.json({ url: 'https://billing.stripe.com/p/session/1' }),
         )
         return client.commands.openPaymentPortal({
-          returnUrl: 'https://example.test'
+          returnUrl: 'https://example.test',
         })
       },
-      ended: LINK
-    }
+      ended: LINK,
+    },
   ])('ends as $ended.ending after $name', async ({ run, ended }) => {
     const client = openHandoffTab()
 
@@ -1007,7 +1008,7 @@ describe('createHandoffBillingClient', () => {
     reference: 'op_1',
     workspace: 'Personal',
     token: 'comfy-scoped-session-1',
-    since: expect.any(Number)
+    since: expect.any(Number),
   }
 
   it.for<{
@@ -1022,13 +1023,13 @@ describe('createHandoffBillingClient', () => {
       accepted: () =>
         Response.json({ billing_op_id: 'op_1', status: 'pending_payment' }),
       send: (client) =>
-        client.commands.subscribe({ plan_slug: 'creator_monthly' })
+        client.commands.subscribe({ plan_slug: 'creator_monthly' }),
     },
     {
       name: 'a top-up on the card on file',
       route: TOPUP,
       accepted: topUpStarted('op_1'),
-      send: topUp
+      send: topUp,
     },
     {
       name: 'a pay-once top-up',
@@ -1038,21 +1039,21 @@ describe('createHandoffBillingClient', () => {
         client.topup.createInteractiveTopup({
           amountCents: 2500,
           payment: { savedPaymentMethodId: 'pm_1' },
-          idempotencyKey: 'key-1'
-        })
-    }
+          idempotencyKey: 'key-1',
+        }),
+    },
   ])(
     'ends as checking the payment Cloud accepted when the session ends before the tab stores the operation of $name',
     async ({ route, accepted, send }) => {
       const client = openHandoffTab()
       respondToFetch({ method: 'POST', url: route }, () =>
-        endingTheSessionWhenRead(accepted())
+        endingTheSessionWhenRead(accepted()),
       )
 
       await send(client)
 
       expect(handoffTab.value).toEqual(CHECKING_OP_1)
       expect(readHandoffState(sessionTabStorage)).toEqual(CHECKING_OP_1)
-    }
+    },
   )
 })

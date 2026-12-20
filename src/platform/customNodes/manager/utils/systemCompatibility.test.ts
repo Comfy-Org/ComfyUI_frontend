@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import type {
   RegistryAccelerator,
-  RegistryOS
+  RegistryOS,
 } from '@/platform/customNodes/manager/types/compatibility.types'
 import {
   checkAcceleratorCompatibility,
   checkOSCompatibility,
-  normalizeOSList
+  normalizeOSList,
 } from '@/platform/customNodes/manager/utils/systemCompatibility'
 
 describe('systemCompatibility', () => {
@@ -51,7 +51,7 @@ describe('systemCompatibility', () => {
       expect(result).toEqual({
         type: 'os',
         current_value: 'macOS',
-        required_value: 'Windows'
+        required_value: 'Windows',
       })
     })
 
@@ -61,7 +61,7 @@ describe('systemCompatibility', () => {
       expect(result).toEqual({
         type: 'os',
         current_value: 'Unknown',
-        required_value: 'Windows, Linux'
+        required_value: 'Windows, Linux',
       })
     })
 
@@ -87,7 +87,7 @@ describe('systemCompatibility', () => {
       expect(result).toEqual({
         type: 'os',
         current_value: 'Unknown',
-        required_value: 'Windows'
+        required_value: 'Windows',
       })
     })
   })
@@ -138,7 +138,7 @@ describe('systemCompatibility', () => {
       expect(result).toEqual({
         type: 'accelerator',
         current_value: 'Metal',
-        required_value: 'CUDA'
+        required_value: 'CUDA',
       })
     })
 
@@ -148,14 +148,14 @@ describe('systemCompatibility', () => {
         expect(checkAcceleratorCompatibility(['CPU'], device)).toEqual({
           type: 'accelerator',
           current_value: 'Unknown',
-          required_value: 'CPU'
+          required_value: 'CPU',
         })
         expect(checkAcceleratorCompatibility(['CUDA'], device)).toEqual({
           type: 'accelerator',
           current_value: 'Unknown',
-          required_value: 'CUDA'
+          required_value: 'CUDA',
         })
-      }
+      },
     )
 
     it('accepts an explicit cpu device for a CPU requirement', () => {
@@ -187,7 +187,7 @@ describe('systemCompatibility', () => {
       expect(result).toEqual({
         type: 'accelerator',
         current_value: 'Metal',
-        required_value: 'CUDA, ROCm'
+        required_value: 'CUDA, ROCm',
       })
     })
   })
@@ -234,7 +234,7 @@ describe('systemCompatibility', () => {
         'Linux',
         'Windows',
         'macOS',
-        'Linux'
+        'Linux',
       ])
       expect(result).toEqual(['Windows', 'Linux', 'macOS'])
     })
@@ -250,7 +250,7 @@ describe('systemCompatibility', () => {
         'Windows',
         'linux',
         'Linux',
-        'macos'
+        'macos',
       ])
       // Only exact matches are valid
       expect(result).toEqual(['Windows', 'Linux'])
@@ -262,7 +262,7 @@ describe('systemCompatibility', () => {
         'Windows',
         'macOS',
         'Linux',
-        'Windows'
+        'Windows',
       ])
       expect(result).toEqual(['Linux', 'Windows', 'macOS'])
     })

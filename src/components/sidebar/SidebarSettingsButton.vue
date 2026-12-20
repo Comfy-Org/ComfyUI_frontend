@@ -21,7 +21,7 @@ const { getCommand, formatKeySequence } = useCommandStore()
 const command = getCommand('Comfy.ShowSettingsDialog')
 
 const tooltipText = computed(
-  () => `${t('g.settings')} (${formatKeySequence(command)})`
+  () => `${t('g.settings')} (${formatKeySequence(command)})`,
 )
 
 /**
@@ -31,7 +31,7 @@ const showSettingsDialog = () => {
   command.function()
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'sidebar_settings_button_clicked',
-    element_group: 'sidebar'
+    element_group: 'sidebar',
   })
 }
 </script>

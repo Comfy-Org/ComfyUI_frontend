@@ -2,7 +2,7 @@ import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
 import {
   useAsyncState,
   useDocumentVisibility,
-  useIntervalFn
+  useIntervalFn,
 } from '@vueuse/core'
 import { computed, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
@@ -12,7 +12,7 @@ import { billingApi } from '@/platform/billing/api/billingApi'
 import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import {
   selectTopupCheckoutBanner,
-  topupCheckoutBannerKey
+  topupCheckoutBannerKey,
 } from '@comfyorg/account-core/billing'
 import type { TopupCheckoutSnapshot } from '@comfyorg/account-core/billing'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
@@ -21,7 +21,7 @@ const CREDITS_APPLYING_POLL_MS = 5_000
 
 const NO_CHECKOUTS: TopupCheckoutSnapshot = {
   newestSessionId: null,
-  checkouts: []
+  checkouts: [],
 }
 
 export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
@@ -39,7 +39,7 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
     reportError(error, {
       errorType: 'topup_checkout_read_failed',
       surface: 'billing',
-      ...routing
+      ...routing,
     })
   }
 
@@ -56,11 +56,13 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
     }
     const { checkouts } = listed
     const reads = await Promise.allSettled(
-      checkouts.map(({ session_id }) => billingApi.getTopupCheckout(session_id))
+      checkouts.map(({ session_id }) =>
+        billingApi.getTopupCheckout(session_id),
+      ),
     )
     if (workspaceScope() !== launchedScope) return read.state.value
     const lastKnown = new Map(
-      read.state.value.checkouts.map((known) => [known.session_id, known])
+      read.state.value.checkouts.map((known) => [known.session_id, known]),
     )
     return {
       newestSessionId: checkouts[0]?.session_id ?? null,
@@ -71,27 +73,27 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
         reportCheckoutReadFailure(result.reason, sessionId)
         const known = lastKnown.get(sessionId)
         return known ? [known] : []
-      })
+      }),
     }
   }
 
   const read = useAsyncState(readTopupCheckouts, NO_CHECKOUTS, {
     immediate: false,
-    resetOnExecute: false
+    resetOnExecute: false,
   })
   const dismissed = shallowRef<ReadonlySet<string>>(new Set())
 
   const banner = computed(() =>
     toValue(enabled)
       ? selectTopupCheckoutBanner(read.state.value, dismissed.value)
-      : null
+      : null,
   )
 
   function dismiss() {
     if (!banner.value) return
     dismissed.value = new Set([
       ...dismissed.value,
-      topupCheckoutBannerKey(banner.value)
+      topupCheckoutBannerKey(banner.value),
     ])
   }
 
@@ -111,15 +113,15 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
   })
 
   const poll = useIntervalFn(executeRead, CREDITS_APPLYING_POLL_MS, {
-    immediate: false
+    immediate: false,
   })
   watch(
     () =>
       toValue(enabled) &&
       read.state.value.checkouts.some(
-        ({ state }) => state === 'credits_applying'
+        ({ state }) => state === 'credits_applying',
       ),
-    (applying) => (applying ? poll.resume() : poll.pause())
+    (applying) => (applying ? poll.resume() : poll.pause()),
   )
 
   watch(workspaceScope, () => {

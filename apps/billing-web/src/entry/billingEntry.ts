@@ -4,7 +4,7 @@ import type { Ref } from 'vue'
 import type {
   BillingEntry,
   BillingEntryErrorCode,
-  BillingEntryResult
+  BillingEntryResult,
 } from '@comfyorg/billing-contract'
 
 /**
@@ -27,7 +27,7 @@ export function useBillingEntry(): BillingEntryState {
 
 /** Publishes a parse result; `undefined` clears the entry for a route outside the contract. */
 export function recordBillingEntry(
-  result: BillingEntryResult | undefined
+  result: BillingEntryResult | undefined,
 ): void {
   entry.value = result?.status === 'ok' ? result.entry : undefined
   error.value = result?.status === 'error' ? result.code : undefined

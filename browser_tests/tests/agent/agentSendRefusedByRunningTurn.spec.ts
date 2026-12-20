@@ -10,7 +10,7 @@ test.describe(
   { tag: ['@cloud', '@ui'] },
   () => {
     test('re-attaches to the running turn and offers Stop instead of a dead end', async ({
-      turnLock
+      turnLock,
     }) => {
       await turnLock.openOnBlankWorkflow()
       const live = await turnLock.liveSocket()
@@ -49,5 +49,5 @@ test.describe(
         expect(turnLock.rejectedPosts()).toBe(1)
       })
     })
-  }
+  },
 )

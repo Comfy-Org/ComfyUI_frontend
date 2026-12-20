@@ -30,14 +30,14 @@ watchDebounced(
       const html = await codeToHtml(currentCode, {
         lang: currentLang,
         theme: 'github-dark',
-        colorReplacements: { '#24292e': 'transparent' }
+        colorReplacements: { '#24292e': 'transparent' },
       })
       if (!canceled) highlighted.value = html
     } catch {
       if (!canceled) highlighted.value = null
     }
   },
-  { immediate: true, debounce: 100 }
+  { immediate: true, debounce: 100 },
 )
 </script>
 
@@ -64,7 +64,7 @@ watchDebounced(
           :class="
             cn(
               'size-3.5',
-              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
             )
           "
         />

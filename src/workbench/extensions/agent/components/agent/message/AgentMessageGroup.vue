@@ -4,7 +4,7 @@ import type { AgentPaywallSurface } from '@comfyorg/telemetry/types'
 import type { ActivityPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import type {
   AgentPaywallAction,
-  AgentPaywallPresentation
+  AgentPaywallPresentation,
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import ActivityTrace from './ActivityTrace.vue'
 import AgentNoticeCard from './AgentNoticeCard.vue'

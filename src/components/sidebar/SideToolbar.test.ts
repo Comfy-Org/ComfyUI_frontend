@@ -23,17 +23,17 @@ beforeEach(() => {
   useSettingStore().$patch({
     settingValues: {
       'Comfy.Sidebar.Size': 'normal',
-      'Comfy.Sidebar.Location': 'left'
-    }
+      'Comfy.Sidebar.Location': 'left',
+    },
   })
   useCommandStore().registerCommand({
     id: 'Workspace.ToggleSidebarTab.assets',
-    function: spies.toggleAssets
+    function: spies.toggleAssets,
   })
 })
 
 const spies = vi.hoisted(() => ({
-  toggleAssets: vi.fn()
+  toggleAssets: vi.fn(),
 }))
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
@@ -43,7 +43,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
     return distribution.isCloud
   },
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -53,7 +53,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: { en: {} },
 })
 
 type SideToolbarProps = ComponentProps<typeof SideToolbar>
@@ -72,21 +72,21 @@ function renderToolbar(props: SideToolbarProps = {}) {
         CurrentUserButton: {
           props: ['side'],
           template:
-            '<div data-testid="current-user-button" :data-side="side" />'
+            '<div data-testid="current-user-button" :data-side="side" />',
         },
         LoginButton: {
           props: ['side'],
-          template: '<div data-testid="login-button" :data-side="side" />'
+          template: '<div data-testid="login-button" :data-side="side" />',
         },
         HelpCenterPopups: { template: '<div />' },
         SidebarBottomPanelToggleButton: {
-          template: '<div data-testid="bottom-panel-toggle" />'
+          template: '<div data-testid="bottom-panel-toggle" />',
         },
         SidebarShortcutsToggleButton: {
-          template: '<div data-testid="shortcuts-toggle" />'
-        }
-      }
-    }
+          template: '<div data-testid="shortcuts-toggle" />',
+        },
+      },
+    },
   })
 }
 
@@ -97,7 +97,7 @@ const assetsTab: SidebarTabExtension = {
   icon: 'pi pi-image',
   tooltip: 'Assets',
   label: 'Assets',
-  title: 'Assets'
+  title: 'Assets',
 }
 
 const workflowsTab: SidebarTabExtension = {
@@ -107,7 +107,7 @@ const workflowsTab: SidebarTabExtension = {
   icon: 'pi pi-folder',
   tooltip: 'Workflows',
   label: 'Workflows',
-  title: 'Workflows'
+  title: 'Workflows',
 }
 
 describe('SideToolbar', () => {
@@ -123,7 +123,7 @@ describe('SideToolbar', () => {
 
     expect(screen.getByRole('button', { name: 'Assets' })).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Workflows' })
+      screen.queryByRole('button', { name: 'Workflows' }),
     ).not.toBeInTheDocument()
   })
 
@@ -132,7 +132,7 @@ describe('SideToolbar', () => {
 
     expect(screen.getByRole('button', { name: 'Assets' })).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Workflows' })
+      screen.getByRole('button', { name: 'Workflows' }),
     ).toBeInTheDocument()
   })
 
@@ -166,7 +166,7 @@ describe('SideToolbar', () => {
 
     expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
       button_id: 'sidebar_tab_assets_media_selected',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
     expect(spies.toggleAssets).toHaveBeenCalled()
   })
@@ -213,7 +213,7 @@ describe('SideToolbar', () => {
       renderToolbar()
 
       expect(
-        screen.queryByTestId('current-user-button')
+        screen.queryByTestId('current-user-button'),
       ).not.toBeInTheDocument()
     })
 
@@ -230,7 +230,7 @@ describe('SideToolbar', () => {
       renderToolbar()
 
       expect(
-        screen.queryByTestId('current-user-button')
+        screen.queryByTestId('current-user-button'),
       ).not.toBeInTheDocument()
     })
 
@@ -264,7 +264,7 @@ describe('SideToolbar', () => {
 
     it.for([
       { location: 'left', side: 'right' },
-      { location: 'right', side: 'left' }
+      { location: 'right', side: 'left' },
     ] as const)(
       'opens the menu toward the canvas when the sidebar is on the $location',
       ({ location, side }) => {
@@ -274,9 +274,9 @@ describe('SideToolbar', () => {
 
         expect(screen.getByTestId('current-user-button')).toHaveAttribute(
           'data-side',
-          side
+          side,
         )
-      }
+      },
     )
   })
 
@@ -291,7 +291,7 @@ describe('SideToolbar', () => {
 
       expect(screen.getByTestId('login-button')).toBeInTheDocument()
       expect(
-        screen.queryByTestId('current-user-button')
+        screen.queryByTestId('current-user-button'),
       ).not.toBeInTheDocument()
     })
 
@@ -321,7 +321,7 @@ describe('SideToolbar', () => {
 
     it.for([
       { location: 'left', side: 'right' },
-      { location: 'right', side: 'left' }
+      { location: 'right', side: 'left' },
     ] as const)(
       'shows its tooltip toward the canvas when the sidebar is on the $location',
       ({ location, side }) => {
@@ -331,9 +331,9 @@ describe('SideToolbar', () => {
 
         expect(screen.getByTestId('login-button')).toHaveAttribute(
           'data-side',
-          side
+          side,
         )
-      }
+      },
     )
   })
 })

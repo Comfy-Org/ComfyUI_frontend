@@ -1,6 +1,6 @@
 export function splitTextAtWordBoundary(
   text: string,
-  ratio: number
+  ratio: number,
 ): [string, string] {
   if (ratio >= 1) return [text, '']
   const estimate = Math.floor(text.length * ratio)

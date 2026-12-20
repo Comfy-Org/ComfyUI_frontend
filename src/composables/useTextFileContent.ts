@@ -8,7 +8,7 @@ interface TextSource {
 }
 
 export function useTextFileContent(
-  source: MaybeRefOrGetter<TextSource | undefined>
+  source: MaybeRefOrGetter<TextSource | undefined>,
 ) {
   const isLoading = ref(false)
   const hasError = ref(false)
@@ -32,8 +32,8 @@ export function useTextFileContent(
       evaluating: isLoading,
       onError: () => {
         hasError.value = true
-      }
-    }
+      },
+    },
   )
 
   return { textContent, isLoading, hasError }

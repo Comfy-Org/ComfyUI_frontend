@@ -2,12 +2,12 @@ import { expect } from '@playwright/test'
 
 import {
   workflowJsonFixture,
-  workflowMediaUrl
+  workflowMediaUrl,
 } from '@e2e/fixtures/data/workflowMediaDrop'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   routeObjectInfoFromSetupApi,
-  setComboInputOptions
+  setComboInputOptions,
 } from '@e2e/fixtures/utils/objectInfo'
 import { assetPath, metadataFixturePath } from '@e2e/fixtures/utils/paths'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
     setComboInputOptions(objectInfo, 'LoadImage', 'image', ['example.png'])
   })
   await page.route(workflowMediaUrl, (route) =>
-    route.fulfill({ path: assetPath('workflowInMedia/workflow_itxt.png') })
+    route.fulfill({ path: assetPath('workflowInMedia/workflow_itxt.png') }),
   )
 })
 
@@ -41,7 +41,7 @@ test.describe(
       'workflow.mp4',
       'workflow.mov',
       'workflow.m4v',
-      'workflow.svg'
+      'workflow.svg',
       // TODO: Re-enable after fixing test asset to use core nodes only
       // Currently opens missing nodes dialog which is outside scope of AVIF loading functionality
       // 'workflow.avif'
@@ -50,12 +50,12 @@ test.describe(
 
     fileNames.forEach(async (fileName) => {
       test(`Load workflow in ${fileName} (drop from filesystem)`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         const shouldUpload = filesWithUpload.has(fileName)
         const uploadRequestPromise = shouldUpload
           ? comfyPage.page.waitForRequest((req) =>
-              req.url().includes('/upload/')
+              req.url().includes('/upload/'),
             )
           : null
 
@@ -75,14 +75,14 @@ test.describe(
           await expectRegionScreenshot(
             comfyPage.page,
             await comfyPage.nodeOps.getAllNodeRefs(),
-            `${fileName}.png`
+            `${fileName}.png`,
           )
         }
       })
     })
 
     test('names a URL-dropped workflow from the filename parameter', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.nodeOps.clearGraph()
       await comfyPage.dragDrop.dragAndDropURL(workflowMediaUrl)
@@ -94,14 +94,14 @@ test.describe(
     })
 
     test('names a URL-dropped Opus workflow without the media extension', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const opusUrl = 'https://workflow-drop.example.com/with_metadata.opus'
       await comfyPage.page.route(opusUrl, (route) =>
         route.fulfill({
           path: metadataFixturePath('with_metadata.opus'),
-          contentType: 'audio/ogg'
-        })
+          contentType: 'audio/ogg',
+        }),
       )
 
       await comfyPage.dragDrop.dragAndDropURL(opusUrl)
@@ -113,18 +113,18 @@ test.describe(
     })
 
     test('keeps same-name URL imports in separate workflows', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const workflowJsonUrl = 'https://workflow-drop.example.com/workflow.json'
       await comfyPage.page.route(workflowJsonUrl, (route) =>
-        route.fulfill({ json: workflowJsonFixture })
+        route.fulfill({ json: workflowJsonFixture }),
       )
       await comfyPage.dragDrop.dragAndDropURL(workflowJsonUrl)
       await expect
         .poll(() => comfyPage.workflow.getActiveWorkflowPath())
         .toMatch(/(^|\/)workflow\.json$/)
       const firstGraphId = await comfyPage.page.evaluate(
-        () => window.app!.rootGraph.id
+        () => window.app!.rootGraph.id,
       )
       await comfyPage.nodeOps.addNode('Note')
 
@@ -134,14 +134,14 @@ test.describe(
         .toMatch(/(^|\/)workflow \(2\)\.json$/)
       await comfyPage.expectNodeCount(0)
       const secondGraphId = await comfyPage.page.evaluate(
-        () => window.app!.rootGraph.id
+        () => window.app!.rootGraph.id,
       )
       expect(secondGraphId).not.toBe(firstGraphId)
       const appConfig = await comfyPage.page.evaluate(
-        () => window.app!.rootGraph.extra.linearData
+        () => window.app!.rootGraph.extra.linearData,
       )
       expect(appConfig).toMatchObject({
-        inputs: [[`${secondGraphId}:3:seed`, 'seed']]
+        inputs: [[`${secondGraphId}:3:seed`, 'seed']],
       })
       await comfyPage.command.executeCommand('Workspace.PreviousOpenedWorkflow')
       await expect
@@ -152,7 +152,7 @@ test.describe(
 
     test.describe('Image without workflow', () => {
       test('places LoadImage at the drop cursor when graph_mouse is stale', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.nodeOps.clearGraph()
         await comfyPage.expectNodeCount(0)
@@ -165,7 +165,7 @@ test.describe(
         const dropPosition = { x: 480, y: 320 }
         await comfyPage.dragDrop.dragAndDropFile('image32x32.webp', {
           dropPosition,
-          waitForUpload: true
+          waitForUpload: true,
         })
 
         await comfyPage.expectNodeCount(1)
@@ -176,16 +176,16 @@ test.describe(
             const expected = canvas.convertEventToCanvasOffset(
               new MouseEvent('drop', {
                 clientX: drop.x,
-                clientY: drop.y
-              })
+                clientY: drop.y,
+              }),
             )
             const node = window.app!.graph.nodes[0]
             return {
               nodePos: [node.pos[0], node.pos[1]] as [number, number],
-              expectedPos: expected
+              expectedPos: expected,
             }
           },
-          dropPosition
+          dropPosition,
         )
 
         expect(nodePos[0]).toBeCloseTo(expectedPos[0], 0)
@@ -203,7 +203,7 @@ test.describe(
 
           await comfyPage.dragDrop.dragAndDropFile('image32x32.webp', {
             dropPosition: { x: 540, y: 380 },
-            waitForUpload: true
+            waitForUpload: true,
           })
 
           await expect
@@ -212,7 +212,7 @@ test.describe(
 
           const newNodeIds = await comfyPage.vueNodes.getNodeIds()
           const addedNodeId = newNodeIds.find(
-            (id) => !initialNodeIds.includes(id)
+            (id) => !initialNodeIds.includes(id),
           )
           expect(addedNodeId).toBeDefined()
 
@@ -225,11 +225,11 @@ test.describe(
               els
                 .filter((el) => el.getAttribute('data-node-id') !== id)
                 .map((el) => Number((el as HTMLElement).style.zIndex)),
-            addedNodeId
+            addedNodeId,
           )
 
           expect(newNodeZ).toBeGreaterThan(Math.max(0, ...existingZIndexes))
-        }
+        },
       )
     })
 
@@ -240,8 +240,8 @@ test.describe(
         const fakeUrl = 'https://example.com/workflow.png'
         await comfyPage.page.route(fakeUrl, (route) =>
           route.fulfill({
-            path: comfyPage.assetPath('workflowInMedia/workflow_itxt.png')
-          })
+            path: comfyPage.assetPath('workflowInMedia/workflow_itxt.png'),
+          }),
         )
 
         const initialNodeCount = await comfyPage.nodeOps.getGraphNodesCount()
@@ -252,24 +252,24 @@ test.describe(
 
         const dropPosition = {
           x: box.x + box.width / 2,
-          y: box.y + box.height / 2
+          y: box.y + box.height / 2,
         }
 
         await comfyPage.dragDrop.dragAndDropURL(fakeUrl, {
           dropPosition,
-          preserveNativePropagation: true
+          preserveNativePropagation: true,
         })
 
         await comfyPage.page.waitForFunction(
           (prevCount) => window.app!.graph.nodes.length !== prevCount,
           initialNodeCount,
-          { timeout: 10000 }
+          { timeout: 10000 },
         )
 
         await expect
           .poll(() => comfyPage.nodeOps.getGraphNodesCount())
           .not.toBe(initialNodeCount)
-      }
+      },
     )
-  }
+  },
 )

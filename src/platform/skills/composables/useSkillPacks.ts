@@ -6,11 +6,11 @@ import { useToast } from '@/components/ui/toast/toastStore'
 
 import {
   deleteSkillPack as deleteSkillPackApi,
-  SkillPacksApiError
+  SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import {
   skillFetchReporting,
-  skillPacksReporting
+  skillPacksReporting,
 } from '@/platform/skills/api/skillPacksReporting'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
@@ -25,18 +25,18 @@ export function useSkillPacks() {
   function reportUnexpected(
     error: unknown,
     errorType: string,
-    reporting: typeof skillPacksReporting = skillPacksReporting
+    reporting: typeof skillPacksReporting = skillPacksReporting,
   ) {
     reportError(error, {
       errorType,
       surface: 'agent',
-      ...reporting(error)
+      ...reporting(error),
     })
     toast.error(t('g.error'), {
       description:
         error instanceof SkillPacksApiError
           ? error.message
-          : t('g.unknownError')
+          : t('g.unknownError'),
     })
   }
 
@@ -47,7 +47,7 @@ export function useSkillPacks() {
       reportUnexpected(
         error,
         'error_fetching_agent_skill_packs',
-        skillFetchReporting
+        skillFetchReporting,
       )
       return false
     }
@@ -84,6 +84,6 @@ export function useSkillPacks() {
 
   return {
     operatingPackName,
-    deleteSkillPack
+    deleteSkillPack,
   }
 }

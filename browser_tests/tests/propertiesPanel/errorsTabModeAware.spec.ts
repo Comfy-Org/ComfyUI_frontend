@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
@@ -6,11 +7,11 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import {
   cleanupFakeModel,
   openErrorsTab,
-  loadWorkflowAndOpenErrorsTab
+  loadWorkflowAndOpenErrorsTab,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import {
   appendComboInputOptions,
-  routeObjectInfoFromSetupApi
+  routeObjectInfoFromSetupApi,
 } from '@e2e/fixtures/utils/objectInfo'
 import {
   NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
@@ -23,7 +24,7 @@ import {
   loadPromotedMissingModelWithHostValuesAndOpenErrorsTab,
   selectSectionComboPromotedModel,
   selectVueComboPromotedModelByTitle,
-  setLegacyPromotedComboModel
+  setLegacyPromotedComboModel,
 } from '@e2e/fixtures/utils/promotedMissingModel'
 
 const FAKE_MODEL_NAME = 'fake_model.safetensors'
@@ -38,38 +39,38 @@ const promotedModelTest = test.extend({
           objectInfo,
           'CheckpointLoaderSimple',
           'ckpt_name',
-          [RESOLVED_PROMOTED_MODEL_NAME]
-        )
+          [RESOLVED_PROMOTED_MODEL_NAME],
+        ),
     )
     try {
       await use(page)
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 })
 
 async function expectReferenceBadge(group: Locator, count: number) {
   await expect(
-    group.getByTestId(TestIds.dialogs.missingModelReferenceCount)
+    group.getByTestId(TestIds.dialogs.missingModelReferenceCount),
   ).toHaveText(String(count))
 }
 
 test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
   test.use({
     initialSettings: {
-      'Comfy.RightSidePanel.ShowErrorsTab': true
-    }
+      'Comfy.RightSidePanel.ShowErrorsTab': true,
+    },
   })
 
   test.describe('Missing nodes', () => {
     test('Deleting a missing node removes its error from the errors tab', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_nodes')
 
       const missingNodeGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingNodePacksGroup
+        TestIds.dialogs.missingNodePacksGroup,
       )
       await expect(missingNodeGroup).toBeVisible()
 
@@ -80,15 +81,15 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Undo after bypass restores error without showing overlay', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_nodes')
 
       const missingNodeGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingNodePacksGroup
+        TestIds.dialogs.missingNodePacksGroup,
       )
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(missingNodeGroup).toBeVisible()
 
@@ -120,32 +121,32 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Loading a workflow with all nodes bypassed shows no errors', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_models', {
         nodes: {
-          1: { mode: 4 }
-        }
+          1: { mode: 4 },
+        },
       })
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeHidden()
 
       await comfyPage.actionbar.propertiesButton.click()
       await expect(
-        comfyPage.page.getByTestId(TestIds.propertiesPanel.errorsTab)
+        comfyPage.page.getByTestId(TestIds.propertiesPanel.errorsTab),
       ).toBeHidden()
     })
 
     test('Bypassing a node hides its error, un-bypassing restores it', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
 
       const missingModelGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
       await expect(missingModelGroup).toBeVisible()
 
@@ -163,7 +164,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Bypass/un-bypass cycle preserves Copy URL button on the restored row', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Regression: on un-bypass, the realtime scan produced a fresh
       // candidate without url/hash/directory — those fields were only
@@ -176,11 +177,11 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       // path does not see).
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/missing_models_from_node_properties'
+        'missing/missing_models_from_node_properties',
       )
 
       const copyUrlButton = comfyPage.page.getByRole('button', {
-        name: 'Copy URL'
+        name: 'Copy URL',
       })
       await expect(copyUrlButton.first()).toBeVisible()
 
@@ -197,16 +198,16 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Pasting a node with missing model increases referencing node count', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
 
       const missingModelGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
       await expect(missingModelGroup).toBeVisible()
       await expect(
-        getMissingModelLabel(missingModelGroup, FAKE_MODEL_NAME)
+        getMissingModelLabel(missingModelGroup, FAKE_MODEL_NAME),
       ).toBeVisible()
 
       const node = await comfyPage.nodeOps.getNodeRefById('1')
@@ -221,12 +222,12 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Pasting a bypassed node does not add a new error', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
 
       const missingModelGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
 
       const node = await comfyPage.nodeOps.getNodeRefById('1')
@@ -243,12 +244,12 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Deleting a node with missing model removes its error', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
 
       const missingModelGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
       await expect(missingModelGroup).toBeVisible()
 
@@ -259,15 +260,15 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Undo after bypass restores error without showing overlay', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
 
       const missingModelGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(missingModelGroup).toBeVisible()
 
@@ -289,15 +290,15 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Selecting a node keeps all errors visible and shows selection context', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/missing_models_with_nodes'
+        'missing/missing_models_with_nodes',
       )
 
       const missingModelGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
       await expectReferenceBadge(missingModelGroup, 2)
 
@@ -305,22 +306,22 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       await node1.click('title')
 
       await expect(
-        getMissingModelLabel(missingModelGroup, FAKE_MODEL_NAME)
+        getMissingModelLabel(missingModelGroup, FAKE_MODEL_NAME),
       ).toBeVisible()
       await expectReferenceBadge(missingModelGroup, 2)
       const strip = comfyPage.page.getByTestId(
-        TestIds.propertiesPanel.selectionContextStrip
+        TestIds.propertiesPanel.selectionContextStrip,
       )
       await expect(strip).toBeVisible()
       await expect(
         strip,
-        'The strip count is scoped to the selection, diverging from the global reference badge'
+        'The strip count is scoped to the selection, diverging from the global reference badge',
       ).toContainText('1 issue')
 
       await comfyPage.canvas.click()
       await expect(
         strip,
-        'Deselecting swaps the always-visible strip back to the summary'
+        'Deselecting swaps the always-visible strip back to the summary',
       ).toContainText('2 nodes — 1 item')
       await expectReferenceBadge(missingModelGroup, 2)
     })
@@ -328,35 +329,35 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
 
   test.describe('Missing media', () => {
     test('Loading a workflow with all nodes bypassed shows no errors', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_media_single', {
         nodes: {
-          10: { mode: 4 }
-        }
+          10: { mode: 4 },
+        },
       })
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeHidden()
 
       await comfyPage.actionbar.propertiesButton.click()
       await expect(
-        comfyPage.page.getByTestId(TestIds.propertiesPanel.errorsTab)
+        comfyPage.page.getByTestId(TestIds.propertiesPanel.errorsTab),
       ).toBeHidden()
     })
 
     test('Bypassing a node hides its error, un-bypassing restores it', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/missing_media_single'
+        'missing/missing_media_single',
       )
 
       const missingMediaGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingMediaGroup
+        TestIds.dialogs.missingMediaGroup,
       )
       await expect(missingMediaGroup).toBeVisible()
 
@@ -374,15 +375,15 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Pasting a bypassed node does not add a new error', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/missing_media_single'
+        'missing/missing_media_single',
       )
 
       const missingMediaGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingMediaGroup
+        TestIds.dialogs.missingMediaGroup,
       )
 
       const node = await comfyPage.nodeOps.getNodeRefById('10')
@@ -399,12 +400,12 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Selecting a node keeps all media rows visible and shows selection context', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_media_multiple')
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await errorOverlay
@@ -412,7 +413,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         .click()
 
       const mediaRows = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingMediaRow
+        TestIds.dialogs.missingMediaRow,
       )
 
       await openErrorsTab(comfyPage)
@@ -424,7 +425,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       // Selection no longer filters the list — rows stay global and the
       // selection is surfaced via the context strip instead.
       const strip = comfyPage.page.getByTestId(
-        TestIds.propertiesPanel.selectionContextStrip
+        TestIds.propertiesPanel.selectionContextStrip,
       )
       await expect(strip).toBeVisible()
       await expect(strip).toContainText('1 issue')
@@ -439,21 +440,21 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
 
   test.describe('Selection emphasis', () => {
     test('Selecting a node collapses unrelated groups and highlights its rows', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/missing_nodes_and_media'
+        'missing/missing_nodes_and_media',
       )
 
       const missingNodeCard = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingNodeCard
+        TestIds.dialogs.missingNodeCard,
       )
       const mediaRow = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingMediaRow
+        TestIds.dialogs.missingMediaRow,
       )
       const strip = comfyPage.page.getByTestId(
-        TestIds.propertiesPanel.selectionContextStrip
+        TestIds.propertiesPanel.selectionContextStrip,
       )
       await expect(missingNodeCard).toBeVisible()
       await expect(mediaRow).toBeVisible()
@@ -499,16 +500,17 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
           missingModelGroup = await loadPromotedMissingModelAndOpenErrorsTab(
             comfyPage,
             NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
-            FAKE_MODEL_NAME
+            FAKE_MODEL_NAME,
           )
         })
 
         await test.step('B: bypassing the resolved sibling host keeps the active host error visible', async () => {
           const siblingHostNodeId =
             NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.sharedDefinitionSiblingHostNodeId
-          if (siblingHostNodeId === undefined) {
-            throw new Error('Expected a shared-definition sibling host')
-          }
+          assert(
+            siblingHostNodeId !== undefined,
+            'Expected a shared-definition sibling host',
+          )
 
           const siblingHost =
             await comfyPage.nodeOps.getNodeRefById(siblingHostNodeId)
@@ -520,19 +522,19 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
           await openErrorsTab(comfyPage)
           await expectSingleMissingModelReference(
             missingModelGroup,
-            FAKE_MODEL_NAME
+            FAKE_MODEL_NAME,
           )
         })
 
         await test.step('C: changing the active host promoted widget resolves the model', async () => {
           const activeHost = await comfyPage.nodeOps.getNodeRefById(
-            NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.hostNodeId
+            NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.hostNodeId,
           )
           await activeHost.centerOnNode()
           await selectVueComboPromotedModelByTitle(
             comfyPage,
             NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.hostNodeTitle,
-            RESOLVED_PROMOTED_MODEL_NAME
+            RESOLVED_PROMOTED_MODEL_NAME,
           )
         })
 
@@ -543,9 +545,10 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         await test.step('E: two missing shared-definition hosts report two references', async () => {
           const siblingHostNodeId =
             NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.sharedDefinitionSiblingHostNodeId
-          if (siblingHostNodeId === undefined) {
-            throw new Error('Expected a shared-definition sibling host')
-          }
+          assert(
+            siblingHostNodeId !== undefined,
+            'Expected a shared-definition sibling host',
+          )
 
           missingModelGroup =
             await loadPromotedMissingModelWithHostValuesAndOpenErrorsTab(
@@ -554,10 +557,10 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
               {
                 [siblingHostNodeId]: FAKE_MODEL_NAME,
                 [NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.hostNodeId]:
-                  FAKE_MODEL_NAME
+                  FAKE_MODEL_NAME,
               },
               FAKE_MODEL_NAME,
-              2
+              2,
             )
         })
 
@@ -565,30 +568,31 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
           await selectVueComboPromotedModelByTitle(
             comfyPage,
             NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.hostNodeTitle,
-            RESOLVED_PROMOTED_MODEL_NAME
+            RESOLVED_PROMOTED_MODEL_NAME,
           )
           await expectMissingModelReferenceCount(
             missingModelGroup,
             FAKE_MODEL_NAME,
-            1
+            1,
           )
         })
 
         await test.step('G: changing the remaining missing host clears the model error', async () => {
           const siblingHostTitle =
             NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.sharedDefinitionSiblingHostNodeTitle
-          if (siblingHostTitle === undefined) {
-            throw new Error('Expected a shared-definition sibling host title')
-          }
+          assert(
+            siblingHostTitle !== undefined,
+            'Expected a shared-definition sibling host title',
+          )
 
           await selectVueComboPromotedModelByTitle(
             comfyPage,
             siblingHostTitle,
-            RESOLVED_PROMOTED_MODEL_NAME
+            RESOLVED_PROMOTED_MODEL_NAME,
           )
           await expectNoMissingModelUi(comfyPage)
         })
-      }
+      },
     )
 
     promotedModelTest(
@@ -598,17 +602,17 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         await loadPromotedMissingModelAndOpenErrorsTab(
           comfyPage,
           NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
-          FAKE_MODEL_NAME
+          FAKE_MODEL_NAME,
         )
 
         await selectSectionComboPromotedModel(
           comfyPage,
           NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
-          RESOLVED_PROMOTED_MODEL_NAME
+          RESOLVED_PROMOTED_MODEL_NAME,
         )
 
         await expectNoMissingModelUi(comfyPage)
-      }
+      },
     )
 
     promotedModelTest(
@@ -618,17 +622,17 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         await loadPromotedMissingModelAndOpenErrorsTab(
           comfyPage,
           NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
-          FAKE_MODEL_NAME
+          FAKE_MODEL_NAME,
         )
 
         await setLegacyPromotedComboModel(
           comfyPage,
           NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
-          RESOLVED_PROMOTED_MODEL_NAME
+          RESOLVED_PROMOTED_MODEL_NAME,
         )
 
         await expectNoMissingModelUi(comfyPage)
-      }
+      },
     )
 
     promotedModelTest(
@@ -637,14 +641,14 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       async ({ comfyPage }) => {
         await loadWorkflowAndOpenErrorsTab(
           comfyPage,
-          NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.workflowName
+          NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.workflowName,
         )
 
         const missingModelGroup = comfyPage.page.getByTestId(
-          TestIds.dialogs.missingModelsGroup
+          TestIds.dialogs.missingModelsGroup,
         )
         await expect(
-          getMissingModelLabel(missingModelGroup, FAKE_MODEL_NAME)
+          getMissingModelLabel(missingModelGroup, FAKE_MODEL_NAME),
         ).toBeVisible()
 
         const promotedModelCombo = comfyPage.vueNodes
@@ -659,8 +663,8 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
               objectInfo,
               'CheckpointLoaderSimple',
               'ckpt_name',
-              [FAKE_MODEL_NAME, RESOLVED_PROMOTED_MODEL_NAME]
-            )
+              [FAKE_MODEL_NAME, RESOLVED_PROMOTED_MODEL_NAME],
+            ),
         )
 
         try {
@@ -672,12 +676,12 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
           await expect(promotedModelCombo).toBeVisible()
           await expect(promotedModelCombo).not.toHaveAttribute(
             'aria-invalid',
-            'true'
+            'true',
           )
         } finally {
           await unrouteObjectInfo()
         }
-      }
+      },
     )
 
     promotedModelTest(
@@ -690,24 +694,24 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
           [
             {
               subgraphNodeIdToEnter: '4',
-              nodeTitle: 'Inner Subgraph with Promoted Missing Model'
+              nodeTitle: 'Inner Subgraph with Promoted Missing Model',
             },
-            { subgraphNodeIdToEnter: '2', nodeTitle: 'Load Checkpoint' }
+            { subgraphNodeIdToEnter: '2', nodeTitle: 'Load Checkpoint' },
           ],
-          RESOLVED_PROMOTED_MODEL_NAME
+          RESOLVED_PROMOTED_MODEL_NAME,
         )
-      }
+      },
     )
 
     test('Bypassing a subgraph hides interior errors, un-bypassing restores them', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'missing/missing_models_in_subgraph'
+        'missing/missing_models_in_subgraph',
       )
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await errorOverlay
@@ -715,12 +719,12 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         .click()
 
       const missingModelGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
 
       const subgraphNode = await comfyPage.nodeOps.getNodeRefById('2')
       const errorsTab = comfyPage.page.getByTestId(
-        TestIds.propertiesPanel.errorsTab
+        TestIds.propertiesPanel.errorsTab,
       )
 
       await comfyPage.keyboard.selectAll()
@@ -738,17 +742,17 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Deleting a node inside a subgraph removes its missing model error', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Regression: before the execId fix, onNodeRemoved fell back to the
       // interior node's local id (e.g. "1") when node.graph was already
       // null, so the error keyed under "2:1" was never removed.
       await comfyPage.workflow.loadWorkflow(
-        'missing/missing_models_in_subgraph'
+        'missing/missing_models_in_subgraph',
       )
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await errorOverlay
@@ -756,7 +760,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         .click()
 
       const missingModelGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
       await openErrorsTab(comfyPage)
       await expect(missingModelGroup).toBeVisible()
@@ -774,12 +778,12 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Deleting a node inside a subgraph removes its missing node-type error', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes_in_subgraph')
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await errorOverlay
@@ -787,7 +791,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         .click()
 
       const missingNodeGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingNodePacksGroup
+        TestIds.dialogs.missingNodePacksGroup,
       )
       await openErrorsTab(comfyPage)
       await expect(missingNodeGroup).toBeVisible()
@@ -805,14 +809,14 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Bypassing a node inside a subgraph hides its error, un-bypassing restores it', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'missing/missing_models_in_subgraph'
+        'missing/missing_models_in_subgraph',
       )
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await errorOverlay
@@ -820,7 +824,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         .click()
 
       const missingModelGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
 
       const subgraphNode = await comfyPage.nodeOps.getNodeRefById('2')
@@ -830,7 +834,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       await comfyPage.keyboard.bypass()
 
       const errorsTab = comfyPage.page.getByTestId(
-        TestIds.propertiesPanel.errorsTab
+        TestIds.propertiesPanel.errorsTab,
       )
       await comfyPage.actionbar.propertiesButton.click()
       await expect(errorsTab).toBeHidden()
@@ -842,42 +846,42 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Loading a workflow with bypassed subgraph suppresses interior missing model error', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
         'missing/missing_models_in_subgraph',
         {
           nodes: {
-            2: { mode: 4 }
-          }
-        }
+            2: { mode: 4 },
+          },
+        },
       )
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeHidden()
 
       await comfyPage.actionbar.propertiesButton.click()
       await expect(
-        comfyPage.page.getByTestId(TestIds.propertiesPanel.errorsTab)
+        comfyPage.page.getByTestId(TestIds.propertiesPanel.errorsTab),
       ).toBeHidden()
     })
 
     test('Entering a bypassed subgraph does not resurface interior missing model error', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
         'missing/missing_models_in_subgraph',
         {
           nodes: {
-            2: { mode: 4 }
-          }
-        }
+            2: { mode: 4 },
+          },
+        },
       )
 
       const errorsTab = comfyPage.page.getByTestId(
-        TestIds.propertiesPanel.errorsTab
+        TestIds.propertiesPanel.errorsTab,
       )
       await comfyPage.actionbar.propertiesButton.click()
       await expect(errorsTab).toBeHidden()
@@ -894,8 +898,8 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     test.use({
       initialSettings: {
         'Comfy.RightSidePanel.ShowErrorsTab': true,
-        'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar'
-      }
+        'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar',
+      },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -903,12 +907,12 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test('Restores missing nodes in errors tab when switching back to workflow', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await errorOverlay
@@ -916,16 +920,16 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         .click()
 
       const queueButtonIcon = comfyPage.page.getByTestId(
-        TestIds.topbar.queueButtonIcon
+        TestIds.topbar.queueButtonIcon,
       )
       const missingNodeGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingNodePacksGroup
+        TestIds.dialogs.missingNodePacksGroup,
       )
 
       await openErrorsTab(comfyPage)
       await expect(missingNodeGroup).toBeVisible()
       await expect(queueButtonIcon).toHaveClass(
-        /icon-\[lucide--triangle-alert\]/
+        /icon-\[lucide--triangle-alert\]/,
       )
 
       await comfyPage.menu.workflowsTab.open()
@@ -937,7 +941,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       await openErrorsTab(comfyPage)
       await expect(missingNodeGroup).toBeVisible()
       await expect(queueButtonIcon).toHaveClass(
-        /icon-\[lucide--triangle-alert\]/
+        /icon-\[lucide--triangle-alert\]/,
       )
     })
   })

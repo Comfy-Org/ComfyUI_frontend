@@ -17,7 +17,7 @@ import type { AppMode } from '@comfyorg/graph-model/appMode'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   bindCanvasTracker,
-  isCanvasOwner
+  isCanvasOwner,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
 import { getLegacyWorkflowId } from '@/platform/workflow/core/utils/workflowId'
 import { generateUUID, isValidUuid } from '@/utils/formatUtil'
@@ -45,7 +45,7 @@ export function disposeRootGraph(graph: LGraph): void {
   } catch (error) {
     reportError(error, {
       surface: 'graph',
-      errorType: 'failure_disposing_workflow_graph'
+      errorType: 'failure_disposing_workflow_graph',
     })
   }
 }
@@ -101,7 +101,7 @@ export interface WorkflowChangeTracker {
   checkState(): void
   updateState(
     source: ComfyWorkflowJSON[],
-    target: ComfyWorkflowJSON[]
+    target: ComfyWorkflowJSON[],
   ): Promise<void>
   undo(): Promise<void>
   redo(): Promise<void>
@@ -113,11 +113,11 @@ export interface WorkflowChangeTracker {
 export interface ChangeTrackerConstructor {
   new (
     workflow: ComfyWorkflow,
-    initialState: ComfyWorkflowJSON
+    initialState: ComfyWorkflowJSON,
   ): WorkflowChangeTracker
   graphEqual(
     a: ComfyWorkflowJSON | null | undefined,
-    b: ComfyWorkflowJSON | null | undefined
+    b: ComfyWorkflowJSON | null | undefined,
   ): boolean
 }
 
@@ -134,7 +134,7 @@ interface WorkflowDraft {
 export interface WorkflowRuntime {
   createChangeTracker(
     workflow: ComfyWorkflow,
-    initialState: ComfyWorkflowJSON
+    initialState: ComfyWorkflowJSON,
   ): WorkflowChangeTracker
   /** `ChangeTracker.graphEqual`: the comparison that decides unsaved changes. */
   graphEqual(a: ComfyWorkflowJSON, b: ComfyWorkflowJSON): boolean
@@ -148,16 +148,16 @@ export interface WorkflowRuntime {
   promptSave(workflow: ComfyWorkflow): Promise<string | null>
   forgetNodeHistories(rootGraphId: string): void
   loadRemote?(
-    workflow: ComfyWorkflow
+    workflow: ComfyWorkflow,
   ): Promise<{ content: string; lastModified: number } | null>
   saveRemote?(
     workflow: ComfyWorkflow,
     state: ComfyWorkflowJSON,
-    content: string
+    content: string,
   ): Promise<{ lastModified: number; size: number } | null>
   renameRemote?(
     workflow: ComfyWorkflow,
-    newPath: string
+    newPath: string,
   ): Promise<{ lastModified: number } | null>
   deleteRemote?(workflow: ComfyWorkflow): Promise<boolean>
 }
@@ -171,7 +171,7 @@ export function registerWorkflowRuntime(runtime: WorkflowRuntime): void {
 function workflowRuntime(): WorkflowRuntime {
   assert(
     registeredRuntime,
-    'Workflow runtime not registered; create workflows through the workflow store'
+    'Workflow runtime not registered; create workflows through the workflow store',
   )
   return registeredRuntime
 }
@@ -194,7 +194,7 @@ export type OriginalContentKind =
   | 'unparseable'
 
 export function classifyWorkflowContent(
-  content: string | null | undefined
+  content: string | null | undefined,
 ): OriginalContentKind {
   if (content == null) return 'unavailable'
   if (content.trim().length === 0) return 'empty'
@@ -247,7 +247,7 @@ export function reportWorkflowStateAnomaly(
   message: string,
   method: string,
   workflow?: WorkflowStateProbe,
-  extra: Record<string, boolean | number | string | undefined> = {}
+  extra: Record<string, boolean | number | string | undefined> = {},
 ): void {
   const key = `${method}:${workflow?.path ?? ''}`
   if (reportedAnomalies.has(key)) return
@@ -262,9 +262,9 @@ export function reportWorkflowStateAnomaly(
       hasActiveState: workflow.activeState != null,
       isPersisted: workflow.isPersisted,
       isTemporary: workflow.isTemporary,
-      originalContentKind: classifyWorkflowContent(workflow.originalContent)
+      originalContentKind: classifyWorkflowContent(workflow.originalContent),
     }),
-    ...extra
+    ...extra,
   })
 }
 
@@ -274,7 +274,7 @@ export function reportWorkflowStateAnomaly(
  */
 function readUsableDraft(
   runtime: WorkflowRuntime,
-  workflow: ComfyWorkflow
+  workflow: ComfyWorkflow,
 ): { state: ComfyWorkflowJSON; content: string } | null {
   const draftKey = runtime.getDraftKey(workflow)
   const draft = runtime.getDraft(draftKey)
@@ -294,7 +294,7 @@ function readUsableDraft(
 
 function withTabId(
   draft: ComfyWorkflowJSON,
-  tab: ComfyWorkflowJSON
+  tab: ComfyWorkflowJSON,
 ): ComfyWorkflowJSON {
   const value: unknown = draft
   return typeof value === 'object' &&
@@ -309,7 +309,7 @@ function withTabId(
 function draftMatchesSavedFile(
   runtime: WorkflowRuntime,
   saved: ComfyWorkflowJSON,
-  draft: ComfyWorkflowJSON
+  draft: ComfyWorkflowJSON,
 ): boolean {
   return (
     Array.isArray(saved.nodes) &&
@@ -327,7 +327,7 @@ export class UnreadableWorkflowError extends Error {
 
   constructor(
     readonly reason: 'empty' | 'unparseable' | 'not-object',
-    readonly workflowPath: string
+    readonly workflowPath: string,
   ) {
     super(UNREADABLE_WORKFLOW_MESSAGES[reason])
   }
@@ -339,7 +339,7 @@ const UNREADABLE_WORKFLOW_MESSAGES: Record<
 > = {
   empty: 'Workflow content is missing or empty',
   unparseable: 'Workflow content is not valid JSON',
-  'not-object': 'Workflow content is not a JSON object'
+  'not-object': 'Workflow content is not a JSON object',
 }
 
 function parseStoredWorkflow(workflow: ComfyWorkflow): ComfyWorkflowJSON {
@@ -361,7 +361,7 @@ function parseContent(content: string, workflow: ComfyWorkflow): unknown {
 
 function unreadable(
   reason: UnreadableWorkflowError['reason'],
-  workflow: ComfyWorkflow
+  workflow: ComfyWorkflow,
 ): UnreadableWorkflowError {
   const error = new UnreadableWorkflowError(reason, workflow.path)
   reportUnreadableContent(error, workflow)
@@ -370,7 +370,7 @@ function unreadable(
 
 function reportUnreadableContent(
   error: UnreadableWorkflowError,
-  workflow: ComfyWorkflow
+  workflow: ComfyWorkflow,
 ): void {
   try {
     reportWorkflowStateAnomaly(error.message, 'ComfyWorkflow.load', workflow)
@@ -391,14 +391,14 @@ export interface SaveNamePrompt {
  */
 function requireActiveStateForSave(
   workflow: ComfyWorkflow,
-  method: string
+  method: string,
 ): ComfyWorkflowJSON {
   const state = workflow.activeState
   if (state) return state
   reportWorkflowStateAnomaly(
     'Workflow saved without an active state',
     method,
-    workflow
+    workflow,
   )
   throw new Error('Cannot save a workflow before it is loaded')
 }
@@ -407,7 +407,7 @@ async function loadStoredWorkflowContent(
   workflow: ComfyWorkflow,
   runtime: WorkflowRuntime,
   force: boolean,
-  loadUserData: () => Promise<unknown>
+  loadUserData: () => Promise<unknown>,
 ): Promise<void> {
   if (workflow.isTemporary || (!force && workflow.content !== null)) {
     await loadUserData()
@@ -432,7 +432,7 @@ function applyLoadedDraft(
   workflow: ComfyWorkflow,
   runtime: WorkflowRuntime,
   initialState: ComfyWorkflowJSON,
-  draft: ReturnType<typeof readUsableDraft>
+  draft: ReturnType<typeof readUsableDraft>,
 ): void {
   if (!draft?.state || !draft.content || !workflow.changeTracker) return
   const state = withTabId(draft.state, initialState)
@@ -452,7 +452,7 @@ function reconcilePostSaveDraft(
   runtime: WorkflowRuntime,
   tracker: WorkflowChangeTracker,
   draftScope: string,
-  preSaveDraftKey: string
+  preSaveDraftKey: string,
 ): void {
   if (draftScope !== runtime.getDraftScope()) return
   const postSaveDraftKey = runtime.getDraftKey(workflow)
@@ -508,7 +508,7 @@ export class ComfyWorkflow extends UserFile {
   legacyId?: string
   readonly saveNamePrompt: SaveNamePrompt = {
     title: 'workflowService.saveWorkflow',
-    message: 'workflowService.enterFilenamePrompt'
+    message: 'workflowService.enterFilenamePrompt',
   }
   /**
    * @param options The path, modified, and size of the workflow.
@@ -567,13 +567,13 @@ export class ComfyWorkflow extends UserFile {
           : null
 
       await loadStoredWorkflowContent(this, runtime, force, () =>
-        super.load({ force })
+        super.load({ force }),
       )
 
       const initialState = parseStoredWorkflow(this)
       const previousTracker = this.changeTracker
       this.changeTracker = markRaw(
-        runtime.createChangeTracker(this, initialState)
+        runtime.createChangeTracker(this, initialState),
       )
       if (previousTracker && isCanvasOwner(previousTracker))
         bindCanvasTracker(this.changeTracker)
@@ -619,11 +619,11 @@ export class ComfyWorkflow extends UserFile {
   }
 
   override async save({
-    overwrite
+    overwrite,
   }: Pick<UserFileSaveOptions, 'overwrite'> = {}): Promise<UserFile> {
     const tracker = this.changeTracker
     const content = JSON.stringify(
-      requireActiveStateForSave(this, 'ComfyWorkflow.save')
+      requireActiveStateForSave(this, 'ComfyWorkflow.save'),
     )
     const savedState: ComfyWorkflowJSON = JSON.parse(content)
     const runtime = workflowRuntime()
@@ -655,7 +655,7 @@ export class ComfyWorkflow extends UserFile {
    */
   override async saveAs(path: string) {
     this.content = JSON.stringify(
-      requireActiveStateForSave(this, 'ComfyWorkflow.saveAs')
+      requireActiveStateForSave(this, 'ComfyWorkflow.saveAs'),
     )
     const result = await super.saveAs(path)
     workflowRuntime().removeDraft(path)

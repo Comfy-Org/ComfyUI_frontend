@@ -16,7 +16,7 @@ import SectionWidgets from './SectionWidgets.vue'
 const canvasStore = useCanvasStore()
 
 const nodes = computed(
-  (): LGraphNode[] => (canvasStore.canvas?.graph?.nodes ?? []) as LGraphNode[]
+  (): LGraphNode[] => (canvasStore.canvas?.graph?.nodes ?? []) as LGraphNode[],
 )
 
 const searchQuery = ref('')
@@ -24,7 +24,7 @@ const searchQuery = ref('')
 const { widgetsSectionDataList } = computedSectionDataList(nodes)
 
 const searchedWidgetsSectionDataList = shallowRef<NodeWidgetsListList>(
-  widgetsSectionDataList.value
+  widgetsSectionDataList.value,
 )
 const isSearching = ref(false)
 
@@ -42,14 +42,14 @@ function setSectionCollapsed(nodeId: NodeId, collapsed: boolean) {
 const isAllCollapsed = computed({
   get() {
     return searchedWidgetsSectionDataList.value.every(({ node }) =>
-      isSectionCollapsed(node.id)
+      isSectionCollapsed(node.id),
     )
   },
   set(collapse: boolean) {
     for (const { node } of widgetsSectionDataList.value) {
       setSectionCollapsed(node.id, collapse)
     }
-  }
+  },
 })
 
 async function searcher(query: string) {

@@ -22,7 +22,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import {
   widgetLabel,
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 

@@ -7,14 +7,14 @@ import AskUserOptionLabel from './AskUserOptionLabel.vue'
 import {
   askUserOptionDescribedBy,
   askUserOptionId,
-  askUserOptionRowClass
+  askUserOptionRowClass,
 } from './askUserOptions'
 
 const {
   options,
   idPrefix,
   labeledBy,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   options: AgentAskOption[]
   idPrefix: string

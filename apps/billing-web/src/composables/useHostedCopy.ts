@@ -2,7 +2,7 @@ import { useI18n } from 'vue-i18n'
 
 import type {
   BillingFailure,
-  BillingPlansData
+  BillingPlansData,
 } from '@comfyorg/account-core/billing'
 import { PURCHASE_REFUSAL_SERVER_CODES } from '@comfyorg/account-core/billing'
 
@@ -37,7 +37,7 @@ interface RefusedCall {
 const SERVER_WORDED_CODES: ReadonlySet<string> = new Set([
   'REQUEST_FAILED',
   'CONFLICT',
-  ...PURCHASE_REFUSAL_SERVER_CODES
+  ...PURCHASE_REFUSAL_SERVER_CODES,
 ])
 
 export function useHostedCopy(): HostedCopy {
@@ -61,10 +61,10 @@ export function useHostedCopy(): HostedCopy {
     planName: (plan) =>
       t('hosted.plan.name', {
         tier: coded('tier', plan.tier),
-        duration: coded('duration', plan.duration)
+        duration: coded('duration', plan.duration),
       }),
     refusal,
     date: (isoDate) => unbrokenDate(d(new Date(isoDate), 'medium')),
-    money: (cents) => n(Number(cents) / 100, 'currency')
+    money: (cents) => n(Number(cents) / 100, 'currency'),
   }
 }

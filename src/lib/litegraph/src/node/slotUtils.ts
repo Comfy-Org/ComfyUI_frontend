@@ -5,12 +5,12 @@ import type { SharedIntersection } from '@comfyorg/graph-model/interfaces'
 import type {
   IWidgetInputSlot,
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import { inputLinkId, outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import type {
   ISerialisableNodeInput,
-  ISerialisableNodeOutput
+  ISerialisableNodeOutput,
 } from '@comfyorg/graph-model/serialisation'
 
 type CommonIoSlotProps = SharedIntersection<
@@ -19,7 +19,7 @@ type CommonIoSlotProps = SharedIntersection<
 >
 
 function serializesLegacyLinkPresence(
-  slot: INodeOutputSlot
+  slot: INodeOutputSlot,
 ): slot is INodeOutputSlot & {
   _serialiseLinkIds(ids: LinkId[]): LinkId[] | null
 } {
@@ -40,7 +40,7 @@ function shallowCloneCommonProps(slot: CommonIoSlotProps): CommonIoSlotProps {
     nameLocked,
     removable,
     shape,
-    type
+    type,
   } = slot
   return {
     color_off,
@@ -53,14 +53,14 @@ function shallowCloneCommonProps(slot: CommonIoSlotProps): CommonIoSlotProps {
     nameLocked,
     removable,
     shape,
-    type
+    type,
   }
 }
 
 export function inputAsSerializable(
   slot: INodeInputSlot,
   node: LGraphNode,
-  slotIndex: number
+  slotIndex: number,
 ): ISerialisableNodeInput {
   const widgetOrPos = slot.widget
     ? { widget: { name: slot.widget.name } }
@@ -72,14 +72,14 @@ export function inputAsSerializable(
   return {
     ...shallowCloneCommonProps(slot),
     ...widgetOrPos,
-    link
+    link,
   }
 }
 
 export function outputAsSerializable(
   slot: INodeOutputSlot,
   node: LGraphNode,
-  slotIndex: number
+  slotIndex: number,
 ): ISerialisableNodeOutput {
   const { pos, slot_index, widget } = slot
   // Output widgets do not exist in Litegraph; this is a temporary downstream workaround.
@@ -100,7 +100,7 @@ export function outputAsSerializable(
     ...outputWidget,
     pos,
     slot_index,
-    links
+    links,
   }
 }
 
@@ -110,7 +110,7 @@ export function outputAsSerializable(
  */
 
 export function isWidgetInputSlot(
-  slot: INodeInputSlot
+  slot: INodeInputSlot,
 ): slot is IWidgetInputSlot {
   return !!slot.widget
 }

@@ -25,7 +25,7 @@ const meta: Meta<typeof MediaAssetCard> = {
           galleryStore.openSingle({
             ...asset,
             kind,
-            src: asset.preview_url || ''
+            src: asset.preview_url || '',
           })
         }
         return { galleryStore }
@@ -38,14 +38,14 @@ const meta: Meta<typeof MediaAssetCard> = {
             :all-gallery-items="galleryStore.items"
           />
         </div>
-      `
-    })
+      `,
+    }),
   ],
   argTypes: {
     loading: {
-      control: 'boolean'
-    }
-  }
+      control: 'boolean',
+    },
+  },
 }
 
 export default meta
@@ -60,7 +60,7 @@ const SAMPLE_MEDIA = {
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
   videoThumbnail:
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg',
-  audio: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'
+  audio: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
 }
 
 const sampleAsset: AssetItem = fromPartial({
@@ -74,28 +74,28 @@ const sampleAsset: AssetItem = fromPartial({
     duration: 3345,
     dimensions: {
       width: 1920,
-      height: 1080
-    }
-  }
+      height: 1080,
+    },
+  },
 })
 
 export const ImageAsset: Story = {
   decorators: [
     () => ({
-      template: '<div style="max-width: 280px;"><story /></div>'
-    })
+      template: '<div style="max-width: 280px;"><story /></div>',
+    }),
   ],
   args: {
     asset: sampleAsset,
-    loading: false
-  }
+    loading: false,
+  },
 }
 
 export const VideoAsset: Story = {
   decorators: [
     () => ({
-      template: '<div style="max-width: 280px;"><story /></div>'
-    })
+      template: '<div style="max-width: 280px;"><story /></div>',
+    }),
   ],
   args: {
     asset: {
@@ -108,18 +108,18 @@ export const VideoAsset: Story = {
         duration: 13425,
         dimensions: {
           width: 1280,
-          height: 720
-        }
-      }
-    }
-  }
+          height: 720,
+        },
+      },
+    },
+  },
 }
 
 export const Model3DAsset: Story = {
   decorators: [
     () => ({
-      template: '<div style="max-width: 280px;"><story /></div>'
-    })
+      template: '<div style="max-width: 280px;"><story /></div>',
+    }),
   ],
   args: {
     asset: {
@@ -129,17 +129,17 @@ export const Model3DAsset: Story = {
       size: 7340032,
       preview_url: '',
       user_metadata: {
-        duration: 18023
-      }
-    }
-  }
+        duration: 18023,
+      },
+    },
+  },
 }
 
 export const AudioAsset: Story = {
   decorators: [
     () => ({
-      template: '<div style="max-width: 280px;"><story /></div>'
-    })
+      template: '<div style="max-width: 280px;"><story /></div>',
+    }),
   ],
   args: {
     asset: {
@@ -149,17 +149,17 @@ export const AudioAsset: Story = {
       size: 5242880,
       preview_url: SAMPLE_MEDIA.audio,
       user_metadata: {
-        duration: 23180
-      }
-    }
-  }
+        duration: 23180,
+      },
+    },
+  },
 }
 
 export const TextAsset: Story = {
   decorators: [
     () => ({
-      template: '<div style="max-width: 280px;"><story /></div>'
-    })
+      template: '<div style="max-width: 280px;"><story /></div>',
+    }),
   ],
   args: {
     asset: {
@@ -167,16 +167,16 @@ export const TextAsset: Story = {
       id: 'asset-5',
       name: 'generation-notes.txt',
       size: 2048,
-      preview_url: SAMPLE_MEDIA.image1
-    }
-  }
+      preview_url: SAMPLE_MEDIA.image1,
+    },
+  },
 }
 
 export const OtherAsset: Story = {
   decorators: [
     () => ({
-      template: '<div style="max-width: 280px;"><story /></div>'
-    })
+      template: '<div style="max-width: 280px;"><story /></div>',
+    }),
   ],
   args: {
     asset: {
@@ -184,54 +184,54 @@ export const OtherAsset: Story = {
       id: 'asset-6',
       name: 'workflow-payload.bin',
       size: 8192,
-      preview_url: SAMPLE_MEDIA.image1
-    }
-  }
+      preview_url: SAMPLE_MEDIA.image1,
+    },
+  },
 }
 
 export const LoadingState: Story = {
   decorators: [
     () => ({
-      template: '<div style="max-width: 280px;"><story /></div>'
-    })
+      template: '<div style="max-width: 280px;"><story /></div>',
+    }),
   ],
   args: {
     asset: sampleAsset,
-    loading: true
-  }
+    loading: true,
+  },
 }
 
 export const LongFileName: Story = {
   decorators: [
     () => ({
-      template: '<div style="max-width: 280px;"><story /></div>'
-    })
+      template: '<div style="max-width: 280px;"><story /></div>',
+    }),
   ],
   args: {
     asset: {
       ...sampleAsset,
-      name: 'very-long-file-name-that-should-be-truncated-in-the-ui-to-prevent-overflow.png'
-    }
-  }
+      name: 'very-long-file-name-that-should-be-truncated-in-the-ui-to-prevent-overflow.png',
+    },
+  },
 }
 
 export const SelectedState: Story = {
   decorators: [
     () => ({
-      template: '<div style="max-width: 280px;"><story /></div>'
-    })
+      template: '<div style="max-width: 280px;"><story /></div>',
+    }),
   ],
   args: {
     asset: sampleAsset,
-    selected: true
-  }
+    selected: true,
+  },
 }
 
 export const WebMVideo: Story = {
   decorators: [
     () => ({
-      template: '<div style="max-width: 280px;"><story /></div>'
-    })
+      template: '<div style="max-width: 280px;"><story /></div>',
+    }),
   ],
   args: {
     asset: fromPartial({
@@ -245,18 +245,18 @@ export const WebMVideo: Story = {
         duration: 620,
         dimensions: {
           width: 640,
-          height: 360
-        }
-      }
-    })
-  }
+          height: 360,
+        },
+      },
+    }),
+  },
 }
 
 export const GifAnimation: Story = {
   decorators: [
     () => ({
-      template: '<div style="max-width: 280px;"><story /></div>'
-    })
+      template: '<div style="max-width: 280px;"><story /></div>',
+    }),
   ],
   args: {
     asset: fromPartial({
@@ -270,11 +270,11 @@ export const GifAnimation: Story = {
         duration: 1345,
         dimensions: {
           width: 480,
-          height: 270
-        }
-      }
-    })
-  }
+          height: 270,
+        },
+      },
+    }),
+  },
 }
 
 export const GridLayout: Story = {
@@ -291,8 +291,8 @@ export const GridLayout: Story = {
           tags: ['input'],
           user_metadata: {
             duration: 4500,
-            dimensions: { width: 1920, height: 1080 }
-          }
+            dimensions: { width: 1920, height: 1080 },
+          },
         }),
         fromPartial({
           id: 'grid-2',
@@ -303,8 +303,8 @@ export const GridLayout: Story = {
           tags: ['input'],
           user_metadata: {
             duration: 4500,
-            dimensions: { width: 1920, height: 1080 }
-          }
+            dimensions: { width: 1920, height: 1080 },
+          },
         }),
         fromPartial({
           id: 'grid-3',
@@ -315,8 +315,8 @@ export const GridLayout: Story = {
           tags: ['input'],
           user_metadata: {
             duration: 13425,
-            dimensions: { width: 1280, height: 720 }
-          }
+            dimensions: { width: 1280, height: 720 },
+          },
         }),
         fromPartial({
           id: 'grid-4',
@@ -326,8 +326,8 @@ export const GridLayout: Story = {
           preview_url: SAMPLE_MEDIA.audio,
           tags: ['input'],
           user_metadata: {
-            duration: 180
-          }
+            duration: 180,
+          },
         }),
         fromPartial({
           id: 'grid-5',
@@ -339,8 +339,8 @@ export const GridLayout: Story = {
           tags: ['input'],
           user_metadata: {
             duration: 1345,
-            dimensions: { width: 480, height: 360 }
-          }
+            dimensions: { width: 480, height: 360 },
+          },
         }),
         fromPartial({
           id: 'grid-6',
@@ -350,8 +350,8 @@ export const GridLayout: Story = {
           created_at: new Date().toISOString(),
           tags: ['input'],
           user_metadata: {
-            duration: 18023
-          }
+            duration: 18023,
+          },
         }),
         fromPartial({
           id: 'grid-7',
@@ -362,9 +362,9 @@ export const GridLayout: Story = {
           tags: ['input'],
           user_metadata: {
             duration: 4500,
-            dimensions: { width: 1920, height: 1080 }
-          }
-        })
+            dimensions: { width: 1920, height: 1080 },
+          },
+        }),
       ]
       return { assets }
     },
@@ -376,6 +376,6 @@ export const GridLayout: Story = {
           :asset="asset"
         />
       </div>
-    `
-  })
+    `,
+  }),
 }

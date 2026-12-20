@@ -10,7 +10,7 @@ type CapabilityRevisionListener = (revision: number) => void
 const listeners = new Set<CapabilityRevisionListener>()
 
 export function onCapabilityRevision(
-  listener: CapabilityRevisionListener
+  listener: CapabilityRevisionListener,
 ): () => void {
   listeners.add(listener)
   return () => {
@@ -26,12 +26,12 @@ function isMutationResponse(response: AxiosResponse | undefined): boolean {
 }
 
 function readCapabilityRevision(
-  response: AxiosResponse | undefined
+  response: AxiosResponse | undefined,
 ): number | null {
   const headers = response?.headers
   if (!headers) return null
   const raw = AxiosHeaders.from(headers as RawAxiosHeaders).get(
-    CAPABILITY_REVISION_HEADER
+    CAPABILITY_REVISION_HEADER,
   )
   const value = Array.isArray(raw) ? raw[0] : raw
   if (typeof value !== 'string' && typeof value !== 'number') return null
@@ -40,7 +40,7 @@ function readCapabilityRevision(
 }
 
 export function attachCapabilityRevisionInterceptor(
-  client: AxiosInstance
+  client: AxiosInstance,
 ): void {
   const publish = (response: AxiosResponse | undefined) => {
     if (!isMutationResponse(response)) return
@@ -58,6 +58,6 @@ export function attachCapabilityRevisionInterceptor(
     (error: unknown) => {
       publish(axios.isAxiosError(error) ? error.response : undefined)
       throw error
-    }
+    },
   )
 }

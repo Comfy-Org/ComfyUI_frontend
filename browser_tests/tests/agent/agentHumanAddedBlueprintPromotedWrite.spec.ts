@@ -10,12 +10,12 @@ test.describe(
   () => {
     test.use({
       conversationCase: 'agent-rec-text-only-answer',
-      humanOpsHost: 'apply'
+      humanOpsHost: 'apply',
     })
 
     test('saves the edit to the shared document without a rejection notice', async ({
       agentConversation,
-      comfyPage
+      comfyPage,
     }) => {
       test.setTimeout(90_000)
 
@@ -26,11 +26,11 @@ test.describe(
         await test.step('add a blueprint that promotes its prompt', async () => {
           const added = await agentConversation.addBlueprint(true, [400, 400])
           await expect(
-            agentConversation.vueNodes.getNodeLocator(added)
+            agentConversation.vueNodes.getNodeLocator(added),
           ).toBeVisible()
           const outcomes = await agentConversation.waitForHumanOps(1)
           expect(
-            outcomes.filter(({ outcome }) => outcome === 'rejected')
+            outcomes.filter(({ outcome }) => outcome === 'rejected'),
           ).toEqual([])
           await expect
             .poll(() => agentConversation.hostNodeIds())
@@ -47,7 +47,7 @@ test.describe(
         await agentConversation.waitForPendingFrames(
           '6',
           'text',
-          'blueprint edit judged'
+          'blueprint edit judged',
         )
       })
 
@@ -55,8 +55,8 @@ test.describe(
         await expect
           .soft(
             comfyPage.toast.toastErrors.filter({
-              hasText: enMessages.agent.editRejected.widgetWrite
-            })
+              hasText: enMessages.agent.editRejected.widgetWrite,
+            }),
           )
           .toHaveCount(0)
       })
@@ -67,5 +67,5 @@ test.describe(
           .toEqual(expect.arrayContaining(['an edited blueprint prompt']))
       })
     })
-  }
+  },
 )

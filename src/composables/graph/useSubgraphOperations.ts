@@ -35,7 +35,7 @@ export function useSubgraphOperations() {
 
   const doUnpack = (
     subgraphNodes: SubgraphNode[],
-    skipMissingNodes: boolean
+    skipMissingNodes: boolean,
   ) => {
     const canvas = canvasStore.getCanvas()
     const graph = canvas.subgraph ?? canvas.graph
@@ -50,7 +50,7 @@ export function useSubgraphOperations() {
         onceMounted: (unpackedInto, nodeIds, correct) =>
           onceNodeSizesMounted(unpackedInto, nodeIds, () => {
             if (correct()) void changeTracker?.squashState()
-          })
+          }),
       })
       if (!unpacked) {
         refused = true
@@ -61,7 +61,7 @@ export function useSubgraphOperations() {
     }
     if (refused) {
       toast.error(t('g.error'), {
-        description: t('g.subgraphUnpackFailed')
+        description: t('g.subgraphUnpackFailed'),
       })
     }
     if (changed) changeTracker?.captureCanvasState()
@@ -77,7 +77,7 @@ export function useSubgraphOperations() {
 
     const selectedItems = Array.from(canvas.selectedItems)
     const subgraphNodes = selectedItems.filter(
-      (item): item is SubgraphNode => item instanceof SubgraphNode
+      (item): item is SubgraphNode => item instanceof SubgraphNode,
     )
 
     if (subgraphNodes.length === 0) {
@@ -89,7 +89,7 @@ export function useSubgraphOperations() {
   const addSubgraphToLibrary = async () => {
     const selectedItems = Array.from(canvasStore.selectedItems)
     const subgraphNodes = selectedItems.filter(
-      (item): item is SubgraphNode => item instanceof SubgraphNode
+      (item): item is SubgraphNode => item instanceof SubgraphNode,
     )
     if (subgraphNodes.length !== 1) {
       return
@@ -111,6 +111,6 @@ export function useSubgraphOperations() {
     unpackSubgraph,
     addSubgraphToLibrary,
     isSubgraphSelected,
-    hasSelectableNodes
+    hasSelectableNodes,
   }
 }

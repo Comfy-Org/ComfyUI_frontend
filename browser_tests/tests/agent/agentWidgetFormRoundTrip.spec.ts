@@ -18,10 +18,10 @@ const nodeDef: ComfyNodeDef = {
   output_name: ['text'],
   input: {
     required: {
-      text: ['STRING', { default: 'initial value', multiline: false }]
-    }
+      text: ['STRING', { default: 'initial value', multiline: false }],
+    },
   },
-  input_order: { required: ['text'] }
+  input_order: { required: ['text'] },
 }
 
 test.describe(
@@ -31,11 +31,11 @@ test.describe(
     test.use({
       conversationCase: 'agent-rec-text-only-answer',
       extraNodeDefs: { [NODE_TYPE]: nodeDef },
-      humanOpsHost: 'apply'
+      humanOpsHost: 'apply',
     })
 
     test('persists and restores a node the host catalog does not list', async ({
-      agentConversation
+      agentConversation,
     }) => {
       test.setTimeout(90_000)
 
@@ -47,21 +47,21 @@ test.describe(
         await test.step('add the uncatalogued node and publish its widget', async () => {
           const nodeId = await agentConversation.addNodeOfType(
             NODE_TYPE,
-            [400, 400]
+            [400, 400],
           )
           await expect(
-            agentConversation.vueNodes.getNodeLocator(nodeId)
+            agentConversation.vueNodes.getNodeLocator(nodeId),
           ).toBeVisible()
 
           const outcomes = await agentConversation.waitForHumanOps(1)
           expect(outcomes).toHaveLength(1)
           expect(outcomes[0]?.outcome).toBe('applied')
           expect(agentConversation.hostWidgetValue(nodeId, 'text')).toBe(
-            'initial value'
+            'initial value',
           )
           expect(agentConversation.hostNode(nodeId)).toMatchObject({
             widgets_values: { text: 'initial value' },
-            widgets_values_form: { order: ['text'] }
+            widgets_values_form: { order: ['text'] },
           })
 
           return nodeId
@@ -87,5 +87,5 @@ test.describe(
         await agentConversation.switchAwayAndBack(nodeId, 'text', savedValue)
       })
     })
-  }
+  },
 )

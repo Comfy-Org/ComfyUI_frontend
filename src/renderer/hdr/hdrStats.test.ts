@@ -51,7 +51,7 @@ describe('computeImageStats', () => {
       mean: 0,
       stdDev: 0,
       nanCount: 1,
-      infCount: 1
+      infCount: 1,
     })
   })
 })

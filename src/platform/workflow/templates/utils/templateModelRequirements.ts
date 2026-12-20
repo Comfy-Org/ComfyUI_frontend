@@ -1,12 +1,12 @@
 import type {
   FlattenableWorkflowGraph,
-  FlattenableWorkflowNode
+  FlattenableWorkflowNode,
 } from '@/platform/workflow/core/utils/workflowFlattening'
 import { flattenWorkflowNodes } from '@/platform/workflow/core/utils/workflowFlattening'
 import {
   getModelFileKey,
   getSelectedModelsMetadata,
-  isNodeAndAncestorsActive
+  isNodeAndAncestorsActive,
 } from '@/platform/workflow/core/utils/modelRequirements'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import { zModelFile } from '@comfyorg/graph-model/workflowSchema'
@@ -27,7 +27,7 @@ function getDeclaredModels(value: unknown): ModelFile[] {
 
 function getSelectedNodeModels(
   node: FlattenableWorkflowNode,
-  workflowModels: readonly ModelFile[]
+  workflowModels: readonly ModelFile[],
 ): ModelFile[] {
   const nodeModels = getDeclaredModels(node.properties?.models)
 
@@ -38,7 +38,7 @@ function getSelectedNodeModels(
     getSelectedModelsMetadata({
       type: node.type,
       widgets_values: node.widgets_values,
-      properties: { models: [...nodeModels, ...workflowModels] }
+      properties: { models: [...nodeModels, ...workflowModels] },
     }) ?? []
 
   return selected.flatMap((model) => {
@@ -53,7 +53,7 @@ export type TemplateModelRequirementDetail = {
 }
 
 function getNodeDisplayName(
-  node: FlattenableWorkflowNode & { title?: unknown }
+  node: FlattenableWorkflowNode & { title?: unknown },
 ): string {
   const title = node.title
   if (typeof title === 'string' && title.trim()) return title.trim()
@@ -63,17 +63,17 @@ function getNodeDisplayName(
 
 function getSelectedNodeModelDetails(
   node: FlattenableWorkflowNode,
-  workflowModels: readonly ModelFile[]
+  workflowModels: readonly ModelFile[],
 ): TemplateModelRequirementDetail[] {
   const usedBy = getNodeDisplayName(node)
   return getSelectedNodeModels(node, workflowModels).map((model) => ({
     model,
-    usedBy: [usedBy]
+    usedBy: [usedBy],
   }))
 }
 
 function mergeModelRequirementDetails(
-  details: readonly TemplateModelRequirementDetail[]
+  details: readonly TemplateModelRequirementDetail[],
 ): TemplateModelRequirementDetail[] {
   const aggregates = new Map<
     string,
@@ -91,7 +91,7 @@ function mergeModelRequirementDetails(
       aggregates.set(key, {
         model,
         usedBy: [...usedBy],
-        seenUsedBy: new Set(usedBy)
+        seenUsedBy: new Set(usedBy),
       })
       continue
     }
@@ -106,7 +106,7 @@ function mergeModelRequirementDetails(
 
   return [...aggregates.values()].map(({ model, usedBy }) => ({
     model,
-    usedBy
+    usedBy,
   }))
 }
 
@@ -115,7 +115,7 @@ function mergeModelRequirementDetails(
  * same model selected by multiple nodes.
  */
 export function extractTemplateModelRequirementDetails(
-  workflow: FlattenableWorkflowGraph & { models?: unknown }
+  workflow: FlattenableWorkflowGraph & { models?: unknown },
 ): readonly TemplateModelRequirementDetail[] {
   const workflowModels = getDeclaredModels(workflow.models)
   const nodes = flattenWorkflowNodes(workflow)

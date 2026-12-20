@@ -3,7 +3,7 @@ import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionType
 import type { NodeValidationError } from '@/utils/executionErrorUtil'
 
 export function runtimeError(
-  nodeId: ExecutionErrorWsMessage['node_id']
+  nodeId: ExecutionErrorWsMessage['node_id'],
 ): ExecutionErrorWsMessage {
   return {
     prompt_id: 'prompt',
@@ -13,7 +13,7 @@ export function runtimeError(
     executed: [],
     exception_type: 'RuntimeError',
     exception_message: 'Execution failed',
-    traceback: []
+    traceback: [],
   }
 }
 
@@ -22,7 +22,7 @@ export function validationError(
   inputName?: string,
   extraInfo: Record<string, unknown> = {},
   message = `${type} message`,
-  details = `${type} details`
+  details = `${type} details`,
 ): NodeValidationError {
   return {
     type,
@@ -30,17 +30,17 @@ export function validationError(
     details,
     ...(inputName
       ? { extra_info: { ...extraInfo, input_name: inputName } }
-      : {})
+      : {}),
   }
 }
 
 export function nodeError(
   errors: NodeValidationError[],
-  classType = 'InteriorNode'
+  classType = 'InteriorNode',
 ): NodeError {
   return {
     class_type: classType,
     dependent_outputs: [],
-    errors
+    errors,
   }
 }

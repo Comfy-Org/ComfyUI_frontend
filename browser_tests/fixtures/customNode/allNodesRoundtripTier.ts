@@ -3,20 +3,20 @@ import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import {
   isForeignExecutionNoise,
   unallowlistedErrors,
-  unallowlistedGlobalExtensionErrorsForPacks
+  unallowlistedGlobalExtensionErrorsForPacks,
 } from '@e2e/fixtures/customNode/consoleErrorLedger'
 import type {
   CloudManifestEntry,
-  CoreManifestEntry
+  CoreManifestEntry,
 } from '@e2e/fixtures/customNode/manifest'
 import {
   loadAllManifestIdentities,
   loadAllManifestPackNames,
-  packIdentity
+  packIdentity,
 } from '@e2e/fixtures/customNode/manifest'
 import {
   assertPackLedgerKeys,
-  packLedgerFor
+  packLedgerFor,
 } from '@e2e/fixtures/customNode/packLedger'
 import { eligibleNodeTypesForTier } from '@e2e/fixtures/customNode/tierNodeExclusions'
 import {
@@ -35,7 +35,7 @@ import {
   ROUNDTRIP_VALUE_ALLOWED_KEYS_LITEGRAPH,
   ROUNDTRIP_VALUE_ALLOWED_KEYS_VUE,
   staleValueDriftIndices,
-  staleValueDriftKeys
+  staleValueDriftKeys,
 } from '@e2e/fixtures/customNode/valueDrift'
 import type { RawNodeDef } from '@e2e/fixtures/customNode/typePairing'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
@@ -82,7 +82,7 @@ const WIDGET_SET_ALLOWLIST: Record<string, Record<string, string>> = {
     'PreviewBridge.image':
       'pack JS canonicalizes the value to its internal $nodeId-slot reference on every write',
     'PreviewBridgeLatent.image':
-      'pack JS canonicalizes the value to its internal $nodeId-slot reference on every write'
+      'pack JS canonicalizes the value to its internal $nodeId-slot reference on every write',
   },
   'ComfyUI-KJNodes': {
     'Ideogram4PromptBuilderKJ.style_palette_data':
@@ -105,14 +105,14 @@ const WIDGET_SET_ALLOWLIST: Record<string, Record<string, string>> = {
     'SplineEditor.points_store':
       'serialized path state owned by the spline editor',
     'SplineEditor.coordinates':
-      'derived sampled coordinates owned by the spline editor'
+      'derived sampled coordinates owned by the spline editor',
   },
   'ComfyUI-LTXVideo': {
     'LTXVSparseTrackEditor.points_store':
       'serialized track state owned by the sparse-track editor',
     'LTXVSparseTrackEditor.coordinates':
-      'derived coordinates owned by the sparse-track editor'
-  }
+      'derived coordinates owned by the sparse-track editor',
+  },
 }
 
 const WIDGET_SET_ALLOWLIST_BY_IDENTITY: Record<
@@ -125,71 +125,71 @@ const WIDGET_SET_ALLOWLIST_BY_IDENTITY: Record<
     'Ideogram4PromptBuilderKJ.coord_mode':
       'hidden value owned by the Ideogram editor output menu',
     'Ideogram4PromptBuilderKJ.bbox_order':
-      'hidden value owned by the Ideogram editor output menu'
-  }
+      'hidden value owned by the Ideogram editor output menu',
+  },
 }
 
 const ROUNDTRIP_VALUE_ALLOWLIST: Record<string, Record<string, string>> = {
   'ComfyUI-LTXVideo': {
     LTXVSparseTrackEditor:
-      'the sparse-track editor regenerates its derived integer coordinates from the preserved source points on configure'
+      'the sparse-track editor regenerates its derived integer coordinates from the preserved source points on configure',
   },
   'WhatDreamsCost-ComfyUI': {
     LTXDirector:
-      'director UI canonicalizes timeline JSON and its derived prompt fields on configure'
-  }
+      'director UI canonicalizes timeline JSON and its derived prompt fields on configure',
+  },
 }
 
 const manifestPackNames = loadAllManifestPackNames()
 assertPackLedgerKeys(
   'ROUNDTRIP_NODE_LOSS_EXPECTATIONS_LITEGRAPH',
   ROUNDTRIP_NODE_LOSS_EXPECTATIONS_LITEGRAPH,
-  manifestPackNames
+  manifestPackNames,
 )
 assertPackLedgerKeys(
   'ROUNDTRIP_NODE_LOSS_EXPECTATIONS_VUE',
   ROUNDTRIP_NODE_LOSS_EXPECTATIONS_VUE,
-  manifestPackNames
+  manifestPackNames,
 )
 assertPackLedgerKeys(
   'ROUNDTRIP_INITIALIZATION_SIGNALS',
   ROUNDTRIP_INITIALIZATION_SIGNALS,
-  manifestPackNames
+  manifestPackNames,
 )
 assertPackLedgerKeys(
   'ROUNDTRIP_VALUE_ALLOWLIST',
   ROUNDTRIP_VALUE_ALLOWLIST,
-  manifestPackNames
+  manifestPackNames,
 )
 assertPackLedgerKeys(
   'ROUNDTRIP_VALUE_ALLOWED_INDICES_LITEGRAPH',
   ROUNDTRIP_VALUE_ALLOWED_INDICES_LITEGRAPH,
-  manifestPackNames
+  manifestPackNames,
 )
 assertPackLedgerKeys(
   'ROUNDTRIP_VALUE_ALLOWED_INDICES_VUE',
   ROUNDTRIP_VALUE_ALLOWED_INDICES_VUE,
-  manifestPackNames
+  manifestPackNames,
 )
 assertPackLedgerKeys(
   'ROUNDTRIP_VALUE_ALLOWED_KEYS_LITEGRAPH',
   ROUNDTRIP_VALUE_ALLOWED_KEYS_LITEGRAPH,
-  manifestPackNames
+  manifestPackNames,
 )
 assertPackLedgerKeys(
   'ROUNDTRIP_VALUE_ALLOWED_KEYS_VUE',
   ROUNDTRIP_VALUE_ALLOWED_KEYS_VUE,
-  manifestPackNames
+  manifestPackNames,
 )
 assertPackLedgerKeys(
   'WIDGET_SET_ALLOWLIST',
   WIDGET_SET_ALLOWLIST,
-  manifestPackNames
+  manifestPackNames,
 )
 assertPackLedgerKeys(
   'WIDGET_SET_ALLOWLIST_BY_IDENTITY',
   WIDGET_SET_ALLOWLIST_BY_IDENTITY,
-  loadAllManifestIdentities()
+  loadAllManifestIdentities(),
 )
 
 declare global {
@@ -221,7 +221,7 @@ export async function assertRoundtripTier({
   entry,
   defs,
   registeredKeys,
-  installedManifestPacks
+  installedManifestPacks,
 }: {
   comfyPage: ComfyPage
   entry: CoreManifestEntry | CloudManifestEntry
@@ -232,12 +232,12 @@ export async function assertRoundtripTier({
   const keys = eligibleNodeTypesForTier(
     { identity: packIdentity(entry), pack: entry.pack },
     'S3',
-    registeredKeys
+    registeredKeys,
   )
   const declaredInputNames = declaredInputNamesForTypes(defs, keys)
   const allowedWidgets = {
     ...packLedgerFor(WIDGET_SET_ALLOWLIST, entry.pack),
-    ...packLedgerFor(WIDGET_SET_ALLOWLIST_BY_IDENTITY, packIdentity(entry))
+    ...packLedgerFor(WIDGET_SET_ALLOWLIST_BY_IDENTITY, packIdentity(entry)),
   }
   for (const ledgered of Object.keys(allowedWidgets)) {
     const separator = ledgered.indexOf('.')
@@ -245,45 +245,45 @@ export async function assertRoundtripTier({
     const widgetName = ledgered.slice(separator + 1)
     expect(
       keys,
-      `stale WIDGET_SET_ALLOWLIST entry: ${ledgered} names a node not registered by ${entry.pack}`
+      `stale WIDGET_SET_ALLOWLIST entry: ${ledgered} names a node not registered by ${entry.pack}`,
     ).toContain(nodeType)
     expect(
       declaredInputNames[nodeType],
-      `stale WIDGET_SET_ALLOWLIST entry: ${ledgered} is not a backend input`
+      `stale WIDGET_SET_ALLOWLIST entry: ${ledgered} is not a backend input`,
     ).toContain(widgetName)
   }
   const allowedValueDrift = packLedgerFor(ROUNDTRIP_VALUE_ALLOWLIST, entry.pack)
   for (const ledgered of Object.keys(allowedValueDrift))
     expect(
       keys,
-      `stale ROUNDTRIP_VALUE_ALLOWLIST entry: ${ledgered} is not registered by ${entry.pack}`
+      `stale ROUNDTRIP_VALUE_ALLOWLIST entry: ${ledgered} is not registered by ${entry.pack}`,
     ).toContain(ledgered)
   const exactValueDriftNodes = new Set(
     [
       packLedgerFor(ROUNDTRIP_VALUE_ALLOWED_INDICES_LITEGRAPH, entry.pack),
       packLedgerFor(ROUNDTRIP_VALUE_ALLOWED_INDICES_VUE, entry.pack),
       packLedgerFor(ROUNDTRIP_VALUE_ALLOWED_KEYS_LITEGRAPH, entry.pack),
-      packLedgerFor(ROUNDTRIP_VALUE_ALLOWED_KEYS_VUE, entry.pack)
-    ].flatMap((ledger) => Object.keys(ledger))
+      packLedgerFor(ROUNDTRIP_VALUE_ALLOWED_KEYS_VUE, entry.pack),
+    ].flatMap((ledger) => Object.keys(ledger)),
   )
   const initializationSignals = packLedgerFor(
     ROUNDTRIP_INITIALIZATION_SIGNALS,
-    entry.pack
+    entry.pack,
   )
   for (const node of Object.keys(initializationSignals))
     expect(
       keys,
-      `stale ROUNDTRIP_INITIALIZATION_SIGNALS entry: ${node} is not registered by ${entry.pack}`
+      `stale ROUNDTRIP_INITIALIZATION_SIGNALS entry: ${node} is not registered by ${entry.pack}`,
     ).toContain(node)
   for (const ledgered of exactValueDriftNodes)
     expect(
       allowedValueDrift,
-      `exact roundtrip value entry ${ledgered} has no matching mechanism in ROUNDTRIP_VALUE_ALLOWLIST`
+      `exact roundtrip value entry ${ledgered} has no matching mechanism in ROUNDTRIP_VALUE_ALLOWLIST`,
     ).toHaveProperty(ledgered)
   for (const ledgered of Object.keys(allowedValueDrift))
     expect(
       [...exactValueDriftNodes],
-      `ROUNDTRIP_VALUE_ALLOWLIST entry ${ledgered} has no exact renderer contract`
+      `ROUNDTRIP_VALUE_ALLOWLIST entry ${ledgered} has no exact renderer contract`,
     ).toContain(ledgered)
   const roundtripRenderers = [false, true]
   const rendererMismatches: string[] = []
@@ -292,31 +292,31 @@ export async function assertRoundtripTier({
       rendererLedgerFor(
         vueNodesEnabled,
         ROUNDTRIP_VALUE_ALLOWED_INDICES_LITEGRAPH,
-        ROUNDTRIP_VALUE_ALLOWED_INDICES_VUE
+        ROUNDTRIP_VALUE_ALLOWED_INDICES_VUE,
       ),
-      entry.pack
+      entry.pack,
     )
     const allowedValueIndices: Partial<Record<string, number[]>> =
       Object.fromEntries(
         Object.keys(rawValueIndices).map((node) => [
           node,
-          rawValueIndices[node].split(',').map(Number)
-        ])
+          rawValueIndices[node].split(',').map(Number),
+        ]),
       )
     const rawValueKeys = packLedgerFor(
       rendererLedgerFor(
         vueNodesEnabled,
         ROUNDTRIP_VALUE_ALLOWED_KEYS_LITEGRAPH,
-        ROUNDTRIP_VALUE_ALLOWED_KEYS_VUE
+        ROUNDTRIP_VALUE_ALLOWED_KEYS_VUE,
       ),
-      entry.pack
+      entry.pack,
     )
     const allowedValueKeys: Partial<Record<string, string[]>> =
       Object.fromEntries(
         Object.keys(rawValueKeys).map((node) => [
           node,
-          rawValueKeys[node].split(',')
-        ])
+          rawValueKeys[node].split(','),
+        ]),
       )
     const observedValueDrift = new Map<string, Set<number>>()
     const observedKeyDrift = new Map<string, Set<string>>()
@@ -324,15 +324,15 @@ export async function assertRoundtripTier({
       rendererLedgerFor(
         vueNodesEnabled,
         ROUNDTRIP_NODE_LOSS_EXPECTATIONS_LITEGRAPH,
-        ROUNDTRIP_NODE_LOSS_EXPECTATIONS_VUE
+        ROUNDTRIP_NODE_LOSS_EXPECTATIONS_VUE,
       ),
-      entry.pack
+      entry.pack,
     )
     const observedNodeLosses = new Set<string>()
     for (const ledgered of Object.keys(expectedNodeLosses))
       expect(
         keys,
-        `stale ROUNDTRIP_NODE_LOSS_EXPECTATIONS entry: ${ledgered} is not registered by ${entry.pack}`
+        `stale ROUNDTRIP_NODE_LOSS_EXPECTATIONS entry: ${ledgered} is not registered by ${entry.pack}`,
       ).toContain(ledgered)
     await comfyPage.menu.topbar.setVueNodesEnabled(vueNodesEnabled)
     using consoleErrors = collectConsoleErrors(comfyPage.page)
@@ -341,10 +341,10 @@ export async function assertRoundtripTier({
       const chunk = keys.slice(offset, offset + BATCH_SIZE)
       const chunkInitializationSignals = initializationSignalsForTypes(
         initializationSignals,
-        chunk
+        chunk,
       )
       const chunkDeclaredInputNames = Object.fromEntries(
-        chunk.map((type) => [type, declaredInputNames[type]])
+        chunk.map((type) => [type, declaredInputNames[type]]),
       )
       await comfyPage.page.evaluate(
         ([
@@ -355,7 +355,7 @@ export async function assertRoundtripTier({
           declaredInputNames,
           allowedNodeLosses,
           vueNodesEnabled,
-          canvasPreviewImagePathPattern
+          canvasPreviewImagePathPattern,
         ]) => {
           window.app!.graph.clear()
           window.app!.graph.last_node_id = window.__cnIdBase ?? 0
@@ -369,7 +369,7 @@ export async function assertRoundtripTier({
           >()
           const acceptedImagePathPattern = new RegExp(
             canvasPreviewImagePathPattern.source,
-            canvasPreviewImagePathPattern.flags
+            canvasPreviewImagePathPattern.flags,
           )
           const uninstantiated: string[] = []
           for (const type of types) {
@@ -381,10 +381,10 @@ export async function assertRoundtripTier({
             window.app!.graph.add(node)
             const widgets = node.widgets ?? []
             const uploadWidget = widgets.find(
-              (widget) => widget.type === 'button' && widget.name === 'upload'
+              (widget) => widget.type === 'button' && widget.name === 'upload',
             )
             const imageWidget = widgets.find(
-              (widget) => widget.name === uploadWidget?.value
+              (widget) => widget.name === uploadWidget?.value,
             )
             const expectsCanvasPreview =
               !vueNodesEnabled &&
@@ -395,13 +395,13 @@ export async function assertRoundtripTier({
               widgetCount: null,
               previewWidgetNames: expectsCanvasPreview
                 ? ['$$canvas-image-preview']
-                : []
+                : [],
             })
           }
           window.__cnIdBase = window.app!.graph.last_node_id
           const problems: string[] = uninstantiated.map(
             (type) =>
-              `${type}: createNode returned null, so this registered type was never exercised by the save/reload tier`
+              `${type}: createNode returned null, so this registered type was never exercised by the save/reload tier`,
           )
           const topologyDrifts: RoundtripTopologyDrift[] = []
           const dynamicTopologyChanges: DynamicTopologyChange[] = []
@@ -421,7 +421,7 @@ export async function assertRoundtripTier({
                 beforeNormalized.every(
                   (value, index) =>
                     JSON.stringify(value) ===
-                    JSON.stringify(afterNormalized[index])
+                    JSON.stringify(afterNormalized[index]),
                 )
               )
             if (typeof beforeNormalized === 'object')
@@ -432,8 +432,8 @@ export async function assertRoundtripTier({
                   ([key, value]) =>
                     JSON.stringify(value) ===
                     JSON.stringify(
-                      (afterNormalized as Record<string, unknown>)[key]
-                    )
+                      (afterNormalized as Record<string, unknown>)[key],
+                    ),
                 )
               )
             return (
@@ -442,13 +442,13 @@ export async function assertRoundtripTier({
             )
           }
           const namesByIdWhere = (
-            keep: (widget: { serialize?: boolean }) => boolean
+            keep: (widget: { serialize?: boolean }) => boolean,
           ) =>
             new Map(
               window.app!.graph.nodes.map((node) => [
                 String(node.id),
-                (node.widgets ?? []).filter(keep).map((widget) => widget.name)
-              ])
+                (node.widgets ?? []).filter(keep).map((widget) => widget.name),
+              ]),
             )
           // Live topology wants every widget; anything indexing positional
           // widgets_values wants only the ones the serializer keeps, since it
@@ -477,10 +477,10 @@ export async function assertRoundtripTier({
                 if (expected.previewWidgetNames.length === 0) continue
                 requiredByNode[expected.type] = expected.previewWidgetNames
                 const node = window.app!.graph.nodes.find(
-                  (candidate) => String(candidate.id) === id
+                  (candidate) => String(candidate.id) === id,
                 )
                 observedByNode[expected.type] = (node?.widgets ?? []).map(
-                  (widget) => widget.name
+                  (widget) => widget.name,
                 )
               }
               return { requiredByNode, observedByNode }
@@ -503,7 +503,7 @@ export async function assertRoundtripTier({
                 const before = beforeNodes.get(id)
                 const after = afterNodes.get(id)
                 const restored = window.app!.graph.nodes.find(
-                  (node) => String(node.id) === id
+                  (node) => String(node.id) === id,
                 )
                 if (!before || !after || !restored) {
                   if (allowedNodeLosses.includes(expected.type))
@@ -514,12 +514,12 @@ export async function assertRoundtripTier({
                 }
                 if (after.type !== before.type)
                   problems.push(
-                    `${expected.type}: type became ${after.type} on ${label} reload`
+                    `${expected.type}: type became ${after.type} on ${label} reload`,
                   )
                 const widgets = (restored.widgets ?? []).length
                 if (expected.widgetCount === null) {
                   problems.push(
-                    `${expected.type}: initial widget topology was not captured`
+                    `${expected.type}: initial widget topology was not captured`,
                   )
                   continue
                 }
@@ -531,12 +531,12 @@ export async function assertRoundtripTier({
                     after: widgets,
                     beforeNames: namesBefore.get(id) ?? [],
                     afterNames: namesAfter.get(id) ?? [],
-                    label
+                    label,
                   })
                 const beforeNames = namesBefore.get(id) ?? []
                 const afterNames = namesAfter.get(id) ?? []
                 const declaredNames = new Set(
-                  declaredInputNames[expected.type] ?? []
+                  declaredInputNames[expected.type] ?? [],
                 )
                 if (
                   !strict &&
@@ -547,7 +547,7 @@ export async function assertRoundtripTier({
                     beforeNames,
                     afterNames,
                     beforeValues: before.widgets_values_named,
-                    afterValues: after.widgets_values_named
+                    afterValues: after.widgets_values_named,
                   })
                   continue
                 }
@@ -563,7 +563,7 @@ export async function assertRoundtripTier({
                       JSON.stringify(value) ===
                       JSON.stringify(after.widgets_values?.[index])
                         ? []
-                        : [index]
+                        : [index],
                   )
                   for (const index of changed)
                     if (allowedIndices.includes(index)) {
@@ -575,11 +575,11 @@ export async function assertRoundtripTier({
                   const relevantChanges = strict
                     ? changed
                     : changed.filter((index) =>
-                        declaredNames.has(beforeNames[index] ?? '')
+                        declaredNames.has(beforeNames[index] ?? ''),
                       )
                   if (
                     relevantChanges.every((index) =>
-                      allowedIndices.includes(index)
+                      allowedIndices.includes(index),
                     )
                   )
                     continue
@@ -600,10 +600,10 @@ export async function assertRoundtripTier({
                     ([key, value]) =>
                       JSON.stringify(value) ===
                       JSON.stringify(
-                        (afterWidgetValues as Record<string, unknown>)[key]
+                        (afterWidgetValues as Record<string, unknown>)[key],
                       )
                         ? []
-                        : [key]
+                        : [key],
                   )
                   for (const key of changed)
                     if (allowedKeys.includes(key)) {
@@ -626,14 +626,14 @@ export async function assertRoundtripTier({
                 // reports drift on every widget of the node.
                 const asNamedValues = (
                   values: unknown,
-                  names: readonly string[]
+                  names: readonly string[],
                 ): unknown => {
                   const named = Array.isArray(values)
                     ? Object.fromEntries(
                         values.flatMap((value, index) => {
                           const name = names.at(index)
                           return name === undefined ? [] : [[name, value]]
-                        })
+                        }),
                       )
                     : values
                   // The non-strict positional path drops frontend-only
@@ -649,8 +649,8 @@ export async function assertRoundtripTier({
                     return named
                   return Object.fromEntries(
                     Object.entries(named).filter(([name]) =>
-                      declaredNames.has(name)
-                    )
+                      declaredNames.has(name),
+                    ),
                   )
                 }
                 // Only an array/record pair, never array vs absent: an empty
@@ -668,30 +668,30 @@ export async function assertRoundtripTier({
                 const comparedBeforeValues = shapesDiffer
                   ? asNamedValues(
                       before.widgets_values,
-                      serializedNamesBefore.get(id) ?? []
+                      serializedNamesBefore.get(id) ?? [],
                     )
                   : !strict && Array.isArray(before.widgets_values)
                     ? before.widgets_values.filter((_, index) =>
                         declaredNames.has(
-                          (serializedNamesBefore.get(id) ?? [])[index] ?? ''
-                        )
+                          (serializedNamesBefore.get(id) ?? [])[index] ?? '',
+                        ),
                       )
                     : before.widgets_values
                 const comparedAfterValues = shapesDiffer
                   ? asNamedValues(
                       after.widgets_values,
-                      serializedNamesAfter.get(id) ?? []
+                      serializedNamesAfter.get(id) ?? [],
                     )
                   : !strict && Array.isArray(after.widgets_values)
                     ? after.widgets_values.filter((_, index) =>
                         declaredNames.has(
-                          (serializedNamesAfter.get(id) ?? [])[index] ?? ''
-                        )
+                          (serializedNamesAfter.get(id) ?? [])[index] ?? '',
+                        ),
                       )
                     : after.widgets_values
                 if (!preserves(comparedBeforeValues, comparedAfterValues))
                   problems.push(
-                    `${expected.type}: widgets_values ${JSON.stringify(comparedBeforeValues ?? null)} -> ${JSON.stringify(comparedAfterValues ?? null)} on ${label} reload`
+                    `${expected.type}: widgets_values ${JSON.stringify(comparedBeforeValues ?? null)} -> ${JSON.stringify(comparedAfterValues ?? null)} on ${label} reload`,
                   )
               }
             },
@@ -703,7 +703,7 @@ export async function assertRoundtripTier({
                 'text',
                 'string',
                 'customtext',
-                'combo'
+                'combo',
               ])
               for (const node of window.app!.graph.nodes) {
                 const nodeType = created.get(String(node.id))?.type
@@ -739,7 +739,7 @@ export async function assertRoundtripTier({
                       if (widget.type === 'combo')
                         return Array.isArray(options?.values)
                           ? options.values.find(
-                              (option: unknown) => option !== widget.value
+                              (option: unknown) => option !== widget.value,
                             )
                           : undefined
                       if (
@@ -771,16 +771,16 @@ export async function assertRoundtripTier({
                 valueDrifts: Object.fromEntries(
                   [...valueDrifts].map(([node, indices]) => [
                     node,
-                    [...indices]
-                  ])
+                    [...indices],
+                  ]),
                 ),
                 keyDrifts: Object.fromEntries(
-                  [...keyDrifts].map(([node, keys]) => [node, [...keys]])
-                )
+                  [...keyDrifts].map(([node, keys]) => [node, [...keys]]),
+                ),
               }
               window.app!.graph.clear()
               return out
-            }
+            },
           }
         },
         [
@@ -793,13 +793,13 @@ export async function assertRoundtripTier({
           vueNodesEnabled,
           {
             source: CANVAS_PREVIEW_IMAGE_PATH_PATTERN.source,
-            flags: CANVAS_PREVIEW_IMAGE_PATH_PATTERN.flags
-          }
-        ] as const
+            flags: CANVAS_PREVIEW_IMAGE_PATH_PATTERN.flags,
+          },
+        ] as const,
       )
       await comfyPage.nextFrame()
       const waitForInitialization = async ({
-        requirePreviewWidgets
+        requirePreviewWidgets,
       }: {
         requirePreviewWidgets: boolean
       }) => {
@@ -810,7 +810,7 @@ export async function assertRoundtripTier({
                 const values: Record<string, unknown> = {}
                 for (const [type, signal] of Object.entries(signals)) {
                   const node = window.app!.graph.nodes.find(
-                    (candidate) => candidate.type === type
+                    (candidate) => candidate.type === type,
                   )
                   if (
                     signal.predicate === 'widget-count' ||
@@ -819,7 +819,7 @@ export async function assertRoundtripTier({
                     values[type] = (node?.widgets ?? []).length
                   } else if (signal.predicate === 'widget-value') {
                     values[type] = node?.widgets?.find(
-                      (widget) => widget.name === signal.widget
+                      (widget) => widget.name === signal.widget,
                     )?.value
                   } else if (signal.predicate === 'inputs-absent') {
                     values[type] = node?.inputs.map((input) => input.name)
@@ -834,27 +834,27 @@ export async function assertRoundtripTier({
               const pendingInitialization = pendingRoundtripInitializations(
                 chunkInitializationSignals,
                 values,
-                vueNodesEnabled
+                vueNodesEnabled,
               )
               if (!requirePreviewWidgets) return pendingInitialization
               const previewWidgetState = await comfyPage.page.evaluate(() =>
-                window.__cnRt!.previewWidgetState()
+                window.__cnRt!.previewWidgetState(),
               )
               return [
                 ...pendingInitialization,
                 ...pendingRestoredPreviewWidgets(
                   previewWidgetState.requiredByNode,
-                  previewWidgetState.observedByNode
-                )
+                  previewWidgetState.observedByNode,
+                ),
               ]
             },
-            { timeout: ROUNDTRIP_INITIALIZATION_TIMEOUT_MS }
+            { timeout: ROUNDTRIP_INITIALIZATION_TIMEOUT_MS },
           )
           .toEqual([])
       }
       await waitForInitialization({ requirePreviewWidgets: true })
       await comfyPage.page.evaluate(() =>
-        window.__cnRt!.captureInitialWidgetCounts()
+        window.__cnRt!.captureInitialWidgetCounts(),
       )
       await comfyPage.page.evaluate(() => window.__cnRt!.snapshotAndConfigure())
       await comfyPage.nextFrame()
@@ -875,24 +875,24 @@ export async function assertRoundtripTier({
       for (const node of result.nodeLosses) observedNodeLosses.add(node)
       for (const drift of result.topologyDrifts) {
         mismatches.push(
-          `${drift.node}: widgets ${drift.before} [${drift.beforeNames.join(',')}] -> ${drift.after} [${drift.afterNames.join(',')}] on ${drift.label} reload`
+          `${drift.node}: widgets ${drift.before} [${drift.beforeNames.join(',')}] -> ${drift.after} [${drift.afterNames.join(',')}] on ${drift.label} reload`,
         )
       }
       for (const change of result.dynamicTopologyChanges) {
         const drifts = namedWidgetValueDrifts(
           change.beforeValues,
           change.afterValues,
-          declaredInputNames[change.node]
+          declaredInputNames[change.node],
         )
         if (drifts === null) {
           mismatches.push(
-            `${change.node}: no comparable named widget values across dynamic topology [${change.beforeNames.join(',')}] -> [${change.afterNames.join(',')}]`
+            `${change.node}: no comparable named widget values across dynamic topology [${change.beforeNames.join(',')}] -> [${change.afterNames.join(',')}]`,
           )
           continue
         }
         for (const drift of drifts)
           mismatches.push(
-            `${change.node}.${drift.name}: named widget value ${JSON.stringify(drift.before)} -> ${JSON.stringify(drift.after)} across dynamic topology reload`
+            `${change.node}.${drift.name}: named widget value ${JSON.stringify(drift.before)} -> ${JSON.stringify(drift.after)} across dynamic topology reload`,
           )
       }
       for (const [node, indices] of Object.entries(result.valueDrifts)) {
@@ -909,39 +909,39 @@ export async function assertRoundtripTier({
     expect(
       unallowlistedGlobalExtensionErrorsForPacks(
         installedManifestPacks,
-        unallowlistedErrors(entry.pack, consoleErrors.errors)
+        unallowlistedErrors(entry.pack, consoleErrors.errors),
       ).filter((error) => !isForeignExecutionNoise(error)),
-      `console errors during save/reload with VueNodes=${vueNodesEnabled}`
+      `console errors during save/reload with VueNodes=${vueNodesEnabled}`,
     ).toEqual([])
     rendererMismatches.push(
       ...mismatches.map(
-        (mismatch) => `VueNodes=${vueNodesEnabled}: ${mismatch}`
-      )
+        (mismatch) => `VueNodes=${vueNodesEnabled}: ${mismatch}`,
+      ),
     )
     for (const ledgered of Object.keys(expectedNodeLosses))
       expect(
         [...observedNodeLosses],
-        `stale ROUNDTRIP_NODE_LOSS_EXPECTATIONS entry: ${ledgered} now survives save/reload with VueNodes=${vueNodesEnabled}`
+        `stale ROUNDTRIP_NODE_LOSS_EXPECTATIONS entry: ${ledgered} now survives save/reload with VueNodes=${vueNodesEnabled}`,
       ).toContain(ledgered)
     const staleValueIndices = staleValueDriftIndices(
       allowedValueIndices,
       Object.fromEntries(
-        [...observedValueDrift].map(([node, indices]) => [node, [...indices]])
-      )
+        [...observedValueDrift].map(([node, indices]) => [node, [...indices]]),
+      ),
     )
     expect(
       staleValueIndices,
-      `stale ROUNDTRIP_VALUE_ALLOWED_INDICES entries with VueNodes=${vueNodesEnabled}: ${staleValueIndices.join(', ')}`
+      `stale ROUNDTRIP_VALUE_ALLOWED_INDICES entries with VueNodes=${vueNodesEnabled}: ${staleValueIndices.join(', ')}`,
     ).toEqual([])
     const staleValueKeys = staleValueDriftKeys(
       allowedValueKeys,
       Object.fromEntries(
-        [...observedKeyDrift].map(([node, keys]) => [node, [...keys]])
-      )
+        [...observedKeyDrift].map(([node, keys]) => [node, [...keys]]),
+      ),
     )
     expect(
       staleValueKeys,
-      `stale ROUNDTRIP_VALUE_ALLOWED_KEYS entries with VueNodes=${vueNodesEnabled}: ${staleValueKeys.join(', ')}`
+      `stale ROUNDTRIP_VALUE_ALLOWED_KEYS entries with VueNodes=${vueNodesEnabled}: ${staleValueKeys.join(', ')}`,
     ).toEqual([])
   }
   expect(rendererMismatches).toEqual([])

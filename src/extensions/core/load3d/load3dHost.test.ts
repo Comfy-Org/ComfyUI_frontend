@@ -6,34 +6,34 @@ import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   findOutputAsset,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
   findOutputAsset: vi.fn(),
-  isAssetPreviewSupported: vi.fn()
+  isAssetPreviewSupported: vi.fn(),
 }))
 
 describe('load3dHost.resolveImageURL', () => {
   it.for([
     {
       uploadPath: 'bg.png',
-      url: '/api/view?filename=bg.png&type=input&subfolder=&'
+      url: '/api/view?filename=bg.png&type=input&subfolder=&',
     },
     {
       uploadPath: '3d/scenes/bg.png',
-      url: '/api/view?filename=bg.png&type=input&subfolder=3d/scenes&'
+      url: '/api/view?filename=bg.png&type=input&subfolder=3d/scenes&',
     },
     {
       uploadPath: 'temp/out.png',
-      url: '/api/view?filename=out.png&type=temp&subfolder=&'
+      url: '/api/view?filename=out.png&type=temp&subfolder=&',
     },
     {
       uploadPath: 'output/render.png',
-      url: '/api/view?filename=render.png&type=output&subfolder=&'
-    }
+      url: '/api/view?filename=render.png&type=output&subfolder=&',
+    },
   ])('resolves $uploadPath to an API view URL', ({ uploadPath, url }) => {
     expect(load3dHost.resolveImageURL(uploadPath)).toBe(url)
   })
@@ -49,8 +49,8 @@ describe('load3dHost.getDisplayFileName', () => {
         id: 'tiger',
         name: '3d/tiger.glb',
         hash: storedHash,
-        tags: ['input']
-      })
+        tags: ['input'],
+      }),
     ])
   })
 
@@ -60,18 +60,18 @@ describe('load3dHost.getDisplayFileName', () => {
       vi.mocked(isAssetPreviewSupported).mockReturnValue(assetsSupported)
 
       expect(await load3dHost.getDisplayFileName?.(storedHash)).toBe(
-        '3d/tiger.glb'
+        '3d/tiger.glb',
       )
       expect(findOutputAsset).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     {
       asset: { id: 'fox', name: 'scenes/fox.fbx' },
-      display: 'scenes/fox.fbx'
+      display: 'scenes/fox.fbx',
     },
-    { asset: undefined, display: undefined }
+    { asset: undefined, display: undefined },
   ])(
     'looks an unloaded asset up by hash on the backend and returns $display',
     async ({ asset, display }) => {
@@ -80,14 +80,14 @@ describe('load3dHost.getDisplayFileName', () => {
 
       expect(await load3dHost.getDisplayFileName?.(unloadedHash)).toBe(display)
       expect(findOutputAsset).toHaveBeenCalledWith(unloadedHash)
-    }
+    },
   )
 
   it('keeps an unloaded name without a backend lookup when assets are unsupported', async () => {
     vi.mocked(isAssetPreviewSupported).mockReturnValue(false)
 
     expect(await load3dHost.getDisplayFileName?.(unloadedHash)).toBe(
-      unloadedHash
+      unloadedHash,
     )
     expect(findOutputAsset).not.toHaveBeenCalled()
   })

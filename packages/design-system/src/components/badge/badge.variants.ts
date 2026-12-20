@@ -15,7 +15,7 @@ export const badgeVariants = cva({
       outline: 'rounded-sm border px-1.5 py-0.5 text-2xs',
       square: 'rounded-sm px-1.5 py-0.5 text-xs',
       pill: 'rounded-full px-2 py-0.5 text-2xs',
-      dot: 'size-2 rounded-full p-0'
+      dot: 'size-2 rounded-full p-0',
     },
     severity: {
       default: 'bg-primary text-foreground',
@@ -26,8 +26,8 @@ export const badgeVariants = cva({
       danger: 'bg-destructive text-foreground',
       info: 'bg-primary/20 text-foreground',
       success: 'bg-success/15 text-foreground',
-      warning: 'bg-warning text-warning-foreground'
-    }
+      warning: 'bg-warning text-warning-foreground',
+    },
   },
   compoundVariants: [
     { variant: 'outline', class: 'bg-transparent text-foreground' },
@@ -35,11 +35,11 @@ export const badgeVariants = cva({
     {
       variant: 'status',
       severity: 'warning',
-      class: 'bg-warning/15 text-foreground'
+      class: 'bg-warning/15 text-foreground',
     },
-    { variant: 'status', severity: 'muted', class: 'text-foreground' }
+    { variant: 'status', severity: 'muted', class: 'text-foreground' },
   ],
-  defaultVariants: { variant: 'tag', severity: 'secondary' }
+  defaultVariants: { variant: 'tag', severity: 'secondary' },
 })
 
 export type BadgeVariants = VariantProps<typeof badgeVariants>

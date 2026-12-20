@@ -16,7 +16,7 @@ describe('useVideoEditModel', () => {
 
   function createModel(
     initial: VideoEditValue = {},
-    { duration = 10, fps = 10, width = 1920, height = 1080 } = {}
+    { duration = 10, fps = 10, width = 1920, height = 1080 } = {},
   ) {
     const modelValue = ref<VideoEditValue>(initial)
     scope = effectScope()
@@ -26,8 +26,8 @@ describe('useVideoEditModel', () => {
         totalFrames: ref(100),
         fps: ref(fps),
         width: ref(width),
-        height: ref(height)
-      })
+        height: ref(height),
+      }),
     )!
     return { modelValue, ...model }
   }
@@ -69,7 +69,7 @@ describe('useVideoEditModel', () => {
 
     it('normalizes duration back to 0 when the end returns to the last frame', () => {
       const { modelValue, endFrame } = createModel({
-        trim: { start_time: 1, duration: 7 }
+        trim: { start_time: 1, duration: 7 },
       })
 
       endFrame.value = 99
@@ -87,7 +87,7 @@ describe('useVideoEditModel', () => {
 
     it('treats non-finite trim values as a no-op trim', () => {
       const { startFrame, endFrame } = createModel({
-        trim: { start_time: Number.NaN, duration: Number.NaN }
+        trim: { start_time: Number.NaN, duration: Number.NaN },
       })
 
       expect(startFrame.value).toBe(0)
@@ -96,7 +96,7 @@ describe('useVideoEditModel', () => {
 
     it('normalizes corrupt trim values back into the model', async () => {
       const { modelValue } = createModel({
-        trim: { start_time: Number.NaN, duration: -5 }
+        trim: { start_time: Number.NaN, duration: -5 },
       })
       await nextTick()
 
@@ -105,7 +105,7 @@ describe('useVideoEditModel', () => {
 
     it('writes clean values when editing after a corrupted trim', () => {
       const { modelValue, startFrame } = createModel({
-        trim: { start_time: Number.NaN, duration: Number.NaN }
+        trim: { start_time: Number.NaN, duration: Number.NaN },
       })
 
       startFrame.value = 10
@@ -115,7 +115,7 @@ describe('useVideoEditModel', () => {
 
     it('derives frames from an explicit trim window', () => {
       const { startFrame, endFrame } = createModel({
-        trim: { start_time: 1, duration: 7 }
+        trim: { start_time: 1, duration: 7 },
       })
 
       expect(startFrame.value).toBe(10)
@@ -124,7 +124,7 @@ describe('useVideoEditModel', () => {
 
     it('keeps the end time fixed when the start moves inside an explicit window', () => {
       const { modelValue, startFrame } = createModel({
-        trim: { start_time: 1, duration: 7 }
+        trim: { start_time: 1, duration: 7 },
       })
 
       startFrame.value = 20
@@ -134,7 +134,7 @@ describe('useVideoEditModel', () => {
 
     it('clamps the start handle below the end handle instead of collapsing', () => {
       const { modelValue, startFrame, endFrame } = createModel({
-        trim: { start_time: 1, duration: 7 }
+        trim: { start_time: 1, duration: 7 },
       })
 
       startFrame.value = 90
@@ -145,7 +145,7 @@ describe('useVideoEditModel', () => {
 
     it('clamps the end handle above the start handle instead of snapping to the video end', () => {
       const { modelValue, startFrame, endFrame } = createModel({
-        trim: { start_time: 1, duration: 7 }
+        trim: { start_time: 1, duration: 7 },
       })
 
       endFrame.value = 5
@@ -164,7 +164,7 @@ describe('useVideoEditModel', () => {
         x: 0,
         y: 0,
         width: 1920,
-        height: 1080
+        height: 1080,
       })
     })
 
@@ -172,7 +172,7 @@ describe('useVideoEditModel', () => {
       { x: 0, y: 0, width: Number.NaN, height: Number.NaN },
       { x: 0, y: 0, width: Number.POSITIVE_INFINITY, height: 100 },
       { x: Number.NaN, y: 0, width: 100, height: 100 },
-      { x: 0, y: Number.NEGATIVE_INFINITY, width: 100, height: 100 }
+      { x: 0, y: Number.NEGATIVE_INFINITY, width: 100, height: 100 },
     ])('falls back to the full frame for the non-finite crop %j', (crop) => {
       const { cropBounds } = createModel({ crop })
 
@@ -180,13 +180,13 @@ describe('useVideoEditModel', () => {
         x: 0,
         y: 0,
         width: 1920,
-        height: 1080
+        height: 1080,
       })
     })
 
     it('normalizes corrupt crop values back into the model', async () => {
       const { modelValue } = createModel({
-        crop: { x: -10, y: 0, width: Number.POSITIVE_INFINITY, height: 100 }
+        crop: { x: -10, y: 0, width: Number.POSITIVE_INFINITY, height: 100 },
       })
       await nextTick()
 
@@ -194,21 +194,21 @@ describe('useVideoEditModel', () => {
         x: 0,
         y: 0,
         width: 0,
-        height: 0
+        height: 0,
       })
     })
 
     it('clamps a stored crop that exceeds the current source frame', () => {
       const { cropBounds } = createModel(
         { crop: { x: 100, y: 100, width: 1920, height: 1080 } },
-        { width: 640, height: 480 }
+        { width: 640, height: 480 },
       )
 
       expect(cropBounds.value).toEqual({
         x: 100,
         y: 100,
         width: 540,
-        height: 380
+        height: 380,
       })
     })
 
@@ -221,7 +221,7 @@ describe('useVideoEditModel', () => {
         x: 10,
         y: 21,
         width: 640,
-        height: 361
+        height: 361,
       })
     })
 
@@ -237,7 +237,7 @@ describe('useVideoEditModel', () => {
 
     it('normalizes a full-frame crop back to zeros', () => {
       const { modelValue, cropBounds } = createModel({
-        crop: { x: 10, y: 10, width: 100, height: 100 }
+        crop: { x: 10, y: 10, width: 100, height: 100 },
       })
 
       cropBounds.value = { x: 0, y: 0, width: 1920, height: 1080 }
@@ -246,7 +246,7 @@ describe('useVideoEditModel', () => {
         x: 0,
         y: 0,
         width: 0,
-        height: 0
+        height: 0,
       })
     })
   })

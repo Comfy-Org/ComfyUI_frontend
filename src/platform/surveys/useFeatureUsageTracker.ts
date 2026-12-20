@@ -17,7 +17,7 @@ const pendingUsage = new Map<string, FeatureUsage>()
 
 function latestUsage(
   storedUsage: FeatureUsage | undefined,
-  currentUsage: FeatureUsage | undefined
+  currentUsage: FeatureUsage | undefined,
 ) {
   if (!storedUsage) return currentUsage
   if (!currentUsage) return storedUsage
@@ -28,12 +28,12 @@ function latestUsage(
 
 function incrementUsage(
   usage: FeatureUsage | undefined,
-  now: number
+  now: number,
 ): FeatureUsage {
   return {
     useCount: (usage?.useCount ?? 0) + 1,
     firstUsed: usage?.firstUsed ?? now,
-    lastUsed: now
+    lastUsed: now,
   }
 }
 
@@ -43,16 +43,16 @@ function applyPendingUsage(usageData: FeatureUsageRecord) {
     ...Object.fromEntries(
       [...pendingUsage].map(([featureId, usage]) => [
         featureId,
-        latestUsage(usageData[featureId], usage)
-      ])
-    )
+        latestUsage(usageData[featureId], usage),
+      ]),
+    ),
   }
 }
 
 function persistUsageData(
   featureId: string,
   currentUsageData: FeatureUsageRecord,
-  now: number
+  now: number,
 ) {
   try {
     const oldValue = safeLocalStorage.getItem(STORAGE_KEY)
@@ -64,8 +64,8 @@ function persistUsageData(
       ...mergedUsageData,
       [featureId]: incrementUsage(
         latestUsage(mergedUsageData[featureId], currentUsageData[featureId]),
-        now
-      )
+        now,
+      ),
     }
     const newValue = JSON.stringify(usageData)
 
@@ -76,7 +76,7 @@ function persistUsageData(
     window.dispatchEvent(
       storageArea instanceof Storage
         ? new StorageEvent('storage', change)
-        : new CustomEvent(customStorageEventName, { detail: change })
+        : new CustomEvent(customStorageEventName, { detail: change }),
     )
     return usageData
   } catch {
@@ -102,14 +102,14 @@ export function useFeatureUsageTracker(featureId: string) {
     const persistedUsageData = persistUsageData(
       featureId,
       currentUsageData,
-      now
+      now,
     )
     const nextUsageData = persistedUsageData ?? {
       ...currentUsageData,
       [featureId]: incrementUsage(
         latestUsage(pendingUsage.get(featureId), existing),
-        now
-      )
+        now,
+      ),
     }
     if (!persistedUsageData) {
       const nextUsage = nextUsageData[featureId]
@@ -127,6 +127,6 @@ export function useFeatureUsageTracker(featureId: string) {
     usage,
     useCount,
     trackUsage,
-    reset
+    reset,
   }
 }

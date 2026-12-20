@@ -8,7 +8,7 @@ export function reorderDropIndex(
   bottomUpIds: readonly string[],
   targetId: string,
   pos: LayerDropPos,
-  offset: number
+  offset: number,
 ): number | null {
   const index = bottomUpIds.indexOf(targetId)
   if (index === -1) return null

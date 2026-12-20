@@ -21,38 +21,38 @@ const DropSurface = defineComponent({
           {
             onClick: () => {
               visible.value = true
-            }
+            },
           },
-          'Show target'
+          'Show target',
         ),
         h(
           'button',
           {
             onClick: () => {
               visible.value = false
-            }
+            },
           },
-          'Hide target'
+          'Hide target',
         ),
         h(
           'button',
           {
             onClick: () => {
               version.value++
-            }
+            },
           },
-          'Replace target'
+          'Replace target',
         ),
         visible.value
           ? h('div', {
               ref: target,
               key: version.value,
               role: 'region',
-              'aria-label': 'Drop surface'
+              'aria-label': 'Drop surface',
             })
-          : null
+          : null,
       ])
-  }
+  },
 })
 
 describe('usePragmaticDroppable', () => {
@@ -65,7 +65,7 @@ describe('usePragmaticDroppable', () => {
     await user.click(screen.getByRole('button', { name: 'Show target' }))
 
     expect(dropTargetForElements).toHaveBeenCalledExactlyOnceWith({
-      element: screen.getByRole('region', { name: 'Drop surface' })
+      element: screen.getByRole('region', { name: 'Drop surface' }),
     })
   })
 
