@@ -29,7 +29,9 @@ export class MovingInputLink extends MovingLinkBase {
   readonly fromSlot: INodeOutputSlot
   readonly fromPos: Point
   readonly fromDirection: LinkDirection
-  readonly fromSlotIndex: SlotIndex
+  get fromSlotIndex(): SlotIndex {
+    return this.node.outputs.indexOf(this.fromSlot)
+  }
   disconnectOnDrop: boolean
   readonly disconnectOrigin?: Point
 
@@ -46,7 +48,6 @@ export class MovingInputLink extends MovingLinkBase {
     this.fromSlot = this.outputSlot
     this.fromPos = fromReroute?.pos ?? this.outputPos
     this.fromDirection = LinkDirection.NONE
-    this.fromSlotIndex = this.outputIndex
     this.disconnectOnDrop = true
     this.disconnectOrigin = startPoint ?? this.inputPos
   }

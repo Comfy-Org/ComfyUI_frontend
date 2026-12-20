@@ -690,6 +690,13 @@ describe('LGraphCanvas pointer gestures', () => {
 
       expect(a.outputs[0]).toBe(original)
       expect(connector.renderLinks.at(0)?.fromSlot).toBe(original)
+      b.addInput('target', 'number')
+      const link = a.connect(0, b, 0)
+      assert.exists(link)
+      const reroute = graph.createReroute([220, 120], link)
+      assert.exists(reroute)
+      expect(connector.isRerouteValidDrop(reroute)).toBe(false)
+      expect(connector.renderLinks.at(0)?.fromSlotIndex).toBe(0)
     })
 
     it('starts a fresh drag if the pending source was removed before the press', () => {

@@ -648,6 +648,7 @@ describe('SubgraphIO - Advanced Scenarios', () => {
     expect(canStartLinkDrag(connector)).toBe(true)
     expect(subgraph.inputNode.slots[0]).toBe(original)
     expect(connector.renderLinks.at(0)?.fromSlot).toBe(original)
+    expect(connector.renderLinks.at(0)?.fromSlotIndex).toBe(0)
   })
 
   it('shrinks the output node when outputs are removed', () => {

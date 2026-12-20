@@ -40,7 +40,10 @@ export class FloatingRenderLink implements RenderLink {
   readonly fromSlot: INodeOutputSlot | INodeInputSlot
   readonly fromPos: Point
   readonly fromDirection: LinkDirection
-  readonly fromSlotIndex: SlotIndex
+  get fromSlotIndex(): SlotIndex {
+    const slots = this.outputSlot ? this.node.outputs : this.node.inputs
+    return slots.findIndex((slot) => slot === this.fromSlot)
+  }
 
   readonly outputNodeId: NodeId = UNASSIGNED_NODE_ID
   readonly outputNode?: LGraphNode
@@ -94,7 +97,6 @@ export class FloatingRenderLink implements RenderLink {
       this.fromPos = fromReroute.pos
       this.fromDirection = LinkDirection.LEFT
       this.dragDirection = LinkDirection.RIGHT
-      this.fromSlotIndex = outputIndex
     } else {
       // Input connected
       const inputNode = network.getNodeById(inputNodeId) ?? undefined
@@ -119,7 +121,6 @@ export class FloatingRenderLink implements RenderLink {
       this.node = inputNode
       this.fromSlot = inputSlot
       this.fromDirection = LinkDirection.RIGHT
-      this.fromSlotIndex = inputIndex
     }
     this.fromPos = fromReroute.pos
   }

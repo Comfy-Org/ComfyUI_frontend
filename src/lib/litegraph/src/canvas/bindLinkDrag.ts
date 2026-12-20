@@ -34,15 +34,10 @@ function hasLiveSource(link: RenderLink): boolean {
   if (link.isIoNodeLink) {
     const port = toType === 'input' ? network.inputNode : network.outputNode
     return (
-      port === node &&
-      (port.emptySlot === fromSlot ||
-        port.slots.some((slot) => slot === fromSlot))
+      port === node && (port.emptySlot === fromSlot || link.fromSlotIndex >= 0)
     )
   }
-  const source = network.getNodeById(node.id)
-  if (source !== node) return false
-  const slots = toType === 'input' ? source.outputs : source.inputs
-  return slots.some((slot) => slot === fromSlot)
+  return network.getNodeById(node.id) === node && link.fromSlotIndex >= 0
 }
 
 export function canStartLinkDrag(connector: LinkConnector): boolean {
