@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-`@comfyorg/account-ui` holds the shared sign-up gating (Turnstile, region gate) and the billing view layer, including the Stripe payment form, used by the cloud app and billing-web. Builds on PACKAGES-ACCOUNT-UI-0034. These records were moved out of code comments when the repository adopted a no-comments policy.
+`@comfyorg/account-ui` holds the shared sign-up gating (Turnstile, region gate) and the billing view layer, including the Stripe payment form, used by the cloud app and billing-web. Builds on ADR-PACKAGES-ACCOUNT-UI-payment-ui-belongs-to-the-shared-account-ui-package. These records were moved out of code comments when the repository adopted a no-comments policy.
 
 ## Decision
 

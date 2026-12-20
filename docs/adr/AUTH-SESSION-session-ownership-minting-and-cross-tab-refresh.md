@@ -8,9 +8,9 @@ Accepted
 
 ## Context
 
-Several layers own parts of a signed-in session: the app's auth composables and stores, the billing-web sign-in controller, and the `account-core` session and web-session clients. Their ordering and precedence rules come from Firebase, the Desktop host, the cloud backend, the account packages and the shared `__Host-comfy_session` cookie defined by AUTH-SESSION-0037.
+Several layers own parts of a signed-in session: the app's auth composables and stores, the billing-web sign-in controller, and the `account-core` session and web-session clients. Their ordering and precedence rules come from Firebase, the Desktop host, the cloud backend, the account packages and the shared `__Host-comfy_session` cookie defined by ADR-AUTH-SESSION-shared-web-session-on-a-host-only-cookie.
 
-The `account-core` session client mints short-lived workspace JWTs from the signed-in identity and can refresh them on a schedule coordinated across tabs. It was extracted from the cloud app's token store (now `requestToken` in `src/platform/auth/workspace/legacyWorkspaceTokenRail.ts`) and builds on AUTH-CREDENTIALS-0011 and AUTH-IDENTITY-0033. billing-web signs customers in either on its own Firebase identity or on the shared web session (`unified_web_session`), and mints a workspace-scoped credential; Firebase listeners, popup flows and entry links that rebind the workspace all race each other.
+The `account-core` session client mints short-lived workspace JWTs from the signed-in identity and can refresh them on a schedule coordinated across tabs. It was extracted from the cloud app's token store (now `requestToken` in `src/platform/auth/workspace/legacyWorkspaceTokenRail.ts`) and builds on ADR-AUTH-CREDENTIALS-cloud-credential-lifecycle-invariants and ADR-AUTH-IDENTITY-account-package-owns-identity-taken-at-construction. billing-web signs customers in either on its own Firebase identity or on the shared web session (`unified_web_session`), and mints a workspace-scoped credential; Firebase listeners, popup flows and entry links that rebind the workspace all race each other.
 
 These records were moved out of code comments when the repository adopted a no-comments policy.
 

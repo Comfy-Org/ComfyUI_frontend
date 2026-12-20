@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Local edits are minted into semantic operations (`docOpMinter`), enveloped (`opEnvelope`), and sent (`opSender`). The ordering, identity, and widget-form rules were in code comments. These records were moved out of code comments when the repository adopted a no-comments policy. It builds on CRDT-WRITE-0035, CRDT-STAMPS-0051, and WIDGET-SERIALIZATION-0047.
+Local edits are minted into semantic operations (`docOpMinter`), enveloped (`opEnvelope`), and sent (`opSender`). The ordering, identity, and widget-form rules were in code comments. These records were moved out of code comments when the repository adopted a no-comments policy. It builds on ADR-CRDT-WRITE-hold-pending-human-ops-across-tab-suspension, ADR-CRDT-STAMPS-human-ops-stamp-above-what-they-have-received, and ADR-WIDGET-SERIALIZATION-agent-wire-widget-form-is-proven-not-derived.
 
 ## Decision
 

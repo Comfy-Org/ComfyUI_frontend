@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Each agent turn is posted against a cloud workflow. `useAgentWorkflowResolver` and `agentWorkflowTabBindingStore` map editor tabs to cloud workflow ids, using editor tabs, a persisted tab-to-workflow binding, and a name-derived cloud index. These rules extend AGENT-BINDING-0035 and AGENT-TARGET-0037. They lived in code comments in the resolver, the binding store, `AgentPanelRoot.test.ts` and `useAgentSession.test.ts`. These records were moved out of code comments when the repository adopted a no-comments policy.
+Each agent turn is posted against a cloud workflow. `useAgentWorkflowResolver` and `agentWorkflowTabBindingStore` map editor tabs to cloud workflow ids, using editor tabs, a persisted tab-to-workflow binding, and a name-derived cloud index. These rules extend ADR-AGENT-BINDING-document-identity-gates-persisted-workflow-tab-bindings and ADR-AGENT-TARGET-commit-workflow-target-on-send-or-node-reference. They lived in code comments in the resolver, the binding store, `AgentPanelRoot.test.ts` and `useAgentSession.test.ts`. These records were moved out of code comments when the repository adopted a no-comments policy.
 
 ## Decision
 
@@ -19,7 +19,7 @@ Each agent turn is posted against a cloud workflow. `useAgentWorkflowResolver` a
 - A refused id is removed from the cloud index, because `cloudIdFor` reads the index before the binding store and refresh errors are swallowed.
 - A binding is stale when the index names a different saved workflow than the bound tab and the tab's name resolves to another id; using it would write edits into the wrong graph.
 - Only a 404 proves deletion; a 403 can come from auth middleware.
-- Binding claims require the document id; path alone is not proof. The one exception, from AGENT-BINDING-0035, is a saved tab claiming a record that predates ids or whose own id is unreadable, which it may claim by path. `unbindWorkflow` drops by workflow id because the path may now belong to another workflow.
+- Binding claims require the document id; path alone is not proof. The one exception, from ADR-AGENT-BINDING-document-identity-gates-persisted-workflow-tab-bindings, is a saved tab claiming a record that predates ids or whose own id is unreadable, which it may claim by path. `unbindWorkflow` drops by workflow id because the path may now belong to another workflow.
 
 ### Turn workflow binding and attribution
 

@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-billing-web is one static build served on several hostnames. It must talk to the matching Cloud family and Firebase project, and read rollout flags without showing a customer two different checkouts. Products open it with an entry link that names an intent, a product, a return target and usually a workspace. `@comfyorg/billing-contract` defines the versioned URLs every Comfy product uses to send a customer to billing-web, and that billing-web uses to send them back. The app has to explain bad links, keep the workspace binding across its own navigations, and never serve one account's data to another. These rules build on BILLING-WEB-0031 and AUTH-WORKSPACE-0036. These records were moved out of code comments when the repository adopted a no-comments policy.
+billing-web is one static build served on several hostnames. It must talk to the matching Cloud family and Firebase project, and read rollout flags without showing a customer two different checkouts. Products open it with an entry link that names an intent, a product, a return target and usually a workspace. `@comfyorg/billing-contract` defines the versioned URLs every Comfy product uses to send a customer to billing-web, and that billing-web uses to send them back. The app has to explain bad links, keep the workspace binding across its own navigations, and never serve one account's data to another. These rules build on ADR-BILLING-WEB-static-spa-boundary and ADR-AUTH-WORKSPACE-workspace-deep-link-contract. These records were moved out of code comments when the repository adopted a no-comments policy.
 
 ## Decision
 

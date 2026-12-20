@@ -10,15 +10,18 @@ const STATUS_LINE_PATTERN =
 const STATUS_SECTION_PATTERN =
   /^## Status[ \t]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m
 const CITED_PROPOSALS_AWAITING_OWNER_STATUS = new Set([
+  'AGENT-BINDING-document-identity-gates-persisted-workflow-tab-bindings',
   'API-TYPES-core-request-types-are-generated-from-a-pinned-spec',
   'AUTH-BILLING-billing-attempt-context-and-workspace-scope',
   'AUTH-SESSION-shared-web-session-on-a-host-only-cookie',
   'BOOTSTRAP-initialization-contracts',
   'CRDT-AUTHORITY-human-canvas-authority-and-draft-reconciliation',
+  'CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session',
   'CRDT-LAYOUT-crdt-layout-intent-and-local-measurement',
   'CRDT-MINT-merge-identity-for-node-transfers',
   'CRDT-RECONCILE-local-only-state-survives-authoritative-reconcile',
   'CRDT-REPLAY-retain-exhausted-operations-for-same-page-replay',
+  'CRDT-STAMPS-human-ops-stamp-above-what-they-have-received',
   'ECS-IDENTITY-entity-id-collision-policy-and-recovery',
   'ECS-WIDGETS-widget-entities-with-a-legacy-layer',
   'GRAPH-DOCUMENT-frontend-document-model',

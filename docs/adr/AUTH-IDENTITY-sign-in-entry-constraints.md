@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-`@comfyorg/account-core/firebase` and the sign-in helpers (`provisioning`, `redirect`, `sso`, `oauthPkce`, `turnstile`, `firebaseAuthError`, `telemetry`) are shared by the cloud app, comfy.org, platform and billing-web. Several rules come from Firebase, browser, or backend behaviour. Builds on AUTH-IDENTITY-0028 and AUTH-IDENTITY-0033. These records were moved out of code comments when the repository adopted a no-comments policy.
+`@comfyorg/account-core/firebase` and the sign-in helpers (`provisioning`, `redirect`, `sso`, `oauthPkce`, `turnstile`, `firebaseAuthError`, `telemetry`) are shared by the cloud app, comfy.org, platform and billing-web. Several rules come from Firebase, browser, or backend behaviour. Builds on ADR-AUTH-IDENTITY-account-package-firebase-entry-delivers-cloud-identity and ADR-AUTH-IDENTITY-account-package-owns-identity-taken-at-construction. These records were moved out of code comments when the repository adopted a no-comments policy.
 
 ## Decision
 

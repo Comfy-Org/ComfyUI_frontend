@@ -9,7 +9,7 @@ Accepted
 ## Context
 
 Pushed messages are decided by a pure arbiter and shown through one slot
-shared across tabs (see ADR-MESSAGING-ARBITER-one-pure-decision-for-pushed-messages and 0066). These records
+shared across tabs (see ADR-MESSAGING-ARBITER-one-pure-decision-for-pushed-messages and ADR-MESSAGING-ARBITER-one-pushed-slot-across-tabs-and-attempt-events). These records
 were moved out of code comments when the repository adopted a no-comments
 policy.
 

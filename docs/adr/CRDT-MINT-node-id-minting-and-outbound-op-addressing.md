@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-The frontend and the server-side agent can add nodes to the same shared document concurrently, and `attachDocOpMinter` turns live canvas edits into document ops. The live graph and the document disagree on slot order, widget storage and graph identity. These rules lived in code comments in the id-allocation, minter, link-position, widget-form and panel tests. These records were moved out of code comments when the repository adopted a no-comments policy. They extend CRDT-MINT-0018 and WIDGET-SERIALIZATION-0047.
+The frontend and the server-side agent can add nodes to the same shared document concurrently, and `attachDocOpMinter` turns live canvas edits into document ops. The live graph and the document disagree on slot order, widget storage and graph identity. These rules lived in code comments in the id-allocation, minter, link-position, widget-form and panel tests. These records were moved out of code comments when the repository adopted a no-comments policy. They extend ADR-CRDT-MINT-merge-identity-for-node-transfers and ADR-WIDGET-SERIALIZATION-agent-wire-widget-form-is-proven-not-derived.
 
 ## Decision
 

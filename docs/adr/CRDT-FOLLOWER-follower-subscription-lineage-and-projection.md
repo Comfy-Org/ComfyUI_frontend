@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-The CRDT follower (`useAgentCrdtFollower`, `LayoutFollowerBridge`, `AgentCrdtDocLifecycle`, `DocFrameClient`, `schemaGuard`, under `src/workbench/extensions/agent/crdt/`) subscribes to the bound workflow's document over the doc relay, projects it onto the live LiteGraph canvas, and mints human edits back as wire ops. Its protocol rules and races lived in code comments in the follower sources, its unit tests and fixtures, and the browser specs under `browser_tests/tests/agent/`. These records were moved out of code comments when the repository adopted a no-comments policy. They extend CRDT-FOLLOWER-0025, CRDT-FOLLOWER-0035 and CRDT-FOLLOWER-0052.
+The CRDT follower (`useAgentCrdtFollower`, `LayoutFollowerBridge`, `AgentCrdtDocLifecycle`, `DocFrameClient`, `schemaGuard`, under `src/workbench/extensions/agent/crdt/`) subscribes to the bound workflow's document over the doc relay, projects it onto the live LiteGraph canvas, and mints human edits back as wire ops. Its protocol rules and races lived in code comments in the follower sources, its unit tests and fixtures, and the browser specs under `browser_tests/tests/agent/`. These records were moved out of code comments when the repository adopted a no-comments policy. They extend ADR-CRDT-FOLLOWER-in-app-agent-crdt-follower-and-distribution-resolved-boundaries, ADR-CRDT-FOLLOWER-bounded-ack-timeout-retry-for-unacknowledged-doc-subscribe and ADR-CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.
 
 ## Decision
 
