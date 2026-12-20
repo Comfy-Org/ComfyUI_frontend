@@ -77,9 +77,6 @@ ef59f46495f3d870356d910d9a82dda96fba649a
 # refactor: extensionless package-local import specifiers (#21423)
 5902b89404e9d7838a00040fc8022794b49eee5e
 
-# chore: update development toolchain and pnpm (#22469)
-03dfefe27ff774532993370666e37f965f1cfd19
-
 # refactor(billing): move billing telemetry helpers into the billing home (#23447)
 a8c2fa695a152ec7e90c3a098c1417f403e23661
 
