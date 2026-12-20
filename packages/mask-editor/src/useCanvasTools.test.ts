@@ -20,13 +20,13 @@ describe('useCanvasTools', () => {
     mockMaskImageData = {
       data: new Uint8ClampedArray(100 * 100 * 4),
       width: 100,
-      height: 100
+      height: 100,
     } as ImageData
 
     mockImgImageData = {
       data: new Uint8ClampedArray(100 * 100 * 4),
       width: 100,
-      height: 100
+      height: 100,
     } as ImageData
 
     for (let i = 0; i < mockImgImageData.data.length; i += 4) {
@@ -39,38 +39,38 @@ describe('useCanvasTools', () => {
     const partialMaskCtx: Partial<CanvasRenderingContext2D> = {
       getImageData: vi.fn(() => mockMaskImageData),
       putImageData: vi.fn(),
-      clearRect: vi.fn()
+      clearRect: vi.fn(),
     }
     mockStore.maskCtx = partialMaskCtx as CanvasRenderingContext2D
 
     const partialImgCtx: Partial<CanvasRenderingContext2D> = {
-      getImageData: vi.fn(() => mockImgImageData)
+      getImageData: vi.fn(() => mockImgImageData),
     }
     mockStore.imgCtx = partialImgCtx as CanvasRenderingContext2D
 
     const partialRgbCtx: Partial<CanvasRenderingContext2D> = {
-      clearRect: vi.fn()
+      clearRect: vi.fn(),
     }
     mockStore.rgbCtx = partialRgbCtx as CanvasRenderingContext2D
 
     const partialMaskCanvas: Partial<HTMLCanvasElement> = {
       getContext: vi.fn().mockImplementation(() => mockStore.maskCtx),
       width: 100,
-      height: 100
+      height: 100,
     }
     mockStore.maskCanvas = partialMaskCanvas as HTMLCanvasElement
 
     const partialImgCanvas: Partial<HTMLCanvasElement> = {
       getContext: vi.fn().mockImplementation(() => mockStore.imgCtx),
       width: 100,
-      height: 100
+      height: 100,
     }
     mockStore.imgCanvas = partialImgCanvas as HTMLCanvasElement
 
     const partialRgbCanvas: Partial<HTMLCanvasElement> = {
       getContext: vi.fn().mockImplementation(() => mockStore.rgbCtx),
       width: 100,
-      height: 100
+      height: 100,
     }
     mockStore.rgbCanvas = partialRgbCanvas as HTMLCanvasElement
 
@@ -95,12 +95,12 @@ describe('useCanvasTools', () => {
         0,
         0,
         100,
-        100
+        100,
       )
       expect(mockStore.maskCtx!.putImageData).toHaveBeenCalledWith(
         mockMaskImageData,
         0,
-        0
+        0,
       )
       expect(mockCanvasHistory.saveState).toHaveBeenCalled()
 
@@ -190,13 +190,13 @@ describe('useCanvasTools', () => {
         0,
         0,
         100,
-        100
+        100,
       )
       expect(mockStore.imgCtx!.getImageData).toHaveBeenCalledWith(
         0,
         0,
         100,
-        100
+        100,
       )
       expect(mockStore.maskCtx!.putImageData).toHaveBeenCalled()
       expect(mockCanvasHistory.saveState).toHaveBeenCalled()
@@ -317,12 +317,12 @@ describe('useCanvasTools', () => {
         0,
         0,
         100,
-        100
+        100,
       )
       expect(mockStore.maskCtx!.putImageData).toHaveBeenCalledWith(
         mockMaskImageData,
         0,
-        0
+        0,
       )
       expect(mockCanvasHistory.saveState).toHaveBeenCalled()
 
@@ -430,7 +430,7 @@ describe('useCanvasTools', () => {
       mockMaskImageData = {
         data: new Uint8ClampedArray(1 * 1 * 4),
         width: 1,
-        height: 1
+        height: 1,
       } as ImageData
       mockStore.maskCtx!.getImageData = vi.fn(() => mockMaskImageData)
 

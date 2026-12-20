@@ -14,7 +14,7 @@ const dragState = vi.hoisted(() => ({
   capturedOptions: null as {
     onModelDrop?: (file: File) => Promise<void>
     disabled?: { value?: boolean } | boolean
-  } | null
+  } | null,
 }))
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3dDrag'), () => ({
@@ -25,9 +25,9 @@ vi.mock(import('@/extensions/core/load3d/composables/useLoad3dDrag'), () => ({
       dragMessage: dragState.dragMessage!,
       handleDragOver: dragState.handleDragOver,
       handleDragLeave: dragState.handleDragLeave,
-      handleDrop: dragState.handleDrop
+      handleDrop: dragState.handleDrop,
     }
-  }
+  },
 }))
 
 type RenderOpts = {
@@ -51,8 +51,8 @@ function renderComponent(opts: RenderOpts = {}) {
       loading: opts.loading ?? false,
       loadingMessage: opts.loadingMessage ?? '',
       onModelDrop: opts.onModelDrop,
-      isPreview: opts.isPreview ?? false
-    }
+      isPreview: opts.isPreview ?? false,
+    },
   })
 
   return { ...utils, initializeLoad3d, cleanup }
@@ -84,13 +84,18 @@ describe('Load3DScene', () => {
     expect(initializeLoad3d.mock.calls[0][0]).toBeInstanceOf(HTMLElement)
   })
 
-  it('calls cleanup when unmounted', () => {
-    const cleanup = vi.fn()
-    const { unmount } = renderComponent({ cleanup })
+  it('cleans up while the container is still in the document', () => {
+    const connectedAtCleanup: boolean[] = []
+    const { unmount, initializeLoad3d } = renderComponent({
+      cleanup: () => {
+        const container = vi.mocked(initializeLoad3d).mock.lastCall?.[0]
+        connectedAtCleanup.push(container?.isConnected ?? false)
+      },
+    })
 
     unmount()
 
-    expect(cleanup).toHaveBeenCalledOnce()
+    expect(connectedAtCleanup).toEqual([true])
   })
 
   it('does not render the drag overlay when not dragging', () => {
@@ -132,7 +137,7 @@ describe('Load3DScene', () => {
 
     const file = new File(['m'], 'model.glb')
     await expect(
-      dragState.capturedOptions!.onModelDrop!(file)
+      dragState.capturedOptions!.onModelDrop!(file),
     ).resolves.toBeUndefined()
   })
 })

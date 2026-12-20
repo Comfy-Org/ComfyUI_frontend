@@ -84,7 +84,7 @@
             class="w-full @xl:w-auto"
             data-testid="deploy-to-comfy-api-agent"
             :loading="isCopying"
-            @click="copyWith(copyBrief)"
+            @click="copyAgentBrief"
           >
             <template v-if="copied">
               <i class="icon-[lucide--check]" aria-hidden="true" />
@@ -128,19 +128,20 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import Video from '@comfyorg/design-system/media/Video'
 import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useExternalLink } from '@/composables/useExternalLink'
 import DeployInstallationButton from '@/platform/workflow/deploy/components/DeployInstallationButton.vue'
 import { useAgentHandoff } from '@/platform/workflow/deploy/composables/useAgentHandoff'
 import { useBriefCopy } from '@/platform/workspace/composables/useBriefCopy'
 import {
   platformSurfaceLink,
-  platformLinkRel
+  platformLinkRel,
 } from '@/platform/workspace/utils/platformLink'
 
 const {
   videoSources = [],
   posterSrc = '',
-  deploysInstallation = false
+  deploysInstallation = false,
 } = defineProps<{
   videoSources?: ComponentProps<typeof Video>['sources']
   posterSrc?: string
@@ -160,23 +161,31 @@ const { captureInputs, copyBrief } = useAgentHandoff()
 const [DefineDocsLink, ReuseDocsLink] = createReusableTemplate()
 const { isCopying, copied, copyWith } = useBriefCopy()
 
+function copyAgentBrief() {
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'deploy_to_comfy_api_agent_clicked',
+    element_group: 'deploy_to_comfy_api',
+  })
+  return copyWith(copyBrief)
+}
+
 const docsUrl = buildDocsUrl('/development/overview', {
   campaign: 'deploy_card',
-  includeLocale: true
+  includeLocale: true,
 })
 const inputs = captureInputs()
 const platformUrl = computed(() =>
   platformSurfaceLink(
     '/profile/deploy?onboarding=comfy_api',
-    'deploy-to-comfy-api-card'
-  )
+    'deploy-to-comfy-api-card',
+  ),
 )
 
 const summary = computed(() =>
   [
     t('deployToComfyApi.summaryPacks', inputs.nodePacks.length),
     t('deployToComfyApi.summaryModels', inputs.models.length),
-    t('deployToComfyApi.summaryClasses', inputs.nodeClasses.length)
-  ].join(' · ')
+    t('deployToComfyApi.summaryClasses', inputs.nodeClasses.length),
+  ].join(' · '),
 )
 </script>

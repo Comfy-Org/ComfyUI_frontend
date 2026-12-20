@@ -20,11 +20,11 @@ function getAssetRelativePath(asset: AssetItem): string {
 /** Resolve a widget value to its asset: `null` when confirmed absent, `undefined` when unknown. */
 export async function resolveWidgetValueAsset(
   widgetValue: string,
-  { signal }: { signal?: AbortSignal } = {}
+  { signal }: { signal?: AbortSignal } = {},
 ): Promise<AssetItem | null | undefined> {
   const { filepath, rootFolder } = parseAnnotatedPath(widgetValue)
   const { filename: hashFilename } = parseFilePath(
-    /[\\/]$/.test(filepath) ? '' : filepath
+    /[\\/]$/.test(filepath) ? '' : filepath,
   )
   const relativePath = filepath.replaceAll('\\', '/')
   const isNestedFile =
@@ -60,10 +60,10 @@ export async function resolveWidgetValueAsset(
       ? {
           name_contains: hashFilename,
           tags_all: [rootFolder],
-          tags_none: ['missing']
+          tags_none: ['missing'],
         }
       : { limit: 1, hash: hashFilename, include_public: true }),
-    ...cappedTotalParams()
+    ...cappedTotalParams(),
   })
   const page = await fetchAssetPage(query, signal)
   if (!page) return undefined

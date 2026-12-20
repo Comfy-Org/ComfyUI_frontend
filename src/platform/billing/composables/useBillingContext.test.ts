@@ -11,12 +11,13 @@ import { useSubscription } from '@/platform/billing/subscription/composables/use
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import { billingApi } from '@/platform/billing/api/billingApi'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import type { BillingStatusResponse, Plan } from '@comfyorg/billing-core'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import {
   readCheckoutOperation,
-  refreshBilling
+  refreshBilling,
 } from '@/platform/billing/billingRefresh'
 
 import { api } from '@/scripts/api'
@@ -44,17 +45,17 @@ const DEFAULT_BILLING_STATUS: BillingStatusResponse = {
   team_credit_stop: null,
   scheduled_change: null,
   subscription_tier: 'PRO',
-  subscription_duration: 'MONTHLY'
+  subscription_duration: 'MONTHLY',
 }
 
 const { mockPlans, mockFetchPlans, mockIsCloud } = vi.hoisted(() => ({
   mockPlans: { value: [] as Plan[] },
   mockFetchPlans: vi.fn(async () => undefined),
-  mockIsCloud: { value: true }
+  mockIsCloud: { value: true },
 }))
 
 const mockBillingStatus: { value: Partial<BillingStatusResponse> } = {
-  value: { ...DEFAULT_BILLING_STATUS }
+  value: { ...DEFAULT_BILLING_STATUS },
 }
 
 let mockIsPersonal: Ref<boolean>
@@ -63,7 +64,7 @@ vi.mock(import('@/platform/distribution/types'), () => {
   return {
     get isCloud() {
       return mockIsCloud.value
-    }
+    },
   }
 })
 
@@ -82,9 +83,9 @@ vi.mock<unknown>(
       isLoading: { value: false },
       error: { value: null },
       fetchPlans: mockFetchPlans,
-      getPlanBySlug: vi.fn(() => null)
-    })
-  })
+      getPlanBySlug: vi.fn(() => null),
+    }),
+  }),
 )
 
 vi.mock(import('@/platform/billing/api/billingApi'))
@@ -93,11 +94,11 @@ describe('useBillingContext', () => {
   beforeEach(() => {
     vi.mocked(billingApi.getBillingStatus).mockImplementation(async () => ({
       ...DEFAULT_BILLING_STATUS,
-      ...mockBillingStatus.value
+      ...mockBillingStatus.value,
     }))
     vi.mocked(billingApi.getBillingBalance).mockResolvedValue({
       amount_micros: 10000000,
-      currency: 'usd'
+      currency: 'usd',
     })
     mockIsCloud.value = true
 
@@ -106,17 +107,17 @@ describe('useBillingContext', () => {
     mockIsPersonal = refs.isInPersonalWorkspace
     Object.assign(workspaceStore, {
       activeWorkspaceId: computed(() =>
-        mockIsPersonal.value ? 'personal-123' : 'team-456'
+        mockIsPersonal.value ? 'personal-123' : 'team-456',
       ),
       activeWorkspace: computed(() =>
         fromPartial<NonNullable<typeof workspaceStore.activeWorkspace>>({
           id: mockIsPersonal.value ? 'personal-123' : 'team-456',
-          type: mockIsPersonal.value ? 'personal' : 'team'
-        })
-      )
+          type: mockIsPersonal.value ? 'personal' : 'team',
+        }),
+      ),
     })
     vi.mocked(useWorkspaceBillingStateStore().updateSummary).mockImplementation(
-      () => {}
+      () => {},
     )
     mockIsPersonal.value = true
     mockPlans.value = []
@@ -129,12 +130,12 @@ describe('useBillingContext', () => {
       occupied_seats: 0,
       team_credit_stop: null,
       scheduled_change: null,
-      renewal_date: '2025-01-01T00:00:00Z'
+      renewal_date: '2025-01-01T00:00:00Z',
     }
     subscription.subscriptionTier = computed(() => 'PRO')
     subscription.subscriptionDuration = computed(() => 'MONTHLY')
     subscription.isCancelled = computed(() =>
-      Boolean(subscription.subscriptionStatus.value?.cancel_at)
+      Boolean(subscription.subscriptionStatus.value?.cancel_at),
     )
     mockBillingStatus.value = { ...DEFAULT_BILLING_STATUS }
   })
@@ -157,7 +158,7 @@ describe('useBillingContext', () => {
     it('is true when not on free tier', async () => {
       useRemoteConfigStore().acceptConfig(
         { free_tier_balance: { allowance: 5, used: 5, remaining: 0 } },
-        true
+        true,
       )
       useSubscription().subscriptionTier = computed(() => 'PRO')
       mockIsCloud.value = true
@@ -169,13 +170,13 @@ describe('useBillingContext', () => {
     it('is true when on free tier and freeTierExecutionPermitted is true', async () => {
       useRemoteConfigStore().acceptConfig(
         { free_tier_balance: { allowance: 5, used: 0, remaining: 5 } },
-        true
+        true,
       )
       useSubscription().subscriptionTier = computed(() => 'FREE')
       mockBillingStatus.value.subscription_tier = 'FREE'
       useSubscription().subscriptionStatus.value = {
         ...useSubscription().subscriptionStatus.value!,
-        subscription_tier: 'FREE'
+        subscription_tier: 'FREE',
       }
       mockIsCloud.value = true
       const context = useBillingContext()
@@ -186,13 +187,13 @@ describe('useBillingContext', () => {
     it('is false when on free tier on cloud and freeTierExecutionPermitted is false', async () => {
       useRemoteConfigStore().acceptConfig(
         { free_tier_balance: { allowance: 5, used: 5, remaining: 0 } },
-        true
+        true,
       )
       useSubscription().subscriptionTier = computed(() => 'FREE')
       mockBillingStatus.value.subscription_tier = 'FREE'
       useSubscription().subscriptionStatus.value = {
         ...useSubscription().subscriptionStatus.value!,
-        subscription_tier: 'FREE'
+        subscription_tier: 'FREE',
       }
       mockIsCloud.value = true
       const context = useBillingContext()
@@ -203,13 +204,13 @@ describe('useBillingContext', () => {
     it('is true when on free tier off cloud even if freeTierExecutionPermitted is false', async () => {
       useRemoteConfigStore().acceptConfig(
         { free_tier_balance: { allowance: 5, used: 5, remaining: 0 } },
-        true
+        true,
       )
       useSubscription().subscriptionTier = computed(() => 'FREE')
       mockBillingStatus.value.subscription_tier = 'FREE'
       useSubscription().subscriptionStatus.value = {
         ...useSubscription().subscriptionStatus.value!,
-        subscription_tier: 'FREE'
+        subscription_tier: 'FREE',
       }
       mockIsCloud.value = false
       const context = useBillingContext()
@@ -223,7 +224,7 @@ describe('useBillingContext', () => {
       mockBillingStatus.value.subscription_tier = 'FREE'
       useSubscription().subscriptionStatus.value = {
         ...useSubscription().subscriptionStatus.value!,
-        subscription_tier: 'FREE'
+        subscription_tier: 'FREE',
       }
       mockIsCloud.value = true
       const context = useBillingContext()
@@ -234,9 +235,8 @@ describe('useBillingContext', () => {
 
   it('forwards the renewal invoice from workspace billing', async () => {
     const invoice = {
-      hosted_invoice_url: 'https://invoice.stripe.com/i/test',
       amount_due: 5000,
-      currency: 'usd'
+      currency: 'usd',
     }
     mockBillingStatus.value.renewal_invoice = invoice
 
@@ -250,7 +250,7 @@ describe('useBillingContext', () => {
     const grant = {
       state: 'amount' as const,
       credits: 2000,
-      period: 'MONTHLY' as const
+      period: 'MONTHLY' as const,
     }
     mockBillingStatus.value.period_credit_grant = grant
 
@@ -269,7 +269,7 @@ describe('useBillingContext', () => {
       await context.initialize()
 
       expect(context.nextCreditRefillAt.value).toBe(served ?? null)
-    }
+    },
   )
 
   it('exposes initialize action', async () => {
@@ -291,7 +291,7 @@ describe('useBillingContext', () => {
     const { subscribe } = useBillingContext()
     await expect(subscribe('pro-monthly')).resolves.toEqual({
       billing_op_id: 'op-1',
-      status: 'subscribed'
+      status: 'subscribed',
     })
   })
 
@@ -310,7 +310,7 @@ describe('useBillingContext', () => {
 
   it.for([
     { pending: 'op-1', found: true },
-    { pending: undefined, found: false }
+    { pending: undefined, found: false },
   ])(
     'finds an operation the server reports after the first read (pending: $pending)',
     async ({ pending, found }) => {
@@ -318,24 +318,24 @@ describe('useBillingContext', () => {
         async (id) => ({
           id,
           status: 'pending',
-          started_at: new Date().toISOString()
-        })
+          started_at: new Date().toISOString(),
+        }),
       )
       useBillingContext()
       await vi.waitFor(() =>
-        expect(billingApi.getBillingStatus).toHaveBeenCalled()
+        expect(billingApi.getBillingStatus).toHaveBeenCalled(),
       )
       vi.clearAllMocks()
       mockBillingStatus.value = {
         ...DEFAULT_BILLING_STATUS,
-        pending_billing_op_id: pending
+        pending_billing_op_id: pending,
       }
 
       await expect(readCheckoutOperation()).resolves.toBe(found)
 
       expect(billingApi.getBillingStatus).toHaveBeenCalledOnce()
       expect(billingApi.getBillingBalance).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('rejects topup amounts that are not positive whole-dollar cents', async () => {
@@ -351,13 +351,13 @@ describe('useBillingContext', () => {
       const scope = effectScope()
       scope.run(useSharedBillingContext)
       await vi.waitFor(() =>
-        expect(billingApi.getBillingStatus).toHaveBeenCalled()
+        expect(billingApi.getBillingStatus).toHaveBeenCalled(),
       )
       scope.stop()
       vi.clearAllMocks()
       mockBillingStatus.value = {
         ...DEFAULT_BILLING_STATUS,
-        pending_billing_op_id: 'op-1'
+        pending_billing_op_id: 'op-1',
       }
 
       await refreshBilling('account')
@@ -370,7 +370,7 @@ describe('useBillingContext', () => {
 
   describe('Cloud billing_status pushes', () => {
     const push = {
-      billing_status: { has_funds: true, scoped_has_funds: { agent: false } }
+      billing_status: { has_funds: true, scoped_has_funds: { agent: false } },
     }
 
     function useFakeClock() {
@@ -433,11 +433,32 @@ describe('useBillingContext', () => {
 
       expect(reportError).toHaveBeenCalledWith(statusFailure, {
         surface: 'billing',
-        errorType: 'error_refreshing_billing_status_after_push'
+        errorType: 'error_refreshing_billing_status_after_push',
       })
       expect(reportError).toHaveBeenCalledWith(balanceFailure, {
         surface: 'billing',
-        errorType: 'error_refreshing_billing_balance_after_push'
+        errorType: 'error_refreshing_billing_balance_after_push',
+      })
+    })
+
+    it('keeps unanswered reads after a push in Datadog only', async () => {
+      await settledContext()
+      const dropped = new WorkspaceApiError('Failed to fetch')
+      vi.mocked(billingApi.getBillingStatus).mockRejectedValue(dropped)
+      vi.mocked(billingApi.getBillingBalance).mockRejectedValue(dropped)
+
+      api.dispatchCustomEvent('billing_status', push)
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(reportError).toHaveBeenCalledWith(dropped, {
+        surface: 'billing',
+        errorType: 'error_refreshing_billing_status_after_push',
+        sentryMode: 'never',
+      })
+      expect(reportError).toHaveBeenCalledWith(dropped, {
+        surface: 'billing',
+        errorType: 'error_refreshing_billing_balance_after_push',
+        sentryMode: 'never',
       })
     })
 
@@ -447,7 +468,7 @@ describe('useBillingContext', () => {
       vi.mocked(billingApi.getBillingStatus).mockReturnValueOnce(
         new Promise((resolve) => {
           settleInitialStatus = resolve
-        })
+        }),
       )
       const { context } = runContext()
       await vi.advanceTimersByTimeAsync(0)
@@ -487,10 +508,10 @@ describe('useBillingContext', () => {
           loaded.value
             ? fromPartial<NonNullable<typeof workspaceStore.activeWorkspace>>({
                 id: `${type}-1`,
-                type
+                type,
               })
-            : null
-        )
+            : null,
+        ),
       })
       return loaded
     }
@@ -525,7 +546,7 @@ describe('useBillingContext', () => {
       await vi.waitFor(() => {
         expect(reportError).toHaveBeenCalledWith(failure, {
           surface: 'agent',
-          errorType: 'error_refreshing_agent_billing_status'
+          errorType: 'error_refreshing_agent_billing_status',
         })
       })
     })
@@ -547,7 +568,25 @@ describe('useBillingContext', () => {
       expect(context.isInitialized.value).toBe(false)
       expect(reportError).toHaveBeenCalledWith(initFailure, {
         surface: 'billing',
-        errorType: 'error_initializing_billing_context'
+        errorType: 'error_initializing_billing_context',
+      })
+    })
+
+    it('keeps an initialization that got no response out of Sentry', async () => {
+      const loaded = holdWorkspaceUnloaded('personal')
+      useBillingContext()
+      vi.clearAllMocks()
+      const unanswered = new WorkspaceApiError('Failed to fetch')
+      vi.mocked(billingApi.getBillingBalance).mockRejectedValue(unanswered)
+
+      loaded.value = true
+
+      await vi.waitFor(() => {
+        expect(reportError).toHaveBeenCalledWith(unanswered, {
+          surface: 'billing',
+          errorType: 'error_initializing_billing_context',
+          sentryMode: 'never',
+        })
       })
     })
 
@@ -562,14 +601,14 @@ describe('useBillingContext', () => {
           new Promise((resolve) => {
             settleStatus = () =>
               resolve({ ...DEFAULT_BILLING_STATUS, ...mockBillingStatus.value })
-          })
+          }),
       )
       const settled = { first: false, second: false }
       const first = context.initialize().then(() => (settled.first = true))
       const second = context.initialize().then(() => (settled.second = true))
       loaded.value = true
       await vi.waitFor(() =>
-        expect(billingApi.getBillingStatus).toHaveBeenCalledTimes(1)
+        expect(billingApi.getBillingStatus).toHaveBeenCalledTimes(1),
       )
 
       expect(settled).toEqual({ first: false, second: false })
@@ -652,11 +691,11 @@ describe('useBillingContext', () => {
       await outcome
 
       expect(
-        useErrorHandling().toastErrorHandler
+        useErrorHandling().toastErrorHandler,
       ).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
-          message: "We couldn't reach your account. Try again in a moment."
-        })
+          message: "We couldn't reach your account. Try again in a moment.",
+        }),
       )
       expect(billingApi.createTopup).not.toHaveBeenCalled()
     })
@@ -675,7 +714,7 @@ describe('useBillingContext', () => {
 
       await expect(outcome).resolves.toEqual({
         ok: false,
-        reason: 'routing_unavailable'
+        reason: 'routing_unavailable',
       })
       expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledOnce()
     })
@@ -684,13 +723,13 @@ describe('useBillingContext', () => {
       {
         name: 'cancelSubscription',
         run: (context: ReturnType<typeof useBillingContext>) =>
-          context.cancelSubscription()
+          context.cancelSubscription(),
       },
       {
         name: 'resubscribe',
         run: (context: ReturnType<typeof useBillingContext>) =>
-          context.resubscribe()
-      }
+          context.resubscribe(),
+      },
     ])(
       'rejects $name for its caller to show if the workspace never loads',
       async ({ run }) => {
@@ -704,15 +743,15 @@ describe('useBillingContext', () => {
 
         const outcome = run(context).then(
           () => 'resolved',
-          (error: unknown) => error
+          (error: unknown) => error,
         )
         await vi.advanceTimersByTimeAsync(10_000)
 
         expect(await outcome).toMatchObject({
-          message: "We couldn't reach your account. Try again in a moment."
+          message: "We couldn't reach your account. Try again in a moment.",
         })
         expect(useErrorHandling().toastErrorHandler).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('drops an action silently when the workspace changed during the wait', async () => {
@@ -721,9 +760,9 @@ describe('useBillingContext', () => {
       Object.assign(workspaceStore, {
         activeWorkspace: computed(() =>
           fromPartial<NonNullable<typeof workspaceStore.activeWorkspace>>(
-            current.value
-          )
-        )
+            current.value,
+          ),
+        ),
       })
       const context = useBillingContext()
       vi.clearAllMocks()
@@ -741,13 +780,13 @@ describe('useBillingContext', () => {
       {
         name: 'cancelSubscription',
         run: (context: ReturnType<typeof useBillingContext>) =>
-          context.cancelSubscription()
+          context.cancelSubscription(),
       },
       {
         name: 'resubscribe',
         run: (context: ReturnType<typeof useBillingContext>) =>
-          context.resubscribe()
-      }
+          context.resubscribe(),
+      },
     ])(
       'rejects $name for its caller to show if the workspace changed during the wait',
       async ({ run }) => {
@@ -756,25 +795,25 @@ describe('useBillingContext', () => {
         Object.assign(workspaceStore, {
           activeWorkspace: computed(() =>
             fromPartial<NonNullable<typeof workspaceStore.activeWorkspace>>(
-              current.value
-            )
-          )
+              current.value,
+            ),
+          ),
         })
         const context = useBillingContext()
         vi.clearAllMocks()
 
         const outcome = run(context).then(
           () => 'resolved',
-          (error: unknown) => error
+          (error: unknown) => error,
         )
         await nextTick()
         current.value = { id: 'ws-b', type: 'team' }
 
         expect(await outcome).toMatchObject({
-          message: 'Your active workspace changed. Switch back and try again.'
+          message: 'Your active workspace changed. Switch back and try again.',
         })
         expect(useErrorHandling().toastErrorHandler).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('holds previewSubscribe until the workspace loads', async () => {
@@ -827,7 +866,7 @@ describe('useBillingContext', () => {
 
       expect(billingApi.createTopup).toHaveBeenCalledWith(
         500,
-        expect.any(String)
+        expect.any(String),
       )
     })
   })
@@ -841,10 +880,10 @@ describe('useBillingContext', () => {
       await nextTick()
 
       expect(
-        useWorkspaceBillingStateStore().updateSummary
+        useWorkspaceBillingStateStore().updateSummary,
       ).toHaveBeenCalledWith('personal-123', {
         isSubscribed: true,
-        subscriptionPlan: null
+        subscriptionPlan: null,
       })
     })
 
@@ -856,10 +895,10 @@ describe('useBillingContext', () => {
       await nextTick()
 
       expect(
-        useWorkspaceBillingStateStore().updateSummary
+        useWorkspaceBillingStateStore().updateSummary,
       ).not.toHaveBeenCalledWith('team-456', {
         isSubscribed: false,
-        subscriptionPlan: null
+        subscriptionPlan: null,
       })
     })
   })
@@ -898,9 +937,9 @@ describe('useBillingContext', () => {
           seat_summary: {
             seat_count: 1,
             total_cost_cents: 10000,
-            total_credits_cents: 2110000
-          }
-        }
+            total_credits_cents: 2110000,
+          },
+        },
       ]
 
       const { getMaxSeats } = useBillingContext()
@@ -923,7 +962,7 @@ describe('useBillingContext', () => {
         has_funds: true,
         subscription_tier: 'STANDARD',
         subscription_duration: 'ANNUAL',
-        plan_slug: 'team-standard-annual'
+        plan_slug: 'team-standard-annual',
       }
 
       const { initialize, isLegacyTeamPlan } = useBillingContext()
@@ -939,7 +978,7 @@ describe('useBillingContext', () => {
         has_funds: true,
         subscription_tier: 'PRO',
         subscription_duration: 'ANNUAL',
-        plan_slug: 'team-pro-annual'
+        plan_slug: 'team-pro-annual',
       }
 
       const { initialize, isLegacyTeamPlan } = useBillingContext()
@@ -961,8 +1000,8 @@ describe('useBillingContext', () => {
         team_credit_stop: {
           id: 'team_700',
           credits_monthly: 147700,
-          stop_usd: 700
-        }
+          stop_usd: 700,
+        },
       }
 
       const { initialize, isLegacyTeamPlan } = useBillingContext()
@@ -980,7 +1019,7 @@ describe('useBillingContext', () => {
         has_funds: true,
         subscription_status: 'active',
         subscription_duration: 'ANNUAL',
-        plan_slug: 'team_per_credit_annual'
+        plan_slug: 'team_per_credit_annual',
       }
 
       const { initialize, isLegacyTeamPlan } = useBillingContext()
@@ -996,7 +1035,7 @@ describe('useBillingContext', () => {
         has_funds: true,
         subscription_tier: 'STANDARD',
         subscription_duration: 'ANNUAL',
-        plan_slug: 'standard-annual'
+        plan_slug: 'standard-annual',
       }
 
       const { initialize, isLegacyTeamPlan } = useBillingContext()
@@ -1014,7 +1053,7 @@ describe('useBillingContext', () => {
         subscription_tier: 'STANDARD',
         subscription_duration: 'ANNUAL',
         plan_slug: 'team-standard-annual',
-        cancel_at: '2099-01-01T00:00:00Z'
+        cancel_at: '2099-01-01T00:00:00Z',
       }
 
       const { initialize, isLegacyTeamPlan } = useBillingContext()
@@ -1029,7 +1068,7 @@ describe('useBillingContext', () => {
         is_active: true,
         has_funds: true,
         subscription_tier: 'FREE',
-        plan_slug: 'team-free'
+        plan_slug: 'team-free',
       }
 
       const { initialize, isLegacyTeamPlan } = useBillingContext()
@@ -1045,7 +1084,7 @@ describe('useBillingContext', () => {
         has_funds: true,
         subscription_tier: 'STANDARD',
         subscription_duration: 'ANNUAL',
-        plan_slug: 'Team-Standard-Annual'
+        plan_slug: 'Team-Standard-Annual',
       }
 
       const { initialize, isLegacyTeamPlan } = useBillingContext()
@@ -1071,8 +1110,8 @@ describe('useBillingContext', () => {
         team_credit_stop: {
           id: 'team_700',
           credits_monthly: 700,
-          stop_usd: 332
-        }
+          stop_usd: 332,
+        },
       }
 
       const { initialize, isTeamPlan } = useBillingContext()
@@ -1088,7 +1127,7 @@ describe('useBillingContext', () => {
         has_funds: true,
         subscription_status: 'active',
         subscription_duration: 'ANNUAL',
-        plan_slug: 'team_per_credit_annual'
+        plan_slug: 'team_per_credit_annual',
       }
 
       const { initialize, isTeamPlan } = useBillingContext()
@@ -1103,7 +1142,7 @@ describe('useBillingContext', () => {
         is_active: true,
         has_funds: true,
         subscription_tier: 'STANDARD',
-        plan_slug: 'team-standard-annual'
+        plan_slug: 'team-standard-annual',
       }
 
       const { initialize, isTeamPlan } = useBillingContext()
@@ -1126,8 +1165,8 @@ describe('useBillingContext', () => {
         team_credit_stop: {
           id: 'team_700',
           credits_monthly: 700,
-          stop_usd: 332
-        }
+          stop_usd: 332,
+        },
       }
 
       const { initialize, isTeamPlan } = useBillingContext()
@@ -1143,7 +1182,7 @@ describe('useBillingContext', () => {
         has_funds: true,
         billing_status: 'payment_failed',
         subscription_tier: 'STANDARD',
-        plan_slug: 'team-standard-annual'
+        plan_slug: 'team-standard-annual',
       }
 
       const { initialize, isTeamPlan } = useBillingContext()
@@ -1158,7 +1197,7 @@ describe('useBillingContext', () => {
         is_active: true,
         has_funds: true,
         subscription_tier: 'PRO',
-        plan_slug: 'pro-monthly'
+        plan_slug: 'pro-monthly',
       }
 
       const { initialize, isTeamPlan } = useBillingContext()

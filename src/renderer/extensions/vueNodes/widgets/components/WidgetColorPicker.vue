@@ -20,7 +20,7 @@ import {
   hexToInt,
   intToHex,
   isColorFormat,
-  toHexFromFormat
+  toHexFromFormat,
 } from '@comfyorg/shared-frontend-utils/colorUtil'
 
 import type { IColorWidgetOptions } from '@comfyorg/graph-model/widgets'

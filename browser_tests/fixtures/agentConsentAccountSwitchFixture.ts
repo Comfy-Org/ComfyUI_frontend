@@ -1,7 +1,7 @@
 import type {
   ErrorResponse,
   ExchangeTokenResponse,
-  WebSessionResponse
+  WebSessionResponse,
 } from '@comfyorg/ingest-types'
 
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
@@ -18,7 +18,7 @@ const SWITCHED_ACCOUNTS = {
     displayName: 'Account A',
     idToken: 'firebase-id-token-a',
     refreshToken: 'firebase-refresh-token-a',
-    workspaceToken: 'mock-workspace-token-account-a'
+    workspaceToken: 'mock-workspace-token-account-a',
   },
   B: {
     uid: 'test-user-b',
@@ -26,8 +26,8 @@ const SWITCHED_ACCOUNTS = {
     displayName: 'Account B',
     idToken: 'firebase-id-token-b',
     refreshToken: 'firebase-refresh-token-b',
-    workspaceToken: 'mock-workspace-token-account-b'
-  }
+    workspaceToken: 'mock-workspace-token-account-b',
+  },
 } as const
 
 type SwitchedAccount = keyof typeof SWITCHED_ACCOUNTS
@@ -69,9 +69,9 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
             user: {
               ...WEB_SESSION.user,
               id: SWITCHED_ACCOUNTS[account].uid,
-              email: SWITCHED_ACCOUNTS[account].email
-            }
-          } satisfies WebSessionResponse)
+              email: SWITCHED_ACCOUNTS[account].email,
+            },
+          } satisfies WebSessionResponse),
         )
       })
       await page.route('**/api/auth/token', async (route) => {
@@ -84,11 +84,11 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
             workspace: {
               id: 'ws-personal',
               name: 'Personal',
-              type: 'personal'
+              type: 'personal',
             },
             role: 'owner',
-            permissions: ['owner:*']
-          } satisfies ExchangeTokenResponse)
+            permissions: ['owner:*'],
+          } satisfies ExchangeTokenResponse),
         )
       })
       await page.route(
@@ -98,18 +98,18 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
           await route.fulfill({
             ...jsonRoute({
               code: 'NOT_FOUND',
-              message: 'Setting is not set for this user and workspace'
+              message: 'Setting is not set for this user and workspace',
             } satisfies ErrorResponse),
-            status: 404
+            status: 404,
           })
-        }
+        },
       )
       await page.route(
         '**/identitytoolkit.googleapis.com/**',
         async (route) => {
           const body = route.request().postData() ?? ''
           const owner = Object.values(SWITCHED_ACCOUNTS).find((a) =>
-            body.includes(a.idToken)
+            body.includes(a.idToken),
           )
           if (!owner) return route.fallback()
           await route.fulfill(
@@ -123,17 +123,17 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
                   emailVerified: true,
                   validSince: '0',
                   lastLoginAt: String(Date.now()),
-                  createdAt: String(Date.now())
-                }
-              ]
-            })
+                  createdAt: String(Date.now()),
+                },
+              ],
+            }),
           )
-        }
+        },
       )
       await page.route('**/securetoken.googleapis.com/**', async (route) => {
         const body = route.request().postData() ?? ''
         const owner = Object.values(SWITCHED_ACCOUNTS).find((a) =>
-          body.includes(a.refreshToken)
+          body.includes(a.refreshToken),
         )
         if (!owner) return route.fallback()
         await route.fulfill(
@@ -144,8 +144,8 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
             refresh_token: owner.refreshToken,
             id_token: owner.idToken,
             user_id: owner.uid,
-            project_id: 'dreamboothy-dev'
-          })
+            project_id: 'dreamboothy-dev',
+          }),
         )
       })
       await use({
@@ -159,7 +159,7 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
           await inAnotherTab(page, (otherTab) =>
             otherTab.evaluate((user) => {
               const key = Object.keys(localStorage).find((k) =>
-                k.startsWith('firebase:authUser:')
+                k.startsWith('firebase:authUser:'),
               )
               if (!key) throw new Error('No signed-in Firebase user to replace')
               const signedIn = JSON.parse(localStorage.getItem(key) ?? '{}')
@@ -177,25 +177,25 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
                       displayName: user.displayName,
                       email: user.email,
                       phoneNumber: null,
-                      photoURL: null
-                    }
+                      photoURL: null,
+                    },
                   ],
                   stsTokenManager: {
                     refreshToken: user.refreshToken,
                     accessToken: user.idToken,
-                    expirationTime: Date.now() + 60 * 60 * 1000
-                  }
-                })
+                    expirationTime: Date.now() + 60 * 60 * 1000,
+                  },
+                }),
               )
-            }, SWITCHED_ACCOUNTS[next])
+            }, SWITCHED_ACCOUNTS[next]),
           )
           await page.evaluate(() =>
-            document.dispatchEvent(new Event('visibilitychange'))
+            document.dispatchEvent(new Event('visibilitychange')),
           )
-        }
+        },
       })
       releaseWorkspaceList()
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })

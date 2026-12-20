@@ -35,7 +35,8 @@
         v-model:date-filter="dateFilter"
         v-model:media-type-filters="mediaTypeFilters"
         :show-filters="isCloud && flags.assetsEnabled"
-        :show-generation-time-sort="activeTab === 'output'"
+        :show-sort-options="isCloud || isServerSorted"
+        :show-generation-time-sort="activeTab === 'output' && !isServerSorted"
       />
     </template>
     <template #body>
@@ -64,7 +65,7 @@
               $t(
                 activeTab === 'input'
                   ? 'sideToolbar.noImportedFiles'
-                  : 'sideToolbar.noGeneratedFiles'
+                  : 'sideToolbar.noGeneratedFiles',
               )
             "
             :message="$t('sideToolbar.noFilesFoundMessage')"
@@ -147,7 +148,7 @@
 
 <script setup lang="ts">
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { unrefElement, useAsyncState } from '@vueuse/core'
+import { unrefElement, useAsyncState, useElementVisibility } from '@vueuse/core'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   computed,
@@ -158,7 +159,7 @@ import {
   toValue,
   useId,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -183,36 +184,42 @@ import MediaAssetFilterBar from '@/platform/assets/components/MediaAssetFilterBa
 import MediaAssetSelectionBar from '@/platform/assets/components/MediaAssetSelectionBar.vue'
 import {
   getMediaAssetGridColumns,
-  MEDIA_ASSET_VIEW_MODE
+  MEDIA_ASSET_VIEW_MODE,
 } from '@/platform/assets/components/mediaAssetViewOptions'
 import type {
   MediaAssetGridMode,
-  MediaAssetViewMode
+  MediaAssetViewMode,
 } from '@/platform/assets/components/mediaAssetViewOptions'
-import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
+import {
+  getAssetType,
+  isGeneratedTempOutput,
+} from '@/platform/assets/adapters/outputAssetMappers'
 import { useAssetDetails } from '@/platform/assets/composables/useAssetDetails'
 import { useAssetGridSelection } from '@/platform/assets/composables/useAssetGridSelection'
 import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { useMediaAssetFiltering } from '@/platform/assets/composables/useMediaAssetFiltering'
+import { useServerSortedAssets } from '@/platform/assets/composables/useServerSortedAssets'
 import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import {
   getAssetContentId,
-  getAssetViewUrl
+  getAssetViewUrl,
 } from '@/platform/assets/utils/assetUrlUtil'
 import {
   assetToResultItem,
-  isHostedInDetailsModal
+  isHostedInDetailsModal,
 } from '@/platform/assets/utils/assetViewer'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { isCloud } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { openHdrViewer } from '@/services/hdrViewerService'
+import { useProjectOutputsRefresh } from '@/platform/assets/composables/useProjectOutputsRefresh'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
@@ -222,7 +229,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
 import {
   getMediaTypeFromFilename,
-  isPreviewableMediaType
+  isPreviewableMediaType,
 } from '@/utils/formatUtil'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
@@ -230,12 +237,12 @@ import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultIte
 import { WrappedList } from '@/utils/pagedList'
 
 const Load3dViewerContent = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue')
+  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue'),
 )
 
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
-const { can } = useProjectPermissions()
+const { canModifyAsset } = useProjectPermissions()
 
 const { closable = true } = defineProps<{ closable?: boolean }>()
 
@@ -243,6 +250,9 @@ const emit = defineEmits<{ assetSelected: [asset: AssetItem] }>()
 
 const activeTab = ref<'input' | 'output'>('output')
 const folderJobId = ref<string | null>(null)
+const folderParentAssetId = ref<string | null>(null)
+const folderParentCanModify = ref<boolean | undefined>(undefined)
+const folderParentCanDelete = ref<boolean | undefined>(undefined)
 const folderExecutionTime = ref<number | undefined>(undefined)
 const expectedFolderCount = ref(0)
 const isInFolderView = computed(() => folderJobId.value !== null)
@@ -253,28 +263,28 @@ const tabPanelAttrs = computed(() =>
         id: `tabpanel-${activeTab.value}`,
         role: 'tabpanel',
         tabindex: 0,
-        'aria-labelledby': `tab-${activeTab.value}`
-      }
+        'aria-labelledby': `tab-${activeTab.value}`,
+      },
 )
 const viewMode = useSafeLocalStorage<MediaAssetViewMode>(
   'Comfy.Assets.Sidebar.ViewMode',
-  MEDIA_ASSET_VIEW_MODE.grid
+  MEDIA_ASSET_VIEW_MODE.grid,
 )
 const isListView = computed(() => viewMode.value === MEDIA_ASSET_VIEW_MODE.list)
 const gridMode = computed<MediaAssetGridMode>(() =>
   viewMode.value === MEDIA_ASSET_VIEW_MODE.gridSmall
     ? MEDIA_ASSET_VIEW_MODE.gridSmall
-    : MEDIA_ASSET_VIEW_MODE.grid
+    : MEDIA_ASSET_VIEW_MODE.grid,
 )
 const skeletonGridStyle = computed(() => ({
-  gridTemplateColumns: getMediaAssetGridColumns(gridMode.value)
+  gridTemplateColumns: getMediaAssetGridColumns(gridMode.value),
 }))
 
 const {
   open: contextMenuOpen,
   menuProps: contextMenuProps,
   show: showContextMenu,
-  hide: hideContextMenu
+  hide: hideContextMenu,
 } = usePointMenu()
 const contextMenuId = useId()
 const contextMenuItems = ref<MenuItem[]>([])
@@ -283,14 +293,38 @@ useDismissableOverlay({
   isOpen: () => contextMenuOpen.value,
   getOverlayEl: () => document.getElementById(contextMenuId),
   onDismiss: hideContextMenu,
-  dismissOnScroll: true
+  dismissOnScroll: true,
 })
+
+const canDeleteInCurrentTab = computed(
+  () => activeTab.value !== 'input' || flags.assetDeletionEnabled,
+)
 
 const shouldShowDeleteButton = computed(
   () =>
-    (activeTab.value !== 'input' || flags.assetDeletionEnabled) &&
-    can('project.assets', 'write_own')
+    canDeleteInCurrentTab.value &&
+    selectedAssets.value.every((asset) => canRemove(asset)),
 )
+
+const historyJobCanDelete = computed(() => {
+  const byJob = new Map<string, boolean | undefined>()
+  for (const item of mediaAssets.value) {
+    const metadata = getOutputAssetMetadata(item.user_metadata)
+    if (metadata?.jobId) byJob.set(metadata.jobId, metadata.can_delete)
+  }
+  return byJob
+})
+
+function canRemove(asset: AssetItem): boolean {
+  if (flags.assetsEnabled) return canModifyAsset(asset)
+  if (!projectsStore.available) return true
+  const jobId = getOutputAssetMetadata(asset.user_metadata)?.jobId
+  if (!jobId) return false
+  const listed = historyJobCanDelete.value
+  if (listed.has(jobId)) return listed.get(jobId) === true
+  if (jobId === folderJobId.value) return folderParentCanDelete.value === true
+  return false
+}
 
 const toast = useToast()
 
@@ -308,7 +342,7 @@ const isNonDefaultProject = computed(
   () =>
     projectsStore.available &&
     projectsStore.selectedProject !== undefined &&
-    !projectsStore.selectedProject.is_default
+    !projectsStore.selectedProject.is_default,
 )
 let openAssetRequestId = 0
 
@@ -327,7 +361,7 @@ const {
   getOutputCount,
   getTotalOutputCount,
   activate: activateSelection,
-  deactivate: deactivateSelection
+  deactivate: deactivateSelection,
 } = useAssetSelection()
 
 const panelRef = useTemplateRef('panelRef')
@@ -346,13 +380,20 @@ const {
   copyJobId,
   addMultipleToWorkflow,
   openMultipleWorkflows,
-  exportMultipleWorkflows
+  exportMultipleWorkflows,
 } = useMediaAssetActions()
 
-const currentAssets = computed(() =>
-  activeTab.value === 'input'
-    ? assetsStore.inputAssets
-    : assetsStore.outputAssets
+const sortBy = ref<MediaAssetSortOption>('newest')
+const isServerSorted = computed(
+  () => flags.assetsEnabled && flags.assetManagementEnabled,
+)
+const sortedAssets = useServerSortedAssets(activeTab, sortBy, isServerSorted)
+const currentAssets = computed(
+  () =>
+    sortedAssets.value ??
+    (activeTab.value === 'input'
+      ? assetsStore.inputAssets
+      : assetsStore.outputAssets),
 )
 const loading = computed(() => toValue(currentAssets.value.isLoading))
 const mediaAssets = computed(() => toValue(currentAssets.value.items))
@@ -364,50 +405,84 @@ const DEFAULT_SKELETON_COUNT = 6
 const skeletonCount = computed(() =>
   expectedFolderCount.value > 0
     ? expectedFolderCount.value
-    : DEFAULT_SKELETON_COUNT
+    : DEFAULT_SKELETON_COUNT,
 )
 
 const {
   state: folderAssets,
   isLoading: folderLoading,
   error: folderError,
-  execute: loadFolderAssets
+  execute: loadFolderAssets,
 } = useAsyncState(
   (metadata: OutputAssetMetadata, options: { createdAt?: string } = {}) =>
     resolveOutputAssetItems(metadata, options),
   [] as AssetItem[],
-  { immediate: false, resetOnExecute: true }
+  { immediate: false, resetOnExecute: true },
 )
 
-// Base assets before search filtering
+const currentFolderCanModify = computed(() => {
+  if (!folderParentAssetId.value) return undefined
+  const liveParent = mediaAssets.value.find(
+    (item) => item.id === folderParentAssetId.value,
+  )
+  if (liveParent) return liveParent.can_modify
+  return folderParentCanModify.value
+})
+
+watch(
+  () => {
+    if (!folderParentAssetId.value) return undefined
+    return mediaAssets.value.find(
+      (item) => item.id === folderParentAssetId.value,
+    )
+  },
+  (liveParent) => {
+    if (liveParent) {
+      folderParentCanModify.value = liveParent.can_modify
+      folderParentCanDelete.value = getOutputAssetMetadata(
+        liveParent.user_metadata,
+      )?.can_delete
+    }
+  },
+  { flush: 'sync' },
+)
+
 const baseAssets = computed(() => {
   if (isInFolderView.value) {
-    return folderAssets.value
+    const parentCanModify = currentFolderCanModify.value
+    if (typeof parentCanModify !== 'boolean') return folderAssets.value
+    return folderAssets.value.map((child) => {
+      if (typeof child.can_modify === 'boolean') return child
+      return { ...child, can_modify: parentCanModify }
+    })
   }
   return mediaAssets.value
 })
 
 // Use media asset filtering composable
-const { searchQuery, sortBy, dateFilter, mediaTypeFilters, filteredAssets } =
-  useMediaAssetFiltering(baseAssets)
+const { searchQuery, dateFilter, mediaTypeFilters, filteredAssets } =
+  useMediaAssetFiltering(baseAssets, {
+    sortBy,
+    isSorted: () => isServerSorted.value && !isInFolderView.value,
+  })
 
 const {
   assetItems: listViewAssetItems,
   selectableAssets: listViewSelectableAssets,
   isStackExpanded: isListViewStackExpanded,
-  toggleStack: toggleListViewStack
+  toggleStack: toggleListViewStack,
 } = useOutputStacks({
-  assets: filteredAssets
+  assets: filteredAssets,
 })
 const shownListViewAssets = computed(() =>
   isInFolderView.value
     ? listViewAssetItems.value
-    : new WrappedList(currentAssets.value, () => listViewAssetItems.value)
+    : new WrappedList(currentAssets.value, () => listViewAssetItems.value),
 )
 const shownGridAssets = computed(() =>
   isInFolderView.value
     ? filteredAssets.value
-    : new WrappedList(currentAssets.value, () => filteredAssets.value)
+    : new WrappedList(currentAssets.value, () => filteredAssets.value),
 )
 
 const visibleAssets = computed(() => {
@@ -422,33 +497,33 @@ const { marqueeStyle } = useAssetGridSelection({
   getSelectedIds: () => [...selectedIds.value],
   setSelectedIds,
   selectAll,
-  isEnabled: () => !isListView.value
+  isEnabled: () => !isListView.value,
 })
 
 const previewableVisibleAssets = computed(() =>
   visibleAssets.value.filter((asset) =>
-    isPreviewableMediaType(getMediaTypeFromFilename(asset.name))
-  )
+    isPreviewableMediaType(getMediaTypeFromFilename(asset.name)),
+  ),
 )
 
 const selectedAssets = computed(() => getSelectedAssets(visibleAssets.value))
 
 const totalOutputCount = computed(() =>
-  getTotalOutputCount(selectedAssets.value)
+  getTotalOutputCount(selectedAssets.value),
 )
 
 const canLoadMoreAssets = computed(
-  () => !isInFolderView.value && toValue(currentAssets.value.hasMore)
+  () => !isInFolderView.value && toValue(currentAssets.value.hasMore),
 )
 
 const isFolderLoading = computed(
-  () => isInFolderView.value && folderLoading.value
+  () => isInFolderView.value && folderLoading.value,
 )
 
 const showLoadingState = computed(
   () =>
     (loading.value || isFolderLoading.value) &&
-    filteredAssets.value.length === 0
+    filteredAssets.value.length === 0,
 )
 
 const showEmptyState = computed(
@@ -456,7 +531,7 @@ const showEmptyState = computed(
     !loading.value &&
     !isFolderLoading.value &&
     !canLoadMoreAssets.value &&
-    filteredAssets.value.length === 0
+    filteredAssets.value.length === 0,
 )
 
 watch(visibleAssets, (newAssets) => {
@@ -465,7 +540,7 @@ watch(visibleAssets, (newAssets) => {
   reconcileSelection(newAssets)
   if (currentGalleryAssetId.value && galleryActiveIndex.value !== -1) {
     const newIndex = previewableVisibleAssets.value.findIndex(
-      (asset) => asset.id === currentGalleryAssetId.value
+      (asset) => asset.id === currentGalleryAssetId.value,
     )
     galleryActiveIndex.value = newIndex
   }
@@ -478,7 +553,7 @@ watch(galleryActiveIndex, (index) => {
 })
 
 const galleryItems = computed<AugmentedResultItem[]>(() =>
-  previewableVisibleAssets.value.map(assetToResultItem)
+  previewableVisibleAssets.value.map(assetToResultItem),
 )
 
 function opensInDetailsModal(asset: AssetItem): boolean {
@@ -486,20 +561,32 @@ function opensInDetailsModal(asset: AssetItem): boolean {
 }
 
 const detailsAssets = computed(() =>
-  visibleAssets.value.filter(opensInDetailsModal)
+  visibleAssets.value.filter(opensInDetailsModal),
 )
 const assetDetails = useAssetDetails(
   detailsAssets,
   () => loading.value || isFolderLoading.value,
   {
-    hasMore: () => canLoadMoreAssets.value && sortBy.value === 'newest',
-    loadMore: () => currentAssets.value.loadMore()
-  }
+    hasMore: () =>
+      canLoadMoreAssets.value &&
+      (isServerSorted.value || sortBy.value === 'newest'),
+    loadMore: () => currentAssets.value.loadMore(),
+  },
 )
 
 const refreshAssets = async () => {
   await currentAssets.value.invalidate()
 }
+
+const panelVisible = useElementVisibility(panelRef)
+useProjectOutputsRefresh(
+  () =>
+    isNonDefaultProject.value &&
+    flags.assetsEnabled &&
+    activeTab.value === 'output' &&
+    panelVisible.value,
+  () => assetsStore.flatOutputAssets,
+)
 
 watch(
   activeTab,
@@ -508,9 +595,9 @@ watch(
     // Clear search when switching tabs
     searchQuery.value = ''
     // Reset pagination state when tab changes
-    void refreshAssets()
+    if (!sortedAssets.value) void refreshAssets()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function handleAssetSelect(asset: AssetItem, assets?: AssetItem[]) {
@@ -526,11 +613,18 @@ function handleAssetSelectionToggle(asset: AssetItem) {
   toggleAssetSelection(asset, index, visibleAssets.value)
 }
 
-function canDeleteAsset(asset: AssetItem) {
-  const assetType = getAssetType(asset.tags)
+function isJobOutput(asset: AssetItem) {
   return (
-    shouldShowDeleteButton.value &&
-    (assetType === 'output' || (assetType === 'input' && isCloud))
+    getAssetType(asset.tags) === 'output' ||
+    (isServerSorted.value && isGeneratedTempOutput(asset))
+  )
+}
+
+function canDeleteAsset(asset: AssetItem) {
+  return (
+    canDeleteInCurrentTab.value &&
+    canRemove(asset) &&
+    (isJobOutput(asset) || isCloud)
   )
 }
 
@@ -552,7 +646,7 @@ async function deleteFromDetails(asset: AssetItem) {
     await currentAssets.value.invalidate([])
     if (isInFolderView.value) {
       folderAssets.value = folderAssets.value.filter(
-        (item) => item.id !== asset.id
+        (item) => item.id !== asset.id,
       )
       return
     }
@@ -565,52 +659,82 @@ async function deleteFromDetails(asset: AssetItem) {
 
 function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
   const assetType = getAssetType(asset.tags)
-  const canDelete = () => canDeleteAsset(asset)
+  const assetId = asset.id
+  const resolveCurrentAsset = (id: string) =>
+    visibleAssets.value.find((item) => item.id === id)
+  const canDelete = () => {
+    const current = resolveCurrentAsset(assetId)
+    return current !== undefined && canDeleteAsset(current)
+  }
   const selection = selectedAssets.value
-  const isBulk = selection.length > 1 && isSelected(asset.id)
+  const selectionIds = selection.map((item) => item.id)
+  const isBulk = selectionIds.length > 1 && isSelected(assetId)
+  const resolveCurrentSelection = () =>
+    selectionIds
+      .map((id) => resolveCurrentAsset(id))
+      .filter((item): item is AssetItem => item !== undefined)
+  const canDeleteBulk = () => {
+    const current = resolveCurrentSelection()
+    return (
+      current.length === selectionIds.length &&
+      current.every((item) => canDeleteAsset(item))
+    )
+  }
 
   if (isBulk) {
     contextMenuItems.value = [
       {
         label: t('mediaAsset.selection.multipleSelectedAssets'),
-        disabled: true
+        disabled: true,
       },
       {
         label: t('mediaAsset.selection.insertAllAssetsAsNodes'),
         icon: 'icon-[comfy--node]',
-        command: () => handleBulkAddToWorkflow(selection)
+        command: () => handleBulkAddToWorkflow(selection),
       },
       {
         label: t('mediaAsset.selection.openWorkflowAll'),
         icon: 'icon-[comfy--workflow]',
-        command: () => handleBulkOpenWorkflow(selection)
+        command: () => handleBulkOpenWorkflow(selection),
       },
       {
         label: t('mediaAsset.selection.exportWorkflowAll'),
         icon: 'icon-[lucide--file-output]',
-        command: () => handleBulkExportWorkflow(selection)
+        command: () => handleBulkExportWorkflow(selection),
       },
       {
         label: t('mediaAsset.selection.downloadSelectedAll'),
         icon: 'icon-[lucide--download]',
-        command: () => handleBulkDownload(selection)
+        command: () => handleBulkDownload(selection),
       },
       {
         separator: true,
-        visible: canDelete
+        visible: canDeleteBulk,
       },
       {
         label: t('mediaAsset.selection.deleteSelectedAll'),
         icon: 'icon-[lucide--trash-2]',
-        visible: canDelete,
-        command: () => handleBulkDelete(selection)
-      }
+        visible: canDeleteBulk,
+        command: () => {
+          const current = resolveCurrentSelection()
+          if (
+            current.length !== selectionIds.length ||
+            !current.every((item) => canDeleteAsset(item))
+          ) {
+            return
+          }
+          void handleBulkDelete(current)
+        },
+      },
     ]
   } else {
     const hasWorkflow =
       assetType === 'output' ||
       (assetType === 'input' && supportsWorkflowMetadata(asset.name))
-    const hasJobId = assetType !== 'input'
+    const hasJobId =
+      assetType === 'output' ||
+      (isJobOutput(asset) &&
+        !!getOutputAssetMetadata(asset.user_metadata)?.jobId)
     contextMenuItems.value = [
       {
         label: t('mediaAsset.actions.inspect'),
@@ -618,38 +742,38 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         visible:
           isPreviewableMediaType(getMediaTypeFromFilename(asset.name)) ||
           isHdrImageFilename(asset.name),
-        command: () => handleZoomClick(asset)
+        command: () => handleZoomClick(asset),
       },
       {
         label: t('mediaAsset.actions.insertAsNodeInWorkflow'),
         icon: 'icon-[comfy--node]',
         visible: detectNodeTypeFromFilename(asset.name).nodeType !== null,
-        command: () => addWorkflow(asset)
+        command: () => addWorkflow(asset),
       },
       {
         label: t('mediaAsset.actions.download'),
         icon: 'icon-[lucide--download]',
-        command: () => downloadAssets([asset])
+        command: () => downloadAssets([asset]),
       },
       { separator: true, visible: hasWorkflow },
       {
         label: t('mediaAsset.actions.openWorkflow'),
         icon: 'icon-[comfy--workflow]',
         visible: hasWorkflow,
-        command: () => openWorkflow(asset)
+        command: () => openWorkflow(asset),
       },
       {
         label: t('mediaAsset.actions.exportWorkflow'),
         icon: 'icon-[lucide--file-output]',
         visible: hasWorkflow,
-        command: () => exportWorkflow(asset)
+        command: () => exportWorkflow(asset),
       },
       { separator: true, visible: hasJobId },
       {
         label: t('mediaAsset.actions.copyJobId'),
         icon: 'icon-[lucide--copy]',
         visible: hasJobId,
-        command: () => copyJobId(asset)
+        command: () => copyJobId(asset),
       },
       { separator: true, visible: canDelete },
       {
@@ -657,9 +781,11 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         icon: 'icon-[lucide--trash-2]',
         visible: canDelete,
         command: async () => {
-          if (await deleteAssets(asset)) await refreshAssets()
-        }
-      }
+          const current = resolveCurrentAsset(assetId)
+          if (!current || !canDeleteAsset(current)) return
+          if (await deleteAssets(current)) await refreshAssets()
+        },
+      },
     ]
   }
   showContextMenu(event)
@@ -702,9 +828,9 @@ function openDedicatedViewer(asset: AssetItem): boolean {
     title: getAssetDisplayName(asset),
     component: Load3dViewerContent,
     props: {
-      modelUrl: getAssetViewUrl(asset)
+      modelUrl: getAssetViewUrl(asset),
     },
-    dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
+    dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS,
   })
   return true
 }
@@ -722,16 +848,16 @@ async function ensureProjectAssetAvailable(asset: AssetItem): Promise<boolean> {
     if (!response.ok) {
       reportError(
         new Error(
-          `Failed to load project asset: server returned ${response.status}`
+          `Failed to load project asset: server returned ${response.status}`,
         ),
         {
           surface: 'assets',
           errorType: 'error_loading_project_asset',
-          context: { status: response.status }
-        }
+          context: { status: response.status },
+        },
       )
       toast.error(t('projects.assetOpenError'), {
-        description: t('projects.errors.unknown')
+        description: t('projects.errors.unknown'),
       })
       return false
     }
@@ -740,10 +866,10 @@ async function ensureProjectAssetAvailable(asset: AssetItem): Promise<boolean> {
     if (isAbortError(error) || requestId !== openAssetRequestId) return false
     reportError(error, {
       surface: 'assets',
-      errorType: 'error_loading_project_asset'
+      errorType: 'error_loading_project_asset',
     })
     toast.error(t('projects.assetOpenError'), {
-      description: t('projects.errors.unknown')
+      description: t('projects.errors.unknown'),
     })
     return false
   }
@@ -766,7 +892,7 @@ const handleZoomClick = async (asset: AssetItem) => {
 
   currentGalleryAssetId.value = asset.id
   const index = previewableVisibleAssets.value.findIndex(
-    (a) => a.id === asset.id
+    (a) => a.id === asset.id,
   )
   if (index !== -1) {
     galleryActiveIndex.value = index
@@ -788,6 +914,9 @@ const enterFolderView = async (asset: AssetItem) => {
   }
 
   folderJobId.value = jobId
+  folderParentAssetId.value = asset.id
+  folderParentCanModify.value = asset.can_modify
+  folderParentCanDelete.value = metadata.can_delete
   folderExecutionTime.value = executionTimeInSeconds
   expectedFolderCount.value = metadata.outputCount ?? 0
 
@@ -795,7 +924,7 @@ const enterFolderView = async (asset: AssetItem) => {
 
   if (folderError.value) {
     toast.error(t('sideToolbar.folderView.errorSummary'), {
-      description: t('sideToolbar.folderView.errorDetail')
+      description: t('sideToolbar.folderView.errorDetail'),
     })
     exitFolderView()
   }
@@ -803,6 +932,9 @@ const enterFolderView = async (asset: AssetItem) => {
 
 const exitFolderView = () => {
   folderJobId.value = null
+  folderParentAssetId.value = null
+  folderParentCanModify.value = undefined
+  folderParentCanDelete.value = undefined
   folderExecutionTime.value = undefined
   expectedFolderCount.value = 0
   folderAssets.value = []

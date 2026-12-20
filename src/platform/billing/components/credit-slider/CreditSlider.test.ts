@@ -18,10 +18,10 @@ const i18n = createI18n({
         usdPerMonth: 'USD / mo',
         billedYearly: '{total} Billed yearly',
         billedMonthly: 'Billed monthly',
-        creditSliderSave: 'Save {percent}% ({amount})'
-      }
-    }
-  }
+        creditSliderSave: 'Save {percent}% ({amount})',
+      },
+    },
+  },
 })
 
 function renderSlider(props: Record<string, unknown> = {}) {
@@ -83,7 +83,7 @@ describe('CreditSlider', () => {
     expect(onChange).toHaveBeenCalledWith({
       index: 3,
       usd: 1400,
-      credits: 295_400
+      credits: 295_400,
     })
   })
 
@@ -96,7 +96,7 @@ describe('CreditSlider', () => {
       modelValue: 700,
       disabled: true,
       'onUpdate:modelValue': onUpdate,
-      onChange
+      onChange,
     })
     await flush()
 
@@ -113,13 +113,13 @@ describe('CreditSlider', () => {
 
     expect(screen.getByTestId('credit-slider-price')).toHaveTextContent('$630')
     expect(
-      screen.getByTestId('credit-slider-original-price')
+      screen.getByTestId('credit-slider-original-price'),
     ).toHaveTextContent('$700')
     expect(screen.getByTestId('credit-slider-save')).toHaveTextContent(
-      'Save 10% ($70)'
+      'Save 10% ($70)',
     )
     expect(screen.getByTestId('credit-slider-billed-yearly')).toHaveTextContent(
-      '$7,560'
+      '$7,560',
     )
   })
 
@@ -131,10 +131,10 @@ describe('CreditSlider', () => {
     await flush()
 
     expect(screen.getByTestId('credit-slider-price')).toHaveTextContent(
-      '$1,190'
+      '$1,190',
     )
     expect(
-      screen.getByTestId('credit-slider-original-price')
+      screen.getByTestId('credit-slider-original-price'),
     ).toHaveTextContent('$1,400')
   })
 
@@ -147,15 +147,15 @@ describe('CreditSlider', () => {
           usd: 700,
           credits: 147_700,
           discountPercentYearly: 10,
-          periodChargeUsd: { monthly: 665, yearly: 7560.01 }
-        }
-      ]
+          periodChargeUsd: { monthly: 665, yearly: 7560.01 },
+        },
+      ],
     })
     await flush()
 
     expect(screen.getByTestId('credit-slider-price')).toHaveTextContent('$630')
     expect(screen.getByTestId('credit-slider-billed-yearly')).toHaveTextContent(
-      /^\$7,560\.01 Billed yearly$/
+      /^\$7,560\.01 Billed yearly$/,
     )
   })
 
@@ -165,19 +165,19 @@ describe('CreditSlider', () => {
 
     expect(screen.getByTestId('credit-slider-price')).toHaveTextContent('$665')
     expect(
-      screen.getByTestId('credit-slider-original-price')
+      screen.getByTestId('credit-slider-original-price'),
     ).toHaveTextContent('$700')
     expect(screen.getByTestId('credit-slider-save')).toHaveTextContent(
-      'Save 5% ($35)'
+      'Save 5% ($35)',
     )
     expect(screen.getByTestId('credit-slider-billed-yearly')).toHaveTextContent(
-      'Billed monthly'
+      'Billed monthly',
     )
   })
 
   it.for([
     ['monthly', '$390'],
-    ['yearly', '$378']
+    ['yearly', '$378'],
   ] as const)(
     'shows the served %s price, not the rounded discount applied to the list price',
     async ([cycle, price]) => {
@@ -191,14 +191,14 @@ describe('CreditSlider', () => {
             credits: 84_400,
             discountPercentYearly: 6,
             priceUsd: { monthly: 390, yearly: 378 },
-            periodChargeUsd: { monthly: 390, yearly: 4536 }
-          }
-        ]
+            periodChargeUsd: { monthly: 390, yearly: 4536 },
+          },
+        ],
       })
       await flush()
 
       expect(screen.getByTestId('credit-slider-price')).toHaveTextContent(price)
-    }
+    },
   )
 
   it('applies the fractional monthly discount at $400 (2.5%)', async () => {
@@ -207,7 +207,7 @@ describe('CreditSlider', () => {
 
     expect(screen.getByTestId('credit-slider-price')).toHaveTextContent('$390')
     expect(screen.getByTestId('credit-slider-save')).toHaveTextContent(
-      'Save 2.5% ($10)'
+      'Save 2.5% ($10)',
     )
   })
 
@@ -217,7 +217,7 @@ describe('CreditSlider', () => {
 
     expect(screen.getByTestId('credit-slider-price')).toHaveTextContent('$200')
     expect(
-      screen.queryByTestId('credit-slider-original-price')
+      screen.queryByTestId('credit-slider-original-price'),
     ).not.toBeInTheDocument()
     expect(screen.queryByTestId('credit-slider-save')).not.toBeInTheDocument()
   })
@@ -235,7 +235,7 @@ describe('CreditSlider', () => {
   it('renders stops + default index supplied via props (BE-sourced override)', async () => {
     const stops = [
       { usd: 50, credits: 10_550, discountPercentYearly: 0 },
-      { usd: 100, credits: 21_100, discountPercentYearly: 25 }
+      { usd: 100, credits: 21_100, discountPercentYearly: 25 },
     ]
     // No modelValue → the model default ($700) matches no stop, so selectedIndex
     // falls back to defaultStopIndex (here index 1 → $100).
@@ -249,10 +249,10 @@ describe('CreditSlider', () => {
     // index 1 → $100 at 25% yearly → $75 discounted, struck $100, save $25
     expect(screen.getByTestId('credit-slider-price')).toHaveTextContent('$75')
     expect(
-      screen.getByTestId('credit-slider-original-price')
+      screen.getByTestId('credit-slider-original-price'),
     ).toHaveTextContent('$100')
     expect(screen.getByTestId('credit-slider-save')).toHaveTextContent(
-      'Save 25% ($25)'
+      'Save 25% ($25)',
     )
 
     // Only the prop's labels render — none of the DES-197 defaults.

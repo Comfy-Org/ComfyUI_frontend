@@ -2,62 +2,46 @@
   <Menu
     v-bind="menuProps"
     :items="menuItems"
+    :label="menuTitle"
     :reference="menuReference"
+    :data-menu-look="shouldRenderVueNodes ? undefined : 'classic'"
     update-position-strategy="always"
-  >
-    <template #item="{ item, hasSubmenu }">
-      <div class="flex w-full items-center gap-2">
-        <span
-          v-if="getItemColor(item)"
-          class="size-5 rounded-full border"
-          :style="{ backgroundColor: getItemColor(item) }"
-        />
-        <i v-else-if="item.icon" :class="item.icon" />
-        <span class="flex-1">{{ item.label }}</span>
-        <span
-          v-if="item.shortcut"
-          class="ml-auto rounded-sm border bg-secondary p-1 text-xs text-nowrap text-muted-foreground"
-        >
-          {{ item.shortcut }}
-        </span>
-        <i v-if="hasSubmenu" class="icon-[lucide--chevron-right] opacity-60" />
-      </div>
-    </template>
-  </Menu>
+    @activate="
+      useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+    "
+  />
 </template>
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
+import { resolveNodeDefText } from '@/i18n'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { getMenuAnchorPosition } from '@comfyorg/design-system/lib/menu/menuAnchor'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import {
   registerNodeOptionsInstance,
-  useMoreOptionsMenu
+  useMoreOptionsMenu,
 } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import {
   projectNodeMenu,
-  toLegacyNodeMenu
+  toLegacyNodeMenu,
 } from '@/renderer/extensions/graphContextMenu/nodeMenuBoundary'
 import { useNodeCustomization } from '@/renderer/extensions/graphContextMenu/useNodeCustomization'
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 
 const { menuOptions, invocationContext, bump } = useMoreOptionsMenu()
 const { getCurrentShape } = useNodeCustomization()
 const canvasStore = useCanvasStore()
-
-function getItemColor(item: MenuItem): string | undefined {
-  return 'color' in item && typeof item.color === 'string'
-    ? item.color
-    : undefined
-}
+const { shouldRenderVueNodes } = useVueFeatureFlags()
 
 const worldPosition = ref({ x: 0, y: 0 })
 
@@ -71,12 +55,13 @@ const menuReference = {
       (worldPosition.value.x + offset[0]) * scale + left,
       (worldPosition.value.y + offset[1]) * scale + top,
       1,
-      1
+      1,
     )
-  }
+  },
 }
 
 const menuItems = shallowRef<MenuItem[]>([])
+const menuTitle = ref<string>()
 
 function placeAtEvent(event: Event) {
   if (event.type === 'contextmenu') event.preventDefault()
@@ -85,7 +70,7 @@ function placeAtEvent(event: Event) {
   const { scale, offset } = lgCanvas.ds
   worldPosition.value = {
     x: (x - left) / scale - offset[0],
-    y: (y - top) / scale - offset[1]
+    y: (y - top) / scale - offset[1],
   }
 }
 
@@ -94,28 +79,22 @@ const {
   menuProps,
   show: showMenu,
   hide,
-  toggle: toggleMenu
+  toggle: toggleMenu,
 } = usePointMenu(placeAtEvent)
 
 function collectNodeMenu(node: LGraphNode | null | undefined) {
   const source = () =>
     toLegacyNodeMenu(menuOptions.value, getCurrentShape()?.localizedName ?? '')
   const fallback = source()
-  if (
-    !node ||
-    canvasStore.selectedItems.length !== 1 ||
-    !isLGraphNode(canvasStore.selectedItems[0])
-  ) {
-    return fallback
-  }
+  if (!node) return fallback
   try {
     return withNodeMenuSource(lgCanvas, source, () =>
-      lgCanvas.getNodeMenuOptions(node)
+      lgCanvas.getNodeMenuOptions(node),
     )
   } catch (error) {
     reportError(error, {
       surface: 'graph',
-      errorType: 'error_collecting_node_menu'
+      errorType: 'error_collecting_node_menu',
     })
     return fallback
   }
@@ -128,6 +107,10 @@ function prepare() {
     ? canvasStore.currentGraph?.getNodeById(invocationContext.value.nodeId)
     : selected[0]
   if (node) LGraphCanvas.active_node = node
+  menuTitle.value =
+    shouldRenderVueNodes.value || !node
+      ? undefined
+      : resolveNodeDefText('display_name', node.displayType)
   menuItems.value = projectNodeMenu(collectNodeMenu(node), node ?? undefined)
 }
 
@@ -141,8 +124,14 @@ function toggle(event: Event) {
   toggleMenu(event)
 }
 
+function showItems(items: MenuItem[], event: Event, title?: string) {
+  menuTitle.value = title
+  menuItems.value = items
+  showMenu(event)
+}
+
 onMounted(() => {
-  registerNodeOptionsInstance({ toggle, show, hide, isOpen })
+  registerNodeOptionsInstance({ toggle, show, showItems, hide, isOpen })
 })
 
 onUnmounted(() => {

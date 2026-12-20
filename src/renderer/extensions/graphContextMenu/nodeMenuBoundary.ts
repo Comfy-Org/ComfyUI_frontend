@@ -1,8 +1,9 @@
 import type {
   MenuItem,
   MenuItemCommandEvent,
+  MenuItemFilter,
   MenuItemRadioGroup,
-  MenuItemSubmenu
+  MenuItemSubmenu,
 } from '@comfyorg/design-system/lib/menu/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -12,7 +13,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   ContextMenuDivElement,
   IContextMenuOptions,
-  IContextMenuValue
+  IContextMenuValue,
 } from '@/lib/litegraph/src/types/contextMenu'
 
 import type { MenuOption } from './menuOption'
@@ -20,38 +21,59 @@ import type { MenuOption } from './menuOption'
 type LegacyItems = readonly (IContextMenuValue | string | null)[]
 interface Presentation {
   icon?: string
+  trailingIcon?: string
   shortcut?: string
-  color?: string
+  detail?: string
+  swatch?: string
   shape?: string
 }
 
 const presentation = new WeakMap<IContextMenuValue, Presentation>()
+const filters = new WeakMap<IContextMenuValue, MenuItemFilter>()
+
+/** Gives a legacy item a trailing icon in the Vue menu; the native menu ignores it. */
+export function setLegacyMenuTrailingIcon(
+  item: IContextMenuValue,
+  trailingIcon: string,
+) {
+  presentation.set(item, { trailingIcon })
+}
+
+/** Gives a legacy submenu a filter in the Vue menu; the native menu ignores it. */
+export function setLegacyMenuFilter(
+  item: IContextMenuValue,
+  filter: MenuItemFilter,
+) {
+  filters.set(item, filter)
+}
 
 export function toLegacyNodeMenu(
   options: MenuOption[],
-  currentShape: string
+  currentShape: string,
 ): (IContextMenuValue | null)[] {
   return options.map((option) => {
     if (option.type === 'divider') return null
     const item: IContextMenuValue = {
       content: option.label,
-      disabled: option.disabled
+      disabled: option.disabled,
     }
     const metadata: Presentation = {
       icon: option.icon,
-      shortcut: option.shortcut
+      shortcut: option.shortcut,
     }
+    if ('detail' in option && typeof option.detail === 'string')
+      metadata.detail = option.detail
     if ('color' in option && typeof option.color === 'string')
-      metadata.color = option.color
+      metadata.swatch = option.color
     if (option.submenu) {
       item.has_submenu = true
       item.submenu = {
-        options: toLegacyNodeMenu(option.submenu, currentShape)
+        options: toLegacyNodeMenu(option.submenu, currentShape),
       }
       if (option.isShapePicker)
         presentation.set(item, {
           ...metadata,
-          shape: currentShape
+          shape: currentShape,
         })
       else presentation.set(item, metadata)
     } else {
@@ -69,21 +91,22 @@ export function toLegacyNodeMenu(
 /** Projects a final legacy node menu into Vue items; callbacks run only when chosen. */
 export function projectNodeMenu(
   items: LegacyItems,
-  node: LGraphNode | undefined
+  node: LGraphNode | undefined,
 ): MenuItem[] {
-  return projectItems(items, { extra: node })
+  return projectLegacyMenu(items, { extra: node })
 }
 
-function projectItems(
+/** Projects any litegraph-built menu into Vue items; callbacks run only when chosen. */
+export function projectLegacyMenu(
   items: LegacyItems,
-  menuOptions: IContextMenuOptions
+  menuOptions: IContextMenuOptions,
 ): MenuItem[] {
   return items.map((item) => projectItem(item, menuOptions))
 }
 
 function projectItem(
   item: LegacyItems[number],
-  menuOptions: IContextMenuOptions
+  menuOptions: IContextMenuOptions,
 ): MenuItem {
   if (item === null) return { separator: true }
   if (typeof item === 'string')
@@ -91,23 +114,26 @@ function projectItem(
       label: item,
       command: menuOptions.callback
         ? (event) => runLegacyCallbacks(item, menuOptions, event)
-        : undefined
+        : undefined,
     }
   const metadata = presentation.get(item)
   const base = {
     ...metadata,
     label: legacyLabel(item),
     disabled: item.disabled,
-    class: item.className
+    class: item.className,
   }
   if (item.submenu)
-    return { ...base, ...projectSubmenu(item.submenu, metadata) }
+    return {
+      ...base,
+      ...projectSubmenu(item.submenu, metadata, filters.get(item)),
+    }
   return {
     ...base,
     command:
       item.callback || menuOptions.callback
         ? (event) => runLegacyCallbacks(item, menuOptions, event)
-        : undefined
+        : undefined,
   }
 }
 
@@ -119,15 +145,16 @@ function legacyLabel(item: IContextMenuValue): string {
 
 function projectSubmenu(
   submenu: NonNullable<IContextMenuValue['submenu']>,
-  metadata: Presentation | undefined
+  metadata: Presentation | undefined,
+  filter: MenuItemFilter | undefined,
 ): MenuItemSubmenu | MenuItemRadioGroup {
-  const children = projectItems(submenu.options, submenu)
+  const children = projectLegacyMenu(submenu.options, submenu)
   const shape = metadata?.shape
   if (
     shape === undefined ||
     children.some((child) => child.disabled || child.separator || child.items)
   )
-    return { items: children }
+    return { items: children, filter }
   return {
     radioGroup: {
       value: shape,
@@ -137,21 +164,21 @@ function projectSubmenu(
         command: () =>
           child.command?.({
             originalEvent: new MouseEvent('click'),
-            item: child
-          })
-      }))
-    }
+            item: child,
+          }),
+      })),
+    },
   }
 }
 
 function runLegacyCallbacks(
   item: IContextMenuValue | string,
   menuOptions: IContextMenuOptions,
-  { originalEvent }: MenuItemCommandEvent
+  { originalEvent }: MenuItemCommandEvent,
 ) {
   const receiver: ContextMenuDivElement = Object.assign(
     document.createElement('div'),
-    { value: item }
+    { value: item },
   )
   const event = legacyPointerEvent(originalEvent)
   const calls: (() => unknown)[] = []
@@ -163,8 +190,8 @@ function runLegacyCallbacks(
         menuOptions,
         event,
         undefined,
-        menuOptions.node
-      ])
+        menuOptions.node,
+      ]),
     )
   }
   if (
@@ -179,8 +206,8 @@ function runLegacyCallbacks(
         menuOptions,
         event,
         undefined,
-        menuOptions.extra
-      ])
+        menuOptions.extra,
+      ]),
     )
   }
   const keepOpen = calls
@@ -202,7 +229,7 @@ function runExtensionCallback(call: () => unknown): unknown {
 function reportCallbackError(error: unknown) {
   reportError(error, {
     surface: 'graph',
-    errorType: 'error_running_node_menu_callback'
+    errorType: 'error_running_node_menu_callback',
   })
 }
 
@@ -213,6 +240,6 @@ function legacyPointerEvent(event: Event): MouseEvent {
     bubbles: true,
     cancelable: true,
     clientX: row?.right ?? 0,
-    clientY: row?.top ?? 0
+    clientY: row?.top ?? 0,
   })
 }

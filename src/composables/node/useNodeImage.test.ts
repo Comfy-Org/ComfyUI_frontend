@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   useNodeImage,
   useNodeVideo,
-  videoFailureMessageKey
+  videoFailureMessageKey,
 } from '@/composables/node/useNodeImage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
@@ -20,11 +20,11 @@ vi.mock(import('@/platform/telemetry/imageFailureDiagnostics'), () => ({
   describeImageLoadFailure: vi.fn(async () => ({
     source: 'node_image_preview' as const,
     probe_outcome: 'probed' as const,
-    status: 404
-  }))
+    status: 404,
+  })),
 }))
 vi.mock(import('@/utils/imageUtil'), () => ({
-  fitDimensionsToNodeWidth: () => ({ minHeight: 256, minWidth: 256 })
+  fitDimensionsToNodeWidth: () => ({ minHeight: 256, minWidth: 256 }),
 }))
 
 describe('useNodeVideo', () => {
@@ -32,11 +32,11 @@ describe('useNodeVideo', () => {
     vi.clearAllMocks()
 
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
-      'http://video/1.mp4'
+      'http://video/1.mp4',
     ])
     const node = createDOMWidgetNode({
       size: [400, 400],
-      graph: new LGraph()
+      graph: new LGraph(),
     })
 
     const createdVideos: HTMLVideoElement[] = []
@@ -46,7 +46,7 @@ describe('useNodeVideo', () => {
         const el = realCreateElement(tag, opts)
         if (el instanceof HTMLVideoElement) createdVideos.push(el)
         return el
-      }
+      },
     )
 
     const { showPreview } = useNodeVideo(node)
@@ -98,7 +98,7 @@ describe('canvas node media failure telemetry', () => {
           super()
           created.push(this)
         }
-      }
+      },
     )
     return created
   }
@@ -109,12 +109,12 @@ describe('canvas node media failure telemetry', () => {
 
   it('reports one failure per url after retries are spent, not one per attempt', async () => {
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=gone.png&type=output'
+      '/api/view?filename=gone.png&type=output',
     ])
     const created = stubImages()
     const node = createDOMWidgetNode({
       size: [400, 400],
-      graph: new LGraph()
+      graph: new LGraph(),
     })
 
     const { showPreview } = useNodeImage(node)
@@ -132,19 +132,19 @@ describe('canvas node media failure telemetry', () => {
       expect.objectContaining({
         source: 'canvas_node_image',
         attempts: 2,
-        timed_out: false
-      })
+        timed_out: false,
+      }),
     )
   })
 
   it('distinguishes a stalled load from a rejected one', async () => {
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=slow.png&type=output'
+      '/api/view?filename=slow.png&type=output',
     ])
     stubImages()
     const node = createDOMWidgetNode({
       size: [400, 400],
-      graph: new LGraph()
+      graph: new LGraph(),
     })
 
     const { showPreview } = useNodeImage(node)
@@ -152,18 +152,18 @@ describe('canvas node media failure telemetry', () => {
     await vi.runAllTimersAsync()
 
     expect(useTelemetry()?.trackImageLoadFailed).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'canvas_node_image', timed_out: true })
+      expect.objectContaining({ source: 'canvas_node_image', timed_out: true }),
     )
   })
 
   it('stays silent when the image loads', async () => {
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=ok.png&type=output'
+      '/api/view?filename=ok.png&type=output',
     ])
     const created = stubImages()
     const node = createDOMWidgetNode({
       size: [400, 400],
-      graph: new LGraph()
+      graph: new LGraph(),
     })
 
     const { showPreview } = useNodeImage(node)

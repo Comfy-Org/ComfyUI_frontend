@@ -13,7 +13,7 @@ type WorkflowModeSource = {
 }
 
 export function getWorkflowMode(
-  workflow: WorkflowModeSource | null | undefined
+  workflow: WorkflowModeSource | null | undefined,
 ): AppMode {
   return workflow?.activeMode ?? workflow?.initialMode ?? 'graph'
 }

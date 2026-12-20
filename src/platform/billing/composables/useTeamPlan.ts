@@ -8,18 +8,18 @@ export function useTeamPlan() {
     isInitialized,
     isTeamPlan,
     maxSeats,
-    subscription
+    subscription,
   } = useBillingContext()
 
-  const isCancelled = computed(() => subscription.value?.isCancelled ?? false)
+  const isCanceled = computed(() => subscription.value?.isCancelled ?? false)
   const isOnTeamPlan = computed(
     () =>
       isTeamPlan.value &&
       canAccessSubscriptionFeatures.value &&
-      !isCancelled.value
+      !isCanceled.value,
   )
   const hasMemberSeats = computed(
-    () => maxSeats.value === 0 || (maxSeats.value ?? 0) > 1
+    () => maxSeats.value === 0 || (maxSeats.value ?? 0) > 1,
   )
   const isPlanLoading = computed(() => !isInitialized.value)
 
@@ -27,8 +27,8 @@ export function useTeamPlan() {
     maxSeats,
     hasTeamPlan: isTeamPlan,
     isOnTeamPlan,
-    isCancelled,
+    isCancelled: isCanceled,
     hasMemberSeats,
-    isPlanLoading
+    isPlanLoading,
   }
 }

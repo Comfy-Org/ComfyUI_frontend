@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   resolveAgentPaywallPresentation,
   toAgentPaywallCta,
-  toAgentPaywallReason
+  toAgentPaywallReason,
 } from './agentPaywallPresentation'
 
 describe('resolveAgentPaywallPresentation', () => {
@@ -17,12 +17,12 @@ describe('resolveAgentPaywallPresentation', () => {
         canSubscribeSelfServe: true,
         hasResolvedCapabilities: true,
         capabilityReadSettled: true,
-        planCreditLine: 'planRequiredFreeRuns'
-      })
+        planCreditLine: 'planRequiredFreeRuns',
+      }),
     ).toEqual({
       kind: 'subscribed',
       showUpgrade: false,
-      planCreditLine: 'planRequiredFreeRuns'
+      planCreditLine: 'planRequiredFreeRuns',
     })
   })
 
@@ -36,8 +36,8 @@ describe('resolveAgentPaywallPresentation', () => {
         canSubscribeSelfServe: false,
         hasResolvedCapabilities: true,
         capabilityReadSettled: true,
-        planCreditLine: 'planRequiredSubscribe'
-      })
+        planCreditLine: 'planRequiredSubscribe',
+      }),
     ).toStrictEqual({ kind: 'subscribed', showUpgrade: false })
   })
 
@@ -51,12 +51,12 @@ describe('resolveAgentPaywallPresentation', () => {
         canSubscribeSelfServe: true,
         hasResolvedCapabilities: true,
         capabilityReadSettled: true,
-        planCreditLine: 'planRequiredResubscribe'
-      })
+        planCreditLine: 'planRequiredResubscribe',
+      }),
     ).toStrictEqual({
       kind: 'subscribed',
       showUpgrade: false,
-      planCreditLine: 'planRequiredResubscribe'
+      planCreditLine: 'planRequiredResubscribe',
     })
   })
 
@@ -70,8 +70,8 @@ describe('resolveAgentPaywallPresentation', () => {
         canSubscribeSelfServe: true,
         hasResolvedCapabilities: true,
         capabilityReadSettled: true,
-        planCreditLine: 'planRequiredSubscribe'
-      })
+        planCreditLine: 'planRequiredSubscribe',
+      }),
     ).toStrictEqual({ kind: 'local' })
   })
 
@@ -84,8 +84,8 @@ describe('resolveAgentPaywallPresentation', () => {
         canTopUp: false,
         canSubscribeSelfServe: false,
         hasResolvedCapabilities: false,
-        capabilityReadSettled: false
-      })
+        capabilityReadSettled: false,
+      }),
     ).toEqual({ kind: 'local' })
   })
 })
@@ -95,43 +95,43 @@ describe('toAgentPaywallReason', () => {
     {
       case: 'a subscriber offered an upgrade',
       presentation: { kind: 'subscribed', showUpgrade: true },
-      expected: 'no_funds'
+      expected: 'no_funds',
     },
     {
       case: 'a subscriber not offered an upgrade',
       presentation: { kind: 'subscribed', showUpgrade: false },
-      expected: 'no_funds'
+      expected: 'no_funds',
     },
     {
       case: 'a local install',
       presentation: { kind: 'local' },
-      expected: 'no_funds'
+      expected: 'no_funds',
     },
     {
       case: 'a required subscription',
       presentation: { kind: 'subscriptionRequired' },
-      expected: 'subscription_inactive'
+      expected: 'subscription_inactive',
     },
     {
       case: 'a workspace member',
       presentation: { kind: 'member' },
-      expected: 'member_cannot_pay'
+      expected: 'member_cannot_pay',
     },
     {
       case: 'a sales-managed account',
       presentation: { kind: 'salesManaged' },
-      expected: 'sales_managed'
+      expected: 'sales_managed',
     },
     {
       case: 'an unavailable presentation',
       presentation: { kind: 'unavailable' },
-      expected: 'unknown'
+      expected: 'unknown',
     },
     {
       case: 'an unresolved presentation',
       presentation: { kind: 'unresolved' },
-      expected: 'unknown'
-    }
+      expected: 'unknown',
+    },
   ] as const)('reports $expected for $case', ({ presentation, expected }) => {
     expect(toAgentPaywallReason(presentation)).toBe(expected)
   })
@@ -141,7 +141,7 @@ describe('toAgentPaywallCta', () => {
   it.for([
     { action: 'addCredits', expected: 'add_credits' },
     { action: 'subscribe', expected: 'subscribe' },
-    { action: 'upgrade', expected: 'upgrade' }
+    { action: 'upgrade', expected: 'upgrade' },
   ] as const)('maps $action to $expected', ({ action, expected }) => {
     expect(toAgentPaywallCta(action)).toBe(expected)
   })

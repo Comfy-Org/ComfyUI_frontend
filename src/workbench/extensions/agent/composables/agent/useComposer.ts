@@ -29,7 +29,7 @@ export function useComposer(options: UseComposerOptions) {
     promptEpoch,
     errorContext,
     errorReportAttached,
-    pendingCaret
+    pendingCaret,
   } = storeToRefs(store)
   if (getCurrentScope()) onScopeDispose(store.releaseUnusedAssets)
 
@@ -38,7 +38,7 @@ export function useComposer(options: UseComposerOptions) {
       (draft.value.trim().length > 0 ||
         prompt.value.references.length > 0 ||
         attachments.value.length > 0) &&
-      !attachments.value.some((item) => item.uploading || item.validationError)
+      !attachments.value.some((item) => item.uploading || item.validationError),
   )
 
   function submit(intent: ComposerSubmitIntent = 'explicit'): void {
@@ -50,7 +50,7 @@ export function useComposer(options: UseComposerOptions) {
     if (intent === 'keyboard' && store.rejectedDraftUnchanged) return
     options.onSend(
       composerPromptForSubmission(prompt.value).text.trim(),
-      attachments.value
+      attachments.value,
     )
   }
 
@@ -63,7 +63,7 @@ export function useComposer(options: UseComposerOptions) {
    */
   function insert(
     text: string,
-    starterPrompt?: AgentStarterPromptAttribution
+    starterPrompt?: AgentStarterPromptAttribution,
   ): void {
     const draftWasEmpty =
       !draft.value.trim() &&
@@ -77,7 +77,7 @@ export function useComposer(options: UseComposerOptions) {
     const clickId = uuidv4()
     store.markSuggestedPrompt({
       id: starterPrompt.promptId,
-      clickId
+      clickId,
     })
     useTelemetry()?.trackAgentStarterPromptClicked({
       prompt_id: starterPrompt.promptId,
@@ -87,20 +87,20 @@ export function useComposer(options: UseComposerOptions) {
       prompt_text_hash: starterPrompt.promptTextHash,
       locale: starterPrompt.locale,
       click_id: clickId,
-      draft_was_empty: draftWasEmpty
+      draft_was_empty: draftWasEmpty,
     })
   }
 
   function captureReferenceTarget(
     from?: number,
     to?: number,
-    point?: ComposerInsertionPoint
+    point?: ComposerInsertionPoint,
   ) {
     const captured = store.captureReferenceInsertion(from, to, point)
     return {
       isLive: () => store.isCapturedInsertionLive(captured),
       insert: (reference: WorkflowReferenceMetadata) =>
-        store.insertWorkflowReferenceInDraft(captured, reference)
+        store.insertWorkflowReferenceInDraft(captured, reference),
     }
   }
 
@@ -130,6 +130,6 @@ export function useComposer(options: UseComposerOptions) {
     addAttachment: store.addAttachment,
     referenceAttachment: store.referenceAttachment,
     updateAttachment: store.updateAttachment,
-    removeAttachment: store.removeAttachment
+    removeAttachment: store.removeAttachment,
   }
 }

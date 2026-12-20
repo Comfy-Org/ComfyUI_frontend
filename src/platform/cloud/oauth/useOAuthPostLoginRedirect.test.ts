@@ -10,17 +10,17 @@ const routerPush = vi.fn().mockResolvedValue(undefined)
 const createSessionOrThrow = vi.fn().mockResolvedValue(undefined)
 
 vi.mock<unknown>(import('vue-router'), () => ({
-  useRouter: () => ({ push: routerPush })
+  useRouter: () => ({ push: routerPush }),
 }))
 
 vi.mock<unknown>(import('@/platform/auth/session/useSessionCookie'), () => ({
-  useSessionCookie: () => ({ createSessionOrThrow })
+  useSessionCookie: () => ({ createSessionOrThrow }),
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: { en: {} },
 })
 
 function mountRedirect() {
@@ -30,7 +30,7 @@ function mountRedirect() {
     setup() {
       api = useOAuthPostLoginRedirect()
       return () => null
-    }
+    },
   })
 
   const host = document.createElement('div')
@@ -61,13 +61,13 @@ describe('useOAuthPostLoginRedirect', () => {
     const { api } = mountRedirect()
 
     const result = await api.resumeOAuthIfNeeded({
-      oauth_request_id: VALID_REQUEST_ID
+      oauth_request_id: VALID_REQUEST_ID,
     })
 
     expect(createSessionOrThrow).toHaveBeenCalledOnce()
     expect(routerPush).toHaveBeenCalledWith({
       name: 'cloud-oauth-consent',
-      query: { oauth_request_id: VALID_REQUEST_ID }
+      query: { oauth_request_id: VALID_REQUEST_ID },
     })
     expect(result).toEqual({ kind: 'resumed' })
   })
@@ -81,7 +81,7 @@ describe('useOAuthPostLoginRedirect', () => {
     expect(result).toEqual({ kind: 'resumed' })
     expect(routerPush).toHaveBeenCalledWith({
       name: 'cloud-oauth-consent',
-      query: { oauth_request_id: VALID_REQUEST_ID }
+      query: { oauth_request_id: VALID_REQUEST_ID },
     })
   })
 
@@ -90,7 +90,7 @@ describe('useOAuthPostLoginRedirect', () => {
     const { api } = mountRedirect()
 
     const result = await api.resumeOAuthIfNeeded({
-      oauth_request_id: VALID_REQUEST_ID
+      oauth_request_id: VALID_REQUEST_ID,
     })
 
     expect(result).toEqual({ kind: 'error', message: 'Unauthorized' })
@@ -102,14 +102,14 @@ describe('useOAuthPostLoginRedirect', () => {
     const { api } = mountRedirect()
 
     const result = await api.resumeOAuthIfNeeded({
-      oauth_request_id: VALID_REQUEST_ID
+      oauth_request_id: VALID_REQUEST_ID,
     })
 
     // Empty messages → useI18n returns the key itself, which is what we
     // assert on (per docs/testing/vitest-patterns.md).
     expect(result).toEqual({
       kind: 'error',
-      message: 'oauth.consent.sessionError'
+      message: 'oauth.consent.sessionError',
     })
     expect(routerPush).not.toHaveBeenCalled()
   })

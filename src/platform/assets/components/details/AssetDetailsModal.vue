@@ -4,6 +4,7 @@
       <DialogOverlay />
       <DialogContent
         v-if="asset"
+        ref="content"
         maximized
         class="flex-col gap-2 border-0 bg-charcoal-950 p-2 text-white lg:flex-row"
         data-testid="asset-details-modal"
@@ -40,20 +41,24 @@
               :key="shownFile"
               :result
             />
+            <AssetFileTile
+              v-else
+              :name="asset.name"
+              class="aspect-square w-full max-w-80 rounded-2xl"
+            />
           </div>
 
-          <footer class="flex items-center gap-3">
-            <div class="shrink-0" :style="{ width: `${toolsWidth}px` }" />
-            <div class="flex min-w-0 flex-1 justify-center">
-              <AssetDetailsFilmstrip
-                :assets
-                :index
-                :more-status
-                @select="emit('select', $event)"
-                @load-more="emit('loadMore')"
-              />
-            </div>
-            <div ref="tools" class="flex shrink-0 justify-end gap-2">
+          <footer
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4"
+          >
+            <AssetDetailsFilmstrip
+              :assets
+              :index
+              :more-status
+              @select="emit('select', $event)"
+              @load-more="emit('loadMore')"
+            />
+            <div ref="tools" class="flex items-center justify-end gap-2">
               <AssetDetailsToolSlot :shown="hasControls">
                 <Button
                   variant="secondary"
@@ -95,13 +100,15 @@ import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
-import { useElementSize } from '@vueuse/core'
+import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
+import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import type { Component } from 'vue'
 import { computed, defineAsyncComponent, useTemplateRef, watch } from 'vue'
 
 import ResultAudio from '@/components/sidebar/tabs/queue/ResultAudio.vue'
 import ResultText from '@/components/sidebar/tabs/queue/ResultText.vue'
 import ResultVideo from '@/components/sidebar/tabs/queue/ResultVideo.vue'
+import AssetFileTile from '@/platform/assets/components/AssetFileTile.vue'
 import AssetDetailsFilmstrip from '@/platform/assets/components/details/AssetDetailsFilmstrip.vue'
 import AssetDetailsInfoPanel from '@/platform/assets/components/details/AssetDetailsInfoPanel.vue'
 import AssetDetailsImage from '@/platform/assets/components/details/AssetDetailsImage.vue'
@@ -112,16 +119,18 @@ import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import {
   assetToResultItem,
-  resolveAssetViewer
+  resolveAssetViewer,
 } from '@/platform/assets/utils/assetViewer'
+import { applyTheme } from '@/platform/theme/applyTheme'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 
 const AssetDetailsHdrPreview = defineAsyncComponent(
   () =>
-    import('@/platform/assets/components/details/AssetDetailsHdrPreview.vue')
+    import('@/platform/assets/components/details/AssetDetailsHdrPreview.vue'),
 )
 const AssetDetails3dPreview = defineAsyncComponent(
-  () => import('@/platform/assets/components/details/AssetDetails3dPreview.vue')
+  () =>
+    import('@/platform/assets/components/details/AssetDetails3dPreview.vue'),
 )
 
 const OWNS_KEYS =
@@ -129,20 +138,20 @@ const OWNS_KEYS =
 
 const STEP_BY_KEY = new Map<string, -1 | 1>([
   ['ArrowLeft', -1],
-  ['ArrowRight', 1]
+  ['ArrowRight', 1],
 ])
 
 const RESULT_VIEWERS = new Map<AssetViewerKind, Component>([
   ['video', ResultVideo],
   ['audio', ResultAudio],
-  ['text', ResultText]
+  ['text', ResultText],
 ])
 
 const {
   asset,
   assets,
   canDelete = false,
-  moreStatus = 'idle'
+  moreStatus = 'idle',
 } = defineProps<{
   /** The open asset; the modal is closed while there is none. */
   asset: AssetItem | undefined
@@ -166,20 +175,31 @@ const viewer = computed(() => (asset ? resolveAssetViewer(asset) : 'none'))
 const result = computed(() => assetToResultItem(asset!))
 const resultViewer = computed(() => RESULT_VIEWERS.get(viewer.value))
 const hasControls = computed(
-  () => viewer.value === 'hdr' || viewer.value === '3d'
+  () => viewer.value === 'hdr' || viewer.value === '3d',
 )
 
 const zoomable = useTemplateRef<InstanceType<typeof AssetDetailsImage> | null>(
-  'zoomable'
+  'zoomable',
 )
 
 const zoomShown = computed(() => zoomable.value?.zoomAvailable ?? false)
 
 const tools = useTemplateRef<HTMLElement>('tools')
-const { width: toolsWidth } = useElementSize(tools)
+
+const content = useTemplateRef<{ $el: unknown }>('content')
+
+// The viewer is always dark, so its subtree uses the dark theme's tokens.
+watch(
+  () => content.value?.$el,
+  (el) => {
+    if (el instanceof HTMLElement)
+      applyTheme(resolveTheme(DEFAULT_DARK_THEME_PRESET), { style: el.style })
+  },
+  { flush: 'post' },
+)
 
 const shownFile = computed(() =>
-  asset ? `${asset.id}:${resultItemUrl(result.value)}` : undefined
+  asset ? `${asset.id}:${resultItemUrl(result.value)}` : undefined,
 )
 
 function canTakeKeys(dialog: HTMLElement, focused: Element | null) {
@@ -194,7 +214,7 @@ watch(
     const dialog = tools.value?.closest<HTMLElement>('[role="dialog"]')
     if (dialog && !canTakeKeys(dialog, document.activeElement)) dialog.focus()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 function focusDialog(event: Event) {

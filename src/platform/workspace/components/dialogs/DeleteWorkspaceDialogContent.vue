@@ -8,7 +8,7 @@
       {{
         workspaceName
           ? $t('workspacePanel.deleteDialog.messageWithName', {
-              name: workspaceName
+              name: workspaceName,
             })
           : $t('workspacePanel.deleteDialog.message')
       }}
@@ -61,7 +61,7 @@ async function onDelete() {
   } catch (error) {
     console.error('[DeleteWorkspaceDialog] Failed to delete workspace:', error)
     toast.error(t('workspacePanel.toast.failedToDeleteWorkspace'), {
-      description: getErrorMessage(error) ?? t('g.unknownError')
+      description: getErrorMessage(error) ?? t('g.unknownError'),
     })
   } finally {
     loading.value = false

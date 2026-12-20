@@ -22,7 +22,7 @@ export const INLINE_DETAILS =
 export const VALIDATION_DETAILS = 'Synthetic prompt validation detail 24977'
 export const VALIDATION_INLINE_DETAILS = new RegExp(
   `^ {3}Details: ${VALIDATION_DETAILS}`,
-  'm'
+  'm',
 )
 export const PROMPT_VALIDATION_ERRORS: Record<string, NodeError> = {
   '6': {
@@ -33,10 +33,10 @@ export const PROMPT_VALIDATION_ERRORS: Record<string, NodeError> = {
         type: 'invalid_input_type',
         message: 'Synthetic prompt validation failure',
         details: VALIDATION_DETAILS,
-        extra_info: { input_name: 'text' }
-      }
-    ]
-  }
+        extra_info: { input_name: 'text' },
+      },
+    ],
+  },
 }
 export const UPLOADED_REPORT = 'ksampler-report.md'
 export const SYNTHETIC_SECRET = 'e2e-synthetic-secret-24768'
@@ -55,7 +55,7 @@ export function readPendingErrorReport(page: Page) {
       | undefined
     if (!composer) throw new Error('Agent composer store is not mounted')
     const pending = composer.attachments.find(
-      (attachment) => attachment.uploading
+      (attachment) => attachment.uploading,
     )
     const chipId = composer.errorChipId
     if (!pending || !chipId) throw new Error('Expected a pending error report')
@@ -65,14 +65,14 @@ export function readPendingErrorReport(page: Page) {
 
 export function readCompletedErrorReport(
   page: Page,
-  { attachmentId, chipId }: { attachmentId: string; chipId: string }
+  { attachmentId, chipId }: { attachmentId: string; chipId: string },
 ) {
   return page.evaluate(
     ({ attachmentId, chipId }) => {
       const composer = document
         .getElementById('vue-app')
         ?.__vue_app__?.config.globalProperties.$pinia._s.get(
-          'agentComposer'
+          'agentComposer',
         ) as AgentComposerStore | undefined
       if (!composer) throw new Error('Agent composer store is not mounted')
       const attachment = composer
@@ -82,7 +82,7 @@ export function readCompletedErrorReport(
         ? attachment.ref
         : null
     },
-    { attachmentId, chipId }
+    { attachmentId, chipId },
   )
 }
 
@@ -90,14 +90,14 @@ type ErrorReportFixtures = {
   uploads: Request[]
   failKSampler: (
     message?: string,
-    nodeErrors?: Record<string, NodeError>
+    nodeErrors?: Record<string, NodeError>,
   ) => Promise<void>
   askAgentFromErrorsTab: () => Promise<void>
 }
 
 export const agentErrorReportTest = mergeTests(
   agentTest,
-  webSocketFixture
+  webSocketFixture,
 ).extend<ErrorReportFixtures>({
   uploads: async ({ page }, use) => {
     const uploads: Request[] = []
@@ -106,12 +106,12 @@ export const agentErrorReportTest = mergeTests(
       const response: UploadImageResponse = {
         name: UPLOADED_REPORT,
         subfolder: '',
-        type: 'input'
+        type: 'input',
       }
       return route.fulfill(jsonRoute(response))
     })
     await page.route('**/api/logs', (route) =>
-      route.fulfill({ contentType: 'text/plain', body: SYNTHETIC_LOG_LINE })
+      route.fulfill({ contentType: 'text/plain', body: SYNTHETIC_LOG_LINE }),
     )
     await use(uploads)
   },
@@ -119,7 +119,7 @@ export const agentErrorReportTest = mergeTests(
     await use(async (message = SYNTHETIC_MESSAGE, nodeErrors = {}) => {
       const ws: WebSocketRoute = await getWebSocket()
       const jobId = await new ExecutionHelper(comfyPage, ws).run({
-        nodeErrors
+        nodeErrors,
       })
       ws.send(
         JSON.stringify({
@@ -134,12 +134,12 @@ export const agentErrorReportTest = mergeTests(
             exception_message: message,
             traceback: [`RuntimeError: ${message}`],
             current_inputs: {},
-            current_outputs: {}
-          }
-        })
+            current_outputs: {},
+          },
+        }),
       )
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeVisible()
       await openErrorsTab(comfyPage)
     })
@@ -150,7 +150,7 @@ export const agentErrorReportTest = mergeTests(
       await expect(agentPanel.root).toBeVisible()
       await expect(page.getByTestId('error-reference-chip')).toBeVisible()
     })
-  }
+  },
 })
 
 export const delayedStatsTest = agentErrorReportTest.extend<{
@@ -182,6 +182,6 @@ export const delayedStatsTest = agentErrorReportTest.extend<{
         release()
       }
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })

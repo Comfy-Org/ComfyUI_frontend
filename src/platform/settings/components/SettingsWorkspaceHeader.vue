@@ -13,7 +13,7 @@
           cn(
             'm-0 truncate',
             large ? 'text-2xl font-semibold' : 'text-base font-bold',
-            'text-foreground select-none'
+            'text-foreground select-none',
           )
         "
       >
@@ -34,7 +34,7 @@ const {
   workspaceName,
   subscriptionTier = null,
   collapsed = false,
-  large = false
+  large = false,
 } = defineProps<{
   workspaceName: string
   subscriptionTier?: SubscriptionTier | null

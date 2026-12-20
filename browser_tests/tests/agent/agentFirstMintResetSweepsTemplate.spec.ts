@@ -12,7 +12,7 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
@@ -49,7 +49,7 @@ const TEMPLATE_GRAPH: ComfyWorkflowJSON = {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: ['template node a']
+      widgets_values: ['template node a'],
     },
     {
       id: TEMPLATE_NODE_B_ID,
@@ -62,14 +62,14 @@ const TEMPLATE_GRAPH: ComfyWorkflowJSON = {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: ['template node b']
-    }
+      widgets_values: ['template node b'],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 const EMPTY_HOST_SEED: WorkflowJSON = { nodes: [], links: [] }
@@ -82,7 +82,7 @@ test.describe(
     test.describe.configure({ timeout: 60_000 })
 
     test('does not sweep already-rendered template nodes off the canvas on the first-mint doc_reset', async ({
-      page
+      page,
     }) => {
       const host = new HostDoc(WORKFLOW_ID, EMPTY_HOST_SEED, EMPTY_CATALOG)
       const vueNodes = new VueNodeHelpers(page)
@@ -94,24 +94,24 @@ test.describe(
       await bootAgentApp(page, true, {
         settings: {
           'Comfy.VueNodes.Enabled': true,
-          'Comfy.Graph.CanvasInfo': false
+          'Comfy.Graph.CanvasInfo': false,
         },
         beforeNavigate: async (page) => {
           await mockAgentTurnApi(page, {
             message_id: MESSAGE_ID,
             thread_id: THREAD_ID,
-            workflow_id: WORKFLOW_ID
+            workflow_id: WORKFLOW_ID,
           })
           await mockWorkflowPersistence(page, WORKFLOW_ID)
-        }
+        },
       })
 
       await loadIntoBootWorkflow(page, TEMPLATE_GRAPH)
       await expect(
-        vueNodes.getNodeLocator(String(TEMPLATE_NODE_A_ID))
+        vueNodes.getNodeLocator(String(TEMPLATE_NODE_A_ID)),
       ).toBeVisible()
       await expect(
-        vueNodes.getNodeLocator(String(TEMPLATE_NODE_B_ID))
+        vueNodes.getNodeLocator(String(TEMPLATE_NODE_B_ID)),
       ).toBeVisible()
 
       const agentPanel = new AgentPanel(page)
@@ -125,10 +125,10 @@ test.describe(
         .toBeGreaterThanOrEqual(1)
 
       await expect(
-        vueNodes.getNodeLocator(String(TEMPLATE_NODE_A_ID))
+        vueNodes.getNodeLocator(String(TEMPLATE_NODE_A_ID)),
       ).toBeVisible()
       await expect(
-        vueNodes.getNodeLocator(String(TEMPLATE_NODE_B_ID))
+        vueNodes.getNodeLocator(String(TEMPLATE_NODE_B_ID)),
       ).toBeVisible()
 
       hostSocket.send({
@@ -139,8 +139,8 @@ test.describe(
           status: 'success',
           duration_ms: 40,
           thread_id: THREAD_ID,
-          message_id: MESSAGE_ID
-        }
+          message_id: MESSAGE_ID,
+        },
       })
 
       hostSocket.send({
@@ -150,8 +150,8 @@ test.describe(
           workflow_id: WORKFLOW_ID,
           seq: 1,
           lineage_seq: 1,
-          actor: 'system:mint'
-        }
+          actor: 'system:mint',
+        },
       } satisfies DocResetFrame)
 
       // The bridge resubscribes once it has dispatched the reset, so the
@@ -161,15 +161,15 @@ test.describe(
         .toBeGreaterThanOrEqual(2)
 
       await page.screenshot({
-        path: test.info().outputPath('template-after-mint-reset.png')
+        path: test.info().outputPath('template-after-mint-reset.png'),
       })
 
       await expect(
-        vueNodes.getNodeLocator(String(TEMPLATE_NODE_A_ID))
+        vueNodes.getNodeLocator(String(TEMPLATE_NODE_A_ID)),
       ).toBeVisible()
       await expect(
-        vueNodes.getNodeLocator(String(TEMPLATE_NODE_B_ID))
+        vueNodes.getNodeLocator(String(TEMPLATE_NODE_B_ID)),
       ).toBeVisible()
     })
-  }
+  },
 )

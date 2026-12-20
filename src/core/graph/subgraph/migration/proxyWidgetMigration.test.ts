@@ -4,13 +4,13 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import {
@@ -18,7 +18,7 @@ import {
   flushProxyWidgetMigration,
   makeQuarantineEntry,
   normalizeLegacyProxyWidgetEntry,
-  readHostQuarantine
+  readHostQuarantine,
 } from '@/core/graph/subgraph/migration/proxyWidgetMigration'
 import { useLinkStore } from '@/stores/linkStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
@@ -44,7 +44,7 @@ function buildHost(): SubgraphNode {
 function addInnerNode(
   host: SubgraphNode,
   type: string,
-  build: (node: LGraphNode) => void = () => {}
+  build: (node: LGraphNode) => void = () => {},
 ): LGraphNode {
   const node = new LGraphNode(type)
   build(node)
@@ -54,7 +54,7 @@ function addInnerNode(
 
 function getPromotedInputValue(
   host: SubgraphNode,
-  name: string
+  name: string,
 ): TWidgetValue | undefined {
   const input = host.inputs.find((input) => input.name === name)
   if (!input?.widgetId) return undefined
@@ -69,7 +69,7 @@ function addPrimitiveWithTargets(
     targetCount: number
     outputType?: string
     targetSlotType?: string
-  }
+  },
 ): { primitive: LGraphNode; targets: LGraphNode[] } {
   const outputType = args.outputType ?? 'INT'
   const targetSlotType = args.targetSlotType ?? outputType
@@ -113,7 +113,7 @@ describe('flushProxyWidgetMigration', () => {
   describe('value-widget repair', () => {
     it('alreadyLinked: hydrates real promoted widget without mutating the interior widget', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'seed', type: 'INT' }]
+        inputs: [{ name: 'seed', type: 'INT' }],
       })
       const host = createTestSubgraphNode(subgraph)
       host.graph!.add(host)
@@ -127,7 +127,7 @@ describe('flushProxyWidgetMigration', () => {
       host.properties.proxyWidgets = [[String(inner.id), 'seed']]
       flushProxyWidgetMigration({
         hostNode: host,
-        hostWidgetValues: ['99']
+        hostWidgetValues: ['99'],
       })
 
       expect(getPromotedInputValue(host, 'seed')).toBe(99)
@@ -151,21 +151,21 @@ describe('flushProxyWidgetMigration', () => {
       innerSubgraph.add(secondText)
 
       const nestedHost = createTestSubgraphNode(innerSubgraph, {
-        parentGraph: rootGraph
+        parentGraph: rootGraph,
       })
       nestedHost.properties.proxyWidgets = [
         [String(firstText.id), 'text'],
-        [String(secondText.id), 'text']
+        [String(secondText.id), 'text'],
       ]
       flushProxyWidgetMigration({ hostNode: nestedHost })
 
       const outerSubgraph = createTestSubgraph({ rootGraph })
       outerSubgraph.add(nestedHost)
       const outerHost = createTestSubgraphNode(outerSubgraph, {
-        parentGraph: rootGraph
+        parentGraph: rootGraph,
       })
       outerHost.properties.proxyWidgets = [
-        [String(nestedHost.id), 'text', String(secondText.id)]
+        [String(nestedHost.id), 'text', String(secondText.id)],
       ]
 
       flushProxyWidgetMigration({ hostNode: outerHost })
@@ -175,7 +175,7 @@ describe('flushProxyWidgetMigration', () => {
 
     it('alreadyLinked: leaves widget value unchanged when host value is a sparse hole', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'seed', type: 'INT' }]
+        inputs: [{ name: 'seed', type: 'INT' }],
       })
       const host = createTestSubgraphNode(subgraph)
       host.graph!.add(host)
@@ -190,7 +190,7 @@ describe('flushProxyWidgetMigration', () => {
       const sparse: unknown[] = []
       flushProxyWidgetMigration({
         hostNode: host,
-        hostWidgetValues: sparse
+        hostWidgetValues: sparse,
       })
 
       expect(getPromotedInputValue(host, 'seed')).toBe(7)
@@ -198,7 +198,7 @@ describe('flushProxyWidgetMigration', () => {
 
     it('alreadyLinked: applies a null host value instead of treating it as a hole', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'seed', type: 'INT' }]
+        inputs: [{ name: 'seed', type: 'INT' }],
       })
       const host = createTestSubgraphNode(subgraph)
       host.graph!.add(host)
@@ -212,7 +212,7 @@ describe('flushProxyWidgetMigration', () => {
       host.properties.proxyWidgets = [[String(inner.id), 'seed']]
       flushProxyWidgetMigration({
         hostNode: host,
-        hostWidgetValues: [null]
+        hostWidgetValues: [null],
       })
 
       expect(getPromotedInputValue(host, 'seed')).toBeNull()
@@ -252,7 +252,7 @@ describe('flushProxyWidgetMigration', () => {
       expect(
         promotedInput?.widgetId
           ? useWidgetValueStore().getWidget(promotedInput.widgetId)?.label
-          : undefined
+          : undefined,
       ).toBe('renamed_from_sidepanel')
     })
 
@@ -270,8 +270,8 @@ describe('flushProxyWidgetMigration', () => {
       expect(readHostQuarantine(host)).toEqual([
         expect.objectContaining({
           originalEntry: [String(inner.id), 'seed'],
-          reason: 'missingSubgraphInput'
-        })
+          reason: 'missingSubgraphInput',
+        }),
       ])
     })
   })
@@ -280,7 +280,7 @@ describe('flushProxyWidgetMigration', () => {
     it('repairs 1 primitive fanned out to 3 targets into a single SubgraphInput', () => {
       const host = buildHost()
       const { primitive, targets } = addPrimitiveWithTargets(host, {
-        targetCount: 3
+        targetCount: 3,
       })
 
       const inputCountBefore = host.subgraph.inputs.length
@@ -299,12 +299,12 @@ describe('flushProxyWidgetMigration', () => {
     it('coalesces duplicate cohort entries pointing at the same primitive', () => {
       const host = buildHost()
       const { primitive, targets } = addPrimitiveWithTargets(host, {
-        targetCount: 2
+        targetCount: 2,
       })
 
       host.properties.proxyWidgets = [
         [String(primitive.id), 'value'],
-        [String(primitive.id), 'value']
+        [String(primitive.id), 'value'],
       ]
       flushProxyWidgetMigration({ hostNode: host })
 
@@ -319,13 +319,13 @@ describe('flushProxyWidgetMigration', () => {
       const host = buildHost()
       const { primitive } = addPrimitiveWithTargets(host, {
         targetCount: 2,
-        primitiveValue: 11
+        primitiveValue: 11,
       })
 
       host.properties.proxyWidgets = [[String(primitive.id), 'value']]
       flushProxyWidgetMigration({
         hostNode: host,
-        hostWidgetValues: [123]
+        hostWidgetValues: [123],
       })
 
       expect(getPromotedInputValue(host, 'value')).toBe(123)
@@ -335,7 +335,7 @@ describe('flushProxyWidgetMigration', () => {
       const host = buildHost()
       const { primitive } = addPrimitiveWithTargets(host, {
         targetCount: 1,
-        primitiveValue: 11
+        primitiveValue: 11,
       })
 
       host.properties.proxyWidgets = [[String(primitive.id), 'value']]
@@ -356,15 +356,15 @@ describe('flushProxyWidgetMigration', () => {
       expect(readHostQuarantine(host)).toEqual([
         expect.objectContaining({
           originalEntry: [String(primitive.id), 'value'],
-          reason: 'unlinkedSourceWidget'
-        })
+          reason: 'unlinkedSourceWidget',
+        }),
       ])
     })
 
     it('quarantines all cohort entries when a target slot type is incompatible', () => {
       const host = buildHost()
       const { primitive, targets } = addPrimitiveWithTargets(host, {
-        targetCount: 1
+        targetCount: 1,
       })
       targets[0].inputs[0].type = 'STRING'
 
@@ -376,8 +376,8 @@ describe('flushProxyWidgetMigration', () => {
       expect(readHostQuarantine(host)).toEqual([
         expect.objectContaining({
           originalEntry: [String(primitive.id), 'value'],
-          reason: 'primitiveBypassFailed'
-        })
+          reason: 'primitiveBypassFailed',
+        }),
       ])
     })
 
@@ -395,7 +395,7 @@ describe('flushProxyWidgetMigration', () => {
         originSlot: 0,
         targetNodeId: toNodeId(999_999),
         targetSlot: 0,
-        type: '*'
+        type: '*',
       })
 
       host.properties.proxyWidgets = [[String(primitive.id), 'value']]
@@ -404,8 +404,8 @@ describe('flushProxyWidgetMigration', () => {
       expect(readHostQuarantine(host)).toEqual([
         expect.objectContaining({
           originalEntry: [String(primitive.id), 'value'],
-          reason: 'primitiveBypassFailed'
-        })
+          reason: 'primitiveBypassFailed',
+        }),
       ])
     })
 
@@ -433,11 +433,11 @@ describe('flushProxyWidgetMigration', () => {
 
       flushProxyWidgetMigration({
         hostNode: hostA,
-        hostWidgetValues: [11]
+        hostWidgetValues: [11],
       })
       flushProxyWidgetMigration({
         hostNode: hostB,
-        hostWidgetValues: [22]
+        hostWidgetValues: [22],
       })
 
       expect(hostA.properties.proxyWidgetErrorQuarantine).toBeUndefined()
@@ -456,13 +456,13 @@ describe('flushProxyWidgetMigration', () => {
       })
 
       host.properties.proxyWidgets = [
-        [String(inner.id), '$$canvas-image-preview']
+        [String(inner.id), '$$canvas-image-preview'],
       ]
       flushProxyWidgetMigration({ hostNode: host })
 
       const exposures = usePreviewExposureStore().getExposures(
         host.rootGraph.id,
-        String(host.id)
+        String(host.id),
       )
       expect(exposures).toHaveLength(1)
       expect(exposures[0].sourcePreviewName).toBe('$$canvas-image-preview')
@@ -475,20 +475,20 @@ describe('flushProxyWidgetMigration', () => {
 
       host.properties.proxyWidgets = [
         [String(inner.id), 'video-preview'],
-        [String(inner.id), '$$comfy_animation_preview']
+        [String(inner.id), '$$comfy_animation_preview'],
       ]
       flushProxyWidgetMigration({ hostNode: host })
 
       expect(
         usePreviewExposureStore().getExposures(
           host.rootGraph.id,
-          String(host.id)
-        )
+          String(host.id),
+        ),
       ).toEqual([
         expect.objectContaining({
           sourceNodeId: String(inner.id),
-          sourcePreviewName: '$$canvas-image-preview'
-        })
+          sourcePreviewName: '$$canvas-image-preview',
+        }),
       ])
       expect(host.properties.proxyWidgetErrorQuarantine).toBeUndefined()
     })
@@ -506,13 +506,13 @@ describe('flushProxyWidgetMigration', () => {
 
       const exposures = usePreviewExposureStore().getExposures(
         host.rootGraph.id,
-        String(host.id)
+        String(host.id),
       )
       expect(exposures).toEqual([
         expect.objectContaining({
           sourceNodeId: String(inner.id),
-          sourcePreviewName: 'videopreview'
-        })
+          sourcePreviewName: 'videopreview',
+        }),
       ])
     })
 
@@ -529,18 +529,18 @@ describe('flushProxyWidgetMigration', () => {
       const locator = String(host.id)
       store.addExposure(host.rootGraph.id, locator, {
         sourceNodeId: String(innerA.id),
-        sourcePreviewName: '$$canvas-image-preview'
+        sourcePreviewName: '$$canvas-image-preview',
       })
 
       host.properties.proxyWidgets = [
-        [String(innerB.id), '$$canvas-image-preview']
+        [String(innerB.id), '$$canvas-image-preview'],
       ]
       flushProxyWidgetMigration({ hostNode: host })
 
       const exposures = store.getExposures(host.rootGraph.id, locator)
       expect(exposures).toHaveLength(2)
       const newExposure = exposures.find(
-        (e) => e.sourceNodeId === String(innerB.id)
+        (e) => e.sourceNodeId === String(innerB.id),
       )
       expect(newExposure?.name).toBe('$$canvas-image-preview_1')
     })
@@ -555,11 +555,11 @@ describe('flushProxyWidgetMigration', () => {
       const locator = String(host.id)
       store.addExposure(host.rootGraph.id, locator, {
         sourceNodeId: String(inner.id),
-        sourcePreviewName: '$$canvas-image-preview'
+        sourcePreviewName: '$$canvas-image-preview',
       })
 
       host.properties.proxyWidgets = [
-        [String(inner.id), '$$canvas-image-preview']
+        [String(inner.id), '$$canvas-image-preview'],
       ]
       flushProxyWidgetMigration({ hostNode: host })
 
@@ -570,7 +570,7 @@ describe('flushProxyWidgetMigration', () => {
   describe('quarantine accumulation', () => {
     it('restores a quarantined numeric string as a number', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'seed', type: 'INT' }]
+        inputs: [{ name: 'seed', type: 'INT' }],
       })
       const inner = new LGraphNode('Inner')
       const slot = inner.addInput('seed', 'INT')
@@ -585,8 +585,8 @@ describe('flushProxyWidgetMigration', () => {
         makeQuarantineEntry({
           originalEntry: ['-1', 'seed'],
           reason: 'missingSourceNode',
-          hostValue: '42'
-        })
+          hostValue: '42',
+        }),
       ])
 
       expect(getPromotedInputValue(host, 'seed')).toBe(42)
@@ -602,8 +602,8 @@ describe('flushProxyWidgetMigration', () => {
         {
           originalEntry: ['9999', 'seed'],
           reason: 'missingSourceNode',
-          attemptedAtVersion: 1
-        }
+          attemptedAtVersion: 1,
+        },
       ])
     })
 
@@ -617,8 +617,8 @@ describe('flushProxyWidgetMigration', () => {
       expect(readHostQuarantine(host)).toEqual([
         expect.objectContaining({
           originalEntry: [String(inner.id), 'nonexistent'],
-          reason: 'missingSourceWidget'
-        })
+          reason: 'missingSourceWidget',
+        }),
       ])
     })
 
@@ -628,15 +628,15 @@ describe('flushProxyWidgetMigration', () => {
 
       flushProxyWidgetMigration({
         hostNode: host,
-        hostWidgetValues: [42]
+        hostWidgetValues: [42],
       })
 
       expect(readHostQuarantine(host)).toEqual([
         expect.objectContaining({
           originalEntry: ['9999', 'seed'],
           reason: 'missingSourceNode',
-          hostValue: 42
-        })
+          hostValue: 42,
+        }),
       ])
     })
 
@@ -654,7 +654,7 @@ describe('flushProxyWidgetMigration', () => {
       expect(after).toHaveLength(2)
       expect(after.map((e) => e.originalEntry)).toEqual([
         ['9999', 'seed'],
-        ['9999', 'seed', 'inner-leaf']
+        ['9999', 'seed', 'inner-leaf'],
       ])
     })
 
@@ -679,7 +679,7 @@ describe('flushProxyWidgetMigration', () => {
         n.addWidget('text', '$$canvas-image-preview', '', () => {})
       })
       host.properties.proxyWidgets = [
-        [String(inner.id), '$$canvas-image-preview']
+        [String(inner.id), '$$canvas-image-preview'],
       ]
 
       flushProxyWidgetMigration({ hostNode: host })
@@ -693,7 +693,7 @@ describe('flushProxyWidgetMigration', () => {
         n.addWidget('text', '$$canvas-image-preview', '', () => {})
       })
       host.properties.proxyWidgets = [
-        [String(inner.id), '$$canvas-image-preview']
+        [String(inner.id), '$$canvas-image-preview'],
       ]
 
       flushProxyWidgetMigration({ hostNode: host })
@@ -709,8 +709,8 @@ describe('flushProxyWidgetMigration', () => {
       expect(
         usePreviewExposureStore().getExposures(
           host.rootGraph.id,
-          String(host.id)
-        )
+          String(host.id),
+        ),
       ).toEqual(exposuresAfterFirst)
     })
   })
@@ -728,18 +728,18 @@ describe('flushProxyWidgetMigration', () => {
       const subgraphInputCountBefore = host.subgraph.inputs.length
       host.properties.proxyWidgets = [
         [String(inner.id), 'seed'],
-        [String(inner.id), '$$canvas-image-preview']
+        [String(inner.id), '$$canvas-image-preview'],
       ]
       flushProxyWidgetMigration({
         hostNode: host,
-        hostWidgetValues: [99]
+        hostWidgetValues: [99],
       })
 
       expect(host.subgraph.inputs).toHaveLength(subgraphInputCountBefore + 1)
       expect(host.subgraph.inputs.find((i) => i.name === 'seed')).toBeDefined()
       const exposures = usePreviewExposureStore().getExposures(
         host.rootGraph.id,
-        String(host.id)
+        String(host.id),
       )
       expect(exposures).toHaveLength(1)
       expect(exposures[0].sourcePreviewName).toBe('$$canvas-image-preview')
@@ -758,13 +758,13 @@ describe('flushProxyWidgetMigration', () => {
 
       host.properties.proxyWidgets = [
         [String(inner.id), 'a'],
-        [String(inner.id), 'b']
+        [String(inner.id), 'b'],
       ]
       const sparse: unknown[] = []
       sparse[1] = 'second-value'
       flushProxyWidgetMigration({
         hostNode: host,
-        hostWidgetValues: sparse
+        hostWidgetValues: sparse,
       })
 
       expect(host.subgraph.inputs.find((i) => i.name === 'a')).toBeDefined()
@@ -779,14 +779,14 @@ describe('flushProxyWidgetMigration', () => {
         n.addWidget('text', '$$canvas-image-preview', '', () => {})
       })
       host.properties.proxyWidgets = [
-        [String(inner.id), '$$canvas-image-preview']
+        [String(inner.id), '$$canvas-image-preview'],
       ]
 
       const serialized = host.rootGraph.serialize()
       LGraph.proxyWidgetMigrationFlush = (hostNode, nodeData) =>
         flushProxyWidgetMigration({
           hostNode,
-          hostWidgetValues: nodeData?.widgets_values
+          hostWidgetValues: nodeData?.widgets_values,
         })
 
       const reloadedGraph = new LGraph()
@@ -799,7 +799,7 @@ describe('flushProxyWidgetMigration', () => {
           constructor() {
             super(reloadedGraph, subgraph, instanceData)
           }
-        }
+        },
       )
       reloadedGraph.configure(serialized)
 
@@ -808,13 +808,13 @@ describe('flushProxyWidgetMigration', () => {
       expect(
         usePreviewExposureStore().getExposures(
           reloadedGraph.id,
-          String(host.id)
-        )
+          String(host.id),
+        ),
       ).toEqual([
         expect.objectContaining({
           sourceNodeId: String(inner.id),
-          sourcePreviewName: '$$canvas-image-preview'
-        })
+          sourcePreviewName: '$$canvas-image-preview',
+        }),
       ])
     })
   })
@@ -841,12 +841,12 @@ describe('normalizeLegacyProxyWidgetEntry', () => {
     const result = normalizeLegacyProxyWidgetEntry(
       hostNode,
       String(innerNode.id),
-      'seed'
+      'seed',
     )
 
     expect(result).toEqual({
       sourceNodeId: String(innerNode.id),
-      sourceWidgetName: 'seed'
+      sourceWidgetName: 'seed',
     })
   })
 
@@ -857,13 +857,13 @@ describe('normalizeLegacyProxyWidgetEntry', () => {
       hostNode,
       String(innerNode.id),
       'seed',
-      String(innerNode.id)
+      String(innerNode.id),
     )
 
     expect(result).toEqual({
       sourceNodeId: String(innerNode.id),
       sourceWidgetName: 'seed',
-      disambiguatingSourceNodeId: String(innerNode.id)
+      disambiguatingSourceNodeId: String(innerNode.id),
     })
   })
 
@@ -882,7 +882,7 @@ describe('normalizeLegacyProxyWidgetEntry', () => {
     const result = normalizeLegacyProxyWidgetEntry(
       hostNode,
       String(samplerNode.id),
-      prefixedName
+      prefixedName,
     )
 
     expect(result.sourceWidgetName).toBe('noise_seed')
@@ -895,13 +895,13 @@ describe('normalizeLegacyProxyWidgetEntry', () => {
     const result = normalizeLegacyProxyWidgetEntry(
       hostNode,
       String(innerNode.id),
-      '999: nonexistent_widget'
+      '999: nonexistent_widget',
     )
 
     expect(result).toEqual({
       sourceNodeId: String(innerNode.id),
       sourceWidgetName: 'nonexistent_widget',
-      disambiguatingSourceNodeId: '999'
+      disambiguatingSourceNodeId: '999',
     })
   })
 })

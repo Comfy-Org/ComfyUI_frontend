@@ -61,6 +61,7 @@ import { isCloud, isNightly } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { openFeedbackDialog } from '@/platform/support/feedbackDialog'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { api } from '@/scripts/api'
 import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -75,29 +76,32 @@ const { flags } = useFeatureFlags()
 const { isBuilderMode } = useAppMode()
 
 const isIntegratedTabBar = computed(
-  () => settingStore.get('Comfy.UI.TabBarLayout') !== 'Legacy'
+  () => settingStore.get('Comfy.UI.TabBarLayout') !== 'Legacy',
 )
 const isSignedIn = computed(() => isCloud || isLoggedIn.value)
 const isProfileInTopbar = computed(
-  () => !flags.billingNewUxEnabled || isBuilderMode.value
+  () => !flags.billingNewUxEnabled || isBuilderMode.value,
 )
 const showCurrentUser = computed(
-  () => isSignedIn.value && isProfileInTopbar.value
+  () => isSignedIn.value && isProfileInTopbar.value,
 )
 const showLoginButton = computed(
-  () => !isSignedIn.value && isProfileInTopbar.value
+  () =>
+    !isSignedIn.value &&
+    isProfileInTopbar.value &&
+    api.serverFeatureFlagsSettled.value,
 )
 const comfyAgentNotReady = computed(() =>
   agentPanelStore.enabled ||
   agentPanelStore.onCustomDeployment ||
   agentPanelStore.comfyAgent?.state === 'ready'
     ? undefined
-    : agentPanelStore.comfyAgent
+    : agentPanelStore.comfyAgent,
 )
 const showAgentEntry = computed(
   () =>
     (agentPanelStore.enabled || comfyAgentNotReady.value !== undefined) &&
-    !(agentPanelStore.isVisible && isChecking.value)
+    !(agentPanelStore.isVisible && isChecking.value),
 )
 
 function openFeedback() {
@@ -111,7 +115,7 @@ async function onAgentEntryClick(): Promise<void> {
   try {
     if (agentPanelStore.isVisible) {
       useTelemetry()?.trackAgentEntryButtonClicked({
-        resulting_state: 'closed'
+        resulting_state: 'closed',
       })
       agentPanelStore.toggle()
       return
@@ -120,7 +124,7 @@ async function onAgentEntryClick(): Promise<void> {
     await withConsent('button_click', () => {
       if (!agentPanelStore.enabled) return
       useTelemetry()?.trackAgentEntryButtonClicked({
-        resulting_state: 'opened'
+        resulting_state: 'opened',
       })
       agentPanelStore.open()
     })

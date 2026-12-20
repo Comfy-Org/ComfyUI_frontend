@@ -4,11 +4,11 @@ import { zTemplateInput } from '@comfyorg/api-client/templateSchema'
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
 import type {
   TemplateInfo,
-  WorkflowTemplates
+  WorkflowTemplates,
 } from '@comfyorg/api-client/templateTypes'
 import type {
   CatalogTemplatesFullList,
-  CatalogTemplatesPage
+  CatalogTemplatesPage,
 } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 
 type CatalogTemplateItem = CatalogTemplatesPage['items'][number]
@@ -25,11 +25,11 @@ interface CatalogTemplateInfo extends TemplateInfo {
 const zTemplateIo = z.object({ inputs: z.array(zTemplateInput).optional() })
 
 const DISTRIBUTIONS: readonly string[] = Object.values(
-  TemplateIncludeOnDistributionEnum
+  TemplateIncludeOnDistributionEnum,
 )
 
 function isDistribution(
-  value: string
+  value: string,
 ): value is TemplateIncludeOnDistributionEnum {
   return DISTRIBUTIONS.includes(value)
 }
@@ -41,23 +41,23 @@ function toTemplateInfo(catalogTemplate: CatalogTemplate): TemplateInfo {
     ...template,
     ...(io !== undefined && parsedIo.success && { io: parsedIo.data }),
     ...(includeOnDistributions && {
-      includeOnDistributions: includeOnDistributions.filter(isDistribution)
-    })
+      includeOnDistributions: includeOnDistributions.filter(isDistribution),
+    }),
   }
 }
 
 export function toWorkflowTemplates(
-  list: CatalogTemplatesFullList
+  list: CatalogTemplatesFullList,
 ): WorkflowTemplates[] {
   return list.categories.map(({ templates, ...category }) => ({
     ...category,
-    templates: templates.map(toTemplateInfo)
+    templates: templates.map(toTemplateInfo),
   }))
 }
 
 /** A catalog answer item in the shape the Templates dialog reads. */
 export function toCatalogTemplateInfo(
-  item: CatalogTemplateItem
+  item: CatalogTemplateItem,
 ): CatalogTemplateInfo {
   const { category, ...template } = item
   return {
@@ -65,6 +65,6 @@ export function toCatalogTemplateInfo(
     sourceModule: 'default',
     category: category.title,
     categoryKey: category.key,
-    isPartnerNode: item.openSource === false
+    isPartnerNode: item.openSource === false,
   }
 }

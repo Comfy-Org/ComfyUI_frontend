@@ -52,7 +52,7 @@ function reportMissingInput(input: ReportInput): void {
     surface: 'platform',
     errorType: `error_report_${input}_unavailable`,
     level: 'warning',
-    sentryMode: 'once_per_page'
+    sentryMode: 'once_per_page',
   })
 }
 
@@ -71,15 +71,15 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
     return Object.fromEntries(
       card.errors.map((error, idx) => [
         idx,
-        enrichedDetails[idx] ?? error.displayDetails ?? error.details
-      ])
+        enrichedDetails[idx] ?? error.displayDetails ?? error.details,
+      ]),
     )
   })
 
   watch(
     () => toValue(cardSource),
     async (card, _, onCleanup) => {
-      const { cancel, isCancelled } = createCancelToken()
+      const { cancel, isCancelled: isCanceled } = createCancelToken()
       onCleanup(cancel)
 
       for (const key of Object.keys(enrichedDetails)) {
@@ -93,9 +93,9 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
       if (runtimeErrors.length === 0) return
 
       const { systemStats, workflow } = await collectReportInputs()
-      if (isCancelled()) return
+      if (isCanceled()) return
       const logs = await fetchServerLogs()
-      if (isCancelled()) return
+      if (isCanceled()) return
 
       for (const { error, idx } of runtimeErrors) {
         try {
@@ -108,7 +108,7 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
             nodeType: card.title,
             systemStats,
             serverLogs: logs,
-            workflow
+            workflow,
           })
           enrichedDetails[idx] = report
         } catch (e) {
@@ -116,7 +116,7 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
         }
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return { displayedDetailsMap }

@@ -12,7 +12,7 @@ import {
   detachNodeLayout,
   readNodeRenderingSize,
   setNodePosition,
-  setNodeSize
+  setNodeSize,
 } from './graphLayoutAttachment'
 
 describe('node layout attachment ownership', () => {
@@ -38,7 +38,7 @@ describe('node layout attachment ownership', () => {
     setNodePosition(replacement, [40, 50])
 
     expect(
-      layoutStore.getNodeLayout(graph.id, replacement.id)?.position
+      layoutStore.getNodeLayout(graph.id, replacement.id)?.position,
     ).toEqual({ x: 40, y: 50 })
   })
 
@@ -53,7 +53,7 @@ describe('node layout attachment ownership', () => {
     setNodePosition(replacement, [60, 70])
 
     expect(
-      layoutStore.getNodeLayout(graph.id, replacement.id)?.position
+      layoutStore.getNodeLayout(graph.id, replacement.id)?.position,
     ).toEqual({ x: 60, y: 70 })
   })
 
@@ -73,13 +73,13 @@ describe('node layout attachment ownership', () => {
       {
         type: 'createNode',
         graphId: root.id,
-        nodeId: node.id
+        nodeId: node.id,
       },
       {
         type: 'deleteNode',
         graphId: root.id,
-        nodeId: node.id
-      }
+        nodeId: node.id,
+      },
     ])
   })
 
@@ -96,8 +96,8 @@ describe('node layout attachment ownership', () => {
         _nodes: [node],
         _groups: [],
         _subgraphs: new Map(),
-        reroutes: new Map()
-      }
+        reroutes: new Map(),
+      },
     ])
     await Promise.resolve()
     detach()
@@ -106,8 +106,8 @@ describe('node layout attachment ownership', () => {
       {
         type: 'deleteNode',
         graphId: root.id,
-        nodeId: node.id
-      }
+        nodeId: node.id,
+      },
     ])
   })
 })
@@ -131,11 +131,11 @@ describe('requested and measured dimensions', () => {
 
     setNodeSize(node, [220, 100])
     expect(readNodeRenderingSize(node, { width: 220, height: 400 })).toEqual([
-      220, 400
+      220, 400,
     ])
     setNodeSize(node, [220, 120])
     expect(readNodeRenderingSize(node, { width: 220, height: 120 })).toEqual([
-      220, 120
+      220, 120,
     ])
   })
 
@@ -144,14 +144,14 @@ describe('requested and measured dimensions', () => {
     const graphId = inputNode.subgraph.id
     layoutStore.reportContentSize(graphId, inputNode.id, {
       width: 90,
-      height: 240
+      height: 240,
     })
 
     setNodeSize(inputNode, [70, 100])
 
     expect(layoutStore.contentSizeOf(graphId, inputNode.id)).toEqual({
       width: 90,
-      height: 240
+      height: 240,
     })
   })
 })

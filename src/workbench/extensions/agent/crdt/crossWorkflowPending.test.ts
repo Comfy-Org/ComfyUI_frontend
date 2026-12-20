@@ -33,15 +33,15 @@ const bridgeState = vi.hoisted(() => {
       updatesApplied: 0,
       doc: {
         share: new Map(),
-        getMap: () => ({ toJSON: () => ({}), get: () => undefined })
-      }
+        getMap: () => ({ toJSON: () => ({}), get: () => undefined }),
+      },
     }
   }
 
   return {
     FakeBridge,
     current: null as InstanceType<typeof FakeBridge> | null,
-    transport
+    transport,
   }
 })
 
@@ -59,7 +59,7 @@ const clientState = vi.hoisted(() => ({
     if (!clientState.transportUp) return false
     clientState.sent.push({ workflowId, tab, ops })
     return true
-  })
+  }),
 }))
 
 const projectionState = vi.hoisted(() => ({
@@ -67,7 +67,7 @@ const projectionState = vi.hoisted(() => ({
   unbind: vi.fn(),
   applyFrame: vi.fn(() => ({
     applied: false as const,
-    nodes: { added: [], removed: [] }
+    nodes: { added: [], removed: [] },
   })),
   applyCollected: vi.fn(() => []),
   retryFailed: vi.fn(() => null),
@@ -77,11 +77,11 @@ const projectionState = vi.hoisted(() => ({
   discardPending: vi.fn(() => ({ added: [], removed: [] })),
   noteLocalWrites: vi.fn(),
   settleLocalWrites: vi.fn(),
-  destroy: vi.fn()
+  destroy: vi.fn(),
 }))
 
 const devLogState = vi.hoisted(() => ({
-  recordDevEvent: vi.fn()
+  recordDevEvent: vi.fn(),
 }))
 
 vi.mock<unknown>(import('./layoutFollowerBridge'), () => ({
@@ -91,14 +91,14 @@ vi.mock<unknown>(import('./layoutFollowerBridge'), () => ({
       bridgeState.current = bridge
       return bridge
     }
-  }
+  },
 }))
 
 vi.mock<unknown>(import('./docFrameClient'), () => ({
   DocFrameClient: class {
     destroy = clientState.destroy
     sendOps = clientState.sendOps
-  }
+  },
 }))
 
 vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
@@ -115,16 +115,16 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     noteLocalWrites = projectionState.noteLocalWrites
     settleLocalWrites = projectionState.settleLocalWrites
     destroy = projectionState.destroy
-  }
+  },
 }))
 
 vi.mock(import('./crdtLog'), () => ({
-  recordDevEvent: devLogState.recordDevEvent
+  recordDevEvent: devLogState.recordDevEvent,
 }))
 
 vi.mock(import('@/scripts/api'))
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { graph: null, canvas: null }
+  app: { graph: null, canvas: null },
 }))
 
 import { api } from '@/scripts/api'
@@ -137,7 +137,7 @@ function deleteNode(nodeId: string): GraphOperation {
   return {
     op: 'delete_node',
     node_id: nodeId,
-    removed_links: []
+    removed_links: [],
   }
 }
 
@@ -157,8 +157,8 @@ function mountFollower(initial: string): {
       const { enqueueHumanOperations, status } = useAgentCrdtFollower(
         workflowId,
         {
-          transport: agentSocket.transport
-        }
+          transport: agentSocket.transport,
+        },
       )
       enqueue = async (operations) => {
         enqueueHumanOperations(operations)
@@ -166,7 +166,7 @@ function mountFollower(initial: string): {
       }
       exposedStatus = () => status.value as AgentCrdtStatus
       return () => null
-    }
+    },
   })
   const { unmount } = render(host)
   onTestFinished(unmount)
@@ -175,7 +175,7 @@ function mountFollower(initial: string): {
     workflowId,
     enqueue,
     status: exposedStatus,
-    reconnect: () => agentSocket.open()
+    reconnect: () => agentSocket.open(),
   }
 }
 
@@ -226,7 +226,7 @@ describe('R-73 cross-workflow pending operations', () => {
     await enqueue([deleteNode('new-lifetime')])
     expect(clientState.sent).toHaveLength(1)
     expect(clientState.sent[0].ops).toMatchObject([
-      { op: 'delete_node', node_id: 'new-lifetime' }
+      { op: 'delete_node', node_id: 'new-lifetime' },
     ])
   })
 
@@ -256,7 +256,7 @@ describe('R-73 cross-workflow pending operations', () => {
     expect(clientState.sent[0].ops[0]).toMatchObject({
       op_id: operationId,
       op: 'delete_node',
-      node_id: 'a-queued'
+      node_id: 'a-queued',
     })
   })
 
@@ -305,7 +305,7 @@ describe('R-73 cross-workflow pending operations', () => {
     expect(clientState.sent).toHaveLength(1)
     expect(clientState.sent[0]).toMatchObject({ workflowId: 'wf-a' })
     expect(clientState.sent.flatMap((batch) => batch.ops)).toEqual([
-      expect.objectContaining({ node_id: 'a-after-return' })
+      expect.objectContaining({ node_id: 'a-after-return' }),
     ])
   })
 
@@ -334,8 +334,8 @@ describe('R-73 cross-workflow pending operations', () => {
 
     bridge().dispatchEvent(
       new CustomEvent('doc_reset', {
-        detail: { workflowId: 'wf-a', seq: 0, lineageSeq: 9 }
-      })
+        detail: { workflowId: 'wf-a', seq: 0, lineageSeq: 9 },
+      }),
     )
     await switchWorkflow(workflowId, 'wf-b')
     await switchWorkflow(workflowId, 'wf-a')
@@ -384,7 +384,7 @@ describe('R-73 cross-workflow pending operations', () => {
 
     expect(devLogState.recordDevEvent).not.toHaveBeenCalledWith(
       'human_ops_settled',
-      expect.anything()
+      expect.anything(),
     )
     await enqueue([deleteNode('b-pending')])
     expect(clientState.sent).toHaveLength(2)
@@ -396,16 +396,16 @@ describe('R-73 cross-workflow pending operations', () => {
       workflowId: 'wf-a',
       ok: true,
       applied: [operationAId],
-      skipped: []
+      skipped: [],
     })
 
     const settlements = devLogState.recordDevEvent.mock.calls.filter(
-      ([event]) => event === 'human_ops_settled'
+      ([event]) => event === 'human_ops_settled',
     )
     expect(settlements).toHaveLength(1)
     expect(settlements[0][1]).toMatchObject({
       state: 'acknowledged',
-      ops: [expect.objectContaining({ op_id: operationAId })]
+      ops: [expect.objectContaining({ op_id: operationAId })],
     })
 
     // R-73 regression guard: result frames carry workflowId, and the guard
@@ -416,7 +416,7 @@ describe('R-73 cross-workflow pending operations', () => {
     // 'doc_ops_result' dev event.
     expect(status()).toMatchObject({
       workflowId: 'wf-b',
-      lastFrameType: null
+      lastFrameType: null,
     })
     expect(devLogState.recordDevEvent).not.toHaveBeenCalledWith(
       'doc_ops_result',
@@ -424,8 +424,8 @@ describe('R-73 cross-workflow pending operations', () => {
         workflowId: 'wf-a',
         ok: true,
         applied: [operationAId],
-        skipped: []
-      }
+        skipped: [],
+      },
     )
     expect(operationBId).not.toBe(operationAId)
   })
@@ -443,37 +443,37 @@ describe('R-73 cross-workflow pending operations', () => {
       workflowId: 'wf-a',
       ok: true,
       applied: [operationAId],
-      skipped: []
+      skipped: [],
     })
 
     dispatchOpsResult({
       workflowId: 'wf-a',
       ok: false,
       applied: [],
-      skipped: []
+      skipped: [],
     })
 
     expect(
       devLogState.recordDevEvent.mock.calls.filter(
-        ([event]) => event === 'human_ops_settled'
-      )
+        ([event]) => event === 'human_ops_settled',
+      ),
     ).toHaveLength(1)
 
     dispatchOpsResult({
       workflowId: 'wf-b',
       ok: false,
       applied: [],
-      skipped: []
+      skipped: [],
     })
 
     const settlements = devLogState.recordDevEvent.mock.calls.filter(
-      ([event]) => event === 'human_ops_settled'
+      ([event]) => event === 'human_ops_settled',
     )
     expect(settlements).toHaveLength(2)
     expect(settlements[1][1]).toMatchObject({
       state: 'acknowledged',
       ops: [expect.objectContaining({ op_id: operationBId })],
-      result: { workflowId: 'wf-b', ok: false, applied: [], skipped: [] }
+      result: { workflowId: 'wf-b', ok: false, applied: [], skipped: [] },
     })
   })
 })
@@ -488,8 +488,8 @@ function ackResubscribe(workflowId: string, lineageSeq?: number): void {
   bridge().subscribedWorkflowId = workflowId
   bridge().dispatchEvent(
     new CustomEvent('doc_subscribed', {
-      detail: { workflowId, ok: true, seq: 0, lineageSeq }
-    })
+      detail: { workflowId, ok: true, seq: 0, lineageSeq },
+    }),
   )
 }
 
@@ -507,7 +507,7 @@ describe('a human edit made while the document connection is down', () => {
     vi.advanceTimersToNextTimer()
     expect(devLogState.recordDevEvent).not.toHaveBeenCalledWith(
       'human_ops_settled',
-      expect.objectContaining({ state: 'undeliverable' })
+      expect.objectContaining({ state: 'undeliverable' }),
     )
     expect(clientState.sent).toHaveLength(0)
 
@@ -532,7 +532,7 @@ describe('a human edit made while the document connection is down', () => {
     expect(clientState.sent[0].ops[0]).toMatchObject({
       op_id: operationId,
       op: 'delete_node',
-      node_id: 'edited-during-outage'
+      node_id: 'edited-during-outage',
     })
   })
 
@@ -584,14 +584,14 @@ describe('a human edit made while the document connection is down', () => {
       workflowId: 'wf-a',
       ok: true,
       applied: [replayedOperationId],
-      skipped: []
+      skipped: [],
     })
     expect(devLogState.recordDevEvent).toHaveBeenCalledWith(
       'human_ops_settled',
       expect.objectContaining({
         state: 'acknowledged',
-        ops: [expect.objectContaining({ op_id: replayedOperationId })]
-      })
+        ops: [expect.objectContaining({ op_id: replayedOperationId })],
+      }),
     )
     reconnect()
     ackResubscribe('wf-a')

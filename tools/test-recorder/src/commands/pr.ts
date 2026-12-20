@@ -8,7 +8,7 @@ import { header } from '../ui/logger'
 /** Opens a PR for an already-generated spec. */
 export async function runPr(
   filePath: string,
-  description?: string
+  description?: string,
 ): Promise<void> {
   header('Create Pull Request')
 
@@ -31,8 +31,8 @@ export async function runPr(
       pc.red(
         isRawCodegen
           ? `Refusing to open a PR for ${relativePath}: this is untransformed codegen output. Run \`comfy-test transform\` first.`
-          : `Refusing to open a PR for ${relativePath}: expected a *.spec.ts file under browser_tests/tests/.`
-      )
+          : `Refusing to open a PR for ${relativePath}: expected a *.spec.ts file under browser_tests/tests/.`,
+      ),
     )
     process.exit(1)
   }
@@ -42,6 +42,6 @@ export async function runPr(
     testFilePath: absolute,
     testName,
     description: description ?? `Adds the ${testName} browser test.`,
-    projectRoot
+    projectRoot,
   })
 }

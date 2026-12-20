@@ -15,12 +15,12 @@ const registryAdapter = await vi.hoisted(async () => {
 })
 
 vi.mock(import('algoliasearch/dist/lite/builds/browser'), () => ({
-  liteClient: vi.fn()
+  liteClient: vi.fn(),
 }))
 
 function goOffline() {
   vi.mocked(algoliasearch, { partial: true }).mockReturnValue({
-    search: vi.fn().mockRejectedValue(new Error('Algolia unreachable'))
+    search: vi.fn().mockRejectedValue(new Error('Algolia unreachable')),
   })
   registryAdapter.mockRejectedValue(new Error('Network Error'))
 }
@@ -46,25 +46,27 @@ describe('useRegistrySearch through the real search gateway', () => {
           errors: [
             expect.objectContaining({ message: 'Algolia unreachable' }),
             expect.objectContaining({
-              message: expect.stringContaining('Network Error')
-            })
-          ]
+              message: expect.stringContaining('Network Error'),
+            }),
+          ],
         }),
-        expect.objectContaining({ errorType: 'error_searching_registry_packs' })
+        expect.objectContaining({
+          errorType: 'error_searching_registry_packs',
+        }),
       )
-    }
+    },
   )
 
   it('serves registry results when Algolia returns a malformed response', async () => {
     vi.mocked(algoliasearch, { partial: true }).mockReturnValue({
-      search: vi.fn().mockResolvedValue({ results: [] })
+      search: vi.fn().mockResolvedValue({ results: [] }),
     })
     registryAdapter.mockImplementation(async (config) => ({
       data: { nodes: [{ id: 'registry-pack' }] },
       status: 200,
       statusText: 'OK',
       headers: {},
-      config
+      config,
     }))
 
     const search = await searchFor('malformed')
@@ -81,20 +83,20 @@ describe('useRegistrySearch through the real search gateway', () => {
       status: 200,
       statusText: 'OK',
       headers: {},
-      config
+      config,
     }))
 
     const search = await searchFor('malformed')
 
     expect(search.firstPage.value).toEqual({
       status: 'failed',
-      query: 'malformed'
+      query: 'malformed',
     })
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: expect.stringContaining('Malformed registry search response')
+        message: expect.stringContaining('Malformed registry search response'),
       }),
-      expect.objectContaining({ errorType: 'error_searching_registry_packs' })
+      expect.objectContaining({ errorType: 'error_searching_registry_packs' }),
     )
 
     registryAdapter.mockImplementation(async (config) => ({
@@ -102,7 +104,7 @@ describe('useRegistrySearch through the real search gateway', () => {
       status: 200,
       statusText: 'OK',
       headers: {},
-      config
+      config,
     }))
     await search.loadNew()
 
@@ -118,7 +120,7 @@ describe('useRegistrySearch through the real search gateway', () => {
       status: 200,
       statusText: 'OK',
       headers: {},
-      config
+      config,
     }))
 
     const search = await searchFor('gguf')

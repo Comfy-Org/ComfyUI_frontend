@@ -11,21 +11,21 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 const credential = {
-  user: { uid: 'u1' }
+  user: { uid: 'u1' },
 } as Partial<UserCredential> as UserCredential
 
 function mount(isNewUser = false) {
   const onSignedIn = vi.fn<() => Promise<void>>(async () => {})
   const scope = effectScope()
   const signIn = scope.run(() =>
-    useSocialSignIn({ isNewUser: () => isNewUser, onSignedIn })
+    useSocialSignIn({ isNewUser: () => isNewUser, onSignedIn }),
   )!
   return { signIn, onSignedIn, unmount: () => scope.stop() }
 }
 
 /** The popup options the first sign-in handed the provider. */
 function popupOptions(
-  provider: ReturnType<typeof useAuthActions>['signInWithGoogle']
+  provider: ReturnType<typeof useAuthActions>['signInWithGoogle'],
 ): PopupSignInOptions {
   return vi.mocked(provider).mock.calls[0]?.[0]?.popup ?? {}
 }
@@ -47,7 +47,7 @@ describe('useSocialSignIn when a closed popup’s result arrives late', () => {
 
   it.for([
     ['google', 'signInWithGoogle', 'signInWithGoogle'],
-    ['github', 'signInWithGithub', 'signInWithGithub']
+    ['github', 'signInWithGithub', 'signInWithGithub'],
   ] as const)(
     'finishes a late %s result as a normal sign-in would',
     async ([, method, action]) => {
@@ -61,9 +61,9 @@ describe('useSocialSignIn when a closed popup’s result arrives late', () => {
 
       await vi.waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce())
       expect(actions[action]).toHaveBeenLastCalledWith(
-        expect.objectContaining({ resumed })
+        expect.objectContaining({ resumed }),
       )
-    }
+    },
   )
 
   it('keeps sign-up’s new-user flag on the finished late result', async () => {
@@ -74,10 +74,10 @@ describe('useSocialSignIn when a closed popup’s result arrives late', () => {
     popupOptions(actions.signInWithGoogle).onResumed?.(resumed)
 
     await vi.waitFor(() =>
-      expect(actions.signInWithGoogle).toHaveBeenCalledTimes(2)
+      expect(actions.signInWithGoogle).toHaveBeenCalledTimes(2),
     )
     expect(actions.signInWithGoogle).toHaveBeenLastCalledWith(
-      expect.objectContaining({ isNewUser: true, resumed })
+      expect.objectContaining({ isNewUser: true, resumed }),
     )
   })
 
@@ -97,7 +97,7 @@ describe('useSocialSignIn when a closed popup’s result arrives late', () => {
     const exchange = deferred<UserCredential | undefined>()
     vi.mocked(actions.signInWithGoogle).mockReturnValueOnce(exchange.promise)
     popupOptions(actions.signInWithGoogle).onResumed?.(
-      Promise.resolve(credential)
+      Promise.resolve(credential),
     )
 
     unmount()
@@ -114,14 +114,14 @@ describe('useSocialSignIn when a closed popup’s result arrives late', () => {
     const exchange = deferred<UserCredential | undefined>()
     vi.mocked(actions.signInWithGoogle).mockReturnValueOnce(exchange.promise)
     popupOptions(actions.signInWithGoogle).onResumed?.(
-      Promise.resolve(credential)
+      Promise.resolve(credential),
     )
 
     vi.mocked(actions.signInWithGithub).mockResolvedValueOnce(undefined)
     await signIn.signInWithGithub()
     exchange.resolve(credential)
     await vi.waitFor(() =>
-      expect(actions.signInWithGoogle).toHaveBeenCalledTimes(2)
+      expect(actions.signInWithGoogle).toHaveBeenCalledTimes(2),
     )
     await Promise.resolve()
 
@@ -135,7 +135,7 @@ describe('useSocialSignIn when a closed popup’s result arrives late', () => {
     onSignedIn.mockRejectedValueOnce(new Error('navigation failed'))
 
     popupOptions(actions.signInWithGoogle).onResumed?.(
-      Promise.resolve(credential)
+      Promise.resolve(credential),
     )
 
     await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())

@@ -10,13 +10,13 @@ import AssetTray from './AssetTray.vue'
 
 const images: ComposerAttachment[] = [
   { id: 'cat', name: 'cat.png', ref: 'cat.png', previewUrl: '/cat.png' },
-  { id: 'dog', name: 'dog.png', ref: 'dog.png', previewUrl: '/dog.png' }
+  { id: 'dog', name: 'dog.png', ref: 'dog.png', previewUrl: '/dog.png' },
 ]
 
 function renderTray(attachments = images) {
   const view = render(AssetTray, {
     props: { attachments },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   onTestFinished(async () => {
     view.unmount()
@@ -24,7 +24,7 @@ function renderTray(attachments = images) {
   })
   return {
     ...view,
-    user: userEvent.setup({ advanceTimers: vi.advanceTimersByTimeAsync })
+    user: userEvent.setup({ advanceTimers: vi.advanceTimersByTimeAsync }),
   }
 }
 
@@ -97,12 +97,12 @@ describe('asset tray previews', () => {
     const second = screen.getByRole('button', { name: 'Preview dog.png' })
     await user.pointer([
       { keys: '[TouchA>]', target: first },
-      { keys: '[/TouchA]', target: first }
+      { keys: '[/TouchA]', target: first },
     ])
     expect(screen.getByRole('dialog', { name: 'cat.png' })).toBeVisible()
     await user.pointer([
       { keys: '[TouchA>]', target: second },
-      { keys: '[/TouchA]', target: second }
+      { keys: '[/TouchA]', target: second },
     ])
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     expect(screen.getByRole('dialog', { name: 'dog.png' })).toBeVisible()
@@ -144,13 +144,13 @@ describe('asset tray previews', () => {
 
   it.for([
     { name: 'song.mp3', mediaKind: 'audio', selector: 'audio' },
-    { name: 'clip.mp4', mediaKind: 'video', selector: 'video' }
+    { name: 'clip.mp4', mediaKind: 'video', selector: 'video' },
   ] as const)(
     'stops $mediaKind playback when a hovered asset replaces its interactive preview',
     async ({ name, mediaKind, selector }) => {
       const { user } = renderTray([
         { id: 'media', name, ref: name, mediaUrl: '/media', mediaKind },
-        images[1]
+        images[1],
       ])
       await user.click(screen.getByRole('button', { name: `Preview ${name}` }))
       const player = screen.getByLabelText(name, { selector })
@@ -168,6 +168,6 @@ describe('asset tray previews', () => {
       const reopenedPlayer = screen.getByLabelText(name, { selector })
       assert.instanceOf(reopenedPlayer, HTMLMediaElement)
       expect(reopenedPlayer.currentTime).toBe(0)
-    }
+    },
   )
 })

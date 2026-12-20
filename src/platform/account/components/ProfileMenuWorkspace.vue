@@ -30,7 +30,7 @@
             :class="
               cn(
                 profileMenuRowClass,
-                'justify-start data-[state=open]:bg-accent'
+                'justify-start data-[state=open]:bg-accent',
               )
             "
             :title="workspaceName"
@@ -141,7 +141,7 @@
           :class="
             cn(
               creditsFlyoutClass,
-              'max-h-none max-w-none overflow-visible data-[state=closed]:animate-none data-[state=open]:animate-none'
+              'max-h-none max-w-none overflow-visible data-[state=closed]:animate-none data-[state=open]:animate-none',
             )
           "
           :aria-label="$t('profileMenu.credits')"
@@ -250,15 +250,16 @@ import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwit
 import { profileMenuRowClass } from '@/platform/account/components/profileMenuRow'
 import {
   PROFILE_MENU_ROLE_KEY,
-  profileMenuPlanLabel
+  profileMenuPlanLabel,
 } from '@/platform/account/components/profileMenuPlanLine'
 import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
 import {
   canDesktopHostSwitchWorkspace,
-  isDesktopHostSignedIn
+  isDesktopHostSignedIn,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
@@ -292,40 +293,48 @@ const creditsFlyoutPlacement = computed(() => ({
   collisionBoundary: menu.value,
   collisionPadding: 0,
   sideFlip: false,
-  alignFlip: false
+  alignFlip: false,
 }))
 type MenuFlyout = 'none' | 'switcher' | 'creditsPreview' | 'creditsPinned'
 const flyout = ref<MenuFlyout>('none')
 const creditsOpen = computed(
-  () => flyout.value === 'creditsPreview' || flyout.value === 'creditsPinned'
+  () => flyout.value === 'creditsPreview' || flyout.value === 'creditsPinned',
 )
 const switcherOpen = computed({
   get: () => flyout.value === 'switcher',
   set: (open) => {
     if (open) flyout.value = 'switcher'
     else if (flyout.value === 'switcher') flyout.value = 'none'
-  }
+  },
 })
 const {
   userDisplayName,
   userEmail,
   userPhotoUrl,
   handleSignOut,
-  isApiKeyLogin
+  isApiKeyLogin,
 } = useCurrentUser()
 const { balance, isLoading, fetchBalance } = useBillingContext()
-const { canViewWorkspaceUsage, hasResolvedCapabilities } =
-  useBillingCapabilities()
+const {
+  canViewWorkspaceUsage,
+  hasResolvedCapabilities,
+  paymentRecoveryAvailable,
+} = useBillingCapabilities()
+usePaymentRecoveryDialog().reportShownWhile(
+  'credits_flyout',
+  paymentRecoveryAvailable,
+  () => !accountActionsOnly && creditsOpen.value,
+)
 const balanceMissingReason = computed(() =>
   canViewWorkspaceUsage.value
     ? t('profileMenu.balanceUnavailable')
-    : t('profileMenu.balanceHiddenFromMembers')
+    : t('profileMenu.balanceHiddenFromMembers'),
 )
 const settingsDialog = useSettingsDialog()
 const { showCreateWorkspaceDialog } = useWorkspaceDialogs()
 
 const isDesktopHostWorkspaceFixed = computed(
-  () => isDesktopHostSignedIn() && !canDesktopHostSwitchWorkspace()
+  () => isDesktopHostSignedIn() && !canDesktopHostSwitchWorkspace(),
 )
 
 const planLine = computed(() => {
@@ -341,12 +350,12 @@ const displayedCredits = computed(() =>
     cents:
       balance.value?.effectiveBalanceMicros ?? balance.value?.amountMicros ?? 0,
     locale: locale.value,
-    numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 2 }
-  })
+    numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 2 },
+  }),
 )
 
 const monogram = computed(() =>
-  (userDisplayName.value || userEmail.value || '').trim().charAt(0)
+  (userDisplayName.value || userEmail.value || '').trim().charAt(0),
 )
 
 const previewHeldBack = ref(false)
@@ -379,7 +388,7 @@ function unpinCredits(open: boolean) {
 }
 
 function keepPinnedOnCreditsRow(
-  event: PointerDownOutsideEvent | FocusOutsideEvent
+  event: PointerDownOutsideEvent | FocusOutsideEvent,
 ) {
   const target = event.detail.originalEvent.target
   if (target instanceof Node && creditsRow.value?.contains(target))
@@ -392,8 +401,8 @@ function openSettings(panel: SettingPanelType) {
 }
 
 async function handleLogout() {
-  await handleSignOut()
   emit('close')
+  await handleSignOut()
 }
 
 function handleCreateWorkspace() {

@@ -36,7 +36,11 @@
         <span :title="project.label" class="min-w-0 truncate">{{
           project.label
         }}</span>
-        <Badge v-if="project.isDefault" variant="square" severity="secondary">
+        <Badge
+          v-if="project.isDefault"
+          variant="outline"
+          class="py-px text-muted-foreground group-data-highlighted:text-foreground"
+        >
           {{ $t('projects.switcher.defaultBadge') }}
         </Badge>
         <span
@@ -107,16 +111,17 @@ import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
+import { trackManageProjectClicked } from '@/platform/workspace/projects/projectsTelemetry'
 import {
   platformLink,
-  platformLinkWindowFeatures
+  platformLinkWindowFeatures,
 } from '@/platform/workspace/utils/platformLink'
 
 const {
   projects,
   activeProjectId,
   canCreate = false,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   projects: Project[]
   activeProjectId?: string
@@ -140,20 +145,21 @@ const filteredProjects = computed(() => {
     .map((project) => ({
       id: project.id,
       label: projectLabel(project),
-      isDefault: project.is_default
+      isDefault: project.is_default,
     }))
     .filter(({ label }) => label.toLowerCase().includes(query))
 })
 
 const noMatchQuery = computed(() =>
-  filteredProjects.value.length === 0 ? searchQuery.value.trim() : ''
+  filteredProjects.value.length === 0 ? searchQuery.value.trim() : '',
 )
 
 function openManageProject(projectId: string) {
+  trackManageProjectClicked()
   window.open(
     platformLink(`/profile/projects/${encodeURIComponent(projectId)}`),
     '_blank',
-    platformLinkWindowFeatures()
+    platformLinkWindowFeatures(),
   )
 }
 </script>

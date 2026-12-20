@@ -67,12 +67,17 @@
         :aria-label="$t('assetDetails.savedIn')"
       >
         <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
-        <div class="flex flex-col gap-0.5 text-sm">
+        <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
           <span class="truncate" :title="savedIn.folder">
             {{ savedIn.folder }}
           </span>
-          <span class="text-white/70">{{ savedIn.source }}</span>
-        </div>
+          <span class="shrink-0 text-muted-foreground" aria-hidden="true">
+            ·
+          </span>
+          <span class="shrink-0 text-muted-foreground">
+            {{ savedIn.source }}
+          </span>
+        </p>
       </section>
 
       <section
@@ -117,7 +122,7 @@ import {
   getAssetMetadataDimensions,
   getAssetSubfolder,
   getAssetType,
-  INPUT_TAG
+  INPUT_TAG,
 } from '@comfyorg/assets-core/metadata'
 import type { ImageDimensions } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -130,7 +135,7 @@ import { useI18n } from 'vue-i18n'
 
 import {
   getAssetType as getTagAssetType,
-  isGeneratedTempOutput
+  isGeneratedTempOutput,
 } from '@/platform/assets/adapters/outputAssetMappers'
 import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
@@ -146,7 +151,7 @@ const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
   audio: 'assetDetails.kind.audio',
   text: 'assetDetails.kind.text',
   '3d': 'assetDetails.kind.model',
-  none: 'assetDetails.kind.file'
+  none: 'assetDetails.kind.file',
 }
 
 const SECTION_LABEL =
@@ -157,7 +162,7 @@ const HAS_TIME_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
 const {
   asset,
   loadedImageSize,
-  canDelete = false
+  canDelete = false,
 } = defineProps<{
   asset: AssetItem
   canDelete?: boolean
@@ -189,7 +194,7 @@ function formatClock(seconds: number) {
 const scroller = useTemplateRef<HTMLElement>('scroller')
 watch(
   () => asset.id,
-  () => scroller.value?.scrollTo({ top: 0 })
+  () => scroller.value?.scrollTo({ top: 0 }),
 )
 
 const kind = computed(() => resolveAssetViewer(asset))
@@ -225,7 +230,7 @@ const createdAt = computed(() => {
   return Number.isNaN(time) ? undefined : time
 })
 
-function formatCreated(withSeconds: boolean) {
+function formatCreated() {
   if (createdAt.value === undefined) return undefined
   return new Intl.DateTimeFormat(locale.value, {
     year: 'numeric',
@@ -233,18 +238,18 @@ function formatCreated(withSeconds: boolean) {
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-    second: withSeconds ? '2-digit' : undefined
+    second: '2-digit',
   }).format(createdAt.value)
 }
 
 const subtitle = computed(() => {
   const label = t(KIND_LABEL_KEYS[kind.value])
-  const date = formatCreated(true)
+  const date = formatCreated()
   if (!date) return label
   const created = t(
     'assetDetails.createdOn',
     { date },
-    { escapeParameter: false }
+    { escapeParameter: false },
   )
   return `${label} · ${created}`
 })
@@ -263,7 +268,7 @@ const facts = computed(() => {
   return [
     extension.value,
     dimensions && `${dimensions.width} × ${dimensions.height}`,
-    size && formatSize(size)
+    size && formatSize(size),
   ].filter((fact): fact is string => !!fact)
 })
 
@@ -272,41 +277,53 @@ const rows = computed(() => {
   const fps = positive(asset.metadata?.fps)
   const frames = positive(asset.metadata?.frame_count)
   const number = new Intl.NumberFormat(locale.value, {
-    maximumFractionDigits: 2
+    maximumFractionDigits: 2,
   })
-  const created = formatCreated(false)
   return [
-    created && { label: t('assetDetails.dateCreated'), value: created },
     duration && {
       label: t('assetDetails.duration'),
-      value: formatClock(duration)
+      value: formatClock(duration),
     },
     fps && {
       label: t('assetDetails.frameRate'),
-      value: t('assetDetails.fps', { fps: number.format(fps) })
+      value: t('assetDetails.fps', { fps: number.format(fps) }),
     },
     frames && {
       label: t('assetDetails.frames'),
-      value: number.format(frames)
-    }
+      value: number.format(frames),
+    },
   ].filter((row) => !!row)
 })
 
+type SavedInRoot = 'temp' | 'input' | 'output'
+
+const SOURCE_KEYS: Record<SavedInRoot, string> = {
+  temp: 'sideToolbar.labels.generated',
+  input: 'sideToolbar.labels.imported',
+  output: 'sideToolbar.labels.generated',
+}
+
+function isImported(item: AssetItem) {
+  return item.tags.includes(INPUT_TAG) || getAssetType(item) === 'input'
+}
+
+function savedInRoot(item: AssetItem): SavedInRoot {
+  if (isGeneratedTempOutput(item)) return 'temp'
+  return isImported(item) ? 'input' : 'output'
+}
+
+function loaderFolder(item: AssetItem) {
+  const loaderPath = item.loader_path ?? ''
+  return loaderPath.slice(0, Math.max(loaderPath.lastIndexOf('/'), 0))
+}
+
 const savedIn = computed(() => {
   if (isCloud) return undefined
-  const temp = isGeneratedTempOutput(asset)
-  const imported =
-    !temp && (asset.tags.includes(INPUT_TAG) || getAssetType(asset) === 'input')
-  const root = temp ? 'temp' : imported ? 'input' : 'output'
-  const loaderPath = asset.loader_path ?? ''
-  const subfolder =
-    getAssetSubfolder(asset) ||
-    loaderPath.slice(0, Math.max(loaderPath.lastIndexOf('/'), 0))
+  const root = savedInRoot(asset)
+  const subfolder = getAssetSubfolder(asset) || loaderFolder(asset)
   return {
-    folder: subfolder ? `${root}/${subfolder}` : root,
-    source: t(
-      imported ? 'sideToolbar.labels.imported' : 'sideToolbar.labels.generated'
-    )
+    folder: [root, subfolder].filter(Boolean).join('/'),
+    source: t(SOURCE_KEYS[root]),
   }
 })
 </script>

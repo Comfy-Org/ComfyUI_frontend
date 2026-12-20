@@ -43,7 +43,7 @@
         :class="
           cn(
             'rounded-full',
-            hdriConfig?.showAsBackground && 'ring-2 ring-white/50'
+            hdriConfig?.showAsBackground && 'ring-2 ring-white/50',
           )
         "
         :aria-label="$t('load3d.hdri.showAsBackground')"
@@ -82,7 +82,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import {
   SUPPORTED_HDRI_EXTENSIONS,
-  SUPPORTED_HDRI_EXTENSIONS_ACCEPT
+  SUPPORTED_HDRI_EXTENSIONS_ACCEPT,
 } from '@comfyorg/viewport3d/load3d/constants'
 import type { HDRIConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -124,7 +124,7 @@ function toggleEnabled() {
   if (!hdriConfig.value) return
   hdriConfig.value = {
     ...hdriConfig.value,
-    enabled: !hdriConfig.value.enabled
+    enabled: !hdriConfig.value.enabled,
   }
 }
 
@@ -132,7 +132,7 @@ function toggleShowAsBackground() {
   if (!hdriConfig.value) return
   hdriConfig.value = {
     ...hdriConfig.value,
-    showAsBackground: !hdriConfig.value.showAsBackground
+    showAsBackground: !hdriConfig.value.showAsBackground,
   }
 }
 

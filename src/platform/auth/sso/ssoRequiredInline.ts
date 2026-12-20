@@ -2,13 +2,13 @@ import { onUnmounted, readonly, shallowRef } from 'vue'
 
 import type {
   SsoRequiredTrigger,
-  SsoSurface
+  SsoSurface,
 } from '@comfyorg/account-core/telemetry'
 
 import type { SsoRequiredContext } from '@/platform/auth/sso/ssoRequiredContext'
 import {
   abandonSsoFlow,
-  trackSsoRequiredShown
+  trackSsoRequiredShown,
 } from '@/platform/auth/sso/ssoTelemetry'
 
 const hostSurfaces: SsoSurface[] = []
@@ -20,7 +20,7 @@ const notice = shallowRef<SsoRequiredContext>()
  */
 export function presentInline(
   context: SsoRequiredContext,
-  trigger: SsoRequiredTrigger
+  trigger: SsoRequiredTrigger,
 ): boolean {
   const surface = hostSurfaces.at(-1)
   if (!surface) return false

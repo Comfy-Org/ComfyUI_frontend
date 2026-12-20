@@ -25,12 +25,12 @@ const [DefineItem, ReuseItem] = createReusableTemplate()
 
 const disabled = computed(() => toValue(item.disabled) === true)
 const focusableDisabled = computed(
-  () => disabled.value && item.focusableWhenDisabled === true
+  () => disabled.value && item.focusableWhenDisabled === true,
 )
 const unfocusable = computed(() =>
   disabled.value
     ? !item.focusableWhenDisabled
-    : !item.command && !allowCommandless
+    : !item.command && !allowCommandless,
 )
 
 let pointerRepeating = false
@@ -56,7 +56,7 @@ function mouseDown(event: MouseEvent) {
       void item.command?.({ originalEvent: event, item })
       if (firstRepeat) emit('activate', item)
     },
-    item.pressAndHoldInterval
+    item.pressAndHoldInterval,
   )
   stopRepeating = dispose
 }
@@ -89,16 +89,21 @@ function select(event: Event) {
       :is="
         item.checked === undefined ? DropdownMenuItem : DropdownMenuCheckboxItem
       "
-      :aria-label="toValue(item.ariaLabel) ?? toValue(item.label)"
+      :aria-label="
+        toValue(item.ariaLabel) ??
+        ([toValue(item.label), item.detail].filter(Boolean).join(' ') ||
+          undefined)
+      "
       :aria-description="toValue(item.description)"
       :disabled="unfocusable"
       :as-child="focusableDisabled"
+      data-part="menu-item"
       :class="
         cn(
           menuItemClass,
           item.variant === 'destructive' && 'text-destructive',
           focusableDisabled && 'opacity-50',
-          toValue(item.class)
+          toValue(item.class),
         )
       "
       :model-value="toValue(item.checked)"

@@ -10,7 +10,7 @@ export const useNodePreviewState = (
   nodeIdMaybe: MaybeRefOrGetter<NodeId>,
   options?: {
     isCollapsed?: Ref<boolean>
-  }
+  },
 ) => {
   const nodeId = toValue(nodeIdMaybe)
   const workflowStore = useWorkflowStore()
@@ -44,6 +44,6 @@ export const useNodePreviewState = (
     previewUrls,
     hasPreview,
     latestPreviewUrl,
-    shouldShowPreviewImg
+    shouldShowPreviewImg,
   }
 }

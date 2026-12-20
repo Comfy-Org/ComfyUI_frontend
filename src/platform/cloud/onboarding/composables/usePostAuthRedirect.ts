@@ -33,7 +33,7 @@ export function usePostAuthRedirect(options: {
       options.authError.value = oauthResume.message
       toast.error(t('oauth.consent.sessionErrorToastSummary'), {
         description: oauthResume.message,
-        duration: 4000
+        duration: 4000,
       })
       return
     }

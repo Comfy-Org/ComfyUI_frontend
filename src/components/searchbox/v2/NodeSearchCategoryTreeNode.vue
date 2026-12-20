@@ -5,7 +5,7 @@
         selectedCategory === node.key &&
           isExpanded &&
           node.children?.length &&
-          'rounded-lg bg-secondary'
+          'rounded-lg bg-secondary',
       )
     "
   >
@@ -23,7 +23,7 @@
             'h-auto w-full bg-transparent py-2.5 pr-3 text-left text-sm font-normal',
             selectedCategory === node.key
               ? CATEGORY_SELECTED_CLASS
-              : CATEGORY_UNSELECTED_CLASS
+              : CATEGORY_UNSELECTED_CLASS,
           )
         "
         @click="$emit('select', node.key)"
@@ -38,7 +38,7 @@
               node.children?.length
                 ? 'icon-[lucide--chevron-down] opacity-0 group-hover/categories:opacity-100 [[data-slot=node-search-categories]:has(:focus-visible)_&]:opacity-100'
                 : 'size-4 shrink-0',
-              node.children?.length && !isExpanded && '-rotate-90'
+              node.children?.length && !isExpanded && '-rotate-90',
             )
           "
         />
@@ -89,7 +89,7 @@ const {
   selectedCategory,
   expandedCategory,
   hideChevrons = false,
-  focusParent
+  focusParent,
 } = defineProps<{
   node: CategoryNode
   depth?: number
@@ -116,7 +116,8 @@ defineExpose({ focus: focusSelf })
 
 const isExpanded = computed(
   () =>
-    expandedCategory === node.key || expandedCategory.startsWith(node.key + '/')
+    expandedCategory === node.key ||
+    expandedCategory.startsWith(node.key + '/'),
 )
 
 function handleRight() {

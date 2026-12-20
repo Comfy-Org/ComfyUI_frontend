@@ -12,7 +12,7 @@ const {
   class: className,
   bodyClass,
   unpadded = false,
-  onClose
+  onClose,
 } = defineProps<
   Omit<DialogPanelProps, 'closeLabel'> & {
     size?: 'compact' | 'default'

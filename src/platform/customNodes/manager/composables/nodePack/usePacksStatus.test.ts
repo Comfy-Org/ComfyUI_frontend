@@ -15,7 +15,7 @@ describe('usePacksStatus', () => {
 
   const createMockPack = (
     id: string,
-    status?: NodeStatus | NodeVersionStatus
+    status?: NodeStatus | NodeVersionStatus,
   ): NodePack => ({
     id,
     name: `Pack ${id}`,
@@ -25,12 +25,12 @@ describe('usePacksStatus', () => {
     license: 'MIT',
     repository: 'https://github.com/test/pack',
     tags: [],
-    status: (status || 'NodeStatusActive') as NodeStatus
+    status: (status || 'NodeStatusActive') as NodeStatus,
   })
 
   const createMockConflict = (
     packageId: string,
-    type: 'import_failed' | 'banned' | 'pending' = 'import_failed'
+    type: 'import_failed' | 'banned' | 'pending' = 'import_failed',
   ): ConflictDetectionResult => ({
     package_id: packageId,
     package_name: `Pack ${packageId}`,
@@ -39,10 +39,10 @@ describe('usePacksStatus', () => {
       {
         type,
         current_value: 'current',
-        required_value: 'required'
-      }
+        required_value: 'required',
+      },
     ],
-    is_compatible: false
+    is_compatible: false,
   })
 
   beforeEach(() => {
@@ -54,13 +54,13 @@ describe('usePacksStatus', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
         createMockPack('pack2'),
-        createMockPack('pack3')
+        createMockPack('pack3'),
       ])
 
       // Set up mock conflicts
       conflictDetectionStore.setConflictedPackages([
         createMockConflict('pack2', 'import_failed'),
-        createMockConflict('pack3', 'banned')
+        createMockConflict('pack3', 'banned'),
       ])
 
       const { hasImportFailed } = usePacksStatus(nodePacks)
@@ -71,13 +71,13 @@ describe('usePacksStatus', () => {
     it('should return false when no pack has import_failed conflict', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       // Set up mock conflicts with no import_failed
       conflictDetectionStore.setConflictedPackages([
         createMockConflict('pack1', 'pending'),
-        createMockConflict('pack2', 'banned')
+        createMockConflict('pack2', 'banned'),
       ])
 
       const { hasImportFailed } = usePacksStatus(nodePacks)
@@ -88,7 +88,7 @@ describe('usePacksStatus', () => {
     it('should return false when no conflicts exist', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       conflictDetectionStore.setConflictedPackages([])
@@ -101,11 +101,11 @@ describe('usePacksStatus', () => {
     it('should handle packs without ids', () => {
       const nodePacks = ref<NodePack[]>([
         { ...createMockPack('pack1'), id: undefined },
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       conflictDetectionStore.setConflictedPackages([
-        createMockConflict('pack2', 'import_failed')
+        createMockConflict('pack2', 'import_failed'),
       ])
 
       const { hasImportFailed } = usePacksStatus(nodePacks)
@@ -116,7 +116,7 @@ describe('usePacksStatus', () => {
     it('should update when conflicts change', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       conflictDetectionStore.setConflictedPackages([])
@@ -126,7 +126,7 @@ describe('usePacksStatus', () => {
 
       // Add import_failed conflict
       conflictDetectionStore.setConflictedPackages([
-        createMockConflict('pack1', 'import_failed')
+        createMockConflict('pack1', 'import_failed'),
       ])
 
       expect(hasImportFailed.value).toBe(true)
@@ -138,7 +138,7 @@ describe('usePacksStatus', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1', 'NodeStatusActive'),
         createMockPack('pack2', 'NodeStatusBanned'),
-        createMockPack('pack3', 'NodeVersionStatusDeleted')
+        createMockPack('pack3', 'NodeVersionStatusDeleted'),
       ])
 
       const { overallStatus } = usePacksStatus(nodePacks)
@@ -150,7 +150,7 @@ describe('usePacksStatus', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1', 'NodeStatusActive'),
         createMockPack('pack2', 'NodeVersionStatusBanned'),
-        createMockPack('pack3', 'NodeVersionStatusDeleted')
+        createMockPack('pack3', 'NodeVersionStatusDeleted'),
       ])
 
       const { overallStatus } = usePacksStatus(nodePacks)
@@ -162,7 +162,7 @@ describe('usePacksStatus', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1', 'NodeStatusActive'),
         createMockPack('pack2', 'NodeStatusDeleted'),
-        createMockPack('pack3', 'NodeVersionStatusActive')
+        createMockPack('pack3', 'NodeVersionStatusActive'),
       ])
 
       const { overallStatus } = usePacksStatus(nodePacks)
@@ -174,7 +174,7 @@ describe('usePacksStatus', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1', 'NodeVersionStatusFlagged'),
         createMockPack('pack2', 'NodeVersionStatusDeleted'),
-        createMockPack('pack3', 'NodeVersionStatusActive')
+        createMockPack('pack3', 'NodeVersionStatusActive'),
       ])
 
       const { overallStatus } = usePacksStatus(nodePacks)
@@ -186,7 +186,7 @@ describe('usePacksStatus', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1', 'NodeVersionStatusPending'),
         createMockPack('pack2', 'NodeVersionStatusFlagged'),
-        createMockPack('pack3', 'NodeVersionStatusActive')
+        createMockPack('pack3', 'NodeVersionStatusActive'),
       ])
 
       const { overallStatus } = usePacksStatus(nodePacks)
@@ -198,7 +198,7 @@ describe('usePacksStatus', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1', 'NodeVersionStatusActive'),
         createMockPack('pack2', 'NodeVersionStatusPending'),
-        createMockPack('pack3', 'NodeStatusActive')
+        createMockPack('pack3', 'NodeStatusActive'),
       ])
 
       const { overallStatus } = usePacksStatus(nodePacks)
@@ -209,7 +209,7 @@ describe('usePacksStatus', () => {
     it('should return NodeStatusActive when all packs are active', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1', 'NodeStatusActive'),
-        createMockPack('pack2', 'NodeStatusActive')
+        createMockPack('pack2', 'NodeStatusActive'),
       ])
 
       const { overallStatus } = usePacksStatus(nodePacks)
@@ -220,7 +220,7 @@ describe('usePacksStatus', () => {
     it('should return NodeStatusActive as default when all packs have no status', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       const { overallStatus } = usePacksStatus(nodePacks)
@@ -240,7 +240,7 @@ describe('usePacksStatus', () => {
     it('should update when pack statuses change', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1', 'NodeStatusActive'),
-        createMockPack('pack2', 'NodeStatusActive')
+        createMockPack('pack2', 'NodeStatusActive'),
       ])
 
       const { overallStatus } = usePacksStatus(nodePacks)
@@ -249,7 +249,7 @@ describe('usePacksStatus', () => {
       // Change one pack to banned
       nodePacks.value = [
         createMockPack('pack1', 'NodeStatusBanned'),
-        createMockPack('pack2', 'NodeStatusActive')
+        createMockPack('pack2', 'NodeStatusActive'),
       ]
 
       expect(overallStatus.value).toBe('NodeStatusBanned')
@@ -260,11 +260,11 @@ describe('usePacksStatus', () => {
     it('should return NodeVersionStatusActive when import failures exist (handled separately)', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1', 'NodeStatusActive'),
-        createMockPack('pack2', 'NodeStatusActive')
+        createMockPack('pack2', 'NodeStatusActive'),
       ])
 
       conflictDetectionStore.setConflictedPackages([
-        createMockConflict('pack1', 'import_failed')
+        createMockConflict('pack1', 'import_failed'),
       ])
 
       const { hasImportFailed, overallStatus } = usePacksStatus(nodePacks)
@@ -277,11 +277,11 @@ describe('usePacksStatus', () => {
     it('should return NodeVersionStatusActive when import failures exist even with banned status', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1', 'NodeStatusBanned'),
-        createMockPack('pack2', 'NodeStatusActive')
+        createMockPack('pack2', 'NodeStatusActive'),
       ])
 
       conflictDetectionStore.setConflictedPackages([
-        createMockConflict('pack2', 'import_failed')
+        createMockConflict('pack2', 'import_failed'),
       ])
 
       const { hasImportFailed, overallStatus } = usePacksStatus(nodePacks)
@@ -296,7 +296,7 @@ describe('usePacksStatus', () => {
     it('should handle multiple conflicts per package', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       conflictDetectionStore.setConflictedPackages([
@@ -308,16 +308,16 @@ describe('usePacksStatus', () => {
             {
               type: 'pending',
               current_value: 'current1',
-              required_value: 'required1'
+              required_value: 'required1',
             },
             {
               type: 'import_failed',
               current_value: 'current2',
-              required_value: 'required2'
-            }
+              required_value: 'required2',
+            },
           ],
-          is_compatible: false
-        }
+          is_compatible: false,
+        },
       ])
 
       const { hasImportFailed } = usePacksStatus(nodePacks)
@@ -328,7 +328,7 @@ describe('usePacksStatus', () => {
     it('should handle packs with no conflicts in store', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       const { hasImportFailed } = usePacksStatus(nodePacks)
@@ -345,7 +345,7 @@ describe('usePacksStatus', () => {
         createMockPack('pack5', 'NodeVersionStatusFlagged'),
         createMockPack('pack6', 'NodeVersionStatusPending'),
         createMockPack('pack7', 'NodeStatusActive'),
-        createMockPack('pack8', 'NodeVersionStatusActive')
+        createMockPack('pack8', 'NodeVersionStatusActive'),
       ])
 
       const { overallStatus } = usePacksStatus(nodePacks)
@@ -363,7 +363,7 @@ describe('usePacksStatus', () => {
       // Add packs
       nodePacks.value = [
         createMockPack('pack1', 'NodeStatusDeleted'),
-        createMockPack('pack2', 'NodeStatusActive')
+        createMockPack('pack2', 'NodeStatusActive'),
       ]
 
       expect(overallStatus.value).toBe('NodeStatusDeleted')

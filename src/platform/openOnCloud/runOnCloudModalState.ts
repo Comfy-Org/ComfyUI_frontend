@@ -3,7 +3,7 @@ import type { CompatibilityModel } from '@comfyorg/ingest-types'
 import type {
   CloudWorkflowCheckState,
   CloudWorkflowGaps,
-  UncheckedModelInput
+  UncheckedModelInput,
 } from '@/platform/openOnCloud/cloudWorkflowCheck'
 
 export type RunOnCloudModalState =
@@ -17,17 +17,15 @@ export type RunOnCloudModalState =
   | { kind: 'deploySetup' }
   | { kind: 'missingModels'; models: CompatibilityModel[] }
 
-function isFileName(name: string): boolean {
-  return /\.[^./\\]+$/.test(name)
-}
-
 function needsDeployment({ nodePacks, models }: CloudWorkflowGaps): boolean {
-  return nodePacks.length > 0 || models.some((model) => !isFileName(model.name))
+  return (
+    nodePacks.length > 0 || models.some((model) => model.requires_deployment)
+  )
 }
 
 export function runOnCloudModalState(
   check: CloudWorkflowCheckState,
-  { signedIn }: { signedIn: boolean }
+  { signedIn }: { signedIn: boolean },
 ): RunOnCloudModalState {
   if (check.phase !== 'answered') return { kind: 'checking' }
   const { verdict } = check
@@ -37,14 +35,14 @@ export function runOnCloudModalState(
         kind: 'ready',
         asksToSignIn: !signedIn,
         workspaceId: verdict.workspaceId,
-        uncheckedInputs: verdict.uncheckedInputs ?? []
+        uncheckedInputs: verdict.uncheckedInputs ?? [],
       }
     case 'missing':
       return needsDeployment(verdict.gaps)
         ? { kind: 'deploySetup' }
         : {
             kind: 'missingModels',
-            models: verdict.gaps.models
+            models: verdict.gaps.models,
           }
   }
 }
