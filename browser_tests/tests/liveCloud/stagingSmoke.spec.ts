@@ -4,7 +4,7 @@ import { liveOpenOnCloudLoginFixture as test } from '@e2e/fixtures/liveOpenOnClo
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import {
   collectAppChunkFailures,
-  isBootConsoleErrorInEveryCloudEnvironment
+  isBootConsoleErrorInEveryCloudEnvironment,
 } from '@e2e/fixtures/utils/deploymentSmoke'
 
 test.describe(
@@ -13,13 +13,13 @@ test.describe(
   () => {
     test.beforeEach(async ({ page }) => {
       await page.route('https://www.googletagmanager.com/**', (route) =>
-        route.fulfill({ contentType: 'application/javascript', body: '' })
+        route.fulfill({ contentType: 'application/javascript', body: '' }),
       )
     })
 
     test('boots the signed-out entry point without console or app chunk failures', async ({
       page,
-      cloudOrigin
+      cloudOrigin,
     }) => {
       using appChunks = collectAppChunkFailures(page, cloudOrigin)
       using consoleErrors = collectConsoleErrors(page)
@@ -31,7 +31,7 @@ test.describe(
       await test.step('Serve every app chunk the boot requested', () => {
         expect(
           appChunks.failures,
-          'Failed same-origin JS/CSS requests'
+          'Failed same-origin JS/CSS requests',
         ).toEqual([])
       })
 
@@ -47,7 +47,7 @@ test.describe(
       await test.step('Serve every app chunk the rendered page requested', async () => {
         await expect
           .poll(() => appChunks.pendingCount, {
-            message: 'Same-origin JS/CSS requests still in flight'
+            message: 'Same-origin JS/CSS requests still in flight',
           })
           .toBe(0)
         expect
@@ -58,16 +58,16 @@ test.describe(
       await test.step('Boot without console errors or uncaught exceptions', () => {
         expect(
           consoleErrors.errors.filter(
-            (error) => !isBootConsoleErrorInEveryCloudEnvironment(error)
+            (error) => !isBootConsoleErrorInEveryCloudEnvironment(error),
           ),
-          'Console errors during boot'
+          'Console errors during boot',
         ).toEqual([])
       })
 
       await test.info().attach('staging-smoke.png', {
         body: await page.screenshot(),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
     })
-  }
+  },
 )

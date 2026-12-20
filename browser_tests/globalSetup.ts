@@ -13,12 +13,12 @@ type GlobalSetupDependencies = {
 
 async function missingDevtoolsStatus(
   endpoint: string,
-  fetchRequest: typeof fetch
+  fetchRequest: typeof fetch,
 ): Promise<number | null> {
   try {
     const { status } = await fetchRequest(endpoint, {
       method: 'GET',
-      signal: AbortSignal.timeout(5_000)
+      signal: AbortSignal.timeout(5_000),
     })
     return status === 404 || status === 405 ? status : null
   } catch {
@@ -28,7 +28,7 @@ async function missingDevtoolsStatus(
 
 async function assertLocalDevtoolsInstalled(
   env: NodeJS.ProcessEnv,
-  fetchRequest: typeof fetch
+  fetchRequest: typeof fetch,
 ): Promise<void> {
   const apiUrl = resolveLocalSetupApiUrl(env)
   if (!apiUrl) return
@@ -53,15 +53,15 @@ async function assertLocalDevtoolsInstalled(
       'umask lacks world read/traverse permissions.',
       'scripts/start-comfyui-e2e.sh stages a world-readable copy for this',
       'reason; a hand-rolled `docker run` that bind-mounts tools/devtools',
-      'directly will hit it.'
-    ].join('\n')
+      'directly will hit it.',
+    ].join('\n'),
   )
 }
 
 export async function runGlobalSetup({
   env,
   fetch: fetchRequest,
-  backup
+  backup,
 }: GlobalSetupDependencies): Promise<void> {
   await assertLocalDevtoolsInstalled(env, fetchRequest)
 
@@ -69,11 +69,11 @@ export async function runGlobalSetup({
     if (env.TEST_COMFYUI_DIR) {
       backup([env.TEST_COMFYUI_DIR, 'user'])
       backup([env.TEST_COMFYUI_DIR, 'models'], {
-        renameAndReplaceWithScaffolding: true
+        renameAndReplaceWithScaffolding: true,
       })
     } else {
       console.warn(
-        'Set TEST_COMFYUI_DIR in .env to prevent user data (settings, workflows, etc.) from being overwritten'
+        'Set TEST_COMFYUI_DIR in .env to prevent user data (settings, workflows, etc.) from being overwritten',
       )
     }
   }

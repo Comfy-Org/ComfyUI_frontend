@@ -1,7 +1,7 @@
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 
 import Message from './Message.vue'
@@ -10,7 +10,7 @@ const meta: Meta<ComponentPropsAndSlots<typeof Message>> = {
   title: 'Components/Message',
   component: Message,
   tags: ['autodocs'],
-  args: { severity: 'info' }
+  args: { severity: 'info' },
 }
 
 export default meta
@@ -20,8 +20,8 @@ export const Default: Story = {
   render: (args: ComponentPropsAndSlots<typeof Message>) => ({
     components: { Message },
     setup: () => ({ args }),
-    template: '<Message v-bind="args">A useful inline message.</Message>'
-  })
+    template: '<Message v-bind="args">A useful inline message.</Message>',
+  }),
 }
 
 export const AllSeverities: Story = {
@@ -33,8 +33,8 @@ export const AllSeverities: Story = {
         <Message severity="warning">Warning message</Message>
         <Message severity="info">Information message</Message>
         <Message severity="success">Success message</Message>
-      </div>`
-  })
+      </div>`,
+  }),
 }
 
 export const Closable: Story = {
@@ -46,6 +46,6 @@ export const Closable: Story = {
       <Message v-bind="args">
         <template #icon><i class="pi pi-info-circle" /></template>
         Dismiss this message.
-      </Message>`
-  })
+      </Message>`,
+  }),
 }

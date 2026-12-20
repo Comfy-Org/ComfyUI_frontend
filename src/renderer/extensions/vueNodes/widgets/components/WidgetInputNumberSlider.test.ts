@@ -12,23 +12,23 @@ import { registerTestWidget } from './widgetTestUtils'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderComponent(
   value: number,
   options: IWidgetOptions = {},
-  name = 'test_slider'
+  name = 'test_slider',
 ) {
   const widgetId = registerTestWidget({
     value,
     name,
     type: 'float',
-    options: { min: 0, max: 100, step: 1, precision: 0, ...options }
+    options: { min: 0, max: 100, step: 1, precision: 0, ...options },
   })
   return render(WidgetInputNumberSlider, {
     global: { plugins: [i18n] },
-    props: { widgetId, modelValue: value }
+    props: { widgetId, modelValue: value },
   })
 }
 
@@ -40,10 +40,10 @@ describe('WidgetInputNumberSlider', () => {
 
       expect(await screen.findByRole('slider')).toHaveAttribute(
         'aria-valuenow',
-        String(value)
+        String(value),
       )
       expect(screen.getByRole('spinbutton')).toHaveValue(String(value))
-    }
+    },
   )
 
   it('keeps separate instances bound to their own values', async () => {
@@ -52,14 +52,14 @@ describe('WidgetInputNumberSlider', () => {
 
     expect(
       (await screen.findAllByRole('slider')).map((slider) =>
-        slider.getAttribute('aria-valuenow')
-      )
+        slider.getAttribute('aria-valuenow'),
+      ),
     ).toEqual(['5', '10'])
   })
 
   it.for([
     { min: -10, max: 50 },
-    { min: -100, max: 100 }
+    { min: -100, max: 100 },
   ])('applies the range $min to $max', async (options) => {
     renderComponent(0, options)
     const slider = await screen.findByRole('slider')
@@ -77,7 +77,7 @@ describe('WidgetInputNumberSlider', () => {
     { name: 'step2', options: { step2: 0.01 }, expected: 5.01 },
     { name: 'precision 0', options: { precision: 0 }, expected: 6 },
     { name: 'precision 1', options: { precision: 1 }, expected: 5.1 },
-    { name: 'precision 5', options: { precision: 5 }, expected: 5.00001 }
+    { name: 'precision 5', options: { precision: 5 }, expected: 5.00001 },
   ])('increments using $name', async ({ options, expected }) => {
     const user = userEvent.setup()
     const { emitted } = renderComponent(5, options)
@@ -94,7 +94,7 @@ describe('WidgetInputNumberSlider', () => {
 
     it.for([
       { key: '{ArrowUp}', expected: 5.2 },
-      { key: '{PageDown}', expected: 4.1 }
+      { key: '{PageDown}', expected: 4.1 },
     ])('snaps the $key step to the round', async ({ key, expected }) => {
       const user = userEvent.setup()
       const { emitted } = renderComponent(5.123456, options)

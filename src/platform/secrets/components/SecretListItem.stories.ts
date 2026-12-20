@@ -9,14 +9,14 @@ const sampleSecret: SecretMetadata = {
   provider: 'huggingface',
   created_at: '2026-02-06T10:00:00Z',
   updated_at: '2026-02-06T10:00:00Z',
-  last_used_at: '2026-04-17T10:00:00Z'
+  last_used_at: '2026-04-17T10:00:00Z',
 }
 
 const meta: Meta<typeof SecretListItem> = {
   title: 'Platform/Secrets/SecretListItem',
   component: SecretListItem,
   parameters: {
-    layout: 'centered'
+    layout: 'centered',
   },
   decorators: [
     () => ({
@@ -24,14 +24,14 @@ const meta: Meta<typeof SecretListItem> = {
         <div class="w-[480px] bg-background p-8">
           <story />
         </div>
-      `
-    })
+      `,
+    }),
   ],
   args: {
     secret: sampleSecret,
     loading: false,
-    disabled: false
-  }
+    disabled: false,
+  },
 }
 
 export default meta
@@ -46,19 +46,19 @@ export const NeverUsed: Story = {
       id: 'secret-civitai',
       name: 'Civitai Token',
       provider: 'civitai',
-      last_used_at: undefined
-    }
-  }
+      last_used_at: undefined,
+    },
+  },
 }
 
 export const Loading: Story = {
   args: {
-    loading: true
-  }
+    loading: true,
+  },
 }
 
 export const Disabled: Story = {
   args: {
-    disabled: true
-  }
+    disabled: true,
+  },
 }

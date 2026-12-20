@@ -5,12 +5,12 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import {
   clearCheckoutJourney,
-  resolveCheckoutJourney
+  resolveCheckoutJourney,
 } from '@/platform/billing/utils/checkoutJourney'
 
 import {
   disarmHostedBillingReturnRefresh,
-  openHostedBillingTabOutcome
+  openHostedBillingTabOutcome,
 } from './openHostedBillingTab'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -25,7 +25,7 @@ function stubOpenedTab(): FakeTab {
   const tab: FakeTab = { opener: {}, location: { href: '' } }
   vi.stubGlobal(
     'open',
-    vi.fn(() => tab)
+    vi.fn(() => tab),
   )
   return tab
 }
@@ -40,9 +40,9 @@ describe('the billing-web handoff', () => {
       {
         hosted_billing_destination: 'billing_web',
         billing_web_url: 'https://billing.comfy.org',
-        comfy_cloud_base_url: 'https://cloud.comfy.org'
+        comfy_cloud_base_url: 'https://cloud.comfy.org',
       },
-      false
+      false,
     )
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
     return () => {
@@ -66,8 +66,8 @@ describe('the billing-web handoff', () => {
         entry_flow: 'initial_subscription',
         entry_source: 'pricing',
         intent: 'pricing:standard:yearly',
-        assignment_status: 'unavailable'
-      })
+        assignment_status: 'unavailable',
+      }),
     )
     const journey = resolveCheckoutJourney({
       actorUid: 'user-1',
@@ -75,13 +75,13 @@ describe('the billing-web handoff', () => {
       entryFlow: 'initial_subscription',
       entrySource: 'pricing',
       intent: 'pricing:standard:yearly',
-      assignment: { status: 'unavailable' }
+      assignment: { status: 'unavailable' },
     })
     assert(journey.status === 'active')
 
     const outcome = openHostedBillingTabOutcome('checkout', {
       plan: 'standard-yearly',
-      journeyId: journey.record.journey_id
+      journeyId: journey.record.journey_id,
     })
 
     expect(outcome).toBe('opened')
@@ -94,7 +94,7 @@ describe('the billing-web handoff', () => {
       outcome: 'pending',
       intent: 'checkout',
       result: 'opened',
-      correlation_id: sent
+      correlation_id: sent,
     })
   })
 
@@ -103,7 +103,7 @@ describe('the billing-web handoff', () => {
     const handoff = {
       plan: 'standard-yearly',
       source: 'subscribe_to_run',
-      journeyId: 'journey-1'
+      journeyId: 'journey-1',
     } as const
 
     openHostedBillingTabOutcome('checkout', handoff)
@@ -114,7 +114,7 @@ describe('the billing-web handoff', () => {
       plan: 'standard-yearly',
       workspace: 'ws-1',
       correlation_id: 'journey-1',
-      source: 'subscribe_to_run'
+      source: 'subscribe_to_run',
     })
   })
 
@@ -124,7 +124,7 @@ describe('the billing-web handoff', () => {
     openHostedBillingTabOutcome('checkout', {
       plan: 'team_per_credit_annual',
       teamCreditStopId: 'stop_700',
-      journeyId: 'journey-1'
+      journeyId: 'journey-1',
     })
 
     expect(linkParams(tab)).toEqual({
@@ -133,7 +133,7 @@ describe('the billing-web handoff', () => {
       plan: 'team_per_credit_annual',
       team_credit_stop_id: 'stop_700',
       workspace: 'ws-1',
-      correlation_id: 'journey-1'
+      correlation_id: 'journey-1',
     })
   })
 
@@ -147,7 +147,7 @@ describe('the billing-web handoff', () => {
       product: 'comfyui',
       return_to: 'comfyui_workspace',
       workspace: 'ws-1',
-      correlation_id: expect.stringMatching(/^[\w-]{1,128}$/)
+      correlation_id: expect.stringMatching(/^[\w-]{1,128}$/),
     })
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
       operation: 'web_handoff',
@@ -155,7 +155,7 @@ describe('the billing-web handoff', () => {
       outcome: 'pending',
       intent: 'payment-methods',
       result: 'opened',
-      correlation_id: params.correlation_id
+      correlation_id: params.correlation_id,
     })
   })
 
@@ -172,9 +172,9 @@ describe('the billing-web handoff', () => {
   it.for([
     {
       result: 'opened',
-      tab: (): FakeTab => ({ opener: {}, location: { href: '' } })
+      tab: (): FakeTab => ({ opener: {}, location: { href: '' } }),
     },
-    { result: 'blocked', tab: () => null }
+    { result: 'blocked', tab: () => null },
   ] as const)(
     'reports a handoff the browser $result with its intent, source and journey',
     ({ result, tab }) => {
@@ -182,7 +182,7 @@ describe('the billing-web handoff', () => {
       const handoff = {
         plan: 'standard-yearly',
         source: 'agent_paywall',
-        journeyId: 'journey-1'
+        journeyId: 'journey-1',
       } as const
 
       const outcome = openHostedBillingTabOutcome('checkout', handoff)
@@ -196,24 +196,24 @@ describe('the billing-web handoff', () => {
           intent: 'checkout',
           result,
           payment_intent_source: 'agent_paywall',
-          correlation_id: 'journey-1'
-        }
+          correlation_id: 'journey-1',
+        },
       )
-    }
+    },
   )
 
   it('reports no handoff while the server keeps billing on the provider', () => {
     const remoteConfigStore = useRemoteConfigStore()
     remoteConfigStore.acceptConfig(
       { ...remoteConfigStore.config, hosted_billing_destination: 'stripe' },
-      false
+      false,
     )
     const open = vi.fn()
     vi.stubGlobal('open', open)
     const handoff = {
       plan: 'standard-yearly',
       source: 'agent_paywall',
-      journeyId: 'journey-1'
+      journeyId: 'journey-1',
     } as const
 
     const outcome = openHostedBillingTabOutcome('checkout', handoff)

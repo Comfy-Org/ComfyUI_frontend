@@ -278,8 +278,8 @@ The icon system has two layers:
 Icons({
   compiler: 'vue3',
   customCollections: {
-    comfy: FileSystemIconLoader('packages/design-system/src/icons')
-  }
+    comfy: FileSystemIconLoader('packages/design-system/src/icons'),
+  },
 })
 ```
 

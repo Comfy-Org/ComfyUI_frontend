@@ -1,13 +1,13 @@
 import type {
   AutoReloadSettingsRequest,
-  GetBillingAutoReloadPreviewData
+  GetBillingAutoReloadPreviewData,
 } from '@comfyorg/ingest-types'
 import {
   zGetBillingAutoReloadPreviewQuery,
   zGetBillingAutoReloadPreviewResponse,
   zGetBillingAutoReloadResponse,
   zPutBillingAutoReloadBody,
-  zPutBillingAutoReloadResponse
+  zPutBillingAutoReloadResponse,
 } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
 
@@ -30,7 +30,7 @@ const settingsWireCents = {
   reload_credits: wireCents.nullable(),
   spent_this_cycle_cents: wireCents,
   target_credits: wireCents.nullable(),
-  threshold_credits: wireCents.nullable()
+  threshold_credits: wireCents.nullable(),
 }
 
 const ReadSettingsSchema =
@@ -39,7 +39,7 @@ const SavedSettingsSchema =
   zPutBillingAutoReloadResponse.extend(settingsWireCents)
 const PreviewSchema = zGetBillingAutoReloadPreviewResponse.extend({
   charge_cents: wireCents.nullable(),
-  charge_credits: wireCents.nullable()
+  charge_credits: wireCents.nullable(),
 })
 
 /** The server's auto top-up settings and this cycle's automatic spend, as published. */
@@ -79,7 +79,7 @@ export interface AutoTopUpReadOptions extends ScopedReadOptions {
 export interface AutoTopUpReader {
   /** Always requests. Concurrent callers for one scope share a single request. */
   read: (
-    options?: AutoTopUpReadOptions
+    options?: AutoTopUpReadOptions,
   ) => Promise<BillingResult<AutoTopUpSnapshot>>
   /** The last settings published for the current scope. */
   getSnapshot: () => AutoTopUpSnapshot | undefined
@@ -99,14 +99,16 @@ const INVALID_REQUEST = { status: 'error', code: 'INVALID_REQUEST' } as const
 function requestBudget(options: AutoTopUpCommandOptions) {
   return {
     ...(options.signal === undefined ? {} : { signal: options.signal }),
-    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs })
+    ...(options.timeoutMs === undefined
+      ? {}
+      : { timeoutMs: options.timeoutMs }),
   }
 }
 
 function previewRoute(query: PreviewAutoTopUpQuery): string {
   const search = new URLSearchParams({
     threshold_credits: String(query.threshold_credits),
-    target_credits: String(query.target_credits)
+    target_credits: String(query.target_credits),
   })
   if (query.monthly_budget_cents !== undefined) {
     search.set('monthly_budget_cents', String(query.monthly_budget_cents))
@@ -115,7 +117,7 @@ function previewRoute(query: PreviewAutoTopUpQuery): string {
 }
 
 export function createAutoTopUpReader(
-  options: AutoTopUpReaderOptions
+  options: AutoTopUpReaderOptions,
 ): AutoTopUpReader {
   const { transport, scopeSource, now = Date.now } = options
 
@@ -131,9 +133,9 @@ export function createAutoTopUpReader(
     timeoutMs: (readOptions) => readOptions?.timeoutMs,
     project: ({ data }, scope) => ({
       status: 'ok',
-      value: { scope, settings: data, readAt: now() }
+      value: { scope, settings: data, readAt: now() },
     }),
-    publish: (value, fenced) => (fenced ? undefined : value)
+    publish: (value, fenced) => (fenced ? undefined : value),
   })
 
   return {
@@ -143,7 +145,7 @@ export function createAutoTopUpReader(
       reader.setSnapshot(undefined)
       reader.fenceInFlight()
     },
-    dispose: reader.dispose
+    dispose: reader.dispose,
   }
 }
 
@@ -154,7 +156,7 @@ export function createAutoTopUpReader(
 export async function saveAutoTopUp(
   transport: BillingTransport,
   input: SaveAutoTopUpInput,
-  options: AutoTopUpCommandOptions = {}
+  options: AutoTopUpCommandOptions = {},
 ): Promise<AutoTopUpCommandResult<AutoReloadSettings>> {
   if (!zPutBillingAutoReloadBody.safeParse(input).success) {
     return INVALID_REQUEST
@@ -165,9 +167,9 @@ export async function saveAutoTopUp(
       method: 'PUT',
       route: AUTO_TOP_UP_ROUTE,
       body: input,
-      ...requestBudget(options)
+      ...requestBudget(options),
     },
-    (raw) => SavedSettingsSchema.safeParse(raw)
+    (raw) => SavedSettingsSchema.safeParse(raw),
   )
   return response.status === 'error'
     ? response
@@ -178,7 +180,7 @@ export async function saveAutoTopUp(
 export async function previewAutoTopUp(
   transport: BillingTransport,
   query: PreviewAutoTopUpQuery,
-  options: AutoTopUpCommandOptions = {}
+  options: AutoTopUpCommandOptions = {},
 ): Promise<AutoTopUpCommandResult<AutoReloadPreview>> {
   if (!zGetBillingAutoReloadPreviewQuery.safeParse(query).success) {
     return INVALID_REQUEST
@@ -186,7 +188,7 @@ export async function previewAutoTopUp(
   const response = await readValidatedBillingResponse(
     transport,
     { method: 'GET', route: previewRoute(query), ...requestBudget(options) },
-    (raw) => PreviewSchema.safeParse(raw)
+    (raw) => PreviewSchema.safeParse(raw),
   )
   return response.status === 'error'
     ? response

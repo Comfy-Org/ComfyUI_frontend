@@ -8,5 +8,5 @@ export const lightInfoExtension: ComfyExtension = {
 
     const [oldWidth, oldHeight] = node.size
     node.setSize([Math.max(oldWidth, 360), Math.max(oldHeight, 580)])
-  }
+  },
 }

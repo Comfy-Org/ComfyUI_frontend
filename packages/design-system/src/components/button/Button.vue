@@ -28,7 +28,7 @@ const {
   as = 'button',
   class: customClass = '',
   loading = false,
-  disabled = false
+  disabled = false,
 } = defineProps<Props>()
 
 const WithoutTooltip: FunctionalComponent = (_, { slots }) =>

@@ -2,7 +2,7 @@ import type { CheckoutEntrySource } from '@comfyorg/account-core/billing'
 
 import type {
   AddCreditsClickMetadata,
-  PaymentIntentSource
+  PaymentIntentSource,
 } from '@comfyorg/telemetry/types'
 
 type AddCreditsClickSource = AddCreditsClickMetadata['source']
@@ -12,7 +12,7 @@ const FROM_ADD_CREDITS_CLICK = {
   avatar_menu: 'avatar_menu_plans',
   settings_billing_panel: 'settings_billing_panel',
   deep_link: 'deep_link',
-  agent_paywall: 'agent_paywall'
+  agent_paywall: 'agent_paywall',
 } as const satisfies Record<AddCreditsClickSource, PaymentIntentSource>
 
 const FROM_JOURNEY_ENTRY: ReadonlyMap<
@@ -21,12 +21,12 @@ const FROM_JOURNEY_ENTRY: ReadonlyMap<
 > = new Map([
   ['deep_link', 'deep_link'],
   ['settings_billing', 'settings_billing_panel'],
-  ['agent_paywall', 'agent_paywall']
+  ['agent_paywall', 'agent_paywall'],
 ])
 
 /** The one source list's value for the control a customer clicked to add credits. */
 export function paymentIntentSourceForAddCreditsClick(
-  source: AddCreditsClickSource
+  source: AddCreditsClickSource,
 ): PaymentIntentSource {
   return FROM_ADD_CREDITS_CLICK[source]
 }
@@ -37,7 +37,7 @@ export function paymentIntentSourceForAddCreditsClick(
  * where the customer was, not which control they used.
  */
 export function paymentIntentSourceForJourneyEntry(
-  source: CheckoutEntrySource
+  source: CheckoutEntrySource,
 ): PaymentIntentSource | undefined {
   return FROM_JOURNEY_ENTRY.get(source)
 }

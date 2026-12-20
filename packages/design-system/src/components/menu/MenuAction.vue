@@ -25,12 +25,12 @@ const [DefineItem, ReuseItem] = createReusableTemplate()
 
 const disabled = computed(() => toValue(item.disabled) === true)
 const focusableDisabled = computed(
-  () => disabled.value && item.focusableWhenDisabled === true
+  () => disabled.value && item.focusableWhenDisabled === true,
 )
 const unfocusable = computed(() =>
   disabled.value
     ? !item.focusableWhenDisabled
-    : !item.command && !allowCommandless
+    : !item.command && !allowCommandless,
 )
 
 let pointerRepeating = false
@@ -56,7 +56,7 @@ function mouseDown(event: MouseEvent) {
       void item.command?.({ originalEvent: event, item })
       if (firstRepeat) emit('activate', item)
     },
-    item.pressAndHoldInterval
+    item.pressAndHoldInterval,
   )
   stopRepeating = dispose
 }
@@ -103,7 +103,7 @@ function select(event: Event) {
           menuItemClass,
           item.variant === 'destructive' && 'text-destructive',
           focusableDisabled && 'opacity-50',
-          toValue(item.class)
+          toValue(item.class),
         )
       "
       :model-value="toValue(item.checked)"

@@ -19,13 +19,13 @@
         cn(
           'group absolute flex -translate-1/2 touch-none items-center justify-center rounded-full outline-none',
           bar.screenGap > 0 && 'pointer-events-auto',
-          AXIS_STYLES[bar.axis].hitArea
+          AXIS_STYLES[bar.axis].hitArea,
         )
       "
       :style="{
         left: `${bar.left}px`,
         top: `${bar.top}px`,
-        [bar.axis === 'x' ? 'maxWidth' : 'maxHeight']: `${bar.screenGap}px`
+        [bar.axis === 'x' ? 'maxWidth' : 'maxHeight']: `${bar.screenGap}px`,
       }"
       @pointerdown="onPointerDown($event, bar)"
       @keydown="onKeyDown($event, bar)"
@@ -38,7 +38,7 @@
           cn(
             'pointer-events-none rounded-full bg-smoke-400 shadow-sm ring-1 ring-background transition-transform group-hover:scale-125 group-focus-visible:scale-125',
             AXIS_STYLES[bar.axis].pill,
-            bar.draggedGap !== null && 'scale-125'
+            bar.draggedGap !== null && 'scale-125',
           )
         "
       />
@@ -47,7 +47,7 @@
         :class="
           cn(
             'pointer-events-none absolute rounded-sm bg-smoke-400 px-1 text-xs text-background tabular-nums',
-            AXIS_STYLES[bar.axis].label
+            AXIS_STYLES[bar.axis].label,
           )
         "
       >
@@ -67,12 +67,12 @@ import { useI18n } from 'vue-i18n'
 import {
   computeGapBars,
   detectSelectionGrid,
-  minimumBarGap
+  minimumBarGap,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import type {
   GapAxis,
   GapBar,
-  LayoutBox
+  LayoutBox,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import type { useTidySession } from '@/components/graph/selectionGrid/useTidySession'
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
@@ -107,13 +107,13 @@ const AXIS_STYLES: Record<
   x: {
     hitArea: 'h-8 w-3 cursor-ew-resize',
     pill: 'h-7 w-1',
-    label: 'top-full mt-1'
+    label: 'top-full mt-1',
   },
   y: {
     hitArea: 'h-3 w-8 cursor-ns-resize',
     pill: 'h-1 w-7',
-    label: 'left-full ml-1'
-  }
+    label: 'left-full ml-1',
+  },
 }
 
 const SLOT_HIT_RADIUS = 12
@@ -141,22 +141,22 @@ useEventListener(
   'litegraph:dragging-items-changed',
   (event: CustomEvent<{ dragging: boolean }>) => {
     isDraggingCanvasItems.value = event.detail.dragging
-  }
+  },
 )
 const isDraggingNodes = computed(
-  () => isDraggingCanvasItems.value || layoutStore.isDraggingVueNodes.value
+  () => isDraggingCanvasItems.value || layoutStore.isDraggingVueNodes.value,
 )
 
 const measuredBoxes = shallowRef<LayoutBox[]>([])
 const slots = shallowRef<{ x: number; y: number }[]>([])
 const bars = computed(() =>
-  computeGapBars(detectSelectionGrid(measuredBoxes.value))
+  computeGapBars(detectSelectionGrid(measuredBoxes.value)),
 )
 const viewport = shallowRef<Viewport>({
   scale: 1,
   offsetX: 0,
   offsetY: 0,
-  lowQuality: false
+  lowQuality: false,
 })
 
 const isSameBox = (a: LayoutBox, b: LayoutBox | undefined) =>
@@ -182,7 +182,7 @@ const syncViewport = (): Viewport => {
     scale,
     offsetX: offset[0],
     offsetY: offset[1],
-    lowQuality: canvas.low_quality
+    lowQuality: canvas.low_quality,
   }
   if (!isSameViewport(next, viewport.value)) viewport.value = next
   return next
@@ -194,7 +194,7 @@ function sampleGeometry() {
   const points = gridNodes.value
     .flatMap((node) => [
       ...node.inputs.map((_, index) => node.getInputPos(index)),
-      ...node.outputs.map((_, index) => node.getOutputPos(index))
+      ...node.outputs.map((_, index) => node.getOutputPos(index)),
     ])
     .map(([x, y]) => ({ x, y }))
   if (!isEqual(points, slots.value)) slots.value = points
@@ -205,7 +205,7 @@ const { pause, resume } = useRafFn(
     const { lowQuality } = syncViewport()
     if (!lowQuality && !isDraggingNodes.value) sampleGeometry()
   },
-  { immediate: false }
+  { immediate: false },
 )
 
 watch(
@@ -219,7 +219,7 @@ watch(
     measuredBoxes.value = []
     slots.value = []
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const screenBars = computed((): ScreenBar[] => {
@@ -238,7 +238,7 @@ const screenBars = computed((): ScreenBar[] => {
         const dy = (slot.y - bar.y) * scale
         return {
           available: Math.abs(horizontal ? dx : dy) - radius,
-          across: horizontal ? dy : dx
+          across: horizontal ? dy : dx,
         }
       })
       function halfHitWidthAt(offset: number) {
@@ -247,7 +247,7 @@ const screenBars = computed((): ScreenBar[] => {
             Math.abs(across - offset) < reach
               ? Math.min(width, available)
               : width,
-          (bar.gap * scale) / 2
+          (bar.gap * scale) / 2,
         )
       }
       const min = horizontal ? top.value - y : left.value - x
@@ -258,7 +258,7 @@ const screenBars = computed((): ScreenBar[] => {
               .filter(({ available }) => available <= 0)
               .flatMap(({ across }) => [
                 Math.floor(across - reach),
-                Math.ceil(across + reach)
+                Math.ceil(across + reach),
               ])
               .filter((offset) => offset >= min && offset <= max)
               .sort((a, b) => Math.abs(a) - Math.abs(b))
@@ -270,7 +270,7 @@ const screenBars = computed((): ScreenBar[] => {
         top: y + (horizontal ? crossOffset : 0),
         screenGap: Math.max(0, 2 * halfHitWidthAt(crossOffset)),
         draggedGap:
-          drag.value?.bar.key === bar.key ? Math.round(drag.value.gap) : null
+          drag.value?.bar.key === bar.key ? Math.round(drag.value.gap) : null,
       }
     })
     .filter(
@@ -278,14 +278,14 @@ const screenBars = computed((): ScreenBar[] => {
         bar.left >= left.value &&
         bar.left <= right.value &&
         bar.top >= top.value &&
-        bar.top <= bottom.value
+        bar.top <= bottom.value,
     )
 })
 
 const graphPointAlong = (event: PointerEvent, axis: GapAxis) => {
   const [x, y] = canvas.convertCanvasToOffset([
     event.clientX - canvasBounds.left.value,
-    event.clientY - canvasBounds.top.value
+    event.clientY - canvasBounds.top.value,
   ])
   return axis === 'x' ? x : y
 }
@@ -308,7 +308,7 @@ function onPointerDown(event: PointerEvent, bar: ScreenBar) {
       move: (moveEvent) =>
         preview(graphPointAlong(moveEvent, bar.axis) - origin),
       commit,
-      cancel
+      cancel,
     })
 }
 
@@ -340,7 +340,7 @@ function onKeyUp(event: KeyboardEvent, bar: ScreenBar) {
 const unregisterEscapeOverride = registerEscapeOverride(
   (event) =>
     event.target instanceof Element &&
-    event.target.closest('[data-gap-handle]') !== null
+    event.target.closest('[data-gap-handle]') !== null,
 )
 
 onBeforeUnmount(() => {

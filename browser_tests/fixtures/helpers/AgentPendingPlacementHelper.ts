@@ -12,9 +12,9 @@ const zDraftContent = z.object({
   nodes: z.array(
     z.object({
       type: z.string(),
-      flags: z.object({ ghost: z.boolean().optional() }).optional()
-    })
-  )
+      flags: z.object({ ghost: z.boolean().optional() }).optional(),
+    }),
+  ),
 })
 
 const GHOST_AT = { x: 300, y: 300 }
@@ -29,7 +29,7 @@ export class AgentPendingPlacementHelper {
 
   constructor(
     private readonly comfyPage: ComfyPage,
-    private readonly agentPanel: AgentPanel
+    private readonly agentPanel: AgentPanel,
   ) {
     this.pendingNode = comfyPage.page.locator('[data-node-id][data-ghost]')
   }
@@ -43,7 +43,7 @@ export class AgentPendingPlacementHelper {
     await searchBoxV2.input.press('Enter')
     await expect(searchBoxV2.dialog).toBeHidden()
     await expect(this.comfyPage.page.getByTestId('dialog-overlay')).toHaveCount(
-      0
+      0,
     )
 
     await expect(this.pendingNode).toBeVisible()

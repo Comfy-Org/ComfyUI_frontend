@@ -12,7 +12,7 @@ export class LoginButton {
     this.trigger = page.getByTestId(TestIds.topbar.loginButton)
     this.popover = page.getByTestId(TestIds.topbar.loginButtonPopover)
     this.learnMore = page.getByTestId(
-      TestIds.topbar.loginButtonPopoverLearnMore
+      TestIds.topbar.loginButtonPopoverLearnMore,
     )
   }
 

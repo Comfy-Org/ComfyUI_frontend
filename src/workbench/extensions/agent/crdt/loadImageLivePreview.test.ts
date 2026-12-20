@@ -26,11 +26,11 @@ const mocks = vi.hoisted(() => ({ showPreview: vi.fn() }))
 
 vi.mock(import('@/composables/node/useNodeImage'), () => ({
   useNodeImage: () => ({ showPreview: mocks.showPreview }),
-  useNodeVideo: () => ({ showPreview: mocks.showPreview })
+  useNodeVideo: () => ({ showPreview: mocks.showPreview }),
 }))
 
 vi.mock<unknown>(import('@/composables/node/useNodeImageUpload'), () => ({
-  useNodeImageUpload: () => ({ openFileSelection: vi.fn() })
+  useNodeImageUpload: () => ({ openFileSelection: vi.fn() }),
 }))
 
 vi.mock(import('@/i18n'))
@@ -51,24 +51,24 @@ class TestLoadImageNode extends LGraphNode {
       'previously-uploaded.png',
       () => undefined,
       {
-        values: ['previously-uploaded.png']
-      }
+        values: ['previously-uploaded.png'],
+      },
     )
     useImageUploadWidget()(
       this,
       'upload',
       [
         'IMAGEUPLOAD',
-        { imageInputName: 'image', image_upload: true }
+        { imageInputName: 'image', image_upload: true },
       ] as InputSpec,
-      fromPartial({})
+      fromPartial({}),
     )
   }
 }
 
 const WORKFLOW_ID = 'wf-load-image'
 const CATALOG: WidgetCatalog = {
-  types: { 'test-load-image': { widget_order: ['image', 'upload'] } }
+  types: { 'test-load-image': { widget_order: ['image', 'upload'] } },
 }
 
 function setWidgetOp(value: string): Op {
@@ -80,7 +80,7 @@ function setWidgetOp(value: string): Op {
     stamp: [1, 'agent:test'],
     node_id: 1,
     widget: 'image',
-    value
+    value,
   }
 }
 
@@ -102,14 +102,14 @@ function bindProjection(graph: LGraph, host: Y.Doc) {
         seq: ++seq,
         update,
         actor: 'agent:test',
-        opIds
-      })
+        opIds,
+      }),
     ).toMatchObject({ applied: true })
   }
   const hostApplies = (op: Op) => {
     const before = Y.encodeStateVector(host)
     expect(applyOps(host, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
     deliver(Y.encodeStateAsUpdate(host, before), [op.op_id])
   }
@@ -123,10 +123,10 @@ beforeEach(() => {
   rafCallbacks.length = 0
   vi.stubGlobal(
     'requestAnimationFrame',
-    vi.fn((callback: FrameRequestCallback) => rafCallbacks.push(callback))
+    vi.fn((callback: FrameRequestCallback) => rafCallbacks.push(callback)),
   )
   vi.mocked(useNodeOutputStore().setNodeOutputs).mockImplementation(
-    () => undefined
+    () => undefined,
   )
 })
 
@@ -146,12 +146,12 @@ describe('agent-driven Load Image preview stays live', () => {
           {
             id: 1,
             type: 'test-load-image',
-            widgets_values: ['previously-uploaded.png', 'image']
-          }
+            widgets_values: ['previously-uploaded.png', 'image'],
+          },
         ],
-        links: []
+        links: [],
       },
-      CATALOG
+      CATALOG,
     )
     const { deliver, hostApplies } = bindProjection(graph, host)
     deliver(Y.encodeStateAsUpdate(host), [])
@@ -164,7 +164,7 @@ describe('agent-driven Load Image preview stays live', () => {
     expect(useNodeOutputStore().setNodeOutputs).toHaveBeenCalledWith(
       node,
       'new-input-image.png',
-      { isAnimated: false }
+      { isAnimated: false },
     )
     expect(mocks.showPreview).toHaveBeenCalledWith({ block: false })
   })
@@ -177,12 +177,12 @@ describe('agent-driven Load Image preview stays live', () => {
           {
             id: 1,
             type: 'test-load-image',
-            widgets_values: ['freshly-created-image.png', 'image']
-          }
+            widgets_values: ['freshly-created-image.png', 'image'],
+          },
         ],
-        links: []
+        links: [],
       },
-      CATALOG
+      CATALOG,
     )
     const { deliver } = bindProjection(graph, host)
 
@@ -194,7 +194,7 @@ describe('agent-driven Load Image preview stays live', () => {
     expect(useNodeOutputStore().setNodeOutputs).toHaveBeenCalledWith(
       node,
       'freshly-created-image.png',
-      { isAnimated: false }
+      { isAnimated: false },
     )
     expect(mocks.showPreview).toHaveBeenCalledWith({ block: false })
   })

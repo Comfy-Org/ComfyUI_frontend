@@ -32,7 +32,7 @@ export const useErrorOverlayStore = defineStore('errorOverlay', () => {
 
   function showExecutionError(
     rootGraphId: RootGraphId,
-    detail: ExecutionErrorWsMessage
+    detail: ExecutionErrorWsMessage,
   ) {
     if (showsErrorsTab()) {
       showErrorOverlay(rootGraphId)
@@ -46,6 +46,6 @@ export const useErrorOverlayStore = defineStore('errorOverlay', () => {
     showErrorOverlay,
     showErrorOverlayIfErrorsTabShown,
     showExecutionError,
-    dismissErrorOverlay
+    dismissErrorOverlay,
   }
 })

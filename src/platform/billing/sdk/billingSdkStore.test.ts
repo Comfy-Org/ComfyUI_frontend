@@ -14,7 +14,7 @@ import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthSt
 import {
   bindOperationToCheckoutJourney,
   clearCheckoutJourney,
-  resolveCheckoutJourney
+  resolveCheckoutJourney,
 } from '@/platform/billing/utils/checkoutJourney'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
@@ -28,21 +28,21 @@ import {
   pendingTopup,
   pendingSubscription,
   settledOperation,
-  settledTopup
+  settledTopup,
 } from './billingSdkTestUtils'
 import type {
   BillingOperationKind,
   BillingOperationTelemetryEvent,
-  HostedBillingDestination
+  HostedBillingDestination,
 } from '@comfyorg/account-core/billing'
 import { BILLING_OPERATION_TELEMETRY_EVENT } from '@comfyorg/account-core/billing'
 import type { BillingSdk, BillingSdkOptions } from '@comfyorg/billing-core/sdk'
 
 const mockCreateBillingSdk = vi.hoisted(() =>
-  vi.fn<(options: BillingSdkOptions) => BillingSdk>()
+  vi.fn<(options: BillingSdkOptions) => BillingSdk>(),
 )
 vi.mock(import('@comfyorg/billing-core/sdk'), () => ({
-  createBillingSdk: mockCreateBillingSdk
+  createBillingSdk: mockCreateBillingSdk,
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
@@ -55,7 +55,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
-  isDesktop: false
+  isDesktop: false,
 }))
 
 vi.mock(import('firebase/auth'))
@@ -88,7 +88,7 @@ function startedEvent(resumed: boolean) {
     billing_op_id: 'op-1',
     operation_type: 'topup',
     presentation: 'hosted',
-    resumed
+    resumed,
   } as const
 }
 
@@ -97,7 +97,7 @@ describe('useBillingSdkStore', () => {
     useBillingSdkStore()
 
     expect(options.session).toBe(
-      useWorkspaceAuthStore().getUnifiedSessionClient()
+      useWorkspaceAuthStore().getUnifiedSessionClient(),
     )
     expect(options.resolveUrl).toBe(ingestApiUrl)
     expect(options.pointerStorage).toBe(safeSessionStorage)
@@ -110,7 +110,7 @@ describe('useBillingSdkStore', () => {
       useBillingSdkStore()
 
       expect(options.hostedDestination()).toBe(destination)
-    }
+    },
   )
 
   it('re-reads the destination flag rather than capturing it at composition', () => {
@@ -125,14 +125,14 @@ describe('useBillingSdkStore', () => {
     vi.mocked(harness.sdk.topup.createTopupCheckout).mockResolvedValue({
       status: 'ok',
       operation: settledTopup('succeeded'),
-      creditsReconciled: true
+      creditsReconciled: true,
     })
 
     await expect(useBillingSdkStore().createTopup(1000)).resolves.toEqual({
       billing_op_id: 'op-1',
       topup_id: '',
       status: 'completed',
-      amount_cents: 1000
+      amount_cents: 1000,
     })
     expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
   })
@@ -140,11 +140,11 @@ describe('useBillingSdkStore', () => {
   it('reports a decline without touching capabilities', async () => {
     vi.mocked(harness.sdk.topup.createTopupCheckout).mockResolvedValue({
       status: 'declined',
-      operation: failedTopup()
+      operation: failedTopup(),
     })
 
     await expect(useBillingSdkStore().createTopup(1000)).resolves.toMatchObject(
-      { status: 'failed' }
+      { status: 'failed' },
     )
     expect(useBillingCapabilities().refresh).not.toHaveBeenCalled()
   })
@@ -153,12 +153,13 @@ describe('useBillingSdkStore', () => {
     vi.mocked(harness.sdk.topup.createTopupCheckout).mockResolvedValue({
       status: 'error',
       code: 'NO_PAYMENT_METHOD',
-      recoveryAction: 'replace_payment_method'
+      recoveryAction: 'replace_payment_method',
     })
 
     await expect(useBillingSdkStore().createTopup(1000)).rejects.toSatisfy(
       (error) =>
-        error instanceof WorkspaceApiError && error.code === 'NO_PAYMENT_METHOD'
+        error instanceof WorkspaceApiError &&
+        error.code === 'NO_PAYMENT_METHOD',
     )
   })
 
@@ -172,7 +173,7 @@ describe('useBillingSdkStore', () => {
     harness.publish(pendingTopup({ actionUrl: 'https://verify.example/op-1' }))
     expect(store.topupActionOperation).toMatchObject({
       opId: 'op-1',
-      actionUrl: 'https://verify.example/op-1'
+      actionUrl: 'https://verify.example/op-1',
     })
 
     store.dismissOperation('op-1')
@@ -189,8 +190,8 @@ describe('useBillingSdkStore', () => {
       expect.objectContaining({
         duration: Number.POSITIVE_INFINITY,
         kind: 'loading',
-        title: 'Processing payment — adding credits...'
-      })
+        title: 'Processing payment — adding credits...',
+      }),
     ])
 
     harness.publish(pendingTopup({ actionUrl: 'https://verify.example/op-1' }))
@@ -198,8 +199,8 @@ describe('useBillingSdkStore', () => {
       expect.objectContaining({
         duration: Number.POSITIVE_INFINITY,
         kind: 'warning',
-        title: 'Verify your payment to add your credits'
-      })
+        title: 'Verify your payment to add your credits',
+      }),
     ])
 
     harness.publish(settledTopup('succeeded'))
@@ -247,18 +248,18 @@ describe('useBillingSdkStore', () => {
     expect(toast.toasts).toEqual([
       expect.objectContaining({
         kind: 'loading',
-        title: 'Processing payment — setting up your workspace...'
-      })
+        title: 'Processing payment — setting up your workspace...',
+      }),
     ])
 
     harness.publish(
-      pendingSubscription({ actionUrl: 'https://verify.example/op-1' })
+      pendingSubscription({ actionUrl: 'https://verify.example/op-1' }),
     )
     expect(toast.toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'Verify your payment to finish setting up your workspace'
-      })
+        title: 'Verify your payment to finish setting up your workspace',
+      }),
     ])
 
     harness.publish(settledOperation('succeeded', 'subscription'))
@@ -268,9 +269,12 @@ describe('useBillingSdkStore', () => {
   it.for([
     {
       kind: 'subscription',
-      actionRequired: 'Verify your payment to finish setting up your workspace'
+      actionRequired: 'Verify your payment to finish setting up your workspace',
     },
-    { kind: 'topup', actionRequired: 'Verify your payment to add your credits' }
+    {
+      kind: 'topup',
+      actionRequired: 'Verify your payment to add your credits',
+    },
   ] as const)(
     'raises no progress toast for a $kind parked on a payment method until the server serves a link',
     ({ kind, actionRequired }) => {
@@ -282,12 +286,12 @@ describe('useBillingSdkStore', () => {
       expect(toast.toasts).toEqual([])
 
       harness.publish(
-        pendingTopup({ ...parked, actionUrl: 'https://verify.example/op-1' })
+        pendingTopup({ ...parked, actionUrl: 'https://verify.example/op-1' }),
       )
       expect(toast.toasts).toEqual([
-        expect.objectContaining({ kind: 'warning', title: actionRequired })
+        expect.objectContaining({ kind: 'warning', title: actionRequired }),
       ])
-    }
+    },
   )
 
   it('shows no progress toast for a cancel', () => {
@@ -305,7 +309,7 @@ describe('useBillingSdkStore', () => {
       entryFlow: 'topup',
       entrySource: 'settings_billing',
       paymentIntentSource: 'avatar_menu_plans',
-      assignment: { status: 'unavailable' }
+      assignment: { status: 'unavailable' },
     })
     bindOperationToCheckoutJourney('op-1')
     useBillingSdkStore()
@@ -313,7 +317,7 @@ describe('useBillingSdkStore', () => {
     options.onTelemetry({
       ...startedEvent(true),
       name: 'billing.operation.succeeded',
-      duration_ms: 1200
+      duration_ms: 1200,
     })
 
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
@@ -321,8 +325,8 @@ describe('useBillingSdkStore', () => {
         operation: 'operation',
         stage: 'succeeded',
         billing_op_id: 'op-1',
-        payment_intent_source: 'avatar_menu_plans'
-      })
+        payment_intent_source: 'avatar_menu_plans',
+      }),
     )
   })
 
@@ -333,24 +337,24 @@ describe('useBillingSdkStore', () => {
     options.onTelemetry({
       ...startedEvent(true),
       name: 'billing.operation.succeeded',
-      duration_ms: 1200
+      duration_ms: 1200,
     })
     harness.publish(settledTopup('succeeded'))
 
     await vi.waitFor(() =>
-      expect(useSettingsDialog().show).toHaveBeenCalledWith('workspace')
+      expect(useSettingsDialog().show).toHaveBeenCalledWith('workspace'),
     )
     expect(refreshed.mock.calls).toEqual([['account']])
     expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'top-up-credits'
+      key: 'top-up-credits',
     })
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'success',
         title: 'Credits added successfully',
-        duration: 5000
-      })
+        duration: 5000,
+      }),
     )
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
       operation: 'operation',
@@ -360,7 +364,7 @@ describe('useBillingSdkStore', () => {
       presentation: 'hosted',
       resumed: true,
       stage: 'started',
-      outcome: 'pending'
+      outcome: 'pending',
     })
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
       operation: 'operation',
@@ -371,7 +375,7 @@ describe('useBillingSdkStore', () => {
       resumed: true,
       duration_ms: 1200,
       stage: 'succeeded',
-      outcome: 'success'
+      outcome: 'success',
     })
   })
 
@@ -382,7 +386,7 @@ describe('useBillingSdkStore', () => {
     options.onTelemetry({
       ...startedEvent(false),
       name: 'billing.operation.succeeded',
-      duration_ms: 1200
+      duration_ms: 1200,
     })
     harness.publish(settledTopup('succeeded'))
     await nextTick()
@@ -404,8 +408,8 @@ describe('useBillingSdkStore', () => {
         kind: 'error',
         title: 'Top-up failed',
         description: 'This card has expired. Use a different payment method.',
-        duration: 7000
-      })
+        duration: 7000,
+      }),
     )
   })
 
@@ -418,8 +422,8 @@ describe('useBillingSdkStore', () => {
       expect.objectContaining({
         kind: 'error',
         title: 'Top-up verification timed out',
-        duration: Number.POSITIVE_INFINITY
-      })
+        duration: Number.POSITIVE_INFINITY,
+      }),
     )
   })
 
@@ -441,7 +445,7 @@ describe('useBillingSdkStore', () => {
       operation_type: 'cancel',
       presentation: 'hosted',
       resumed: false,
-      duration_ms: 900
+      duration_ms: 900,
     })
 
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
@@ -453,7 +457,7 @@ describe('useBillingSdkStore', () => {
       resumed: false,
       duration_ms: 900,
       stage: 'succeeded',
-      outcome: 'success'
+      outcome: 'success',
     })
   })
 })
@@ -461,7 +465,7 @@ describe('useBillingSdkStore', () => {
 describe('useBillingSdkStore subscription commands', () => {
   const SETTLED = {
     status: 'ok',
-    value: { phase: 'succeeded', operation: settledOperation('succeeded') }
+    value: { phase: 'succeeded', operation: settledOperation('succeeded') },
   } as const
 
   // A subscribe the server activated on the spot, so the projection's
@@ -472,14 +476,14 @@ describe('useBillingSdkStore subscription commands', () => {
     value: {
       phase: 'succeeded',
       operation: settledOperation('succeeded', 'subscription'),
-      issuedStatus: 'subscribed'
-    }
+      issuedStatus: 'subscribed',
+    },
   } as const
 
   const ROUTE_MISSING = {
     status: 'error',
     code: 'NOT_FOUND',
-    httpStatus: 404
+    httpStatus: 404,
   } as const
 
   const QUOTE = {
@@ -497,22 +501,22 @@ describe('useBillingSdkStore subscription commands', () => {
       seat_summary: {
         seat_count: 1,
         total_cost_cents: 2000,
-        total_credits_cents: 2000
+        total_credits_cents: 2000,
       },
       slug: 'pro-monthly',
-      tier: 'PRO'
+      tier: 'PRO',
     },
-    transition_type: 'upgrade'
+    transition_type: 'upgrade',
   } as const
 
   it('refreshes what the poller refreshed after a cancel settles', async () => {
     vi.mocked(harness.sdk.commands.cancelSubscription).mockResolvedValue(
-      SETTLED
+      SETTLED,
     )
 
     await expect(useBillingSdkStore().cancelSubscription()).resolves.toEqual({
       status: 'ok',
-      value: { operationObserved: true }
+      value: { operationObserved: true },
     })
     expect(refreshed.mock.calls).toEqual([['account']])
     expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
@@ -523,7 +527,7 @@ describe('useBillingSdkStore subscription commands', () => {
 
     await expect(useBillingSdkStore().resubscribe()).resolves.toEqual({
       status: 'ok',
-      value: { operationObserved: true }
+      value: { operationObserved: true },
     })
     expect(refreshed.mock.calls).toEqual([['subscription']])
     expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
@@ -531,23 +535,23 @@ describe('useBillingSdkStore subscription commands', () => {
 
   it('stops sending to a route the backend answered 404, for every action', async () => {
     vi.mocked(harness.sdk.commands.cancelSubscription).mockResolvedValue(
-      ROUTE_MISSING
+      ROUTE_MISSING,
     )
     const store = useBillingSdkStore()
 
     await store.cancelSubscription()
     await store.cancelSubscription()
     await expect(store.resubscribe()).resolves.toEqual({
-      status: 'unavailable'
+      status: 'unavailable',
     })
     await expect(
-      store.openPaymentPortal('https://app.example/')
+      store.openPaymentPortal('https://app.example/'),
     ).resolves.toEqual({ status: 'unavailable' })
     await expect(store.subscribe({ plan_slug: 'pro-yearly' })).resolves.toEqual(
-      { status: 'unavailable' }
+      { status: 'unavailable' },
     )
     await expect(
-      store.previewSubscribe({ planSlug: 'pro-yearly' })
+      store.previewSubscribe({ planSlug: 'pro-yearly' }),
     ).resolves.toEqual({ status: 'unavailable' })
 
     expect(harness.sdk.commands.cancelSubscription).toHaveBeenCalledOnce()
@@ -560,22 +564,22 @@ describe('useBillingSdkStore subscription commands', () => {
 
   it('reconciles the subscription after a plan change settles', async () => {
     vi.mocked(harness.sdk.commands.subscribe).mockResolvedValue(
-      SETTLED_SUBSCRIBE
+      SETTLED_SUBSCRIBE,
     )
 
     await expect(
-      useBillingSdkStore().subscribe({ plan_slug: 'pro-yearly' })
+      useBillingSdkStore().subscribe({ plan_slug: 'pro-yearly' }),
     ).resolves.toEqual({
       status: 'ok',
       value: {
         billing_op_id: 'op-1',
         status: 'subscribed',
         requiredPayment: false,
-        operationObserved: true
-      }
+        operationObserved: true,
+      },
     })
     expect(harness.sdk.commands.subscribe).toHaveBeenCalledWith({
-      plan_slug: 'pro-yearly'
+      plan_slug: 'pro-yearly',
     })
     expect(refreshed.mock.calls).toEqual([['subscription']])
     expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
@@ -587,7 +591,7 @@ describe('useBillingSdkStore subscription commands', () => {
       billing_op_id: 'op-1',
       operation_type: 'subscription',
       presentation: 'hosted',
-      resumed: true
+      resumed: true,
     })
   }
 
@@ -597,15 +601,15 @@ describe('useBillingSdkStore subscription commands', () => {
 
     reattachedSubscribe()
     harness.publish(
-      pendingSubscription({ actionUrl: 'https://pay.example/op-1' })
+      pendingSubscription({ actionUrl: 'https://pay.example/op-1' }),
     )
 
     expect(openPage).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'Verify your payment to finish setting up your workspace'
-      })
+        title: 'Verify your payment to finish setting up your workspace',
+      }),
     ])
     expect(store.subscriptionActionUrl).toBe('https://pay.example/op-1')
   })
@@ -619,8 +623,8 @@ describe('useBillingSdkStore subscription commands', () => {
     await vi.waitFor(() =>
       expect(useToast().success).toHaveBeenCalledWith(
         'Subscription updated successfully',
-        { duration: 5000 }
-      )
+        { duration: 5000 },
+      ),
     )
     expect(refreshed.mock.calls).toEqual([['subscription']])
     expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
@@ -634,7 +638,7 @@ describe('useBillingSdkStore subscription commands', () => {
 
     expect(useToast().error).toHaveBeenCalledWith(
       'Subscription update failed',
-      expect.objectContaining({ duration: 7000 })
+      expect.objectContaining({ duration: 7000 }),
     )
   })
 
@@ -645,7 +649,7 @@ describe('useBillingSdkStore subscription commands', () => {
     harness.publish(settledOperation('timed_out', 'subscription'))
 
     expect(useToast().error).toHaveBeenCalledWith(
-      'Subscription verification timed out'
+      'Subscription verification timed out',
     )
     expect(refreshed).not.toHaveBeenCalled()
   })
@@ -663,11 +667,11 @@ describe('useBillingSdkStore subscription commands', () => {
   it('hands back the quote without refreshing anything', async () => {
     vi.mocked(harness.sdk.commands.previewSubscribe).mockResolvedValue({
       status: 'ok',
-      value: QUOTE
+      value: QUOTE,
     })
 
     await expect(
-      useBillingSdkStore().previewSubscribe({ planSlug: 'pro-yearly' })
+      useBillingSdkStore().previewSubscribe({ planSlug: 'pro-yearly' }),
     ).resolves.toEqual({ status: 'ok', value: QUOTE })
     expect(refreshed).not.toHaveBeenCalled()
   })
@@ -677,37 +681,37 @@ describe('useBillingSdkStore subscription commands', () => {
     const store = useBillingSdkStore()
 
     harness.publish(
-      pendingSubscription({ actionUrl: 'https://pay.example/op-1' })
-    )
-    harness.publish(
-      pendingSubscription({
-        actionUrl: 'https://pay.example/op-1',
-        customerActionSeen: true
-      })
+      pendingSubscription({ actionUrl: 'https://pay.example/op-1' }),
     )
     harness.publish(
       pendingSubscription({
         actionUrl: 'https://pay.example/op-1',
         customerActionSeen: true,
-        authenticationState: 'requires_action'
-      })
+      }),
+    )
+    harness.publish(
+      pendingSubscription({
+        actionUrl: 'https://pay.example/op-1',
+        customerActionSeen: true,
+        authenticationState: 'requires_action',
+      }),
     )
 
     expect(openPage).toHaveBeenCalledExactlyOnceWith(
       'https://pay.example/op-1',
-      '_blank'
+      '_blank',
     )
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'Verify your payment to finish setting up your workspace'
+        title: 'Verify your payment to finish setting up your workspace',
       }),
       expect.objectContaining({
         description:
           "Couldn't open the payment page — please allow popups and try again.",
         kind: 'warning',
-        title: 'Warning'
-      })
+        title: 'Warning',
+      }),
     ])
     expect(store.subscriptionActionUrl).toBe('https://pay.example/op-1')
   })
@@ -717,28 +721,28 @@ describe('useBillingSdkStore subscription commands', () => {
       name: 'opens the payment page the subscribe still owes',
       atRetry: pendingSubscription({ actionUrl: 'https://pay.example/op-1' }),
       opened: [['https://pay.example/op-1', '_blank']],
-      reported: [['op-1', 'new_tab']]
+      reported: [['op-1', 'new_tab']],
     },
     {
       name: 'opens nothing once the subscribe has settled',
       atRetry: settledOperation('succeeded', 'subscription'),
       opened: [],
-      reported: []
-    }
+      reported: [],
+    },
   ])(
     'retrying a blocked payment page from its warning $name',
     ({ atRetry, opened, reported }) => {
       const openPage = vi.spyOn(window, 'open').mockReturnValueOnce(null)
       useBillingSdkStore()
       harness.publish(
-        pendingSubscription({ actionUrl: 'https://pay.example/op-1' })
+        pendingSubscription({ actionUrl: 'https://pay.example/op-1' }),
       )
       harness.publish(atRetry)
       const warning = useToast().toasts.find(
         (shown) =>
           shown.kind === 'warning' &&
           shown.description ===
-            "Couldn't open the payment page — please allow popups and try again."
+            "Couldn't open the payment page — please allow popups and try again.",
       )
       expect(warning?.actions.map(({ label }) => label)).toEqual(['Try again'])
       openPage.mockClear()
@@ -747,14 +751,14 @@ describe('useBillingSdkStore subscription commands', () => {
 
       expect(openPage.mock.calls).toEqual(opened)
       expect(
-        vi.mocked(harness.sdk.lifecycle.reportHostedStepOpened).mock.calls
+        vi.mocked(harness.sdk.lifecycle.reportHostedStepOpened).mock.calls,
       ).toEqual(reported)
-    }
+    },
   )
 
   it.for([
     { page: 'opened', opened: window, reported: [['op-1', 'new_tab']] },
-    { page: 'had blocked', opened: null, reported: [] }
+    { page: 'had blocked', opened: null, reported: [] },
   ])(
     'reports to the lifecycle a hosted page it $page in a new tab',
     ({ opened, reported }) => {
@@ -762,13 +766,13 @@ describe('useBillingSdkStore subscription commands', () => {
       useBillingSdkStore()
 
       harness.publish(
-        pendingSubscription({ actionUrl: 'https://pay.example/first' })
+        pendingSubscription({ actionUrl: 'https://pay.example/first' }),
       )
 
       expect(
-        vi.mocked(harness.sdk.lifecycle.reportHostedStepOpened).mock.calls
+        vi.mocked(harness.sdk.lifecycle.reportHostedStepOpened).mock.calls,
       ).toEqual(reported)
-    }
+    },
   )
 
   it('offers the next hosted page the same subscribe moves to', () => {
@@ -776,10 +780,10 @@ describe('useBillingSdkStore subscription commands', () => {
     const store = useBillingSdkStore()
 
     harness.publish(
-      pendingSubscription({ actionUrl: 'https://pay.example/first' })
+      pendingSubscription({ actionUrl: 'https://pay.example/first' }),
     )
     harness.publish(
-      pendingSubscription({ actionUrl: 'https://pay.example/second' })
+      pendingSubscription({ actionUrl: 'https://pay.example/second' }),
     )
 
     expect(openPage).toHaveBeenCalledTimes(2)
@@ -791,13 +795,13 @@ describe('useBillingSdkStore subscription commands', () => {
     useBillingSdkStore()
 
     harness.publish(
-      pendingSubscription({ actionUrl: 'https://pay.example/first' })
+      pendingSubscription({ actionUrl: 'https://pay.example/first' }),
     )
     harness.publish(
-      pendingSubscription({ actionUrl: 'https://pay.example/second' })
+      pendingSubscription({ actionUrl: 'https://pay.example/second' }),
     )
     harness.publish(
-      pendingSubscription({ actionUrl: 'https://pay.example/first' })
+      pendingSubscription({ actionUrl: 'https://pay.example/first' }),
     )
 
     expect(openPage).toHaveBeenCalledTimes(2)
@@ -808,7 +812,7 @@ describe('useBillingSdkStore subscription commands', () => {
     const store = useBillingSdkStore()
 
     harness.publish(
-      pendingSubscription({ actionUrl: 'javascript:alert(document.cookie)' })
+      pendingSubscription({ actionUrl: 'javascript:alert(document.cookie)' }),
     )
 
     expect(openPage).not.toHaveBeenCalled()
@@ -820,7 +824,7 @@ describe('useBillingSdkStore subscription commands', () => {
     const store = useBillingSdkStore()
 
     harness.publish(
-      pendingSubscription({ actionUrl: 'https://pay.example/op-1' })
+      pendingSubscription({ actionUrl: 'https://pay.example/op-1' }),
     )
     harness.publish(settledOperation('succeeded', 'subscription'))
 
@@ -830,17 +834,17 @@ describe('useBillingSdkStore subscription commands', () => {
   it('hands back the portal URL without refreshing anything', async () => {
     vi.mocked(harness.sdk.commands.openPaymentPortal).mockResolvedValue({
       status: 'ok',
-      value: { url: 'https://portal.example/session' }
+      value: { url: 'https://portal.example/session' },
     })
 
     await expect(
-      useBillingSdkStore().openPaymentPortal('https://app.example/')
+      useBillingSdkStore().openPaymentPortal('https://app.example/'),
     ).resolves.toEqual({
       status: 'ok',
-      value: 'https://portal.example/session'
+      value: 'https://portal.example/session',
     })
     expect(harness.sdk.commands.openPaymentPortal).toHaveBeenCalledWith({
-      returnUrl: 'https://app.example/'
+      returnUrl: 'https://app.example/',
     })
     expect(refreshed).not.toHaveBeenCalled()
   })
@@ -848,7 +852,7 @@ describe('useBillingSdkStore subscription commands', () => {
   it('drops the saved cards it holds when it hands the portal URL out', async () => {
     vi.mocked(harness.sdk.commands.openPaymentPortal).mockResolvedValue({
       status: 'ok',
-      value: { url: 'https://portal.example/session' }
+      value: { url: 'https://portal.example/session' },
     })
 
     await useBillingSdkStore().openPaymentPortal('https://app.example/')
@@ -858,7 +862,7 @@ describe('useBillingSdkStore subscription commands', () => {
 
   it('keeps the saved cards it holds when the portal never opened', async () => {
     vi.mocked(harness.sdk.commands.openPaymentPortal).mockResolvedValue(
-      ROUTE_MISSING
+      ROUTE_MISSING,
     )
 
     await useBillingSdkStore().openPaymentPortal('https://app.example/')
@@ -874,27 +878,27 @@ describe('useBillingSdkStore telemetry ownership', () => {
     status: 'ok',
     value: {
       phase: 'succeeded',
-      operation: settledOperation('succeeded', 'subscription')
-    }
+      operation: settledOperation('succeeded', 'subscription'),
+    },
   } as const
 
   const EVENTS = {
     started: { name: 'started', resumed: false },
     'resumed started': { name: 'started', resumed: true },
     terminal: { name: 'succeeded', resumed: false },
-    'resumed terminal': { name: 'succeeded', resumed: true }
+    'resumed terminal': { name: 'succeeded', resumed: true },
   } as const
 
   function lifecycleEvent(
     kind: BillingOperationKind,
-    { name, resumed }: (typeof EVENTS)[keyof typeof EVENTS]
+    { name, resumed }: (typeof EVENTS)[keyof typeof EVENTS],
   ): BillingOperationTelemetryEvent {
     return {
       name: BILLING_OPERATION_TELEMETRY_EVENT[name],
       billing_op_id: 'op-1',
       operation_type: kind,
       presentation: 'hosted',
-      resumed
+      resumed,
     }
   }
 
@@ -908,7 +912,7 @@ describe('useBillingSdkStore telemetry ownership', () => {
             fire()
             return SETTLED
           }),
-      run: (store: Store) => store.cancelSubscription()
+      run: (store: Store) => store.cancelSubscription(),
     },
     'a subscribe the caller announced': {
       kind: 'subscription',
@@ -920,7 +924,7 @@ describe('useBillingSdkStore telemetry ownership', () => {
             return SETTLED
           }),
       run: (store: Store) =>
-        store.subscribe({ plan_slug: 'pro-yearly' }, { callerStarted: true })
+        store.subscribe({ plan_slug: 'pro-yearly' }, { callerStarted: true }),
     },
     'a subscribe no caller announced': {
       kind: 'subscription',
@@ -931,7 +935,7 @@ describe('useBillingSdkStore telemetry ownership', () => {
             fire()
             return SETTLED
           }),
-      run: (store: Store) => store.subscribe({ plan_slug: 'pro-yearly' })
+      run: (store: Store) => store.subscribe({ plan_slug: 'pro-yearly' }),
     },
     'a resubscribe': {
       kind: 'subscription',
@@ -942,8 +946,8 @@ describe('useBillingSdkStore telemetry ownership', () => {
             fire()
             return SETTLED
           }),
-      run: (store: Store) => store.resubscribe()
-    }
+      run: (store: Store) => store.resubscribe(),
+    },
   } as const
 
   it.for([
@@ -954,47 +958,47 @@ describe('useBillingSdkStore telemetry ownership', () => {
     {
       command: 'a subscribe the caller announced',
       event: 'started',
-      reports: 0
+      reports: 0,
     },
     {
       command: 'a subscribe the caller announced',
       event: 'resumed started',
-      reports: 1
+      reports: 1,
     },
     {
       command: 'a subscribe the caller announced',
       event: 'terminal',
-      reports: 1
+      reports: 1,
     },
     {
       command: 'a subscribe the caller announced',
       event: 'resumed terminal',
-      reports: 1
+      reports: 1,
     },
     {
       command: 'a subscribe no caller announced',
       event: 'started',
-      reports: 1
+      reports: 1,
     },
     {
       command: 'a subscribe no caller announced',
       event: 'resumed started',
-      reports: 1
+      reports: 1,
     },
     {
       command: 'a subscribe no caller announced',
       event: 'terminal',
-      reports: 1
+      reports: 1,
     },
     {
       command: 'a subscribe no caller announced',
       event: 'resumed terminal',
-      reports: 1
+      reports: 1,
     },
     { command: 'a resubscribe', event: 'started', reports: 1 },
     { command: 'a resubscribe', event: 'resumed started', reports: 1 },
     { command: 'a resubscribe', event: 'terminal', reports: 1 },
-    { command: 'a resubscribe', event: 'resumed terminal', reports: 1 }
+    { command: 'a resubscribe', event: 'resumed terminal', reports: 1 },
   ] as const)(
     'reports $reports event(s) for a lifecycle $event inside $command',
     async ({ command, event, reports }) => {
@@ -1005,7 +1009,7 @@ describe('useBillingSdkStore telemetry ownership', () => {
       await run(store)
 
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledTimes(reports)
-    }
+    },
   )
 
   it.for(['topup', 'subscription'] as const)(
@@ -1019,7 +1023,7 @@ describe('useBillingSdkStore telemetry ownership', () => {
         operation_type: kind,
         presentation: 'embedded',
         resumed: false,
-        decline_reason: 'authentication_failed'
+        decline_reason: 'authentication_failed',
       })
 
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
@@ -1031,15 +1035,15 @@ describe('useBillingSdkStore telemetry ownership', () => {
         billing_op_id: 'op-1',
         presentation: 'embedded',
         resumed: false,
-        decline_reason: 'authentication_failed'
+        decline_reason: 'authentication_failed',
       })
-    }
+    },
   )
 
   it('reports a started that arrives once the announced command has settled', async () => {
     const store = useBillingSdkStore()
     vi.mocked(harness.sdk.commands.cancelSubscription).mockResolvedValue(
-      SETTLED
+      SETTLED,
     )
     await store.cancelSubscription()
 
@@ -1053,7 +1057,7 @@ describe('useBillingSdkStore operation projections', () => {
   const otherWorkspace = {
     userId: 'uid-1',
     workspaceId: 'ws-2',
-    role: 'owner'
+    role: 'owner',
   } as const
 
   beforeEach(() => {
@@ -1064,25 +1068,25 @@ describe('useBillingSdkStore operation projections', () => {
     {
       name: 'an adopted operation',
       result: { status: 'ok', value: pendingSubscription() },
-      adopted: true
+      adopted: true,
     },
     {
       name: 'nothing pending',
       result: { status: 'ok', value: undefined },
-      adopted: false
+      adopted: false,
     },
     {
       name: 'a failed recovery read',
       result: { status: 'error', code: 'REQUEST_FAILED' },
-      adopted: false
-    }
+      adopted: false,
+    },
   ] as const)(
     'recover reports $name as adopted: $adopted',
     async ({ result, adopted }) => {
       vi.mocked(harness.sdk.lifecycle.recover).mockResolvedValue(result)
 
       await expect(useBillingSdkStore().recover()).resolves.toBe(adopted)
-    }
+    },
   )
 
   describe('recoverPendingOperation', () => {
@@ -1098,7 +1102,7 @@ describe('useBillingSdkStore operation projections', () => {
 
       await expect(settling).resolves.toMatchObject({
         opId: 'op-1',
-        status: 'succeeded'
+        status: 'succeeded',
       })
     })
 
@@ -1106,7 +1110,7 @@ describe('useBillingSdkStore operation projections', () => {
       const store = useBillingSdkStore()
 
       await expect(
-        store.recoverPendingOperation('op-elsewhere')
+        store.recoverPendingOperation('op-elsewhere'),
       ).resolves.toBeUndefined()
     })
 
@@ -1114,11 +1118,11 @@ describe('useBillingSdkStore operation projections', () => {
       const store = useBillingSdkStore()
       vi.mocked(harness.sdk.lifecycle.recover).mockResolvedValue({
         status: 'error',
-        code: 'REQUEST_FAILED'
+        code: 'REQUEST_FAILED',
       })
 
       await expect(
-        store.recoverPendingOperation('op-1')
+        store.recoverPendingOperation('op-1'),
       ).resolves.toBeUndefined()
     })
   })
@@ -1139,32 +1143,32 @@ describe('useBillingSdkStore operation projections', () => {
     [
       'one parked on a bank challenge is waiting on the customer, not setting up',
       pendingSubscription({ authenticationState: 'requires_action' }),
-      false
+      false,
     ],
     [
       'one the customer must retry is not setting up either',
       pendingSubscription({ authenticationState: 'failed_retryable' }),
-      false
+      false,
     ],
     [
       'a checkout parked on a payment method is not setting up',
       pendingSubscription({ serverPhase: 'awaiting_payment_method' }),
-      false
+      false,
     ],
     [
       'a parked checkout the server serves a link for is setting up again',
       pendingSubscription({
         serverPhase: 'awaiting_payment_method',
-        actionUrl: 'https://pay.example/op-1'
+        actionUrl: 'https://pay.example/op-1',
       }),
-      true
+      true,
     ],
     ['a top-up is not a subscription setup', pendingTopup(), false],
     [
       'another workspace’s subscribe does not set this one up',
       pendingSubscription({ scope: otherWorkspace }),
-      false
-    ]
+      false,
+    ],
   ] as const)('%s', ([, state, expected]) => {
     const store = useBillingSdkStore()
 
@@ -1177,13 +1181,13 @@ describe('useBillingSdkStore operation projections', () => {
     const store = useBillingSdkStore()
 
     harness.publish(
-      pendingSubscription({ id: 'op-elsewhere', scope: otherWorkspace })
+      pendingSubscription({ id: 'op-elsewhere', scope: otherWorkspace }),
     )
     harness.publish(
       pendingSubscription({
         id: 'op-here',
-        authenticationState: 'requires_action'
-      })
+        authenticationState: 'requires_action',
+      }),
     )
 
     expect(store.subscriptionActionOperation?.opId).toBe('op-here')
@@ -1203,8 +1207,8 @@ describe('useBillingSdkStore operation projections', () => {
     harness.publish(
       pendingSubscription({
         id: 'op-7',
-        serverPhase: 'awaiting_payment_method'
-      })
+        serverPhase: 'awaiting_payment_method',
+      }),
     )
 
     expect(store.getOperation('op-7')).toMatchObject({
@@ -1212,7 +1216,7 @@ describe('useBillingSdkStore operation projections', () => {
       kind: 'subscription',
       workspaceId: 'ws-1',
       status: 'pending',
-      phase: 'awaiting_payment_method'
+      phase: 'awaiting_payment_method',
     })
   })
 
@@ -1226,7 +1230,7 @@ describe('useBillingSdkStore operation projections', () => {
 
   it.for([
     ['an id it never saw', 'op-missing'],
-    ['an operation whose scope moved on', 'op-1']
+    ['an operation whose scope moved on', 'op-1'],
   ] as const)('has no record for %s', ([, opId]) => {
     const store = useBillingSdkStore()
 
@@ -1240,7 +1244,7 @@ describe('useBillingSdkStore billing events', () => {
   const EVENT = {
     createdAt: '2026-09-01T12:00:00.000Z',
     event_id: 'evt-1',
-    event_type: 'topup_completed'
+    event_type: 'topup_completed',
   }
 
   const SNAPSHOT = {
@@ -1252,8 +1256,8 @@ describe('useBillingSdkStore billing events', () => {
       total: 21,
       totalPages: 2,
       scope: { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' },
-      readAt: 1_700_000_000_000
-    }
+      readAt: 1_700_000_000_000,
+    },
   } as const
 
   it('asks for the page it was given and returns it without the read metadata', async () => {
@@ -1261,16 +1265,16 @@ describe('useBillingSdkStore billing events', () => {
 
     const result = await useBillingSdkStore().readEvents({
       page: 2,
-      limit: 20
+      limit: 20,
     })
 
     expect(harness.sdk.events.read).toHaveBeenCalledWith({
       page: 2,
-      limit: 20
+      limit: 20,
     })
     expect(result).toEqual({
       status: 'ok',
-      value: { events: [EVENT], page: 2, limit: 20, total: 21, totalPages: 2 }
+      value: { events: [EVENT], page: 2, limit: 20, total: 21, totalPages: 2 },
     })
   })
 

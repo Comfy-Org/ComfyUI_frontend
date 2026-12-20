@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   hasNorthEdge,
-  hasWestEdge
+  hasWestEdge,
 } from '@comfyorg/graph-model/arrange/cornerResize'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 
@@ -16,7 +16,7 @@ test.describe(
     test.use({ initialSettings: { 'Comfy.Minimap.Visible': false } })
 
     test('collapse button clicks collapse, while drags resize without collapsing', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
 
@@ -74,7 +74,7 @@ test.describe(
       const cornerCases = RESIZE_HANDLES.map((h) => ({
         corner: h.corner,
         dragX: hasWestEdge(h.corner) ? -50 : 50,
-        dragY: hasNorthEdge(h.corner) ? -40 : 40
+        dragY: hasNorthEdge(h.corner) ? -40 : 40,
       }))
 
       for (const { corner, dragX, dragY } of cornerCases) {
@@ -111,7 +111,7 @@ test.describe(
     })
 
     test('should keep a resized width across a save and reload', async ({
-      comfyPage
+      comfyPage,
     }) => {
       test.slow()
 
@@ -159,7 +159,7 @@ test.describe(
 
     test.describe('minimum size enforcement', () => {
       test('SW resize clamps width, keeping right edge fixed', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
         const box = (await node.boundingBox())!
@@ -175,7 +175,7 @@ test.describe(
 
         const minScreenWidth = await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
-            (n) => n.title === 'KSampler'
+            (n) => n.title === 'KSampler',
           )!
           return Math.ceil(node.computeSize()[0]) * window.app!.canvas.ds.scale
         })
@@ -185,7 +185,7 @@ test.describe(
       })
 
       test('NE resize clamps height at its lower bound', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
         const getBottom = async () => {
@@ -208,7 +208,7 @@ test.describe(
         const clampedHeight = await getHeight()
         assert(
           clampedHeight !== -1,
-          'Node bounding box not found after NE clamp'
+          'Node bounding box not found after NE clamp',
         )
         expect(clampedHeight).toBeLessThan(expandedBox.height)
 
@@ -218,5 +218,5 @@ test.describe(
         await expect.poll(getBottom).toBeCloseTo(bottomEdge, 0)
       })
     })
-  }
+  },
 )

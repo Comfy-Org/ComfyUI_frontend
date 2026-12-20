@@ -10,7 +10,7 @@ import {
   OVERLAP_CATALOG,
   THREAD_ID,
   WORKFLOW_ID,
-  Z_IMAGE_TEMPLATE_NODES
+  Z_IMAGE_TEMPLATE_NODES,
 } from '@e2e/fixtures/data/agentInsertWorkflowOverlap'
 
 function readNodeRects(page: Page) {
@@ -21,8 +21,8 @@ function readNodeRects(page: Page) {
       x: node.pos[0],
       y: node.pos[1],
       width: node.size[0],
-      height: node.size[1]
-    }))
+      height: node.size[1],
+    })),
   )
 }
 
@@ -39,7 +39,7 @@ function overlaps(a: NodeRect, b: NodeRect): boolean {
 
 export async function bindPopulatedTab(
   page: Page,
-  getAgentSocket: () => Promise<WebSocketRoute>
+  getAgentSocket: () => Promise<WebSocketRoute>,
 ) {
   await page.setViewportSize({ width: 1920, height: 1280 })
   const socket = await bootSubscribedAgentTab({
@@ -48,15 +48,15 @@ export async function bindPopulatedTab(
     turn: {
       message_id: MESSAGE_ID,
       thread_id: THREAD_ID,
-      workflow_id: WORKFLOW_ID
+      workflow_id: WORKFLOW_ID,
     },
-    prompt: 'Insert the Z-Image template into this tab'
+    prompt: 'Insert the Z-Image template into this tab',
   })
 
   const host = new HostDoc(
     WORKFLOW_ID,
     { nodes: EXISTING_NODES, links: [] },
-    OVERLAP_CATALOG
+    OVERLAP_CATALOG,
   )
   for (const frame of host.initialSync()) socket.send(JSON.stringify(frame))
   await expect
@@ -83,16 +83,16 @@ export async function bindPopulatedTab(
             .map(
               (other) =>
                 `inserted "${node.text}" at (${node.x}, ${node.y}) overlaps ` +
-                `existing "${other.text}" at (${other.x}, ${other.y})`
-            )
+                `existing "${other.text}" at (${other.x}, ${other.y})`,
+            ),
         ),
         layoutFromNote: Object.fromEntries(
           inserted.map((node) => [
             node.text,
-            anchor ? [node.x - anchor.x, node.y - anchor.y] : null
-          ])
-        )
+            anchor ? [node.x - anchor.x, node.y - anchor.y] : null,
+          ]),
+        ),
       }
-    }
+    },
   }
 }

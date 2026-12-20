@@ -1,13 +1,13 @@
 import { productLink } from '@/platform/links/productLink'
 import type {
   BillingCapabilitiesResponse,
-  SubscriptionState
+  SubscriptionState,
 } from '@comfyorg/ingest-types'
 
 import type {
   BillingStatus,
   BillingSubscriptionStatus,
-  SubscriptionDuration
+  SubscriptionDuration,
 } from '@comfyorg/billing-core'
 
 type BillingCadence = 'monthly' | 'yearly'
@@ -70,7 +70,7 @@ export type PlanKind = NonNullable<BillingCapabilitiesResponse['plan_kind']>
 
 export const CONTACT_SALES_URL = productLink(
   'https://comfy.org/contact/',
-  'billing_plan_row'
+  'billing_plan_row',
 )
 
 type BillingTabLoad = 'loading' | 'error' | 'ready'
@@ -78,7 +78,7 @@ type BillingTabLoad = 'loading' | 'error' | 'ready'
 const UNKNOWN: PlanRowState = { kind: 'unknown' }
 
 function toCadence(
-  duration: SubscriptionDuration | null
+  duration: SubscriptionDuration | null,
 ): BillingCadence | null {
   if (duration === 'MONTHLY') return 'monthly'
   if (duration === 'ANNUAL') return 'yearly'
@@ -94,7 +94,7 @@ function endedRow(facts: PlanRowFacts): PlanRowState {
     kind: 'ended',
     planName: facts.planName,
     cadence: toCadence(facts.duration),
-    endedAt: endedDate(facts)
+    endedAt: endedDate(facts),
   }
 }
 
@@ -110,7 +110,7 @@ function salesManagedRow(facts: PlanRowFacts): PlanRowState | null {
         kind: 'salesManaged',
         planName: facts.planName,
         cadence: toCadence(facts.duration),
-        renewsAt: facts.renewalDate
+        renewsAt: facts.renewalDate,
       }
     default:
       return null
@@ -150,7 +150,7 @@ export function derivePlanRow(facts: PlanRowFacts): PlanRowState {
         planName,
         cadence,
         nextInvoice: renewalDate,
-        scheduledChange: facts.scheduledChange
+        scheduledChange: facts.scheduledChange,
       }
     case 'canceled':
       return endDate
@@ -166,8 +166,8 @@ export function planRowAction(
   state: PlanRowState,
   {
     canOpenPlans,
-    planKind
-  }: { canOpenPlans: boolean; planKind: PlanKind | null }
+    planKind,
+  }: { canOpenPlans: boolean; planKind: PlanKind | null },
 ): PlanRowAction | null {
   if (planKind === 'sales_managed') return 'contactSales'
   if (!canOpenPlans) return null
@@ -196,7 +196,7 @@ interface BillingTabLoadFacts {
 }
 
 export function deriveBillingTabLoad(
-  facts: BillingTabLoadFacts
+  facts: BillingTabLoadFacts,
 ): BillingTabLoad {
   if (
     facts.workspaceLoadFailed ||
@@ -214,7 +214,7 @@ export function deriveBillingTabLoad(
 export function formatPlanDate(
   isoDate: string,
   locale: string,
-  cadence: BillingCadence | null
+  cadence: BillingCadence | null,
 ): string {
   const date = new Date(isoDate)
   if (Number.isNaN(date.getTime())) return ''
@@ -222,6 +222,6 @@ export function formatPlanDate(
     month: 'long',
     day: 'numeric',
     ...(cadence === 'monthly' ? {} : { year: 'numeric' }),
-    timeZone: 'UTC'
+    timeZone: 'UTC',
   }).format(date)
 }

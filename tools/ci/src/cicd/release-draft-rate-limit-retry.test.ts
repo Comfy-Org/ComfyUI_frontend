@@ -4,7 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -28,7 +28,7 @@ interface Workflow {
 }
 
 const workflow = parse(
-  readFileSync('.github/workflows/release-draft-create.yaml', 'utf8')
+  readFileSync('.github/workflows/release-draft-create.yaml', 'utf8'),
 ) as Workflow
 const { steps } = workflow.jobs.draft_release
 
@@ -62,10 +62,10 @@ const runWaitStep = (remaining: number, secondsUntilReset: number) => {
     writeStub(
       binDir,
       'gh',
-      `[[ "$1 $2 $3" == "api rate_limit --jq" && "$4" == '${coreQuotaFilter}' ]] || exit 1\necho ${remaining} ${now + secondsUntilReset}`
+      `[[ "$1 $2 $3" == "api rate_limit --jq" && "$4" == '${coreQuotaFilter}' ]] || exit 1\necho ${remaining} ${now + secondsUntilReset}`,
     )
     execFileSync('bash', ['-e', '-c', waitStep.run ?? ''], {
-      env: { PATH: `${binDir}:${process.env.PATH}` }
+      env: { PATH: `${binDir}:${process.env.PATH}` },
     })
     try {
       return readFileSync(sleepLog, 'utf8').trim()
@@ -95,11 +95,11 @@ describe('draft_release rate limit recovery', () => {
     expect(refreshToken.uses).toBe(releaseToken.uses)
     expect(refreshToken.with).toEqual(releaseToken.with)
     expect(refreshToken.if).toContain(
-      "steps.create_release.outcome == 'failure'"
+      "steps.create_release.outcome == 'failure'",
     )
     expect(refreshToken.if).toContain("vars.RELEASE_APP_CLIENT_ID != ''")
     expect(retry.with?.token).toMatch(
-      /^\$\{\{ steps\.retry_token\.outputs\.token \|\| steps\.release_token\.outputs\.token \|\| /
+      /^\$\{\{ steps\.retry_token\.outputs\.token \|\| steps\.release_token\.outputs\.token \|\| /,
     )
   })
 
@@ -117,11 +117,11 @@ describe('draft_release rate limit recovery', () => {
     { remaining: 0, secondsUntilReset: 600, slept: '605' },
     { remaining: 99, secondsUntilReset: 60, slept: '65' },
     { remaining: 100, secondsUntilReset: 600, slept: null },
-    { remaining: 0, secondsUntilReset: -60, slept: null }
+    { remaining: 0, secondsUntilReset: -60, slept: null },
   ])(
     'with $remaining calls left and reset in $secondsUntilReset s, sleeps $slept',
     ({ remaining, secondsUntilReset, slept }) => {
       expect(runWaitStep(remaining, secondsUntilReset)).toBe(slept)
-    }
+    },
   )
 })

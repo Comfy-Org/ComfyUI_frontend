@@ -33,7 +33,7 @@
           :class="
             cn(
               'm-0 text-foreground',
-              pageLayout ? 'text-base font-normal' : 'text-sm font-medium'
+              pageLayout ? 'text-base font-normal' : 'text-sm font-medium',
             )
           "
         >
@@ -86,7 +86,7 @@ import type {
   StripeAddressElementChangeEvent,
   StripeElements,
   StripeError,
-  StripePaymentElement
+  StripePaymentElement,
 } from '@stripe/stripe-js'
 import { loadStripe } from '@stripe/stripe-js/pure'
 import {
@@ -95,7 +95,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
-  watch
+  watch,
 } from 'vue'
 
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
@@ -105,7 +105,7 @@ import BillingAddressReview from './BillingAddressReview.vue'
 import type {
   StripePaymentCopy,
   StripePaymentPhase,
-  StripeSubmitPhase
+  StripeSubmitPhase,
 } from './stripePaymentPhase'
 
 const {
@@ -125,7 +125,7 @@ const {
   pageLayout = false,
   payOnce = false,
   savesCardOffSession = false,
-  addressOnly = false
+  addressOnly = false,
 } = defineProps<{
   publishableKey: string
   quoteId?: string
@@ -163,7 +163,7 @@ const emit = defineEmits<{
   confirm: [confirmationToken: string, paymentMethodType: string]
   submittingChange: [submitting: boolean]
   billingAddressChange: [
-    address: StripeAddressElementChangeEvent['value']['address'] | undefined
+    address: StripeAddressElementChangeEvent['value']['address'] | undefined,
   ]
   phase: [phase: StripePaymentPhase]
 }>()
@@ -220,16 +220,16 @@ watch(
     const failure = hiddenPaymentFailures.mount ?? hiddenPaymentFailures.update
     hiddenPaymentFailures = {}
     if (failure) reportPhase(failure)
-  }
+  },
 )
 
 const submitDisabled = computed(
   () =>
-    addressOnly || !stripeElements.value || !canSubmit || verificationPending
+    addressOnly || !stripeElements.value || !canSubmit || verificationPending,
 )
 
 const submitBlocked = computed(
-  () => submitDisabled.value || isSubmitting.value || isLoading
+  () => submitDisabled.value || isSubmitting.value || isLoading,
 )
 
 function failElementInit(): void {
@@ -237,7 +237,7 @@ function failElementInit(): void {
   reportPhase({
     phase: 'payment_element_failed',
     element: 'payment',
-    element_phase: 'init'
+    element_phase: 'init',
   })
 }
 
@@ -246,24 +246,24 @@ function failSubmit(submitPhase: StripeSubmitPhase, error?: StripeError): void {
   reportPhase({
     phase: 'payment_submit_failed',
     submit_phase: submitPhase,
-    ...(error?.code && { error_code: error.code })
+    ...(error?.code && { error_code: error.code }),
   })
 }
 
 function mountPaymentElement(
   elements: StripeElements,
-  target: HTMLDivElement
+  target: HTMLDivElement,
 ): void {
   paymentElement = elements.create('payment', {
     layout: {
       type: 'accordion',
       defaultCollapsed: false,
       radios: 'always',
-      spacedAccordionItems: true
+      spacedAccordionItems: true,
     },
     fields: { billingDetails: { address: 'never' } },
     ...(payOnce ? { wallets: { link: 'never' as const } } : {}),
-    terms: { card: 'never' }
+    terms: { card: 'never' },
   })
   paymentElement.mount(target)
   paymentElement.on('ready', () => {
@@ -275,7 +275,7 @@ function mountPaymentElement(
       phase: 'payment_element_failed',
       element: 'payment',
       element_phase: 'mount',
-      ...(event.error?.code && { error_code: event.error.code })
+      ...(event.error?.code && { error_code: event.error.code }),
     })
   })
   paymentElement.on('change', (event) => {
@@ -291,11 +291,11 @@ function mountPaymentElement(
  */
 function mountAddressElement(
   elements: StripeElements,
-  target: HTMLDivElement
+  target: HTMLDivElement,
 ): void {
   const field = elements.create('address', {
     mode: 'billing',
-    ...(initialAddress ? { defaultValues: { address: initialAddress } } : {})
+    ...(initialAddress ? { defaultValues: { address: initialAddress } } : {}),
   })
   addressElement = field
   let changed = false
@@ -310,7 +310,7 @@ function mountAddressElement(
         reportPhase({
           phase: 'payment_element_failed',
           element: 'address',
-          element_phase: 'mount'
+          element_phase: 'mount',
         })
     }
   }
@@ -329,7 +329,7 @@ function mountAddressElement(
       phase: 'payment_element_failed',
       element: 'address',
       element_phase: 'mount',
-      ...(event.error?.code && { error_code: event.error.code })
+      ...(event.error?.code && { error_code: event.error.code }),
     })
   })
   field.mount(target)
@@ -342,17 +342,17 @@ function intentOptions() {
         paymentMethodTypes: ['card'],
         ...(savesCardOffSession
           ? { setupFutureUsage: 'off_session' as const }
-          : {})
+          : {}),
       }
     : {
         mode: 'subscription' as const,
         setupFutureUsage: 'off_session' as const,
-        paymentMethodConfiguration: paymentMethodConfigurationId
+        paymentMethodConfiguration: paymentMethodConfigurationId,
       }
 }
 
 function canReviewAddress(
-  address: NonNullable<SubscriptionPreview['billing_address_prefill']>
+  address: NonNullable<SubscriptionPreview['billing_address_prefill']>,
 ) {
   const country = address.country.trim().toUpperCase()
   if (!address.line1.trim() || !/^[A-Z]{2}$/.test(country)) return false
@@ -385,7 +385,7 @@ function requestSavedAddressQuote() {
     city: address.city ?? '',
     state: address.state ?? '',
     postal_code: address.postal_code ?? '',
-    country: address.country
+    country: address.country,
   })
 }
 
@@ -410,7 +410,7 @@ onMounted(async () => {
       ...intentOptions(),
       amount: amountCents,
       currency: currency.toLowerCase(),
-      appearance: resolveAppearance(paymentElementTarget.value)
+      appearance: resolveAppearance(paymentElementTarget.value),
     })
   } catch {
     failElementInit()
@@ -425,7 +425,7 @@ watch(
     if (elements && target && !addressElement)
       mountAddressElement(elements, target)
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 watch(
@@ -439,7 +439,7 @@ watch(
     try {
       await stripeElements.value.update({
         amount,
-        currency: nextCurrency.toLowerCase()
+        currency: nextCurrency.toLowerCase(),
       })
       if (current) delete hiddenPaymentFailures.update
     } catch {
@@ -448,10 +448,10 @@ watch(
       reportPhase({
         phase: 'payment_element_failed',
         element: 'payment',
-        element_phase: 'update'
+        element_phase: 'update',
       })
     }
-  }
+  },
 )
 
 watch(
@@ -464,10 +464,10 @@ watch(
         reportPhase({
           phase: 'payment_element_failed',
           element: 'payment',
-          element_phase: 'update'
+          element_phase: 'update',
         })
       })
-  }
+  },
 )
 
 watch(
@@ -480,11 +480,11 @@ watch(
         reportPhase({
           phase: 'payment_element_failed',
           element: 'payment',
-          element_phase: 'update'
+          element_phase: 'update',
         })
       })
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 onBeforeUnmount(() => {
@@ -500,7 +500,7 @@ interface MintedToken {
 
 async function mintConfirmationToken(
   elements: StripeElements,
-  client: Stripe
+  client: Stripe,
 ): Promise<MintedToken | undefined> {
   // Validation boundary: submit() normally resolves with an error field, but
   // an unexpected rejection here is still a pre-token validation failure.
@@ -522,7 +522,7 @@ async function mintConfirmationToken(
   }
   return {
     id: result.confirmationToken.id,
-    paymentMethodType: result.confirmationToken.payment_method_preview.type
+    paymentMethodType: result.confirmationToken.payment_method_preview.type,
   }
 }
 
@@ -541,7 +541,7 @@ async function submit() {
   try {
     const confirmationToken = await mintConfirmationToken(
       stripeElements.value,
-      stripe
+      stripe,
     )
     if (confirmationToken && canConfirmQuote(submittedQuote, submittedVersion))
       emit('confirm', confirmationToken.id, confirmationToken.paymentMethodType)
@@ -574,7 +574,7 @@ function resolveAppearance(themeRoot: HTMLElement): Appearance {
       colorSuccess: resolveThemeColor('--primary'),
       fontFamily: getComputedStyle(themeRoot).fontFamily,
       borderRadius: '10px',
-      spacingUnit: '5px'
+      spacingUnit: '5px',
     },
     rules: {
       '.AccordionItem': {
@@ -582,24 +582,24 @@ function resolveAppearance(themeRoot: HTMLElement): Appearance {
         // Transparent (not none) so rows keep their size when the
         // selected item paints its outline.
         border: '1px solid transparent',
-        boxShadow: 'none'
+        boxShadow: 'none',
       },
       '.AccordionItem--selected': {
-        borderColor: resolveThemeColor('--foreground')
+        borderColor: resolveThemeColor('--foreground'),
       },
       '.Input': {
         backgroundColor: resolveThemeColor('--input'),
         borderColor: resolveThemeColor('--border'),
-        boxShadow: 'none'
+        boxShadow: 'none',
       },
       '.Input:focus': {
         borderColor: resolveThemeColor('--primary'),
-        boxShadow: `0 0 0 1px ${resolveThemeColor('--primary')}`
+        boxShadow: `0 0 0 1px ${resolveThemeColor('--primary')}`,
       },
       '.Label': {
-        fontWeight: '500'
-      }
-    }
+        fontWeight: '500',
+      },
+    },
   }
 }
 

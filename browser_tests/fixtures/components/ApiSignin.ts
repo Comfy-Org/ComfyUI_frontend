@@ -11,7 +11,7 @@ export class ApiSignin extends BaseDialog {
     const result = this.page.evaluate(
       (nodes) =>
         window.app!.extensionManager.dialog.showApiNodesSignInDialog(nodes),
-      nodes
+      nodes,
     )
     await this.waitForVisible()
     return { result }

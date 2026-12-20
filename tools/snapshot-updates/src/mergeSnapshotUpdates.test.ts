@@ -6,7 +6,7 @@ import {
   readdirSync,
   rmSync,
   utimesSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
@@ -41,7 +41,7 @@ it('merges only snapshot PNGs, replacing goldens of the same size and mtime', ()
     'browser_tests/tests/a.spec.ts-snapshots/notes.txt': 'text',
     'browser_tests/fixtures/injected.ts': 'code',
     '.github/workflows/injected.yaml': 'workflow',
-    'manifest.json': '[]'
+    'manifest.json': '[]',
   })
   writeFiles(checkout, { [golden]: 'old' })
   utimesSync(join(download, golden), 1_000_000, 1_000_000)
@@ -50,17 +50,17 @@ it('merges only snapshot PNGs, replacing goldens of the same size and mtime', ()
   const script = workflowStepRun(
     'snapshot-update-commit.yaml',
     'commit',
-    'Merge snapshot updates'
+    'Merge snapshot updates',
   )
   assert.exists(script)
 
   spawnSync('bash', ['-c', script], {
-    env: { ...process.env, CONFIG_DIR: checkout, DOWNLOAD_DIR: download }
+    env: { ...process.env, CONFIG_DIR: checkout, DOWNLOAD_DIR: download },
   })
 
   expect(listFiles(checkout)).toEqual([
     'browser_tests/tests/a.spec.ts-snapshots/nested/deep.png',
-    golden
+    golden,
   ])
   expect(readFileSync(join(checkout, golden), 'utf8')).toBe('new')
 })

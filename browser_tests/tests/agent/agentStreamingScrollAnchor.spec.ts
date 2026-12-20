@@ -7,7 +7,7 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   MESSAGE_DELTA_EVENT,
-  agentTest
+  agentTest,
 } from '@e2e/tests/agent/agentPanelMocks'
 
 const test = mergeTests(agentTest, webSocketFixture)
@@ -17,7 +17,7 @@ function pushDelta(socket: WebSocketRoute, delta: string): void {
     throw new Error('message delta fixture has the wrong event type')
   const event: AgentWsEvent = {
     type: 'agent_message_delta',
-    data: { ...MESSAGE_DELTA_EVENT.data, delta }
+    data: { ...MESSAGE_DELTA_EVENT.data, delta },
   }
   socket.send(JSON.stringify(event))
 }
@@ -32,7 +32,7 @@ test.describe(
       agentPanel,
       getAgentSocket,
       page,
-      postedMessages
+      postedMessages,
     }) => {
       await agentPanel.open()
 
@@ -40,30 +40,30 @@ test.describe(
       await agentPanel.sendMessage('Explain this workflow in detail')
       await expect.poll(() => postedMessages).toHaveLength(1)
       await expect(
-        agentPanel.root.getByTestId('user-message-bubble')
+        agentPanel.root.getByTestId('user-message-bubble'),
       ).toHaveText('Explain this workflow in detail')
       pushDelta(
         socket,
         Array.from(
           { length: 50 },
-          (_, index) => `Paragraph ${index + 1}: workflow detail.\n\n`
-        ).join('')
+          (_, index) => `Paragraph ${index + 1}: workflow detail.\n\n`,
+        ).join(''),
       )
 
       const streamedReply = agentPanel.root
         .getByTestId('markdown-stream')
         .last()
       await expect(streamedReply).toContainText(
-        'Paragraph 50: workflow detail.'
+        'Paragraph 50: workflow detail.',
       )
       const scrollContainer = streamedReply.locator(
-        'xpath=ancestor::div[contains(@class, "overflow-y-auto")][1]'
+        'xpath=ancestor::div[contains(@class, "overflow-y-auto")][1]',
       )
       await expect
         .poll(() =>
           scrollContainer.evaluate(
-            (element) => element.scrollHeight > element.clientHeight
-          )
+            (element) => element.scrollHeight > element.clientHeight,
+          ),
         )
         .toBe(true)
 
@@ -71,28 +71,28 @@ test.describe(
       await page.mouse.wheel(0, -10_000)
       const firstParagraph = streamedReply.getByText(
         'Paragraph 1: workflow detail.',
-        { exact: true }
+        { exact: true },
       )
       await expect(firstParagraph).toBeInViewport()
       await expect(
-        agentPanel.root.getByRole('button', { name: enMessages.agent.latest })
+        agentPanel.root.getByRole('button', { name: enMessages.agent.latest }),
       ).toBeVisible()
 
       pushDelta(
         socket,
         Array.from(
           { length: 25 },
-          (_, index) => `New paragraph ${index + 1}: more streamed detail.\n\n`
-        ).join('')
+          (_, index) => `New paragraph ${index + 1}: more streamed detail.\n\n`,
+        ).join(''),
       )
 
       await expect(streamedReply).toContainText(
-        'New paragraph 25: more streamed detail.'
+        'New paragraph 25: more streamed detail.',
       )
       await expect(firstParagraph).toBeInViewport()
       await expect(
-        agentPanel.root.getByRole('button', { name: enMessages.agent.latest })
+        agentPanel.root.getByRole('button', { name: enMessages.agent.latest }),
       ).toBeVisible()
     })
-  }
+  },
 )

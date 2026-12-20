@@ -11,7 +11,7 @@ import {
   LineController,
   LineElement,
   PointElement,
-  Tooltip
+  Tooltip,
 } from 'chart.js'
 import { onBeforeUnmount, onMounted, toRaw, watch } from 'vue'
 
@@ -30,7 +30,7 @@ Chart.register(
   LineController,
   LineElement,
   PointElement,
-  Tooltip
+  Tooltip,
 )
 
 function getCssVar(name: string): string {
@@ -72,48 +72,48 @@ function getDefaultOptions(type: SupportedChartType): ChartOptions {
                 lineWidth: 0,
                 pointStyle: 'circle' as const,
                 hidden: !chart.isDatasetVisible(i),
-                datasetIndex: i
+                datasetIndex: i,
               }
             })
-          }
-        }
+          },
+        },
       },
       tooltip: {
-        enabled: true
-      }
+        enabled: true,
+      },
     },
     elements: {
       point: {
         radius: 0,
-        hoverRadius: 4
-      }
+        hoverRadius: 4,
+      },
     },
     scales: {
       x: {
         ticks: {
           color: muted,
           font: { family: 'Inter', size: 11 },
-          padding: 8
+          padding: 8,
         },
         grid: {
           display: true,
           color: muted + '33',
-          drawTicks: false
+          drawTicks: false,
         },
-        border: { display: true, color: muted }
+        border: { display: true, color: muted },
       },
       y: {
         ticks: {
           color: muted,
           font: { family: 'Inter', size: 11 },
-          padding: 4
+          padding: 4,
         },
         grid: {
           display: false,
-          drawTicks: false
+          drawTicks: false,
         },
-        border: { display: true, color: muted }
-      }
+        border: { display: true, color: muted },
+      },
     },
     ...(type === 'bar' && {
       datasets: {
@@ -121,17 +121,17 @@ function getDefaultOptions(type: SupportedChartType): ChartOptions {
           borderRadius: { topLeft: 4, topRight: 4 },
           borderSkipped: false,
           barPercentage: 0.6,
-          categoryPercentage: 0.8
-        }
-      }
-    })
+          categoryPercentage: 0.8,
+        },
+      },
+    }),
   }
 }
 
 export function useChart(
   canvasRef: Readonly<Ref<HTMLCanvasElement | null>>,
   type: Readonly<Ref<SupportedChartType>>,
-  data: Readonly<Ref<ChartData>>
+  data: Readonly<Ref<ChartData>>,
 ) {
   let chart: Chart | undefined
 
@@ -142,8 +142,8 @@ export function useChart(
       labels: labels && [...labels],
       datasets: datasets.map((dataset) => ({
         ...dataset,
-        data: Array.isArray(dataset.data) ? [...dataset.data] : dataset.data
-      }))
+        data: Array.isArray(dataset.data) ? [...dataset.data] : dataset.data,
+      })),
     }
   }
 
@@ -154,7 +154,7 @@ export function useChart(
     chart = new Chart(canvasRef.value, {
       type: type.value,
       data: copyData(),
-      options: getDefaultOptions(type.value)
+      options: getDefaultOptions(type.value),
     })
   }
 
@@ -176,7 +176,7 @@ export function useChart(
       chart.data = next
       chart.update()
     },
-    { deep: true }
+    { deep: true },
   )
 
   onBeforeUnmount(() => {

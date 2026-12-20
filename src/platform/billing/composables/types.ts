@@ -1,7 +1,7 @@
 import type {
   PeriodCreditGrant,
   SubscriptionPaymentRecovery,
-  SubscriptionState
+  SubscriptionState,
 } from '@comfyorg/ingest-types'
 import type { ComputedRef, Ref } from 'vue'
 
@@ -24,7 +24,7 @@ import type {
   SubscriptionDuration,
   SubscriptionTier,
   TeamCreditStops,
-  TeamCreditStopSummary
+  TeamCreditStopSummary,
 } from '@comfyorg/billing-core'
 
 /** `unknown` until the active workspace has loaded; no billing call may be made yet. */
@@ -166,11 +166,11 @@ export interface BillingActions {
   fetchBalance: (options?: BillingStatusReadOptions) => Promise<void>
   subscribe: (
     planSlug: string,
-    options?: SubscribeOptions
+    options?: SubscribeOptions,
   ) => Promise<SubscribeResponse | void>
   previewSubscribe: (
     planSlug: string,
-    options?: PreviewSubscribeOptions
+    options?: PreviewSubscribeOptions,
   ) => Promise<PreviewSubscribeResponse | null>
   manageSubscription: () => Promise<BillingPortalOutcome>
   cancelSubscription: (isScopeCurrent?: () => boolean) => Promise<void>

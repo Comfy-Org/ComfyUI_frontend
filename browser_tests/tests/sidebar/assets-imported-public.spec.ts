@@ -6,19 +6,19 @@ import { createListedAsset } from '@e2e/fixtures/data/assetFixtures'
 const test = createIncludePublicAssetsFixture(
   [
     createListedAsset('own-input', 'my_upload.png', ['input']),
-    createListedAsset('own-output', 'my_render.png', ['output'])
+    createListedAsset('own-output', 'my_render.png', ['output']),
   ],
   [
     createListedAsset('public-template-input-a', 'template_sample_a.png', [
-      'input'
+      'input',
     ]),
     createListedAsset('public-template-input-b', 'template_sample_b.png', [
-      'input'
+      'input',
     ]),
     createListedAsset('public-published-output', 'published_render.png', [
-      'output'
-    ])
-  ]
+      'output',
+    ]),
+  ],
 )
 
 test.describe(
@@ -27,7 +27,7 @@ test.describe(
   () => {
     test('Imported tab lists only the user’s own inputs', async ({
       comfyPage,
-      includePublicValues
+      includePublicValues,
     }) => {
       const tab = comfyPage.menu.assetsTab
       await tab.open()
@@ -46,7 +46,7 @@ test.describe(
 
     test('Generated tab omits published assets of other users', async ({
       comfyPage,
-      includePublicValues
+      includePublicValues,
     }) => {
       const tab = comfyPage.menu.assetsTab
       await tab.open()
@@ -59,5 +59,5 @@ test.describe(
       expect(sent).not.toContain(null)
       expect(sent).not.toContain('true')
     })
-  }
+  },
 )

@@ -3,7 +3,7 @@ import {
   render,
   screen,
   waitFor,
-  within
+  within,
 } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
@@ -18,7 +18,7 @@ import { useWorkspaceSession } from '@/platform/workspace/ports/workspaceSession
 import { api } from '@/scripts/api'
 import {
   AGENT_TURN_COMPARE_PAIRS,
-  resetCompareFreshnessCache
+  resetCompareFreshnessCache,
 } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
 import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
@@ -30,12 +30,12 @@ const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
 vi.mock(import('@/platform/workspace/ports/workspaceSession'), { spy: true })
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
   findOutputAsset: vi.fn(async () => undefined),
   findServerPreviewUrl: vi.fn(async () => null),
-  isAssetPreviewSupported: () => false
+  isAssetPreviewSupported: () => false,
 }))
 
 const pair: ComparePair = {
@@ -45,7 +45,7 @@ const pair: ComparePair = {
   after: { node_id: '9', filename: 'up.png', subfolder: '', type: 'output' },
   align: 'exact',
   job_id: 'job-1',
-  job_started_at: '2026-12-04T10:00:00Z'
+  job_started_at: '2026-12-04T10:00:00Z',
 }
 
 function asset(query: string): ReplyAsset {
@@ -61,13 +61,13 @@ const editPair: ComparePair = {
   kind: 'edit',
   before: { filename: 'source.png', subfolder: '', type: 'input' },
   after: { node_id: '12', filename: 'edit.png', subfolder: '', type: 'output' },
-  job_id: 'job-2'
+  job_id: 'job-2',
 }
 const unrelated = asset('filename=other.png&subfolder=&type=output')
 
 function renderGroup(
   assets: ReplyAsset[],
-  { pairs = [] }: { pairs?: ComparePair[] } = {}
+  { pairs = [] }: { pairs?: ComparePair[] } = {},
 ) {
   return render(ReplyAssetGroup, {
     props: { assets },
@@ -81,10 +81,10 @@ function renderGroup(
           emits: ['unavailable'],
           template: `<div data-testid="compare-lightbox" :data-after="afterUrl" :data-before="beforeUrl">
             <button @click="$emit('unavailable')">fail inspector image</button>
-          </div>`
-        }
-      }
-    }
+          </div>`,
+        },
+      },
+    },
   })
 }
 
@@ -94,7 +94,7 @@ const AFTER_JOB = 'Fri, 04 Dec 2026 11:00:00 GMT'
 function imageResponse(status: number, modified?: string): Response {
   return new Response(status === 200 ? new Blob(['image']) : null, {
     status,
-    headers: modified ? { 'Last-Modified': modified } : {}
+    headers: modified ? { 'Last-Modified': modified } : {},
   })
 }
 
@@ -102,8 +102,8 @@ function lastModified(value: string | null) {
   return vi.spyOn(api, 'fetchApi').mockResolvedValue(
     new Response(new Blob(['image']), {
       status: 200,
-      headers: value ? { 'Last-Modified': value } : {}
-    })
+      headers: value ? { 'Last-Modified': value } : {},
+    }),
   )
 }
 
@@ -119,7 +119,7 @@ describe('ReplyAssetGroup compare pairs', () => {
     expect(screen.getAllByTestId('reply-compare-asset')).toHaveLength(1)
     expect(screen.getByTestId('compare-image-before')).toHaveAttribute(
       'src',
-      api.apiURL('/view?filename=photo.png&subfolder=&type=input')
+      api.apiURL('/view?filename=photo.png&subfolder=&type=input'),
     )
     expect(screen.getAllByTestId('reply-image-preview')).toHaveLength(1)
   })
@@ -131,14 +131,14 @@ describe('ReplyAssetGroup compare pairs', () => {
       result: asset('filename=up.png&subfolder=&type=output&workspace_id=ws-7'),
       before:
         '/api/view?filename=photo.png&subfolder=&type=input&workspace_id=ws-7',
-      ordinary: null
+      ordinary: null,
     },
     {
       scenario: 'team output without a workspace ID',
       type: 'team',
       result: upscaled,
       before: null,
-      ordinary: upscaled.url
+      ordinary: upscaled.url,
     },
     {
       scenario: 'personal output without a workspace ID',
@@ -146,8 +146,8 @@ describe('ReplyAssetGroup compare pairs', () => {
       result: upscaled,
       before:
         '/api/view?filename=photo.png&subfolder=&type=input&workspace_id=ws-7',
-      ordinary: null
-    }
+      ordinary: null,
+    },
   ] as const)(
     'applies comparison policy to $scenario',
     ({ type, result, before, ordinary }) => {
@@ -157,25 +157,26 @@ describe('ReplyAssetGroup compare pairs', () => {
             id: 'ws-7',
             name: 'Workspace',
             type,
-            role: 'owner'
-          }
-        })
+            role: 'owner',
+          },
+        }),
       )
       onTestFinished(
         provideWebSessionRequests(
-          fromPartial<WebSessionRequests>({ workspaceId: () => 'ws-7' })
-        )
+          fromPartial<WebSessionRequests>({ workspaceId: () => 'ws-7' }),
+        ),
       )
       renderGroup([result], { pairs: [pair] })
 
       expect(
         screen.queryByTestId('compare-image-before')?.getAttribute('src') ??
-          null
+          null,
       ).toBe(before)
       expect(
-        screen.queryByTestId('reply-image-preview')?.getAttribute('src') ?? null
+        screen.queryByTestId('reply-image-preview')?.getAttribute('src') ??
+          null,
       ).toBe(ordinary)
-    }
+    },
   )
 
   it('renders exactly as today when the turn declared no pairs', () => {
@@ -191,7 +192,7 @@ describe('ReplyAssetGroup compare pairs', () => {
     renderGroup([upscaled], { pairs: [pair] })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Inspect before and after' })
+      screen.getByRole('button', { name: 'Inspect before and after' }),
     )
 
     const lightbox = screen.getByTestId('compare-lightbox')
@@ -204,29 +205,29 @@ describe('ReplyAssetGroup compare pairs', () => {
     const tile = screen.getByTestId('reply-compare-asset')
     const slider = await within(tile).findByRole('slider')
     const inspect = within(tile).getByRole('button', {
-      name: 'Inspect before and after'
+      name: 'Inspect before and after',
     })
     vi.spyOn(
       within(tile).getByTestId('compare-image-slider'),
-      'getBoundingClientRect'
+      'getBoundingClientRect',
     ).mockReturnValue(DOMRect.fromRect({ width: 200, height: 100 }))
 
     await userEvent.pointer([
       {
         keys: '[TouchA>]',
         target: inspect,
-        coords: { clientX: 150, clientY: 10 }
+        coords: { clientX: 150, clientY: 10 },
       },
       {
         pointerName: 'TouchA',
         target: inspect,
-        coords: { clientX: 150, clientY: 60 }
+        coords: { clientX: 150, clientY: 60 },
       },
       {
         keys: '[/TouchA]',
         target: inspect,
-        coords: { clientX: 150, clientY: 60 }
-      }
+        coords: { clientX: 150, clientY: 60 },
+      },
     ])
 
     expect(slider).toHaveAttribute('aria-valuenow', '50')
@@ -235,11 +236,11 @@ describe('ReplyAssetGroup compare pairs', () => {
   it('closes the inspector for a plain tile when its image fails', async () => {
     renderGroup([upscaled], { pairs: [pair] })
     await userEvent.click(
-      screen.getByRole('button', { name: 'Inspect before and after' })
+      screen.getByRole('button', { name: 'Inspect before and after' }),
     )
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'fail inspector image' })
+      screen.getByRole('button', { name: 'fail inspector image' }),
     )
 
     expect(screen.queryByTestId('compare-lightbox')).toBeNull()
@@ -251,7 +252,7 @@ describe('ReplyAssetGroup compare pairs', () => {
     renderGroup([upscaled], { pairs: [pair] })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Open result: up.png' })
+      screen.getByRole('button', { name: 'Open result: up.png' }),
     )
 
     expect(screen.getByTestId('lightbox')).toBeInTheDocument()
@@ -278,29 +279,29 @@ describe('ReplyAssetGroup compare pairs', () => {
 
       expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
       expect(
-        await screen.findByTestId('reply-compare-asset')
+        await screen.findByTestId('reply-compare-asset'),
       ).toBeInTheDocument()
       const before = screen.getByTestId('compare-image-before')
       expect(before.getAttribute('src')).toMatch(/^blob:/)
       await userEvent.click(
-        screen.getByRole('button', { name: 'Inspect before and after' })
+        screen.getByRole('button', { name: 'Inspect before and after' }),
       )
       expect(screen.getByTestId('compare-lightbox')).toHaveAttribute(
         'data-before',
-        before.getAttribute('src')
+        before.getAttribute('src'),
       )
       expect(fetchApi).toHaveBeenCalledExactlyOnceWith(
         '/view?filename=photo.png&subfolder=&type=input',
-        { cache: 'no-store' }
+        { cache: 'no-store' },
       )
     })
 
     it.for([
       [
         'was overwritten after the job started',
-        'Fri, 04 Dec 2026 11:00:00 GMT'
+        'Fri, 04 Dec 2026 11:00:00 GMT',
       ],
-      ['has no Last-Modified header', null]
+      ['has no Last-Modified header', null],
     ] as const)(
       'keeps the plain tile when the Before %s',
       async ([, value]) => {
@@ -310,7 +311,7 @@ describe('ReplyAssetGroup compare pairs', () => {
         await vi.advanceTimersByTimeAsync(0)
         expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
         expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
-      }
+      },
     )
 
     it('remembers an overwritten Before across remounts without asking again', async () => {
@@ -337,7 +338,7 @@ describe('ReplyAssetGroup compare pairs', () => {
         .mockImplementation(async (route) =>
           route.includes('source.png')
             ? imageResponse(200, BEFORE_JOB)
-            : imageResponse(503)
+            : imageResponse(503),
         )
       renderGroup([upscaled, edited], { pairs: [pair, editPair] })
       await screen.findByTestId('reply-compare-asset')
@@ -363,9 +364,9 @@ describe('ReplyAssetGroup compare pairs', () => {
         renderGroup([upscaled], { pairs: [pair] })
 
         expect(
-          await screen.findByTestId('reply-compare-asset')
+          await screen.findByTestId('reply-compare-asset'),
         ).toBeInTheDocument()
-      }
+      },
     )
 
     it.for([
@@ -373,20 +374,20 @@ describe('ReplyAssetGroup compare pairs', () => {
         'fresh, then overwritten',
         () => Promise.resolve(imageResponse(200, BEFORE_JOB)),
         () => Promise.resolve(imageResponse(200, AFTER_JOB)),
-        false
+        false,
       ],
       [
         'a rejected request, then fresh',
         () => Promise.reject(new Error('offline')),
         () => Promise.resolve(imageResponse(200, BEFORE_JOB)),
-        true
+        true,
       ],
       [
         'a 503, then fresh',
         () => Promise.resolve(imageResponse(503)),
         () => Promise.resolve(imageResponse(200, BEFORE_JOB)),
-        true
-      ]
+        true,
+      ],
     ] as const)(
       'asks again on the next mount: %s',
       async ([, firstAnswer, nextAnswer, compares]) => {
@@ -403,9 +404,9 @@ describe('ReplyAssetGroup compare pairs', () => {
 
         expect(fetchApi).toHaveBeenCalledTimes(2)
         expect(screen.queryByTestId('reply-compare-asset') !== null).toBe(
-          compares
+          compares,
         )
-      }
+      },
     )
 
     it('reports a rejected freshness request', async () => {
@@ -418,8 +419,8 @@ describe('ReplyAssetGroup compare pairs', () => {
         expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
           surface: 'agent',
           errorType: 'failure_checking_agent_compare_input_freshness',
-          level: 'warning'
-        })
+          level: 'warning',
+        }),
       )
       expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
     })
@@ -456,7 +457,7 @@ describe('ReplyAssetGroup compare pairs', () => {
       renderGroup([upscaled], { pairs: [pair] })
 
       await waitFor(() =>
-        expect(screen.getAllByTestId('reply-compare-asset')).toHaveLength(2)
+        expect(screen.getAllByTestId('reply-compare-asset')).toHaveLength(2),
       )
       expect(fetchApi).toHaveBeenCalledOnce()
     })

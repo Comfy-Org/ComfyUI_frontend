@@ -7,7 +7,7 @@ import {
   getComfyApiBaseUrl,
   getComfyCloudBaseUrl,
   getComfyPlatformBaseUrl,
-  getComfyWorkspaceOrigin
+  getComfyWorkspaceOrigin,
 } from './comfyApi'
 
 vi.mock(import('@/scripts/api'))
@@ -26,7 +26,7 @@ const baseUrlCases: BaseUrlCase[] = [
     setOverride: (value) => {
       useRemoteConfigStore().acceptConfig({ comfy_api_base_url: value }, false)
     },
-    defaultUrl: 'https://stagingapi.comfy.org'
+    defaultUrl: 'https://stagingapi.comfy.org',
   },
   {
     label: 'Cloud',
@@ -34,10 +34,10 @@ const baseUrlCases: BaseUrlCase[] = [
     setOverride: (value) => {
       useRemoteConfigStore().acceptConfig(
         { comfy_cloud_base_url: value },
-        false
+        false,
       )
     },
-    defaultUrl: 'https://testcloud.comfy.org'
+    defaultUrl: 'https://testcloud.comfy.org',
   },
   {
     label: 'Platform',
@@ -45,11 +45,11 @@ const baseUrlCases: BaseUrlCase[] = [
     setOverride: (value) => {
       useRemoteConfigStore().acceptConfig(
         { comfy_platform_base_url: value },
-        false
+        false,
       )
     },
-    defaultUrl: 'https://stagingplatform.comfy.org'
-  }
+    defaultUrl: 'https://stagingplatform.comfy.org',
+  },
 ]
 
 describe.for(baseUrlCases)(
@@ -74,16 +74,16 @@ describe.for(baseUrlCases)(
       (override) => {
         if (override !== undefined) setOverride(override)
         expect(getBaseUrl()).toBe(defaultUrl)
-      }
+      },
     )
-  }
+  },
 )
 
 describe('Comfy Workspace origin', () => {
   it('ignores an origin supplied by the features response', async () => {
     vi.stubEnv('VITE_STAGING_WORKSPACE_ORIGIN', undefined)
     vi.mocked(global.fetch).mockResolvedValue(
-      Response.json({ comfy_workspace_origin: 'https://app.example.com' })
+      Response.json({ comfy_workspace_origin: 'https://app.example.com' }),
     )
     await refreshRemoteConfig({ useAuth: false })
     expect(getComfyWorkspaceOrigin()).toBeNull()
@@ -94,13 +94,13 @@ describe('Comfy Workspace origin', () => {
     ['', null],
     ['not-a-url', null],
     ['http://app.example.com', null],
-    ['https://app.example.com/path/', 'https://app.example.com']
+    ['https://app.example.com/path/', 'https://app.example.com'],
   ] as const)(
     'validates the build-time Workspace origin %s',
     ([value, origin]) => {
       vi.stubEnv('VITE_STAGING_WORKSPACE_ORIGIN', value)
       expect(getComfyWorkspaceOrigin()).toBe(origin)
-    }
+    },
   )
 })
 
@@ -116,8 +116,8 @@ describe('compatibility with comfyui servers that predate the override keys', ()
       ok: true,
       json: async () => ({
         supports_preview_metadata: true,
-        max_upload_size: 104857600
-      })
+        max_upload_size: 104857600,
+      }),
     } as Response)
 
     await refreshRemoteConfig({ useAuth: false })

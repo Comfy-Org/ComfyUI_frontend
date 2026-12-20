@@ -5,7 +5,7 @@ import type {
   AnimationItem,
   AnimationManagerInterface,
   EventManagerInterface,
-  ModelAnimationState
+  ModelAnimationState,
 } from './interfaces'
 
 export class AnimationManager implements AnimationManagerInterface {
@@ -44,7 +44,7 @@ export class AnimationManager implements AnimationManagerInterface {
 
   setupModelAnimations(
     model: THREE.Object3D,
-    originalModel: THREE.Object3D | THREE.BufferGeometry | GLTF | null
+    originalModel: THREE.Object3D | THREE.BufferGeometry | GLTF | null,
   ): void {
     if (this.currentAnimation) {
       this.currentAnimation.stopAllAction()
@@ -84,7 +84,7 @@ export class AnimationManager implements AnimationManagerInterface {
     if (this.animationClips.length > 0) {
       updatedAnimationList = this.animationClips.map((clip, index) => ({
         name: clip.name || `Animation ${index + 1}`,
-        index
+        index,
       }))
     }
 
@@ -135,7 +135,7 @@ export class AnimationManager implements AnimationManagerInterface {
     this.eventManager.emitEvent('animationProgressChange', {
       progress: 0,
       currentTime: 0,
-      duration: clip.duration
+      duration: clip.duration,
     })
   }
 
@@ -171,7 +171,7 @@ export class AnimationManager implements AnimationManagerInterface {
         this.eventManager.emitEvent('animationProgressChange', {
           progress,
           currentTime: action.time,
-          duration: clip.duration
+          duration: clip.duration,
         })
       }
     }
@@ -210,7 +210,7 @@ export class AnimationManager implements AnimationManagerInterface {
     this.eventManager.emitEvent('animationProgressChange', {
       progress: (clampedTime / duration) * 100,
       currentTime: clampedTime,
-      duration
+      duration,
     })
   }
 

@@ -9,7 +9,7 @@ import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './subgraph/__fixtures__/subgraphHelpers'
 
 const SURFACES = ['canvas', 'vueNode', 'panel'] as const
@@ -25,7 +25,7 @@ function visibilityOf(widget: IBaseWidget): WidgetVisibilityComponent {
 function createWidgetNode(
   graph: LGraph,
   name = 'prompt',
-  options: Record<string, unknown> = {}
+  options: Record<string, unknown> = {},
 ) {
   const node = new LGraphNode('WidgetNode')
   const widget = node.addWidget('text', name, 'default', () => {}, options)
@@ -58,7 +58,7 @@ describe('widget connection suppression', () => {
     expect(visibility.suppression.byConnection).toBe(true)
     for (const surface of SURFACES) {
       expect(
-        isWidgetVisibleOnSurface(visibility, surface, { showAdvanced: true })
+        isWidgetVisibleOnSurface(visibility, surface, { showAdvanced: true }),
       ).toBe(false)
     }
     expect(widget.hidden).toBe(true)
@@ -69,7 +69,7 @@ describe('widget connection suppression', () => {
   it('restores visibility on disconnect and preserves the advanced tier', () => {
     const graph = new LGraph()
     const { node, widget } = createWidgetNode(graph, 'prompt', {
-      advanced: true
+      advanced: true,
     })
     const source = createSourceNode(graph)
 
@@ -80,13 +80,13 @@ describe('widget connection suppression', () => {
     expect(visibility.suppression.byConnection).toBe(false)
     expect(widget.hidden).toBe(false)
     expect(
-      isWidgetVisibleOnSurface(visibility, 'vueNode', { showAdvanced: false })
+      isWidgetVisibleOnSurface(visibility, 'vueNode', { showAdvanced: false }),
     ).toBe(false)
     expect(
-      isWidgetVisibleOnSurface(visibility, 'vueNode', { showAdvanced: true })
+      isWidgetVisibleOnSurface(visibility, 'vueNode', { showAdvanced: true }),
     ).toBe(true)
     expect(
-      isWidgetVisibleOnSurface(visibility, 'canvas', { showAdvanced: false })
+      isWidgetVisibleOnSurface(visibility, 'canvas', { showAdvanced: false }),
     ).toBe(true)
   })
 
@@ -182,7 +182,7 @@ describe('widget connection suppression', () => {
       'control_after_generate',
       'randomize',
       () => {},
-      { values: ['fixed', 'randomize'] }
+      { values: ['fixed', 'randomize'] },
     )
     seed.linkedWidgets = [control]
     const input = node.addInput('seed', 'INT')
@@ -235,7 +235,7 @@ describe('widget connection suppression', () => {
   describe('subgraph boundary links', () => {
     it('keeps interior and promoted host suppression independent', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'prompt', type: 'STRING' }]
+        inputs: [{ name: 'prompt', type: 'STRING' }],
       })
       const { node, widget } = createWidgetNode(subgraph)
 

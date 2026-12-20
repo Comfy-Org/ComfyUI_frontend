@@ -23,8 +23,8 @@ function loadVideoRecord(video: string, frameLoadCap: number) {
     videopreview: {
       hidden: false,
       paused: false,
-      params: { filename: video, type: 'input', format: 'video/mp4' }
-    }
+      params: { filename: video, type: 'input', format: 'video/mp4' },
+    },
   }
 }
 
@@ -40,12 +40,12 @@ export const vhsNodeDefs: Record<string, ComfyNodeDef> = {
       required: {
         video: [['clip.mp4', 'retake.mp4']],
         force_rate: ['FLOAT', { default: 0, min: 0, max: 60, step: 1 }],
-        frame_load_cap: ['INT', { default: 0, min: 0, max: 100000, step: 1 }]
-      }
+        frame_load_cap: ['INT', { default: 0, min: 0, max: 100000, step: 1 }],
+      },
     },
     output: ['IMAGE', 'INT'],
     output_is_list: [false, false],
-    output_name: ['IMAGE', 'frame_count']
+    output_name: ['IMAGE', 'frame_count'],
   },
   ImageInvert: {
     name: 'ImageInvert',
@@ -57,7 +57,7 @@ export const vhsNodeDefs: Record<string, ComfyNodeDef> = {
     input: { required: { image: ['IMAGE'] } },
     output: ['IMAGE'],
     output_is_list: [false],
-    output_name: ['IMAGE']
+    output_name: ['IMAGE'],
   },
   VHS_VideoCombine: {
     name: 'VHS_VideoCombine',
@@ -71,13 +71,13 @@ export const vhsNodeDefs: Record<string, ComfyNodeDef> = {
         images: ['IMAGE'],
         frame_rate: ['FLOAT', { default: 8, min: 1, step: 1 }],
         filename_prefix: ['STRING', { default: 'AnimateDiff' }],
-        format: [['image/gif', 'video/h264-mp4']]
-      }
+        format: [['image/gif', 'video/h264-mp4']],
+      },
     },
     output: ['VHS_FILENAMES'],
     output_is_list: [false],
-    output_name: ['Filenames']
-  }
+    output_name: ['Filenames'],
+  },
 }
 
 export function savedVhsWorkflow(): ComfyWorkflowJSON {
@@ -98,27 +98,27 @@ export function savedVhsWorkflow(): ComfyWorkflowJSON {
             name: 'video',
             type: 'COMBO',
             widget: { name: 'video' },
-            link: null
+            link: null,
           },
           {
             name: 'force_rate',
             type: 'FLOAT',
             widget: { name: 'force_rate' },
-            link: null
+            link: null,
           },
           {
             name: 'frame_load_cap',
             type: 'INT',
             widget: { name: 'frame_load_cap' },
-            link: null
-          }
+            link: null,
+          },
         ],
         outputs: [
           { name: 'IMAGE', type: 'IMAGE', links: [1] },
-          { name: 'frame_count', type: 'INT', links: null }
+          { name: 'frame_count', type: 'INT', links: null },
         ],
         properties: { 'Node name for S&R': 'VHS_LoadVideo' },
-        widgets_values: loadVideoRecord('clip.mp4', SAVED_FRAME_LOAD_CAP)
+        widgets_values: loadVideoRecord('clip.mp4', SAVED_FRAME_LOAD_CAP),
       },
       {
         id: INVERT_ID,
@@ -130,7 +130,7 @@ export function savedVhsWorkflow(): ComfyWorkflowJSON {
         mode: 0,
         inputs: [{ name: 'image', type: 'IMAGE', link: 1 }],
         outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [2] }],
-        properties: { 'Node name for S&R': 'ImageInvert' }
+        properties: { 'Node name for S&R': 'ImageInvert' },
       },
       {
         id: VHS_COMBINE_ID,
@@ -146,26 +146,26 @@ export function savedVhsWorkflow(): ComfyWorkflowJSON {
             name: 'frame_rate',
             type: 'FLOAT',
             widget: { name: 'frame_rate' },
-            link: null
+            link: null,
           },
           {
             name: 'filename_prefix',
             type: 'STRING',
             widget: { name: 'filename_prefix' },
-            link: null
+            link: null,
           },
           {
             name: 'format',
             type: 'COMBO',
             widget: { name: 'format' },
-            link: null
+            link: null,
           },
           {
             name: 'pix_fmt',
             type: ['yuv420p', 'yuv420p10le'],
             widget: { name: 'pix_fmt' },
-            link: null
-          }
+            link: null,
+          },
         ],
         outputs: [{ name: 'Filenames', type: 'VHS_FILENAMES', links: null }],
         properties: { 'Node name for S&R': 'VHS_VideoCombine' },
@@ -173,39 +173,39 @@ export function savedVhsWorkflow(): ComfyWorkflowJSON {
           frame_rate: 8,
           filename_prefix: SAVED_FILENAME_PREFIX,
           format: 'video/h264-mp4',
-          pix_fmt: 'yuv420p'
-        }
-      }
+          pix_fmt: 'yuv420p',
+        },
+      },
     ],
     links: [
       [1, VHS_LOAD_ID, 0, INVERT_ID, 0, 'IMAGE'],
-      [2, INVERT_ID, 0, VHS_COMBINE_ID, 0, 'IMAGE']
+      [2, INVERT_ID, 0, VHS_COMBINE_ID, 0, 'IMAGE'],
     ],
     groups: [],
     config: {},
     extra: {},
-    version: 0.4
+    version: 0.4,
   })
 }
 
 export const vhsCatalog: WidgetCatalog = {
-  types: { ImageInvert: { widget_order: [] } }
+  types: { ImageInvert: { widget_order: [] } },
 }
 
 export const restoredVhsCanvas = {
   types: ['ImageInvert', 'VHS_LoadVideo', 'VHS_VideoCombine'],
   frameLoadCap: SAVED_FRAME_LOAD_CAP,
   filenamePrefix: SAVED_FILENAME_PREFIX,
-  previewFilename: 'clip.mp4'
+  previewFilename: 'clip.mp4',
 }
 
 export const editedVhsLoadRecord = loadVideoRecord(
   'retake.mp4',
-  EDITED_FRAME_LOAD_CAP
+  EDITED_FRAME_LOAD_CAP,
 )
 
 export const editedVhsCanvas = {
   ...restoredVhsCanvas,
   frameLoadCap: EDITED_FRAME_LOAD_CAP,
-  previewFilename: 'retake.mp4'
+  previewFilename: 'retake.mp4',
 }

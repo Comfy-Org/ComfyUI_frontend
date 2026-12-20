@@ -16,7 +16,7 @@ import { openRunOnCloudDialog } from '@/platform/openOnCloud/openRunOnCloudDialo
 import { checkCloudCompatibility } from '@/platform/openOnCloud/cloudCompatibilityApi'
 import type {
   CloudWorkflowCheckResult,
-  CloudWorkflowVerdict
+  CloudWorkflowVerdict,
 } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import CloudButton from '@/components/CloudButton.vue'
@@ -33,8 +33,8 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 
 const withConsent = vi.hoisted(() =>
   vi.fn<ReturnType<typeof useAgentConsent>['withConsent']>(
-    async (_trigger, onAccept) => onAccept()
-  )
+    async (_trigger, onAccept) => onAccept(),
+  ),
 )
 
 vi.mock(
@@ -44,9 +44,9 @@ vi.mock(
       accepted: computed(() => true),
       isChecking: computed(() => false),
       withConsent,
-      resumeAcceptAfterReload: vi.fn(async () => {})
-    })
-  })
+      resumeAcceptAfterReload: vi.fn(async () => {}),
+    }),
+  }),
 )
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -76,9 +76,9 @@ function renderCloudButton() {
   return render(
     {
       components: { CloudButton, GlobalDialog },
-      template: '<CloudButton /><GlobalDialog />'
+      template: '<CloudButton /><GlobalDialog />',
     },
-    { global: { plugins: [testI18n] } }
+    { global: { plugins: [testI18n] } },
   )
 }
 
@@ -88,9 +88,9 @@ function renderCloudButtonHiddenWhenSwitchedOff() {
       components: { CloudButton, GlobalDialog },
       setup: () => ({ checkStore: useCloudWorkflowCheckStore() }),
       template:
-        '<CloudButton v-if="!checkStore.isSwitchedOffOnCloud" /><GlobalDialog />'
+        '<CloudButton v-if="!checkStore.isSwitchedOffOnCloud" /><GlobalDialog />',
     },
-    { global: { plugins: [testI18n] } }
+    { global: { plugins: [testI18n] } },
   )
 }
 
@@ -116,30 +116,30 @@ describe('Cloud button compatibility checks', () => {
     vi.mocked(openWorkflowOnCloud).mockResolvedValue(undefined)
     vi.mocked(api.storeSetting).mockResolvedValue(new Response())
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: true
+      openOnCloudModelUploadEnabled: true,
     })
   })
 
   it('shows missing models but hides upload and recovery while rollout is off', async () => {
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: false
+      openOnCloudModelUploadEnabled: false,
     })
     const model = { folder: 'loras', name: 'unavailable.safetensors' }
     vi.mocked(checkCloudCompatibility).mockResolvedValue({
       kind: 'missing',
-      gaps: { nodePacks: [], models: [model] }
+      gaps: { nodePacks: [], models: [model] },
     })
     useLocalModelUploadStore().upload = {
       phase: 'failed',
       reason: 'storagePending',
-      models: [model]
+      models: [model],
     }
     render(
       {
         components: { CloudButton, GlobalDialog },
-        template: '<CloudButton /><GlobalDialog />'
+        template: '<CloudButton /><GlobalDialog />',
       },
-      { global: { plugins: [testI18n] } }
+      { global: { plugins: [testI18n] } },
     )
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
@@ -147,14 +147,14 @@ describe('Cloud button compatibility checks', () => {
 
     expect(await screen.findByText(model.name)).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: 'Sign in to upload' })
+      screen.queryByRole('button', { name: 'Sign in to upload' }),
     ).toBeNull()
     expect(screen.queryByTestId('cloud-upload-recovery-button')).toBeNull()
   })
 
   it('offers finish-only recovery for accepted files while rollout is off', async () => {
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: false
+      openOnCloudModelUploadEnabled: false,
     })
     Object.assign(useCurrentUser(), { isLoggedIn: computed(() => true) })
     const model = { folder: 'loras', name: 'accepted.safetensors' }
@@ -167,9 +167,9 @@ describe('Cloud button compatibility checks', () => {
     render(
       {
         components: { CloudButton, GlobalDialog },
-        template: '<CloudButton /><GlobalDialog />'
+        template: '<CloudButton /><GlobalDialog />',
       },
-      { global: { plugins: [testI18n] } }
+      { global: { plugins: [testI18n] } },
     )
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     await user.click(screen.getByTestId('cloud-upload-recovery-button'))
@@ -201,12 +201,12 @@ describe('Cloud button compatibility checks', () => {
     {
       flag: true,
       enabled: false,
-      rows: ['Open in Claude desktop', 'Open in Codex', 'Copy prompt']
+      rows: ['Open in Claude desktop', 'Open in Codex', 'Copy prompt'],
     },
     {
       flag: false,
       enabled: true,
-      rows: ['Open in Claude desktop', 'Open in Codex', 'Copy prompt']
+      rows: ['Open in Claude desktop', 'Open in Codex', 'Copy prompt'],
     },
     {
       flag: true,
@@ -215,26 +215,26 @@ describe('Cloud button compatibility checks', () => {
         'Use local agent',
         'Open in Claude desktop',
         'Open in Codex',
-        'Copy prompt'
-      ]
-    }
+        'Copy prompt',
+      ],
+    },
   ])(
     'preserves agent choice for missing nodes when flag=$flag and available=$enabled',
     async ({ flag, enabled, rows }) => {
       Object.assign(useFeatureFlags().flags, {
-        openOnCloudUseLocalAgentEnabled: flag
+        openOnCloudUseLocalAgentEnabled: flag,
       })
       useAgentPanelStore().enabled = enabled
       vi.mocked(checkCloudCompatibility).mockResolvedValue({
         kind: 'missing',
-        gaps: { nodePacks: ['ImpactWildcard'], models: [] }
+        gaps: { nodePacks: ['ImpactWildcard'], models: [] },
       })
       render(
         {
           components: { CloudButton, GlobalDialog },
-          template: '<CloudButton /><GlobalDialog />'
+          template: '<CloudButton /><GlobalDialog />',
         },
-        { global: { plugins: [testI18n] } }
+        { global: { plugins: [testI18n] } },
       )
       const user = userEvent.setup({ pointerEventsCheck: 0 })
 
@@ -243,11 +243,11 @@ describe('Cloud button compatibility checks', () => {
 
       expect(
         (await screen.findAllByRole('menuitem')).map((row) =>
-          row.textContent.trim()
-        )
+          row.textContent.trim(),
+        ),
       ).toEqual(rows)
       expect(useAgentPanelStore().isVisible).toBe(false)
-    }
+    },
   )
 
   it('sends no compatibility request until the user accepts the disclosure', async () => {
@@ -263,12 +263,12 @@ describe('Cloud button compatibility checks', () => {
     await user.keyboard('{Enter}')
 
     const dialog = await screen.findByRole('dialog', {
-      name: dialogName
+      name: dialogName,
     })
     expect(dialog).toHaveAccessibleDescription(
       expect.stringContaining(
-        'Checking will send this workflow’s node and model names to Comfy Cloud.'
-      )
+        'Checking will send this workflow’s node and model names to Comfy Cloud.',
+      ),
     )
     expect(checkCloudCompatibility).not.toHaveBeenCalled()
 
@@ -277,8 +277,8 @@ describe('Cloud button compatibility checks', () => {
     const open = await within(dialog).findByRole('button', { name: openLabel })
     expect(dialog).toHaveAccessibleDescription(
       expect.stringContaining(
-        'Comfy Cloud has every node and model this workflow uses.'
-      )
+        'Comfy Cloud has every node and model this workflow uses.',
+      ),
     )
     expect(checkCloudCompatibility).toHaveBeenCalledOnce()
     expect(openWorkflowOnCloud).not.toHaveBeenCalled()
@@ -287,7 +287,7 @@ describe('Cloud button compatibility checks', () => {
 
     expect(openWorkflowOnCloud).toHaveBeenCalledExactlyOnceWith(
       undefined,
-      undefined
+      undefined,
     )
     expect(dialog).not.toBeInTheDocument()
     expect(checkCloudCompatibility).toHaveBeenCalledOnce()
@@ -298,16 +298,16 @@ describe('Cloud button compatibility checks', () => {
     render(
       {
         components: { CloudButton, GlobalDialog },
-        template: '<CloudButton /><GlobalDialog />'
+        template: '<CloudButton /><GlobalDialog />',
       },
-      { global: { plugins: [testI18n] } }
+      { global: { plugins: [testI18n] } },
     )
     const user = userEvent.setup()
 
     await user.click(screen.getByTestId('cloud-button'))
 
     expect(
-      await screen.findByRole('dialog', { name: dialogName })
+      await screen.findByRole('dialog', { name: dialogName }),
     ).toBeVisible()
   })
 
@@ -317,14 +317,14 @@ describe('Cloud button compatibility checks', () => {
     useLocalModelUploadStore().upload = {
       phase: 'failed',
       reason: 'storagePending',
-      models: [model]
+      models: [model],
     }
     render(
       {
         components: { CloudButton, GlobalDialog },
-        template: '<CloudButton /><GlobalDialog />'
+        template: '<CloudButton /><GlobalDialog />',
       },
-      { global: { plugins: [testI18n] } }
+      { global: { plugins: [testI18n] } },
     )
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
@@ -333,7 +333,7 @@ describe('Cloud button compatibility checks', () => {
     expect(openWorkflowOnCloud).toHaveBeenCalledOnce()
 
     await user.click(
-      screen.getByRole('button', { name: 'Resume model upload' })
+      screen.getByRole('button', { name: 'Resume model upload' }),
     )
     expect(await screen.findByText(model.name)).toBeVisible()
   })
@@ -347,14 +347,14 @@ describe('Cloud button compatibility checks', () => {
       sent: 1,
       total: 2,
       models,
-      canCancel: true
+      canCancel: true,
     }
     render(
       {
         components: { CloudButton, GlobalDialog },
-        template: '<CloudButton /><GlobalDialog />'
+        template: '<CloudButton /><GlobalDialog />',
       },
-      { global: { plugins: [testI18n] } }
+      { global: { plugins: [testI18n] } },
     )
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     await user.click(screen.getByTestId('cloud-button'))
@@ -371,7 +371,7 @@ describe('Cloud button compatibility checks', () => {
     vi.mocked(checkCloudCompatibility).mockResolvedValue({ kind: 'canOpen' })
     const model = {
       folder: 'loras',
-      name: 'accepted-other-workflow.safetensors'
+      name: 'accepted-other-workflow.safetensors',
     }
     const models = [model]
     const uploads = useLocalModelUploadStore()
@@ -382,9 +382,9 @@ describe('Cloud button compatibility checks', () => {
     render(
       {
         components: { CloudButton, GlobalDialog },
-        template: '<CloudButton /><GlobalDialog />'
+        template: '<CloudButton /><GlobalDialog />',
       },
-      { global: { plugins: [testI18n] } }
+      { global: { plugins: [testI18n] } },
     )
     const checks = useCloudWorkflowCheckStore()
     await checks.check()
@@ -394,7 +394,7 @@ describe('Cloud button compatibility checks', () => {
     expect(within(recovery).getByText(model.name)).toBeVisible()
 
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: false
+      openOnCloudModelUploadEnabled: false,
     })
     await nextTick()
 
@@ -402,7 +402,7 @@ describe('Cloud button compatibility checks', () => {
     expect(checkCloudCompatibility).toHaveBeenCalledOnce()
     expect(recovery).toBeVisible()
     await user.click(
-      within(recovery).getByRole('button', { name: 'Confirm uploads' })
+      within(recovery).getByRole('button', { name: 'Confirm uploads' }),
     )
     expect(finish).toHaveBeenCalledWith(models, { refreshWorkflow: false })
   })
@@ -414,17 +414,17 @@ describe('Cloud button compatibility checks', () => {
       sent: 1,
       total: 2,
       models: [model],
-      canCancel: true
+      canCancel: true,
     }
     render(
       {
         components: { CloudButton, GlobalDialog },
-        template: '<CloudButton :show-cloud-action="false" /><GlobalDialog />'
+        template: '<CloudButton :show-cloud-action="false" /><GlobalDialog />',
       },
-      { global: { plugins: [testI18n] } }
+      { global: { plugins: [testI18n] } },
     )
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: false
+      openOnCloudModelUploadEnabled: false,
     })
     await nextTick()
 
@@ -445,14 +445,14 @@ describe('Cloud button compatibility checks', () => {
       sent: 0,
       total: 2,
       models: [model],
-      canCancel: true
+      canCancel: true,
     }
     render(
       {
         components: { CloudButton, GlobalDialog },
-        template: '<CloudButton /><GlobalDialog />'
+        template: '<CloudButton /><GlobalDialog />',
       },
-      { global: { plugins: [testI18n] } }
+      { global: { plugins: [testI18n] } },
     )
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     await user.click(screen.getByTestId('cloud-button'))
@@ -462,8 +462,8 @@ describe('Cloud button compatibility checks', () => {
 
     await waitFor(() =>
       expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-        false
-      )
+        false,
+      ),
     )
   })
 
@@ -476,18 +476,18 @@ describe('Cloud button compatibility checks', () => {
     uploads.upload = {
       phase: 'failed',
       reason: 'storageLimit',
-      models: newerBatch
+      models: newerBatch,
     }
     render(
       {
         components: { CloudButton, GlobalDialog },
-        template: '<CloudButton /><GlobalDialog />'
+        template: '<CloudButton /><GlobalDialog />',
       },
-      { global: { plugins: [testI18n] } }
+      { global: { plugins: [testI18n] } },
     )
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     await user.click(
-      screen.getByRole('button', { name: 'Resume model upload' })
+      screen.getByRole('button', { name: 'Resume model upload' }),
     )
     await user.click(await screen.findByRole('menuitem', { name: older.name }))
 
@@ -499,7 +499,7 @@ describe('Cloud button compatibility checks', () => {
     const { flags } = useFeatureFlags()
     Object.assign(flags, { openOnCloudModelUploadEnabled: false })
     useLocalModelUploadStore().retryBatches = [
-      [{ folder: 'loras', name: 'retry.safetensors' }]
+      [{ folder: 'loras', name: 'retry.safetensors' }],
     ]
     let finishRefresh!: () => void
     const refresh = new Promise<void>((resolve) => {
@@ -507,7 +507,7 @@ describe('Cloud button compatibility checks', () => {
     })
     vi.spyOn(
       localOpenOnCloudRollout,
-      'bindLocalOpenOnCloudGrant'
+      'bindLocalOpenOnCloudGrant',
     ).mockReturnValueOnce({
       isCurrent: () => true,
       revalidate: async () => {
@@ -515,7 +515,7 @@ describe('Cloud button compatibility checks', () => {
         Object.assign(flags, { openOnCloudModelUploadEnabled: true })
         return true
       },
-      allowsModelTransfer: async () => true
+      allowsModelTransfer: async () => true,
     })
     vi.mocked(checkCloudCompatibility).mockResolvedValue({ kind: 'canOpen' })
     renderCloudButton()
@@ -525,13 +525,13 @@ describe('Cloud button compatibility checks', () => {
     await user.click(within(dialog).getByRole('button', { name: checkLabel }))
 
     expect(
-      within(dialog).getByRole('button', { name: 'Checking Comfy Cloud…' })
+      within(dialog).getByRole('button', { name: 'Checking Comfy Cloud…' }),
     ).toBeDisabled()
     expect(checkCloudCompatibility).not.toHaveBeenCalled()
     finishRefresh()
 
     expect(
-      await within(dialog).findByRole('button', { name: openLabel })
+      await within(dialog).findByRole('button', { name: openLabel }),
     ).toBeEnabled()
     expect(checkCloudCompatibility).toHaveBeenCalledOnce()
   })
@@ -553,12 +553,12 @@ describe('Cloud button compatibility checks', () => {
     const dialog = await screen.findByRole('dialog', { name: dialogName })
     await user.click(within(dialog).getByRole('button', { name: checkLabel }))
     await user.click(
-      await within(dialog).findByRole('button', { name: openLabel })
+      await within(dialog).findByRole('button', { name: openLabel }),
     )
 
     expect(openWorkflowOnCloud).toHaveBeenCalledExactlyOnceWith(
       undefined,
-      workspaceId
+      workspaceId,
     )
   })
 
@@ -576,8 +576,8 @@ describe('Cloud button compatibility checks', () => {
 
     expect(
       await within(dialog).findByRole('button', {
-        name: 'Checking Comfy Cloud…'
-      })
+        name: 'Checking Comfy Cloud…',
+      }),
     ).toBeDisabled()
     const user = userEvent.setup()
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
@@ -594,18 +594,18 @@ describe('Cloud button compatibility checks', () => {
 
     await user.click(screen.getByTestId('cloud-button'))
     const dialog = await screen.findByRole('dialog', {
-      name: dialogName
+      name: dialogName,
     })
     await user.click(within(dialog).getByRole('button', { name: checkLabel }))
 
     expect(
-      within(dialog).getByRole('button', { name: 'Checking Comfy Cloud…' })
+      within(dialog).getByRole('button', { name: 'Checking Comfy Cloud…' }),
     ).toBeDisabled()
     expect(openWorkflowOnCloud).not.toHaveBeenCalled()
     const model = { folder: 'checkpoints', name: 'missing.safetensors' }
     response.resolve({
       kind: 'missing',
-      gaps: { models: [model], nodePacks: [] }
+      gaps: { models: [model], nodePacks: [] },
     })
     expect(await within(dialog).findByText(model.name)).toBeVisible()
     expect(openWorkflowOnCloud).not.toHaveBeenCalled()
@@ -622,11 +622,11 @@ describe('Cloud button compatibility checks', () => {
     await user.click(screen.getByTestId('cloud-button'))
     const consent = await screen.findByRole('dialog', { name: dialogName })
     await user.click(
-      within(consent).getByRole('checkbox', { name: "Don't ask again" })
+      within(consent).getByRole('checkbox', { name: "Don't ask again" }),
     )
     expect(checkCloudCompatibility).not.toHaveBeenCalled()
     expect(settings.get('Comfy.Cloud.AskBeforeCompatibilityCheck')).not.toBe(
-      false
+      false,
     )
     await user.click(within(consent).getByRole('button', { name: checkLabel }))
     await openCheckedWorkflow(user)
@@ -638,10 +638,10 @@ describe('Cloud button compatibility checks', () => {
     const dialog = await screen.findByRole('dialog', { name: dialogName })
 
     expect(
-      await within(dialog).findByRole('button', { name: openLabel })
+      await within(dialog).findByRole('button', { name: openLabel }),
     ).toBeVisible()
     expect(
-      within(dialog).queryByRole('button', { name: checkLabel })
+      within(dialog).queryByRole('button', { name: checkLabel }),
     ).toBeNull()
     expect(checkCloudCompatibility).toHaveBeenCalledTimes(2)
   })
@@ -656,7 +656,7 @@ describe('Cloud button compatibility checks', () => {
     await user.click(screen.getByTestId('cloud-button'))
     const consent = await screen.findByRole('dialog', { name: dialogName })
     await user.click(
-      within(consent).getByRole('checkbox', { name: "Don't ask again" })
+      within(consent).getByRole('checkbox', { name: "Don't ask again" }),
     )
     await user.click(within(consent).getByRole('button', { name: checkLabel }))
 
@@ -664,9 +664,9 @@ describe('Cloud button compatibility checks', () => {
       expect(reportError).toHaveBeenCalledWith(
         failure,
         expect.objectContaining({
-          errorType: 'error_saving_cloud_check_consent'
-        })
-      )
+          errorType: 'error_saving_cloud_check_consent',
+        }),
+      ),
     )
   })
 
@@ -681,10 +681,10 @@ describe('Cloud button compatibility checks', () => {
     const dialog = await screen.findByRole('dialog', { name: dialogName })
 
     expect(
-      within(dialog).getByRole('button', { name: checkLabel })
+      within(dialog).getByRole('button', { name: checkLabel }),
     ).toBeVisible()
     expect(
-      useSettingStore().get('Comfy.Cloud.AskBeforeCompatibilityCheck')
+      useSettingStore().get('Comfy.Cloud.AskBeforeCompatibilityCheck'),
     ).not.toBe(false)
     expect(checkCloudCompatibility).toHaveBeenCalledOnce()
   })
@@ -696,12 +696,12 @@ describe('Cloud button compatibility checks', () => {
     const dialog = await screen.findByRole('dialog', { name: dialogName })
 
     await user.click(
-      within(dialog).getByRole('checkbox', { name: "Don't ask again" })
+      within(dialog).getByRole('checkbox', { name: "Don't ask again" }),
     )
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
 
     expect(
-      useSettingStore().get('Comfy.Cloud.AskBeforeCompatibilityCheck')
+      useSettingStore().get('Comfy.Cloud.AskBeforeCompatibilityCheck'),
     ).not.toBe(false)
     expect(checkCloudCompatibility).not.toHaveBeenCalled()
   })
@@ -717,7 +717,7 @@ describe('Cloud button compatibility checks', () => {
     const dialog = await screen.findByRole('dialog', { name: dialogName })
 
     expect(
-      within(dialog).getByRole('button', { name: checkLabel })
+      within(dialog).getByRole('button', { name: checkLabel }),
     ).toBeVisible()
     expect(checkCloudCompatibility).not.toHaveBeenCalled()
   })
@@ -727,7 +727,7 @@ describe('Cloud button compatibility checks', () => {
     const user = userEvent.setup()
     await user.click(screen.getByTestId('cloud-button'))
     const dialog = await screen.findByRole('dialog', {
-      name: dialogName
+      name: dialogName,
     })
 
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
@@ -756,7 +756,7 @@ describe('Cloud button compatibility checks', () => {
     const models = [{ folder: 'loras', name: 'upload.safetensors' }]
     vi.mocked(checkCloudCompatibility).mockResolvedValue({
       kind: 'missing',
-      gaps: { models, nodePacks: [] }
+      gaps: { models, nodePacks: [] },
     })
     renderCloudButton()
     const user = userEvent.setup()
@@ -769,7 +769,7 @@ describe('Cloud button compatibility checks', () => {
       sent: 0,
       total: 1,
       models,
-      canCancel: true
+      canCancel: true,
     }
     await nextTick()
 
@@ -781,7 +781,7 @@ describe('Cloud button compatibility checks', () => {
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
     await user.click(screen.getByTestId('cloud-button'))
     expect(
-      await screen.findByRole('button', { name: checkLabel })
+      await screen.findByRole('button', { name: checkLabel }),
     ).toBeEnabled()
     expect(checkCloudCompatibility).toHaveBeenCalledOnce()
   })
@@ -791,8 +791,8 @@ describe('Cloud button compatibility checks', () => {
       kind: 'missing',
       gaps: {
         models: [{ folder: 'checkpoints', name: 'missing.safetensors' }],
-        nodePacks: []
-      }
+        nodePacks: [],
+      },
     })
     renderCloudButton()
     const user = userEvent.setup()
@@ -825,7 +825,7 @@ describe('Cloud button compatibility checks', () => {
     await response.promise
     await nextTick()
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      false
+      false,
     )
 
     expect(openWorkflowOnCloud).not.toHaveBeenCalled()
@@ -864,62 +864,62 @@ describe('Cloud button compatibility checks', () => {
       result: { kind: 'emptyWorkflow' },
       message:
         'This workflow has no nodes to run. Add nodes and save it, then try again.',
-      properties: { reason: 'empty_workflow' }
+      properties: { reason: 'empty_workflow' },
     },
     {
       name: 'names the missing model loader and explains how to continue',
       result: {
         kind: 'unreadableModelLoader',
-        nodeType: 'ImpactCheckpointLoader'
+        nodeType: 'ImpactCheckpointLoader',
       },
       message:
         'Could not read the model settings for ImpactCheckpointLoader. Install the node pack that provides it, then try again.',
       properties: {
         reason: 'unreadable_model_loader',
-        node_type: 'ImpactCheckpointLoader'
-      }
+        node_type: 'ImpactCheckpointLoader',
+      },
     },
     {
       name: 'says Comfy Cloud could not be reached',
       result: { kind: 'checkFailed', reason: 'unreachable' },
       message:
         'Could not reach Comfy Cloud. Check your internet connection, then try again.',
-      properties: { reason: 'unreachable' }
+      properties: { reason: 'unreachable' },
     },
     {
       name: 'asks to wait a minute when Comfy Cloud is busy',
       result: { kind: 'checkFailed', reason: 'busy' },
       message: 'Comfy Cloud is busy right now. Try again in a minute.',
-      properties: { reason: 'busy' }
+      properties: { reason: 'busy' },
     },
     {
       name: 'asks to sign in again when the workspace cannot be used',
       result: { kind: 'checkFailed', reason: 'workspace' },
       message:
         'Could not use your Comfy Cloud workspace. Try again in a minute, or sign out and back in.',
-      properties: { reason: 'workspace' }
+      properties: { reason: 'workspace' },
     },
     {
       name: 'names the limits when the workflow is too big',
       result: { kind: 'checkFailed', reason: 'tooBig' },
       message:
         'This workflow is too big to check on Comfy Cloud. It can have up to 2,000 node types and 500 models.',
-      properties: { reason: 'too_big' }
+      properties: { reason: 'too_big' },
     },
     {
       name: 'asks to update when the answer cannot be read',
       result: { kind: 'checkFailed', reason: 'outdated' },
       message:
         "This version of ComfyUI can't read Comfy Cloud's answer. Update ComfyUI, then try again.",
-      properties: { reason: 'outdated' }
+      properties: { reason: 'outdated' },
     },
     {
       name: 'asks to reload when the workflow cannot be read',
       result: { kind: 'checkFailed', reason: 'unreadable' },
       message:
         'Could not read this workflow to check it. Reload ComfyUI, then try again.',
-      properties: { reason: 'unreadable' }
-    }
+      properties: { reason: 'unreadable' },
+    },
   ])('$name', async ({ result, message, properties }) => {
     vi.mocked(checkCloudCompatibility).mockResolvedValue(result)
     renderCloudButton()
@@ -927,46 +927,46 @@ describe('Cloud button compatibility checks', () => {
     await requestCloudCheck(userEvent.setup())
 
     await waitFor(() =>
-      expect(useToast().toasts.map((toast) => toast.title)).toContain(message)
+      expect(useToast().toasts.map((toast) => toast.title)).toContain(message),
     )
     expect(checkFailedEvents()).toEqual([
-      { name: 'app:run_on_cloud_check_failed', properties }
+      { name: 'app:run_on_cloud_check_failed', properties },
     ])
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      false
+      false,
     )
   })
 
   it('shows no toast, records the switch-off and then hides the button when Comfy Cloud has switched the check off', async () => {
     vi.mocked(checkCloudCompatibility).mockResolvedValue({
       kind: 'checkFailed',
-      reason: 'switchedOff'
+      reason: 'switchedOff',
     })
     renderCloudButtonHiddenWhenSwitchedOff()
 
     await requestCloudCheck(userEvent.setup())
 
     await waitFor(() =>
-      expect(screen.queryByTestId('cloud-button')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('cloud-button')).not.toBeInTheDocument(),
     )
     expect(useToast().toasts).toEqual([])
     expect(checkFailedEvents()).toEqual([
       {
         name: 'app:run_on_cloud_check_failed',
-        properties: { reason: 'switched_off' }
-      }
+        properties: { reason: 'switched_off' },
+      },
     ])
   })
 
   it('shows the button again once the workspace changes after a switch-off', async () => {
     vi.mocked(checkCloudCompatibility).mockResolvedValue({
       kind: 'checkFailed',
-      reason: 'switchedOff'
+      reason: 'switchedOff',
     })
     renderCloudButtonHiddenWhenSwitchedOff()
     await requestCloudCheck(userEvent.setup())
     await waitFor(() =>
-      expect(screen.queryByTestId('cloud-button')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('cloud-button')).not.toBeInTheDocument(),
     )
 
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-team' })
@@ -977,12 +977,12 @@ describe('Cloud button compatibility checks', () => {
   it('shows the button again once a later check gets an answer after a switch-off', async () => {
     vi.mocked(checkCloudCompatibility).mockResolvedValue({
       kind: 'checkFailed',
-      reason: 'switchedOff'
+      reason: 'switchedOff',
     })
     renderCloudButtonHiddenWhenSwitchedOff()
     await requestCloudCheck(userEvent.setup())
     await waitFor(() =>
-      expect(screen.queryByTestId('cloud-button')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('cloud-button')).not.toBeInTheDocument(),
     )
 
     vi.mocked(checkCloudCompatibility).mockResolvedValue({ kind: 'canOpen' })
@@ -994,7 +994,7 @@ describe('Cloud button compatibility checks', () => {
   it('names the missing nodes and offers a Build when Cloud lacks a node pack', async () => {
     vi.mocked(checkCloudCompatibility).mockResolvedValue({
       kind: 'missing',
-      gaps: { nodePacks: ['ImpactWildcard'], models: [] }
+      gaps: { nodePacks: ['ImpactWildcard'], models: [] },
     })
     renderCloudButton()
     const user = userEvent.setup()
@@ -1003,13 +1003,13 @@ describe('Cloud button compatibility checks', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Deploy a Build to run this on Comfy Cloud'
-      })
+        name: 'Deploy a Build to run this on Comfy Cloud',
+      }),
     ).toBeVisible()
     expect(screen.getByText('1 missing node')).toBeVisible()
     expect(screen.getByText('ImpactWildcard')).toBeVisible()
     expect(
-      screen.getByRole('link', { name: 'Deploy on Platform' })
+      screen.getByRole('link', { name: 'Deploy on Platform' }),
     ).toBeVisible()
     expect(screen.queryByRole('button', { name: openLabel })).toBeNull()
     expect(useToast().toasts).toEqual([])
@@ -1022,7 +1022,7 @@ describe('Cloud button compatibility checks', () => {
 
     await userEvent.setup().click(screen.getByTestId('cloud-button'))
     await waitFor(() =>
-      expect(dialogs.isDialogOpen('global-run-on-comfy-cloud')).toBe(true)
+      expect(dialogs.isDialogOpen('global-run-on-comfy-cloud')).toBe(true),
     )
 
     unmount()
@@ -1039,11 +1039,11 @@ describe('Cloud button compatibility checks', () => {
     vi.mocked(openRunOnCloudDialog).mockImplementationOnce(
       (isStillWanted, options) => {
         const pending = loading.then(() =>
-          openRunOnCloudDialog(isStillWanted, options)
+          openRunOnCloudDialog(isStillWanted, options),
         )
         opening = pending
         return pending
-      }
+      },
     )
     const { unmount } = renderCloudButton()
     const user = userEvent.setup()
@@ -1055,7 +1055,7 @@ describe('Cloud button compatibility checks', () => {
     await expect(opening).resolves.toBe(false)
 
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      false
+      false,
     )
   })
 })

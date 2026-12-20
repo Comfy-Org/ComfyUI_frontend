@@ -11,12 +11,12 @@ test.describe(
   { tag: ['@cloud', '@agent'] },
   () => {
     test.use({
-      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     })
 
     test('shows the agent error only on the workflow that was on screen', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       const topbar = comfyPage.menu.topbar
       const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
@@ -32,12 +32,12 @@ test.describe(
         await agentPanel.open()
         await expect(overlay).toBeHidden()
         await comfyPage.page.route('**/api/agent/threads?*', (route) =>
-          route.fulfill({ status: 500, body: 'thread list unavailable' })
+          route.fulfill({ status: 500, body: 'thread list unavailable' }),
         )
         const failedRefresh = comfyPage.page.waitForResponse(
           (response) =>
             response.url().includes('/api/agent/threads?') &&
-            response.status() === 500
+            response.status() === 500,
         )
         await agentPanel.historyButton.click()
         await failedRefresh
@@ -61,5 +61,5 @@ test.describe(
         await expect(panel.root).toContainText(agentErrorTitle)
       })
     })
-  }
+  },
 )

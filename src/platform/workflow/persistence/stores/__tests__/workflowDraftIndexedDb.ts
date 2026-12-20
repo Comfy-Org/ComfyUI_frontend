@@ -5,7 +5,7 @@ import { api } from '@/scripts/api'
 import type { DraftPayloadBackend } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
   hydrateDraftPayloads,
-  resetDraftPayloadStoreForTests
+  resetDraftPayloadStoreForTests,
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import type { DraftPayloadV2 } from '@/platform/workflow/persistence/base/draftTypes'
 import { isDraftIndexV2 } from '@/platform/workflow/persistence/base/draftTypes'
@@ -38,7 +38,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
 
   function createMemoryBackend({
     seed = [],
-    data = new Map<string, DraftPayloadV2>(seed)
+    data = new Map<string, DraftPayloadV2>(seed),
   }: MemoryBackendOptions = {}) {
     const hooks: WriteHook[] = []
     const beforeWrite = async (id: string) => {
@@ -51,7 +51,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
         async (
           id,
           decide,
-          operationEpoch = localStorage.getItem('Comfy.Workflow.DraftEpoch')
+          operationEpoch = localStorage.getItem('Comfy.Workflow.DraftEpoch'),
         ) => {
           await beforeWrite(id)
           if (
@@ -60,7 +60,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
             return undefined
           const stored = data.get(id)
           const next = decide(
-            storedEpoch(stored) === operationEpoch ? stored : undefined
+            storedEpoch(stored) === operationEpoch ? stored : undefined,
           )
           if (next === null) data.delete(id)
           else if (next !== undefined)
@@ -69,11 +69,11 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
               structuredClone(
                 operationEpoch === null
                   ? next
-                  : { ...next, persistenceEpoch: operationEpoch }
-              )
+                  : { ...next, persistenceEpoch: operationEpoch },
+              ),
             )
           return data.get(id)
-        }
+        },
       ),
       clear: vi.fn(async () => {
         for (const [id, payload] of data)
@@ -82,7 +82,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
             localStorage.getItem('Comfy.Workflow.DraftEpoch')
           )
             data.delete(id)
-      })
+      }),
     } satisfies DraftPayloadBackend
     function holdNextWrite() {
       let release = () => {}
@@ -99,7 +99,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
       return { release, fail, started: () => started }
     }
     function failNextWrite(
-      error: unknown = new DOMException('Quota exceeded', 'QuotaExceededError')
+      error: unknown = new DOMException('Quota exceeded', 'QuotaExceededError'),
     ) {
       hooks.push(async () => {
         throw error
@@ -115,7 +115,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
     return Object.keys(localStorage).filter(
       (key) =>
         key.startsWith(StorageKeys.prefixes.draftPayloadRescue) &&
-        key.endsWith(`|${id}`)
+        key.endsWith(`|${id}`),
     )
   }
 
@@ -129,10 +129,10 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
         entries: Object.fromEntries(
           Object.entries(entries).map(([key, path]) => [
             key,
-            { path, name: path, isTemporary: true, updatedAt }
-          ])
-        )
-      })
+            { path, name: path, isTemporary: true, updatedAt },
+          ]),
+        ),
+      }),
     )
   }
 
@@ -148,7 +148,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
         if (key.startsWith(StorageKeys.prefixes.draftPayload))
           throw new DOMException('Quota exceeded', 'QuotaExceededError')
         realSetItem(key, value)
-      }
+      },
     )
   }
 
@@ -170,12 +170,12 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
       path,
       name: path,
       isTemporary: true,
-      updatedAt
+      updatedAt,
     }
     localStorage.setItem(V2_INDEX_KEY, JSON.stringify(index))
     localStorage.setItem(
       `${V2_PAYLOAD_PREFIX}${draftKey}`,
-      JSON.stringify({ data, updatedAt })
+      JSON.stringify({ data, updatedAt }),
     )
   }
 
@@ -183,7 +183,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
     return Object.keys(localStorage).filter(
       (key) =>
         key.startsWith(StorageKeys.prefixes.draftPayload) ||
-        key.startsWith(StorageKeys.prefixes.draftIndex)
+        key.startsWith(StorageKeys.prefixes.draftIndex),
     )
   }
 
@@ -195,7 +195,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
     vi.spyOn<{ locks?: SerialLocks }, 'locks'>(
       navigator,
       'locks',
-      'get'
+      'get',
     ).mockReturnValue(locks)
   }
 
@@ -205,7 +205,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
       const result = (tails.get(name) ?? Promise.resolve()).then(run)
       tails.set(
         name,
-        result.catch(() => undefined)
+        result.catch(() => undefined),
       )
       return result
     }
@@ -260,6 +260,6 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
     installLocks,
     flushPromises,
     nextBroadcast,
-    openOtherTab
+    openOtherTab,
   }
 }

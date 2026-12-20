@@ -18,13 +18,13 @@ const topUpDialog = (page: Page) => page.getByTestId('add-credits-dialog')
 
 test.describe('Top-up deep link', { tag: '@cloud' }, () => {
   test('opens the top-up dialog for a non-Enterprise owner', async ({
-    page
+    page,
   }) => {
     test.slow()
     const personalWorkspace = workspace('personal', 'owner')
     await setupCloudApp(page, {
       workspace: personalWorkspace,
-      billingCapabilities: createBillingCapabilities(personalWorkspace.id)
+      billingCapabilities: createBillingCapabilities(personalWorkspace.id),
     })
     const capabilityRequest = page.waitForRequest('**/api/billing/capabilities')
 
@@ -44,12 +44,12 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
         member({
           email: CLOUD_SELF_EMAIL,
           role: 'owner',
-          is_original_owner: true
-        })
+          is_original_owner: true,
+        }),
       ],
       billingCapabilities: createBillingCapabilities(teamWorkspace.id, {
-        can_subscribe_self_serve: false
-      })
+        can_subscribe_self_serve: false,
+      }),
     })
 
     await page.goto(`${APP_URL}/?topup=1`)
@@ -59,7 +59,7 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
   })
 
   test('strips a denied top-up deep link without opening a plan', async ({
-    page
+    page,
   }) => {
     test.slow()
     const personalWorkspace = workspace('personal', 'owner')
@@ -69,17 +69,17 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
       billingStatus: ENDED_STANDARD_BILLING_STATUS,
       billingCapabilities: createBillingCapabilities(personalWorkspace.id, {
         can_top_up: false,
-        can_subscribe_self_serve: true
-      })
+        can_subscribe_self_serve: true,
+      }),
     })
 
     await page.goto(`${APP_URL}/?topup=1`)
 
     await page.waitForURL((url) => !url.searchParams.has('topup'), {
-      timeout: 45_000
+      timeout: 45_000,
     })
     await expect(
-      page.getByRole('heading', { name: 'Choose a Plan' })
+      page.getByRole('heading', { name: 'Choose a Plan' }),
     ).toHaveCount(0)
     await expect(topUpDialog(page)).toBeHidden()
   })
@@ -93,16 +93,16 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
         member({
           email: 'creator@test.comfy.org',
           role: 'owner',
-          is_original_owner: true
+          is_original_owner: true,
         }),
-        member({ email: CLOUD_SELF_EMAIL, role: 'member' })
+        member({ email: CLOUD_SELF_EMAIL, role: 'member' }),
       ],
       billingCapabilities: createBillingCapabilities(teamWorkspace.id, {
         can_manage_subscription: false,
         can_open_plans: false,
         can_top_up: false,
-        can_subscribe_self_serve: false
-      })
+        can_subscribe_self_serve: false,
+      }),
     })
 
     await page.goto(`${APP_URL}/?topup=1`)
@@ -112,18 +112,18 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
     // extensionManager is assigned in App.vue setup, long before the loader
     // runs at the tail of GraphCanvas onMounted, so it would resolve too early.
     await page.waitForURL((url) => !url.searchParams.has('topup'), {
-      timeout: 45_000
+      timeout: 45_000,
     })
     await expect(topUpDialog(page)).toBeHidden()
   })
 
   test('preserves the deep link until capabilities finish loading', async ({
-    page
+    page,
   }) => {
     test.slow()
     const personalWorkspace = workspace('personal', 'owner')
     let resolveCapabilities!: (
-      value: ReturnType<typeof createBillingCapabilities>
+      value: ReturnType<typeof createBillingCapabilities>,
     ) => void
     const pendingCapabilities = new Promise<
       ReturnType<typeof createBillingCapabilities>
@@ -132,7 +132,7 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
     })
     await setupCloudApp(page, {
       workspace: personalWorkspace,
-      billingCapabilities: pendingCapabilities
+      billingCapabilities: pendingCapabilities,
     })
     const capabilityRequest = page.waitForRequest('**/api/billing/capabilities')
 
@@ -149,18 +149,18 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
   })
 
   test('strips the deep link when capabilities are unavailable', async ({
-    page
+    page,
   }) => {
     test.slow()
     await setupCloudApp(page, {
       workspace: workspace('personal', 'owner'),
-      billingCapabilitiesStatus: 503
+      billingCapabilitiesStatus: 503,
     })
 
     await page.goto(`${APP_URL}/?topup=1`)
 
     await page.waitForURL((url) => !url.searchParams.has('topup'), {
-      timeout: 45_000
+      timeout: 45_000,
     })
     await expect(topUpDialog(page)).toBeHidden()
   })

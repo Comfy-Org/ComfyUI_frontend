@@ -8,7 +8,7 @@ let isGraphNode: (item: Positionable) => item is LGraphNode
 
 export function legacyArrayItem<T>(
   items: readonly T[],
-  index: number
+  index: number,
 ): T | undefined {
   return items[index]
 }
@@ -25,7 +25,7 @@ export function provideGraphNodeGuard(guard: typeof isGraphNode): void {
  * @returns All unpinned items in the original set, and recursively, their children
  */
 export function getAllNestedItems(
-  items: ReadonlySet<Positionable>
+  items: ReadonlySet<Positionable>,
 ): Set<Positionable> {
   const allItems = new Set<Positionable>()
   for (const item of items) addRecursively(item, allItems)
@@ -33,7 +33,7 @@ export function getAllNestedItems(
 
   function addRecursively(
     item: Positionable,
-    flatSet: Set<Positionable>
+    flatSet: Set<Positionable>,
   ): void {
     if (flatSet.has(item) || item.pinned) return
     flatSet.add(item)
@@ -56,7 +56,7 @@ export function getAllNestedItems(
  */
 export function getDraggedItems(
   selected: Set<Positionable>,
-  event: Pick<MouseEvent, 'ctrlKey' | 'metaKey'>
+  event: Pick<MouseEvent, 'ctrlKey' | 'metaKey'>,
 ): Set<Positionable> {
   const moveGroupOnly = event.ctrlKey || event.metaKey
   return moveGroupOnly ? selected : getAllNestedItems(selected)
@@ -68,7 +68,7 @@ export function getDraggedItems(
  * @returns The first node found in {@link items}, otherwise `undefined`
  */
 export function findFirstNode(
-  items: Iterable<Positionable>
+  items: Iterable<Positionable>,
 ): LGraphNode | undefined {
   for (const item of items) {
     if (isGraphNode(item)) return item
@@ -94,7 +94,7 @@ type FreeSlotResult<T extends { type: ISlotType }> =
 export function findFreeSlotOfType<T extends { type: ISlotType }>(
   slots: T[],
   type: ISlotType,
-  hasNoLinks: (slot: T, index: number) => boolean
+  hasNoLinks: (slot: T, index: number) => boolean,
 ) {
   if (!slots.length) return
 

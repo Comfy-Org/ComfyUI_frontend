@@ -72,10 +72,10 @@ function useNodeEventHandlersIndividual() {
   return {
     handleNodeCollapse,
     handleNodeTitleUpdate,
-    handleNodeRightClick
+    handleNodeRightClick,
   }
 }
 
 export const useNodeEventHandlers = createSharedComposable(
-  useNodeEventHandlersIndividual
+  useNodeEventHandlersIndividual,
 )

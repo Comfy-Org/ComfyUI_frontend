@@ -5,7 +5,7 @@ import { nextFrame } from '@e2e/fixtures/utils/timing'
 export class KeyboardHelper {
   constructor(
     private readonly page: Page,
-    private readonly canvas: Locator
+    private readonly canvas: Locator,
   ) {}
 
   async press(key: string, locator?: Locator | null): Promise<void> {
@@ -27,7 +27,7 @@ export class KeyboardHelper {
 
   async ctrlSend(
     keyToPress: string,
-    locator: Locator | null = this.canvas
+    locator: Locator | null = this.canvas,
   ): Promise<void> {
     const target = locator ?? this.page.keyboard
     await target.press(`Control+${keyToPress}`)

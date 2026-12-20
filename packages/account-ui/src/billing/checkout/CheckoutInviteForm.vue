@@ -38,7 +38,7 @@ const {
   invalidCount,
   alreadyInvitedCount,
   maxSeats,
-  seatOverage
+  seatOverage,
 } = defineProps<{
   emails: readonly string[]
   copy: CheckoutInviteCopy
@@ -63,8 +63,8 @@ const hints = computed(() => [
           id: ids.invalid,
           role: 'alert',
           class: ERROR,
-          text: copy.invalidEmailCount(invalidCount)
-        }
+          text: copy.invalidEmailCount(invalidCount),
+        },
       ]
     : []),
   ...(alreadyInvitedCount > 0
@@ -76,8 +76,8 @@ const hints = computed(() => [
           text:
             alreadyInvitedCount === 1
               ? copy.pendingInviteSingle
-              : copy.pendingInviteCount(alreadyInvitedCount)
-        }
+              : copy.pendingInviteCount(alreadyInvitedCount),
+        },
       ]
     : []),
   ...(seatOverage > 0
@@ -86,13 +86,13 @@ const hints = computed(() => [
           id: ids.seats,
           role: 'alert',
           class: ERROR,
-          text: copy.seatLimitExceeded(maxSeats ?? 0, seatOverage)
-        }
+          text: copy.seatLimitExceeded(maxSeats ?? 0, seatOverage),
+        },
       ]
-    : [])
+    : []),
 ])
 
 const describedBy = computed(
-  () => hints.value.map((hint) => hint.id).join(' ') || undefined
+  () => hints.value.map((hint) => hint.id).join(' ') || undefined,
 )
 </script>

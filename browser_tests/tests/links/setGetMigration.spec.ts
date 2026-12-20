@@ -23,7 +23,7 @@ const setGetTypes = ['SetNode', 'GetNode', 'easy setNode', 'easy getNode']
 
 for (const { renderer, tag } of [
   { renderer: 'the classic canvas', tag: ['@canvas'] },
-  { renderer: 'Nodes 2.0', tag: ['@canvas', '@vue-nodes'] }
+  { renderer: 'Nodes 2.0', tag: ['@canvas', '@vue-nodes'] },
 ]) {
   test(
     `converts KJNodes and Easy-Use Set/Get nodes to named links and back with one undo in ${renderer}`,
@@ -46,7 +46,7 @@ for (const { renderer, tag } of [
             graph.nodes
               .filter(
                 ({ type, title }) =>
-                  types.includes(type) && !title.endsWith('_exportedClip')
+                  types.includes(type) && !title.endsWith('_exportedClip'),
               )
               .map(({ title }) => title)
               .sort((a, b) => a.localeCompare(b))
@@ -69,7 +69,7 @@ for (const { renderer, tag } of [
             originInputId: originInput?.id,
             hidden: link.hidden,
             label: link.label,
-            savedNames: Object.entries(saved.extra.outputNames ?? {})
+            savedNames: Object.entries(saved.extra.outputNames ?? {}),
           }
         })
         if (!link) return
@@ -78,17 +78,17 @@ for (const { renderer, tag } of [
         return {
           ...rest,
           savedNames: mapKeys(Object.fromEntries(savedNames), (_, key) =>
-            key === originInputId ? 'origin input ID' : key
-          )
+            key === originInputId ? 'origin input ID' : key,
+          ),
         }
       }
       const named = { hidden: true, label: 'CLIP' }
       const convertEntry = comfyPage.contextMenu.menuItem(
-        'Convert Set/Get Nodes to Named Links'
+        'Convert Set/Get Nodes to Named Links',
       )
       const clickEmptyCanvas = async (
         pos: [number, number],
-        button: 'left' | 'right'
+        button: 'left' | 'right',
       ) => {
         const { x, y } = await comfyPage.canvasOps.canvasPosToClientPos(pos)
         await comfyPage.page.mouse.click(x, y, { button })
@@ -101,10 +101,10 @@ for (const { renderer, tag } of [
       await test.step('The workflow loads with its Set/Get nodes', async () => {
         await softExpect.poll(setGetNodes).toEqual({
           root: ['Get_CLIP', 'Get_missing', 'Get_VAE', 'Set_CLIP', 'Set_VAE'],
-          subgraph: ['Get_CLIP']
+          subgraph: ['Get_CLIP'],
         })
         expect(await exportedClipFeed(), 'original exported CLIP feed').toEqual(
-          ['13', 1]
+          ['13', 1],
         )
       })
 
@@ -112,12 +112,12 @@ for (const { renderer, tag } of [
         await openCanvasMenu()
         await softExpect(
           comfyPage.contextMenu.menuItem('Repair'),
-          'the entry sits in the Repair section'
+          'the entry sits in the Repair section',
         ).toBeVisible()
         await convertEntry.click()
         await expect
           .poll(setGetNodes, {
-            message: 'only the Get with no Set node stays'
+            message: 'only the Get with no Set node stays',
           })
           .toEqual({ root: ['Get_missing'], subgraph: [] })
         await softExpect
@@ -125,54 +125,54 @@ for (const { renderer, tag } of [
           .toEqual({
             originId: String(loader),
             originSlot: clipSlot,
-            presentation: named
+            presentation: named,
           })
         await softExpect
           .poll(() => namedOutputs.getLinkInto(passthrough, 'clip'), {
-            message: 'a link from the Set node output stays visible'
+            message: 'a link from the Set node output stays visible',
           })
           .toEqual({
             originId: String(loader),
             originSlot: clipSlot,
-            presentation: undefined
+            presentation: undefined,
           })
         await softExpect
           .poll(() => namedOutputs.getLinkInto(subgraphNode, 'CLIP'), {
-            message: 'the subgraph reads the name through a promoted input'
+            message: 'the subgraph reads the name through a promoted input',
           })
           .toEqual({
             originId: String(loader),
             originSlot: clipSlot,
-            presentation: named
+            presentation: named,
           })
         await softExpect
           .poll(innerClipLink, {
             message:
-              'inside the subgraph, the encoder is a getter of the CLIP input, which holds and saves the name'
+              'inside the subgraph, the encoder is a getter of the CLIP input, which holds and saves the name',
           })
           .toEqual({
             originId: '-10',
             originInput: 'CLIP',
             ...named,
             savedNames: {
-              'origin input ID': [{ name: 'CLIP', label: 'CLIP' }]
-            }
+              'origin input ID': [{ name: 'CLIP', label: 'CLIP' }],
+            },
           })
         await softExpect
           .poll(() => namedOutputs.getLinkInto(vaeDecode, 'vae'), {
-            message: 'an Easy-Use pair converts the same way'
+            message: 'an Easy-Use pair converts the same way',
           })
           .toEqual({
             originId: String(loader),
             originSlot: vaeSlot,
-            presentation: { hidden: true, label: 'VAE' }
+            presentation: { hidden: true, label: 'VAE' },
           })
         await softExpect
           .poll(() => comfyPage.workflow.getUndoQueueSize())
           .toBe(1)
         softExpect(
           await exportedClipFeed(),
-          'exported CLIP after Repair'
+          'exported CLIP after Repair',
         ).toEqual(['13', 1])
       })
 
@@ -187,21 +187,21 @@ for (const { renderer, tag } of [
         await comfyPage.keyboard.undo()
         await expect.poll(setGetNodes).toEqual({
           root: ['Get_CLIP', 'Get_missing', 'Get_VAE', 'Set_CLIP', 'Set_VAE'],
-          subgraph: ['Get_CLIP']
+          subgraph: ['Get_CLIP'],
         })
         await softExpect
           .poll(() => namedOutputs.getLinkInto(positive, 'clip'))
           .toEqual({
             originId: String(getter),
             originSlot: 0,
-            presentation: undefined
+            presentation: undefined,
           })
         await softExpect
           .poll(() => namedOutputs.getLinkInto(passthrough, 'clip'))
           .toEqual({
             originId: String(setter),
             originSlot: 0,
-            presentation: undefined
+            presentation: undefined,
           })
         await softExpect
           .poll(() => namedOutputs.getLinkInto(subgraphNode, 'CLIP'))
@@ -211,11 +211,11 @@ for (const { renderer, tag } of [
           .toEqual({
             originId: String(easyGetter),
             originSlot: 0,
-            presentation: undefined
+            presentation: undefined,
           })
         softExpect(
           await exportedClipFeed(),
-          'exported CLIP after Undo'
+          'exported CLIP after Undo',
         ).toEqual(['13', 1])
       })
 
@@ -229,14 +229,14 @@ for (const { renderer, tag } of [
           .toEqual({
             originId: String(loader),
             originSlot: clipSlot,
-            presentation: named
+            presentation: named,
           })
         softExpect(
           await exportedClipFeed(),
-          'exported CLIP after Redo'
+          'exported CLIP after Redo',
         ).toEqual(['13', 1])
       })
-    }
+    },
   )
 }
 
@@ -246,37 +246,37 @@ for (const {
   inputs,
   unconnected,
   checkIndependentLink,
-  retainedSetter
+  retainedSetter,
 } of [
   {
     scenario: 'a muted Get in a Set/Get chain',
     workflow: 'set_get_muted_chain',
     inputs: { '9': { inputs: { clip: ['1', 1] } } },
     unconnected: '6',
-    checkIndependentLink: true
+    checkIndependentLink: true,
   },
   {
     scenario: 'duplicate ancestor setters',
     workflow: 'set_get_ambiguous_ancestor',
     inputs: { '10:24:32': { inputs: { text: ['1', 0] } } },
     unconnected: '10:24:32',
-    retainedSetter: 'Root CLIP setter'
+    retainedSetter: 'Root CLIP setter',
   },
   {
     scenario: 'nested input slot shift',
     workflow: 'set_get_nested_shift',
     inputs: {
-      '10:24:32': { inputs: { text: ['1', 0], clip: ['10:21', 1] } }
-    }
+      '10:24:32': { inputs: { text: ['1', 0], clip: ['10:21', 1] } },
+    },
   },
   {
     scenario: 'shared subgraph identity',
     workflow: 'set_get_nested_shared',
     inputs: {
       '10:24:32': { inputs: { clip: ['10:21', 1] } },
-      '11:44:32': { inputs: { clip: ['10:21', 1] } }
-    }
-  }
+      '11:44:32': { inputs: { clip: ['10:21', 1] } },
+    },
+  },
 ]) {
   test(
     `preserves prompt sources through Repair with ${scenario}`,
@@ -284,7 +284,7 @@ for (const {
       tag:
         workflow === 'set_get_muted_chain'
           ? ['@canvas', '@vue-nodes']
-          : ['@canvas', '@subgraph', '@vue-nodes']
+          : ['@canvas', '@subgraph', '@vue-nodes'],
     },
     async ({ comfyPage, runAndCapturePrompt, namedOutputs }) => {
       const { canvasOps, contextMenu } = comfyPage
@@ -316,7 +316,7 @@ for (const {
           expect(prompt[unconnected].inputs).not.toHaveProperty('clip')
         if (retainedSetter)
           await expect(
-            comfyPage.vueNodes.getNodeByTitle(retainedSetter)
+            comfyPage.vueNodes.getNodeByTitle(retainedSetter),
           ).toBeVisible()
         if (checkIndependentLink) {
           await expect
@@ -324,10 +324,10 @@ for (const {
             .toEqual({
               originId: String(loader),
               originSlot: clipSlot,
-              presentation: { hidden: true, label: 'independent' }
+              presentation: { hidden: true, label: 'independent' },
             })
         }
       })
-    }
+    },
   )
 }

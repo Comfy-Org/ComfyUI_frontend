@@ -5,7 +5,7 @@ import type { Ref } from 'vue'
 
 import type {
   NavGroupData,
-  NavItemData
+  NavItemData,
 } from '@comfyorg/design-system/lib/navigation/types'
 import type { TemplateTypeFilter } from '@comfyorg/api-client/templateTypes'
 import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
@@ -31,7 +31,7 @@ function serverSort(sort: TemplateSortMode): TemplateQuery['sort'] {
 }
 
 function navFromFacets(
-  categories: FacetCategory[]
+  categories: FacetCategory[],
 ): (NavItemData | NavGroupData)[] {
   const items: (NavItemData | NavGroupData)[] = []
   const groups = new Map<string, NavGroupData>()
@@ -39,7 +39,7 @@ function navFromFacets(
     const item = virtualNavItem(category.key) ?? {
       id: category.key,
       label: category.title ?? category.key,
-      icon: category.icon ?? getCategoryIcon(category.type ?? 'default')
+      icon: category.icon ?? getCategoryIcon(category.type ?? 'default'),
     }
     if (!category.group) {
       items.push(item)
@@ -47,7 +47,7 @@ function navFromFacets(
     }
     const group: NavGroupData = groups.get(category.group.key) ?? {
       title: category.group.title,
-      items: []
+      items: [],
     }
     if (!groups.has(category.group.key)) {
       groups.set(category.group.key, group)
@@ -91,15 +91,15 @@ export function useServerTemplateBrowse(
   telemetry: {
     onAnswer?: (answer: CatalogAnswer) => void
     onUnansweredFallback?: (pending: { searchChanged: boolean }) => void
-  } = {}
+  } = {},
 ) {
   const store = useWorkflowTemplatesStore()
   const extensionSelected = computed(() =>
-    isExtensionCategoryKey(input.navItem.value ?? '')
+    isExtensionCategoryKey(input.navItem.value ?? ''),
   )
   const scope = computed(() => ({
     category: input.navItem.value ?? 'all',
-    isApp: input.type.value === 'all' ? undefined : input.type.value === 'apps'
+    isApp: input.type.value === 'all' ? undefined : input.type.value === 'apps',
   }))
   const listed = shallowRef<ListedValues>()
 
@@ -114,14 +114,14 @@ export function useServerTemplateBrowse(
     models: inScope(input.models.value, 'models'),
     tags: inScope(input.tags.value, 'tags'),
     runsOn: input.runsOn.value,
-    sort: serverSort(input.sort.value)
+    sort: serverSort(input.sort.value),
   }))
   const locale = computed(() => toCatalogLocale(i18n.global.locale.value))
   const { state, loadMore } = useTemplateQuery(
     filters,
     input.search,
     locale,
-    extensionSelected
+    extensionSelected,
   )
 
   const page = computed(() => {
@@ -137,7 +137,7 @@ export function useServerTemplateBrowse(
     listed.value = {
       scope: { category: current.query.category, isApp: current.query.isApp },
       models: facets.models.map(({ value }) => value),
-      tags: facets.tags.map(({ value }) => value)
+      tags: facets.tags.map(({ value }) => value),
     }
   })
 
@@ -149,14 +149,14 @@ export function useServerTemplateBrowse(
 
   const currentQuery = computed<TemplateQuery>(() => ({
     ...filters.value,
-    q: input.search.value.trim()
+    q: input.search.value.trim(),
   }))
   const telemetryInputs = computed(() => ({
     q: input.search.value.trim(),
     models: input.models.value,
     tags: input.tags.value,
     runsOn: input.runsOn.value,
-    sort: input.sort.value
+    sort: input.sort.value,
   }))
   let unreported: { searchChanged: boolean } | undefined
   let settled = false
@@ -177,14 +177,15 @@ export function useServerTemplateBrowse(
       ...telemetryInputs.value,
       total: current.page.total,
       scopeTotal: current.page.scopeTotal ?? current.page.total,
-      searchChanged
+      searchChanged,
     })
   }
 
   watch(telemetryInputs, (next, previous) => {
     if (isEqual(next, previous)) return
     unreported = {
-      searchChanged: unreported?.searchChanged === true || next.q !== previous.q
+      searchChanged:
+        unreported?.searchChanged === true || next.q !== previous.q,
     }
     settled = false
     settle()
@@ -200,11 +201,11 @@ export function useServerTemplateBrowse(
       const pending = settled ? unreported : undefined
       unreported = undefined
       if (pending) telemetry.onUnansweredFallback?.(pending)
-    }
+    },
   )
 
   const fellBack = computed(
-    () => state.value.mode === 'browser' && state.value.reason !== 'flag_off'
+    () => state.value.mode === 'browser' && state.value.reason !== 'flag_off',
   )
 
   const navItems = computed(() => {
@@ -229,7 +230,7 @@ export function useServerTemplateBrowse(
       scopeTotal: shown?.scopeTotal ?? shown?.total ?? 0,
       models: facets?.models.map(({ value }) => value) ?? [],
       tags: facets?.tags.map(({ value }) => value) ?? [],
-      runsOn: facets?.runs_on.map(({ value }) => value) ?? []
+      runsOn: facets?.runs_on.map(({ value }) => value) ?? [],
     }
   })
 

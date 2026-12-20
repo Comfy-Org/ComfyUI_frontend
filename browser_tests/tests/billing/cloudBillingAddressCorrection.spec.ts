@@ -5,13 +5,13 @@ import { mockCloudComfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   DEFAULT_TEAM_MEMBERS,
   TEAM_MEMBER_WORKSPACE,
-  TEAM_WORKSPACE
+  TEAM_WORKSPACE,
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import {
   openedUrls,
-  recordOpenedUrl
+  recordOpenedUrl,
 } from '@e2e/fixtures/utils/recordOpenedUrl'
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
@@ -40,7 +40,7 @@ async function openBillingTab({
   workspace = TEAM_WORKSPACE,
   flagEnabled = true,
   statuses,
-  session = (route) => route.fulfill(jsonRoute({ url: PROFILE_SESSION_URL }))
+  session = (route) => route.fulfill(jsonRoute({ url: PROFILE_SESSION_URL })),
 }: AddressScenario) {
   const billing = new CloudWorkspaceMockHelper(page)
   await billing.setup(DEFAULT_TEAM_MEMBERS, workspace)
@@ -50,12 +50,12 @@ async function openBillingTab({
       jsonRoute({
         billing_new_ux_enabled: true,
         unified_billing_settings: true,
-        billing_address_correction_enabled: flagEnabled
-      })
-    )
+        billing_address_correction_enabled: flagEnabled,
+      }),
+    ),
   )
   await page.route('**/api/billing/payment-methods', (route) =>
-    route.fulfill(jsonRoute([]))
+    route.fulfill(jsonRoute([])),
   )
   const queue = [...statuses]
   const statusReads: string[] = []
@@ -74,7 +74,7 @@ async function openBillingTab({
     content,
     banner: content.getByTestId('billing-banner-billingAddress'),
     statusReads,
-    sessionRequests
+    sessionRequests,
   }
 }
 
@@ -89,27 +89,27 @@ test.describe('Billing address correction banner', { tag: '@cloud' }, () => {
   test.beforeEach(() => test.setTimeout(60_000))
 
   test('reads nothing and shows no banner while the flag is off', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { content, banner, statusReads } = await openBillingTab({
       page: comfyPage.page,
       flagEnabled: false,
-      statuses: ['correction_required']
+      statuses: ['correction_required'],
     })
 
     await expect(
-      content.getByText('Plan', { exact: false }).first()
+      content.getByText('Plan', { exact: false }).first(),
     ).toBeVisible()
     await expect(banner).toHaveCount(0)
     expect(statusReads).toEqual([])
   })
 
   test('shows the banner to an owner the server asks to correct the address', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { banner } = await openBillingTab({
       page: comfyPage.page,
-      statuses: ['correction_required']
+      statuses: ['correction_required'],
     })
 
     await expect(banner).toContainText(TITLE)
@@ -117,35 +117,35 @@ test.describe('Billing address correction banner', { tag: '@cloud' }, () => {
   })
 
   test('stacks the address fix full width under body text at the icon edge on a 390 px screen', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     const { banner } = await openBillingTab({
       page,
-      statuses: ['correction_required']
+      statuses: ['correction_required'],
     })
     await page.setViewportSize({ width: 390, height: 844 })
     const fix = banner.getByRole('button', { name: ACTION })
     const icon = banner.getByTestId('billing-banner-icon')
     const body = banner.getByText(
-      'We need a valid billing address to calculate tax on your next invoice.'
+      'We need a valid billing address to calculate tax on your next invoice.',
     )
 
     await expect(fix).toBeVisible()
     const [fixBox, bannerBox, iconBox, bodyBox] = await Promise.all(
-      [fix, banner, icon, body].map((locator) => locator.boundingBox())
+      [fix, banner, icon, body].map((locator) => locator.boundingBox()),
     )
     expect(fixBox?.width).toBeGreaterThan((bannerBox?.width ?? 0) * 0.8)
     expect(bodyBox?.x).toBeCloseTo(iconBox?.x ?? -1, 0)
   })
 
   test('shows no banner to a member the server does not ask', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { banner, statusReads } = await openBillingTab({
       page: comfyPage.page,
       workspace: TEAM_MEMBER_WORKSPACE,
-      statuses: ['not_required']
+      statuses: ['not_required'],
     })
 
     await expect.poll(() => statusReads.length).toBeGreaterThan(0)
@@ -153,12 +153,12 @@ test.describe('Billing address correction banner', { tag: '@cloud' }, () => {
   })
 
   test('opens a fresh Stripe session and confirms the update once the return read is verified', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     const { banner, sessionRequests } = await openBillingTab({
       page,
-      statuses: ['correction_required', 'verified']
+      statuses: ['correction_required', 'verified'],
     })
 
     await banner.getByRole('button', { name: ACTION }).click()
@@ -168,9 +168,9 @@ test.describe('Billing address correction banner', { tag: '@cloud' }, () => {
       {
         workspace_id: TEAM_WORKSPACE.id,
         return_url: expect.stringContaining(
-          `?settings=plan-credits&workspace=${TEAM_WORKSPACE.id}`
-        )
-      }
+          `?settings=plan-credits&workspace=${TEAM_WORKSPACE.id}`,
+        ),
+      },
     ])
 
     await returnFromStripe(page)
@@ -180,12 +180,12 @@ test.describe('Billing address correction banner', { tag: '@cloud' }, () => {
   })
 
   test('keeps the banner without success when the return read is unconfirmed', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     const { banner, statusReads } = await openBillingTab({
       page,
-      statuses: ['correction_required', 'unconfirmed']
+      statuses: ['correction_required', 'unconfirmed'],
     })
 
     await banner.getByRole('button', { name: ACTION }).click()
@@ -201,7 +201,7 @@ test.describe('Billing address correction banner', { tag: '@cloud' }, () => {
   })
 
   test('re-reads the address status after a 403 refusal and follows the new answer', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     const { banner, statusReads, sessionRequests } = await openBillingTab({
@@ -211,8 +211,8 @@ test.describe('Billing address correction banner', { tag: '@cloud' }, () => {
         route.fulfill({
           status: 403,
           contentType: 'application/json',
-          body: '{}'
-        })
+          body: '{}',
+        }),
     })
 
     await banner.getByRole('button', { name: ACTION }).click()

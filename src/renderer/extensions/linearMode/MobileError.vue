@@ -29,7 +29,7 @@ const { copyToClipboard } = useCopyToClipboard()
 
 const guideUrl = buildDocsUrl('troubleshooting/overview', {
   campaign: 'mobile_error',
-  includeLocale: true
+  includeLocale: true,
 })
 const supportUrl = buildSupportUrl('bug')
 
@@ -40,13 +40,13 @@ const inputNodeIds = computed(() => {
 })
 
 const surfacedNodeErrors = computed(
-  () => executionErrorStore.viewedDiagnostics?.surfacedNodeErrors ?? null
+  () => executionErrorStore.viewedDiagnostics?.surfacedNodeErrors ?? null,
 )
 
 const accessibleNodeErrors = computed(() =>
   Object.keys(surfacedNodeErrors.value ?? {}).filter((k) =>
-    inputNodeIds.value.has(k)
-  )
+    inputNodeIds.value.has(k),
+  ),
 )
 const accessibleErrors = computed(() =>
   accessibleNodeErrors.value.flatMap((k) => {
@@ -58,23 +58,23 @@ const accessibleErrors = computed(() =>
       if (!extra_info) return []
 
       const selectedInput = appModeStore.selectedInputs.find(
-        ([id, name]) => id == k && extra_info.input_name === name
+        ([id, name]) => id == k && extra_info.input_name === name,
       )
       if (!selectedInput) return []
 
       const resolvedDisplay = resolveRunErrorMessage({
         kind: 'node_validation',
         error,
-        nodeDisplayName: nodeError.class_type
+        nodeDisplayName: nodeError.class_type,
       })
 
       return [
         resolvedDisplay.displayDetails ??
           resolvedDisplay.displayMessage ??
-          `${selectedInput[1]}: ${error.message}`
+          `${selectedInput[1]}: ${error.message}`,
       ]
     })
-  })
+  }),
 )
 const allErrors = computed(() =>
   allErrorGroups.value.flatMap((group) => {
@@ -90,9 +90,9 @@ const allErrors = computed(() =>
         return e.details
           ? `${c.title} (${e.details}): ${e.message}`
           : `${c.title}: ${e.message}`
-      })
+      }),
     )
-  })
+  }),
 )
 
 function copy(obj: unknown) {

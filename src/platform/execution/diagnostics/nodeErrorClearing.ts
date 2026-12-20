@@ -1,13 +1,13 @@
 import {
   getLiftedErrorSource,
-  resolveLiftChain
+  resolveLiftChain,
 } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   SIMPLE_ERROR_TYPES,
   errorsForSlot,
   getInputConfigBounds,
-  isValueStillOutOfRange
+  isValueStillOutOfRange,
 } from '@/utils/executionErrorUtil'
 import type { NodeError } from '@comfyorg/api-client/types'
 import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -22,7 +22,7 @@ interface SlotNodeErrorClearTarget {
 function clearSimpleNodeErrorsFromRecord(
   nodeErrors: Record<string, NodeError>,
   executionId: NodeExecutionId,
-  slotName?: string
+  slotName?: string,
 ): Record<string, NodeError> | null {
   if (!(executionId in nodeErrors)) return null
   const nodeError = nodeErrors[executionId]
@@ -50,7 +50,7 @@ function getLiftedErrorSourceTargets(
   rootGraph: LGraph,
   surfaced: Record<string, NodeError> | null,
   executionId: NodeExecutionId,
-  slotName: string
+  slotName: string,
 ): SlotNodeErrorClearTarget[] {
   if (!surfaced) return []
 
@@ -60,28 +60,28 @@ function getLiftedErrorSourceTargets(
       if (!source) return []
 
       const sourceExecutionId = tryNormalizeNodeExecutionId(
-        source.source_execution_id
+        source.source_execution_id,
       )
       if (!sourceExecutionId) return []
 
       const clearsThisError = resolveLiftChain(
         rootGraph,
         sourceExecutionId,
-        source.source_input_name
+        source.source_input_name,
       ).some(
         (level) =>
-          level.hostExecId === executionId && level.hostInputName === slotName
+          level.hostExecId === executionId && level.hostInputName === slotName,
       )
       return clearsThisError
         ? [
             {
               executionId: sourceExecutionId,
               slotName: source.source_input_name,
-              useRecordedBounds: true
-            }
+              useRecordedBounds: true,
+            },
           ]
         : []
-    })
+    }),
   )
 }
 
@@ -90,24 +90,24 @@ export function slotClearTargets(
   rootGraph: LGraph,
   surfaced: Record<string, NodeError> | null,
   executionId: NodeExecutionId,
-  slotName: string
+  slotName: string,
 ): SlotNodeErrorClearTarget[] {
   return [
     { executionId, slotName },
-    ...getLiftedErrorSourceTargets(rootGraph, surfaced, executionId, slotName)
+    ...getLiftedErrorSourceTargets(rootGraph, surfaced, executionId, slotName),
   ]
 }
 
 function getTargetRangeOptions(
   errors: NodeError['errors'],
-  fallback: { min?: number; max?: number }
+  fallback: { min?: number; max?: number },
 ): { min?: number; max?: number } {
   for (const error of errors) {
     const { min, max } = getInputConfigBounds(error)
     if (min === undefined && max === undefined) continue
     return {
       min: typeof min === 'number' ? min : fallback.min,
-      max: typeof max === 'number' ? max : fallback.max
+      max: typeof max === 'number' ? max : fallback.max,
     }
   }
   return fallback
@@ -118,12 +118,12 @@ export function targetsBackInRange(
   nodeErrors: Record<string, NodeError>,
   targets: SlotNodeErrorClearTarget[],
   value: unknown,
-  callerOptions: { min?: number; max?: number } = {}
+  callerOptions: { min?: number; max?: number } = {},
 ): SlotNodeErrorClearTarget[] {
   if (typeof value !== 'number') return targets
   return targets.filter(
     (target) =>
-      !isTargetStillOutOfRange(nodeErrors, target, value, callerOptions)
+      !isTargetStillOutOfRange(nodeErrors, target, value, callerOptions),
   )
 }
 
@@ -131,7 +131,7 @@ function isTargetStillOutOfRange(
   nodeErrors: Record<string, NodeError>,
   target: SlotNodeErrorClearTarget,
   value: number,
-  callerOptions: { min?: number; max?: number }
+  callerOptions: { min?: number; max?: number },
 ): boolean {
   if (!(target.executionId in nodeErrors)) return false
   const nodeError = nodeErrors[target.executionId]
@@ -147,7 +147,7 @@ function isTargetStillOutOfRange(
 /** `nodeErrors` without the targets' errors when they are all simple; the same record when nothing clears. */
 export function withoutSimpleErrors(
   nodeErrors: Record<string, NodeError>,
-  targets: { executionId: NodeExecutionId; slotName?: string }[]
+  targets: { executionId: NodeExecutionId; slotName?: string }[],
 ): Record<string, NodeError> | null {
   let updated = nodeErrors
   for (const target of targets) {
@@ -155,7 +155,7 @@ export function withoutSimpleErrors(
       clearSimpleNodeErrorsFromRecord(
         updated,
         target.executionId,
-        target.slotName
+        target.slotName,
       ) ?? updated
   }
   if (updated === nodeErrors) return nodeErrors

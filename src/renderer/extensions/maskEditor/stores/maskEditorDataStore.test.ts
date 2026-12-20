@@ -19,7 +19,7 @@ const createOutputData = (): EditorOutputData => {
     maskedImage: { canvas: createCanvas(), blob, ref },
     paintLayer: { canvas: createCanvas(), blob, ref },
     paintedImage: { canvas: createCanvas(), blob, ref },
-    paintedMaskedImage: { canvas: createCanvas(), blob, ref }
+    paintedMaskedImage: { canvas: createCanvas(), blob, ref },
   }
 }
 
@@ -38,7 +38,7 @@ describe('maskEditorDataStore', () => {
         baseLayer: { image: createImage(), url: 'base' },
         maskLayer: { image: createImage(), url: 'mask' },
         sourceRef: { filename: 'src.png' },
-        nodeId: SOURCE_NODE_ID
+        nodeId: SOURCE_NODE_ID,
       }
 
       expect(store.hasValidInput).toBe(true)
@@ -75,7 +75,7 @@ describe('maskEditorDataStore', () => {
         baseLayer: { image: createImage(), url: 'base' },
         maskLayer: { image: createImage(), url: 'mask' },
         sourceRef: { filename: 'src.png' },
-        nodeId: SOURCE_NODE_ID
+        nodeId: SOURCE_NODE_ID,
       }
 
       expect(store.isReady).toBe(true)
@@ -88,7 +88,7 @@ describe('maskEditorDataStore', () => {
         baseLayer: { image: createImage(), url: 'base' },
         maskLayer: { image: createImage(), url: 'mask' },
         sourceRef: { filename: 'src.png' },
-        nodeId: SOURCE_NODE_ID
+        nodeId: SOURCE_NODE_ID,
       }
       store.isLoading = true
 
@@ -135,7 +135,7 @@ describe('maskEditorDataStore', () => {
         maskLayer: { image: createImage(), url: 'mask' },
         paintLayer: { image: createImage(), url: 'paint' },
         sourceRef: { filename: 'src.png', subfolder: 'sub', type: 'input' },
-        nodeId: RESET_NODE_ID
+        nodeId: RESET_NODE_ID,
       }
       store.outputData = createOutputData()
       store.sourceNode = { id: RESET_NODE_ID } as LGraphNode

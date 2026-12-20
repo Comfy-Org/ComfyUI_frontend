@@ -21,7 +21,7 @@ export type FactValue<T> = T extends boolean ? boolean : T
  */
 export function receiveServerFact<Field extends string, T>(
   _field: Field,
-  value: T
+  value: T,
 ): ServerFact<Field, FactValue<T>> {
   return value as ServerFact<Field, FactValue<T>>
 }
@@ -29,7 +29,7 @@ export function receiveServerFact<Field extends string, T>(
 /** Local transient UI state may withhold a fact, never grant it. */
 export function narrowServerFact<Field extends string>(
   fact: ServerFact<Field>,
-  localAllows: boolean
+  localAllows: boolean,
 ): ServerFact<Field> {
   return localAllows ? fact : (false as ServerFact<Field>)
 }

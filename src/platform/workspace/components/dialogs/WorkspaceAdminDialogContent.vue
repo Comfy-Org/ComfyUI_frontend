@@ -8,10 +8,10 @@
       {{
         grant
           ? $t('workspacePanel.workspaceAdminDialog.grantTitle', {
-              name: memberName
+              name: memberName,
             })
           : $t('workspacePanel.workspaceAdminDialog.revokeTitle', {
-              name: memberName
+              name: memberName,
             })
       }}
     </template>
@@ -83,7 +83,7 @@ async function onConfirm() {
     grant
       ? t('workspacePanel.workspaceAdminDialog.grantSuccess')
       : t('workspacePanel.workspaceAdminDialog.revokeSuccess'),
-    { duration: 2000 }
+    { duration: 2000 },
   )
   if (mounted) dialogStore.closeDialog({ key: 'workspace-admin' })
 }

@@ -12,22 +12,22 @@ import {
   executionIdFromState,
   executionIdToNodeLocatorId,
   getExecutionIdByNode,
-  getNodeByExecutionId
+  getNodeByExecutionId,
 } from '@/utils/graphTraversalUtil'
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { NodeError, PromptError } from '@comfyorg/api-client/types'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type {
   OwningGraphId,
-  RootGraphId
+  RootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import {
   appendNodeExecutionId,
-  getAncestorExecutionIds
+  getAncestorExecutionIds,
 } from '@comfyorg/graph-model/nodeIdentification'
 import type {
   NodeExecutionId,
-  NodeLocatorId
+  NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
 
 /** The run-error records a projection reads, by root graph. */
@@ -65,7 +65,7 @@ export interface GraphDiagnostics {
 
 function locatorIdsOf(
   rootGraph: LGraph,
-  executionIds: Iterable<string>
+  executionIds: Iterable<string>,
 ): Set<NodeLocatorId> {
   const locators = new Set<NodeLocatorId>()
   for (const executionId of executionIds) {
@@ -78,7 +78,7 @@ function locatorIdsOf(
 function nodeIdsOwnedBy(
   rootGraph: LGraph,
   owningGraphId: OwningGraphId,
-  executionIds: Iterable<string>
+  executionIds: Iterable<string>,
 ): Set<string> {
   const ids = new Set<string>()
   for (const executionId of executionIds) {
@@ -90,7 +90,7 @@ function nodeIdsOwnedBy(
 
 function executionIdInViewedHost(
   rootGraph: LGraph,
-  node: LGraphNode
+  node: LGraphNode,
 ): NodeExecutionId | null {
   if (node.graph && node.graph !== rootGraph) {
     const { currentHost } = useSubgraphNavigationStore()
@@ -105,7 +105,7 @@ function executionIdInViewedHost(
 function containsNode(
   rootGraph: LGraph,
   executionIds: ReadonlySet<string>,
-  node: LGraphNode
+  node: LGraphNode,
 ): boolean {
   if (!executionIds.size) return false
   const executionId = executionIdInViewedHost(rootGraph, node)
@@ -113,7 +113,7 @@ function containsNode(
 }
 
 export function ancestorsOf(
-  executionIds: Iterable<string>
+  executionIds: Iterable<string>,
 ): Set<NodeExecutionId> {
   const ids = new Set<NodeExecutionId>()
   for (const executionId of executionIds) {
@@ -125,7 +125,7 @@ export function ancestorsOf(
 /** Projects `runErrors` and the missing-resource stores onto `rootGraph`'s current topology. */
 export function createGraphDiagnostics(
   rootGraph: LGraph,
-  runErrors: RunErrorReads
+  runErrors: RunErrorReads,
 ): GraphDiagnostics {
   const { nodeErrorsFor, executionErrorFor, promptErrorFor, nodeWarningsFor } =
     runErrors
@@ -141,7 +141,7 @@ export function createGraphDiagnostics(
   const surfacedNodeErrors = computed(() =>
     nodeErrors.value
       ? liftNodeErrorsToBoundary(rootGraph, nodeErrors.value)
-      : null
+      : null,
   )
 
   const errorClassification = computed(() =>
@@ -150,13 +150,13 @@ export function createGraphDiagnostics(
       executionError: executionError.value,
       nodeErrors: surfacedNodeErrors.value,
       missingModels: missingModelStore.visibleMissingModelCandidatesFor(
-        rootGraphId.value
+        rootGraphId.value,
       ),
       missingMedia: missingMediaStore.visibleMissingMediaCandidatesFor(
-        rootGraphId.value
+        rootGraphId.value,
       ),
-      hasMissingNodes: missingNodesStore.hasMissingNodes(rootGraphId.value)
-    })
+      hasMissingNodes: missingNodesStore.hasMissingNodes(rootGraphId.value),
+    }),
   )
 
   const blockingErrorNodeLocatorIds = computed(() => {
@@ -186,7 +186,7 @@ export function createGraphDiagnostics(
   const nodeErrorsByLocatorId = computed(() => {
     const map = new Map<NodeLocatorId, NodeError>()
     for (const [executionId, nodeError] of Object.entries(
-      surfacedNodeErrors.value ?? {}
+      surfacedNodeErrors.value ?? {},
     )) {
       const locatorId = executionIdToNodeLocatorId(rootGraph, executionId)
       if (locatorId) map.set(locatorId, nodeError)
@@ -195,38 +195,38 @@ export function createGraphDiagnostics(
   })
 
   const errorAncestorExecutionIds = computed(() =>
-    ancestorsOf(allErrorExecutionIds.value)
+    ancestorsOf(allErrorExecutionIds.value),
   )
   const warningAncestorExecutionIds = computed(() =>
-    ancestorsOf(Object.keys(nodeWarnings.value ?? {}))
+    ancestorsOf(Object.keys(nodeWarnings.value ?? {})),
   )
 
   const missingModelLocatorIds = computed(() =>
     locatorIdsOf(
       rootGraph,
-      missingModelStore.missingModelNodeIds(rootGraphId.value)
-    )
+      missingModelStore.missingModelNodeIds(rootGraphId.value),
+    ),
   )
   const missingMediaLocatorIds = computed(() =>
     locatorIdsOf(
       rootGraph,
-      missingMediaStore.missingMediaNodeIds(rootGraphId.value)
-    )
+      missingMediaStore.missingMediaNodeIds(rootGraphId.value),
+    ),
   )
 
   const missingResourceAncestorExecutionIds = computed(() =>
     ancestorsOf([
       ...missingModelStore.missingModelNodeIds(rootGraphId.value),
       ...missingMediaStore.missingMediaNodeIds(rootGraphId.value),
-      ...missingNodesStore.missingNodeExecutionIds(rootGraphId.value)
-    ])
+      ...missingNodesStore.missingNodeExecutionIds(rootGraphId.value),
+    ]),
   )
 
   const hasMissingError = computed(
     () =>
       missingNodesStore.hasMissingNodes(rootGraphId.value) ||
       missingModelStore.hasMissingModels(rootGraphId.value) ||
-      missingMediaStore.hasMissingMedia(rootGraphId.value)
+      missingMediaStore.hasMissingMedia(rootGraphId.value),
   )
 
   const hasNonWarningIssue = computed(
@@ -234,7 +234,7 @@ export function createGraphDiagnostics(
       !!executionError.value ||
       !!promptError.value ||
       nodeErrors.value !== null ||
-      hasMissingError.value
+      hasMissingError.value,
   )
 
   function getNodeErrors(locatorId: NodeLocatorId) {
@@ -297,22 +297,22 @@ export function createGraphDiagnostics(
       return containsNode(
         rootGraph,
         missingResourceAncestorExecutionIds.value,
-        node
+        node,
       )
     },
     errorNodeIdsIn(owningGraphId) {
       return nodeIdsOwnedBy(
         rootGraph,
         owningGraphId,
-        allErrorExecutionIds.value
+        allErrorExecutionIds.value,
       )
     },
     missingResourceNodeIdsIn(owningGraphId) {
       return nodeIdsOwnedBy(
         rootGraph,
         owningGraphId,
-        missingResourceAncestorExecutionIds.value
+        missingResourceAncestorExecutionIds.value,
       )
-    }
+    },
   }
 }

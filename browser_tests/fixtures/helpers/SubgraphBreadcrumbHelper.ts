@@ -51,5 +51,5 @@ export const subgraphBreadcrumbFixture = base.extend<{
 }>({
   subgraphBreadcrumb: async ({ page }, use) => {
     await use(new SubgraphBreadcrumbHelper(page))
-  }
+  },
 })

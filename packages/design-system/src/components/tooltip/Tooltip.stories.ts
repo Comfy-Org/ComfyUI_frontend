@@ -22,8 +22,8 @@ const meta: Meta<typeof Tooltip> = {
         </TooltipTrigger>
         <TooltipContent>Add to library</TooltipContent>
       </Tooltip>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta
@@ -44,8 +44,8 @@ export const Sides: Story = {
           <TooltipContent :side>Placed {{ side }}</TooltipContent>
         </Tooltip>
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const LongUnbrokenText: Story = {
@@ -60,8 +60,8 @@ export const LongUnbrokenText: Story = {
         </TooltipTrigger>
         <TooltipContent>qwen21_5\\qwen2.1_head_swap_copy_copy_512only_copy_masked_copy_linear_noquant_000000400.safetensors</TooltipContent>
       </Tooltip>
-    `
-  })
+    `,
+  }),
 }
 
 export const OnButton: Story = {
@@ -77,6 +77,6 @@ export const OnButton: Story = {
       >
         <i class="icon-[lucide--trash-2]" />
       </Button>
-    `
-  })
+    `,
+  }),
 }

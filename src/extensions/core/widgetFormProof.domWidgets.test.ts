@@ -4,13 +4,13 @@ import { assert, describe, expect, it, vi } from 'vitest'
 import { load3dWidgets } from '@/extensions/core/load3d/load3dWidgets'
 import {
   audioWidgetExtension,
-  recordAudioExtension
+  recordAudioExtension,
 } from '@/extensions/core/uploadAudio'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNodeConstructor } from '@/lib/litegraph/src/litegraph'
 import {
   coreIsLastWriter,
-  serializeWithCapture
+  serializeWithCapture,
 } from '@/lib/litegraph/src/widgets/__fixtures__/widgetFormProofHarness'
 import { proveWidgetForm } from '@/lib/litegraph/src/widgets/widgetFormProof'
 import type { WidgetFormProof } from '@/lib/litegraph/src/widgets/widgetFormProof'
@@ -31,9 +31,9 @@ function proveSerialization(node: LGraphNode) {
       {
         serializeWidgets: node.serialize_widgets,
         replayed: false,
-        coreIsLastWriter: coreIsLastWriter(node)
-      }
-    )
+        coreIsLastWriter: coreIsLastWriter(node),
+      },
+    ),
   }
 }
 
@@ -54,14 +54,14 @@ describe('case 4 — DOM widgets', () => {
 
     expect(proveSerialization(node)).toEqual({
       values: [''],
-      proof: { provable: true, refusal: null, order: ['image'] }
+      proof: { provable: true, refusal: null, order: ['image'] },
     })
   })
 
   it('proves LOAD_3D, counting its three unflagged buttons', () => {
     const node = registeredNode('Load3D')
     node.addWidget('combo', 'model_file', 'a.glb', () => {}, {
-      values: ['a.glb']
+      values: ['a.glb'],
     })
     load3dWidgets.LOAD_3D(node, 'image', ['LOAD_3D', {}], noApp())
 
@@ -75,9 +75,9 @@ describe('case 4 — DOM widgets', () => {
           'upload 3d model',
           'upload extra resources',
           'clear',
-          'image'
-        ]
-      }
+          'image',
+        ],
+      },
     })
   })
 
@@ -89,7 +89,7 @@ describe('case 4 — DOM widgets', () => {
       node,
       'upload',
       ['IMAGEUPLOAD', { imageInputName: 'image' }],
-      noApp()
+      noApp(),
     )
 
     const uploadWidget = node.widgets?.at(-1)
@@ -98,7 +98,7 @@ describe('case 4 — DOM widgets', () => {
 
     expect(proveSerialization(node)).toEqual({
       values: ['x.png', 'image'],
-      proof: { provable: true, refusal: null, order: ['image', 'upload'] }
+      proof: { provable: true, refusal: null, order: ['image', 'upload'] },
     })
   })
 
@@ -106,9 +106,9 @@ describe('case 4 — DOM widgets', () => {
     const node = registeredNode('LoadAudio')
     Object.defineProperty(node, 'constructor', {
       value: fromPartial<LGraphNodeConstructor>({
-        nodeData: { output_node: false }
+        nodeData: { output_node: false },
       }),
-      configurable: true
+      configurable: true,
     })
     node.addWidget('combo', 'audio', 'a.mp3', () => {}, { values: ['a.mp3'] })
     const audioWidgets = await audioWidgetExtension.getCustomWidgets?.(noApp())
@@ -120,17 +120,17 @@ describe('case 4 — DOM widgets', () => {
       node.widgets?.map((widget) => [
         widget.name,
         widget.serialize,
-        widget.options.serialize
-      ])
+        widget.options.serialize,
+      ]),
     ).toEqual([
       ['audio', undefined, undefined],
       ['audioUI', false, false],
-      ['upload', undefined, false]
+      ['upload', undefined, false],
     ])
 
     expect(proveSerialization(node)).toEqual({
       values: ['a.mp3', ''],
-      proof: { provable: true, refusal: null, order: ['audio', 'upload'] }
+      proof: { provable: true, refusal: null, order: ['audio', 'upload'] },
     })
   })
 
@@ -142,11 +142,11 @@ describe('case 4 — DOM widgets', () => {
 
     expect(node.widgets?.map((widget) => widget.name)).toEqual([
       'audio',
-      'audio'
+      'audio',
     ])
     expect(proveSerialization(node)).toEqual({
       values: ['', ''],
-      proof: refusal('duplicate_widget_name')
+      proof: refusal('duplicate_widget_name'),
     })
   })
 })

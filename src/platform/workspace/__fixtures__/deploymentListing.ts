@@ -9,7 +9,7 @@ vi.mock(import('@/platform/workspace/api/workspaceApi'))
 
 export function mockDeploymentListing(
   listing: WorkspaceDeploymentList,
-  workspaceId = 'ws-1'
+  workspaceId = 'ws-1',
 ) {
   Object.assign(useTeamWorkspaceStore(), { workspaceId })
   vi.mocked(workspaceApi.listDeployments).mockResolvedValue(listing)

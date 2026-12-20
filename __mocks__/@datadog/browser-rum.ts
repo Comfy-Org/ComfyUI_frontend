@@ -26,7 +26,7 @@ export const datadogRum = vi.mockObject<DatadogRum>(
         contextCleanupRegistered = true
       }
       context[key] = value
-    }
+    },
   },
-  { spy: true }
+  { spy: true },
 )

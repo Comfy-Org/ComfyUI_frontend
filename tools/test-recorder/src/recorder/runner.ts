@@ -11,7 +11,7 @@ import {
   recordingTarget,
   removeLegacyCustomStorageState,
   storageStateKey,
-  storageStatePath
+  storageStatePath,
 } from './template'
 import { runCommand } from '../cli/run'
 import { devServerUrl } from '../checks/devServerUrl'
@@ -46,7 +46,7 @@ export function findProjectRoot(): string {
   }
   throw new Error(
     'Could not find project root (no playwright.config.ts found). ' +
-      'Run this command from the ComfyUI_frontend directory.'
+      'Run this command from the ComfyUI_frontend directory.',
   )
 }
 
@@ -85,7 +85,7 @@ function readRecordedCode(path: string): string | undefined {
 }
 
 export async function runRecording(
-  options: RunnerOptions
+  options: RunnerOptions,
 ): Promise<RecordingResult> {
   const browserTestsDir = join(options.projectRoot, 'browser_tests')
   const target = recordingTarget(options.distribution)
@@ -107,9 +107,9 @@ export async function runRecording(
       workflow: options.workflow,
       featureFlags: options.featureFlags,
       target,
-      storageStateFile
+      storageStateFile,
     },
-    browserTestsDir
+    browserTestsDir,
   )
 
   console.log()
@@ -127,7 +127,7 @@ export async function runRecording(
     '   next to Record, then click the thing that proves your action',
     '   worked — text that appeared, a value that changed.',
     '5. When done, just close the window — everything is saved',
-    '   automatically as you go, no copying needed.'
+    '   automatically as you go, no copying needed.',
   ])
   console.log()
 
@@ -152,7 +152,7 @@ export async function runRecording(
         RECORDING_SPEC_BASENAME,
         '--headed',
         '--project=chromium',
-        '--timeout=0'
+        '--timeout=0',
       ],
       {
         cwd: options.projectRoot,
@@ -163,15 +163,17 @@ export async function runRecording(
           PLAYWRIGHT_LOCAL: '1',
           PLAYWRIGHT_TEST_URL:
             devServerUrl() +
-            (target === 'cloud' ? buildFfQuery(options.featureFlags ?? {}) : '')
-        }
-      }
+            (target === 'cloud'
+              ? buildFfQuery(options.featureFlags ?? {})
+              : ''),
+        },
+      },
     )
 
     if (result.error) {
       return {
         success: false,
-        error: `Failed to spawn pnpm: ${result.error.message}`
+        error: `Failed to spawn pnpm: ${result.error.message}`,
       }
     }
 
@@ -180,7 +182,7 @@ export async function runRecording(
     if (result.status !== 0 && !recordedCode) {
       return {
         success: false,
-        error: `Playwright exited with status ${result.status}`
+        error: `Playwright exited with status ${result.status}`,
       }
     }
 
@@ -190,7 +192,7 @@ export async function runRecording(
 
     if (!recordedCode) {
       info([
-        "Couldn't find the auto-saved code — falling back to manual paste."
+        "Couldn't find the auto-saved code — falling back to manual paste.",
       ])
     }
 
@@ -198,7 +200,7 @@ export async function runRecording(
   } catch (err) {
     return {
       success: false,
-      error: `Recording failed: ${err instanceof Error ? err.message : String(err)}`
+      error: `Recording failed: ${err instanceof Error ? err.message : String(err)}`,
     }
   } finally {
     process.off('SIGINT', onSignal)

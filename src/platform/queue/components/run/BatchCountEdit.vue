@@ -68,7 +68,7 @@ const { batchCount } = storeToRefs(queueSettingsStore)
 const settingStore = useSettingStore()
 const minQueueCount = 1
 const maxQueueCount = computed(() =>
-  settingStore.get('Comfy.QueueButton.BatchCountLimit')
+  settingStore.get('Comfy.QueueButton.BatchCountLimit'),
 )
 
 const batchCountInputRef = ref<HTMLInputElement | null>(null)
@@ -76,7 +76,7 @@ const batchCountInput = ref(String(batchCount.value))
 const isEditing = ref(false)
 
 const isIncrementDisabled = computed(
-  () => batchCount.value >= maxQueueCount.value
+  () => batchCount.value >= maxQueueCount.value,
 )
 const isDecrementDisabled = computed(() => batchCount.value <= minQueueCount)
 const inputClass =

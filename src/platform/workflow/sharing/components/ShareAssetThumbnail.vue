@@ -13,7 +13,7 @@
       :class="
         cn(
           'size-full object-cover transition-opacity duration-200',
-          isReady ? 'opacity-100' : 'opacity-0'
+          isReady ? 'opacity-100' : 'opacity-0',
         )
       "
       @error="
@@ -60,7 +60,7 @@ const normalizedPreviewUrl = computed(() => {
 })
 
 const imageOptions = computed(() => ({
-  src: normalizedPreviewUrl.value ?? ''
+  src: normalizedPreviewUrl.value ?? '',
 }))
 
 const { isReady, isLoading, error } = useImageQuiet(imageOptions)

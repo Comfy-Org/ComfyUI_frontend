@@ -9,7 +9,7 @@ const WRAPPERS = new Set([
   'TSAsExpression',
   'TSNonNullExpression',
   'TSSatisfiesExpression',
-  'TSTypeAssertion'
+  'TSTypeAssertion',
 ])
 
 function isShape(value: unknown): value is Shape {
@@ -57,7 +57,7 @@ function destructuresCapture(pattern: unknown): boolean {
       (property: unknown) =>
         isShape(property) &&
         property.type === 'Property' &&
-        keyName(property.key, property.computed) === 'capture'
+        keyName(property.key, property.computed) === 'capture',
     )
   )
 }
@@ -67,12 +67,12 @@ const noRawCapture: Rule.RuleModule = {
     type: 'problem',
     docs: {
       description:
-        'Send PostHog events through the telemetry providers so every name is registered and checked'
+        'Send PostHog events through the telemetry providers so every name is registered and checked',
     },
     messages: {
-      raw: `Track this through useTelemetry() and add the name to TelemetryEvents. A raw PostHog capture skips the event-name check in ${ADR}.`
+      raw: `Track this through useTelemetry() and add the name to TelemetryEvents. A raw PostHog capture skips the event-name check in ${ADR}.`,
     },
-    schema: []
+    schema: [],
   },
   create(context) {
     return {
@@ -87,12 +87,12 @@ const noRawCapture: Rule.RuleModule = {
       VariableDeclarator(node) {
         if (namesPostHog(node.init) && destructuresCapture(node.id))
           context.report({ node, messageId: 'raw' })
-      }
+      },
     }
-  }
+  },
 }
 
 export default {
   meta: { name: 'posthog-capture' },
-  rules: { 'no-raw-capture': noRawCapture }
+  rules: { 'no-raw-capture': noRawCapture },
 }

@@ -7,8 +7,8 @@ test.describe(
     tag: ['@canvas', '@2x', '@0.5x'],
     annotation: {
       type: 'source',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/17578'
-    }
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/17578',
+    },
   },
   () => {
     test.beforeEach(async ({ comfyPage }) => {
@@ -16,14 +16,14 @@ test.describe(
     })
 
     test('A dragged link lands on the slot it was aimed at', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const source = await comfyPage.nodeOps.getNodeRefById(1)
       const target = await comfyPage.nodeOps.getNodeRefById(2)
       const destinationInput = await target.getInputByName('destination')
       expect(
         await destinationInput.getLink(),
-        'destination should start unconnected'
+        'destination should start unconnected',
       ).toBeNull()
 
       await source.connectOutput(0, target, destinationInput.index)
@@ -31,8 +31,8 @@ test.describe(
       await expect
         .poll(() => destinationInput.getLink())
         .toMatchObject({
-          origin_id: source.id
+          origin_id: source.id,
         })
     })
-  }
+  },
 )

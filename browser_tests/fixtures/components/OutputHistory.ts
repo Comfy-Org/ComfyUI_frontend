@@ -54,7 +54,7 @@ export class OutputHistoryComponent {
   /** The currently selected (checked) in-progress item. */
   get selectedInProgressItem(): Locator {
     return this.page.locator(
-      `[data-testid="${ids.inProgressItem}"][data-state="checked"]`
+      `[data-testid="${ids.inProgressItem}"][data-state="checked"]`,
     )
   }
 
@@ -69,7 +69,7 @@ export class OutputHistoryComponent {
   /** The currently selected (checked) history item. */
   get selectedHistoryItem(): Locator {
     return this.page.locator(
-      `[data-testid="${ids.historyItem}"][data-state="checked"]`
+      `[data-testid="${ids.historyItem}"][data-state="checked"]`,
     )
   }
 

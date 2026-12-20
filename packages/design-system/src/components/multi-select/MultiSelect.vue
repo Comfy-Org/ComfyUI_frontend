@@ -56,7 +56,7 @@ import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsC
 import { usePopoverSizing } from '@comfyorg/design-system/lib/composables/usePopoverSizing'
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 
 const { attrsClass, attrsWithoutClass } = useAttrsClass()
@@ -79,11 +79,11 @@ const {
   listMaxHeight = '28rem',
   popoverMinWidth,
   popoverMaxWidth,
-  contentStyle
+  contentStyle,
 } = defineProps<MultiSelectProps>()
 
 const selectedItems = defineModel<SelectOption[]>({
-  required: true
+  required: true,
 })
 const searchQuery = defineModel<string>('searchQuery', { default: '' })
 
@@ -91,6 +91,6 @@ const isOpen = ref(false)
 
 const popoverStyle = usePopoverSizing({
   minWidth: popoverMinWidth,
-  maxWidth: popoverMaxWidth
+  maxWidth: popoverMaxWidth,
 })
 </script>

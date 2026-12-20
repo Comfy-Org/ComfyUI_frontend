@@ -27,21 +27,21 @@ describe('batchUpdateNodeBounds height normalization', () => {
         size: { width: 100, height: HEIGHT },
         zIndex: 0,
         visible: true,
-        bounds: { x: 0, y: 0, width: 100, height: HEIGHT }
+        bounds: { x: 0, y: 0, width: 100, height: HEIGHT },
       },
       timestamp: Date.now(),
-      source: LayoutSource.Canvas
+      source: LayoutSource.Canvas,
     })
   })
 
   const bounds = (height: number) => [
-    { nodeId: NODE, bounds: { x: 0, y: 0, width: 100, height } }
+    { nodeId: NODE, bounds: { x: 0, y: 0, width: 100, height } },
   ]
 
   it('subtracts the title height from DOM-measured bounds', () => {
     layoutStore.batchUpdateNodeBounds(GRAPH, bounds(HEIGHT), {
       source: LayoutSource.Vue,
-      boundsIncludeTitleHeight: true
+      boundsIncludeTitleHeight: true,
     })
 
     expect(storedHeight()).toBe(HEIGHT - LiteGraph.NODE_TITLE_HEIGHT)
@@ -49,7 +49,7 @@ describe('batchUpdateNodeBounds height normalization', () => {
 
   it('stores store-sourced bounds as given', () => {
     layoutStore.batchUpdateNodeBounds(GRAPH, bounds(HEIGHT), {
-      source: LayoutSource.Vue
+      source: LayoutSource.Vue,
     })
 
     expect(storedHeight()).toBe(HEIGHT)

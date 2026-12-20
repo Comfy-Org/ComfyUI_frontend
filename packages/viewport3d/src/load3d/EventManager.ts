@@ -9,7 +9,7 @@ export class EventManager implements EventManagerInterface {
 
   removeEventListener<T>(event: string, callback: EventCallback<T>): void {
     this.listeners[event] = this.listeners[event]?.filter(
-      (cb) => cb !== callback
+      (cb) => cb !== callback,
     )
   }
 

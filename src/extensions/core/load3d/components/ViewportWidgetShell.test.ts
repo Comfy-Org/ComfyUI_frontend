@@ -25,7 +25,7 @@ function renderShell(withBottom: boolean) {
         <template v-if="withBottom" #bottom><span>Bottom content</span></template>
       </ViewportWidgetShell>
       </div>
-    `
+    `,
   })
   render(Harness)
   return { shellRef, events }
@@ -40,7 +40,7 @@ describe('ViewportWidgetShell', () => {
     const toolbar = shellRef.value!.toolbar!
     expect(container.dataset.captureWheel).toBe('true')
     expect(toolbar).toContainElement(
-      screen.getByRole('button', { name: 'Top action' })
+      screen.getByRole('button', { name: 'Top action' }),
     )
 
     await user.hover(container)
@@ -59,7 +59,7 @@ describe('ViewportWidgetShell', () => {
 
     await user.pointer({
       keys: '[/MouseLeft][MouseLeft>]',
-      target: screen.getByRole('button', { name: 'Top action' })
+      target: screen.getByRole('button', { name: 'Top action' }),
     })
 
     expect(events).not.toContain('outer-pointerdown')

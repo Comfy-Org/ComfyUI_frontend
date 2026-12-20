@@ -54,16 +54,16 @@ export function useOutputHistory(): {
   const isWorkflowActive = computed(
     () =>
       linearStore.activeWorkflowInProgressItems.length > 0 ||
-      hasActiveWorkflowJobs()
+      hasActiveWorkflowJobs(),
   )
 
   function filterByOutputNodes(
-    items: AugmentedResultItem[]
+    items: AugmentedResultItem[],
   ): AugmentedResultItem[] {
     const nodeIds = appModeStore.selectedOutputs
     if (!nodeIds.length) return []
     return items.filter((r) =>
-      nodeIds.some((id) => String(id) === String(r.nodeId))
+      nodeIds.some((id) => String(id) === String(r.nodeId)),
     )
   }
 
@@ -127,7 +127,7 @@ export function useOutputHistory(): {
         resolvedCache.set(itemId, results)
         return results
       }),
-      []
+      [],
     ).state
     asyncRefs.set(item.id, outputRef)
     return filterByOutputNodes(outputRef.value)
@@ -179,6 +179,6 @@ export function useOutputHistory(): {
     selectFirstHistory,
     mayBeActiveWorkflowPending,
     isWorkflowActive,
-    cancelActiveWorkflowJobs
+    cancelActiveWorkflowJobs,
   }
 }

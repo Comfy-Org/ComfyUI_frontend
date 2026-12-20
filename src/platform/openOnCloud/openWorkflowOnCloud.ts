@@ -9,7 +9,7 @@ import {
   cloudEditorUrl,
   localHandoffWorkflow,
   trustedCloudHandoffOrigin,
-  zLocalHandoffReady
+  zLocalHandoffReady,
 } from '@/platform/openOnCloud/localHandoffProtocol'
 import { serializeRootGraph } from '@/platform/openOnCloud/serializeRootGraph'
 import { stageDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
@@ -45,12 +45,12 @@ const browserTabs: CloudTabOpener = {
       },
       isSourceOf: (event) => event.source === tab,
       postMessage: (message, targetOrigin) =>
-        tab.postMessage(message, targetOrigin)
+        tab.postMessage(message, targetOrigin),
     }
   },
   openDisowned(url) {
     window.open(url, '_blank', 'noopener,noreferrer')
-  }
+  },
 }
 
 function handoffNonce(): string {
@@ -66,14 +66,14 @@ async function prepareWorkflow(): Promise<ComfyWorkflowJSON | null> {
 function showPrepareFailed() {
   useToast().error(t('openOnCloud.prepareFailed'), {
     description: t('openOnCloud.prepareFailedDetail'),
-    duration: NOTICE_MS
+    duration: NOTICE_MS,
   })
 }
 
 function downloadWorkflow(filename: string, workflow: ComfyWorkflowJSON) {
   downloadBlob(
     `${filename}.json`,
-    new Blob([JSON.stringify(workflow, null, 2)], { type: 'application/json' })
+    new Blob([JSON.stringify(workflow, null, 2)], { type: 'application/json' }),
   )
 }
 
@@ -83,7 +83,7 @@ function armHandoff(
   origin: string,
   filename: string,
   prepared: Promise<ComfyWorkflowJSON | null>,
-  revalidate: () => Promise<boolean>
+  revalidate: () => Promise<boolean>,
 ): void {
   function onMessage(event: MessageEvent) {
     if (!tab.isSourceOf(event) || event.origin !== origin) return
@@ -115,7 +115,7 @@ async function openFromDesktop(
   filename: string,
   isAuthorized: () => boolean,
   revalidate: () => Promise<boolean>,
-  workspaceId?: string
+  workspaceId?: string,
 ): Promise<void> {
   const workflow = await prepareWorkflow()
   if (!isAuthorized()) return
@@ -126,7 +126,7 @@ async function openFromDesktop(
     filename,
     workflow,
     authorize,
-    workspaceId
+    workspaceId,
   ).catch(() => undefined)
   if (!(await authorize()) || !isAuthorized()) return
   if (relay) return tabs.openDisowned(relay)
@@ -134,13 +134,13 @@ async function openFromDesktop(
   downloadWorkflow(filename, workflow)
   useToast().info(t('openOnCloud.downloaded'), {
     description: t('openOnCloud.downloadedDetail'),
-    duration: NOTICE_MS
+    duration: NOTICE_MS,
   })
 }
 
 export async function openWorkflowOnCloud(
   tabs: CloudTabOpener = browserTabs,
-  workspaceId?: string
+  workspaceId?: string,
 ): Promise<void> {
   if (workspaceId !== undefined && !isWorkspaceId(workspaceId))
     return showPrepareFailed()
@@ -158,7 +158,7 @@ export async function openWorkflowOnCloud(
     if (!verified && grant.isCurrent()) {
       useToast().error(t('openOnCloud.verifyAccessFailed'), {
         description: t('openOnCloud.verifyAccessFailedDetail'),
-        duration: NOTICE_MS
+        duration: NOTICE_MS,
       })
     }
     return verified && isAuthorized()
@@ -171,7 +171,7 @@ export async function openWorkflowOnCloud(
       filename,
       isAuthorized,
       revalidate,
-      workspaceId
+      workspaceId,
     )
 
   const nonce = handoffNonce()

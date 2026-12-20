@@ -2,12 +2,12 @@ import { mergeTests } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { templateApiFixture } from '@e2e/fixtures/templateApiFixture'
 import {
   APP_MODE_TEMPLATE,
-  mockAppModeTemplate
+  mockAppModeTemplate,
 } from '@e2e/fixtures/utils/appModeTemplate'
 
 const test = mergeTests(comfyPageFixture, templateApiFixture)
@@ -15,7 +15,7 @@ const test = mergeTests(comfyPageFixture, templateApiFixture)
 test.describe('App mode template viewport', { tag: ['@canvas'] }, () => {
   test('frames a template after the hidden canvas becomes visible', async ({
     comfyPage,
-    templateApi
+    templateApi,
   }) => {
     const { appMode, canvasOps, workflow } = comfyPage
     await mockAppModeTemplate(templateApi)

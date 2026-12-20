@@ -7,7 +7,7 @@ import {
   createBoundaryLinkedSubgraph,
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
@@ -24,7 +24,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   nodeError,
   runtimeError,
-  validationError
+  validationError,
 } from '@/utils/__tests__/nodeErrorHelpers'
 
 import { getNodeErrorSeverity } from './nodeErrorState'
@@ -57,8 +57,8 @@ describe('Vue node error severity', () => {
       kind: 'node',
       seed: () =>
         useMissingNodesErrorStore().setMissingNodeTypes(rootId, [
-          { type: 'MissingNode', nodeId: 1 }
-        ])
+          { type: 'MissingNode', nodeId: 1 },
+        ]),
     },
     {
       kind: 'model',
@@ -71,17 +71,17 @@ describe('Vue node error severity', () => {
             name: 'missing.safetensors',
             directory: 'checkpoints',
             isAssetSupported: false,
-            isMissing: true
-          }
-        ])
+            isMissing: true,
+          },
+        ]),
     },
     {
       kind: 'media',
       seed: () =>
         useMissingMediaStore().setMissingMedia(rootId, [
-          createMissingMediaCandidate([toNodeId(1)], { isMissing: true })
-        ])
-    }
+          createMissingMediaCandidate([toNodeId(1)], { isMissing: true }),
+        ]),
+    },
   ])('shows a missing $kind as a warning', ({ seed }) => {
     seed()
     expect(getNodeErrorSeverity(node._state, diagnostics, node)).toBe('missing')
@@ -93,7 +93,7 @@ describe('Vue node error severity', () => {
     otherNode.id = toNodeId(1)
     otherRoot.add(otherNode)
     useExecutionErrorStore().recordNodeErrors(rootId, {
-      '1': nodeError([validationError('required_input_missing', 'positive')])
+      '1': nodeError([validationError('required_input_missing', 'positive')]),
     })
 
     expect([
@@ -101,8 +101,8 @@ describe('Vue node error severity', () => {
       getNodeErrorSeverity(
         otherNode._state,
         useExecutionErrorStore().diagnosticsFor(otherRoot),
-        otherNode
-      )
+        otherNode,
+      ),
     ]).toEqual(['error', 'none'])
   })
 
@@ -116,27 +116,27 @@ describe('Vue node error severity', () => {
       name: 'missing.safetensors',
       directory: 'checkpoints',
       isAssetSupported: false,
-      isMissing: true
+      isMissing: true,
     }
     models.setMissingModels(rootId, [candidate])
     const absorbed = validationError('value_not_in_list', 'ckpt_name')
     errors.recordNodeErrors(rootId, { '1': nodeError([absorbed]) })
     const severity = computed(() =>
-      getNodeErrorSeverity(node._state, diagnostics, node)
+      getNodeErrorSeverity(node._state, diagnostics, node),
     )
     expect(severity.value).toBe('missing')
 
     errors.recordNodeErrors(rootId, {
       '1': nodeError([absorbed]),
-      '2': nodeError([validationError('required_input_missing', 'positive')])
+      '2': nodeError([validationError('required_input_missing', 'positive')]),
     })
     expect(severity.value).toBe('missing')
 
     errors.recordNodeErrors(rootId, {
       '1': nodeError([
         absorbed,
-        validationError('required_input_missing', 'positive')
-      ])
+        validationError('required_input_missing', 'positive'),
+      ]),
     })
     expect(severity.value).toBe('error')
 
@@ -149,7 +149,7 @@ describe('Vue node error severity', () => {
 
   it.for([
     { name: 'unverified', isMissing: undefined, visible: true },
-    { name: 'hidden', isMissing: true, visible: false }
+    { name: 'hidden', isMissing: true, visible: false },
   ])(
     'does not absorb a backend error with an $name candidate',
     ({ isMissing, visible }) => {
@@ -163,14 +163,14 @@ describe('Vue node error severity', () => {
           name: 'missing.safetensors',
           directory: 'checkpoints',
           isAssetSupported: false,
-          isMissing
-        }
+          isMissing,
+        },
       ])
       useExecutionErrorStore().recordNodeErrors(rootId, {
-        '1': nodeError([validationError('value_not_in_list', 'ckpt_name')])
+        '1': nodeError([validationError('value_not_in_list', 'ckpt_name')]),
       })
       expect(getNodeErrorSeverity(node._state, diagnostics, node)).toBe('error')
-    }
+    },
   )
 
   it('aggregates nested errors into their ancestors without marking sibling containers', () => {
@@ -180,26 +180,26 @@ describe('Vue node error severity', () => {
     const nested = createTestSubgraph({ rootGraph })
     const nestedHost = createTestSubgraphNode(nested, {
       parentGraph: subgraph,
-      id: 20
+      id: 20,
     })
     subgraph.add(nestedHost)
     const other = createTestSubgraphNode(createTestSubgraph({ rootGraph }), {
-      id: 100
+      id: 100,
     })
     rootGraph.add(other)
     useMissingNodesErrorStore().setMissingNodeTypes(rootId, [
-      { type: 'MissingNode', nodeId: '10:20:30' }
+      { type: 'MissingNode', nodeId: '10:20:30' },
     ])
     expect(getNodeErrorSeverity(host._state, diagnostics, host)).toBe('missing')
     useExecutionErrorStore().recordNodeErrors(rootId, {
       '10:20:30': nodeError([
-        validationError('required_input_missing', 'positive')
-      ])
+        validationError('required_input_missing', 'positive'),
+      ]),
     })
     expect([
       getNodeErrorSeverity(host._state, diagnostics, host),
       getNodeErrorSeverity(nestedHost._state, diagnostics, nestedHost),
-      getNodeErrorSeverity(other._state, diagnostics, other)
+      getNodeErrorSeverity(other._state, diagnostics, other),
     ]).toEqual(['error', 'error', 'none'])
   })
 
@@ -214,7 +214,7 @@ describe('Vue node error severity', () => {
 
     expect([
       getNodeErrorSeverity(node._state, diagnostics, node),
-      getNodeErrorSeverity(host._state, diagnostics, host)
+      getNodeErrorSeverity(host._state, diagnostics, host),
     ]).toEqual(['warning', 'warning'])
 
     errors.recordExecutionError(rootId, runtimeError('1'))
@@ -227,22 +227,22 @@ describe('Vue node error severity', () => {
       hostId: 12,
       interiorId: 5,
       inputName: 'image',
-      boundaryName: 'renamed_image'
+      boundaryName: 'renamed_image',
     })
     useMissingMediaStore().setMissingMedia(rootId, [
       createMissingMediaCandidate([toNodeId(12), toNodeId(5)], {
-        isMissing: true
-      })
+        isMissing: true,
+      }),
     ])
     const errors = useExecutionErrorStore()
     errors.recordNodeErrors(rootId, {
-      '12:5': nodeError([validationError('value_not_in_list', 'image')])
+      '12:5': nodeError([validationError('value_not_in_list', 'image')]),
     })
     expect(getNodeErrorSeverity(host._state, diagnostics, host)).toBe('missing')
     errors.recordExecutionError(rootId, runtimeError('12:5'))
     expect(getNodeErrorSeverity(host._state, diagnostics, host)).toBe('error')
     expect(getNodeErrorSeverity(interior._state, diagnostics, interior)).toBe(
-      'error'
+      'error',
     )
     expect(getNodeErrorSeverity(node._state, diagnostics, node)).toBe('none')
   })
