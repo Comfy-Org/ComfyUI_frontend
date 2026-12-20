@@ -22,19 +22,19 @@ export class KeybindingPanel {
 
   constructor(
     public readonly page: Page,
-    private readonly comfyPage: ComfyPageHost
+    private readonly comfyPage: ComfyPageHost,
   ) {
     this.editDialog = this.page.getByRole('dialog', {
-      name: /Modify keybinding/i
+      name: /Modify keybinding/i,
     })
     this.keybindingInput = this.editDialog.locator('input[autofocus]')
     this.removeAllDialog = this.page.getByRole('dialog', {
-      name: /Remove all keybindings/i
+      name: /Remove all keybindings/i,
     })
     this.root = this.page.locator('.keybinding-panel')
     this.resetAllButton = this.root.getByRole('button', { name: /Reset All/i })
     this.resetAllDialog = this.page.getByRole('dialog', {
-      name: /Reset all keybindings/i
+      name: /Reset all keybindings/i,
     })
     this.searchInput = this.page.getByPlaceholder('Search Keybindings...')
     this.sortButton = this.page
@@ -63,7 +63,7 @@ export class KeybindingPanel {
     await this.page.evaluate((id) => {
       window.app!.registerExtension({
         name: 'TestExtension.KeybindingPanelE2E',
-        commands: [{ id, function: () => {} }]
+        commands: [{ id, function: () => {} }],
       })
     }, commandId)
   }
@@ -79,7 +79,7 @@ export class KeybindingPanel {
   async openContextMenu(commandId: string, position?: Point2D) {
     await this.commandLabel(commandId).click({ button: 'right', position })
     await expect(
-      this.comfyPage.contextMenu.menuItem('Change keybinding')
+      this.comfyPage.contextMenu.menuItem('Change keybinding'),
     ).toBeVisible()
   }
 

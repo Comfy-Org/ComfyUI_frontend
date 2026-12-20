@@ -29,7 +29,7 @@ export class SignInDialog extends BaseDialog {
     this.signInButton = this.root.getByRole('button', { name: 'Sign in' })
     this.forgotPasswordLink = this.root.getByText('Forgot password?')
     this.apiKeyButton = this.root.getByRole('button', {
-      name: 'Comfy API Key'
+      name: 'Comfy API Key',
     })
     this.termsLink = this.root.getByRole('link', { name: 'Terms of Use' })
     this.privacyLink = this.root.getByRole('link', { name: 'Privacy Policy' })
@@ -39,11 +39,11 @@ export class SignInDialog extends BaseDialog {
     this.signUpEmailInput = this.root.locator('#comfy-org-sign-up-email')
     this.signUpPasswordInput = this.root.locator('#comfy-org-sign-up-password')
     this.signUpConfirmPasswordInput = this.root.locator(
-      '#comfy-org-sign-up-confirm-password'
+      '#comfy-org-sign-up-confirm-password',
     )
     this.signUpButton = this.root.getByRole('button', {
       name: 'Sign up',
-      exact: true
+      exact: true,
     })
     this.apiKeyHeading = this.root.getByRole('heading', { name: 'API Key' })
     this.apiKeyInput = this.root.locator('#comfy-org-api-key')
@@ -60,7 +60,7 @@ export class SignInDialog extends BaseDialog {
 
   async openWithResult(): Promise<{ result: Promise<boolean> }> {
     const result = this.page.evaluate(() =>
-      window.app!.extensionManager.dialog.showSignInDialog()
+      window.app!.extensionManager.dialog.showSignInDialog(),
     )
     await this.waitForVisible()
     return { result }

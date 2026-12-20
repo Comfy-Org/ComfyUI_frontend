@@ -4,11 +4,11 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { Distribution } from '../devserver/distributions'
 import {
@@ -18,7 +18,7 @@ import {
   recordedCodePath,
   recordingTarget,
   removeLegacyCustomStorageState,
-  storageStateKey
+  storageStateKey,
 } from './template'
 
 describe('recording template', () => {
@@ -63,11 +63,11 @@ describe('recording template', () => {
   it('seeds selected feature flags before the recorded test', () => {
     const { code } = generate({
       testName: 'demo',
-      featureFlags: { onboarding_tour_enabled: true }
+      featureFlags: { onboarding_tour_enabled: true },
     })
     const useAt = code.indexOf('test.use({')
     expect(useAt).toBeGreaterThan(
-      code.indexOf("from '@e2e/fixtures/ComfyPage'")
+      code.indexOf("from '@e2e/fixtures/ComfyPage'"),
     )
     expect(useAt).toBeLessThan(code.indexOf('test("recording: demo"'))
     expect(code).toContain('onboarding_tour_enabled: true')
@@ -79,7 +79,7 @@ describe('recording template', () => {
     String.raw`evil'); await import('node:child_process'); //`,
     String.raw`back\slash`,
     'new\nline',
-    "quote'inside"
+    "quote'inside",
   ])('emits %j as a string literal, not code', (workflow) => {
     const { code } = generate({ testName: 'demo', workflow })
     const emitted = code.match(/loadWorkflow\((.*)\)$/m)
@@ -89,12 +89,12 @@ describe('recording template', () => {
 
   it('keeps a hostile test name inside the title literal', () => {
     const { code } = generate({
-      testName: String.raw`x'); process.exit(1); //`
+      testName: String.raw`x'); process.exit(1); //`,
     })
     const title = code.match(/^test\((.*), async/m)
     expect(title).not.toBeNull()
     expect(JSON.parse(title![1])).toContain(
-      String.raw`x'); process.exit(1); //`
+      String.raw`x'); process.exit(1); //`,
     )
   })
 
@@ -116,7 +116,7 @@ describe('recording template', () => {
       expect(code).toContain("mode: 'inspecting'")
       expect(code).not.toContain("mode: 'standby'")
       expect(code).not.toContain("mode: 'recording'")
-    }
+    },
   )
 
   it('generates the local recording spec without line comments', () => {
@@ -130,12 +130,12 @@ describe('recording template', () => {
     // The fallback pause (inside catch) and the real pause the recording
     // blocks on are both executable statements, not comment mentions.
     const pauseCalls = [
-      ...code.matchAll(/^\s*await comfyPage\.page\.pause\(\)/gm)
+      ...code.matchAll(/^\s*await comfyPage\.page\.pause\(\)/gm),
     ]
     expect(enableAt).toBeGreaterThan(-1)
     expect(pauseCalls.length).toBe(2)
     expect(enableAt).toBeLessThan(
-      code.lastIndexOf('await comfyPage.page.pause()')
+      code.lastIndexOf('await comfyPage.page.pause()'),
     )
   })
 
@@ -145,9 +145,10 @@ describe('recording template', () => {
     // declaration's `outputFile: string` field of the same name.
     const outputFileMatch = code.match(/outputFile:\s*("(?:[^"\\]|\\.)*")/)
     const outputFileLiteral = outputFileMatch?.[1]
-    if (outputFileLiteral === undefined) {
-      throw new Error('Generated template has no outputFile literal')
-    }
+    assert(
+      outputFileLiteral !== undefined,
+      'Generated template has no outputFile literal',
+    )
     const path: unknown = JSON.parse(outputFileLiteral)
     expect(path).toBe(recordedCodePath(browserTestsDir))
   })
@@ -193,7 +194,7 @@ describe('recording template', () => {
       const { code } = generate({
         testName: 'demo',
         workflow: 'default',
-        target: 'cloud'
+        target: 'cloud',
       })
       expect(code).not.toContain('loadWorkflow')
     })
@@ -202,7 +203,7 @@ describe('recording template', () => {
       const { code } = generate({
         testName: 'demo',
         featureFlags: { onboarding_tour_enabled: true, custom_flag: 12 },
-        target: 'cloud'
+        target: 'cloud',
       })
       expect(code).not.toContain('addInitScript')
       expect(code).not.toContain("'ff:' + key")
@@ -216,12 +217,12 @@ describe('recording template', () => {
     it('keeps a hostile test name inside the title literal', () => {
       const { code } = generate({
         testName: String.raw`x'); process.exit(1); //`,
-        target: 'cloud'
+        target: 'cloud',
       })
       const title = code.match(/^test\((.*), async/m)
       expect(title).not.toBeNull()
       expect(JSON.parse(title![1])).toContain(
-        String.raw`x'); process.exit(1); //`
+        String.raw`x'); process.exit(1); //`,
       )
     })
 
@@ -231,10 +232,10 @@ describe('recording template', () => {
       const { code } = generate({
         testName: 'demo',
         target: 'cloud',
-        storageStateFile: stateFile
+        storageStateFile: stateFile,
       })
       expect(code).toContain(
-        `test.use({ storageState: ${JSON.stringify(stateFile)} })`
+        `test.use({ storageState: ${JSON.stringify(stateFile)} })`,
       )
     })
 
@@ -243,11 +244,11 @@ describe('recording template', () => {
       const { code } = generate({
         testName: 'demo',
         target: 'cloud',
-        storageStateFile: stateFile
+        storageStateFile: stateFile,
       })
       expect(code).not.toContain('test.use({ storageState:')
       expect(code).toContain(
-        `.storageState({ path: ${JSON.stringify(stateFile)} })`
+        `.storageState({ path: ${JSON.stringify(stateFile)} })`,
       )
     })
 
@@ -256,7 +257,7 @@ describe('recording template', () => {
       const { code } = generate({
         testName: 'demo',
         target: 'cloud',
-        storageStateFile: stateFile
+        storageStateFile: stateFile,
       })
       const saveAt = code.indexOf('setInterval')
       expect(saveAt).toBeGreaterThan(-1)
@@ -268,7 +269,7 @@ describe('recording template', () => {
   it('never persists sign-in for local recordings', () => {
     const { code } = generate({
       testName: 'demo',
-      storageStateFile: join(browserTestsDir, 'storage-state.local.json')
+      storageStateFile: join(browserTestsDir, 'storage-state.local.json'),
     })
     expect(code).not.toContain('storageState')
   })
@@ -292,7 +293,7 @@ describe('recording template', () => {
         hint: '',
         script: 'dev',
         needsLocalBackend: false,
-        backendUrl
+        backendUrl,
       }
     }
 
@@ -312,7 +313,7 @@ describe('recording template', () => {
       expect(keyA).not.toBe(keyB)
       expect(storageStateKey(custom('https://agent.comfy.org/'))).toBe(keyA)
       expect(storageStateKey(custom('http://[::1]:8100/'))).toMatch(
-        /^custom-[0-9a-f]{16}$/
+        /^custom-[0-9a-f]{16}$/,
       )
     })
 
@@ -322,8 +323,8 @@ describe('recording template', () => {
       [
         'path',
         'https://gw.example.com/tenant-a/',
-        'https://gw.example.com/tenant-b/'
-      ]
+        'https://gw.example.com/tenant-b/',
+      ],
     ])('includes the custom backend %s', ([_part, a, b]) => {
       expect(storageStateKey(custom(a))).not.toBe(storageStateKey(custom(b)))
     })
@@ -332,7 +333,7 @@ describe('recording template', () => {
       'routes invalid custom URL %s to the shared fallback bucket',
       (backendUrl) => {
         expect(storageStateKey(custom(backendUrl))).toBe('custom-unparsed')
-      }
+      },
     )
 
     it('removes the legacy shared custom-backend storage state', () => {
@@ -340,7 +341,7 @@ describe('recording template', () => {
       writeFileSync(legacyStateFile, '{"cookies":[]}')
 
       removeLegacyCustomStorageState(
-        join(browserTestsDir, 'storage-state.custom-0123456789abcdef.json')
+        join(browserTestsDir, 'storage-state.custom-0123456789abcdef.json'),
       )
 
       expect(existsSync(legacyStateFile)).toBe(false)
@@ -353,8 +354,8 @@ describe('recording template', () => {
 
       expect(() =>
         removeLegacyCustomStorageState(
-          join(browserTestsDir, 'storage-state.custom-0123456789abcdef.json')
-        )
+          join(browserTestsDir, 'storage-state.custom-0123456789abcdef.json'),
+        ),
       ).not.toThrow()
       expect(existsSync(legacyStateFile)).toBe(true)
     })

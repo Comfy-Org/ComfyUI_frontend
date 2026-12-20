@@ -7,7 +7,7 @@ import type {
   RawCapture,
   RecordedFrame,
   RecordedTurn,
-  SeedFixture
+  SeedFixture,
 } from './agentConversationAssemble'
 import { assembleConversation, zRowsDump } from './agentConversationAssemble'
 import { HostDoc } from '../browser_tests/fixtures/agentConversationHostDoc'
@@ -22,11 +22,11 @@ const WORKFLOW = '6f1c2c1e-3b1c-4c88-9d9c-0d6e9b8e1a01'
 const turnFrame = (
   type: string,
   data: Record<string, unknown>,
-  at_ms: number
+  at_ms: number,
 ): RecordedFrame => ({
   type,
   data: { thread_id: THREAD, message_id: MESSAGE, ...data },
-  at_ms
+  at_ms,
 })
 
 const frames = (): RecordedFrame[] => [
@@ -34,14 +34,14 @@ const frames = (): RecordedFrame[] => [
   turnFrame(
     'agent_active_tab',
     { workflow_id: WORKFLOW, name: 'Text to image' },
-    1_700_000_000_100
+    1_700_000_000_100,
   ),
   turnFrame(
     'agent_tool_call',
     { tool_call_id: 'tool-1', tool_name: 'apply_ops', status: 'success' },
-    1_700_000_000_200
+    1_700_000_000_200,
   ),
-  turnFrame('agent_message_done', {}, 1_700_000_000_300)
+  turnFrame('agent_message_done', {}, 1_700_000_000_300),
 ]
 
 type ConversationTurn = ReturnType<
@@ -56,12 +56,12 @@ const framesWithCall = (call: {
   frames().map((frame) =>
     frame.type === 'agent_tool_call'
       ? { ...frame, data: { ...frame.data, ...call } }
-      : frame
+      : frame,
   )
 
 const turnEvents = (turn: ConversationTurn): RecordedFrame[] =>
   turn.response.flatMap((entry) =>
-    entry.kind === 'event' ? [entry.event] : []
+    entry.kind === 'event' ? [entry.event] : [],
   )
 
 const turnEventTypes = (turn: ConversationTurn): string[] =>
@@ -82,7 +82,7 @@ const nodePayload = (id: number, type: string) => ({
   outputs:
     type === 'KSampler' ? [{ name: 'LATENT', type: 'LATENT', links: [] }] : [],
   properties: {},
-  widgets_values: type === 'KSampler' ? [20] : []
+  widgets_values: type === 'KSampler' ? [20] : [],
 })
 
 const seed = (): SeedFixture => ({
@@ -93,11 +93,11 @@ const seed = (): SeedFixture => ({
     seed: {
       nodes: [
         nodePayload(3, 'CheckpointLoaderSimple'),
-        nodePayload(4, 'KSampler')
+        nodePayload(4, 'KSampler'),
       ],
-      links: []
-    }
-  }
+      links: [],
+    },
+  },
 })
 
 const addNodeOp = {
@@ -106,7 +106,7 @@ const addNodeOp = {
   node_id: 10,
   class_type: 'KSampler',
   pos: [0, 0],
-  node: nodePayload(10, 'KSampler')
+  node: nodePayload(10, 'KSampler'),
 }
 // The same op as a recording carries it: the export drops the wire envelope.
 const { op_id: _addNodeOpId, ...addNodeOpSemantic } = addNodeOp
@@ -123,7 +123,7 @@ const projected = (...batches: GraphOperation[][]) => {
 }
 
 const parent = (
-  overrides: Partial<RowsInput['parents'][number]> = {}
+  overrides: Partial<RowsInput['parents'][number]> = {},
 ): RowsInput['parents'][number] => ({
   id: 'parent-1',
   tool_call_id: 'tool-1',
@@ -132,7 +132,7 @@ const parent = (
   workflow_id: WORKFLOW,
   result: { ok: true, data: { ops: [addNodeOp] } },
   children: [{ op_id: 'op-1', status: 'ok' }],
-  ...overrides
+  ...overrides,
 })
 
 const raw = (overrides: Partial<RawCapture> = {}): RawCapture => ({
@@ -148,7 +148,7 @@ const raw = (overrides: Partial<RawCapture> = {}): RawCapture => ({
   stream_closed: false,
   seed_turn: {
     status: 202,
-    body: { thread_id: 'seed-thread', message_id: SEED_MESSAGE }
+    body: { thread_id: 'seed-thread', message_id: SEED_MESSAGE },
   },
   seed_workflow_id: WORKFLOW,
   turns: [
@@ -159,15 +159,15 @@ const raw = (overrides: Partial<RawCapture> = {}): RawCapture => ({
         body: {
           thread_id: THREAD,
           message_id: MESSAGE,
-          workflow_id: 'blank-wf'
-        }
-      }
-    }
+          workflow_id: 'blank-wf',
+        },
+      },
+    },
   ],
   timed_out: false,
   frames: frames(),
   error: null,
-  ...overrides
+  ...overrides,
 })
 
 type RowsInput = z.input<typeof zRowsDump>
@@ -177,21 +177,21 @@ const rows = (overrides: Partial<RowsInput> = {}): NormalizedRows => {
     source: 'postgres',
     parents: [parent()],
     draft: projected([addNodeOpSemantic as GraphOperation]),
-    ...overrides
+    ...overrides,
   })
   return {
     parents,
     draft,
     retrieval: { kind: 'postgres-json' },
     path: '/tmp/agent-rec-example.a1.rows.json',
-    sha256: 'b'.repeat(64)
+    sha256: 'b'.repeat(64),
   }
 }
 
 const input = (
   overrides: Partial<Omit<AssembleInput, 'rows'>> & {
     rows?: NormalizedRows | NormalizedRows[]
-  } = {}
+  } = {},
 ): AssembleInput => {
   const { rows: given, ...rest } = overrides
   return {
@@ -200,32 +200,32 @@ const input = (
     provenance: {
       cloudSha: '9dc1da7',
       model: 'claude-opus-5',
-      exportedAt: '2026-09-03T01:00:00.000Z'
+      exportedAt: '2026-09-03T01:00:00.000Z',
     },
     rawSha256: 'c'.repeat(64),
     rawPath: '/tmp/agent-rec-example.a1.raw.json',
     ...rest,
-    rows: given === undefined ? [rows()] : [given].flat()
+    rows: given === undefined ? [rows()] : [given].flat(),
   }
 }
 
 describe('assembleConversation', () => {
   const canceledTurn = (
     cancel_ack: RawCapture['turns'][number]['cancel_ack'],
-    cancel_sent_at_ms = Number.MAX_SAFE_INTEGER
+    cancel_sent_at_ms = Number.MAX_SAFE_INTEGER,
   ) =>
     raw({
-      turns: [{ ...raw().turns[0], cancel_sent_at_ms, cancel_ack }]
+      turns: [{ ...raw().turns[0], cancel_sent_at_ms, cancel_ack }],
     })
 
   it('refuses a cancelled turn whose cancel the backend rejected', () => {
     expect(() =>
       assembleConversation(
-        input({ raw: canceledTurn({ status: 500, body: null }) })
-      )
+        input({ raw: canceledTurn({ status: 500, body: null }) }),
+      ),
     ).toThrow('cancel was not accepted')
     expect(() =>
-      assembleConversation(input({ raw: canceledTurn(null) }))
+      assembleConversation(input({ raw: canceledTurn(null) })),
     ).toThrow('cancel was not accepted')
   })
 
@@ -233,9 +233,9 @@ describe('assembleConversation', () => {
     expect(() =>
       assembleConversation(
         input({
-          raw: canceledTurn({ status: 202, body: {} }, 1_699_999_999_000)
-        })
-      )
+          raw: canceledTurn({ status: 202, body: {} }, 1_699_999_999_000),
+        }),
+      ),
     ).toThrow(/cancel_after/)
   })
 
@@ -243,43 +243,43 @@ describe('assembleConversation', () => {
     expect(() =>
       assembleConversation(
         input({
-          raw: canceledTurn({ status: 202, body: {} }, 1_700_000_000_300)
-        })
-      )
+          raw: canceledTurn({ status: 202, body: {} }, 1_700_000_000_300),
+        }),
+      ),
     ).toThrow('cancel_after must precede the final agent_message_done entry')
   })
 
   it('keeps a cancel that landed just before agent_message_done', () => {
     const { conversation } = assembleConversation(
       input({
-        raw: canceledTurn({ status: 202, body: {} }, 1_700_000_000_299)
-      })
+        raw: canceledTurn({ status: 202, body: {} }, 1_700_000_000_299),
+      }),
     )
     expect(conversation.turns[0].cancel_after).toBe(3)
     expect(conversation.turns[0].response.at(-1)).toMatchObject({
-      event: { type: 'agent_message_done' }
+      event: { type: 'agent_message_done' },
     })
   })
 
   it('refuses a turn that carries two done frames, cancelled or not', () => {
     const twoDone = [
       ...frames(),
-      turnFrame('agent_message_done', {}, 1_700_000_000_400)
+      turnFrame('agent_message_done', {}, 1_700_000_000_400),
     ]
     expect(() =>
-      assembleConversation(input({ raw: raw({ frames: twoDone }) }))
+      assembleConversation(input({ raw: raw({ frames: twoDone }) })),
     ).toThrow(
-      'turn 1 carries 2 agent_message_done frames; exactly one closes a turn'
+      'turn 1 carries 2 agent_message_done frames; exactly one closes a turn',
     )
     expect(() =>
       assembleConversation(
         input({
           raw: {
             ...canceledTurn({ status: 202, body: {} }, 1_700_000_000_350),
-            frames: twoDone
-          }
-        })
-      )
+            frames: twoDone,
+          },
+        }),
+      ),
     ).toThrow('carries 2 agent_message_done frames')
   })
 
@@ -289,10 +289,10 @@ describe('assembleConversation', () => {
         input({
           raw: {
             ...canceledTurn({ status: 202, body: {} }, 1_700_000_000_200),
-            frames: frames().map(({ type, data }) => ({ type, data }))
-          }
-        })
-      )
+            frames: frames().map(({ type, data }) => ({ type, data })),
+          },
+        }),
+      ),
     ).toThrow('carry no at_ms')
   })
 
@@ -303,26 +303,28 @@ describe('assembleConversation', () => {
     expect(conversation.schema_version).toBe('agent-conversation.v2')
     expect(conversation.source).toMatchObject({
       response_side: 'recorded',
-      capture: { backend: 'Comfy-Org/cloud', thread_id: THREAD }
+      capture: { backend: 'Comfy-Org/cloud', thread_id: THREAD },
     })
     expect(conversation.turns).toHaveLength(1)
     expect(conversation.turns[0].message_id).toBe(MESSAGE)
     expect(
       conversation.turns[0].response.map((entry) =>
-        entry.kind === 'event' ? entry.event.type : entry.kind
-      )
+        entry.kind === 'event' ? entry.event.type : entry.kind,
+      ),
     ).toEqual([
       'agent_thinking',
       'agent_active_tab',
       'graph_ops',
       'agent_tool_call',
-      'agent_message_done'
+      'agent_message_done',
     ])
     expect(conversation.turns[0].response.map((entry) => entry.at_ms)).toEqual([
-      0, 100, 200, 200, 300
+      0, 100, 200, 200, 300,
     ])
     expect(
-      conversation.turns[0].response.find((entry) => entry.kind === 'graph_ops')
+      conversation.turns[0].response.find(
+        (entry) => entry.kind === 'graph_ops',
+      ),
     ).toMatchObject({ ops: [addNodeOpSemantic] })
     expect(receipt).toMatchObject({ added_nodes: 1, deleted_nodes: 0 })
     expect(receipt.turns).toEqual([
@@ -333,8 +335,8 @@ describe('assembleConversation', () => {
         mutating_parents: 1,
         child_statuses: { ok: 1 },
         rows: '/tmp/agent-rec-example.a1.rows.json',
-        rows_sha256: 'b'.repeat(64)
-      }
+        rows_sha256: 'b'.repeat(64),
+      },
     ])
   })
 
@@ -352,14 +354,14 @@ describe('assembleConversation', () => {
     const altered = frames().map((frame) =>
       frame.type === 'agent_tool_call'
         ? { ...frame, data: { ...frame.data, op_ids: ['op-1'] } }
-        : frame
+        : frame,
     )
     const { conversation } = assembleConversation(
-      input({ raw: raw({ frames: altered }) })
+      input({ raw: raw({ frames: altered }) }),
     )
     const tool = conversation.turns[0].response.find(
       (entry) =>
-        entry.kind === 'event' && entry.event.type === 'agent_tool_call'
+        entry.kind === 'event' && entry.event.type === 'agent_tool_call',
     )
 
     expect(tool?.kind).toBe('event')
@@ -370,7 +372,7 @@ describe('assembleConversation', () => {
   it('strips the wire envelope from the exported ops', () => {
     const { conversation } = assembleConversation(input())
     const entry = conversation.turns[0].response.find(
-      (item) => item.kind === 'graph_ops'
+      (item) => item.kind === 'graph_ops',
     )
 
     expect(entry?.kind).toBe('graph_ops')
@@ -388,12 +390,12 @@ describe('assembleConversation', () => {
       turnFrame(
         'agent_tool_call',
         { tool_call_id: 'tool-1', tool_name: 'apply_ops', status: 'success' },
-        1_700_000_000_250
-      )
+        1_700_000_000_250,
+      ),
     )
 
     expect(() =>
-      assembleConversation(input({ raw: raw({ frames: doubled }) }))
+      assembleConversation(input({ raw: raw({ frames: doubled }) })),
     ).toThrow('more than one terminal frame')
   })
 
@@ -401,9 +403,9 @@ describe('assembleConversation', () => {
     expect(() =>
       assembleConversation(
         input({
-          rows: rows({ parents: [parent(), parent({ id: 'parent-2' })] })
-        })
-      )
+          rows: rows({ parents: [parent(), parent({ id: 'parent-2' })] }),
+        }),
+      ),
     ).toThrow('repeat tool calls')
   })
 
@@ -417,21 +419,23 @@ describe('assembleConversation', () => {
               turnFrame(
                 'agent_tool_call',
                 { tool_call_id: 'tool-1', status: 'queued' },
-                1_700_000_000_200
+                1_700_000_000_200,
               ),
-              frames()[3]
-            ]
-          })
-        })
-      )
+              frames()[3],
+            ],
+          }),
+        }),
+      ),
     ).toThrow(/status/)
   })
 
   it('leaves the offset out when the frames carry no receipt time', () => {
     const { conversation } = assembleConversation(
       input({
-        raw: raw({ frames: frames().map(({ type, data }) => ({ type, data })) })
-      })
+        raw: raw({
+          frames: frames().map(({ type, data }) => ({ type, data })),
+        }),
+      }),
     )
 
     for (const entry of conversation.turns[0].response)
@@ -442,7 +446,7 @@ describe('assembleConversation', () => {
     const { conversation, receipt } = assembleConversation(input())
 
     expect(conversation.source.note).toContain(
-      'channel:ws:<workspace>:u:<user>'
+      'channel:ws:<workspace>:u:<user>',
     )
     expect(conversation.source.note).not.toContain('w-secret')
     expect(receipt.channel).toContain('w-secret')
@@ -455,11 +459,11 @@ describe('assembleConversation', () => {
           json: {
             workflow: {
               ...seed().workflow,
-              seed: { nodes: [{ id: 0, type: 'KSampler' }], links: [] }
-            }
+              seed: { nodes: [{ id: 0, type: 'KSampler' }], links: [] },
+            },
           },
           path: 'seed.json',
-          sha256: 'a'.repeat(64)
+          sha256: 'a'.repeat(64),
         },
         raw: raw({ seed_node_ids: [0] }),
         rows: rows({
@@ -468,14 +472,14 @@ describe('assembleConversation', () => {
               result: {
                 ok: true,
                 data: {
-                  ops: [{ op: 'delete_node', op_id: 'op-1', node_id: 0 }]
-                }
-              }
-            })
+                  ops: [{ op: 'delete_node', op_id: 'op-1', node_id: 0 }],
+                },
+              },
+            }),
           ],
-          draft: { nodes: [], links: [] }
-        })
-      })
+          draft: { nodes: [], links: [] },
+        }),
+      }),
     )
 
     expect(receipt.deleted_nodes).toBe(1)
@@ -489,12 +493,12 @@ describe('assembleConversation', () => {
           parents: [
             parent({
               status: 'error',
-              children: [{ op_id: 'op-1', status: 'error' }]
-            })
+              children: [{ op_id: 'op-1', status: 'error' }],
+            }),
           ],
-          draft: projected()
-        })
-      })
+          draft: projected(),
+        }),
+      }),
     )
 
     expect(receipt.turns[0].mutating_parents).toBe(0)
@@ -510,16 +514,18 @@ describe('assembleConversation', () => {
             parent({
               tool_name: 'plan_path',
               children: [],
-              result: { ok: true, data: { ops: [addNodeOp] } }
-            })
+              result: { ok: true, data: { ops: [addNodeOp] } },
+            }),
           ],
-          draft: projected()
-        })
-      })
+          draft: projected(),
+        }),
+      }),
     )
 
     expect(
-      conversation.turns[0].response.some((entry) => entry.kind === 'graph_ops')
+      conversation.turns[0].response.some(
+        (entry) => entry.kind === 'graph_ops',
+      ),
     ).toBe(false)
     expect(receipt.turns[0].mutating_parents).toBe(0)
   })
@@ -531,7 +537,7 @@ describe('assembleConversation', () => {
           frames: [
             {
               type: 'draft_version',
-              data: { workflow_id: WORKFLOW, version: 3 }
+              data: { workflow_id: WORKFLOW, version: 3 },
             },
             turnFrame('draft_patch', { seq: 1 }, 1_700_000_000_050),
             {
@@ -539,19 +545,19 @@ describe('assembleConversation', () => {
               data: {
                 thread_id: 'seed-thread',
                 message_id: SEED_MESSAGE,
-                delta: 'ack'
-              }
+                delta: 'ack',
+              },
             },
-            ...frames()
-          ]
-        })
-      })
+            ...frames(),
+          ],
+        }),
+      }),
     )
 
     expect(receipt.frames_dropped).toEqual({
       'type:draft_version': 1,
       'type:draft_patch': 1,
-      seed_turn: 1
+      seed_turn: 1,
     })
     expect(receipt.turns[0].frames_kept).toBe(4)
   })
@@ -570,7 +576,7 @@ describe('assembleConversation', () => {
                       {
                         ...addNodeOp,
                         class_type: 'LatentUpscaleBy',
-                        node: nodePayload(10, 'LatentUpscaleBy')
+                        node: nodePayload(10, 'LatentUpscaleBy'),
                       },
                       {
                         op: 'set_widget',
@@ -578,28 +584,28 @@ describe('assembleConversation', () => {
                         node_id: 10,
                         widget: 'scale_by',
                         value: 2,
-                        old: null
-                      }
-                    ]
-                  }
+                        old: null,
+                      },
+                    ],
+                  },
                 },
                 children: [
                   { op_id: 'op-1', status: 'ok' },
-                  { op_id: 'op-2', status: 'ok' }
-                ]
-              })
-            ]
-          })
-        })
-      )
+                  { op_id: 'op-2', status: 'ok' },
+                ],
+              }),
+            ],
+          }),
+        }),
+      ),
     ).toThrow('the replay rejects this recording')
   })
 
   it('refuses an applied parent row that names another workflow', () => {
     expect(() =>
       assembleConversation(
-        input({ rows: rows({ parents: [parent({ workflow_id: null })] }) })
-      )
+        input({ rows: rows({ parents: [parent({ workflow_id: null })] }) }),
+      ),
     ).toThrow('not the seeded workflow')
   })
 
@@ -610,11 +616,11 @@ describe('assembleConversation', () => {
           raw: raw({
             frames: [
               { type: '__raw__', data: { payload: 'not json' } },
-              ...frames()
-            ]
-          })
-        })
-      )
+              ...frames(),
+            ],
+          }),
+        }),
+      ),
     ).toThrow('unparseable socket payload')
   })
 
@@ -629,24 +635,24 @@ describe('assembleConversation', () => {
                 id: 'parent-2',
                 tool_call_id: 'tool-2',
                 children: [],
-                result: { ok: true }
-              })
-            ]
-          })
-        })
-      )
+                result: { ok: true },
+              }),
+            ],
+          }),
+        }),
+      ),
     ).toThrow('disagree; the rows are not this turn')
   })
 
   it('refuses audit rows that name another tool or outcome for a frame', () => {
     for (const disagreement of [
       { tool_name: 'different_tool' },
-      { status: 'error', children: [{ op_id: 'op-1', status: 'error' }] }
+      { status: 'error', children: [{ op_id: 'op-1', status: 'error' }] },
     ])
       expect(() =>
         assembleConversation(
-          input({ rows: rows({ parents: [parent(disagreement)] }) })
-        )
+          input({ rows: rows({ parents: [parent(disagreement)] }) }),
+        ),
       ).toThrow('on the wire but')
   })
 
@@ -656,19 +662,19 @@ describe('assembleConversation', () => {
         input({
           rows: rows({
             parents: [
-              parent({ children: [{ op_id: 'op-missing', status: 'ok' }] })
-            ]
-          })
-        })
-      )
+              parent({ children: [{ op_id: 'op-missing', status: 'ok' }] }),
+            ],
+          }),
+        }),
+      ),
     ).toThrow('are not echoed in its result')
   })
 
   it('refuses applied ops whose parent recorded no result at all', () => {
     expect(() =>
       assembleConversation(
-        input({ rows: rows({ parents: [parent({ result: null })] }) })
-      )
+        input({ rows: rows({ parents: [parent({ result: null })] }) }),
+      ),
     ).toThrow('has applied ops but a NULL result')
   })
 
@@ -682,18 +688,18 @@ describe('assembleConversation', () => {
                 result: {
                   ok: true,
                   data: {
-                    ops: [addNodeOp, { op: 'reset_doc', op_id: 'op-2' }]
-                  }
+                    ops: [addNodeOp, { op: 'reset_doc', op_id: 'op-2' }],
+                  },
                 },
                 children: [
                   { op_id: 'op-1', status: 'ok' },
-                  { op_id: 'op-2', status: 'ok' }
-                ]
-              })
-            ]
-          })
-        })
-      )
+                  { op_id: 'op-2', status: 'ok' },
+                ],
+              }),
+            ],
+          }),
+        }),
+      ),
     ).toThrow(/turns\.0\.response\.2\.ops\.1\.op /)
   })
 
@@ -704,24 +710,24 @@ describe('assembleConversation', () => {
           rows: rows({
             parents: [
               parent({
-                result: { ok: true, data: { ops: [addNodeOp, 'bogus'] } }
-              })
-            ]
-          })
-        })
-      )
+                result: { ok: true, data: { ops: [addNodeOp, 'bogus'] } },
+              }),
+            ],
+          }),
+        }),
+      ),
     ).toThrow('non-object op entry')
   })
 
   it('refuses an attempt label that would collide across attempts', () => {
     expect(() =>
-      assembleConversation(input({ raw: raw({ attempt: '' }) }))
+      assembleConversation(input({ raw: raw({ attempt: '' }) })),
     ).toThrow('is not [A-Za-z0-9_-]+')
   })
 
   it('refuses a seed the driver did not use', () => {
     expect(() =>
-      assembleConversation(input({ raw: raw({ seed_node_ids: [3, 4, 99] }) }))
+      assembleConversation(input({ raw: raw({ seed_node_ids: [3, 4, 99] }) })),
     ).toThrow('but the seed fixture given here has')
   })
 
@@ -729,9 +735,9 @@ describe('assembleConversation', () => {
     const { conversation } = assembleConversation(
       input({
         raw: raw({
-          frames: frames().filter((frame) => frame.type !== 'agent_active_tab')
-        })
-      })
+          frames: frames().filter((frame) => frame.type !== 'agent_active_tab'),
+        }),
+      }),
     )
 
     expect(conversation.workflow.id).toBe(WORKFLOW)
@@ -740,8 +746,8 @@ describe('assembleConversation', () => {
   it('refuses a turn whose last frame is not the done frame', () => {
     expect(() =>
       assembleConversation(
-        input({ raw: raw({ frames: frames().slice(0, -1) }) })
-      )
+        input({ raw: raw({ frames: frames().slice(0, -1) }) }),
+      ),
     ).toThrow('not agent_message_done')
   })
 
@@ -751,10 +757,10 @@ describe('assembleConversation', () => {
         raw: raw({
           frames: [
             turnFrame('agent_not_a_frame', {}, 1_700_000_000_050),
-            ...frames()
-          ]
-        })
-      })
+            ...frames(),
+          ],
+        }),
+      }),
     )
     expect(receipt.frames_dropped).toEqual({ 'type:agent_not_a_frame': 1 })
   })
@@ -764,22 +770,22 @@ describe('assembleConversation', () => {
     op_id: opId,
     node_id: 4,
     widget: 'steps',
-    value
+    value,
   })
 
   it('refuses a parent result that echoes one op id twice, in either order', () => {
     for (const ops of [
       [setSteps(30), setSteps(40)],
-      [setSteps(40), setSteps(30)]
+      [setSteps(40), setSteps(30)],
     ])
       expect(() =>
         assembleConversation(
           input({
             rows: rows({
-              parents: [parent({ result: { ok: true, data: { ops } } })]
-            })
-          })
-        )
+              parents: [parent({ result: { ok: true, data: { ops } } })],
+            }),
+          }),
+        ),
       ).toThrow('echoes op ids op-1 more than once')
   })
 
@@ -789,21 +795,21 @@ describe('assembleConversation', () => {
         input({
           rows: rows({
             parents: [
-              parent({ result: { ok: true, data: { ops: [setSteps(30)] } } })
+              parent({ result: { ok: true, data: { ops: [setSteps(30)] } } }),
             ],
-            draft: projected()
-          })
-        })
-      )
+            draft: projected(),
+          }),
+        }),
+      ),
     ).toThrow(
-      'stores node 4 as KSampler [20] but the replayed ops leave KSampler [30]'
+      'stores node 4 as KSampler [20] but the replayed ops leave KSampler [30]',
     )
   })
 
   it('accepts a draft whose object widget value orders its keys differently', () => {
     const write = {
       ...setSteps(0),
-      value: { x: 0, y: 0, width: 512, height: 512 }
+      value: { x: 0, y: 0, width: 512, height: 512 },
     }
     const { op_id: _id, ...semantic } = write
     const draft = projected([semantic as GraphOperation])
@@ -813,9 +819,9 @@ describe('assembleConversation', () => {
       input({
         rows: rows({
           parents: [parent({ result: { ok: true, data: { ops: [write] } } })],
-          draft
-        })
-      })
+          draft,
+        }),
+      }),
     )
     expect(receipt).toMatchObject({ draft_nodes: 2, added_nodes: 0 })
   })
@@ -830,14 +836,14 @@ describe('assembleConversation', () => {
                 result: { ok: true, data: { ops: [addNodeOp, connectOp] } },
                 children: [
                   { op_id: 'op-1', status: 'ok' },
-                  { op_id: 'op-2', status: 'ok' }
-                ]
-              })
+                  { op_id: 'op-2', status: 'ok' },
+                ],
+              }),
             ],
-            draft: projected([addNodeOpSemantic as GraphOperation])
-          })
-        })
-      )
+            draft: projected([addNodeOpSemantic as GraphOperation]),
+          }),
+        }),
+      ),
     ).toThrow('stores links (none) but the replayed ops leave')
   })
 
@@ -847,15 +853,15 @@ describe('assembleConversation', () => {
     expect(() =>
       assembleConversation(
         input({
-          rows: rows({ draft: { ...twice, nodes: [...twice.nodes, first] } })
-        })
-      )
+          rows: rows({ draft: { ...twice, nodes: [...twice.nodes, first] } }),
+        }),
+      ),
     ).toThrow(`holds node ids ${first.id} more than once`)
   })
 
   it('refuses a driver that seeded one node id twice', () => {
     expect(() =>
-      assembleConversation(input({ raw: raw({ seed_node_ids: [3, 4, 4] }) }))
+      assembleConversation(input({ raw: raw({ seed_node_ids: [3, 4, 4] }) })),
     ).toThrow('seeded node ids 4 more than once')
   })
 
@@ -866,11 +872,11 @@ describe('assembleConversation', () => {
           rows: rows({
             draft: {
               nodes: [{ id: 3, type: 'CheckpointLoaderSimple' }],
-              links: []
-            }
-          })
-        })
-      )
+              links: [],
+            },
+          }),
+        }),
+      ),
     ).toThrow('holds node ids 3 but the replayed ops leave 10, 3, 4')
   })
 
@@ -884,14 +890,14 @@ describe('assembleConversation', () => {
                 result: {
                   ok: true,
                   data: {
-                    ops: [{ op: 'delete_node', op_id: 'op-1', node_id: 3 }]
-                  }
-                }
-              })
-            ]
-          })
-        })
-      )
+                    ops: [{ op: 'delete_node', op_id: 'op-1', node_id: 3 }],
+                  },
+                },
+              }),
+            ],
+          }),
+        }),
+      ),
     ).toThrow('holds node ids 10, 3, 4 but the replayed ops leave 4')
   })
 
@@ -901,17 +907,17 @@ describe('assembleConversation', () => {
         input({
           raw: raw({
             turns: [
-              { ...raw().turns[0], accepted: { status: 500, body: null } }
-            ]
-          })
-        })
-      )
+              { ...raw().turns[0], accepted: { status: 500, body: null } },
+            ],
+          }),
+        }),
+      ),
     ).toThrow('turn 1 not accepted')
   })
 
   it('refuses a recording whose frame stream never opened', () => {
     expect(() =>
-      assembleConversation(input({ raw: raw({ saw_stream: false }) }))
+      assembleConversation(input({ raw: raw({ saw_stream: false }) })),
     ).toThrow('frame stream never opened')
   })
 
@@ -919,9 +925,11 @@ describe('assembleConversation', () => {
     expect(() =>
       assembleConversation(
         input({
-          raw: raw({ seed_workflow_id: '11111111-2222-4333-8444-555555555555' })
-        })
-      )
+          raw: raw({
+            seed_workflow_id: '11111111-2222-4333-8444-555555555555',
+          }),
+        }),
+      ),
     ).toThrow('is not the seeded workflow')
   })
 
@@ -933,19 +941,19 @@ describe('assembleConversation', () => {
   it('maps a mid-stream cancel to the response entry after the inserted ops', () => {
     const { conversation } = assembleConversation(
       input({
-        raw: canceledTurn({ status: 202, body: {} }, 1_700_000_000_200)
-      })
+        raw: canceledTurn({ status: 202, body: {} }, 1_700_000_000_200),
+      }),
     )
     expect(
       conversation.turns[0].response.map((entry) =>
-        entry.kind === 'event' ? entry.event.type : entry.kind
-      )
+        entry.kind === 'event' ? entry.event.type : entry.kind,
+      ),
     ).toEqual([
       'agent_thinking',
       'agent_active_tab',
       'graph_ops',
       'agent_tool_call',
-      'agent_message_done'
+      'agent_message_done',
     ])
     expect(conversation.turns[0].cancel_after).toBe(3)
   })
@@ -956,10 +964,10 @@ describe('assembleConversation', () => {
       turnFrame(
         'agent_tool_call',
         { tool_call_id: toolCallId, tool_name: 'apply_ops', status: 'success' },
-        1_700_000_000_200 + index
-      )
+        1_700_000_000_200 + index,
+      ),
     ),
-    turnFrame('agent_message_done', {}, 1_700_000_000_300)
+    turnFrame('agent_message_done', {}, 1_700_000_000_300),
   ]
   const deleteThenAddRows = () =>
     rows({
@@ -969,9 +977,9 @@ describe('assembleConversation', () => {
           tool_call_id: 'tool-1',
           result: {
             ok: true,
-            data: { ops: [{ op: 'delete_node', op_id: 'op-d', node_id: 4 }] }
+            data: { ops: [{ op: 'delete_node', op_id: 'op-d', node_id: 4 }] },
           },
-          children: [{ op_id: 'op-d', status: 'ok' }]
+          children: [{ op_id: 'op-d', status: 'ok' }],
         }),
         parent({
           id: 'parent-2',
@@ -984,13 +992,13 @@ describe('assembleConversation', () => {
                   ...addNodeOp,
                   op_id: 'op-a',
                   node_id: 4,
-                  node: nodePayload(4, 'KSampler')
-                }
-              ]
-            }
+                  node: nodePayload(4, 'KSampler'),
+                },
+              ],
+            },
           },
-          children: [{ op_id: 'op-a', status: 'ok' }]
-        })
+          children: [{ op_id: 'op-a', status: 'ok' }],
+        }),
       ],
       draft: projected(
         [{ op: 'delete_node', node_id: 4, removed_links: [] }],
@@ -998,18 +1006,18 @@ describe('assembleConversation', () => {
           {
             ...addNodeOpSemantic,
             node_id: 4,
-            node: nodePayload(4, 'KSampler')
-          } as GraphOperation
-        ]
-      )
+            node: nodePayload(4, 'KSampler'),
+          } as GraphOperation,
+        ],
+      ),
     })
 
   it('checks the draft against the emitted order, not the parent row order', () => {
     const { receipt } = assembleConversation(
       input({
         raw: raw({ frames: opsFrames(['tool-1', 'tool-2']) }),
-        rows: deleteThenAddRows()
-      })
+        rows: deleteThenAddRows(),
+      }),
     )
     expect(receipt).toMatchObject({ added_nodes: 0, deleted_nodes: 0 })
 
@@ -1017,9 +1025,9 @@ describe('assembleConversation', () => {
       assembleConversation(
         input({
           raw: raw({ frames: opsFrames(['tool-2', 'tool-1']) }),
-          rows: deleteThenAddRows()
-        })
-      )
+          rows: deleteThenAddRows(),
+        }),
+      ),
     ).toThrow('holds node ids 3, 4 but the replayed ops leave 3')
   })
 
@@ -1030,12 +1038,12 @@ describe('assembleConversation', () => {
           result: {
             ok: true,
             data: {
-              ops: [{ op: 'clear', op_id: 'op-1', removed_nodes: [3, 4] }]
-            }
-          }
-        })
+              ops: [{ op: 'clear', op_id: 'op-1', removed_nodes: [3, 4] }],
+            },
+          },
+        }),
       ],
-      draft: { nodes: draft, links: [] }
+      draft: { nodes: draft, links: [] },
     })
 
   it('accepts the empty draft a clear leaves and refuses a stale one', () => {
@@ -1043,7 +1051,7 @@ describe('assembleConversation', () => {
     expect(receipt).toMatchObject({
       draft_nodes: 0,
       added_nodes: 0,
-      deleted_nodes: 2
+      deleted_nodes: 2,
     })
 
     expect(() =>
@@ -1051,10 +1059,10 @@ describe('assembleConversation', () => {
         input({
           rows: clearRows([
             { id: 3, type: 'CheckpointLoaderSimple' },
-            { id: 4, type: 'KSampler' }
-          ])
-        })
-      )
+            { id: 4, type: 'KSampler' },
+          ]),
+        }),
+      ),
     ).toThrow('holds node ids 3, 4 but the replayed ops leave (none)')
   })
 
@@ -1067,13 +1075,13 @@ describe('assembleConversation', () => {
               parent({
                 children: [
                   { op_id: 'op-1', status: 'ok' },
-                  { op_id: 'op-1', status: 'ok' }
-                ]
-              })
-            ]
-          })
-        })
-      )
+                  { op_id: 'op-1', status: 'ok' },
+                ],
+              }),
+            ],
+          }),
+        }),
+      ),
     ).toThrow('applies op ids op-1 more than once')
   })
 
@@ -1084,11 +1092,11 @@ describe('assembleConversation', () => {
         input({
           rows: rows({
             parents: [
-              parent({ result: { ok: true, data: { ops: [withoutPayload] } } })
-            ]
-          })
-        })
-      )
+              parent({ result: { ok: true, data: { ops: [withoutPayload] } } }),
+            ],
+          }),
+        }),
+      ),
     ).toThrow('malformed_op')
   })
 
@@ -1097,7 +1105,7 @@ describe('assembleConversation', () => {
       op: 'add_node',
       op_id: 'op-2',
       node_id: 11,
-      class_type: 'KSampler'
+      class_type: 'KSampler',
     }
     const { conversation, receipt } = assembleConversation(
       input({
@@ -1105,14 +1113,16 @@ describe('assembleConversation', () => {
           parents: [
             parent({
               result: { ok: true, data: { ops: [addNodeOp, rejected] } },
-              children: [{ op_id: 'op-1', status: 'ok' }]
-            })
-          ]
-        })
-      })
+              children: [{ op_id: 'op-1', status: 'ok' }],
+            }),
+          ],
+        }),
+      }),
     )
     expect(
-      conversation.turns[0].response.find((entry) => entry.kind === 'graph_ops')
+      conversation.turns[0].response.find(
+        (entry) => entry.kind === 'graph_ops',
+      ),
     ).toEqual({ kind: 'graph_ops', ops: [addNodeOpSemantic], at_ms: 200 })
     expect(receipt).toMatchObject({ added_nodes: 1, deleted_nodes: 0 })
   })
@@ -1121,16 +1131,16 @@ describe('assembleConversation', () => {
     const foreign: RecordedFrame = {
       type: 'agent_thinking',
       data: { thread_id: 'other-thread', message_id: 'other-message' },
-      at_ms: 1_700_000_000_050
+      at_ms: 1_700_000_000_050,
     }
     const { conversation, receipt } = assembleConversation(
-      input({ raw: raw({ frames: [...frames(), foreign] }) })
+      input({ raw: raw({ frames: [...frames(), foreign] }) }),
     )
     expect(turnEventTypes(conversation.turns[0])).toEqual([
       'agent_thinking',
       'agent_active_tab',
       'agent_tool_call',
-      'agent_message_done'
+      'agent_message_done',
     ])
     expect(receipt.frames_dropped).toEqual({ foreign: 1 })
   })
@@ -1139,10 +1149,10 @@ describe('assembleConversation', () => {
     const running = frames().map((frame) =>
       frame.type === 'agent_tool_call'
         ? { ...frame, data: { ...frame.data, status: 'running' } }
-        : frame
+        : frame,
     )
     expect(() =>
-      assembleConversation(input({ raw: raw({ frames: running }) }))
+      assembleConversation(input({ raw: raw({ frames: running }) })),
     ).toThrow('disagree; the rows are not this turn')
   })
 })
@@ -1157,7 +1167,7 @@ const connectOp = {
   from_slot: 0,
   to_node: 4,
   to_slot: 0,
-  link_type: 'LATENT'
+  link_type: 'LATENT',
 }
 const { op_id: _connectOpId, ...connectOpSemantic } = connectOp
 
@@ -1165,7 +1175,7 @@ const secondTurnFrames = (): RecordedFrame[] => [
   {
     type: 'agent_thinking',
     data: { thread_id: THREAD, message_id: MESSAGE_2, delta: 'wiring' },
-    at_ms: 1_700_000_001_000
+    at_ms: 1_700_000_001_000,
   },
   {
     type: 'agent_tool_call',
@@ -1174,24 +1184,24 @@ const secondTurnFrames = (): RecordedFrame[] => [
       message_id: MESSAGE_2,
       tool_call_id: 'tool-2',
       tool_name: 'connect',
-      status: 'success'
+      status: 'success',
     },
-    at_ms: 1_700_000_001_100
+    at_ms: 1_700_000_001_100,
   },
   {
     type: 'agent_message_done',
     data: { thread_id: THREAD, message_id: MESSAGE_2 },
-    at_ms: 1_700_000_001_200
-  }
+    at_ms: 1_700_000_001_200,
+  },
 ]
 
 const secondTurn = (overrides: Partial<RecordedTurn> = {}): RecordedTurn => ({
   prompt: 'Now connect it to the sampler.',
   accepted: {
     status: 202,
-    body: { thread_id: THREAD, message_id: MESSAGE_2 }
+    body: { thread_id: THREAD, message_id: MESSAGE_2 },
   },
-  ...overrides
+  ...overrides,
 })
 
 const secondRows = (): NormalizedRows =>
@@ -1202,23 +1212,23 @@ const secondRows = (): NormalizedRows =>
         tool_call_id: 'tool-2',
         tool_name: 'connect',
         result: { ok: true, data: { ops: [connectOp] } },
-        children: [{ op_id: 'op-2', status: 'ok' }]
-      })
+        children: [{ op_id: 'op-2', status: 'ok' }],
+      }),
     ],
     draft: projected(
       [addNodeOpSemantic as GraphOperation],
-      [connectOpSemantic as GraphOperation]
-    )
+      [connectOpSemantic as GraphOperation],
+    ),
   })
 
 const twoTurns = (overrides: Partial<AssembleInput> = {}): AssembleInput =>
   input({
     raw: raw({
       turns: [raw().turns[0], secondTurn()],
-      frames: [...frames(), ...secondTurnFrames()]
+      frames: [...frames(), ...secondTurnFrames()],
     }),
     rows: [rows(), secondRows()],
-    ...overrides
+    ...overrides,
   })
 
 describe('assembleConversation across turns', () => {
@@ -1227,25 +1237,25 @@ describe('assembleConversation across turns', () => {
 
     expect(conversation.turns.map((turn) => turn.message_id)).toEqual([
       MESSAGE,
-      MESSAGE_2
+      MESSAGE_2,
     ])
     expect(turnEventTypes(conversation.turns[0])).toEqual([
       'agent_thinking',
       'agent_active_tab',
       'agent_tool_call',
-      'agent_message_done'
+      'agent_message_done',
     ])
     expect(turnEventTypes(conversation.turns[1])).toEqual([
       'agent_thinking',
       'agent_tool_call',
-      'agent_message_done'
+      'agent_message_done',
     ])
     expect(conversation.turns[1].request.content).toBe(
-      'Now connect it to the sampler.'
+      'Now connect it to the sampler.',
     )
     expect(receipt.turns.map((turn) => turn.message_id)).toEqual([
       MESSAGE,
-      MESSAGE_2
+      MESSAGE_2,
     ])
     expect(receipt.turns.map((turn) => turn.frames_kept)).toEqual([4, 3])
   })
@@ -1255,17 +1265,17 @@ describe('assembleConversation across turns', () => {
 
     expect(conversation.turns.map((turn) => turn.message_id)).toEqual([
       MESSAGE,
-      MESSAGE_2
+      MESSAGE_2,
     ])
     expect(
       conversation.turns.map(
         (turn) =>
-          turn.response.filter((entry) => entry.kind === 'graph_ops').length
-      )
+          turn.response.filter((entry) => entry.kind === 'graph_ops').length,
+      ),
     ).toEqual([1, 1])
     const tabFrames = (index: number) =>
       turnEvents(conversation.turns[index]).filter(
-        (frame) => frame.type === 'agent_active_tab'
+        (frame) => frame.type === 'agent_active_tab',
       )
     expect(tabFrames(0)).toHaveLength(1)
     expect(tabFrames(1)).toHaveLength(0)
@@ -1286,17 +1296,17 @@ describe('assembleConversation across turns', () => {
                   result: {
                     ok: true,
                     data: {
-                      ops: [{ op: 'delete_node', op_id: 'op-2', node_id: 4 }]
-                    }
+                      ops: [{ op: 'delete_node', op_id: 'op-2', node_id: 4 }],
+                    },
                   },
-                  children: [{ op_id: 'op-2', status: 'ok' }]
-                })
+                  children: [{ op_id: 'op-2', status: 'ok' }],
+                }),
               ],
-              draft: projected([addNodeOpSemantic as GraphOperation])
-            })
-          ]
-        })
-      )
+              draft: projected([addNodeOpSemantic as GraphOperation]),
+            }),
+          ],
+        }),
+      ),
     ).toThrow('holds node ids 10, 3, 4 but the replayed ops leave 10, 3')
   })
 
@@ -1310,20 +1320,20 @@ describe('assembleConversation across turns', () => {
               secondTurn({
                 accepted: {
                   status: 202,
-                  body: { thread_id: 'thread-2', message_id: MESSAGE_2 }
-                }
-              })
+                  body: { thread_id: 'thread-2', message_id: MESSAGE_2 },
+                },
+              }),
             ],
-            frames: [...frames(), ...secondTurnFrames()]
-          })
-        })
-      )
+            frames: [...frames(), ...secondTurnFrames()],
+          }),
+        }),
+      ),
     ).toThrow('turn 2 landed on thread thread-2')
   })
 
   it('refuses a turn whose audit rows were never read', () => {
     expect(() => assembleConversation(twoTurns({ rows: [rows()] }))).toThrow(
-      'recorded 2 turn(s) but read 1 audit row set(s)'
+      'recorded 2 turn(s) but read 1 audit row set(s)',
     )
   })
 
@@ -1333,10 +1343,10 @@ describe('assembleConversation across turns', () => {
         twoTurns({
           raw: raw({
             turns: [raw().turns[0], secondTurn()],
-            frames: [...frames(), ...secondTurnFrames().slice(0, 2)]
-          })
-        })
-      )
+            frames: [...frames(), ...secondTurnFrames().slice(0, 2)],
+          }),
+        }),
+      ),
     ).toThrow('last kept frame of turn 2 is agent_tool_call')
   })
 })
@@ -1353,20 +1363,20 @@ describe('zRowsDump', () => {
         workflow_id: WORKFLOW,
         result,
         children: [],
-        ...overrides
-      }
+        ...overrides,
+      },
     ],
-    draft: null
+    draft: null,
   })
 
   it('decodes a result psql handed back as a JSON string', () => {
     const parsed = zRowsDump.parse(
-      dump(JSON.stringify({ ok: true, data: { ops: [addNodeOp] } }))
+      dump(JSON.stringify({ ok: true, data: { ops: [addNodeOp] } })),
     )
 
     expect(parsed.parents[0].result).toEqual({
       ok: true,
-      data: { ops: [addNodeOp] }
+      data: { ops: [addNodeOp] },
     })
   })
 
@@ -1376,10 +1386,10 @@ describe('zRowsDump', () => {
       draft: JSON.stringify({
         nodes: [
           { id: 3, type: 'CheckpointLoaderSimple' },
-          { id: '4', type: 'KSampler' }
+          { id: '4', type: 'KSampler' },
         ],
-        links: []
-      })
+        links: [],
+      }),
     })
 
     expect(parsed.draft?.nodes.map((node) => node.id)).toEqual(['3', '4'])
@@ -1395,13 +1405,13 @@ describe('zRowsDump', () => {
 
   it('refuses a parent row without a tool call id', () => {
     expect(() =>
-      zRowsDump.parse(dump({ ok: true }, { tool_call_id: null }))
+      zRowsDump.parse(dump({ ok: true }, { tool_call_id: null })),
     ).toThrow('tool_call_id')
   })
 
   it('refuses a dump that did not come from postgres', () => {
     expect(() =>
-      zRowsDump.parse({ ...dump({ ok: true }), source: 'sqlite' })
+      zRowsDump.parse({ ...dump({ ok: true }), source: 'sqlite' }),
     ).toThrow('postgres')
   })
 })

@@ -4,13 +4,13 @@ import type { SessionSnapshot } from '#/core/session'
 import {
   createAutoTopUpReader,
   previewAutoTopUp,
-  saveAutoTopUp
+  saveAutoTopUp,
 } from './autoTopUp'
 import type { SaveAutoTopUpInput } from './autoTopUp'
 import type {
   BillingHttpResponse,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
 import { sessionBillingScopeSource } from './billingScope'
 import {
@@ -18,7 +18,7 @@ import {
   credential,
   fakeTransport,
   httpOk,
-  httpStatus
+  httpStatus,
 } from './__fixtures__/billingTestFixtures'
 import type { SessionFake } from './__fixtures__/billingTestFixtures'
 
@@ -30,16 +30,16 @@ function fakeSession(initial: SessionSnapshot = authenticated(credential())) {
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    }
+    },
   }
   return {
     scopeSource: sessionBillingScopeSource(fake),
     moveToTeam() {
       snapshot = authenticated(
-        credential({ workspace: { id: 'ws-2', name: 'Team', type: 'team' } })
+        credential({ workspace: { id: 'ws-2', name: 'Team', type: 'team' } }),
       )
       for (const listener of Array.from(listeners)) listener(snapshot)
-    }
+    },
   }
 }
 
@@ -67,27 +67,27 @@ const SETTINGS = {
   spent_this_cycle_cents: 3_000,
   status: 'on',
   target_credits: 3_000,
-  threshold_credits: 1_000
+  threshold_credits: 1_000,
 }
 
 const SAVE_INPUT: SaveAutoTopUpInput = {
   enabled: true,
   monthly_budget_cents: 20_000,
   target_credits: 3_000,
-  threshold_credits: 1_000
+  threshold_credits: 1_000,
 }
 
 function refusal(
   status: number,
-  code: string
+  code: string,
 ): BillingResult<BillingHttpResponse> {
   return {
     status: 'ok',
     value: {
       httpStatus: status,
       body: { code, message: `refused: ${code}` },
-      header: () => null
-    }
+      header: () => null,
+    },
   }
 }
 
@@ -114,19 +114,19 @@ describe('createAutoTopUpReader', () => {
     const result = await createAutoTopUpReader({
       transport,
       scopeSource,
-      now: () => 1_700
+      now: () => 1_700,
     }).read({ timeoutMs: 5_000 })
 
     expect(calls).toEqual([
-      { method: 'GET', route: '/billing/auto-reload', timeoutMs: 5_000 }
+      { method: 'GET', route: '/billing/auto-reload', timeoutMs: 5_000 },
     ])
     expect(result).toEqual({
       status: 'ok',
       value: {
         scope: { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' },
         settings: SETTINGS,
-        readAt: 1_700
-      }
+        readAt: 1_700,
+      },
     })
   })
 
@@ -146,7 +146,7 @@ describe('createAutoTopUpReader', () => {
     const { transport, release } = gatedTransport([httpOk(SETTINGS)])
     const reader = createAutoTopUpReader({
       transport,
-      scopeSource: host.scopeSource
+      scopeSource: host.scopeSource,
     })
 
     const pending = reader.read()
@@ -160,18 +160,18 @@ describe('createAutoTopUpReader', () => {
   it('reports a body with a fractional credit count as malformed', async () => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([
-      httpOk({ ...SETTINGS, threshold_credits: 10.5 })
+      httpOk({ ...SETTINGS, threshold_credits: 10.5 }),
     ])
 
     const result = await createAutoTopUpReader({
       transport,
-      scopeSource
+      scopeSource,
     }).read()
 
     expect(result).toEqual({
       status: 'error',
       code: 'MALFORMED_RESPONSE',
-      httpStatus: 200
+      httpStatus: 200,
     })
   })
 
@@ -182,14 +182,14 @@ describe('createAutoTopUpReader', () => {
     [409, 'CONFLICT'],
     [422, 'REQUEST_FAILED'],
     [500, 'REQUEST_FAILED'],
-    [503, 'REQUEST_FAILED']
+    [503, 'REQUEST_FAILED'],
   ] as const)('maps %i to %s', async ([status, code]) => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([httpStatus(status)])
 
     const result = await createAutoTopUpReader({
       transport,
-      scopeSource
+      scopeSource,
     }).read()
 
     expect(result).toEqual({ status: 'error', code, httpStatus: status })
@@ -200,7 +200,7 @@ describe('createAutoTopUpReader', () => {
     const disabled = { ...SETTINGS, enabled: false, status: 'off' }
     const { transport, release } = gatedTransport([
       httpOk(SETTINGS),
-      httpOk(disabled)
+      httpOk(disabled),
     ])
     const reader = createAutoTopUpReader({ transport, scopeSource })
 
@@ -225,7 +225,7 @@ describe('saveAutoTopUp', () => {
     const { transport, calls } = fakeTransport([httpOk(SETTINGS)])
 
     const result = await saveAutoTopUp(transport, SAVE_INPUT, {
-      timeoutMs: 5_000
+      timeoutMs: 5_000,
     })
 
     expect(calls).toEqual([
@@ -233,8 +233,8 @@ describe('saveAutoTopUp', () => {
         method: 'PUT',
         route: '/billing/auto-reload',
         body: SAVE_INPUT,
-        timeoutMs: 5_000
-      }
+        timeoutMs: 5_000,
+      },
     ])
     expect(result).toEqual({ status: 'ok', value: SETTINGS })
   })
@@ -247,9 +247,9 @@ describe('saveAutoTopUp', () => {
           httpStatus: 401,
           body: {},
           header: () => null,
-          authenticationRetrySkipped: true
-        }
-      }
+          authenticationRetrySkipped: true,
+        },
+      },
     ])
 
     const result = await saveAutoTopUp(transport, SAVE_INPUT)
@@ -258,7 +258,7 @@ describe('saveAutoTopUp', () => {
     expect(result).toEqual({
       status: 'error',
       code: 'REQUEST_FAILED',
-      httpStatus: 401
+      httpStatus: 401,
     })
   })
 
@@ -266,7 +266,7 @@ describe('saveAutoTopUp', () => {
     [400, 'INVALID_AUTO_TOP_UP', 'REQUEST_FAILED'],
     [409, 'SUBSCRIPTION_CHANGE_IN_PROGRESS', 'CONFLICT'],
     [422, 'AUTO_TOP_UP_NOT_ELIGIBLE', 'REQUEST_FAILED'],
-    [500, 'AUTO_TOP_UP_DISABLED_ACCOUNTING_UNAVAILABLE', 'REQUEST_FAILED']
+    [500, 'AUTO_TOP_UP_DISABLED_ACCOUNTING_UNAVAILABLE', 'REQUEST_FAILED'],
   ] as const)(
     'returns a %i %s refusal as %s with the server code',
     async ([status, serverCode, code]) => {
@@ -279,9 +279,9 @@ describe('saveAutoTopUp', () => {
         code,
         httpStatus: status,
         serverCode,
-        serverMessage: `refused: ${serverCode}`
+        serverMessage: `refused: ${serverCode}`,
       })
-    }
+    },
   )
 
   it('refuses a fractional credit count without sending anything', async () => {
@@ -289,7 +289,7 @@ describe('saveAutoTopUp', () => {
 
     const result = await saveAutoTopUp(transport, {
       ...SAVE_INPUT,
-      threshold_credits: 10.5
+      threshold_credits: 10.5,
     })
 
     expect(result).toEqual({ status: 'error', code: 'INVALID_REQUEST' })
@@ -304,7 +304,7 @@ describe('saveAutoTopUp', () => {
     expect(result).toEqual({
       status: 'error',
       code: 'MALFORMED_RESPONSE',
-      httpStatus: 200
+      httpStatus: 200,
     })
   })
 })
@@ -314,7 +314,7 @@ describe('previewAutoTopUp', () => {
     charge_cents: 1_000,
     charge_credits: 2_000,
     charges_now: true,
-    not_charging_reason: 'above_threshold'
+    not_charging_reason: 'above_threshold',
   }
 
   it.for([
@@ -323,15 +323,15 @@ describe('previewAutoTopUp', () => {
       {
         threshold_credits: 1_000,
         target_credits: 3_000,
-        monthly_budget_cents: 20_000
+        monthly_budget_cents: 20_000,
       },
-      '/billing/auto-reload/preview?threshold_credits=1000&target_credits=3000&monthly_budget_cents=20000'
+      '/billing/auto-reload/preview?threshold_credits=1000&target_credits=3000&monthly_budget_cents=20000',
     ],
     [
       'without a budget',
       { threshold_credits: 1_000, target_credits: 3_000 },
-      '/billing/auto-reload/preview?threshold_credits=1000&target_credits=3000'
-    ]
+      '/billing/auto-reload/preview?threshold_credits=1000&target_credits=3000',
+    ],
   ] as const)('encodes the query %s', async ([, query, route]) => {
     const { transport, calls } = fakeTransport([httpOk(CHARGES_NOW)])
 
@@ -348,15 +348,15 @@ describe('previewAutoTopUp', () => {
         charge_cents: null,
         charge_credits: null,
         charges_now: false,
-        not_charging_reason: 'above_threshold'
-      }
-    ]
+        not_charging_reason: 'above_threshold',
+      },
+    ],
   ] as const)('returns the estimate when saving %s', async ([, estimate]) => {
     const { transport } = fakeTransport([httpOk(estimate)])
 
     const result = await previewAutoTopUp(transport, {
       threshold_credits: 1_000,
-      target_credits: 3_000
+      target_credits: 3_000,
     })
 
     expect(result).toEqual({ status: 'ok', value: estimate })
@@ -365,7 +365,7 @@ describe('previewAutoTopUp', () => {
   it.for([
     [422, 'AUTO_TOP_UP_NOT_ELIGIBLE', 'REQUEST_FAILED'],
     [409, 'SUBSCRIPTION_CHANGE_IN_PROGRESS', 'CONFLICT'],
-    [503, 'AUTO_TOP_UP_PREVIEW_UNAVAILABLE', 'REQUEST_FAILED']
+    [503, 'AUTO_TOP_UP_PREVIEW_UNAVAILABLE', 'REQUEST_FAILED'],
   ] as const)(
     'returns a %i %s refusal as %s instead of throwing',
     async ([status, serverCode, code]) => {
@@ -373,7 +373,7 @@ describe('previewAutoTopUp', () => {
 
       const result = await previewAutoTopUp(transport, {
         threshold_credits: 1_000,
-        target_credits: 3_000
+        target_credits: 3_000,
       })
 
       expect(result).toEqual({
@@ -381,9 +381,9 @@ describe('previewAutoTopUp', () => {
         code,
         httpStatus: status,
         serverCode,
-        serverMessage: `refused: ${serverCode}`
+        serverMessage: `refused: ${serverCode}`,
       })
-    }
+    },
   )
 
   it('refuses a fractional threshold without sending anything', async () => {
@@ -391,7 +391,7 @@ describe('previewAutoTopUp', () => {
 
     const result = await previewAutoTopUp(transport, {
       threshold_credits: 10.5,
-      target_credits: 3_000
+      target_credits: 3_000,
     })
 
     expect(result).toEqual({ status: 'error', code: 'INVALID_REQUEST' })

@@ -11,7 +11,7 @@ function listenForEvent() {
     () => {
       state.received = true
     },
-    { once: true }
+    { once: true },
   )
   return state
 }

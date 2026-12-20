@@ -27,7 +27,7 @@
       :class="
         cn(
           menuContentClass,
-          'w-auto min-w-39 select-none data-[state=closed]:animate-none data-[state=open]:animate-none'
+          'w-auto min-w-39 select-none data-[state=closed]:animate-none data-[state=open]:animate-none',
         )
       "
       @open-auto-focus.prevent="onPopoverShow"
@@ -99,7 +99,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
 import {
   menuButtonClass,
-  menuContentClass
+  menuContentClass,
 } from '@comfyorg/design-system/lib/menu/menuStyles'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
@@ -117,19 +117,19 @@ const isCanvasReadOnly = computed(() => canvasStore.canvas?.read_only ?? false)
 const currentModeIcon = computed(() =>
   isCanvasReadOnly.value
     ? 'icon-[lucide--hand]'
-    : 'icon-[lucide--mouse-pointer-2]'
+    : 'icon-[lucide--mouse-pointer-2]',
 )
 
 const unlockCommandText = computed(() =>
   commandStore
     .formatKeySequence(commandStore.getCommand('Comfy.Canvas.Unlock'))
-    .toUpperCase()
+    .toUpperCase(),
 )
 
 const lockCommandText = computed(() =>
   commandStore
     .formatKeySequence(commandStore.getCommand('Comfy.Canvas.Lock'))
-    .toUpperCase()
+    .toUpperCase(),
 )
 
 const setMode = (mode: 'select' | 'hand') => {
@@ -144,7 +144,7 @@ const setMode = (mode: 'select' | 'hand') => {
 async function onPopoverShow() {
   await nextTick()
   const checkedItem = menuRef.value?.querySelector<HTMLElement>(
-    '[aria-checked="true"]'
+    '[aria-checked="true"]',
   )
   checkedItem?.focus()
 }

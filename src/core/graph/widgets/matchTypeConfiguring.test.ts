@@ -13,7 +13,7 @@ function createMatchTypeNode(graph: LGraph) {
   const node = new LGraphNode('switch')
   ;(node.constructor as { nodeData: unknown }).nodeData = {
     name: 'ComfySwitchAny',
-    output_matchtypes: ['a']
+    output_matchtypes: ['a'],
   }
   node.addOutput('out', '*')
   graph.add(node)
@@ -23,20 +23,20 @@ function createMatchTypeNode(graph: LGraph) {
     transformInputSpecV1ToV2(
       [
         'COMFY_MATCHTYPE_V3',
-        { template: { allowed_types: '*', template_id: 'a' } }
+        { template: { allowed_types: '*', template_id: 'a' } },
       ],
-      { name: 'on_true', isOptional: false }
-    )
+      { name: 'on_true', isOptional: false },
+    ),
   )
   addNodeInput(
     node,
     transformInputSpecV1ToV2(
       [
         'COMFY_MATCHTYPE_V3',
-        { template: { allowed_types: '*', template_id: 'a' } }
+        { template: { allowed_types: '*', template_id: 'a' } },
       ],
-      { name: 'on_false', isOptional: false }
-    )
+      { name: 'on_false', isOptional: false },
+    ),
   )
 
   return node
@@ -67,7 +67,7 @@ describe('MatchType during configure', () => {
 
     const outputTypeBefore = switchNode.outputs[0].type
     fromAny<{ configuringGraphLevel: number }, unknown>(
-      app
+      app,
     ).configuringGraphLevel = 1
 
     try {
@@ -77,7 +77,7 @@ describe('MatchType during configure', () => {
         0,
         true,
         link1,
-        switchNode.inputs[0]
+        switchNode.inputs[0],
       )
 
       expect(switchNode.inputs[0].link).toBe(link1Id)
@@ -87,7 +87,7 @@ describe('MatchType during configure', () => {
       expect(switchNode.outputs[0].type).toBe(outputTypeBefore)
     } finally {
       fromAny<{ configuringGraphLevel: number }, unknown>(
-        app
+        app,
       ).configuringGraphLevel = 0
     }
   })
@@ -144,11 +144,11 @@ describe('MatchType during configure', () => {
 
     expect(
       [named, switchNode].map(
-        (node) => node.serialize().properties?.outputNames
-      )
+        (node) => node.serialize().properties?.outputNames,
+      ),
     ).toEqual([
       { out: [{ name: 'picture', label: 'picture' }] },
-      { out: [{ name: 'picture#1', label: 'picture#1' }] }
+      { out: [{ name: 'picture#1', label: 'picture#1' }] },
     ])
   })
 
@@ -163,7 +163,7 @@ describe('MatchType during configure', () => {
     source.connect(0, switchNode, 0)
 
     expect(switchNode.serialize().properties?.outputNames).toEqual({
-      '#IMAGE': [{ name: 'picture', label: 'picture' }]
+      '#IMAGE': [{ name: 'picture', label: 'picture' }],
     })
   })
 })

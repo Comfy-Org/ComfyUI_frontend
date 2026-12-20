@@ -86,7 +86,7 @@ import {
   PaginationListItem,
   PaginationNext,
   PaginationPrev,
-  PaginationRoot
+  PaginationRoot,
 } from 'reka-ui'
 
 import Button from '@comfyorg/design-system/button/Button'

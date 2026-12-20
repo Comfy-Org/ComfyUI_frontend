@@ -14,16 +14,16 @@ import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountId
 vi.mock(import('firebase/auth'))
 
 const flagState = vi.hoisted(() => ({
-  billingSdkRailEnabled: false
+  billingSdkRailEnabled: false,
 }))
 vi.mock<unknown>(import('@/composables/useFeatureFlags'), () => ({
   useFeatureFlags: () => ({
     flags: {
       get billingSdkRailEnabled() {
         return flagState.billingSdkRailEnabled
-      }
-    }
-  })
+      },
+    },
+  }),
 }))
 
 vi.mock<unknown>(
@@ -33,13 +33,13 @@ vi.mock<unknown>(
       plans: { value: [] },
       currentPlanSlug: { value: null },
       error: { value: null },
-      fetchPlans: vi.fn()
-    })
-  })
+      fetchPlans: vi.fn(),
+    }),
+  }),
 )
 
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 vi.mock(import('@/platform/billing/api/billingApi'))
@@ -50,7 +50,7 @@ vi.mock(import('@comfyorg/telemetry'))
 
 const mockCreateBillingSdk = vi.hoisted(() => vi.fn<() => BillingSdk>())
 vi.mock(import('@comfyorg/billing-core/sdk'), () => ({
-  createBillingSdk: mockCreateBillingSdk
+  createBillingSdk: mockCreateBillingSdk,
 }))
 
 const STATUS: BillingStatusResponse = {
@@ -62,7 +62,7 @@ const STATUS: BillingStatusResponse = {
   team_credit_stop: null,
   scheduled_change: null,
   subscription_tier: 'CREATOR',
-  plan_slug: 'creator-monthly'
+  plan_slug: 'creator-monthly',
 }
 
 let harness: ReturnType<typeof fakeBillingSdk>
@@ -80,7 +80,7 @@ const DECODED_STATUS: BillingStatusData = {
   team_credit_stop: null,
   scheduled_change: null,
   subscription_tier: 'CREATOR',
-  plan_slug: 'creator-monthly'
+  plan_slug: 'creator-monthly',
 }
 
 /** What the SDK's status reader publishes once the rail is on. */
@@ -90,8 +90,8 @@ function sdkStatus(overrides: Partial<BillingStatusData> = {}) {
     value: {
       status: { ...DECODED_STATUS, ...overrides },
       scope: SCOPE,
-      readAt: READ_AT
-    }
+      readAt: READ_AT,
+    },
   })
 }
 
@@ -109,10 +109,10 @@ beforeEach(() => {
   vi.mocked(billingApi.getBillingStatus).mockResolvedValue(STATUS)
   vi.mocked(billingApi.getBillingBalance).mockResolvedValue({
     amount_micros: 0,
-    currency: 'USD'
+    currency: 'USD',
   })
   vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
-    undefined as never
+    undefined as never,
   )
 })
 
@@ -123,7 +123,7 @@ describe('useWorkspaceBilling top-up with the billing SDK flag', () => {
       billing_op_id: 'op-1',
       topup_id: 'topup-1',
       status: 'completed' as const,
-      amount_cents: 1000
+      amount_cents: 1000,
     }
     vi.mocked(billingApi.createTopup).mockResolvedValue(response)
 
@@ -136,7 +136,7 @@ describe('useWorkspaceBilling top-up with the billing SDK flag', () => {
     flagState.billingSdkRailEnabled = true
     sdkStatus({
       pending_billing_op_id: 'op-1',
-      pending_billing_op_type: 'topup'
+      pending_billing_op_type: 'topup',
     })
 
     await setupBilling().fetchStatus()
@@ -149,7 +149,7 @@ describe('useWorkspaceBilling top-up with the billing SDK flag', () => {
     vi.mocked(billingApi.getBillingStatus).mockResolvedValue({
       ...STATUS,
       pending_billing_op_id: 'op-1',
-      pending_billing_op_type: 'topup'
+      pending_billing_op_type: 'topup',
     })
 
     await setupBilling().fetchStatus()
@@ -164,14 +164,14 @@ describe('useWorkspaceBilling top-up with the billing SDK flag', () => {
       flagState.billingSdkRailEnabled = true
       sdkStatus({
         pending_billing_op_id: 'op-pending',
-        ...(type !== undefined && { pending_billing_op_type: type })
+        ...(type !== undefined && { pending_billing_op_type: type }),
       })
 
       await setupBilling().fetchStatus()
 
       expect(harness.sdk.lifecycle.recover).toHaveBeenCalledOnce()
       expect(useBillingOperationStore().startOperation).not.toHaveBeenCalled()
-    }
+    },
   )
 })
 
@@ -208,8 +208,8 @@ describe('useWorkspaceBilling reads with the billing SDK flag', () => {
       value: {
         balance: { amount_micros: 5_000_000, currency: 'USD' },
         scope: SCOPE,
-        readAt: READ_AT
-      }
+        readAt: READ_AT,
+      },
     })
     const billing = setupBilling()
 
@@ -226,8 +226,8 @@ describe('useWorkspaceBilling reads with the billing SDK flag', () => {
       team_credit_stop: {
         id: 'team_huge',
         credits_monthly: BigInt(Number.MAX_SAFE_INTEGER) + 1n,
-        stop_usd: 200n
-      }
+        stop_usd: 200n,
+      },
     })
     const billing = setupBilling()
 
@@ -244,8 +244,8 @@ describe('useWorkspaceBilling reads with the billing SDK flag', () => {
       value: {
         balance: { amount_micros: 5_000_000, currency: 'USD' },
         scope: SCOPE,
-        readAt: READ_AT
-      }
+        readAt: READ_AT,
+      },
     })
     const billing = setupBilling()
 
@@ -259,7 +259,7 @@ describe('useWorkspaceBilling reads with the billing SDK flag', () => {
     flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.status.read).mockResolvedValue({
       status: 'error',
-      code: 'SUPERSEDED'
+      code: 'SUPERSEDED',
     })
     const billing = setupBilling()
 
@@ -274,7 +274,7 @@ describe('useWorkspaceBilling reads with the billing SDK flag', () => {
     flagState.billingSdkRailEnabled = true
     vi.mocked(harness.sdk.credits.read).mockResolvedValue({
       status: 'error',
-      code: 'REQUEST_FAILED'
+      code: 'REQUEST_FAILED',
     })
     const billing = setupBilling()
 

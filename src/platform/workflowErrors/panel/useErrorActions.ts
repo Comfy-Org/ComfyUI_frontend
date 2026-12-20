@@ -9,7 +9,7 @@ export function useErrorActions() {
   function openGitHubIssues() {
     telemetry?.trackUiButtonClicked({
       button_id: 'error_tab_github_issues_clicked',
-      element_group: 'errors_panel'
+      element_group: 'errors_panel',
     })
     window.open(staticUrls.githubIssues, '_blank', 'noopener,noreferrer')
   }
@@ -18,7 +18,7 @@ export function useErrorActions() {
     telemetry?.trackHelpResourceClicked({
       resource_type: 'help_feedback',
       is_external: true,
-      source: 'error_dialog'
+      source: 'error_dialog',
     })
     openSupportForm('bug')
   }
@@ -26,13 +26,13 @@ export function useErrorActions() {
   function findOnGitHub(errorMessage: string) {
     telemetry?.trackUiButtonClicked({
       button_id: 'error_tab_find_existing_issues_clicked',
-      element_group: 'errors_panel'
+      element_group: 'errors_panel',
     })
     const query = encodeURIComponent(errorMessage + ' is:issue')
     window.open(
       `${staticUrls.githubIssues}?q=${query}`,
       '_blank',
-      'noopener,noreferrer'
+      'noopener,noreferrer',
     )
   }
 

@@ -10,11 +10,11 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
     const WORKFLOW = 'subgraphs/subgraph-nested-duplicate-ids'
 
     test('Loads and queues without nested promotion resolution failures', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { warnings, dispose } = SubgraphHelper.collectConsoleWarnings(
         comfyPage.page,
-        ['No link found', 'Failed to resolve legacy -1']
+        ['No link found', 'Failed to resolve legacy -1'],
       )
 
       try {
@@ -41,7 +41,7 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
       const INNER_SUBGRAPH_NODE_ID = '3'
 
       test('Promoted widget values from both inner CLIPTextEncode nodes are distinguishable', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(WORKFLOW)
 
@@ -52,26 +52,26 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
         await comfyExpect(outerWidgets).toHaveCount(1)
 
         const exposedTextWidget = outerNode.getByRole('textbox', {
-          name: 'text'
+          name: 'text',
         })
         await comfyExpect(exposedTextWidget).toHaveValue('22222222222')
 
         await comfyPage.vueNodes.enterSubgraph(OUTER_NODE_ID)
 
         const innerNode = comfyPage.vueNodes.getNodeLocator(
-          INNER_SUBGRAPH_NODE_ID
+          INNER_SUBGRAPH_NODE_ID,
         )
         await comfyExpect(innerNode).toBeVisible()
 
         const innerTextboxes = innerNode.getByRole('textbox')
         await comfyExpect(innerTextboxes).toHaveCount(2)
         const innerValues = await innerTextboxes.evaluateAll(
-          (boxes: HTMLInputElement[]) => boxes.map((b) => b.value)
+          (boxes: HTMLInputElement[]) => boxes.map((b) => b.value),
         )
         comfyExpect(innerValues).toContain('11111111111')
         comfyExpect(innerValues).toContain('22222222222')
       })
-    }
+    },
   )
 
   test.describe(
@@ -82,7 +82,7 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
       const HOST_NODE_ID = '57'
 
       test('Promoted widget values persist after packing interior nodes into nested subgraph', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(WORKFLOW)
 
@@ -145,7 +145,7 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
           await comfyExpect(textAfter).toHaveValue(/Latina female/)
         }).toPass({ timeout: 5000 })
       })
-    }
+    },
   )
 
   test.describe(
@@ -155,7 +155,7 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
       const WORKFLOW = 'subgraphs/nested-subgraph-stale-proxy-widgets'
 
       test('Outer subgraph node has no stale proxyWidgets after nested packing', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(WORKFLOW)
 
@@ -170,7 +170,7 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
         const seedWidget = outerNode.getByLabel('seed', { exact: true })
         await comfyExpect(seedWidget).toBeVisible()
       })
-    }
+    },
   )
 
   test.describe(
@@ -182,11 +182,11 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
       const INNER_SUBGRAPH_NODE_ID = '6'
 
       test('Nested SubgraphNode promoted widgets render without resolution failures', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const { warnings, dispose } = SubgraphHelper.collectConsoleWarnings(
           comfyPage.page,
-          ['No link found', 'Failed to resolve legacy -1']
+          ['No link found', 'Failed to resolve legacy -1'],
         )
 
         try {
@@ -198,7 +198,7 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
           const widgets = outerNode.getByTestId(TestIds.widgets.widget)
           await comfyExpect(
             widgets,
-            'asset has 4 promoted widgets on outer subgraph node'
+            'asset has 4 promoted widgets on outer subgraph node',
           ).toHaveCount(4)
 
           expect(warnings).toEqual([])
@@ -212,11 +212,11 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
       const EXPECTED_VALUE_BY_INPUT: Record<string, RegExp> = {
         value: /Inner 1/,
         value_1: /Inner 2/,
-        value_1_1: /Inner 3/
+        value_1_1: /Inner 3/,
       }
 
       test('Promoted widgets from inner SubgraphNode are visible with correct values', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(WORKFLOW)
 
@@ -227,11 +227,11 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
         await comfyExpect(widgets).toHaveCount(4)
 
         for (const [inputName, expectedValue] of Object.entries(
-          EXPECTED_VALUE_BY_INPUT
+          EXPECTED_VALUE_BY_INPUT,
         )) {
           const valueWidget = outerNode.getByRole('textbox', {
             name: inputName,
-            exact: true
+            exact: true,
           })
           await comfyExpect(valueWidget).toBeVisible()
           await comfyExpect(valueWidget).toHaveValue(expectedValue)
@@ -239,7 +239,7 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
       })
 
       test('Promoted widgets from inner SubgraphNode carry correct source identity', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(WORKFLOW)
 
@@ -248,7 +248,7 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
             const widgets = await getPromotedWidgets(comfyPage, OUTER_NODE_ID)
             return widgets
               .filter(
-                ([sourceNodeId]) => sourceNodeId === INNER_SUBGRAPH_NODE_ID
+                ([sourceNodeId]) => sourceNodeId === INNER_SUBGRAPH_NODE_ID,
               )
               .map(([, sourceWidgetName]) => sourceWidgetName)
           })
@@ -256,7 +256,7 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
       })
 
       test('Serialize and reload preserves nested promoted widget visibility', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(WORKFLOW)
 
@@ -264,7 +264,7 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
         const widgets = outerNode.getByTestId(TestIds.widgets.widget)
         await comfyExpect(
           widgets,
-          'asset has 4 promoted widgets on outer subgraph node'
+          'asset has 4 promoted widgets on outer subgraph node',
         ).toHaveCount(4)
         const initialCount = await widgets.count()
 
@@ -275,16 +275,16 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
         await comfyExpect(widgetsAfter).toHaveCount(initialCount)
 
         for (const [inputName, expectedValue] of Object.entries(
-          EXPECTED_VALUE_BY_INPUT
+          EXPECTED_VALUE_BY_INPUT,
         )) {
           const valueWidget = outerNodeAfter.getByRole('textbox', {
             name: inputName,
-            exact: true
+            exact: true,
           })
           await comfyExpect(valueWidget).toBeVisible()
           await comfyExpect(valueWidget).toHaveValue(expectedValue)
         }
       })
-    }
+    },
   )
 })

@@ -13,7 +13,7 @@ const responses: Record<string, RecordedResponse> = recorded.responses
 const SUGGESTIONS_INDEX = 'nodes_index_query_suggestions'
 
 vi.mock(import('algoliasearch/dist/lite/builds/browser'), () => ({
-  liteClient: vi.fn()
+  liteClient: vi.fn(),
 }))
 
 const replay = (request: {
@@ -24,7 +24,7 @@ const replay = (request: {
   if (!Object.hasOwn(responses, request.query)) {
     throw new Error(
       `No recorded Algolia response for query "${request.query}". ` +
-        `Re-record it with scripts/record-algolia-nodes-fixture.ts.`
+        `Re-record it with scripts/record-algolia-nodes-fixture.ts.`,
     )
   }
   const { hits: recordedHits, nbHits } = responses[request.query]
@@ -37,13 +37,13 @@ const replay = (request: {
   ) {
     throw new Error(
       `Only the first ${recordedHits.length} of ${nbHits} hits for ` +
-        `"${request.query}" are recorded, so page ${page} cannot be replayed.`
+        `"${request.query}" are recorded, so page ${page} cannot be replayed.`,
     )
   }
   return {
     hits: recordedHits.slice(pageStart, pageStart + hitsPerPage),
     nbHits,
-    nbPages: Math.ceil(nbHits / hitsPerPage)
+    nbPages: Math.ceil(nbHits / hitsPerPage),
   }
 }
 
@@ -53,14 +53,14 @@ const nodesIndexQueries = () =>
   search.mock.calls.flatMap((call) =>
     call[0].requests
       .filter((r: { indexName: string }) => r.indexName !== SUGGESTIONS_INDEX)
-      .map((r: { query: string }) => r.query)
+      .map((r: { query: string }) => r.query),
   )
 
 beforeEach(() => {
   search = vi.fn(({ requests }) => ({
     results: requests.map((request: { indexName: string; query: string }) =>
-      request.indexName === SUGGESTIONS_INDEX ? { hits: [] } : replay(request)
-    )
+      request.indexName === SUGGESTIONS_INDEX ? { hits: [] } : replay(request),
+    ),
   }))
   vi.mocked(algoliasearch, { partial: true }).mockReturnValue({ search })
 
@@ -70,12 +70,12 @@ beforeEach(() => {
 const searchOutcome = (
   query: string,
   pageNumber = 0,
-  pageSize = DEFAULT_PAGE_SIZE
+  pageSize = DEFAULT_PAGE_SIZE,
 ) =>
   useAlgoliaSearchProvider().searchPacks(query, {
     pageSize,
     pageNumber,
-    restrictSearchableAttributes: ['name', 'description']
+    restrictSearchableAttributes: ['name', 'description'],
   })
 
 async function searchPacks(...args: Parameters<typeof searchOutcome>) {
@@ -86,13 +86,13 @@ async function searchPacks(...args: Parameters<typeof searchOutcome>) {
 
 const failedWith = (message: string) => ({
   ok: false,
-  cause: expect.objectContaining({ message: expect.stringContaining(message) })
+  cause: expect.objectContaining({ message: expect.stringContaining(message) }),
 })
 
 describe('pack search against recorded live Algolia responses', () => {
   it('refuses to replay an unrecorded query named like an Object.prototype key', async () => {
     await expect(searchOutcome('constructor')).resolves.toEqual(
-      failedWith('No recorded Algolia response for query "constructor"')
+      failedWith('No recorded Algolia response for query "constructor"'),
     )
   })
 
@@ -100,7 +100,7 @@ describe('pack search against recorded live Algolia responses', () => {
     it.for([
       ['kijai/comfyui-kjnodes', 'ComfyUI-KJNodes'],
       ['ainvfx/comfyui-seedvr2_videoupscaler', 'ComfyUI-SeedVR2_VideoUpscaler'],
-      ['vrgamedevgirl19/comfyui-vrgamedevgirl', 'VRGameDevGirl Custom Nodes']
+      ['vrgamedevgirl19/comfyui-vrgamedevgirl', 'VRGameDevGirl Custom Nodes'],
     ])(
       'surfaces the pack a user pasting %s is looking for',
       async ([query, expected]) => {
@@ -109,7 +109,7 @@ describe('pack search against recorded live Algolia responses', () => {
         const { nodePacks } = await searchPacks(query)
 
         expect(nodePacks.map((pack) => pack.name)).toContain(expected)
-      }
+      },
     )
 
     it('leaves a slug whose pack is absent from the registry at zero results', async () => {
@@ -132,7 +132,7 @@ describe('pack search against recorded live Algolia responses', () => {
       expect(nodesIndexQueries()).toEqual([
         'kijai/comfyui-kjnodes',
         'comfyui-kjnodes',
-        'comfyui kjnodes'
+        'comfyui kjnodes',
       ])
     })
   })
@@ -144,7 +144,7 @@ describe('pack search against recorded live Algolia responses', () => {
       'qwen3',
       'minimax h3',
       'ipadapter',
-      'comfyui-kjnodes'
+      'comfyui-kjnodes',
     ])(
       'sends a single index query for %s and returns its results untouched',
       async (query) => {
@@ -155,9 +155,9 @@ describe('pack search against recorded live Algolia responses', () => {
         expect(nodePacks.map((pack) => pack.name)).toEqual(
           responses[query].hits
             .slice(0, DEFAULT_PAGE_SIZE)
-            .map((hit) => hit.name)
+            .map((hit) => hit.name),
         )
-      }
+      },
     )
   })
 
@@ -170,13 +170,13 @@ describe('pack search against recorded live Algolia responses', () => {
 
     it('refuses to replay a page past the recorded hits', async () => {
       await expect(searchOutcome('qwen3', 1)).resolves.toEqual(
-        failedWith('Only the first 64 of 138 hits for "qwen3" are recorded')
+        failedWith('Only the first 64 of 138 hits for "qwen3" are recorded'),
       )
     })
 
     it('refuses to replay a page that runs past the recorded hits', async () => {
       await expect(searchOutcome('qwen3', 1, 50)).resolves.toEqual(
-        failedWith('Only the first 64 of 138 hits for "qwen3" are recorded')
+        failedWith('Only the first 64 of 138 hits for "qwen3" are recorded'),
       )
     })
 

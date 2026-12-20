@@ -46,7 +46,7 @@ import NavItem from '@comfyorg/design-system/navigation/NavItem'
 import NavTitle from '@comfyorg/design-system/navigation/NavTitle'
 import type {
   NavGroupData,
-  NavItemData
+  NavItemData,
 } from '@comfyorg/design-system/lib/navigation/types'
 
 const { navItems = [], modelValue } = defineProps<{
@@ -80,6 +80,6 @@ const getFirstItemId = () => {
 
 const activeItem = computed({
   get: () => modelValue ?? getFirstItemId(),
-  set: (value: string | null) => emit('update:modelValue', value)
+  set: (value: string | null) => emit('update:modelValue', value),
 })
 </script>

@@ -20,7 +20,7 @@
         :class="
           cn(
             'ml-auto flex shrink-0 items-center gap-1 pl-2 text-xs',
-            runs(choice) ? 'text-success' : 'text-muted-foreground'
+            runs(choice) ? 'text-success' : 'text-muted-foreground',
           )
         "
       >
@@ -139,12 +139,12 @@ import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsa
 import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import {
   NEW_DEPLOYMENT_FOR_WORKFLOW,
-  openPlatformFrameOnClick
+  openPlatformFrameOnClick,
 } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
 import {
   DEPLOYMENT_SWITCH_CANCELED,
-  useDeploymentPickStore
+  useDeploymentPickStore,
 } from '@/platform/workspace/stores/deploymentPickStore'
 import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { canSwitchTo } from '@/platform/workspace/workflowDeploymentOffer'
@@ -175,7 +175,7 @@ const [DefineOption, ReuseOption] = createReusableTemplate<{
 
 const selectId = useId()
 const createDeploymentUrl = computed(() =>
-  customDeploymentCreateUrl('switch-deployment-card')
+  customDeploymentCreateUrl('switch-deployment-card'),
 )
 
 function runs(choice: DeploymentChoice): boolean {
@@ -194,8 +194,8 @@ const selected = computed(
     choices.find(
       (choice) =>
         canSwitchTo(choice) &&
-        choice.deployment.deployment_id === chosenId.value
-    ) ?? choices.find(canSwitchTo)
+        choice.deployment.deployment_id === chosenId.value,
+    ) ?? choices.find(canSwitchTo),
 )
 
 function choose(value: AcceptableValue) {
@@ -212,7 +212,7 @@ function createOnPlatform(event: MouseEvent) {
     !openPlatformFrameOnClick(
       event,
       NEW_DEPLOYMENT_FOR_WORKFLOW,
-      'workflow_dialog'
+      'workflow_dialog',
     )
   )
     handOverWorkflowOnClick(event, 'switch-deployment-card')
@@ -227,11 +227,11 @@ async function switchDeployment() {
   isSettling.value = true
   try {
     const confirmed = await confirmUnsavedWorkBeforeSwitch(
-      deploymentFullLabel(deployment)
+      deploymentFullLabel(deployment),
     )
     if (!confirmed) return
     const refusal = await withoutLeavePrompt(() =>
-      pickStore.pick(deployment.deployment_id)
+      pickStore.pick(deployment.deployment_id),
     )
     if (refusal === DEPLOYMENT_SWITCH_CANCELED) return
     if (refusal === null) {
@@ -240,7 +240,7 @@ async function switchDeployment() {
     }
     useToast().error(t('deploymentSwitcher.failedToSwitch'), {
       description: refusal,
-      duration: 8000
+      duration: 8000,
     })
   } finally {
     isSettling.value = false

@@ -38,7 +38,7 @@ const { label, entries, disabled } = defineProps<{
     :class="
       cn(
         'items-start [&>i]:mt-0.5',
-        entry.isSavingOption && 'data-disabled:opacity-100'
+        entry.isSavingOption && 'data-disabled:opacity-100',
       )
     "
     @select.prevent

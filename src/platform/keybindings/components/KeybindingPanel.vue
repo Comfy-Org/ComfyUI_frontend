@@ -120,7 +120,7 @@ import TableRow from '@comfyorg/design-system/table/TableRow'
 import TableSortHead from '@comfyorg/design-system/table/TableSortHead'
 import {
   filterByQuery,
-  sortByText
+  sortByText,
 } from '@comfyorg/design-system/lib/table/tableUtils'
 import type { TableSortDirection } from '@comfyorg/design-system/lib/table/tableUtils'
 import { useEditKeybindingDialog } from '@/platform/keybindings/composables/useEditKeybindingDialog'
@@ -190,7 +190,7 @@ async function handleImportPreset() {
 const showSaveAsNew = computed(
   () =>
     keybindingStore.currentPresetName !== 'default' ||
-    keybindingStore.isCurrentPresetModified
+    keybindingStore.isCurrentPresetModified,
 )
 
 const menuEntries = computed<MenuItem[]>(() => [
@@ -199,38 +199,38 @@ const menuEntries = computed<MenuItem[]>(() => [
         {
           label: t('g.keybindingPresets.saveAsNewPreset'),
           icon: 'icon-[lucide--save]',
-          command: saveAsNewPreset
-        }
+          command: saveAsNewPreset,
+        },
       ]
     : []),
   {
     label: t('g.keybindingPresets.resetToDefault'),
     icon: 'icon-[lucide--rotate-cw]',
     command: () =>
-      presetService.switchPreset('default').then(() => refreshPresetList())
+      presetService.switchPreset('default').then(() => refreshPresetList()),
   },
   {
     label: t('g.keybindingPresets.deletePreset'),
     icon: 'icon-[lucide--trash-2]',
     disabled: keybindingStore.currentPresetName === 'default',
-    command: handleDeletePreset
+    command: handleDeletePreset,
   },
   {
     label: t('g.keybindingPresets.importPreset'),
     icon: 'icon-[lucide--file-input]',
-    command: handleImportPreset
+    command: handleImportPreset,
   },
   {
     label: t('g.keybindingPresets.exportPreset'),
     icon: 'icon-[lucide--file-output]',
-    command: () => presetService.exportPreset()
-  }
+    command: () => presetService.exportPreset(),
+  },
 ])
 
 function commandLabel(commandId: string) {
   return t(
     `commands.${normalizeI18nKey(commandId)}.label`,
-    commandStore.getCommand(commandId)?.label ?? commandId
+    commandStore.getCommand(commandId)?.label ?? commandId,
   )
 }
 
@@ -244,7 +244,7 @@ const commandsData = computed<KeybindingCommand[]>(() => {
       keybindings,
       label: commandLabel(command.id),
       rowId: `keybinding-row-${command.id}`,
-      source: command.source
+      source: command.source,
     }
   })
 })
@@ -257,12 +257,12 @@ const filteredCommands = computed(() => {
   const filtered = filterByQuery(
     commandsData.value,
     searchQuery.value,
-    (command) => [command.id, command.label]
+    (command) => [command.id, command.label],
   )
   return sortByText(
     filtered,
     commandSortDirection.value,
-    (command) => command.label
+    (command) => command.label,
   )
 })
 const visibleCommands = computed(() => {
@@ -283,7 +283,7 @@ const currentRowTabStopId = computed({
   },
   set: (rowId: string | null) => {
     focusedRowTabStopId.value = rowId
-  }
+  },
 })
 
 const expandedCommandIds = ref<Set<string>>(new Set())
@@ -315,26 +315,26 @@ const rowMenuItems = computed<MenuItem[]>(() => {
       label: t('g.changeKeybinding'),
       icon: 'icon-[lucide--pencil]',
       disabled: !hasBindings,
-      command: () => changeKeybinding(target)
+      command: () => changeKeybinding(target),
     },
     {
       label: t('g.addNewKeybinding'),
       icon: 'icon-[lucide--plus]',
-      command: () => addKeybinding(target)
+      command: () => addKeybinding(target),
     },
     { separator: true },
     {
       label: t('g.resetToDefault'),
       icon: 'icon-[lucide--rotate-ccw]',
       disabled: !target.isModified,
-      command: () => resetKeybinding(target)
+      command: () => resetKeybinding(target),
     },
     {
       label: t('g.removeKeybinding'),
       icon: 'icon-[lucide--trash-2]',
       disabled: !hasBindings,
-      command: () => handleRemoveKeybindingFromMenu(target)
-    }
+      command: () => handleRemoveKeybindingFromMenu(target),
+    },
   ]
 })
 
@@ -344,7 +344,7 @@ function editKeybinding(command: KeybindingCommand, binding: KeybindingImpl) {
     commandLabel: command.label,
     currentCombo: binding.combo,
     mode: 'edit',
-    existingBinding: binding
+    existingBinding: binding,
   })
 }
 
@@ -353,7 +353,7 @@ function addKeybinding(command: KeybindingCommand) {
     commandId: command.id,
     commandLabel: command.label,
     currentCombo: null,
-    mode: 'add'
+    mode: 'add',
   })
 }
 
@@ -390,7 +390,7 @@ function restoreRowFocus(event: Event) {
 
 async function removeSingleKeybinding(
   command: KeybindingCommand,
-  index: number
+  index: number,
 ) {
   const binding = command.keybindings[index]
   if (binding) {
@@ -418,8 +418,8 @@ function handleRemoveAllKeybindings(command: KeybindingCommand) {
         } finally {
           dialogStore.closeDialog(dialog)
         }
-      }
-    }
+      },
+    },
   })
 }
 
@@ -445,8 +445,8 @@ async function resetKeybinding(command: KeybindingCommand) {
     toast.error(
       t('g.keybindingResetConflict', {
         key: reset.conflict.incoming.combo.toString(),
-        command: commandLabel(reset.conflict.existing.commandId)
-      })
+        command: commandLabel(reset.conflict.existing.commandId),
+      }),
     )
     return
   }
@@ -455,7 +455,7 @@ async function resetKeybinding(command: KeybindingCommand) {
     await keybindingService.persistUserKeybindings()
   } else {
     console.warn(
-      `No changes made when resetting keybinding for command: ${command.id}`
+      `No changes made when resetting keybinding for command: ${command.id}`,
     )
   }
 }
@@ -463,10 +463,10 @@ async function resetKeybinding(command: KeybindingCommand) {
 function resetAllKeybindings() {
   const dialog = showConfirmDialog({
     headerProps: {
-      title: t('g.resetAllKeybindingsTitle')
+      title: t('g.resetAllKeybindingsTitle'),
     },
     props: {
-      promptText: t('g.resetAllKeybindingsMessage')
+      promptText: t('g.resetAllKeybindingsMessage'),
     },
     footerProps: {
       cancelText: t('g.cancel'),
@@ -484,10 +484,10 @@ function resetAllKeybindings() {
         }
         toast.info(t('g.info'), {
           description: t('g.allKeybindingsReset'),
-          duration: 3000
+          duration: 3000,
         })
-      }
-    }
+      },
+    },
   })
 }
 </script>

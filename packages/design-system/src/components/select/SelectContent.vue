@@ -4,7 +4,7 @@ import {
   SelectContent,
   SelectViewport,
   useForwardPropsEmits,
-  SelectPortal
+  SelectPortal,
 } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
 import { computed } from 'vue'
@@ -15,7 +15,7 @@ import SelectScrollDownButton from './SelectScrollDownButton.vue'
 import SelectScrollUpButton from './SelectScrollUpButton.vue'
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 
 const {
@@ -33,7 +33,7 @@ const emits = defineEmits<SelectContentEmits>()
 
 const delegatedProps = computed(() => ({
   position,
-  ...restProps
+  ...restProps,
 }))
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
@@ -57,7 +57,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
           'data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
           position === 'popper' &&
             'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
-          className
+          className,
         )
       "
     >
@@ -68,7 +68,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
           cn(
             'flex scrollbar-custom flex-col gap-0',
             position === 'popper' &&
-              'h-(--reka-select-trigger-height) w-full min-w-(--reka-select-trigger-width)'
+              'h-(--reka-select-trigger-height) w-full min-w-(--reka-select-trigger-width)',
           )
         "
       >

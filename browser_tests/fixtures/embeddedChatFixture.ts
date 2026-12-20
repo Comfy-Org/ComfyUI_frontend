@@ -7,39 +7,39 @@ import type {
   ExecutionStartWsMessage,
   ExecutionSuccessWsMessage,
   FeatureFlagsWsMessage,
-  StatusWsMessage
+  StatusWsMessage,
 } from '@comfyorg/api-client/executionTypes'
 import type { PromptResponse } from '@comfyorg/api-client/types'
 import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import {
   chatModel,
   conversationFilename,
-  embeddedChatNodes
+  embeddedChatNodes,
 } from '@e2e/fixtures/data/embeddedChat'
 import {
   routeObjectInfoFromSetupApi,
-  setComboInputOptions
+  setComboInputOptions,
 } from '@e2e/fixtures/utils/objectInfo'
 import type {
   ChatHistoryMessage,
   ChatMessage,
-  ChatWaiter
+  ChatWaiter,
 } from '@/renderer/extensions/embeddedChat/chatSchema'
 import { zChatInputClosed } from '@/renderer/extensions/embeddedChat/chatSchema'
 
 const zPrompt = z.object({
   client_id: z.string(),
   prompt_id: z.uuid(),
-  prompt: zComfyApiWorkflow
+  prompt: zComfyApiWorkflow,
 })
 
 const zInput = zChatInputClosed.omit({ node_id: true }).extend({
   client_id: z.string(),
-  text: z.string()
+  text: z.string(),
 })
 
 const chatId = '3'
@@ -64,7 +64,7 @@ function createEmbeddedChatServer() {
       socket = connection
       send('status', {
         status: { exec_info: { queue_remaining: 0 } },
-        sid: clientId
+        sid: clientId,
       } satisfies StatusWsMessage)
       connection.onMessage(() => {
         send('feature_flags', {} satisfies FeatureFlagsWsMessage)
@@ -80,7 +80,7 @@ function createEmbeddedChatServer() {
 
     await page.route(/\/api\/chat\/history\?/, async (route) => {
       const filename = new URL(route.request().url()).searchParams.get(
-        'filename'
+        'filename',
       )
       await route.fulfill({ json: histories.get(filename ?? '') ?? [] })
     })
@@ -88,7 +88,7 @@ function createEmbeddedChatServer() {
     await page.route('**/api/prompt', async (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       const { client_id, prompt_id, prompt } = zPrompt.parse(
-        route.request().postDataJSON()
+        route.request().postDataJSON(),
       )
       expect(client_id).toBe(clientId)
       expect(prompts.has(prompt_id)).toBe(false)
@@ -105,8 +105,8 @@ function createEmbeddedChatServer() {
         inputs: {
           prompt: [inputId, 0],
           model_state: [inputId, 1],
-          clip: ['1', 0]
-        }
+          clip: ['1', 0],
+        },
       })
       expect(chat).toMatchObject({
         class_type: 'Chat',
@@ -114,8 +114,8 @@ function createEmbeddedChatServer() {
           text: [generatorId, 0],
           filename: conversationFilename,
           model_state: [generatorId, 2],
-          user_message: [inputId, 0]
-        }
+          user_message: [inputId, 0],
+        },
       })
 
       waiter = {
@@ -125,25 +125,25 @@ function createEmbeddedChatServer() {
         input_node_id: inputId,
         generator_node_id: generatorId,
         filename: conversationFilename,
-        history: histories.get(conversationFilename) ?? []
+        history: histories.get(conversationFilename) ?? [],
       }
       await route.fulfill({
         json: {
           prompt_id,
           number: prompts.size,
-          node_errors: {}
-        } satisfies PromptResponse
+          node_errors: {},
+        } satisfies PromptResponse,
       })
       send('execution_start', {
         prompt_id,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       } satisfies ExecutionStartWsMessage)
       send('chat.waiting', waiter)
     })
 
     await page.route('**/api/chat/input', async (route) => {
       const { client_id, prompt_id, request_id, text } = zInput.parse(
-        route.request().postDataJSON()
+        route.request().postDataJSON(),
       )
       expect(client_id).toBe(clientId)
       expect(waiter).toMatchObject({ prompt_id, request_id })
@@ -151,13 +151,13 @@ function createEmbeddedChatServer() {
       userMessage = {
         message_id: `${prompt_id}:${chatId}:user`,
         kind: 'user',
-        text
+        text,
       }
       send('chat.output', {
         ...userMessage,
         node_id: chatId,
         prompt_id,
-        replacements: []
+        replacements: [],
       } satisfies ChatMessage)
       await route.fulfill({ json: { request_id } })
       send('chat.input_closed', { prompt_id, request_id, node_id: chatId })
@@ -182,14 +182,14 @@ function createEmbeddedChatServer() {
       const assistant: ChatHistoryMessage = {
         message_id: `${prompt_id}:${chatId}:assistant:0`,
         kind: 'assistant',
-        text: reply(history)
+        text: reply(history),
       }
       histories.set(filename, [...history, userMessage, assistant])
       const output: ChatMessage = {
         ...assistant,
         prompt_id,
         node_id: chatId,
-        replacements: []
+        replacements: [],
       }
       waiter = undefined
       userMessage = undefined
@@ -198,14 +198,14 @@ function createEmbeddedChatServer() {
         prompt_id,
         node: chatId,
         display_node: chatId,
-        output: { chat: [output] }
+        output: { chat: [output] },
       } satisfies ExecutedWsMessage)
       send('execution_success', {
         prompt_id,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       } satisfies ExecutionSuccessWsMessage)
       send('executing', { prompt_id, node: null } satisfies ExecutingWsMessage)
-    }
+    },
   }
 }
 
@@ -220,5 +220,5 @@ export const embeddedChatFixture = comfyPageFixture.extend<{
     const chatServer = createEmbeddedChatServer()
     await chatServer.installWebSocket(context)
     await use(chatServer)
-  }
+  },
 })

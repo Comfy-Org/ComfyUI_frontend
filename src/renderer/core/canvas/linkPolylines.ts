@@ -10,13 +10,13 @@ const polylines = new WeakMap<LinkSegment, LazyPolyline>()
 
 export function setLinkPolyline(
   segment: LinkSegment,
-  compute: () => readonly Point[]
+  compute: () => readonly Point[],
 ) {
   polylines.set(segment, { compute })
 }
 
 export function getLinkPolyline(
-  segment: LinkSegment
+  segment: LinkSegment,
 ): readonly Point[] | undefined {
   const polyline = polylines.get(segment)
   if (!polyline) return undefined

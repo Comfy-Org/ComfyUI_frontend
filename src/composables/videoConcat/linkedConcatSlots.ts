@@ -9,7 +9,7 @@ interface LinkedSlot extends ConcatClipSlot {
 
 export function linkedConcatSlots(
   node: LGraphNode,
-  source: string
+  source: string,
 ): LinkedSlot[] {
   const graph = node.graph
   if (!graph) return []
@@ -24,8 +24,8 @@ export function linkedConcatSlots(
       {
         name: input.name.slice(prefix.length),
         linkId: link.id,
-        inputName: input.name
-      }
+        inputName: input.name,
+      },
     ]
   })
 }

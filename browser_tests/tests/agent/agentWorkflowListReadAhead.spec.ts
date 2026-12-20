@@ -4,7 +4,7 @@ import type { WorkflowListResponse } from '@comfyorg/ingest-types'
 
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -21,14 +21,14 @@ function workflowPage(offset: number): WorkflowListResponse {
       created_at: '2026-09-01T00:00:00Z',
       updated_at: '2026-09-01T00:00:00Z',
       created_by: 'test-user-e2e',
-      latest_version: 1
+      latest_version: 1,
     })),
     pagination: {
       offset,
       limit: 100,
       total: TOTAL,
-      has_more: offset + length < TOTAL
-    }
+      has_more: offset + length < TOTAL,
+    },
   }
 }
 
@@ -38,7 +38,7 @@ test.describe(
   () => {
     test('requests a later page before the earlier one answers', async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }) => {
       let releaseSecondPage = () => {}
       const lastPageRequested = new Promise<void>((resolve) => {
@@ -46,7 +46,7 @@ test.describe(
       })
       await page.route('**/api/workflows?*', async (route) => {
         const offset = Number(
-          new URL(route.request().url()).searchParams.get('offset') ?? 0
+          new URL(route.request().url()).searchParams.get('offset') ?? 0,
         )
         if (offset === 4) releaseSecondPage()
         // Offset 2 answers only once offset 4 is on the wire.
@@ -56,11 +56,11 @@ test.describe(
       await bootAgentApp(page, agentFlagEnabled)
 
       const secondPage = page.waitForResponse((response) =>
-        response.url().endsWith('/api/workflows?limit=100&offset=2')
+        response.url().endsWith('/api/workflows?limit=100&offset=2'),
       )
       await new AgentPanel(page).open()
 
       expect((await secondPage).ok()).toBe(true)
     })
-  }
+  },
 )

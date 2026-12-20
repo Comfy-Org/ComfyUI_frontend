@@ -29,7 +29,7 @@
           'flex scrollbar-custom min-h-0 flex-col',
           START_SCREEN_INTERACTIVE,
           !arrivedState.top && 'mask-t-from-90%',
-          !arrivedState.bottom && 'mask-b-from-90%'
+          !arrivedState.bottom && 'mask-b-from-90%',
         )
       "
       data-testid="new-tab-start-recent-scroller"
@@ -85,7 +85,7 @@ const RECENT_ROWS = 15
 const {
   recent,
   popular,
-  busyTemplateId = null
+  busyTemplateId = null,
 } = defineProps<{
   recent: readonly RecentRow[]
   popular: readonly TemplateInfo[]

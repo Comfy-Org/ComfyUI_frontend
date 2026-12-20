@@ -1,12 +1,12 @@
 import type {
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 
 import type {
   IContextMenuOptions,
-  IContextMenuValue
+  IContextMenuValue,
 } from '@/lib/litegraph/src/types/contextMenu'
 
 /** Points where the app shapes litegraph's context menus without patching its classes. */
@@ -16,12 +16,12 @@ interface GraphMenuHooks {
   openNodeMenu?(
     canvas: LGraphCanvas,
     node: LGraphNode,
-    event: CanvasPointerEvent
+    event: CanvasPointerEvent,
   ): void
   openContextMenu?(
     canvas: LGraphCanvas,
     node: LGraphNode | undefined,
-    event: CanvasPointerEvent
+    event: CanvasPointerEvent,
   ): boolean
   prepareMenu?(values: MenuValues, options: IContextMenuOptions): void
   showMenu?(values: MenuValues, options: IContextMenuOptions): boolean
@@ -35,7 +35,7 @@ export const graphMenuHooks: GraphMenuHooks = {}
 /** A node menu followed by the items the app adds to every node menu. */
 export function withNodeMenuHookItems<T>(
   node: LGraphNode,
-  items: T[]
+  items: T[],
 ): (T | IContextMenuValue | null)[] {
   return [...items, ...(graphMenuHooks.nodeMenuItems?.(node) ?? [])]
 }
@@ -43,7 +43,7 @@ export function withNodeMenuHookItems<T>(
 /** Shows a litegraph-built menu in the app's menu; false leaves it to the native `ContextMenu`. */
 export function showAppMenu(
   values: MenuValues,
-  options: IContextMenuOptions
+  options: IContextMenuOptions,
 ): boolean {
   const { prepareMenu, showMenu } = graphMenuHooks
   if (!showMenu) return false

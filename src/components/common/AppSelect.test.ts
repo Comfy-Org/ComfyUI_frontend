@@ -12,7 +12,7 @@ import AppSingleSelect from './AppSingleSelect.vue'
 
 const options = [
   { name: 'Alpha', value: 'a' },
-  { name: 'Beta', value: 'b' }
+  { name: 'Beta', value: 'b' },
 ]
 
 function createTranslations() {
@@ -28,10 +28,10 @@ function createTranslations() {
           clearAll: 'Tout effacer',
           itemsSelected: 'Aucun choix | {count} choix | {count} choix',
           singleSelectDropdown: 'Choix unique',
-          multiSelectDropdown: 'Choix multiples'
-        }
-      }
-    }
+          multiSelectDropdown: 'Choix multiples',
+        },
+      },
+    },
   })
 }
 
@@ -42,45 +42,45 @@ describe('App select labels', () => {
       label: undefined,
       accessibleLabel: undefined,
       single: 'Single-select dropdown',
-      multi: 'Multi-select dropdown'
+      multi: 'Multi-select dropdown',
     },
     {
       case: 'with an empty label',
       label: '',
       accessibleLabel: undefined,
       single: 'Single-select dropdown',
-      multi: 'Multi-select dropdown'
+      multi: 'Multi-select dropdown',
     },
     {
       case: 'with a label',
       label: 'Choose',
       accessibleLabel: undefined,
       single: 'Choose',
-      multi: 'Choose'
+      multi: 'Choose',
     },
     {
       case: 'with an accessible label overriding the label',
       label: 'Choose',
       accessibleLabel: 'Custom label',
       single: 'Custom label',
-      multi: 'Custom label'
-    }
+      multi: 'Custom label',
+    },
   ])(
     'uses the accessible name $single / $multi $case',
     ({ label, accessibleLabel, single, multi }) => {
       const i18n = createTranslations()
       render(AppSingleSelect, {
         props: { modelValue: undefined, label, accessibleLabel },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
       render(AppMultiSelect, {
         props: { modelValue: [], label, accessibleLabel },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       expect(screen.getByRole('combobox', { name: single })).toBeVisible()
       expect(screen.getByRole('button', { name: multi })).toBeVisible()
-    }
+    },
   )
 })
 
@@ -90,15 +90,15 @@ describe('AppSingleSelect', () => {
     const i18n = createTranslations()
     render(AppSingleSelect, {
       props: { modelValue: undefined, searchable: true },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await user.click(
-      screen.getByRole('button', { name: 'Single-select dropdown' })
+      screen.getByRole('button', { name: 'Single-select dropdown' }),
     )
     expect(screen.getByRole('combobox', { name: 'Search' })).toHaveAttribute(
       'placeholder',
-      'Search'
+      'Search',
     )
     expect(screen.getByText('No Results Found')).toBeVisible()
 
@@ -107,7 +107,7 @@ describe('AppSingleSelect', () => {
 
     expect(screen.getByRole('button', { name: 'Choix unique' })).toBeVisible()
     expect(
-      screen.getByRole('combobox', { name: 'Rechercher' })
+      screen.getByRole('combobox', { name: 'Rechercher' }),
     ).toHaveAttribute('placeholder', 'Rechercher')
     expect(screen.getByText('Aucun résultat')).toBeVisible()
   })
@@ -120,13 +120,13 @@ describe('AppSingleSelect', () => {
         components: { AppSingleSelect },
         setup: () => ({ selected, options }),
         template:
-          '<AppSingleSelect v-model="selected" :options="options" searchable label="Choose"><template #icon><span>Icon</span></template></AppSingleSelect>'
+          '<AppSingleSelect v-model="selected" :options="options" searchable label="Choose"><template #icon><span>Icon</span></template></AppSingleSelect>',
       },
-      { global: { plugins: [createTranslations()] } }
+      { global: { plugins: [createTranslations()] } },
     )
 
     expect(screen.getByRole('button', { name: 'Choose' })).toHaveTextContent(
-      'Alpha'
+      'Alpha',
     )
     expect(screen.getByText('Icon')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Choose' }))
@@ -134,12 +134,12 @@ describe('AppSingleSelect', () => {
 
     expect(selected.value).toBe('b')
     expect(screen.getByRole('button', { name: 'Choose' })).toHaveTextContent(
-      'Beta'
+      'Beta',
     )
     selected.value = 'a'
     await nextTick()
     expect(screen.getByRole('button', { name: 'Choose' })).toHaveTextContent(
-      'Alpha'
+      'Alpha',
     )
   })
 })
@@ -153,17 +153,17 @@ describe('AppMultiSelect', () => {
         modelValue: [options[0]],
         showSearchBox: true,
         showSelectedCount: true,
-        showClearButton: true
+        showClearButton: true,
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await user.click(
-      screen.getByRole('button', { name: 'Multi-select dropdown' })
+      screen.getByRole('button', { name: 'Multi-select dropdown' }),
     )
     expect(screen.getByRole('combobox', { name: 'Search' })).toHaveAttribute(
       'placeholder',
-      'Search'
+      'Search',
     )
     expect(screen.getByText('1 item selected')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Clear all' })).toBeVisible()
@@ -173,10 +173,10 @@ describe('AppMultiSelect', () => {
     await nextTick()
 
     expect(
-      screen.getByRole('button', { name: 'Choix multiples' })
+      screen.getByRole('button', { name: 'Choix multiples' }),
     ).toBeVisible()
     expect(
-      screen.getByRole('combobox', { name: 'Rechercher' })
+      screen.getByRole('combobox', { name: 'Rechercher' }),
     ).toHaveAttribute('placeholder', 'Rechercher')
     expect(screen.getByText('1 choix')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Tout effacer' })).toBeVisible()
@@ -192,13 +192,13 @@ describe('AppMultiSelect', () => {
         components: { AppMultiSelect },
         setup: () => ({ selected, query, options }),
         template:
-          '<AppMultiSelect v-model="selected" v-model:search-query="query" :options="options" show-search-box show-clear-button show-selected-count label="Choose"><template #value="{ selected: items }"><span>{{ items.map(item => item.name).join(" + ") }}</span></template></AppMultiSelect>'
+          '<AppMultiSelect v-model="selected" v-model:search-query="query" :options="options" show-search-box show-clear-button show-selected-count label="Choose"><template #value="{ selected: items }"><span>{{ items.map(item => item.name).join(" + ") }}</span></template></AppMultiSelect>',
       },
-      { global: { plugins: [createTranslations()] } }
+      { global: { plugins: [createTranslations()] } },
     )
 
     expect(screen.getByRole('button', { name: 'Choose' })).toHaveTextContent(
-      'Alpha'
+      'Alpha',
     )
     await user.click(screen.getByRole('button', { name: 'Choose' }))
     expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('Bet')
@@ -206,7 +206,7 @@ describe('AppMultiSelect', () => {
     expect(selected.value).toEqual(options)
     expect(screen.getByText('2 items selected')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Choose' })).toHaveTextContent(
-      'Alpha + Beta'
+      'Alpha + Beta',
     )
 
     await user.clear(screen.getByRole('combobox', { name: 'Search' }))

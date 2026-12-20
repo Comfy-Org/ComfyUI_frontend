@@ -14,12 +14,12 @@ it('reports a main module initialization failure during boot', async () => {
   expect(reportError).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       cause: expect.objectContaining({
-        message: 'Main module initialization failed'
-      })
+        message: 'Main module initialization failed',
+      }),
     }),
     {
       errorType: 'failure_initializing_app',
-      surface: 'platform'
-    }
+      surface: 'platform',
+    },
   )
 })

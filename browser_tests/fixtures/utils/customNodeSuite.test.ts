@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   ownedQueueEntries,
-  runWithCollectedCleanup
+  runWithCollectedCleanup,
 } from '@e2e/fixtures/utils/customNodeSuite'
 
 describe('runWithCollectedCleanup', () => {
@@ -22,13 +22,13 @@ describe('runWithCollectedCleanup', () => {
         },
         async () => {
           calls.push('perf')
-        }
-      ])
+        },
+      ]),
     ).rejects.toEqual(
       new AggregateError(
         [testError, guardError],
-        'test and fixture teardown failed'
-      )
+        'test and fixture teardown failed',
+      ),
     )
     expect(calls).toEqual(['test', 'guard', 'perf'])
   })
@@ -40,14 +40,14 @@ describe('runWithCollectedCleanup', () => {
     await expect(
       runWithCollectedCleanup(async () => {
         throw runError
-      }, [])
+      }, []),
     ).rejects.toBe(runError)
     await expect(
       runWithCollectedCleanup(async () => {}, [
         async () => {
           throw cleanupError
-        }
-      ])
+        },
+      ]),
     ).rejects.toBe(cleanupError)
   })
 })
@@ -58,23 +58,23 @@ describe('ownedQueueEntries', () => {
       ownedQueueEntries(
         {
           running: ['ours-running', 'foreign-running'],
-          pending: ['foreign-pending', 'ours-pending']
+          pending: ['foreign-pending', 'ours-pending'],
         },
-        new Set(['ours-running', 'ours-pending'])
-      )
+        new Set(['ours-running', 'ours-pending']),
+      ),
     ).toEqual({
       running: ['ours-running'],
-      pending: ['ours-pending']
+      pending: ['ours-pending'],
     })
   })
 
   it('tracks an owned entry when the backend promotes it to running', () => {
     const owned = new Set(['ours'])
     expect(
-      ownedQueueEntries({ running: [], pending: ['ours'] }, owned)
+      ownedQueueEntries({ running: [], pending: ['ours'] }, owned),
     ).toEqual({ running: [], pending: ['ours'] })
     expect(
-      ownedQueueEntries({ running: ['ours'], pending: [] }, owned)
+      ownedQueueEntries({ running: ['ours'], pending: [] }, owned),
     ).toEqual({ running: ['ours'], pending: [] })
   })
 })

@@ -15,15 +15,15 @@ const renderField = (
     otherValue?: string
     errorMessage?: string
   } = {},
-  locale = 'en'
+  locale = 'en',
 ) =>
   render(DynamicSurveyField, {
     global: {
       plugins: [
-        createI18n({ legacy: false, locale, messages: { en: enMessages } })
-      ]
+        createI18n({ legacy: false, locale, messages: { en: enMessages } }),
+      ],
     },
-    props: { field, modelValue: undefined, ...props }
+    props: { field, modelValue: undefined, ...props },
   })
 
 const optionButton = (label: string) =>
@@ -37,8 +37,8 @@ describe('DynamicSurveyField', () => {
     required: true,
     options: [
       { value: 'images', label: 'Images', icon: 'icon-[lucide--image]' },
-      { value: 'video', label: 'Video' }
-    ]
+      { value: 'video', label: 'Video' },
+    ],
   }
 
   it('renders the label and one card per option', () => {
@@ -75,8 +75,8 @@ describe('DynamicSurveyField', () => {
     required: true,
     options: [
       { value: 'a', label: 'Making A' },
-      { value: 'b', label: 'Making B' }
-    ]
+      { value: 'b', label: 'Making B' },
+    ],
   }
 
   it('emits an array for a multi-select card and reflects current selection', async () => {
@@ -101,15 +101,15 @@ describe('DynamicSurveyField', () => {
       otherFieldId: 'sourceOther',
       options: [
         { value: 'search', label: 'Web search' },
-        { value: 'other', label: 'Somewhere else' }
-      ]
+        { value: 'other', label: 'Somewhere else' },
+      ],
     }
 
     const { rerender, emitted } = renderField(otherField, {
-      modelValue: 'search'
+      modelValue: 'search',
     })
     expect(
-      screen.queryByPlaceholderText('Where did you find us?')
+      screen.queryByPlaceholderText('Where did you find us?'),
     ).not.toBeInTheDocument()
 
     await rerender({ field: otherField, modelValue: 'other', otherValue: '' })
@@ -124,7 +124,7 @@ describe('DynamicSurveyField', () => {
       id: 'note',
       type: 'text',
       label: 'Anything else?',
-      placeholder: 'Your note'
+      placeholder: 'Your note',
     }
     const { emitted } = renderField(textField)
 
@@ -140,10 +140,10 @@ describe('DynamicSurveyField', () => {
         labelKey: 'cloudSurvey_steps_intent',
         options: [
           { value: 'x', label: { en: 'Ex', ko: '엑스' } },
-          { value: 'raw' } // no label → falls back to the value
-        ]
+          { value: 'raw' }, // no label → falls back to the value
+        ],
       },
-      {}
+      {},
     )
     expect(screen.getByText('What do you want to make?')).toBeVisible()
     expect(screen.getByText('Ex')).toBeInTheDocument()
@@ -155,7 +155,7 @@ describe('DynamicSurveyField', () => {
       id: 'q',
       type: 'single',
       label: { en: 'Server question', ko: '서버 질문' },
-      options: [{ value: 'a', label: 'A' }]
+      options: [{ value: 'a', label: 'A' }],
     })
     expect(screen.getByText('Server question')).toBeVisible()
   })
@@ -164,7 +164,7 @@ describe('DynamicSurveyField', () => {
     renderField({
       id: 'bare_field_id',
       type: 'single',
-      options: [{ value: 'a', label: 'A' }]
+      options: [{ value: 'a', label: 'A' }],
     })
     expect(screen.getByText('bare_field_id')).toBeVisible()
   })

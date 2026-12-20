@@ -44,10 +44,10 @@ function expectedFetchOptions(code: string) {
     method: 'POST',
     headers: {
       Authorization: 'Bearer firebase-id-token' as const,
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
     },
     body: JSON.stringify({ code }),
-    signal: expect.any(AbortSignal)
+    signal: expect.any(AbortSignal),
   }
 }
 
@@ -61,20 +61,20 @@ async function flushRedemption() {
 // so the manager must be imported alongside the module under test.
 async function setup(
   routes: RouteRecordRaw[] = [
-    { path: '/:pathMatch(.*)*', component: { template: '<div />' } }
-  ]
+    { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+  ],
 ) {
   const {
     installDesktopLoginRedemption,
     desktopLoginRedemptionStatus,
-    claimDesktopLoginRedemptionStatus
+    claimDesktopLoginRedemptionStatus,
   } = await import('./desktopLoginRedemption')
   const { capturePreservedQuery, getPreservedQueryParam } =
     await import('@/platform/navigation/preservedQueryManager')
 
   const router = createRouter({
     history: createMemoryHistory(),
-    routes
+    routes,
   })
   installDesktopLoginRedemption(router)
 
@@ -91,9 +91,9 @@ async function setup(
     claimStatus: claimDesktopLoginRedemptionStatus,
     seedStash: (code: string) =>
       capturePreservedQuery(NAMESPACE, { desktop_login_code: code }, [
-        'desktop_login_code'
+        'desktop_login_code',
       ]),
-    stashedCode: () => getPreservedQueryParam(NAMESPACE, 'desktop_login_code')
+    stashedCode: () => getPreservedQueryParam(NAMESPACE, 'desktop_login_code'),
   }
 }
 
@@ -108,7 +108,7 @@ describe('installDesktopLoginRedemption', () => {
     mockAuthStore = useAuthStore()
     mockAuthStore.currentUser = fromPartial({
       uid: 'user-1',
-      getIdToken: mockUserGetIdToken
+      getIdToken: mockUserGetIdToken,
     })
   })
 
@@ -134,12 +134,12 @@ describe('installDesktopLoginRedemption', () => {
       key: 'global-desktop-login-confirm',
       type: 'explicitCancel',
       title: 'desktopLogin.confirmSummary',
-      message: 'desktopLogin.confirmMessage'
+      message: 'desktopLogin.confirmMessage',
     })
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(fetch).toHaveBeenCalledWith(
       REDEEM_URL,
-      expectedFetchOptions(VALID_CODE)
+      expectedFetchOptions(VALID_CODE),
     )
     expect(stashedCode()).toBeUndefined()
     expect(useToast().toasts).toEqual([
@@ -147,8 +147,8 @@ describe('installDesktopLoginRedemption', () => {
         description: 'desktopLogin.successDetail',
         duration: 4000,
         kind: 'success',
-        title: 'desktopLogin.successSummary'
-      })
+        title: 'desktopLogin.successSummary',
+      }),
     ])
   })
 
@@ -159,13 +159,13 @@ describe('installDesktopLoginRedemption', () => {
     vi.mocked(useDialogService().confirm).mockReturnValue(
       new Promise<boolean>((resolve) => {
         approve = resolve
-      })
+      }),
     )
     respondToFetch(REDEEM_URL, okResponse)
 
     await trigger()
     await vi.waitFor(() =>
-      expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
+      expect(useDialogService().confirm).toHaveBeenCalledTimes(1),
     )
     expect(fetch).not.toHaveBeenCalled()
 
@@ -182,14 +182,14 @@ describe('installDesktopLoginRedemption', () => {
         component: { template: '<div />' },
         meta: { defersDesktopLoginRedemption: true },
         beforeEnter: () =>
-          mockAuthStore.currentUser ? { name: 'cloud-user-check' } : true
+          mockAuthStore.currentUser ? { name: 'cloud-user-check' } : true,
       },
       {
         path: '/cloud/user-check',
         name: 'cloud-user-check',
         component: { template: '<div />' },
-        meta: { defersDesktopLoginRedemption: true }
-      }
+        meta: { defersDesktopLoginRedemption: true },
+      },
     ])
     const { installPreservedQueryTracker } =
       await import('@/platform/navigation/preservedQueryTracker')
@@ -197,8 +197,8 @@ describe('installDesktopLoginRedemption', () => {
       {
         namespace: NAMESPACE,
         keys: ['desktop_login_code'],
-        stripAfterCapture: true
-      }
+        stripAfterCapture: true,
+      },
     ])
     respondToFetch(REDEEM_URL, okResponse)
 
@@ -223,7 +223,7 @@ describe('installDesktopLoginRedemption', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(fetch).toHaveBeenCalledWith(
       REDEEM_URL,
-      expectedFetchOptions(VALID_CODE)
+      expectedFetchOptions(VALID_CODE),
     )
     expect(reloaded.stashedCode()).toBeUndefined()
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
@@ -234,8 +234,8 @@ describe('installDesktopLoginRedemption', () => {
       {
         path: '/cloud/login',
         component: { template: '<div />' },
-        meta: { defersDesktopLoginRedemption: true }
-      }
+        meta: { defersDesktopLoginRedemption: true },
+      },
     ])
     seedStash(VALID_CODE)
     mockAuthStore.currentUser = null
@@ -247,7 +247,7 @@ describe('installDesktopLoginRedemption', () => {
     // Signing in on the login page fires the auth watcher mid-handoff.
     mockAuthStore.currentUser = fromPartial({
       uid: 'user-1',
-      getIdToken: mockUserGetIdToken
+      getIdToken: mockUserGetIdToken,
     })
     await flushRedemption()
 
@@ -265,7 +265,7 @@ describe('installDesktopLoginRedemption', () => {
 
     expect(fetch).toHaveBeenCalledWith(CANCEL_URL, {
       ...expectedFetchOptions(VALID_CODE),
-      keepalive: true
+      keepalive: true,
     })
     expect(stashedCode()).toBeUndefined()
     expect(useToast().toasts).toEqual([])
@@ -299,7 +299,7 @@ describe('installDesktopLoginRedemption', () => {
     seedStash(VALID_CODE)
     vi.mocked(useDialogService().confirm).mockResolvedValue(false)
     respondToFetch(CANCEL_URL, () => new Response(null, { status: 401 }), {
-      times: 1
+      times: 1,
     })
 
     await trigger()
@@ -346,7 +346,7 @@ describe('installDesktopLoginRedemption', () => {
     const { trigger } = await setup()
     sessionStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ desktop_login_code: VALID_CODE })
+      JSON.stringify({ desktop_login_code: VALID_CODE }),
     )
     respondToFetch(REDEEM_URL, okResponse)
 
@@ -355,7 +355,7 @@ describe('installDesktopLoginRedemption', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(fetch).toHaveBeenCalledWith(
       REDEEM_URL,
-      expectedFetchOptions(VALID_CODE)
+      expectedFetchOptions(VALID_CODE),
     )
   })
 
@@ -391,10 +391,10 @@ describe('installDesktopLoginRedemption', () => {
           description: 'desktopLogin.expiredDetail',
           duration: 6000,
           kind: 'error',
-          title: 'desktopLogin.expiredSummary'
-        })
+          title: 'desktopLogin.expiredSummary',
+        }),
       ])
-    }
+    },
   )
 
   it.for([401, 500])(
@@ -409,7 +409,7 @@ describe('installDesktopLoginRedemption', () => {
       expect(fetch).toHaveBeenCalledTimes(1)
       expect(stashedCode()).toBe(VALID_CODE)
       expect(useToast().toasts).toEqual([])
-    }
+    },
   )
 
   it('retries once by itself, then clears the stash and shows an error toast when the budget is spent', async () => {
@@ -431,8 +431,8 @@ describe('installDesktopLoginRedemption', () => {
         description: 'desktopLogin.failedDetail',
         duration: 6000,
         kind: 'error',
-        title: 'desktopLogin.failedSummary'
-      })
+        title: 'desktopLogin.failedSummary',
+      }),
     ])
   })
 
@@ -441,7 +441,7 @@ describe('installDesktopLoginRedemption', () => {
     seedStash(VALID_CODE)
     respondToFetch(REDEEM_URL, okResponse, { times: 1 })
     respondToFetch(REDEEM_URL, () => new Response(null, { status: 401 }), {
-      times: 1
+      times: 1,
     })
 
     await trigger()
@@ -453,7 +453,7 @@ describe('installDesktopLoginRedemption', () => {
     expect(mockUserGetIdToken).toHaveBeenLastCalledWith(true)
     expect(stashedCode()).toBeUndefined()
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ kind: 'success' })
+      expect.objectContaining({ kind: 'success' }),
     ])
   })
 
@@ -462,15 +462,15 @@ describe('installDesktopLoginRedemption', () => {
     seedStash(VALID_CODE)
     respondToFetch(REDEEM_URL, () =>
       Promise.reject(
-        new DOMException('The operation timed out.', 'TimeoutError')
-      )
+        new DOMException('The operation timed out.', 'TimeoutError'),
+      ),
     )
 
     await trigger()
 
     expect(fetch).toHaveBeenCalledWith(
       REDEEM_URL,
-      expectedFetchOptions(VALID_CODE)
+      expectedFetchOptions(VALID_CODE),
     )
     expect(stashedCode()).toBe(VALID_CODE)
     expect(useToast().toasts).toEqual([])
@@ -506,14 +506,14 @@ describe('installDesktopLoginRedemption', () => {
     const { trigger, seedStash } = await setup()
     seedStash(VALID_CODE)
     vi.mocked(useDialogService().confirm).mockRejectedValue(
-      new Error('dialog exploded')
+      new Error('dialog exploded'),
     )
 
     await expect(trigger()).resolves.toBeUndefined()
 
     expect(console.error).toHaveBeenCalledWith(
       '[DesktopLoginRedemption] Redemption failed:',
-      expect.any(Error)
+      expect.any(Error),
     )
     expect(useToast().toasts).toEqual([])
   })
@@ -535,13 +535,13 @@ describe('installDesktopLoginRedemption', () => {
     // watcher.
     mockAuthStore.currentUser = fromPartial({
       uid: 'user-1',
-      getIdToken: mockUserGetIdToken
+      getIdToken: mockUserGetIdToken,
     })
 
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
     expect(fetch).toHaveBeenCalledWith(
       REDEEM_URL,
-      expectedFetchOptions(VALID_CODE)
+      expectedFetchOptions(VALID_CODE),
     )
     expect(stashedCode()).toBeUndefined()
   })
@@ -550,8 +550,8 @@ describe('installDesktopLoginRedemption', () => {
     ['succeeded', () => respondToFetch(REDEEM_URL, okResponse, { times: 1 })],
     [
       'was declined',
-      () => vi.mocked(useDialogService().confirm).mockResolvedValueOnce(false)
-    ]
+      () => vi.mocked(useDialogService().confirm).mockResolvedValueOnce(false),
+    ],
   ] as const)(
     'gives a second code its own dialog and request after the first code %s',
     async ([_label, arrangeFirstOutcome]) => {
@@ -570,11 +570,11 @@ describe('installDesktopLoginRedemption', () => {
       expect(fetch).toHaveBeenLastCalledWith(
         REDEEM_URL,
         expect.objectContaining({
-          body: JSON.stringify({ code: SECOND_CODE })
-        })
+          body: JSON.stringify({ code: SECOND_CODE }),
+        }),
       )
       expect(stashedCode()).toBeUndefined()
-    }
+    },
   )
 
   it('gives a second code a fresh attempt budget after the first code exhausted its own', async () => {
@@ -602,7 +602,7 @@ describe('installDesktopLoginRedemption', () => {
     seedStash(VALID_CODE)
     respondToFetch(REDEEM_URL, okResponse, { times: 1 })
     respondToFetch(REDEEM_URL, () => new Response(null, { status: 500 }), {
-      times: 1
+      times: 1,
     })
 
     // user-1 approves; the redeem fails transiently, keeping the code stashed.
@@ -615,20 +615,20 @@ describe('installDesktopLoginRedemption', () => {
     // not authorize redeeming with user-2's token.
     mockAuthStore.currentUser = fromPartial({
       uid: 'user-2',
-      getIdToken: vi.fn().mockResolvedValue('second-user-token')
+      getIdToken: vi.fn().mockResolvedValue('second-user-token'),
     })
 
     await vi.waitFor(() =>
-      expect(useDialogService().confirm).toHaveBeenCalledTimes(2)
+      expect(useDialogService().confirm).toHaveBeenCalledTimes(2),
     )
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
     expect(fetch).toHaveBeenLastCalledWith(
       REDEEM_URL,
       expect.objectContaining({
         headers: expect.objectContaining({
-          Authorization: 'Bearer second-user-token' as const
-        })
-      })
+          Authorization: 'Bearer second-user-token' as const,
+        }),
+      }),
     )
     expect(stashedCode()).toBeUndefined()
   })
@@ -640,13 +640,13 @@ describe('installDesktopLoginRedemption', () => {
     vi.mocked(useDialogService().confirm).mockReturnValueOnce(
       new Promise<boolean>((resolve) => {
         approve = resolve
-      })
+      }),
     )
     respondToFetch(REDEEM_URL, okResponse)
 
     await trigger()
     await vi.waitFor(() =>
-      expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
+      expect(useDialogService().confirm).toHaveBeenCalledTimes(1),
     )
 
     // The session swaps to user-2 while user-1's dialog is open: the stale
@@ -654,7 +654,7 @@ describe('installDesktopLoginRedemption', () => {
     // re-prompt under user-2 without another navigation.
     const secondUser = {
       uid: 'user-2',
-      getIdToken: vi.fn().mockResolvedValue('second-user-token')
+      getIdToken: vi.fn().mockResolvedValue('second-user-token'),
     }
     mockAuthStore.currentUser = fromPartial(secondUser)
     await flushRedemption()
@@ -662,23 +662,23 @@ describe('installDesktopLoginRedemption', () => {
     await flushRedemption()
 
     await vi.waitFor(() =>
-      expect(useDialogService().confirm).toHaveBeenCalledTimes(2)
+      expect(useDialogService().confirm).toHaveBeenCalledTimes(2),
     )
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
     expect(fetch).toHaveBeenCalledWith(
       REDEEM_URL,
       expect.objectContaining({
         headers: expect.objectContaining({
-          Authorization: 'Bearer second-user-token' as const
-        })
-      })
+          Authorization: 'Bearer second-user-token' as const,
+        }),
+      }),
     )
     expect(stashedCode()).toBeUndefined()
   })
 
   it.for([
     ['succeeds', () => okResponse()],
-    ['fails terminally', () => new Response(null, { status: 404 })]
+    ['fails terminally', () => new Response(null, { status: 404 })],
   ] as const)(
     'processes a newer code stashed mid-flight after the older redemption %s',
     async ([_label, firstResponse]) => {
@@ -688,7 +688,7 @@ describe('installDesktopLoginRedemption', () => {
       vi.mocked(fetch).mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolveFirstFetch = resolve
-        })
+        }),
       )
 
       await trigger()
@@ -705,11 +705,11 @@ describe('installDesktopLoginRedemption', () => {
       expect(fetch).toHaveBeenLastCalledWith(
         REDEEM_URL,
         expect.objectContaining({
-          body: JSON.stringify({ code: SECOND_CODE })
-        })
+          body: JSON.stringify({ code: SECOND_CODE }),
+        }),
       )
       expect(stashedCode()).toBeUndefined()
-    }
+    },
   )
 
   describe('desktopLoginRedemptionStatus', () => {
@@ -721,13 +721,13 @@ describe('installDesktopLoginRedemption', () => {
       vi.mocked(useDialogService().confirm).mockReturnValue(
         new Promise<boolean>((resolve) => {
           approve = resolve
-        })
+        }),
       )
       respondToFetch(REDEEM_URL, okResponse)
 
       await trigger()
       await vi.waitFor(() =>
-        expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
+        expect(useDialogService().confirm).toHaveBeenCalledTimes(1),
       )
       expect(status.value).toBe('awaiting_approval')
 
@@ -779,7 +779,7 @@ describe('installDesktopLoginRedemption', () => {
       claimStatus()
       seedStash(VALID_CODE)
       vi.mocked(useDialogService().confirm).mockRejectedValue(
-        new Error('dialog exploded')
+        new Error('dialog exploded'),
       )
 
       await trigger()
@@ -797,7 +797,7 @@ describe('installDesktopLoginRedemption', () => {
 
       expect(status.value).toBe('idle')
       expect(useToast().toasts).toEqual([
-        expect.objectContaining({ title: 'desktopLogin.expiredSummary' })
+        expect.objectContaining({ title: 'desktopLogin.expiredSummary' }),
       ])
     })
 
@@ -807,8 +807,8 @@ describe('installDesktopLoginRedemption', () => {
         {
           path: '/cloud/desktop-login',
           name: 'cloud-desktop-login',
-          component: { template: '<div />' }
-        }
+          component: { template: '<div />' },
+        },
       ])
       seedStash(VALID_CODE)
       respondToFetch(REDEEM_URL, () => new Response(null, { status: 410 }))
@@ -881,14 +881,14 @@ describe('installDesktopLoginRedemption', () => {
     vi.mocked(useDialogService().confirm).mockReturnValue(
       new Promise<boolean>((resolve) => {
         approve = resolve
-      })
+      }),
     )
     respondToFetch(REDEEM_URL, okResponse)
 
     await router.push('/burst-1')
     await router.push('/burst-2')
     await vi.waitFor(() =>
-      expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
+      expect(useDialogService().confirm).toHaveBeenCalledTimes(1),
     )
 
     approve(true)

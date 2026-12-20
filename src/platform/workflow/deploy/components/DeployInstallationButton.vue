@@ -44,7 +44,7 @@ function track(buttonId: string) {
   useTelemetry()?.trackUiButtonClicked({
     button_id: buttonId,
     element_group: 'deploy_to_comfy_api',
-    ...(correlationId && { correlation_id: correlationId })
+    ...(correlationId && { correlation_id: correlationId }),
   })
 }
 

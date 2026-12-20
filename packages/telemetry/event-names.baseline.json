@@ -1,5 +1,5 @@
 {
-  "$comment": "Frozen telemetry event names. See docs/adr/TELEMETRY-EVENTS-0079-posthog-event-naming.md. Add new \"Source.KEY\": \"name\" pairs to events; removing or renaming a name, adding an exception or changing rules needs the posthog-event-change label.",
+  "$comment": "Frozen telemetry event names. See docs/adr/TELEMETRY-EVENTS-posthog-event-naming.md. Add new \"Source.KEY\": \"name\" pairs to events; removing or renaming a name, adding an exception or changing rules needs the posthog-event-change label.",
   "rules": {
     "requirePastTense": true,
     "domains": null
@@ -45,6 +45,16 @@
     "TelemetryEvents.AGENT_PAYWALL_CTA_CLICKED": "app:agent_paywall_cta_clicked",
     "TelemetryEvents.PAYMENT_RECOVERY_SHOWN": "billing:payment_recovery_shown",
     "TelemetryEvents.PAYMENT_RECOVERY_CLICKED": "billing:payment_recovery_clicked",
+    "TelemetryEvents.BILLING_ADDRESS_CORRECTION_SHOWN": "billing:address_correction_shown",
+    "TelemetryEvents.BILLING_ADDRESS_CORRECTION_CLICKED": "billing:address_correction_clicked",
+    "TelemetryEvents.BILLING_ADDRESS_CORRECTION_SESSION_FAILED": "billing:address_correction_session_failed",
+    "TelemetryEvents.BILLING_ADDRESS_CORRECTION_RETURNED": "billing:address_correction_returned",
+    "TelemetryEvents.TAX_EXEMPTION_VIEWED": "billing:tax_exemption_viewed",
+    "TelemetryEvents.TAX_EXEMPTION_UPLOAD_OPENED": "billing:tax_exemption_upload_opened",
+    "TelemetryEvents.TAX_EXEMPTION_SUBMITTED": "billing:tax_exemption_submitted",
+    "TelemetryEvents.TAX_EXEMPTION_UPLOAD_FAILED": "billing:tax_exemption_upload_failed",
+    "TelemetryEvents.AUTO_TOP_UP_SKIP_SHOWN": "billing:auto_top_up_skip_shown",
+    "TelemetryEvents.AUTO_TOP_UP_SKIP_RECOVERY_CLICKED": "billing:auto_top_up_skip_recovery_clicked",
     "TelemetryEvents.BILLING_SUBSCRIPTION_CHECKOUT_RECEIVED": "billing.subscription_checkout.checkout_received",
     "TelemetryEvents.BILLING_TOPUP_CHECKOUT_RECEIVED": "billing.topup.checkout_received",
     "TelemetryEvents.BILLING_SUBSCRIPTION_CHECKOUT_REQUEST_SENT": "billing.subscription_checkout.request_sent",

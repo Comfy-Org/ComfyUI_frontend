@@ -13,7 +13,7 @@ const createCanvas = (draw: () => void) => {
   element.getContext = vi.fn().mockReturnValue({})
   const canvas = new LGraphCanvas(element, new LGraph(), {
     skip_events: true,
-    skip_render: true
+    skip_render: true,
   })
   vi.spyOn(canvas, 'draw').mockImplementation(draw)
   return canvas

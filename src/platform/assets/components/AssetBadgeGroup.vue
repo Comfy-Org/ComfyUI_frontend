@@ -5,7 +5,7 @@
       :key="badge.label"
       :class="
         cn(
-          'rounded-sm bg-muted px-2 py-1 text-xs font-bold tracking-wider break-all text-foreground uppercase'
+          'rounded-sm bg-muted px-2 py-1 text-xs font-bold tracking-wider break-all text-foreground uppercase',
         )
       "
     >

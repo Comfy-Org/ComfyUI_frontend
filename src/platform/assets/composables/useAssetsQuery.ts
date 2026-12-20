@@ -27,20 +27,27 @@ const BASE_PARAMS = {
   include_total: false,
   limit: 100,
   sort: 'created_at',
-  tags_none: ['missing']
+  tags_none: ['missing'],
 } satisfies ListAssetsData['query']
+
+const BACKOFF_MS = 2000
 
 function assetsQueryInternal(
   params: ListAssetsData['query'] = {},
-  options: QueryOptions = {}
+  options: QueryOptions = {},
 ): AssetsList {
   const onError = options.onError ?? console.error
 
+  const sort = params.sort ?? BASE_PARAMS.sort
+  const order = params.order ?? 'desc'
+  const isByDate = sort === 'created_at'
+  const isNewestFirst = isByDate && order === 'desc'
+  let newestCheckedId: string | undefined
   let nextCursor: string | undefined
   const seenCursors = new Set<string | undefined>()
   let loadGeneration = 0
   const morePages = ref(true)
-  const backingOff = refAutoReset(false, 2000)
+  const backingOff = refAutoReset(false, BACKOFF_MS)
   const hasMore = computed(() => morePages.value && !backingOff.value)
   const items = ref<AssetItem[]>([])
 
@@ -55,9 +62,9 @@ function assetsQueryInternal(
 
     const assetResponse = await doQuery(
       {
-        after: requestedCursor
+        after: requestedCursor,
       },
-      signal
+      signal,
     )
     if (!assetResponse) return
 
@@ -81,7 +88,7 @@ function assetsQueryInternal(
     if (!loadMorePromise) {
       const startingGeneration = loadGeneration
       const operation = enqueue('loadMore', doLoadMore).then(
-        () => loadGeneration > startingGeneration
+        () => loadGeneration > startingGeneration,
       )
       loadMorePromise = operation.finally(() => {
         loadMorePromise = undefined
@@ -91,6 +98,7 @@ function assetsQueryInternal(
   }
 
   function loadNew() {
+    if (!isNewestFirst) return enqueue('loadNew', refreshIfNew)
     return enqueue('loadNew', async function (signal: AbortSignal) {
       const knownIds = new Set(items.value.map((item) => item.id))
       const seenIds = new Set(knownIds)
@@ -123,10 +131,11 @@ function assetsQueryInternal(
     })
   }
 
-  async function doRefresh(signal: AbortSignal) {
+  async function doRefresh(signal: AbortSignal): Promise<boolean> {
     const hadMorePages = morePages.value
     const pageSize = params.limit ?? BASE_PARAMS.limit
-    const loadedCount = Math.max(items.value.length, 1)
+    const loadedCount =
+      Math.max(items.value.length, 1) + (hadMorePages ? 0 : pageSize)
     const refreshed = new Map<string, AssetItem>()
     const walkedCursors = new Set<string | undefined>()
     let cursor = params.after
@@ -137,13 +146,13 @@ function assetsQueryInternal(
       const assetResponse = await doQuery(
         {
           after: cursor,
-          limit: Math.min(MAX_PAGE_SIZE, Math.max(pageSize, remaining))
+          limit: Math.min(MAX_PAGE_SIZE, Math.max(pageSize, remaining)),
         },
-        signal
+        signal,
       )
       if (!assetResponse) {
         morePages.value = hadMorePages
-        return
+        return false
       }
       for (const asset of assetResponse.assets) refreshed.set(asset.id, asset)
       walkedCursors.add(cursor)
@@ -159,6 +168,26 @@ function assetsQueryInternal(
     seenCursors.clear()
     for (const walked of walkedCursors) seenCursors.add(walked)
     morePages.value = !reachedEnd
+    return true
+  }
+
+  async function refreshIfNew(signal: AbortSignal) {
+    await until(backingOff).toBe(false, { timeout: BACKOFF_MS })
+    if (signal.aborted) return
+    const hadMorePages = morePages.value
+    if (isByDate && hadMorePages) return
+    const newest = await doQuery(
+      { after: undefined, limit: 1, sort: 'created_at', order: 'desc' },
+      signal,
+    )
+    if (!newest) {
+      morePages.value = hadMorePages
+      return
+    }
+    const newestId = newest.assets.at(0)?.id
+    if (!newestId || newestId === newestCheckedId) return
+    const isListed = isByDate && items.value.some(({ id }) => id === newestId)
+    if (isListed || (await doRefresh(signal))) newestCheckedId = newestId
   }
 
   function removeStale(stale: string[]) {
@@ -197,7 +226,9 @@ function assetsQueryInternal(
     pendingRefresh ??= enqueueUpdate(async () => {
       await until(backingOff).toBe(false)
       pendingRefresh = undefined
-      await enqueue('refresh', doRefresh)
+      await enqueue('refresh', async (signal) => {
+        await doRefresh(signal)
+      })
     })
     return pendingRefresh
   }
@@ -210,13 +241,13 @@ function assetsQueryInternal(
 
   async function doQuery(
     overrideParams: ListAssetsData['query'],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) {
     const query = encodeParams({
       ...BASE_PARAMS,
       ...params,
       ...overrideParams,
-      ...cappedTotalParams()
+      ...cappedTotalParams(),
     })
     let resp: Response
     try {
@@ -257,7 +288,7 @@ function assetsQueryInternal(
     items,
     loadMore,
     loadNew,
-    refresh
+    refresh,
   }
 }
 
@@ -269,11 +300,11 @@ const sharedState: SharedPagedListState<
   cache: new Map(),
   factory: assetsQueryInternal,
   paramKeyFn: encodeParams,
-  itemKeyFn: (item) => item.id
+  itemKeyFn: (item) => item.id,
 }
 
 export function useAssetsQuery(
-  params: ListAssetsData['query']
+  params: ListAssetsData['query'],
 ): PagedList<AssetItem> {
   const list = getPagedList(params, sharedState)
   return {
@@ -282,24 +313,24 @@ export function useAssetsQuery(
     items: list.items,
     loadMore: () => list.loadMore(),
     invalidate: invalidateAll,
-    loadNew: loadNewAll
+    loadNew: loadNewAll,
   }
 }
 
 export async function invalidateAll(stale?: string[]) {
   await Promise.all(
-    [...sharedState.cache.values()].map((e) => e.list.invalidate(stale))
+    [...sharedState.cache.values()].map((e) => e.list.invalidate(stale)),
   )
 }
 
 export async function loadNewAll() {
   await Promise.all(
-    [...sharedState.cache.values()].map((e) => e.list.loadNew())
+    [...sharedState.cache.values()].map((e) => e.list.loadNew()),
   )
 }
 
 export async function refreshAll() {
   await Promise.all(
-    [...sharedState.cache.values()].map((e) => e.list.refresh())
+    [...sharedState.cache.values()].map((e) => e.list.refresh()),
   )
 }

@@ -27,7 +27,7 @@ test.describe('Properties panel - Workflow Overview', () => {
   })
 
   test('should switch to Nodes tab and list all workflow nodes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await panel.switchToTab('Nodes')
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBeGreaterThan(0)
@@ -53,7 +53,7 @@ test.describe('Properties panel - Workflow Overview', () => {
   test('should show Nodes section with toggles', async () => {
     await panel.switchToTab('Settings')
     await expect(
-      panel.contentArea.getByRole('button', { name: 'NODES' })
+      panel.contentArea.getByRole('button', { name: 'NODES' }),
     ).toBeVisible()
   })
 

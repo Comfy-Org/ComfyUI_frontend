@@ -9,7 +9,7 @@ function keyframeTransforms(element: HTMLElement) {
     .flatMap(({ effect }) =>
       effect instanceof KeyframeEffect
         ? [effect.getKeyframes().map(({ transform }) => transform)]
-        : []
+        : [],
     )
 }
 
@@ -26,7 +26,7 @@ describe('useCompositedTransform', () => {
     expect(animate).toHaveBeenCalledOnce()
     expect(animate.mock.results[0].value.playState).toBe('paused')
     expect(keyframeTransforms(element)).toEqual([
-      ['translate(3px, 4px)', 'translate(3px, 4px)']
+      ['translate(3px, 4px)', 'translate(3px, 4px)'],
     ])
   })
 
@@ -49,7 +49,7 @@ describe('useCompositedTransform', () => {
     const second = document.createElement('div')
     let target = first
     const { setTransform, releaseTransform } = useCompositedTransform(
-      () => target
+      () => target,
     )
 
     setTransform('scale(1)')

@@ -7,21 +7,21 @@ import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import type { UploadModelSuccess } from '@/platform/assets/types/modelImport'
 import {
   isSupportedModelFileName,
-  modelFileUploadApi
+  modelFileUploadApi,
 } from '@/platform/assets/services/modelFileUploadApi'
 import type { ModelFileUploadResult } from '@/platform/assets/services/modelFileUploadApi'
 import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   isDownloadCanceled,
-  useAssetDownloadStore
+  useAssetDownloadStore,
 } from '@/platform/assets/stores/assetDownloadStore'
 import type { AssetDownloadStatus } from '@/platform/assets/stores/assetDownloadStore'
 import { deploymentModelUploadApi } from '@/platform/workspace/api/deploymentModelUploadApi'
 import type {
   DeploymentModelOutcome,
   DeploymentModelTarget,
-  DeploymentModelUploadResult
+  DeploymentModelUploadResult,
 } from '@/platform/workspace/api/deploymentModelUploadApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -46,7 +46,7 @@ const FAILURE_COPY: Partial<Record<UploadStopped['reason'], string>> = {
   unsupportedType: 'assetBrowser.fileUpload.unsupportedType',
   privateModelsDisabled: 'assetBrowser.fileUpload.privateModelsDisabled',
   planUnavailable: 'assetBrowser.fileUpload.planUnavailable',
-  notOn: 'assetBrowser.fileUpload.deploymentModelsOff'
+  notOn: 'assetBrowser.fileUpload.deploymentModelsOff',
 }
 
 /** Where one model file upload stands. */
@@ -98,7 +98,7 @@ interface FollowedTask {
  * deployment, with its type, destination, progress and cancel.
  */
 export function useUploadModelFile(
-  initialDestination: UploadDestination = 'library'
+  initialDestination: UploadDestination = 'library',
 ) {
   const { t } = useI18n()
   const { flags } = useFeatureFlags()
@@ -108,7 +108,7 @@ export function useUploadModelFile(
   const { modelTypes, fetchModelTypes } = useModelTypes()
   const uploadFolders = computed(() => flags.modelUploadFolders)
   const deploymentFolders = computed(() =>
-    modelTypes.value.map(({ value }) => value)
+    modelTypes.value.map(({ value }) => value),
   )
   const isAvailable = computed(() => uploadFolders.value.length > 0)
   const deploymentTarget = computed<DeploymentModelTarget | undefined>(() => {
@@ -119,14 +119,14 @@ export function useUploadModelFile(
       : undefined
   })
   const canChooseDestination = computed(
-    () => deploymentTarget.value !== undefined
+    () => deploymentTarget.value !== undefined,
   )
   const destination = ref<UploadDestination>(initialDestination)
   const goesToDeployment = computed(
-    () => canChooseDestination.value && destination.value === 'deployment'
+    () => canChooseDestination.value && destination.value === 'deployment',
   )
   const typeFolders = computed(() =>
-    goesToDeployment.value ? deploymentFolders.value : uploadFolders.value
+    goesToDeployment.value ? deploymentFolders.value : uploadFolders.value,
   )
 
   function defaultModelType() {
@@ -166,7 +166,7 @@ export function useUploadModelFile(
     if (!isSupportedModelFileName(file.name)) {
       state.value = {
         status: 'idle',
-        error: t('assetBrowser.fileUpload.notSafetensors')
+        error: t('assetBrowser.fileUpload.notSafetensors'),
       }
       return
     }
@@ -194,7 +194,7 @@ export function useUploadModelFile(
         status: 'failed',
         file,
         taskId,
-        error: followed.error || t('assetBrowser.fileUpload.failed')
+        error: followed.error || t('assetBrowser.fileUpload.failed'),
       }
     }
     if (status && isDownloadCanceled(status)) {
@@ -202,7 +202,7 @@ export function useUploadModelFile(
         status: 'failed',
         file,
         taskId,
-        error: t('assetBrowser.fileUpload.cancelled')
+        error: t('assetBrowser.fileUpload.cancelled'),
       }
     }
     return undefined
@@ -233,7 +233,7 @@ export function useUploadModelFile(
           state.value = outcome
         }
       },
-      { immediate: true, flush: 'sync' }
+      { immediate: true, flush: 'sync' },
     )
   }
 
@@ -247,7 +247,7 @@ export function useUploadModelFile(
 
   function cancellationSettled(
     taskId: string,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<void> {
     const pending = () => progressRow(taskId)?.status === 'cancellation_pending'
     if (signal.aborted || !pending()) return Promise.resolve()
@@ -280,7 +280,7 @@ export function useUploadModelFile(
         followed.id,
         followed.modelType,
         followed.file.name,
-        { source: 'upload' }
+        { source: 'upload' },
       )
     }
     const canceled = await downloads.cancelDownload(followed.id)
@@ -288,7 +288,7 @@ export function useUploadModelFile(
       reportError(canceled.error, {
         surface: 'assets',
         errorType: 'asset_download_cancellation_failure',
-        level: 'warning'
+        level: 'warning',
       })
       return false
     }
@@ -299,7 +299,7 @@ export function useUploadModelFile(
   async function settleFollowedTask(
     followed: FollowedTask,
     run: number,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<boolean> {
     if (followed.status === 'cancelled') return true
     state.value = { status: 'stopping', file: followed.file }
@@ -354,21 +354,21 @@ export function useUploadModelFile(
         sampleTime = performance.now()
         sampleBytes = current.sent
         state.value = { status, file, sent: current.sent }
-      }
+      },
     }
   }
 
   function failedUpload(
     file: File,
     result: UploadStopped,
-    to: UploadDestination
+    to: UploadDestination,
   ): FailedUpload {
     if (result.reason === 'failed') {
       reportError(result.cause, {
         surface: 'assets',
         errorType: 'error_uploading_model_file',
         level: 'warning',
-        tags: { destination: to }
+        tags: { destination: to },
       })
     }
     const error = failureText(result)
@@ -382,11 +382,11 @@ export function useUploadModelFile(
   function failedOnDeployment(
     file: File,
     result: DeploymentUploadStopped,
-    freshUpload?: true
+    freshUpload?: true,
   ): FailedUpload {
     const failed: FailedUpload = {
       ...failedUpload(file, result, 'deployment'),
-      ...(freshUpload && { freshUpload })
+      ...(freshUpload && { freshUpload }),
     }
     if (result.mayBeListed) {
       return { ...failed, error: t('assetBrowser.fileUpload.mayBeListed') }
@@ -402,7 +402,7 @@ export function useUploadModelFile(
     outcome: DeploymentModelOutcome | undefined,
     file: File,
     type: string,
-    modelId: string
+    modelId: string,
   ): ModelFileUpload {
     if (outcome === undefined) {
       return { status: 'stillAdding', file, modelType: type, modelId }
@@ -414,10 +414,10 @@ export function useUploadModelFile(
       status: 'failed',
       file,
       error: t('assetBrowser.fileUpload.notAddedToDeployment', {
-        name: file.name
+        name: file.name,
       }),
       listedModelId: modelId,
-      freshUpload: true
+      freshUpload: true,
     }
   }
 
@@ -426,12 +426,12 @@ export function useUploadModelFile(
     modelId: string,
     file: File,
     type: string,
-    run: number
+    run: number,
   ) {
     const outcome = await deploymentModelUploadApi.waitForDeploymentModel(
       target,
       modelId,
-      createTimeoutSignal(ADDING_WAIT_MS)
+      createTimeoutSignal(ADDING_WAIT_MS),
     )
     if (outcome === 'ready') {
       void useApp()
@@ -440,8 +440,8 @@ export function useUploadModelFile(
           reportError(error, {
             surface: 'assets',
             errorType: 'error_refreshing_deployment_models',
-            level: 'warning'
-          })
+            level: 'warning',
+          }),
         )
     }
     if (run !== generation || state.value.status !== 'adding') return
@@ -458,7 +458,7 @@ export function useUploadModelFile(
       current.modelId,
       current.file,
       current.modelType,
-      generation
+      generation,
     )
   }
 
@@ -467,13 +467,13 @@ export function useUploadModelFile(
     target: DeploymentModelTarget,
     listedModelId: string,
     run: number,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<boolean> {
     state.value = { status: 'removing', file: failed.file }
     const cleared = await deploymentModelUploadApi.clearDeploymentModel(
       target,
       listedModelId,
-      signal
+      signal,
     )
     if (run !== generation) return false
     if (cleared) return true
@@ -483,8 +483,8 @@ export function useUploadModelFile(
       error: t(
         signal.aborted
           ? 'assetBrowser.fileUpload.cancelled'
-          : 'assetBrowser.fileUpload.stillListed'
-      )
+          : 'assetBrowser.fileUpload.stillListed',
+      ),
     }
     return false
   }
@@ -494,7 +494,7 @@ export function useUploadModelFile(
     type: string,
     target: DeploymentModelTarget,
     run: number,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<UploadModelSuccess | null> {
     const { file } = current
     const failed = current.status === 'failed' ? current : undefined
@@ -505,7 +505,7 @@ export function useUploadModelFile(
         target,
         failed.listedModelId,
         run,
-        signal
+        signal,
       ))
     ) {
       return null
@@ -520,8 +520,8 @@ export function useUploadModelFile(
         signal,
         freshUpload: failed?.freshUpload,
         onSending: progress.startSending,
-        onProgress: progress.onProgress
-      }
+        onProgress: progress.onProgress,
+      },
     )
     if (run !== generation) return null
     if (!result.ok) {
@@ -537,7 +537,7 @@ export function useUploadModelFile(
     current: ReadyToSend,
     type: string,
     run: number,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<UploadModelSuccess | null> {
     const { file } = current
     const progress = progressHandlers(run, signal, file)
@@ -547,7 +547,7 @@ export function useUploadModelFile(
       tags: ['models', type],
       signal,
       onProgress: progress.onProgress,
-      onReconnecting: progress.onReconnecting
+      onReconnecting: progress.onReconnecting,
     })
     if (run !== generation) return null
 
@@ -561,7 +561,7 @@ export function useUploadModelFile(
       filename: file.name,
       modelType: type,
       taskId: result.taskId,
-      status: 'processing'
+      status: 'processing',
     }
   }
 
@@ -603,6 +603,6 @@ export function useUploadModelFile(
     upload,
     checkAgain,
     cancel,
-    reset
+    reset,
   }
 }

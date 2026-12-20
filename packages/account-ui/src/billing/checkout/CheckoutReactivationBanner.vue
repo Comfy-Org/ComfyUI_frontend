@@ -51,7 +51,7 @@ const confirmed = defineModel<boolean>('confirmed', { required: true })
 const amountClass = computed(() =>
   cn(
     'font-bold text-foreground',
-    checkboxLabel !== null && 'text-base font-extrabold'
-  )
+    checkboxLabel !== null && 'text-base font-extrabold',
+  ),
 )
 </script>

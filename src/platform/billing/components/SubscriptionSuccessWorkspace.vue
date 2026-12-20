@@ -28,7 +28,7 @@
               $t(
                 'workspacePanel.inviteMemberDialog.invitedMessage',
                 { emails: invitedEmails.join(', ') },
-                invitedEmails.length
+                invitedEmails.length,
               )
             }}
           </p>
@@ -66,7 +66,7 @@
 <script setup lang="ts">
 /**
  * The cloud app's binding of the shared success step, plus the team invite
- * that follows a multi-seat upgrade (ADR BILLING-WEB-0038).
+ * that follows a multi-seat upgrade (ADR BILLING-WEB-checkout-only-hosts-own-plan-selection).
  */
 import { CheckoutSuccess } from '@comfyorg/account-ui/billing/checkout'
 import { computed, nextTick, ref } from 'vue'
@@ -88,7 +88,7 @@ const {
   previewData = null,
   teamPlan = null,
   billingCycle = 'monthly',
-  promoApplied = null
+  promoApplied = null,
 } = defineProps<{
   tierKey?: Exclude<TierKey, 'free' | 'founder'> | null
   previewData?: PreviewSubscribeResponse | null
@@ -114,7 +114,7 @@ const { maxSeats, occupiedSeats } = useBillingContext()
 const inviteFormMaxSeats = computed(() => maxSeats.value)
 const inviteFormOccupiedSeats = computed(() => occupiedSeats.value)
 const showInviteBlock = computed(
-  () => maxSeats.value === 0 || (maxSeats.value ?? 0) > 1
+  () => maxSeats.value === 0 || (maxSeats.value ?? 0) > 1,
 )
 
 const invitedEmails = ref<string[]>([])
@@ -125,7 +125,7 @@ const canSendInvites = computed(
   () =>
     maxSeats.value !== null &&
     occupiedSeats.value !== null &&
-    (inviteForm.value?.canSubmit ?? false)
+    (inviteForm.value?.canSubmit ?? false),
 )
 const isSendingInvites = computed(() => inviteForm.value?.loading ?? false)
 

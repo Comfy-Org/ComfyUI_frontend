@@ -4,7 +4,7 @@ import type {
   ComfyLinkObject,
   ComfyNode,
   Reroute,
-  WorkflowJSON04
+  WorkflowJSON04,
 } from '@comfyorg/graph-model/workflowSchema'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -21,10 +21,10 @@ type LinkExtension = {
  * Identifies all legacy Reroute nodes in a workflow
  */
 export function findLegacyRerouteNodes(
-  workflow: WorkflowJSON04
+  workflow: WorkflowJSON04,
 ): RerouteNode[] {
   return workflow.nodes.filter(
-    (node) => node.type === 'Reroute'
+    (node) => node.type === 'Reroute',
   ) as RerouteNode[]
 }
 
@@ -65,16 +65,16 @@ class ConversionContext {
         origin_slot: l[2],
         target_id: l[3],
         target_slot: l[4],
-        type: l[5]
+        type: l[5],
       })),
-      'id'
+      'id',
     )
 
     const reroutes = findLegacyRerouteNodes(workflow).map((node, index) => ({
       nodeId: node.id,
       id: index + 1,
       pos: getNodeCenter(node),
-      linkIds: []
+      linkIds: [],
     }))
     this._rerouteIdCounter = reroutes.length + 1
 
@@ -125,7 +125,7 @@ class ConversionContext {
   private _createNewLink(
     startingLink: ComfyLinkObject,
     endingLink: ComfyLinkObject,
-    rerouteNodes: RerouteNode[]
+    rerouteNodes: RerouteNode[],
   ): ComfyLinkObject {
     if (rerouteNodes.length === 0) {
       throw new Error('No reroute nodes found')
@@ -134,7 +134,7 @@ class ConversionContext {
     const reroute = this.rerouteByNodeId[rerouteNodes[0].id]
     this.linkExtensions.push({
       id: endingLink.id,
-      parentId: reroute.id
+      parentId: reroute.id,
     })
 
     const reroutes = this._connectRerouteChain(rerouteNodes)
@@ -150,19 +150,19 @@ class ConversionContext {
       origin_slot: startingLink.origin_slot,
       target_id: endingLink.target_id,
       target_slot: endingLink.target_slot,
-      type: endingLink.type
+      type: endingLink.type,
     }
   }
 
   private _createNewInputFloatingLink(
     endingLink: ComfyLinkObject,
-    rerouteNodes: RerouteNode[]
+    rerouteNodes: RerouteNode[],
   ): ComfyLinkObject {
     const reroutes = this._connectRerouteChain(rerouteNodes)
     for (const reroute of reroutes) {
       if (!reroute.linkIds?.length) {
         reroute.floating = {
-          slotType: 'input'
+          slotType: 'input',
         }
       }
     }
@@ -173,19 +173,19 @@ class ConversionContext {
       target_id: endingLink.target_id,
       target_slot: endingLink.target_slot,
       type: endingLink.type,
-      parentId: reroutes[0].id
+      parentId: reroutes[0].id,
     }
   }
 
   private _createNewOutputFloatingLink(
     startingLink: ComfyLinkObject,
-    rerouteNodes: RerouteNode[]
+    rerouteNodes: RerouteNode[],
   ): ComfyLinkObject {
     const reroutes = this._connectRerouteChain(rerouteNodes)
     for (const reroute of reroutes) {
       if (!reroute.linkIds?.length) {
         reroute.floating = {
-          slotType: 'output'
+          slotType: 'output',
         }
       }
     }
@@ -197,7 +197,7 @@ class ConversionContext {
       target_id: -1,
       target_slot: -1,
       type: startingLink.type,
-      parentId: reroutes[0].id
+      parentId: reroutes[0].id,
     }
   }
 
@@ -256,7 +256,7 @@ class ConversionContext {
       } else {
         // Floating link found, create a new floating link
         floatingLinks.push(
-          this._createNewInputFloatingLink(endingLink, rerouteNodes)
+          this._createNewInputFloatingLink(endingLink, rerouteNodes),
         )
       }
     }
@@ -276,13 +276,13 @@ class ConversionContext {
       if (Object.hasOwn(this.linkById, startingLinkId)) {
         const startingLink = this.linkById[startingLinkId]
         floatingLinks.push(
-          this._createNewOutputFloatingLink(startingLink, rerouteNodes)
+          this._createNewOutputFloatingLink(startingLink, rerouteNodes),
         )
       }
     }
 
     const nodes = Object.values(this.nodeById).filter(
-      (node) => node.type !== 'Reroute'
+      (node) => node.type !== 'Reroute',
     )
     this._reconnectLinks(nodes, links)
 
@@ -295,16 +295,16 @@ class ConversionContext {
         link.origin_slot,
         link.target_id,
         link.target_slot,
-        link.type
+        link.type,
       ]),
       floatingLinks: floatingLinks.length > 0 ? floatingLinks : undefined,
       extra: {
         ...this.workflow.extra,
         reroutes: Array.from(this.validReroutes).map(
-          (reroute) => omit(reroute, 'nodeId') as Reroute
+          (reroute) => omit(reroute, 'nodeId') as Reroute,
         ),
-        linkExtensions: this.linkExtensions
-      }
+        linkExtensions: this.linkExtensions,
+      },
     }
   }
 }
@@ -313,7 +313,7 @@ class ConversionContext {
  * Main function to migrate legacy reroute nodes to native reroute points
  */
 export const migrateLegacyRerouteNodes = (
-  workflow: WorkflowJSON04
+  workflow: WorkflowJSON04,
 ): WorkflowJSON04 => {
   // Find all legacy Reroute nodes
   const legacyRerouteNodes = findLegacyRerouteNodes(workflow)

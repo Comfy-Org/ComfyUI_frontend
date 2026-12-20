@@ -25,15 +25,15 @@ export function useContinueWithSso(context: () => SsoRequiredContext) {
     const back = {
       returnTo: workspaceSsoReturnTo(
         toSsoReturnPath(returnTo ?? router.currentRoute.value.fullPath),
-        knownEmail.value ?? undefined
+        knownEmail.value ?? undefined,
       ),
-      origin: window.location.origin
+      origin: window.location.origin,
     }
     if (organizationId) {
       return ssoStartUrl({
         organizationId,
         email: knownEmail.value ?? undefined,
-        ...back
+        ...back,
       })
     }
     if (!knownEmail.value) return undefined

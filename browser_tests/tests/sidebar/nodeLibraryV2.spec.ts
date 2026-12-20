@@ -24,7 +24,7 @@ test.describe('Node library sidebar V2', () => {
   })
 
   test('Clicking a folder focuses it for keyboard navigation', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.nodeLibraryTabV2
 
@@ -34,7 +34,7 @@ test.describe('Node library sidebar V2', () => {
     await comfyPage.page.keyboard.press('ArrowLeft')
     await expect(tab.getFolder('model')).toHaveAttribute(
       'aria-expanded',
-      'false'
+      'false',
     )
   })
 
@@ -59,7 +59,7 @@ test.describe('Node library sidebar V2', () => {
 
     await expect
       .poll(
-        async () => await comfyPage.page.locator('#graph-canvas').boundingBox()
+        async () => await comfyPage.page.locator('#graph-canvas').boundingBox(),
       )
       .toBeTruthy()
     const canvasBoundingBox = (await comfyPage.page
@@ -67,19 +67,19 @@ test.describe('Node library sidebar V2', () => {
       .boundingBox())!
     const targetPosition = {
       x: canvasBoundingBox.x + canvasBoundingBox.width / 2,
-      y: canvasBoundingBox.y + canvasBoundingBox.height / 2
+      y: canvasBoundingBox.y + canvasBoundingBox.height / 2,
     }
 
     const nodeLocator = tab.getNode('KSampler (Advanced)')
     await nodeLocator.dragTo(comfyPage.page.locator('#graph-canvas'), {
-      targetPosition
+      targetPosition,
     })
 
     await comfyPage.expectNodeCount(initialCount + 1)
   })
 
   test('Right-click node shows context menu with bookmark option', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.nodeLibraryTabV2
     const menu = comfyPage.contextMenu
@@ -100,7 +100,7 @@ test.describe('Node library sidebar V2', () => {
       paddingBottom: '6px',
       paddingLeft: '12px',
       paddingRight: '12px',
-      paddingTop: '6px'
+      paddingTop: '6px',
     })
 
     await menu.focusItemWithKeyboard('Bookmark Node')
@@ -150,7 +150,7 @@ test.describe('Node library sidebar V2', () => {
   })
 
   test('Click-to-place from sidebar selects the newly added node', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.nodeLibraryTabV2
     await comfyPage.nodeOps.clearGraph()
@@ -160,7 +160,7 @@ test.describe('Node library sidebar V2', () => {
     const canvasBox = (await comfyPage.canvas.boundingBox())!
     const target = {
       x: canvasBox.width / 2,
-      y: canvasBox.height / 2
+      y: canvasBox.height / 2,
     }
 
     await tab.getNode('KSampler (Advanced)').click()
@@ -176,7 +176,7 @@ test.describe('Node library sidebar V2', () => {
     test.use({ initialSettings: { 'Comfy.NodeLibrary.Bookmarks.V2': [] } })
 
     test('Bookmark button is not clipped by the scroll container', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.nodeLibraryTabV2
 
@@ -190,13 +190,13 @@ test.describe('Node library sidebar V2', () => {
       await expect(bookmarkButton).toBeVisible()
 
       const scrollContainer = entry.locator(
-        'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " scrollbar-gutter-stable ")]'
+        'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " scrollbar-gutter-stable ")]',
       )
       await expect
         .poll(() =>
           scrollContainer.evaluate(
-            (element) => element.scrollHeight > element.clientHeight
-          )
+            (element) => element.scrollHeight > element.clientHeight,
+          ),
         )
         .toBe(true)
 
@@ -205,7 +205,7 @@ test.describe('Node library sidebar V2', () => {
           const buttonBox = await bookmarkButton.boundingBox()
           const containerRect = await scrollContainer.evaluate((element) => ({
             left: element.getBoundingClientRect().left,
-            clientWidth: element.clientWidth
+            clientWidth: element.clientWidth,
           }))
           if (!buttonBox) return false
           const contentRight = containerRect.left + containerRect.clientWidth
@@ -215,7 +215,7 @@ test.describe('Node library sidebar V2', () => {
     })
 
     test('Bookmark button click toggles bookmark state', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.nodeLibraryTabV2
 
@@ -231,7 +231,7 @@ test.describe('Node library sidebar V2', () => {
     })
 
     test('Bookmark button is clickable after search populates many results', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.nodeLibraryTabV2
 

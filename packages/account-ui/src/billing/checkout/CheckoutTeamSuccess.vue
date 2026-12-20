@@ -31,7 +31,7 @@
             {{
               inviteCopy.invitedMessage(
                 invitedEmails.join(', '),
-                invitedEmails.length
+                invitedEmails.length,
               )
             }}
           </p>
@@ -76,7 +76,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import type {
   SubscriptionPreview,
   WorkspaceInvite,
-  WorkspaceInviteCommands
+  WorkspaceInviteCommands,
 } from '@comfyorg/account-core/billing'
 
 import CheckoutButton from './CheckoutButton.vue'
@@ -87,7 +87,7 @@ import type { CheckoutBillingCycle, CheckoutPlan } from './checkoutQuote'
 import {
   isValidEmail,
   normalizeEmail,
-  sanitizeInviteEmails
+  sanitizeInviteEmails,
 } from './inviteEmails'
 
 const MAX_INVITES_PER_BATCH = 30
@@ -103,7 +103,7 @@ const {
   maxSeats,
   occupiedSeats,
   invites,
-  planReplaced = false
+  planReplaced = false,
 } = defineProps<{
   plan: CheckoutPlan
   copy: CheckoutSuccessCopy
@@ -153,29 +153,29 @@ watch(
       if (result.status === 'ok') pendingInvites.value = result.value
     })
   },
-  { immediate: true }
+  { immediate: true },
 )
 const inviting = computed(
-  () => showInviteBlock.value && invitedEmails.value.length === 0
+  () => showInviteBlock.value && invitedEmails.value.length === 0,
 )
 const inputClass = computed(() =>
   darkSurface
     ? 'min-h-10 w-full bg-secondary px-3 focus-within:bg-secondary hover:bg-accent'
-    : 'min-h-10 w-full bg-muted px-3 focus-within:bg-muted hover:bg-muted/80'
+    : 'min-h-10 w-full bg-muted px-3 focus-within:bg-muted hover:bg-muted/80',
 )
 
 const invalidEmails = computed(() =>
-  emails.value.filter((email) => !isValidEmail(email))
+  emails.value.filter((email) => !isValidEmail(email)),
 )
 const pendingEmails = computed(
   () =>
-    new Set(pendingInvites.value.map((invite) => normalizeEmail(invite.email)))
+    new Set(pendingInvites.value.map((invite) => normalizeEmail(invite.email))),
 )
 const alreadyInvitedEmails = computed(() =>
-  emails.value.filter((email) => pendingEmails.value.has(email))
+  emails.value.filter((email) => pendingEmails.value.has(email)),
 )
 const newInviteEmails = computed(() =>
-  emails.value.filter((email) => !pendingEmails.value.has(email))
+  emails.value.filter((email) => !pendingEmails.value.has(email)),
 )
 const remainingSeats = computed(() => {
   if (maxSeats === null || occupiedSeats === null) return null
@@ -186,14 +186,14 @@ const remainingSeats = computed(() => {
 const seatOverage = computed(() =>
   remainingSeats.value === null
     ? 0
-    : Math.max(0, newInviteEmails.value.length - remainingSeats.value)
+    : Math.max(0, newInviteEmails.value.length - remainingSeats.value),
 )
 const canSubmit = computed(
   () =>
     remainingSeats.value !== null &&
     newInviteEmails.value.length > 0 &&
     invalidEmails.value.length === 0 &&
-    seatOverage.value === 0
+    seatOverage.value === 0,
 )
 
 function onEmailsUpdate(value: string[]) {
@@ -209,7 +209,7 @@ async function sendInvites() {
     const batch = [...newInviteEmails.value]
     emit('sending')
     const results = await Promise.all(
-      batch.map((email) => invites.createInvite(email))
+      batch.map((email) => invites.createInvite(email)),
     )
     const sent = batch.filter((_, index) => results[index].status === 'ok')
     const conflicting = batch.filter((_, index) => {
@@ -217,7 +217,7 @@ async function sendInvites() {
       return result.status === 'error' && result.httpStatus === 409
     })
     const retryable = batch.filter(
-      (email) => !sent.includes(email) && !conflicting.includes(email)
+      (email) => !sent.includes(email) && !conflicting.includes(email),
     )
     sentEmails.push(...sent)
     if (sent.length > 0) emit('invited', sent)
@@ -226,8 +226,8 @@ async function sendInvites() {
         'invitesSkipped',
         inviteCopy.alreadyInvitedOrMember(
           conflicting.join(', '),
-          conflicting.length
-        )
+          conflicting.length,
+        ),
       )
     }
     if (retryable.length > 0) {

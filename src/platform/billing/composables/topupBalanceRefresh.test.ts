@@ -133,6 +133,59 @@ describe('watchForTopupBalanceUpdate', () => {
     expect(onBalanceIncreased).toHaveBeenCalledOnce()
   })
 
+  it('keeps verifying a pending payment after credits are spent', async () => {
+    fetchBalance.mockResolvedValueOnce(6_000).mockResolvedValue(1_000)
+    const onBalanceIncreased = vi
+      .fn<() => Promise<'retry' | void>>()
+      .mockResolvedValueOnce('retry')
+      .mockResolvedValue(undefined)
+    watchForTopupBalanceUpdate({ source, onBalanceIncreased })
+    returnToApp()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(onBalanceIncreased).toHaveBeenCalledTimes(2)
+    expect(fetchBalance).toHaveBeenCalledTimes(2)
+  })
+
+  it('checks the purchase when spending offsets the entire credit grant', async () => {
+    const onBalanceIncreased = vi
+      .fn<() => Promise<'retry' | void>>()
+      .mockResolvedValueOnce('retry')
+      .mockResolvedValue(undefined)
+    fetchBalance.mockResolvedValue(500)
+    watchForTopupBalanceUpdate({
+      source,
+      onBalanceIncreased,
+      canVerifyReceipt: () => true,
+    })
+    returnToApp()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(onBalanceIncreased).toHaveBeenCalledTimes(2)
+    expect(fetchBalance).toHaveBeenCalledTimes(2)
+  })
+
+  it('retries a bound receipt without overlapping slow balance requests', async () => {
+    let finish!: (value: number) => void
+    fetchBalance.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    const onBalanceIncreased = vi
+      .fn<() => Promise<'retry' | void>>()
+      .mockResolvedValueOnce('retry')
+      .mockResolvedValue(undefined)
+    watchForTopupBalanceUpdate({
+      source,
+      onBalanceIncreased,
+      canVerifyReceipt: () => true,
+    })
+    returnToApp()
+    await vi.advanceTimersByTimeAsync(2_000)
+    finish(6_000)
+    expect(onBalanceIncreased).toHaveBeenCalledTimes(2)
+    expect(fetchBalance).toHaveBeenCalledOnce()
+  })
+
   it('leaves dependents alone while the balance is unchanged', async () => {
     const onBalanceIncreased = vi.fn(async () => {})
 
@@ -148,7 +201,7 @@ describe('watchForTopupBalanceUpdate', () => {
 
     watchForTopupBalanceUpdate({
       source,
-      onBalanceIncreased: () => Promise.reject(new Error('status down'))
+      onBalanceIncreased: () => Promise.reject(new Error('status down')),
     })
     returnToApp()
     await vi.advanceTimersByTimeAsync(30_000)

@@ -34,7 +34,7 @@ const createScaffoldingCopy = (srcDir: string, destDir: string) => {
 
 export function backupPath(
   pathParts: PathParts,
-  { renameAndReplaceWithScaffolding = false } = {}
+  { renameAndReplaceWithScaffolding = false } = {},
 ) {
   const originalPath = resolvePathIfExists(pathParts)
   if (!originalPath) return
@@ -63,7 +63,7 @@ function removeWithRetry(targetPath: string, retries = 3, delayMs = 500) {
       const code = (error as NodeJS.ErrnoException).code
       if ((code === 'EPERM' || code === 'EBUSY') && attempt < retries) {
         console.warn(
-          `Retry ${attempt}/${retries}: ${code} removing ${targetPath}`
+          `Retry ${attempt}/${retries}: ${code} removing ${targetPath}`,
         )
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs)
         continue
@@ -86,7 +86,7 @@ export function restorePath(pathParts: PathParts) {
   } catch (error) {
     console.warn(
       `Could not fully restore ${originalPath} from ${backupPath}:`,
-      (error as NodeJS.ErrnoException).message
+      (error as NodeJS.ErrnoException).message,
     )
   }
 }

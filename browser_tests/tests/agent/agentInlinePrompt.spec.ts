@@ -16,14 +16,14 @@ test(
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
     await expect(page.getByTestId('workflow-tab')).toHaveCount(2)
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
     const panel = page.locator('#agent-panel-root')
@@ -48,14 +48,14 @@ test(
     await panel
       .getByRole('menuitem', {
         name: `Unsaved Workflow ${enMessages.agent.unsavedWorkflow}`,
-        exact: true
+        exact: true,
       })
       .click()
     await expect.poll(() => workflowSelection.savedPaths.length).toBe(2)
     await editor.pressSequentially(' while saving')
     workflowSelection.finishSave(true)
     await expect(editor).toHaveText(
-      'Before Unsaved Workflow while saving after'
+      'Before Unsaved Workflow while saving after',
     )
     await expect(chips).toHaveCount(1)
 
@@ -66,7 +66,7 @@ test(
     await panel
       .getByRole('menuitem', {
         name: `Unsaved Workflow (2) ${enMessages.agent.unsavedWorkflow}`,
-        exact: true
+        exact: true,
       })
       .click()
     await expect.poll(() => workflowSelection.savedPaths.length).toBe(3)
@@ -100,18 +100,18 @@ test(
       workflow_references: [
         {
           workflow_id: 'a81718a4-02ae-41e6-ae85-000000000002',
-          name: 'Unsaved Workflow'
+          name: 'Unsaved Workflow',
         },
         {
           workflow_id: 'a81718a4-02ae-41e6-ae85-000000000003',
-          name: 'Unsaved Workflow (2)'
-        }
-      ]
+          name: 'Unsaved Workflow (2)',
+        },
+      ],
     })
     await expect(editor).toBeEmpty()
     await expect(panel.getByTestId('user-message-bubble')).toHaveText(text)
     await expect(
-      panel.getByRole('button', { name: enMessages.agent.stop, exact: true })
+      panel.getByRole('button', { name: enMessages.agent.stop, exact: true }),
     ).toBeVisible()
     await panel.getByRole('button', { name: enMessages.agent.newChat }).click()
     await expect(panel.getByTestId('user-message-bubble')).toHaveCount(0)
@@ -132,7 +132,7 @@ test(
     await expect(
       panel
         .getByTestId('user-message-bubble')
-        .getByTestId('workflow-reference-chip')
+        .getByTestId('workflow-reference-chip'),
     ).toHaveCount(2)
     await panel
       .getByRole('button', { name: enMessages.agent.stop, exact: true })
@@ -154,16 +154,16 @@ test(
     expect(promptHistory.requests[1]).toMatchObject({
       content: `${promptHistory.requests[0].content} again`,
       workflow_id: promptHistory.requests[0].workflow_id,
-      workflow_references: promptHistory.requests[0].workflow_references
+      workflow_references: promptHistory.requests[0].workflow_references,
     })
     await expect(panel.getByTestId('user-message-bubble').last()).toHaveText(
-      `${text} again`
+      `${text} again`,
     )
     await panel
       .getByRole('button', { name: enMessages.agent.stop, exact: true })
       .click()
     await expect(
-      panel.getByRole('button', { name: enMessages.agent.stop, exact: true })
+      panel.getByRole('button', { name: enMessages.agent.stop, exact: true }),
     ).toHaveCount(0)
-  }
+  },
 )

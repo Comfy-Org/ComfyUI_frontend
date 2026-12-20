@@ -25,7 +25,7 @@ defineProps<{
             cn(
               'group truncate text-sm text-muted-foreground',
               tooltip ? 'cursor-help' : '',
-              singleline ? 'flex-1' : ''
+              singleline ? 'flex-1' : '',
             )
           "
         >

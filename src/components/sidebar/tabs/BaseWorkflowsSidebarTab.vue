@@ -26,7 +26,7 @@
           :class="
             cn(
               'icon-[lucide--refresh-cw]',
-              workflowStore.isSyncLoading && 'animate-spin'
+              workflowStore.isSyncLoading && 'animate-spin',
             )
           "
         />
@@ -107,7 +107,7 @@
             :root="
               renderTreeNode(
                 bookmarkedWorkflowsTree,
-                WorkflowTreeType.Bookmarks
+                WorkflowTreeType.Bookmarks,
               )
             "
             :selection-keys="selectionKeys"
@@ -157,7 +157,7 @@
 </template>
 
 <script setup lang="ts">
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -181,7 +181,7 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
 import {
   ComfyWorkflow,
-  useWorkflowStore
+  useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
@@ -195,7 +195,7 @@ import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
 import {
   ensureWorkflowSuffix,
   getFilenameDetails,
-  getWorkflowSuffix
+  getWorkflowSuffix,
 } from '@/utils/formatUtil'
 import { buildTree, sortedTree } from '@/utils/treeUtil'
 import { isAbortError } from '@/utils/typeGuardUtil'
@@ -217,7 +217,7 @@ const applyFilter = (workflows: ComfyWorkflow[]) =>
 
 const settingStore = useSettingStore()
 const workflowTabsPosition = computed(() =>
-  settingStore.get('Comfy.Workflow.WorkflowTabsPosition')
+  settingStore.get('Comfy.Workflow.WorkflowTabsPosition'),
 )
 
 const searchBoxRef = ref()
@@ -228,7 +228,7 @@ const filteredWorkflows = computed(() => {
   const matches = createTermMatcher(searchQuery.value)
   if (!matches) return []
   return applyFilter(workflowStore.workflows).filter((workflow) =>
-    matches([workflow.path])
+    matches([workflow.path]),
   )
 })
 useSearchQueryTracking('apps', searchQuery, filteredWorkflows)
@@ -256,7 +256,7 @@ const handleCloseWorkflow = async (workflow?: ComfyWorkflow) => {
   if (workflow) {
     await workflowService.closeWorkflows([workflow], {
       warnIfUnsaved: !workspaceStore.shiftDown,
-      initiator: 'user'
+      initiator: 'user',
     })
   }
 }
@@ -264,46 +264,46 @@ const handleCloseWorkflow = async (workflow?: ComfyWorkflow) => {
 enum WorkflowTreeType {
   Open = 'Open',
   Bookmarks = 'Bookmarks',
-  Browse = 'Browse'
+  Browse = 'Browse',
 }
 
 const buildWorkflowTree = (workflows: ComfyWorkflow[]) => {
   return buildTree(workflows, (workflow: ComfyWorkflow) =>
-    workflow.key.split('/')
+    workflow.key.split('/'),
   )
 }
 
 const filteredPersistedWorkflows = computed(() =>
-  applyFilter(workflowStore.persistedWorkflows)
+  applyFilter(workflowStore.persistedWorkflows),
 )
 const filteredBookmarkedWorkflows = computed(() =>
-  applyFilter(workflowStore.bookmarkedWorkflows)
+  applyFilter(workflowStore.bookmarkedWorkflows),
 )
 
 const workflowsTree = computed(() =>
   sortedTree(buildWorkflowTree(filteredPersistedWorkflows.value), {
-    groupLeaf: true
-  })
+    groupLeaf: true,
+  }),
 )
 // Bookmarked workflows tree is flat.
 const bookmarkedWorkflowsTree = computed(() =>
-  buildTree(filteredBookmarkedWorkflows.value, (workflow) => [workflow.key])
+  buildTree(filteredBookmarkedWorkflows.value, (workflow) => [workflow.key]),
 )
 // Open workflows tree is flat.
 const openWorkflowsTree = computed(() =>
   buildTree(applyFilter(workflowStore.openWorkflows), (workflow) => [
-    workflow.key
-  ])
+    workflow.key,
+  ]),
 )
 
 function renamedWorkflowPath(
   workflow: ComfyWorkflow,
   type: WorkflowTreeType,
-  newName: string
+  newName: string,
 ) {
   const fileName = ensureWorkflowSuffix(
     newName,
-    getWorkflowSuffix(workflow.suffix)
+    getWorkflowSuffix(workflow.suffix),
   )
   if (type === WorkflowTreeType.Browse) {
     return `${workflow.directory}/${fileName}`
@@ -317,14 +317,14 @@ function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
     icon: 'icon-[lucide--file-output]',
     visible: () => canDuplicateWorkflow(workflow),
     command: () =>
-      workflowService.duplicateWorkflow(workflow, { initiator: 'user' })
+      workflowService.duplicateWorkflow(workflow, { initiator: 'user' }),
   }
   if (isAppMode.value) return [duplicate]
 
   const insert: MenuItem = {
     label: t('g.insert'),
     icon: 'icon-[lucide--file-output]',
-    command: () => workflowService.insertWorkflow(workflow)
+    command: () => workflowService.insertWorkflow(workflow),
   }
   const copyToProject = copyToProjectItem(workflow)
   return copyToProject
@@ -351,25 +351,25 @@ function copyToProjectItem(workflow: ComfyWorkflow): MenuItem | undefined {
       projectMeta
         ? showCopyToProjectDialog(workflowName, mirrorName ?? workflowName, {
             id: projectMeta.id,
-            latestVersion: projectMeta.latestVersion
+            latestVersion: projectMeta.latestVersion,
           })
-        : showCopyToProjectDialog(workflowName, mirrorName!)
+        : showCopyToProjectDialog(workflowName, mirrorName!),
   }
 }
 
 function workflowLeafActions(
   workflow: ComfyWorkflow,
-  type: WorkflowTreeType
+  type: WorkflowTreeType,
 ): Partial<TreeExplorerNode<ComfyWorkflow>> {
   const actions: Partial<TreeExplorerNode<ComfyWorkflow>> = {
     contextMenuItems: () => workflowContextMenuItems(workflow),
-    draggable: true
+    draggable: true,
   }
   if (canWriteWorkflow(workflow)) {
     actions.handleRename = async (newName: string) => {
       await workflowService.renameWorkflow(
         workflow,
-        renamedWorkflowPath(workflow, type, newName)
+        renamedWorkflowPath(workflow, type, newName),
       )
     }
     if (!workflow.isTemporary) {
@@ -383,7 +383,7 @@ function workflowLeafActions(
 
 const openSidebarWorkflow = async (
   workflow: ComfyWorkflow,
-  type: WorkflowTreeType
+  type: WorkflowTreeType,
 ) => {
   const projectMeta = getProjectWorkflowMeta(workflow.instanceId)
   if (!projectMeta) {
@@ -400,7 +400,7 @@ const openSidebarWorkflow = async (
   try {
     await workflowService.openWorkflow(workflow, {
       initiator: 'user',
-      isCurrent: () => currentProjectId() === expectedProjectId
+      isCurrent: () => currentProjectId() === expectedProjectId,
     })
   } catch (error) {
     if (!isAbortError(error)) {
@@ -411,13 +411,13 @@ const openSidebarWorkflow = async (
 
 const renderTreeNode = (
   node: TreeNode<ComfyWorkflow>,
-  type: WorkflowTreeType
+  type: WorkflowTreeType,
 ): TreeExplorerNode<ComfyWorkflow> => {
   const workflow = node.data
 
   async function handleClick(
     this: TreeExplorerNode<ComfyWorkflow>,
-    e: MouseEvent
+    e: MouseEvent,
   ) {
     if (this.leaf && workflow) {
       await openSidebarWorkflow(workflow, type)
@@ -434,12 +434,12 @@ const renderTreeNode = (
     handleClick,
     icon: node.leaf && hideLeafIcon ? 'hidden' : undefined,
     leaf: node.leaf,
-    ...(node.leaf && workflow ? workflowLeafActions(workflow, type) : {})
+    ...(node.leaf && workflow ? workflowLeafActions(workflow, type) : {}),
   }
 }
 
 const selectionKeys = computed(() => ({
-  [`root/${workflowStore.activeWorkflow?.key}`]: true
+  [`root/${workflowStore.activeWorkflow?.key}`]: true,
 }))
 
 const workflowBookmarkStore = useWorkflowBookmarkStore()

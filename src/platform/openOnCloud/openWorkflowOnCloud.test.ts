@@ -7,7 +7,7 @@ import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { localOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import type {
   CloudTab,
-  CloudTabOpener
+  CloudTabOpener,
 } from '@/platform/openOnCloud/openWorkflowOnCloud'
 import { openWorkflowOnCloud } from '@/platform/openOnCloud/openWorkflowOnCloud'
 import { serializeRootGraph } from '@/platform/openOnCloud/serializeRootGraph'
@@ -22,11 +22,11 @@ vi.mock(import('@/platform/distribution/types'), () => ({
     return distribution.isDesktop
   },
   isCloud: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 vi.mock(import('@/base/common/downloadUtil'), () => ({
-  downloadBlob: vi.fn()
+  downloadBlob: vi.fn(),
 }))
 
 vi.mock(import('@/platform/openOnCloud/localOpenOnCloudRollout'), async () => {
@@ -39,20 +39,20 @@ vi.mock(import('@/platform/openOnCloud/localOpenOnCloudRollout'), async () => {
       return {
         isCurrent: () => rollout.value === initiatingRollout,
         revalidate: revalidateGrant,
-        allowsModelTransfer: revalidateGrant
+        allowsModelTransfer: revalidateGrant,
       }
-    }
+    },
   }
 })
 
 vi.mock(import('@/platform/openOnCloud/serializeRootGraph'), () => ({
-  serializeRootGraph: vi.fn(() => structuredClone(defaultGraph))
+  serializeRootGraph: vi.fn(() => structuredClone(defaultGraph)),
 }))
 
 const cloudOrigin = () => new URL(getComfyCloudBaseUrl()).origin
 const PREPARE_FAILED_TOAST = expect.objectContaining({
   kind: 'error',
-  title: "Couldn't prepare this workflow for Comfy Cloud"
+  title: "Couldn't prepare this workflow for Comfy Cloud",
 })
 
 beforeEach(() => {
@@ -63,11 +63,11 @@ function fakeTabs(opens = true) {
   const tab = {
     closed: false,
     isSourceOf: (event: MessageEvent) => event.source === window,
-    postMessage: vi.fn<CloudTab['postMessage']>()
+    postMessage: vi.fn<CloudTab['postMessage']>(),
   }
   const tabs = {
     open: vi.fn<CloudTabOpener['open']>(() => (opens ? tab : undefined)),
-    openDisowned: vi.fn<CloudTabOpener['openDisowned']>()
+    openDisowned: vi.fn<CloudTabOpener['openDisowned']>(),
   }
   return { tab, tabs }
 }
@@ -79,14 +79,14 @@ function openedNonce(tabs: ReturnType<typeof fakeTabs>['tabs']): string {
 
 function sendFromTab(
   data: unknown,
-  { origin = cloudOrigin(), fromTab = true } = {}
+  { origin = cloudOrigin(), fromTab = true } = {},
 ) {
   window.dispatchEvent(
     new MessageEvent('message', {
       data,
       origin,
-      source: fromTab ? window : null
-    })
+      source: fromTab ? window : null,
+    }),
   )
 }
 
@@ -94,7 +94,7 @@ describe('openWorkflowOnCloud in a browser', () => {
   it('does not open a handoff tab to a Cloud origin other than the grant host', async () => {
     useRemoteConfigStore().acceptConfig(
       { comfy_cloud_base_url: 'https://preview.example.com' },
-      false
+      false,
     )
     const { tabs } = fakeTabs()
 
@@ -158,11 +158,11 @@ describe('openWorkflowOnCloud in a browser', () => {
         filename: 'workflow',
         workflow: expect.objectContaining({
           nodes: expect.arrayContaining([
-            expect.objectContaining({ type: 'KSampler' })
-          ])
-        })
+            expect.objectContaining({ type: 'KSampler' }),
+          ]),
+        }),
       },
-      cloudOrigin()
+      cloudOrigin(),
     )
   })
 
@@ -178,8 +178,8 @@ describe('openWorkflowOnCloud in a browser', () => {
     expect(tab.postMessage).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
-        title: "Couldn't verify access to Comfy Cloud"
-      })
+        title: "Couldn't verify access to Comfy Cloud",
+      }),
     )
   })
 
@@ -188,7 +188,7 @@ describe('openWorkflowOnCloud in a browser', () => {
     await openWorkflowOnCloud(tabs)
     const ready = {
       type: 'comfy-local-handoff:ready',
-      nonce: openedNonce(tabs)
+      nonce: openedNonce(tabs),
     }
 
     sendFromTab(ready)
@@ -200,14 +200,14 @@ describe('openWorkflowOnCloud in a browser', () => {
 
   it.for([
     { name: 'another origin', origin: 'https://evil.example', fromTab: true },
-    { name: 'another window', origin: undefined, fromTab: false }
+    { name: 'another window', origin: undefined, fromTab: false },
   ])('ignores a ready message from $name', async ({ origin, fromTab }) => {
     const { tab, tabs } = fakeTabs()
     await openWorkflowOnCloud(tabs)
 
     sendFromTab(
       { type: 'comfy-local-handoff:ready', nonce: openedNonce(tabs) },
-      { origin, fromTab }
+      { origin, fromTab },
     )
     await vi.advanceTimersByTimeAsync(0)
 
@@ -247,8 +247,8 @@ describe('openWorkflowOnCloud in a browser', () => {
       expect.objectContaining({
         kind: 'error',
         title:
-          'Your browser blocked the Comfy Cloud tab. Allow pop-ups for this page and try again.'
-      })
+          'Your browser blocked the Comfy Cloud tab. Allow pop-ups for this page and try again.',
+      }),
     )
     expect(downloadBlob).not.toHaveBeenCalled()
   })
@@ -271,8 +271,8 @@ describe('openWorkflowOnCloud on Desktop', () => {
     expect(tabs.openDisowned).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
-        title: "Couldn't verify access to Comfy Cloud"
-      })
+        title: "Couldn't verify access to Comfy Cloud",
+      }),
     )
   })
   it('does not open the fallback or download when the grant clears during staging', async () => {
@@ -307,7 +307,7 @@ describe('openWorkflowOnCloud on Desktop', () => {
       window.__comfyDesktop2 = previous
     })
     vi.spyOn(api, 'storeUserData').mockResolvedValue(
-      new Response(null, { status: 200 })
+      new Response(null, { status: 200 }),
     )
     const { tabs } = fakeTabs()
 
@@ -324,7 +324,7 @@ describe('openWorkflowOnCloud on Desktop', () => {
       distribution.isDesktop = false
     })
     vi.spyOn(api, 'storeUserData').mockResolvedValue(
-      new Response(null, { status: 200 })
+      new Response(null, { status: 200 }),
     )
     const { tabs } = fakeTabs()
 
@@ -339,10 +339,10 @@ describe('openWorkflowOnCloud on Desktop', () => {
       expect.stringMatching(/^open-on-cloud\/[\da-f-]{36}\.json$/),
       expect.objectContaining({
         destination: expect.stringContaining(
-          'workspace=ws-confirmed#desktop_workflow='
-        )
+          'workspace=ws-confirmed#desktop_workflow=',
+        ),
       }),
-      expect.objectContaining({ stringify: true, overwrite: false })
+      expect.objectContaining({ stringify: true, overwrite: false }),
     )
   })
 
@@ -367,7 +367,7 @@ describe('openWorkflowOnCloud on Desktop', () => {
       distribution.isDesktop = false
     })
     vi.spyOn(api, 'storeUserData').mockResolvedValue(
-      new Response(null, { status: 503 })
+      new Response(null, { status: 503 }),
     )
     const { tabs } = fakeTabs()
 
@@ -375,17 +375,17 @@ describe('openWorkflowOnCloud on Desktop', () => {
 
     expect(tabs.open).not.toHaveBeenCalled()
     expect(tabs.openDisowned).toHaveBeenCalledExactlyOnceWith(
-      new URL('/', getComfyCloudBaseUrl()).href
+      new URL('/', getComfyCloudBaseUrl()).href,
     )
     const [filename, blob] = vi.mocked(downloadBlob).mock.calls[0]
     expect(filename).toBe('workflow.json')
     expect(JSON.parse(await blob.text())).toMatchObject({
       nodes: expect.arrayContaining([
-        expect.objectContaining({ type: 'KSampler' })
-      ])
+        expect.objectContaining({ type: 'KSampler' }),
+      ]),
     })
     expect(useToast().toasts).toContainEqual(
-      expect.objectContaining({ kind: 'info', title: 'Workflow downloaded' })
+      expect.objectContaining({ kind: 'info', title: 'Workflow downloaded' }),
     )
   })
 })

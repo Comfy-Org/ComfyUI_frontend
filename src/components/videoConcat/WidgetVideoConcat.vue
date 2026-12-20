@@ -17,7 +17,7 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   widgetName,
   widgetNodeLocatorId,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 
 const { widgetId, nodeId } = defineProps<{
@@ -33,12 +33,12 @@ const source = computed(() => {
 })
 
 const modelValue = defineModel<VideoConcatValue>({
-  default: () => ({})
+  default: () => ({}),
 })
 
 const node = useWidgetHostNode(
   () => nodeId,
-  () => widgetNodeLocatorId(widgetId)
+  () => widgetNodeLocatorId(widgetId),
 )
 
 const clips = useVideoConcatClips(node, () => source.value)

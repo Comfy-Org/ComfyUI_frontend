@@ -16,9 +16,9 @@ test.describe(
           {
             type: 'issue',
             description:
-              'https://linear.app/comfyorg/issue/PM-2451/sentry-alert-on-cloud-frontend-prod-failure-syncing-agent-edit'
-          }
-        ]
+              'https://linear.app/comfyorg/issue/PM-2451/sentry-alert-on-cloud-frontend-prod-failure-syncing-agent-edit',
+          },
+        ],
       },
       async ({ page, offlineEdit }) => {
         const panel = new AgentPanel(page)
@@ -34,14 +34,14 @@ test.describe(
           await offlineEdit.beginOutageAndRetype()
           await expect
             .poll(() => offlineEdit.refusedConnectionCount(), {
-              timeout: 90_000
+              timeout: 90_000,
             })
             .toBeGreaterThanOrEqual(4)
           await expect
             .poll(() => offlineEdit.canvasPromptValues())
             .toEqual(offlineEdit.humanPrompts)
           expect(offlineEdit.documentPromptValues()).toEqual(
-            offlineEdit.agentPrompts
+            offlineEdit.agentPrompts,
           )
         })
 
@@ -63,7 +63,7 @@ test.describe(
           await expect
             .poll(() => offlineEdit.documentPromptValues(), {
               timeout: 60_000,
-              message: 'a panel close must not drop the queued ops'
+              message: 'a panel close must not drop the queued ops',
             })
             .toEqual(offlineEdit.humanPrompts)
         })
@@ -72,7 +72,7 @@ test.describe(
           await expect
             .poll(() => offlineEdit.canvasPromptValues(), {
               timeout: 60_000,
-              message: 'a panel close must not rewind the canvas'
+              message: 'a panel close must not rewind the canvas',
             })
             .toEqual(offlineEdit.humanPrompts)
         })
@@ -87,7 +87,7 @@ test.describe(
           expect(draft).not.toContain(offlineEdit.agentPrompts[0])
           expect(draft).not.toContain(offlineEdit.agentPrompts[1])
         })
-      }
+      },
     )
-  }
+  },
 )

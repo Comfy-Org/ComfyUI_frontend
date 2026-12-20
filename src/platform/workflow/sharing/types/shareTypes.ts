@@ -1,7 +1,7 @@
 import type { AssetInfo } from '@comfyorg/ingest-types'
 import type {
   ComfyWorkflowJSON,
-  WorkflowId
+  WorkflowId,
 } from '@comfyorg/graph-model/workflowSchema'
 import type { ThumbnailType } from '@/platform/workflow/sharing/types/comfyHubTypes'
 

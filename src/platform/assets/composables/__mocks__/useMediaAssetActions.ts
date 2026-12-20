@@ -16,9 +16,9 @@ const mediaAssetActions = vi.mockObject<MediaAssetActions>(
     openWorkflow: async () => false,
     openMultipleWorkflows: async () => {},
     exportWorkflow: async () => {},
-    exportMultipleWorkflows: async () => {}
+    exportMultipleWorkflows: async () => {},
   },
-  { spy: true }
+  { spy: true },
 )
 
 export const useMediaAssetActions = vi.fn(() => mediaAssetActions)

@@ -10,23 +10,23 @@ test.describe(
     tag: ['@cloud', '@agent'],
     annotation: {
       type: 'issue',
-      description: 'https://github.com/Comfy-Org/cloud/issues/18070'
-    }
+      description: 'https://github.com/Comfy-Org/cloud/issues/18070',
+    },
   },
   () => {
     test.use({
       objectInfo: 'server',
       viewport: { width: 1440, height: 900 },
-      initialSettings: { 'Comfy.Canvas.SelectionToolbox': true }
+      initialSettings: { 'Comfy.Canvas.SelectionToolbox': true },
     })
 
     test('sends one instance address per copy of a subgraph placed twice', async ({
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/shared-definition-two-hosts-promoted-text'
+        'subgraphs/shared-definition-two-hosts-promoted-text',
       )
       await agentPanel.open()
       await agentPanel.composer.click()
@@ -42,22 +42,22 @@ test.describe(
           await agentPanel.enterNodeSelectionMode()
           const [interior] = await comfyPage.nodeOps.getNodeRefsByType(
             'KSampler',
-            true
+            true,
           )
           interiorIds.push(String(interior.id))
           await interior.centerOnNode()
           const [{ x, y }, { width, height }] = await Promise.all([
             interior.getPosition(),
-            interior.getSize()
+            interior.getSize(),
           ])
           await comfyPage.canvasOps.mouseClickAt({
             x: x + width / 2,
-            y: y + height / 2
+            y: y + height / 2,
           })
           await expect(
             agentPanel.root.getByRole('button', {
-              name: `Remove KSampler #${hostId}/${interior.id} reference`
-            })
+              name: `Remove KSampler #${hostId}/${interior.id} reference`,
+            }),
           ).toBeVisible()
           await agentPanel.exitNodeSelectionMode()
           await comfyPage.subgraph.exitViaBreadcrumb()
@@ -67,8 +67,8 @@ test.describe(
       await test.step('Both instances stay staged as separate chips', async () => {
         await expect(
           agentPanel.root.getByRole('button', {
-            name: /^Remove KSampler #\S+ reference$/
-          })
+            name: /^Remove KSampler #\S+ reference$/,
+          }),
         ).toHaveCount(2)
       })
 
@@ -79,14 +79,14 @@ test.describe(
           .hover()
         await agentPanel.root
           .getByRole('button', {
-            name: `Remove KSampler #11/${interiorIds[0]} reference`
+            name: `Remove KSampler #11/${interiorIds[0]} reference`,
           })
           .click()
         await expect(
-          agentPanel.root.getByTestId('node-reference-chip')
+          agentPanel.root.getByTestId('node-reference-chip'),
         ).toHaveCount(1)
         await expect(
-          agentPanel.root.getByTestId('node-reference-chip')
+          agentPanel.root.getByTestId('node-reference-chip'),
         ).toContainText(`12/${interiorIds[0]}`)
         const firstHost = await comfyPage.nodeOps.getNodeRefById('11')
         await firstHost.centerOnNode()
@@ -108,7 +108,7 @@ test.describe(
         expect(interiorIds[1]).toBe(interiorIds[0])
         expect(sentTurn(postedMessages).selection?.node_ids).toEqual([
           `12/${interiorIds[0]}`,
-          `11/${interiorIds[0]}`
+          `11/${interiorIds[0]}`,
         ])
       })
     })
@@ -116,17 +116,17 @@ test.describe(
     test('keeps a toolbox target and its label through a failed send and retry', async ({
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/shared-definition-two-hosts-promoted-text'
+        'subgraphs/shared-definition-two-hosts-promoted-text',
       )
       const host = await comfyPage.nodeOps.getNodeRefById('12')
       await host.centerOnNode()
       await comfyPage.subgraph.enterSubgraph(host)
       const interiors = await comfyPage.nodeOps.getNodeRefsByType(
         'KSampler',
-        true
+        true,
       )
       expect(interiors).toHaveLength(1)
       const [interior] = interiors
@@ -141,9 +141,9 @@ test.describe(
           failedBody = route.request().postData() ?? ''
           await route.fulfill({
             status: 500,
-            body: 'Agent temporarily unavailable'
+            body: 'Agent temporarily unavailable',
           })
-        }
+        },
       )
 
       await test.step('Ask about the second instance from its toolbox', async () => {
@@ -151,20 +151,20 @@ test.describe(
           .getByTestId('selection-toolbox')
           .getByRole('button', {
             name: enMessages.agent.nodeAsk.button,
-            exact: true
+            exact: true,
           })
           .click()
         const input = comfyPage.page.getByRole('textbox', {
-          name: enMessages.agent.nodeAsk.placeholder
+          name: enMessages.agent.nodeAsk.placeholder,
         })
         await input.fill('Explain this node')
         await input.press('Enter')
         await expect(agentPanel.pendingSendError).toBeVisible()
         await expect(agentPanel.conversation).toContainText(
-          `KSampler #12/${interior.id}`
+          `KSampler #12/${interior.id}`,
         )
         expect(JSON.parse(failedBody!)).toMatchObject({
-          selection: { node_ids: [`12/${interior.id}`] }
+          selection: { node_ids: [`12/${interior.id}`] },
         })
       })
 
@@ -172,10 +172,10 @@ test.describe(
         await agentPanel.retryPendingButton.click()
         await expect.poll(() => postedMessages.length).toBe(1)
         expect(sentTurn(postedMessages).selection?.node_ids).toEqual([
-          `12/${interior.id}`
+          `12/${interior.id}`,
         ])
         await expect(agentPanel.conversation).toContainText(
-          `KSampler #12/${interior.id}`
+          `KSampler #12/${interior.id}`,
         )
       })
     })
@@ -183,10 +183,10 @@ test.describe(
     test('keeps a different instance as canvas context beside a mentioned target', async ({
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/shared-definition-two-hosts-promoted-text'
+        'subgraphs/shared-definition-two-hosts-promoted-text',
       )
       const firstHost = await comfyPage.nodeOps.getNodeRefById('11')
       await firstHost.centerOnNode()
@@ -209,7 +209,7 @@ test.describe(
       await comfyPage.subgraph.enterSubgraph(secondHost)
       const interiors = await comfyPage.nodeOps.getNodeRefsByType(
         'KSampler',
-        true
+        true,
       )
       expect(interiors).toHaveLength(1)
       const [interior] = interiors
@@ -222,12 +222,12 @@ test.describe(
         await agentPanel.sendButton.click()
         await expect.poll(() => postedMessages.length).toBe(1)
         expect(sentTurn(postedMessages).selection?.node_ids).toEqual([
-          `11/${interior.id}`
+          `11/${interior.id}`,
         ])
         expect(JSON.parse(postedMessages[0])).toMatchObject({
-          canvas_selection: { node_ids: [`12/${interior.id}`] }
+          canvas_selection: { node_ids: [`12/${interior.id}`] },
         })
       })
     })
-  }
+  },
 )

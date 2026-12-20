@@ -24,11 +24,11 @@ import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import {
   registerNodeOptionsInstance,
-  useMoreOptionsMenu
+  useMoreOptionsMenu,
 } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import {
   projectNodeMenu,
-  toLegacyNodeMenu
+  toLegacyNodeMenu,
 } from '@/renderer/extensions/graphContextMenu/nodeMenuBoundary'
 import { useNodeCustomization } from '@/renderer/extensions/graphContextMenu/useNodeCustomization'
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
@@ -55,9 +55,9 @@ const menuReference = {
       (worldPosition.value.x + offset[0]) * scale + left,
       (worldPosition.value.y + offset[1]) * scale + top,
       1,
-      1
+      1,
     )
-  }
+  },
 }
 
 const menuItems = shallowRef<MenuItem[]>([])
@@ -70,7 +70,7 @@ function placeAtEvent(event: Event) {
   const { scale, offset } = lgCanvas.ds
   worldPosition.value = {
     x: (x - left) / scale - offset[0],
-    y: (y - top) / scale - offset[1]
+    y: (y - top) / scale - offset[1],
   }
 }
 
@@ -79,7 +79,7 @@ const {
   menuProps,
   show: showMenu,
   hide,
-  toggle: toggleMenu
+  toggle: toggleMenu,
 } = usePointMenu(placeAtEvent)
 
 function collectNodeMenu(node: LGraphNode | null | undefined) {
@@ -89,12 +89,12 @@ function collectNodeMenu(node: LGraphNode | null | undefined) {
   if (!node) return fallback
   try {
     return withNodeMenuSource(lgCanvas, source, () =>
-      lgCanvas.getNodeMenuOptions(node)
+      lgCanvas.getNodeMenuOptions(node),
     )
   } catch (error) {
     reportError(error, {
       surface: 'graph',
-      errorType: 'error_collecting_node_menu'
+      errorType: 'error_collecting_node_menu',
     })
     return fallback
   }

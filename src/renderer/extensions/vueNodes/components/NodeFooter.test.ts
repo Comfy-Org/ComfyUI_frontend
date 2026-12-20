@@ -24,17 +24,17 @@ const i18n = createI18n({
       g: {
         enter: 'Enter',
         enterSubgraph: 'Enter Subgraph',
-        error: 'Error'
+        error: 'Error',
       },
       rightSidePanel: {
         errors: 'Issues',
         showAdvancedShort: 'Show Advanced',
         hideAdvancedShort: 'Hide Advanced',
         showAdvancedInputsButton: 'Show Advanced Inputs',
-        hideAdvancedInputsButton: 'Hide Advanced Inputs'
-      }
-    }
-  }
+        hideAdvancedInputsButton: 'Hide Advanced Inputs',
+      },
+    },
+  },
 })
 
 type Props = ComponentProps<typeof NodeFooter>
@@ -42,13 +42,13 @@ type Props = ComponentProps<typeof NodeFooter>
 const baseProps: Props = {
   isSubgraph: false,
   errorSeverity: 'none',
-  showErrorsTabEnabled: false
+  showErrorsTabEnabled: false,
 }
 
 function renderFooter(overrides: Partial<Props> = {}) {
   return render(NodeFooter, {
     global: { plugins: [i18n] },
-    props: { ...baseProps, ...overrides }
+    props: { ...baseProps, ...overrides },
   })
 }
 
@@ -70,7 +70,7 @@ describe('NodeFooter', () => {
       renderFooter({
         isSubgraph: true,
         errorSeverity: 'error',
-        showErrorsTabEnabled: true
+        showErrorsTabEnabled: true,
       })
       expect(screen.getByText('Error')).toBeTruthy()
       expect(screen.getByText('Enter')).toBeTruthy()
@@ -81,7 +81,7 @@ describe('NodeFooter', () => {
       renderFooter({
         errorSeverity: 'error',
         showErrorsTabEnabled: true,
-        showAdvancedInputsButton: true
+        showAdvancedInputsButton: true,
       })
       expect(screen.getByText('Error')).toBeTruthy()
       expect(screen.getByText('Show Advanced')).toBeTruthy()
@@ -91,7 +91,7 @@ describe('NodeFooter', () => {
       renderFooter({
         errorSeverity: 'error',
         showErrorsTabEnabled: true,
-        showAdvancedState: true
+        showAdvancedState: true,
       })
       expect(screen.getByText('Hide Advanced')).toBeTruthy()
     })
@@ -122,18 +122,18 @@ describe('NodeFooter', () => {
   it.for([
     { name: 'regular', isSubgraph: false, showAdvancedInputsButton: false },
     { name: 'subgraph', isSubgraph: true, showAdvancedInputsButton: false },
-    { name: 'advanced', isSubgraph: false, showAdvancedInputsButton: true }
+    { name: 'advanced', isSubgraph: false, showAdvancedInputsButton: true },
   ])('opens issues from the warning footer on a $name node', async (props) => {
     const user = userEvent.setup()
     const { emitted } = renderFooter({
       ...props,
       errorSeverity: 'missing',
-      showErrorsTabEnabled: true
+      showErrorsTabEnabled: true,
     })
     const button = screen.getByRole('button', { name: 'Issues' })
     expect(button).toHaveClass('bg-warning', 'text-warning-foreground')
     expect(
-      screen.queryByRole('button', { name: 'Error' })
+      screen.queryByRole('button', { name: 'Error' }),
     ).not.toBeInTheDocument()
     await user.click(button)
     expect(emitted()).toHaveProperty('openErrors')
@@ -149,7 +149,7 @@ describe('NodeFooter', () => {
     it('emits openErrors when the error tab is clicked', async () => {
       const { emitted } = renderFooter({
         errorSeverity: 'error',
-        showErrorsTabEnabled: true
+        showErrorsTabEnabled: true,
       })
       await user.click(screen.getByText('Error'))
       expect(emitted()).toHaveProperty('openErrors')
@@ -217,7 +217,7 @@ describe('NodeFooter', () => {
       renderFooter({
         isSubgraph: true,
         errorSeverity: 'error',
-        showErrorsTabEnabled: true
+        showErrorsTabEnabled: true,
       })
       const enterBtn = screen.getByTestId('subgraph-enter-button')
       expect(enterBtn.className).toMatch(/rounded-br-\(--node-radius\)/)
@@ -229,7 +229,7 @@ describe('NodeFooter', () => {
       renderFooter({ isSubgraph: true, headerColor: 'rgb(10, 20, 30)' })
       const enterBtn = screen.getByTestId('subgraph-enter-button')
       expect(enterBtn.getAttribute('style')).toMatch(
-        /background-color:\s*rgb\(10,\s*20,\s*30\)/
+        /background-color:\s*rgb\(10,\s*20,\s*30\)/,
       )
     })
 
@@ -237,7 +237,7 @@ describe('NodeFooter', () => {
       renderFooter({ isSubgraph: true })
       const enterBtn = screen.getByTestId('subgraph-enter-button')
       expect(enterBtn.getAttribute('style') ?? '').not.toMatch(
-        /background-color/
+        /background-color/,
       )
     })
   })

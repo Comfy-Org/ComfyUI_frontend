@@ -15,18 +15,18 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function mount(
   freeUsePlacement: FreeUseVariant,
-  onFreeUseNotice?: (metadata: AgentFreeUseNoticeMetadata) => void
+  onFreeUseNotice?: (metadata: AgentFreeUseNoticeMetadata) => void,
 ) {
   return render(AgentPanel, {
     props: {
       entries: [],
       historyGroups: { recent: [], workflows: [] },
       freeUsePlacement,
-      onFreeUseNotice
+      onFreeUseNotice,
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -48,11 +48,11 @@ describe('AgentPanel free-use notice', () => {
     expect(notice()).toHaveAttribute('data-placement', 'near-composer')
     expect(
       within(screen.getByTestId('agent-panel-footer')).getByRole('note', {
-        name: 'Free use notice'
-      })
+        name: 'Free use notice',
+      }),
     ).toBeInTheDocument()
     expect(onFreeUseNotice.mock.calls).toEqual([
-      [{ action: 'shown', placement: 'near-composer' }]
+      [{ action: 'shown', placement: 'near-composer' }],
     ])
   })
 
@@ -65,7 +65,7 @@ describe('AgentPanel free-use notice', () => {
     mount('near-composer')
 
     expect(screen.getByTestId('suggested-prompts').textContent).toBe(
-      controlPrompts
+      controlPrompts,
     )
     expect(screen.getByRole('textbox').ariaLabel).toBe(controlPlaceholder)
   })
@@ -75,12 +75,12 @@ describe('AgentPanel free-use notice', () => {
     mount('near-composer', onFreeUseNotice)
 
     await userEvent.click(
-      within(notice()).getByRole('button', { name: 'Dismiss' })
+      within(notice()).getByRole('button', { name: 'Dismiss' }),
     )
 
     expect(onFreeUseNotice.mock.calls).toEqual([
       [{ action: 'shown', placement: 'near-composer' }],
-      [{ action: 'dismissed', placement: 'near-composer' }]
+      [{ action: 'dismissed', placement: 'near-composer' }],
     ])
   })
 })

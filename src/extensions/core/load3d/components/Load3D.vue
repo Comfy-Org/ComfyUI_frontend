@@ -79,7 +79,7 @@ const {
   nodeId,
   canUseRecording = true,
   canUseHdri = true,
-  canUseBackgroundImage = true
+  canUseBackgroundImage = true,
 } = defineProps<{
   widget?: ComponentWidget<string[]>
   nodeId?: NodeId
@@ -141,7 +141,7 @@ const {
   handleToggleGizmo,
   handleSetGizmoMode,
   handleResetGizmoTransform,
-  cleanup
+  cleanup,
 } = useLoad3d(node)
 
 watch(
@@ -149,10 +149,10 @@ watch(
   ([liveNode, shown]) => {
     if (liveNode) setAnimationStripShown(toRaw(liveNode), { shown })
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const enable3DViewer = computed(() =>
-  useSettingStore().get('Comfy.Load3D.3DViewerEnable')
+  useSettingStore().get('Comfy.Load3D.3DViewerEnable'),
 )
 </script>

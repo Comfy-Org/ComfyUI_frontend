@@ -8,7 +8,7 @@ import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 
 export function resolveEssentialTileNodeDef(
   tile: EssentialTile,
-  nodeDefStore: ReturnType<typeof useNodeDefStore>
+  nodeDefStore: ReturnType<typeof useNodeDefStore>,
 ): ComfyNodeDefImpl | undefined {
   const name = tile.nodeName
   if (!name) return undefined
@@ -22,6 +22,6 @@ export function resolveEssentialTileNodeDef(
 export function useEssentialTileNodeDef(tile: MaybeRefOrGetter<EssentialTile>) {
   const nodeDefStore = useNodeDefStore()
   return computed(() =>
-    resolveEssentialTileNodeDef(toValue(tile), nodeDefStore)
+    resolveEssentialTileNodeDef(toValue(tile), nodeDefStore),
   )
 }

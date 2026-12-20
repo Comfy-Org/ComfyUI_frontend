@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   loadFolderPathsOnce,
-  resetFolderPathCache
+  resetFolderPathCache,
 } from '@/platform/workflowErrors/missingModel/folderPathCache'
 import { api } from '@/scripts/api'
 
@@ -21,7 +21,7 @@ describe('loadFolderPathsOnce', () => {
       .mockResolvedValue(paths)
 
     await expect(
-      Promise.all([loadFolderPathsOnce(), loadFolderPathsOnce()])
+      Promise.all([loadFolderPathsOnce(), loadFolderPathsOnce()]),
     ).resolves.toEqual([paths, paths])
     await expect(loadFolderPathsOnce()).resolves.toBe(paths)
 
@@ -37,16 +37,16 @@ describe('loadFolderPathsOnce', () => {
       .mockResolvedValue({ vae: ['/models/vae'] })
 
     await expect(
-      Promise.all([loadFolderPathsOnce(), loadFolderPathsOnce()])
+      Promise.all([loadFolderPathsOnce(), loadFolderPathsOnce()]),
     ).resolves.toEqual([undefined, undefined])
     expect(reportError).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledWith(failure, {
       errorType: 'failure_loading_folder_paths',
-      surface: 'platform'
+      surface: 'platform',
     })
 
     await expect(loadFolderPathsOnce()).resolves.toEqual({
-      vae: ['/models/vae']
+      vae: ['/models/vae'],
     })
     expect(getFolderPaths).toHaveBeenCalledTimes(2)
   })
@@ -59,7 +59,7 @@ describe('loadFolderPathsOnce', () => {
 
     await expect(loadFolderPathsOnce()).resolves.toEqual({})
     await expect(loadFolderPathsOnce()).resolves.toEqual({
-      vae: ['/models/vae']
+      vae: ['/models/vae'],
     })
 
     expect(getFolderPaths).toHaveBeenCalledTimes(2)
@@ -84,7 +84,7 @@ describe('loadFolderPathsOnce', () => {
     await expect(second).resolves.toEqual({ loras: ['/models/loras'] })
 
     await expect(loadFolderPathsOnce()).resolves.toEqual({
-      loras: ['/models/loras']
+      loras: ['/models/loras'],
     })
     expect(getFolderPaths).toHaveBeenCalledTimes(2)
   })

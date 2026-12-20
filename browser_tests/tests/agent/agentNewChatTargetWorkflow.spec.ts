@@ -25,7 +25,7 @@ const test = mergeTests(agentTest, workflowSelectionTest).extend<{
 }>({
   postedMessages: async (
     { page, workflowSelection: _workflowSelection },
-    use
+    use,
   ) => {
     const posted: PostedAgentMessage[] = []
     await page.route('**/api/agent/threads/*/messages', (route) => {
@@ -35,25 +35,25 @@ const test = mergeTests(agentTest, workflowSelectionTest).extend<{
             agentUserTranscript(
               'th-a',
               posted[0]?.body.workflow_id ?? '',
-              posted[0]?.body.content ?? ''
-            )
-          )
+              posted[0]?.body.content ?? '',
+            ),
+          ),
         )
       }
       if (route.request().method() !== 'POST') return route.fallback()
       const body = zAgentPostMessageRequest.parse(
-        route.request().postDataJSON()
+        route.request().postDataJSON(),
       )
       posted.push({ url: route.request().url(), body })
       const accepted: AgentTurnAccepted = {
         thread_id: 'th-a',
         message_id: 'msg-a',
-        workflow_id: body.workflow_id ?? undefined
+        workflow_id: body.workflow_id ?? undefined,
       }
       return route.fulfill({ ...jsonRoute(accepted), status: 202 })
     })
     await use(posted)
-  }
+  },
 })
 
 // PM-1321 (parent) / PM-1322 (tab switch) / PM-1415 (tab creation): New Chat
@@ -72,7 +72,7 @@ test.describe(
     test('PM-1322 / PM-2251: retargets to a tab the user switched to and starts with an empty composer', async ({
       page,
       workflowSelection,
-      postedMessages: posted
+      postedMessages: posted,
     }, testInfo) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -85,21 +85,21 @@ test.describe(
       await saving
 
       const initialComposer = panel.getByRole('textbox', {
-        includeHidden: true
+        includeHidden: true,
       })
       await initialComposer.fill('Start in this workflow')
       const postAccepted = page.waitForResponse(
         (response) =>
           response.request().method() === 'POST' &&
           /\/api\/agent\/threads\/[^/]+\/messages$/.test(response.url()) &&
-          response.status() === 202
+          response.status() === 202,
       )
       await initialComposer.press('Enter')
       await postAccepted
       await expect(initialComposer).toHaveText('')
       await expect(panel.getByTestId('user-message-bubble')).toBeVisible()
       await expect(panel.getByTestId('user-message-bubble')).toHaveText([
-        'Start in this workflow'
+        'Start in this workflow',
       ])
       await expect(agentPanel.sendingSpinner).toHaveCount(0)
       await expect(panel.getByTestId('pending-send-error')).toHaveCount(0)
@@ -109,7 +109,7 @@ test.describe(
       await page
         .getByRole('button', {
           name: enMessages.sideToolbar.newBlankWorkflow,
-          exact: true
+          exact: true,
         })
         .click()
       await expect(topbar.tabs).toHaveCount(2)
@@ -120,7 +120,7 @@ test.describe(
       await topbar.getTab(1).click()
       await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (2)')
       const panelBeforeNewChat = await panel.screenshot({
-        path: testInfo.outputPath('before-new-chat.png')
+        path: testInfo.outputPath('before-new-chat.png'),
       })
       await panel
         .getByRole('button', { name: enMessages.agent.newChat })
@@ -132,30 +132,30 @@ test.describe(
       await composer.press('Enter')
       await expect.poll(() => posted.length).toBe(2)
       expect(new URL(posted[1].url).pathname).toBe(
-        '/api/agent/threads/new/messages'
+        '/api/agent/threads/new/messages',
       )
       expect(posted[1].body).toMatchObject({
-        current_tab_unbound: true
+        current_tab_unbound: true,
       })
       expect(posted[1].body.workflow_id).toBeUndefined()
       expect(posted[1].body.current_tab).toBeUndefined()
 
       await testInfo.attach('before-new-chat', {
         body: panelBeforeNewChat,
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
       await testInfo.attach('after-new-chat', {
         body: await panel.screenshot({
-          path: testInfo.outputPath('after-new-chat.png')
+          path: testInfo.outputPath('after-new-chat.png'),
         }),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
     })
 
     test('PM-1415: retargets to a tab created for this session', async ({
       page,
       workflowSelection,
-      postedMessages: posted
+      postedMessages: posted,
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -168,21 +168,21 @@ test.describe(
       await saving
 
       const initialComposer = panel.getByRole('textbox', {
-        includeHidden: true
+        includeHidden: true,
       })
       await initialComposer.fill('Start in this workflow')
       const postAccepted = page.waitForResponse(
         (response) =>
           response.request().method() === 'POST' &&
           /\/api\/agent\/threads\/[^/]+\/messages$/.test(response.url()) &&
-          response.status() === 202
+          response.status() === 202,
       )
       await initialComposer.press('Enter')
       await postAccepted
       await expect(initialComposer).toHaveText('')
       await expect(panel.getByTestId('user-message-bubble')).toBeVisible()
       await expect(panel.getByTestId('user-message-bubble')).toHaveText([
-        'Start in this workflow'
+        'Start in this workflow',
       ])
       await expect(agentPanel.sendingSpinner).toHaveCount(0)
       await expect(panel.getByTestId('pending-send-error')).toHaveCount(0)
@@ -191,7 +191,7 @@ test.describe(
       await page
         .getByRole('button', {
           name: enMessages.sideToolbar.newBlankWorkflow,
-          exact: true
+          exact: true,
         })
         .click()
       await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (2)')
@@ -205,10 +205,10 @@ test.describe(
       await composer.press('Enter')
       await expect.poll(() => posted.length).toBe(2)
       expect(new URL(posted[1].url).pathname).toBe(
-        '/api/agent/threads/new/messages'
+        '/api/agent/threads/new/messages',
       )
       expect(posted[1].body).toMatchObject({
-        current_tab_unbound: true
+        current_tab_unbound: true,
       })
       expect(posted[1].body.workflow_id).toBeUndefined()
       expect(posted[1].body.current_tab).toBeUndefined()
@@ -220,9 +220,9 @@ test.describe(
           .poll(() => page.evaluate(() => window.app!.graph.nodes.length))
           .toBe(0)
         expect(zDraftNodes.parse(posted[1].body.draft?.content)).toMatchObject({
-          nodes: []
+          nodes: [],
         })
       })
     })
-  }
+  },
 )

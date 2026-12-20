@@ -36,26 +36,26 @@ export function useNodeArrangement() {
       name: 'top',
       localizedName: t('contextMenu.Top'),
       value: 'top',
-      icon: 'icon-[lucide--align-start-horizontal]'
+      icon: 'icon-[lucide--align-start-horizontal]',
     },
     {
       name: 'bottom',
       localizedName: t('contextMenu.Bottom'),
       value: 'bottom',
-      icon: 'icon-[lucide--align-end-horizontal]'
+      icon: 'icon-[lucide--align-end-horizontal]',
     },
     {
       name: 'left',
       localizedName: t('contextMenu.Left'),
       value: 'left',
-      icon: 'icon-[lucide--align-start-vertical]'
+      icon: 'icon-[lucide--align-start-vertical]',
     },
     {
       name: 'right',
       localizedName: t('contextMenu.Right'),
       value: 'right',
-      icon: 'icon-[lucide--align-end-vertical]'
-    }
+      icon: 'icon-[lucide--align-end-vertical]',
+    },
   ]
 
   const distributeOptions: DistributeOption[] = [
@@ -63,19 +63,19 @@ export function useNodeArrangement() {
       name: 'horizontal',
       localizedName: t('contextMenu.Horizontal'),
       value: 'x',
-      icon: 'icon-[lucide--align-center-horizontal]'
+      icon: 'icon-[lucide--align-center-horizontal]',
     },
     {
       name: 'vertical',
       localizedName: t('contextMenu.Vertical'),
       value: 'y',
-      icon: 'icon-[lucide--align-center-vertical]'
-    }
+      icon: 'icon-[lucide--align-center-vertical]',
+    },
   ]
 
   const applyAlign = (alignOption: AlignOption, alignTo?: LGraphNode) => {
     const selectedNodes = Array.from(canvasStore.selectedItems).filter((item) =>
-      isLGraphNode(item)
+      isLGraphNode(item),
     )
 
     if (selectedNodes.length === 0) {
@@ -90,7 +90,7 @@ export function useNodeArrangement() {
 
   const applyDistribute = (distributeOption: DistributeOption) => {
     const selectedNodes = Array.from(canvasStore.selectedItems).filter((item) =>
-      isLGraphNode(item)
+      isLGraphNode(item),
     )
 
     if (selectedNodes.length < 2) {
@@ -105,8 +105,8 @@ export function useNodeArrangement() {
   const canDistribute = computed(
     () =>
       ![...canvasStore.selectedItems].some(
-        (item) => isLGraphNode(item) && item.pinned
-      )
+        (item) => isLGraphNode(item) && item.pinned,
+      ),
   )
 
   return {
@@ -114,6 +114,6 @@ export function useNodeArrangement() {
     distributeOptions,
     applyAlign,
     applyDistribute,
-    canDistribute
+    canDistribute,
   }
 }

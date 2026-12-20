@@ -11,7 +11,7 @@ import { localSignedOutFixture as test } from '@e2e/fixtures/localSignedOutFixtu
  */
 test.describe('Sign In dialog — password requirements checklist', () => {
   test('keeps the submit button disabled while a password rule is unmet', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
     const dialog = new SignInDialog(page)
@@ -24,7 +24,7 @@ test.describe('Sign In dialog — password requirements checklist', () => {
 
     await expect(
       dialog.signUpButton,
-      'a password missing an uppercase letter must not be submittable'
+      'a password missing an uppercase letter must not be submittable',
     ).toBeDisabled()
   })
 })

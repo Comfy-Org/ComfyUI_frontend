@@ -17,7 +17,7 @@ import { isSubgraph } from '@/utils/typeGuardUtil'
 
 function viewedSubgraphHost(
   node: LGraphNode,
-  renderedNodeId: NodeId
+  renderedNodeId: NodeId,
 ): SubgraphNode | undefined {
   const rendered = useApp().canvas.graph?.getNodeById(renderedNodeId)
   if (rendered?.isSubgraphNode() && rendered.subgraph === node.graph)
@@ -33,7 +33,7 @@ function viewedSubgraphHost(
 function widgetInputSource(
   node: LGraphNode,
   inputName: string,
-  renderedNodeId: NodeId
+  renderedNodeId: NodeId,
 ): InstanceSlot | undefined {
   const host = viewedSubgraphHost(node, renderedNodeId)
   return sourceOf({ node, hosts: host ? [host] : [], name: inputName })
@@ -42,7 +42,7 @@ function widgetInputSource(
 export function resolveWidgetInputSource(
   node: LGraphNode,
   inputName: string,
-  renderedNodeId: NodeId
+  renderedNodeId: NodeId,
 ): LGraphNode | undefined {
   return widgetInputSource(node, inputName, renderedNodeId)?.node
 }
@@ -50,7 +50,7 @@ export function resolveWidgetInputSource(
 export function widgetInputPreview(
   node: LGraphNode,
   inputName: string,
-  renderedNodeId: NodeId
+  renderedNodeId: NodeId,
 ): PreviewValue | undefined {
   const source = widgetInputSource(node, inputName, renderedNodeId)
   return source && outputPreview(source)
@@ -60,7 +60,7 @@ export function widgetInputPreview(
 export function useWidgetInputImageUrl(
   node: MaybeRefOrGetter<LGraphNode | null | undefined>,
   inputName: MaybeRefOrGetter<string | undefined>,
-  renderedNodeId: MaybeRefOrGetter<NodeId>
+  renderedNodeId: MaybeRefOrGetter<NodeId>,
 ): ComputedRef<string | null> {
   const urls = usePreviewImageUrls(() => {
     const target = toValue(node)
@@ -75,7 +75,7 @@ export function useWidgetInputImageUrl(
 export function isWidgetInputConnected(
   node: LGraphNode,
   slot: number,
-  renderedNodeId: NodeId
+  renderedNodeId: NodeId,
 ): boolean {
   const link = node.getInputLink(slot)
   if (!link) return false

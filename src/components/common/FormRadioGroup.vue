@@ -36,7 +36,7 @@ const normalizedOptions = computed(() =>
   options.map((option) =>
     typeof option === 'string'
       ? { text: option, value: option }
-      : { text: option.text, value: option.value ?? option.text }
-  )
+      : { text: option.text, value: option.value ?? option.text },
+  ),
 )
 </script>

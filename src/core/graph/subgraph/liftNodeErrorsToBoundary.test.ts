@@ -7,7 +7,7 @@ import {
   createBoundaryLinkedSubgraph,
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -18,8 +18,8 @@ describe('liftNodeErrorsToBoundary', () => {
     const { host, rootGraph } = createBoundaryLinkedSubgraph()
     const errors = {
       '12:5': nodeError([
-        validationError('required_input_missing', 'seed_input')
-      ])
+        validationError('required_input_missing', 'seed_input'),
+      ]),
     }
 
     const result = liftNodeErrorsToBoundary(rootGraph, errors)
@@ -34,11 +34,11 @@ describe('liftNodeErrorsToBoundary', () => {
             extra_info: expect.objectContaining({
               input_name: 'seed',
               source_execution_id: '12:5',
-              source_input_name: 'seed_input'
-            })
-          })
-        ]
-      }
+              source_input_name: 'seed_input',
+            }),
+          }),
+        ],
+      },
     })
   })
 
@@ -52,22 +52,22 @@ describe('liftNodeErrorsToBoundary', () => {
     interior.id = toNodeId(5)
     const input = interior.addInput('ckpt_name', 'COMBO')
     const widget = interior.addWidget('combo', 'ckpt_name', '', () => {}, {
-      values: ['present.safetensors']
+      values: ['present.safetensors'],
     })
     input.widget = { name: widget.name }
     subgraph.add(interior)
 
     expect(promoteValueWidgetViaSubgraphInput(host, interior, widget).ok).toBe(
-      true
+      true,
     )
 
     const result = liftNodeErrorsToBoundary(rootGraph, {
       '12:5': nodeError([
         validationError('value_not_in_list', 'ckpt_name', {
           received_value: 'missing.safetensors',
-          input_config: ['COMBO', { values: ['present.safetensors'] }]
-        })
-      ])
+          input_config: ['COMBO', { values: ['present.safetensors'] }],
+        }),
+      ]),
     })
 
     expect(result['12'].errors[0].extra_info).toMatchObject({
@@ -75,7 +75,7 @@ describe('liftNodeErrorsToBoundary', () => {
       source_execution_id: '12:5',
       source_input_name: 'ckpt_name',
       received_value: 'missing.safetensors',
-      input_config: ['COMBO', { values: ['present.safetensors'] }]
+      input_config: ['COMBO', { values: ['present.safetensors'] }],
     })
   })
 
@@ -83,7 +83,7 @@ describe('liftNodeErrorsToBoundary', () => {
     const rootGraph = createTestRootGraph()
     const outerSubgraph = createTestSubgraph({
       rootGraph,
-      inputs: [{ name: 'seed', type: '*' }]
+      inputs: [{ name: 'seed', type: '*' }],
     })
     const outerHost = createTestSubgraphNode(outerSubgraph, { id: 1 })
     outerHost.title = 'Outer Host'
@@ -91,11 +91,11 @@ describe('liftNodeErrorsToBoundary', () => {
 
     const middleSubgraph = createTestSubgraph({
       rootGraph,
-      inputs: [{ name: 'seed', type: '*' }]
+      inputs: [{ name: 'seed', type: '*' }],
     })
     const middleHost = createTestSubgraphNode(middleSubgraph, {
       id: 2,
-      parentGraph: outerSubgraph
+      parentGraph: outerSubgraph,
     })
     outerSubgraph.add(middleHost)
     outerSubgraph.inputNode.slots[0].connect(middleHost.inputs[0], middleHost)
@@ -108,8 +108,8 @@ describe('liftNodeErrorsToBoundary', () => {
 
     const result = liftNodeErrorsToBoundary(rootGraph, {
       '1:2:3': nodeError([
-        validationError('required_input_missing', 'seed_input')
-      ])
+        validationError('required_input_missing', 'seed_input'),
+      ]),
     })
 
     expect(Object.keys(result)).toEqual(['1'])
@@ -117,7 +117,7 @@ describe('liftNodeErrorsToBoundary', () => {
     expect(result['1'].errors[0].extra_info).toMatchObject({
       input_name: 'seed',
       source_execution_id: '1:2:3',
-      source_input_name: 'seed_input'
+      source_input_name: 'seed_input',
     })
   })
 
@@ -125,7 +125,7 @@ describe('liftNodeErrorsToBoundary', () => {
     const rootGraph = createTestRootGraph()
     const subgraph = createTestSubgraph({
       rootGraph,
-      inputs: [{ name: 'seed', type: '*' }]
+      inputs: [{ name: 'seed', type: '*' }],
     })
     const host = createTestSubgraphNode(subgraph, { id: 12 })
     rootGraph.add(host)
@@ -143,8 +143,8 @@ describe('liftNodeErrorsToBoundary', () => {
 
     const errors = {
       '12:5': nodeError([
-        validationError('required_input_missing', 'seed_input')
-      ])
+        validationError('required_input_missing', 'seed_input'),
+      ]),
     }
 
     expect(liftNodeErrorsToBoundary(rootGraph, errors)).toEqual(errors)
@@ -161,9 +161,9 @@ describe('liftNodeErrorsToBoundary', () => {
           'custom_validation_failed',
           'seed_input',
           { received_value: 'image.png' },
-          'Invalid image file'
-        )
-      ])
+          'Invalid image file',
+        ),
+      ]),
     }
 
     expect(liftNodeErrorsToBoundary(rootGraph, errors)).toEqual(errors)
@@ -173,8 +173,8 @@ describe('liftNodeErrorsToBoundary', () => {
     const { rootGraph } = createBoundaryLinkedSubgraph()
     const errors = {
       '12:5': nodeError([
-        validationError('future_backend_validation_type', 'seed_input')
-      ])
+        validationError('future_backend_validation_type', 'seed_input'),
+      ]),
     }
 
     expect(liftNodeErrorsToBoundary(rootGraph, errors)).toEqual(errors)
@@ -186,8 +186,8 @@ describe('liftNodeErrorsToBoundary', () => {
     const result = liftNodeErrorsToBoundary(rootGraph, {
       '12:5': nodeError([
         validationError('required_input_missing', 'seed_input'),
-        validationError('exception_during_validation', 'seed_input')
-      ])
+        validationError('exception_during_validation', 'seed_input'),
+      ]),
     })
 
     expect(result['12'].errors).toHaveLength(1)
@@ -202,22 +202,22 @@ describe('liftNodeErrorsToBoundary', () => {
       '12': {
         class_type: 'ExistingHostClass',
         dependent_outputs: ['existing-output'],
-        errors: [validationError('value_smaller_than_min', 'other')]
+        errors: [validationError('value_smaller_than_min', 'other')],
       },
       '12:5': nodeError([
-        validationError('required_input_missing', 'seed_input')
-      ])
+        validationError('required_input_missing', 'seed_input'),
+      ]),
     }
 
     const result = liftNodeErrorsToBoundary(rootGraph, errors)
 
     expect(result['12']).toMatchObject({
       class_type: 'ExistingHostClass',
-      dependent_outputs: ['existing-output']
+      dependent_outputs: ['existing-output'],
     })
     expect(result['12'].errors.map((error) => error.type)).toEqual([
       'value_smaller_than_min',
-      'required_input_missing'
+      'required_input_missing',
     ])
   })
 
@@ -229,11 +229,11 @@ describe('liftNodeErrorsToBoundary', () => {
 
     const middleSubgraph = createTestSubgraph({
       rootGraph,
-      inputs: [{ name: 'seed', type: '*' }]
+      inputs: [{ name: 'seed', type: '*' }],
     })
     const middleHost = createTestSubgraphNode(middleSubgraph, {
       id: 2,
-      parentGraph: outerSubgraph
+      parentGraph: outerSubgraph,
     })
     outerSubgraph.add(middleHost)
 
@@ -245,21 +245,21 @@ describe('liftNodeErrorsToBoundary', () => {
 
     const result = liftNodeErrorsToBoundary(rootGraph, {
       '1:2:3': nodeError([
-        validationError('required_input_missing', 'seed_input')
+        validationError('required_input_missing', 'seed_input'),
       ]),
-      '1:2': nodeError([validationError('value_smaller_than_min', 'seed')])
+      '1:2': nodeError([validationError('value_smaller_than_min', 'seed')]),
     })
 
     expect(result['1:2'].errors.map((error) => error.type)).toEqual([
       'value_smaller_than_min',
-      'required_input_missing'
+      'required_input_missing',
     ])
   })
 
   it('preserves empty error entries unchanged', () => {
     const rootGraph = createTestRootGraph()
     const errors = {
-      '12': nodeError([], 'ExtraRootNode')
+      '12': nodeError([], 'ExtraRootNode'),
     }
 
     expect(liftNodeErrorsToBoundary(rootGraph, errors)).toEqual(errors)
@@ -279,8 +279,8 @@ describe('liftNodeErrorsToBoundary', () => {
       '99:5': nodeError([validationError('required_input_missing', 'x')]),
       '12:5': nodeError([
         validationError('required_input_missing', 'missing'),
-        validationError('value_not_in_list', 'unlinked')
-      ])
+        validationError('value_not_in_list', 'unlinked'),
+      ]),
     }
     const original = structuredClone(errors)
 

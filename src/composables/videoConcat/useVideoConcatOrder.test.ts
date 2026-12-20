@@ -23,7 +23,7 @@ describe('useVideoConcatOrder', () => {
   it('shows saved order first and unlisted clips after it', () => {
     const { names } = setup(
       { order: ['video2'] },
-      slots(['video0', 1], ['video1', 2], ['video2', 3])
+      slots(['video0', 1], ['video1', 2], ['video2', 3]),
     )
 
     expect(names()).toEqual(['video2', 'video0', 'video1'])
@@ -32,7 +32,7 @@ describe('useVideoConcatOrder', () => {
   it('writes the full arranged order when a clip is moved', () => {
     const { modelValue, reorder, names } = setup(
       {},
-      slots(['video0', 1], ['video1', 2], ['video2', 3])
+      slots(['video0', 1], ['video1', 2], ['video2', 3]),
     )
 
     reorder(2, 0)

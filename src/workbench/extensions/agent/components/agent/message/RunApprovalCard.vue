@@ -11,7 +11,7 @@ import { formatCreditsRangeValue } from '@comfyorg/shared-frontend-utils/nodePri
 import type { RunApprovalPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   agentBoundWorkflowActiveKey,
-  agentBoundWorkflowIdKey
+  agentBoundWorkflowIdKey,
 } from '@/workbench/extensions/agent/components/agent/agentBoundWorkflowId'
 import { useRunCostEstimate } from '@/workbench/extensions/agent/composables/useRunCostEstimate'
 
@@ -22,7 +22,7 @@ const { part, answering = false } = defineProps<{
 const boundWorkflowId = inject(agentBoundWorkflowIdKey, ref(undefined))
 const boundWorkflowActive = inject(agentBoundWorkflowActiveKey, ref(false))
 const hideWorkflowName = computed(
-  () => !!boundWorkflowId.value && part.workflowId === boundWorkflowId.value
+  () => !!boundWorkflowId.value && part.workflowId === boundWorkflowId.value,
 )
 const emit = defineEmits<{
   answer: [askId: string, selection: 'run' | 'cancel']
@@ -37,11 +37,11 @@ const workflowLabel = computed(
   () =>
     part.workflowName?.trim() ||
     part.workflowId?.trim() ||
-    t('agent.runApproval.thisWorkflow')
+    t('agent.runApproval.thisWorkflow'),
 )
 
 const isEstimable = computed(
-  () => hideWorkflowName.value && boundWorkflowActive.value
+  () => hideWorkflowName.value && boundWorkflowActive.value,
 )
 const estimateState = useRunCostEstimate(isEstimable)
 
@@ -56,7 +56,7 @@ const costLine = computed(() => {
   const estimate = shownEstimate.value
   if (!estimate) return null
   return t('agent.runApproval.estimateAtLeast', {
-    credits: formatCreditsRangeValue(estimate.minUsd, estimate.maxUsd)
+    credits: formatCreditsRangeValue(estimate.minUsd, estimate.maxUsd),
   })
 })
 
@@ -76,10 +76,10 @@ watch(
       unpriced_count: estimate.unpriced.length,
       coverage: estimate.coverage,
       is_lower_bound: estimate.isLowerBound,
-      approximate: estimate.approximate
+      approximate: estimate.approximate,
     })
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>
 
@@ -96,7 +96,7 @@ watch(
           t(
             hideWorkflowName
               ? 'agent.runApproval.leadBound'
-              : 'agent.runApproval.lead'
+              : 'agent.runApproval.lead',
           )
         }}
       </p>
@@ -116,7 +116,7 @@ watch(
                 'openWorkflow',
                 part.askId,
                 part.workflowId,
-                part.workflowName
+                part.workflowName,
               )
             "
           >

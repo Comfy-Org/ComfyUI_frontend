@@ -18,14 +18,14 @@ interface ProcessingTopupRead {
 }
 
 async function readProcessingTopupCheckouts(
-  lastKnown: ReadonlyMap<string, HostedTopupCheckout>
+  lastKnown: ReadonlyMap<string, HostedTopupCheckout>,
 ): Promise<
   { ok: true; read: ProcessingTopupRead } | { ok: false; cause: unknown }
 > {
   try {
     const { checkouts: listed } = await billingApi.listTopupCheckouts()
     const reads = await Promise.allSettled(
-      listed.map(({ session_id }) => billingApi.getTopupCheckout(session_id))
+      listed.map(({ session_id }) => billingApi.getTopupCheckout(session_id)),
     )
     const checkouts: HostedTopupCheckout[] = []
     const sessionFailures: unknown[] = []
@@ -49,7 +49,7 @@ function isBillingOwnerRequired(cause: unknown) {
 }
 
 export function useProcessingTopupPayment(
-  shown: MaybeRefOrGetter<boolean> = true
+  shown: MaybeRefOrGetter<boolean> = true,
 ) {
   const { flags } = useFeatureFlags()
   const workspaceStore = useWorkspaceIdentity()
@@ -67,7 +67,7 @@ export function useProcessingTopupPayment(
     reportError(cause, {
       errorType: 'failure_reading_topup_checkout',
       surface: 'billing',
-      ...transientReadReporting(cause)
+      ...transientReadReporting(cause),
     })
   }
 
@@ -101,7 +101,7 @@ export function useProcessingTopupPayment(
     const { checkouts, sessionFailures } = outcome.read
     for (const cause of sessionFailures) reportCheckoutReadFailure(cause)
     knownCheckouts = new Map(
-      checkouts.map((known) => [known.session_id, known])
+      checkouts.map((known) => [known.session_id, known]),
     )
     const servedPayment = processingTopupPayment(checkouts)
     payment.value =

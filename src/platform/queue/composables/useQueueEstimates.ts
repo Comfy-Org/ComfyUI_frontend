@@ -33,7 +33,7 @@ const pickRecentDurations = (queueStore: QueueStore) =>
     .map((task: TaskItemImpl) => Number(task.executionTimeInSeconds))
     .filter(
       (value: number | undefined) =>
-        typeof value === 'number' && !Number.isNaN(value)
+        typeof value === 'number' && !Number.isNaN(value),
     )
 
 export const useQueueEstimates = ({
@@ -43,17 +43,17 @@ export const useQueueEstimates = ({
   jobState,
   firstSeenTs,
   jobsAhead,
-  nowTs
+  nowTs,
 }: UseQueueEstimatesOptions) => {
   const runningWorkflowCount = computed(
-    () => executionStore.runningWorkflowCount
+    () => executionStore.runningWorkflowCount,
   )
 
   const showParallelQueuedStats = computed(
     () =>
       jobState.value === 'pending' &&
       !!firstSeenTs.value &&
-      runningWorkflowCount.value > 1
+      runningWorkflowCount.value > 1,
   )
 
   const durationRange = computed<EstimateRange | null>(() => {
@@ -78,17 +78,17 @@ export const useQueueEstimates = ({
         const elapsed = Math.max(0, Math.floor((now - startTs) / 1000))
         return {
           lo: Math.max(0, Math.round(avg - elapsed)),
-          hi: Math.max(0, Math.round(p75 - elapsed))
+          hi: Math.max(0, Math.round(p75 - elapsed)),
         }
       })
     if (!remaining.length) return null
     const minLo = remaining.reduce(
       (min, range) => Math.min(min, range.lo),
-      Infinity
+      Infinity,
     )
     const minHi = remaining.reduce(
       (min, range) => Math.min(min, range.hi),
-      Infinity
+      Infinity,
     )
     return [minLo, minHi]
   })
@@ -137,6 +137,6 @@ export const useQueueEstimates = ({
     showParallelQueuedStats,
     estimateRangeSeconds,
     estimateRemainingRangeSeconds,
-    timeElapsedValue
+    timeElapsedValue,
   }
 }

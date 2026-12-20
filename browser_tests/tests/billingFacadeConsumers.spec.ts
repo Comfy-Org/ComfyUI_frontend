@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type {
   BillingBalanceResponse,
-  BillingStatusResponse
+  BillingStatusResponse,
 } from '@comfyorg/billing-core'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
@@ -16,7 +16,7 @@ import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
   mockWorkspaceList,
   mockWorkspaceTokenMint,
-  workspace
+  workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
 
 /**
@@ -33,19 +33,19 @@ const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const jsonRoute = (body: unknown) => ({
   status: 200,
   contentType: 'application/json',
-  body: JSON.stringify(body)
+  body: JSON.stringify(body),
 })
 
 const mockWorkspaceBalance: BillingBalanceResponse = {
   amount_micros: 0,
   currency: 'usd',
-  effective_balance_micros: 0
+  effective_balance_micros: 0,
 }
 
 async function mockCloudBoot(
   page: Page,
   subscriptionStatus: Partial<BillingStatusResponse>,
-  remoteConfig: RemoteConfig = {}
+  remoteConfig: RemoteConfig = {},
 ) {
   const resolvedSubscriptionStatus: BillingStatusResponse = {
     billing_rail: 'stripe',
@@ -57,28 +57,28 @@ async function mockCloudBoot(
     team_credit_stop: null,
     scheduled_change: null,
     next_charge: null,
-    ...subscriptionStatus
+    ...subscriptionStatus,
   }
   const billingRequests = {
     workspaceStatus: 0,
-    workspaceBalance: 0
+    workspaceBalance: 0,
   }
 
   await page.route('**/api/features', (r) => r.fulfill(jsonRoute(remoteConfig)))
   await page.route('**/api/system_stats', (r) =>
-    r.fulfill(jsonRoute(mockSystemStats))
+    r.fulfill(jsonRoute(mockSystemStats)),
   )
   await page.route('**/api/users', (r) =>
     r.fulfill(
       jsonRoute({
         storage: 'server',
         migrated: true,
-        users: { 'test-user-e2e': 'E2E Test User' }
-      })
-    )
+        users: { 'test-user-e2e': 'E2E Test User' },
+      }),
+    ),
   )
   await page.route('**/api/settings', (r) =>
-    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/userdata**', (r) => r.fulfill(jsonRoute([])))
   await page.route('**/api/extensions', (r) => r.fulfill(jsonRoute([])))
@@ -100,10 +100,10 @@ async function mockCloudBoot(
     return r.fulfill(jsonRoute(mockWorkspaceBalance))
   })
   await page.route('**/api/billing/plans', (r) =>
-    r.fulfill(jsonRoute({ plans: [] }))
+    r.fulfill(jsonRoute({ plans: [] })),
   )
   await page.route('**/api/billing/capabilities', (r) =>
-    r.fulfill(jsonRoute(createBillingCapabilities('ws-personal')))
+    r.fulfill(jsonRoute(createBillingCapabilities('ws-personal'))),
   )
 
   return billingRequests
@@ -119,13 +119,13 @@ async function bootApp(page: Page) {
 
   await page.goto(APP_URL)
   await page.waitForFunction(() => !!window.app?.extensionManager, null, {
-    timeout: 45_000
+    timeout: 45_000,
   })
 }
 
 test.describe('Billing facade consumers (FE-933)', { tag: '@cloud' }, () => {
   test('subscribe-to-run routes an inactive FREE user to the platform Plans page', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -143,16 +143,16 @@ test.describe('Billing facade consumers (FE-933)', { tag: '@cloud' }, () => {
         subscription_duration: 'MONTHLY',
         // 10:00Z keeps the en-US calendar date stable across CI timezones.
         renewal_date: '2099-02-20T10:00:00Z',
-        has_funds: false
+        has_funds: false,
       },
       {
-        subscription_required: true
-      }
+        subscription_required: true,
+      },
     )
     await bootApp(page)
 
     await expectPlatformPlansOpened(page, () =>
-      page.getByTestId('subscribe-to-run-button').click()
+      page.getByTestId('subscribe-to-run-button').click(),
     )
   })
 
@@ -165,18 +165,18 @@ test.describe('Billing facade consumers (FE-933)', { tag: '@cloud' }, () => {
         {
           is_active: true,
           subscription_tier: 'TEAM',
-          subscription_duration: 'MONTHLY'
+          subscription_duration: 'MONTHLY',
         },
-        { billing_new_ux_enabled: true }
+        { billing_new_ux_enabled: true },
       )
       await mockWorkspaceList(page, [
-        { ...workspace('personal', 'owner'), subscription_tier: 'TEAM' }
+        { ...workspace('personal', 'owner'), subscription_tier: 'TEAM' },
       ])
       await bootApp(page)
     })
 
     test('uses the Team plan color in the profile menu header (FRONT-4174)', async ({
-      page
+      page,
     }) => {
       await page.getByRole('button', { name: 'Current user' }).click()
       const header = page.getByTestId('workspace-switcher-trigger')
@@ -184,19 +184,19 @@ test.describe('Billing facade consumers (FE-933)', { tag: '@cloud' }, () => {
       await expect(avatar).toBeVisible()
       await expect(avatar).toHaveCSS(
         'background-color',
-        'oklch(0.508 0.097 148)'
+        'oklch(0.508 0.097 148)',
       )
     })
   })
 
   test('keeps the free-tier quota inside the top action bars', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
     const freeTierRemoteConfig = {
       subscription_required: true,
-      free_tier_balance: { allowance: 5, remaining: 3, used: 2 }
+      free_tier_balance: { allowance: 5, remaining: 3, used: 2 },
     } satisfies RemoteConfig
 
     await mockCloudBoot(
@@ -206,9 +206,9 @@ test.describe('Billing facade consumers (FE-933)', { tag: '@cloud' }, () => {
         subscription_tier: 'FREE',
         subscription_duration: 'MONTHLY',
         renewal_date: '2099-02-20T10:00:00Z',
-        has_funds: false
+        has_funds: false,
       },
-      freeTierRemoteConfig
+      freeTierRemoteConfig,
     )
     await bootApp(page)
 
@@ -220,7 +220,7 @@ test.describe('Billing facade consumers (FE-933)', { tag: '@cloud' }, () => {
       .poll(async () => {
         const [quotaBox, actionBarsBox] = await Promise.all([
           quota.boundingBox(),
-          actionBars.boundingBox()
+          actionBars.boundingBox(),
         ])
         if (!quotaBox || !actionBarsBox) return Number.POSITIVE_INFINITY
 
@@ -230,7 +230,7 @@ test.describe('Billing facade consumers (FE-933)', { tag: '@cloud' }, () => {
           quotaBox.x + quotaBox.width - (actionBarsBox.x + actionBarsBox.width),
           quotaBox.y +
             quotaBox.height -
-            (actionBarsBox.y + actionBarsBox.height)
+            (actionBarsBox.y + actionBarsBox.height),
         )
       })
       .toBeLessThanOrEqual(0)

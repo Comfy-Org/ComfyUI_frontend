@@ -10,7 +10,7 @@ import type { ProxyOptions } from 'vite'
 
 import {
   createDevAgentConfig,
-  devServerAgentRoutes
+  devServerAgentRoutes,
 } from '../build/devAgentConfig'
 
 const execFileAsync = promisify(execFile)
@@ -24,39 +24,39 @@ describe('dev agent proxy transport', () => {
     'https://agent.example.com',
     'http://localhost:8095',
     'http://127.0.0.1:8095',
-    'http://[::1]:8095'
+    'http://[::1]:8095',
   ])('accepts a protected target at %s', (url) => {
     const { host, proxy } = createDevAgentConfig({
       DEV_AGENT_URL: url,
-      DEV_AGENT_SESSION_TOKEN: 'test-session-token'
+      DEV_AGENT_SESSION_TOKEN: 'test-session-token',
     })
     expect(host).toBeUndefined()
     expect(proxy).toMatchObject({
       target: url,
-      headers: { 'X-Comfy-Agent-Session': 'test-session-token' }
+      headers: { 'X-Comfy-Agent-Session': 'test-session-token' },
     })
   })
 
   it.for([
     'http://agent.example.com',
     'http://localhost.example.com',
-    'ftp://localhost:8095'
+    'ftp://localhost:8095',
   ])('rejects forwarding credentials to %s', (url) => {
     expect(() =>
       createDevAgentConfig({
         DEV_AGENT_URL: url,
-        DEV_AGENT_SESSION_TOKEN: 'test-session-token'
-      })
+        DEV_AGENT_SESSION_TOKEN: 'test-session-token',
+      }),
     ).toThrow('DEV_AGENT_URL must use https unless it targets loopback')
   })
 
   it.for([
     { DEV_AGENT_URL: 'https://agent.example.com' },
     { DEV_AGENT_SESSION_TOKEN: 'test-session-token' },
-    { DEV_AGENT_DATA_DIR: '/tmp/comfy-agent' }
+    { DEV_AGENT_DATA_DIR: '/tmp/comfy-agent' },
   ])('requires both target and a token source: %j', (env) => {
     expect(() => createDevAgentConfig(env)).toThrow(
-      'DEV_AGENT_URL needs exactly one token source, and a token source needs DEV_AGENT_URL'
+      'DEV_AGENT_URL needs exactly one token source, and a token source needs DEV_AGENT_URL',
     )
   })
 
@@ -65,8 +65,8 @@ describe('dev agent proxy transport', () => {
       createDevAgentConfig({
         DEV_AGENT_URL: 'http://127.0.0.1:6286',
         DEV_AGENT_SESSION_TOKEN: 'test-session-token',
-        DEV_AGENT_DATA_DIR: '/tmp/comfy-agent'
-      })
+        DEV_AGENT_DATA_DIR: '/tmp/comfy-agent',
+      }),
     ).toThrow('two sources for the same credential')
   })
 
@@ -74,10 +74,10 @@ describe('dev agent proxy transport', () => {
     const { proxy } = createDevAgentConfig({
       DEV_AGENT_URL: 'http://127.0.0.1:6286',
       DEV_AGENT_SESSION_TOKEN: 'test-session-token',
-      DEV_AGENT_DATA_DIR: ''
+      DEV_AGENT_DATA_DIR: '',
     })
     expect(proxy).toMatchObject({
-      headers: { 'X-Comfy-Agent-Session': 'test-session-token' }
+      headers: { 'X-Comfy-Agent-Session': 'test-session-token' },
     })
   })
 
@@ -85,8 +85,8 @@ describe('dev agent proxy transport', () => {
     expect(() =>
       createDevAgentConfig({
         DEV_AGENT_URL: 'http://127.0.0.1:6286',
-        DEV_AGENT_DATA_DIR: join(agentDataDir, 'missing')
-      })
+        DEV_AGENT_DATA_DIR: join(agentDataDir, 'missing'),
+      }),
     ).toThrow('DEV_AGENT_DATA_DIR must be an existing readable directory')
   })
 
@@ -96,15 +96,15 @@ describe('dev agent proxy transport', () => {
       expect(() =>
         createDevAgentConfig({
           DEV_AGENT_URL: url,
-          DEV_AGENT_DATA_DIR: '/tmp/comfy-agent'
-        })
+          DEV_AGENT_DATA_DIR: '/tmp/comfy-agent',
+        }),
       ).toThrow('DEV_AGENT_URL must use https unless it targets loopback')
-    }
+    },
   )
 
   it('requires an agent proxy in standalone mode', () => {
     expect(() =>
-      createDevAgentConfig({ VITE_AGENT_STANDALONE: 'true' })
+      createDevAgentConfig({ VITE_AGENT_STANDALONE: 'true' }),
     ).toThrow('VITE_AGENT_STANDALONE requires DEV_AGENT_URL')
   })
 
@@ -126,14 +126,14 @@ describe('dev agent proxy transport', () => {
               DEV_AGENT_DATA_DIR: '',
               VITE_AGENT_STANDALONE: 'true',
               DEV_SERVER_COMFYUI_URL: 'https://testcloud.comfy.org/',
-              DISTRIBUTION: ''
-            }
-          }
-        )
+              DISTRIBUTION: '',
+            },
+          },
+        ),
       ).rejects.toThrow(
-        'VITE_AGENT_STANDALONE cannot be combined with DISTRIBUTION=cloud'
+        'VITE_AGENT_STANDALONE cannot be combined with DISTRIBUTION=cloud',
       )
-    }
+    },
   )
 
   it('allows the agent proxy in a cloud distribution without the standalone harness', () => {
@@ -141,10 +141,10 @@ describe('dev agent proxy transport', () => {
       createDevAgentConfig(
         {
           DEV_AGENT_URL: 'http://127.0.0.1:8095',
-          DEV_AGENT_SESSION_TOKEN: 'test-session-token'
+          DEV_AGENT_SESSION_TOKEN: 'test-session-token',
         },
-        'cloud'
-      ).proxy
+        'cloud',
+      ).proxy,
     ).toMatchObject({ target: 'http://127.0.0.1:8095' })
   })
 
@@ -152,7 +152,7 @@ describe('dev agent proxy transport', () => {
     expect(createDevAgentConfig({})).toEqual({
       host: undefined,
       proxy: undefined,
-      proxySuppliesCredential: false
+      proxySuppliesCredential: false,
     })
   })
 })
@@ -163,15 +163,15 @@ describe('dev agent comfy credential', () => {
       DEV_AGENT_URL: 'http://127.0.0.1:8095',
       DEV_AGENT_SESSION_TOKEN: 'test-session-token',
       DEV_AGENT_COMFY_TOKEN: 'comfyui-test-key',
-      VITE_REMOTE_DEV: 'true'
+      VITE_REMOTE_DEV: 'true',
     })
     expect(host).toBeUndefined()
     expect(proxy).toMatchObject({
       target: 'http://127.0.0.1:8095',
       headers: {
         'X-Comfy-Agent-Session': 'test-session-token',
-        'X-API-KEY': 'comfyui-test-key'
-      }
+        'X-API-KEY': 'comfyui-test-key',
+      },
     })
   })
 
@@ -180,11 +180,11 @@ describe('dev agent comfy credential', () => {
       createDevAgentConfig({
         DEV_AGENT_URL: 'http://127.0.0.1:8095',
         DEV_AGENT_SESSION_TOKEN: 'test-session-token',
-        DEV_AGENT_COMFY_TOKEN: 'a-firebase-jwt'
-      }).proxy?.headers
+        DEV_AGENT_COMFY_TOKEN: 'a-firebase-jwt',
+      }).proxy?.headers,
     ).toEqual({
       'X-Comfy-Agent-Session': 'test-session-token',
-      Authorization: 'Bearer a-firebase-jwt'
+      Authorization: 'Bearer a-firebase-jwt',
     })
   })
 
@@ -194,33 +194,33 @@ describe('dev agent comfy credential', () => {
       env: {
         DEV_AGENT_URL: 'http://127.0.0.1:8095',
         DEV_AGENT_SESSION_TOKEN: 'test-session-token',
-        DEV_AGENT_COMFY_TOKEN: 'comfyui-test-key'
+        DEV_AGENT_COMFY_TOKEN: 'comfyui-test-key',
       },
-      supplies: true
+      supplies: true,
     },
     {
       label: 'a proxy without one',
       env: {
         DEV_AGENT_URL: 'http://127.0.0.1:8095',
-        DEV_AGENT_SESSION_TOKEN: 'test-session-token'
+        DEV_AGENT_SESSION_TOKEN: 'test-session-token',
       },
-      supplies: false
+      supplies: false,
     },
     {
       label: 'a comfy credential without a proxy',
       env: { DEV_AGENT_COMFY_TOKEN: 'comfyui-test-key' },
-      supplies: false
-    }
+      supplies: false,
+    },
   ])(
     'reports whether the proxy supplies a credential for $label',
     ({ env, supplies }) => {
       expect(createDevAgentConfig(env).proxySuppliesCredential).toBe(supplies)
-    }
+    },
   )
 
   it('allows remote development without a comfy credential', () => {
     expect(createDevAgentConfig({ VITE_REMOTE_DEV: 'true' }).host).toBe(
-      '0.0.0.0'
+      '0.0.0.0',
     )
   })
 
@@ -243,20 +243,20 @@ describe('dev agent comfy credential', () => {
             VITE_REMOTE_DEV: 'true',
             DEV_SERVER_COMFYUI_URL: '',
             DEV_AGENT_DATA_DIR: '',
-            DISTRIBUTION: ''
-          }
-        }
+            DISTRIBUTION: '',
+          },
+        },
       )
       const headers = {
         'X-Comfy-Agent-Session': 'test-session-token',
-        'X-API-KEY': 'comfyui-test-key'
+        'X-API-KEY': 'comfyui-test-key',
       }
       expect(JSON.parse(stdout)).toEqual({
         headers,
         workflowsHeaders: headers,
-        proxyCredential: '"true"'
+        proxyCredential: '"true"',
       })
-    }
+    },
   )
 })
 
@@ -266,16 +266,16 @@ describe('dev server agent routes', () => {
 
   function resolve(
     routes: Record<string, ProxyOptions>,
-    url: string
+    url: string,
   ): ProxyOptions | undefined {
     return Object.entries(routes).find(([context]) =>
-      url.startsWith(context)
+      url.startsWith(context),
     )?.[1]
   }
 
   function resolveSocket(
     routes: Record<string, ProxyOptions>,
-    url: string
+    url: string,
   ): ProxyOptions | undefined {
     return Object.entries(routes).find(([context, options]) => {
       if (!url.startsWith(context)) return false
@@ -288,26 +288,26 @@ describe('dev server agent routes', () => {
     const routes = devServerAgentRoutes(undefined, backend)
 
     expect(routes).toEqual({
-      '/api/agent/events': { target: 'https://cloud.example.com', ws: true }
+      '/api/agent/events': { target: 'https://cloud.example.com', ws: true },
     })
     expect(resolveSocket(routes, '/api/agent/events')).toMatchObject({
       target: 'https://cloud.example.com',
-      ws: true
+      ws: true,
     })
   })
 
   it('falls the events socket through to the backend when the agent route cannot carry one', () => {
     const routes = devServerAgentRoutes(
       { target: 'http://127.0.0.1:8095' },
-      backend
+      backend,
     )
 
     expect(resolve(routes, '/api/agent/events')).toMatchObject({
-      target: 'http://127.0.0.1:8095'
+      target: 'http://127.0.0.1:8095',
     })
     expect(resolveSocket(routes, '/api/agent/events')).toMatchObject({
       target: 'https://cloud.example.com',
-      ws: true
+      ws: true,
     })
   })
 
@@ -321,7 +321,7 @@ describe('dev server agent routes', () => {
 
   it('leaves other api traffic to the ComfyUI proxy', () => {
     expect(
-      resolve(devServerAgentRoutes(agentProxy, backend), '/api/prompt')
+      resolve(devServerAgentRoutes(agentProxy, backend), '/api/prompt'),
     ).toBeUndefined()
   })
 })

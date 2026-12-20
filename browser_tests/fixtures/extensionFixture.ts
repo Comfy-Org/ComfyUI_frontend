@@ -9,10 +9,10 @@ const extensionHelperFixture = base.extend<{
 }>({
   extensions: async ({ page }, use) => {
     await use(new ExtensionHelper(page))
-  }
+  },
 })
 
 export const extensionTest = mergeTests(
   comfyPageFixture,
-  extensionHelperFixture
+  extensionHelperFixture,
 )

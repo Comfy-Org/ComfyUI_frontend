@@ -7,7 +7,7 @@ import {
   CREATOR_UPGRADE_QUOTE,
   PLAN_CHANGE_FEATURES,
   PLAN_CHANGE_SETTINGS,
-  STANDARD_TO_CREATOR_PLANS
+  STANDARD_TO_CREATOR_PLANS,
 } from '@e2e/fixtures/data/planChangeRefusal'
 import { billingClient } from '@e2e/fixtures/utils/billingClient'
 import { setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
@@ -34,8 +34,8 @@ export async function setupRefusedPlanChange(
   {
     refusedCall,
     refusal,
-    sdkSubscribeRouteMissing = false
-  }: PlanChangeRefusalOptions
+    sdkSubscribeRouteMissing = false,
+  }: PlanChangeRefusalOptions,
 ): Promise<PlanChangeRequests> {
   const ws = workspace('personal', 'owner')
   const requests: PlanChangeRequests = { preview: [], subscribe: [] }
@@ -44,13 +44,13 @@ export async function setupRefusedPlanChange(
     workspace: ws,
     features: PLAN_CHANGE_FEATURES,
     billingStatus: ACTIVE_STANDARD_ANNUAL_STATUS,
-    billingCapabilities: createWorkspaceBillingCapabilities(ws)
+    billingCapabilities: createWorkspaceBillingCapabilities(ws),
   })
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute(PLAN_CHANGE_SETTINGS))
+    route.fulfill(jsonRoute(PLAN_CHANGE_SETTINGS)),
   )
   await page.route('**/api/billing/plans', (route) =>
-    route.fulfill(jsonRoute(STANDARD_TO_CREATOR_PLANS))
+    route.fulfill(jsonRoute(STANDARD_TO_CREATOR_PLANS)),
   )
   await page.route('**/api/billing/preview-subscribe', (route) => {
     requests.preview.push(route.request())

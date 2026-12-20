@@ -31,12 +31,12 @@ interface AddCase {
 const CATALOGUED: AddCase = {
   name: 'a node from the pinned catalog',
   add: (agentConversation) =>
-    agentConversation.addNodeOfType('KSampler', ADD_POSITION)
+    agentConversation.addNodeOfType('KSampler', ADD_POSITION),
 }
 const FRONTEND_ONLY: AddCase = {
   name: 'a frontend-only node (the footing Get/Set nodes stand on)',
   add: (agentConversation) =>
-    agentConversation.addNodeOfType('Note', ADD_POSITION)
+    agentConversation.addNodeOfType('Note', ADD_POSITION),
 }
 // The non-Agent baseline (workflowTabSwitchKeepsAddedNodes.spec.ts) adds every
 // node through the search box; this case covers that same user-facing path
@@ -46,17 +46,18 @@ const FRONTEND_ONLY_VIA_SEARCH: AddCase = {
   add: (agentConversation) =>
     agentConversation.addNoteThroughSearchBox({
       x: ADD_POSITION[0],
-      y: ADD_POSITION[1]
-    })
+      y: ADD_POSITION[1],
+    }),
 }
 const BLUEPRINT_PROMOTED: AddCase = {
   name: 'a subgraph blueprint with a promoted widget',
-  add: (agentConversation) => agentConversation.addBlueprint(true, ADD_POSITION)
+  add: (agentConversation) =>
+    agentConversation.addBlueprint(true, ADD_POSITION),
 }
 const BLUEPRINT_PLAIN: AddCase = {
   name: 'a subgraph blueprint without promoted widgets',
   add: (agentConversation) =>
-    agentConversation.addBlueprint(false, ADD_POSITION)
+    agentConversation.addBlueprint(false, ADD_POSITION),
 }
 
 // The host took every op it was handed: nothing rejected, and the batch that
@@ -64,10 +65,10 @@ const BLUEPRINT_PLAIN: AddCase = {
 // add_node (the applier answers `no-op` for an op that changes nothing).
 function expectApplied(outcomes: ApplyOutcome[], adds: number): void {
   expect(outcomes.filter((outcome) => outcome.outcome === 'rejected')).toEqual(
-    []
+    [],
   )
   expect(
-    outcomes.filter((outcome) => outcome.outcome === 'applied').length
+    outcomes.filter((outcome) => outcome.outcome === 'applied').length,
   ).toBeGreaterThanOrEqual(adds)
 }
 
@@ -81,7 +82,7 @@ test.describe(
       test.use({ humanOpsHost: 'hold' })
 
       test('keeps a queued node visible across the tab switch and eventually delivers it', async ({
-        agentConversation
+        agentConversation,
       }, testInfo) => {
         test.setTimeout(90_000)
 
@@ -97,29 +98,29 @@ test.describe(
 
         const nodeId = await agentConversation.addNoteThroughSearchBox({
           x: ADD_POSITION[0],
-          y: ADD_POSITION[1]
+          y: ADD_POSITION[1],
         })
         await expect(
-          agentConversation.vueNodes.getNodeLocator(nodeId)
+          agentConversation.vueNodes.getNodeLocator(nodeId),
         ).toBeVisible()
         expect(agentConversation.heldHumanOpCount()).toBe(1)
         expect(
           agentConversation
             .clientDocFrames()
-            .filter((frame) => frame.type === 'doc_ops')
+            .filter((frame) => frame.type === 'doc_ops'),
         ).toHaveLength(1)
 
         await agentConversation.switchAwayAndBack(
           BARRIER_NODE_ID,
-          BARRIER_WIDGET
+          BARRIER_WIDGET,
         )
 
         const afterReturn = await agentConversation.attachEvidence(
           testInfo,
-          'after-return-before-ack'
+          'after-return-before-ack',
         )
         await expect(
-          agentConversation.vueNodes.getNodeLocator(nodeId)
+          agentConversation.vueNodes.getNodeLocator(nodeId),
         ).toBeVisible()
         expect(afterReturn.live).toContain(nodeId)
         expect(afterReturn.serialized).toContain(nodeId)
@@ -130,17 +131,17 @@ test.describe(
         expect(
           agentConversation
             .clientDocFrames()
-            .filter((frame) => frame.type === 'doc_ops')
+            .filter((frame) => frame.type === 'doc_ops'),
         ).toHaveLength(2)
         expect(agentConversation.releaseHeldHumanOps()).toBe(1)
         await agentConversation.waitForPendingFrames(
           PROMPT_NODE_ID,
           PROMPT_WIDGET,
-          'queued node echo landed'
+          'queued node echo landed',
         )
 
         await expect(
-          agentConversation.vueNodes.getNodeLocator(nodeId)
+          agentConversation.vueNodes.getNodeLocator(nodeId),
         ).toBeVisible()
         expect(agentConversation.hostNodeIds()).toContain(nodeId)
         const afterDelivery = await agentConversation.readNodeLens()
@@ -149,7 +150,7 @@ test.describe(
       })
 
       test('keeps a queued node visible when the tab-return subscription is refused', async ({
-        agentConversation
+        agentConversation,
       }) => {
         test.setTimeout(90_000)
 
@@ -164,7 +165,7 @@ test.describe(
 
         const nodeId = await agentConversation.addNoteThroughSearchBox({
           x: ADD_POSITION[0],
-          y: ADD_POSITION[1]
+          y: ADD_POSITION[1],
         })
         const node = agentConversation.vueNodes.getNodeLocator(nodeId)
         await expect(node).toBeVisible()
@@ -178,7 +179,7 @@ test.describe(
         await expect(
           agentConversation.topbar
             .getTab(0)
-            .and(agentConversation.topbar.getActiveTab())
+            .and(agentConversation.topbar.getActiveTab()),
         ).toBeVisible()
         await expect(node).toBeVisible()
       })
@@ -194,10 +195,10 @@ test.describe(
       BLUEPRINT_PLAIN,
       FRONTEND_ONLY,
       BLUEPRINT_PROMOTED,
-      FRONTEND_ONLY_VIA_SEARCH
+      FRONTEND_ONLY_VIA_SEARCH,
     ]) {
       test(`keeps ${name} after switching to another tab and back`, async ({
-        agentConversation
+        agentConversation,
       }, testInfo) => {
         test.setTimeout(90_000)
 
@@ -228,12 +229,12 @@ test.describe(
         await test.step('capture after-return evidence and check the node survived the reconcile', async () => {
           const after = await agentConversation.attachEvidence(
             testInfo,
-            'after-return'
+            'after-return',
           )
           expect(after.activeState).toContain(nodeId)
           expect(after.observer?.afterLoad.at(-1)).toContain(nodeId)
           await expect(
-            agentConversation.vueNodes.getNodeLocator(nodeId)
+            agentConversation.vueNodes.getNodeLocator(nodeId),
           ).toBeVisible()
           expect(after.observer?.removed).not.toContain(nodeId)
           expect(after.live).toContain(nodeId)
@@ -246,7 +247,7 @@ test.describe(
     // is rejected locally ("already registered") and arms a full reconcile,
     // which the next frame runs against a doc that now holds the Note too.
     test('keeps a frontend-only node when two catalogued nodes are added after it', async ({
-      agentConversation
+      agentConversation,
     }, testInfo) => {
       test.setTimeout(90_000)
 
@@ -259,7 +260,7 @@ test.describe(
         await test.step('add the frontend-only node, then two catalogued nodes', async () => {
           const noteId = await agentConversation.addNodeOfType(
             'Note',
-            ADD_POSITION
+            ADD_POSITION,
           )
           const note = agentConversation.vueNodes.getNodeLocator(noteId)
           await expect(note).toBeVisible()
@@ -267,12 +268,12 @@ test.describe(
 
           const samplerId = await agentConversation.addNodeOfType(
             'KSampler',
-            ADD_POSITION
+            ADD_POSITION,
           )
           await agentConversation.waitForHumanOps(2)
           const encoderId = await agentConversation.addNodeOfType(
             'CLIPTextEncode',
-            ADD_POSITION
+            ADD_POSITION,
           )
           const outcomes = await agentConversation.waitForHumanOps(3)
           return { noteId, samplerId, encoderId, outcomes }
@@ -282,24 +283,24 @@ test.describe(
         await agentConversation.waitForPendingFrames(
           PROMPT_NODE_ID,
           PROMPT_WIDGET,
-          'op echoes landed'
+          'op echoes landed',
         )
         const lens = await agentConversation.attachEvidence(
           testInfo,
-          'after-adds'
+          'after-adds',
         )
         expectApplied(outcomes, 3)
         expect(agentConversation.hostNodeIds()).toEqual(
-          expect.arrayContaining([noteId, samplerId, encoderId])
+          expect.arrayContaining([noteId, samplerId, encoderId]),
         )
         await expect(
-          agentConversation.vueNodes.getNodeLocator(noteId)
+          agentConversation.vueNodes.getNodeLocator(noteId),
         ).toBeVisible()
         expect(lens.observer?.removed).not.toContain(noteId)
         expect(lens.live).toEqual(
-          expect.arrayContaining([noteId, samplerId, encoderId])
+          expect.arrayContaining([noteId, samplerId, encoderId]),
         )
       })
     })
-  }
+  },
 )

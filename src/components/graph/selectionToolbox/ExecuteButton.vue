@@ -32,7 +32,7 @@ const { selectedNodes } = useSelectionState()
 const canvas = canvasStore.getCanvas()
 const buttonHovered = ref(false)
 const selectedOutputNodes = computed(() =>
-  selectedNodes.value.filter(isLGraphNode).filter(isOutputNode)
+  selectedNodes.value.filter(isLGraphNode).filter(isOutputNode),
 )
 
 function outputNodeStokeStyle(this: LGraphNode) {

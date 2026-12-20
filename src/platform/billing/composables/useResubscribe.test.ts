@@ -17,7 +17,7 @@ import { useResubscribe as createResubscribe } from './useResubscribe'
 const state = vi.hoisted(() => ({
   shouldUseWorkspaceBilling: true,
   canManageSubscriptionLifecycle: true,
-  canReactivatePlan: true
+  canReactivatePlan: true,
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -42,8 +42,8 @@ function useResubscribe(): ReturnType<typeof createResubscribe> {
       setup() {
         result = createResubscribe()
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(createI18n({ legacy: false, locale: 'en', messages: { en: {} } }))
   app.mount(document.createElement('div'))
@@ -60,7 +60,7 @@ describe('useResubscribe', () => {
   beforeEach(() => {
     const billingRouting = vi.mocked(useBillingRouting())
     billingRouting.shouldUseWorkspaceBilling = computed(
-      () => state.shouldUseWorkspaceBilling
+      () => state.shouldUseWorkspaceBilling,
     )
     const workspaceUI = vi.mocked(useBillingUI())
     const defaultPermissions = workspaceUI.permissions.value
@@ -68,8 +68,8 @@ describe('useResubscribe', () => {
       ...defaultPermissions,
       canManageSubscriptionLifecycle: receiveServerFact(
         'can_manage_subscription',
-        state.canManageSubscriptionLifecycle
-      )
+        state.canManageSubscriptionLifecycle,
+      ),
     }))
     workspaceUI.canReactivatePlan = computed(() => state.canReactivatePlan)
     state.shouldUseWorkspaceBilling = true
@@ -103,7 +103,7 @@ describe('useResubscribe', () => {
 
     expect(await handleResubscribe()).toEqual({
       ok: false,
-      serverMessage: null
+      serverMessage: null,
     })
     expect(mockBillingContext().resubscribe).not.toHaveBeenCalled()
     expect(useTelemetry()?.trackResubscribeClicked).not.toHaveBeenCalled()
@@ -142,14 +142,14 @@ describe('useResubscribe', () => {
       operation: 'resubscribe',
       stage: 'started',
       outcome: 'pending',
-      source: 'settings_billing_panel'
+      source: 'settings_billing_panel',
     })
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
       operation: 'resubscribe',
       stage: 'succeeded',
       outcome: 'success',
       source: 'settings_billing_panel',
-      duration_ms: expect.any(Number)
+      duration_ms: expect.any(Number),
     })
   })
 
@@ -166,13 +166,13 @@ describe('useResubscribe', () => {
     expect(mockBillingContext().resubscribe).toHaveBeenCalledOnce()
     expect(useTelemetry()?.trackResubscribeClicked).toHaveBeenCalledOnce()
     expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
-      expect.objectContaining({ stage: 'succeeded' })
+      expect.objectContaining({ stage: 'succeeded' }),
     )
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
       operation: 'resubscribe',
       stage: 'started',
       outcome: 'pending',
-      source: 'settings_billing_panel'
+      source: 'settings_billing_panel',
     })
     // Exactly one started event on the legacy success rail: the pre-call start,
     // with no duplicate post-await started/pending emitted after resubscribe() resolves.
@@ -180,24 +180,24 @@ describe('useResubscribe', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'success',
-        title: 'subscription.resubscribeSuccess'
-      })
+        title: 'subscription.resubscribeSuccess',
+      }),
     ])
   })
 
   it('shows an error and resets loading when resubscription fails', async () => {
     vi.mocked(mockBillingContext().resubscribe).mockRejectedValueOnce(
-      new Error('Resubscribe failed for person@example.com')
+      new Error('Resubscribe failed for person@example.com'),
     )
     const { handleResubscribe, isResubscribing } = useResubscribe()
 
     expect(await handleResubscribe()).toEqual({
       ok: false,
-      serverMessage: 'Resubscribe failed for person@example.com'
+      serverMessage: 'Resubscribe failed for person@example.com',
     })
     expect(mockBillingContext().resubscribe).toHaveBeenCalledOnce()
     expect(useToast().error).toHaveBeenCalledWith('g.error', {
-      description: 'Resubscribe failed for person@example.com'
+      description: 'Resubscribe failed for person@example.com',
     })
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
       operation: 'resubscribe',
@@ -205,7 +205,7 @@ describe('useResubscribe', () => {
       outcome: 'failure',
       source: 'settings_billing_panel',
       failure_category: 'unknown',
-      duration_ms: expect.any(Number)
+      duration_ms: expect.any(Number),
     })
     expect(isResubscribing.value).toBe(false)
   })
@@ -214,24 +214,24 @@ describe('useResubscribe', () => {
     state.shouldUseWorkspaceBilling = false
     const authStoreError = new AuthStoreError(
       'checkout initiation rejected',
-      500
+      500,
     )
     vi.mocked(mockBillingContext().resubscribe).mockRejectedValueOnce(
-      authStoreError
+      authStoreError,
     )
     const { handleResubscribe } = useResubscribe()
 
     await handleResubscribe()
 
     expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
-      expect.objectContaining({ stage: 'succeeded' })
+      expect.objectContaining({ stage: 'succeeded' }),
     )
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
       operation: 'resubscribe',
       stage: 'failed',
       outcome: 'failure',
       source: 'settings_billing_panel',
-      failure_category: 'api_rejected'
+      failure_category: 'api_rejected',
     })
   })
 
@@ -239,7 +239,7 @@ describe('useResubscribe', () => {
     state.shouldUseWorkspaceBilling = false
     const authStoreError = new AuthStoreError('offline')
     vi.mocked(mockBillingContext().resubscribe).mockRejectedValueOnce(
-      authStoreError
+      authStoreError,
     )
     const { handleResubscribe } = useResubscribe()
 
@@ -250,7 +250,7 @@ describe('useResubscribe', () => {
       stage: 'failed',
       outcome: 'failure',
       source: 'settings_billing_panel',
-      failure_category: 'network'
+      failure_category: 'network',
     })
   })
 
@@ -262,14 +262,14 @@ describe('useResubscribe', () => {
     vi.mocked(useTelemetry()?.trackBillingEvent)?.mockImplementation(
       (event: { stage: string }) => {
         callOrder.push(`trackBillingEvent:${event.stage}`)
-      }
+      },
     )
     const { handleResubscribe } = useResubscribe()
 
     await handleResubscribe()
 
     expect(callOrder.indexOf('trackBillingEvent:started')).toBeLessThan(
-      callOrder.indexOf('resubscribe')
+      callOrder.indexOf('resubscribe'),
     )
   })
 })
