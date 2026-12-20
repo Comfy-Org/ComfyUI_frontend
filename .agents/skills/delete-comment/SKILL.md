@@ -53,7 +53,8 @@ pnpm exec tsx scripts/comment-purge.ts list <path>... > /tmp/comments.tsv
 ```
 
 Each row is `file<TAB>line<TAB>"comment text"`. Pass directories or files.
-Generated files are skipped.
+It skips files that `.oxlintrc.json` ignores or where an override turns
+`comfy/no-comments` off.
 
 ## 2. Classify every comment
 
