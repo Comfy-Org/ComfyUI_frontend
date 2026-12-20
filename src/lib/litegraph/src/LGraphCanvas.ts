@@ -4041,7 +4041,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (e.key === ' ') {
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
-          release: holdCanvasReadOnly(this),
+          release: holdCanvasReadOnly(this, {
+            canInterrupt: () => !getLinkPress(this.linkConnector)?.onBlur,
+          }),
         }
         const press = getLinkPress(this.linkConnector)
         if (press) press.onBlur = this._interruptSpacePan
