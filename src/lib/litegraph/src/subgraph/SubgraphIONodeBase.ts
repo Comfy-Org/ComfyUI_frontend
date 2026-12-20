@@ -30,7 +30,10 @@ import type {
   INodeInputSlot,
   INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
-import { bindLinkDrag } from '@/lib/litegraph/src/canvas/bindLinkDrag'
+import {
+  bindLinkDrag,
+  canStartLinkDrag,
+} from '@/lib/litegraph/src/canvas/bindLinkDrag'
 import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
 import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import {
@@ -174,7 +177,7 @@ export abstract class SubgraphIONodeBase<
     e: CanvasPointerEvent,
     pointer: CanvasPointer,
     linkConnector: LinkConnector,
-  ): void {
+  ): 'blocked' | void {
     const slot = this.getSlotInPosition(e.canvasX, e.canvasY)
     if (!slot || e.button !== 0) return
 
@@ -186,12 +189,10 @@ export abstract class SubgraphIONodeBase<
       }
       return
     }
-    if (linkConnector.isConnecting) return
+    if (!canStartLinkDrag(linkConnector)) return 'blocked'
     pointer.onDragStart = () => this.dragNewLink(linkConnector, slot)
-    bindLinkDrag(
-      pointer,
-      (eUp) => linkConnector.dropLinks(this.subgraph, eUp),
-      () => linkConnector.reset(true),
+    bindLinkDrag(pointer, linkConnector, (eUp) =>
+      linkConnector.dropLinks(this.subgraph, eUp),
     )
   }
 

@@ -588,6 +588,30 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(callbackArgs.get('node.onMouseUp')).toBeUndefined()
     })
 
+    it('starts a new slot drag after a one-time reset veto on blur', () => {
+      a.addOutput('value', 'number')
+      a.updateArea()
+      const [x, y] = a.getOutputPos(0)
+      const connector = canvas.linkConnector
+      gesture.press([x, y])
+      gesture.move(EMPTY)
+      const interrupted = connector.renderLinks.at(0)
+      assert.exists(interrupted)
+      connector.events.addEventListener(
+        'reset',
+        (event) => event.preventDefault(),
+        { once: true },
+      )
+      window.dispatchEvent(new Event('blur'))
+      expect(connector.renderLinks.at(0)).toBe(interrupted)
+
+      gesture.press([x, y])
+      gesture.move(EMPTY)
+      expect(connector.isConnecting).toBe(true)
+      expect(connector.renderLinks.at(0)).not.toBe(interrupted)
+      gesture.cancel()
+    })
+
     it('preserves a pending canvas drop when a second slot press loses focus', () => {
       a.addOutput('value', 'number')
       a.updateArea()

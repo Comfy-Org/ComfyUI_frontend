@@ -1,8 +1,12 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerDocBoundRootGraphProbe } from '@/lib/litegraph/src/docBoundGraphs'
 
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import { pointerEvent } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import {
+  addNode,
+  createCanvas,
+  pointerEvent,
+} from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { ToInputFromIoNodeLink } from '@/lib/litegraph/src/canvas/ToInputFromIoNodeLink'
@@ -552,26 +556,41 @@ describe('SubgraphIO - Advanced Scenarios', () => {
     },
   )
 
-  it('preserves a pending link when a subgraph port press loses focus', () => {
-    const subgraph = createTestSubgraph({
-      inputs: [{ name: 'in', type: 'INT' }],
-    })
-    const port = subgraph.inputNode
-    port.arrange()
-    const [x, y, width, height] = port.slots[0].boundingRect
-    const pointer = new CanvasPointer(document.createElement('canvas'))
-    const connector = new LinkConnector(() => {})
-    const source = new LGraphNode('Source')
-    const output = source.addOutput('out', 'INT')
-    subgraph.add(source)
-    connector.dragNewFromOutput(subgraph, source, output)
-    const down = pointerEvent('pointerdown', x + width / 2, y + height / 2)
-    pointer.down(down)
-    port.onPointerDown(down, pointer, connector)
-    window.dispatchEvent(new Event('blur'))
+  it.for(['inputNode', 'outputNode'] as const)(
+    'keeps the %s stationary when a pending connection blocks a port drag',
+    (key) => {
+      const subgraph = createTestSubgraph({
+        inputs: [{ name: 'in', type: 'INT' }],
+        outputs: [{ name: 'out', type: 'INT' }],
+      })
+      const canvas = createCanvas(subgraph)
+      onTestFinished(() => {
+        canvas.pointer.reset()
+        canvas.unbindEvents()
+        canvas.canvas.remove()
+      })
+      const source = addNode(subgraph, 'Source', 300, 300)
+      const output = source.addOutput('out', 'INT')
+      const connector = canvas.linkConnector
+      connector.dragNewFromOutput(subgraph, source, output)
+      const pending = connector.renderLinks.at(0)
+      assert.exists(pending)
+      const port = subgraph[key]
+      port.arrange()
+      const before = [...port.pos]
+      const [x, y, width, height] = port.slots[0].boundingRect
+      const cx = x + width / 2
+      const cy = y + height / 2
+      canvas.processMouseDown(pointerEvent('pointerdown', cx, cy))
+      canvas.processMouseMove(pointerEvent('pointermove', cx + 40, cy + 20))
+      canvas.processMouseMove(pointerEvent('pointermove', cx + 80, cy + 40))
+      window.dispatchEvent(new Event('blur'))
 
-    expect(connector.isConnecting).toBe(true)
-  })
+      expect([...port.pos]).toEqual(before)
+      expect(canvas.selectedItems.has(port)).toBe(false)
+      expect(connector.renderLinks.at(0)).toBe(pending)
+    },
+  )
 
   it('shrinks the output node when outputs are removed', () => {
     const subgraph = createTestSubgraph()

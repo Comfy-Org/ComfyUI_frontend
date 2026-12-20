@@ -117,7 +117,7 @@ import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
 import { LinkConnector } from './canvas/LinkConnector'
-import { bindLinkDrag } from './canvas/bindLinkDrag'
+import { bindLinkDrag, canStartLinkDrag } from './canvas/bindLinkDrag'
 import { isBreakLinkClick } from './canvas/breakLinkClick'
 import {
   findRerouteAtPoint,
@@ -2126,15 +2126,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   private _linkConnectorDrop(startDrag?: () => void): void {
     const { graph, linkConnector, pointer } = this
     if (!graph) throw new NullGraphError()
-    if (startDrag && linkConnector.isConnecting) return
+    if (startDrag && !canStartLinkDrag(linkConnector)) return
 
     bindLinkDrag(
       pointer,
+      linkConnector,
       (upEvent) => linkConnector.dropLinks(graph, upEvent),
       () => {
         this._autoPan?.stop()
         this._autoPan = null
-        linkConnector.reset(true)
       },
     )
 
@@ -2536,7 +2536,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         if (
           e.shiftKey &&
           target.side === 'output' &&
-          !linkConnector.isConnecting &&
+          canStartLinkDrag(linkConnector) &&
           moveBadgeLinks(linkConnector, graph, [link])
         )
           return this._linkConnectorDrop()
@@ -2553,7 +2553,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         if (
           e.shiftKey &&
           target.side === 'output' &&
-          !linkConnector.isConnecting &&
+          canStartLinkDrag(linkConnector) &&
           moveBadgeLinks(linkConnector, graph, target.links)
         )
           return this._linkConnectorDrop()
@@ -2574,7 +2574,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       case 'subgraphIO': {
         const { ioNode } = target
-        ioNode.onPointerDown(e, pointer, linkConnector)
+        if (ioNode.onPointerDown(e, pointer, linkConnector) === 'blocked')
+          return
         pointer.onClick ??= () => this.processSelect(ioNode, e)
         pointer.onDragStart ??= () =>
           this._startDraggingItems(ioNode, pointer, true)
@@ -2607,7 +2608,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       case 'link': {
         if (e.shiftKey) {
-          if (linkConnector.isConnecting) return
+          if (!canStartLinkDrag(linkConnector)) return
           linkConnector.dragFromLinkSegment(graph, target.segment)
           this._linkConnectorDrop()
           return
