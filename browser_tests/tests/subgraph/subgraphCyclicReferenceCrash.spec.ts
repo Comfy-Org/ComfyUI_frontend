@@ -10,13 +10,13 @@ test.describe(
   { tag: ['@subgraph'] },
   () => {
     test('loading and deleting a self-referencing subgraph does not crash the canvas', async ({
-      comfyPage
+      comfyPage,
     }) => {
       using consoleErrors = collectConsoleErrors(comfyPage.page)
 
       await test.step('Load a self-referencing subgraph', async () => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/self-referencing-subgraph'
+          'subgraphs/self-referencing-subgraph',
         )
         await comfyPage.expectNodeCount(1)
 
@@ -44,9 +44,9 @@ test.describe(
 
       expect(
         consoleErrors.errors.filter((error) =>
-          error.includes('Maximum call stack size exceeded')
-        )
+          error.includes('Maximum call stack size exceeded'),
+        ),
       ).toEqual([])
     })
-  }
+  },
 )

@@ -6,7 +6,7 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import {
   cloudAppExpect as expect,
   cloudAppFixture,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import type { PersistedDraftPayload } from '@e2e/fixtures/utils/draftStorage'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
@@ -20,7 +20,7 @@ const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const BOOT_FEATURES = {} satisfies RemoteConfig
 const BOOT_SETTINGS = {
   'Comfy.TutorialCompleted': true,
-  'Comfy.Workflow.Persist': true
+  'Comfy.Workflow.Persist': true,
 }
 
 function toDraftId({ id }: PersistedDraftPayload): string {
@@ -32,7 +32,7 @@ class WorkflowDraftForeignWindowSignInHelper {
 
   constructor(private readonly page: Page) {
     this.logoutButton = page.getByRole('button', {
-      name: 'Logout (E2E Test User)'
+      name: 'Logout (E2E Test User)',
     })
   }
 
@@ -74,13 +74,13 @@ class WorkflowDraftForeignWindowSignInHelper {
 
   hasWorkspaceContext(): Promise<boolean> {
     return this.page.evaluate(
-      () => sessionStorage.getItem('Comfy.Workspace.Current') !== null
+      () => sessionStorage.getItem('Comfy.Workspace.Current') !== null,
     )
   }
 
   hasClearedWorkspaceContext(): Promise<boolean> {
     return this.page.evaluate(
-      () => sessionStorage.getItem('Comfy.Workspace.Current') === null
+      () => sessionStorage.getItem('Comfy.Workspace.Current') === null,
     )
   }
 
@@ -89,7 +89,7 @@ class WorkflowDraftForeignWindowSignInHelper {
     await this.bootWindow(secondWindow)
     await secondWindow.evaluate(() => {
       const key = Object.keys(localStorage).find((candidate) =>
-        candidate.startsWith('firebase:authUser:')
+        candidate.startsWith('firebase:authUser:'),
       )
       if (!key || !localStorage.getItem(key)) {
         throw new Error('no shared Firebase auth record')
@@ -102,7 +102,7 @@ class WorkflowDraftForeignWindowSignInHelper {
   private async bootWindow(page: Page): Promise<void> {
     await mockCloudBoot(page, {
       features: BOOT_FEATURES,
-      settings: BOOT_SETTINGS
+      settings: BOOT_SETTINGS,
     })
     await bootCloud(page)
     await page.goto(APP_URL)
@@ -110,7 +110,7 @@ class WorkflowDraftForeignWindowSignInHelper {
     await page.waitForFunction(
       () =>
         !!(window.app!.extensionManager as WorkspaceStore).workflow
-          .activeWorkflow?.activeState
+          .activeWorkflow?.activeState,
     )
   }
 }
@@ -122,7 +122,7 @@ export const workflowDraftForeignWindowSignInFixture = cloudAppFixture.extend<{
     const workflowDraft = new WorkflowDraftForeignWindowSignInHelper(page)
     await workflowDraft.boot()
     await use(workflowDraft)
-  }
+  },
 })
 
 export { expect }

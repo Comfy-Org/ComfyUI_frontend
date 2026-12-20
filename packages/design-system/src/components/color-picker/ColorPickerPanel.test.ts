@@ -30,8 +30,8 @@ function renderPanel(initial: HSVA, mode: 'hex' | 'rgba' = 'hex') {
         'onUpdate:displayMode': (value: 'hex' | 'rgba') => {
           displayMode.value = value
         },
-        alpha: true
-      })
+        alpha: true,
+      }),
   )
 
   render(Host)
@@ -109,7 +109,7 @@ describe('ColorPickerPanel rgba inputs', () => {
     const { user } = renderPanel({ ...black }, 'rgba')
 
     const red = screen.getByRole<HTMLInputElement>('spinbutton', {
-      name: 'Red'
+      name: 'Red',
     })
     await user.clear(red)
     await user.type(red, '300')

@@ -15,7 +15,7 @@ export function useAudioWaveform(options: AudioWaveformOptions = {}) {
   const { barCount = 18, minHeight = 4, maxHeight = 32 } = options
 
   const waveformBars = ref<WaveformBar[]>(
-    Array.from({ length: barCount }, () => ({ height: 16 }))
+    Array.from({ length: barCount }, () => ({ height: 16 })),
   )
   const audioContext = ref<AudioContext | null>(null)
   const analyzer = ref<AnalyserNode | null>(null)
@@ -25,7 +25,7 @@ export function useAudioWaveform(options: AudioWaveformOptions = {}) {
 
   function initWaveform() {
     waveformBars.value = Array.from({ length: barCount }, () => ({
-      height: Math.random() * (maxHeight - minHeight) + minHeight
+      height: Math.random() * (maxHeight - minHeight) + minHeight,
     }))
   }
 
@@ -45,7 +45,7 @@ export function useAudioWaveform(options: AudioWaveformOptions = {}) {
     if (!analyzer.value || !dataArray.value) return
 
     analyzer.value.getByteFrequencyData(
-      dataArray.value as Uint8Array<ArrayBuffer>
+      dataArray.value as Uint8Array<ArrayBuffer>,
     )
     const samplesPerBar = Math.floor(dataArray.value.length / barCount)
 
@@ -65,8 +65,8 @@ export function useAudioWaveform(options: AudioWaveformOptions = {}) {
     waveformBars.value = waveformBars.value.map((bar) => ({
       height: Math.max(
         minHeight,
-        Math.min(maxHeight, bar.height + (Math.random() - 0.5) * 4)
-      )
+        Math.min(maxHeight, bar.height + (Math.random() - 0.5) * 4),
+      ),
     }))
   }
 
@@ -138,6 +138,6 @@ export function useAudioWaveform(options: AudioWaveformOptions = {}) {
     setupRecordingVisualization,
     setupPlaybackVisualization,
     stopWaveform,
-    dispose
+    dispose,
   }
 }

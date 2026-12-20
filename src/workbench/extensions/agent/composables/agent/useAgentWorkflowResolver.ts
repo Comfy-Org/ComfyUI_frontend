@@ -6,17 +6,17 @@ import type { useWorkflowStore } from '@/platform/workflow/management/stores/wor
 
 import {
   AgentApiError,
-  rateLimitReporting
+  rateLimitReporting,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type {
   AgentRestClient,
   CloudWorkflowRecord,
-  OpenTabsSnapshot
+  OpenTabsSnapshot,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 import type {
   WorkflowReferenceMetadata,
-  WorkflowReferenceOption
+  WorkflowReferenceOption,
 } from '@/workbench/extensions/agent/types/workflowReference'
 
 type WorkflowResolverDeps = {
@@ -58,14 +58,14 @@ export type CloudWorkflowRefreshOutcome = 'complete' | 'incomplete' | 'failed'
 function updatedAmbiguousNames(
   current: ReadonlySet<string>,
   observed: ReadonlySet<string>,
-  complete: boolean
+  complete: boolean,
 ): ReadonlySet<string> {
   return complete ? observed : new Set([...current, ...observed])
 }
 
 function retainedConfirmations(
   confirmed: ReadonlyMap<string, string>,
-  observed: readonly { id: string; name?: string }[]
+  observed: readonly { id: string; name?: string }[],
 ): Map<string, string> {
   const nameById = new Map(observed.map(({ id, name }) => [id, name]))
   const idsByName = new Map<string, Set<string>>()
@@ -80,7 +80,7 @@ function retainedConfirmations(
       if (nameById.has(id) && nameById.get(id) !== name) return false
       const ids = idsByName.get(name)
       return ids === undefined || (ids.size === 1 && ids.has(id))
-    })
+    }),
   )
 }
 
@@ -91,7 +91,7 @@ export function useAgentWorkflowResolver({
   getCloudWorkflow,
   getWorkflowDraft,
   getWorkflowContent,
-  getWorkflowSidebarFile
+  getWorkflowSidebarFile,
 }: WorkflowResolverDeps) {
   const cloudIndex = ref<WorkflowReferenceMetadata[]>([])
   const listedCloudIds = ref<ReadonlySet<string>>(new Set())
@@ -120,9 +120,9 @@ export function useAgentWorkflowResolver({
     () =>
       new Map(
         Array.from(confirmedCloudIdsByName.value).filter(
-          ([name]) => !ambiguousCloudNames.value.has(name)
-        )
-      )
+          ([name]) => !ambiguousCloudNames.value.has(name),
+        ),
+      ),
   )
 
   /**
@@ -145,7 +145,7 @@ export function useAgentWorkflowResolver({
     const run = (async (): Promise<CloudWorkflowRefreshOutcome> => {
       try {
         const { entries, complete } = await listCloudWorkflows({
-          signal: controller.signal
+          signal: controller.signal,
         })
         if (generation !== refreshGeneration) return await supersededOutcome()
         publishedListings++
@@ -153,26 +153,26 @@ export function useAgentWorkflowResolver({
         listingComplete.value = complete
         listingPartial.value = !complete
         const nextIndex = entries.flatMap(({ id, name }) =>
-          name === undefined ? [] : [{ id, name }]
+          name === undefined ? [] : [{ id, name }],
         )
         const nameCounts = new Map<string, number>()
         for (const { name } of nextIndex)
           nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1)
         const nextAmbiguousNames = new Set(
           Array.from(nameCounts.entries()).flatMap(([name, count]) =>
-            count > 1 ? [name] : []
-          )
+            count > 1 ? [name] : [],
+          ),
         )
         ambiguousCloudNames.value = updatedAmbiguousNames(
           ambiguousCloudNames.value,
           nextAmbiguousNames,
-          complete
+          complete,
         )
         const confirmations = complete
           ? new Map(
               nextIndex.flatMap(({ id, name }) =>
-                nameCounts.get(name) === 1 ? [[name, id] as const] : []
-              )
+                nameCounts.get(name) === 1 ? [[name, id] as const] : [],
+              ),
             )
           : retainedConfirmations(confirmedCloudIdsByName.value, entries)
         if (!complete) {
@@ -190,7 +190,7 @@ export function useAgentWorkflowResolver({
         reportError(error, {
           surface: 'agent',
           errorType: 'agent_cloud_workflow_ids_refresh_failed',
-          ...rateLimitReporting(error)
+          ...rateLimitReporting(error),
         })
         return 'failed'
       }
@@ -202,9 +202,9 @@ export function useAgentWorkflowResolver({
       saved: new Map(
         workflows.workflows
           .filter(({ isTemporary }) => !isTemporary)
-          .map((workflow) => [workflow.path, workflow])
+          .map((workflow) => [workflow.path, workflow]),
       ),
-      refusals
+      refusals,
     }
     void run.finally(() => {
       if (joinableWalk?.run === run) joinableWalk = null
@@ -222,7 +222,7 @@ export function useAgentWorkflowResolver({
       walk.refusals === refusals &&
       workflows.openWorkflows.every(
         (workflow) =>
-          workflow.isTemporary || walk.saved.get(workflow.path) === workflow
+          workflow.isTemporary || walk.saved.get(workflow.path) === workflow,
       )
     )
   }
@@ -232,7 +232,7 @@ export function useAgentWorkflowResolver({
    * name, so a unique match can still be targeted.
    */
   async function cloudWorkflowListingForSend(
-    target?: ComfyWorkflow
+    target?: ComfyWorkflow,
   ): Promise<CloudWorkflowRefreshOutcome> {
     const outcome = await listingForSend()
     if (
@@ -292,8 +292,8 @@ export function useAgentWorkflowResolver({
     cloudIndex.value = cloudIndex.value.filter(({ id }) => id !== workflowId)
     confirmedCloudIdsByName.value = new Map(
       Array.from(confirmedCloudIdsByName.value).filter(
-        ([, id]) => id !== workflowId
-      )
+        ([, id]) => id !== workflowId,
+      ),
     )
   }
 
@@ -305,11 +305,11 @@ export function useAgentWorkflowResolver({
 
   function savedMatches(
     name: string,
-    candidates: ComfyWorkflow[]
+    candidates: ComfyWorkflow[],
   ): ComfyWorkflow[] {
     return candidates.filter(
       (workflow) =>
-        !workflow.isTemporary && cloudWorkflowName(workflow) === name
+        !workflow.isTemporary && cloudWorkflowName(workflow) === name,
     )
   }
 
@@ -321,7 +321,7 @@ export function useAgentWorkflowResolver({
   }
 
   function nonStaleBoundCloudIdFor(
-    workflow: ComfyWorkflow
+    workflow: ComfyWorkflow,
   ): string | undefined {
     const bound = boundCloudIdFor(workflow)
     return bound !== undefined && !bindingIsStale(bound, workflow)
@@ -331,7 +331,7 @@ export function useAgentWorkflowResolver({
 
   function uniqueSavedCloudIdFor(
     workflow: ComfyWorkflow,
-    candidates: ComfyWorkflow[]
+    candidates: ComfyWorkflow[],
   ): string | undefined {
     if (workflow.isTemporary) return undefined
     const name = cloudWorkflowName(workflow)
@@ -349,7 +349,7 @@ export function useAgentWorkflowResolver({
   }
 
   function authoritativeCloudIdFor(
-    workflow: ComfyWorkflow
+    workflow: ComfyWorkflow,
   ): string | undefined {
     if (listingComplete.value) {
       const saved = uniqueSavedCloudIdFor(workflow, workflows.openWorkflows)
@@ -377,7 +377,7 @@ export function useAgentWorkflowResolver({
   function nameLookupStillHolds(
     workflow: ComfyWorkflow,
     name: string,
-    id: string
+    id: string,
   ): boolean {
     if (disposed || refusedCloudIds.has(id)) return false
     if (workflow.isTemporary || cloudWorkflowName(workflow) !== name)
@@ -394,7 +394,7 @@ export function useAgentWorkflowResolver({
   }
 
   async function lookUpSavedCloudId(
-    workflow: ComfyWorkflow
+    workflow: ComfyWorkflow,
   ): Promise<string | undefined> {
     if (disposed || workflow.isTemporary || !listingPartial.value)
       return undefined
@@ -407,7 +407,7 @@ export function useAgentWorkflowResolver({
     try {
       const { entries, complete } = await listCloudWorkflows({
         name,
-        signal: controller.signal
+        signal: controller.signal,
       })
       if (publishedListings !== listingsAtStart) return undefined
       const matches = entries.filter((entry) => entry.name === name)
@@ -417,14 +417,14 @@ export function useAgentWorkflowResolver({
       carriedNames.delete(name)
       confirmedCloudIdsByName.value = retainedConfirmations(
         confirmedCloudIdsByName.value,
-        [{ id, name }]
+        [{ id, name }],
       ).set(name, id)
       return id
     } catch (error) {
       if (!panelClosed())
         reportError(error, {
           surface: 'agent',
-          errorType: 'agent_cloud_workflow_name_lookup_failed'
+          errorType: 'agent_cloud_workflow_name_lookup_failed',
         })
       return undefined
     } finally {
@@ -438,7 +438,7 @@ export function useAgentWorkflowResolver({
     if (listingPartial.value) return true
     const name = cloudWorkflowName(workflow)
     const cloudMatches = cloudIndex.value.filter(
-      (entry) => entry.name === name
+      (entry) => entry.name === name,
     ).length
     return (
       ambiguousCloudNames.value.has(name) ||
@@ -477,7 +477,7 @@ export function useAgentWorkflowResolver({
 
   function resolveWorkflow(
     workflowId: string,
-    nameCandidates: ComfyWorkflow[]
+    nameCandidates: ComfyWorkflow[],
   ): ComfyWorkflow | null {
     const path = bindings.tabPathFor(workflowId)
     const bound = path === undefined ? null : workflows.getWorkflowByPath(path)
@@ -497,7 +497,7 @@ export function useAgentWorkflowResolver({
 
   function boundElsewhere(
     workflow: ComfyWorkflow,
-    workflowId: string
+    workflowId: string,
   ): boolean {
     if (!workflows.openWorkflows.includes(workflow)) return false
     const bound = nonStaleBoundCloudIdFor(workflow)
@@ -525,7 +525,7 @@ export function useAgentWorkflowResolver({
    * unrelated to the workflow, so it stays `unknown` like every other failure.
    */
   async function cloudWorkflowRow(
-    workflowId: string
+    workflowId: string,
   ): Promise<CloudWorkflowRow> {
     try {
       return await getCloudWorkflow(workflowId)
@@ -533,21 +533,21 @@ export function useAgentWorkflowResolver({
       if (error instanceof AgentApiError && error.status === 404) return 'gone'
       reportError(error, {
         surface: 'agent',
-        errorType: 'failure_reading_agent_cloud_workflow'
+        errorType: 'failure_reading_agent_cloud_workflow',
       })
       return 'unknown'
     }
   }
 
   async function cloudWorkflowLifecycle(
-    workflowId: string
+    workflowId: string,
   ): Promise<CloudWorkflowLifecycle> {
     const row = await cloudWorkflowRow(workflowId)
     return typeof row === 'string' ? row : 'live'
   }
 
   async function serverWorkflowContent(
-    row: CloudWorkflowRecord
+    row: CloudWorkflowRecord,
   ): Promise<ServerWorkflowContent> {
     let draftFailure: unknown
     try {
@@ -557,7 +557,7 @@ export function useAgentWorkflowResolver({
         draftFailure = error
         reportError(error, {
           surface: 'agent',
-          errorType: 'failure_reading_agent_workflow_draft'
+          errorType: 'failure_reading_agent_workflow_draft',
         })
       }
     }
@@ -574,7 +574,7 @@ export function useAgentWorkflowResolver({
           : { outcome: 'failed', cause: draftFailure }
       reportError(error, {
         surface: 'agent',
-        errorType: 'failure_reading_agent_workflow_content'
+        errorType: 'failure_reading_agent_workflow_content',
       })
       return { outcome: 'failed', cause: error }
     }
@@ -590,14 +590,14 @@ export function useAgentWorkflowResolver({
   }
 
   async function storedWorkflowByCloudPath(
-    workflowId: string
+    workflowId: string,
   ): Promise<SidebarWorkflowResolution> {
     try {
       const { path } = await getWorkflowSidebarFile(workflowId)
       return {
         outcome: 'found',
         path,
-        workflow: savedWorkflowAtPath(path)
+        workflow: savedWorkflowAtPath(path),
       }
     } catch (cause) {
       if (cause instanceof AgentApiError) {
@@ -611,7 +611,7 @@ export function useAgentWorkflowResolver({
   function openWorkflowFor(workflowId: string): ComfyWorkflow | null {
     return (
       workflows.openWorkflows.find(
-        (workflow) => cloudIdFor(workflow) === workflowId
+        (workflow) => cloudIdFor(workflow) === workflowId,
       ) ?? null
     )
   }
@@ -638,9 +638,9 @@ export function useAgentWorkflowResolver({
       })
       return [
         ...[...open].sort((a, b) => a.name.localeCompare(b.name)),
-        ...[...saved].sort((a, b) => a.name.localeCompare(b.name))
+        ...[...saved].sort((a, b) => a.name.localeCompare(b.name)),
       ]
-    }
+    },
   )
 
   function openTabsSnapshot(): OpenTabsSnapshot | undefined {
@@ -658,7 +658,7 @@ export function useAgentWorkflowResolver({
       ...cloudIndex.value.map(({ name }) => name),
       ...workflows.workflows
         .filter((candidate) => candidate.path !== workflow.path)
-        .map(cloudWorkflowName)
+        .map(cloudWorkflowName),
     ])
     const appSuffix = workflow.initialMode === 'app' ? '.app' : ''
     const stem = workflow.filename.replace(/ \(\d+\)$/, '')
@@ -693,6 +693,6 @@ export function useAgentWorkflowResolver({
     openWorkflowFor,
     availableWorkflowReferences,
     openTabsSnapshot,
-    nextSaveFilename
+    nextSaveFilename,
   }
 }

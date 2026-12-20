@@ -18,7 +18,7 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useLinkStore } from '@/stores/linkStore'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvasElement
+  createTestCanvasElement,
 } from '@/utils/__tests__/canvasTestUtils'
 
 import { useMinimap } from './useMinimap'
@@ -32,8 +32,8 @@ async function createWorkload(graphSize = 245, edgeCount = 100) {
       id: toNodeId(String(index + 1)),
       pos: [index * 20, index * 10],
       renderingSize: [100, 50],
-      mode: 0
-    })
+      mode: 0,
+    }),
   )
   const graph = fromPartial<LGraph>({
     id: 'progress-root',
@@ -42,7 +42,7 @@ async function createWorkload(graphSize = 245, edgeCount = 100) {
     _nodes: nodes,
     _groups: [],
     events: new CustomEventTarget<LGraphEventMap>(),
-    getNodeById: (id) => nodes.find((node) => node.id === id) ?? null
+    getNodeById: (id) => nodes.find((node) => node.id === id) ?? null,
   })
   const graphScope = graphScopeOf(graph)
   Array.from({ length: edgeCount }, (_, index) =>
@@ -53,15 +53,15 @@ async function createWorkload(graphSize = 245, edgeCount = 100) {
       targetNodeId: toNodeId(String((index % graphSize) + 1)),
       originSlot: index,
       targetSlot: index,
-      type: '*'
-    })
+      type: '*',
+    }),
   )
   const host = fromPartial<LGraphCanvas>({
     graph,
     canvas: createTestCanvasElement({ width: 1000, height: 800 }),
     ds: { scale: 1, offset: [0, 0] },
     dpr: 1,
-    setDirty: vi.fn()
+    setDirty: vi.fn(),
   })
   useCanvasStore().canvas = host
   await nextTick()
@@ -73,21 +73,21 @@ async function createWorkload(graphSize = 245, edgeCount = 100) {
     max: 10,
     node_id: '1',
     display_node_id: '1',
-    prompt_id: 'prompt'
+    prompt_id: 'prompt',
   }
   const context = createMockCanvasRenderingContext2D()
   const element = createTestCanvasElement({
     width: 250,
     height: 200,
-    ctx: context
+    ctx: context,
   })
   const scope = effectScope()
   onTestFinished(() => scope.stop())
   scope.run(() =>
     useMinimap({
       canvasRef: shallowRef(element),
-      containerRef: shallowRef(document.createElement('div'))
-    })
+      containerRef: shallowRef(document.createElement('div')),
+    }),
   )
   await nextTick()
   await vi.advanceTimersByTimeAsync(100)
@@ -107,17 +107,17 @@ describe('minimap execution cadence', () => {
   it.for([
     { graphSize: 1, edgeCount: 0 },
     { graphSize: 245, edgeCount: 100 },
-    { graphSize: 1000, edgeCount: 10 }
+    { graphSize: 1000, edgeCount: 10 },
   ])(
     'does not repaint equal progress or percentage updates for $graphSize nodes/$edgeCount links',
     async ({ graphSize, edgeCount }) => {
       const { context, execution, host } = await createWorkload(
         graphSize,
-        edgeCount
+        edgeCount,
       )
       const bounds = vi.spyOn(MinimapDataSource.prototype, 'getBounds')
       execution.nodeProgressStates['1'] = {
-        ...execution.nodeProgressStates['1']
+        ...execution.nodeProgressStates['1'],
       }
       await vi.advanceTimersByTimeAsync(100)
       execution.nodeProgressStates['1'].value = 8
@@ -126,7 +126,7 @@ describe('minimap execution cadence', () => {
       expect(context.clearRect).not.toHaveBeenCalled()
       expect(bounds).not.toHaveBeenCalled()
       expect(host.setDirty).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for<NodeProgressState['state']>(['finished', 'error'])(
@@ -136,7 +136,7 @@ describe('minimap execution cadence', () => {
       const bounds = vi.spyOn(MinimapDataSource.prototype, 'getBounds')
       execution.nodeProgressStates['1'] = {
         ...execution.nodeProgressStates['1'],
-        state
+        state,
       }
 
       await vi.advanceTimersByTimeAsync(99)
@@ -148,7 +148,7 @@ describe('minimap execution cadence', () => {
       vi.mocked(context.clearRect).mockClear()
       await vi.advanceTimersByTimeAsync(500)
       expect(context.clearRect).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('refreshes bounds for geometry rather than execution progress', async () => {
@@ -169,7 +169,7 @@ describe('minimap execution cadence', () => {
     expect(bounds).not.toHaveBeenCalled()
     execution.nodeProgressStates['1'] = {
       ...execution.nodeProgressStates['1'],
-      state: 'finished'
+      state: 'finished',
     }
     nodes[0].pos[0] = 10001
     await vi.advanceTimersByTimeAsync(500)
@@ -182,17 +182,17 @@ describe('minimap execution cadence', () => {
     const { context, execution, scope } = await createWorkload()
     expect(api.addEventListener).not.toHaveBeenCalledWith(
       'progress',
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(api.addEventListener).not.toHaveBeenCalledWith(
       'progress_state',
-      expect.any(Function)
+      expect.any(Function),
     )
     scope.stop()
     const bounds = vi.spyOn(MinimapDataSource.prototype, 'getBounds')
     execution.nodeProgressStates['1'] = {
       ...execution.nodeProgressStates['1'],
-      state: 'finished'
+      state: 'finished',
     }
 
     await vi.advanceTimersByTimeAsync(500)

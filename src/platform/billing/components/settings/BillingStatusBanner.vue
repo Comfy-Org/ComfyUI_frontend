@@ -88,13 +88,13 @@ import Button from '@comfyorg/design-system/button/Button'
 import {
   PLAN_CONFIRM_CLOSED,
   reducePlanConfirm,
-  isMemberTopUpDenial
+  isMemberTopUpDenial,
 } from '@comfyorg/account-core/billing'
 import type {
   PlanConfirmState,
   BillingStatusBannerAudience,
   BillingStatusBannerKind,
-  CapabilityDenialReason
+  CapabilityDenialReason,
 } from '@comfyorg/account-core/billing'
 import BillingPlanConfirmDialog from '@/platform/billing/components/billingTab/BillingPlanConfirmDialog.vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
@@ -103,7 +103,7 @@ import { useBillingBanner } from '@/platform/billing/composables/useBillingBanne
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {
   isTopUpDeniedPastDue,
-  usePaymentRecoveryDialog
+  usePaymentRecoveryDialog,
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import { pausedBannerCopy } from '@/platform/billing/composables/usePausedBanner'
@@ -140,16 +140,16 @@ const {
   canOpenPlans,
   openPlansDenial,
   planKind,
-  runDeniedPaymentPastDue
+  runDeniedPaymentPastDue,
 } = useBillingCapabilities()
 const {
   kind: overallKind,
   lifecycleKind,
   audience,
-  dismiss
+  dismiss,
 } = useBillingBanner()
 const kind = computed(() =>
-  section === 'billing' ? lifecycleKind.value : overallKind.value
+  section === 'billing' ? lifecycleKind.value : overallKind.value,
 )
 const { formatTierName } = useWorkspaceTierLabel()
 const { isResubscribing, handleResubscribe } = useResubscribe()
@@ -157,7 +157,7 @@ const resumeConfirm = shallowRef<PlanConfirmState>(PLAN_CONFIRM_CLOSED)
 const {
   scheduledChange,
   planNameWithPeriod: scheduledPlanName,
-  isDisplayable: canShowScheduledChange
+  isDisplayable: canShowScheduledChange,
 } = useScheduledPlanChange()
 const { showTopUpCreditsDialog } = useBillingDialogs()
 const { reportShownWhile, payInvoiceAmount } = usePaymentRecoveryDialog()
@@ -167,19 +167,19 @@ const { isSalesManagedPlan, isEnterprisePlan: isEndedEnterprisePlan } =
 
 const canManage = computed(() => permissions.value.canManageSubscription)
 const contactSalesVariant = computed(() =>
-  kind.value === 'planEnded' ? 'inverted' : 'secondary'
+  kind.value === 'planEnded' ? 'inverted' : 'secondary',
 )
 // Strictly ENTERPRISE: an unrecognized tier must not borrow Enterprise copy
 // (isUnknownTier's contract) nor lose its Reactivate path.
 const isEnterprisePlan = computed(
-  () => subscription.value?.tier === 'ENTERPRISE'
+  () => subscription.value?.tier === 'ENTERPRISE',
 )
 const refillDate = computed(() => longDate(nextCreditRefillAt.value))
 const planEndDate = computed(() => longDate(subscription.value?.endDate))
 const planEndedDate = computed(() => {
   const current = subscription.value
   return longDate(
-    current?.endedAt === undefined ? current?.endDate : current.endedAt
+    current?.endedAt === undefined ? current?.endDate : current.endedAt,
   )
 })
 const planName = computed(() => formatTierName(subscription.value?.tier, false))
@@ -204,7 +204,7 @@ const audienceCopy = {
     outOfCreditsPausedBody: `${bs}.outOfCredits.pausedBody`,
     outOfCreditsPausedBodyNoDate: `${bs}.outOfCredits.pausedBodyNoDate`,
     endingTitle: `${bs}.ending.title`,
-    endingBody: `${bs}.ending.body`
+    endingBody: `${bs}.ending.body`,
   },
   personal: {
     outOfCreditsBody: `${bs}.outOfCredits.personalBody`,
@@ -213,8 +213,8 @@ const audienceCopy = {
     outOfCreditsPausedBody: `${bs}.outOfCredits.pausedPersonalBody`,
     outOfCreditsPausedBodyNoDate: `${bs}.outOfCredits.pausedPersonalBodyNoDate`,
     endingTitle: `${bs}.ending.personalTitle`,
-    endingBody: `${bs}.ending.personalBody`
-  }
+    endingBody: `${bs}.ending.personalBody`,
+  },
 } satisfies Record<BillingStatusBannerAudience, Record<string, string>>
 
 const copy = computed(() => audienceCopy[audience.value ?? 'team'])
@@ -222,11 +222,11 @@ const copy = computed(() => audienceCopy[audience.value ?? 'team'])
 const PLAN_LIFECYCLE_KINDS: ReadonlySet<BillingStatusBannerKind> = new Set([
   'planEnded',
   'ending',
-  'planChange'
+  'planChange',
 ])
 
 const isLifecycleKind = computed(
-  () => kind.value !== null && PLAN_LIFECYCLE_KINDS.has(kind.value)
+  () => kind.value !== null && PLAN_LIFECYCLE_KINDS.has(kind.value),
 )
 
 const isHiddenOnSection = computed(() => {
@@ -254,7 +254,7 @@ function planEndedCopy(): {
         ? t(`${bs}.planEnded.personalTitle`, { plan, date })
         : t(`${bs}.planEnded.personalTitleNoDate`, { plan }),
       ownerBody: body,
-      memberBody: body
+      memberBody: body,
     }
   }
   if (!isSalesManagedPlan.value) {
@@ -266,20 +266,20 @@ function planEndedCopy(): {
         openPlansDenial.value === PLANS_CREATOR_ONLY
           ? t(`${bs}.planEnded.teamNotCreatorBody`)
           : t(`${bs}.planEnded.teamBody`),
-      memberBody: t(`${bs}.planEnded.teamMemberBody`)
+      memberBody: t(`${bs}.planEnded.teamMemberBody`),
     }
   }
   const named = isEndedEnterprisePlan.value
   return {
     title: date
       ? t(`${bs}.planEnded.${named ? 'enterpriseTitle' : 'planTitle'}`, {
-          date
+          date,
         })
       : t(
-          `workspacePanel.members.${named ? 'endedEnterpriseTitle' : 'endedPlanTitle'}`
+          `workspacePanel.members.${named ? 'endedEnterpriseTitle' : 'endedPlanTitle'}`,
         ),
     ownerBody: t(`${bs}.planEnded.${named ? 'enterpriseBody' : 'salesBody'}`),
-    memberBody: t(`${bs}.planEnded.salesMemberBody`)
+    memberBody: t(`${bs}.planEnded.salesMemberBody`),
   }
 }
 
@@ -296,7 +296,7 @@ const planEndedView = (): BannerView => {
     title: copy.title,
     body: canManage.value ? copy.ownerBody : copy.memberBody,
     action: planEndedAction(),
-    dismissible: true
+    dismissible: true,
   }
 }
 
@@ -315,7 +315,7 @@ const pausedView = (): BannerView => {
     action: paused.action,
     dismissible: false,
     paymentRecovery: true,
-    ...(amount && { payInvoiceAmount: amount })
+    ...(amount && { payInvoiceAmount: amount }),
   }
 }
 
@@ -333,7 +333,7 @@ const pastDueView = (): BannerView => ({
   body: t(pastDueBodyKey()),
   action: canManageBilling.value ? 'updatePayment' : null,
   dismissible: true,
-  paymentRecovery: true
+  paymentRecovery: true,
 })
 
 function refusedOutOfCreditsBody(): string {
@@ -341,13 +341,13 @@ function refusedOutOfCreditsBody(): string {
   if (isMemberTopUpDenial(denial)) {
     return outOfCreditsBody(
       `${bs}.outOfCredits.memberBody`,
-      `${bs}.outOfCredits.memberBodyNoDate`
+      `${bs}.outOfCredits.memberBodyNoDate`,
     )
   }
   if (denial === 'topup_purchases_paused') {
     return outOfCreditsBody(
       copy.value.outOfCreditsPausedBody,
-      copy.value.outOfCreditsPausedBodyNoDate
+      copy.value.outOfCreditsPausedBodyNoDate,
     )
   }
   return t(copy.value.outOfCreditsRefusedBody)
@@ -362,10 +362,10 @@ const outOfCreditsView = (): BannerView | null => {
       title: t(`${bs}.outOfCredits.title`),
       body: outOfCreditsBody(
         copy.value.outOfCreditsBody,
-        copy.value.outOfCreditsBodyNoDate
+        copy.value.outOfCreditsBodyNoDate,
       ),
       action: 'addCredits',
-      dismissible: true
+      dismissible: true,
     }
   }
   if (!hasResolvedCapabilities.value) return null
@@ -374,7 +374,7 @@ const outOfCreditsView = (): BannerView | null => {
     title: t(`${bs}.outOfCredits.title`),
     body: refusedOutOfCreditsBody(),
     action: null,
-    dismissible: true
+    dismissible: true,
   }
 }
 
@@ -388,20 +388,20 @@ const enterpriseEndingView = (): BannerView => ({
     ? t(`${bs}.ending.enterpriseBody`)
     : t(`${bs}.ending.memberBody`),
   action: canManage.value ? 'contactSales' : null,
-  dismissible: false
+  dismissible: false,
 })
 
 const selfServeEndingView = (): BannerView => ({
   muted: true,
   title: t(copy.value.endingTitle, {
     plan: planName.value,
-    date: planEndDate.value
+    date: planEndDate.value,
   }),
   body: canManage.value
     ? t(copy.value.endingBody)
     : t(`${bs}.ending.memberBody`),
   action: canManage.value && canReactivatePlan.value ? 'reactivate' : null,
-  dismissible: false
+  dismissible: false,
 })
 
 const endingView = (): BannerView =>
@@ -413,11 +413,11 @@ const planChangeView = (): BannerView | null =>
         muted: true,
         title: t(`${bs}.planChange.title`, {
           plan: scheduledPlanName.value,
-          date: longDate(scheduledChange.value?.effective_at)
+          date: longDate(scheduledChange.value?.effective_at),
         }),
         body: t(`${bs}.planChange.body`),
         action: null,
-        dismissible: true
+        dismissible: true,
       }
     : null
 
@@ -426,7 +426,7 @@ const bannerViews: Record<BillingStatusBannerKind, () => BannerView | null> = {
   planEnded: planEndedView,
   outOfCredits: outOfCreditsView,
   ending: endingView,
-  planChange: planChangeView
+  planChange: planChangeView,
 }
 
 function forBillingTab(view: BannerView): BannerView {
@@ -448,7 +448,7 @@ function openResumeConfirm() {
   if (!endDate) return
   resumeConfirm.value = reducePlanConfirm(resumeConfirm.value, {
     type: 'opened',
-    intent: { kind: 'resume', planName: planName.value, renewsAt: endDate }
+    intent: { kind: 'resume', planName: planName.value, renewsAt: endDate },
   })
 }
 function handleContactSales() {

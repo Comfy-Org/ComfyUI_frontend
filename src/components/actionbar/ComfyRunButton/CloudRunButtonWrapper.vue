@@ -33,7 +33,7 @@ const { paymentRecoveryLock, refreshCapabilities, showPaymentRecoveryDialog } =
 // A sales-managed plan has no self-serve checkout to upsell into; the run
 // button stays a run button and lapsed access routes through sales.
 const isSalesManagedPlan = computed(() =>
-  isSalesManagedTier(subscription.value?.tier)
+  isSalesManagedTier(subscription.value?.tier),
 )
 let billingRefreshRequest: Promise<void> | null = null
 let refreshBillingOnFocus = false
@@ -55,7 +55,7 @@ function refreshStaleBillingState() {
   billingRefreshRequest = Promise.allSettled([
     fetchStatus(),
     fetchBalance(),
-    refreshCapabilities()
+    refreshCapabilities(),
   ]).then(() => undefined)
   void billingRefreshRequest.finally(() => {
     billingRefreshRequest = null

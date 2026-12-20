@@ -10,7 +10,7 @@ describe('useSettingsDialog without a registered component', () => {
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       errorType: 'failure_opening_settings_dialog',
-      surface: 'platform'
+      surface: 'platform',
     })
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
   })

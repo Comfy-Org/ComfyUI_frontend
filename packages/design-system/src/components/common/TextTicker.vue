@@ -39,7 +39,7 @@ const { pause, resume } = useRafFn(
 
     if (progress >= 1) pause()
   },
-  { immediate: false }
+  { immediate: false },
 )
 
 function startScroll() {

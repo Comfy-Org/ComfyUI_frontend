@@ -6,7 +6,7 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   clearCoachmarks,
-  targetMounted
+  targetMounted,
 } from '@/platform/onboarding/coachmarkRegistry'
 import { FIRST_RUN_COACH_IDS } from '@/platform/onboarding/onboardingTours'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -15,7 +15,7 @@ import { TOUR_ROLE_PINS } from '@/renderer/extensions/firstRunTour/roles/tourRol
 import type { RolePin } from '@/renderer/extensions/firstRunTour/roles/tourRolePins'
 import {
   firstRunTourSteps,
-  releaseFirstRunTargets
+  releaseFirstRunTargets,
 } from './firstRunTourDefinition'
 import type { RunState } from './firstRunTourDefinition'
 
@@ -33,15 +33,15 @@ vi.mock(import('./canvasCoachTarget'), () => ({
   canvasNodeTarget: () => ({
     getRect: () => new DOMRect(0, 0, 1, 1),
     onMove: () => () => {},
-    dispose: disposals.spy
-  })
+    dispose: disposals.spy,
+  }),
 }))
 
 vi.mock(import('./cameraFraming'), () => ({
   frameNode: (_id: unknown, _signal: AbortSignal, options = {}) => {
     framings.push(options)
     return Promise.resolve()
-  }
+  },
 }))
 
 async function buildSteps(templateId: string) {
@@ -67,18 +67,20 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
         ? {
             graph: appState.graph,
             ds: new DragAndScale(document.createElement('canvas')),
-            canvas: { getBoundingClientRect: () => new DOMRect(0, 0, 800, 600) }
+            canvas: {
+              getBoundingClientRect: () => new DOMRect(0, 0, 800, 600),
+            },
           }
         : undefined
-    }
-  }
+    },
+  },
 }))
 
 function loadTemplate(templateId: keyof typeof TOUR_ROLE_PINS): LGraph {
   const graph = new LGraph()
   const { source, prompt, sink } = TOUR_ROLE_PINS[templateId]
   for (const pin of [source, prompt, sink].filter(
-    (candidate): candidate is RolePin => candidate !== undefined
+    (candidate): candidate is RolePin => candidate !== undefined,
   )) {
     const node = new LGraphNode(pin.type, pin.type)
     node.id = toNodeId(pin.id)
@@ -106,7 +108,7 @@ describe('firstRunTourSteps', () => {
 
     await expect(
       buildResolution('some_shared_workflow'),
-      'an unsupported template needs pins, which is a different fix from drift'
+      'an unsupported template needs pins, which is a different fix from drift',
     ).resolves.toEqual({ steps: [], reason: 'no_roles' })
   })
 
@@ -115,21 +117,21 @@ describe('firstRunTourSteps', () => {
 
     await expect(
       buildResolution(FROM_IMAGE),
-      'a lone "click Run" step is not worth taking over the screen for'
+      'a lone "click Run" step is not worth taking over the screen for',
     ).resolves.toEqual({ steps: [], reason: 'run_only' })
   })
 
   it.for<{ templateId: keyof typeof TOUR_ROLE_PINS; names: string[] }>([
     {
       templateId: FROM_IMAGE,
-      names: ['upload.image-edit', 'prompt.image-edit', 'run', 'result.image']
+      names: ['upload.image-edit', 'prompt.image-edit', 'run', 'result.image'],
     },
     { templateId: FROM_TEXT, names: ['prompt.t2i', 'run', 'result.image'] },
     {
       templateId: VIDEO,
-      names: ['upload.i2v', 'prompt.i2v', 'run', 'result.video']
+      names: ['upload.i2v', 'prompt.i2v', 'run', 'result.video'],
     },
-    { templateId: NO_PROMPT, names: ['upload.other', 'run', 'result.image'] }
+    { templateId: NO_PROMPT, names: ['upload.other', 'run', 'result.image'] },
   ])(
     'names $templateId steps for what the workflow does',
     async ({ templateId, names }) => {
@@ -138,7 +140,7 @@ describe('firstRunTourSteps', () => {
       const steps = await buildSteps(templateId)
 
       expect(steps.map((step) => step.name)).toEqual(names)
-    }
+    },
   )
 
   it('frames the opening step without waiting out a glide it has no room for', async () => {
@@ -148,7 +150,7 @@ describe('firstRunTourSteps', () => {
     await first.onEnter?.(new AbortController().signal)
     expect(
       framings,
-      'the opening card has nowhere to travel from, so the camera must not stall for it'
+      'the opening card has nowhere to travel from, so the camera must not stall for it',
     ).toEqual([{ glide: false }])
 
     void second.onEnter?.(new AbortController().signal)
@@ -165,7 +167,7 @@ describe('firstRunTourSteps', () => {
     runState.value = 'failed'
     expect(
       result?.name,
-      'a run that produced nothing must not be announced as a result'
+      'a run that produced nothing must not be announced as a result',
     ).toBe('result.failed')
 
     runState.value = 'idle'
@@ -178,15 +180,15 @@ describe('firstRunTourSteps', () => {
     const byName = new Map(
       (await buildSteps(FROM_IMAGE)).map((step) => [
         step.name,
-        step.kind === 'spotlight' && step.interactive === true
-      ])
+        step.kind === 'spotlight' && step.interactive === true,
+      ]),
     )
 
     expect(Object.fromEntries(byName)).toEqual({
       'upload.image-edit': true,
       'prompt.image-edit': true,
       run: true,
-      'result.image': false
+      'result.image': false,
     })
   })
 
@@ -200,7 +202,7 @@ describe('firstRunTourSteps', () => {
     releaseFirstRunTargets()
     expect(
       targetMounted(FIRST_RUN_COACH_IDS.source),
-      'a finished tour must not leave its targets behind'
+      'a finished tour must not leave its targets behind',
     ).toBe(false)
   })
 
@@ -211,7 +213,7 @@ describe('firstRunTourSteps', () => {
       (s) =>
         s.kind === 'spotlight' &&
         s.coachId &&
-        s.coachId !== FIRST_RUN_COACH_IDS.runButton
+        s.coachId !== FIRST_RUN_COACH_IDS.runButton,
     )
     expect(onCanvas.length).toBeGreaterThan(0)
 
@@ -219,7 +221,7 @@ describe('firstRunTourSteps', () => {
 
     expect(
       disposals.spy,
-      'unregistering only hides a target; its observers run until it is disposed'
+      'unregistering only hides a target; its observers run until it is disposed',
     ).toHaveBeenCalledTimes(onCanvas.length)
   })
 
@@ -230,14 +232,14 @@ describe('firstRunTourSteps', () => {
       (s) =>
         s.kind === 'spotlight' &&
         s.coachId &&
-        s.coachId !== FIRST_RUN_COACH_IDS.runButton
+        s.coachId !== FIRST_RUN_COACH_IDS.runButton,
     )
 
     await buildSteps(FROM_IMAGE)
 
     expect(
       disposals.spy,
-      'a stale target left registered competes with the live one for the same id'
+      'a stale target left registered competes with the live one for the same id',
     ).toHaveBeenCalledTimes(onCanvas.length)
   })
 })

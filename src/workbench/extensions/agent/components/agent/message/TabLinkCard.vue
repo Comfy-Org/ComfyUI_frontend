@@ -47,7 +47,7 @@ watch(
   (activeTab) => {
     nodeCount.value = activeTab?.activeState?.nodes?.length
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 useEventListener(
@@ -57,7 +57,7 @@ useEventListener(
     if (tab.value === workflowStore.activeWorkflow) {
       nodeCount.value = event.detail.nodes?.length
     }
-  }
+  },
 )
 
 async function open(): Promise<void> {
@@ -71,7 +71,7 @@ async function open(): Promise<void> {
       if (!(error instanceof AgentTargetNavigationError))
         reportError(error, {
           surface: 'agent',
-          errorType: 'agent_target_navigation_failure'
+          errorType: 'agent_target_navigation_failure',
         })
       toast.warning(t('agent.targetNavigationUnavailable'), { duration: 5000 })
     }

@@ -30,7 +30,7 @@ function workflowTagAttrs(reference: WorkflowReference) {
     'data-workflow-unavailable': reference.unavailable ? 'true' : undefined,
     'aria-disabled': reference.unavailable,
     'aria-description': unavailableReason,
-    title: unavailableReason
+    title: unavailableReason,
   }
 }
 

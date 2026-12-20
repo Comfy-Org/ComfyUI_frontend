@@ -1,6 +1,6 @@
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 
@@ -17,7 +17,7 @@ export const duplicateLinksRoot: SerialisableGraph = {
     lastNodeId: 2,
     lastLinkId: 3,
     lastGroupId: 0,
-    lastRerouteId: 0
+    lastRerouteId: 0,
   },
   nodes: [
     {
@@ -30,7 +30,7 @@ export const duplicateLinksRoot: SerialisableGraph = {
       mode: 0,
       inputs: [{ name: 'input_0', type: 'number', link: null }],
       outputs: [{ name: 'output_0', type: 'number', links: [1, 2, 3] }],
-      properties: {}
+      properties: {},
     },
     {
       id: 2,
@@ -42,8 +42,8 @@ export const duplicateLinksRoot: SerialisableGraph = {
       mode: 0,
       inputs: [{ name: 'input_0', type: 'number', link: 1 }],
       outputs: [{ name: 'output_0', type: 'number', links: [] }],
-      properties: {}
-    }
+      properties: {},
+    },
   ],
   links: [
     {
@@ -52,7 +52,7 @@ export const duplicateLinksRoot: SerialisableGraph = {
       origin_slot: 0,
       target_id: 2,
       target_slot: 0,
-      type: 'number'
+      type: 'number',
     },
     {
       id: 2,
@@ -60,7 +60,7 @@ export const duplicateLinksRoot: SerialisableGraph = {
       origin_slot: 0,
       target_id: 2,
       target_slot: 0,
-      type: 'number'
+      type: 'number',
     },
     {
       id: 3,
@@ -68,9 +68,9 @@ export const duplicateLinksRoot: SerialisableGraph = {
       origin_slot: 0,
       target_id: 2,
       target_slot: 0,
-      type: 'number'
-    }
-  ]
+      type: 'number',
+    },
+  ],
 }
 
 export const conflictingOriginLinksRoot: SerialisableGraph = {
@@ -81,7 +81,7 @@ export const conflictingOriginLinksRoot: SerialisableGraph = {
     lastNodeId: 3,
     lastLinkId: 2,
     lastGroupId: 0,
-    lastRerouteId: 0
+    lastRerouteId: 0,
   },
   nodes: [
     {
@@ -94,7 +94,7 @@ export const conflictingOriginLinksRoot: SerialisableGraph = {
       mode: 0,
       inputs: [{ name: 'input_0', type: 'number', link: null }],
       outputs: [{ name: 'output_0', type: 'number', links: [1] }],
-      properties: {}
+      properties: {},
     },
     {
       id: 2,
@@ -106,7 +106,7 @@ export const conflictingOriginLinksRoot: SerialisableGraph = {
       mode: 0,
       inputs: [{ name: 'input_0', type: 'number', link: null }],
       outputs: [{ name: 'output_0', type: 'number', links: [2] }],
-      properties: {}
+      properties: {},
     },
     {
       id: 3,
@@ -118,8 +118,8 @@ export const conflictingOriginLinksRoot: SerialisableGraph = {
       mode: 0,
       inputs: [{ name: 'input_0', type: 'number', link: 2 }],
       outputs: [{ name: 'output_0', type: 'number', links: [] }],
-      properties: {}
-    }
+      properties: {},
+    },
   ],
   links: [
     {
@@ -128,7 +128,7 @@ export const conflictingOriginLinksRoot: SerialisableGraph = {
       origin_slot: 0,
       target_id: 3,
       target_slot: 0,
-      type: 'number'
+      type: 'number',
     },
     {
       id: 2,
@@ -136,9 +136,9 @@ export const conflictingOriginLinksRoot: SerialisableGraph = {
       origin_slot: 0,
       target_id: 3,
       target_slot: 0,
-      type: 'number'
-    }
-  ]
+      type: 'number',
+    },
+  ],
 }
 
 /**
@@ -155,7 +155,7 @@ export const duplicateLinksSlotShift: SerialisableGraph = {
     lastNodeId: 2,
     lastLinkId: 2,
     lastGroupId: 0,
-    lastRerouteId: 0
+    lastRerouteId: 0,
   },
   nodes: [
     {
@@ -168,7 +168,7 @@ export const duplicateLinksSlotShift: SerialisableGraph = {
       mode: 0,
       inputs: [{ name: 'input_0', type: 'number', link: null }],
       outputs: [{ name: 'output_0', type: 'number', links: [1, 2] }],
-      properties: {}
+      properties: {},
     },
     {
       id: 2,
@@ -180,11 +180,11 @@ export const duplicateLinksSlotShift: SerialisableGraph = {
       mode: 0,
       inputs: [
         { name: 'extra_widget', type: 'number', link: null },
-        { name: 'input_0', type: 'number', link: 1 }
+        { name: 'input_0', type: 'number', link: 1 },
       ],
       outputs: [{ name: 'output_0', type: 'number', links: [] }],
-      properties: {}
-    }
+      properties: {},
+    },
   ],
   links: [
     {
@@ -193,7 +193,7 @@ export const duplicateLinksSlotShift: SerialisableGraph = {
       origin_slot: 0,
       target_id: 2,
       target_slot: 0,
-      type: 'number'
+      type: 'number',
     },
     {
       id: 2,
@@ -201,9 +201,9 @@ export const duplicateLinksSlotShift: SerialisableGraph = {
       origin_slot: 0,
       target_id: 2,
       target_slot: 0,
-      type: 'number'
-    }
-  ]
+      type: 'number',
+    },
+  ],
 }
 
 /**
@@ -219,7 +219,7 @@ export const duplicateLinksSubgraph: SerialisableGraph = {
     lastNodeId: 1,
     lastLinkId: 0,
     lastGroupId: 0,
-    lastRerouteId: 0
+    lastRerouteId: 0,
   },
   nodes: [
     {
@@ -230,8 +230,8 @@ export const duplicateLinksSubgraph: SerialisableGraph = {
       flags: {},
       order: 0,
       mode: 0,
-      properties: {}
-    }
+      properties: {},
+    },
   ],
   definitions: {
     subgraphs: [
@@ -243,7 +243,7 @@ export const duplicateLinksSubgraph: SerialisableGraph = {
           lastNodeId: 2,
           lastLinkId: 3,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         name: 'Subgraph With Duplicates',
         config: {},
@@ -263,7 +263,7 @@ export const duplicateLinksSubgraph: SerialisableGraph = {
             mode: 0,
             inputs: [],
             outputs: [{ name: 'out', type: 'number', links: [1, 2, 3] }],
-            properties: {}
+            properties: {},
           },
           {
             id: 2,
@@ -275,8 +275,8 @@ export const duplicateLinksSubgraph: SerialisableGraph = {
             mode: 0,
             inputs: [{ name: 'in', type: 'number', link: 1 }],
             outputs: [],
-            properties: {}
-          }
+            properties: {},
+          },
         ],
         groups: [],
         links: [
@@ -286,7 +286,7 @@ export const duplicateLinksSubgraph: SerialisableGraph = {
             origin_slot: 0,
             target_id: 2,
             target_slot: 0,
-            type: 'number'
+            type: 'number',
           },
           {
             id: 2,
@@ -294,7 +294,7 @@ export const duplicateLinksSubgraph: SerialisableGraph = {
             origin_slot: 0,
             target_id: 2,
             target_slot: 0,
-            type: 'number'
+            type: 'number',
           },
           {
             id: 3,
@@ -302,11 +302,11 @@ export const duplicateLinksSubgraph: SerialisableGraph = {
             origin_slot: 0,
             target_id: 2,
             target_slot: 0,
-            type: 'number'
-          }
+            type: 'number',
+          },
         ],
-        extra: {}
-      }
-    ]
-  }
+        extra: {},
+      },
+    ],
+  },
 }

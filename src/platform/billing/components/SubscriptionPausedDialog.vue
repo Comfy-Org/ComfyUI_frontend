@@ -47,16 +47,16 @@ type DialogStatus = 'paused' | 'payment_failed' | 'outstanding_payment'
 const TITLE_KEYS: Record<DialogStatus, { owner: string; member: string }> = {
   paused: {
     owner: 'subscription.paymentRecovery.title',
-    member: 'subscription.paymentRecovery.title'
+    member: 'subscription.paymentRecovery.title',
   },
   payment_failed: {
     owner: 'subscription.paymentRecovery.paymentFailedOwnerTitle',
-    member: 'subscription.paymentRecovery.paymentFailedMemberTitle'
+    member: 'subscription.paymentRecovery.paymentFailedMemberTitle',
   },
   outstanding_payment: {
     owner: 'subscription.paymentRecovery.outstandingPaymentTitle',
-    member: 'subscription.paymentRecovery.outstandingPaymentTitle'
-  }
+    member: 'subscription.paymentRecovery.outstandingPaymentTitle',
+  },
 }
 
 const DESCRIPTION_KEYS: Record<
@@ -66,18 +66,19 @@ const DESCRIPTION_KEYS: Record<
   paused: {
     owner: 'subscription.paymentRecovery.ownerDescription',
     member: 'subscription.paymentRecovery.memberDescription',
-    invoice: 'subscription.paymentRecovery.ownerInvoiceDescription'
+    invoice: 'subscription.paymentRecovery.ownerInvoiceDescription',
   },
   payment_failed: {
     owner: 'subscription.paymentRecovery.paymentFailedOwnerDescription',
     member: 'subscription.paymentRecovery.paymentFailedMemberDescription',
-    invoice: 'subscription.paymentRecovery.ownerInvoiceDescription'
+    invoice: 'subscription.paymentRecovery.ownerInvoiceDescription',
   },
   outstanding_payment: {
     owner: 'subscription.paymentRecovery.outstandingPaymentDescription',
     member: 'subscription.pastDueNoticeMember',
-    invoice: 'subscription.paymentRecovery.outstandingPaymentInvoiceDescription'
-  }
+    invoice:
+      'subscription.paymentRecovery.outstandingPaymentInvoiceDescription',
+  },
 }
 
 const {
@@ -87,7 +88,7 @@ const {
   payInvoiceAmount = null,
   onClose,
   onUpdatePayment,
-  onPayInvoice
+  onPayInvoice,
 } = defineProps<{
   canManage: boolean
   status: DialogStatus
@@ -103,18 +104,18 @@ const { t } = useI18n()
 const chosenAction = ref<PaymentRecoveryAction>('update_payment')
 
 const invoiceAmount = computed(() =>
-  canManage && onPayInvoice ? payInvoiceAmount : null
+  canManage && onPayInvoice ? payInvoiceAmount : null,
 )
 
 const ownerChoices = computed(() =>
   paymentRecoveryChoices({
     offersInvoice: invoiceAmount.value !== null,
-    updatePaymentLabelKey: 'subscription.paymentRecovery.ownerCta'
-  })
+    updatePaymentLabelKey: 'subscription.paymentRecovery.ownerCta',
+  }),
 )
 
 const titleKey = computed(
-  () => TITLE_KEYS[status][canManage ? 'owner' : 'member']
+  () => TITLE_KEYS[status][canManage ? 'owner' : 'member'],
 )
 
 const description = computed(() => {

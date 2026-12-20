@@ -11,7 +11,7 @@ test.describe(
   () => {
     test('restores an unsent draft after a reload, but not one discarded by New Chat', async ({
       agentPanel,
-      page
+      page,
     }, testInfo) => {
       await agentPanel.open()
       const draft = 'Make the background a sunset over the ocean'
@@ -26,9 +26,9 @@ test.describe(
         await expect(agentPanel.composer).toHaveText(draft)
         await testInfo.attach('draft-restored-after-reload', {
           body: await agentPanel.root.screenshot({
-            path: testInfo.outputPath('draft-restored-after-reload.png')
+            path: testInfo.outputPath('draft-restored-after-reload.png'),
           }),
-          contentType: 'image/png'
+          contentType: 'image/png',
         })
       })
 
@@ -43,17 +43,17 @@ test.describe(
         await agentPanel.open()
         await expect(
           agentPanel.root.getByText(enMessages.agent.placeholder, {
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
         await expect(agentPanel.composer).toHaveText('')
         await testInfo.attach('new-chat-empty-after-reload', {
           body: await agentPanel.root.screenshot({
-            path: testInfo.outputPath('new-chat-empty-after-reload.png')
+            path: testInfo.outputPath('new-chat-empty-after-reload.png'),
           }),
-          contentType: 'image/png'
+          contentType: 'image/png',
         })
       })
     })
-  }
+  },
 )

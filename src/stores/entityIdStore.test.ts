@@ -13,7 +13,7 @@ describe(useEntityIdStore, { tags: ['concurrent-safe'] }, () => {
 
   test('keeps allocation state when a root graph is rekeyed', ({
     pinia,
-    expect
+    expect,
   }) => {
     const store = useEntityIdStore(pinia)
     const state = store.get(first)
@@ -23,13 +23,13 @@ describe(useEntityIdStore, { tags: ['concurrent-safe'] }, () => {
 
     expect(store.get(second)).toBe(state)
     expect(Number(mintNodeId(store.get(second), 'sequential', new Set()))).toBe(
-      2
+      2,
     )
   })
 
   test('replaces compatibility state without sharing the caller object', ({
     pinia,
-    expect
+    expect,
   }) => {
     const store = useEntityIdStore(pinia)
     const state = createLGraphState()

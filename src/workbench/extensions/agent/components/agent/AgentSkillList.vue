@@ -7,7 +7,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import {
   SKILL_CATALOG_STATUS_LABELS,
-  useSkillCatalogStatus
+  useSkillCatalogStatus,
 } from '@/platform/skills/composables/useSkillCatalogStatus'
 import { useSkillPacks } from '@/platform/skills/composables/useSkillPacks'
 import { useSkillDraftStore } from '@/platform/skills/stores/skillDraftStore'
@@ -45,15 +45,15 @@ const catalogStatusVisible = computed(
   () =>
     !skills.enabled ||
     status.value === 'unavailable' ||
-    status.value === 'loading'
+    status.value === 'loading',
 )
 const catalogStatusRole = computed(() =>
-  skills.enabled ? 'status' : undefined
+  skills.enabled ? 'status' : undefined,
 )
 const catalogStatusLabel = computed(() =>
   skills.enabled && status.value === 'loading'
     ? SKILL_CATALOG_STATUS_LABELS.loading
-    : 'agent.skillsUnavailable'
+    : 'agent.skillsUnavailable',
 )
 
 function rowButtonId(name: string): string {
@@ -89,8 +89,8 @@ function confirmDelete(pack: SkillPack): void {
         dialogStore.closeDialog(dialog)
         if (!skills.isCurrentScope(requestScope)) return
         await removeSkill(pack, requestScope)
-      }
-    }
+      },
+    },
   })
 }
 
@@ -109,8 +109,8 @@ function confirmDiscardDraft(name: string): void {
         drafts.setDraft(scope, name, null)
         await nextTick()
         document.getElementById(rowButtonId(name))?.focus()
-      }
-    }
+      },
+    },
   })
 }
 

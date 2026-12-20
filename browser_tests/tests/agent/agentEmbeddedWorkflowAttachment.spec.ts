@@ -16,7 +16,7 @@ test(
       importedName,
       importedResultNode,
       topbar,
-      userRequest
+      userRequest,
     } = embeddedWorkflowAttachment
 
     await embeddedWorkflowAttachment.attachImage()
@@ -25,11 +25,11 @@ test(
     await expect(agentPanel.attachmentChip(derivedName)).toBeVisible()
 
     expect(await embeddedWorkflowAttachment.liftedWorkflowHasMarker()).toBe(
-      true
+      true,
     )
     expect(embeddedWorkflowAttachment.uploadedNames()).toEqual([
       imageName,
-      derivedName
+      derivedName,
     ])
 
     await embeddedWorkflowAttachment.sendTurn()
@@ -37,7 +37,7 @@ test(
     await expect(agentPanel.userMessageBubbles).toHaveText([userRequest])
     await expect(agentPanel.stopButton).toBeVisible()
     expect(await embeddedWorkflowAttachment.postedTurn()).toMatchObject(
-      expectedRequest
+      expectedRequest,
     )
 
     await expect(activeCanvasNode).toBeVisible()
@@ -56,5 +56,5 @@ test(
     await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
     await expect(activeCanvasNode).toBeVisible()
     await expect(importedResultNode).toHaveCount(0)
-  }
+  },
 )

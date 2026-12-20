@@ -3,7 +3,7 @@ import { onScopeDispose, watch } from 'vue'
 
 import {
   sameDraftFields,
-  useSkillDraftStore
+  useSkillDraftStore,
 } from '@/platform/skills/stores/skillDraftStore'
 import type { SkillDraftFields } from '@/platform/skills/stores/skillDraftStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
@@ -21,7 +21,7 @@ export function useSkillDraft(options: {
   const saved: SkillDraftFields = {
     name: pack.name,
     description: pack.description,
-    body: pack.body
+    body: pack.body,
   }
   let settled = false
 
@@ -35,11 +35,11 @@ export function useSkillDraft(options: {
   }
 
   const { start: persistSoon } = useTimeoutFn(persist, SAVE_DELAY_MS, {
-    immediate: false
+    immediate: false,
   })
   watch(
     () => ({ ...form }),
-    () => persistSoon()
+    () => persistSoon(),
   )
   useEventListener(window, 'pagehide', persist)
   onScopeDispose(persist)

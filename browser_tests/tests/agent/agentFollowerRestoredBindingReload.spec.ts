@@ -16,14 +16,14 @@ test.describe(
     test.beforeEach(async ({ page }) => {
       const folders: ModelFolderInfo[] = []
       await page.route('**/api/experiment/models', (route) =>
-        route.fulfill(jsonRoute(folders))
+        route.fulfill(jsonRoute(folders)),
       )
       const jobs: JobsListResponse = {
         jobs: [],
-        pagination: { offset: 0, limit: 200, total: 0, has_more: false }
+        pagination: { offset: 0, limit: 200, total: 0, has_more: false },
       }
       await page.route('**/api/jobs?*', (route) =>
-        route.fulfill(jsonRoute(jobs))
+        route.fulfill(jsonRoute(jobs)),
       )
       const runMode: AgentRunMode = { mode: 'ask_approval', credit_limit: null }
       await page.route('**/api/agent/run-mode', (route) => {
@@ -34,7 +34,7 @@ test.describe(
 
     test('receives a host edit after the transcript restores its workflow, with no new turn', async ({
       agentConversation,
-      page
+      page,
     }, testInfo) => {
       test.setTimeout(90_000)
       const reload = new RestoredBindingReloadDriver(page, agentConversation)
@@ -62,22 +62,22 @@ test.describe(
             op: 'set_widget',
             node_id: 6,
             widget: 'text',
-            value: 'host edit after restored reload'
-          }
+            value: 'host edit after restored reload',
+          },
         ])
         await expect(prompt).toHaveValue('host edit after restored reload')
         const afterPath = testInfo.outputPath('after-host-edit.png')
         await page.screenshot({ path: afterPath })
         await testInfo.attach('after-host-edit', {
           path: afterPath,
-          contentType: 'image/png'
+          contentType: 'image/png',
         })
       })
     })
 
     test('keeps a saved edit the shared document never received, and posts it with the next message', async ({
       agentConversation,
-      page
+      page,
     }, testInfo) => {
       test.setTimeout(90_000)
       const reload = new RestoredBindingReloadDriver(page, agentConversation)
@@ -94,7 +94,7 @@ test.describe(
           .poll(() => agentConversation.heldHumanOpCount())
           .toBeGreaterThan(0)
         expect(agentConversation.hostWidgetValue('6', 'text')).not.toBe(
-          'local edit before automatic restore'
+          'local edit before automatic restore',
         )
         await agentConversation.topbar.saveWorkflowAs('Restored reload')
         await reload.persistThreadTranscript()
@@ -114,7 +114,7 @@ test.describe(
       await page.screenshot({ path: afterPath })
       await testInfo.attach('after-restore-saved-edit', {
         path: afterPath,
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await test.step('the next message carries the saved edit to the service, which reconciles the shared document to it', async () => {
@@ -126,7 +126,7 @@ test.describe(
 
     test('keeps a saved local edit made while restored-target identity is pending', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       const reload = new RestoredBindingReloadDriver(page, agentConversation)
@@ -161,13 +161,13 @@ test.describe(
       await page.evaluate(
         () =>
           new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-          )
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
       )
       expect(agentConversation.subscribeCount()).toBe(
-        subscribesBeforeSecondReload
+        subscribesBeforeSecondReload,
       )
       await expect(prompt).toHaveValue('local edit while identity is pending')
     })
-  }
+  },
 )

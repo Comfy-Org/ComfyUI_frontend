@@ -4,7 +4,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -54,7 +54,7 @@ describe('writeFileExclusive', () => {
       })
 
       expect(() => writeFileExclusive(output, 'replacement', true)).toThrow(
-        'disk full'
+        'disk full',
       )
 
       expect(readFileSync(output, 'utf-8')).toBe('existing')

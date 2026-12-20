@@ -5,7 +5,7 @@ import type {
   FullResult,
   Reporter,
   TestCase,
-  TestResult
+  TestResult,
 } from '@playwright/test/reporter'
 
 const OUTPUT_DIR = 'snapshot-updates'
@@ -41,7 +41,7 @@ function writeUpdates(updates: Map<string, string>) {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true })
   fs.writeFileSync(
     path.join(OUTPUT_DIR, 'manifest.json'),
-    JSON.stringify([...updates.keys()], null, 2)
+    JSON.stringify([...updates.keys()], null, 2),
   )
 }
 

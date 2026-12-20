@@ -24,7 +24,7 @@ function attachmentIconClass(name: string): string {
 
 function attachmentUrl(
   item: UserAttachment,
-  kind: ReplyAsset['kind']
+  kind: ReplyAsset['kind'],
 ): string | undefined {
   const capturedUrl =
     kind === 'video' || kind === 'audio' ? item.mediaUrl : item.previewUrl
@@ -43,7 +43,7 @@ function gridAsset(item: UserAttachment): ReplyAsset | undefined {
     url,
     filename,
     kind,
-    label: filename === item.name ? undefined : item.name
+    label: filename === item.name ? undefined : item.name,
   }
 }
 

@@ -4,7 +4,7 @@
     class="flex min-w-max items-center gap-1 rounded-sm bg-node px-1 py-0.5 text-xs"
     :style="{
       color: fgColor,
-      backgroundColor: bgColor
+      backgroundColor: bgColor,
     }"
     @click="(e) => onClick?.(e)"
   >
@@ -28,6 +28,6 @@ const {
   text,
   fgColor = 'currentColor',
   bgColor = '',
-  cssIcon
+  cssIcon,
 } = defineProps<NodeBadgeProps>()
 </script>

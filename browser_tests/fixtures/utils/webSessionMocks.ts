@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from '@playwright/test'
 
 import type {
   CreateSessionResponse,
-  DeleteSessionResponse
+  DeleteSessionResponse,
 } from '@comfyorg/ingest-types'
 
 import { NO_WEB_SESSION, WEB_SESSION } from '@e2e/fixtures/data/webSession'
@@ -12,7 +12,7 @@ import { NO_WEB_SESSION, WEB_SESSION } from '@e2e/fixtures/data/webSession'
  * creates one.
  */
 export async function mockWebSessionServer(
-  routeTarget: Page | BrowserContext
+  routeTarget: Page | BrowserContext,
 ): Promise<void> {
   let signedIn = false
   await routeTarget.route('**/api/auth/session', (route) => {
@@ -20,12 +20,12 @@ export async function mockWebSessionServer(
       case 'POST':
         signedIn = true
         return route.fulfill({
-          json: { success: true } satisfies CreateSessionResponse
+          json: { success: true } satisfies CreateSessionResponse,
         })
       case 'DELETE':
         signedIn = false
         return route.fulfill({
-          json: { success: true } satisfies DeleteSessionResponse
+          json: { success: true } satisfies DeleteSessionResponse,
         })
       default:
         return signedIn

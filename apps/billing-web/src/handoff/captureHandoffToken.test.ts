@@ -12,7 +12,7 @@ function at(url: string, { stripWorks = true } = {}) {
     search: location.search,
     hash: () => hash,
     replaceUrl,
-    markExchangePending
+    markExchangePending,
   })
   return { capture, replaceUrl, markExchangePending, hash: () => hash }
 }
@@ -20,14 +20,14 @@ function at(url: string, { stripWorks = true } = {}) {
 describe('captureHandoffToken', () => {
   it.for([
     { url: '/handoff#token=tok-1', path: '/handoff' },
-    { url: '/handoff/#token=tok-1', path: '/handoff/' }
+    { url: '/handoff/#token=tok-1', path: '/handoff/' },
   ])('takes the token out of $url', ({ url, path }) => {
     const { capture, replaceUrl, hash } = at(url)
 
     expect(capture).toEqual({
       kind: 'captured',
       onHandoffPath: true,
-      token: 'tok-1'
+      token: 'tok-1',
     })
     expect(replaceUrl).toHaveBeenCalledWith(path)
     expect(hash()).toBe('')
@@ -39,7 +39,7 @@ describe('captureHandoffToken', () => {
     expect(capture).toEqual({
       kind: 'captured',
       onHandoffPath: false,
-      token: undefined
+      token: undefined,
     })
     expect(hash()).toBe('')
   })
@@ -50,7 +50,7 @@ describe('captureHandoffToken', () => {
     expect(markExchangePending).toHaveBeenCalledOnce()
     expect(JSON.parse(markExchangePending.mock.calls[0][0])).toEqual({
       kind: 'ended',
-      ending: 'exchange_lost'
+      ending: 'exchange_lost',
     })
   })
 

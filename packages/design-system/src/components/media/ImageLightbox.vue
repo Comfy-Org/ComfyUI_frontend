@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogRoot,
   DialogTitle,
-  VisuallyHidden
+  VisuallyHidden,
 } from 'reka-ui'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -18,7 +18,7 @@ const {
   src,
   alt = '',
   fallbackTitle,
-  closeLabel
+  closeLabel,
 } = defineProps<{
   src: string
   alt?: string

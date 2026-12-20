@@ -2,7 +2,7 @@ import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
@@ -31,7 +31,7 @@ test.describe('Vue Node Mute', { tag: '@vue-nodes' }, () => {
       await expectRegionScreenshot(
         comfyPage.page,
         [checkpointNode],
-        'vue-node-muted-state.png'
+        'vue-node-muted-state.png',
       )
 
       await comfyPage.page
@@ -62,6 +62,6 @@ test.describe('Vue Node Mute', { tag: '@vue-nodes' }, () => {
       await expect
         .poll(() => ksampler.getProperty('mode'))
         .toBe(LGraphEventMode.NEVER)
-    }
+    },
   )
 })

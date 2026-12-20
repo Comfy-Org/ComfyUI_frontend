@@ -7,7 +7,7 @@ import {
   ADDITIVE_READINESS_WIDGET,
   AGENT_BUILD,
   INSERT_WORKFLOW,
-  USER_NOTE_POSITION
+  USER_NOTE_POSITION,
 } from '@e2e/fixtures/data/agent/agentCanvasAdditive'
 
 test.describe(
@@ -18,7 +18,7 @@ test.describe(
 
     test('story 37: an inserted workflow leaves the note the user was working on', async ({
       agentConversation,
-      comfyPage
+      comfyPage,
     }) => {
       test.setTimeout(90_000)
 
@@ -29,14 +29,14 @@ test.describe(
         await test.step('user adds a note of their own', async () => {
           const id = await agentConversation.addNoteThroughSearchBox({
             x: USER_NOTE_POSITION[0],
-            y: USER_NOTE_POSITION[1]
+            y: USER_NOTE_POSITION[1],
           })
           await comfyPage.nextFrame()
           const note = agentConversation.vueNodes.getNodeLocator(id)
           await expect(note).toBeVisible()
           const outcomes = await agentConversation.waitForHumanOps(1)
           expect(
-            outcomes.some((outcome) => outcome.outcome === 'applied')
+            outcomes.some((outcome) => outcome.outcome === 'applied'),
           ).toBe(true)
           return id
         })
@@ -44,8 +44,8 @@ test.describe(
       const nodesBefore = await agentConversation.vueNodes.nodes.count()
       const nodeIdsBefore = new Set(
         await agentConversation.vueNodes.nodes.evaluateAll((nodes) =>
-          nodes.map((node) => node.getAttribute('data-node-id'))
-        )
+          nodes.map((node) => node.getAttribute('data-node-id')),
+        ),
       )
 
       await test.step('agent inserts a workflow', () => {
@@ -56,28 +56,28 @@ test.describe(
         agentConversation.waitForPendingFrames(
           ADDITIVE_READINESS_NODE_ID,
           ADDITIVE_READINESS_WIDGET,
-          'insert_workflow frame landed'
+          'insert_workflow frame landed',
         ))
 
       await comfyPage.nextFrame()
 
       await test.step("the insert added a node and kept the user's note", async () => {
         await expect(agentConversation.vueNodes.nodes).toHaveCount(
-          nodesBefore + 1
+          nodesBefore + 1,
         )
         const nodeIdsAfter = await agentConversation.vueNodes.nodes.evaluateAll(
-          (nodes) => nodes.map((node) => node.getAttribute('data-node-id'))
+          (nodes) => nodes.map((node) => node.getAttribute('data-node-id')),
         )
         const insertedNodeIds = nodeIdsAfter.filter(
           (nodeId): nodeId is string =>
-            nodeId !== null && !nodeIdsBefore.has(nodeId)
+            nodeId !== null && !nodeIdsBefore.has(nodeId),
         )
         expect(insertedNodeIds).toHaveLength(1)
         const inserted = agentConversation.vueNodes.getNodeLocator(
-          insertedNodeIds[0]
+          insertedNodeIds[0],
         )
         await expect(inserted.getByTestId('node-title')).toContainText(
-          'Empty Latent Image'
+          'Empty Latent Image',
         )
         await expect(inserted.getByRole('spinbutton').nth(0)).toHaveValue('512')
         await expect(inserted.getByRole('spinbutton').nth(1)).toHaveValue('512')
@@ -88,7 +88,7 @@ test.describe(
 
     test('story 32: a redelivered build does not leave a second copy', async ({
       agentConversation,
-      comfyPage
+      comfyPage,
     }) => {
       test.setTimeout(90_000)
 
@@ -104,23 +104,23 @@ test.describe(
         agentConversation.waitForPendingFrames(
           ADDITIVE_READINESS_NODE_ID,
           ADDITIVE_READINESS_WIDGET,
-          'agent build landed'
+          'agent build landed',
         ))
 
       await comfyPage.nextFrame()
 
       await expect(agentConversation.vueNodes.nodes).toHaveCount(
-        nodesBefore + AGENT_BUILD.length
+        nodesBefore + AGENT_BUILD.length,
       )
       for (const [index, width] of [512, 768].entries()) {
         const built = agentConversation.vueNodes.getNodeLocator(
-          String(990001 + index)
+          String(990001 + index),
         )
         await expect(built.getByTestId('node-title')).toContainText(
-          'Empty Latent Image'
+          'Empty Latent Image',
         )
         await expect(built.getByRole('spinbutton').nth(0)).toHaveValue(
-          String(width)
+          String(width),
         )
         await expect(built.getByRole('spinbutton').nth(1)).toHaveValue('512')
       }
@@ -133,16 +133,16 @@ test.describe(
         agentConversation.waitForPendingFrames(
           ADDITIVE_READINESS_NODE_ID,
           ADDITIVE_READINESS_WIDGET,
-          'agent build redelivered'
+          'agent build redelivered',
         ))
 
       await comfyPage.nextFrame()
 
       await test.step('the canvas holds one copy of the build', async () => {
         await expect(agentConversation.vueNodes.nodes).toHaveCount(
-          nodesBefore + AGENT_BUILD.length
+          nodesBefore + AGENT_BUILD.length,
         )
       })
     })
-  }
+  },
 )

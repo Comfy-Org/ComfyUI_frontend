@@ -17,7 +17,7 @@ export function placedBounds(t: Transform): Rect {
     [-hw, -hh],
     [hw, -hh],
     [hw, hh],
-    [-hw, hh]
+    [-hw, hh],
   ] as const) {
     const px = cx + dx * cos - dy * sin
     const py = cy + dx * sin + dy * cos
@@ -32,14 +32,14 @@ export function placedBounds(t: Transform): Rect {
     x,
     y,
     w: Math.max(1, Math.ceil(maxX) - x),
-    h: Math.max(1, Math.ceil(maxY) - y)
+    h: Math.max(1, Math.ceil(maxY) - y),
   }
 }
 
 export function isIdentityPlacement(
   t: Transform,
   naturalW: number,
-  naturalH: number
+  naturalH: number,
 ): boolean {
   return (
     t.rotation === 0 &&
@@ -53,7 +53,7 @@ export function drawPlacedInto(
   bitmap: Bitmap,
   t: Transform,
   originX: number,
-  originY: number
+  originY: number,
 ): void {
   ctx.save()
   try {
@@ -67,7 +67,7 @@ export function drawPlacedInto(
 
 export function bakePlaced(
   bitmap: Bitmap,
-  t: Transform
+  t: Transform,
 ): { canvas: HTMLCanvasElement; bounds: Rect } | null {
   const bounds = placedBounds(t)
   const canvas = document.createElement('canvas')
@@ -85,7 +85,7 @@ export function bakeMaskInto(
   maskBitmap: Bitmap,
   oldTransform: Transform,
   bounds: Rect,
-  fill: 'white' | 'black'
+  fill: 'white' | 'black',
 ): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas')
   canvas.width = bounds.w

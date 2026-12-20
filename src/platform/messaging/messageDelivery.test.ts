@@ -13,7 +13,7 @@ const DAY = '2026-12-02'
 
 function message(
   id: string,
-  overrides: Partial<MessageEnvelope> = {}
+  overrides: Partial<MessageEnvelope> = {},
 ): MessageEnvelope {
   return {
     id,
@@ -25,7 +25,7 @@ function message(
     endsAt: NOW + 24 * 60 * 60 * 1000,
     switchedOff: false,
     forUser: true,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -35,7 +35,7 @@ function memoryStore(initial: DailyBudget | null = null): BudgetStore {
     read: () => value,
     write: (next) => {
       value = next
-    }
+    },
   }
 }
 
@@ -47,7 +47,7 @@ function harness() {
     (event) => {
       events.push(event)
     },
-    () => `event-${++nextId}`
+    () => `event-${++nextId}`,
   )
   return { tracker, events }
 }
@@ -56,13 +56,13 @@ async function ready(
   tracker: ReturnType<typeof harness>['tracker'],
   locks: SlotLocks,
   store: BudgetStore,
-  candidate = message('whats-new')
+  candidate = message('whats-new'),
 ) {
   const result = await prepareMessageDelivery(tracker, locks, store, {
     message: candidate,
     at: NOW,
     day: DAY,
-    budget: 'daily'
+    budget: 'daily',
   })
   if (!result.ready) throw new Error(`expected ready, got ${result.reason}`)
   return result.attempt
@@ -77,7 +77,7 @@ async function readyWithSubscriber(emit: (event: LifecycleEvent) => undefined) {
 
 async function expectSlotFree(
   tracker: ReturnType<typeof harness>['tracker'],
-  locks: SlotLocks
+  locks: SlotLocks,
 ) {
   const successor = await prepareMessageDelivery(
     tracker,
@@ -87,8 +87,8 @@ async function expectSlotFree(
       message: message('critical', { class: 'critical' }),
       at: NOW + 10,
       day: DAY,
-      budget: 'none'
-    }
+      budget: 'none',
+    },
   )
   expect(successor.ready).toBe(true)
 }
@@ -107,12 +107,12 @@ describe('prepareMessageDelivery', () => {
         message: message('unreported'),
         at: NOW,
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     ).resolves.toEqual({ ready: false, reason: 'lifecycle_error', event: null })
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       surface: 'platform',
-      errorType: 'error_recording_message_delivery_eligibility'
+      errorType: 'error_recording_message_delivery_eligibility',
     })
     expect(store.read()).toBeNull()
     await expectSlotFree(harness().tracker, locks)
@@ -127,24 +127,24 @@ describe('prepareMessageDelivery', () => {
     expect(events.map((event) => event.kind)).toEqual(['eligible'])
     expect(attempt.confirmShown(NOW + 1)).toBe(true)
     expect(
-      attempt.finish(NOW + 2, 'actioned', 'opened_release_notes')
+      attempt.finish(NOW + 2, 'actioned', 'opened_release_notes'),
     ).toMatchObject({ kind: 'actioned', reason: 'opened_release_notes' })
     await expect(attempt.released).resolves.toBe('released')
     expect(events.map((event) => event.kind)).toEqual([
       'eligible',
       'shown',
-      'actioned'
+      'actioned',
     ])
     expect(store.read()).toEqual({
       day: DAY,
-      pushedMessageId: 'whats-new'
+      pushedMessageId: 'whats-new',
     })
 
     const next = await prepareMessageDelivery(tracker, locks, store, {
       message: message('critical', { class: 'critical' }),
       at: NOW + 3,
       day: DAY,
-      budget: 'none'
+      budget: 'none',
     })
     expect(next.ready).toBe(true)
   })
@@ -160,17 +160,17 @@ describe('prepareMessageDelivery', () => {
       message: message('survey', { class: 'research' }),
       at: NOW,
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
 
     expect(result).toMatchObject({
       ready: false,
       reason: 'slot_held',
-      event: { kind: 'collision', reason: 'slot_held' }
+      event: { kind: 'collision', reason: 'slot_held' },
     })
     expect(second.events.map((event) => event.kind)).toEqual([
       'eligible',
-      'collision'
+      'collision',
     ])
   })
 
@@ -184,14 +184,14 @@ describe('prepareMessageDelivery', () => {
         message: message('survey', { class: 'research' }),
         at: NOW,
         day: DAY,
-        budget: 'daily'
-      }
+        budget: 'daily',
+      },
     )
 
     expect(result).toMatchObject({
       ready: false,
       reason: 'budget_used',
-      event: { kind: 'deferred', reason: 'budget_used' }
+      event: { kind: 'deferred', reason: 'budget_used' },
     })
     expect(events.map((event) => event.kind)).toEqual(['eligible', 'deferred'])
   })
@@ -199,7 +199,7 @@ describe('prepareMessageDelivery', () => {
   it('derives budget exemptions from the message instead of the caller', async () => {
     const spent = memoryStore({
       day: DAY,
-      pushedMessageId: 'earlier-message'
+      pushedMessageId: 'earlier-message',
     })
     const regular = await prepareMessageDelivery(
       harness().tracker,
@@ -209,8 +209,8 @@ describe('prepareMessageDelivery', () => {
         message: message('announcement'),
         at: NOW,
         day: DAY,
-        budget: 'none'
-      }
+        budget: 'none',
+      },
     )
     expect(regular).toMatchObject({ ready: false, reason: 'budget_used' })
 
@@ -222,8 +222,8 @@ describe('prepareMessageDelivery', () => {
         message: message('critical', { class: 'critical' }),
         at: NOW,
         day: DAY,
-        budget: 'daily'
-      }
+        budget: 'daily',
+      },
     )
     expect(critical.ready).toBe(true)
   })
@@ -231,13 +231,13 @@ describe('prepareMessageDelivery', () => {
   it('keeps the tester and daily allowances independent', async () => {
     const feedback = message('beta-survey', {
       class: 'research',
-      testerFeedback: true
+      testerFeedback: true,
     })
     const request = (budget: 'daily' | 'tester', candidate = feedback) => ({
       message: candidate,
       at: NOW,
       day: DAY,
-      budget
+      budget,
     })
 
     const dailySpent = memoryStore({ day: DAY, pushedMessageId: 'earlier' })
@@ -245,7 +245,7 @@ describe('prepareMessageDelivery', () => {
       harness().tracker,
       createTabLocalLocks(),
       dailySpent,
-      request('tester')
+      request('tester'),
     )
     expect(testerFree.ready).toBe(true)
 
@@ -254,18 +254,18 @@ describe('prepareMessageDelivery', () => {
       harness().tracker,
       createTabLocalLocks(),
       testerSpent,
-      request('tester')
+      request('tester'),
     )
     expect(testerBlocked).toMatchObject({
       ready: false,
-      reason: 'budget_used'
+      reason: 'budget_used',
     })
 
     const dailyFree = await prepareMessageDelivery(
       harness().tracker,
       createTabLocalLocks(),
       testerSpent,
-      request('daily')
+      request('daily'),
     )
     expect(dailyFree.ready).toBe(true)
 
@@ -273,11 +273,11 @@ describe('prepareMessageDelivery', () => {
       harness().tracker,
       createTabLocalLocks(),
       dailySpent,
-      request('tester', message('plain-survey', { class: 'research' }))
+      request('tester', message('plain-survey', { class: 'research' })),
     )
     expect(withoutFeedback).toMatchObject({
       ready: false,
-      reason: 'budget_used'
+      reason: 'budget_used',
     })
   })
 
@@ -292,11 +292,11 @@ describe('prepareMessageDelivery', () => {
           message: message(kind, { class: kind }),
           at: NOW,
           day: DAY,
-          budget: 'daily'
-        }
+          budget: 'daily',
+        },
       )
       expect(result.ready).toBe(true)
-    }
+    },
   )
 
   it('does not take the pushed slot for a user-started message', async () => {
@@ -315,12 +315,12 @@ describe('prepareMessageDelivery', () => {
         source: 'user_started',
         form: 'tour',
         owner: undefined,
-        endsAt: undefined
-      })
+        endsAt: undefined,
+      }),
     )
     expect(attempt.confirmShown(NOW)).toBe(true)
     expect(attempt.finish(NOW + 1, 'completed')).toMatchObject({
-      kind: 'completed'
+      kind: 'completed',
     })
   })
 
@@ -333,7 +333,7 @@ describe('prepareMessageDelivery', () => {
       write: (budget) => {
         if (failWrite) throw new Error('quota')
         stored.write(budget)
-      }
+      },
     }
     const attempt = await ready(tracker, createTabLocalLocks(), store)
 
@@ -357,8 +357,8 @@ describe('prepareMessageDelivery', () => {
         message: message('announcement'),
         at: beforeMidnight,
         day: DAY,
-        budget: 'daily'
-      }
+        budget: 'daily',
+      },
     )
     assert(result.ready)
     store.write({ day: '2026-12-03', pushedMessageId: 'earlier-message' })
@@ -368,11 +368,11 @@ describe('prepareMessageDelivery', () => {
     await expect(result.attempt.released).resolves.toBe('released')
     expect(events.at(-1)).toMatchObject({
       kind: 'deferred',
-      reason: 'budget_used'
+      reason: 'budget_used',
     })
     expect(store.read()).toEqual({
       day: '2026-12-03',
-      pushedMessageId: 'earlier-message'
+      pushedMessageId: 'earlier-message',
     })
   })
 
@@ -411,12 +411,12 @@ describe('prepareMessageDelivery', () => {
         message: message('critical', { class: 'critical' }),
         at: NOW + 2,
         day: DAY,
-        budget: 'none'
-      }
+        budget: 'none',
+      },
     )
     expect(contender).toMatchObject({ ready: false, reason: 'slot_held' })
     expect(attempt.finish(NOW + 3, 'completed')).toMatchObject({
-      kind: 'completed'
+      kind: 'completed',
     })
   })
 
@@ -430,8 +430,8 @@ describe('prepareMessageDelivery', () => {
       new Error('telemetry unavailable'),
       {
         surface: 'platform',
-        errorType: 'error_recording_message_delivery_outcome'
-      }
+        errorType: 'error_recording_message_delivery_outcome',
+      },
     )
 
     await expect(attempt.released).resolves.toBe('released')
@@ -449,8 +449,8 @@ describe('prepareMessageDelivery', () => {
       new Error('telemetry unavailable'),
       {
         surface: 'platform',
-        errorType: 'error_recording_message_delivery_outcome'
-      }
+        errorType: 'error_recording_message_delivery_outcome',
+      },
     )
 
     await expect(attempt.released).resolves.toBe('released')
@@ -481,7 +481,7 @@ describe('prepareMessageDelivery', () => {
       (() => {
         let nextId = 0
         return () => `throwing-event-${++nextId}`
-      })()
+      })(),
     )
     const locks = createTabLocalLocks()
     const store = memoryStore()
@@ -492,8 +492,8 @@ describe('prepareMessageDelivery', () => {
       new Error('telemetry unavailable'),
       {
         surface: 'platform',
-        errorType: 'error_recording_message_delivery_outcome'
-      }
+        errorType: 'error_recording_message_delivery_outcome',
+      },
     )
     await expect(attempt.released).resolves.toBe('released')
 
@@ -501,7 +501,7 @@ describe('prepareMessageDelivery', () => {
       message: message('critical', { class: 'critical' }),
       at: NOW + 2,
       day: DAY,
-      budget: 'none'
+      budget: 'none',
     })
     expect(next.ready).toBe(true)
   })
@@ -515,8 +515,8 @@ describe('prepareMessageDelivery', () => {
     expect(attempt.cancel(NOW + 1, 'deferred', 'surface_closed')).toMatchObject(
       {
         kind: 'deferred',
-        reason: 'surface_closed'
-      }
+        reason: 'surface_closed',
+      },
     )
     await expect(attempt.released).resolves.toBe('released')
     expect(store.read()).toBeNull()
@@ -525,7 +525,7 @@ describe('prepareMessageDelivery', () => {
       message: message('next-announcement'),
       at: NOW + 2,
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(next.ready).toBe(true)
   })
@@ -545,24 +545,24 @@ describe('prepareMessageDelivery', () => {
   it('turns a lock-manager failure into a lifecycle outcome', async () => {
     const { tracker, events } = harness()
     const locks: SlotLocks = {
-      request: () => Promise.reject(new TypeError('locks unavailable'))
+      request: () => Promise.reject(new TypeError('locks unavailable')),
     }
     const result = await prepareMessageDelivery(tracker, locks, memoryStore(), {
       message: message('whats-new'),
       at: NOW,
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
 
     expect(result).toMatchObject({
       ready: false,
       reason: 'slot_error',
-      event: { kind: 'deferred', reason: 'slot_error' }
+      event: { kind: 'deferred', reason: 'slot_error' },
     })
     expect(events.map((event) => event.kind)).toEqual(['eligible', 'deferred'])
     expect(reportError).toHaveBeenCalledWith(expect.any(TypeError), {
       surface: 'platform',
-      errorType: 'error_claiming_message_delivery_slot'
+      errorType: 'error_claiming_message_delivery_slot',
     })
   })
 
@@ -577,8 +577,8 @@ describe('prepareMessageDelivery', () => {
         at: NOW,
         day: DAY,
         budget: 'daily',
-        renderTimeoutMs: 100
-      }
+        renderTimeoutMs: 100,
+      },
     )
     if (!result.ready) throw new Error(`expected ready, got ${result.reason}`)
 
@@ -588,7 +588,7 @@ describe('prepareMessageDelivery', () => {
     expect(result.attempt.confirmShown(NOW + 102)).toBe(false)
     expect(events.map(({ kind, reason }) => ({ kind, reason }))).toEqual([
       { kind: 'eligible', reason: undefined },
-      { kind: 'deferred', reason: 'render_timeout' }
+      { kind: 'deferred', reason: 'render_timeout' },
     ])
   })
 
@@ -604,7 +604,7 @@ describe('prepareMessageDelivery', () => {
     expect(attempt.confirmShown(NOW + 10_000)).toBe(false)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       surface: 'platform',
-      errorType: 'error_recording_message_delivery_timeout_outcome'
+      errorType: 'error_recording_message_delivery_timeout_outcome',
     })
   })
 })

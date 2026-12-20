@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { createLargePng } from '@e2e/fixtures/data/largePng'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -14,7 +14,7 @@ function shownImage(image: Locator) {
   return image.evaluate((img: HTMLImageElement) => ({
     source: img.src.startsWith('blob:') ? 'display copy' : img.src,
     width: img.complete ? img.naturalWidth : 0,
-    height: img.complete ? img.naturalHeight : 0
+    height: img.complete ? img.naturalHeight : 0,
   }))
 }
 
@@ -22,7 +22,7 @@ const displayCopy = { source: 'display copy', width: 1024, height: 576 }
 const original = {
   source: expect.stringContaining(`filename=${FILENAME}`),
   width: 4096,
-  height: 2304
+  height: 2304,
 }
 
 test.describe(
@@ -31,15 +31,15 @@ test.describe(
   () => {
     test('switches a single image between the display copy and the original', async ({
       comfyPage,
-      comfyFiles
+      comfyFiles,
     }) => {
       comfyFiles.deleteAfterTest({ filename: FILENAME, type: 'input' })
       await uploadInputImage(comfyPage, FILENAME, createLargePng(4096, 2304))
       await comfyPage.workflow.loadWorkflow('nodes/load_image_with_ksampler', {
         nodes: {
           1: { pos: [90, 150], widgets_values: [FILENAME, 'image'] },
-          2: { pos: [540, 150] }
-        }
+          2: { pos: [540, 150] },
+        },
       })
       const node = comfyPage.vueNodes.getNodeByTitle('Load Image')
       const image = node.getByTestId(TestIds.node.mainImage)
@@ -60,7 +60,7 @@ test.describe(
         await expect.poll(() => shownImage(image)).toEqual(original)
         const workflow = await comfyPage.workflow.getExportedWorkflow()
         expect(
-          workflow.nodes.find(({ id }) => id === 1)?.flags
+          workflow.nodes.find(({ id }) => id === 1)?.flags,
         ).not.toHaveProperty('fullResolutionPreview')
         await comfyPage.canvasOps.setScale(1)
         await expect(sampler.header).toBeInViewport()
@@ -77,7 +77,7 @@ test.describe(
       await test.step('Always Show Full Resolution pins the original', async () => {
         await comfyPage.contextMenu.openForVueNode(node)
         await comfyPage.contextMenu.clickMenuItemExact(
-          'Always Show Full Resolution'
+          'Always Show Full Resolution',
         )
         await expect.poll(() => shownImage(image)).toEqual(original)
         expect(await comfyPage.workflow.isCurrentWorkflowModified()).toBe(true)
@@ -98,19 +98,19 @@ test.describe(
       await test.step('Turning off downscaling globally renders the original without the toggle', async () => {
         await comfyPage.settings.setSetting(
           'Comfy.Node.DownscaleImagePreviews',
-          false
+          false,
         )
         await expect.poll(() => shownImage(image)).toEqual(original)
         await comfyPage.contextMenu.openForVueNode(node)
         await expect(
-          comfyPage.contextMenu.menuItem('Always Show Full Resolution')
+          comfyPage.contextMenu.menuItem('Always Show Full Resolution'),
         ).toBeHidden()
       })
     })
 
     test('shows the original of an image within the pixel budget beside other nodes', async ({
       comfyPage,
-      comfyFiles
+      comfyFiles,
     }) => {
       const filename = 'within_pixel_budget.png'
       comfyFiles.deleteAfterTest({ filename, type: 'input' })
@@ -118,8 +118,8 @@ test.describe(
       await comfyPage.workflow.loadWorkflow('nodes/load_image_with_ksampler', {
         nodes: {
           1: { pos: [90, 150], widgets_values: [filename, 'image'] },
-          2: { pos: [540, 150] }
-        }
+          2: { pos: [540, 150] },
+        },
       })
       const image = comfyPage.vueNodes
         .getNodeByTitle('Load Image')
@@ -133,9 +133,9 @@ test.describe(
         .toEqual({
           source: expect.stringContaining(`filename=${filename}`),
           width: 2048,
-          height: 1024
+          height: 1024,
         })
       expect(await comfyPage.workflow.isCurrentWorkflowModified()).toBe(false)
     })
-  }
+  },
 )

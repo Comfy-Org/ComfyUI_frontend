@@ -7,7 +7,7 @@ test.describe('Update password dialog', { tag: '@ui' }, () => {
   test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
   test('Should only allow submission when inputs are valid', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = new UpdatePassword(comfyPage.page)
     await dialog.open()

@@ -15,7 +15,7 @@ function serverHealthBadges(): TopbarBadge[] {
       text: message,
       label: alert.badge,
       variant: alert.severity ?? 'error',
-      tooltip: alert.tooltip
+      tooltip: alert.tooltip,
     })
   }
   return result
@@ -31,7 +31,7 @@ function syncCanvasInfoText() {
     ([canvas, label]) => {
       if (canvas && label !== undefined) canvas.info_text = label
     },
-    { immediate: true }
+    { immediate: true },
   )
 }
 
@@ -42,5 +42,5 @@ export const cloudBadgesExtension: ComfyExtension = {
   },
   init() {
     canvasInfoTextScope.run(syncCanvasInfoText)
-  }
+  },
 }

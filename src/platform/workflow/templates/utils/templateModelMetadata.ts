@@ -1,7 +1,7 @@
 import { fetchModelMetadataWithStatus } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import type {
   ModelMetadata,
-  ModelMetadataFetchOutcome
+  ModelMetadataFetchOutcome,
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 
@@ -9,7 +9,7 @@ const MAX_CONCURRENT_METADATA_REQUESTS = 6
 const METADATA_REQUEST_TIMEOUT_MS = 10_000
 const failedMetadata: ModelMetadataFetchOutcome = {
   metadata: { fileSize: null, gatedRepoUrl: null },
-  resolution: 'failed'
+  resolution: 'failed',
 }
 
 export type TemplateModelMetadataEntry = ModelMetadata & {
@@ -29,7 +29,7 @@ type TemplateModelMetadataOptions = {
 
 async function fetchMetadataWithTimeout(
   url: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<ModelMetadataFetchOutcome> {
   const requestController = new AbortController()
   const abortRequest = () => requestController.abort()
@@ -37,7 +37,7 @@ async function fetchMetadataWithTimeout(
     requestController.signal.addEventListener(
       'abort',
       () => resolve(failedMetadata),
-      { once: true }
+      { once: true },
     )
   })
 
@@ -50,7 +50,7 @@ async function fetchMetadataWithTimeout(
       return requestController.signal.aborted
         ? Promise.resolve(failedMetadata)
         : fetchModelMetadataWithStatus(url, {
-            signal: requestController.signal
+            signal: requestController.signal,
           })
     } catch {
       return Promise.resolve(failedMetadata)
@@ -67,7 +67,7 @@ async function fetchMetadataWithTimeout(
 
 export async function resolveTemplateModelMetadata(
   models: readonly ModelFile[],
-  { signal }: TemplateModelMetadataOptions = {}
+  { signal }: TemplateModelMetadataOptions = {},
 ): Promise<TemplateModelMetadataBatchResult> {
   if (signal?.aborted) return { status: 'aborted' }
 
@@ -85,8 +85,8 @@ export async function resolveTemplateModelMetadata(
   await Promise.all(
     Array.from(
       { length: Math.min(MAX_CONCURRENT_METADATA_REQUESTS, urls.length) },
-      () => resolveNextUrl()
-    )
+      () => resolveNextUrl(),
+    ),
   )
 
   if (signal?.aborted) return { status: 'aborted' }

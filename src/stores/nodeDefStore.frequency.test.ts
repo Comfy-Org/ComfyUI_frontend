@@ -22,7 +22,7 @@ describe('useNodeFrequencyStore', () => {
     await store.loadNodeFrequencies()
 
     expect(
-      store.getNodeFrequencyByName('OpenAIGPTImageNodeV3')
+      store.getNodeFrequencyByName('OpenAIGPTImageNodeV3'),
     ).toBeGreaterThan(store.getNodeFrequencyByName('OpenAIGPTImageNodeV2'))
   })
 })

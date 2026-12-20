@@ -7,7 +7,7 @@ import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type {
   InputWidgetConfig,
   LinearData,
-  LinearInput
+  LinearInput,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -22,7 +22,7 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import {
   getWidgetIdForNode,
   resolveNode,
-  resolveNodeWidget
+  resolveNodeWidget,
 } from '@/utils/litegraphUtil'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -32,11 +32,11 @@ import type { ViewMode } from '@comfyorg/graph-model/appMode'
 
 function findWidgetByEntityId(
   rootGraph: LGraph,
-  widgetId: WidgetId
+  widgetId: WidgetId,
 ): IBaseWidget | undefined {
   for (const node of rootGraph.nodes) {
     const widget = node.widgets?.find(
-      (w) => getWidgetIdForNode(node, w) === widgetId
+      (w) => getWidgetIdForNode(node, w) === widgetId,
     )
     if (widget) return widget
   }
@@ -101,7 +101,7 @@ export const useAppModeStore = defineStore('appMode', () => {
         outputs: rawOutputs.flatMap((nodeId) => {
           const parsedNodeId = parseNodeId(nodeId)
           return parsedNodeId ? [parsedNodeId] : []
-        })
+        }),
       }
     }
     return {
@@ -114,21 +114,21 @@ export const useAppModeStore = defineStore('appMode', () => {
         return isGraphLoading(rootGraph) || resolveNode(parsedNodeId)
           ? [parsedNodeId]
           : []
-      })
+      }),
     }
   }
 
   function buildEntry(
     widgetId: WidgetId,
     name: string,
-    config: InputWidgetConfig | undefined
+    config: InputWidgetConfig | undefined,
   ): LinearInput {
     return config === undefined ? [widgetId, name] : [widgetId, name, config]
   }
 
   function upgradeAndValidateInput(
     input: LinearInput,
-    rootGraph: ComfyApp['rootGraph']
+    rootGraph: ComfyApp['rootGraph'],
   ): LinearInput | null {
     const [storedId, widgetName, config] = input
 
@@ -174,14 +174,14 @@ export const useAppModeStore = defineStore('appMode', () => {
     if (matches.length > 1) {
       console.warn(
         '[appModeStore] dropping ambiguous legacy selectedInput tuple',
-        { storedId, widgetName }
+        { storedId, widgetName },
       )
       return null
     }
 
     console.warn(
       '[appModeStore] dropping legacy selectedInput tuple — no canonical identity available',
-      { storedId, widgetName }
+      { storedId, widgetName },
     )
     return null
   }
@@ -189,7 +189,7 @@ export const useAppModeStore = defineStore('appMode', () => {
   function warnOnUninterpretableAppConfig(
     data: Partial<LinearData> | undefined,
     resolvedInputs: LinearInput[],
-    resolvedOutputs: NodeId[]
+    resolvedOutputs: NodeId[],
   ) {
     const app = useApp()
     if (
@@ -206,8 +206,8 @@ export const useAppModeStore = defineStore('appMode', () => {
       '[appModeStore] app config could not be interpreted; no inputs or outputs resolved from linearData',
       {
         inputs: data.inputs,
-        outputs: data.outputs
-      }
+        outputs: data.outputs,
+      },
     )
   }
 
@@ -234,7 +234,7 @@ export const useAppModeStore = defineStore('appMode', () => {
       return app.isGraphReady ? app.rootGraph.events : undefined
     },
     'configured',
-    resetSelectedToWorkflow
+    resetSelectedToWorkflow,
   )
 
   function writeLinearData(inputs: LinearInput[], outputs: NodeId[]) {
@@ -244,9 +244,9 @@ export const useAppModeStore = defineStore('appMode', () => {
       inputs: inputs.map(([id, name, config]): LinearInput =>
         config
           ? [id, name, JSON.parse(JSON.stringify(config)) as InputWidgetConfig]
-          : [id, name]
+          : [id, name],
       ),
-      outputs: [...outputs]
+      outputs: [...outputs],
     }
     workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
   }
@@ -257,7 +257,7 @@ export const useAppModeStore = defineStore('appMode', () => {
         ? { inputs: selectedInputs.value, outputs: selectedOutputs.value }
         : null,
     (data) => data && writeLinearData(data.inputs, data.outputs),
-    { deep: true }
+    { deep: true },
   )
 
   let unwatchReadOnly: (() => void) | undefined
@@ -268,7 +268,7 @@ export const useAppModeStore = defineStore('appMode', () => {
     if (inSelect)
       unwatchReadOnly = watch(
         () => canvas.read_only,
-        () => (canvas.read_only = true)
+        () => (canvas.read_only = true),
       )
   }
 
@@ -296,7 +296,7 @@ export const useAppModeStore = defineStore('appMode', () => {
     setMode(
       mode.value === 'app' && hasOutputs.value
         ? 'builder:arrange'
-        : 'builder:inputs'
+        : 'builder:inputs',
     )
   }
 
@@ -309,7 +309,7 @@ export const useAppModeStore = defineStore('appMode', () => {
     const targetEntityId = widget.widgetId
     if (!targetEntityId) return
     const index = selectedInputs.value.findIndex(
-      ([id]) => id === targetEntityId
+      ([id]) => id === targetEntityId,
     )
     if (index !== -1) selectedInputs.value.splice(index, 1)
   }
@@ -318,7 +318,7 @@ export const useAppModeStore = defineStore('appMode', () => {
     const targetEntityId = widget.widgetId
     if (!targetEntityId) return
     const index = selectedInputs.value.findIndex(
-      ([id]) => id === targetEntityId
+      ([id]) => id === targetEntityId,
     )
     if (index === -1) return
     const [id, type, options] = selectedInputs.value[index]
@@ -341,6 +341,6 @@ export const useAppModeStore = defineStore('appMode', () => {
     updateInputConfig,
     showVueNodeSwitchPopup,
     viewMode,
-    displayViewMode
+    displayViewMode,
   }
 })

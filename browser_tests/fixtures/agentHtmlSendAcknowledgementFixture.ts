@@ -8,7 +8,7 @@ import { BLANK_WORKFLOW, agentTest } from '@e2e/fixtures/agentPanelFixture'
 import { addLoadImageNode } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import {
   agentThreadPage,
-  agentThreadSummary
+  agentThreadSummary,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -44,27 +44,27 @@ export const htmlSendAcknowledgementTest = agentTest.extend<{
       created_at: SAVED_AT,
       updated_at: SAVED_AT,
       created_by: 'test-user-e2e',
-      latest_version: 1
+      latest_version: 1,
     }
     await page.route(`**/api/workflows/${workflow.id}`, (route) =>
-      route.fulfill(jsonRoute(workflow))
+      route.fulfill(jsonRoute(workflow)),
     )
     await page.route(`**/api/workflows/${workflow.id}/sidebar-file`, (route) =>
       route.fulfill({
         ...jsonRoute({
           code: 'WORKFLOW_OUT_OF_SYNC',
           message: 'Workflow out of sync',
-          details: { reason: 'file_missing' }
+          details: { reason: 'file_missing' },
         }),
-        status: 409
-      })
+        status: 409,
+      }),
     )
     await page.route('**/api/agent/draft?*', (route) =>
       route.request().method() === 'GET' &&
       new URL(route.request().url()).searchParams.get('workflow_id') ===
         workflow.id
         ? route.fulfill(jsonRoute({ version: 1, content: BLANK_WORKFLOW }))
-        : route.fallback()
+        : route.fallback(),
     )
     await page.route('**/api/agent/threads?*', (route) =>
       route.fulfill(
@@ -73,17 +73,17 @@ export const htmlSendAcknowledgementTest = agentTest.extend<{
             [...transcripts].map(([id, messages]) =>
               agentThreadSummary(id, CHAT_TITLE, {
                 workflow_id: turn.workflow_id,
-                message_count: messages.length
-              })
-            )
-          )
-        )
-      )
+                message_count: messages.length,
+              }),
+            ),
+          ),
+        ),
+      ),
     )
     await page.route('**/api/agent/threads/*/messages', async (route) => {
       const request = route.request()
       const requestedThread = new URL(request.url()).pathname.match(
-        /\/threads\/([^/]+)\/messages$/
+        /\/threads\/([^/]+)\/messages$/,
       )?.[1]
       if (requestedThread === undefined) return route.fallback()
       if (request.method() === 'GET') {
@@ -101,7 +101,7 @@ export const htmlSendAcknowledgementTest = agentTest.extend<{
         thread_id: threadId,
         turn_id: messageId,
         status: 'complete' as const,
-        workflow_id: turn.workflow_id
+        workflow_id: turn.workflow_id,
       }
       transcript.push(
         {
@@ -109,15 +109,15 @@ export const htmlSendAcknowledgementTest = agentTest.extend<{
           id: `user-${messageId}`,
           seq: transcript.length + 1,
           role: 'user',
-          content: { text: content }
+          content: { text: content },
         },
         {
           ...base,
           id: messageId,
           seq: transcript.length + 2,
           role: 'assistant',
-          content: { text: preparing ? EARLIER_REPLY : REPLY }
-        }
+          content: { text: preparing ? EARLIER_REPLY : REPLY },
+        },
       )
       transcripts.set(threadId, transcript)
 
@@ -126,7 +126,7 @@ export const htmlSendAcknowledgementTest = agentTest.extend<{
       }
 
       const update = agent.applyOnHost([
-        addLoadImageNode(FIRST_NODE_ID + edits, edits)
+        addLoadImageNode(FIRST_NODE_ID + edits, edits),
       ])
       edits += 1
       if (broadcastAcceptedEdit) agent.broadcast(update)
@@ -134,7 +134,7 @@ export const htmlSendAcknowledgementTest = agentTest.extend<{
       return route.fulfill({
         status: 200,
         contentType: 'text/html; charset=utf-8',
-        body: '<html><title>Gateway response</title></html>'
+        body: '<html><title>Gateway response</title></html>',
       })
     })
 
@@ -143,16 +143,16 @@ export const htmlSendAcknowledgementTest = agentTest.extend<{
       agent,
       sendAndExpectUncertainty: () => sendAndExpectUncertainty(agent),
       reopenAndExpectOneEdit: (prompts) =>
-        reopenAndExpectOneEdit(agent, prompts)
+        reopenAndExpectOneEdit(agent, prompts),
     })
-  }
+  },
 })
 
 export const acknowledgementIssue = {
   annotation: {
     type: 'issue',
-    description: 'https://linear.app/comfyorg/issue/PM-1951'
-  }
+    description: 'https://linear.app/comfyorg/issue/PM-1951',
+  },
 }
 
 async function sendAndExpectUncertainty(agent: AgentRemoteApplyHarness) {
@@ -165,15 +165,15 @@ async function sendAndExpectUncertainty(agent: AgentRemoteApplyHarness) {
       await expect(panel.pendingSendError).toBeVisible()
       await expect(panel.retryPendingButton).toHaveCount(0)
       await expect(panel.pendingSendError).toHaveText(
-        enMessages.agent.sendFailedUncertain
+        enMessages.agent.sendFailedUncertain,
       )
-    }
+    },
   )
 }
 
 async function reopenAndExpectOneEdit(
   agent: AgentRemoteApplyHarness,
-  prompts: string[]
+  prompts: string[],
 ) {
   const panel = agent.agentPanel
 
@@ -183,18 +183,18 @@ async function reopenAndExpectOneEdit(
       await panel.historyButton.click()
       const savedChat = panel.historyRecentRegion.getByRole('button', {
         name: CHAT_TITLE,
-        exact: true
+        exact: true,
       })
       await expect(savedChat).toHaveCount(1)
       await savedChat.click()
       await expect(agent.panel.getByText(REPLY, { exact: true })).toHaveCount(1)
       await expect(agent.panel.getByTestId('user-message-bubble')).toHaveText(
-        prompts
+        prompts,
       )
       await expect(agent.node(FIRST_NODE_ID)).toBeVisible()
       await expect
         .poll(() => agent.settledCanvasNodeIds())
         .toEqual([String(FIRST_NODE_ID)])
-    }
+    },
   )
 }

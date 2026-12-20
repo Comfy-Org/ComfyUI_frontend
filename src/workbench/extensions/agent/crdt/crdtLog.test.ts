@@ -9,7 +9,7 @@ describe('crdtLog', () => {
     localStorage.clear()
     useRemoteConfigStore().acceptConfig(
       { 'Comfy.Agent.CrdtDebug': true },
-      false
+      false,
     )
     useSettingStore().settingValues['Comfy.Agent.CrdtDebug.Level'] = 'info'
     clearDevEvents()
@@ -25,7 +25,7 @@ describe('crdtLog', () => {
     await import('./crdtLog')
 
     expect(
-      addEventListener.mock.calls.filter(([type]) => type === 'storage')
+      addEventListener.mock.calls.filter(([type]) => type === 'storage'),
     ).toEqual([])
     expect(setItem).not.toHaveBeenCalled()
     expect(replaceState).not.toHaveBeenCalled()
@@ -43,7 +43,7 @@ describe('crdtLog', () => {
     stop()
 
     expect(remove.mock.calls.filter(([type]) => type === 'storage')).toEqual(
-      added
+      added,
     )
   })
 
@@ -55,7 +55,7 @@ describe('crdtLog', () => {
 
     localStorage.setItem('Comfy.Agent.CrdtDebug.level', 'trace')
     window.dispatchEvent(
-      new StorageEvent('storage', { key: 'Comfy.Agent.CrdtDebug.level' })
+      new StorageEvent('storage', { key: 'Comfy.Agent.CrdtDebug.level' }),
     )
     wireLog.trace('ws_out', 'after')
     expect(console.debug).toHaveBeenCalledOnce()
@@ -63,7 +63,7 @@ describe('crdtLog', () => {
     stop()
     localStorage.setItem('Comfy.Agent.CrdtDebug.level', 'warn')
     window.dispatchEvent(
-      new StorageEvent('storage', { key: 'Comfy.Agent.CrdtDebug.level' })
+      new StorageEvent('storage', { key: 'Comfy.Agent.CrdtDebug.level' }),
     )
     wireLog.trace('ws_out', 'disposed')
     expect(console.debug).toHaveBeenCalledTimes(2)
@@ -86,7 +86,7 @@ describe('crdtLog', () => {
     stopFirst()
     localStorage.setItem('Comfy.Agent.CrdtDebug.level', 'trace')
     window.dispatchEvent(
-      new StorageEvent('storage', { key: 'Comfy.Agent.CrdtDebug.level' })
+      new StorageEvent('storage', { key: 'Comfy.Agent.CrdtDebug.level' }),
     )
 
     wireLog.trace('ws_out', 'remaining owner')
@@ -99,7 +99,7 @@ describe('crdtLog', () => {
     (level) => {
       useRemoteConfigStore().acceptConfig(
         { 'Comfy.Agent.CrdtDebug': false },
-        false
+        false,
       )
 
       wireLog[level]('doc_update', 'updated')
@@ -108,7 +108,7 @@ describe('crdtLog', () => {
       expect(console.info).not.toHaveBeenCalled()
       expect(console.debug).not.toHaveBeenCalled()
       expect(devEvents.value).toHaveLength(0)
-    }
+    },
   )
   it('applies the level setting to console output while retaining the transcript', () => {
     wireLog.info('doc_update', 'updated')

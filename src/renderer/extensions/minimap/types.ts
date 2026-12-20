@@ -2,7 +2,7 @@ import type {
   Size2D,
   MinBounds,
   Bounds,
-  PanZoom
+  PanZoom,
 } from '@comfyorg/shared-frontend-utils/geometry'
 /**
  * Minimap-specific type definitions

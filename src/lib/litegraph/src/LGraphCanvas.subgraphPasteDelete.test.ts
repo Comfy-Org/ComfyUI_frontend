@@ -10,14 +10,14 @@ import {
   LLink,
   LiteGraph,
   SubgraphNode,
-  createUuidv4
+  createUuidv4,
 } from '@/lib/litegraph/src/litegraph'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 import {
   createTestSubgraphData,
-  registerTestSubgraphNodeTypes
+  registerTestSubgraphNodeTypes,
 } from './subgraph/__fixtures__/subgraphHelpers'
 
 /**
@@ -36,7 +36,7 @@ import {
  * `proxyWidgets` clearing and preview auto-exposure. None of that outlives the
  * paste. This file starts where that one stops: what the *deletions* do.
  *
- * These assertions characterize the ECS stores (ADR-CRDT-LAYOUT-0003). Where they differ
+ * These assertions characterize the ECS stores (ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement). Where they differ
  * from pre-ECS `main` — phantom reroute floating entries, widget-store leaks
  * on host deletion — the delta is intended and called out inline.
  */
@@ -122,7 +122,7 @@ function buildFixture(): Fixture {
   const canvas = createCanvas(rootGraph)
 
   const subgraph = rootGraph.createSubgraph(
-    createTestSubgraphData({ name: 'QA4 Subgraph' })
+    createTestSubgraphData({ name: 'QA4 Subgraph' }),
   )
 
   const interior = LiteGraph.createNode(INTERIOR_TYPE)!
@@ -137,7 +137,11 @@ function buildFixture(): Fixture {
   rootGraph.add(original)
 
   expect(
-    promoteValueWidgetViaSubgraphInput(original, interior, interior.widgets![0])
+    promoteValueWidgetViaSubgraphInput(
+      original,
+      interior,
+      interior.widgets![0],
+    ),
   ).toStrictEqual({ ok: true })
 
   const upstream = LiteGraph.createNode(PLAIN_TYPE)!
@@ -154,10 +158,10 @@ function buildFixture(): Fixture {
   canvas.copyToClipboard([original])
   const pasted = canvas._pasteFromClipboard({
     connectInputs: true,
-    position: [700, 700]
+    position: [700, 700],
   })
   const copy = pasted?.created.find(
-    (item): item is SubgraphNode => item instanceof SubgraphNode
+    (item): item is SubgraphNode => item instanceof SubgraphNode,
   )
   if (!copy) throw new Error('Expected a pasted SubgraphNode')
 
@@ -172,7 +176,7 @@ function buildFixture(): Fixture {
     copyDefId: copy.type,
     originalInLinkId: inbound.id,
     originalOutLinkId: outbound.id,
-    copyInLinkId: copy.inputs[0].link!
+    copyInLinkId: copy.inputs[0].link!,
   }
 }
 
@@ -197,10 +201,10 @@ function terminalState(f: Fixture) {
     remainingFloatingLinks: [...f.rootGraph.floatingLinks.keys()],
     remainingReroutes: [...f.rootGraph.reroutes.values()].map((reroute) => ({
       linkIds: [...reroute.linkIds],
-      floatingLinkIds: [...reroute.floatingLinkIds]
+      floatingLinkIds: [...reroute.floatingLinkIds],
     })),
     originalWidgetStates: storedWidgets(f.rootGraph, f.original),
-    copyWidgetStates: storedWidgets(f.rootGraph, f.copy)
+    copyWidgetStates: storedWidgets(f.rootGraph, f.copy),
   }
 }
 
@@ -238,10 +242,10 @@ describe('subgraph copy/paste then delete in both orders', () => {
     // Where they *are* entangled: one reroute now carries both inbound links.
     expect([...f.reroute.linkIds]).toStrictEqual([
       f.originalInLinkId,
-      f.copyInLinkId
+      f.copyInLinkId,
     ])
     expect(
-      LLink.getReroutes(f.rootGraph, f.rootGraph.getLink(f.copyInLinkId)!)
+      LLink.getReroutes(f.rootGraph, f.rootGraph.getLink(f.copyInLinkId)!),
     ).toStrictEqual([f.reroute])
 
     // Only inbound links are serialized, so the copy has no outbound link.
@@ -250,7 +254,7 @@ describe('subgraph copy/paste then delete in both orders', () => {
     // On main, `createReroute` seeded `floatingLinkIds` from a non-floating
     // link, so the reroute claimed a floating link the graph never had. The
     // ECS link store keeps floating membership consistent with the graph:
-    // no phantom entry at paste time (ADR-CRDT-LAYOUT-0003).
+    // no phantom entry at paste time (ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement).
     expect([...f.reroute.floatingLinkIds]).toStrictEqual([])
     expect(f.rootGraph.floatingLinks.size).toBe(0)
   })
@@ -280,10 +284,10 @@ describe('subgraph copy/paste then delete in both orders', () => {
     expect(copyInLink).toMatchObject({
       origin_id: f.upstream.id,
       target_id: f.copy.id,
-      parentId: f.reroute.id
+      parentId: f.reroute.id,
     })
     expect(LLink.getReroutes(f.rootGraph, copyInLink!)).toStrictEqual([
-      f.reroute
+      f.reroute,
     ])
     expect(f.upstream.outputs[0].links).toStrictEqual([f.copyInLinkId])
 
@@ -319,24 +323,24 @@ describe('subgraph copy/paste then delete in both orders', () => {
     expect(originalInLink).toMatchObject({
       origin_id: f.upstream.id,
       target_id: f.original.id,
-      parentId: f.reroute.id
+      parentId: f.reroute.id,
     })
     expect(LLink.getReroutes(f.rootGraph, originalInLink!)).toStrictEqual([
-      f.reroute
+      f.reroute,
     ])
     expect(f.upstream.outputs[0].links).toStrictEqual([f.originalInLinkId])
 
     // The original's outbound link is unrelated to the copy and stays put.
     expect(f.rootGraph.getLink(f.originalOutLinkId)).toMatchObject({
       origin_id: f.original.id,
-      target_id: f.downstream.id
+      target_id: f.downstream.id,
     })
     expect(f.downstream.inputs[0].link).toBe(f.originalOutLinkId)
 
     expect(f.rootGraph.getLink(f.copyInLinkId)).toBeUndefined()
 
     // Same release semantics as above: the deleted copy's widget states are
-    // removed from the store rather than leaking (see ADR-CRDT-LAYOUT-0003).
+    // removed from the store rather than leaking (see ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement).
     expect(storedWidgets(f.rootGraph, f.copy)).toStrictEqual([])
   })
 
@@ -344,7 +348,7 @@ describe('subgraph copy/paste then delete in both orders', () => {
     const originalFirst = buildFixture()
     useWidgetValueStore().setValue(
       originalFirst.copy.inputs[1].widgetId!,
-      COPY_SEED
+      COPY_SEED,
     )
     originalFirst.rootGraph.remove(originalFirst.original)
     originalFirst.rootGraph.remove(originalFirst.copy)
@@ -352,7 +356,7 @@ describe('subgraph copy/paste then delete in both orders', () => {
     const copyFirst = buildFixture()
     useWidgetValueStore().setValue(
       copyFirst.copy.inputs[1].widgetId!,
-      COPY_SEED
+      COPY_SEED,
     )
     copyFirst.rootGraph.remove(copyFirst.copy)
     copyFirst.rootGraph.remove(copyFirst.original)
@@ -364,21 +368,21 @@ describe('subgraph copy/paste then delete in both orders', () => {
     // link. Where main kept the reroute alive via a phantom `floatingLinkIds`
     // entry (no matching graph record), the ECS link store materializes the
     // preserved chain as an actual floating link in `graph.floatingLinks`
-    // (ADR-CRDT-LAYOUT-0003). Both deleted hosts' widget states are released rather than
+    // (ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement). Both deleted hosts' widget states are released rather than
     // leaked.
     const [floatingId] = [...originalFirst.rootGraph.floatingLinks.keys()]
     expect(floatingId).toBeDefined()
     expect(terminalState(originalFirst)).toStrictEqual({
       remainingNodes: [
         String(originalFirst.upstream.id),
-        String(originalFirst.downstream.id)
+        String(originalFirst.downstream.id),
       ],
       remainingDefinitions: 0,
       remainingLinks: [],
       remainingFloatingLinks: [floatingId],
       remainingReroutes: [{ linkIds: [], floatingLinkIds: [floatingId] }],
       originalWidgetStates: [],
-      copyWidgetStates: []
+      copyWidgetStates: [],
     })
   })
 })

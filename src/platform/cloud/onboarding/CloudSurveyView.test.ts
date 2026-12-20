@@ -7,7 +7,7 @@ import { createI18n } from 'vue-i18n'
 import {
   createMemoryHistory,
   createRouter,
-  NavigationFailureType
+  NavigationFailureType,
 } from 'vue-router'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -25,17 +25,17 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   restoreSurveyReplayRequest: vi.fn(),
   submitSurvey: vi.fn(),
-  trackSurvey: vi.fn()
+  trackSurvey: vi.fn(),
 }))
 
 vi.mock(import('@/platform/cloud/onboarding/auth'), () => ({
   getSurveyCompletedStatus: mocks.getSurveyCompletedStatus,
-  submitSurvey: mocks.submitSurvey
+  submitSurvey: mocks.submitSurvey,
 }))
 
 vi.mock(import('@/platform/onboarding/onboardingReplay'), () => ({
   isSurveyReplayRequested: mocks.isSurveyReplayRequested,
-  restoreSurveyReplayRequest: mocks.restoreSurveyReplayRequest
+  restoreSurveyReplayRequest: mocks.restoreSurveyReplayRequest,
 }))
 
 vi.mock(import('@/platform/auth/firebaseIdentity'), { spy: true })
@@ -43,7 +43,7 @@ vi.mock(import('@/platform/auth/firebaseIdentity'), { spy: true })
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mocks.reportError
+  reportError: mocks.reportError,
 }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -57,11 +57,11 @@ const SurveyFormStub = defineComponent({
         'button',
         {
           disabled: props.isSubmitting,
-          onClick: () => emit('submit', { role: 'artist' })
+          onClick: () => emit('submit', { role: 'artist' }),
         },
-        'Submit survey'
+        'Submit survey',
       )
-  }
+  },
 })
 
 const DoubleSubmitFormStub = defineComponent({
@@ -74,11 +74,11 @@ const DoubleSubmitFormStub = defineComponent({
           onClick: () => {
             emit('submit', { role: 'artist' })
             emit('submit', { role: 'artist' })
-          }
+          },
         },
-        'Submit survey'
+        'Submit survey',
       )
-  }
+  },
 })
 
 async function renderView(surveyForm: object = SurveyFormStub, path = '/') {
@@ -89,10 +89,10 @@ async function renderView(surveyForm: object = SurveyFormStub, path = '/') {
       {
         path: '/user-check',
         name: 'cloud-user-check',
-        component: { template: '<div />' }
+        component: { template: '<div />' },
       },
-      { path: '/other', name: 'other', component: { template: '<div />' } }
-    ]
+      { path: '/other', name: 'other', component: { template: '<div />' } },
+    ],
   })
   await router.push(path)
   await router.isReady()
@@ -102,12 +102,12 @@ async function renderView(surveyForm: object = SurveyFormStub, path = '/') {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
+          messages: { en: enMessages },
         }),
-        router
+        router,
       ],
-      stubs: { DynamicSurveyForm: surveyForm }
-    }
+      stubs: { DynamicSurveyForm: surveyForm },
+    },
   })
   return { router, ...result }
 }
@@ -121,40 +121,40 @@ describe('CloudSurveyView', () => {
     mocks.isSurveyReplayRequested.mockReturnValue(false)
     mocks.submitSurvey.mockResolvedValue({ status: 'stored' })
     vi.mocked(useFeatureFlags).mockReturnValue(
-      fromPartial({ flags: { onboardingSurveyEnabled: true } })
+      fromPartial({ flags: { onboardingSurveyEnabled: true } }),
     )
     vi.mocked(useTelemetry).mockReturnValue(
-      fromPartial({ trackSurvey: mocks.trackSurvey })
+      fromPartial({ trackSurvey: mocks.trackSurvey }),
     )
   })
 
   it('tracks and advances after storing a first survey', async () => {
     const { router } = await renderView()
     await waitFor(() =>
-      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
 
     expect(mocks.trackSurvey).toHaveBeenCalledWith('submitted', {
-      role: 'artist'
+      role: 'artist',
     })
     expect(router.currentRoute.value.name).toBe('cloud-user-check')
   })
 
   it('carries the Open Cloud destination through the survey', async () => {
     const previousFullPath = encodeURIComponent(
-      '/?workspace=target&workspace_open=1'
+      '/?workspace=target&workspace_open=1',
     )
     const { router } = await renderView(
       SurveyFormStub,
-      `/?${new URLSearchParams({ previousFullPath })}`
+      `/?${new URLSearchParams({ previousFullPath })}`,
     )
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
 
     expect(router.currentRoute.value).toMatchObject({
       name: 'cloud-user-check',
-      query: { previousFullPath }
+      query: { previousFullPath },
     })
   })
 
@@ -163,7 +163,7 @@ describe('CloudSurveyView', () => {
     mocks.submitSurvey.mockResolvedValue({ status: 'preserved' })
     const { router } = await renderView()
     await waitFor(() =>
-      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
@@ -177,7 +177,7 @@ describe('CloudSurveyView', () => {
     mocks.submitSurvey.mockResolvedValue({ status: 'failed', cause: error })
     const { router } = await renderView()
     await waitFor(() =>
-      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
@@ -185,7 +185,7 @@ describe('CloudSurveyView', () => {
     expect(router.currentRoute.value.name).toBe('survey')
     expect(mocks.reportError).toHaveBeenCalledWith(error, {
       surface: 'platform',
-      errorType: 'error_submitting_onboarding_survey'
+      errorType: 'error_submitting_onboarding_survey',
     })
     expect(useToast().error).toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Submit survey' })).toBeEnabled()
@@ -195,7 +195,7 @@ describe('CloudSurveyView', () => {
     mocks.submitSurvey.mockResolvedValue({ status: 'cancelled' })
     const { router } = await renderView()
     await waitFor(() =>
-      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
@@ -210,7 +210,7 @@ describe('CloudSurveyView', () => {
     Object.assign(useAuthStore(), { userId: undefined })
     await renderView()
     await waitFor(() =>
-      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
@@ -218,7 +218,7 @@ describe('CloudSurveyView', () => {
     expect(mocks.submitSurvey).not.toHaveBeenCalled()
     expect(mocks.reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'platform',
-      errorType: 'error_submitting_onboarding_survey'
+      errorType: 'error_submitting_onboarding_survey',
     })
     expect(useToast().error).toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Submit survey' })).toBeEnabled()
@@ -231,7 +231,7 @@ describe('CloudSurveyView', () => {
     const { router } = await renderView()
     vi.spyOn(router, 'push').mockRejectedValue(error)
     await waitFor(() =>
-      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
@@ -239,11 +239,11 @@ describe('CloudSurveyView', () => {
     expect(mocks.restoreSurveyReplayRequest).toHaveBeenCalledWith('account-a')
     expect(mocks.reportError).toHaveBeenCalledWith(error, {
       surface: 'platform',
-      errorType: 'error_navigating_from_onboarding_survey'
+      errorType: 'error_navigating_from_onboarding_survey',
     })
     expect(useToast().error).toHaveBeenCalledWith(
       'Survey saved, but onboarding could not continue',
-      expect.objectContaining({ description: 'Please try again.' })
+      expect.objectContaining({ description: 'Please try again.' }),
     )
     expect(screen.getByRole('button', { name: 'Submit survey' })).toBeEnabled()
   })
@@ -254,7 +254,7 @@ describe('CloudSurveyView', () => {
     const { router } = await renderView()
     router.beforeEach(() => false)
     await waitFor(() =>
-      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
@@ -266,8 +266,8 @@ describe('CloudSurveyView', () => {
       {
         surface: 'platform',
         errorType: 'error_navigating_from_onboarding_survey',
-        tags: { navigation_failure: 'aborted' }
-      }
+        tags: { navigation_failure: 'aborted' },
+      },
     )
     expect(screen.getByRole('button', { name: 'Submit survey' })).toBeEnabled()
   })
@@ -281,14 +281,14 @@ describe('CloudSurveyView', () => {
     })
     const push = vi.spyOn(router, 'push')
     await waitFor(() =>
-      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
 
     await waitFor(() => expect(push).toHaveBeenCalledTimes(2))
     await expect(push.mock.results[1].value).resolves.toMatchObject({
-      type: NavigationFailureType.duplicated
+      type: NavigationFailureType.duplicated,
     })
     expect(router.currentRoute.value.name).toBe('cloud-user-check')
     expect(mocks.reportError).not.toHaveBeenCalled()
@@ -299,17 +299,17 @@ describe('CloudSurveyView', () => {
   it('submits and advances once when submit fires twice before re-render', async () => {
     const { router } = await renderView(DoubleSubmitFormStub)
     await waitFor(() =>
-      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
 
     await waitFor(() =>
-      expect(router.currentRoute.value.name).toBe('cloud-user-check')
+      expect(router.currentRoute.value.name).toBe('cloud-user-check'),
     )
     expect(mocks.submitSurvey).toHaveBeenCalledOnce()
     expect(
-      mocks.trackSurvey.mock.calls.filter(([event]) => event === 'submitted')
+      mocks.trackSurvey.mock.calls.filter(([event]) => event === 'submitted'),
     ).toHaveLength(1)
     expect(mocks.reportError).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([])
@@ -327,15 +327,15 @@ describe('CloudSurveyView', () => {
       return new Promise<boolean>((resolve) => setTimeout(() => resolve(true)))
     })
     await waitFor(() =>
-      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Submit survey' })
-      ).toBeEnabled()
+        screen.getByRole('button', { name: 'Submit survey' }),
+      ).toBeEnabled(),
     )
     expect(superseded).toBe(true)
     expect(router.currentRoute.value.name).toBe('other')
@@ -353,7 +353,7 @@ describe('CloudSurveyView', () => {
     const { router } = await renderView()
     vi.spyOn(router, 'push').mockRejectedValue(new Error('navigation failed'))
     await waitFor(() =>
-      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))

@@ -26,7 +26,7 @@ export const useMissingNodes = createSharedComposable(() => {
     unresolvedNodeNames,
     isLoading,
     error,
-    startFetchWorkflowPacks
+    startFetchWorkflowPacks,
   } = useWorkflowPacks()
 
   const filterMissingPacks = (packs: components['schemas']['Node'][]) =>
@@ -69,7 +69,7 @@ export const useMissingNodes = createSharedComposable(() => {
     'configured',
     () => {
       graphConfiguredCount.value++
-    }
+    },
   )
 
   const missingCoreNodes = computed<Record<string, LGraphNode[]>>(() => {
@@ -97,7 +97,7 @@ export const useMissingNodes = createSharedComposable(() => {
     async () => {
       await startFetchWorkflowPacks()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -106,6 +106,6 @@ export const useMissingNodes = createSharedComposable(() => {
     unresolvedNodeNames,
     hasMissingNodes,
     isLoading,
-    error
+    error,
   }
 })

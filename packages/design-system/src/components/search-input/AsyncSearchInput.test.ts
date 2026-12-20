@@ -12,7 +12,7 @@ function renderSearch(
   initialQuery: string = '',
   searcher?: Searcher,
   updateKey?: { value: unknown },
-  onEnter?: (event: KeyboardEvent) => void
+  onEnter?: (event: KeyboardEvent) => void,
 ) {
   const query = ref(initialQuery)
   const key = updateKey
@@ -27,7 +27,7 @@ function renderSearch(
       :searcher="searcher"
       :update-key="key"
       @enter="onEnter"
-    />`
+    />`,
   })
   const utils = render(Harness)
   return { ...utils, query, key }
@@ -38,7 +38,7 @@ describe('AsyncSearchInput', () => {
     it('renders the initial query', () => {
       renderSearch('hello')
       expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue(
-        'hello'
+        'hello',
       )
     })
 
@@ -157,7 +157,7 @@ describe('AsyncSearchInput', () => {
       const Harness = defineComponent({
         components: { AsyncSearchInput },
         setup: () => ({ autofocus }),
-        template: `<AsyncSearchInput accessible-label="Search" clear-label="Clear" :autofocus="autofocus" />`
+        template: `<AsyncSearchInput accessible-label="Search" clear-label="Clear" :autofocus="autofocus" />`,
       })
       return render(Harness)
     }

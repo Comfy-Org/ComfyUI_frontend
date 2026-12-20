@@ -6,7 +6,7 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import { i18n } from '@/i18n'
 import {
   listBuiltinSkills,
-  listSkillPacks
+  listSkillPacks,
 } from '@/platform/skills/api/skillsApi'
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
@@ -30,9 +30,9 @@ function mount(props: Partial<ComponentProps<typeof AgentPanel>> = {}) {
     props: {
       entries: [],
       historyGroups: { recent: [], workflows: [] },
-      ...props
+      ...props,
     },
-    global: { plugins: [i18n], stubs: { WorkflowSelectorChip: true } }
+    global: { plugins: [i18n], stubs: { WorkflowSelectorChip: true } },
   })
 }
 
@@ -44,7 +44,7 @@ function pack(name: string, description: string): SkillPack {
     body: 'Instructions',
     body_hash: 'hash',
     created_at: '2026-10-06T00:00:00Z',
-    updated_at: '2026-10-06T00:00:00Z'
+    updated_at: '2026-10-06T00:00:00Z',
   }
 }
 
@@ -84,7 +84,7 @@ describe('AgentPanel skills screen', () => {
     seedSkills([PORTRAIT])
     const builtinSkills = useBuiltinSkillsStore()
     builtinSkills.skills = [
-      { name: 'batch-generation', description: 'Built-in batch generation' }
+      { name: 'batch-generation', description: 'Built-in batch generation' },
     ]
     builtinSkills.hasLoaded = true
     builtinSkills.catalogConfirmed = true
@@ -93,7 +93,7 @@ describe('AgentPanel skills screen', () => {
     expect(await screen.findByText('portrait')).toBeVisible()
     expect(screen.queryByText('batch-generation')).toBeNull()
     expect(
-      screen.queryByRole('region', { name: 'What the agent comes with' })
+      screen.queryByRole('region', { name: 'What the agent comes with' }),
     ).toBeNull()
   })
 
@@ -113,12 +113,12 @@ describe('AgentPanel skills screen', () => {
     const first = {
       id: toTurnId('turn-1'),
       role: 'user' as const,
-      text: 'first request'
+      text: 'first request',
     }
     const second = {
       id: toTurnId('turn-2'),
       role: 'user' as const,
-      text: 'second request'
+      text: 'second request',
     }
     const { rerender } = mount({ entries: [first] })
 
@@ -142,13 +142,13 @@ describe('AgentPanel skills screen', () => {
     {
       state: 'empty',
       packs: [] as SkillPack[],
-      buttonName: 'Create a skill with the agent'
+      buttonName: 'Create a skill with the agent',
     },
     {
       state: 'populated',
       packs: [PORTRAIT],
-      buttonName: 'Create with the agent'
-    }
+      buttonName: 'Create with the agent',
+    },
   ])(
     'starts a new chat with a prefilled, focused, unsent composer when Create with the agent is clicked in the $state state',
     async ({ packs, buttonName }) => {
@@ -171,7 +171,7 @@ describe('AgentPanel skills screen', () => {
       await userEvent.keyboard('always upscale')
 
       expect(composer.prompt.text).toBe('Create a skill that always upscale')
-    }
+    },
   )
 
   it('allows clearing the Create with the agent prefill with nothing left behind', async () => {
@@ -179,7 +179,7 @@ describe('AgentPanel skills screen', () => {
     mount({ onNewChat: () => composer.clearDraft() })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Create a skill with the agent' })
+      screen.getByRole('button', { name: 'Create a skill with the agent' }),
     )
     const textbox = await screen.findByRole('textbox')
     await waitFor(() => expect(textbox).toHaveFocus())
@@ -199,10 +199,10 @@ describe('AgentPanel skills screen', () => {
     const { emitted } = mount({ onNewChat })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Options for portrait' })
+      screen.getByRole('button', { name: 'Options for portrait' }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Edit with the agent' })
+      await screen.findByRole('menuitem', { name: 'Edit with the agent' }),
     )
 
     expect(onNewChat).toHaveBeenCalledExactlyOnceWith('new_chat_button')
@@ -216,22 +216,22 @@ describe('AgentPanel skills screen', () => {
           name: 'portrait',
           description: 'Compose a portrait',
           scope: useSkillPacksStore().scope,
-          textOffset: 17
-        }
-      ]
+          textOffset: 17,
+        },
+      ],
     })
     expect(composer.promptOrigin).toBe('suggestion')
 
     const textbox = await screen.findByRole('textbox')
     await waitFor(() => expect(textbox).toHaveFocus())
     expect(within(textbox).getByTestId('skill-reference')).toHaveTextContent(
-      '/portrait'
+      '/portrait',
     )
 
     await userEvent.keyboard('uses natural light')
 
     expect(composer.prompt.text).toBe(
-      'Update the skill  so it uses natural light'
+      'Update the skill  so it uses natural light',
     )
     expect(composer.prompt.references).toHaveLength(1)
 
@@ -247,7 +247,7 @@ describe('AgentPanel skills screen', () => {
     mount()
     await userEvent.click(screen.getByRole('button', { name: 'portrait' }))
     const whenToUse = await screen.findByRole('textbox', {
-      name: 'When to use'
+      name: 'When to use',
     })
     await userEvent.click(whenToUse)
     await userEvent.keyboard(' with flash')
@@ -256,17 +256,17 @@ describe('AgentPanel skills screen', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Add to prompt' }))
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Skills' })
+      await screen.findByRole('menuitem', { name: 'Skills' }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Manage skills' })
+      await screen.findByRole('menuitem', { name: 'Manage skills' }),
     )
     await userEvent.click(
-      await screen.findByRole('button', { name: 'portrait' })
+      await screen.findByRole('button', { name: 'portrait' }),
     )
 
     expect(
-      await screen.findByRole('textbox', { name: 'When to use' })
+      await screen.findByRole('textbox', { name: 'When to use' }),
     ).toHaveValue('Compose a portrait with flash')
   })
 
@@ -280,7 +280,7 @@ describe('AgentPanel skills screen', () => {
 
     expect(emitted().standingPaywallShown).toHaveLength(1)
     expect(
-      await screen.findByTestId('agent-credits-exhausted-paywall')
+      await screen.findByTestId('agent-credits-exhausted-paywall'),
     ).toBeVisible()
   })
 
@@ -292,13 +292,13 @@ describe('AgentPanel skills screen', () => {
     await backToChat()
 
     expect(
-      await screen.findByRole('note', { name: 'Free use notice' })
+      await screen.findByRole('note', { name: 'Free use notice' }),
     ).toBeVisible()
   })
 
   it.for([
     { blocked: true, inert: true },
-    { blocked: false, inert: false }
+    { blocked: false, inert: false },
   ])(
     'follows the host fence: blocked=$blocked makes the screen inert=$inert',
     ({ blocked, inert }) => {
@@ -307,7 +307,7 @@ describe('AgentPanel skills screen', () => {
       const element = screen.getByTestId('agent-skills-screen')
 
       expect(element.hasAttribute('inert')).toBe(inert)
-    }
+    },
   )
 })
 
@@ -320,7 +320,7 @@ describe('AgentPanel reaching the skills screen', () => {
   async function openSkillsSubmenu() {
     await userEvent.click(screen.getByRole('button', { name: 'Add to prompt' }))
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Skills' })
+      await screen.findByRole('menuitem', { name: 'Skills' }),
     )
   }
 
@@ -330,14 +330,16 @@ describe('AgentPanel reaching the skills screen', () => {
     screen.getByRole('menuitem', { name: 'Skills' }).focus()
     await userEvent.keyboard('{ArrowRight}')
     const manage = await screen.findByRole('menuitem', {
-      name: 'Manage skills'
+      name: 'Manage skills',
     })
     manage.focus()
     await userEvent.keyboard('{Enter}')
 
     expect(await screen.findByRole('heading', { name: 'Skills' })).toBeVisible()
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Back to chat' })).toHaveFocus()
+      expect(
+        screen.getByRole('button', { name: 'Back to chat' }),
+      ).toHaveFocus(),
     )
   })
 
@@ -348,13 +350,13 @@ describe('AgentPanel reaching the skills screen', () => {
     await userEvent.keyboard('Compare ')
     await openSkillsSubmenu()
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'portrait' })
+      await screen.findByRole('menuitem', { name: 'portrait' }),
     )
     const before = structuredClone(composer.prompt)
 
     await openSkillsSubmenu()
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Manage skills' })
+      await screen.findByRole('menuitem', { name: 'Manage skills' }),
     )
 
     expect(await screen.findByRole('heading', { name: 'Skills' })).toBeVisible()
@@ -364,7 +366,7 @@ describe('AgentPanel reaching the skills screen', () => {
     await backToChat()
 
     expect(await screen.findByTestId('skill-reference')).toHaveTextContent(
-      '/portrait'
+      '/portrait',
     )
     expect(composer.prompt).toEqual(before)
   })
@@ -376,7 +378,7 @@ describe('AgentPanel reaching the skills screen', () => {
 
     expect(footer).toHaveAttribute('inert')
     expect(
-      within(footer).getByRole('button', { name: 'Add to prompt' })
+      within(footer).getByRole('button', { name: 'Add to prompt' }),
     ).toBeInTheDocument()
   })
 })

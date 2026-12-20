@@ -7,7 +7,7 @@ import { effectScope, nextTick } from 'vue'
 
 import {
   ingestApiClient,
-  requestAuth
+  requestAuth,
 } from '@/platform/remote/ingest/ingestApi'
 import { getHostProactiveGreetingAdmission } from '@/platform/telemetry/hostProactiveGreeting'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -19,7 +19,7 @@ import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import {
   resolveProactiveGreetingAssignment,
-  useProactiveGreetingAssignment
+  useProactiveGreetingAssignment,
 } from './useProactiveGreetingAssignment'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -30,7 +30,7 @@ const distribution = vi.hoisted(() => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
 beforeEach(() => {
@@ -52,14 +52,14 @@ const assignment = {
   user_id: identity.userId,
   workspace_id: identity.workspaceId,
   group_key: JSON.stringify([identity.userId, identity.workspaceId]),
-  variant: 'generic'
+  variant: 'generic',
 }
 
 function installHost(
   getProactiveGreetingAdmission: (
     userId: string,
-    firebaseIdToken?: string
-  ) => Promise<string> = async () => 'denied'
+    firebaseIdToken?: string,
+  ) => Promise<string> = async () => 'denied',
 ) {
   const listeners = new Set<() => void>()
   window.__comfyDesktop2 = {
@@ -72,9 +72,9 @@ function installHost(
         onProactiveGreetingAdmissionChanged: (callback: () => void) => {
           listeners.add(callback)
           return () => listeners.delete(callback)
-        }
-      }
-    )
+        },
+      },
+    ),
   }
   onTestFinished(() => {
     delete window.__comfyDesktop2
@@ -86,17 +86,17 @@ describe('proactive assignment boundary', () => {
   it('uses only authenticated config matching the active pair and clears on error or off', () => {
     useAuthStore().currentUser = fromPartial<User>({ uid: identity.userId })
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: identity.workspaceId
+      activeWorkspaceId: identity.workspaceId,
     })
     const remoteConfigStore = useRemoteConfigStore()
     remoteConfigStore.acceptConfig(
       {
         agent_proactive_greeting_assignment: {
           ...assignment,
-          variant: 'generic'
-        }
+          variant: 'generic',
+        },
       },
-      false
+      false,
     )
     const result = useProactiveGreetingAssignment()
     expect(result.value).toBeUndefined()
@@ -104,10 +104,10 @@ describe('proactive assignment boundary', () => {
       {
         agent_proactive_greeting_assignment: {
           ...assignment,
-          variant: 'generic'
-        }
+          variant: 'generic',
+        },
       },
-      true
+      true,
     )
     expect(result.value?.variant).toBe('B')
     const first = result.value
@@ -115,10 +115,10 @@ describe('proactive assignment boundary', () => {
       {
         agent_proactive_greeting_assignment: {
           ...assignment,
-          variant: 'generic'
-        }
+          variant: 'generic',
+        },
       },
-      true
+      true,
     )
     expect(result.value).toBe(first)
     remoteConfigStore.failLoad(true)
@@ -131,16 +131,16 @@ describe('proactive assignment boundary', () => {
     distribution.isCloud = false
     useAuthStore().currentUser = fromPartial<User>({ uid: identity.userId })
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: identity.workspaceId
+      activeWorkspaceId: identity.workspaceId,
     })
     useRemoteConfigStore().acceptConfig(
       {
         agent_proactive_greeting_assignment: {
           ...assignment,
-          variant: 'generic'
-        }
+          variant: 'generic',
+        },
       },
-      true
+      true,
     )
     const scope = effectScope()
     onTestFinished(() => scope.stop())
@@ -150,18 +150,18 @@ describe('proactive assignment boundary', () => {
     ['control', 'A'],
     ['generic', 'B'],
     ['canvas-prefill', 'C'],
-    ['canvas-only', 'D']
+    ['canvas-only', 'D'],
   ])('maps %s only for its authenticated pair', ([variant, expected]) => {
     const wire = { ...assignment, variant }
     expect(
       resolveProactiveGreetingAssignment(
         { agent_proactive_greeting_assignment: wire },
-        identity
-      )
+        identity,
+      ),
     ).toEqual({
       ...identity,
       variant: expected,
-      telemetry: wire
+      telemetry: wire,
     })
   })
 
@@ -170,26 +170,26 @@ describe('proactive assignment boundary', () => {
     { caseName: 'null', wire: null },
     {
       caseName: 'another user',
-      wire: { ...assignment, user_id: 'another-user' }
+      wire: { ...assignment, user_id: 'another-user' },
     },
     {
       caseName: 'another workspace',
-      wire: { ...assignment, workspace_id: 'another-workspace' }
+      wire: { ...assignment, workspace_id: 'another-workspace' },
     },
     {
       caseName: 'another group',
-      wire: { ...assignment, group_key: 'user-a:workspace-a' }
+      wire: { ...assignment, group_key: 'user-a:workspace-a' },
     },
     {
       caseName: 'unknown variant',
-      wire: { ...assignment, variant: 'unknown' }
-    }
+      wire: { ...assignment, variant: 'unknown' },
+    },
   ])('fails closed for a $caseName assignment', ({ wire }) => {
     expect(
       resolveProactiveGreetingAssignment(
         { agent_proactive_greeting_assignment: wire },
-        identity
-      )
+        identity,
+      ),
     ).toBeUndefined()
   })
 
@@ -197,8 +197,8 @@ describe('proactive assignment boundary', () => {
     expect(
       resolveProactiveGreetingAssignment(
         { agent_proactive_greeting_assignment: assignment },
-        { userId: null, workspaceId: identity.workspaceId }
-      )
+        { userId: null, workspaceId: identity.workspaceId },
+      ),
     ).toBeUndefined()
   })
 })
@@ -210,24 +210,24 @@ describe('Desktop remote assignment', () => {
     distribution.isCloud = false
     useAuthStore().currentUser = fromPartial<User>({ uid: identity.userId })
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: identity.workspaceId
+      activeWorkspaceId: identity.workspaceId,
     })
     useAgentPanelStore().isOpen = true
     vi.mocked(requestAuth).mockResolvedValue({
-      headers: { Authorization: 'Bearer scoped-token' }
+      headers: { Authorization: 'Bearer scoped-token' },
     })
   })
 
   it('proves a matching Firebase actor after assignment and waits for Desktop admission', async () => {
     const proof = deferred<'allowed'>()
     const getAdmission = vi.fn(async (_userId: string, idToken?: string) =>
-      idToken ? await proof.promise : 'verify-firebase'
+      idToken ? await proof.promise : 'verify-firebase',
     )
     installHost(getAdmission)
     const getIdToken = vi.fn(async () => 'firebase-id-token')
     useAuthStore().currentUser = fromPartial<User>({
       uid: identity.userId,
-      getIdToken
+      getIdToken,
     })
     const features = deferred<{ data: unknown }>()
     const get = vi
@@ -240,13 +240,13 @@ describe('Desktop remote assignment', () => {
     expect(getIdToken).not.toHaveBeenCalled()
 
     features.resolve({
-      data: { agent_proactive_greeting_assignment: assignment }
+      data: { agent_proactive_greeting_assignment: assignment },
     })
     await vi.waitFor(() =>
       expect(getAdmission).toHaveBeenCalledWith(
         identity.userId,
-        'firebase-id-token'
-      )
+        'firebase-id-token',
+      ),
     )
     expect(result.value).toBeUndefined()
     proof.resolve('allowed')
@@ -259,7 +259,7 @@ describe('Desktop remote assignment', () => {
     const getIdToken = vi.fn(async () => 'firebase-id-token')
     useAuthStore().currentUser = fromPartial<User>({
       uid: identity.userId,
-      getIdToken
+      getIdToken,
     })
     const get = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({ data: {} })
     const scope = effectScope()
@@ -274,17 +274,17 @@ describe('Desktop remote assignment', () => {
 
   it('never sends a Firebase ID token from a replaced account', async () => {
     const getAdmission = vi.fn(async (userId: string) =>
-      userId === identity.userId ? 'verify-firebase' : 'denied'
+      userId === identity.userId ? 'verify-firebase' : 'denied',
     )
     installHost(getAdmission)
     const token = deferred<string>()
     const getIdToken = vi.fn(() => token.promise)
     useAuthStore().currentUser = fromPartial<User>({
       uid: identity.userId,
-      getIdToken
+      getIdToken,
     })
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { agent_proactive_greeting_assignment: assignment }
+      data: { agent_proactive_greeting_assignment: assignment },
     })
     const scope = effectScope()
     onTestFinished(() => scope.stop())
@@ -296,7 +296,7 @@ describe('Desktop remote assignment', () => {
     await setImmediate()
     expect(getAdmission).not.toHaveBeenCalledWith(
       identity.userId,
-      'stale-firebase-token'
+      'stale-firebase-token',
     )
     expect(result.value).toBeUndefined()
   })
@@ -307,7 +307,7 @@ describe('Desktop remote assignment', () => {
     useAuthStore().currentUser = null
     vi.mocked(getHostProactiveGreetingAdmission).mockResolvedValue('denied')
     const get = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { agent_proactive_greeting_assignment: assignment }
+      data: { agent_proactive_greeting_assignment: assignment },
     })
     const scope = effectScope()
     onTestFinished(() => scope.stop())
@@ -343,12 +343,12 @@ describe('Desktop remote assignment', () => {
       window.__comfyDesktop2!.Telemetry!,
       {
         onProactiveGreetingAdmissionChanged: () =>
-          undefined as unknown as () => void
-      }
+          undefined as unknown as () => void,
+      },
     )
     vi.mocked(getHostProactiveGreetingAdmission).mockResolvedValue('allowed')
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { agent_proactive_greeting_assignment: assignment }
+      data: { agent_proactive_greeting_assignment: assignment },
     })
     const scope = effectScope()
     onTestFinished(() => scope.stop())
@@ -373,7 +373,7 @@ describe('Desktop remote assignment', () => {
     vi.mocked(getHostProactiveGreetingAdmission).mockResolvedValue('denied')
     invalidateAdmission()
     pending.resolve({
-      data: { agent_proactive_greeting_assignment: assignment }
+      data: { agent_proactive_greeting_assignment: assignment },
     })
     await setImmediate()
     expect(result.value).toBeUndefined()
@@ -385,32 +385,32 @@ describe('Desktop remote assignment', () => {
       fail: () =>
         vi
           .mocked(requestAuth)
-          .mockRejectedValue(new Error('private auth detail'))
+          .mockRejectedValue(new Error('private auth detail')),
     },
     {
       stage: 'features',
       fail: () =>
         vi
           .mocked(ingestApiClient.get)
-          .mockRejectedValue(new Error('private request detail'))
+          .mockRejectedValue(new Error('private request detail')),
     },
     {
       stage: 'Firebase ID token',
       fail: () => {
         vi.mocked(getHostProactiveGreetingAdmission).mockResolvedValue(
-          'verify-firebase'
+          'verify-firebase',
         )
         vi.mocked(ingestApiClient.get).mockResolvedValue({
-          data: { agent_proactive_greeting_assignment: assignment }
+          data: { agent_proactive_greeting_assignment: assignment },
         })
         useAuthStore().currentUser = fromPartial<User>({
           uid: identity.userId,
           getIdToken: vi
             .fn()
-            .mockRejectedValue(new Error('private token detail'))
+            .mockRejectedValue(new Error('private token detail')),
         })
-      }
-    }
+      },
+    },
   ])(
     'reports $stage failures once without request or identity details',
     async ({ fail }) => {
@@ -427,15 +427,15 @@ describe('Desktop remote assignment', () => {
         {
           surface: 'agent',
           errorType: 'failure_loading_agent_proactive_assignment',
-          level: 'warning'
-        }
+          level: 'warning',
+        },
       )
       useAgentPanelStore().isOpen = false
       useAgentPanelStore().isOpen = true
       await setImmediate()
       expect(result.value).toBeUndefined()
       expect(reportError).toHaveBeenCalledTimes(1)
-    }
+    },
   )
 
   it('does not report a request failure after its panel closes', async () => {
@@ -459,7 +459,7 @@ describe('Desktop remote assignment', () => {
   it('reads remote authenticated features only after host admission and retries on reopen', async () => {
     vi.mocked(getHostProactiveGreetingAdmission).mockResolvedValue('denied')
     const get = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { agent_proactive_greeting_assignment: assignment }
+      data: { agent_proactive_greeting_assignment: assignment },
     })
     const scope = effectScope()
     onTestFinished(() => scope.stop())
@@ -476,8 +476,8 @@ describe('Desktop remote assignment', () => {
       expect.stringMatching(/^https:\/\/[^/]+\/api\/features$/),
       expect.objectContaining({
         headers: { Authorization: 'Bearer scoped-token' },
-        signal: expect.any(AbortSignal)
-      })
+        signal: expect.any(AbortSignal),
+      }),
     )
     useAgentPanelStore().isOpen = false
     expect(result.value).toBeUndefined()
@@ -485,7 +485,7 @@ describe('Desktop remote assignment', () => {
 
   it.for([
     { admitted: true, expectedVariant: 'B' },
-    { admitted: false, expectedVariant: undefined }
+    { admitted: false, expectedVariant: undefined },
   ])(
     'requires host admission for Cloud hosted inside Desktop: $admitted',
     async ({ admitted, expectedVariant }) => {
@@ -495,14 +495,14 @@ describe('Desktop remote assignment', () => {
           enable_telemetry: true,
           agent_proactive_greeting_assignment: {
             ...assignment,
-            variant: 'generic'
-          }
+            variant: 'generic',
+          },
         },
-        true
+        true,
       )
       const admission = deferred<'allowed' | 'denied'>()
       vi.mocked(getHostProactiveGreetingAdmission).mockReturnValue(
-        admission.promise
+        admission.promise,
       )
       const get = vi.spyOn(ingestApiClient, 'get')
       const scope = effectScope()
@@ -513,7 +513,7 @@ describe('Desktop remote assignment', () => {
       await setImmediate()
       expect(result.value?.variant).toBe(expectedVariant)
       expect(get).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('proves the Firebase actor when a Cloud host requests verification', async () => {
@@ -523,15 +523,15 @@ describe('Desktop remote assignment', () => {
         enable_telemetry: true,
         agent_proactive_greeting_assignment: {
           ...assignment,
-          variant: 'generic'
-        }
+          variant: 'generic',
+        },
       },
-      true
+      true,
     )
     const getIdToken = vi.fn(async () => 'firebase-id-token')
     useAuthStore().currentUser = fromPartial<User>({
       uid: identity.userId,
-      getIdToken
+      getIdToken,
     })
     vi.mocked(getHostProactiveGreetingAdmission)
       .mockResolvedValueOnce('verify-firebase')
@@ -548,7 +548,7 @@ describe('Desktop remote assignment', () => {
       2,
       identity.userId,
       'firebase-id-token',
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
     expect(get).not.toHaveBeenCalled()
   })
@@ -566,7 +566,7 @@ describe('Desktop remote assignment', () => {
     await vi.waitFor(() => expect(get).toHaveBeenCalledOnce())
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-b' })
     pending.resolve({
-      data: { agent_proactive_greeting_assignment: assignment }
+      data: { agent_proactive_greeting_assignment: assignment },
     })
     await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2))
     expect(result.value).toBeUndefined()

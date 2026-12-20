@@ -6,7 +6,7 @@ import {
   hitRegionPath,
   noTargetCardLeft,
   topSafeInset,
-  unionRect
+  unionRect,
 } from './coachmarkLayout'
 
 const VIEWPORT = { width: 1000, height: 800 }
@@ -14,7 +14,7 @@ const VIEWPORT = { width: 1000, height: 800 }
 describe('unionRect', () => {
   it('spans both rects when they sit side by side', () => {
     expect(
-      unionRect(new DOMRect(100, 100, 24, 24), new DOMRect(124, 101, 80, 22))
+      unionRect(new DOMRect(100, 100, 24, 24), new DOMRect(124, 101, 80, 22)),
     ).toEqual(new DOMRect(100, 100, 104, 24))
   })
 })
@@ -26,7 +26,7 @@ describe('clampSpotlight', () => {
       left: '92px',
       top: '92px',
       width: '66px',
-      height: '56px'
+      height: '56px',
     })
   })
 
@@ -34,7 +34,7 @@ describe('clampSpotlight', () => {
     const r = new DOMRect(0, 0, 10, 10)
     expect(clampSpotlight(r, 8, VIEWPORT)).toMatchObject({
       left: '2px',
-      top: '2px'
+      top: '2px',
     })
   })
 
@@ -81,12 +81,12 @@ describe('hitRegionPath', () => {
       x: 100,
       y: 200,
       width: 50,
-      height: 40
+      height: 40,
     })
 
     expect(
       path,
-      'an unclosed or mis-signed subpath leaves the target unreachable under the scrim'
+      'an unclosed or mis-signed subpath leaves the target unreachable under the scrim',
     ).toBe('M0 0H1000V800H0ZM100 200h50v40h-50Z')
   })
 })

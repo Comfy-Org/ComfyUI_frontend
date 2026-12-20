@@ -37,10 +37,10 @@ function tables(): HTMLTableElement[] {
 
 function measure(): void {
   const regions = block.value?.querySelectorAll<HTMLElement>(
-    '.agent-markdown-table-scroll'
+    '.agent-markdown-table-scroll',
   )
   wide.value = Array.from(regions ?? []).some(
-    (region) => region.scrollWidth > region.clientWidth
+    (region) => region.scrollWidth > region.clientWidth,
   )
 }
 
@@ -48,13 +48,13 @@ useResizeObserver(block, measure)
 watch(
   () => html,
   () => void nextTick(measure),
-  { immediate: true }
+  { immediate: true },
 )
 
 async function copyTables(): Promise<void> {
   copied.value = false
   copied.value = await copyToClipboard(tablesToTsv(tables()), {
-    toastOnSuccess: false
+    toastOnSuccess: false,
   })
 }
 
@@ -82,7 +82,7 @@ function restoreExpandFocus(event: Event): void {
           :class="
             cn(
               'size-3.5',
-              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
             )
           "
         />
@@ -126,7 +126,7 @@ function restoreExpandFocus(event: Event): void {
                   :class="
                     cn(
                       'size-3.5',
-                      copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+                      copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
                     )
                   "
                 />
@@ -149,7 +149,7 @@ function restoreExpandFocus(event: Event): void {
             :class="
               cn(
                 proseClass,
-                'min-h-0 overflow-auto px-4 pb-4 [&_table]:w-max [&_table]:min-w-full'
+                'min-h-0 overflow-auto px-4 pb-4 [&_table]:w-max [&_table]:min-w-full',
               )
             "
           >

@@ -10,7 +10,7 @@ import { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidget
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: true
+  isCloud: true,
 }))
 
 const mockAssetsByKey = new Map<string, AssetItem[]>()
@@ -21,16 +21,16 @@ const mockInitializedKeys = new Set<string>()
 beforeEach(() => {
   setSelectedProjectId(undefined)
   vi.mocked(useAssetsStore().getAssets).mockImplementation(
-    (key) => mockAssetsByKey.get(key) ?? []
+    (key) => mockAssetsByKey.get(key) ?? [],
   )
   vi.mocked(useAssetsStore().isModelLoading).mockImplementation(
-    (key) => mockLoadingByKey.get(key) ?? false
+    (key) => mockLoadingByKey.get(key) ?? false,
   )
   vi.mocked(useAssetsStore().getError).mockImplementation((key) =>
-    mockErrorByKey.get(key)
+    mockErrorByKey.get(key),
   )
   vi.mocked(useAssetsStore().hasAssetKey).mockImplementation((key) =>
-    mockInitializedKeys.has(key)
+    mockInitializedKeys.has(key),
   )
 })
 
@@ -41,11 +41,11 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
     mockErrorByKey.clear()
     mockInitializedKeys.clear()
     vi.mocked(useModelToNodeStore().getCategoryForNodeType).mockReturnValue(
-      undefined
+      undefined,
     )
 
     vi.mocked(useAssetsStore().updateModelsForNodeType).mockResolvedValue(
-      undefined
+      undefined,
     )
   })
 
@@ -53,7 +53,7 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
     id: string,
     name: string,
     filename: string,
-    previewUrl?: string
+    previewUrl?: string,
   ): AssetItem =>
     fromPartial({
       id,
@@ -62,7 +62,7 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
       tags: ['models', 'checkpoints'],
       created_at: '2025-01-01T00:00:00Z',
       preview_url: previewUrl,
-      user_metadata: { filename }
+      user_metadata: { filename },
     })
 
   it('fetches assets for a given node type', async () => {
@@ -71,13 +71,18 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
         'asset-1',
         'Beautiful Model',
         'models/beautiful_model.safetensors',
-        '/api/preview/asset-1'
+        '/api/preview/asset-1',
       ),
-      createMockAsset('asset-2', 'Model B', 'model_b.safetensors', '/preview/2')
+      createMockAsset(
+        'asset-2',
+        'Model B',
+        'model_b.safetensors',
+        '/preview/2',
+      ),
     ]
 
     vi.mocked(useModelToNodeStore().getCategoryForNodeType).mockReturnValue(
-      'checkpoints'
+      'checkpoints',
     )
 
     vi.mocked(useAssetsStore().updateModelsForNodeType).mockImplementation(
@@ -85,7 +90,7 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
         mockInitializedKeys.add(_nodeType)
         mockAssetsByKey.set(_nodeType, mockAssets)
         mockLoadingByKey.set(_nodeType, false)
-      }
+      },
     )
 
     const nodeType = ref('CheckpointLoaderSimple')
@@ -95,7 +100,7 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
     await vi.waitFor(() => !isLoading.value)
 
     expect(useAssetsStore().updateModelsForNodeType).toHaveBeenCalledWith(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     expect(category.value).toBe('checkpoints')
     expect(assets.value).toEqual(mockAssets)
@@ -114,7 +119,7 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
         mockErrorByKey.set(_nodeType, mockError)
         mockAssetsByKey.set(_nodeType, [])
         mockLoadingByKey.set(_nodeType, false)
-      }
+      },
     )
 
     const nodeType = ref('CheckpointLoaderSimple')
@@ -129,7 +134,7 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
 
   it('returns empty for unknown node type', async () => {
     vi.mocked(useModelToNodeStore().getCategoryForNodeType).mockReturnValue(
-      undefined
+      undefined,
     )
 
     vi.mocked(useAssetsStore().updateModelsForNodeType).mockImplementation(
@@ -137,7 +142,7 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
         mockInitializedKeys.add(_nodeType)
         mockAssetsByKey.set(_nodeType, [])
         mockLoadingByKey.set(_nodeType, false)
-      }
+      },
     )
 
     const nodeType = ref('UnknownNodeType')
@@ -152,29 +157,29 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
   describe('MaybeRefOrGetter parameter support', () => {
     it('accepts plain string value', async () => {
       const mockAssets: AssetItem[] = [
-        createMockAsset('asset-1', 'Model A', 'model_a.safetensors')
+        createMockAsset('asset-1', 'Model A', 'model_a.safetensors'),
       ]
 
       vi.mocked(useModelToNodeStore().getCategoryForNodeType).mockReturnValue(
-        'checkpoints'
+        'checkpoints',
       )
       vi.mocked(useAssetsStore().updateModelsForNodeType).mockImplementation(
         async (_nodeType: string) => {
           mockInitializedKeys.add(_nodeType)
           mockAssetsByKey.set(_nodeType, mockAssets)
           mockLoadingByKey.set(_nodeType, false)
-        }
+        },
       )
 
       const { category, assets, isLoading } = useAssetWidgetData(
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
 
       await nextTick()
       await vi.waitFor(() => !isLoading.value)
 
       expect(useAssetsStore().updateModelsForNodeType).toHaveBeenCalledWith(
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
       expect(category.value).toBe('checkpoints')
       expect(assets.value).toEqual(mockAssets)
@@ -182,30 +187,30 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
 
     it('accepts getter function', async () => {
       const mockAssets: AssetItem[] = [
-        createMockAsset('asset-1', 'Model A', 'model_a.safetensors')
+        createMockAsset('asset-1', 'Model A', 'model_a.safetensors'),
       ]
 
       vi.mocked(useModelToNodeStore().getCategoryForNodeType).mockReturnValue(
-        'loras'
+        'loras',
       )
       vi.mocked(useAssetsStore().updateModelsForNodeType).mockImplementation(
         async (_nodeType: string) => {
           mockInitializedKeys.add(_nodeType)
           mockAssetsByKey.set(_nodeType, mockAssets)
           mockLoadingByKey.set(_nodeType, false)
-        }
+        },
       )
 
       const nodeType = ref('LoraLoader')
       const { category, assets, isLoading } = useAssetWidgetData(
-        () => nodeType.value
+        () => nodeType.value,
       )
 
       await nextTick()
       await vi.waitFor(() => !isLoading.value)
 
       expect(useAssetsStore().updateModelsForNodeType).toHaveBeenCalledWith(
-        'LoraLoader'
+        'LoraLoader',
       )
       expect(category.value).toBe('loras')
       expect(assets.value).toEqual(mockAssets)
@@ -213,18 +218,18 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
 
     it('accepts ref (backward compatibility)', async () => {
       const mockAssets: AssetItem[] = [
-        createMockAsset('asset-1', 'Model A', 'model_a.safetensors')
+        createMockAsset('asset-1', 'Model A', 'model_a.safetensors'),
       ]
 
       vi.mocked(useModelToNodeStore().getCategoryForNodeType).mockReturnValue(
-        'checkpoints'
+        'checkpoints',
       )
       vi.mocked(useAssetsStore().updateModelsForNodeType).mockImplementation(
         async (_nodeType: string) => {
           mockInitializedKeys.add(_nodeType)
           mockAssetsByKey.set(_nodeType, mockAssets)
           mockLoadingByKey.set(_nodeType, false)
-        }
+        },
       )
 
       const nodeTypeRef = ref('CheckpointLoaderSimple')
@@ -234,7 +239,7 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
       await vi.waitFor(() => !isLoading.value)
 
       expect(useAssetsStore().updateModelsForNodeType).toHaveBeenCalledWith(
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
       expect(category.value).toBe('checkpoints')
       expect(assets.value).toEqual(mockAssets)
@@ -255,10 +260,10 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
 
     it('refetches choices when the selected project changes while nodeType stays the same', async () => {
       const defaultModels = [
-        createMockAsset('default-1', 'Default Model', 'default.safetensors')
+        createMockAsset('default-1', 'Default Model', 'default.safetensors'),
       ]
       const projectModels = [
-        createMockAsset('proj-1', 'Studio Model', 'studio.safetensors')
+        createMockAsset('proj-1', 'Studio Model', 'studio.safetensors'),
       ]
       const currentModels = ref<AssetItem[]>([])
       const modelsByFetch = [defaultModels, projectModels]
@@ -266,22 +271,22 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
       const assetsStore = useAssetsStore()
 
       vi.mocked(useModelToNodeStore().getCategoryForNodeType).mockReturnValue(
-        'checkpoints'
+        'checkpoints',
       )
       vi.mocked(assetsStore.getAssets).mockImplementation(
-        () => currentModels.value
+        () => currentModels.value,
       )
       vi.mocked(assetsStore.updateModelsForNodeType).mockImplementation(
         async (key: string) => {
           mockInitializedKeys.add(key)
           currentModels.value = modelsByFetch[fetchIndex++] ?? []
           mockLoadingByKey.set(key, false)
-        }
+        },
       )
 
       const scope = effectScope()
       const { assets } = scope.run(() =>
-        useAssetWidgetData('CheckpointLoaderSimple')
+        useAssetWidgetData('CheckpointLoaderSimple'),
       )!
       onTestFinished(() => scope.stop())
 
@@ -293,7 +298,7 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
       await nextTick()
 
       await vi.waitFor(() =>
-        expect(assetsStore.updateModelsForNodeType).toHaveBeenCalledTimes(2)
+        expect(assetsStore.updateModelsForNodeType).toHaveBeenCalledTimes(2),
       )
       expect(assets.value).toEqual(projectModels)
     })

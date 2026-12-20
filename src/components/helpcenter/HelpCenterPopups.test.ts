@@ -13,8 +13,8 @@ vi.mock(import('@/composables/useHelpCenter'), () => ({
   useHelpCenter: () =>
     fromPartial({
       isHelpCenterVisible: ref(false),
-      sidebarLocation: ref('left')
-    })
+      sidebarLocation: ref('left'),
+    }),
 }))
 
 it('hides update popups while picking nodes and restores them afterwards', async () => {
@@ -27,14 +27,14 @@ it('hides update popups while picking nodes and restores them afterwards', async
         HelpCenterMenuContent: true,
         WhatsNewPopup: {
           props: ['isVisible'],
-          template: '<div v-if="isVisible">What’s New</div>'
+          template: '<div v-if="isVisible">What’s New</div>',
         },
         ReleaseNotificationToast: {
           props: ['isVisible'],
-          template: '<div>Release toast visible: {{ isVisible }}</div>'
-        }
-      }
-    }
+          template: '<div>Release toast visible: {{ isVisible }}</div>',
+        },
+      },
+    },
   })
   expect(screen.getByText('Release toast visible: true')).toBeInTheDocument()
   expect(screen.getByText('What’s New')).toBeVisible()

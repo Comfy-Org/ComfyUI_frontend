@@ -28,7 +28,7 @@ export const COACH_IDS = {
   appRunButton: 'app-run-button',
   inputsList: 'inputs-list',
   outputs: 'outputs',
-  assetsPanel: 'assets-panel'
+  assetsPanel: 'assets-panel',
 } as const
 
 /**
@@ -43,7 +43,7 @@ export const FIRST_RUN_COACH_IDS = {
   source: 'first-run-source',
   prompt: 'first-run-prompt',
   sink: 'first-run-sink',
-  templatesButton: 'first-run-templates-button'
+  templatesButton: 'first-run-templates-button',
 } as const
 
 export type CoachId =
@@ -52,7 +52,7 @@ export type CoachId =
 
 const RUN_COACH_IDS = new Set<CoachId>([
   COACH_IDS.appRunButton,
-  FIRST_RUN_COACH_IDS.runButton
+  FIRST_RUN_COACH_IDS.runButton,
 ])
 
 /** Whether a tour step targets a Run button that requires queue write permission. */
@@ -121,14 +121,14 @@ export type TourDefinition =
  */
 export function resolveSteps(
   steps: CoachStep[],
-  isMounted: (id: CoachId) => boolean
+  isMounted: (id: CoachId) => boolean,
 ): CoachStep[] {
   return steps.filter(
     (s) =>
       s.kind === 'landing' ||
       !s.coachId ||
       s.deferTarget ||
-      isMounted(s.coachId)
+      isMounted(s.coachId),
   )
 }
 
@@ -137,28 +137,28 @@ const TOURS: Partial<Record<EntryPath, TourDefinition>> = {
     {
       kind: 'landing',
       name: 'landing',
-      image: '/assets/images/app-mode-landing.png'
+      image: '/assets/images/app-mode-landing.png',
     },
     {
       kind: 'spotlight',
       name: 'inputs',
       coachId: COACH_IDS.inputsList,
       placement: 'auto',
-      deferTarget: true
+      deferTarget: true,
     },
     {
       kind: 'spotlight',
       name: 'run',
       coachId: COACH_IDS.appRunButton,
       placement: 'auto',
-      deferTarget: true
+      deferTarget: true,
     },
     {
       kind: 'spotlight',
       name: 'outputs',
       coachId: COACH_IDS.outputs,
       placement: 'leftCenter',
-      deferTarget: true
+      deferTarget: true,
     },
     {
       kind: 'spotlight',
@@ -166,9 +166,9 @@ const TOURS: Partial<Record<EntryPath, TourDefinition>> = {
       coachId: COACH_IDS.assetsPanel,
       placement: 'auto',
       deferTarget: true,
-      openSidebarTab: 'assets'
-    }
-  ]
+      openSidebarTab: 'assets',
+    },
+  ],
 }
 
 const HOLDS = shallowReactive(new Map<EntryPath, Readonly<Ref<boolean>>>())
@@ -176,7 +176,7 @@ const HOLDS = shallowReactive(new Map<EntryPath, Readonly<Ref<boolean>>>())
 /** False ends the tour: the context its steps point at is gone. */
 export function registerTourHolds(
   entry: EntryPath,
-  holds?: Readonly<Ref<boolean>>
+  holds?: Readonly<Ref<boolean>>,
 ) {
   if (holds) HOLDS.set(entry, holds)
   else HOLDS.delete(entry)
@@ -189,7 +189,7 @@ export function registerTourHolds(
 export function registerTour(
   entry: EntryPath,
   definition: TourDefinition,
-  holds?: Readonly<Ref<boolean>>
+  holds?: Readonly<Ref<boolean>>,
 ) {
   TOURS[entry] = definition
   registerTourHolds(entry, holds)

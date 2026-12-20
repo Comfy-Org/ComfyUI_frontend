@@ -1,12 +1,12 @@
 import { computed, ref, watch } from 'vue'
 
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { st } from '@/i18n'
 import { getSettingInfo } from '@comfyorg/settings-core/settingStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type {
   ISettingGroup,
-  SettingParams
+  SettingParams,
 } from '@comfyorg/settings-core/types'
 import type { TreeNode } from '@/types/treeExplorerTypes'
 import { normalizeI18nKey } from '@/utils/formatUtil'
@@ -36,8 +36,8 @@ export function useSettingSearch() {
   const searchResultsCategories = computed<Set<string>>(() => {
     return new Set(
       filteredSettingIds.value.map(
-        (id) => getSettingInfo(settingStore.settingsById[id]).category
-      )
+        (id) => getSettingInfo(settingStore.settingsById[id]).category,
+      ),
     )
   })
 
@@ -50,7 +50,7 @@ export function useSettingSearch() {
    * Check if we're in search mode
    */
   const inSearch = computed(
-    () => !queryIsEmpty.value && !searchInProgress.value
+    () => !queryIsEmpty.value && !searchInProgress.value,
   )
 
   /**
@@ -83,12 +83,12 @@ export function useSettingSearch() {
         st(`settings.${normalizeI18nKey(setting.id)}.name`, setting.name),
         st(
           `settingsCategories.${normalizeI18nKey(info.category)}`,
-          info.category
+          info.category,
         ),
         st(
           `settingsCategories.${normalizeI18nKey(info.subCategory)}`,
-          info.subCategory
-        )
+          info.subCategory,
+        ),
       ])
     })
 
@@ -107,7 +107,7 @@ export function useSettingSearch() {
    * Get search results grouped by category
    */
   const getSearchResults = (
-    activeCategory: SettingTreeNode | null
+    activeCategory: SettingTreeNode | null,
   ): ISettingGroup[] => {
     const groupedSettings = new Map<
       string,
@@ -127,7 +127,7 @@ export function useSettingSearch() {
         if (!group) {
           group = {
             category: info.category,
-            settings: []
+            settings: [],
           }
           groupedSettings.set(groupKey, group)
         }
@@ -138,7 +138,7 @@ export function useSettingSearch() {
     return [...groupedSettings].map(([key, { category, settings }]) => ({
       label: activeCategory === null ? key.split('/')[1] : key,
       ...(activeCategory === null ? { category } : {}),
-      settings
+      settings,
     }))
   }
 
@@ -151,6 +151,6 @@ export function useSettingSearch() {
     queryIsEmpty,
     inSearch,
     handleSearch,
-    getSearchResults
+    getSearchResults,
   }
 }

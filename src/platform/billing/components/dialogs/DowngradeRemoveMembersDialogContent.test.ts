@@ -26,11 +26,11 @@ const i18n = createI18n({
           confirmationPhrase: 'I understand',
           confirmationPrompt: 'Type "{phrase}" to confirm.',
           confirm: 'Change plan',
-          failed: 'Failed to change plan'
-        }
-      }
-    }
-  }
+          failed: 'Failed to change plan',
+        },
+      },
+    },
+  },
 })
 
 function mountComponent(props: Record<string, unknown> = {}) {
@@ -41,11 +41,11 @@ function mountComponent(props: Record<string, unknown> = {}) {
       planName: 'Founder',
       planSlug: 'founder-monthly',
       onConfirm,
-      ...props
+      ...props,
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   return { user, onConfirm, rerender }
 }
@@ -84,7 +84,7 @@ describe('DowngradeRemoveMembersDialogContent', () => {
 
     expect(onConfirm).toHaveBeenCalledWith('founder-monthly', false)
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'downgrade-remove-members'
+      key: 'downgrade-remove-members',
     })
   })
 
@@ -93,8 +93,8 @@ describe('DowngradeRemoveMembersDialogContent', () => {
 
     expect(
       screen.getByText(
-        'All other members of this workspace will be immediately removed.'
-      )
+        'All other members of this workspace will be immediately removed.',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -102,13 +102,13 @@ describe('DowngradeRemoveMembersDialogContent', () => {
     const { user, onConfirm } = mountComponent({
       requiresRemoval: false,
       requiresReactivation: true,
-      chargeCents: 1500
+      chargeCents: 1500,
     })
 
     expect(
       screen.getByText(
-        "Your subscription is canceled. Changing your plan will resume it, and you'll be charged $15.00 today."
-      )
+        "Your subscription is canceled. Changing your plan will resume it, and you'll be charged $15.00 today.",
+      ),
     ).toBeInTheDocument()
 
     await user.type(getPhraseInput(), 'I understand')
@@ -121,13 +121,13 @@ describe('DowngradeRemoveMembersDialogContent', () => {
     mountComponent({
       requiresRemoval: true,
       requiresReactivation: true,
-      chargeCents: 5454
+      chargeCents: 5454,
     })
 
     expect(
       screen.getByText(
-        "All other members of this workspace will be immediately removed. Your subscription is canceled, so changing your plan will also resume it, and you'll be charged $54.54 today."
-      )
+        "All other members of this workspace will be immediately removed. Your subscription is canceled, so changing your plan will also resume it, and you'll be charged $54.54 today.",
+      ),
     ).toBeInTheDocument()
   })
 
@@ -138,7 +138,7 @@ describe('DowngradeRemoveMembersDialogContent', () => {
 
     expect(onConfirm).not.toHaveBeenCalled()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'downgrade-remove-members'
+      key: 'downgrade-remove-members',
     })
   })
 
@@ -152,8 +152,8 @@ describe('DowngradeRemoveMembersDialogContent', () => {
       expect.objectContaining({
         description: 'boom',
         kind: 'error',
-        title: 'Failed to change plan'
-      })
+        title: 'Failed to change plan',
+      }),
     ])
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
   })
@@ -168,7 +168,7 @@ describe('DowngradeRemoveMembersDialogContent', () => {
   it('clears the typed confirmation and re-disables Change plan when reactivation props drift after the phrase is typed', async () => {
     const { user, rerender } = mountComponent({
       requiresReactivation: true,
-      chargeCents: 1500
+      chargeCents: 1500,
     })
 
     await user.type(getPhraseInput(), 'I understand')
@@ -184,14 +184,14 @@ describe('DowngradeRemoveMembersDialogContent', () => {
     const { user, onConfirm } = mountComponent({
       projectChange: {
         freezes_projects: [{ id: 'p1', name: 'Marketing' }],
-        over_project_limit: false
-      }
+        over_project_limit: false,
+      },
     })
     expect(screen.getByText('Marketing')).toBeTruthy()
     expect(
       screen.queryByText(
-        'All other members of this workspace will be immediately removed.'
-      )
+        'All other members of this workspace will be immediately removed.',
+      ),
     ).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(getChangePlanButton()).toBeEnabled()
@@ -205,8 +205,8 @@ describe('DowngradeRemoveMembersDialogContent', () => {
       requiresRemoval: true,
       projectChange: {
         freezes_projects: [{ id: 'p1', name: 'Marketing' }],
-        over_project_limit: false
-      }
+        over_project_limit: false,
+      },
     })
     expect(screen.getByText('Marketing')).toBeTruthy()
     expect(getPhraseInput()).toBeInTheDocument()

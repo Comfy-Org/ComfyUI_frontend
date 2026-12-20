@@ -30,7 +30,7 @@ describe('translationSafeDomOps', () => {
   const nativeInsertBefore = Node.prototype.insertBefore
   const installedDescriptor = Object.getOwnPropertyDescriptor(
     Node.prototype,
-    installedSymbol
+    installedSymbol,
   )
 
   beforeAll(() => {
@@ -46,7 +46,7 @@ describe('translationSafeDomOps', () => {
       Object.defineProperty(
         Node.prototype,
         installedSymbol,
-        installedDescriptor
+        installedDescriptor,
       )
     } else {
       Reflect.deleteProperty(Node.prototype, installedSymbol)
@@ -74,17 +74,17 @@ describe('translationSafeDomOps', () => {
               </DialogContent>
             </DialogPortal>
           </Dialog>
-        `
+        `,
       },
       {
         global: {
           config: {
             errorHandler: (err) => {
               vueErrors.push(err)
-            }
-          }
-        }
-      }
+            },
+          },
+        },
+      },
     )
     const dialog = await screen.findByRole('dialog')
     translatePageLikeChrome(dialog)

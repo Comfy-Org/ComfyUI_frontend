@@ -7,7 +7,7 @@ import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
 import {
   canHoldOutputName,
-  convertOutputsToNamedLinks
+  convertOutputsToNamedLinks,
 } from '@/core/graph/namedOutputs/namedOutputs'
 import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
@@ -16,18 +16,18 @@ import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutpu
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   shouldHideLinkedCoreMediaInputActions,
-  shouldHideLinkedCoreMediaInputPreview
+  shouldHideLinkedCoreMediaInputPreview,
 } from '@/renderer/extensions/vueNodes/utils/linkedCoreMediaUtils'
 import { getExtraOptionsForWidget } from '@/services/litegraphService'
 import {
   CLASSIC_NODE_MENU_SECTIONS,
   NODE_MENU_SECTIONS,
-  getNodeMenuCallbackId
+  getNodeMenuCallbackId,
 } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import {
   clipspace,
   copyToClipspace,
-  pasteFromClipspace
+  pasteFromClipspace,
 } from '@/scripts/clipspace'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -74,7 +74,7 @@ export function toggleNodeOptions(event: Event) {
  */
 export function showNodeOptions(
   event: MouseEvent,
-  context?: NodeOptionsContext
+  context?: NodeOptionsContext,
 ) {
   invocationContext.value = context
   if (nodeOptionsInstance?.show) {
@@ -101,7 +101,7 @@ interface NodeOptionsInstance {
 export function showGraphMenuItems(
   items: MenuItem[],
   event: Event,
-  title?: string
+  title?: string,
 ): boolean {
   if (!nodeOptionsInstance) return false
   nodeOptionsInstance.showItems(items, event, title)
@@ -113,7 +113,7 @@ export function showGraphMenuItems(
  * @param instance - The NodeOptions component instance
  */
 export function registerNodeOptionsInstance(
-  instance: null | NodeOptionsInstance
+  instance: null | NodeOptionsInstance,
 ) {
   nodeOptionsInstance = instance
 }
@@ -131,7 +131,7 @@ export function useMoreOptionsMenu() {
     hasOutputNodesSelected,
     hasMultipleSelection,
     isSingleNode,
-    computeSelectionFlags
+    computeSelectionFlags,
   } = useSelectionState()
 
   const canvasStore = useCanvasStore()
@@ -146,19 +146,19 @@ export function useMoreOptionsMenu() {
     getNodeVisualOptions,
     getPinOption,
     getBypassOption,
-    getRunBranchOption
+    getRunBranchOption,
   } = useNodeMenuOptions()
   const {
     getFitGroupToNodesOption,
     getGroupColorOptions,
-    getGroupModeOptions
+    getGroupModeOptions,
   } = useGroupMenuOptions()
   const {
     getBasicSelectionOptions,
     getMultipleNodesOptions,
     getSubgraphOptions,
     getAlignmentOptions,
-    getDeleteOption
+    getDeleteOption,
   } = useSelectionMenuOptions()
 
   const hasSubgraphs = hasSubgraphsComputed
@@ -170,7 +170,7 @@ export function useMoreOptionsMenu() {
   }
 
   function getSlotLinkSection(
-    context: NodeOptionsContext | undefined
+    context: NodeOptionsContext | undefined,
   ): MenuOption[] {
     const slot = context?.slot
     const graph = canvasStore.currentGraph
@@ -182,7 +182,7 @@ export function useMoreOptionsMenu() {
       canvas,
       graph,
       { node, slot: slot.index, direction: slot.direction },
-      { goTo: useLinkDestinationNavigation().goToSocketLinkDestination }
+      { goTo: useLinkDestinationNavigation().goToSocketLinkDestination },
     )
   }
 
@@ -201,7 +201,7 @@ export function useMoreOptionsMenu() {
       (invocationContext.value === undefined
         ? undefined
         : canvasStore.currentGraph?.getNodeById(
-            invocationContext.value.nodeId
+            invocationContext.value.nodeId,
           )) ?? selectedNodes.value.at(0)
     const hideLinkedInputActions = node
       ? shouldHideLinkedCoreMediaInputActions(node)
@@ -209,7 +209,7 @@ export function useMoreOptionsMenu() {
     const hideLinkedInputPreview = node
       ? shouldHideLinkedCoreMediaInputPreview(
           node,
-          nodeOutputStore.getNodeOutputs(node)
+          nodeOutputStore.getNodeOutputs(node),
         )
       : false
     const options: MenuOption[] = []
@@ -217,9 +217,9 @@ export function useMoreOptionsMenu() {
     options.push(
       ...getBasicSelectionOptions({
         canDuplicate: selectedItems.value.some(
-          (item) => !(item instanceof LGraphNode) || item.clonable !== false
-        )
-      })
+          (item) => !(item instanceof LGraphNode) || item.clonable !== false,
+        ),
+      }),
     )
 
     if (hasOutputNodesSelected.value && can('project.queue', 'write_own')) {
@@ -239,8 +239,8 @@ export function useMoreOptionsMenu() {
     options.push(
       ...getSubgraphOptions({
         hasSubgraphs: hasSubgraphsSelected,
-        hasMultipleSelection: hasMultipleNodes.value
-      })
+        hasMultipleSelection: hasMultipleNodes.value,
+      }),
     )
     const { canvas } = canvasStore
     const graph = canvasStore.currentGraph
@@ -251,7 +251,7 @@ export function useMoreOptionsMenu() {
       selectedNodes.value.some(
         (selected) =>
           canHoldOutputName(selected) &&
-          selected.outputs.some((output) => output.links?.length)
+          selected.outputs.some((output) => output.links?.length),
       )
     ) {
       options.push({
@@ -259,7 +259,7 @@ export function useMoreOptionsMenu() {
         label: t('contextMenu.Convert to Named Links'),
         icon: 'icon-[lucide--tag]',
         action: () =>
-          convertOutputsToNamedLinks(canvas, graph, selectedNodes.value)
+          convertOutputsToNamedLinks(canvas, graph, selectedNodes.value),
       })
     }
     if (hasMultipleNodes.value) {
@@ -290,34 +290,34 @@ export function useMoreOptionsMenu() {
           for (const selected of selectedNodes.value) selected.toggleAdvanced()
           node.graph?.afterChange()
           bump()
-        }
+        },
       })
     }
     if (node && isSingleNode.value && !shouldRenderVueNodes.value) {
       options.push({
         id: 'propertiesPanel',
         label: t('contextMenu.Properties Panel'),
-        action: () => canvasStore.getCanvas().showShowNodePanel(node)
+        action: () => canvasStore.getCanvas().showShowNodePanel(node),
       })
     }
     if (node instanceof SubgraphNode) {
       options.push({
         id: 'editSubgraphWidgets',
         label: t('contextMenu.Edit Subgraph Widgets'),
-        action: () => usePropertiesPanelStore().openPanel('subgraph')
+        action: () => usePropertiesPanelStore().openPanel('subgraph'),
       })
     }
     if (node && !clipspace.returnNode) {
       options.push({
         id: 'copyClipspace',
         label: t('contextMenu.Copy (Clipspace)'),
-        action: () => copyToClipspace(node)
+        action: () => copyToClipspace(node),
       })
       if (!hideLinkedInputActions && clipspace.current !== null)
         options.push({
           id: 'pasteClipspace',
           label: t('contextMenu.Paste (Clipspace)'),
-          action: () => pasteFromClipspace(node)
+          action: () => pasteFromClipspace(node),
         })
     }
 
@@ -328,8 +328,8 @@ export function useMoreOptionsMenu() {
       options.push(
         ...getImageMenuOptions(selectedNodes.value[0], {
           input: !hideLinkedInputActions,
-          preview: !hideLinkedInputPreview
-        })
+          preview: !hideLinkedInputPreview,
+        }),
       )
     }
     const previewResolutionOption =
@@ -351,9 +351,9 @@ export function useMoreOptionsMenu() {
             disabled: item.disabled,
             action: callback
               ? () => Reflect.apply(callback, undefined, [])
-              : undefined
+              : undefined,
           }
-        }
+        },
       )
       options.push(...widgetOptions)
     }
@@ -363,9 +363,9 @@ export function useMoreOptionsMenu() {
     options.push(
       getDeleteOption(
         selectedNodes.value.some(
-          (node) => node.removable === false || node.block_delete
-        )
-      )
+          (node) => node.removable === false || node.block_delete,
+        ),
+      ),
     )
 
     return buildStructuredMenu(
@@ -373,12 +373,12 @@ export function useMoreOptionsMenu() {
       t('contextMenu.Extensions'),
       shouldRenderVueNodes.value
         ? NODE_MENU_SECTIONS
-        : CLASSIC_NODE_MENU_SECTIONS
+        : CLASSIC_NODE_MENU_SECTIONS,
     )
   })
 
   const menuOptionsWithSubmenu = computed(() =>
-    menuOptions.value.filter((option) => option.hasSubmenu && option.submenu)
+    menuOptions.value.filter((option) => option.hasSubmenu && option.submenu),
   )
 
   return {
@@ -387,6 +387,6 @@ export function useMoreOptionsMenu() {
     menuOptionsWithSubmenu,
     bump,
     hasSubgraphs,
-    registerNodeOptionsInstance
+    registerNodeOptionsInstance,
   }
 }

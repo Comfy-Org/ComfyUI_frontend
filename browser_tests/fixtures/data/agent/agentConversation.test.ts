@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import {
   assertOpsApply,
   zAgentConversation,
-  zRecordedWsEvent
+  zRecordedWsEvent,
 } from '@e2e/fixtures/data/agent/agentConversation'
 import { RECORDED_EXPECTATIONS } from '@e2e/fixtures/data/agent/agentConversationExpectations'
 import { zAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -21,24 +21,24 @@ const recorded = {
     capture: {
       backend: 'Comfy-Org/cloud',
       thread_id: 'thread-1',
-      exported_at: '2026-09-02T16:00:00.000Z'
-    }
+      exported_at: '2026-09-02T16:00:00.000Z',
+    },
   },
   workflow: {
     id: '6f1c2c1e-3b1c-4c88-9d9c-0d6e9b8e1a01',
     name: 'Captured workflow',
     catalog: { types: {} },
-    seed: { nodes: [], links: [] }
+    seed: { nodes: [], links: [] },
   },
   turns: [
     {
       message_id: 'message-1',
       request: { content: 'Add a node' },
       response: [
-        { kind: 'event', event: { type: 'agent_message_done', data: {} } }
-      ]
-    }
-  ]
+        { kind: 'event', event: { type: 'agent_message_done', data: {} } },
+      ],
+    },
+  ],
 }
 
 describe('zAgentConversation', () => {
@@ -49,7 +49,7 @@ describe('zAgentConversation', () => {
   it('refuses a recorded turn without the message id it came from', () => {
     const { message_id: _messageId, ...anonymous } = recorded.turns[0]
     expect(() =>
-      zAgentConversation.parse({ ...recorded, turns: [anonymous] })
+      zAgentConversation.parse({ ...recorded, turns: [anonymous] }),
     ).toThrow('recorded turns carry the message id')
   })
 
@@ -57,8 +57,8 @@ describe('zAgentConversation', () => {
     expect(() =>
       zAgentConversation.parse({
         ...recorded,
-        turns: [{ ...recorded.turns[0], cancel_after: 0 }]
-      })
+        turns: [{ ...recorded.turns[0], cancel_after: 0 }],
+      }),
     ).toThrow('cancel_after must precede the final agent_message_done entry')
   })
 
@@ -72,53 +72,53 @@ describe('zAgentConversation', () => {
             response: [
               {
                 kind: 'event',
-                event: { type: 'agent_message_done', data: {} }
+                event: { type: 'agent_message_done', data: {} },
               },
               {
                 kind: 'event',
-                event: { type: 'agent_thinking', data: { delta: 'x' } }
-              }
-            ]
-          }
-        ]
-      })
+                event: { type: 'agent_thinking', data: { delta: 'x' } },
+              },
+            ],
+          },
+        ],
+      }),
     ).toThrow('exactly one agent_message_done event, as its last entry')
   })
 
   it('refuses a recorded label without backend provenance', () => {
     const { capture: _capture, ...source } = recorded.source
     expect(() => zAgentConversation.parse({ ...recorded, source })).toThrow(
-      'recorded responses require backend capture provenance'
+      'recorded responses require backend capture provenance',
     )
   })
 
   it('refuses a turn with two completion events', () => {
     const done = {
       kind: 'event',
-      event: { type: 'agent_message_done', data: {} }
+      event: { type: 'agent_message_done', data: {} },
     }
     const tab = {
       kind: 'event',
       event: {
         type: 'agent_active_tab',
-        data: { workflow_id: recorded.workflow.id, name: 'Captured workflow' }
-      }
+        data: { workflow_id: recorded.workflow.id, name: 'Captured workflow' },
+      },
     }
     const turn = { ...recorded.turns[0], response: [tab, done, tab, done] }
     expect(() =>
-      zAgentConversation.parse({ ...recorded, turns: [turn] })
+      zAgentConversation.parse({ ...recorded, turns: [turn] }),
     ).toThrow('exactly one agent_message_done')
   })
 })
 
 describe('zRecordedWsEvent', () => {
   const discriminators = (
-    union: typeof zAgentWsEvent | typeof zRecordedWsEvent
+    union: typeof zAgentWsEvent | typeof zRecordedWsEvent,
   ) => union.options.map((option) => option.shape.type.value)
 
   it('mirrors every production event type', () => {
     expect(discriminators(zRecordedWsEvent)).toEqual(
-      discriminators(zAgentWsEvent)
+      discriminators(zAgentWsEvent),
     )
   })
 
@@ -129,18 +129,18 @@ describe('zRecordedWsEvent', () => {
         tool_call_id: 'toolu_1',
         tool_name: 'apply_ops',
         status: 'success',
-        duration_ms: 12
-      }
+        duration_ms: 12,
+      },
     }
     expect(zRecordedWsEvent.parse(frame)).toEqual(frame)
     expect(() =>
       zRecordedWsEvent.parse({
         ...frame,
-        data: { ...frame.data, status: 'done' }
-      })
+        data: { ...frame.data, status: 'done' },
+      }),
     ).toThrow()
     expect(() =>
-      zRecordedWsEvent.parse({ type: 'agent_done', data: {} })
+      zRecordedWsEvent.parse({ type: 'agent_done', data: {} }),
     ).toThrow()
 
     const wait = {
@@ -150,15 +150,15 @@ describe('zRecordedWsEvent', () => {
         reason: 'turn_user_full',
         position: 1,
         wait_seconds: 0,
-        limit: 3
-      }
+        limit: 3,
+      },
     }
     expect(zRecordedWsEvent.parse(wait)).toEqual(wait)
     expect(() =>
       zRecordedWsEvent.parse({
         ...wait,
-        data: { ...wait.data, phase: 'hold' }
-      })
+        data: { ...wait.data, phase: 'hold' },
+      }),
     ).toThrow()
   })
 })
@@ -167,7 +167,7 @@ describe('committed recordings', () => {
   // import.meta.url is not a file URL under vitest, so the loaders are bypassed.
   const dir = join(
     process.cwd(),
-    'browser_tests/fixtures/data/agent/conversations'
+    'browser_tests/fixtures/data/agent/conversations',
   )
   const files = readdirSync(dir, { recursive: true })
     .map(String)
@@ -185,7 +185,7 @@ describe('committed recordings', () => {
     expect(() => assertOpsApply(conversation)).not.toThrow()
     expect({ file, workflow: conversation.workflow }).toEqual({
       file,
-      workflow: (raw as { workflow: unknown }).workflow
+      workflow: (raw as { workflow: unknown }).workflow,
     })
     const frames = conversation.turns
       .flatMap((turn) => turn.response)
@@ -197,22 +197,22 @@ describe('committed recordings', () => {
     const turns = Object.fromEntries(
       files.map((file) => [
         file.slice(0, -'.json'.length),
-        zAgentConversation.parse(load(file)).turns.length
-      ])
+        zAgentConversation.parse(load(file)).turns.length,
+      ]),
     )
     expect(
       Object.fromEntries(
         Object.entries(RECORDED_EXPECTATIONS).map(([caseId, expected]) => [
           caseId,
-          expected?.length ?? 0
-        ])
-      )
+          expected?.length ?? 0,
+        ]),
+      ),
     ).toEqual(turns)
   })
 
   it('the cancelled recording stops with text still to render', () => {
     const conversation = zAgentConversation.parse(
-      load('agent-rec-cancelled-turn.json')
+      load('agent-rec-cancelled-turn.json'),
     )
     const [turn] = conversation.turns
     expect(turn.cancel_after).toBeDefined()
@@ -221,8 +221,8 @@ describe('committed recordings', () => {
         (entry) =>
           entry.kind === 'event' &&
           entry.event.type === 'agent_message_delta' &&
-          entry.event.data.delta.length > 0
-      )
+          entry.event.data.delta.length > 0,
+      ),
     ).toBe(true)
   })
 
@@ -237,7 +237,7 @@ describe('committed recordings', () => {
       .find((op) => op.op === 'set_widget')!
     delete write.value
     expect(() => assertOpsApply(zAgentConversation.parse(raw))).toThrow(
-      /carries no value at projection\.nodes\[\d+\]\.widgets_values\[\d+\]/
+      /carries no value at projection\.nodes\[\d+\]\.widgets_values\[\d+\]/,
     )
   })
 })

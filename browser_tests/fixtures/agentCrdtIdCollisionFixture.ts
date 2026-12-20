@@ -32,7 +32,7 @@ import type {
   AgentRunMode,
   AgentTurnAccepted,
   JobsListResponse,
-  WorkflowListResponse
+  WorkflowListResponse,
 } from '@comfyorg/ingest-types'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 
@@ -45,7 +45,7 @@ import { mintWireOps } from '@/workbench/extensions/agent/crdt/opEnvelope'
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import type {
   HostFrame,
-  WireApplyResult
+  WireApplyResult,
 } from '@e2e/fixtures/agentConversationHostDoc'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -69,8 +69,8 @@ const SEND_LABEL = enMessages.agent.send
 const CATALOG: WidgetCatalog = {
   types: {
     CLIPTextEncode: { widget_order: ['text'] },
-    SaveImage: { widget_order: ['filename_prefix'] }
-  }
+    SaveImage: { widget_order: ['filename_prefix'] },
+  },
 }
 
 /**
@@ -86,8 +86,8 @@ const OBJECT_INFO: ObjectInfoResponse = {
     input: {
       required: {
         clip: ['CLIP', {}],
-        text: ['STRING', { multiline: true }]
-      }
+        text: ['STRING', { multiline: true }],
+      },
     },
     output: ['CONDITIONING'],
     output_name: ['CONDITIONING'],
@@ -96,14 +96,14 @@ const OBJECT_INFO: ObjectInfoResponse = {
     display_name: 'CLIP Text Encode (Prompt)',
     description: '',
     category: 'conditioning',
-    python_module: 'nodes'
+    python_module: 'nodes',
   },
   SaveImage: {
     input: {
       required: {
         images: ['IMAGE', {}],
-        filename_prefix: ['STRING', { default: 'ComfyUI' }]
-      }
+        filename_prefix: ['STRING', { default: 'ComfyUI' }],
+      },
     },
     output: [],
     output_name: [],
@@ -112,8 +112,8 @@ const OBJECT_INFO: ObjectInfoResponse = {
     display_name: 'Save Image',
     description: '',
     category: 'image',
-    python_module: 'nodes'
-  }
+    python_module: 'nodes',
+  },
 }
 
 const SEED: WorkflowJSON = {
@@ -128,14 +128,14 @@ const SEED: WorkflowJSON = {
       mode: 0,
       inputs: [
         { name: 'clip', type: 'CLIP', link: null },
-        { name: 'text', type: 'STRING', widget: { name: 'text' }, link: null }
+        { name: 'text', type: 'STRING', widget: { name: 'text' }, link: null },
       ],
       outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: [] }],
       properties: {},
-      widgets_values: ['seed node, duplicate me']
-    }
+      widgets_values: ['seed node, duplicate me'],
+    },
   ],
-  links: []
+  links: [],
 }
 
 /** The competing write, minted at an id the frontend already claimed. */
@@ -158,8 +158,8 @@ function agentCollisionOp(nodeId: string | number): GraphOperation {
       inputs: [{ name: 'images', type: 'IMAGE', link: null }],
       outputs: [],
       properties: {},
-      widgets_values: ['ComfyUI']
-    }
+      widgets_values: ['ComfyUI'],
+    },
   }
 }
 
@@ -189,7 +189,7 @@ export class IdCollisionHarness {
       page,
       WORKFLOW_ID,
       this.host,
-      'hold'
+      'hold',
     )
   }
 
@@ -198,14 +198,14 @@ export class IdCollisionHarness {
     // Registered before `bootAgentApp`'s `objectInfo: 'server'` mode skips
     // its own object_info mock, so this is the only handler for the pattern.
     await this.page.route('**/api/object_info', (route) =>
-      route.fulfill(jsonRoute(OBJECT_INFO))
+      route.fulfill(jsonRoute(OBJECT_INFO)),
     )
     await this.hostSocket.install()
     await bootAgentApp(this.page, true, {
       settings: {
-        'Comfy.Graph.CanvasInfo': false
+        'Comfy.Graph.CanvasInfo': false,
       },
-      objectInfo: 'server'
+      objectInfo: 'server',
     })
     await new AgentPanel(this.page).open(30_000)
     await this.sendMinimalPrompt()
@@ -217,7 +217,7 @@ export class IdCollisionHarness {
   private async waitForSubscribe(count: number): Promise<void> {
     await expect
       .poll(() => this.hostSocket.subscribeCount(), {
-        timeout: SUBSCRIBE_TIMEOUT
+        timeout: SUBSCRIBE_TIMEOUT,
       })
       .toBeGreaterThanOrEqual(count)
   }
@@ -245,7 +245,7 @@ export class IdCollisionHarness {
   private async sendMinimalPrompt(): Promise<void> {
     const content = 'id-collision repro: bind the doc'
     const composer = this.panel.getByRole('textbox', {
-      name: AGENT_COMPOSER_LABEL
+      name: AGENT_COMPOSER_LABEL,
     })
     await composer.fill(content)
     await this.panel.getByRole('button', { name: SEND_LABEL }).click()
@@ -259,7 +259,7 @@ export class IdCollisionHarness {
     // as stuck and unwinds the binding this repro depends on.
     this.sendAgentEvent({
       type: 'agent_active_tab',
-      data: { workflow_id: WORKFLOW_ID, name: 'Unsaved Workflow' }
+      data: { workflow_id: WORKFLOW_ID, name: 'Unsaved Workflow' },
     })
     this.sendAgentEvent({ type: 'agent_message_done', data: {} })
   }
@@ -270,12 +270,12 @@ export class IdCollisionHarness {
   }): void {
     const stamped = {
       type: event.type,
-      data: { ...event.data, message_id: MESSAGE_ID, thread_id: THREAD_ID }
+      data: { ...event.data, message_id: MESSAGE_ID, thread_id: THREAD_ID },
     }
     const parsed = parseAgentWsEvent(stamped)
     if (!parsed.success)
       throw new Error(
-        `${event.type} frame is not a valid agent event: ${parsed.error.message}`
+        `${event.type} frame is not a valid agent event: ${parsed.error.message}`,
       )
     this.hostSocket.send(parsed.data)
   }
@@ -294,7 +294,7 @@ export class IdCollisionHarness {
     op: WireOpEnvelope
   }> {
     const header = this.page.locator(
-      `[data-node-id="${SEED_NODE_ID}"] .lg-node-header`
+      `[data-node-id="${SEED_NODE_ID}"] .lg-node-header`,
     )
     // The mint gate's doc-bound read (`isBoundWorkflowActive`) can still be
     // settling its own reactivity in the instant right after this harness's
@@ -306,8 +306,8 @@ export class IdCollisionHarness {
       const before = await this.vueNodes.nodes.count()
       const idsBefore = new Set(
         await this.page.evaluate(() =>
-          window.app!.graph.nodes.map((node) => String(node.id))
-        )
+          window.app!.graph.nodes.map((node) => String(node.id)),
+        ),
       )
       await this.contextMenu.openForVueNode(header)
       await this.contextMenu.clickMenuItemExact('Duplicate')
@@ -324,7 +324,7 @@ export class IdCollisionHarness {
             .app!.graph.nodes.map((node) => String(node.id))
             .find((id) => !before.has(id))
         },
-        [...idsBefore]
+        [...idsBefore],
       )
       if (!nodeId) throw new Error('duplicate produced no new node id')
       const op = await this.pollForOutboundAddNode(nodeId, 2_000)
@@ -336,7 +336,7 @@ export class IdCollisionHarness {
       // toolbox its own header sits under.
       await this.page.evaluate((id) => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => String(candidate.id) === id
+          (candidate) => String(candidate.id) === id,
         )
         if (!node) return
         node.pos[0] += 2000
@@ -345,13 +345,13 @@ export class IdCollisionHarness {
       }, nodeId)
     }
     throw new Error(
-      'duplicate never produced an outbound add_node op after retries'
+      'duplicate never produced an outbound add_node op after retries',
     )
   }
 
   private async pollForOutboundAddNode(
     nodeId: string,
-    timeoutMs: number
+    timeoutMs: number,
   ): Promise<WireOpEnvelope | undefined> {
     const deadline = Date.now() + timeoutMs
     for (;;) {
@@ -369,7 +369,7 @@ export class IdCollisionHarness {
         (op) =>
           op.op === 'add_node' &&
           'node_id' in op &&
-          String(op.node_id) === nodeId
+          String(op.node_id) === nodeId,
       )
   }
 
@@ -390,11 +390,11 @@ export class IdCollisionHarness {
    */
   mintAgentCollision(
     nodeId: string | number,
-    baseVersion: number
+    baseVersion: number,
   ): WireOpEnvelope {
     return mintWireOps([agentCollisionOp(nodeId)], {
       actor: AGENT_ACTOR,
-      baseVersion
+      baseVersion,
     })[0]
   }
 
@@ -409,7 +409,7 @@ export class IdCollisionHarness {
   applyWire(ops: WireOpEnvelope[]): WireApplyResult {
     const applied = this.host.applyWire(ops)
     const heldOpIds = new Set(
-      this.hostSocket.heldClientOps().map((op) => op.op_id)
+      this.hostSocket.heldClientOps().map((op) => op.op_id),
     )
     if (ops.some((op) => heldOpIds.has(op.op_id))) this.deliver(applied.result)
     return applied
@@ -429,7 +429,7 @@ export class IdCollisionHarness {
     const { page } = this
     const threads = emptyAgentThreadList()
     await page.route('**/api/agent/threads?*', (route) =>
-      route.fulfill(jsonRoute(threads))
+      route.fulfill(jsonRoute(threads)),
     )
     await page.route('**/api/agent/threads/*/messages', (route) => {
       if (route.request().method() !== 'POST')
@@ -437,37 +437,37 @@ export class IdCollisionHarness {
       const accepted = {
         thread_id: THREAD_ID,
         message_id: MESSAGE_ID,
-        workflow_id: WORKFLOW_ID
+        workflow_id: WORKFLOW_ID,
       } satisfies AgentTurnAccepted & { workflow_id: string }
       return route.fulfill({
         status: 202,
         contentType: 'application/json',
-        body: JSON.stringify(accepted)
+        body: JSON.stringify(accepted),
       })
     })
     await page.route('**/api/workflows**', (route) => {
       const workflows: WorkflowListResponse = {
         data: [],
-        pagination: { has_more: false, limit: 100, offset: 0, total: 0 }
+        pagination: { has_more: false, limit: 100, offset: 0, total: 0 },
       }
       return route.fulfill(jsonRoute(workflows))
     })
     const runMode: AgentRunMode = { credit_limit: null, mode: 'ask_approval' }
     await page.route('**/api/agent/run-mode', (route) =>
-      route.fulfill(jsonRoute(runMode))
+      route.fulfill(jsonRoute(runMode)),
     )
     await page.route('**/api/jobs**', (route) => {
       const jobs: JobsListResponse = {
         jobs: [],
-        pagination: { offset: 0, limit: 0, total: 0, has_more: false }
+        pagination: { offset: 0, limit: 0, total: 0, has_more: false },
       }
       return route.fulfill(jsonRoute(jobs))
     })
     await page.route('**/api/internal/cloud_analytics', (route) =>
-      route.fulfill(jsonRoute({}))
+      route.fulfill(jsonRoute({})),
     )
     await page.route('**/api/experiment/models', (route) =>
-      route.fulfill(jsonRoute([]))
+      route.fulfill(jsonRoute([])),
     )
   }
 }
@@ -483,7 +483,7 @@ function baseVersionOf(op: WireOpEnvelope): number {
   const baseVersion = 'base_version' in op ? op.base_version : undefined
   if (typeof baseVersion !== 'number' || !Number.isInteger(baseVersion))
     throw new Error(
-      `captured op ${op.op_id} carries no integer base_version: ${String(baseVersion)}`
+      `captured op ${op.op_id} carries no integer base_version: ${String(baseVersion)}`,
     )
   return baseVersion
 }
@@ -510,11 +510,11 @@ export async function driveCollision(idCollision: IdCollisionHarness) {
   // reach the register in no guaranteed order either way.
   const agentOp = idCollision.mintAgentCollision(
     nodeId,
-    baseVersionOf(humanOp) + 1
+    baseVersionOf(humanOp) + 1,
   )
   const agentApply = idCollision.applyWire([agentOp])
   expect(agentApply.outcomes).toEqual([
-    { op_id: agentOp.op_id, outcome: 'applied' }
+    { op_id: agentOp.op_id, outcome: 'applied' },
   ])
   const agentUpdate = agentApply.update
   if (agentUpdate === null)
@@ -526,7 +526,7 @@ export async function driveCollision(idCollision: IdCollisionHarness) {
   // code rather than asserted by narration.
   const humanApply = idCollision.applyWire([humanOp])
   expect(humanApply.outcomes).toEqual([
-    { op_id: humanOp.op_id, outcome: 'lww-dropped' }
+    { op_id: humanOp.op_id, outcome: 'lww-dropped' },
   ])
 
   return { nodeId, humanOp, agentApply, agentUpdate, humanApply }
@@ -541,5 +541,5 @@ export const idCollisionTest = agentTest.extend<IdCollisionFixtures>({
     const harness = new IdCollisionHarness(page)
     await harness.boot()
     await use(harness)
-  }
+  },
 })

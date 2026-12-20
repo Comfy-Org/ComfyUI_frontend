@@ -41,7 +41,7 @@ const isInstalling = inject(IsInstallingKey)
 const { n } = useI18n()
 
 const formattedDownloads = computed(() =>
-  nodePack.downloads ? n(nodePack.downloads) : ''
+  nodePack.downloads ? n(nodePack.downloads) : '',
 )
 
 // Add conflict detection for the card button

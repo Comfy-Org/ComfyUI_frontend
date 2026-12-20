@@ -9,7 +9,7 @@ import type {
   AutoTopUpCardAction,
   AutoTopUpCardState,
   AutoTopUpOffView,
-  AutoTopUpOffViewFacts
+  AutoTopUpOffViewFacts,
 } from '@comfyorg/account-core/billing'
 
 import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
@@ -20,11 +20,11 @@ const RULE = 'Tops up to 6,275 credits when below 1,000 credits.'
 const OPEN = 'icon-[lucide--arrow-up-right]'
 const VARIANT_FILL = {
   inverted: 'bg-foreground',
-  secondary: 'bg-secondary'
+  secondary: 'bg-secondary',
 } as const
 const OFF: AutoTopUpCardState = {
   kind: 'loaded',
-  settings: notConfiguredSettings
+  settings: notConfiguredSettings,
 }
 
 function renderCard(
@@ -32,12 +32,12 @@ function renderCard(
   {
     offView = 'off',
     setup = null,
-    limitIncludesTax
+    limitIncludesTax,
   }: {
     offView?: AutoTopUpOffView
     setup?: AutoTopUpOffViewFacts['setup']
     limitIncludesTax?: boolean
-  } = {}
+  } = {},
 ) {
   const onAction = vi.fn()
   const onRetry = vi.fn()
@@ -52,9 +52,9 @@ function renderCard(
           locale: 'en',
           limitIncludesTax,
           onAction,
-          onRetry
-        })
-    }
+          onRetry,
+        }),
+    },
   })
   return { onAction, onRetry }
 }
@@ -85,7 +85,7 @@ describe('BillingAutoTopUpCard', () => {
       label: 'Manage',
       action: 'manage',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'off',
@@ -95,7 +95,7 @@ describe('BillingAutoTopUpCard', () => {
       label: 'Turn on',
       action: 'turn_on',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'on hold',
@@ -103,12 +103,12 @@ describe('BillingAutoTopUpCard', () => {
       status: 'On hold',
       lines: [
         RULE,
-        'No default payment method. Set one to resume auto top-up.'
+        'No default payment method. Set one to resume auto top-up.',
       ],
       label: 'Update payment',
       action: 'update_payment',
       variant: 'inverted',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'paused by budget',
@@ -118,61 +118,61 @@ describe('BillingAutoTopUpCard', () => {
       label: 'Manage',
       action: 'manage',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'paused by the remainder without a reset date',
       state: loaded({
         status: 'paused_by_budget',
         paused_by_budget_remainder: true,
-        cycle_resets_at: null
+        cycle_resets_at: null,
       }),
       status: 'Limit reached',
       lines: [RULE, 'Next top-up would go over your monthly limit.'],
       label: 'Manage',
       action: 'manage',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'failed',
       state: loaded({ status: 'failed' }),
       status: 'Failed',
       lines: [
-        "Your charge didn't go through. Update your payment method or add credits manually."
+        "Your charge didn't go through. Update your payment method or add credits manually.",
       ],
       label: 'Update payment',
       action: 'update_payment',
       variant: 'inverted',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'turned off after consecutive declines',
       state: loaded({
         status: 'failed',
-        disabled_reason: 'consecutive_declines'
+        disabled_reason: 'consecutive_declines',
       }),
       status: 'Turned off',
       lines: [
-        'Turned off after 3 declined charges. Update your payment method, then turn it back on.'
+        'Turned off after 3 declined charges. Update your payment method, then turn it back on.',
       ],
       label: 'Update payment',
       action: 'update_payment',
       variant: 'inverted',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'maximum reached',
       state: loaded({
         status: 'paused_by_budget',
-        monthly_budget_is_default: true
+        monthly_budget_is_default: true,
       }),
       status: 'Maximum reached',
       lines: [RULE, 'Monthly maximum reached. Resets November 28.'],
       label: 'Manage',
       action: 'manage',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'off without a payment method',
@@ -183,7 +183,7 @@ describe('BillingAutoTopUpCard', () => {
       label: 'Add payment method',
       action: 'update_payment',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'off without a default payment method',
@@ -191,13 +191,13 @@ describe('BillingAutoTopUpCard', () => {
       offView: 'noDefaultPaymentMethod',
       status: 'Off',
       lines: [
-        'Auto top-up needs a default payment method. Set one to turn it on.'
+        'Auto top-up needs a default payment method. Set one to turn it on.',
       ],
       label: 'Update payment',
       action: 'update_payment',
       variant: 'secondary',
-      icon: OPEN
-    }
+      icon: OPEN,
+    },
   ])(
     'renders $case and emits $action',
     async ({
@@ -213,7 +213,7 @@ describe('BillingAutoTopUpCard', () => {
       const { onAction } = renderCard(state, { offView })
 
       expect(
-        screen.getByTestId('billing-auto-top-up-status').textContent.trim()
+        screen.getByTestId('billing-auto-top-up-status').textContent.trim(),
       ).toBe(status)
       expect(lines()).toEqual(expected.lines)
       const button = screen.getByRole('button', { name: label })
@@ -223,7 +223,7 @@ describe('BillingAutoTopUpCard', () => {
       await userEvent.click(button)
 
       expect(onAction).toHaveBeenCalledExactlyOnceWith(action)
-    }
+    },
   )
 
   it('explains the monthly limit in a tooltip', () => {
@@ -231,8 +231,8 @@ describe('BillingAutoTopUpCard', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Counts only auto top-up charges. Resets November 28.'
-      })
+        name: 'Counts only auto top-up charges. Resets November 28.',
+      }),
     ).toBeTruthy()
   })
 
@@ -241,25 +241,25 @@ describe('BillingAutoTopUpCard', () => {
       {
         case: 'an existing enrollment',
         state: loaded(),
-        lines: [RULE, 'Monthly limit: $50 of $200 used']
+        lines: [RULE, 'Monthly limit: $50 of $200 used'],
       },
       {
         case: 'a new enrollment',
         state: OFF,
-        lines: ['Refills credits when your balance runs low.']
+        lines: ['Refills credits when your balance runs low.'],
       },
       {
         case: 'a skipped reload over the limit',
         state: loaded({
           status: 'paused_by_budget',
           paused_by_budget: true,
-          paused_by_budget_remainder: true
+          paused_by_budget_remainder: true,
         }),
         lines: [
           RULE,
-          'Next top-up would go over your monthly limit. Resumes November 28.'
-        ]
-      }
+          'Next top-up would go over your monthly limit. Resumes November 28.',
+        ],
+      },
     ])('adds no card line for $case', ({ state, lines: expected }) => {
       renderCard(state, { limitIncludesTax: true })
 
@@ -271,8 +271,8 @@ describe('BillingAutoTopUpCard', () => {
 
       expect(
         screen.getByRole('button', {
-          name: 'Counts only auto top-up charges, including tax. Resets November 28.'
-        })
+          name: 'Counts only auto top-up charges, including tax. Resets November 28.',
+        }),
       ).toBeTruthy()
     })
   })
@@ -289,7 +289,7 @@ describe('BillingAutoTopUpCard', () => {
     const { onRetry } = renderCard({ kind: 'unavailable' })
 
     expect(screen.getByRole('alert').textContent).toContain(
-      "Couldn't load auto top-up."
+      "Couldn't load auto top-up.",
     )
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
@@ -299,7 +299,7 @@ describe('BillingAutoTopUpCard', () => {
   it.for([
     { state: 'unavailable', reason: 'billing_rail_not_supported' },
     { state: 'frozen', reason: 'billing_paused' },
-    { state: 'frozen', reason: 'payment_past_due' }
+    { state: 'frozen', reason: 'payment_past_due' },
   ] as const)('renders nothing when setup is $state for $reason', (setup) => {
     renderCard(loaded({ status: 'on' }), { setup })
 
@@ -315,11 +315,11 @@ describe('BillingAutoTopUpCard', () => {
         copy: autoTopUpCardCopy,
         locale: 'en',
         variants: { failed: 'destructive' },
-        classes: { root: 'host-root' }
+        classes: { root: 'host-root' },
       },
       slots: {
-        action: `<template #action="{ label, variant, action }"><a :href="'/billing#' + action" :data-variant="variant">{{ label }}</a></template>`
-      }
+        action: `<template #action="{ label, variant, action }"><a :href="'/billing#' + action" :data-variant="variant">{{ label }}</a></template>`,
+      },
     })
 
     const link = screen.getByRole('link', { name: 'Update payment' })
@@ -327,7 +327,7 @@ describe('BillingAutoTopUpCard', () => {
     expect(link.dataset.variant).toBe('destructive')
     expect(screen.queryByRole('button', { name: 'Update payment' })).toBeNull()
     expect(screen.getByTestId('billing-auto-top-up-card').className).toContain(
-      'host-root'
+      'host-root',
     )
   })
 
@@ -340,8 +340,8 @@ describe('BillingAutoTopUpCard', () => {
         copy: autoTopUpCardCopy,
         locale: 'en',
         actionHref: 'https://billing.test/profile/billing',
-        actionHidden: true
-      }
+        actionHidden: true,
+      },
     })
 
     expect(screen.getByTestId('billing-auto-top-up-status')).toBeTruthy()
@@ -359,8 +359,8 @@ describe('BillingAutoTopUpCard', () => {
         copy: autoTopUpCardCopy,
         locale: 'en',
         actionHref: 'https://billing.test/profile/billing',
-        onAction
-      }
+        onAction,
+      },
     })
 
     const link = screen.getByRole('link', { name: 'Update payment' })
@@ -368,7 +368,7 @@ describe('BillingAutoTopUpCard', () => {
     await userEvent.click(link)
 
     expect(link.getAttribute('href')).toBe(
-      'https://billing.test/profile/billing'
+      'https://billing.test/profile/billing',
     )
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.dataset.variant).toBe('inverted')
@@ -383,11 +383,11 @@ describe('BillingAutoTopUpCard', () => {
         offView: 'off',
         setup: null,
         copy: autoTopUpCardCopy,
-        locale: 'en'
+        locale: 'en',
       },
       slots: {
-        retry: `<template #retry="{ label }"><a href="#retry">{{ label }}</a></template>`
-      }
+        retry: `<template #retry="{ label }"><a href="#retry">{{ label }}</a></template>`,
+      },
     })
 
     expect(screen.getByRole('link', { name: 'Try again' })).toBeTruthy()

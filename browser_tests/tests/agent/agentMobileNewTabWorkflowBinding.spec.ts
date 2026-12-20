@@ -69,7 +69,7 @@ const THIRD_REPLY = 'Labels simplified.'
 test.use({
   ...devices['Pixel 5'],
   hasTouch: true,
-  connectWebSocketToServer: false
+  connectWebSocketToServer: false,
 })
 
 test.describe(
@@ -79,7 +79,7 @@ test.describe(
     test('follows the tab on screen rather than a saved workflow, and switches to the saved tab chat on return', async ({
       page,
       workflowSelection,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       test.setTimeout(60_000)
 
@@ -87,7 +87,7 @@ test.describe(
       let nextAck: AgentTurnAccepted = {
         thread_id: THREAD_ID,
         message_id: FIRST_MESSAGE_ID,
-        workflow_id: MINTED_WORKFLOW_ID
+        workflow_id: MINTED_WORKFLOW_ID,
       }
       await page.route('**/api/agent/threads/*/messages', (route: Route) => {
         const request = route.request()
@@ -100,7 +100,7 @@ test.describe(
         messageId: string,
         expectedBubbles: number,
         threadId = THREAD_ID,
-        reply?: string
+        reply?: string,
       ): Promise<void> => {
         await expect(agentPanel.userMessageBubbles).toHaveCount(expectedBubbles)
         const socket = await getAgentSocket()
@@ -108,15 +108,19 @@ test.describe(
           socket.send(
             JSON.stringify({
               type: 'agent_message_delta',
-              data: { delta: reply, message_id: messageId, thread_id: threadId }
-            })
+              data: {
+                delta: reply,
+                message_id: messageId,
+                thread_id: threadId,
+              },
+            }),
           )
         }
         socket.send(
           JSON.stringify({
             type: 'agent_message_done',
-            data: { message_id: messageId, thread_id: threadId }
-          })
+            data: { message_id: messageId, thread_id: threadId },
+          }),
         )
         await expect(agentPanel.sendButton).toBeVisible()
       }
@@ -126,14 +130,14 @@ test.describe(
       const topbar = new Topbar(page)
       const newBlankTab = page.getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
 
       await test.step('the account already has a saved workflow', async () => {
         await expect(topbar.integratedTabBarActions).toHaveAttribute(
           'data-agent-gate-settled',
           'true',
-          { timeout: 15_000 }
+          { timeout: 15_000 },
         )
         await workflowSelection.suppressActivationNudge()
         await agentPanel.open()
@@ -149,19 +153,19 @@ test.describe(
         const viewport = page.viewportSize()
         expect(
           viewport,
-          'the device descriptor must set a viewport'
+          'the device descriptor must set a viewport',
         ).not.toBeNull()
         const box = await agentPanel.dockedPanel.boundingBox()
         expect(box, 'the docked panel must have a layout box').not.toBeNull()
         expect(
           box!.width,
-          'the panel floor is wider than the reported viewport, so it fills it'
+          'the panel floor is wider than the reported viewport, so it fills it',
         ).toBe(viewport!.width)
         expect(box!.height).toBe(viewport!.height)
         expect(box!.y).toBe(0)
         await expect(
           agentPanel.closeButton,
-          'and the close control is the only way back to the canvas'
+          'and the close control is the only way back to the canvas',
         ).toBeVisible()
       })
 
@@ -180,16 +184,16 @@ test.describe(
         await expect.poll(() => posted.length).toBe(1)
         expect(
           posted[0].workflow_id ?? null,
-          'the blank tab has no cloud id yet, so the turn cannot name one'
+          'the blank tab has no cloud id yet, so the turn cannot name one',
         ).toBeNull()
         expect(
           posted[0].current_tab_unbound,
-          'the turn must say a tab IS selected but unbound, not that none is'
+          'the turn must say a tab IS selected but unbound, not that none is',
         ).toBe(true)
         expect(posted[0].current_tab).toBeUndefined()
         expect(
           posted[0].workflow_id ?? null,
-          'the agent must not silently retarget the account-saved workflow'
+          'the agent must not silently retarget the account-saved workflow',
         ).not.toBe(SAVED_WORKFLOW_ID)
       })
 
@@ -198,13 +202,13 @@ test.describe(
 
         nextAck = {
           ...nextAck,
-          message_id: SECOND_MESSAGE_ID
+          message_id: SECOND_MESSAGE_ID,
         }
         await agentPanel.sendMessage(SECOND_PROMPT)
         await expect.poll(() => posted.length).toBe(2)
         expect(
           posted[1].workflow_id,
-          'the turn after minting must carry the minted workflow id'
+          'the turn after minting must carry the minted workflow id',
         ).toBe(MINTED_WORKFLOW_ID)
         await finishTurn(SECOND_MESSAGE_ID, 2)
       })
@@ -220,22 +224,22 @@ test.describe(
         nextAck = {
           thread_id: SAVED_THREAD_ID,
           message_id: THIRD_MESSAGE_ID,
-          workflow_id: SAVED_WORKFLOW_ID
+          workflow_id: SAVED_WORKFLOW_ID,
         }
         await agentPanel.sendMessage(THIRD_PROMPT)
         await expect.poll(() => posted.length).toBe(3)
         expect(
           posted[2].workflow_id,
-          'switching to the saved tab must carry that workflow id'
+          'switching to the saved tab must carry that workflow id',
         ).toBe(SAVED_WORKFLOW_ID)
         expect(
           posted[2].current_tab_unbound,
-          'a bound tab is not an unbound tab'
+          'a bound tab is not an unbound tab',
         ).toBeUndefined()
         await finishTurn(THIRD_MESSAGE_ID, 1, SAVED_THREAD_ID, THIRD_REPLY)
         await expect(panel.getByText(THIRD_REPLY)).toBeVisible()
         await expect(panel.getByRole('note')).toHaveCount(0)
       })
     })
-  }
+  },
 )

@@ -75,7 +75,7 @@ const emit = defineEmits<{
 const ErrorPanelSurveyCta =
   isNightly && !isCloud && !isDesktop
     ? defineAsyncComponent(
-        () => import('@/platform/surveys/ErrorPanelSurveyCta.vue')
+        () => import('@/platform/surveys/ErrorPanelSurveyCta.vue'),
       )
     : undefined
 

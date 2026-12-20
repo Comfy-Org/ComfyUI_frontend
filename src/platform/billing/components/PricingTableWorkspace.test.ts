@@ -19,7 +19,7 @@ function apiPlan(
   tier: Plan['tier'],
   duration: Plan['duration'],
   creditsCents: number,
-  priceCents = 2000
+  priceCents = 2000,
 ): Plan {
   return {
     action: 'subscribe',
@@ -31,10 +31,10 @@ function apiPlan(
     seat_summary: {
       seat_count: 1,
       total_cost_cents: priceCents,
-      total_credits_cents: creditsCents
+      total_credits_cents: creditsCents,
     },
     slug: `${tier.toLowerCase()}-${duration.toLowerCase()}`,
-    tier
+    tier,
   }
 }
 
@@ -46,7 +46,7 @@ const TESTCLOUD_CATALOG: Plan[] = [
   apiPlan('CREATOR', 'MONTHLY', 3_508, 3_500),
   apiPlan('CREATOR', 'ANNUAL', 42_086, 33_600),
   apiPlan('PRO', 'MONTHLY', 10_000, 10_000),
-  apiPlan('PRO', 'ANNUAL', 120_000, 96_000)
+  apiPlan('PRO', 'ANNUAL', 120_000, 96_000),
 ]
 
 const CATALOG_GRANTS: Record<string, number> = {
@@ -55,12 +55,12 @@ const CATALOG_GRANTS: Record<string, number> = {
   'pro-annual': 240_000,
   'standard-monthly': 5_000,
   'creator-monthly': 8_000,
-  'pro-monthly': 20_000
+  'pro-monthly': 20_000,
 }
 
 const TESTCLOUD_CATALOG_WITH_GRANTS: Plan[] = TESTCLOUD_CATALOG.map((plan) => ({
   ...plan,
-  credits: CATALOG_GRANTS[plan.slug]
+  credits: CATALOG_GRANTS[plan.slug],
 }))
 
 const CATALOG_CARDS = [
@@ -71,7 +71,7 @@ const CATALOG_CARDS = [
     credits: ['50,400', '88,800', '253,200'],
     videos: ['4,560', '8,040', '22,980'],
     billed: ['$192 Billed yearly', '$336 Billed yearly', '$960 Billed yearly'],
-    neverShown: ['23,887', '42,086', '120,000', '50,402', '88,801']
+    neverShown: ['23,887', '42,086', '120,000', '50,402', '88,801'],
   },
   {
     source: 'the tier fallback',
@@ -80,7 +80,7 @@ const CATALOG_CARDS = [
     credits: ['4,200', '7,400', '21,100'],
     videos: ['380', '670', '1,915'],
     billed: ['Billed monthly', 'Billed monthly', 'Billed monthly'],
-    neverShown: ['1,991', '3,508', '10,000', '4,201', '7,402']
+    neverShown: ['1,991', '3,508', '10,000', '4,201', '7,402'],
   },
   {
     source: 'the catalog grant',
@@ -89,7 +89,7 @@ const CATALOG_CARDS = [
     credits: ['60,000', '96,000', '240,000'],
     videos: ['5,429', '8,692', '21,782'],
     billed: ['$192 Billed yearly', '$336 Billed yearly', '$960 Billed yearly'],
-    neverShown: ['50,400', '88,800', '253,200', '23,887', '42,086', '120,000']
+    neverShown: ['50,400', '88,800', '253,200', '23,887', '42,086', '120,000'],
   },
   {
     source: 'the catalog grant',
@@ -98,22 +98,22 @@ const CATALOG_CARDS = [
     credits: ['5,000', '8,000', '20,000'],
     videos: ['452', '724', '1,815'],
     billed: ['Billed monthly', 'Billed monthly', 'Billed monthly'],
-    neverShown: ['4,200', '7,400', '21,100', '1,991', '3,508', '10,000']
-  }
+    neverShown: ['4,200', '7,400', '21,100', '1,991', '3,508', '10,000'],
+  },
 ] as const
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderComponent() {
   return render(PricingTableWorkspace, {
     global: {
       plugins: [i18n],
-      components: { Button }
-    }
+      components: { Button },
+    },
   })
 }
 
@@ -149,11 +149,11 @@ describe('PricingTableWorkspace credit allotment copy', () => {
       expect(
         screen
           .getAllByText(/Billed (yearly|monthly)/)
-          .map((el) => el.textContent.trim())
+          .map((el) => el.textContent.trim()),
       ).toEqual([...billed])
       for (const amount of neverShown)
         expect(screen.queryByText(amount)).toBeNull()
-    }
+    },
   )
 
   it('states the whole-year per-member allotment on the yearly cycle', () => {

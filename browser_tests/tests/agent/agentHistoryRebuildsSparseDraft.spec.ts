@@ -5,7 +5,7 @@ import type {
   AgentMessage,
   AgentThreadListResponse,
   WorkflowListResponse,
-  WorkflowResponse
+  WorkflowResponse,
 } from '@comfyorg/ingest-types'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -13,7 +13,7 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
@@ -42,8 +42,8 @@ const NODE_DEFINITIONS: Record<string, ComfyNodeDef> = {
     input: { required: {} },
     output: [],
     output_is_list: [],
-    output_name: []
-  }
+    output_name: [],
+  },
 }
 
 const SPARSE_AGENT_DRAFT: AgentDraftSnapshot = {
@@ -58,11 +58,11 @@ const SPARSE_AGENT_DRAFT: AgentDraftSnapshot = {
         type: MARKER_NODE_TYPE,
         title: MARKER_TITLE,
         pos: [360, 240],
-        size: [260, 60]
-      }
+        size: [260, 60],
+      },
     ],
-    links: []
-  }
+    links: [],
+  },
 }
 
 test.describe(
@@ -72,13 +72,13 @@ test.describe(
     annotation: {
       type: 'issue',
       description:
-        'https://linear.app/comfyorg/issue/FRONT-5181/agent-chat-calls-its-workflow-unavailable-when-the-agents-draft-lacks'
-    }
+        'https://linear.app/comfyorg/issue/FRONT-5181/agent-chat-calls-its-workflow-unavailable-when-the-agents-draft-lacks',
+    },
   },
   () => {
     test('opens the agent-built workflow instead of calling it unavailable', async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }) => {
       let draftRequests = 0
 
@@ -93,10 +93,10 @@ test.describe(
             message_count: 2,
             created_at: SAVED_AT,
             updated_at: SAVED_AT,
-            last_message_at: SAVED_AT
-          }
+            last_message_at: SAVED_AT,
+          },
         ],
-        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false },
       }
       const transcript: AgentMessage[] = [
         {
@@ -107,7 +107,7 @@ test.describe(
           role: 'user',
           status: 'complete',
           workflow_id: WORKFLOW_ID,
-          content: { text: USER_REQUEST }
+          content: { text: USER_REQUEST },
         },
         {
           id: TURN_ID,
@@ -117,8 +117,8 @@ test.describe(
           role: 'assistant',
           status: 'complete',
           workflow_id: WORKFLOW_ID,
-          content: { text: ASSISTANT_REPLY }
-        }
+          content: { text: ASSISTANT_REPLY },
+        },
       ]
       const row: WorkflowResponse = {
         id: WORKFLOW_ID,
@@ -126,28 +126,28 @@ test.describe(
         created_at: SAVED_AT,
         updated_at: SAVED_AT,
         created_by: 'test-user-e2e',
-        latest_version: 1
+        latest_version: 1,
       }
       const cloudWorkflows: WorkflowListResponse = {
         data: [row],
-        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false },
       }
 
       await bootAgentApp(page, agentFlagEnabled, {
         objectInfo: NODE_DEFINITIONS,
         beforeNavigate: async (page) => {
           await page.route('**/api/agent/threads?*', (route) =>
-            route.fulfill(jsonRoute(threads))
+            route.fulfill(jsonRoute(threads)),
           )
           await page.route('**/api/agent/threads/*/messages', (route) => {
             if (route.request().method() !== 'GET') return route.fallback()
             return route.fulfill(jsonRoute(transcript))
           })
           await page.route('**/api/workflows?*', (route) =>
-            route.fulfill(jsonRoute(cloudWorkflows))
+            route.fulfill(jsonRoute(cloudWorkflows)),
           )
           await page.route(`**/api/workflows/${WORKFLOW_ID}`, (route) =>
-            route.fulfill(jsonRoute(row))
+            route.fulfill(jsonRoute(row)),
           )
           await page.route(
             `**/api/workflows/${WORKFLOW_ID}/sidebar-file`,
@@ -158,13 +158,13 @@ test.describe(
                 body: JSON.stringify({
                   code: 'WORKFLOW_OUT_OF_SYNC',
                   message: 'workflow out of sync',
-                  details: { reason: 'file_missing' }
-                })
-              })
+                  details: { reason: 'file_missing' },
+                }),
+              }),
           )
           await page.route('**/api/agent/draft?*', (route) => {
             const workflowId = new URL(route.request().url()).searchParams.get(
-              'workflow_id'
+              'workflow_id',
             )
             if (
               route.request().method() !== 'GET' ||
@@ -174,7 +174,7 @@ test.describe(
             draftRequests++
             return route.fulfill(jsonRoute(SPARSE_AGENT_DRAFT))
           })
-        }
+        },
       })
 
       const topbar = new Topbar(page)
@@ -183,7 +183,7 @@ test.describe(
       const panel = agentPanel.root
       const unavailableNotice = panel.getByText(
         enMessages.agent.targetWorkflowUnavailable,
-        { exact: true }
+        { exact: true },
       )
 
       await test.step('the chat workflow starts closed', async () => {
@@ -198,7 +198,7 @@ test.describe(
 
       await test.step('the agent-built workflow opens with the conversation', async () => {
         await expect(
-          panel.getByText(ASSISTANT_REPLY, { exact: true })
+          panel.getByText(ASSISTANT_REPLY, { exact: true }),
         ).toBeVisible()
         await expect.poll(() => draftRequests).toBeGreaterThan(0)
         await expect(markerNode).toBeVisible()
@@ -206,5 +206,5 @@ test.describe(
         await expect(unavailableNotice).toBeHidden()
       })
     })
-  }
+  },
 )

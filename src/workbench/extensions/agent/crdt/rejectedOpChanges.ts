@@ -20,7 +20,7 @@ const NO_OWNED_INPUTS: OwnsLinkInput = () => false
 
 function docLinksIntoAddressedInput(
   doc: Y.Doc,
-  op: Extract<Op, { op: 'connect' | 'disconnect' }>
+  op: Extract<Op, { op: 'connect' | 'disconnect' }>,
 ): string[] {
   const target = String(op.to_node)
   const slot = op.to_slot
@@ -34,13 +34,13 @@ function docLinksIntoAddressedInput(
 export function withoutOwnedInputs(
   doc: Y.Doc,
   links: Iterable<string>,
-  ownsInput: OwnsLinkInput
+  ownsInput: OwnsLinkInput,
 ): Set<string> {
   return new Set(
     [...links].filter((key) => {
       const link = readDocLink(doc, key)
       return link === null || !ownsInput(link.target, link.targetSlot)
-    })
+    }),
   )
 }
 
@@ -52,7 +52,7 @@ export function changesForRejectedOps(
   doc: Y.Doc,
   ops: readonly Op[],
   ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
-  interior: InteriorRejection = {}
+  interior: InteriorRejection = {},
 ): FrameChanges {
   const nodes = new Map<string, NodeChange>()
   const widgets = new Map<string, Set<string>>()
@@ -335,7 +335,7 @@ interface InteriorWidget {
 export type DocInteriorId = (
   definitionId: string,
   liveId: string,
-  docTypes: ReadonlyMap<string, string | undefined> | undefined
+  docTypes: ReadonlyMap<string, string | undefined> | undefined,
 ) => string | undefined
 
 const SAME_INTERIOR_ID: DocInteriorId = (_, liveId) => liveId
@@ -349,7 +349,7 @@ export interface InteriorRejection {
 function interiorChanges(
   doc: Y.Doc,
   ops: readonly Op[],
-  { newer = [], docInteriorId = SAME_INTERIOR_ID }: InteriorRejection
+  { newer = [], docInteriorId = SAME_INTERIOR_ID }: InteriorRejection,
 ): Map<string, Map<string, Set<string>>> {
   const interiors = new Map<string, Map<string, Set<string>>>()
   let interiorTypes: InteriorTypes | undefined
@@ -359,7 +359,7 @@ function interiorChanges(
     newer.flatMap((op) => {
       const widget = resolve(op)
       return widget ? [interiorWidgetKey(widget)] : []
-    })
+    }),
   )
   for (const op of ops) {
     const widget = resolve(op)
@@ -373,7 +373,7 @@ function interiorWidget(
   doc: Y.Doc,
   op: Op,
   readTypes: () => InteriorTypes,
-  docInteriorId: DocInteriorId
+  docInteriorId: DocInteriorId,
 ): InteriorWidget | null {
   if (op.op !== 'set_widget' || op.path == null) return null
   const [hostId, ...route] = op.path
@@ -383,7 +383,7 @@ function interiorWidget(
     nodesMap(doc).get(hostId)?.get('type'),
     route,
     readTypes,
-    docInteriorId
+    docInteriorId,
   )
   if (definitionId === undefined) return null
   const types = readTypes().get(definitionId)
@@ -396,7 +396,7 @@ function routeDefinition(
   rootType: unknown,
   route: readonly string[],
   readTypes: () => InteriorTypes,
-  docInteriorId: DocInteriorId
+  docInteriorId: DocInteriorId,
 ): string | undefined {
   let definitionId = typeof rootType === 'string' ? rootType : undefined
   for (const liveId of route) {
@@ -411,14 +411,14 @@ function routeDefinition(
 function interiorWidgetKey({
   definitionId,
   nodeId,
-  widget
+  widget,
 }: InteriorWidget): string {
   return JSON.stringify([definitionId, nodeId, widget])
 }
 
 function addInteriorWidget(
   { definitionId, nodeId, widget }: InteriorWidget,
-  interiors: Map<string, Map<string, Set<string>>>
+  interiors: Map<string, Map<string, Set<string>>>,
 ): void {
   const nodes = interiors.get(definitionId) ?? new Map<string, Set<string>>()
   const names = nodes.get(nodeId) ?? new Set<string>()

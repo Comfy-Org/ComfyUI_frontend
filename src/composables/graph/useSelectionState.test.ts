@@ -13,28 +13,28 @@ import { isImageNode, isLGraphNode } from '@/utils/litegraphUtil'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 import {
   createMockLGraphNode,
-  createMockPositionable
+  createMockPositionable,
 } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
   isLGraphNode: vi.fn(),
-  isImageNode: vi.fn()
+  isImageNode: vi.fn(),
 }))
 
 vi.mock(import('@/utils/nodeFilterUtil'), () => ({
-  filterOutputNodes: vi.fn()
+  filterOutputNodes: vi.fn(),
 }))
 
 // Mock comment/connection objects with additional properties
 const mockComment = {
   ...createMockPositionable({ id: toGroupId(999) }),
   type: 'comment',
-  isNode: false
+  isNode: false,
 }
 const mockConnection = {
   ...createMockPositionable({ id: toGroupId(1000) }),
   type: 'connection',
-  isNode: false
+  isNode: false,
 }
 
 function createMockNodeDef() {
@@ -48,7 +48,7 @@ function createMockNodeDef() {
     output_is_list: [],
     output_node: false,
     python_module: 'nodes',
-    description: ''
+    description: '',
   })
 }
 
@@ -65,7 +65,7 @@ function mockSettingValues(overrides: Partial<Settings> = {}) {
     'Comfy.UseNewMenu': 'Top',
     'Comfy.NodeLibrary.NewDesign': true,
     'Comfy.Load3D.3DViewerEnable': false,
-    ...overrides
+    ...overrides,
   }
 
   vi.mocked(settingStore.get).mockImplementation((key) => settingValues[key])
@@ -85,7 +85,7 @@ describe('useSelectionState', () => {
       return typedNode.type === 'ImageNode'
     })
     vi.mocked(filterOutputNodes).mockImplementation((nodes) =>
-      nodes.filter((n) => n.type === 'OutputNode')
+      nodes.filter((n) => n.type === 'OutputNode'),
     )
   })
 
@@ -137,13 +137,13 @@ describe('useSelectionState', () => {
     test('should detect bypassed nodes', () => {
       const bypassedNode = createMockLGraphNode({
         id: 4,
-        mode: LGraphEventMode.BYPASS
+        mode: LGraphEventMode.BYPASS,
       })
       setCanvasSelection([bypassedNode])
 
       const { selectedNodes } = useSelectionState()
       const isBypassed = selectedNodes.value.some(
-        (n) => n.mode === LGraphEventMode.BYPASS
+        (n) => n.mode === LGraphEventMode.BYPASS,
       )
       expect(isBypassed).toBe(true)
     })
@@ -152,17 +152,17 @@ describe('useSelectionState', () => {
       const pinnedNode = createMockLGraphNode({ id: 5, pinned: true })
       const collapsedNode = createMockLGraphNode({
         id: 6,
-        flags: { collapsed: true }
+        flags: { collapsed: true },
       })
       setCanvasSelection([pinnedNode, collapsedNode])
 
       const { selectedNodes } = useSelectionState()
       const isPinned = selectedNodes.value.some((n) => n.pinned)
       const isCollapsed = selectedNodes.value.some(
-        (n) => n.flags.collapsed === true
+        (n) => n.flags.collapsed === true,
       )
       const isBypassed = selectedNodes.value.some(
-        (n) => n.mode === LGraphEventMode.BYPASS
+        (n) => n.mode === LGraphEventMode.BYPASS,
       )
       expect(isPinned).toBe(true)
       expect(isCollapsed).toBe(true)
@@ -176,10 +176,10 @@ describe('useSelectionState', () => {
       const { selectedNodes } = useSelectionState()
       const isPinned = selectedNodes.value.some((n) => n.pinned)
       const isCollapsed = selectedNodes.value.some(
-        (n) => n.flags.collapsed === true
+        (n) => n.flags.collapsed === true,
       )
       const isBypassed = selectedNodes.value.some(
-        (n) => n.mode === LGraphEventMode.BYPASS
+        (n) => n.mode === LGraphEventMode.BYPASS,
       )
 
       expect(isPinned).toBe(true)
@@ -210,7 +210,7 @@ describe('useSelectionState', () => {
       const propertiesPanelStore = usePropertiesPanelStore()
       setCanvasSelection([
         createMockLGraphNode({ id: 9, type: 'TestNode' }),
-        createMockLGraphNode({ id: 10, type: 'TestNode' })
+        createMockLGraphNode({ id: 10, type: 'TestNode' }),
       ])
 
       const { canOpenNodeInfo, openNodeInfo } = useSelectionState()
@@ -224,7 +224,7 @@ describe('useSelectionState', () => {
       const propertiesPanelStore = usePropertiesPanelStore()
       mockSettingValues({
         'Comfy.UseNewMenu': 'Top',
-        'Comfy.NodeLibrary.NewDesign': false
+        'Comfy.NodeLibrary.NewDesign': false,
       })
       selectSingleNodeWithNodeDef(11)
 
@@ -240,7 +240,7 @@ describe('useSelectionState', () => {
     test('should not open node info when legacy menu uses the new node library', () => {
       mockSettingValues({
         'Comfy.UseNewMenu': 'Disabled',
-        'Comfy.NodeLibrary.NewDesign': true
+        'Comfy.NodeLibrary.NewDesign': true,
       })
       const propertiesPanelStore = usePropertiesPanelStore()
       selectSingleNodeWithNodeDef(12)
@@ -257,7 +257,7 @@ describe('useSelectionState', () => {
     test('should not open node info when legacy menu uses the legacy node library', () => {
       mockSettingValues({
         'Comfy.UseNewMenu': 'Disabled',
-        'Comfy.NodeLibrary.NewDesign': false
+        'Comfy.NodeLibrary.NewDesign': false,
       })
       const propertiesPanelStore = usePropertiesPanelStore()
       selectSingleNodeWithNodeDef(13)

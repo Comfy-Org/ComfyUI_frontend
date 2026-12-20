@@ -26,7 +26,7 @@ const zDownloadFileResult = z.object({
   filename: z.string().optional(),
   asset_id: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
-  error: z.string().optional()
+  error: z.string().optional(),
 })
 
 export type TaskResult<T> = { ok: true; value: T } | { ok: false; error: Error }
@@ -34,7 +34,7 @@ export type DownloadFileResult = z.infer<typeof zDownloadFileResult>
 
 /** Returns the download-file result, or `undefined` if it is absent or malformed. */
 export function parseDownloadFileResult(
-  result: unknown
+  result: unknown,
 ): DownloadFileResult | undefined {
   const parsed = zDownloadFileResult.safeParse(result)
   return parsed.success ? parsed.data : undefined
@@ -77,7 +77,7 @@ function createTaskService() {
   async function getTask(taskId: TaskId): Promise<TaskResult<TaskResponse>> {
     try {
       const res = await api.fetchApi(
-        `${TASKS_ENDPOINT}/${encodeURIComponent(taskId)}`
+        `${TASKS_ENDPOINT}/${encodeURIComponent(taskId)}`,
       )
 
       if (!res.ok) {
@@ -86,7 +86,7 @@ function createTaskService() {
           error:
             res.status === 404
               ? new TaskNotFoundError(taskId)
-              : new Error(`Failed to get task ${taskId}: ${res.status}`)
+              : new Error(`Failed to get task ${taskId}: ${res.status}`),
         }
       }
 
@@ -96,7 +96,7 @@ function createTaskService() {
       if (!result.success) {
         return {
           ok: false,
-          error: new Error(fromZodError(result.error).message)
+          error: new Error(fromZodError(result.error).message),
         }
       }
 
@@ -107,12 +107,12 @@ function createTaskService() {
   }
 
   async function cancelTask(
-    taskId: TaskId
+    taskId: TaskId,
   ): Promise<TaskResult<CancelTaskOutcome>> {
     try {
       const res = await api.fetchApi(
         `${TASKS_ENDPOINT}/${encodeURIComponent(taskId)}`,
-        { method: 'DELETE' }
+        { method: 'DELETE' },
       )
       if (res.status === 404) return { ok: true, value: 'missing' }
       if (res.status === 409) return { ok: true, value: 'not-cancellable' }
@@ -122,7 +122,7 @@ function createTaskService() {
         // is usually an HTML error page or a stack trace.
         return {
           ok: false,
-          error: new Error(`Failed to cancel task ${taskId}: ${res.status}`)
+          error: new Error(`Failed to cancel task ${taskId}: ${res.status}`),
         }
       }
       return { ok: true, value: 'cancelling' }

@@ -14,7 +14,7 @@ export const DISTRIBUTIONS: readonly Distribution[] = [
     hint: 'testcloud.comfy.org (default)',
     script: 'dev:cloud',
     needsLocalBackend: false,
-    backendUrl: 'https://testcloud.comfy.org/'
+    backendUrl: 'https://testcloud.comfy.org/',
   },
   {
     id: 'cloud-staging',
@@ -22,7 +22,7 @@ export const DISTRIBUTIONS: readonly Distribution[] = [
     hint: 'staging cloud backend',
     script: 'dev:cloud:staging',
     needsLocalBackend: false,
-    backendUrl: 'https://stagingcloud.comfy.org/'
+    backendUrl: 'https://stagingcloud.comfy.org/',
   },
   {
     id: 'cloud-prod',
@@ -30,22 +30,22 @@ export const DISTRIBUTIONS: readonly Distribution[] = [
     hint: 'production cloud backend',
     script: 'dev:cloud:prod',
     needsLocalBackend: false,
-    backendUrl: 'https://cloud.comfy.org/'
+    backendUrl: 'https://cloud.comfy.org/',
   },
   {
     id: 'local',
     label: 'Local',
     hint: 'requires a running ComfyUI backend on :8188',
     script: 'dev',
-    needsLocalBackend: true
-  }
+    needsLocalBackend: true,
+  },
 ]
 
 export function resolveDistribution(
-  id: string | undefined
+  id: string | undefined,
 ): Distribution | undefined {
   return DISTRIBUTIONS.find(
-    (distribution) => distribution.id === (id ?? 'cloud')
+    (distribution) => distribution.id === (id ?? 'cloud'),
   )
 }
 
@@ -54,7 +54,7 @@ export function distributionIds(): string[] {
 }
 
 export function normalizeBackendUrl(
-  input: string
+  input: string,
 ): { ok: true; url: string } | { ok: false; reason: string } {
   const value = input.trim()
   if (!value) {
@@ -76,7 +76,7 @@ export function normalizeBackendUrl(
     ) {
       return {
         ok: false,
-        reason: 'Enter a valid backend hostname, such as agent.comfy.org.'
+        reason: 'Enter a valid backend hostname, such as agent.comfy.org.',
       }
     }
     if (!parsed.pathname.endsWith('/')) parsed.pathname += '/'
@@ -84,7 +84,7 @@ export function normalizeBackendUrl(
   } catch {
     return {
       ok: false,
-      reason: 'Enter a valid backend URL, such as agent.comfy.org.'
+      reason: 'Enter a valid backend URL, such as agent.comfy.org.',
     }
   }
 }
@@ -96,6 +96,6 @@ export function customDistribution(backendUrl: string): Distribution {
     hint: backendUrl,
     script: 'dev',
     needsLocalBackend: false,
-    backendUrl
+    backendUrl,
   }
 }

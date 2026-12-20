@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type {
   DownscaleRequest,
-  DownscaleResponse
+  DownscaleResponse,
 } from '@/renderer/extensions/vueNodes/utils/downscaleImageMessages'
 import { useImagePreviewStore } from './imagePreviewStore'
 
@@ -22,10 +22,10 @@ class FakeWorker {
 function respond(
   worker: FakeWorker,
   request: DownscaleRequest,
-  result: DownscaleResponse['result']
+  result: DownscaleResponse['result'],
 ) {
   worker.onmessage?.(
-    new MessageEvent('message', { data: { id: request.id, result } })
+    new MessageEvent('message', { data: { id: request.id, result } }),
   )
 }
 
@@ -36,7 +36,7 @@ function createPreviewStore(behavior: WorkerBehavior = () => {}) {
       constructor() {
         super(behavior)
       }
-    }
+    },
   )
   vi.stubGlobal('createImageBitmap', vi.fn())
   vi.stubGlobal('OffscreenCanvas', class {})
@@ -47,17 +47,17 @@ describe('image preview store', () => {
   describe('fallbacks', () => {
     it('falls back to the original when a worker fails to load', async () => {
       const { getDisplayImage } = createPreviewStore((worker) =>
-        worker.onerror?.(new ErrorEvent('error'))
+        worker.onerror?.(new ErrorEvent('error')),
       )
 
       await expect(
         Promise.all([
           getDisplayImage('/view?a.png', 1024),
-          getDisplayImage('/view?b.png', 1024)
-        ])
+          getDisplayImage('/view?b.png', 1024),
+        ]),
       ).resolves.toEqual([{ source: '/view?a.png' }, { source: '/view?b.png' }])
       await expect(getDisplayImage('/view?later.png', 1024)).resolves.toEqual({
-        source: '/view?later.png'
+        source: '/view?later.png',
       })
     })
 
@@ -67,8 +67,8 @@ describe('image preview store', () => {
 
       await expect(getDisplayImage('blob:live-preview', 1024)).resolves.toEqual(
         {
-          source: 'blob:live-preview'
-        }
+          source: 'blob:live-preview',
+        },
       )
       expect(postMessage).not.toHaveBeenCalled()
     })
@@ -86,14 +86,14 @@ describe('image preview store', () => {
               throw new DOMException('Worker unavailable')
             created.push(this)
           }
-        }
+        },
       )
 
       await expect(getDisplayImage('/view?a.png', 1024)).resolves.toEqual({
-        source: '/view?a.png'
+        source: '/view?a.png',
       })
       await expect(getDisplayImage('/view?b.png', 1024)).resolves.toEqual({
-        source: '/view?b.png'
+        source: '/view?b.png',
       })
       expect(created).toHaveLength(1)
       expect(created[0].terminate).toHaveBeenCalledOnce()
@@ -118,20 +118,20 @@ describe('image preview store', () => {
       const { getDisplayImage } = createPreviewStore((worker, request) =>
         respond(worker, request, {
           originalSize: { width: 4096, height: 2048 },
-          blob: copy
-        })
+          blob: copy,
+        }),
       )
 
       const results = await Promise.all(
         Array.from({ length: 256 }, (_, i) =>
-          getDisplayImage(`/view?${i}.png`, 1024)
-        )
+          getDisplayImage(`/view?${i}.png`, 1024),
+        ),
       )
 
       expect(results[0]).toEqual({
         source: '/view?0.png',
         blob: copy,
-        originalSize: { width: 4096, height: 2048 }
+        originalSize: { width: 4096, height: 2048 },
       })
       await expect(results[0].blob?.text()).resolves.toBe('display pixels')
     })
@@ -139,7 +139,7 @@ describe('image preview store', () => {
     it('reuses pending and completed copies of the same source', async () => {
       const requests: { worker: FakeWorker; request: DownscaleRequest }[] = []
       const { getDisplayImage } = createPreviewStore((worker, request) =>
-        requests.push({ worker, request })
+        requests.push({ worker, request }),
       )
 
       const first = getDisplayImage('/view?shared.png', 1024)
@@ -148,14 +148,14 @@ describe('image preview store', () => {
       const copy = new Blob(['shared copy'])
       respond(requests[0].worker, requests[0].request, {
         blob: copy,
-        originalSize: { width: 4096, height: 2048 }
+        originalSize: { width: 4096, height: 2048 },
       })
 
       const results = await Promise.all([first, second])
       expect(results[0]).toEqual(results[1])
       expect(results[0].blob).toBe(copy)
       await expect(getDisplayImage('/view?shared.png', 1024)).resolves.toEqual(
-        results[0]
+        results[0],
       )
       expect(requests).toHaveLength(1)
     })
@@ -163,12 +163,12 @@ describe('image preview store', () => {
     it('keeps a replacement cached when an evicted older request fails', async () => {
       const requests: { worker: FakeWorker; request: DownscaleRequest }[] = []
       const { getDisplayImage } = createPreviewStore((worker, request) =>
-        requests.push({ worker, request })
+        requests.push({ worker, request }),
       )
 
       const old = getDisplayImage('/view?replacement.png', 1024)
       const pressure = Array.from({ length: 256 }, (_, i) =>
-        getDisplayImage(`/view?${i}.png`, 1024)
+        getDisplayImage(`/view?${i}.png`, 1024),
       )
       const replacement = getDisplayImage('/view?replacement.png', 1024)
       await vi.waitFor(() => expect(requests).toHaveLength(258))
@@ -180,13 +180,13 @@ describe('image preview store', () => {
       const copy = new Blob(['replacement pixels'])
       respond(latest.worker, latest.request, {
         blob: copy,
-        originalSize: { width: 4096, height: 2048 }
+        originalSize: { width: 4096, height: 2048 },
       })
       await Promise.all([old, ...pressure])
       const image = await replacement
 
       await expect(
-        getDisplayImage('/view?replacement.png', 1024)
+        getDisplayImage('/view?replacement.png', 1024),
       ).resolves.toEqual(image)
       expect(image.blob).toBe(copy)
       expect(requests).toHaveLength(258)

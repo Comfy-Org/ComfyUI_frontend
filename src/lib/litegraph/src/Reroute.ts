@@ -9,20 +9,20 @@ import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   graphScopeOf,
-  toOwningGraphId
+  toOwningGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import type {
   FloatingRerouteSlot,
-  RerouteChain
+  RerouteChain,
 } from '@comfyorg/graph-model/rerouteChain'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { UUID } from '@/utils/uuid'
 import type {
   Point2D as LayoutPoint,
   PointTuple as Point,
-  ReadOnlyRect
+  ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 function isPointLike(value: unknown): value is ArrayLike<number> {
@@ -47,21 +47,21 @@ import { createMutationView } from './infrastructure/createMutationView'
 import type {
   CanvasColour,
   LinkSegment,
-  Positionable
+  Positionable,
 } from '@comfyorg/graph-model/interfaces'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import type {
   LinkNetwork,
-  ReadonlyLinkNetwork
+  ReadonlyLinkNetwork,
 } from '@comfyorg/graph-model/linkNetwork'
 import { litegraph } from './litegraphInstance'
 import { distance, isPointInRect } from './measure'
 import type {
   Serializable,
-  SerialisableReroute
+  SerialisableReroute,
 } from '@comfyorg/graph-model/serialisation'
 
 export type { FloatingRerouteSlot } from '@comfyorg/graph-model/rerouteChain'
@@ -96,7 +96,7 @@ export class Reroute
   private readonly position: Point = [0, 0]
   private readonly positionView = createMutationView(this.position, {
     synchronize: () => this.syncPosition(),
-    commit: () => this.commitPosition()
+    commit: () => this.commitPosition(),
   })
 
   /**
@@ -154,14 +154,14 @@ export class Reroute
   set pos(value: Point) {
     if (!isPointLike(value))
       throw new TypeError(
-        'Reroute.pos is an x,y point, and expects an indexable with at least two values.'
+        'Reroute.pos is an x,y point, and expects an indexable with at least two values.',
       )
 
     this.position[0] = value[0]
     this.position[1] = value[1]
     moveRerouteLayout(this, {
       x: value[0],
-      y: value[1]
+      y: value[1],
     })
   }
 
@@ -184,7 +184,7 @@ export class Reroute
     return (
       layoutStore.readReroutePosition(this.rootGraphId, this.id) ?? {
         x: this.position[0],
-        y: this.position[1]
+        y: this.position[1],
       }
     )
   }
@@ -222,7 +222,7 @@ export class Reroute
     setSelectedIn(
       this._graphScope,
       toSelectableKey('reroute', this.id),
-      !!value
+      !!value,
     )
   }
 
@@ -325,7 +325,7 @@ export class Reroute
     id: RerouteId,
     network: LinkNetwork,
     pos?: Point,
-    parentId?: RerouteId
+    parentId?: RerouteId,
   ) {
     this.id = id
     this.network = new WeakRef(network)
@@ -372,7 +372,7 @@ export class Reroute
    */
   findNextReroute(
     withParentId: RerouteId,
-    visited = new Set<Reroute>()
+    visited = new Set<Reroute>(),
   ): Reroute | null | undefined {
     if (this._chain.parentId === withParentId) return this
     if (visited.has(this)) return null
@@ -400,7 +400,7 @@ export class Reroute
 
     return {
       node,
-      output: node.outputs[link.origin_slot]
+      output: node.outputs[link.origin_slot],
     }
   }
 
@@ -428,7 +428,7 @@ export class Reroute
     function addAllResults(
       network: ReadonlyLinkNetwork,
       linkIds: Iterable<LinkId>,
-      links: ReadonlyMap<LinkId, LLink>
+      links: ReadonlyMap<LinkId, LLink>,
     ) {
       for (const linkId of linkIds) {
         const link = links.get(linkId)
@@ -519,7 +519,7 @@ export class Reroute
   calculateAngle(
     lastRenderTime: number,
     network: ReadonlyLinkNetwork,
-    linkStart: Point
+    linkStart: Point,
   ): void {
     // Ensure we run once per render
     if (!(lastRenderTime > this.lastRenderTime)) return
@@ -550,7 +550,7 @@ export class Reroute
     if (Math.abs(diff) > Math.PI * 0.5) diff += Math.PI
     const dist = Math.min(
       Reroute.maxSplineOffset,
-      distance(linkStart, [x, y]) * 0.25
+      distance(linkStart, [x, y]) * 0.25,
     )
 
     // Store results
@@ -570,7 +570,7 @@ export class Reroute
      */
     function calculateAngles(
       linkIds: Iterable<LinkId>,
-      links: ReadonlyMap<LinkId, LLink>
+      links: ReadonlyMap<LinkId, LLink>,
     ) {
       for (const linkId of linkIds) {
         const link = links.get(linkId)
@@ -715,7 +715,9 @@ export class Reroute
       parentId,
       pos: [pos[0], pos[1]],
       linkIds: [...linkIds].sort((a, b) => a - b),
-      floating: this.floating ? { slotType: this.floating.slotType } : undefined
+      floating: this.floating
+        ? { slotType: this.floating.slotType }
+        : undefined,
     }
   }
 }
@@ -800,7 +802,7 @@ class RerouteSlot {
     const {
       showOutline,
       hovering,
-      pos: [x, y]
+      pos: [x, y],
     } = this
     if (!showOutline) return
 
@@ -831,7 +833,7 @@ class RerouteSlot {
 function getNextPos(
   network: ReadonlyLinkNetwork,
   link: LLink | undefined,
-  id: RerouteId
+  id: RerouteId,
 ) {
   if (!link) return
 
@@ -884,7 +886,7 @@ export function anchorRerouteChain(network: LinkNetwork, link: LLink): void {
  */
 export function registerRerouteChain(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
-  reroute: Reroute
+  reroute: Reroute,
 ): boolean {
   const scope = graphScopeOf(graph)
   const registered = useRerouteStore().registerReroute(scope, reroute._chain)
@@ -912,7 +914,7 @@ export function unregisterRerouteChain(reroute: Reroute): void {
  * @param graph The graph whose reroutes should be unregistered
  */
 export function unregisterAllRerouteChains(
-  graph: Pick<LGraph, 'reroutes'>
+  graph: Pick<LGraph, 'reroutes'>,
 ): void {
   for (const reroute of graph.reroutes.values()) unregisterRerouteChain(reroute)
 }

@@ -23,7 +23,7 @@ import {
   createCredentialCache,
   decodeAdopted,
   isCredentialFresh,
-  selectFreshCredential
+  selectFreshCredential,
 } from './credentialCache'
 import type { AccountIdentity } from './identity'
 import { abortable, exchangeToken } from './exchange'
@@ -37,18 +37,18 @@ import type {
   RefreshSchedulerOptions,
   SessionErrorCode,
   SessionFailure,
-  SessionResult
+  SessionResult,
 } from './sessionContracts'
 import type {
   SessionEffect,
   SessionEvent,
-  SessionTransition
+  SessionTransition,
 } from './sessionState'
 import {
   arbitrateMint,
   initialSessionState,
   scheduledMintHolds,
-  transition
+  transition,
 } from './sessionState'
 
 export type { AccountIdentity } from './identity'
@@ -62,7 +62,7 @@ export type {
   SessionErrorCode,
   SessionFailure,
   SessionRefreshOutcome,
-  SessionResult
+  SessionResult,
 } from './sessionContracts'
 export { isPermanentSessionError } from './sessionContracts'
 export type { CredentialStorage } from './credentialCache'
@@ -80,7 +80,7 @@ export const SESSION_ERROR_CODES: Readonly<Record<SessionErrorCode, true>> = {
   ACCESS_DENIED: true,
   WORKSPACE_NOT_FOUND: true,
   TOKEN_EXCHANGE_FAILED: true,
-  SSO_REQUIRED: true
+  SSO_REQUIRED: true,
 }
 
 export { SESSION_TELEMETRY_EVENT } from '#/telemetry'
@@ -156,7 +156,7 @@ export interface SessionClient<TUser extends AccountUser = AccountUser> {
   dispose: () => void
   getSnapshot: () => SessionSnapshot<TUser>
   subscribe: (
-    listener: (snapshot: SessionSnapshot<TUser>) => void
+    listener: (snapshot: SessionSnapshot<TUser>) => void,
   ) => () => void
   /** The current credential's token, uid-guarded and withheld once expired (zero margin); no `freshMarginMs` or proactive-refresh promise. */
   getToken: () => string | undefined
@@ -179,12 +179,12 @@ export interface SessionClient<TUser extends AccountUser = AccountUser> {
    */
   ensureFresh: (
     requestedUser?: AccountUser,
-    options?: SessionRequestOptions
+    options?: SessionRequestOptions,
   ) => Promise<SessionResult | undefined>
   /** A mint that ignores the cache — for the one 401-retry a read allows. */
   remint: (
     requestedUser?: AccountUser,
-    options?: SessionRequestOptions
+    options?: SessionRequestOptions,
   ) => Promise<SessionResult | undefined>
   /**
    * Fail closed on a host scope change: drop the published credential,
@@ -210,13 +210,13 @@ const DEFAULT_MINT_TIMEOUT_MS = 15_000
  */
 export function createSessionClient<TUser extends AccountUser = AccountUser>(
   clientOptions: SessionClientOptions,
-  identity?: AccountIdentity<TUser>
+  identity?: AccountIdentity<TUser>,
 ): SessionClient<TUser> {
   const {
     exchangeUrl,
     storage,
     freshMarginMs = DEFAULT_FRESH_MARGIN_MS,
-    autoMint = true
+    autoMint = true,
   } = clientOptions
 
   let state = initialSessionState<TUser>()
@@ -250,7 +250,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
   // the direct commit and the scheduled-refresh commit.
   function targetMismatch(
     session: AccountCredential,
-    target: string | undefined
+    target: string | undefined,
   ): SessionFailure | undefined {
     return target !== undefined && session.workspace.id !== target
       ? { status: 'error', code: 'ACCESS_DENIED' }
@@ -263,7 +263,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
    */
   function mint(
     user: AccountUser,
-    options: SessionRequestOptions
+    options: SessionRequestOptions,
   ): Promise<SessionResult> {
     const workspaceId = options.workspaceId ?? clientOptions.workspaceId
     if (workspaceId === '') {
@@ -279,7 +279,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
       signal: options.signal ?? clientOptions.signal,
       timeoutMs:
         options.timeoutMs ?? clientOptions.timeoutMs ?? DEFAULT_MINT_TIMEOUT_MS,
-      now: () => options.now?.() ?? clientOptions.now?.() ?? Date.now()
+      now: () => options.now?.() ?? clientOptions.now?.() ?? Date.now(),
     })
   }
 
@@ -312,7 +312,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
 
   function commit(
     event: SessionEvent<TUser>,
-    now: () => number = hostNow
+    now: () => number = hostNow,
   ): SessionTransition<TUser> {
     const next = transition(state, event)
     state = next.state
@@ -323,7 +323,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
   function sharedMint(
     user: AccountUser,
     options: SessionRequestOptions,
-    forced: boolean
+    forced: boolean,
   ): MintDispatch {
     const target = options.workspaceId ?? clientOptions.workspaceId
     return mints.dispatch(user.uid, target, forced, () => {
@@ -334,7 +334,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
 
   function ensureCore(
     user: AccountUser,
-    options: SessionRequestOptions
+    options: SessionRequestOptions,
   ): MintDispatch {
     const now = options.now?.() ?? clientOptions.now?.() ?? Date.now()
     const target = options.workspaceId ?? clientOptions.workspaceId
@@ -342,20 +342,20 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
       [
         () => ({
           credential: state.credential,
-          target: state.credentialTarget
+          target: state.credentialTarget,
         }),
-        () => cache.read(user.uid)
+        () => cache.read(user.uid),
       ],
       user.uid,
       target,
       now,
-      freshMarginMs
+      freshMarginMs,
     )
     if (fresh) {
       return {
         mintId: state.mintSequence,
         response: Promise.resolve({ status: 'ok', session: fresh }),
-        joined: false
+        joined: false,
       }
     }
     return sharedMint(user, options, false)
@@ -363,7 +363,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
 
   function remintCore(
     user: AccountUser,
-    options: SessionRequestOptions
+    options: SessionRequestOptions,
   ): MintDispatch {
     cache.clear()
     return sharedMint(user, options, true)
@@ -377,7 +377,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
           getCredential: () => state.credential,
           captureGuards: () => ({
             epoch: state.identityEpoch,
-            invalidation: state.invalidationEpoch
+            invalidation: state.invalidationEpoch,
           }),
           guardsHold: (guards, user, mintId) =>
             scheduledMintHolds(state, guards, user.uid, mintId),
@@ -389,7 +389,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
               commit({
                 type: 'mint-rejected',
                 origin: 'scheduler',
-                failure: mismatch
+                failure: mismatch,
               })
               return mismatch
             }
@@ -397,7 +397,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
               type: 'mint-committed',
               origin: 'scheduler',
               session,
-              mintId
+              mintId,
             })
             return undefined
           },
@@ -411,14 +411,14 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
           parseAdopted: decodeAdopted,
           commitAdopted: (session) => {
             commit({ type: 'credential-adopted', session })
-          }
+          },
         } satisfies RefreshHost)
       : undefined
 
   async function refreshWith(
     core: (user: AccountUser, options: SessionRequestOptions) => MintDispatch,
     requestedUser?: AccountUser,
-    options: SessionRequestOptions = {}
+    options: SessionRequestOptions = {},
   ): Promise<SessionResult | undefined> {
     const user = requestedUser ?? state.user
     if (!user) return undefined
@@ -446,7 +446,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
       requestedTarget,
       startEpoch,
       startInvalidation,
-      startedSignedOut
+      startedSignedOut,
     })
     if (arbitration.verdict === 'superseded') return undefined
     if (arbitration.verdict === 'reuse') {
@@ -459,7 +459,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
     result: SessionResult,
     mintId: number,
     requestedTarget: string | undefined,
-    options: SessionRequestOptions
+    options: SessionRequestOptions,
   ): SessionResult {
     const rejectMint = (failure: SessionFailure): SessionFailure => {
       commit({
@@ -467,7 +467,7 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
         origin: 'caller',
         failure,
         preserveCredentialOnTransientFailure:
-          options.preserveCredentialOnTransientFailure === true
+          options.preserveCredentialOnTransientFailure === true,
       })
       return failure
     }
@@ -480,9 +480,9 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
         origin: 'caller',
         session: result.session,
         target: requestedTarget,
-        mintId
+        mintId,
       },
-      () => options.now?.() ?? hostNow()
+      () => options.now?.() ?? hostNow(),
     )
     return result
   }
@@ -542,6 +542,6 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
     },
     clearStoredCredential() {
       cache.clear()
-    }
+    },
   }
 }
