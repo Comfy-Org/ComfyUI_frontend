@@ -10,13 +10,14 @@ import {
 
 import type { SessionClient, SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
-import { sessionBillingScopeSource } from './billingScope'
+
 import type {
   BillingHttpResponse,
   BillingRequest,
   BillingResult,
   BillingTransport,
 } from './billingContracts'
+import { sessionBillingScopeSource } from './billingScope'
 import type { CapabilitiesReader } from './capabilities'
 import { driveEmbeddedChallenge } from './challengeDriver'
 import type { CreditsReader } from './credits'

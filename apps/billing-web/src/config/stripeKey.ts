@@ -1,3 +1,4 @@
+import { resolveStripePublishableKey } from '@comfyorg/account-core/firebase'
 /**
  * This origin's Stripe publishable key: the Cloud app's own `/api/features`
  * value once account-core's shared fetch resolves, this deployment's
@@ -22,8 +23,6 @@
  */
 import { ref } from 'vue'
 import type { Ref } from 'vue'
-
-import { resolveStripePublishableKey } from '@comfyorg/account-core/firebase'
 
 import { CLOUD_BASE_URL, STRIPE_PUBLISHABLE_KEY } from '@/config/env'
 

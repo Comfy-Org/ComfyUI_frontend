@@ -1,10 +1,11 @@
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { isSlotObject } from '@/utils/typeGuardUtil'
 
 function coerceINodeSlot(input: INodeInputSlot): INodeSlot {

@@ -1,8 +1,26 @@
-import { fromAny } from '@total-typescript/shoehorn'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
+
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { WidgetState } from '@comfyorg/graph-model/widgetState'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { fromAny } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  appendQuarantine,
+  flushProxyWidgetMigration,
+  makeQuarantineEntry,
+} from '@/core/graph/subgraph/migration/proxyWidgetMigration'
+import { reorderSubgraphInputsByName } from '@/core/graph/subgraph/promotionUtils'
+import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
+import type { SerializedProxyWidgetTuple } from '@/core/schemas/promotionSchema'
+import { restoreFloatingLinks } from '@/lib/litegraph/src/configureGraphPhases'
 import type {
   ExportedSubgraphInstance,
   INodeInputSlot,
@@ -12,14 +30,6 @@ import type {
   Subgraph,
   TWidgetType,
 } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
-import {
-  registerDomWidgets,
-  unregisterDomWidgets,
-} from '@/scripts/rootGraphDomWidgets'
-import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import {
   LegacyWidget,
   LGraphNode,
@@ -27,35 +37,26 @@ import {
   LiteGraph,
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
-import {
-  appendQuarantine,
-  flushProxyWidgetMigration,
-  makeQuarantineEntry,
-} from '@/core/graph/subgraph/migration/proxyWidgetMigration'
-import { reorderSubgraphInputsByName } from '@/core/graph/subgraph/promotionUtils'
-import type { SerializedProxyWidgetTuple } from '@/core/schemas/promotionSchema'
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
-import {
-  getPreviewExposureHostLocator,
-  usePreviewExposureStore,
-} from '@/stores/previewExposureStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetState } from '@comfyorg/graph-model/widgetState'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { restoreFloatingLinks } from '@/lib/litegraph/src/configureGraphPhases'
 import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
-import { graphToPrompt } from '@/utils/executionUtil'
 import {
   hideInput,
   isInputHidden,
   showInput,
 } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
+import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
+import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
+import {
+  registerDomWidgets,
+  unregisterDomWidgets,
+} from '@/scripts/rootGraphDomWidgets'
+import { useDomWidgetStore } from '@/stores/domWidgetStore'
+import {
+  getPreviewExposureHostLocator,
+  usePreviewExposureStore,
+} from '@/stores/previewExposureStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
+import { graphToPrompt } from '@/utils/executionUtil'
 
 import {
   createEventCapture,

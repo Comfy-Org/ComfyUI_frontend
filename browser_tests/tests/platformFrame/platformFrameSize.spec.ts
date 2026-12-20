@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-
 import {
   PLATFORM_FRAME_SIZE as SIZE,
   platformFrameTest as test,
 } from '@e2e/fixtures/platformFrameFixture'
+import { expect } from '@playwright/test'
 
 test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
   test.describe.configure({ timeout: 120_000 })

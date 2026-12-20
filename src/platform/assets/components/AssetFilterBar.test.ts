@@ -1,3 +1,5 @@
+import type { AssetFilterState } from '@comfyorg/assets-core/filtering'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 /* oxlint-disable testing-library/no-container */
 /* oxlint-disable testing-library/no-node-access */
 /* oxlint-disable testing-library/prefer-user-event */
@@ -12,8 +14,6 @@ import {
   createAssetWithSpecificExtension,
   createAssetWithoutBaseModel,
 } from '@/platform/assets/fixtures/ui-mock-assets'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import type { AssetFilterState } from '@comfyorg/assets-core/filtering'
 
 const i18n = createI18n({
   legacy: false,

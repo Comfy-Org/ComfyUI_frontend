@@ -58,12 +58,13 @@
 </template>
 
 <script setup lang="ts">
-import { useElementBounding, useEventListener, useRafFn } from '@vueuse/core'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useElementBounding, useEventListener, useRafFn } from '@vueuse/core'
 import { isEqual } from 'es-toolkit'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useWindowDragFollower } from '@/components/graph/pointerDrag/useWindowDragFollower'
 import {
   computeGapBars,
   detectSelectionGrid,
@@ -74,9 +75,8 @@ import type {
   GapBar,
   LayoutBox,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
-import type { useTidySession } from '@/components/graph/selectionGrid/useTidySession'
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
-import { useWindowDragFollower } from '@/components/graph/pointerDrag/useWindowDragFollower'
+import type { useTidySession } from '@/components/graph/selectionGrid/useTidySession'
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'

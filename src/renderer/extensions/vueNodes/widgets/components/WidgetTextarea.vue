@@ -83,19 +83,25 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { refAutoReset } from '@vueuse/core'
 import { omit } from 'es-toolkit'
 import { computed, onBeforeUnmount, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Textarea from '@comfyorg/design-system/textarea/Textarea'
-import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
-import { isNodeOptionsOpen } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { useAppMode } from '@/composables/useAppMode'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { isNodeOptionsOpen } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
+import { textareaMinHeight } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
 import {
   useWidgetBorderStyle,
   widgetLabel,
@@ -103,13 +109,7 @@ import {
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { textareaMinHeight } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
-import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useHideLayoutField } from '@/types/widgetTypes'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   INPUT_EXCLUDED_PROPS,
   filterWidgetProps,

@@ -2,14 +2,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
-import { sessionBillingScopeSource } from './billingScope'
-import type { BillingSession, BillingTransport } from './billingContracts'
-import {
-  CAPABILITY_REVISION_HEADER,
-  createCapabilitiesReader,
-  readCapabilityRevision,
-} from './capabilities'
-import { createSessionBillingTransport } from './transport'
+
 import {
   authenticated,
   credential,
@@ -17,6 +10,14 @@ import {
   httpOk,
 } from './__fixtures__/billingTestFixtures'
 import type { SessionFake } from './__fixtures__/billingTestFixtures'
+import type { BillingSession, BillingTransport } from './billingContracts'
+import { sessionBillingScopeSource } from './billingScope'
+import {
+  CAPABILITY_REVISION_HEADER,
+  createCapabilitiesReader,
+  readCapabilityRevision,
+} from './capabilities'
+import { createSessionBillingTransport } from './transport'
 
 function fakeSession(initial: SessionSnapshot = authenticated(credential())) {
   let snapshot = initial

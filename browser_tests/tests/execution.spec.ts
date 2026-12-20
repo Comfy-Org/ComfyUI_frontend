@@ -1,5 +1,3 @@
-import { mergeTests } from '@playwright/test'
-
 import type { NodeError } from '@comfyorg/api-client/types'
 import type { PromptOutputsSkippedNodeError } from '@comfyorg/ingest-types'
 import {
@@ -16,6 +14,7 @@ import { jobsRouteFixture } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { screenshotRegion } from '@e2e/fixtures/utils/screenshotRegion'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture, jobsRouteFixture)
 

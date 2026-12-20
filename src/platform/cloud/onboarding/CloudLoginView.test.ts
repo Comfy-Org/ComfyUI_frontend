@@ -1,8 +1,10 @@
+import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen, waitFor } from '@testing-library/vue'
-import type { User, UserCredential } from 'firebase/auth'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { User, UserCredential } from 'firebase/auth'
 import type { Mock } from 'vitest'
 import {
   afterEach,
@@ -17,18 +19,11 @@ import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
-
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { captureOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
-import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import CloudLoginView from '@/platform/cloud/onboarding/CloudLoginView.vue'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import type { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import type { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
 import {
   captureSignInHandoff,
   needsWorkspaceAccountChoice,
@@ -38,7 +33,11 @@ import {
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useTelemetry } from '@comfyorg/telemetry'
+import { captureOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
+import CloudLoginView from '@/platform/cloud/onboarding/CloudLoginView.vue'
+import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('@/platform/auth/composables/useAuthActions'))

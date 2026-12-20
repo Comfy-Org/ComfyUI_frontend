@@ -5,10 +5,46 @@ import {
   readStamps,
   WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
+import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import type {
+  ExportedSubgraph,
+  ISerialisableNodeInput,
+  ISerialisableNodeOutput,
+  ISerialisedGroup,
+  ISerialisedNode,
+} from '@comfyorg/graph-model/serialisation'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { isWidgetValue } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { zComfyNode, zGroup } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
+import {
+  zDynamicComboOption,
+  zDynamicComboSpecV2,
+} from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type {
+  Bounds as PlacementRect,
+  ReadOnlyRect,
+  Rect,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual, isPlainObject, omit } from 'es-toolkit'
 import * as Y from 'yjs'
 import { z } from 'zod'
 
+import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
+import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
+import {
+  liveOutputSlot,
+  resolveLiveInputSlot,
+} from '@/core/graph/widgets/documentSlots'
 import {
   applyRemoteDynamicGroupRowCount,
   dynamicGroupRowAllocationBound,
@@ -16,25 +52,13 @@ import {
   reachesDynamicGroupRowCount,
   reportRemoteDynamicGroupRowMismatch,
 } from '@/core/graph/widgets/dynamicGroupDiagnostics'
-import {
-  liveOutputSlot,
-  resolveLiveInputSlot,
-} from '@/core/graph/widgets/documentSlots'
-import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { isValueControlWidget } from '@/core/graph/widgets/valueControl'
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import {
-  nodeDefinition,
-  prepareNodeConstruction,
-} from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
+import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { detachSerializedLinks } from '@/lib/litegraph/src/linkDeduplication'
 import {
   LGraphGroup,
@@ -43,32 +67,14 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LLink } from '@/lib/litegraph/src/litegraph'
 import { containsCenter } from '@/lib/litegraph/src/measure'
-import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
-import type {
-  ExportedSubgraph,
-  ISerialisableNodeInput,
-  ISerialisableNodeOutput,
-  ISerialisedGroup,
-  ISerialisedNode,
-} from '@comfyorg/graph-model/serialisation'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { isWidgetValue } from '@comfyorg/graph-model/widgets'
-import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
 import {
-  zDynamicComboOption,
-  zDynamicComboSpecV2,
-} from '@comfyorg/object-info-parser'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { zComfyNode, zGroup } from '@comfyorg/graph-model/workflowSchema'
+  nodeDefinition,
+  prepareNodeConstruction,
+} from '@/lib/litegraph/src/nodeConstruction'
+import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
+import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
+import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
-import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
@@ -86,11 +92,6 @@ import type {
   InteriorLink,
   InteriorSlotNames,
 } from './agentSubgraphDefinitions'
-import type {
-  Bounds as PlacementRect,
-  ReadOnlyRect,
-  Rect,
-} from '@comfyorg/shared-frontend-utils/geometry'
 import {
   MAX_SEPARATED_BATCH,
   placementOffset,
@@ -99,7 +100,6 @@ import {
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
-import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 
 export type NodeChange = 'add' | 'update' | 'delete'
 

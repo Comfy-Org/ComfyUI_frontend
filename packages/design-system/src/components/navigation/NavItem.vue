@@ -41,14 +41,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-
 import Badge from '@comfyorg/design-system/badge/Badge'
+import type { NavItemData } from '@comfyorg/design-system/lib/navigation/types'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import type { NavItemData } from '@comfyorg/design-system/lib/navigation/types'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref } from 'vue'
 
 import NavIcon from './NavIcon.vue'
 

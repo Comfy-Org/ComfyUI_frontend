@@ -1,21 +1,21 @@
 <script setup lang="ts">
+import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import {
   deriveWidgetVisibility,
   isWidgetVisibleOnSurface,
 } from '@/types/widgetVisibility'
 
-import { computedSectionDataList } from './widgetSections'
-import type { NodeWidgetsListList } from './widgetSections'
-import { searchWidgetsAndNodes } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
+import { searchWidgetsAndNodes } from './widgetSearch'
+import { computedSectionDataList } from './widgetSections'
+import type { NodeWidgetsListList } from './widgetSections'
 
 const { nodes, mustShowNodeTitle } = defineProps<{
   mustShowNodeTitle?: boolean

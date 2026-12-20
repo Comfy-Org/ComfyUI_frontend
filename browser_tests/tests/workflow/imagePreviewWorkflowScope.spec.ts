@@ -1,12 +1,11 @@
-import type { Route } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   imageLoadProgress,
   restoreImageSrc,
   trackHandledImageLoads,
 } from '@e2e/fixtures/utils/imageLoadSpy'
+import type { Route } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 const VIEW_ROUTE = '**/api/view?**'
 const WORKFLOW_B = 'preview-scope-b'

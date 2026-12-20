@@ -1,12 +1,7 @@
-import { isArrayLike } from 'es-toolkit/compat'
 import type {
-  Size2D,
-  PointTuple as Point,
-  ReadOnlyRect,
-  Rect,
-  SizeTuple as Size,
-  CompassCorners,
-} from '@comfyorg/shared-frontend-utils/geometry'
+  NodeExecutionOutput,
+  ResultItem,
+} from '@comfyorg/api-client/executionTypes'
 import type {
   ExecutableLGraphNode,
   ExecutionId,
@@ -18,23 +13,94 @@ import type {
   SubgraphInputNode,
   SubgraphOutputNode,
 } from '@comfyorg/graph-model/entityRegistry'
-import type { LGraphNodeConstructor } from '@/lib/litegraph/src/types/nodeConstructor'
-import { NODE_CREATION_GRAPH_FACTORY, nodeDefinition } from './nodeConstruction'
-import type { NodeConstructionCapability } from './nodeConstruction'
+import type {
+  CanvasMouseEvent,
+  CanvasPointerEvent,
+} from '@comfyorg/graph-model/events'
+import {
+  LGraphEventMode,
+  NodeSlotType,
+  RenderShape,
+  TitleMode,
+} from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import type {
+  ColorOption,
+  DefaultConnectionColors,
+  Dictionary,
+  IColorable,
+  INodeFlags,
+  INodeSlot,
+  IPinnable,
+  ISlotType,
+  Positionable,
+  SlotIndex,
+} from '@comfyorg/graph-model/interfaces'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import {
+  UNASSIGNED_NODE_ID,
+  toNodeId,
+  serializeNodeId,
+} from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
+import type {
+  ISerialisedNode,
+  SubgraphIO,
+} from '@comfyorg/graph-model/serialisation'
+import type {
+  IFoundSlot,
+  INodeInputSlot,
+  INodeOutputSlot,
+  INodeSlotContextItem,
+} from '@comfyorg/graph-model/slots'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import type {
+  IBaseWidget,
+  IWidgetOptions,
+  TWidgetType,
+  TWidgetValue,
+} from '@comfyorg/graph-model/widgets'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
+import type { ColorAdjustOptions } from '@comfyorg/shared-frontend-utils/colorUtil'
+import type {
+  Size2D,
+  PointTuple as Point,
+  ReadOnlyRect,
+  Rect,
+  SizeTuple as Size,
+  CompassCorners,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { isArrayLike } from 'es-toolkit/compat'
 import { shallowReactive, toValue } from 'vue'
 
+import {
+  followOutputMoves,
+  readOutputNames,
+} from '@/core/graph/namedOutputs/namedOutputs'
+import { adoptNodeComponents } from '@/core/graph/nodeShell/nodeShellLifecycle'
 import {
   createNodeShellState,
   setTrackedNodeState,
 } from '@/core/graph/nodeShell/nodeShellState'
-import { adoptNodeComponents } from '@/core/graph/nodeShell/nodeShellLifecycle'
+import { toSelectableKey } from '@/core/selection/selectionState'
+import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
+import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
+import type { LGraphNodeConstructor } from '@/lib/litegraph/src/types/nodeConstructor'
+import { cachedMeasureText } from '@/lib/litegraph/src/utils/textMeasureCache'
+import { isNodeBindable, toClass } from '@/lib/litegraph/src/utils/type'
 import {
   calculateInputSlotPosFromSlot,
   getSlotPosition,
 } from '@/renderer/core/canvas/litegraph/slotCalculations'
 import type { SlotPositionContext } from '@/renderer/core/canvas/litegraph/slotCalculations'
-import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
-import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
 import {
   nodeGeometryBuffer,
   nodePositionBuffer,
@@ -48,25 +114,19 @@ import {
   setNodeSize,
 } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { readMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
-import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
-import { toSelectableKey } from '@/core/selection/selectionState'
-import type {
-  NodeExecutionOutput,
-  ResultItem,
-} from '@comfyorg/api-client/executionTypes'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import type { DOMWidget, DOMWidgetOptions } from '@/types/domWidget'
 import { useExecutionOrderStore } from '@/stores/executionOrderStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import type { DOMWidget, DOMWidgetOptions } from '@/types/domWidget'
 import {
-  followOutputMoves,
-  readOutputNames,
-} from '@/core/graph/namedOutputs/namedOutputs'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+  deriveWidgetVisibility,
+  isWidgetVisibleOnSurface,
+  occupiesCanvasRow,
+  participatesInCanvasLayout,
+} from '@/types/widgetVisibility'
+
+import { canvasClass } from './canvas/canvasClassAccess'
+import { getNodeInputOnPos, getNodeOutputOnPos } from './canvas/measureSlots'
 import {
   connect,
   connectFloatingReroute,
@@ -75,37 +135,40 @@ import {
   disconnectOutput,
 } from './connectivitySystem'
 import type { ConnectSlotsOptions } from './connectivitySystem'
-import {
-  UNASSIGNED_NODE_ID,
-  toNodeId,
-  serializeNodeId,
-} from '@comfyorg/graph-model/nodeId'
-import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
-import {
-  deriveWidgetVisibility,
-  isWidgetVisibleOnSurface,
-  occupiesCanvasRow,
-  participatesInCanvasLayout,
-} from '@/types/widgetVisibility'
-import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
-import type { ColorAdjustOptions } from '@comfyorg/shared-frontend-utils/colorUtil'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
-import { isNodeBindable, toClass } from '@/lib/litegraph/src/utils/type'
-
-import { cachedMeasureText } from '@/lib/litegraph/src/utils/textMeasureCache'
 import type { DragAndScale } from './DragAndScale'
-
+import type { IDrawBoundingOptions } from './draw'
+import type { NodeCanonicalField } from './extensionPersistence'
+import {
+  extensionConfigureView,
+  hydrateExtensionPayload,
+  isNodeCanonicalField,
+  NODE_CANONICAL_FIELDS,
+  runExtensionSerializeHook,
+} from './extensionPersistence'
+import { emitNodeFieldWrite } from './graphIntents'
+import { NullGraphError } from './infrastructure/NullGraphError'
+import type { ReadOnlyRectangle } from './infrastructure/Rectangle'
+import { Rectangle } from './infrastructure/Rectangle'
 import { LGraphBadge } from './LGraphBadge'
-import { badgeDrawObjects, badgeRows } from './nodeBadgeDraw'
-import { isDrawnEmphasized } from './nodeEmphasis'
 import { LGraphButton } from './LGraphButton'
 import type { LGraphButtonOptions } from './LGraphButton'
-
-import { canvasClass } from './canvas/canvasClassAccess'
 import { realignGroupWidgetChildLinks } from './linkDeduplication'
+import { LiteGraph } from './litegraphInstance'
 import type { LLink } from './LLink'
+import {
+  createBounds,
+  isInRect,
+  isInRectangle,
+  isPointInRect,
+  snapPoint,
+} from './measure'
+import { NodeInputSlot } from './node/NodeInputSlot'
+import { NodeOutputSlot } from './node/NodeOutputSlot'
+import {
+  createInputSlotView,
+  createOutputSlotView,
+  resolveInputSlotView,
+} from './node/slotDescriptorView'
 import {
   inputHasLink,
   inputLink,
@@ -115,88 +178,23 @@ import {
   outputLinks,
 } from './node/slotLinks'
 import {
-  createInputSlotView,
-  createOutputSlotView,
-  resolveInputSlotView,
-} from './node/slotDescriptorView'
+  inputAsSerializable,
+  isWidgetInputSlot,
+  outputAsSerializable,
+} from './node/slotUtils'
 import {
   clearWidgetRestorationSlots,
   getWidgetRestorationSlot,
   initializeWidgetsView,
 } from './node/widgetsView'
-import type { NodeCanonicalField } from './extensionPersistence'
-import {
-  extensionConfigureView,
-  hydrateExtensionPayload,
-  isNodeCanonicalField,
-  NODE_CANONICAL_FIELDS,
-  runExtensionSerializeHook,
-} from './extensionPersistence'
-import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import { getNodeInputOnPos, getNodeOutputOnPos } from './canvas/measureSlots'
-import type { IDrawBoundingOptions } from './draw'
-import { emitNodeFieldWrite } from './graphIntents'
-import { NullGraphError } from './infrastructure/NullGraphError'
-import type { ReadOnlyRectangle } from './infrastructure/Rectangle'
-import { Rectangle } from './infrastructure/Rectangle'
-import type {
-  ColorOption,
-  DefaultConnectionColors,
-  Dictionary,
-  IColorable,
-  INodeFlags,
-  INodeSlot,
-  IPinnable,
-  ISlotType,
-  Positionable,
-  SlotIndex,
-} from '@comfyorg/graph-model/interfaces'
-import type { IContextMenuValue } from './types/contextMenu'
-import type {
-  IFoundSlot,
-  INodeInputSlot,
-  INodeOutputSlot,
-  INodeSlotContextItem,
-} from '@comfyorg/graph-model/slots'
-import type { Panel } from './types/panel'
-import { LiteGraph } from './litegraphInstance'
-
-import {
-  createBounds,
-  isInRect,
-  isInRectangle,
-  isPointInRect,
-  snapPoint,
-} from './measure'
-import { NodeInputSlot } from './node/NodeInputSlot'
+import { badgeDrawObjects, badgeRows } from './nodeBadgeDraw'
+import { NODE_CREATION_GRAPH_FACTORY, nodeDefinition } from './nodeConstruction'
+import type { NodeConstructionCapability } from './nodeConstruction'
+import { isDrawnEmphasized } from './nodeEmphasis'
 import { isOwnedPayload } from './ownedPayload'
-import { NodeOutputSlot } from './node/NodeOutputSlot'
-import {
-  inputAsSerializable,
-  isWidgetInputSlot,
-  outputAsSerializable,
-} from './node/slotUtils'
+import type { IContextMenuValue } from './types/contextMenu'
 import type { NodeLike } from './types/NodeLike'
-import type {
-  CanvasMouseEvent,
-  CanvasPointerEvent,
-} from '@comfyorg/graph-model/events'
-import {
-  LGraphEventMode,
-  NodeSlotType,
-  RenderShape,
-  TitleMode,
-} from '@comfyorg/graph-model/globalEnums'
-import type {
-  ISerialisedNode,
-  SubgraphIO,
-} from '@comfyorg/graph-model/serialisation'
-import type {
-  IBaseWidget,
-  IWidgetOptions,
-  TWidgetType,
-  TWidgetValue,
-} from '@comfyorg/graph-model/widgets'
+import type { Panel } from './types/panel'
 import {
   findFreeSlotOfType,
   legacyArrayItem,
@@ -209,17 +207,16 @@ import {
 } from './utils/namedValuesShadowDiff'
 import { reportNamedValuesShadowDiff } from './utils/namedValuesShadowDiffTelemetry'
 import { layoutNodeBody } from './utils/nodeBodyLayout'
+import { truncateText } from './utils/textUtils'
 import {
   getWidgetSizing,
   minRowHeight,
   publishWidgetRenderFacts,
   widgetRowSizings,
 } from './utils/widgetLayout'
-import { truncateText } from './utils/textUtils'
 import { BaseWidget } from './widgets/BaseWidget'
 import { toConcreteWidget } from './widgets/widgetMap'
 import type { WidgetTypeMap } from './widgets/widgetMap'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 // #region Types
 

@@ -1,3 +1,8 @@
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type {
+  ComfyNode,
+  ComfyWorkflowJSON,
+} from '@comfyorg/graph-model/workflowSchema'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -8,44 +13,40 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import type {
-  ComfyNode,
-  ComfyWorkflowJSON,
-} from '@comfyorg/graph-model/workflowSchema'
 import { ref } from 'vue'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
+import type { GlobalSubgraphData } from '@comfyorg/api-client/ComfyApi'
+import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { ASSERTION_FAILURE_PREFIX } from '@/base/assert'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode,
   enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { ChangeTracker } from '@/scripts/changeTracker'
-import { ASSERTION_FAILURE_PREFIX } from '@/base/assert'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
-import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
-import type { GlobalSubgraphData } from '@comfyorg/api-client/ComfyApi'
-import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { api } from '@/scripts/api'
-import { app as comfyApp } from '@/scripts/app'
-import { useDialogService } from '@/services/dialogService'
-import { useLitegraphService } from '@/services/litegraphService'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useSubgraphStore } from '@/stores/subgraphStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 import {
   hideInput,
   isInputHidden,
 } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
+import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { api } from '@/scripts/api'
+import { app as comfyApp } from '@/scripts/app'
+import { ChangeTracker } from '@/scripts/changeTracker'
+import { useDialogService } from '@/services/dialogService'
+import { useLitegraphService } from '@/services/litegraphService'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useSubgraphStore } from '@/stores/subgraphStore'
+import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 
 const mockDistributionTypes = vi.hoisted(() => ({
   isCloud: false,

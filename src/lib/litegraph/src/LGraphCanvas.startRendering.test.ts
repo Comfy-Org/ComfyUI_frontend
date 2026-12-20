@@ -1,8 +1,8 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 
-import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvasElement,

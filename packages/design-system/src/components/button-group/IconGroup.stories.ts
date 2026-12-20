@@ -1,7 +1,6 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-
-import Button from '@comfyorg/design-system/button/Button'
 import IconGroup from '@comfyorg/design-system/button-group/IconGroup'
+import Button from '@comfyorg/design-system/button/Button'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 const meta: Meta<typeof IconGroup> = {
   title: 'Components/Button/IconGroup',

@@ -1,8 +1,7 @@
-import { mergeTests } from '@playwright/test'
-
 import { accessibilityFixture } from '@e2e/fixtures/accessibilityFixture'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { helpCenterFixture } from '@e2e/fixtures/helpers/HelpCenterHelper'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(helpCenterFixture, accessibilityFixture)
 

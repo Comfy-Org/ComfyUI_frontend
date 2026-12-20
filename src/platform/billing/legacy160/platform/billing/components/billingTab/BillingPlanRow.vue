@@ -49,21 +49,21 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
+import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
 import BillingPlanLifecycle from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingPlanLifecycle.vue'
 import {
   CONTACT_SALES_URL,
   formatPlanDate,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
-import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
-import { isCloud } from '@/platform/distribution/types'
 import type {
   PlanRowAction,
   PlanRowState,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
+import { isCloud } from '@/platform/distribution/types'
 
 const {
   state,

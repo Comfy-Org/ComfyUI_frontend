@@ -9,6 +9,13 @@ import type {
   WidgetCatalog,
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import type { GraphOrSubgraph } from '@comfyorg/graph-model/entityRegistry'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { isPlainObject } from 'es-toolkit'
 import {
@@ -23,33 +30,31 @@ import {
 import * as Y from 'yjs'
 
 import { markDynamicGroupController } from '@/core/graph/widgets/dynamicGroupDiagnostics'
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
   LGraph,
   LGraphNode,
   LiteGraph,
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
+import type {
+  ISerialisedNode,
+  LGraphCanvas,
+} from '@/lib/litegraph/src/litegraph'
 import { NODE_CREATION_GRAPH_FACTORY } from '@/lib/litegraph/src/nodeConstruction'
 import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
-import type { GraphOrSubgraph } from '@comfyorg/graph-model/entityRegistry'
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
   createTestSubgraph,
   createTestSubgraphData,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type {
-  ISerialisedNode,
-  LGraphCanvas,
-} from '@/lib/litegraph/src/litegraph'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import {
+  hideInput,
+  isInputHidden,
+  showInput,
+} from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { useLitegraphService } from '@/services/litegraphService'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { followedDoc } from './__fixtures__/followedDoc'
 import { MAX_SEPARATED_BATCH } from './batchPlacement'
@@ -65,13 +70,8 @@ import type {
   LiveGraphApplierDeps,
   RemoteApplyContext,
 } from './liveGraphApplier'
-import { changesForRejectedOps } from './rejectedOpChanges'
 import { mintWireOps } from './opEnvelope'
-import {
-  hideInput,
-  isInputHidden,
-  showInput,
-} from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
+import { changesForRejectedOps } from './rejectedOpChanges'
 
 class TestSource extends LGraphNode {
   constructor() {

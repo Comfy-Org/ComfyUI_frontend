@@ -78,26 +78,15 @@
 </template>
 
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
-import {
-  computed,
-  onMounted,
-  onBeforeUnmount,
-  ref,
-  useTemplateRef,
-  watch,
-} from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import ViewportWidgetShell from '@comfyorg/design-system/common/ViewportWidgetShell'
-import { actionClass } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import Button from '@comfyorg/design-system/button/Button'
+import ViewportWidgetShell from '@comfyorg/design-system/common/ViewportWidgetShell'
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
 import SelectItem from '@comfyorg/design-system/select/SelectItem'
 import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
-import { useCameraAngle } from '@/extensions/core/load3d/composables/useCameraAngle'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   DISTANCE_TERMS,
   HORIZONTAL_TERMS,
@@ -111,14 +100,25 @@ import type {
   CameraAngleField,
   CameraAngleViewMode,
 } from '@comfyorg/viewport3d/cameraAngle/types'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { useElementSize } from '@vueuse/core'
+import {
+  computed,
+  onMounted,
+  onBeforeUnmount,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
+import { actionClass } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
+import { useCameraAngle } from '@/extensions/core/load3d/composables/useCameraAngle'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { widgetNodeLocatorId } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useApp } from '@/scripts/appInstance'
 import type { ComponentWidget } from '@/types/domWidget'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 const { widget, widgetId, nodeId } = defineProps<{
   widget?: ComponentWidget<string | object>
