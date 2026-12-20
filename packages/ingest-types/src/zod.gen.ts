@@ -2658,9 +2658,12 @@ export const zCccStaffPermissions = z.object({
   display_name: z.string().max(200).optional(),
   updated_at: z.iso.datetime(),
   updated_by: z.string(),
-  version: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-  }),
+  version: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
 })
 
 export const zCccStagingMediaUse = z.object({
@@ -4552,7 +4555,7 @@ export const zLineageSource = z.object({
 })
 
 /**
- * Copies of the same file with the same owner and sources ("N copies of the same upload"). Carries no owner id.
+ * Copies of the same file with the same owner, sources and edit ("N copies of the same upload"). Carries no owner id.
  */
 export const zLineageGroup = z.object({
   asset_ids: z.array(z.uuid()),
@@ -5627,6 +5630,7 @@ export const zPromptRequest = z.object({
   partial_execution_targets: z.array(z.string()).optional(),
   prompt: z.record(z.string(), z.unknown()),
   workflow_id: z.string().optional(),
+  workflow_path: z.string().max(1024).optional(),
   workflow_version_id: z.string().optional(),
 })
 
@@ -11287,9 +11291,12 @@ export const zGetCccPublicCacheAuthorityResponse = z.object({
 })
 
 export const zGetCccRevisionItemPath = z.object({
-  rev: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-  }),
+  rev: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
   uid: z.uuid(),
 })
 
