@@ -19,7 +19,7 @@ export function getNodeWidgetValue(node: LGraphNode, name: string): unknown {
 export function setNodeWidgetValue(
   node: LGraphNode,
   name: string,
-  value: WidgetValue
+  value: WidgetValue,
 ): boolean {
   const id = nodeWidgetId(node, name)
   const widget = node.widgets?.find((w) => w.name === name)

@@ -2,7 +2,7 @@ import type {
   LinkConnector,
   Subgraph,
   SubgraphInput,
-  SubgraphOutput
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
 import { toSelectableKey } from '@/core/selection/selectionState'
 import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
@@ -14,21 +14,21 @@ import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import type {
   DefaultConnectionColors,
   Positionable,
-  CanvasColour
+  CanvasColour,
 } from '@comfyorg/graph-model/interfaces'
 import type {
   Bounds,
   PointTuple as Point,
-  Size2D
+  Size2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import type {
   Hoverable,
-  CanvasPointerEvent
+  CanvasPointerEvent,
 } from '@comfyorg/graph-model/events'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
 import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
@@ -39,21 +39,21 @@ import {
   nodeSizeView,
   refreshNodeGeometry,
   setNodePosition,
-  setNodeSize
+  setNodeSize,
 } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { snapPoint } from '@/lib/litegraph/src/measure'
 import { CanvasItem } from '@comfyorg/graph-model/globalEnums'
 import type {
   ExportedSubgraphIONode,
-  Serializable
+  Serializable,
 } from '@comfyorg/graph-model/serialisation'
 
 import type { EmptySubgraphInput } from './EmptySubgraphInput'
 import type { EmptySubgraphOutput } from './EmptySubgraphOutput'
 
 export abstract class SubgraphIONodeBase<
-  TSlot extends SubgraphInput | SubgraphOutput
+  TSlot extends SubgraphInput | SubgraphOutput,
 >
   implements Positionable, Hoverable, Serializable<ExportedSubgraphIONode>
 {
@@ -89,14 +89,14 @@ export abstract class SubgraphIONodeBase<
       x + offsetX,
       y,
       measuredSize.width,
-      measuredSize.height
+      measuredSize.height,
     )
   }
 
   get selected(): boolean {
     return isSelectedIn(
       graphScopeOf(this.subgraph),
-      toSelectableKey('io', this.id)
+      toSelectableKey('io', this.id),
     )
   }
 
@@ -104,7 +104,7 @@ export abstract class SubgraphIONodeBase<
     setSelectedIn(
       graphScopeOf(this.subgraph),
       toSelectableKey('io', this.id),
-      value
+      value,
     )
   }
 
@@ -144,7 +144,7 @@ export abstract class SubgraphIONodeBase<
 
   constructor(
     /** The subgraph that this node belongs to. */
-    readonly subgraph: Subgraph
+    readonly subgraph: Subgraph,
   ) {}
 
   move(deltaX: number, deltaY: number): void {
@@ -165,14 +165,14 @@ export abstract class SubgraphIONodeBase<
 
   protected abstract dragNewLink(
     linkConnector: LinkConnector,
-    slot: TSlot
+    slot: TSlot,
   ): void
 
   // fallow-ignore-next-line unused-class-member
   onPointerDown(
     e: CanvasPointerEvent,
     pointer: CanvasPointer,
-    linkConnector: LinkConnector
+    linkConnector: LinkConnector,
   ): void {
     const slot = this.getSlotInPosition(e.canvasX, e.canvasY)
     if (!slot || e.button !== 0) return
@@ -281,7 +281,7 @@ export abstract class SubgraphIONodeBase<
         this.subgraph.id,
         this.id,
         index,
-        slotDirection
+        slotDirection,
       )
       if (port) {
         anchorX = x + port.x + (port.width + anchorSide * slotHeight) / 2
@@ -310,7 +310,7 @@ export abstract class SubgraphIONodeBase<
       | INodeOutputSlot
       | SubgraphInput
       | SubgraphOutput,
-    editorAlpha?: number
+    editorAlpha?: number,
   ): void {
     if (this.measuredSize) return
     const { lineWidth, strokeStyle, fillStyle, font, textBaseline } = ctx
@@ -320,7 +320,7 @@ export abstract class SubgraphIONodeBase<
       strokeStyle,
       fillStyle,
       font,
-      textBaseline
+      textBaseline,
     })
   }
 
@@ -333,7 +333,7 @@ export abstract class SubgraphIONodeBase<
       | INodeOutputSlot
       | SubgraphInput
       | SubgraphOutput,
-    editorAlpha?: number
+    editorAlpha?: number,
   ): void
 
   /** @internal Leaves {@link ctx} dirty. */
@@ -345,7 +345,7 @@ export abstract class SubgraphIONodeBase<
       | INodeOutputSlot
       | SubgraphInput
       | SubgraphOutput,
-    editorAlpha?: number
+    editorAlpha?: number,
   ): void {
     ctx.fillStyle = '#AAA'
     ctx.font = '12px Inter, sans-serif'
@@ -366,7 +366,7 @@ export abstract class SubgraphIONodeBase<
     return {
       id: serializeNodeId(this.id),
       bounding: this.layoutRect.export(),
-      pinned: this.pinned ? true : undefined
+      pinned: this.pinned ? true : undefined,
     }
   }
 }
@@ -375,14 +375,14 @@ function includePort(
   rect: Rectangle,
   originX: number,
   originY: number,
-  { x, y, width, height }: Bounds
+  { x, y, width, height }: Bounds,
 ): void {
   const left = originX + x
   const top = originY + y
   rect.resizeTopLeft(Math.min(rect.left, left), Math.min(rect.top, top))
   rect.resizeBottomRight(
     Math.max(rect.right, left + width),
-    Math.max(rect.bottom, top + height)
+    Math.max(rect.bottom, top + height),
   )
 }
 

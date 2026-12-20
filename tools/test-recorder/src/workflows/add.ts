@@ -25,7 +25,7 @@ export function validateWorkflowJson(raw: string): WorkflowValidationResult {
   ) {
     return {
       ok: false,
-      reason: 'missing nodes array — is this a ComfyUI workflow export?'
+      reason: 'missing nodes array — is this a ComfyUI workflow export?',
     }
   }
 
@@ -34,7 +34,7 @@ export function validateWorkflowJson(raw: string): WorkflowValidationResult {
 
 export function deriveWorkflowName(
   filePath: string,
-  explicit?: string
+  explicit?: string,
 ): string {
   const sourceName = explicit ?? basename(filePath).replace(/\.json$/i, '')
   return toSlug(sourceName)
@@ -43,7 +43,7 @@ export function deriveWorkflowName(
 export function addWorkflow(
   sourcePath: string,
   projectRoot: string,
-  name?: string
+  name?: string,
 ): { destRelPath: string } {
   const workflowName = deriveWorkflowName(sourcePath, name)
   if (!workflowName) {
@@ -60,7 +60,7 @@ export function addWorkflow(
   const destination = join(assetsDir, `${workflowName}.json`)
   if (existsSync(destination)) {
     throw new Error(
-      `Workflow already exists at ${destination}. Choose another name.`
+      `Workflow already exists at ${destination}. Choose another name.`,
     )
   }
 

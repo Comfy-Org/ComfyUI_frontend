@@ -1,6 +1,6 @@
 import {
   emptyCompositorWidgetValue,
-  isCompositorWidgetValue
+  isCompositorWidgetValue,
 } from '@/renderer/extensions/layerEditor/compositor/widgetValue'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ICompositorWidget } from '@comfyorg/graph-model/widgets'
@@ -18,7 +18,7 @@ export const useCompositorWidget = (): ComfyWidgetConstructorV2 => {
       inputSpec.name,
       defaultValue,
       null,
-      { hideInPanel: true }
+      { hideInPanel: true },
     )
 
     if (rawWidget.type !== 'compositor') {

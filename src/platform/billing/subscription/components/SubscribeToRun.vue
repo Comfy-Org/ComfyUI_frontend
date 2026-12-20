@@ -54,7 +54,7 @@ const buttonLabel = computed(() => {
 const buttonTooltip = computed(() =>
   canResubscribe.value
     ? t('subscription.subscribeToRunFull')
-    : t('subscription.inactive.memberRunTooltip')
+    : t('subscription.inactive.memberRunTooltip'),
 )
 
 function handleSubscribeToRun() {
@@ -65,8 +65,8 @@ function handleSubscribeToRun() {
   showSubscriptionDialog(
     subscribeToRunDialogOptions({
       subscriptionState: subscriptionState.value,
-      hasFunds: subscription.value?.hasFunds
-    })
+      hasFunds: subscription.value?.hasFunds,
+    }),
   )
 }
 </script>

@@ -52,7 +52,7 @@ export function usePlanCheckoutBanner() {
       if (!currentRefreshIs(refreshId, launchedGeneration)) return
       reportError(error, {
         errorType: 'plan_checkout_banner_read_failed',
-        surface: 'billing'
+        surface: 'billing',
       })
     }
   }
@@ -61,7 +61,7 @@ export function usePlanCheckoutBanner() {
     if (!banner.value) return
     dismissed.value = new Set([
       ...dismissed.value,
-      `${banner.value.opId}:${banner.value.kind}`
+      `${banner.value.opId}:${banner.value.kind}`,
     ])
   }
 
@@ -73,7 +73,7 @@ export function usePlanCheckoutBanner() {
       operation.value = null
       dismissed.value = new Set()
       void refresh()
-    }
+    },
   )
   watch(useDocumentVisibility(), (visibility) => {
     if (visibility === 'visible') void refresh()

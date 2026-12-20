@@ -6,7 +6,7 @@ describe('findLastIndex', () => {
   it.for([
     { name: 'returns the last match', array: [1, 2, 3, 4], expected: 3 },
     { name: 'returns -1 with no match', array: [1, 1], expected: -1 },
-    { name: 'returns -1 when empty', array: [], expected: -1 }
+    { name: 'returns -1 when empty', array: [], expected: -1 },
   ])('$name', ({ array, expected }) => {
     expect(findLastIndex(array, (value) => value % 2 === 0)).toBe(expected)
   })
@@ -23,7 +23,7 @@ describe('findLastIndex', () => {
     findLastIndex(array, predicate)
     expect(predicate.mock.calls).toEqual([
       ['b', 1, array],
-      ['a', 0, array]
+      ['a', 0, array],
     ])
   })
 
@@ -36,7 +36,7 @@ describe('findLast', () => {
   beforeEach(() => {
     const descriptor = Object.getOwnPropertyDescriptor(
       Array.prototype,
-      'findLast'
+      'findLast',
     )
     Reflect.deleteProperty(Array.prototype, 'findLast')
 
@@ -52,10 +52,10 @@ describe('findLast', () => {
     {
       name: 'returns undefined with no match',
       array: [1, 3],
-      expected: undefined
+      expected: undefined,
     },
     { name: 'returns undefined when empty', array: [], expected: undefined },
-    { name: 'returns a matched falsy element', array: [0], expected: 0 }
+    { name: 'returns a matched falsy element', array: [0], expected: 0 },
   ])('$name', ({ array, expected }) => {
     expect(findLast(array, (value) => value % 2 === 0)).toBe(expected)
   })
@@ -67,7 +67,7 @@ describe('findLast', () => {
       findLast(array, () => {
         array.pop()
         return true
-      })
+      }),
     ).toBe(3)
   })
 })

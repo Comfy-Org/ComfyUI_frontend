@@ -61,7 +61,7 @@
       :placeholder="
         $t(
           `cloudOnboarding.survey.options.${field.id}.otherPlaceholder`,
-          $t('cloudOnboarding.survey.otherPlaceholder')
+          $t('cloudOnboarding.survey.otherPlaceholder'),
         )
       "
       @update:model-value="onOtherChange"
@@ -102,7 +102,7 @@ import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupIte
 import type {
   LocalizedString,
   OnboardingSurveyField,
-  OnboardingSurveyOption
+  OnboardingSurveyOption,
 } from '@/platform/remoteConfig/types'
 
 import { OTHER_TEXT_MAX_LENGTH } from './surveySchema'
@@ -111,7 +111,7 @@ const {
   field,
   modelValue,
   otherValue,
-  errorMessage = ''
+  errorMessage = '',
 } = defineProps<{
   field: OnboardingSurveyField
   modelValue: string | string[] | undefined
@@ -139,7 +139,7 @@ const inputClass =
 const isOtherSelected = computed(() =>
   Array.isArray(modelValue)
     ? modelValue.includes('other')
-    : modelValue === 'other'
+    : modelValue === 'other',
 )
 
 const resolveLocalized = (value: LocalizedString): string => {
@@ -166,7 +166,7 @@ const onMultiChange = (value: unknown) => {
   const selected = Array.isArray(value) ? value : []
   emit(
     'update:modelValue',
-    selected.filter((v): v is string => typeof v === 'string')
+    selected.filter((v): v is string => typeof v === 'string'),
   )
 }
 const onTextChange = (value: string | number | undefined) => {

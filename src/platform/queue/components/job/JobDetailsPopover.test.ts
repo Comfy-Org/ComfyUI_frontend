@@ -20,8 +20,8 @@ function renderFailedJob(canAskAgent = true) {
     activeWorkflow: fromPartial<LoadedComfyWorkflow>({
       path: 'workflows/portrait.json',
       filename: 'portrait',
-      activeState: { id: 'wf-9' }
-    })
+      activeState: { id: 'wf-9' },
+    }),
   })
   useQueueStore().historyTasks = [
     new TaskItemImpl({
@@ -37,20 +37,22 @@ function renderFailedJob(canAskAgent = true) {
         exception_type: 'RuntimeError',
         traceback: [],
         current_inputs: {},
-        current_outputs: {}
-      }
-    })
+        current_outputs: {},
+      },
+    }),
   ]
   const port = {
     canAskAgent: ref(canAskAgent),
-    askAgentAboutIssues: vi.fn(async () => {})
+    askAgentAboutIssues: vi.fn(async () => {}),
   }
   render(
     defineComponent({
       setup: () => () =>
-        h(TooltipProvider, null, () => h(JobDetailsPopover, { jobId: 'job-3' }))
+        h(TooltipProvider, null, () =>
+          h(JobDetailsPopover, { jobId: 'job-3' }),
+        ),
     }),
-    { global: { plugins: [i18n], provide: { [AskAgentPortKey]: port } } }
+    { global: { plugins: [i18n], provide: { [AskAgentPortKey]: port } } },
   )
   return port
 }
@@ -68,11 +70,11 @@ describe('JobDetailsPopover on a failed job', () => {
         problems: [
           expect.objectContaining({
             jobId: 'job-3',
-            message: 'RuntimeError: boom'
-          })
-        ]
+            message: 'RuntimeError: boom',
+          }),
+        ],
       }),
-      expect.objectContaining({ beforeAttach: expect.any(Function) })
+      expect.objectContaining({ beforeAttach: expect.any(Function) }),
     )
   })
 
@@ -80,7 +82,7 @@ describe('JobDetailsPopover on a failed job', () => {
     renderFailedJob()
 
     expect(
-      screen.getByRole('button', { name: 'Copy error message' })
+      screen.getByRole('button', { name: 'Copy error message' }),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Report error' })).toBeVisible()
   })

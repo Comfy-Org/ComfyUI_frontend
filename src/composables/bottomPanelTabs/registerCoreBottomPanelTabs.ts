@@ -22,7 +22,7 @@ export async function registerCoreBottomPanelTabs() {
   } catch (error) {
     reportError(error, {
       errorType: 'error_loading_terminal_tabs',
-      surface: 'platform'
+      surface: 'platform',
     })
   }
 }

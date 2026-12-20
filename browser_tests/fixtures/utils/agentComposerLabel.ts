@@ -6,7 +6,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 const { t } = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 }).global
 
 const EITHER_PLACEHOLDER = `(?:${escapeRegExp(t('agent.placeholder'))}|${escapeRegExp(t('agent.placeholderWithoutSkills'))})`

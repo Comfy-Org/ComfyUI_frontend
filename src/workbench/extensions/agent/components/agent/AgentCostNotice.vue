@@ -12,7 +12,7 @@ const { isAuthInitialized, resolvedUserInfo } = useCurrentUser()
 const dismissed = useSafeLocalStorage(
   () => agentCostNoticeDismissedKey(resolvedUserInfo.value?.id),
   false,
-  { writeDefaults: false }
+  { writeDefaults: false },
 )
 
 const visible = computed(() => isAuthInitialized.value && !dismissed.value)

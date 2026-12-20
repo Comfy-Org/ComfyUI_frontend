@@ -47,7 +47,7 @@ export function useWorkflowActionsService() {
    */
   const exportWorkflowAction = async (
     workflow: ComfyWorkflowJSON | null,
-    defaultFilename: string
+    defaultFilename: string,
   ): Promise<{
     success: boolean
     cancelled?: boolean
@@ -65,7 +65,7 @@ export function useWorkflowActionsService() {
         const input = await dialogService.prompt({
           title: t('workflowService.exportWorkflow'),
           message: t('workflowService.enterFilenamePrompt'),
-          defaultValue: filename
+          defaultValue: filename,
         })
         // User canceled the prompt
         if (!input) return { success: false, cancelled: true }
@@ -82,7 +82,7 @@ export function useWorkflowActionsService() {
       return {
         success: false,
         error:
-          error instanceof Error ? error.message : 'Failed to export workflow'
+          error instanceof Error ? error.message : 'Failed to export workflow',
       }
     }
   }
@@ -103,7 +103,7 @@ export function useWorkflowActionsService() {
    */
   const openWorkflowAction = async (
     workflow: ComfyWorkflowJSON | null,
-    filename: string
+    filename: string,
   ): Promise<WorkflowOpenResult> => {
     if (!workflow) {
       return { success: false, error: 'No workflow data available' }
@@ -113,7 +113,7 @@ export function useWorkflowActionsService() {
       const temp = workflowStore.createTemporary(filename, workflow)
       const opened = await workflowService.openWorkflow(temp, {
         initiator: 'user',
-        opening: 'brought_in'
+        opening: 'brought_in',
       })
       if (opened) return { success: true }
       return { success: false, errorPresentation: 'handled' }
@@ -124,13 +124,13 @@ export function useWorkflowActionsService() {
           error instanceof Error ? error.message : 'Failed to open workflow',
         errorPresentation: isGraphLoadFailurePresented(error)
           ? 'handled'
-          : undefined
+          : undefined,
       }
     }
   }
 
   return {
     exportWorkflowAction,
-    openWorkflowAction
+    openWorkflowAction,
   }
 }

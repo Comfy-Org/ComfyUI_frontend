@@ -46,20 +46,20 @@ describe('LGraphNode.connect by target node id', () => {
       name: 'unknown string id',
       targetId: toNodeId(999),
       reportedTargetId: '999',
-      message: 'Connect: no node with id 999 in this graph'
+      message: 'Connect: no node with id 999 in this graph',
     },
     {
       name: 'unknown numeric id',
       targetId: 999,
       reportedTargetId: '999',
-      message: 'Connect: no node with id 999 in this graph'
+      message: 'Connect: no node with id 999 in this graph',
     },
     {
       name: 'null target',
       targetId: null,
       reportedTargetId: null,
-      message: 'Connect: target node is null'
-    }
+      message: 'Connect: target node is null',
+    },
   ])(
     'reports and refuses $name, leaving links unchanged',
     ({ targetId, reportedTargetId, message }) => {
@@ -74,9 +74,9 @@ describe('LGraphNode.connect by target node id', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(new Error(message), {
         errorType: 'error_connecting_node',
         surface: 'graph',
-        context: { sourceNodeId: source.id, targetNodeId: reportedTargetId }
+        context: { sourceNodeId: source.id, targetNodeId: reportedTargetId },
       })
-    }
+    },
   )
   it('reports a repeated missing target once per graph', () => {
     const { source } = sourceAndTarget()
@@ -131,7 +131,7 @@ describe('LGraphNode.connect by target node id', () => {
       assert.exists(existing)
 
       expect(
-        source.connect(0, b.id, 0, undefined, { requestedId: existing.id })
+        source.connect(0, b.id, 0, undefined, { requestedId: existing.id }),
       ).toBeNull()
       expect(a.getInputLink(0)).toBe(existing)
     })
@@ -142,7 +142,7 @@ describe('LGraphNode.connect by target node id', () => {
       assert.exists(existing)
 
       expect(
-        source.connect(0, b.id, 0, undefined, { requestedId: toLinkId(-1) })
+        source.connect(0, b.id, 0, undefined, { requestedId: toLinkId(-1) }),
       ).toBeNull()
       expect(a.getInputLink(0)).toBe(existing)
       expect(source.outputs[0].links).toEqual([existing.id])
@@ -155,7 +155,7 @@ describe('LGraphNode.connect by target node id', () => {
         graph,
         [],
         [LiteGraph.EVENT, LiteGraph.EVENT],
-        'Source'
+        'Source',
       )
       const a = createTestNode(graph, [LiteGraph.ACTION], [], 'A')
       const b = createTestNode(graph, [LiteGraph.ACTION], [], 'B')
@@ -179,20 +179,20 @@ describe('LGraphNode.connect by target node id', () => {
         name: 'changes the proposed input to an incompatible type',
         mutate: ({ b }: ReturnType<typeof eventSetup>) => {
           b.inputs[0].type = 'CLIP'
-        }
+        },
       },
       {
         name: 'removes the source from the graph',
         mutate: ({ graph, source }: ReturnType<typeof eventSetup>) => {
           graph.remove(source)
-        }
+        },
       },
       {
         name: 'removes the proposed target from the graph',
         mutate: ({ graph, b }: ReturnType<typeof eventSetup>) => {
           graph.remove(b)
-        }
-      }
+        },
+      },
     ])(
       'refuses the replacement when the disconnect callback $name',
       ({ mutate }) => {
@@ -213,7 +213,7 @@ describe('LGraphNode.connect by target node id', () => {
         expect(source.outputs[0].links ?? []).toEqual([])
         expect(graph.links.size).toBe(0)
         if (b.graph) expect(b.getInputLink(0)).toBeFalsy()
-      }
+      },
     )
 
     it('notifies the replaced target when a valid replacement commits', () => {

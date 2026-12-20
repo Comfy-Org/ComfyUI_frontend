@@ -4,20 +4,20 @@ import type { Ref } from 'vue'
 
 import {
   calculateMinimapScale,
-  enforceMinimumBounds
+  enforceMinimumBounds,
 } from '@/renderer/core/spatial/boundsCalculator'
 import type { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 
 import type {
   SizedExtents as MinimapBounds,
-  Bounds as ViewportTransform
+  Bounds as ViewportTransform,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { MinimapCanvas } from '@/renderer/extensions/minimap/types'
 
 export function useMinimapViewport(
   canvas: Ref<MinimapCanvas | null>,
   width: number,
-  height: number
+  height: number,
 ) {
   const bounds = ref<MinimapBounds>({
     minX: 0,
@@ -25,7 +25,7 @@ export function useMinimapViewport(
     maxX: 0,
     maxY: 0,
     width: 0,
-    height: 0
+    height: 0,
   })
 
   const scale = ref(1)
@@ -33,12 +33,12 @@ export function useMinimapViewport(
     x: 0,
     y: 0,
     width: 0,
-    height: 0
+    height: 0,
   })
 
   const canvasDimensions = ref({
     width: 0,
-    height: 0
+    height: 0,
   })
 
   const updateCanvasDimensions = () => {
@@ -50,7 +50,7 @@ export function useMinimapViewport(
 
     canvasDimensions.value = {
       width: canvasEl.clientWidth || canvasEl.width / dpr,
-      height: canvasEl.clientHeight || canvasEl.height / dpr
+      height: canvasEl.clientHeight || canvasEl.height / dpr,
     }
   }
 
@@ -119,7 +119,7 @@ export function useMinimapViewport(
   }
   const { resume: startViewportSync, pause: stopViewportSync } = useRafFn(
     updateViewport,
-    { immediate: false }
+    { immediate: false },
   )
 
   return {
@@ -132,6 +132,6 @@ export function useMinimapViewport(
     updateBounds,
     centerViewOn,
     startViewportSync,
-    stopViewportSync
+    stopViewportSync,
   }
 }

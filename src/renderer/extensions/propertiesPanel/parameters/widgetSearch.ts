@@ -1,4 +1,4 @@
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 import type { NodeWidgetsListList } from './widgetSections'
@@ -8,14 +8,14 @@ function widgetSearchFields(widget: IBaseWidget): string[] {
     widget.name,
     widget.label ?? '',
     typeof widget.type === 'string' ? widget.type : '',
-    widget.value?.toString() ?? ''
+    widget.value?.toString() ?? '',
   ]
 }
 
 /** Returns the entries whose widget name, label, type, or value matches the query, in input order. */
 export function searchWidgets<T extends { widget: IBaseWidget }>(
   list: T[],
-  query: string
+  query: string,
 ): T[] {
   const matches = createTermMatcher(query)
   if (!matches) return list
@@ -25,7 +25,7 @@ export function searchWidgets<T extends { widget: IBaseWidget }>(
 /** Returns whole nodes whose title matches the query, and other nodes trimmed to their matching widgets, in input order. */
 export function searchWidgetsAndNodes(
   list: NodeWidgetsListList,
-  query: string
+  query: string,
 ): NodeWidgetsListList {
   const matches = createTermMatcher(query)
   if (!matches) return list

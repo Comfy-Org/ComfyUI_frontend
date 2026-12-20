@@ -2,27 +2,29 @@ import type { GetExtensionsResponse } from '@comfyorg/ingest-types'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   DISABLED_SHORTCUT_EXTENSION,
   ENABLED_SHORTCUT_EXTENSION,
   SHORTCUT_PACK_SCRIPT,
-  shortcutPackSource
+  shortcutPackSource,
 } from '@e2e/fixtures/data/shortcutPackFixture'
 
 test.use({
-  initialSettings: { 'Comfy.Extension.Disabled': [DISABLED_SHORTCUT_EXTENSION] }
+  initialSettings: {
+    'Comfy.Extension.Disabled': [DISABLED_SHORTCUT_EXTENSION],
+  },
 })
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/extensions', (route) =>
     route.fulfill({
-      json: [SHORTCUT_PACK_SCRIPT] satisfies GetExtensionsResponse
-    })
+      json: [SHORTCUT_PACK_SCRIPT] satisfies GetExtensionsResponse,
+    }),
   )
   await page.route(`**${SHORTCUT_PACK_SCRIPT}*`, (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: shortcutPackSource })
+    route.fulfill({ contentType: 'text/javascript', body: shortcutPackSource }),
   )
 })
 
@@ -32,7 +34,7 @@ test.describe(
   () => {
     test("a disabled extension's shortcut does nothing and is not listed", async ({
       comfyPage,
-      page
+      page,
     }) => {
       const body = page.locator('body')
 
@@ -47,7 +49,7 @@ test.describe(
         await comfyPage.canvas.press('Alt+KeyK')
         await expect(body).toHaveAttribute(
           'data-ran-shortcut',
-          ENABLED_SHORTCUT_EXTENSION
+          ENABLED_SHORTCUT_EXTENSION,
         )
       })
 
@@ -57,12 +59,12 @@ test.describe(
         await comfyPage.settingDialog.category('Keybinding').click()
         await keybindingPanel.search('ShortcutPack')
         await expect(
-          keybindingPanel.commandRow(`${ENABLED_SHORTCUT_EXTENSION}.Run`)
+          keybindingPanel.commandRow(`${ENABLED_SHORTCUT_EXTENSION}.Run`),
         ).toBeVisible()
         await expect(
-          keybindingPanel.commandRow(`${DISABLED_SHORTCUT_EXTENSION}.Run`)
+          keybindingPanel.commandRow(`${DISABLED_SHORTCUT_EXTENSION}.Run`),
         ).toHaveCount(0)
       })
     })
-  }
+  },
 )

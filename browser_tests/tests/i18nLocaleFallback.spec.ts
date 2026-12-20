@@ -14,25 +14,25 @@ test.describe('i18n locale fallback', () => {
     initialSettings: {
       // Default sidebar size on small viewports hides labels; force normal so
       // .side-bar-button-label is rendered for the assertion.
-      'Comfy.Sidebar.Size': 'normal'
-    }
+      'Comfy.Sidebar.Size': 'normal',
+    },
   })
 
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'language', {
         value: 'de-DE',
-        configurable: true
+        configurable: true,
       })
       Object.defineProperty(navigator, 'languages', {
         value: ['de-DE', 'de'],
-        configurable: true
+        configurable: true,
       })
     })
   })
 
   test('sidebar labels render translated strings, not raw i18n keys', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     await page.setViewportSize({ width: 1920, height: 1080 })

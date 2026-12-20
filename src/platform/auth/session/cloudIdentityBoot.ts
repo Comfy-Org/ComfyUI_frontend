@@ -3,7 +3,7 @@ import { until } from '@vueuse/core'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   readsSignedInWebSession,
-  useCloudWebSessionStore
+  useCloudWebSessionStore,
 } from '@/platform/auth/session/cloudWebSessionStore'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
@@ -12,7 +12,7 @@ import {
   needsWorkspaceAccountChoice,
   redeemSignInHandoff,
   resolveWorkspaceAccountChoice,
-  trackWorkspaceSignInBoot
+  trackWorkspaceSignInBoot,
 } from '@/platform/auth/session/workspaceSignInHandoff'
 
 export type CloudSignIn = 'signed_in' | 'signed_out' | 'pending'
@@ -47,7 +47,7 @@ async function bootIdentity(requireWebSession: boolean): Promise<void> {
     webSession.rememberedIdentityDiffers(sessionId)
   ) {
     await until(() => auth.currentUser === null).toBe(true, {
-      timeout: DIFFERENT_LOGIN_SIGN_OUT_TIMEOUT_MS
+      timeout: DIFFERENT_LOGIN_SIGN_OUT_TIMEOUT_MS,
     })
   }
 }
@@ -66,7 +66,7 @@ async function bootOnce(requireWebSession: boolean): Promise<void> {
 
 /** Checks that the proof from this sign-in opened the active Cloud session. */
 export async function confirmedCloudSignIn(
-  firebaseUid: string
+  firebaseUid: string,
 ): Promise<boolean> {
   const webSession = useCloudWebSessionStore()
   webSession.start()
@@ -90,7 +90,7 @@ export function bootCloudIdentity(requireWebSession = false): Promise<void> {
 }
 
 export async function cloudSignIn({
-  requireWebSession = false
+  requireWebSession = false,
 }: { requireWebSession?: boolean } = {}): Promise<CloudSignIn> {
   const auth = useAuthStore()
   const hasTokenLogin = async () => (await auth.getAuthHeader()) !== null

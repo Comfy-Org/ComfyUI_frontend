@@ -59,7 +59,7 @@ const mockCanManageSubscriptionLifecycle = vi.hoisted(() => ({ value: true }))
 const mockDistributionTypes = vi.hoisted(() => ({ isCloud: true }))
 
 function subscription(
-  overrides: Partial<SubscriptionInfo> = {}
+  overrides: Partial<SubscriptionInfo> = {},
 ): SubscriptionInfo {
   return {
     isActive: true,
@@ -72,7 +72,7 @@ function subscription(
     isCancelled: false,
     hasFunds: true,
     agentHasFunds: true,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -97,7 +97,7 @@ const mockPlans = await vi.hoisted(async () => {
   return {
     cancelProjectChange: ref<PlanProjectChange | undefined>(),
     catalogRevision: ref(0),
-    fetchPlans: vi.fn(async () => undefined)
+    fetchPlans: vi.fn(async () => undefined),
   }
 })
 
@@ -108,9 +108,9 @@ vi.mock(
       fromPartial({
         cancelProjectChange: mockPlans.cancelProjectChange,
         catalogRevision: mockPlans.catalogRevision,
-        fetchPlans: mockPlans.fetchPlans
-      })
-  })
+        fetchPlans: mockPlans.fetchPlans,
+      }),
+  }),
 )
 
 function renderComponent(
@@ -119,19 +119,19 @@ function renderComponent(
     flowAlreadyOpened?: boolean
     flowAlreadyConfirmed?: boolean
     isScopeCurrent?: () => boolean
-  } = {}
+  } = {},
 ) {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
 
   return render(CancelSubscriptionDialogContent, {
     props,
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -142,15 +142,15 @@ describe('CancelSubscriptionDialogContent', () => {
     billing.tier = computed(() => 'STANDARD')
     vi.mocked(useBillingContext).mockReturnValue(billing)
     useBillingRouting().shouldUseWorkspaceBilling = computed(
-      () => mockShouldUseWorkspaceBilling.value
+      () => mockShouldUseWorkspaceBilling.value,
     )
     const permissions = useBillingUI().permissions.value
     vi.mocked(useBillingUI()).permissions = computed(() => ({
       ...permissions,
       canManageSubscriptionLifecycle: receiveServerFact(
         'can_manage_subscription',
-        mockCanManageSubscriptionLifecycle.value
-      )
+        mockCanManageSubscriptionLifecycle.value,
+      ),
     }))
     mockShouldUseWorkspaceBilling.value = false
     useBillingCapabilities().canCancel = computed(() => true)
@@ -165,12 +165,12 @@ describe('CancelSubscriptionDialogContent', () => {
     it('reloads plans and names the projects that freeze when the plan ends', async () => {
       mockPlans.cancelProjectChange.value = {
         freezes_projects: [{ id: 'p1', name: 'Stale' }],
-        over_project_limit: false
+        over_project_limit: false,
       }
       mockPlans.fetchPlans.mockImplementation(async () => {
         mockPlans.cancelProjectChange.value = {
           freezes_projects: [{ id: 'p2', name: 'Marketing' }],
-          over_project_limit: false
+          over_project_limit: false,
         }
         mockPlans.catalogRevision.value++
       })
@@ -184,11 +184,11 @@ describe('CancelSubscriptionDialogContent', () => {
     it('shows no project list when the reload adopts no answer', async () => {
       mockPlans.cancelProjectChange.value = {
         freezes_projects: [{ id: 'p1', name: 'Stale' }],
-        over_project_limit: false
+        over_project_limit: false,
       }
       renderComponent()
       await vi.waitFor(() =>
-        expect(mockPlans.fetchPlans).toHaveBeenCalledOnce()
+        expect(mockPlans.fetchPlans).toHaveBeenCalledOnce(),
       )
       await nextTick()
 
@@ -206,19 +206,19 @@ describe('CancelSubscriptionDialogContent', () => {
       setSubscription(
         subscription({
           duration: 'ANNUAL',
-          endDate: '2026-08-01T00:00:00.000Z'
-        })
+          endDate: '2026-08-01T00:00:00.000Z',
+        }),
       )
 
       renderComponent()
 
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).toHaveBeenCalledWith('flow_opened', {
         source: 'cancel_plan_menu',
         current_tier: 'standard',
         cycle: 'yearly',
-        end_date: '2026-08-01T00:00:00.000Z'
+        end_date: '2026-08-01T00:00:00.000Z',
       })
     })
 
@@ -228,7 +228,7 @@ describe('CancelSubscriptionDialogContent', () => {
       renderComponent({ flowAlreadyOpened: true })
 
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).not.toHaveBeenCalledWith('flow_opened', expect.anything())
     })
 
@@ -236,24 +236,24 @@ describe('CancelSubscriptionDialogContent', () => {
       setSubscription(null)
       mockShouldUseWorkspaceBilling.value = true
       vi.mocked(useBillingContext().cancelSubscription).mockResolvedValueOnce(
-        undefined
+        undefined,
       )
 
       const { unmount } = renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       await screen.findByRole('heading', { name: 'Your plan is canceled' })
       unmount()
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).toHaveBeenCalledWith(
         'confirmed',
-        expect.objectContaining({ current_tier: 'standard' })
+        expect.objectContaining({ current_tier: 'standard' }),
       )
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).not.toHaveBeenCalledWith('abandoned', expect.anything())
     })
 
@@ -263,51 +263,51 @@ describe('CancelSubscriptionDialogContent', () => {
       const view = renderComponent({ isScopeCurrent: () => false })
 
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       expect(useBillingContext().cancelSubscription).not.toHaveBeenCalled()
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'warning',
-          title: 'Your active workspace changed. Switch back and try again.'
-        })
+          title: 'Your active workspace changed. Switch back and try again.',
+        }),
       )
       expect(closeDialog).toHaveBeenCalledWith({ key: 'cancel-subscription' })
       view.unmount()
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).not.toHaveBeenCalledWith('abandoned', expect.anything())
     })
 
     it('tracks failed without confirmed for a cancel that rejects before routing is known', async () => {
       setSubscription(null)
       vi.mocked(useBillingContext().cancelSubscription).mockRejectedValueOnce(
-        new Error("We couldn't reach your account. Try again in a moment.")
+        new Error("We couldn't reach your account. Try again in a moment."),
       )
 
       renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       await waitFor(() =>
         expect(
-          useTelemetry()?.trackSubscriptionCancellation
+          useTelemetry()?.trackSubscriptionCancellation,
         ).toHaveBeenCalledWith(
           'failed',
-          expect.not.objectContaining({ error_message: expect.anything() })
-        )
+          expect.not.objectContaining({ error_message: expect.anything() }),
+        ),
       )
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'error',
           title: 'Failed to cancel subscription',
-          description: "We couldn't reach your account. Try again in a moment."
-        })
+          description: "We couldn't reach your account. Try again in a moment.",
+        }),
       )
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).not.toHaveBeenCalledWith('confirmed', expect.anything())
     })
 
@@ -315,32 +315,32 @@ describe('CancelSubscriptionDialogContent', () => {
       setSubscription(null)
       const workspaceRail = ref(false)
       useBillingRouting().shouldUseWorkspaceBilling = computed(
-        () => workspaceRail.value
+        () => workspaceRail.value,
       )
       vi.mocked(useBillingContext().cancelSubscription).mockImplementationOnce(
         async () => {
           workspaceRail.value = true
           throw new Error('timed out')
-        }
+        },
       )
 
       renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       await waitFor(() =>
         expect(
-          useTelemetry()?.trackSubscriptionCancellation
-        ).toHaveBeenCalledWith('failed', expect.anything())
+          useTelemetry()?.trackSubscriptionCancellation,
+        ).toHaveBeenCalledWith('failed', expect.anything()),
       )
       expect(
         vi
           .mocked(useTelemetry()!.trackBillingEvent)
-          .mock.calls.map(([event]) => event.stage)
+          .mock.calls.map(([event]) => event.stage),
       ).toContain('failed')
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).not.toHaveBeenCalledWith('abandoned', expect.anything())
     })
 
@@ -348,21 +348,21 @@ describe('CancelSubscriptionDialogContent', () => {
       setSubscription(null)
       mockShouldUseWorkspaceBilling.value = true
       vi.mocked(useBillingContext().cancelSubscription).mockRejectedValueOnce({
-        message: 'timed out'
+        message: 'timed out',
       })
 
       renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       await waitFor(() =>
         expect(useToast().toasts).toContainEqual(
-          expect.objectContaining({ kind: 'error' })
-        )
+          expect.objectContaining({ kind: 'error' }),
+        ),
       )
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).not.toHaveBeenCalledWith('failed', expect.anything())
     })
 
@@ -371,18 +371,18 @@ describe('CancelSubscriptionDialogContent', () => {
 
       const { unmount } = renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: /keep my plan/i })
+        screen.getByRole('button', { name: /keep my plan/i }),
       )
 
       expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: 'cancel-subscription'
+        key: 'cancel-subscription',
       })
       unmount()
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).toHaveBeenCalledWith(
         'abandoned',
-        expect.objectContaining({ current_tier: 'standard' })
+        expect.objectContaining({ current_tier: 'standard' }),
       )
       expect(useBillingContext().cancelSubscription).not.toHaveBeenCalled()
     })
@@ -395,10 +395,10 @@ describe('CancelSubscriptionDialogContent', () => {
       unmount()
 
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).toHaveBeenCalledWith(
         'abandoned',
-        expect.objectContaining({ current_tier: 'standard' })
+        expect.objectContaining({ current_tier: 'standard' }),
       )
     })
   })
@@ -408,20 +408,20 @@ describe('CancelSubscriptionDialogContent', () => {
       operation: 'cancel',
       stage: 'intent',
       outcome: 'pending',
-      current_tier: 'standard'
+      current_tier: 'standard',
     }
     const abandoned = {
       operation: 'cancel',
       stage: 'abandoned',
       outcome: 'pending',
-      current_tier: 'standard'
+      current_tier: 'standard',
     }
     const failed = {
       operation: 'cancel',
       stage: 'failed',
       outcome: 'failure',
       failure_category: 'unknown',
-      current_tier: 'standard'
+      current_tier: 'standard',
     }
     const confirm = () =>
       userEvent.click(screen.getByRole('button', { name: /^cancel my plan$/i }))
@@ -430,7 +430,7 @@ describe('CancelSubscriptionDialogContent', () => {
     const cancelFailsOn = (workspaceRail: boolean) => () => {
       mockShouldUseWorkspaceBilling.value = workspaceRail
       vi.mocked(useBillingContext().cancelSubscription).mockRejectedValue({
-        message: 'timed out'
+        message: 'timed out',
       })
     }
 
@@ -449,21 +449,21 @@ describe('CancelSubscriptionDialogContent', () => {
         name: 'keeping the subscription',
         arrange: () => {},
         act: keep,
-        reported: [intent, abandoned]
+        reported: [intent, abandoned],
       },
       {
         name: 'keeping after the provider flow opened',
         arrange: () => {},
         props: { flowAlreadyOpened: true },
         act: keep,
-        reported: [abandoned]
+        reported: [abandoned],
       },
       {
         name: 'keeping after a confirmed provider flow',
         arrange: () => {},
         props: { flowAlreadyOpened: true, flowAlreadyConfirmed: true },
         act: keep,
-        reported: []
+        reported: [],
       },
       {
         name: 'a workspace cancel that goes through',
@@ -471,19 +471,19 @@ describe('CancelSubscriptionDialogContent', () => {
           mockShouldUseWorkspaceBilling.value = true
         },
         act: confirm,
-        reported: [intent]
+        reported: [intent],
       },
       {
         name: 'a workspace cancel that fails, which its operation reports',
         arrange: cancelFailsOn(true),
         act: confirm,
-        reported: [intent]
+        reported: [intent],
       },
       {
         name: 'an unrouted cancel that fails',
         arrange: cancelFailsOn(false),
         act: confirm,
-        reported: [intent, failed]
+        reported: [intent, failed],
       },
       {
         name: 'an unrouted failed cancel, then keeping',
@@ -492,20 +492,20 @@ describe('CancelSubscriptionDialogContent', () => {
           await confirm()
           await waitFor(() =>
             expect(useToast().toasts).toContainEqual(
-              expect.objectContaining({ kind: 'error' })
-            )
+              expect.objectContaining({ kind: 'error' }),
+            ),
           )
           await keep()
         },
-        reported: [intent, failed]
+        reported: [intent, failed],
       },
       {
         name: 'a confirm after the workspace changed',
         arrange: () => {},
         props: { isScopeCurrent: () => false },
         act: confirm,
-        reported: [intent]
-      }
+        reported: [intent],
+      },
     ])('reports $name as its cancel events', async (row) => {
       setSubscription(null)
       row.arrange()
@@ -518,7 +518,7 @@ describe('CancelSubscriptionDialogContent', () => {
         vi
           .mocked(useTelemetry()!.trackBillingEvent)
           .mock.calls.filter(([event]) => event.operation === 'cancel')
-          .map(([event]) => event)
+          .map(([event]) => event),
       ).toEqual(row.reported)
     })
   })
@@ -527,21 +527,21 @@ describe('CancelSubscriptionDialogContent', () => {
     it('shows an error toast and keeps the dialog open when cancellation fails', async () => {
       setSubscription(null)
       vi.mocked(useBillingContext().cancelSubscription).mockRejectedValueOnce(
-        new Error('Subscription cancellation timed out')
+        new Error('Subscription cancellation timed out'),
       )
 
       renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       await waitFor(() =>
         expect(useToast().toasts).toContainEqual(
           expect.objectContaining({
             kind: 'error',
-            description: 'Subscription cancellation timed out'
-          })
-        )
+            description: 'Subscription cancellation timed out',
+          }),
+        ),
       )
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
     })
@@ -550,21 +550,21 @@ describe('CancelSubscriptionDialogContent', () => {
       setSubscription(subscription({ endDate: '2026-11-12T12:00:00.000Z' }))
       mockShouldUseWorkspaceBilling.value = true
       vi.mocked(useBillingContext().cancelSubscription).mockResolvedValueOnce(
-        undefined
+        undefined,
       )
 
       renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       expect(
-        await screen.findByRole('heading', { name: 'Your plan is canceled' })
+        await screen.findByRole('heading', { name: 'Your plan is canceled' }),
       ).toBeInTheDocument()
       expect(
         screen.getByText(
-          "Your Standard plan stays active until November 12, 2026, and you won't be charged again. You can resubscribe anytime."
-        )
+          "Your Standard plan stays active until November 12, 2026, and you won't be charged again. You can resubscribe anytime.",
+        ),
       ).toBeInTheDocument()
       expect(useBillingContext().fetchStatus).toHaveBeenCalled()
       expect(useToast().toasts).toEqual([])
@@ -573,7 +573,7 @@ describe('CancelSubscriptionDialogContent', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Done' }))
 
       expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: 'cancel-subscription'
+        key: 'cancel-subscription',
       })
     })
 
@@ -587,12 +587,12 @@ describe('CancelSubscriptionDialogContent', () => {
       renderComponent()
       canCancel.value = false
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       expect(useBillingContext().cancelSubscription).not.toHaveBeenCalled()
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).not.toHaveBeenCalledWith('confirmed', expect.anything())
       expect(useToast().toasts).toEqual([])
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
@@ -605,16 +605,16 @@ describe('CancelSubscriptionDialogContent', () => {
       useBillingCapabilities().canCancel = computed(() => false)
       mockCanManageSubscriptionLifecycle.value = true
       vi.mocked(useBillingContext().cancelSubscription).mockResolvedValueOnce(
-        undefined
+        undefined,
       )
 
       renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       await waitFor(() =>
-        expect(useBillingContext().cancelSubscription).toHaveBeenCalled()
+        expect(useBillingContext().cancelSubscription).toHaveBeenCalled(),
       )
     })
 
@@ -626,12 +626,12 @@ describe('CancelSubscriptionDialogContent', () => {
 
       renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       expect(useBillingContext().cancelSubscription).not.toHaveBeenCalled()
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).not.toHaveBeenCalledWith('confirmed', expect.anything())
     })
 
@@ -639,27 +639,27 @@ describe('CancelSubscriptionDialogContent', () => {
       setSubscription(null)
       mockShouldUseWorkspaceBilling.value = true
       vi.mocked(useBillingContext().cancelSubscription).mockResolvedValueOnce(
-        undefined
+        undefined,
       )
       vi.mocked(useBillingContext().fetchStatus).mockRejectedValueOnce(
-        new Error('Refresh failed')
+        new Error('Refresh failed'),
       )
 
       const { unmount } = renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       await screen.findByRole('heading', { name: 'Your plan is canceled' })
       expect(
         vi
           .mocked(useTelemetry()?.trackSubscriptionCancellation)
-          ?.mock.calls.some(([stage]) => stage === 'failed')
+          ?.mock.calls.some(([stage]) => stage === 'failed'),
       ).toBe(false)
 
       unmount()
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).not.toHaveBeenCalledWith('abandoned', expect.anything())
     })
 
@@ -670,24 +670,24 @@ describe('CancelSubscriptionDialogContent', () => {
         () => {
           scopeCurrent.value = false
           return Promise.reject(new Error('boom'))
-        }
+        },
       )
 
       renderComponent({ isScopeCurrent: () => scopeCurrent.value })
       await userEvent.click(
-        screen.getByRole('button', { name: /^cancel my plan$/i })
+        screen.getByRole('button', { name: /^cancel my plan$/i }),
       )
 
       await waitFor(() =>
         expect(useToast().toasts).toContainEqual(
-          expect.objectContaining({ kind: 'warning' })
-        )
+          expect.objectContaining({ kind: 'warning' }),
+        ),
       )
       expect(useToast().toasts).not.toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
       expect(
-        useTelemetry()?.trackSubscriptionCancellation
+        useTelemetry()?.trackSubscriptionCancellation,
       ).not.toHaveBeenCalledWith('failed', expect.anything())
     })
   })
@@ -698,7 +698,7 @@ describe('CancelSubscriptionDialogContent', () => {
       renderComponent()
 
       expect(
-        screen.getAllByText(/the end of your billing period/)
+        screen.getAllByText(/the end of your billing period/),
       ).toHaveLength(2)
       expect(screen.queryByText(/Invalid Date/)).not.toBeInTheDocument()
     })
@@ -708,7 +708,7 @@ describe('CancelSubscriptionDialogContent', () => {
       renderComponent({ cancelAt: 'also-not-a-date' })
 
       expect(
-        screen.getAllByText(/the end of your billing period/)
+        screen.getAllByText(/the end of your billing period/),
       ).toHaveLength(2)
       expect(screen.queryByText(/Invalid Date/)).not.toBeInTheDocument()
     })
@@ -740,8 +740,8 @@ describe('CancelSubscriptionDialogContent', () => {
     it('renders subscription.endDate with 4-digit fractional seconds when cancelAt is absent', () => {
       setSubscription(
         subscription({
-          endDate: '2026-04-18T10:04:55.6513Z'
-        })
+          endDate: '2026-04-18T10:04:55.6513Z',
+        }),
       )
 
       withStrictMillisecondParser(() => {
@@ -755,8 +755,8 @@ describe('CancelSubscriptionDialogContent', () => {
     it('prefers cancelAt prop over subscription.endDate when both are set', () => {
       setSubscription(
         subscription({
-          endDate: '2030-01-01T00:00:00.000Z'
-        })
+          endDate: '2030-01-01T00:00:00.000Z',
+        }),
       )
 
       withStrictMillisecondParser(() => {
@@ -774,7 +774,7 @@ describe('CancelSubscriptionDialogContent', () => {
 
       expect(screen.getAllByText(/November 5, 2026/)).toHaveLength(2)
       expect(
-        screen.queryByText(/the end of your billing period/)
+        screen.queryByText(/the end of your billing period/),
       ).not.toBeInTheDocument()
     })
   })
@@ -784,25 +784,25 @@ describe('CancelSubscriptionDialogContent', () => {
       setSubscription(
         subscription({
           duration: 'MONTHLY',
-          endDate: '2026-11-12T12:00:00.000Z'
-        })
+          endDate: '2026-11-12T12:00:00.000Z',
+        }),
       )
 
       renderComponent()
 
       expect(
-        screen.getByRole('heading', { name: 'Cancel your plan?' })
+        screen.getByRole('heading', { name: 'Cancel your plan?' }),
       ).toBeInTheDocument()
       expect(
-        screen.getByText("After November 12, 2026, you'll lose access to:")
+        screen.getByText("After November 12, 2026, you'll lose access to:"),
       ).toBeInTheDocument()
       expect(
-        screen.getAllByRole('listitem').map((item) => item.textContent)
+        screen.getAllByRole('listitem').map((item) => item.textContent),
       ).toEqual([
         expect.stringContaining('Cloud GPUs'),
         expect.stringContaining('Every model, one balance'),
         expect.stringContaining('Custom nodes, ready'),
-        expect.stringContaining('4,200 monthly credits')
+        expect.stringContaining('4,200 monthly credits'),
       ])
     })
 

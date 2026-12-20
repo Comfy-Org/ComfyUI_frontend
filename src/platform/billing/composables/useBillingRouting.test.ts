@@ -15,7 +15,7 @@ let mockActiveWorkspace: Ref<
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 const personal = fromPartial<

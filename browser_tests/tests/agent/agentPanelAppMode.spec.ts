@@ -12,7 +12,7 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
 
   test('T-16 / PM-653 / FE-1298 keeps a single docked panel root and active workflow in app mode', async ({
     agentPanel,
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(30_000)
 
@@ -21,7 +21,7 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
       page.evaluate(
         () =>
           (window.app!.extensionManager as WorkspaceStore).workflow
-            .activeWorkflow?.path
+            .activeWorkflow?.path,
       )
     const selectedWorkflowPath = await activeWorkflowPath()
 
@@ -34,13 +34,13 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
     await expect(agentPanel.root).toBeVisible()
     await expect
       .poll(() =>
-        page.evaluate((key) => localStorage.getItem(key), OPEN_STORAGE_KEY)
+        page.evaluate((key) => localStorage.getItem(key), OPEN_STORAGE_KEY),
       )
       .toBe('true')
 
     await expect(agentPanel.dockedPanelShell).toHaveCSS(
       'border-left-width',
-      '0px'
+      '0px',
     )
 
     // Enter app mode: the docked panel re-hosts under LinearView.
@@ -50,7 +50,7 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
     await expect.poll(activeWorkflowPath).toBe(selectedWorkflowPath)
     await expect(agentPanel.dockedPanelShell).toHaveCSS(
       'border-left-width',
-      '1px'
+      '1px',
     )
 
     // Return to graph mode: the docked panel re-hosts under GraphCanvas.
@@ -60,12 +60,12 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
     await expect.poll(activeWorkflowPath).toBe(selectedWorkflowPath)
     await expect(agentPanel.dockedPanelShell).toHaveCSS(
       'border-left-width',
-      '0px'
+      '0px',
     )
   })
 
   test('keeps a user-closed panel hidden when toggling app mode and back', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(30_000)
 
@@ -97,7 +97,7 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
   })
 
   test('activation reopens a stored-closed panel across app mode changes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(30_000)
 
@@ -108,7 +108,7 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
 
     await page.evaluate(
       ([key, value]) => localStorage.setItem(key, value),
-      [OPEN_STORAGE_KEY, 'false']
+      [OPEN_STORAGE_KEY, 'false'],
     )
     await comfyPage.workflow.reloadAndWaitForApp()
 

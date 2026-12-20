@@ -38,12 +38,12 @@ function moveSavedWorkflow(
   destination: string,
   savedContent: Map<string, string>,
   savedFiles: UserDataFullInfo[],
-  workflows: CloudWorkflowEntry[]
+  workflows: CloudWorkflowEntry[],
 ): UserDataFullInfo | undefined {
   const content = savedContent.get(source)
   const file = savedFiles.find((item) => item.path === source)
   const workflow = workflows.find(
-    (item) => item.name === source.slice('workflows/'.length, -'.json'.length)
+    (item) => item.name === source.slice('workflows/'.length, -'.json'.length),
   )
   if (content === undefined || !file || !workflow) return
 
@@ -64,15 +64,15 @@ export const workflowSelectionTest = base.extend<{
   workflowSelectionFeatures: [undefined, { option: true }],
   workflowSelection: async (
     { page, nodeDefinitions, workflowSelectionFeatures },
-    use
+    use,
   ) => {
     if (nodeDefinitions)
       await page.route('**/api/object_info', (route) =>
-        route.fulfill(jsonRoute(nodeDefinitions))
+        route.fulfill(jsonRoute(nodeDefinitions)),
       )
     await bootAgentApp(page, true, {
       features: workflowSelectionFeatures,
-      objectInfo: nodeDefinitions ? 'server' : undefined
+      objectInfo: nodeDefinitions ? 'server' : undefined,
     })
     const workflows: CloudWorkflowEntry[] = []
     const savedFiles: UserDataFullInfo[] = []
@@ -98,7 +98,7 @@ export const workflowSelectionTest = base.extend<{
       const fileIndex = savedFiles.findIndex((file) => file.path === path)
       if (fileIndex !== -1) savedFiles.splice(fileIndex, 1)
       const workflowIndex = workflows.findIndex(
-        (workflow) => workflow.name === name
+        (workflow) => workflow.name === name,
       )
       if (workflowIndex !== -1) workflows.splice(workflowIndex, 1)
     }
@@ -118,9 +118,9 @@ export const workflowSelectionTest = base.extend<{
               offset: 0,
               limit: 100,
               total: entries.length,
-              has_more: false
-            }
-          })
+              has_more: false,
+            },
+          }),
         )
       }
       await pendingLookup
@@ -134,9 +134,9 @@ export const workflowSelectionTest = base.extend<{
               offset: 0,
               limit: 100,
               total: workflows.length + 1,
-              has_more: true
-            }
-          })
+              has_more: true,
+            },
+          }),
         )
         listingsServedCount++
         return
@@ -148,9 +148,9 @@ export const workflowSelectionTest = base.extend<{
             offset: 0,
             limit: 100,
             total: workflows.length,
-            has_more: false
-          }
-        })
+            has_more: false,
+          },
+        }),
       )
       listingsServedCount++
     })
@@ -158,7 +158,7 @@ export const workflowSelectionTest = base.extend<{
       const workflowId = decodeURIComponent(
         new URL(route.request().url()).pathname
           .split('/workflows/')[1]
-          .split('/')[0]
+          .split('/')[0],
       )
       const workflow = workflows.find(({ id }) => id === workflowId)
       if (!workflow) return route.fulfill({ status: 404 })
@@ -168,7 +168,7 @@ export const workflowSelectionTest = base.extend<{
       const sidebarFile: WorkflowSidebarFileResponse = {
         path,
         modified: file.modified,
-        size: file.size
+        size: file.size,
       }
       return route.fulfill(jsonRoute(sidebarFile))
     })
@@ -186,14 +186,14 @@ export const workflowSelectionTest = base.extend<{
         jsonRoute(
           savedFiles.map((file) => ({
             ...file,
-            path: file.path.slice('workflows/'.length)
-          }))
-        )
+            path: file.path.slice('workflows/'.length),
+          })),
+        ),
       )
     })
     await page.route('**/api/userdata/*', async (route) => {
       const path = decodeURIComponent(
-        new URL(route.request().url()).pathname.split('/userdata/')[1]
+        new URL(route.request().url()).pathname.split('/userdata/')[1],
       )
       if (!path.startsWith('workflows/')) return route.fallback()
       if (route.request().method() === 'GET') {
@@ -211,12 +211,12 @@ export const workflowSelectionTest = base.extend<{
         return route.fulfill({ status: 500, body: 'Save unavailable' })
       workflows.push({
         id: `a81718a4-02ae-41e6-ae85-${String(workflows.length + 1).padStart(12, '0')}`,
-        name: path.slice('workflows/'.length, -'.json'.length)
+        name: path.slice('workflows/'.length, -'.json'.length),
       })
       const file: UserDataFullInfo = {
         path,
         modified: Date.now(),
-        size: route.request().postDataBuffer()?.length ?? 1
+        size: route.request().postDataBuffer()?.length ?? 1,
       }
       savedFiles.push(file)
       savedContent.set(path, route.request().postData() ?? '{}')
@@ -225,7 +225,7 @@ export const workflowSelectionTest = base.extend<{
     await page.route('**/api/userdata/*/move/*', (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       const path = decodeURIComponent(
-        new URL(route.request().url()).pathname.split('/userdata/')[1]
+        new URL(route.request().url()).pathname.split('/userdata/')[1],
       )
       const moveSeparator = '/move/'
       const moveIndex = path.indexOf(moveSeparator)
@@ -234,7 +234,7 @@ export const workflowSelectionTest = base.extend<{
         path.slice(moveIndex + moveSeparator.length),
         savedContent,
         savedFiles,
-        workflows
+        workflows,
       )
       return movedFile
         ? route.fulfill(jsonRoute(movedFile))
@@ -242,7 +242,7 @@ export const workflowSelectionTest = base.extend<{
     })
     await page.route('**/api/userdata/*', (route) => {
       const path = decodeURIComponent(
-        new URL(route.request().url()).pathname.split('/userdata/')[1]
+        new URL(route.request().url()).pathname.split('/userdata/')[1],
       )
       if (
         route.request().method() !== 'DELETE' ||
@@ -302,12 +302,12 @@ export const workflowSelectionTest = base.extend<{
       },
       suppressActivationNudge: async () => {
         await page.evaluate(() =>
-          localStorage.setItem('Comfy.AgentPanel.activationVisits', '2')
+          localStorage.setItem('Comfy.AgentPanel.activationVisits', '2'),
         )
-      }
+      },
     })
     finishSave(false)
     resumeWorkflowLookups()
     resumeMessagePosts()
-  }
+  },
 })

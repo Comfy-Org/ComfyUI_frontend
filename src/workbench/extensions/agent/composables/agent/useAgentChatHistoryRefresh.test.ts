@@ -4,7 +4,7 @@ import { effectScope } from 'vue'
 import type { AgentThreadSummary } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   AgentRestClient,
-  ThreadListing
+  ThreadListing,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import { useAgentChatHistoryRefresh } from './useAgentChatHistoryRefresh'
@@ -19,14 +19,14 @@ function thread(id: string, workflowId = '', title = id): AgentThreadSummary {
     message_count: 1,
     created_at: '2026-09-01T00:00:00Z',
     updated_at: '2026-09-20T00:00:00Z',
-    last_message_at: '2026-10-01T00:00:00Z'
+    last_message_at: '2026-10-01T00:00:00Z',
   }
 }
 
 function completedListing(
   id: string,
   workflowId = '',
-  title = id
+  title = id,
 ): ThreadListing {
   return { status: 'complete', threads: [thread(id, workflowId, title)] }
 }
@@ -44,11 +44,11 @@ function setup() {
   onTestFinished(() => scope.stop())
   const history = useAgentChatHistoryStore()
   history.replaceAll([
-    { id: 'kept', title: 'Kept', titleSource: 'server', updatedAt: 1 }
+    { id: 'kept', title: 'Kept', titleSource: 'server', updatedAt: 1 },
   ])
   const listThreads = vi.fn<AgentRestClient['listThreads']>(async () => ({
     status: 'complete',
-    threads: []
+    threads: [],
   }))
   const onFailure = vi.fn()
   const refresh = scope.run(() =>
@@ -56,8 +56,8 @@ function setup() {
       listThreads,
       history,
       untitledChat: () => 'Untitled chat',
-      onFailure
-    })
+      onFailure,
+    }),
   )
   assert.exists(refresh)
   return { ...refresh, scope, history, listThreads, onFailure }
@@ -66,17 +66,17 @@ function setup() {
 const missingCursor: ThreadListing = {
   status: 'incomplete',
   reason: 'missing_cursor',
-  threads: [thread('partial')]
+  threads: [thread('partial')],
 }
 const requestFailure: ThreadListing = {
   status: 'failed',
-  cause: new TypeError('Failed to fetch')
+  cause: new TypeError('Failed to fetch'),
 }
 
 const lateResults = [
   { name: 'success', result: completedListing('older') },
   { name: 'incomplete listing', result: missingCursor },
-  { name: 'request failure', result: requestFailure }
+  { name: 'request failure', result: requestFailure },
 ]
 
 describe('useAgentChatHistoryRefresh', () => {
@@ -89,7 +89,7 @@ describe('useAgentChatHistoryRefresh', () => {
     expect(history.sessions.map(({ id }) => id)).toEqual(['kept'])
     expect(onFailure).toHaveBeenCalledExactlyOnceWith(
       requestFailure,
-      'error_overlay'
+      'error_overlay',
     )
   })
 
@@ -102,7 +102,7 @@ describe('useAgentChatHistoryRefresh', () => {
     expect(history.sessions.map(({ id }) => id)).toEqual(['partial'])
     expect(onFailure).toHaveBeenCalledExactlyOnceWith(
       missingCursor,
-      'error_overlay'
+      'error_overlay',
     )
   })
 
@@ -132,7 +132,7 @@ describe('useAgentChatHistoryRefresh', () => {
 
       expect(history.sessions.map(({ id }) => id)).toEqual(['newer'])
       expect(onFailure).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('applies an older successful refresh after a newer refresh fails', async () => {
@@ -153,12 +153,12 @@ describe('useAgentChatHistoryRefresh', () => {
         titleSource: 'server',
         updatedAt: 1790812800000,
         lastActivityAt: 1790812800000,
-        workflowId: undefined
-      }
+        workflowId: undefined,
+      },
     ])
     expect(onFailure).toHaveBeenCalledExactlyOnceWith(
       requestFailure,
-      'error_overlay'
+      'error_overlay',
     )
   })
 
@@ -181,7 +181,7 @@ describe('useAgentChatHistoryRefresh', () => {
     expect(history.sessions.map(({ id }) => id)).toEqual(['partial'])
     expect(onFailure).toHaveBeenCalledExactlyOnceWith(
       requestFailure,
-      'error_overlay'
+      'error_overlay',
     )
   })
 
@@ -194,7 +194,7 @@ describe('useAgentChatHistoryRefresh', () => {
       await expect(refreshHistory('none')).resolves.toBe(failure.status)
 
       expect(onFailure).toHaveBeenCalledExactlyOnceWith(failure, 'none')
-    }
+    },
   )
 
   it('preserves an explicit failure while a newer silent refresh is pending', async () => {
@@ -212,7 +212,7 @@ describe('useAgentChatHistoryRefresh', () => {
 
     expect(onFailure).toHaveBeenCalledExactlyOnceWith(
       requestFailure,
-      'error_overlay'
+      'error_overlay',
     )
     silent.resolve(missingCursor)
     await expect(silentRefresh).resolves.toBe('incomplete')
@@ -268,7 +268,7 @@ describe('useAgentChatHistoryRefresh', () => {
     await expect(refreshHistory('none', 'wf-new')).resolves.toBe('complete')
 
     expect(listThreads).toHaveBeenLastCalledWith(
-      expect.objectContaining({ workflowId: 'wf-new' })
+      expect.objectContaining({ workflowId: 'wf-new' }),
     )
     expect(history.sessions.map(({ id }) => id)).toEqual(['newest', 'older'])
   })
@@ -335,7 +335,7 @@ describe('useAgentChatHistoryRefresh', () => {
     listThreads.mockReturnValueOnce(workflowA.promise)
     const workflowARefresh = refreshHistory('none', 'wf-a')
     listThreads.mockResolvedValueOnce(
-      completedListing('thread', 'wf-b', 'newest')
+      completedListing('thread', 'wf-b', 'newest'),
     )
 
     await expect(refreshHistory('none', 'wf-b')).resolves.toBe('complete')
@@ -346,9 +346,9 @@ describe('useAgentChatHistoryRefresh', () => {
       expect.objectContaining({
         id: 'thread',
         title: 'newest',
-        workflowId: 'wf-b'
+        workflowId: 'wf-b',
       }),
-      expect.objectContaining({ id: 'kept' })
+      expect.objectContaining({ id: 'kept' }),
     ])
   })
 
@@ -358,7 +358,7 @@ describe('useAgentChatHistoryRefresh', () => {
     listThreads.mockReturnValueOnce(workflowA.promise)
     const workflowARefresh = refreshHistory('none', 'wf-a')
     listThreads.mockResolvedValueOnce(
-      completedListing('thread', 'wf-a', 'newest')
+      completedListing('thread', 'wf-a', 'newest'),
     )
 
     await expect(refreshHistory('none', 'wf-b')).resolves.toBe('complete')
@@ -369,9 +369,9 @@ describe('useAgentChatHistoryRefresh', () => {
       expect.objectContaining({
         id: 'thread',
         title: 'newest',
-        workflowId: 'wf-a'
+        workflowId: 'wf-a',
       }),
-      expect.objectContaining({ id: 'kept' })
+      expect.objectContaining({ id: 'kept' }),
     ])
   })
 
@@ -381,11 +381,11 @@ describe('useAgentChatHistoryRefresh', () => {
     listThreads.mockReturnValueOnce(full.promise)
     const fullRefresh = refreshHistory()
     listThreads.mockResolvedValueOnce(
-      completedListing('thread', 'wf-a', 'older')
+      completedListing('thread', 'wf-a', 'older'),
     )
     await expect(refreshHistory('none', 'wf-a')).resolves.toBe('complete')
     listThreads.mockResolvedValueOnce(
-      completedListing('thread', 'wf-b', 'newest')
+      completedListing('thread', 'wf-b', 'newest'),
     )
     await expect(refreshHistory('none', 'wf-b')).resolves.toBe('complete')
 
@@ -396,15 +396,15 @@ describe('useAgentChatHistoryRefresh', () => {
       expect.objectContaining({
         id: 'thread',
         title: 'newest',
-        workflowId: 'wf-b'
+        workflowId: 'wf-b',
       }),
-      expect.objectContaining({ id: 'full' })
+      expect.objectContaining({ id: 'full' }),
     ])
   })
 
   it.for([
     { name: 'without it', full: { status: 'complete', threads: [] } },
-    { name: 'under a third workflow', full: completedListing('moved', 'wf-c') }
+    { name: 'under a third workflow', full: completedListing('moved', 'wf-c') },
   ] satisfies { name: string; full: ThreadListing }[])(
     'does not restore a thread that moved away when a full listing $name finishes later',
     async ({ full: fullResult }) => {
@@ -423,7 +423,7 @@ describe('useAgentChatHistoryRefresh', () => {
       await expect(fullRefresh).resolves.toBe('complete')
 
       expect(history.sessions).toEqual([])
-    }
+    },
   )
 
   it.for(lateResults)(
@@ -445,7 +445,7 @@ describe('useAgentChatHistoryRefresh', () => {
       expect(history.sessions.map(({ id }) => id)).toEqual(['kept'])
       expect(onFailure).not.toHaveBeenCalled()
       expect(listThreads).toHaveBeenCalledTimes(1)
-    }
+    },
   )
 
   it('does not admit chats from a list request started before their workflow was dropped', async () => {
@@ -460,8 +460,8 @@ describe('useAgentChatHistoryRefresh', () => {
       status: 'complete',
       threads: [
         thread('th-deleted-wf', 'wf-deleted', 'Deleted workflow chat'),
-        thread('th-keep-wf', 'wf-keep', 'Kept workflow chat')
-      ]
+        thread('th-keep-wf', 'wf-keep', 'Kept workflow chat'),
+      ],
     })
     await expect(refresh).resolves.toBe('complete')
 

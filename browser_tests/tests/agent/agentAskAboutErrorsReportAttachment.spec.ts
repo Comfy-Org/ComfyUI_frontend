@@ -7,7 +7,7 @@ import {
   REPORT_UNAVAILABLE,
   SYNTHETIC_LOG_LINE,
   SYNTHETIC_SECRET,
-  UPLOADED_REPORT
+  UPLOADED_REPORT,
 } from '@e2e/fixtures/agentErrorReportFixture'
 import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -19,7 +19,7 @@ test.describe(
   () => {
     test.use({
       initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
-      connectWebSocketToServer: false
+      connectWebSocketToServer: false,
     })
 
     test('a runtime error stages a readable, redacted report beside the summary', async ({
@@ -28,7 +28,7 @@ test.describe(
       uploads,
       failKSampler,
       askAgentFromErrorsTab,
-      postedMessages
+      postedMessages,
     }) => {
       const page = comfyPage.page
 
@@ -68,14 +68,14 @@ test.describe(
       agentPanel,
       uploads,
       askAgentFromErrorsTab,
-      postedMessages
+      postedMessages,
     }) => {
       const page = comfyPage.page
 
       await test.step('load a workflow with missing nodes', async () => {
         await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
         await expect(
-          page.getByTestId(TestIds.dialogs.errorOverlay)
+          page.getByTestId(TestIds.dialogs.errorOverlay),
         ).toBeVisible()
         await openErrorsTab(comfyPage)
       })
@@ -100,7 +100,7 @@ test.describe(
     test.describe('with the report upload refused', () => {
       test.beforeEach(async ({ page }) => {
         await page.route('**/api/upload/image', (route) =>
-          route.fulfill({ status: 500, body: '' })
+          route.fulfill({ status: 500, body: '' }),
         )
       })
 
@@ -109,7 +109,7 @@ test.describe(
         agentPanel,
         failKSampler,
         askAgentFromErrorsTab,
-        postedMessages
+        postedMessages,
       }) => {
         const page = comfyPage.page
 
@@ -123,7 +123,7 @@ test.describe(
           expect((await upload).status()).toBe(500)
 
           await expect(
-            page.getByRole('status').filter({ hasText: REPORT_UNAVAILABLE })
+            page.getByRole('status').filter({ hasText: REPORT_UNAVAILABLE }),
           ).toBeVisible()
           await expect(agentPanel.reportAttachmentChips).toHaveCount(0)
           await expect(page.getByTestId('error-reference-chip')).toBeVisible()
@@ -147,7 +147,7 @@ test.describe(
       uploads,
       failKSampler,
       askAgentFromErrorsTab,
-      postedMessages
+      postedMessages,
     }) => {
       const page = comfyPage.page
 
@@ -159,7 +159,7 @@ test.describe(
         await askAgentFromErrorsTab()
 
         await expect(
-          page.getByRole('status').filter({ hasText: REPORT_UNAVAILABLE })
+          page.getByRole('status').filter({ hasText: REPORT_UNAVAILABLE }),
         ).toBeVisible()
         await expect(agentPanel.reportAttachmentChips).toHaveCount(0)
       })
@@ -175,7 +175,7 @@ test.describe(
         await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
       })
     })
-  }
+  },
 )
 
 delayedStatsTest.describe(
@@ -184,7 +184,7 @@ delayedStatsTest.describe(
   () => {
     delayedStatsTest.use({
       initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
-      connectWebSocketToServer: false
+      connectWebSocketToServer: false,
     })
 
     delayedStatsTest(
@@ -196,7 +196,7 @@ delayedStatsTest.describe(
         failKSampler,
         askAgentFromErrorsTab,
         postedMessages,
-        delayedStats
+        delayedStats,
       }) => {
         const page = comfyPage.page
 
@@ -225,7 +225,7 @@ delayedStatsTest.describe(
           expect(uploads).toHaveLength(0)
           await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
         })
-      }
+      },
     )
-  }
+  },
 )

@@ -8,20 +8,20 @@ test.describe(
     tag: ['@cloud', '@agent', '@canvas', '@node', '@vue-nodes'],
     annotation: {
       type: 'source',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25243'
-    }
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25243',
+    },
   },
   () => {
     test.use({
       initialSettings: { 'Comfy.NodeSearchBoxImpl.FollowCursor': true },
-      objectInfo: 'server'
+      objectInfo: 'server',
     })
 
     for (const button of ['right', 'middle'] as const) {
       test(`a ${button} press in the panel leaves the node pending; a primary click places it`, async ({
         agentPanel,
         comfyPage,
-        pendingPlacement
+        pendingPlacement,
       }) => {
         await comfyPage.workflow.newBlankWorkflow()
         await comfyPage.newTabStart.dismiss()
@@ -42,7 +42,7 @@ test.describe(
       agentPanel,
       comfyPage,
       pendingPlacement,
-      postedMessages
+      postedMessages,
     }) => {
       await comfyPage.workflow.newBlankWorkflow()
       await comfyPage.newTabStart.dismiss()
@@ -62,7 +62,7 @@ test.describe(
       pendingPlacement.expectDraftCarriesPlacedKSampler(postedMessages[0])
       await pendingPlacement.expectPlaced(node)
     })
-  }
+  },
 )
 
 test.describe(
@@ -71,8 +71,8 @@ test.describe(
     tag: ['@cloud', '@agent', '@canvas', '@node', '@vue-nodes'],
     annotation: {
       type: 'source',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25243'
-    }
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25243',
+    },
   },
   () => {
     test.use({
@@ -81,16 +81,16 @@ test.describe(
       initialLocalStorage: {
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
           'true',
-        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true'
+        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true',
       },
-      objectInfo: 'server'
+      objectInfo: 'server',
     })
 
     test('a send held at the consent card leaves the node pending until the card closes', async ({
       agentPanel,
       comfyPage,
       pendingPlacement,
-      postedMessages
+      postedMessages,
     }) => {
       await comfyPage.workflow.newBlankWorkflow()
       await comfyPage.newTabStart.dismiss()
@@ -104,7 +104,7 @@ test.describe(
 
       await expect(agentPanel.consentDialog).toBeVisible()
       await expect(agentPanel.userMessageBubbles).toHaveText([
-        'Build a product photo workflow'
+        'Build a product photo workflow',
       ])
       await expect(node).toHaveAttribute('data-ghost')
       expect(postedMessages).toHaveLength(0)
@@ -115,5 +115,5 @@ test.describe(
       await pendingPlacement.expectPlaced(node)
       expect(postedMessages).toHaveLength(0)
     })
-  }
+  },
 )

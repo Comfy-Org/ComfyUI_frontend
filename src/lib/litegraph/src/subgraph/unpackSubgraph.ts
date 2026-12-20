@@ -5,7 +5,7 @@ import type {
   LGraph,
   LGraphGroup,
   Reroute,
-  SubgraphNode
+  SubgraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
 import type { UUID } from '@/utils/uuid'
 import { createUuidv4 } from '@/utils/uuid'
@@ -17,7 +17,7 @@ import type {
   HasBoundingRect,
   PointTuple as Point,
   ReadOnlyRect,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 
@@ -46,11 +46,11 @@ export type UnpackedTargetInput =
 
 function inputSlotMarker(
   input: Pick<INodeInputSlot, 'name' | 'type'>,
-  markerProperty: string
+  markerProperty: string,
 ) {
   const marker: unknown = Object.getOwnPropertyDescriptor(
     input,
-    markerProperty
+    markerProperty,
   )?.value
   return typeof marker === 'number' ? marker : undefined
 }
@@ -60,12 +60,12 @@ function recoveredInputSlotMarker(
   index: number,
   sourceInputs: Pick<INodeInputSlot, 'name' | 'type'>[],
   markerProperty: string,
-  claimed: Set<number>
+  claimed: Set<number>,
 ) {
   const candidates = sourceInputs
     .map((source, sourceIndex) => ({ source, sourceIndex }))
     .filter(
-      ({ source }) => source.name === input.name && source.type === input.type
+      ({ source }) => source.name === input.name && source.type === input.type,
     )
     .filter(({ source }) => {
       const marker = inputSlotMarker(source, markerProperty)
@@ -81,7 +81,7 @@ function recoveredInputSlotMarker(
 function inputSlotMarkers(
   inputs: Pick<INodeInputSlot, 'name' | 'type'>[],
   sourceInputs: Pick<INodeInputSlot, 'name' | 'type'>[],
-  markerProperty: string
+  markerProperty: string,
 ) {
   const markers = new Map<number, number>()
   const claimed = new Set<number>()
@@ -100,7 +100,7 @@ function inputSlotMarkers(
       index,
       sourceInputs,
       markerProperty,
-      claimed
+      claimed,
     )
     if (marker === undefined) continue
     markers.set(index, marker)
@@ -112,25 +112,25 @@ function inputSlotMarkers(
 
 function markInputSlots(
   inputs: ISerialisedNode['inputs'],
-  markerProperty: string
+  markerProperty: string,
 ): void {
   for (const [index, input] of (inputs ?? []).entries()) {
     Object.defineProperty(input, markerProperty, {
       value: index,
-      enumerable: true
+      enumerable: true,
     })
   }
 }
 
 function cloneNodeForUnpack(
   node: LGraphNode,
-  markerProperty: string
+  markerProperty: string,
 ): ISerialisedNode {
   const nodeInfo = structuredClone(node.serialize())
   markInputSlots(nodeInfo.inputs, markerProperty)
 
   const clonedNode = LiteGraph.createNode(node.type, undefined, {
-    targetGraph: node.graph ?? undefined
+    targetGraph: node.graph ?? undefined,
   })
   if (!clonedNode) {
     console.warn('Failed to create node', node.type)
@@ -142,14 +142,14 @@ function cloneNodeForUnpack(
   const markers = inputSlotMarkers(
     clonedNode.inputs,
     nodeInfo.inputs ?? [],
-    markerProperty
+    markerProperty,
   )
   for (const [index, marker] of markers) {
     const input = serializedNode.inputs?.[index]
     if (!input) continue
     Object.defineProperty(input, markerProperty, {
       value: marker,
-      enumerable: true
+      enumerable: true,
     })
   }
   return serializedNode
@@ -157,7 +157,7 @@ function cloneNodeForUnpack(
 
 function cloneNodesForUnpack(
   nodes: Iterable<LGraphNode>,
-  markerProperty: string
+  markerProperty: string,
 ): ISerialisedNode[] {
   const clonedNodes: ISerialisedNode[] = []
   for (const node of nodes) {
@@ -168,15 +168,15 @@ function cloneNodesForUnpack(
 
 function createNodeForUnpack(nodeInfo: ISerialisedNode, graph: LGraph) {
   const node = LiteGraph.createNode(nodeInfo.type, nodeInfo.title, {
-    targetGraph: graph
+    targetGraph: graph,
   })
   if (node) return node
   console.warn(
-    `Cannot unpack node of type "${nodeInfo.type}" - node creation failed. Creating placeholder node.`
+    `Cannot unpack node of type "${nodeInfo.type}" - node creation failed. Creating placeholder node.`,
   )
   const placeholder = new LGraphNode(
     nodeInfo.title || nodeInfo.type || 'Missing Node',
-    nodeInfo.type
+    nodeInfo.type,
   )
   placeholder.last_serialization = nodeInfo
   placeholder.has_errors = true
@@ -184,7 +184,7 @@ function createNodeForUnpack(nodeInfo: ISerialisedNode, graph: LGraph) {
 }
 
 export function findUnavailableSubgraphNodeType(
-  nodes: Iterable<LGraphNode>
+  nodes: Iterable<LGraphNode>,
 ): string | undefined {
   for (const node of nodes) {
     if (!Object.hasOwn(LiteGraph.registered_node_types, node.type)) {
@@ -201,13 +201,13 @@ function stripSerializedLinks(nodeInfo: ISerialisedNode) {
 function configuredInputSlots(
   node: LGraphNode,
   nodeInfo: ISerialisedNode,
-  markerProperty: string
+  markerProperty: string,
 ) {
   const configuredSlots = new Map<number, INodeInputSlot>()
   const markers = inputSlotMarkers(
     node.inputs,
     nodeInfo.inputs ?? [],
-    markerProperty
+    markerProperty,
   )
   for (const [index, input] of node.inputs.entries()) {
     Reflect.deleteProperty(input, markerProperty)
@@ -234,11 +234,11 @@ function holdsCenterOf(container: Bounds, box: Bounds): boolean {
 /** The groups holding the subgraph node's center; its unpacked contents may stay inside them. */
 export function groupsFraming(
   graph: LGraph,
-  subgraphNode: SubgraphNode
+  subgraphNode: SubgraphNode,
 ): LGraphGroup[] {
   const host = nodeBox(subgraphNode)
   return graph.groups.filter((group) =>
-    holdsCenterOf(positionableBox(group), host)
+    holdsCenterOf(positionableBox(group), host),
   )
 }
 
@@ -248,17 +248,17 @@ export function unpackedContentOffset(subgraphNode: SubgraphNode): Point {
   const hull = createBounds(
     [...nodes, ...reroutes.values(), ...groups].map(
       ({ pos, size }: { pos: Point; size?: Size }): HasBoundingRect => ({
-        boundingRect: [pos[0], pos[1], size?.[0] ?? 0, size?.[1] ?? 0]
-      })
+        boundingRect: [pos[0], pos[1], size?.[0] ?? 0, size?.[1] ?? 0],
+      }),
     ),
-    0
+    0,
   )
   if (!hull) return [0, 0]
 
   const [x, y, width, height] = hull
   return [
     subgraphNode.pos[0] + (subgraphNode.size[0] - width) / 2 - x,
-    subgraphNode.pos[1] + (subgraphNode.size[1] - height) / 2 - y
+    subgraphNode.pos[1] + (subgraphNode.size[1] - height) / 2 - y,
   ]
 }
 
@@ -276,7 +276,7 @@ function toBounds([x, y, width, height]: ReadOnlyRect): Bounds {
 
 function clearOffsetFrom(
   { graph, items, frames }: UnpackedContents,
-  [movedX, movedY]: Point
+  [movedX, movedY]: Point,
 ): Point {
   const ctx = graph.list_of_graphcanvas?.[0]?.ctx
   for (const node of graph.nodes) node.updateArea(ctx)
@@ -287,13 +287,13 @@ function clearOffsetFrom(
   const surroundings = [
     ...graph.nodes,
     ...graph.groups,
-    ...(isSubgraph(graph) ? [graph.inputNode, graph.outputNode] : [])
+    ...(isSubgraph(graph) ? [graph.inputNode, graph.outputNode] : []),
   ].filter((item) => !kept.has(item))
   const [x, y, width, height] = hull
   const clear = nearestClearOffset(
     [{ x: x - movedX, y: y - movedY, width, height }],
     surroundings.map(({ boundingRect }) => toBounds(boundingRect)),
-    UNPACKED_CONTENT_GUTTER
+    UNPACKED_CONTENT_GUTTER,
   )
   return [clear.x, clear.y]
 }
@@ -320,7 +320,7 @@ function positionsOf(items: readonly UnpackedItem[]): Point[] {
 export type OnceUnpackedNodesMounted = (
   graph: LGraph,
   nodeIds: readonly NodeId[],
-  correct: () => boolean
+  correct: () => boolean,
 ) => void
 
 /**
@@ -329,7 +329,7 @@ export type OnceUnpackedNodesMounted = (
  */
 export function settleUnpackedContents(
   contents: UnpackedContents,
-  onceMounted?: OnceUnpackedNodesMounted
+  onceMounted?: OnceUnpackedNodesMounted,
 ): void {
   const moved = moveClear(contents, [0, 0])
   if (!onceMounted || !LiteGraph.vueNodesMode) return
@@ -348,7 +348,7 @@ export function settleUnpackedContents(
 export function materializeSubgraphNodes({
   graph,
   nodes,
-  offset
+  offset,
 }: {
   graph: LGraph
   nodes: Iterable<LGraphNode>
@@ -388,7 +388,7 @@ export function materializeSubgraphNodes({
 
     inputSlots.set(
       newNodeId,
-      configuredInputSlots(node, nodeInfo, inputSlotMarker)
+      configuredInputSlots(node, nodeInfo, inputSlotMarker),
     )
 
     node.setPos(node.pos[0] + offset[0], node.pos[1] + offset[1])
@@ -401,7 +401,7 @@ export function materializeSubgraphNodes({
 export function captureUnpackedTargetInput(
   targetNode: LGraphNode | null | undefined,
   targetSlotIndex: number,
-  input: INodeInputSlot | null = targetNode?.inputs[targetSlotIndex] ?? null
+  input: INodeInputSlot | null = targetNode?.inputs[targetSlotIndex] ?? null,
 ): UnpackedTargetInput | undefined {
   const targetSlot = targetNode?.inputs[targetSlotIndex]
   if (!targetNode || !targetSlot) return
@@ -419,13 +419,13 @@ export function captureUnpackedTargetInput(
 export function resolveUnpackedTargetInput(
   targetNode: LGraphNode,
   targetInput: UnpackedTargetInput | undefined,
-  fallbackSlot: number
+  fallbackSlot: number,
 ) {
   if (!targetInput) return fallbackSlot
   if (targetInput.kind === 'unresolved') return -1
   if (targetInput.kind === 'name') {
     return targetNode.inputs.findIndex(
-      (input) => input.name === targetInput.name
+      (input) => input.name === targetInput.name,
     )
   }
   if (targetInput.kind === 'input') {

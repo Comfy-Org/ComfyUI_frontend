@@ -45,7 +45,7 @@ function canvasHasRebuildablePlaceholder(): boolean {
     (found, node) =>
       found ||
       (node.last_serialization !== undefined && isRegistered(node.type)),
-    false
+    false,
   )
 }
 
@@ -53,7 +53,7 @@ async function rebuildWhenIdle(
   workflow: LoadedComfyWorkflow,
   userBusy: ComputedRef<boolean>,
   isDisposed: () => boolean,
-  reloadAnyway: boolean
+  reloadAnyway: boolean,
 ): Promise<boolean> {
   const workflowStore = useWorkflowStore()
   const isActive = () =>
@@ -72,7 +72,7 @@ async function rebuildWhenIdle(
           attempt.deferred = !(isActive() && isIdle())
           return !attempt.deferred
         },
-        keepSavedBaseline: true
+        keepSavedBaseline: true,
       })
       if (rebuilt || !attempt.deferred) return true
     }
@@ -86,7 +86,7 @@ function reportRefreshFailure(error: unknown): void {
   reportError(error, {
     surface: 'graph',
     errorType: 'failure_refreshing_node_definitions_after_reconnect',
-    level: 'warning'
+    level: 'warning',
   })
 }
 
@@ -98,8 +98,8 @@ async function refreshNodeDefinitions(): Promise<boolean> {
     {
       errorHandler: (error) => {
         throw error
-      }
-    }
+      },
+    },
   )
   if (reloaded === false) return false
   return !(hooksOwed && extensionStore.areNodeDefHooksOwed())
@@ -142,7 +142,7 @@ export function useReconnectNodeDefinitionRefresh() {
 
   async function refreshAndRebuild(
     restarted: boolean,
-    reloadAnyway: boolean
+    reloadAnyway: boolean,
   ): Promise<'settled' | 'refused' | 'deferred'> {
     if (isDisposed()) return 'settled'
     if (restarted || (await serverAddedNodeTypes())) {

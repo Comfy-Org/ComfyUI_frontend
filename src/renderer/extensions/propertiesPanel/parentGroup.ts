@@ -11,7 +11,7 @@ export const GetNodeParentGroupKey: InjectionKey<
 /** The innermost, then smallest, group whose bounds contain the node's center. */
 export function findParentGroup(
   groups: readonly LGraphGroup[],
-  node: LGraphNode
+  node: LGraphNode,
 ): LGraphGroup | null {
   let parent: LGraphGroup | null = null
 

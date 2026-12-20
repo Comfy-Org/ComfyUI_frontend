@@ -24,6 +24,6 @@ export const useAssetsSidebarTab = (): SidebarTabExtension => {
       const assetsSidebarBadgeStore = useAssetsSidebarBadgeStore()
       const count = assetsSidebarBadgeStore.unseenAddedAssetsCount
       return count > 0 ? count.toString() : null
-    }
+    },
   }
 }

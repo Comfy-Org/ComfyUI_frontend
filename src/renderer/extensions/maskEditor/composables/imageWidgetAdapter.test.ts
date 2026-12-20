@@ -12,7 +12,7 @@ const GRAPH_ID = 'image-widget-adapter-test'
 function makeNode({
   registered = true,
   widgetValue = 'original.png [input]',
-  hasWidget = true
+  hasWidget = true,
 } = {}): LGraphNode {
   const nodeId = toNodeId(1)
   if (registered) {
@@ -28,7 +28,7 @@ function makeNode({
     id: nodeId,
     graph: { rootGraph: { id: GRAPH_ID } },
     widgets: hasWidget ? [{ name: 'image', value: widgetValue }] : [],
-    properties: {}
+    properties: {},
   })
 }
 

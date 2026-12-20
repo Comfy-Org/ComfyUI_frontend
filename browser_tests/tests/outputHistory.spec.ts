@@ -4,7 +4,7 @@ import { mergeTests } from '@playwright/test'
 import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import {
   comfyPageFixture,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -21,7 +21,7 @@ const ALL_NODE_IDS = ['4', '6', '7', '5', KSAMPLER_NODE, '8', SAVE_IMAGE_NODE]
 async function startExecution(
   comfyPage: ComfyPage,
   ws: WebSocketRoute,
-  exec?: ExecutionHelper
+  exec?: ExecutionHelper,
 ) {
   exec ??= new ExecutionHelper(comfyPage, ws)
   const jobId = await exec.run()
@@ -33,8 +33,8 @@ function imageOutput(...filenames: string[]) {
     images: filenames.map((filename) => ({
       filename,
       subfolder: '',
-      type: 'output'
-    }))
+      type: 'output',
+    })),
   }
 }
 
@@ -47,69 +47,69 @@ test.describe('Output History', { tag: '@ui' }, () => {
 
   test('Skeleton appears on execution start', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     await startExecution(comfyPage, ws)
 
     await expect(
-      comfyPage.appMode.outputHistory.skeletons.first()
+      comfyPage.appMode.outputHistory.skeletons.first(),
     ).toBeVisible()
   })
 
   test('Latent preview replaces skeleton', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
 
     await expect(
-      comfyPage.appMode.outputHistory.skeletons.first()
+      comfyPage.appMode.outputHistory.skeletons.first(),
     ).toBeVisible()
 
     exec.latentPreview(jobId, SAVE_IMAGE_NODE)
 
     await expect(
-      comfyPage.appMode.outputHistory.latentPreviews.first()
+      comfyPage.appMode.outputHistory.latentPreviews.first(),
     ).toBeVisible()
     await expect(comfyPage.appMode.outputHistory.skeletons).toHaveCount(0)
   })
 
   test('Image output replaces skeleton on executed', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
 
     await expect(
-      comfyPage.appMode.outputHistory.inProgressItems.first()
+      comfyPage.appMode.outputHistory.inProgressItems.first(),
     ).toBeVisible()
 
     exec.executed(jobId, SAVE_IMAGE_NODE, imageOutput('test_output.png'))
 
     await expect(
-      comfyPage.appMode.outputHistory.imageOutputs.first()
+      comfyPage.appMode.outputHistory.imageOutputs.first(),
     ).toBeVisible()
     await expect(comfyPage.appMode.outputHistory.skeletons).toHaveCount(0)
   })
 
   test('Multiple outputs from single execution', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
 
     await expect(
-      comfyPage.appMode.outputHistory.inProgressItems.first()
+      comfyPage.appMode.outputHistory.inProgressItems.first(),
     ).toBeVisible()
 
     exec.executed(
       jobId,
       SAVE_IMAGE_NODE,
-      imageOutput('output_001.png', 'output_002.png', 'output_003.png')
+      imageOutput('output_001.png', 'output_002.png', 'output_003.png'),
     )
 
     await expect(comfyPage.appMode.outputHistory.imageOutputs).toHaveCount(3)
@@ -117,7 +117,7 @@ test.describe('Output History', { tag: '@ui' }, () => {
 
   test('keeps the selected output when opening and closing the sidebar', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
@@ -131,7 +131,7 @@ test.describe('Output History', { tag: '@ui' }, () => {
       await history.selectInProgressItem(1)
       await expect(history.selectedImageOutput).toHaveAttribute(
         'src',
-        /first\.png/
+        /first\.png/,
       )
     })
 
@@ -139,39 +139,39 @@ test.describe('Output History', { tag: '@ui' }, () => {
       await comfyPage.menu.assetsTab.open({ waitForAssets: false })
       await expect(history.selectedImageOutput).toHaveAttribute(
         'src',
-        /first\.png/
+        /first\.png/,
       )
       await comfyPage.menu.assetsTab.close()
       await expect(history.selectedImageOutput).toHaveAttribute(
         'src',
-        /first\.png/
+        /first\.png/,
       )
     })
   })
 
   test('Video output renders video element', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
 
     await expect(
-      comfyPage.appMode.outputHistory.inProgressItems.first()
+      comfyPage.appMode.outputHistory.inProgressItems.first(),
     ).toBeVisible()
 
     exec.executed(jobId, SAVE_IMAGE_NODE, {
-      gifs: [{ filename: 'output.mp4', subfolder: '', type: 'output' }]
+      gifs: [{ filename: 'output.mp4', subfolder: '', type: 'output' }],
     })
 
     await expect(
-      comfyPage.appMode.outputHistory.videoOutputs.first()
+      comfyPage.appMode.outputHistory.videoOutputs.first(),
     ).toBeVisible()
   })
 
   test('Completed text output appears in App mode', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
@@ -180,21 +180,21 @@ test.describe('Output History', { tag: '@ui' }, () => {
     await exec.completeWithHistory(jobId, {
       nodeId: SAVE_IMAGE_NODE,
       mediaType: 'text',
-      content
+      content,
     })
 
     await expect(comfyPage.appMode.outputHistory.inProgressItems).toHaveCount(0)
     await expect(
-      comfyPage.appMode.outputHistory.historyItems.first()
+      comfyPage.appMode.outputHistory.historyItems.first(),
     ).toBeVisible()
     await expect(
-      comfyPage.appMode.centerPanel.getByText(content, { exact: true })
+      comfyPage.appMode.centerPanel.getByText(content, { exact: true }),
     ).toBeVisible()
   })
 
   test('Cancel button sends interrupt during execution', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const exec = new ExecutionHelper(comfyPage, ws)
@@ -204,7 +204,7 @@ test.describe('Output History', { tag: '@ui' }, () => {
       id: jobId,
       status: 'in_progress',
       create_time: Date.now() / 1000,
-      priority: 0
+      priority: 0,
     }
     await comfyPage.page.route(
       /\/api\/jobs\?status=in_progress/,
@@ -214,51 +214,51 @@ test.describe('Output History', { tag: '@ui' }, () => {
           contentType: 'application/json',
           body: JSON.stringify({
             jobs: [job],
-            pagination: { offset: 0, limit: 200, total: 1, has_more: false }
-          })
+            pagination: { offset: 0, limit: 200, total: 1, has_more: false },
+          }),
         })
-      }
+      },
     )
     exec.status(1)
     await expect(comfyPage.appMode.cancelRunButton).toBeVisible()
 
     exec.executionStart(jobId)
     await expect(
-      comfyPage.appMode.outputHistory.skeletons.first()
+      comfyPage.appMode.outputHistory.skeletons.first(),
     ).toBeVisible()
 
     await comfyPage.page.route('**/interrupt', (route) =>
-      route.fulfill({ status: 200 })
+      route.fulfill({ status: 200 }),
     )
     const interruptRequest = comfyPage.page.waitForRequest('**/interrupt')
     await comfyPage.appMode.cancelRunButton.click()
     expect((await interruptRequest).postDataJSON()).toEqual({
-      prompt_id: jobId
+      prompt_id: jobId,
     })
   })
 
   test('Full execution lifecycle cleans up in-progress items', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
 
     // Skeleton appears
     await expect(
-      comfyPage.appMode.outputHistory.skeletons.first()
+      comfyPage.appMode.outputHistory.skeletons.first(),
     ).toBeVisible()
 
     // Latent preview replaces skeleton
     exec.latentPreview(jobId, SAVE_IMAGE_NODE)
     await expect(
-      comfyPage.appMode.outputHistory.latentPreviews.first()
+      comfyPage.appMode.outputHistory.latentPreviews.first(),
     ).toBeVisible()
 
     // Image output replaces latent
     exec.executed(jobId, SAVE_IMAGE_NODE, imageOutput('lifecycle_out.png'))
     await expect(
-      comfyPage.appMode.outputHistory.imageOutputs.first()
+      comfyPage.appMode.outputHistory.imageOutputs.first(),
     ).toBeVisible()
 
     // Job completes with history mock - in-progress items fully resolved
@@ -267,48 +267,48 @@ test.describe('Output History', { tag: '@ui' }, () => {
       subfolder: '',
       type: 'output',
       nodeId: SAVE_IMAGE_NODE,
-      mediaType: 'images'
+      mediaType: 'images',
     })
 
     await expect(comfyPage.appMode.outputHistory.inProgressItems).toHaveCount(0)
     // Output now appears as a history item
     await expect(
-      comfyPage.appMode.outputHistory.historyItems.first()
+      comfyPage.appMode.outputHistory.historyItems.first(),
     ).toBeVisible()
   })
 
   test('Auto-selection follows latest in-progress item', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
 
     // Skeleton is auto-selected
     await expect(
-      comfyPage.appMode.outputHistory.selectedInProgressItem
+      comfyPage.appMode.outputHistory.selectedInProgressItem,
     ).toBeVisible()
 
     // First image is auto-selected
     exec.executed(jobId, SAVE_IMAGE_NODE, imageOutput('first.png'))
     await expect(
       comfyPage.appMode.outputHistory.selectedInProgressItem.getByTestId(
-        'linear-image-output'
-      )
+        'linear-image-output',
+      ),
     ).toHaveAttribute('src', /first\.png/)
 
     // Second image arrives - selection auto-follows without user click
     exec.executed(jobId, SAVE_IMAGE_NODE, imageOutput('second.png'))
     await expect(
       comfyPage.appMode.outputHistory.selectedInProgressItem.getByTestId(
-        'linear-image-output'
-      )
+        'linear-image-output',
+      ),
     ).toHaveAttribute('src', /second\.png/)
   })
 
   test('Clicking item breaks auto-follow during execution', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
@@ -326,24 +326,24 @@ test.describe('Output History', { tag: '@ui' }, () => {
 
     // The first item should still be selected (not auto-followed to second)
     await expect(
-      comfyPage.appMode.outputHistory.selectedInProgressItem
+      comfyPage.appMode.outputHistory.selectedInProgressItem,
     ).toHaveCount(1)
     await expect(
       comfyPage.appMode.outputHistory.selectedInProgressItem.getByTestId(
-        'linear-image-output'
-      )
+        'linear-image-output',
+      ),
     ).toHaveAttribute('src', /first\.png/)
   })
 
   test('Non-output node executed events are filtered', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
 
     await expect(
-      comfyPage.appMode.outputHistory.inProgressItems.first()
+      comfyPage.appMode.outputHistory.inProgressItems.first(),
     ).toBeVisible()
 
     // KSampler is not an output node - should be filtered
@@ -356,13 +356,13 @@ test.describe('Output History', { tag: '@ui' }, () => {
     // Now send from the actual output node (SaveImage)
     exec.executed(jobId, SAVE_IMAGE_NODE, imageOutput('save_image_out.png'))
     await expect(
-      comfyPage.appMode.outputHistory.imageOutputs.first()
+      comfyPage.appMode.outputHistory.imageOutputs.first(),
     ).toBeVisible()
   })
 
   test('In-progress items are outside the scrollable area', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
 
@@ -373,9 +373,9 @@ test.describe('Output History', { tag: '@ui' }, () => {
       imageOutput(
         ...Array.from(
           { length: 100 },
-          (_, i) => `image_${String(i).padStart(3, '0')}.png`
-        )
-      )
+          (_, i) => `image_${String(i).padStart(3, '0')}.png`,
+        ),
+      ),
     )
     await expect(comfyPage.appMode.outputHistory.imageOutputs).toHaveCount(100)
     await exec.completeWithHistory(jobId, {
@@ -383,7 +383,7 @@ test.describe('Output History', { tag: '@ui' }, () => {
       subfolder: '',
       type: 'output',
       nodeId: SAVE_IMAGE_NODE,
-      mediaType: 'images'
+      mediaType: 'images',
     })
 
     await expect(comfyPage.appMode.outputHistory.historyItems).toHaveCount(100)
@@ -400,19 +400,19 @@ test.describe('Output History', { tag: '@ui' }, () => {
     await startExecution(comfyPage, ws, exec)
 
     await expect(
-      comfyPage.appMode.outputHistory.inProgressItems.first()
+      comfyPage.appMode.outputHistory.inProgressItems.first(),
     ).toBeInViewport()
   })
 
   test('Execution error cleans up in-progress items', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
 
     await expect(
-      comfyPage.appMode.outputHistory.inProgressItems.first()
+      comfyPage.appMode.outputHistory.inProgressItems.first(),
     ).toBeVisible()
 
     exec.executionError(jobId, KSAMPLER_NODE, 'Test error')
@@ -422,7 +422,7 @@ test.describe('Output History', { tag: '@ui' }, () => {
 
   test('Progress bars update for both node and overall progress', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
@@ -432,7 +432,7 @@ test.describe('Output History', { tag: '@ui' }, () => {
       headerOverallProgress,
       headerNodeProgress,
       itemOverallProgress,
-      itemNodeProgress
+      itemNodeProgress,
     } = comfyPage.appMode.outputHistory
 
     await expect(inProgressItems.first()).toBeVisible()
@@ -473,7 +473,7 @@ test.describe('Output History', { tag: '@ui' }, () => {
 
     await expect(headerOverallProgress).toHaveAttribute(
       'style',
-      /width:\s*100%/
+      /width:\s*100%/,
     )
     await expect(itemOverallProgress).toHaveAttribute('style', /width:\s*100%/)
   })

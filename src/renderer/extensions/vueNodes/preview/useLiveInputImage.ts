@@ -7,13 +7,13 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 const LIVE_IMAGE_INPUTS: Readonly<Record<string, string>> = {
-  PreviewImage: 'images'
+  PreviewImage: 'images',
 }
 
 /** A preview of the image an unexecuted display node would receive, derived from its upstream nodes. */
 export function useLiveInputImage(
   node: ComputedRef<LGraphNode | null | undefined>,
-  renderedNodeId: NodeId
+  renderedNodeId: NodeId,
 ): ComputedRef<{ type: 'preview'; url: string } | undefined> {
   const urls = useRenderedImageUrls(() => {
     const target = node.value

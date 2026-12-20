@@ -16,7 +16,7 @@ const CONTROL_RUN = `${CONTROL_CHARACTERS.source}+`
 const CONTROL_RUNS = new RegExp(CONTROL_RUN, 'gu')
 const CONTROL_RUNS_AT_EDGES = new RegExp(
   `^${CONTROL_RUN}|${CONTROL_RUN}$`,
-  'gu'
+  'gu',
 )
 
 const { skill } = defineProps<{ skill: SkillPack }>()
@@ -36,7 +36,7 @@ const {
   fieldError,
   budgetError,
   bodyBytes,
-  handleSubmit
+  handleSubmit,
 } = useSkillPackForm({
   pack: () => skill,
   onSaved: (saved, submitted, mode) => {
@@ -47,13 +47,13 @@ const {
   onFailed: (outcome, mode) => {
     useTelemetry()?.trackAgentSkillSaved({ mode, outcome })
   },
-  onUnavailable: () => emit('close')
+  onUnavailable: () => emit('close'),
 })
 
 const draft = useSkillDraft({ pack: skill, form })
 
 const bodySizeLabel = computed(() =>
-  t('agent.skillSize', { bytes: bodyBytes.value })
+  t('agent.skillSize', { bytes: bodyBytes.value }),
 )
 
 function focusElement(id: string | undefined): void {
@@ -72,7 +72,7 @@ async function onSubmit(): Promise<void> {
   await nextTick()
   const serverRefused = fieldError.value || budgetError.value
   focusElement(
-    firstInvalidFieldId() ?? (serverRefused ? saveButtonId : undefined)
+    firstInvalidFieldId() ?? (serverRefused ? saveButtonId : undefined),
   )
 }
 
@@ -82,7 +82,7 @@ const description = computed({
     form.description = String(value ?? '')
       .replace(CONTROL_RUNS_AT_EDGES, '')
       .replace(CONTROL_RUNS, ' ')
-  }
+  },
 })
 
 function onDescriptionBeforeInput(event: InputEvent): void {

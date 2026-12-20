@@ -7,7 +7,7 @@
     :class="
       cn(
         'aspect-square w-full rounded-[5px] bg-node',
-        disabled ? 'cursor-default' : 'cursor-crosshair'
+        disabled ? 'cursor-default' : 'cursor-crosshair',
       )
     "
     @pointerdown.stop="onSvgPointerDown"
@@ -98,7 +98,7 @@ const {
   curveColor = 'white',
   histogram,
   disabled = false,
-  interpolation = 'monotone_cubic'
+  interpolation = 'monotone_cubic',
 } = defineProps<{
   curveColor?: string
   histogram?: Uint32Array | null
@@ -107,7 +107,7 @@ const {
 }>()
 
 const modelValue = defineModel<CurvePoint[]>({
-  required: true
+  required: true,
 })
 
 const emit = defineEmits<{
@@ -120,7 +120,7 @@ const { curvePath, handleSvgPointerDown, startDrag } = useCurveEditor({
   svgRef,
   modelValue,
   interpolation: toRef(() => interpolation),
-  onEditEnd: () => emit('editEnd')
+  onEditEnd: () => emit('editEnd'),
 })
 
 function onSvgPointerDown(e: PointerEvent) {
@@ -128,6 +128,6 @@ function onSvgPointerDown(e: PointerEvent) {
 }
 
 const histogramPath = computed(() =>
-  histogram ? histogramToPath(histogram) : ''
+  histogram ? histogramToPath(histogram) : '',
 )
 </script>

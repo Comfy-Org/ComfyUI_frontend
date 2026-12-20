@@ -22,26 +22,26 @@ vi.hoisted(() => {
       observe() {}
       unobserve() {}
       disconnect() {}
-    }
+    },
   )
 })
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useAgentTargetNavigation'),
   () => ({
-    useAgentTargetNavigation: () => ({ navigate: mocks.navigate })
-  })
+    useAgentTargetNavigation: () => ({ navigate: mocks.navigate }),
+  }),
 )
 
 vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mocks.reportError
+  reportError: mocks.reportError,
 }))
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
@@ -54,7 +54,7 @@ const { useAgentPanelStore } =
 function mount(workflowId: string, name?: string) {
   return render(TabLinkCard, {
     props: { workflowId, name },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -62,7 +62,7 @@ function openTabs(...tabs: LoadedComfyWorkflow[]): void {
   for (const tab of tabs) {
     useWorkflowStore().attachWorkflow(
       tab,
-      useWorkflowStore().openWorkflows.length
+      useWorkflowStore().openWorkflows.length,
     )
   }
 }
@@ -79,7 +79,7 @@ describe('TabLinkCard', () => {
   it('T-14 / PM-676 / FE-1310 renders the backend tab name and focuses its workflow on click', async () => {
     const tab = createMockLoadedWorkflow({
       path: 'flows/portrait.json',
-      filename: 'portrait'
+      filename: 'portrait',
     })
     openTabs(tab)
     useAgentWorkflowTabBindingStore().bind('wf-1', tab.path)
@@ -96,7 +96,7 @@ describe('TabLinkCard', () => {
   it('falls back to the local tab name when no backend name is present', () => {
     const tab = createMockLoadedWorkflow({
       path: 'flows/portrait.json',
-      filename: 'portrait'
+      filename: 'portrait',
     })
     openTabs(tab)
     useAgentWorkflowTabBindingStore().bind('wf-1', tab.path)
@@ -110,7 +110,7 @@ describe('TabLinkCard', () => {
     const tab = createMockLoadedWorkflow({
       path: 'flows/portrait.json',
       filename: 'portrait',
-      activeState: { nodes: [{}, {}] }
+      activeState: { nodes: [{}, {}] },
     })
     openTabs(tab)
     useAgentWorkflowTabBindingStore().bind('wf-1', tab.path)
@@ -120,13 +120,13 @@ describe('TabLinkCard', () => {
     const content = screen.getByTestId('workflow-link-content')
     expect(screen.getByTestId('workflow-link-media')).toHaveAttribute(
       'aria-hidden',
-      'true'
+      'true',
     )
     expect(within(content).getByText('Portrait upscale')).toBeVisible()
     expect(within(content).getByText('2 nodes')).toBeVisible()
     expect(screen.getByTestId('workflow-link-navigation')).toHaveAttribute(
       'aria-hidden',
-      'true'
+      'true',
     )
     expect(screen.getAllByRole('button')).toHaveLength(1)
   })
@@ -135,7 +135,7 @@ describe('TabLinkCard', () => {
     const tab = createMockLoadedWorkflow({
       path: 'flows/portrait.json',
       filename: 'portrait',
-      activeState: { nodes: [{}] }
+      activeState: { nodes: [{}] },
     })
     openTabs(tab)
     useWorkflowStore().activeWorkflow = tab
@@ -146,7 +146,7 @@ describe('TabLinkCard', () => {
     expect(link).toHaveAccessibleDescription('1 node')
 
     apiEvents.dispatchEvent(
-      new CustomEvent('graphChanged', { detail: { nodes: [{}, {}] } })
+      new CustomEvent('graphChanged', { detail: { nodes: [{}, {}] } }),
     )
 
     expect(await screen.findByText('2 nodes')).toBeInTheDocument()
@@ -157,12 +157,12 @@ describe('TabLinkCard', () => {
     const linkedTab = createMockLoadedWorkflow({
       path: 'flows/portrait.json',
       filename: 'portrait',
-      activeState: { nodes: [{}] }
+      activeState: { nodes: [{}] },
     })
     const activeTab = createMockLoadedWorkflow({
       path: 'flows/landscape.json',
       filename: 'landscape',
-      activeState: { nodes: [{}, {}] }
+      activeState: { nodes: [{}, {}] },
     })
     openTabs(linkedTab, activeTab)
     useWorkflowStore().activeWorkflow = activeTab
@@ -171,7 +171,7 @@ describe('TabLinkCard', () => {
     mount('wf-1')
     const link = screen.getByRole('button')
     apiEvents.dispatchEvent(
-      new CustomEvent('graphChanged', { detail: { nodes: [{}, {}, {}] } })
+      new CustomEvent('graphChanged', { detail: { nodes: [{}, {}, {}] } }),
     )
 
     await vi.waitFor(() => expect(link).toHaveAccessibleDescription('1 node'))
@@ -182,7 +182,7 @@ describe('TabLinkCard', () => {
     const tab = createMockLoadedWorkflow({
       path: 'flows/portrait.json',
       filename: 'portrait',
-      activeState: { nodes: [{}] }
+      activeState: { nodes: [{}] },
     })
     openTabs(tab)
     useWorkflowStore().activeWorkflow = tab
@@ -194,7 +194,7 @@ describe('TabLinkCard', () => {
     expect(
       vi
         .mocked(api.removeEventListener)
-        .mock.calls.some(([type]) => type === 'graphChanged')
+        .mock.calls.some(([type]) => type === 'graphChanged'),
     ).toBe(true)
     vi.mocked(api.removeEventListener).mockRestore()
   })
@@ -208,7 +208,7 @@ describe('TabLinkCard', () => {
   it('renders no reference and performs no action while the flag is off', () => {
     const tab = createMockLoadedWorkflow({
       path: 'flows/portrait.json',
-      filename: 'portrait'
+      filename: 'portrait',
     })
     openTabs(tab)
     useAgentWorkflowTabBindingStore().bind('wf-1', tab.path)
@@ -223,7 +223,7 @@ describe('TabLinkCard', () => {
   it('navigates an explicit node reference through its target workflow', async () => {
     const tab = createMockLoadedWorkflow({
       path: 'flows/portrait.json',
-      filename: 'portrait'
+      filename: 'portrait',
     })
     openTabs(tab)
     useAgentWorkflowTabBindingStore().bind('wf-1', tab.path)
@@ -232,15 +232,15 @@ describe('TabLinkCard', () => {
       props: {
         workflowId: 'wf-1',
         locatorId: 'root-a:42',
-        name: 'Portrait upscale'
+        name: 'Portrait upscale',
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await userEvent.click(screen.getByRole('button'))
 
     expect(mocks.navigate).toHaveBeenCalledWith({
       workflowId: 'wf-1',
-      locatorId: 'root-a:42'
+      locatorId: 'root-a:42',
     })
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
   })
@@ -248,17 +248,17 @@ describe('TabLinkCard', () => {
   it('shows recovery feedback when a node target is no longer available', async () => {
     const tab = createMockLoadedWorkflow({
       path: 'flows/portrait.json',
-      filename: 'portrait'
+      filename: 'portrait',
     })
     openTabs(tab)
     useAgentWorkflowTabBindingStore().bind('wf-1', tab.path)
     mocks.navigate.mockRejectedValueOnce(
-      new AgentTargetNavigationError('missing_node', 'wf-1', '42')
+      new AgentTargetNavigationError('missing_node', 'wf-1', '42'),
     )
 
     render(TabLinkCard, {
       props: { workflowId: 'wf-1', locatorId: '42' },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await userEvent.click(screen.getByRole('button'))
 
@@ -266,8 +266,8 @@ describe('TabLinkCard', () => {
       expect.objectContaining({
         kind: 'warning',
         title: 'This workflow target is no longer available.',
-        duration: 5000
-      })
+        duration: 5000,
+      }),
     )
     expect(mocks.reportError).not.toHaveBeenCalled()
   })
@@ -275,7 +275,7 @@ describe('TabLinkCard', () => {
   it('reports unexpected navigation failures', async () => {
     const tab = createMockLoadedWorkflow({
       path: 'flows/portrait.json',
-      filename: 'portrait'
+      filename: 'portrait',
     })
     const error = new Error('focus failed')
     openTabs(tab)
@@ -284,13 +284,13 @@ describe('TabLinkCard', () => {
 
     render(TabLinkCard, {
       props: { workflowId: 'wf-1', locatorId: '42' },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await userEvent.click(screen.getByRole('button'))
 
     expect(mocks.reportError).toHaveBeenCalledWith(error, {
       surface: 'agent',
-      errorType: 'agent_target_navigation_failure'
+      errorType: 'agent_target_navigation_failure',
     })
   })
 })

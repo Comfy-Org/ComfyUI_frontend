@@ -24,7 +24,7 @@ const controlModes = computed(() => widgetControl(widgetId)?.modes ?? [])
 
 const controlModel = computed({
   get: () => widgetControl(widgetId)?.value,
-  set: (mode) => widgetControl(widgetId)?.update(mode)
+  set: (mode) => widgetControl(widgetId)?.update(mode),
 })
 </script>
 <template>

@@ -14,7 +14,7 @@ import { handoffTab } from '@/handoff/handoffTab'
 
 const CLOUD_RETURN_TARGETS: readonly ReturnTarget[] = [
   'comfyui_workspace',
-  'comfyui_credits'
+  'comfyui_credits',
 ]
 
 const backsOutToPlatformPlans = (arrival: BillingEntry) =>
@@ -41,7 +41,7 @@ export function useCheckoutExit(page: Readonly<Ref<CheckoutPage>>) {
         workspace,
         ...(current.kind === 'terminal'
           ? { result: 'success', reference: current.operation?.id }
-          : {})
+          : {}),
       })?.href ?? platformBillingUrl(workspace)
     )
   })

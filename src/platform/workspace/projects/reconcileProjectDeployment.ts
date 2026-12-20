@@ -13,11 +13,11 @@ import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTe
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   showProjectDeploymentPickDialog,
-  showProjectDeploymentUnavailableDialog
+  showProjectDeploymentUnavailableDialog,
 } from '@/platform/workspace/showProjectDeploymentDialogs'
 import {
   DEPLOYMENT_SWITCH_CANCELED,
-  useDeploymentPickStore
+  useDeploymentPickStore,
 } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -39,7 +39,7 @@ function isPreviousPickUsable(
   previousPick: PreviousDeploymentPick,
   sharedCloudAllowed: boolean,
   pickedDeploymentId: string | null,
-  deploymentIds: readonly string[]
+  deploymentIds: readonly string[],
 ): boolean {
   if (previousPick.kind === 'none') return false
   if (previousPick.kind === 'cloud') {
@@ -54,7 +54,7 @@ function isPreviousPickUsable(
 function targetLabelFor(deploymentId: string | null): string {
   if (deploymentId === null) return t('deploymentSwitcher.comfyCloud')
   const deployment = useDeploymentPickStore().deployments.find(
-    (d) => d.deployment_id === deploymentId
+    (d) => d.deployment_id === deploymentId,
   )
   return deployment
     ? fullDeploymentLabel(deployment)
@@ -65,11 +65,11 @@ async function pickTargetWithGuard(
   workspaceId: string,
   targetProjectId: string | undefined,
   deploymentId: string | null,
-  repick: { source: 'dialog' | 'auto'; optionCount: number }
+  repick: { source: 'dialog' | 'auto'; optionCount: number },
 ): Promise<void> {
   const store = useDeploymentPickStore()
   const confirmed = await confirmUnsavedWorkBeforeSwitch(
-    targetLabelFor(deploymentId)
+    targetLabelFor(deploymentId),
   )
   if (
     useTeamWorkspaceStore().activeWorkspaceId !== workspaceId ||
@@ -79,7 +79,7 @@ async function pickTargetWithGuard(
   }
   trackRunTargetRepicked({
     ...repick,
-    outcome: confirmed ? 'picked' : 'not_now'
+    outcome: confirmed ? 'picked' : 'not_now',
   })
   if (!confirmed) {
     store.markNeedsPickAfterSwitch()
@@ -91,7 +91,7 @@ async function pickTargetWithGuard(
   if (refusal !== null && refusal !== DEPLOYMENT_SWITCH_CANCELED) {
     useToast().error(t('deploymentSwitcher.failedToSwitch'), {
       description: refusal,
-      duration: 8000
+      duration: 8000,
     })
   }
 }
@@ -107,14 +107,14 @@ async function resolveProjectTargets(
   workspaceId: string,
   targetProjectId: string | undefined,
   projectName: string,
-  sharedCloudAllowed: boolean
+  sharedCloudAllowed: boolean,
 ): Promise<void> {
   const workspaceStore = useTeamWorkspaceStore()
   const deploymentPickStore = useDeploymentPickStore()
   const deployments = deploymentPickStore.deployments
   const targets: (string | null)[] = [
     ...(sharedCloudAllowed ? [null] : []),
-    ...deployments.map((d) => d.deployment_id)
+    ...deployments.map((d) => d.deployment_id),
   ]
 
   if (targets.length === 0) {
@@ -125,7 +125,7 @@ async function resolveProjectTargets(
   if (targets.length === 1) {
     await pickTargetWithGuard(workspaceId, targetProjectId, targets[0], {
       source: 'auto',
-      optionCount: 1
+      optionCount: 1,
     })
     return
   }
@@ -134,7 +134,7 @@ async function resolveProjectTargets(
   const choice = await showProjectDeploymentPickDialog({
     projectName,
     sharedCloudAllowed,
-    deployments
+    deployments,
   })
 
   if (
@@ -155,7 +155,7 @@ async function resolveProjectTargets(
 function prepareTargetResolution(
   workspaceId: string,
   targetProjectId: string | undefined,
-  previousPick: PreviousDeploymentPick
+  previousPick: PreviousDeploymentPick,
 ): { projectName: string; sharedCloudAllowed: boolean } | null {
   const projectsStore = useProjectsStore()
   const workspaceStore = useTeamWorkspaceStore()
@@ -172,14 +172,14 @@ function prepareTargetResolution(
   if (!project) return null
 
   const deploymentIds = deploymentPickStore.deployments.map(
-    (d) => d.deployment_id
+    (d) => d.deployment_id,
   )
   if (
     isPreviousPickUsable(
       previousPick,
       project.shared_cloud_allowed,
       deploymentPickStore.pickedDeploymentId,
-      deploymentIds
+      deploymentIds,
     )
   ) {
     return null
@@ -193,14 +193,14 @@ function prepareTargetResolution(
 
   return {
     projectName: projectLabel(project),
-    sharedCloudAllowed: project.shared_cloud_allowed
+    sharedCloudAllowed: project.shared_cloud_allowed,
   }
 }
 
 export async function reconcileProjectDeploymentOnSwitch(
   workspaceId: string,
   targetProjectId: string | undefined,
-  previousPick: PreviousDeploymentPick
+  previousPick: PreviousDeploymentPick,
 ): Promise<void> {
   const projectsStore = useProjectsStore()
   const workspaceStore = useTeamWorkspaceStore()
@@ -214,7 +214,7 @@ export async function reconcileProjectDeploymentOnSwitch(
     const pending = prepareTargetResolution(
       workspaceId,
       targetProjectId,
-      previousPick
+      previousPick,
     )
     if (
       workspaceStore.activeWorkspaceId === workspaceId &&
@@ -227,7 +227,7 @@ export async function reconcileProjectDeploymentOnSwitch(
       workspaceId,
       targetProjectId,
       pending.projectName,
-      pending.sharedCloudAllowed
+      pending.sharedCloudAllowed,
     )
   }
 

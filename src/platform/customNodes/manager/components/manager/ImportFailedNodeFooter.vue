@@ -26,7 +26,7 @@ const formatErrorText = computed(() => {
 
   conflictedPackages.forEach((pkg) => {
     const importFailedConflict = pkg.conflicts.find(
-      (conflict) => conflict.type === 'import_failed'
+      (conflict) => conflict.type === 'import_failed',
     )
 
     if (importFailedConflict?.required_value) {

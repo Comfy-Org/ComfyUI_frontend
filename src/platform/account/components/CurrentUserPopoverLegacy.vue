@@ -204,25 +204,25 @@ const {
   balance,
   balanceReadFailed,
   isLoading,
-  fetchBalance
+  fetchBalance,
 } = useBillingContext()
 const isBalanceUnavailable = computed(
-  () => balanceReadFailed.value && !isLoading.value && !balance.value
+  () => balanceReadFailed.value && !isLoading.value && !balance.value,
 )
 const { formatTierName } = useWorkspaceTierLabel()
 const { locale } = useI18n()
 
 const { initState, workspaces, workspaceName } = storeToRefs(
-  useTeamWorkspaceStore()
+  useTeamWorkspaceStore(),
 )
 const showWorkspaceSwitcher = computed(
-  () => initState.value === 'ready' && workspaces.value.length > 0
+  () => initState.value === 'ready' && workspaces.value.length > 0,
 )
 
 const { canTopUp } = useBillingCapabilities()
 
 const subscriptionTierName = computed(() =>
-  formatTierName(tier.value, subscription.value?.duration === 'ANNUAL')
+  formatTierName(tier.value, subscription.value?.duration === 'ANNUAL'),
 )
 
 const formattedBalance = computed(() => {
@@ -233,8 +233,8 @@ const formattedBalance = computed(() => {
     locale: locale.value,
     numberOptions: {
       minimumFractionDigits: 0,
-      maximumFractionDigits: 2
-    }
+      maximumFractionDigits: 2,
+    },
   })
 })
 
@@ -251,7 +251,7 @@ const handleOpenPlanAndCreditsSettings = () => {
 const handleTopUp = () => {
   useTelemetry()?.trackAddApiCreditButtonClicked({ source: 'avatar_menu' })
   showTopUpCreditsDialog({
-    source: paymentIntentSourceForAddCreditsClick('avatar_menu')
+    source: paymentIntentSourceForAddCreditsClick('avatar_menu'),
   })
   emit('close')
 }
@@ -260,16 +260,16 @@ const handleOpenPartnerNodesInfo = () => {
   window.open(
     buildDocsUrl(docsPaths.partnerNodesPricing, {
       campaign: 'user_menu',
-      includeLocale: true
+      includeLocale: true,
     }),
-    '_blank'
+    '_blank',
   )
   emit('close')
 }
 
 const handleLogout = async () => {
-  await handleSignOut()
   emit('close')
+  await handleSignOut()
 }
 
 onMounted(() => {

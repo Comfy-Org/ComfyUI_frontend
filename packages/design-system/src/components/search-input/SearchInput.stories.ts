@@ -1,7 +1,7 @@
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 
 import { ref } from 'vue'
@@ -25,10 +25,10 @@ const meta: Meta<ComponentPropsAndSlots<typeof SearchInput>> = {
     invalid: { control: 'boolean' },
     size: {
       control: { type: 'select' },
-      options: sizes
+      options: sizes,
     },
     'onUpdate:modelValue': { action: 'update:modelValue' },
-    onSearch: { action: 'search' }
+    onSearch: { action: 'search' },
   },
   args: {
     accessibleLabel: 'Search',
@@ -37,8 +37,8 @@ const meta: Meta<ComponentPropsAndSlots<typeof SearchInput>> = {
     modelValue: '',
     size: 'md',
     loading: false,
-    autofocus: false
-  }
+    autofocus: false,
+  },
 }
 
 export default meta
@@ -55,8 +55,8 @@ export const Default: Story = {
       <div style="max-width: 320px;">
         <SearchInput v-bind="args" v-model="searchText" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const AllSizes: Story = {
@@ -80,8 +80,8 @@ export const AllSizes: Story = {
         <div class="text-xs text-muted-foreground">xl — icon: size-4 (16px, capped)</div>
         <SearchInput v-model="xl" size="xl" accessible-label="Search" clear-label="Clear" placeholder="Search..." />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const WithValue: Story = {
@@ -95,8 +95,8 @@ export const WithValue: Story = {
       <div style="max-width: 320px;">
         <SearchInput v-bind="args" v-model="searchText" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const Loading: Story = {
@@ -110,22 +110,22 @@ export const Loading: Story = {
       <div style="max-width: 320px;">
         <SearchInput v-bind="args" v-model="searchText" :loading="true" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const CustomPlaceholder: Story = {
   ...Default,
   args: {
-    placeholder: 'Find a workflow...'
-  }
+    placeholder: 'Find a workflow...',
+  },
 }
 
 export const CustomIcon: Story = {
   ...Default,
   args: {
-    icon: 'icon-[lucide--filter]'
-  }
+    icon: 'icon-[lucide--filter]',
+  },
 }
 
 export const CustomBackground: Story = {
@@ -143,8 +143,8 @@ export const CustomBackground: Story = {
           class="bg-input"
         />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const Disabled: Story = {
@@ -158,13 +158,13 @@ export const Disabled: Story = {
       <div style="max-width: 320px;">
         <SearchInput v-bind="args" v-model="searchText" :disabled="true" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const Invalid: Story = {
   ...Default,
   args: {
-    invalid: true
-  }
+    invalid: true,
+  },
 }

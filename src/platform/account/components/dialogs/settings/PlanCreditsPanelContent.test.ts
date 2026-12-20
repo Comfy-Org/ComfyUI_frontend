@@ -13,7 +13,7 @@ const mockDistribution = vi.hoisted(() => ({ cloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockDistribution.cloud
-  }
+  },
 }))
 
 const refreshSpy = vi.fn(() => Promise.resolve())
@@ -22,7 +22,7 @@ const refreshSpy = vi.fn(() => Promise.resolve())
 // panel's own watcher reacts, the way a workspace switch does. The ref is
 // created inside the factory because `vi.hoisted` runs before Vue is loaded.
 const permission = vi.hoisted(() => ({
-  canManage: null as unknown as Ref<boolean>
+  canManage: null as unknown as Ref<boolean>,
 }))
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingUI'),
@@ -32,33 +32,33 @@ vi.mock<unknown>(
     return {
       useBillingUI: () => ({
         permissions: computed(() => ({
-          canManageSubscription: permission.canManage.value
-        }))
-      })
+          canManageSubscription: permission.canManage.value,
+        })),
+      }),
     }
-  }
+  },
 )
 
 const stubs = {
   SubscriptionPanelContentWorkspace: {
-    template: '<section aria-label="Plan and credits overview" />'
+    template: '<section aria-label="Plan and credits overview" />',
   },
   WorkspaceInvoicesContent: {
-    template: '<section aria-label="Invoices" />'
+    template: '<section aria-label="Invoices" />',
   },
   CreditsPanel: {
     props: ['embedded'],
-    template: '<section aria-label="Local credits overview" />'
+    template: '<section aria-label="Local credits overview" />',
   },
   SubscriptionFooterLinks: {
-    template: '<footer aria-label="Subscription links" />'
+    template: '<footer aria-label="Subscription links" />',
   },
   UsageLogsTable: {
     template: '<section aria-label="Usage logs" />',
     methods: {
-      refresh: refreshSpy
-    }
-  }
+      refresh: refreshSpy,
+    },
+  },
 }
 
 function renderPanel({ cloud = true } = {}) {
@@ -66,7 +66,7 @@ function renderPanel({ cloud = true } = {}) {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
   return render(PlanCreditsPanelContent, { global: { plugins: [i18n], stubs } })
 }
@@ -81,7 +81,7 @@ describe('PlanCreditsPanelContent', () => {
     expect(screen.getByRole('button', { name: 'Credits' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Activity' })).toBeTruthy()
     expect(
-      screen.getByRole('region', { name: 'Plan and credits overview' })
+      screen.getByRole('region', { name: 'Plan and credits overview' }),
     ).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Usage logs' })).toBeNull()
   })
@@ -90,13 +90,13 @@ describe('PlanCreditsPanelContent', () => {
     renderPanel({ cloud: false })
 
     expect(
-      screen.getByRole('region', { name: 'Local credits overview' })
+      screen.getByRole('region', { name: 'Local credits overview' }),
     ).toBeTruthy()
     expect(
-      screen.getByRole('contentinfo', { name: 'Subscription links' })
+      screen.getByRole('contentinfo', { name: 'Subscription links' }),
     ).toBeTruthy()
     expect(
-      screen.queryByRole('region', { name: 'Plan and credits overview' })
+      screen.queryByRole('region', { name: 'Plan and credits overview' }),
     ).toBeNull()
   })
 
@@ -106,7 +106,7 @@ describe('PlanCreditsPanelContent', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Activity' }))
     expect(screen.getByRole('region', { name: 'Usage logs' })).toBeTruthy()
     expect(
-      screen.queryByRole('region', { name: 'Plan and credits overview' })
+      screen.queryByRole('region', { name: 'Plan and credits overview' }),
     ).toBeNull()
     await waitFor(() => expect(refreshSpy).toHaveBeenCalledOnce())
   })
@@ -118,7 +118,7 @@ describe('PlanCreditsPanelContent', () => {
 
     expect(screen.getByRole('region', { name: 'Invoices' })).toBeTruthy()
     expect(
-      screen.queryByRole('region', { name: 'Plan and credits overview' })
+      screen.queryByRole('region', { name: 'Plan and credits overview' }),
     ).toBeNull()
   })
 
@@ -137,11 +137,11 @@ describe('PlanCreditsPanelContent', () => {
 
     permission.canManage.value = false
     await waitFor(() =>
-      expect(screen.queryByRole('region', { name: 'Invoices' })).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Invoices' })).toBeNull(),
     )
     expect(screen.queryByRole('button', { name: 'Invoices' })).toBeNull()
     expect(
-      screen.getByRole('region', { name: 'Plan and credits overview' })
+      screen.getByRole('region', { name: 'Plan and credits overview' }),
     ).toBeTruthy()
   })
 
@@ -158,7 +158,7 @@ describe('PlanCreditsPanelContent', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Activity' }))
 
     await waitFor(() =>
-      expect(console.error).toHaveBeenCalledWith('Error refreshing usage logs')
+      expect(console.error).toHaveBeenCalledWith('Error refreshing usage logs'),
     )
   })
 })

@@ -11,7 +11,7 @@ import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 
 import {
   PARTNER_NODE_TOKEN_HEADER,
-  agentPartnerNodeToken
+  agentPartnerNodeToken,
 } from './agentPartnerNodeToken'
 
 type AgentRequestInit = NonNullable<Parameters<typeof api.fetchApi>[1]>
@@ -48,7 +48,7 @@ async function agentAuthHeader(): Promise<AuthHeader | null> {
   const authStore = useAuthStore()
   if (!authStore.isAuthenticated) return null
   return {
-    Authorization: `Bearer ${await authStore.getWorkspaceAuthTokenOrThrow()}`
+    Authorization: `Bearer ${await authStore.getWorkspaceAuthTokenOrThrow()}`,
   }
 }
 
@@ -83,7 +83,7 @@ export function agentSettingsCredentialRail(): AgentCredentialRail {
 }
 
 export async function withAgentAuth(
-  init: AgentRequestInit
+  init: AgentRequestInit,
 ): Promise<AgentRequestInit> {
   if (isCloud) return init
   const header = await agentAuthHeader()
@@ -99,7 +99,7 @@ export async function withAgentAuth(
     headers,
     redirect: 'error',
     onAuthScheme: () => init.onAuthScheme?.('cloud-auth-header'),
-    onAuthCredential: () => init.onAuthCredential?.(attached)
+    onAuthCredential: () => init.onAuthCredential?.(attached),
   }
 }
 
@@ -167,7 +167,7 @@ async function settledUserAuthHeader(): Promise<AuthHeader | null> {
       useApiKeyAuthStore().whenValidated(),
       new Promise<void>((resolve) => {
         expiry = setTimeout(resolve, KEY_VALIDATION_TIMEOUT_MS)
-      })
+      }),
     ])
   } finally {
     // The losing branch of a race stays pending; without this a send leaves a
@@ -188,7 +188,7 @@ export async function ensureSignedIn(): Promise<boolean> {
     reportError(error, {
       surface: 'agent',
       errorType: 'failure_opening_agent_sign_in_dialog',
-      level: 'warning'
+      level: 'warning',
     })
     return false
   }

@@ -1,23 +1,24 @@
+import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
 import type {
   LGraphNode,
   SubgraphInput,
-  SubgraphOutputNode
+  SubgraphOutputNode,
 } from '@comfyorg/graph-model/entityRegistry'
 
 import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
 import {
   linkIdReservations,
-  mintLinkId
+  mintLinkId,
 } from '@/lib/litegraph/src/idAllocation'
 import { anchorRerouteChain } from '@/lib/litegraph/src/Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   PointTuple as Point,
-  ReadOnlyRect
+  ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
@@ -42,7 +43,7 @@ export class SubgraphOutput extends SubgraphSlot {
   override connect(
     slot: INodeOutputSlot,
     node: LGraphNode,
-    afterRerouteId?: RerouteId
+    afterRerouteId?: RerouteId,
   ): LLink | undefined {
     const { subgraph } = this.parent
 
@@ -68,7 +69,8 @@ export class SubgraphOutput extends SubgraphSlot {
 
     const linkId = mintLinkId(
       subgraph.state,
-      linkIdReservations(subgraph.rootGraph)
+      linkIdReservations(subgraph.rootGraph),
+      idMintModeFor(subgraph),
     )
 
     const link = new LLink(
@@ -78,7 +80,7 @@ export class SubgraphOutput extends SubgraphSlot {
       outputIndex,
       this.parent.id,
       this.parent.slots.indexOf(this),
-      afterRerouteId
+      afterRerouteId,
     )
 
     if (!replaceLinkTopology(subgraph, existingLink, link)) {
@@ -99,7 +101,7 @@ export class SubgraphOutput extends SubgraphSlot {
       outputIndex,
       true,
       link,
-      slot
+      slot,
     )
     if (subgraph.getLink(link.id) !== link) {
       subgraph.afterChange()
@@ -135,7 +137,7 @@ export class SubgraphOutput extends SubgraphSlot {
    * the fromSlot should be an output slot.
    */
   override isValidTarget(
-    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
+    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput,
   ): boolean {
     if (isNodeSlot(fromSlot) && 'links' in fromSlot) {
       return LiteGraph.isValidConnection(fromSlot.type, this.type)
@@ -159,7 +161,7 @@ export class SubgraphOutput extends SubgraphSlot {
         link.origin_slot,
         false,
         link,
-        this
+        this,
       )
     }
     this.linkIds.length = 0

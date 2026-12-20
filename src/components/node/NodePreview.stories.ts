@@ -17,22 +17,22 @@ const mockNodeDef: ComfyNodeDefV2 = {
     model: {
       type: 'MODEL',
       name: 'model',
-      isOptional: false
+      isOptional: false,
     },
     positive: {
       type: 'CONDITIONING',
       name: 'positive',
-      isOptional: false
+      isOptional: false,
     },
     negative: {
       type: 'CONDITIONING',
       name: 'negative',
-      isOptional: false
+      isOptional: false,
     },
     latent_image: {
       type: 'LATENT',
       name: 'latent_image',
-      isOptional: false
+      isOptional: false,
     },
     seed: {
       type: 'INT',
@@ -40,7 +40,7 @@ const mockNodeDef: ComfyNodeDefV2 = {
       default: 0,
       min: 0,
       max: Number.MAX_SAFE_INTEGER,
-      isOptional: false
+      isOptional: false,
     },
     steps: {
       type: 'INT',
@@ -48,7 +48,7 @@ const mockNodeDef: ComfyNodeDefV2 = {
       default: 20,
       min: 1,
       max: 10000,
-      isOptional: false
+      isOptional: false,
     },
     cfg: {
       type: 'FLOAT',
@@ -57,7 +57,7 @@ const mockNodeDef: ComfyNodeDefV2 = {
       min: 0.0,
       max: 100.0,
       step: 0.1,
-      isOptional: false
+      isOptional: false,
     },
     sampler_name: {
       type: 'COMBO',
@@ -73,10 +73,10 @@ const mockNodeDef: ComfyNodeDefV2 = {
         'dpm_adaptive',
         'dpmpp_2s_ancestral',
         'dpmpp_sde',
-        'dpmpp_2m'
+        'dpmpp_2m',
       ],
       default: 'euler',
-      isOptional: false
+      isOptional: false,
     },
     scheduler: {
       type: 'COMBO',
@@ -87,10 +87,10 @@ const mockNodeDef: ComfyNodeDefV2 = {
         'exponential',
         'sgm_uniform',
         'simple',
-        'ddim_uniform'
+        'ddim_uniform',
       ],
       default: 'normal',
-      isOptional: false
+      isOptional: false,
     },
     denoise: {
       type: 'FLOAT',
@@ -99,17 +99,17 @@ const mockNodeDef: ComfyNodeDefV2 = {
       min: 0.0,
       max: 1.0,
       step: 0.01,
-      isOptional: false
-    }
+      isOptional: false,
+    },
   },
   outputs: [
     {
       index: 0,
       name: 'LATENT',
       type: 'LATENT',
-      is_list: false
-    }
-  ]
+      is_list: false,
+    },
+  ],
 }
 
 // Simpler text node for comparison
@@ -125,24 +125,24 @@ const mockTextNodeDef: ComfyNodeDefV2 = {
     clip: {
       type: 'CLIP',
       name: 'clip',
-      isOptional: false
+      isOptional: false,
     },
     text: {
       type: 'STRING',
       name: 'text',
       multiline: true,
       default: '',
-      isOptional: false
-    }
+      isOptional: false,
+    },
   },
   outputs: [
     {
       index: 0,
       name: 'CONDITIONING',
       type: 'CONDITIONING',
-      is_list: false
-    }
-  ]
+      is_list: false,
+    },
+  ],
 }
 
 // Image processing node with multiple outputs
@@ -158,22 +158,22 @@ const mockImageNodeDef: ComfyNodeDefV2 = {
     samples: {
       type: 'LATENT',
       name: 'samples',
-      isOptional: false
+      isOptional: false,
     },
     vae: {
       type: 'VAE',
       name: 'vae',
-      isOptional: false
-    }
+      isOptional: false,
+    },
   },
   outputs: [
     {
       index: 0,
       name: 'IMAGE',
       type: 'IMAGE',
-      is_list: false
-    }
-  ]
+      is_list: false,
+    },
+  ],
 }
 
 const meta: Meta<typeof NodePreview> = {
@@ -184,17 +184,17 @@ const meta: Meta<typeof NodePreview> = {
     docs: {
       description: {
         component:
-          'NodePreview displays a preview of a ComfyUI node with its inputs, outputs, and parameters. This component is used to show node information in sidebars and tooltips.'
-      }
-    }
+          'NodePreview displays a preview of a ComfyUI node with its inputs, outputs, and parameters. This component is used to show node information in sidebars and tooltips.',
+      },
+    },
   },
   argTypes: {
     nodeDef: {
       description: 'Node definition object containing all node metadata',
-      control: { type: 'object' }
-    }
+      control: { type: 'object' },
+    },
   },
-  tags: ['autodocs']
+  tags: ['autodocs'],
 }
 
 export default meta
@@ -202,44 +202,44 @@ type Story = StoryObj<typeof NodePreview>
 
 export const KSamplerNode: Story = {
   args: {
-    nodeDef: mockNodeDef
+    nodeDef: mockNodeDef,
   },
   parameters: {
     docs: {
       description: {
         story:
-          'KSampler node - the main sampling node with multiple inputs including model, conditioning, and sampling parameters.'
-      }
-    }
-  }
+          'KSampler node - the main sampling node with multiple inputs including model, conditioning, and sampling parameters.',
+      },
+    },
+  },
 }
 
 export const TextEncodeNode: Story = {
   args: {
-    nodeDef: mockTextNodeDef
+    nodeDef: mockTextNodeDef,
   },
   parameters: {
     docs: {
       description: {
         story:
-          'CLIP Text Encode node - simple text input node for creating conditioning.'
-      }
-    }
-  }
+          'CLIP Text Encode node - simple text input node for creating conditioning.',
+      },
+    },
+  },
 }
 
 export const ImageProcessingNode: Story = {
   args: {
-    nodeDef: mockImageNodeDef
+    nodeDef: mockImageNodeDef,
   },
   parameters: {
     docs: {
       description: {
         story:
-          'VAE Decode node - converts latent representation back to images.'
-      }
-    }
-  }
+          'VAE Decode node - converts latent representation back to images.',
+      },
+    },
+  },
 }
 
 export const WithLongDescription: Story = {
@@ -247,15 +247,15 @@ export const WithLongDescription: Story = {
     nodeDef: {
       ...mockNodeDef,
       description:
-        'This is an example of a node with a very long description that should wrap properly and display in the description area below the node preview. It demonstrates how the component handles extensive documentation text and formatting. The description supports **markdown** formatting including *italics* and other styling elements.'
-    }
+        'This is an example of a node with a very long description that should wrap properly and display in the description area below the node preview. It demonstrates how the component handles extensive documentation text and formatting. The description supports **markdown** formatting including *italics* and other styling elements.',
+    },
   },
   parameters: {
     docs: {
       description: {
         story:
-          'Node preview with a longer, markdown-formatted description to test text wrapping and styling.'
-      }
-    }
-  }
+          'Node preview with a longer, markdown-formatted description to test text wrapping and styling.',
+      },
+    },
+  },
 }

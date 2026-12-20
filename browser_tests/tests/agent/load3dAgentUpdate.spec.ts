@@ -14,7 +14,7 @@ test.describe('Load3D Agent updates', { tag: ['@cloud', '@agent'] }, () => {
   test.describe.configure({ timeout: 60_000 })
 
   test('retires an incompatible replacement link without blocking the next agent edit', async ({
-    load3dAgent
+    load3dAgent,
   }) => {
     await load3dAgent.expectRenderedLinks([[9, '1', 0, '2', 0, 'IMAGE']])
 
@@ -28,7 +28,7 @@ test.describe('Load3D Agent updates', { tag: ['@cloud', '@agent'] }, () => {
   })
 
   test('an agent model_file update refreshes the viewer and capture cache', async ({
-    load3dAgent
+    load3dAgent,
   }) => {
     const { viewer } = load3dAgent
 
@@ -55,14 +55,14 @@ test.describe('Load3D Agent updates', { tag: ['@cloud', '@agent'] }, () => {
       await expect(viewer.canvas).toBeVisible()
       await test.info().attach('agent-updated-load3d.png', {
         body: await viewer.node.screenshot(),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
     })
   })
 
   test('centers the full-screen viewer on the viewport regardless of the Agent panel', async ({
     load3dAgent,
-    page
+    page,
   }) => {
     const viewer = new Load3DViewerHelper(page)
     const panel = page.getByTestId('docked-agent-panel')

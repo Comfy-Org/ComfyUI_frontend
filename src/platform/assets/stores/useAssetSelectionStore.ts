@@ -94,8 +94,8 @@ export const useAssetSelectionStore = defineStore('assetSelection', () => {
     {
       shiftKey,
       ctrlKey,
-      metaKey
-    }: Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>
+      metaKey,
+    }: Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>,
   ) {
     if (!asset.id || index < 0) {
       console.warn('Invalid asset selection parameters')
@@ -137,7 +137,7 @@ export const useAssetSelectionStore = defineStore('assetSelection', () => {
     setSelection(ids)
     const selected = new Set(ids)
     const anchorIndex = findLastIndex(allAssets, (asset) =>
-      selected.has(asset.id)
+      selected.has(asset.id),
     )
     setAnchor(anchorIndex, anchorIndex >= 0 ? allAssets[anchorIndex].id : null)
   }
@@ -200,6 +200,6 @@ export const useAssetSelectionStore = defineStore('assetSelection', () => {
     selectAll,
     setSelectedIds,
     getSelectedAssets,
-    reconcileSelection
+    reconcileSelection,
   }
 })

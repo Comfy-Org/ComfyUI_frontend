@@ -10,14 +10,14 @@ const KEY_STEPS: Partial<Record<string, number>> = {
   ArrowUp: 1,
   ArrowDown: -1,
   PageUp: 10,
-  PageDown: -10
+  PageDown: -10,
 }
 
 /** Writes slider and key steps to `modelValue` snapped to the widget's round or step, and clamped to its range. */
 export function useSliderStepping(
   modelValue: Ref<number>,
   options: MaybeRefOrGetter<IWidgetOptions>,
-  step: MaybeRefOrGetter<number | undefined>
+  step: MaybeRefOrGetter<number | undefined>,
 ) {
   const { locale } = useI18n()
 

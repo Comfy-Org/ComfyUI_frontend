@@ -7,7 +7,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 /**
  * Follows serialized link endpoints through node-id remints during
- * `LGraph.configure` (ADR-ECS-0008, "Collision recovery lives at the remint
+ * `LGraph.configure` (ADR-ECS-entity-component-system, "Collision recovery lives at the remint
  * site").
  *
  * A payload's links name its nodes by their serialized (requested) ids. When
@@ -26,7 +26,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 /** Counts how many payload nodes request each serialized id. */
 export function countRequestedNodeIds(
-  nodesData: readonly ISerialisedNode[] | undefined
+  nodesData: readonly ISerialisedNode[] | undefined,
 ): Map<NodeId, number> {
   const counts = new Map<NodeId, number>()
   if (!nodesData) return counts
@@ -45,7 +45,7 @@ export function recordUnambiguousRemint(
   remintedIds: Map<NodeId, NodeId>,
   requestedIdCounts: ReadonlyMap<NodeId, number>,
   requestedId: NodeId,
-  finalId: NodeId
+  finalId: NodeId,
 ): void {
   if (requestedId === UNASSIGNED_NODE_ID) return
   if (requestedIdCounts.get(requestedId) === 1) {
@@ -56,13 +56,13 @@ export function recordUnambiguousRemint(
 /** Returns the endpoint patch needed to follow unambiguous node-id remints. */
 export function getRemintedEndpointPatch(
   link: LLink,
-  remintedIds: ReadonlyMap<NodeId, NodeId>
+  remintedIds: ReadonlyMap<NodeId, NodeId>,
 ): EndpointPatch | undefined {
   const originNodeId = remintedIds.get(link.origin_id)
   const targetNodeId = remintedIds.get(link.target_id)
   if (originNodeId === undefined && targetNodeId === undefined) return
   return {
     ...(originNodeId === undefined ? {} : { originNodeId }),
-    ...(targetNodeId === undefined ? {} : { targetNodeId })
+    ...(targetNodeId === undefined ? {} : { targetNodeId }),
   }
 }

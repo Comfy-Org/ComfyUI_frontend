@@ -35,7 +35,7 @@ import { slotDefaultsExtension } from './slotDefaults'
 import {
   audioWidgetExtension,
   recordAudioExtension,
-  uploadAudioExtension
+  uploadAudioExtension,
 } from './uploadAudio'
 import { uploadImageExtension } from './uploadImage'
 import { webcamCaptureExtension } from './webcamCapture'
@@ -72,7 +72,7 @@ const baseCoreExtensions: ComfyExtension[] = [
   uploadAudioExtension,
   recordAudioExtension,
   uploadImageExtension,
-  webcamCaptureExtension
+  webcamCaptureExtension,
 ]
 
 const disposers: (() => void)[] = []
@@ -93,19 +93,19 @@ function isNamedComfyExtension(value: unknown): value is ComfyExtension {
 
 async function loadGuardedCoreExtension<
   Name extends string,
-  Extension extends ComfyExtension
+  Extension extends ComfyExtension,
 >(
   importExtension: () => Promise<Partial<Record<Name, Extension>> | undefined>,
   exportName: Name,
   errorType: string,
-  surface: Surface
+  surface: Surface,
 ): Promise<Extension | undefined> {
   let module: Partial<Record<Name, Extension>> | undefined
   try {
     module = await importExtension()
   } catch (cause) {
     const error = new Error(`Failed to load module for ${exportName}`, {
-      cause
+      cause,
     })
     if (__DISTRIBUTION__ !== 'cloud') throw error
     reportError(error, { surface, errorType })
@@ -138,7 +138,7 @@ function failAgentPanelLoad(error: Error) {
   if (__DISTRIBUTION__ !== 'cloud') throw error
   reportError(error, {
     surface: 'agent',
-    errorType: 'error_loading_agent_panel_extension'
+    errorType: 'error_loading_agent_panel_extension',
   })
 }
 
@@ -148,7 +148,7 @@ async function loadAgentPanelExtension() {
     agentPanelModule = await import('./agentPanel')
   } catch (cause) {
     failAgentPanelLoad(
-      new Error('Failed to load the Agent panel extension module', { cause })
+      new Error('Failed to load the Agent panel extension module', { cause }),
     )
     return
   }
@@ -162,8 +162,8 @@ async function loadAgentPanelExtension() {
   if (typeof registerAgentPanelExtension !== 'function') {
     failAgentPanelLoad(
       new TypeError(
-        'Agent panel extension module did not provide a registration function'
-      )
+        'Agent panel extension module did not provide a registration function',
+      ),
     )
     return
   }
@@ -185,7 +185,7 @@ async function registerInOrder() {
       () => import('./cloudRemoteConfig'),
       'cloudRemoteConfigExtension',
       'error_loading_cloud_remote_config_extension',
-      'platform'
+      'platform',
     )
     if (cloudRemoteConfig) register(cloudRemoteConfig)
 
@@ -193,7 +193,7 @@ async function registerInOrder() {
       () => import('./cloudBadges'),
       'cloudBadgesExtension',
       'error_loading_cloud_badges_extension',
-      'platform'
+      'platform',
     )
     if (cloudBadges) register(cloudBadges)
 
@@ -201,7 +201,7 @@ async function registerInOrder() {
       () => import('./cloudSessionCookie'),
       'cloudSessionCookieExtension',
       'error_loading_cloud_session_cookie_extension',
-      'auth'
+      'auth',
     )
     if (cloudSessionCookie) {
       register(cloudSessionCookie)
@@ -217,7 +217,7 @@ async function registerInOrder() {
       () => import('./cloudFeedbackTopbarButton'),
       'feedbackButtonExtension',
       'error_loading_feedback_button_extension',
-      'workspace'
+      'workspace',
     )
     if (feedbackButton) register(feedbackButton)
   }

@@ -6,24 +6,25 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import {
   getUnshownOutputNames,
-  isUnboundGetter
+  isUnboundGetter,
 } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  isSubgraphInputNode,
+  sourceSlots,
+} from '@/lib/litegraph/src/subgraph/linkEndNodes'
 import {
   layoutHiddenLinkBadges,
   queryLinkBadgeAtPoint,
-  queryLinkBadgeHitAtPoint
+  queryLinkBadgeHitAtPoint,
 } from './linkBadges'
-import {
-  getLinkEndpointPositions,
-  renderedSocketPosition
-} from './linkGeometry'
+import { getLinkEndpointPositions, sourceSocketPosition } from './linkGeometry'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 
 export function queryHiddenLinkBadgeAtPoint(
   host: object,
   graph: LGraph,
   x: number,
-  y: number
+  y: number,
 ): LLink | undefined {
   const linkId = queryLinkBadgeAtPoint(host, x, y)
   if (linkId === undefined) return
@@ -41,7 +42,7 @@ export function queryHiddenLinkStackAtPoint(
   host: object,
   graph: LGraph,
   x: number,
-  y: number
+  y: number,
 ): { stackKey: string; links: LLink[] } | undefined {
   const hit = queryLinkBadgeHitAtPoint(host, x, y)
   if (!hit?.stackKey) return
@@ -51,7 +52,7 @@ export function queryHiddenLinkStackAtPoint(
     .map((linkId) => graph.getLink(linkId))
     .filter(
       (link): link is LLink =>
-        !!link && !!presentationStore.getPresentation(scope, link.id)?.hidden
+        !!link && !!presentationStore.getPresentation(scope, link.id)?.hidden,
     )
   if (links.length) return { stackKey: hit.stackKey, links }
 }
@@ -60,7 +61,7 @@ export function queryHiddenLinkStackAtPoint(
 export function moveBadgeLinks(
   connector: LinkConnector,
   graph: LGraph,
-  links: readonly LLink[]
+  links: readonly LLink[],
 ): boolean {
   const [{ origin_id, origin_slot }] = links
   const node = graph.getNodeById(origin_id)
@@ -70,7 +71,7 @@ export function moveBadgeLinks(
     graph,
     node,
     output,
-    links.map(({ id }) => id)
+    links.map(({ id }) => id),
   )
   return true
 }
@@ -80,7 +81,7 @@ export function layoutGraphLinkBadges(
   ctx: CanvasRenderingContext2D,
   graph: LGraph,
   linkTypeColors: Readonly<Record<string | number, string>>,
-  defaultLinkColor: string
+  defaultLinkColor: string,
 ): ReturnType<typeof layoutHiddenLinkBadges> {
   const scope = graphScopeOf(graph)
   const presentationStore = useLinkPresentationStore()
@@ -101,24 +102,30 @@ export function layoutGraphLinkBadges(
         (typeof link.color === 'string' && link.color) ||
         linkTypeColors[slotTypeKey(link.type)] ||
         defaultLinkColor,
-      unbound: isUnboundGetter(graph, link, presentation)
+      unbound: isUnboundGetter(graph, link, presentation),
     })
   }
-  const nameTags = getUnshownOutputNames(graph)
-    .filter(({ node }) => !node.flags.collapsed)
-    .map(({ node, slot, label }) => ({
-      nodeId: node.id,
-      slot,
-      label,
-      socket: renderedSocketPosition(node, slot, 'output'),
-      color:
-        linkTypeColors[slotTypeKey(node.outputs[slot].type)] || defaultLinkColor
-    }))
+  const nameTags = getUnshownOutputNames(graph).flatMap(
+    ({ node, slot, label }) => {
+      if (!isSubgraphInputNode(node) && node.flags.collapsed) return []
+      return [
+        {
+          nodeId: node.id,
+          slot,
+          label,
+          socket: sourceSocketPosition(node, slot),
+          color:
+            linkTypeColors[slotTypeKey(sourceSlots(node)[slot].type)] ||
+            defaultLinkColor,
+        },
+      ]
+    },
+  )
   return layoutHiddenLinkBadges(
     host,
     ctx,
     hiddenLinks,
     scope.owningGraphId,
-    nameTags
+    nameTags,
   )
 }

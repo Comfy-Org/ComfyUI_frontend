@@ -47,7 +47,7 @@ import type { CameraType } from '@comfyorg/viewport3d/load3d/interfaces'
 const { t } = useI18n()
 const cameras = [
   { title: t('load3d.cameraType.perspective'), value: 'perspective' },
-  { title: t('load3d.cameraType.orthographic'), value: 'orthographic' }
+  { title: t('load3d.cameraType.orthographic'), value: 'orthographic' },
 ]
 
 const cameraType = defineModel<CameraType>('cameraType')

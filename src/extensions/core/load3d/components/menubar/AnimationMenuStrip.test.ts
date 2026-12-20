@@ -10,12 +10,12 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const clips = [
   { name: 'idle', index: 0 },
-  { name: 'walk', index: 1 }
+  { name: 'walk', index: 1 },
 ]
 
 type RenderProps = Partial<ComponentProps<typeof AnimationMenuStrip>>
@@ -23,7 +23,7 @@ type RenderProps = Partial<ComponentProps<typeof AnimationMenuStrip>>
 function renderStrip(props: RenderProps = {}) {
   const result = render(AnimationMenuStrip, {
     props: { animations: clips, animationDuration: 10, ...props },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...result, user: userEvent.setup() }
 }
@@ -33,7 +33,7 @@ describe('AnimationMenuStrip', () => {
     const onUpdatePlaying = vi.fn()
     const { user } = renderStrip({
       playing: false,
-      'onUpdate:playing': onUpdatePlaying
+      'onUpdate:playing': onUpdatePlaying,
     })
 
     await user.click(screen.getByRole('button', { name: 'Play' }))
@@ -51,7 +51,7 @@ describe('AnimationMenuStrip', () => {
     renderStrip({ animationProgress: 50, animationDuration: 150 })
 
     expect(screen.getByTestId('load3d-animation-time')).toHaveTextContent(
-      '1:15.0 / 2:30.0'
+      '1:15.0 / 2:30.0',
     )
   })
 
@@ -59,7 +59,7 @@ describe('AnimationMenuStrip', () => {
     renderStrip({ compact: true })
 
     expect(
-      screen.queryByTestId('load3d-animation-time')
+      screen.queryByTestId('load3d-animation-time'),
     ).not.toBeInTheDocument()
   })
 
@@ -69,7 +69,7 @@ describe('AnimationMenuStrip', () => {
     const { user } = renderStrip({
       animationProgress: 20,
       onSeek,
-      'onUpdate:animationProgress': onUpdateProgress
+      'onUpdate:animationProgress': onUpdateProgress,
     })
 
     const thumb = await screen.findByRole('slider')
@@ -84,12 +84,12 @@ describe('AnimationMenuStrip', () => {
     const onUpdateSpeed = vi.fn()
     const { user } = renderStrip({
       selectedSpeed: 1,
-      'onUpdate:selectedSpeed': onUpdateSpeed
+      'onUpdate:selectedSpeed': onUpdateSpeed,
     })
 
     await user.click(screen.getByRole('button', { name: 'Playback speed' }))
     expect(
-      screen.getByRole('button', { name: '1x', pressed: true })
+      screen.getByRole('button', { name: '1x', pressed: true }),
     ).toHaveClass('bg-muted')
     await user.click(screen.getByRole('button', { name: '0.5x' }))
 
@@ -100,12 +100,12 @@ describe('AnimationMenuStrip', () => {
     const onUpdateClip = vi.fn()
     const { user } = renderStrip({
       selectedAnimation: 0,
-      'onUpdate:selectedAnimation': onUpdateClip
+      'onUpdate:selectedAnimation': onUpdateClip,
     })
 
     await user.click(screen.getByRole('button', { name: 'Animation clip' }))
     expect(
-      screen.getByRole('button', { name: 'idle', pressed: true })
+      screen.getByRole('button', { name: 'idle', pressed: true }),
     ).toHaveClass('bg-muted')
     await user.click(screen.getByRole('button', { name: 'walk' }))
 
@@ -116,7 +116,7 @@ describe('AnimationMenuStrip', () => {
     renderStrip({ animations: [clips[0]], selectedAnimation: 0 })
 
     expect(
-      screen.getByRole('button', { name: 'Animation clip' })
+      screen.getByRole('button', { name: 'Animation clip' }),
     ).toHaveTextContent('idle')
   })
 })

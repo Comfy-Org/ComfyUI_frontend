@@ -20,7 +20,7 @@ export function useOpenAgentPanel(source: AgentPanelOpenedMetadata['source']) {
   async function open(
     prompt?: string | AgentPromptDraft,
     isStillWanted: () => boolean = () => true,
-    mode: 'prefill' | 'send' = 'prefill'
+    mode: 'prefill' | 'send' = 'prefill',
   ): Promise<boolean> {
     const askingTab = toRaw(useWorkflowStore().activeWorkflow)
     const draft = typeof prompt === 'string' ? { text: prompt } : prompt
@@ -50,7 +50,7 @@ export function useOpenAgentPanel(source: AgentPanelOpenedMetadata['source']) {
           handOff()
           opened = true
         },
-        { canShow: canOpen }
+        { canShow: canOpen },
       )
       return opened
     } finally {

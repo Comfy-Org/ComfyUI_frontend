@@ -19,7 +19,7 @@ const NOW = 1_000_000
 const task = (
   id: string,
   createTime = NOW + 10,
-  status: JobListItem['status'] = 'completed'
+  status: JobListItem['status'] = 'completed',
 ) =>
   new TaskItemImpl({
     id,
@@ -27,7 +27,7 @@ const task = (
     create_time: createTime,
     outputs_count: 0,
     previewable_outputs_count: 0,
-    priority: 1
+    priority: 1,
   } satisfies JobListItem)
 
 const detailWithSource = (source?: string) =>
@@ -37,7 +37,7 @@ const detailWithSource = (source?: string) =>
     create_time: NOW + 10,
     outputs_count: 0,
     previewable_outputs_count: 0,
-    workflow: { extra_data: source ? { comfy_usage_source: source } : {} }
+    workflow: { extra_data: source ? { comfy_usage_source: source } : {} },
   }) as JobDetail
 
 const flush = async () => {
@@ -54,7 +54,7 @@ describe('useLocalMcpStore', () => {
     trackLocalMcpEvent.mockClear()
     vi.mocked(getJobDetail).mockReset()
     vi.mocked(useTelemetry).mockReturnValue({
-      trackLocalMcpEvent
+      trackLocalMcpEvent,
     } as unknown as ReturnType<typeof useTelemetry>)
     vi.spyOn(Date, 'now').mockReturnValue(NOW)
   })
@@ -66,7 +66,7 @@ describe('useLocalMcpStore', () => {
 
     expect(trackLocalMcpEvent).toHaveBeenCalledExactlyOnceWith({
       name: TelemetryEvents.LOCAL_MCP_EXPOSED,
-      properties: {}
+      properties: {},
     })
   })
 
@@ -77,7 +77,7 @@ describe('useLocalMcpStore', () => {
 
     expect(trackLocalMcpEvent).toHaveBeenCalledExactlyOnceWith({
       name: TelemetryEvents.LOCAL_MCP_OPENED,
-      properties: {}
+      properties: {},
     })
   })
 
@@ -88,18 +88,18 @@ describe('useLocalMcpStore', () => {
 
     expect(trackLocalMcpEvent).toHaveBeenNthCalledWith(1, {
       name: TelemetryEvents.LOCAL_MCP_PATH_SELECTED,
-      properties: { client: 'cursor', action: 'copy_config' }
+      properties: { client: 'cursor', action: 'copy_config' },
     })
     expect(trackLocalMcpEvent).toHaveBeenNthCalledWith(2, {
       name: TelemetryEvents.LOCAL_MCP_PATH_SELECTED,
-      properties: { client: undefined, action: 'open_docs' }
+      properties: { client: undefined, action: 'open_docs' },
     })
   })
 
   describe('connection watcher', () => {
     it('reports connected when a new job carries the MCP usage source', async () => {
       vi.mocked(getJobDetail).mockResolvedValue(
-        detailWithSource(LOCAL_MCP_USAGE_SOURCE)
+        detailWithSource(LOCAL_MCP_USAGE_SOURCE),
       )
       const store = useLocalMcpStore()
       store.trackOpened()
@@ -114,8 +114,8 @@ describe('useLocalMcpStore', () => {
         name: TelemetryEvents.LOCAL_MCP_CONNECTED,
         properties: {
           usage_source: LOCAL_MCP_USAGE_SOURCE,
-          panel_opened_this_session: true
-        }
+          panel_opened_this_session: true,
+        },
       })
     })
 
@@ -123,7 +123,7 @@ describe('useLocalMcpStore', () => {
       vi.mocked(getJobDetail).mockImplementation(async (id) =>
         id === 'job-1'
           ? detailWithSource(LOCAL_MCP_USAGE_SOURCE)
-          : detailWithSource()
+          : detailWithSource(),
       )
       const store = useLocalMcpStore()
       store.startWatching()
@@ -143,7 +143,7 @@ describe('useLocalMcpStore', () => {
 
     it('ignores jobs from other sources', async () => {
       vi.mocked(getJobDetail).mockResolvedValue(
-        detailWithSource('comfyui-frontend')
+        detailWithSource('comfyui-frontend'),
       )
       const store = useLocalMcpStore()
       store.startWatching()
@@ -181,7 +181,7 @@ describe('useLocalMcpStore', () => {
 
     it('reports success at most once', async () => {
       vi.mocked(getJobDetail).mockResolvedValue(
-        detailWithSource(LOCAL_MCP_USAGE_SOURCE)
+        detailWithSource(LOCAL_MCP_USAGE_SOURCE),
       )
       const store = useLocalMcpStore()
       store.startWatching()
@@ -195,7 +195,7 @@ describe('useLocalMcpStore', () => {
     it('never reports again once a previous session already connected', async () => {
       localStorage.setItem('Comfy.LocalMcp.Connected', 'true')
       vi.mocked(getJobDetail).mockResolvedValue(
-        detailWithSource(LOCAL_MCP_USAGE_SOURCE)
+        detailWithSource(LOCAL_MCP_USAGE_SOURCE),
       )
       const store = useLocalMcpStore()
       expect(store.connected).toBe(true)
@@ -209,7 +209,7 @@ describe('useLocalMcpStore', () => {
       vi.mocked(getJobDetail)
         .mockResolvedValueOnce(undefined)
         .mockImplementation(async (id) =>
-          detailWithSource(id === 'job-1' ? LOCAL_MCP_USAGE_SOURCE : undefined)
+          detailWithSource(id === 'job-1' ? LOCAL_MCP_USAGE_SOURCE : undefined),
         )
       const store = useLocalMcpStore()
       store.startWatching()
@@ -222,7 +222,7 @@ describe('useLocalMcpStore', () => {
 
       expect(getJobDetail).toHaveBeenCalledWith('job-1')
       expect(
-        vi.mocked(getJobDetail).mock.calls.filter(([id]) => id === 'job-1')
+        vi.mocked(getJobDetail).mock.calls.filter(([id]) => id === 'job-1'),
       ).toHaveLength(2)
       expect(store.connected).toBe(true)
     })
@@ -261,7 +261,7 @@ describe('useLocalMcpStore', () => {
       await flush()
 
       expect(
-        vi.mocked(getJobDetail).mock.calls.filter(([id]) => id === 'job-1')
+        vi.mocked(getJobDetail).mock.calls.filter(([id]) => id === 'job-1'),
       ).toHaveLength(3)
       expect(getJobDetail).toHaveBeenCalledTimes(3)
     })
@@ -271,7 +271,7 @@ describe('useLocalMcpStore', () => {
       vi.mocked(getJobDetail).mockReturnValue(
         new Promise<JobDetail>((resolve) => {
           resolveDetail = resolve
-        })
+        }),
       )
       const store = useLocalMcpStore()
       store.startWatching()

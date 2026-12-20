@@ -41,7 +41,7 @@ export function useViewportNodeWiring() {
   function wireWidgets(
     node: NodeWithWirableWidgets,
     names: readonly string[],
-    onChange: (widget: WirableWidget) => void
+    onChange: (widget: WirableWidget) => void,
   ): void {
     for (const name of names) {
       const widget = node.widgets?.find((w) => w.name === name)
@@ -73,7 +73,7 @@ export function useViewportNodeWiring() {
     if (hooks.onConnectionsChange) {
       node.onConnectionsChange = useChainCallback(
         node.onConnectionsChange,
-        hooks.onConnectionsChange
+        hooks.onConnectionsChange,
       )
     }
   }
@@ -99,7 +99,7 @@ export function useViewportNodeWiring() {
 }
 
 export function createSceneHoverHandlers(
-  viewport: () => SceneStatus | null | undefined
+  viewport: () => SceneStatus | null | undefined,
 ) {
   return {
     handleMouseEnter(): void {
@@ -109,6 +109,6 @@ export function createSceneHoverHandlers(
     },
     handleMouseLeave(): void {
       viewport()?.updateStatusMouseOnScene(false)
-    }
+    },
   }
 }

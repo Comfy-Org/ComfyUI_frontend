@@ -12,7 +12,7 @@ import DialogPanel from '@comfyorg/design-system/dialog/DialogPanel'
 
 it.for([
   { name: 'default button', content: '' },
-  { name: 'custom button', content: '<Button>Custom close</Button>' }
+  { name: 'custom button', content: '<Button>Custom close</Button>' },
 ])(
   'forwards native labels to the $name and closes its dialog',
   async ({ content }) => {
@@ -24,15 +24,15 @@ it.for([
       <Dialog open @update:open="onUpdateOpen">
         <DialogClose aria-label="Dismiss settings">${content}</DialogClose>
       </Dialog>
-    `
+    `,
     })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Dismiss settings' })
+      screen.getByRole('button', { name: 'Dismiss settings' }),
     )
 
     expect(onUpdateOpen).toHaveBeenCalledWith(false)
-  }
+  },
 )
 
 it('uses the supplied panel close label and calls its close handler', async () => {
@@ -46,7 +46,7 @@ it('uses the supplied panel close label and calls its close handler', async () =
           <template #title>Settings</template>
         </DialogPanel>
       </Dialog>
-    `
+    `,
   })
 
   await userEvent.click(screen.getByRole('button', { name: 'Dismiss panel' }))
@@ -64,7 +64,7 @@ it('switches supplied maximize labels with maximized state and emits toggle', as
         :aria-label="maximized ? 'Shrink settings' : 'Expand settings'"
         @toggle="maximized = !maximized"
       />
-    `
+    `,
   })
 
   await userEvent.click(screen.getByRole('button', { name: 'Expand settings' }))

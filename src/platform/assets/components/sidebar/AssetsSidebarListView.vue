@@ -4,7 +4,6 @@
       class="flex-1"
       :items="pagedItems(assetItems)"
       :grid-style="listGridStyle"
-      :max-columns="1"
       :default-item-height="48"
       :on-load-more="loadMore"
       :can-load-more="isPaged(assetItems) && toValue(assetItems.hasMore)"
@@ -23,13 +22,13 @@
             :aria-label="
               t('assetBrowser.ariaLabel.assetCard', {
                 name: getAssetDisplayName(item.asset),
-                type: getAssetMediaType(item.asset)
+                type: getAssetMediaType(item.asset),
               })
             "
             :class="
               cn(
                 getAssetCardClass(isSelected(item.asset.id)),
-                item.isChild && 'pl-6'
+                item.isChild && 'pl-6',
               )
             "
             :preview-url="getAssetPreviewUrl(item.asset)"
@@ -90,7 +89,7 @@ import {
   formatDuration,
   formatSize,
   getMediaTypeFromFilename,
-  truncateFilename
+  truncateFilename,
 } from '@/utils/formatUtil'
 import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
@@ -103,7 +102,7 @@ const {
   selectableAssets,
   isSelected,
   isStackExpanded,
-  toggleStack
+  toggleStack,
 } = defineProps<{
   assetItems: MaybePaged<OutputStackListItem>
   selectableAssets: AssetItem[]
@@ -119,7 +118,7 @@ const emit = defineEmits<{
     e: 'select-asset',
     asset: AssetItem,
     event: MouseEvent,
-    assets?: AssetItem[]
+    assets?: AssetItem[],
   ): void
   (e: 'preview-asset', asset: AssetItem): void
   (e: 'context-menu', event: MouseEvent, asset: AssetItem): void
@@ -136,7 +135,7 @@ const listGridStyle = {
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 1fr)',
   padding: '0 0.5rem',
-  gap: '0.5rem'
+  gap: '0.5rem',
 }
 
 function getAssetPrimaryText(asset: AssetItem): string {
@@ -195,7 +194,7 @@ function getAssetCardClass(selected: boolean): string {
   return cn(
     'w-full text-foreground transition-colors hover:bg-accent',
     'cursor-pointer',
-    selected && 'bg-accent ring-1 ring-muted-foreground ring-inset'
+    selected && 'bg-accent ring-1 ring-muted-foreground ring-inset',
   )
 }
 

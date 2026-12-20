@@ -27,7 +27,7 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
     isLoading,
     error,
     isReady: isInitialized,
-    execute: refetchSystemStats
+    execute: refetchSystemStats,
   } = useAsyncState<SystemStats | null>(
     fetchSystemStatsData,
     null, // initial value
@@ -37,8 +37,8 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
         if (!isNetworkTimeout(err) && 'reportError' in globalThis) {
           globalThis.reportError(err)
         }
-      }
-    }
+      },
+    },
   )
 
   function getFormFactor(): string {
@@ -81,6 +81,6 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
     error,
     isInitialized,
     refetchSystemStats,
-    getFormFactor
+    getFormFactor,
   }
 })

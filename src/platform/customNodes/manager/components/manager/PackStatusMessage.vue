@@ -36,7 +36,7 @@ const {
   statusType,
   hasCompatibilityIssues,
   hasImportFailed,
-  isVersionVerified = false
+  isVersionVerified = false,
 } = defineProps<{
   statusType: PackStatusType
   hasCompatibilityIssues?: boolean
@@ -48,8 +48,8 @@ const presentation = computed(() =>
   resolvePackStatusPresentation({
     statusType,
     hasCompatibilityIssues,
-    importFailed: hasImportFailed
-  })
+    importFailed: hasImportFailed,
+  }),
 )
 
 const statusLabel = computed(() => presentation.value.label)

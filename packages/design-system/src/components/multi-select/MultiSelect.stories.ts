@@ -13,19 +13,19 @@ const meta: Meta<typeof MultiSelect> = {
   parameters: { layout: 'padded' },
   decorators: [
     () => ({
-      template: '<div class="pt-4"><story /></div>'
-    })
+      template: '<div class="pt-4"><story /></div>',
+    }),
   ],
   argTypes: {
     label: { control: 'text' },
     size: {
       control: { type: 'select' },
-      options: ['lg', 'md']
+      options: ['lg', 'md'],
     },
     showSearchBox: { control: 'boolean' },
     showSelectedCount: { control: 'boolean' },
     showClearButton: { control: 'boolean' },
-    searchPlaceholder: { control: 'text' }
+    searchPlaceholder: { control: 'text' },
   },
   args: {
     accessibleLabel: 'Category',
@@ -38,8 +38,8 @@ const meta: Meta<typeof MultiSelect> = {
     showSearchBox: false,
     showSelectedCount: false,
     showClearButton: false,
-    searchPlaceholder: 'Search...'
-  }
+    searchPlaceholder: 'Search...',
+  },
 }
 
 export default meta
@@ -49,7 +49,7 @@ const sampleOptions: SelectOption[] = [
   { name: 'Vue', value: 'vue' },
   { name: 'React', value: 'react' },
   { name: 'Angular', value: 'angular' },
-  { name: 'Svelte', value: 'svelte' }
+  { name: 'Svelte', value: 'svelte' },
 ]
 
 export const Default: Story = {
@@ -60,8 +60,8 @@ export const Default: Story = {
       return { selected, sampleOptions, args }
     },
     template:
-      '<MultiSelect v-bind="args" v-model="selected" :options="sampleOptions" />'
-  })
+      '<MultiSelect v-bind="args" v-model="selected" :options="sampleOptions" />',
+  }),
 }
 
 export const MediumSize: Story = {
@@ -72,9 +72,9 @@ export const MediumSize: Story = {
       return { selected, sampleOptions }
     },
     template:
-      '<MultiSelect v-model="selected" :options="sampleOptions" label="Category" size="md" accessible-label="Category" search-label="Search" empty-text="No results found" clear-all-label="Clear all" :format-selected-count="count => `${count} selected`" />'
+      '<MultiSelect v-model="selected" :options="sampleOptions" label="Category" size="md" accessible-label="Category" search-label="Search" empty-text="No results found" clear-all-label="Clear all" :format-selected-count="count => `${count} selected`" />',
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const WithPreselectedValues: Story = {
@@ -85,9 +85,9 @@ export const WithPreselectedValues: Story = {
       return { selected, sampleOptions }
     },
     template:
-      '<MultiSelect v-model="selected" :options="sampleOptions" label="Category" accessible-label="Category" search-label="Search" empty-text="No results found" clear-all-label="Clear all" :format-selected-count="count => `${count} selected`" />'
+      '<MultiSelect v-model="selected" :options="sampleOptions" label="Category" accessible-label="Category" search-label="Search" empty-text="No results found" clear-all-label="Clear all" :format-selected-count="count => `${count} selected`" />',
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const Disabled: Story = {
@@ -98,9 +98,9 @@ export const Disabled: Story = {
       return { selected, sampleOptions }
     },
     template:
-      '<MultiSelect v-model="selected" :options="sampleOptions" label="Category" disabled accessible-label="Category" search-label="Search" empty-text="No results found" clear-all-label="Clear all" :format-selected-count="count => `${count} selected`" />'
+      '<MultiSelect v-model="selected" :options="sampleOptions" label="Category" disabled accessible-label="Category" search-label="Search" empty-text="No results found" clear-all-label="Clear all" :format-selected-count="count => `${count} selected`" />',
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const ChipsViaValueSlot: Story = {
@@ -123,9 +123,9 @@ export const ChipsViaValueSlot: Story = {
             </span>
           </div>
         </template>
-      </MultiSelect>`
+      </MultiSelect>`,
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const WithSearchBox: Story = {
@@ -137,8 +137,8 @@ export const WithSearchBox: Story = {
       return { selected, sampleOptions, args }
     },
     template:
-      '<MultiSelect v-bind="args" v-model="selected" :options="sampleOptions" />'
-  })
+      '<MultiSelect v-bind="args" v-model="selected" :options="sampleOptions" />',
+  }),
 }
 
 export const AllHeaderFeatures: Story = {
@@ -148,7 +148,7 @@ export const AllHeaderFeatures: Story = {
     showSelectedCount: true,
     formatSelectedCount: (count: number) => `${count} selected`,
     showClearButton: true,
-    clearAllLabel: 'Clear all'
+    clearAllLabel: 'Clear all',
   },
   render: (args: MultiSelectProps) => ({
     components: { MultiSelect },
@@ -157,8 +157,8 @@ export const AllHeaderFeatures: Story = {
       return { selected, sampleOptions, args }
     },
     template:
-      '<MultiSelect v-bind="args" v-model="selected" :options="sampleOptions" />'
-  })
+      '<MultiSelect v-bind="args" v-model="selected" :options="sampleOptions" />',
+  }),
 }
 
 export const AllStates: Story = {
@@ -189,9 +189,9 @@ export const AllStates: Story = {
           </div>
         </div>
       </div>
-    `
+    `,
   }),
   parameters: {
-    controls: { disable: true }
-  }
+    controls: { disable: true },
+  },
 }

@@ -1,6 +1,6 @@
 import type {
   BillingTelemetryEvent,
-  CheckoutJourneyTelemetryEvent
+  CheckoutJourneyTelemetryEvent,
 } from '@comfyorg/account-core/billing'
 import type { SsoTelemetryEvent } from '@comfyorg/account-core/telemetry'
 import { computed } from 'vue'
@@ -20,14 +20,14 @@ const {
   addFeatureFlagEvaluation,
   getInternalContext,
   setUser,
-  clearUser
+  clearUser,
 } = vi.hoisted(() => ({
   addAction: vi.fn(),
   addDurationVital: vi.fn(),
   addFeatureFlagEvaluation: vi.fn(),
   getInternalContext: vi.fn(),
   setUser: vi.fn(),
-  clearUser: vi.fn()
+  clearUser: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
@@ -37,15 +37,15 @@ vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
     addFeatureFlagEvaluation,
     getInternalContext,
     setUser,
-    clearUser
-  }
+    clearUser,
+  },
 }))
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 beforeEach(() => {
   useCurrentUser().resolvedUserInfo = computed(() => ({
-    id: 'restored-user'
+    id: 'restored-user',
   }))
   useCurrentUser().userEmail = computed(() => 'restored@example.com')
 })
@@ -58,11 +58,11 @@ const assetDownload = {
   surface: 'gallery',
   duration_ms: 120,
   page_age_ms: 5000,
-  online: true
+  online: true,
 } as const
 
 const workflowExecutionIntent = {
-  trigger_source: 'keybinding'
+  trigger_source: 'keybinding',
 } as const
 
 describe('DatadogRumTelemetryProvider', () => {
@@ -73,26 +73,26 @@ describe('DatadogRumTelemetryProvider', () => {
       product_version: '0.1.24',
       surface: 'vue_graph',
       output_kind: 'persisted_image',
-      execution_mode: 'cloud'
+      execution_mode: 'cloud',
     } as const
     const started_at_unix_ms = performance.timeOrigin + performance.now()
     provider.trackRunImageOutput({
       ...context,
       started_at_unix_ms,
       phase: 'started',
-      duration_ms: 1
+      duration_ms: 1,
     })
     provider.trackRunImageOutput({
       ...context,
       started_at_unix_ms,
       phase: 'resolved',
       duration_ms: 123,
-      outcome: 'visible'
+      outcome: 'visible',
     })
     expect(addDurationVital).toHaveBeenNthCalledWith(
       1,
       'app_workflow_run_image_output_started',
-      { startTime: started_at_unix_ms, duration: 1, context }
+      { startTime: started_at_unix_ms, duration: 1, context },
     )
     expect(addDurationVital).toHaveBeenNthCalledWith(
       2,
@@ -100,8 +100,8 @@ describe('DatadogRumTelemetryProvider', () => {
       {
         startTime: started_at_unix_ms,
         duration: 123,
-        context: { ...context, outcome: 'visible' }
-      }
+        context: { ...context, outcome: 'visible' },
+      },
     )
   })
 
@@ -114,7 +114,7 @@ describe('DatadogRumTelemetryProvider', () => {
         output_kind: 'persisted_image',
         execution_mode: 'cloud',
         started_at_unix_ms: 100,
-        duration_ms: 1
+        duration_ms: 1,
       })
       expect(addDurationVital).not.toHaveBeenCalled()
     } finally {
@@ -126,7 +126,7 @@ describe('DatadogRumTelemetryProvider', () => {
     new DatadogRumTelemetryProvider().trackCatalogTemplatesSessionStarted()
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
-      'app:catalog_templates_session_started'
+      'app:catalog_templates_session_started',
     )
   })
 
@@ -134,14 +134,14 @@ describe('DatadogRumTelemetryProvider', () => {
     new DatadogRumTelemetryProvider().trackCatalogTemplatesRecovered()
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
-      'app:catalog_templates_recovered'
+      'app:catalog_templates_recovered',
     )
   })
 
   it.for([
     { paletteId: 'dark', expectedScheme: 'dark' },
     { paletteId: 'light', expectedScheme: 'light' },
-    { paletteId: 'nord', expectedScheme: 'dark' }
+    { paletteId: 'nord', expectedScheme: 'dark' },
   ])(
     'reports the active $paletteId theme after startup',
     ({ paletteId, expectedScheme }) => {
@@ -156,20 +156,20 @@ describe('DatadogRumTelemetryProvider', () => {
         untraced_ms: 123,
         hidden_ms: 0,
         visible_ms: 123,
-        phases: {}
+        phases: {},
       })
 
       expect(addAction).toHaveBeenCalledExactlyOnceWith('app:theme_loaded', {
         theme: paletteId,
-        color_scheme: expectedScheme
+        color_scheme: expectedScheme,
       })
-    }
+    },
   )
 
   it('reports custom themes without sending their user-defined IDs', () => {
     useThemeStore().addCustomPreset({
       ...DEFAULT_LIGHT_THEME_PRESET,
-      id: 'private-palette-name'
+      id: 'private-palette-name',
     })
 
     new DatadogRumTelemetryProvider().trackBootstrapComplete({
@@ -179,12 +179,12 @@ describe('DatadogRumTelemetryProvider', () => {
       untraced_ms: 123,
       hidden_ms: 0,
       visible_ms: 123,
-      phases: {}
+      phases: {},
     })
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith('app:theme_loaded', {
       theme: 'custom',
-      color_scheme: 'light'
+      color_scheme: 'light',
     })
   })
 
@@ -198,11 +198,11 @@ describe('DatadogRumTelemetryProvider', () => {
         untraced_ms: 123,
         hidden_ms: 0,
         visible_ms: 123,
-        phases: {}
+        phases: {},
       })
 
       expect(addAction).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('identifies restored sessions and replaces identity on account changes', () => {
@@ -213,11 +213,11 @@ describe('DatadogRumTelemetryProvider', () => {
 
     expect(setUser).toHaveBeenNthCalledWith(1, {
       id: 'restored-user',
-      email: 'restored@example.com'
+      email: 'restored@example.com',
     })
     expect(setUser).toHaveBeenNthCalledWith(2, {
       id: 'new-user',
-      email: 'new@example.com'
+      email: 'new@example.com',
     })
     expect(setUser).toHaveBeenNthCalledWith(3, { id: 'user-without-email' })
     expect(useCurrentUser().onUserLogout).toHaveBeenCalledOnce()
@@ -248,37 +248,37 @@ describe('DatadogRumTelemetryProvider', () => {
               stage: 'checkout_received',
               outcome: 'pending',
               billing_op_id: 'op-1',
-              checkout_status: 'pending'
+              checkout_status: 'pending',
             }
           : {
               operation,
               stage: 'checkout_received',
               outcome: 'pending',
               billing_op_id: 'op-1',
-              checkout_status: 'pending_payment'
+              checkout_status: 'pending_payment',
             },
         {
           operation,
           stage: 'succeeded',
           outcome: 'success',
-          billing_op_id: 'op-1'
+          billing_op_id: 'op-1',
         },
         {
           operation,
           stage: 'failed',
           outcome: 'failure',
           billing_op_id: 'op-2',
-          failure_category: 'provider_decline'
-        }
+          failure_category: 'provider_decline',
+        },
       ]
       for (const event of events) provider.trackBillingEvent(event)
       expect(addAction.mock.calls).toEqual(
         events.map((event) => [
           `billing.${event.operation}.${event.stage}`,
-          { ...event, billing_surface: 'cloud_app' }
-        ])
+          { ...event, billing_surface: 'cloud_app' },
+        ]),
       )
-    }
+    },
   )
 
   it('stamps the cloud app surface on checkout journey actions', () => {
@@ -290,7 +290,7 @@ describe('DatadogRumTelemetryProvider', () => {
       entry_source: 'other',
       ui_mode: 'full_page',
       phase: 'entered',
-      payment_intent_source: 'subscribe_to_run'
+      payment_intent_source: 'subscribe_to_run',
     } satisfies CheckoutJourneyTelemetryEvent
 
     new DatadogRumTelemetryProvider().trackCheckoutJourneyEvent(event)
@@ -298,7 +298,7 @@ describe('DatadogRumTelemetryProvider', () => {
     expect(addAction).toHaveBeenCalledWith('billing.checkout.entered', {
       ...event,
       schema_version: 1,
-      billing_surface: 'cloud_app'
+      billing_surface: 'cloud_app',
     })
   })
 
@@ -306,14 +306,14 @@ describe('DatadogRumTelemetryProvider', () => {
     const metadata = {
       cause: 'restore_not_listed',
       workflow_id: 'wf-1',
-      startup_tab_restore_settled: false
+      startup_tab_restore_settled: false,
     } as const
 
     new DatadogRumTelemetryProvider().trackAgentTargetUnavailable(metadata)
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.AGENT_TARGET_UNAVAILABLE,
-      metadata
+      metadata,
     )
   })
 
@@ -325,14 +325,14 @@ describe('DatadogRumTelemetryProvider', () => {
       client_message_id: 'client-message-1',
       held_ms: 800,
       thread_id: 'thread-1',
-      client_session_id: 'client-session-1'
+      client_session_id: 'client-session-1',
     } as const
 
     new DatadogRumTelemetryProvider().trackAgentSendGated(metadata)
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.AGENT_SEND_GATED,
-      metadata
+      metadata,
     )
   })
 
@@ -344,25 +344,25 @@ describe('DatadogRumTelemetryProvider', () => {
       route: '/api/billing/balance',
       attempts: 3,
       final_status: 503,
-      outcome: 'exhausted'
+      outcome: 'exhausted',
     } as const
 
     new DatadogRumTelemetryProvider().trackFetchStatusRetry(metadata)
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.FETCH_STATUS_RETRY,
-      metadata
+      metadata,
     )
   })
 
   it('records job frames no workflow can place as RUM actions', () => {
     new DatadogRumTelemetryProvider().trackUnroutableJobFrame({
-      predates_load: false
+      predates_load: false,
     })
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.JOB_FRAME_UNROUTED,
-      { predates_load: false }
+      { predates_load: false },
     )
   })
 
@@ -370,7 +370,7 @@ describe('DatadogRumTelemetryProvider', () => {
     new DatadogRumTelemetryProvider().trackFetchTimeout({
       route: '/userdata/:resource',
       method: 'GET',
-      timeout_ms: 60_000
+      timeout_ms: 60_000,
     })
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
@@ -378,8 +378,8 @@ describe('DatadogRumTelemetryProvider', () => {
       {
         route: '/userdata/:resource',
         method: 'GET',
-        timeout_ms: 60_000
-      }
+        timeout_ms: 60_000,
+      },
     )
   })
 
@@ -388,7 +388,7 @@ describe('DatadogRumTelemetryProvider', () => {
       transport: 'axios',
       outcome: 'failed',
       final_status: 401,
-      failure_reason: 'retry_rejected'
+      failure_reason: 'retry_rejected',
     })
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
@@ -397,38 +397,38 @@ describe('DatadogRumTelemetryProvider', () => {
         transport: 'axios',
         outcome: 'failed',
         final_status: 401,
-        failure_reason: 'retry_rejected'
-      }
+        failure_reason: 'retry_rejected',
+      },
     )
   })
 
   it('records proactive unified refresh lifecycle outcomes', () => {
     new DatadogRumTelemetryProvider().trackUnifiedAuthRefresh({
       outcome: 'retries_exhausted',
-      retry_count: 3
+      retry_count: 3,
     })
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.UNIFIED_AUTH_REFRESH_FAILED,
-      { outcome: 'retries_exhausted', retry_count: 3 }
+      { outcome: 'retries_exhausted', retry_count: 3 },
     )
   })
 
   it.for([
     {
       name: 'session_bootstrap',
-      properties: { outcome: 'restored', origin: 'https://cloud.comfy.org' }
+      properties: { outcome: 'restored', origin: 'https://cloud.comfy.org' },
     },
     {
       name: 'session_signed_out_remotely',
-      properties: { origin: 'https://cloud.comfy.org' }
-    }
+      properties: { origin: 'https://cloud.comfy.org' },
+    },
   ] as const)('records the web session event $name as is', (event) => {
     new DatadogRumTelemetryProvider().trackWebSessionEvent(event)
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       event.name,
-      event.properties
+      event.properties,
     )
   })
 
@@ -439,23 +439,23 @@ describe('DatadogRumTelemetryProvider', () => {
         surface: 'cloud_login',
         trigger: 'firebase_sign_in',
         presentation: 'notice',
-        flow_id: 'flow-1'
-      }
+        flow_id: 'flow-1',
+      },
     },
     {
       name: 'app:sso_sign_in_failed',
       properties: {
         surface: 'cloud_app',
         reason: 'state_mismatch',
-        flow_id: 'flow-1'
-      }
-    }
+        flow_id: 'flow-1',
+      },
+    },
   ])('records the SSO event $name as a custom action', (event) => {
     new DatadogRumTelemetryProvider().trackSsoEvent(event)
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       event.name,
-      event.properties
+      event.properties,
     )
   })
 
@@ -465,30 +465,30 @@ describe('DatadogRumTelemetryProvider', () => {
       url_type: 'api_view',
       resource_kind: 'temp',
       environment: 'cloud',
-      status: 404
+      status: 404,
     } as const
     new DatadogRumTelemetryProvider().trackAgentReplyMediaLoadFailed(metadata)
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
-      metadata
+      metadata,
     )
   })
 
   it('records image load failures by source', () => {
     new DatadogRumTelemetryProvider().trackImageLoadFailed({
-      source: 'node_image_preview'
+      source: 'node_image_preview',
     })
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.IMAGE_LOAD_FAILED,
-      { source: 'node_image_preview' }
+      { source: 'node_image_preview' },
     )
   })
 
   it.for([
     ['completed', TelemetryEvents.ASSET_DOWNLOAD_COMPLETED],
-    ['failed', TelemetryEvents.ASSET_DOWNLOAD_FAILED]
+    ['failed', TelemetryEvents.ASSET_DOWNLOAD_FAILED],
   ] as const)(
     'adds a %s asset download as its own RUM action',
     ([outcome, actionName]) => {
@@ -497,7 +497,7 @@ describe('DatadogRumTelemetryProvider', () => {
       new DatadogRumTelemetryProvider().trackAssetDownload(metadata)
 
       expect(addAction).toHaveBeenCalledExactlyOnceWith(actionName, metadata)
-    }
+    },
   )
 
   it.for([
@@ -505,14 +505,14 @@ describe('DatadogRumTelemetryProvider', () => {
     ['rollout(beta)[staff]', 'rollout_beta__staff_'],
     [
       'a+b=c&&d||e>f<g!h{i}^j"k“l”~m*n?o\\p',
-      'a_b_c__d__e_f_g_h_i__j_k_l__m_n_o_p'
-    ]
+      'a_b_c__d__e_f_g_h_i__j_k_l__m_n_o_p',
+    ],
   ])('normalizes feature flag key %s', ([key, normalizedKey]) => {
     new DatadogRumTelemetryProvider().trackFeatureFlagEvaluation(key, true)
 
     expect(addFeatureFlagEvaluation).toHaveBeenCalledExactlyOnceWith(
       normalizedKey,
-      true
+      true,
     )
   })
 
@@ -528,14 +528,14 @@ describe('DatadogRumTelemetryProvider', () => {
       checkout_type: 'new',
       payment_intent_source: 'subscribe_to_run',
       failure_category: 'provider_decline',
-      duration_ms: 4200
+      duration_ms: 4200,
     }
 
     new DatadogRumTelemetryProvider().trackBillingEvent(event)
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.BILLING_OPERATION_FAILED,
-      { ...event, billing_surface: 'cloud_app' }
+      { ...event, billing_surface: 'cloud_app' },
     )
   })
 
@@ -547,7 +547,7 @@ describe('DatadogRumTelemetryProvider', () => {
       billing_op_id: 'opaque-op-id',
       failure_category: 'unknown',
       error_message: 'raw provider response',
-      email: 'user@example.com'
+      email: 'user@example.com',
     } satisfies BillingTelemetryEvent & {
       error_message: string
       email: string
@@ -563,8 +563,8 @@ describe('DatadogRumTelemetryProvider', () => {
         outcome: 'failure',
         billing_op_id: 'opaque-op-id',
         failure_category: 'unknown',
-        billing_surface: 'cloud_app'
-      }
+        billing_surface: 'cloud_app',
+      },
     )
   })
 
@@ -587,8 +587,8 @@ describe('DatadogRumTelemetryProvider', () => {
         executable_node_count: 12,
         custom_node_count: 3,
         api_node_count: 1,
-        subgraph_count: 2
-      }
+        subgraph_count: 2,
+      },
     })
 
     expect(getInternalContext).toHaveBeenCalledWith(42)
@@ -615,8 +615,8 @@ describe('DatadogRumTelemetryProvider', () => {
         view_mode: 'graph',
         workflow_ended_at_unix_ms: performance.timeOrigin + 142,
         workflow_started_at_unix_ms: performance.timeOrigin + 42,
-        workflow_type: 'custom'
-      }
+        workflow_type: 'custom',
+      },
     })
   })
 
@@ -628,7 +628,7 @@ describe('DatadogRumTelemetryProvider', () => {
         endTime: 62,
         success: false,
         failureReason: 'submission_rejected',
-        ...workflowExecutionIntent
+        ...workflowExecutionIntent,
       },
       duration: 20,
       context: () => ({
@@ -638,8 +638,8 @@ describe('DatadogRumTelemetryProvider', () => {
         workflow_started_at_unix_ms: performance.timeOrigin + 42,
         workflow_ended_at_unix_ms: performance.timeOrigin + 62,
         submission_duration_ms: 20,
-        trigger_source: 'keybinding'
-      })
+        trigger_source: 'keybinding',
+      }),
     },
     {
       name: 'queue wait',
@@ -649,7 +649,7 @@ describe('DatadogRumTelemetryProvider', () => {
         endTime: 82,
         success: false,
         failureReason: 'execution_failed',
-        ...workflowExecutionIntent
+        ...workflowExecutionIntent,
       },
       duration: 40,
       context: () => ({
@@ -661,8 +661,8 @@ describe('DatadogRumTelemetryProvider', () => {
         workflow_ended_at_unix_ms: performance.timeOrigin + 82,
         submission_duration_ms: 20,
         queue_wait_duration_ms: 20,
-        trigger_source: 'keybinding'
-      })
+        trigger_source: 'keybinding',
+      }),
     },
     {
       name: 'execution',
@@ -673,7 +673,7 @@ describe('DatadogRumTelemetryProvider', () => {
         endTime: 142,
         success: false,
         failureReason: 'execution_failed',
-        ...workflowExecutionIntent
+        ...workflowExecutionIntent,
       },
       duration: 100,
       context: () => ({
@@ -687,9 +687,9 @@ describe('DatadogRumTelemetryProvider', () => {
         submission_duration_ms: 20,
         queue_wait_duration_ms: 30,
         execution_duration_ms: 50,
-        trigger_source: 'keybinding'
-      })
-    }
+        trigger_source: 'keybinding',
+      }),
+    },
   ] as const)(
     'records a failed workflow vital ending during $name',
     ({ metadata, duration, context }) => {
@@ -700,9 +700,9 @@ describe('DatadogRumTelemetryProvider', () => {
       expect(addDurationVital).toHaveBeenCalledWith('workflow_execution', {
         startTime: performance.timeOrigin + 42,
         duration,
-        context: context()
+        context: context(),
       })
-    }
+    },
   )
 
   it('keeps stage timestamps monotonic when execution finishes before the submission response', () => {
@@ -715,7 +715,7 @@ describe('DatadogRumTelemetryProvider', () => {
       endTime: 58,
       success: false,
       failureReason: 'execution_failed',
-      ...workflowExecutionIntent
+      ...workflowExecutionIntent,
     })
 
     expect(addDurationVital).toHaveBeenCalledWith('workflow_execution', {
@@ -732,8 +732,8 @@ describe('DatadogRumTelemetryProvider', () => {
         workflow_ended_at_unix_ms: performance.timeOrigin + 62,
         submission_duration_ms: 20,
         queue_wait_duration_ms: 0,
-        execution_duration_ms: 0
-      }
+        execution_duration_ms: 0,
+      },
     })
   })
 })

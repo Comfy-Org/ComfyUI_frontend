@@ -8,7 +8,7 @@ import AppToaster from './AppToaster.vue'
 const meta: Meta<typeof AppToaster> = {
   title: 'Components/Toast/Toaster',
   component: AppToaster,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
 }
 
 export default meta
@@ -25,10 +25,10 @@ export const Kinds: Story = {
       toast.loading('Uploading model.safetensors')
       toast.warning('Pop-up blocked', {
         action: { label: 'Try again', onClick: () => {} },
-        description: 'Allow pop-ups for this site and try again.'
+        description: 'Allow pop-ups for this site and try again.',
       })
       toast.error('Save failed', {
-        description: 'ENOSPC: no space left on device, /home/user/workflows'
+        description: 'ENOSPC: no space left on device, /home/user/workflows',
       })
       return { toast }
     },
@@ -38,6 +38,6 @@ export const Kinds: Story = {
         <Button variant="destructive" @click="toast.dismissAll()">Dismiss all</Button>
         <AppToaster />
       </div>
-    `
-  })
+    `,
+  }),
 }

@@ -33,6 +33,6 @@ watch(
         console.error('[NodePricingBadge] pricing evaluation failed:', e)
       })
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

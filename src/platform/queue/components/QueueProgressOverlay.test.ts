@@ -9,7 +9,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { defineComponent, h, toValue } from 'vue'
 
@@ -23,7 +23,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type {
   JobDetail,
   JobListItem,
-  JobStatus
+  JobStatus,
 } from '@comfyorg/api-client/jobs/jobTypes'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
@@ -37,7 +37,7 @@ import { api } from '@/scripts/api'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  isCloud: false,
 }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -49,13 +49,13 @@ const QueueOverlayExpandedStub = defineComponent({
   props: {
     headerTitle: {
       type: String,
-      required: true
-    }
+      required: true,
+    },
   },
   emits: ['viewItem'],
   setup(_, { emit }) {
     return {
-      viewItem: () => itemToView && emit('viewItem', itemToView)
+      viewItem: () => itemToView && emit('viewItem', itemToView),
     }
   },
   template: `
@@ -64,20 +64,20 @@ const QueueOverlayExpandedStub = defineComponent({
       <button data-testid="show-assets-button" @click="$emit('show-assets')" />
       <button data-testid="view-item-button" @click="viewItem" />
     </div>
-  `
+  `,
 })
 
 function createTask(
   id: string,
   status: JobStatus,
-  overrides: Partial<JobListItem> = {}
+  overrides: Partial<JobListItem> = {},
 ): TaskItemImpl {
   return new TaskItemImpl({
     id,
     status,
     create_time: 0,
     priority: 0,
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -85,7 +85,7 @@ function renderComponent(
   runningTasks: TaskItemImpl[],
   pendingTasks: TaskItemImpl[],
   mountAssetsSidebar = false,
-  expanded = true
+  expanded = true,
 ) {
   const pinia = getActivePinia()!
   const queueStore = useQueueStore(pinia)
@@ -102,9 +102,9 @@ function renderComponent(
         h(QueueProgressOverlay, { expanded }),
         mountAssetsSidebar && sidebarTabStore.activeSidebarTabId === 'assets'
           ? h(AssetsSidebarTab)
-          : null
+          : null,
       ]
-    }
+    },
   })
 
   render(Host, {
@@ -114,21 +114,21 @@ function renderComponent(
         QueueOverlayExpanded: QueueOverlayExpandedStub,
         QueueOverlayActive: defineComponent({
           emits: ['interruptAll'],
-          template: `<button @click="$emit('interruptAll')">Interrupt all</button>`
+          template: `<button @click="$emit('interruptAll')">Interrupt all</button>`,
         }),
         MediaLightbox: true,
         SidebarTabTemplate: defineComponent({
           setup(_, { slots }) {
             return () => h('section', slots.body?.())
-          }
+          },
         }),
         AssetsSidebarGridView: true,
         AssetsSidebarListView: true,
         MediaAssetFilterBar: true,
         MediaAssetSelectionBar: true,
-        Menu: true
-      }
-    }
+        Menu: true,
+      },
+    },
   })
 
   return { assetSelectionStore, sidebarTabStore, user }
@@ -141,13 +141,13 @@ function createOutputAsset(id: string, jobId: string): AssetItem {
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
     tags: ['output'],
-    user_metadata: { jobId, nodeId: '1', subfolder: '' }
+    user_metadata: { jobId, nodeId: '1', subfolder: '' },
   }
 }
 
 function createInspectableItem(
   jobId: string,
-  outputsCount = 1
+  outputsCount = 1,
 ): JobListViewItem & { taskRef: TaskItemImpl } {
   return {
     id: jobId,
@@ -165,9 +165,9 @@ function createInspectableItem(
         subfolder: '',
         type: 'output',
         nodeId: '1',
-        mediaType: 'images'
-      }
-    })
+        mediaType: 'images',
+      },
+    }),
   }
 }
 
@@ -195,15 +195,15 @@ function renderActiveOverlay(runningTasks: TaskItemImpl[]) {
   render(QueueProgressOverlay, {
     props: {
       expanded: false,
-      menuHovered: true
+      menuHovered: true,
     },
     global: {
       plugins: [pinia, i18n],
       stubs: {
         QueueOverlayExpanded: QueueOverlayExpandedStub,
-        MediaLightbox: true
-      }
-    }
+        MediaLightbox: true,
+      },
+    },
   })
 
   return { user }
@@ -235,24 +235,24 @@ describe('QueueProgressOverlay', () => {
       runImageOutput.observeFailure(unconfirmed, 'cancelled')
     })
     const cancelJobs = vi.spyOn(api, 'cancelJobs').mockResolvedValue({
-      cancelled: [confirmed]
+      cancelled: [confirmed],
     })
     vi.spyOn(useQueueStore(), 'update').mockResolvedValue(undefined)
     const { user } = renderComponent(
       [
         createTask(confirmed, 'in_progress'),
-        createTask(unconfirmed, 'in_progress')
+        createTask(unconfirmed, 'in_progress'),
       ],
       [],
       false,
-      false
+      false,
     )
 
     await user.click(screen.getByRole('button', { name: 'Interrupt all' }))
 
     expect(cancelJobs).toHaveBeenCalledWith([confirmed, unconfirmed])
     expect(confirmedEvents).toHaveBeenLastCalledWith(
-      expect.objectContaining({ phase: 'resolved', outcome: 'cancelled' })
+      expect.objectContaining({ phase: 'resolved', outcome: 'cancelled' }),
     )
     expect(unconfirmedEvents).toHaveBeenCalledTimes(1)
   })
@@ -261,13 +261,13 @@ describe('QueueProgressOverlay', () => {
     renderComponent(
       [
         createTask('running-1', 'in_progress'),
-        createTask('running-2', 'in_progress')
+        createTask('running-2', 'in_progress'),
       ],
-      [createTask('pending-1', 'pending')]
+      [createTask('pending-1', 'pending')],
     )
 
     expect(screen.getByTestId('expanded-title')).toHaveTextContent(
-      '2 running, 1 queued'
+      '2 running, 1 queued',
     )
   })
 
@@ -306,7 +306,7 @@ describe('QueueProgressOverlay', () => {
     })
     const assetsStore = useAssetsStore()
     await waitFor(() =>
-      expect(toValue(assetsStore.outputAssets.items)).toEqual([target])
+      expect(toValue(assetsStore.outputAssets.items)).toEqual([target]),
     )
     vi.spyOn(api, 'fetchApi').mockImplementation(async (route) => {
       if (route.includes('input')) return outputPage([])
@@ -317,7 +317,7 @@ describe('QueueProgressOverlay', () => {
     const { assetSelectionStore, sidebarTabStore, user } = renderComponent(
       [],
       [],
-      true
+      true,
     )
     assetSelectionStore.setSource('input')
 
@@ -329,8 +329,8 @@ describe('QueueProgressOverlay', () => {
     await waitFor(() =>
       expect({
         source: assetSelectionStore.activeSource,
-        selected: assetSelectionStore.selectedIdsArray
-      }).toEqual({ source: 'output', selected: ['cached-asset'] })
+        selected: assetSelectionStore.selectedIdsArray,
+      }).toEqual({ source: 'output', selected: ['cached-asset'] }),
     )
   })
 
@@ -354,7 +354,7 @@ describe('QueueProgressOverlay', () => {
     itemToView = createInspectableItem('newer-lookup-job')
     await user.click(screen.getByTestId('view-item-button'))
     await waitFor(() =>
-      expect(assetSelectionStore.selectedIdsArray).toEqual(['newer-asset'])
+      expect(assetSelectionStore.selectedIdsArray).toEqual(['newer-asset']),
     )
     olderLookup.resolve(older)
     await scheduler.yield()
@@ -367,7 +367,7 @@ describe('QueueProgressOverlay', () => {
     const older = createOutputAsset('older-asset', 'older-gallery-job')
     const newer = createOutputAsset('newer-asset', 'newer-gallery-job')
     vi.spyOn(api, 'fetchApi').mockImplementation(async (route) =>
-      outputPage(route.includes('input') ? [] : [older, newer])
+      outputPage(route.includes('input') ? [] : [older, newer]),
     )
     const oldDetail = deferred<JobDetail>()
     const oldRequestStarted = deferred<void>()
@@ -387,7 +387,7 @@ describe('QueueProgressOverlay', () => {
     itemToView = newItem
     await user.click(screen.getByTestId('view-item-button'))
     await waitFor(() =>
-      expect(assetSelectionStore.selectedIdsArray).toEqual(['newer-asset'])
+      expect(assetSelectionStore.selectedIdsArray).toEqual(['newer-asset']),
     )
     oldDetail.resolve({
       id: 'older-gallery-job',
@@ -398,10 +398,10 @@ describe('QueueProgressOverlay', () => {
         '1': {
           images: [
             { filename: 'older.png', subfolder: '', type: 'output' },
-            { filename: 'older-2.png', subfolder: '', type: 'output' }
-          ]
-        }
-      }
+            { filename: 'older-2.png', subfolder: '', type: 'output' },
+          ],
+        },
+      },
     })
     await scheduler.yield()
     expect(assetSelectionStore.selectedIdsArray).toEqual(['newer-asset'])
@@ -409,7 +409,7 @@ describe('QueueProgressOverlay', () => {
 
   it('hides Interrupt All while keeping total running count when project allows cancel but all running jobs have can_cancel false', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-      listProjectsByRole.editor
+      listProjectsByRole.editor,
     )
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -417,18 +417,18 @@ describe('QueueProgressOverlay', () => {
 
     renderActiveOverlay([
       createTask('other-1', 'in_progress', { can_cancel: false }),
-      createTask('other-2', 'in_progress', { can_cancel: false })
+      createTask('other-2', 'in_progress', { can_cancel: false }),
     ])
 
     expect(screen.getByText('2')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Interrupt all running jobs' })
+      screen.queryByRole('button', { name: 'Interrupt all running jobs' }),
     ).not.toBeInTheDocument()
   })
 
   it('shows Interrupt All and cancels only eligible runs when project-wide cancel is false but a running job has can_cancel true', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-      listProjectsByRole.runner
+      listProjectsByRole.runner,
     )
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -437,12 +437,12 @@ describe('QueueProgressOverlay', () => {
 
     const { user } = renderActiveOverlay([
       createTask('own-running', 'in_progress', { can_cancel: true }),
-      createTask('other-running', 'in_progress', { can_cancel: false })
+      createTask('other-running', 'in_progress', { can_cancel: false }),
     ])
 
     expect(screen.getByText('2')).toBeInTheDocument()
     await user.click(
-      screen.getByRole('button', { name: 'Interrupt all running jobs' })
+      screen.getByRole('button', { name: 'Interrupt all running jobs' }),
     )
 
     expect(cancelJobs).toHaveBeenCalledExactlyOnceWith(['own-running'])
@@ -452,12 +452,12 @@ describe('QueueProgressOverlay', () => {
     const cancelJobs = vi.spyOn(api, 'cancelJobs').mockResolvedValue(undefined)
 
     const { user } = renderActiveOverlay([
-      createTask('local-running', 'in_progress')
+      createTask('local-running', 'in_progress'),
     ])
 
     expect(screen.getByText('1')).toBeInTheDocument()
     await user.click(
-      screen.getByRole('button', { name: 'Interrupt all running jobs' })
+      screen.getByRole('button', { name: 'Interrupt all running jobs' }),
     )
 
     expect(cancelJobs).toHaveBeenCalledExactlyOnceWith(['local-running'])
@@ -465,12 +465,12 @@ describe('QueueProgressOverlay', () => {
 
   it('hides Interrupt All when Projects is off and every running job has explicit can_cancel false', () => {
     renderActiveOverlay([
-      createTask('denied-running', 'in_progress', { can_cancel: false })
+      createTask('denied-running', 'in_progress', { can_cancel: false }),
     ])
 
     expect(screen.getByText('1')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Interrupt all running jobs' })
+      screen.queryByRole('button', { name: 'Interrupt all running jobs' }),
     ).not.toBeInTheDocument()
   })
 })

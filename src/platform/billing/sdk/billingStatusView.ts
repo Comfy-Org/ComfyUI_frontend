@@ -3,7 +3,7 @@ import type { BillingStatusData } from '@comfyorg/account-core/billing'
 import type {
   BillingStatusResponse,
   RenewalInvoice,
-  TeamCreditStopSummary
+  TeamCreditStopSummary,
 } from '@comfyorg/billing-core'
 
 import { asSafeNumber } from './safeInt64'
@@ -25,7 +25,7 @@ type NextCharge = NonNullable<BillingStatusResponse['next_charge']>
  * either is past what a number can hold exactly.
  */
 function projectCreditStop(
-  stop: DecodedCreditStop
+  stop: DecodedCreditStop,
 ): TeamCreditStopSummary | undefined {
   const credits_monthly = asSafeNumber(stop.credits_monthly)
   const stop_usd = asSafeNumber(stop.stop_usd)
@@ -34,15 +34,11 @@ function projectCreditStop(
 }
 
 function projectRenewalInvoice(
-  invoice: DecodedRenewalInvoice
+  invoice: DecodedRenewalInvoice,
 ): RenewalInvoice | undefined {
   const amount_due = asSafeNumber(invoice.amount_due)
   if (amount_due === undefined) return undefined
-  return {
-    ...invoice,
-    amount_due,
-    hosted_invoice_url: invoice.hosted_invoice_url ?? ''
-  }
+  return { ...invoice, amount_due }
 }
 
 function projectPeriodCreditGrant({
@@ -68,7 +64,7 @@ function projectNextCharge({
  * reports as malformed rather than publishes rounded.
  */
 export function projectBillingStatus(
-  status: BillingStatusData
+  status: BillingStatusData,
 ): BillingStatusResponse | undefined {
   const {
     team_credit_stop,
@@ -107,6 +103,6 @@ export function projectBillingStatus(
     scheduled_change:
       scheduled_change === null
         ? null
-        : { ...scheduled_change, team_credit_stop: scheduledStop }
+        : { ...scheduled_change, team_credit_stop: scheduledStop },
   }
 }

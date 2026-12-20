@@ -60,7 +60,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { useExternalLink } from '@/composables/useExternalLink'
 import {
   defaultWhatsNewDeliveryDeps,
-  gateWhatsNewDelivery
+  gateWhatsNewDelivery,
 } from '@/platform/messaging/whatsNewDelivery'
 import { formatVersionAnchor } from '@/utils/formatUtil'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
@@ -89,12 +89,12 @@ const latestRelease = computed<ReleaseNote | null>(() => {
 const wantedVersion = computed(() =>
   releaseStore.shouldShowPopup && !isDismissed.value
     ? (latestRelease.value?.version ?? null)
-    : null
+    : null,
 )
 
 const delivery = gateWhatsNewDelivery(
   wantedVersion,
-  defaultWhatsNewDeliveryDeps()
+  defaultWhatsNewDeliveryDeps(),
 )
 onScopeDispose(delivery.stop)
 
@@ -102,7 +102,7 @@ const shouldShow = computed(
   () =>
     wantedVersion.value !== null &&
     delivery.allowed.value === wantedVersion.value &&
-    isVisible
+    isVisible,
 )
 
 watch(
@@ -112,7 +112,7 @@ watch(
     await nextTick()
     delivery.confirmShown()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
@@ -120,14 +120,14 @@ watch(
   (version) => {
     if (version) releaseStore.reportSurfaceShown('whats_new_popup', version)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Generate changelog URL with version anchor (language-aware)
 const changelogUrl = computed(() => {
   const changelogBaseUrl = buildDocsUrl('/changelog', {
     campaign: 'whats_new_popup',
-    includeLocale: true
+    includeLocale: true,
   })
   if (latestRelease.value?.version) {
     const versionAnchor = formatVersionAnchor(latestRelease.value.version)
@@ -204,7 +204,7 @@ onMounted(async () => {
 defineExpose({
   show,
   hide,
-  closePopup
+  closePopup,
 })
 </script>
 

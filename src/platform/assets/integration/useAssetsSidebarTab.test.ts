@@ -7,8 +7,8 @@ import { useAssetsSidebarTab } from '@/platform/assets/integration/useAssetsSide
 vi.mock<unknown>(
   import('@/platform/assets/components/sidebar/AssetsSidebarTab.vue'),
   () => ({
-    default: {}
-  })
+    default: {},
+  }),
 )
 
 describe('useAssetsSidebarTab', () => {

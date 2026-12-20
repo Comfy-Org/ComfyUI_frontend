@@ -28,14 +28,14 @@ const { fetchMembers, fetchPendingInvites } = workspaceStore
 const { workspaceRole } = useWorkspaceUI()
 const { permissions } = useMembersPanel()
 const canViewPendingInvites = computed(
-  () => permissions.value.canViewPendingInvites
+  () => permissions.value.canViewPendingInvites,
 )
 
 const failed = reactive({ members: false, invites: false })
 const requests = { members: 0, invites: 0 }
 const loaders = { members: fetchMembers, invites: fetchPendingInvites }
 const loadFailed = computed(
-  () => failed.members || (canViewPendingInvites.value && failed.invites)
+  () => failed.members || (canViewPendingInvites.value && failed.invites),
 )
 
 async function loadResource(resource: keyof typeof loaders) {
@@ -64,11 +64,11 @@ function load() {
 watch(
   () => workspaceStore.activeWorkspaceId,
   () => void loadResource('members'),
-  { immediate: true }
+  { immediate: true },
 )
 watch(
   [() => workspaceStore.activeWorkspaceId, canViewPendingInvites],
   () => void loadInvites(),
-  { immediate: true }
+  { immediate: true },
 )
 </script>

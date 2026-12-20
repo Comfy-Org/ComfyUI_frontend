@@ -4,7 +4,7 @@ import {
   render,
   screen,
   waitFor,
-  within
+  within,
 } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
@@ -24,7 +24,7 @@ const asset = {
   id: 'source',
   name: 'source.png',
   ref: 'uploaded-source.png',
-  previewUrl: 'https://example.com/source.png'
+  previewUrl: 'https://example.com/source.png',
 }
 
 type MediaSurfaces = {
@@ -43,11 +43,11 @@ function setup({ streaming = false }: { streaming?: boolean } = {}) {
         hasWorkflowTarget: true,
         selectionTags: store.nodes,
         streaming,
-        onSend: send
-      })
+        onSend: send,
+      }),
   })
   const view = render(Host, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...view, store, send, editor: screen.getByRole('textbox') }
 }
@@ -75,7 +75,7 @@ function trackResizes() {
       disconnect() {
         for (const target of this.targets) this.unobserve(target)
       }
-    }
+    },
   )
   return (target: Element) =>
     callbacks.get(target)?.forEach((notify) => notify())
@@ -84,7 +84,7 @@ function trackResizes() {
 function setTrayGeometry(
   tray: HTMLElement,
   width: number,
-  contentWidth: number
+  contentWidth: number,
 ) {
   const dimensions = { width, contentWidth }
   let left = 0
@@ -95,20 +95,20 @@ function setTrayGeometry(
       get: () => {
         left = Math.min(
           left,
-          Math.max(0, dimensions.contentWidth - dimensions.width)
+          Math.max(0, dimensions.contentWidth - dimensions.width),
         )
         return left
       },
       set: (value: number) => {
         left = value
-      }
+      },
     },
     scrollTo: {
       value: (options: ScrollToOptions) => {
         tray.scrollLeft = options.left ?? tray.scrollLeft
         tray.dispatchEvent(new Event('scroll'))
-      }
-    }
+      },
+    },
   })
   return dimensions
 }
@@ -123,7 +123,7 @@ describe('composer asset tray', () => {
       ref: '',
       mediaKind: 'video',
       mediaUrl: 'blob:video',
-      uploading: true
+      uploading: true,
     })
     store.referenceAttachment('video')
     store.referenceAttachment('video')
@@ -132,29 +132,29 @@ describe('composer asset tray', () => {
       chips.map((chip) =>
         within(chip)
           .getByRole('img', { name: 'Video' })
-          .getAttribute('aria-label')
-      )
+          .getAttribute('aria-label'),
+      ),
     ).toEqual(['Video', 'Video'])
     store.updateAttachment('video', {
       ref: 'stored.mp4',
       mediaUrl: '/stored.mp4',
       previewUrl: '/poster.png',
-      uploading: false
+      uploading: false,
     })
     await waitFor(() =>
       expect(
         screen
           .getAllByTestId('asset-reference-chip')
-          .map((chip) => within(chip).getByAltText('').getAttribute('src'))
-      ).toEqual(['/poster.png', '/poster.png'])
+          .map((chip) => within(chip).getByAltText('').getAttribute('src')),
+      ).toEqual(['/poster.png', '/poster.png']),
     )
     await user.hover(screen.getAllByTestId('asset-reference-chip')[0])
     expect(screen.getByRole('group', { name: 'My video' })).toHaveAttribute(
       'data-highlighted',
-      'true'
+      'true',
     )
     expect(
-      screen.queryByRole('region', { name: 'My video' })
+      screen.queryByRole('region', { name: 'My video' }),
     ).not.toBeInTheDocument()
     expect(store.prompt.references).toHaveLength(2)
     expect(store.attachments).toHaveLength(1)
@@ -167,7 +167,7 @@ describe('composer asset tray', () => {
       name: 'Recording',
       ref: 'song.mp3',
       mediaKind: 'audio',
-      mediaUrl: '/song.mp3'
+      mediaUrl: '/song.mp3',
     })
     store.referenceAttachment('audio')
     const chip = await screen.findByTestId('asset-reference-chip')
@@ -182,10 +182,10 @@ describe('composer asset tray', () => {
       indicators: ({ chip, trayItem, menuItem }: MediaSurfaces) => [
         within(chip).getByAltText(''),
         within(trayItem).getByAltText('My video'),
-        within(menuItem).getByAltText('')
+        within(menuItem).getByAltText(''),
       ],
       sources: ['/poster.png', '/poster.png', '/poster.png'],
-      labels: [null, null, null]
+      labels: [null, null, null],
     },
     {
       name: 'Recording',
@@ -193,11 +193,11 @@ describe('composer asset tray', () => {
       previewUrl: undefined,
       indicators: ({ chip, trayItem, menuItem }: MediaSurfaces) =>
         [chip, trayItem, menuItem].map((surface) =>
-          within(surface).getByRole('img', { name: 'Audio' })
+          within(surface).getByRole('img', { name: 'Audio' }),
         ),
       sources: [null, null, null],
-      labels: ['Audio', 'Audio', 'Audio']
-    }
+      labels: ['Audio', 'Audio', 'Audio'],
+    },
   ] as const)(
     'uses the same media indicator for $mediaKind in the tray, menu and inline',
     async ({ name, mediaKind, previewUrl, indicators, sources, labels }) => {
@@ -208,7 +208,7 @@ describe('composer asset tray', () => {
         name,
         ref: '/file',
         mediaKind,
-        previewUrl
+        previewUrl,
       })
       store.referenceAttachment('media')
       const chip = await screen.findByTestId('asset-reference-chip')
@@ -219,14 +219,14 @@ describe('composer asset tray', () => {
       const images = indicators({ chip, trayItem, menuItem })
       expect(images.map((image) => image.getAttribute('src'))).toEqual(sources)
       expect(images.map((image) => image.getAttribute('aria-label'))).toEqual(
-        labels
+        labels,
       )
       await user.click(menuItem)
       expect(await screen.findAllByTestId('asset-reference-chip')).toHaveLength(
-        2
+        2,
       )
       expect(store.attachments).toHaveLength(1)
-    }
+    },
   )
 
   it('announces all pending uploads outside the scroll viewport and preserves the draft on Enter', async () => {
@@ -240,20 +240,20 @@ describe('composer asset tray', () => {
       id: 'first',
       name: 'first.png',
       ref: '',
-      uploading: true
+      uploading: true,
     })
     store.addAttachment({
       id: 'second',
       name: 'second.png',
       ref: '',
-      uploading: true
+      uploading: true,
     })
     await user.type(editor, 'Keep my draft')
     expect(status).toHaveTextContent('Uploading 2 attachments')
     expect(
       within(screen.getByTestId('composer-asset-section')).queryByTestId(
-        'composer-upload-status'
-      )
+        'composer-upload-status',
+      ),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
     await user.keyboard('{Enter}')
@@ -261,7 +261,7 @@ describe('composer asset tray', () => {
     expect(store.draft).toBe('Keep my draft')
     store.updateAttachment('first', { ref: 'first.png', uploading: false })
     await waitFor(() =>
-      expect(status).toHaveTextContent('Uploading 1 attachment')
+      expect(status).toHaveTextContent('Uploading 1 attachment'),
     )
     store.removeAttachment('second')
     await waitFor(() => expect(status).toBeEmptyDOMElement())
@@ -269,7 +269,7 @@ describe('composer asset tray', () => {
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
     await user.keyboard('{Enter}')
     expect(send).toHaveBeenCalledExactlyOnceWith('Keep my draft', [
-      expect.objectContaining({ id: 'first', ref: 'first.png' })
+      expect.objectContaining({ id: 'first', ref: 'first.png' }),
     ])
   })
 
@@ -280,17 +280,17 @@ describe('composer asset tray', () => {
       id: 'bad',
       name: 'bad.mov',
       ref: '',
-      validationError: 'invalid-video'
+      validationError: 'invalid-video',
     })
     await user.type(editor, 'Keep my draft')
     const sendButton = screen.getByRole('button', { name: 'Send' })
     expect(sendButton).toHaveAttribute('aria-disabled', 'true')
     expect(sendButton).toHaveAccessibleDescription(
-      'bad.mov isn’t a valid video. Remove it to send.'
+      'bad.mov isn’t a valid video. Remove it to send.',
     )
     await user.hover(sendButton)
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'bad.mov isn’t a valid video. Remove it to send.'
+      'bad.mov isn’t a valid video. Remove it to send.',
     )
     await user.click(sendButton)
     await user.click(editor)
@@ -302,15 +302,15 @@ describe('composer asset tray', () => {
       id: 'worse',
       name: 'worse.pdf',
       ref: '',
-      validationError: 'unsupported-type'
+      validationError: 'unsupported-type',
     })
     await user.unhover(sendButton)
     sendButton.focus()
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      '2 files can’t be sent. Remove them to send.'
+      '2 files can’t be sent. Remove them to send.',
     )
     expect(sendButton).toHaveAccessibleDescription(
-      '2 files can’t be sent. Remove them to send.'
+      '2 files can’t be sent. Remove them to send.',
     )
 
     store.removeAttachment('bad')
@@ -329,7 +329,7 @@ describe('composer asset tray', () => {
       id: 'doc',
       name: 'doc.pdf',
       ref: '',
-      validationError: 'unsupported-type'
+      validationError: 'unsupported-type',
     })
     await user.type(editor, 'Keep my draft')
     const sendButton = screen.getByRole('button', { name: 'Send' })
@@ -348,7 +348,7 @@ describe('composer asset tray', () => {
     await waitFor(() => expect(sendButton).not.toHaveAttribute('aria-disabled'))
     await user.click(sendButton)
     expect(send).toHaveBeenCalledExactlyOnceWith('Keep my draft', [
-      expect.objectContaining({ id: asset.id })
+      expect.objectContaining({ id: asset.id }),
     ])
   })
 
@@ -359,7 +359,7 @@ describe('composer asset tray', () => {
       id: 'bad',
       name: 'bad.mov',
       ref: '',
-      validationError: 'invalid-video'
+      validationError: 'invalid-video',
     })
     const stopButton = await screen.findByRole('button', { name: 'Stop' })
     expect(stopButton).not.toHaveAttribute('aria-disabled')
@@ -373,12 +373,12 @@ describe('composer asset tray', () => {
     const assets = Array.from({ length: 8 }, (_, index) => ({
       id: `asset-${index}`,
       name: `asset-${index}.png`,
-      ref: `asset-${index}.png`
+      ref: `asset-${index}.png`,
     }))
     store.replaceDraft({
       text: '',
       attachments: assets,
-      workflowReferences: []
+      workflowReferences: [],
     })
     await userEvent.type(editor, 'Keep this draft')
     const tray = screen.getByTestId('composer-asset-section')
@@ -419,7 +419,7 @@ describe('composer asset tray', () => {
     dimensions.width = 160
     resize(tray)
     expect(
-      await screen.findByRole('button', { name: 'Scroll Right' })
+      await screen.findByRole('button', { name: 'Scroll Right' }),
     ).toBeEnabled()
 
     dimensions.width = 240
@@ -439,7 +439,7 @@ describe('composer asset tray', () => {
     const dimensions = setTrayGeometry(tray, 160, 192)
     resize(tray)
     expect(
-      await screen.findByRole('button', { name: 'Scroll Right' })
+      await screen.findByRole('button', { name: 'Scroll Right' }),
     ).toBeEnabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Scroll Right' }))
@@ -449,19 +449,19 @@ describe('composer asset tray', () => {
     await userEvent.click(
       within(screen.getByRole('group', { name: 'other.png' })).getByRole(
         'button',
-        { name: 'Remove other.png' }
-      )
+        { name: 'Remove other.png' },
+      ),
     )
 
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Scroll Right' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Scroll Right' })).toBeNull(),
     )
     expect(store.attachments).toEqual([asset])
 
     dimensions.contentWidth = 192
     store.addAttachment({ id: 'new', name: 'new.png', ref: 'new.png' })
     expect(
-      await screen.findByRole('button', { name: 'Scroll Right' })
+      await screen.findByRole('button', { name: 'Scroll Right' }),
     ).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Scroll Left' })).toBeDisabled()
     store.removeAttachment('new')
@@ -487,9 +487,9 @@ describe('composer asset tray', () => {
     {
       via: 'pointer',
       pick: () =>
-        userEvent.click(screen.getByRole('menuitem', { name: asset.name }))
+        userEvent.click(screen.getByRole('menuitem', { name: asset.name })),
     },
-    { via: 'keyboard', pick: () => userEvent.keyboard('{Enter}') }
+    { via: 'keyboard', pick: () => userEvent.keyboard('{Enter}') },
   ])(
     'inserts a matching asset at the caret via $via and retains the tray',
     async ({ pick }) => {
@@ -499,29 +499,29 @@ describe('composer asset tray', () => {
       await userEvent.type(editor, 'Use @source')
       const menu = screen.getByRole('menu', { name: 'Add to prompt' })
       expect(
-        within(menu).queryByRole('menuitem', { name: 'other.png' })
+        within(menu).queryByRole('menuitem', { name: 'other.png' }),
       ).toBeNull()
       await pick()
       await screen.findByTestId('asset-reference-chip')
       expect(editor.textContent).toBe('Use source.png ')
       expect(store.attachments).toEqual([
         asset,
-        { id: 'other', name: 'other.png', ref: 'other.png' }
+        { id: 'other', name: 'other.png', ref: 'other.png' },
       ])
       expect(
         within(screen.getByTestId('composer-asset-section')).getByRole(
           'group',
-          { name: asset.name }
-        )
+          { name: asset.name },
+        ),
       ).toBeVisible()
       await userEvent.keyboard('as the subject')
       expect(editor.textContent).toBe('Use source.png as the subject')
       await userEvent.click(screen.getByRole('button', { name: 'Send' }))
       expect(send).toHaveBeenCalledWith(
         'Use @[Image: source.png] as the subject',
-        [asset, { id: 'other', name: 'other.png', ref: 'other.png' }]
+        [asset, { id: 'other', name: 'other.png', ref: 'other.png' }],
       )
-    }
+    },
   )
 
   it('keeps included assets through inline deletion, Undo and remount', async () => {
@@ -531,8 +531,8 @@ describe('composer asset tray', () => {
     await userEvent.keyboard('{Enter}{Backspace}{Backspace}')
     await waitFor(() =>
       expect(
-        screen.queryByTestId('asset-reference-chip')
-      ).not.toBeInTheDocument()
+        screen.queryByTestId('asset-reference-chip'),
+      ).not.toBeInTheDocument(),
     )
     expect(store.attachments).toEqual([asset])
     await userEvent.keyboard('{Control>}z{/Control}')
@@ -542,11 +542,11 @@ describe('composer asset tray', () => {
     setup()
     expect(
       within(screen.getByTestId('composer-asset-section')).getByRole('group', {
-        name: asset.name
-      })
+        name: asset.name,
+      }),
     ).toBeVisible()
     expect(screen.getByTestId('asset-reference-chip')).toHaveTextContent(
-      asset.name
+      asset.name,
     )
   })
 
@@ -557,25 +557,25 @@ describe('composer asset tray', () => {
       id: 'bad',
       name: 'bad.mov',
       ref: '',
-      validationError: 'invalid-video'
+      validationError: 'invalid-video',
     })
     store.addAttachment({
       id: 'doc',
       name: 'doc.pdf',
       ref: '',
-      validationError: 'unsupported-type'
+      validationError: 'unsupported-type',
     })
     await userEvent.type(editor, '@')
     expect(screen.getByRole('menuitem', { name: asset.name })).toBeVisible()
     expect(
-      screen.queryByRole('menuitem', { name: 'bad.mov' })
+      screen.queryByRole('menuitem', { name: 'bad.mov' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('menuitem', { name: 'doc.pdf' })
+      screen.queryByRole('menuitem', { name: 'doc.pdf' }),
     ).not.toBeInTheDocument()
     await userEvent.keyboard('bad')
     expect(
-      screen.queryByRole('menuitem', { name: 'bad.mov' })
+      screen.queryByRole('menuitem', { name: 'bad.mov' }),
     ).not.toBeInTheDocument()
     await userEvent.keyboard('{Enter}')
     expect(screen.queryByTestId('asset-reference-chip')).not.toBeInTheDocument()
@@ -592,10 +592,10 @@ describe('composer asset tray', () => {
     await userEvent.keyboard('and @source')
     await userEvent.keyboard('{Enter}')
     await waitFor(() =>
-      expect(screen.getAllByTestId('asset-reference-chip')).toHaveLength(3)
+      expect(screen.getAllByTestId('asset-reference-chip')).toHaveLength(3),
     )
     expect(editor.textContent).toBe(
-      'Use source.png then source.png and source.png '
+      'Use source.png then source.png and source.png ',
     )
 
     await userEvent.keyboard('{Backspace}{Backspace}')
@@ -603,12 +603,12 @@ describe('composer asset tray', () => {
     expect(store.attachments).toEqual([asset])
     await userEvent.keyboard('{Control>}z{/Control}')
     await waitFor(() =>
-      expect(screen.getAllByTestId('asset-reference-chip')).toHaveLength(3)
+      expect(screen.getAllByTestId('asset-reference-chip')).toHaveLength(3),
     )
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(send).toHaveBeenCalledWith(
       'Use @[Image: source.png] then @[Image: source.png] and @[Image: source.png]',
-      [asset]
+      [asset],
     )
   })
 
@@ -622,13 +622,13 @@ describe('composer asset tray', () => {
     expect(references).toHaveLength(2)
     await user.hover(references[0])
     const trayItem = within(
-      screen.getByTestId('composer-asset-section')
+      screen.getByTestId('composer-asset-section'),
     ).getByRole('group', { name: asset.name })
     expect(trayItem).toHaveAttribute('data-highlighted', 'true')
     await user.click(
       within(references[0]).getByRole('button', {
-        name: 'Remove source.png reference'
-      })
+        name: 'Remove source.png reference',
+      }),
     )
 
     expect(screen.getAllByTestId('asset-reference-chip')).toHaveLength(1)
@@ -638,7 +638,7 @@ describe('composer asset tray', () => {
     expect(trayItem).not.toHaveAttribute('data-highlighted')
     await user.keyboard('{Control>}z{/Control}')
     await waitFor(() =>
-      expect(screen.getAllByTestId('asset-reference-chip')).toHaveLength(2)
+      expect(screen.getAllByTestId('asset-reference-chip')).toHaveLength(2),
     )
     expect(editor.textContent).toBe('Use source.png then source.png after')
     expect(trayItem).not.toHaveAttribute('data-highlighted')
@@ -657,12 +657,12 @@ describe('composer asset tray', () => {
     const chip = screen.getByTestId('asset-reference-chip')
 
     chip.dispatchEvent(
-      new PointerEvent('pointerenter', { pointerType: 'mouse' })
+      new PointerEvent('pointerenter', { pointerType: 'mouse' }),
     )
     await nextTick()
     await vi.advanceTimersByTimeAsync(300)
     expect(
-      screen.queryByRole('dialog', { name: asset.name })
+      screen.queryByRole('dialog', { name: asset.name }),
     ).not.toBeInTheDocument()
     expect(editor).toHaveFocus()
     await user.keyboard('and keep typing')
@@ -671,10 +671,10 @@ describe('composer asset tray', () => {
     await user.hover(chip)
     await vi.advanceTimersByTimeAsync(300)
     expect(
-      screen.queryByRole('dialog', { name: asset.name })
+      screen.queryByRole('dialog', { name: asset.name }),
     ).not.toBeInTheDocument()
     const trayItem = within(
-      screen.getByTestId('composer-asset-section')
+      screen.getByTestId('composer-asset-section'),
     ).getByRole('group', { name: asset.name })
     expect(trayItem).toHaveAttribute('data-highlighted', 'true')
     expect(editor).toHaveFocus()
@@ -697,10 +697,10 @@ describe('composer asset tray', () => {
     expect(chip).toHaveFocus()
     await vi.advanceTimersByTimeAsync(300)
     expect(
-      screen.queryByRole('dialog', { name: asset.name })
+      screen.queryByRole('dialog', { name: asset.name }),
     ).not.toBeInTheDocument()
     const trayItem = within(
-      screen.getByTestId('composer-asset-section')
+      screen.getByTestId('composer-asset-section'),
     ).getByRole('group', { name: asset.name })
     expect(trayItem).toHaveAttribute('data-highlighted', 'true')
 
@@ -753,7 +753,7 @@ describe('composer asset tray', () => {
     await user.keyboard('{Enter}then @source{Enter}')
     const references = screen.getAllByTestId('asset-reference-chip')
     const trayItem = within(
-      screen.getByTestId('composer-asset-section')
+      screen.getByTestId('composer-asset-section'),
     ).getByRole('group', { name: asset.name })
 
     await user.tab()
@@ -762,8 +762,8 @@ describe('composer asset tray', () => {
     await user.tab()
     expect(
       within(references[0]).getByRole('button', {
-        name: 'Remove source.png reference'
-      })
+        name: 'Remove source.png reference',
+      }),
     ).toHaveFocus()
     await user.keyboard('{Enter}')
 
@@ -783,34 +783,34 @@ describe('composer asset tray', () => {
     await user.keyboard('{Enter}')
     await screen.findByTestId('asset-reference-chip')
     expect(
-      screen.queryByRole('dialog', { name: asset.name })
+      screen.queryByRole('dialog', { name: asset.name }),
     ).not.toBeInTheDocument()
 
     const trigger = screen.getByRole('button', {
-      name: `Preview ${asset.name}`
+      name: `Preview ${asset.name}`,
     })
 
     await user.hover(trigger)
     const preview = await screen.findByRole('dialog', { name: asset.name })
     expect(
-      within(preview).getByRole('img', { name: asset.name })
+      within(preview).getByRole('img', { name: asset.name }),
     ).toHaveAttribute('src', asset.previewUrl)
     await user.unhover(trigger)
     await user.pointer({
       target: screen.getByRole('button', { name: 'Send' }),
-      coords: { clientX: 500, clientY: 500 }
+      coords: { clientX: 500, clientY: 500 },
     })
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: asset.name })
-      ).not.toBeInTheDocument()
+        screen.queryByRole('dialog', { name: asset.name }),
+      ).not.toBeInTheDocument(),
     )
 
     await user.hover(trigger)
     await screen.findByRole('dialog', { name: asset.name })
     unmount()
     expect(
-      screen.queryByRole('dialog', { name: asset.name })
+      screen.queryByRole('dialog', { name: asset.name }),
     ).not.toBeInTheDocument()
   })
 
@@ -835,18 +835,18 @@ describe('composer asset tray', () => {
     await userEvent.keyboard('and @source')
     await userEvent.keyboard('{Enter}')
     await waitFor(() =>
-      expect(screen.getAllByTestId('asset-reference-chip')).toHaveLength(2)
+      expect(screen.getAllByTestId('asset-reference-chip')).toHaveLength(2),
     )
     await userEvent.click(
       within(screen.getByTestId('composer-asset-section')).getByRole('button', {
-        name: 'Remove source.png'
-      })
+        name: 'Remove source.png',
+      }),
     )
     store.updateAttachment(asset.id, { uploading: false, ref: asset.ref })
     await waitFor(() =>
       expect(
-        screen.queryByTestId('composer-asset-section')
-      ).not.toBeInTheDocument()
+        screen.queryByTestId('composer-asset-section'),
+      ).not.toBeInTheDocument(),
     )
     await userEvent.click(editor)
     await userEvent.keyboard('{Control>}z{/Control}')
@@ -859,10 +859,10 @@ describe('composer asset tray', () => {
     store.setNodes([{ id: '361', title: 'Save Image' }])
     await screen.findByTestId('node-reference-chip')
     expect(
-      screen.queryByTestId('composer-node-section')
+      screen.queryByTestId('composer-node-section'),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('composer-asset-section')
+      screen.queryByTestId('composer-asset-section'),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('textbox')).toHaveTextContent('Save Image #361')
   })

@@ -14,7 +14,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 describe('PromptDialogContent', () => {
@@ -26,8 +26,8 @@ describe('PromptDialogContent', () => {
         message: 'Enter a name',
         defaultValue: '',
         onConfirm: vi.fn(),
-        ...props
-      } as Props
+        ...props,
+      } as Props,
     })
     return { user }
   }

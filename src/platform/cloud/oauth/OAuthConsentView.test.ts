@@ -12,7 +12,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import OAuthConsentView from '@/platform/cloud/oauth/OAuthConsentView.vue'
 import {
   OAuthApiError,
-  submitOAuthConsentDecision
+  submitOAuthConsentDecision,
 } from '@/platform/cloud/oauth/oauthApi'
 import type { OAuthConsentChallenge } from '@/platform/cloud/oauth/oauthApi'
 
@@ -33,12 +33,12 @@ const i18n = createI18n({
   messages: {
     en: {
       g: {
-        singleSelectDropdown: 'Select an option'
+        singleSelectDropdown: 'Select an option',
       },
       auth: {
         login: {
-          userAvatar: 'User avatar'
-        }
+          userAvatar: 'User avatar',
+        },
       },
       oauth: {
         consent: {
@@ -75,24 +75,24 @@ const i18n = createI18n({
           loginRequired: 'Sign in to continue.',
           signInAgain: 'Sign in again',
           signedInAs: 'Signed in as',
-          switchAccount: 'Switch account'
+          switchAccount: 'Switch account',
         },
         scopes: {
           'mcp:tools:read': {
-            label: 'View available workflow tools'
+            label: 'View available workflow tools',
           },
           'mcp:tools:call': {
-            label: 'Run workflows on your behalf'
-          }
+            label: 'Run workflows on your behalf',
+          },
         },
         workspace: {
           personal: 'Personal',
           owner: 'Owner',
-          member: 'Member'
-        }
-      }
-    }
-  }
+          member: 'Member',
+        },
+      },
+    },
+  },
 })
 
 const challenge: OAuthConsentChallenge = {
@@ -109,37 +109,37 @@ const challenge: OAuthConsentChallenge = {
       id: 'personal-workspace',
       name: 'Personal',
       type: 'personal',
-      role: 'owner'
+      role: 'owner',
     },
     {
       id: 'team-workspace',
       name: 'Team',
       type: 'team',
-      role: 'member'
-    }
-  ]
+      role: 'member',
+    },
+  ],
 }
 
 const renderConsent = (overrides: Partial<OAuthConsentChallenge> = {}) =>
   render(OAuthConsentView, {
     global: { plugins: [i18n] },
     props: {
-      initialChallenge: { ...challenge, ...overrides }
-    }
+      initialChallenge: { ...challenge, ...overrides },
+    },
   })
 
 async function loadConsentFromUrl(
-  overrides: Partial<OAuthConsentChallenge> = {}
+  overrides: Partial<OAuthConsentChallenge> = {},
 ) {
   vi.mocked(fetch).mockResolvedValueOnce(
-    Response.json({ ...challenge, ...overrides })
+    Response.json({ ...challenge, ...overrides }),
   )
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/oauth/consent', component: OAuthConsentView }]
+    routes: [{ path: '/oauth/consent', component: OAuthConsentView }],
   })
   await router.push(
-    `/oauth/consent?oauth_request_id=${challenge.oauth_request_id}`
+    `/oauth/consent?oauth_request_id=${challenge.oauth_request_id}`,
   )
   render(OAuthConsentView, { global: { plugins: [i18n, router] } })
 }
@@ -153,17 +153,17 @@ describe('OAuthConsentView', () => {
     vi.mocked(fetch).mockResolvedValueOnce(Response.json(challenge))
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/oauth/consent', component: OAuthConsentView }]
+      routes: [{ path: '/oauth/consent', component: OAuthConsentView }],
     })
     await router.push(
-      `/oauth/consent?oauth_request_id=${challenge.oauth_request_id}`
+      `/oauth/consent?oauth_request_id=${challenge.oauth_request_id}`,
     )
     render(OAuthConsentView, { global: { plugins: [i18n, router] } })
 
     expect(await screen.findByText('Comfy Desktop wants access')).toBeVisible()
     const [url, init] = vi.mocked(fetch).mock.calls[0]
     expect(url).toBe(
-      `/oauth/authorize?oauth_request_id=${challenge.oauth_request_id}`
+      `/oauth/authorize?oauth_request_id=${challenge.oauth_request_id}`,
     )
     expect(init?.credentials).toBe('include')
     expect(new Headers(init?.headers).has('Authorization')).toBe(false)
@@ -172,7 +172,7 @@ describe('OAuthConsentView', () => {
   it('shows the generic app icon regardless of client_display_name', () => {
     renderConsent({ client_display_name: 'Anthropic Verified ✓' })
     expect(screen.getByTestId('client-icon')).toHaveClass(
-      'icon-[lucide--app-window]'
+      'icon-[lucide--app-window]',
     )
   })
 
@@ -180,7 +180,7 @@ describe('OAuthConsentView', () => {
     renderConsent()
     expect(screen.queryByTestId('client-unverified')).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('client-unverified-notice')
+      screen.queryByTestId('client-unverified-notice'),
     ).not.toBeInTheDocument()
   })
 
@@ -189,23 +189,23 @@ describe('OAuthConsentView', () => {
       case: 'a dynamically registered client',
       overrides: { client_provenance: 'dynamic' },
       notice:
-        'This name was provided by whoever registered this app. After you continue, your browser will be sent to chatgpt.com — make sure you recognize it.'
+        'This name was provided by whoever registered this app. After you continue, your browser will be sent to chatgpt.com — make sure you recognize it.',
     },
     {
       case: 'a client from a backend that omits provenance',
       overrides: { client_provenance: undefined },
       notice:
-        'This name was provided by whoever registered this app. After you continue, your browser will be sent to chatgpt.com — make sure you recognize it.'
+        'This name was provided by whoever registered this app. After you continue, your browser will be sent to chatgpt.com — make sure you recognize it.',
     },
     {
       case: 'a dynamically registered client with a loopback redirect',
       overrides: {
         client_provenance: 'dynamic',
-        redirect_uri: 'http://127.0.0.1:50632/cb'
+        redirect_uri: 'http://127.0.0.1:50632/cb',
       },
       notice:
-        'This name was provided by whoever registered this app and has not been verified by Comfy.'
-    }
+        'This name was provided by whoever registered this app and has not been verified by Comfy.',
+    },
   ] satisfies {
     case: string
     overrides: Partial<OAuthConsentChallenge>
@@ -214,15 +214,15 @@ describe('OAuthConsentView', () => {
     renderConsent({
       client_display_name: 'ChatGPT Connector',
       redirect_uri: 'https://chatgpt.com/connector/oauth/abc123',
-      ...overrides
+      ...overrides,
     })
 
     expect(screen.getByText('ChatGPT Connector wants access')).toBeVisible()
     expect(screen.getByTestId('client-unverified')).toHaveTextContent(
-      'Name not verified'
+      'Name not verified',
     )
     expect(screen.getByTestId('client-unverified-notice')).toHaveTextContent(
-      notice
+      notice,
     )
   })
 
@@ -232,22 +232,22 @@ describe('OAuthConsentView', () => {
       displayName: 'ChatGPT',
       redirectUri: 'https://chatgpt.com/connector/oauth/abc123',
       host: 'chatgpt.com',
-      icon: 'icon-[comfy--openai]'
+      icon: 'icon-[comfy--openai]',
     },
     {
       platform: 'claude',
       displayName: 'Claude',
       redirectUri: 'https://claude.ai/api/mcp/auth_callback',
       host: 'claude.ai',
-      icon: 'icon-[comfy--anthropic]'
+      icon: 'icon-[comfy--anthropic]',
     },
     {
       platform: 'cursor',
       displayName: 'Cursor',
       redirectUri: 'https://www.cursor.com/agents/mcp/oauth/callback',
       host: 'www.cursor.com',
-      icon: 'icon-[comfy--cursor]'
-    }
+      icon: 'icon-[comfy--cursor]',
+    },
   ] as const)(
     'renders a verified $platform destination without hiding the registrant name',
     ({ platform, displayName, redirectUri, host, icon }) => {
@@ -255,24 +255,24 @@ describe('OAuthConsentView', () => {
         client_display_name: 'Totally Legit Connector',
         client_provenance: 'dynamic',
         redirect_uri: redirectUri,
-        verified_client: { platform, display_name: displayName }
+        verified_client: { platform, display_name: displayName },
       })
 
       expect(
-        screen.getByText('Totally Legit Connector wants access')
+        screen.getByText('Totally Legit Connector wants access'),
       ).toBeVisible()
       expect(screen.getByTestId('client-icon')).toHaveClass(
-        'icon-[lucide--app-window]'
+        'icon-[lucide--app-window]',
       )
       expect(screen.getByTestId('client-verified-icon')).toHaveClass(icon)
       expect(screen.getByTestId('client-verified')).toHaveTextContent(
-        `Name not verified · Verified destination: ${displayName} · you'll return to ${host}`
+        `Name not verified · Verified destination: ${displayName} · you'll return to ${host}`,
       )
       expect(screen.queryByTestId('client-unverified')).not.toBeInTheDocument()
       expect(
-        screen.queryByTestId('client-unverified-notice')
+        screen.queryByTestId('client-unverified-notice'),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   const chatgptCallback = 'https://chatgpt.com/connector/oauth/abc123'
@@ -282,50 +282,50 @@ describe('OAuthConsentView', () => {
     {
       case: 'no verified_client',
       verifiedClient: undefined,
-      redirectUri: chatgptCallback
+      redirectUri: chatgptCallback,
     },
     {
       case: 'an unknown platform',
       verifiedClient: { platform: 'gemini', display_name: 'Gemini' },
-      redirectUri: chatgptCallback
+      redirectUri: chatgptCallback,
     },
     {
       case: 'a non-string display name',
       verifiedClient: { platform: 'chatgpt', display_name: 123 },
-      redirectUri: chatgptCallback
+      redirectUri: chatgptCallback,
     },
     {
       case: 'a whitespace-only display name',
       verifiedClient: { platform: 'chatgpt', display_name: '  ' },
-      redirectUri: chatgptCallback
+      redirectUri: chatgptCallback,
     },
     {
       case: 'a loopback redirect',
       verifiedClient: chatgpt,
-      redirectUri: 'http://127.0.0.1:8765/callback'
+      redirectUri: 'http://127.0.0.1:8765/callback',
     },
     {
       case: 'a custom-scheme redirect',
       verifiedClient: chatgpt,
-      redirectUri: 'comfy://oauth/callback'
+      redirectUri: 'comfy://oauth/callback',
     },
     {
       case: "Cursor's custom-scheme callback",
       verifiedClient: { platform: 'cursor', display_name: 'Cursor' },
-      redirectUri: 'cursor://anysphere.cursor-mcp/oauth/callback'
+      redirectUri: 'cursor://anysphere.cursor-mcp/oauth/callback',
     },
     {
       case: 'the name Cursor and no verified_client',
       clientName: 'Cursor',
       verifiedClient: undefined,
-      redirectUri: 'https://www.cursor.com/agents/mcp/oauth/callback'
-    }
+      redirectUri: 'https://www.cursor.com/agents/mcp/oauth/callback',
+    },
   ])(
     'renders a dynamic client with $case as unverified',
     async ({
       clientName = 'ChatGPT Connector',
       verifiedClient,
-      redirectUri
+      redirectUri,
     }) => {
       vi.mocked(fetch).mockResolvedValueOnce(
         Response.json({
@@ -333,40 +333,40 @@ describe('OAuthConsentView', () => {
           client_display_name: clientName,
           client_provenance: 'dynamic',
           redirect_uri: redirectUri,
-          verified_client: verifiedClient
-        })
+          verified_client: verifiedClient,
+        }),
       )
       const router = createRouter({
         history: createMemoryHistory(),
-        routes: [{ path: '/oauth/consent', component: OAuthConsentView }]
+        routes: [{ path: '/oauth/consent', component: OAuthConsentView }],
       })
       await router.push(
-        `/oauth/consent?oauth_request_id=${challenge.oauth_request_id}`
+        `/oauth/consent?oauth_request_id=${challenge.oauth_request_id}`,
       )
       render(OAuthConsentView, { global: { plugins: [i18n, router] } })
 
       expect(
-        await screen.findByText(`${clientName} wants access`)
+        await screen.findByText(`${clientName} wants access`),
       ).toBeVisible()
       expect(screen.getByTestId('client-icon')).toHaveClass(
-        'icon-[lucide--app-window]'
+        'icon-[lucide--app-window]',
       )
       expect(screen.getByTestId('client-unverified')).toHaveTextContent(
-        'Name not verified'
+        'Name not verified',
       )
       expect(screen.getByTestId('client-unverified-notice')).toBeVisible()
       expect(screen.queryByTestId('client-verified')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('ignores verified_client on a first-party client', () => {
     renderConsent({
-      verified_client: { platform: 'chatgpt', display_name: 'ChatGPT' }
+      verified_client: { platform: 'chatgpt', display_name: 'ChatGPT' },
     })
 
     expect(screen.getByText('Comfy Desktop wants access')).toBeVisible()
     expect(screen.getByTestId('client-icon')).toHaveClass(
-      'icon-[lucide--app-window]'
+      'icon-[lucide--app-window]',
     )
     expect(screen.queryByTestId('client-verified')).not.toBeInTheDocument()
     expect(screen.queryByTestId('client-unverified')).not.toBeInTheDocument()
@@ -396,17 +396,17 @@ describe('OAuthConsentView', () => {
   it.for([
     {
       scope: 'comfy-router:models:invoke',
-      label: 'Run partner models through Comfy Router, using your credits'
+      label: 'Run partner models through Comfy Router, using your credits',
     },
     {
       scope: 'comfy-mcp:tools:call',
       label:
-        'Run workflows and partner models on your behalf, using your credits'
+        'Run workflows and partner models on your behalf, using your credits',
     },
     {
       scope: 'comfy-router:models:unknown',
-      label: 'comfy-router:models:unknown'
-    }
+      label: 'comfy-router:models:unknown',
+    },
   ])(
     'renders $scope as "$label" from the English catalog',
     ({ scope, label }) => {
@@ -416,21 +416,21 @@ describe('OAuthConsentView', () => {
             createI18n({
               legacy: false,
               locale: 'en',
-              messages: { en: enMessages }
-            })
-          ]
+              messages: { en: enMessages },
+            }),
+          ],
         },
         props: {
           initialChallenge: {
             ...challenge,
             resource_display_name: 'Comfy Router',
-            scopes: [scope]
-          }
-        }
+            scopes: [scope],
+          },
+        },
       })
 
       expect(screen.getByText(label)).toBeVisible()
-    }
+    },
   )
 
   it('falls back to the English credit-spending label for an untranslated locale', () => {
@@ -443,23 +443,23 @@ describe('OAuthConsentView', () => {
             fallbackLocale: 'en',
             missingWarn: false,
             fallbackWarn: false,
-            messages: { en: enMessages, ja: {} }
-          })
-        ]
+            messages: { en: enMessages, ja: {} },
+          }),
+        ],
       },
       props: {
         initialChallenge: {
           ...challenge,
           resource_display_name: 'Comfy Router',
-          scopes: ['comfy-router:models:invoke']
-        }
-      }
+          scopes: ['comfy-router:models:invoke'],
+        },
+      },
     })
 
     expect(
       screen.getByText(
-        'Run partner models through Comfy Router, using your credits'
-      )
+        'Run partner models through Comfy Router, using your credits',
+      ),
     ).toBeVisible()
   })
 
@@ -484,7 +484,7 @@ describe('OAuthConsentView', () => {
       csrfToken: 'csrf-token',
       decision: 'allow',
       workspaceId: 'personal-workspace',
-      expectedRedirectUri: 'http://127.0.0.1:50632/cb'
+      expectedRedirectUri: 'http://127.0.0.1:50632/cb',
     })
   })
 
@@ -503,8 +503,8 @@ describe('OAuthConsentView', () => {
     expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledWith(
       expect.objectContaining({
         decision: 'deny',
-        workspaceId: 'personal-workspace'
-      })
+        workspaceId: 'personal-workspace',
+      }),
     )
   })
 
@@ -526,7 +526,7 @@ describe('OAuthConsentView', () => {
 
   it('maps OAuthApiError(400) to the expired-request message', async () => {
     mockSubmitOAuthConsentDecision.mockRejectedValue(
-      new OAuthApiError('expired', 400)
+      new OAuthApiError('expired', 400),
     )
     const user = userEvent.setup()
     renderConsent({ workspaces: [challenge.workspaces[0]] })
@@ -536,15 +536,15 @@ describe('OAuthConsentView', () => {
     await waitFor(() => {
       expect(
         screen.getByText(
-          'This consent request has expired or has already been used.'
-        )
+          'This consent request has expired or has already been used.',
+        ),
       ).toBeVisible()
     })
   })
 
   it('maps OAuthApiError(401) to the session-expired message', async () => {
     mockSubmitOAuthConsentDecision.mockRejectedValue(
-      new OAuthApiError('session expired', 401)
+      new OAuthApiError('session expired', 401),
     )
     const user = userEvent.setup()
     renderConsent({ workspaces: [challenge.workspaces[0]] })
@@ -553,7 +553,7 @@ describe('OAuthConsentView', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('Failed to establish session. Please try again.')
+        screen.getByText('Failed to establish session. Please try again.'),
       ).toBeVisible()
     })
   })
@@ -562,10 +562,10 @@ describe('OAuthConsentView', () => {
     { code: 'scope_broadening', message: SCOPE_BROADENING },
     { code: 'origin_not_allowed', message: ORIGIN_REFUSED },
     { code: 'cross_site_request', message: ORIGIN_REFUSED },
-    { code: undefined, message: SCOPE_BROADENING }
+    { code: undefined, message: SCOPE_BROADENING },
   ])('maps a 403 with code $code to its message', async ({ code, message }) => {
     mockSubmitOAuthConsentDecision.mockRejectedValue(
-      new OAuthApiError('refused', 403, code)
+      new OAuthApiError('refused', 403, code),
     )
     const user = userEvent.setup()
     renderConsent({ workspaces: [challenge.workspaces[0]] })
@@ -577,7 +577,7 @@ describe('OAuthConsentView', () => {
 
   it('maps OAuthApiError(404) to the feature-unavailable message', async () => {
     mockSubmitOAuthConsentDecision.mockRejectedValue(
-      new OAuthApiError('disabled', 404)
+      new OAuthApiError('disabled', 404),
     )
     const user = userEvent.setup()
     renderConsent({ workspaces: [challenge.workspaces[0]] })
@@ -586,7 +586,7 @@ describe('OAuthConsentView', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("This feature isn't available right now.")
+        screen.getByText("This feature isn't available right now."),
       ).toBeVisible()
     })
   })
@@ -596,10 +596,10 @@ describe('OAuthConsentView when the request does not load', () => {
   async function renderConsentFromUrl() {
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/oauth/consent', component: OAuthConsentView }]
+      routes: [{ path: '/oauth/consent', component: OAuthConsentView }],
     })
     await router.push(
-      `/oauth/consent?oauth_request_id=${challenge.oauth_request_id}`
+      `/oauth/consent?oauth_request_id=${challenge.oauth_request_id}`,
     )
     render(OAuthConsentView, { global: { plugins: [i18n, router] } })
   }
@@ -612,21 +612,21 @@ describe('OAuthConsentView when the request does not load', () => {
       Response.json(
         {
           code: 'login_required',
-          message: 'sign in again to approve this request'
+          message: 'sign in again to approve this request',
         },
-        { status: 401 }
-      )
+        { status: 401 },
+      ),
     )
     const user = userEvent.setup()
     await renderConsentFromUrl()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Sign in to continue.'
+      'Sign in to continue.',
     )
     await user.click(screen.getByRole('button', { name: 'Sign in again' }))
 
     expect(assign).toHaveBeenCalledExactlyOnceWith(
-      `/cloud/login?switchAccount=true&oauth_request_id=${challenge.oauth_request_id}`
+      `/cloud/login?switchAccount=true&oauth_request_id=${challenge.oauth_request_id}`,
     )
     expect(useAuthActions().logout).not.toHaveBeenCalled()
   })
@@ -636,32 +636,32 @@ describe('OAuthConsentView when the request does not load', () => {
       case: 'an expired request',
       status: 400,
       body: { message: 'expired' },
-      message: 'This consent request has expired or has already been used.'
+      message: 'This consent request has expired or has already been used.',
     },
     {
       case: 'a 401 without login_required',
       status: 401,
       body: { message: 'unauthorized' },
-      message: 'Failed to establish session. Please try again.'
+      message: 'Failed to establish session. Please try again.',
     },
     {
       case: 'a refused origin',
       status: 403,
       body: { code: 'origin_not_allowed', message: 'refused' },
-      message: ORIGIN_REFUSED
+      message: ORIGIN_REFUSED,
     },
     {
       case: 'OAuth turned off',
       status: 404,
       body: { message: 'disabled' },
-      message: "This feature isn't available right now."
+      message: "This feature isn't available right now.",
     },
     {
       case: 'a server error',
       status: 500,
       body: { message: 'internal' },
-      message: 'OAuth request failed.'
-    }
+      message: 'OAuth request failed.',
+    },
   ])(
     'shows $case with no way to sign in again',
     async ({ status, body, message }) => {
@@ -670,9 +670,9 @@ describe('OAuthConsentView when the request does not load', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent(message)
       expect(
-        screen.queryByRole('button', { name: 'Sign in again' })
+        screen.queryByRole('button', { name: 'Sign in again' }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 })
 
@@ -680,13 +680,13 @@ describe('OAuthConsentView signed-in account', () => {
   const signInAs = (email?: string, displayName?: string) =>
     Object.assign(useCurrentUser(), {
       userEmail: computed(() => email),
-      userDisplayName: computed(() => displayName)
+      userDisplayName: computed(() => displayName),
     })
   const sessionUser = { user_email: 'a@example.com' }
   const consentControlNames = ['Continue', 'Cancel', 'Switch account']
   const enabledConsentControls = () =>
     consentControlNames.filter(
-      (name) => !screen.getByRole('button', { name }).hasAttribute('disabled')
+      (name) => !screen.getByRole('button', { name }).hasAttribute('disabled'),
     )
 
   beforeEach(() => {
@@ -698,7 +698,7 @@ describe('OAuthConsentView signed-in account', () => {
     signInAs('a@example.com', 'Account A')
     renderConsent({
       user_email: 'b@example.com',
-      user_display_name: 'Account B'
+      user_display_name: 'Account B',
     })
 
     const account = screen.getByRole('region', { name: 'Signed in as' })
@@ -709,17 +709,17 @@ describe('OAuthConsentView signed-in account', () => {
 
   it.for([
     { case: 'the challenge omits the session user', flag: true },
-    { case: 'the feature flag is off', flag: false }
+    { case: 'the feature flag is off', flag: false },
   ])('renders no account row when $case', ({ flag }) => {
     vi.mocked(useFeatureFlags().flags).oauthConsentSwitchAccountEnabled = flag
     signInAs('a@example.com', 'Account A')
     renderConsent(flag ? {} : sessionUser)
 
     expect(
-      screen.queryByRole('region', { name: 'Signed in as' })
+      screen.queryByRole('region', { name: 'Signed in as' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Switch account' })
+      screen.queryByRole('button', { name: 'Switch account' }),
     ).not.toBeInTheDocument()
     expect(screen.getByText('Comfy Desktop wants access')).toBeVisible()
   })
@@ -731,7 +731,7 @@ describe('OAuthConsentView signed-in account', () => {
     await user.click(screen.getByRole('button', { name: 'Switch account' }))
 
     expect(useAuthActions().logout).toHaveBeenCalledExactlyOnceWith({
-      signInPath: `/cloud/login?switchAccount=true&oauth_request_id=${challenge.oauth_request_id}`
+      signInPath: `/cloud/login?switchAccount=true&oauth_request_id=${challenge.oauth_request_id}`,
     })
     expect(enabledConsentControls()).toEqual([])
     expect(mockSubmitOAuthConsentDecision).not.toHaveBeenCalled()
@@ -758,7 +758,7 @@ describe('OAuthConsentView signed-in account', () => {
     await user.click(screen.getByRole('button', { name: 'Switch account' }))
 
     expect(useAuthActions().logout).toHaveBeenCalledExactlyOnceWith({
-      signInPath: '/cloud/login?switchAccount=true'
+      signInPath: '/cloud/login?switchAccount=true',
     })
   })
 
@@ -772,15 +772,15 @@ describe('OAuthConsentView signed-in account', () => {
     expect(useAuthActions().logout).toHaveBeenCalledOnce()
     expect(screen.getByRole('button', { name: 'Switch account' })).toBeEnabled()
     expect(sessionStorage.getItem('Comfy.OAuthRequestId')).toBe(
-      challenge.oauth_request_id
+      challenge.oauth_request_id,
     )
 
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledWith(
       expect.objectContaining({
         oauthRequestId: challenge.oauth_request_id,
-        decision: 'allow'
-      })
+        decision: 'allow',
+      }),
     )
   })
 })
@@ -790,7 +790,7 @@ describe('OAuthConsentView account sign-in', () => {
     scopes: ['comfy-cloud:user:read', 'comfy-cloud:workspace-token:mint'],
     user_email: 'ada@example.com',
     user_display_name: 'Ada Lovelace',
-    account_sign_in: { workspace_id: 'personal-workspace' }
+    account_sign_in: { workspace_id: 'personal-workspace' },
   } satisfies Partial<OAuthConsentChallenge>
 
   beforeEach(() => {
@@ -802,23 +802,23 @@ describe('OAuthConsentView account sign-in', () => {
     renderConsent(desktopSignIn)
 
     expect(
-      screen.getByRole('heading', { name: 'Continue to Comfy Desktop' })
+      screen.getByRole('heading', { name: 'Continue to Comfy Desktop' }),
     ).toBeVisible()
     expect(
       screen.getByText(
-        'Only continue if you started this sign-in from Comfy Desktop.'
-      )
+        'Only continue if you started this sign-in from Comfy Desktop.',
+      ),
     ).toBeVisible()
     const account = screen.getByRole('region', { name: 'Signed in as' })
     expect(account).toHaveTextContent('Ada Lovelace')
     expect(account).toHaveTextContent('ada@example.com')
     expect(
-      screen.getAllByRole('button').map((button) => button.textContent.trim())
+      screen.getAllByRole('button').map((button) => button.textContent.trim()),
     ).toEqual(['Continue'])
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
     expect(screen.queryByText('Permissions')).not.toBeInTheDocument()
     expect(
-      screen.queryByText('http://127.0.0.1:50632/cb')
+      screen.queryByText('http://127.0.0.1:50632/cb'),
     ).not.toBeInTheDocument()
   })
 
@@ -826,7 +826,7 @@ describe('OAuthConsentView account sign-in', () => {
     const user = userEvent.setup()
     await loadConsentFromUrl({
       ...desktopSignIn,
-      account_sign_in: { workspace_id: 'team-workspace' }
+      account_sign_in: { workspace_id: 'team-workspace' },
     })
 
     await screen.findByRole('heading', { name: 'Continue to Comfy Desktop' })
@@ -839,13 +839,13 @@ describe('OAuthConsentView account sign-in', () => {
       csrfToken: 'csrf-token',
       decision: 'allow',
       workspaceId: 'team-workspace',
-      expectedRedirectUri: 'http://127.0.0.1:50632/cb'
+      expectedRedirectUri: 'http://127.0.0.1:50632/cb',
     })
   })
 
   it('keeps the page and shows why when the approval fails', async () => {
     mockSubmitOAuthConsentDecision.mockRejectedValueOnce(
-      new OAuthApiError('expired', 400)
+      new OAuthApiError('expired', 400),
     )
     const user = userEvent.setup()
     renderConsent(desktopSignIn)
@@ -853,7 +853,7 @@ describe('OAuthConsentView account sign-in', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This consent request has expired or has already been used.'
+      'This consent request has expired or has already been used.',
     )
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
   })

@@ -20,7 +20,7 @@ const { t } = useI18n()
 const ssoBody = computed(() =>
   email
     ? t('auth.sso.required.bodyWithEmail', { email })
-    : t('auth.sso.required.body')
+    : t('auth.sso.required.body'),
 )
 
 const alertClass = 'rounded-lg bg-background p-3 text-sm'

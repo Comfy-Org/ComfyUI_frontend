@@ -9,13 +9,13 @@ import { useProjectPermissions } from '@/platform/workspace/projects/useProjectP
 
 function unconfirmedUpdates(
   pending: AssetUserMetadata,
-  submitted: AssetUserMetadata
+  submitted: AssetUserMetadata,
 ): AssetUserMetadata {
   const confirmed = new Map(Object.entries(submitted))
   return Object.fromEntries(
     Object.entries(pending).filter(
-      ([key, value]) => !confirmed.has(key) || value !== confirmed.get(key)
-    )
+      ([key, value]) => !confirmed.has(key) || value !== confirmed.get(key),
+    ),
   )
 }
 
@@ -24,13 +24,13 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
   const workspaceStore = useTeamWorkspaceStore()
   const { canEditAssetMetadata } = useProjectPermissions()
   const drafts = shallowReactive(
-    new Map<string, ReturnType<typeof createDraft>>()
+    new Map<string, ReturnType<typeof createDraft>>(),
   )
 
   watch(
     [() => workspaceStore.workspaceId, () => workspaceStore.identityGeneration],
     () => drafts.clear(),
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   onScopeDispose(() => drafts.clear())
 
@@ -55,7 +55,7 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
       const saved = await assetsStore.updateAssetMetadata(
         targetAsset,
         metadata,
-        targetCacheKey
+        targetCacheKey,
       )
       saving = false
       finishSave(submitted, metadata, saved)
@@ -64,7 +64,7 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
     function finishSave(
       submitted: AssetUserMetadata,
       metadata: AssetItem['user_metadata'],
-      saved: boolean
+      saved: boolean,
     ) {
       if (drafts.get(initialAsset.id) !== draft) return
       const hasNewerEdits = updates.value !== submitted
@@ -80,7 +80,7 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
     function queue(
       newUpdates: AssetUserMetadata,
       currentAsset: AssetItem,
-      currentCacheKey?: string
+      currentCacheKey?: string,
     ) {
       targetAsset = currentAsset
       targetCacheKey = currentCacheKey
@@ -106,7 +106,7 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
   function queueUpdate(
     asset: AssetItem,
     updates: AssetUserMetadata,
-    cacheKey?: string
+    cacheKey?: string,
   ) {
     if (!canEditAssetMetadata(asset)) return
     let draft = drafts.get(asset.id)
