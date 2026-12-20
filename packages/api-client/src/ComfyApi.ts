@@ -16,6 +16,7 @@ import type {
   ModelFile,
   PostAssetsFromWorkflowResponse,
   PromptOutputsSkippedData,
+  PromptRequest,
 } from '@comfyorg/ingest-types'
 import {
   zGetEmbeddingsResponse,
@@ -117,8 +118,7 @@ interface QueuePromptRequestBody {
   prompt: ComfyApiWorkflow
   partial_execution_targets?: NodeExecutionId[]
   workflow_metadata?: Pick<PromptWorkflowMetadata, 'workflow_id'>
-  // shortcut: workflow_path is typed by hand until BE-29866 adds it to @comfyorg/ingest-types, then use the generated request type
-  workflow_path?: string
+  workflow_path?: PromptRequest['workflow_path']
   extra_data: {
     extra_pnginfo: {
       workflow: ComfyWorkflowJSON
