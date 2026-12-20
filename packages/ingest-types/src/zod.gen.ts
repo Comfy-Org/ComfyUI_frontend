@@ -2658,9 +2658,12 @@ export const zCccStaffPermissions = z.object({
   display_name: z.string().max(200).optional(),
   updated_at: z.iso.datetime(),
   updated_by: z.string(),
-  version: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-  }),
+  version: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
 })
 
 export const zCccStagingMediaUse = z.object({
@@ -4532,6 +4535,91 @@ export const zHubWorkflowListResponse = z.object({
   next_cursor: z.string().optional(),
   workflows: z.array(z.union([zHubWorkflowSummary, zHubWorkflowDetail])),
 })
+
+/**
+ * The saved workflow the job ran from, as checked at submit. Null when the job has no capture. When the caller cannot read the saved workflow, every field is null, `pin` included, so a capture never reveals a workflow the caller cannot read. The fork ids are also null when not captured or not readable.
+ */
+export const zLineageCapture = z
+  .object({
+    cloud_workflow_id: z.string().nullable(),
+    forked_from_version_id: z.string().nullable(),
+    forked_from_workflow_id: z.string().nullable(),
+    pin: z.string().nullable(),
+    workflow_version_id: z.string().nullable(),
+  })
+  .nullable()
+
+export const zLineageSource = z.object({
+  asset_id: z.uuid(),
+  job_id: z.uuid().nullable(),
+})
+
+/**
+ * Copies of the same file with the same owner and sources ("N copies of the same upload"). Carries no owner id.
+ */
+export const zLineageGroup = z.object({
+  asset_ids: z.array(z.uuid()),
+  count: z.int(),
+  edit: z
+    .object({
+      claimed: z.boolean(),
+      via: z.string(),
+    })
+    .nullable(),
+  sources: z.array(zLineageSource),
+  sources_truncated: z.boolean(),
+})
+
+export const zAssetLineageSourcesResponse = z.object({
+  groups: z.array(zLineageGroup),
+  next_cursor: z.string().optional(),
+  truncated: z.boolean(),
+})
+
+/**
+ * One input slot. When `state` is `unavailable`, `via`, `match`, `digest` and `asset_id` are null and `groups` is empty, so missing and restricted look the same.
+ */
+export const zLineageInput = z.object({
+  asset_id: z.uuid().nullable(),
+  digest: z.string().nullable(),
+  groups: z.array(zLineageGroup),
+  item_index: z.int(),
+  match: z.string().nullable(),
+  node_id: z.string(),
+  reason: z.string().nullable(),
+  slot: z.string(),
+  slot_ref: z.string().nullable(),
+  state: z.string(),
+  truncated: z.boolean(),
+  via: z.string().nullable(),
+})
+
+/**
+ * A job's inputs as the caller sees them.
+ */
+export const zJobInputsResponse = z.object({
+  inputs: z.array(zLineageInput),
+  inputs_complete: z.boolean(),
+  inputs_recorded: z.boolean(),
+  stored_graph: z.string().nullable(),
+})
+
+export const zAssetLineageResponse = zJobInputsResponse.and(
+  z.object({
+    asset: z.object({
+      hash: z.string().nullable(),
+      id: z.uuid(),
+    }),
+    capture: zLineageCapture,
+    job: z
+      .object({
+        create_time: z.iso.datetime(),
+        id: z.uuid(),
+        status: z.string(),
+      })
+      .nullable(),
+  }),
+)
 
 /**
  * A page of access changes, newest first.
@@ -8721,6 +8809,30 @@ export const zGetAssetContentQuery = z.object({
  */
 export const zGetAssetContentResponse = z.string()
 
+export const zGetAssetLineagePath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * OK
+ */
+export const zGetAssetLineageResponse = zAssetLineageResponse
+
+export const zGetAssetLineageSourcesPath = z.object({
+  id: z.uuid(),
+})
+
+export const zGetAssetLineageSourcesQuery = z.object({
+  slot_ref: z.string(),
+  cursor: z.string().optional(),
+  limit: z.int().gte(1).optional(),
+})
+
+/**
+ * OK
+ */
+export const zGetAssetLineageSourcesResponse = zAssetLineageSourcesResponse
+
 export const zRemoveAssetTagsBody = z.object({
   tags: z.array(z.string()).min(1),
 })
@@ -9907,6 +10019,15 @@ export const zCancelJobPath = z.object({
  * Success - Cancel request accepted (or job was already terminal)
  */
 export const zCancelJobResponse = zJobCancelResponse
+
+export const zGetJobInputsPath = z.object({
+  job_id: z.uuid(),
+})
+
+/**
+ * OK
+ */
+export const zGetJobInputsResponse = zJobInputsResponse
 
 export const zCancelJobsBody = zJobsCancelRequest
 
@@ -11169,9 +11290,12 @@ export const zGetCccPublicCacheAuthorityResponse = z.object({
 })
 
 export const zGetCccRevisionItemPath = z.object({
-  rev: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-  }),
+  rev: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
   uid: z.uuid(),
 })
 
