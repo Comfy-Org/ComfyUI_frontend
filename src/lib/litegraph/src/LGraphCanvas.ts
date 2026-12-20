@@ -2348,6 +2348,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     const { graph, pointer } = this
     this.adjustMouseEvent(e)
+    if (!e.isPrimary && (e.pointerType === 'touch' || e.pointerType === 'pen'))
+      return
     if (e.isPrimary) {
       pointer.down(e)
       if (queryLinkBadgeHitAtPoint(this, e.canvasX, e.canvasY))

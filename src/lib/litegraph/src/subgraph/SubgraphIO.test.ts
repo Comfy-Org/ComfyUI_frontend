@@ -6,6 +6,7 @@ import {
   createCanvas,
   pointerEvent,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import { canStartLinkDrag } from '@/lib/litegraph/src/canvas/bindLinkDrag'
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
 import { ToInputFromIoNodeLink } from '@/lib/litegraph/src/canvas/ToInputFromIoNodeLink'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
@@ -553,6 +554,38 @@ describe('SubgraphIO - Advanced Scenarios', () => {
 
       expect(connector.isConnecting).toBe(false)
       expect(pointer.isDown).toBe(false)
+    },
+  )
+
+  it.for(['inputNode', 'outputNode'] as const)(
+    'leaves the connector available after a secondary touch on an idle %s',
+    (key) => {
+      const subgraph = createTestSubgraph({
+        inputs: [{ name: 'in', type: 'INT' }],
+        outputs: [{ name: 'out', type: 'INT' }],
+      })
+      const canvas = createCanvas(subgraph)
+      onTestFinished(() => {
+        canvas.pointer.reset()
+        canvas.unbindEvents()
+        canvas.canvas.remove()
+      })
+      const port = subgraph[key]
+      port.arrange()
+      const [x, y, width, height] = port.slots[0].boundingRect
+      const touch = {
+        pointerId: 2,
+        pointerType: 'touch',
+        isPrimary: false,
+        clientX: x + width / 2,
+        clientY: y + height / 2,
+      }
+      canvas.processMouseDown(
+        new PointerEvent('pointerdown', { ...touch, buttons: 1 }),
+      )
+      canvas.processMouseUp(new PointerEvent('pointerup', touch))
+      expect(canStartLinkDrag(canvas.linkConnector)).toBe(true)
+      expect(canvas.pointer.isDown).toBe(false)
     },
   )
 
