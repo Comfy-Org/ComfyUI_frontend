@@ -177,18 +177,24 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     ): Promise<T> {
       const tracker = this.changeTracker
       const state = tracker?.activeState
+      const drafts = useWorkflowDraftStoreV2()
+      const draftScope = drafts.getScope()
       if (!tracker || !state) return persist()
       tracker.activeState = toPublishedState(state)
       const persisted = persist()
       tracker.activeState = state
       return persisted.then((result) => {
-        if (this.changeTracker === tracker && tracker.activeState === state) {
+        if (
+          this.changeTracker === tracker &&
+          tracker.activeState === state &&
+          drafts.getScope() === draftScope
+        ) {
           this.isModified = !ChangeTracker.graphEqual(
             tracker.initialState,
             JSON.parse(JSON.stringify(toPublishedState(state))),
           )
           if (!this.isModified)
-            useWorkflowDraftStoreV2().removeDraft(projectWorkflowDraftKey(this))
+            drafts.removeDraft(projectWorkflowDraftKey(this))
         }
         return result
       })
