@@ -38,6 +38,8 @@ import {
   ensureWorkflowId,
   getLegacyWorkflowId,
 } from '@/platform/workflow/core/utils/workflowId'
+import { isWorkflowStorageTransitioning } from '@/platform/workflow/persistence/base/storageIO'
+import { withWorkflowViewState } from '@/platform/workflow/persistence/base/workflowViewState'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -140,6 +142,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
     void workflowForgotten.trigger(rootGraphId)
   }
 
+  function draftView(workflow: ComfyWorkflow) {
+    const app = useApp()
+    const graph = workflow.graph
+    return graph && app.rootGraphOrUndefined === graph
+      ? app.hasPendingCamera(graph)
+        ? undefined
+        : app.canvasOrUndefined?.ds
+      : workflow.changeTracker?.ds
+  }
+
   registerWorkflowRuntime({
     createChangeTracker: (workflow, initialState) =>
       new (providedChangeTracker())(workflow, initialState),
@@ -148,26 +160,40 @@ export const useWorkflowStore = defineStore('workflow', () => {
     getDraftKey: (workflow) => projectWorkflowDraftKey(workflow),
     getDraft: (path) => useWorkflowDraftStoreV2().getDraft(path),
     saveDraft(workflow, state) {
-      const draftStore = useWorkflowDraftStoreV2()
+      if (isWorkflowStorageTransitioning()) return false
+      const drafts = useWorkflowDraftStoreV2()
       const draftKey = projectWorkflowDraftKey(workflow)
-      if (isUnrecoveredDraftPath(draftStore.getScope(), draftKey)) {
+      if (isUnrecoveredDraftPath(drafts.getScope(), draftKey)) {
         return false
       }
       try {
-        const saved = draftStore.saveDraft(
+        const view = draftView(workflow)
+        const draftState = withWorkflowViewState(state, view, {
+          enabled: useSettingStore().get('Comfy.EnableWorkflowViewRestore'),
+        })
+        const saved = drafts.saveDraft(
           draftKey,
-          JSON.stringify(state),
-          { name: workflow.key, isTemporary: workflow.isTemporary },
+          JSON.stringify(draftState),
+          {
+            name: workflow.key,
+            isTemporary: workflow.isTemporary,
+            isModified: workflow.isModified,
+          },
           { minUpdatedAt: workflow.lastModified },
         )
-        if (saved) return true
+        if (saved) {
+          drafts.markSaveSucceeded()
+          return true
+        }
       } catch (error) {
         reportError(error, {
           surface: 'graph',
           errorType: 'error_persisting_workflow_draft',
         })
       }
-      showDraftSaveFailedToast()
+      if (drafts.shouldNotifySaveFailure()) {
+        showDraftSaveFailedToast()
+      }
       return false
     },
     removeDraft(path) {

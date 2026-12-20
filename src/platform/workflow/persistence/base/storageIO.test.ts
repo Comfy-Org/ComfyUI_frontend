@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 
+import { draftIndexKey } from './draftPayloadStore'
 import type { DraftIndexV2, DraftPayloadV2 } from './draftTypes'
 import {
   clearActivePath,
@@ -15,6 +16,7 @@ import {
   deleteOrphanPayloads,
   deletePayload,
   deletePayloads,
+  draftIndexRegressions,
   getPayloadKeys,
   markStorageUnavailable,
   measureLocalStorage,
@@ -23,6 +25,7 @@ import {
   readOpenPaths,
   readPayload,
   resetStorageAvailable,
+  readPersistentOpenPaths,
   writeActivePath,
   writeIndex,
   writeOpenPaths,
@@ -82,6 +85,148 @@ describe('storageIO', () => {
         JSON.stringify({ v: 1 }),
       )
       expect(readIndex(workspaceId)).toBeNull()
+    })
+
+    it('drops malformed persisted modification metadata', () => {
+      localStorage.setItem(
+        'Comfy.Workflow.DraftIndex.v2:test-workspace',
+        JSON.stringify({
+          v: 2,
+          updatedAt: 1,
+          order: ['abc123'],
+          entries: {
+            abc123: {
+              path: 'workflows/test.json',
+              name: 'test',
+              isTemporary: false,
+              isModified: 0,
+              updatedAt: 1,
+            },
+          },
+        }),
+      )
+
+      expect(readIndex(workspaceId)?.entries.abc123?.isModified).toBeUndefined()
+    })
+
+    it('drops malformed ordered entries without a valid path', () => {
+      localStorage.setItem(
+        'Comfy.Workflow.DraftIndex.v2:test-workspace',
+        JSON.stringify({
+          v: 2,
+          updatedAt: 1,
+          order: ['broken', 'valid'],
+          entries: {
+            broken: {
+              name: 'broken',
+              isTemporary: false,
+              updatedAt: 1,
+            },
+            valid: {
+              path: 'workflows/valid.json',
+              name: 'valid',
+              isTemporary: false,
+              updatedAt: 1,
+            },
+          },
+        }),
+      )
+
+      const index = readIndex(workspaceId)
+      expect(index?.order).toEqual(['valid'])
+      expect(index?.entries.broken).toBeUndefined()
+      expect(index?.entries.valid?.path).toBe('workflows/valid.json')
+    })
+  })
+
+  describe('draftIndexRegressions', () => {
+    const WS = 'ws'
+    const entry = (
+      path: string,
+      updatedAt: number,
+      name = path,
+    ): DraftIndexV2['entries'][string] => ({
+      path,
+      name,
+      isTemporary: false,
+      updatedAt,
+    })
+    const indexWith = (
+      entries: Record<string, DraftIndexV2['entries'][string]>,
+    ): DraftIndexV2 => ({
+      v: 2,
+      updatedAt: Date.now(),
+      order: Object.keys(entries),
+      entries,
+    })
+    const eventFor = (
+      before: DraftIndexV2 | null,
+      after: DraftIndexV2 | null,
+    ) =>
+      new StorageEvent('storage', {
+        key: draftIndexKey(WS),
+        oldValue: before ? JSON.stringify(before) : null,
+        newValue: after ? JSON.stringify(after) : null,
+      })
+
+    it('classifies dropped slots and entries rewound to older revisions', () => {
+      const before = indexWith({
+        kept: entry('a.json', 300),
+        gone: entry('b.json', 100),
+      })
+      const after = indexWith({ kept: entry('a.json', 100, 'stale-name') })
+
+      const regressions = draftIndexRegressions(WS, eventFor(before, after))
+
+      expect(regressions.removed.map(([key]) => key)).toEqual(['gone'])
+      expect(regressions.reverted).toEqual([['kept', entry('a.json', 300)]])
+    })
+
+    it('accepts newer committed revisions and equal-revision ties', () => {
+      const before = indexWith({ kept: entry('a.json', 300) })
+      const newer = indexWith({ kept: entry('a.json', 400) })
+      const tied = indexWith({ kept: entry('a.json', 300, 'arrival-order') })
+
+      expect(
+        draftIndexRegressions(WS, eventFor(before, newer)).reverted,
+      ).toEqual([])
+      // Same-millisecond writers resolve in commit-arrival order: the stored
+      // document is authoritative, so an equal revision is never a regression.
+      const tie = draftIndexRegressions(WS, eventFor(before, tied))
+      expect(tie.reverted).toEqual([])
+      expect(tie.removed).toEqual([])
+    })
+
+    it('ignores events outside the scoped index key', () => {
+      const before = indexWith({ kept: entry('a.json', 300) })
+      const after = indexWith({})
+
+      expect(
+        draftIndexRegressions(WS, {
+          key: draftIndexKey('other'),
+          oldValue: JSON.stringify(before),
+          newValue: JSON.stringify(after),
+        } as unknown as StorageEvent),
+      ).toEqual({ removed: [], reverted: [] })
+    })
+
+    it('stays silent for created, deleted, or unparseable documents', () => {
+      const doc = indexWith({ kept: entry('a.json', 300) })
+      expect(draftIndexRegressions(WS, eventFor(null, doc))).toEqual({
+        removed: [],
+        reverted: [],
+      })
+      expect(draftIndexRegressions(WS, eventFor(doc, null))).toEqual({
+        removed: [],
+        reverted: [],
+      })
+      expect(
+        draftIndexRegressions(WS, {
+          key: draftIndexKey(WS),
+          oldValue: '{',
+          newValue: JSON.stringify(doc),
+        } as unknown as StorageEvent),
+      ).toEqual({ removed: [], reverted: [] })
     })
   })
 
@@ -208,6 +353,19 @@ describe('storageIO', () => {
 
     it('returns null for missing open paths', () => {
       expect(readOpenPaths('missing')).toBeNull()
+    })
+
+    it('rejects a durable open-path pointer from another workspace', () => {
+      localStorage.setItem(
+        'Comfy.Workflow.LastOpenPaths:ws-1',
+        JSON.stringify({
+          workspaceId: 'ws-2',
+          paths: ['workflows/foreign.json'],
+          activeIndex: 0,
+        }),
+      )
+
+      expect(readPersistentOpenPaths('ws-1')).toBeNull()
     })
 
     it('falls back to workspace search when clientId does not match and migrates', () => {
@@ -1062,6 +1220,41 @@ describe('storageIO', () => {
       expect(isolatedStorageIO.getPayloadKeys('ws-1')).toEqual([])
     })
 
+    it('blocks tab pointer reads and ordinary deletion during an identity fence', async () => {
+      const isolatedStorageIO = await import('./storageIO')
+      const workspaceId = 'ws-1'
+      const clientId = 'client-1'
+      const path = 'workflows/a.json'
+      isolatedStorageIO.writeActivePath(clientId, { workspaceId, path })
+      isolatedStorageIO.writeOpenPaths(clientId, {
+        workspaceId,
+        paths: [path],
+        activeIndex: 0,
+      })
+      const transition = isolatedStorageIO.prepareWorkflowLogoutTransition()
+      try {
+        expect(
+          isolatedStorageIO.readActivePath(clientId, workspaceId),
+        ).toBeNull()
+        expect(
+          isolatedStorageIO.readOpenPaths(clientId, workspaceId),
+        ).toBeNull()
+        expect(
+          isolatedStorageIO.readPersistentOpenPaths(workspaceId),
+        ).toBeNull()
+        isolatedStorageIO.clearActivePath(clientId, workspaceId)
+      } finally {
+        transition.release()
+      }
+
+      expect(
+        isolatedStorageIO.readActivePath(clientId, workspaceId)?.path,
+      ).toBe(path)
+      expect(
+        isolatedStorageIO.readOpenPaths(clientId, workspaceId)?.paths,
+      ).toEqual([path])
+    })
+
     it('blocks reads when a logout overlaps a workspace transition', async () => {
       const isolatedStorageIO = await import('./storageIO')
       isolatedStorageIO.writePayload('ws-1', 'draft', {
@@ -1101,6 +1294,29 @@ describe('storageIO', () => {
       expect(isolatedStorageIO.readPayload('ws-1', 'draft')).not.toBeNull()
       expect(isolatedStorageIO.getPayloadKeys('ws-1')).toContain('draft')
       cancelTransition.release()
+    })
+
+    it('does not delete draft payloads while a workspace transition fences writes', async () => {
+      const isolatedStorageIO = await import('./storageIO')
+
+      expect(
+        isolatedStorageIO.writePayload('ws-1', 'draft', {
+          data: '{}',
+          updatedAt: 1,
+        }),
+      ).toBe(true)
+
+      const cancelTransition =
+        isolatedStorageIO.prepareWorkflowWorkspaceTransition()
+
+      expect(isolatedStorageIO.deletePayload('ws-1', 'draft')).toBe(false)
+      expect(isolatedStorageIO.deleteOrphanPayloads('ws-1', new Set())).toBe(0)
+      expect(isolatedStorageIO.readPayload('ws-1', 'draft')).not.toBeNull()
+
+      cancelTransition.release()
+
+      expect(isolatedStorageIO.deleteOrphanPayloads('ws-1', new Set())).toBe(1)
+      expect(isolatedStorageIO.readPayload('ws-1', 'draft')).toBeNull()
     })
   })
 

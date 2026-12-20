@@ -39,7 +39,7 @@ type DraftPayloadMessage = { epoch?: string | null } & (
       durable?: boolean
     }
   | { type: 'settled'; id: string; updatedAt: number; writer: string }
-  | { type: 'delete'; id: string; updatedAt: number }
+  | { type: 'delete'; id: string; updatedAt: number; generation?: string }
   | { type: 'evict'; id: string; payload: DraftPayloadV2 }
   | { type: 'clear' }
 )
@@ -74,7 +74,10 @@ const remoteUnconfirmed = new Map<
   { payload: DraftPayloadV2; writer?: string }
 >()
 const pendingWrites = new Map<string, DraftPayloadV2>()
-const deletedUpTo = new Map<string, number>()
+const deletedUpTo = new Map<
+  string,
+  { updatedAt: number; generation?: string }
+>()
 const ownRescues = new Map<string, { key: string; payload: DraftPayloadV2 }>()
 const retainedLegacyCopies = new Map<string, LegacyMove[]>()
 const bufferedMessages: DraftPayloadMessage[] = []
@@ -153,9 +156,11 @@ function isCurrentPayload(payload: DraftPayloadV2): boolean {
 
 export function localDraftPayloadPrefix(
   workspaceId: string,
-  payload?: DraftPayloadV2,
+  encoded?: DraftPayloadV2,
 ): string | null {
-  if (!synchronizeEpoch() || (payload && payloadEpoch(payload) !== epoch))
+  // encodeDraftPayload just synchronized the epoch for a synchronous write.
+  // The decoder checks it again after setItem.
+  if (encoded ? payloadEpoch(encoded) !== epoch : !synchronizeEpoch())
     return null
   return `${StorageKeys.prefixes.draftPayload}${epoch === null ? '' : `${epoch}|`}${workspaceId}:`
 }
@@ -267,19 +272,45 @@ function isNewerOrSame(
 function acceptPayload(id: string, payload: DraftPayloadV2): boolean {
   if (!isCurrentPayload(payload)) return false
   payload.persistenceEpoch = epoch
-  if (payload.updatedAt <= (deletedUpTo.get(id) ?? -Infinity)) return false
+  const deletion = deletedUpTo.get(id)
+  if (
+    deletion &&
+    (!deletion.generation || deletion.generation === payload.generation) &&
+    payload.updatedAt <= deletion.updatedAt
+  )
+    return false
   if (!isNewerOrSame(payload, mirror.get(id))) return false
   setMirror(id, payload)
   return true
 }
 
-function acceptDelete(id: string, updatedAt: number): void {
-  deletedUpTo.set(id, Math.max(updatedAt, deletedUpTo.get(id) ?? -Infinity))
+function recordDelete(id: string, updatedAt: number, generation?: string) {
+  const previous = deletedUpTo.get(id)
+  if (
+    !previous ||
+    previous.generation !== generation ||
+    previous.updatedAt < updatedAt
+  )
+    deletedUpTo.set(id, { updatedAt, generation })
+}
+
+function acceptDelete(
+  id: string,
+  updatedAt: number,
+  generation?: string,
+): void {
+  if (typeof updatedAt !== 'number') return
+  const live = mirror.get(id)
+  if (generation && live && live.generation !== generation) return
+  recordDelete(id, updatedAt, generation)
   const pending = remoteUnconfirmed.get(id)
   if (pending && pending.payload.updatedAt <= updatedAt)
     remoteUnconfirmed.delete(id)
-  const current = mirror.get(id)
-  if (current && current.updatedAt <= updatedAt) dropMirror(id)
+  if (live && live.updatedAt <= updatedAt) dropMirror(id)
+  pruneLegacyCopies(id, updatedAt)
+}
+
+function pruneLegacyCopies(id: string, updatedAt: number) {
   const copies = retainedLegacyCopies.get(id)
   if (copies) {
     removeCopiesUpTo(copies, updatedAt)
@@ -297,9 +328,13 @@ const keepNewest =
     isNewerOrSame(payload, stored) ? payload : undefined
 
 const deleteUpTo =
-  (updatedAt: number): DraftPayloadDecision =>
+  (updatedAt: number, generation?: string): DraftPayloadDecision =>
   (stored) =>
-    stored && stored.updatedAt <= updatedAt ? null : undefined
+    stored &&
+    (!generation || stored.generation === generation) &&
+    stored.updatedAt <= updatedAt
+      ? null
+      : undefined
 
 export function mirroredPayloadBytes(): number {
   return totalBytes
@@ -559,14 +594,18 @@ export function rollbackMirroredPayload(
   if (previous) queueWrite(id, previous)
 }
 
-function deleteEverywhere(id: string, updatedAt: number): void {
+function deleteEverywhere(
+  id: string,
+  updatedAt: number,
+  generation?: string,
+): void {
   const operationEpoch = epoch
-  acceptDelete(id, updatedAt)
+  acceptDelete(id, updatedAt, generation)
   if (state.storage === 'indexedDB')
     void state.backend
-      .update(id, deleteUpTo(updatedAt), operationEpoch)
+      .update(id, deleteUpTo(updatedAt, generation), operationEpoch)
       .catch(reportPersistFailure)
-  post({ type: 'delete', id, updatedAt, epoch: operationEpoch })
+  post({ type: 'delete', id, updatedAt, generation, epoch: operationEpoch })
 }
 
 export function deleteMirroredPayload(id: string): void {
@@ -575,7 +614,7 @@ export function deleteMirroredPayload(id: string): void {
   const pending = unconfirmed.get(id)
   if (pending && pending.updatedAt <= current.updatedAt) unconfirmed.delete(id)
   removeOwnRescueUpTo(id, current.updatedAt)
-  deleteEverywhere(id, current.updatedAt)
+  deleteEverywhere(id, current.updatedAt, current.generation)
 }
 
 export function deleteMirroredPayloads(match: (id: string) => boolean): void {
@@ -670,6 +709,19 @@ export async function clearMirroredPayloads({
     })
 }
 
+function applyRemotePut(
+  message: Extract<DraftPayloadMessage, { type: 'put' }>,
+) {
+  if (!isPayload(message.payload)) return
+  message.payload.persistenceEpoch = message.epoch ?? null
+  if (acceptPayload(message.id, message.payload) && !message.durable) {
+    remoteUnconfirmed.set(message.id, {
+      payload: message.payload,
+      writer: message.writer,
+    })
+  }
+}
+
 function applyMessage(message: DraftPayloadMessage): void {
   if (!synchronizeEpoch() || (message.epoch ?? null) !== epoch) return
   switch (message.type) {
@@ -679,21 +731,13 @@ function applyMessage(message: DraftPayloadMessage): void {
       applyRemoteSettled(message.id, message.updatedAt, message.writer)
       return
     case 'delete':
-      if (typeof message.updatedAt === 'number')
-        acceptDelete(message.id, message.updatedAt)
+      acceptDelete(message.id, message.updatedAt, message.generation)
       return
     case 'evict':
       if (isPayload(message.payload)) applyEviction(message.id, message.payload)
       return
     case 'put': {
-      if (!isPayload(message.payload)) return
-      message.payload.persistenceEpoch = message.epoch ?? null
-      if (acceptPayload(message.id, message.payload) && !message.durable) {
-        remoteUnconfirmed.set(message.id, {
-          payload: message.payload,
-          writer: message.writer,
-        })
-      }
+      applyRemotePut(message)
       return
     }
     default: {
@@ -784,7 +828,16 @@ function readStoredPayload(
 function claimSlot(
   entries: Partial<Record<string, DraftEntryMeta>>,
   entry: DraftEntryMeta,
+  original: string,
 ): { key: string; isNew: boolean } {
+  if (
+    entry.generation &&
+    !Object.hasOwn(entries, original) &&
+    !Object.values(entries).some((other) => other?.path === entry.path)
+  ) {
+    entries[original] = entry
+    return { key: original, isNew: true }
+  }
   const key = resolveDraftKey(
     { v: 2, updatedAt: 0, order: [], entries: definedEntries(entries) },
     entry.path,
@@ -812,7 +865,7 @@ function planLegacyScope(
     const key = `${prefix}${draftKey}`
     const stored = entry ? readStoredPayload(key) : null
     if (!entry || !stored) continue
-    const slot = claimSlot(entries, entry)
+    const slot = claimSlot(entries, entry, draftKey)
     if (slot.isNew) added.push(slot.key)
     moves.push({ id: `${scope}:${slot.key}`, key, ...stored })
   }
@@ -924,7 +977,7 @@ async function migrateLegacyScope(
     const previous = safeLocalStorage.getItem(v3Key)
     const raw = JSON.stringify(index)
     const written = safeLocalStorage.write(v3Key, raw)
-    if (written.result === 'quota-exceeded' && migrationLocks())
+    if (written.result === 'quota-exceeded' && draftLocks())
       return {
         key: v3Key,
         written: raw,
@@ -1439,10 +1492,24 @@ async function migrateLocalStorageDrafts(
   return migrated || committed
 }
 
+/** Payloads referenced by an index entry or by an ownership registration.
+ * A registered slot may be displaced from the index while awaiting repair. */
 function indexedIds(): Set<string> {
   const ids = new Set<string>()
-  const { draftIndex, draftIndexV3 } = StorageKeys.prefixes
+  const { draftIndex, draftIndexV3, draftOwner } = StorageKeys.prefixes
   for (const key of safeLocalStorage.keys()) {
+    if (key.startsWith(draftOwner)) {
+      const registered = key.slice(draftOwner.length)
+      const split = registered.lastIndexOf(':')
+      try {
+        ids.add(
+          `${registered.slice(0, split)}:${decodeURIComponent(registered.slice(split + 1))}`,
+        )
+      } catch {
+        continue
+      }
+      continue
+    }
     const prefix = [draftIndexV3, draftIndex].find((p) => key.startsWith(p))
     const index = prefix ? parseStored(key, isDraftIndexV2) : null
     if (!prefix || !index) continue
@@ -1458,7 +1525,8 @@ function collectGarbage(now: number): void {
   const referenced = indexedIds()
   for (const [id, payload] of mirror) {
     if (referenced.has(id) || unconfirmed.has(id)) continue
-    if (payload.updatedAt < cutoff) deleteEverywhere(id, payload.updatedAt)
+    if (payload.updatedAt < cutoff)
+      deleteEverywhere(id, payload.updatedAt, payload.generation)
   }
 }
 
@@ -1659,12 +1727,12 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
   }
 }
 
-function migrationLocks(): LockManager | undefined {
+export function draftLocks(): LockManager | undefined {
   return typeof navigator === 'undefined' ? undefined : navigator.locks
 }
 
 function withMigrationLock<T>(run: () => Promise<T>): Promise<T> {
-  const locks = migrationLocks()
+  const locks = draftLocks()
   return locks ? locks.request(MIGRATION_LOCK, run) : run()
 }
 
@@ -1710,7 +1778,7 @@ async function hydrate(
     const hadIndex = safeLocalStorage
       .keys()
       .some((key) => key.startsWith(StorageKeys.prefixes.draftIndexV3))
-    if (!hadIndex && !migrationLocks())
+    if (!hadIndex && !draftLocks())
       return { migrated: false, hadIndexedDbIndex: false }
     const ok = await migrateLocalStorageDrafts(opened, !hadIndex).catch(
       (error: unknown) => {

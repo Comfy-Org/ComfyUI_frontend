@@ -27,6 +27,7 @@ import {
 } from './draftPayloadStore'
 import type {
   ActivePathPointer,
+  DraftEntryMeta,
   DraftIndexV2,
   DraftPayloadV2,
   OpenPathsPointer,
@@ -119,7 +120,7 @@ export function markStorageUnavailable(): void {
       : { status: 'ready', availability: 'unavailable' }
 }
 
-function isStorageReadable(): boolean {
+export function isStorageReadable(): boolean {
   if (workflowStorageState.status === 'ready') {
     return workflowStorageState.availability === 'available'
   }
@@ -141,21 +142,143 @@ function isDraftWritten(outcome: StorageWriteOutcome): boolean {
   return outcome.result === 'ok'
 }
 
+function isValidPersistedIndexEntry(
+  entry: unknown,
+): entry is Record<string, unknown> {
+  if (typeof entry !== 'object' || entry === null) return false
+  const value = entry as Record<string, unknown>
+  return (
+    typeof value.path === 'string' &&
+    value.path.length > 0 &&
+    typeof value.name === 'string' &&
+    typeof value.isTemporary === 'boolean' &&
+    typeof value.updatedAt === 'number' &&
+    Number.isFinite(value.updatedAt)
+  )
+}
+
+function normalizeIndexEntry(
+  entry: unknown,
+): DraftIndexV2['entries'][string] | null {
+  if (!isValidPersistedIndexEntry(entry)) return null
+
+  const normalized = { ...entry }
+  if (typeof normalized.generation !== 'string') delete normalized.generation
+  if (!Number.isFinite(normalized.payloadUpdatedAt))
+    delete normalized.payloadUpdatedAt
+  if (
+    'isModified' in normalized &&
+    typeof normalized.isModified !== 'boolean'
+  ) {
+    delete normalized.isModified
+  }
+  return normalized as unknown as DraftIndexV2['entries'][string]
+}
+
+function sanitizeIndexOrder(
+  order: unknown[],
+  entries: DraftIndexV2['entries'],
+): string[] {
+  const seen = new Set<string>()
+  return order.filter((draftKey): draftKey is string => {
+    if (
+      typeof draftKey !== 'string' ||
+      !Object.hasOwn(entries, draftKey) ||
+      seen.has(draftKey)
+    ) {
+      return false
+    }
+    seen.add(draftKey)
+    return true
+  })
+}
+
+function sanitizeIndexEntries(index: DraftIndexV2): DraftIndexV2 {
+  const entries = Object.fromEntries(
+    Object.entries(index.entries).flatMap(([draftKey, entry]) => {
+      const normalized = normalizeIndexEntry(entry)
+      return normalized ? [[draftKey, normalized] as const] : []
+    }),
+  )
+
+  return {
+    ...index,
+    order: sanitizeIndexOrder(index.order, entries),
+    entries,
+  }
+}
+
 /**
  * Reads and parses the draft index from localStorage.
  */
 export function readIndex(workspaceId: string): DraftIndexV2 | null {
+  return readIndexSnapshot(workspaceId) ?? null
+}
+
+/** Only an absent key (undefined) permits creating a new index. */
+export function readIndexSnapshot(
+  workspaceId: string,
+): DraftIndexV2 | null | undefined {
   if (!isStorageReadable() || !isDraftPayloadStoreReady()) return null
 
   try {
     const key = draftIndexKey(workspaceId)
-    const json = safeLocalStorage.getItem(key)
-    if (!json) return null
+    const result = safeLocalStorage.read(key)
+    if (!result.ok) return null
+    if (result.value === null) return undefined
 
-    const parsed = JSON.parse(json)
+    return parseDraftIndex(result.value)
+  } catch {
+    return null
+  }
+}
+
+export interface DraftIndexRegressions {
+  /** Entries the write dropped; their payloads decide re-registration. */
+  removed: Array<[string, DraftEntryMeta]>
+  /** Surviving entries the write rewound to an older `updatedAt`. */
+  reverted: Array<[string, DraftEntryMeta]>
+}
+
+/**
+ * Reports the state a concurrent index write regressed: slots it dropped and
+ * surviving entries it rewound to an older revision. Any synchronous writer
+ * (save, rename, touch or delete built from a stale snapshot) can regress both
+ * classes; a reader that repairs both converges without a cross-tab mutex.
+ * An equal `updatedAt` keeps the committed document: same-millisecond writers
+ * resolve in commit-arrival order.
+ */
+export function draftIndexRegressions(
+  workspaceId: string,
+  event: StorageEvent,
+): DraftIndexRegressions {
+  const removed: Array<[string, DraftEntryMeta]> = []
+  const reverted: Array<[string, DraftEntryMeta]> = []
+  if (
+    event.key !== draftIndexKey(workspaceId) ||
+    !event.oldValue ||
+    !event.newValue
+  )
+    return { removed, reverted }
+  const before = parseDraftIndex(event.oldValue)
+  const after = parseDraftIndex(event.newValue)
+  if (!before || !after) return { removed, reverted }
+  for (const [key, entry] of Object.entries(before.entries)) {
+    const written = Object.hasOwn(after.entries, key)
+      ? after.entries[key]
+      : undefined
+    if (!written) removed.push([key, entry])
+    else if (entry.updatedAt > written.updatedAt) reverted.push([key, entry])
+  }
+  return { removed, reverted }
+}
+
+function parseDraftIndex(raw: string) {
+  try {
+    const parsed: unknown = JSON.parse(raw)
     if (!isDraftIndexV2(parsed)) return null
 
-    return parsed
+    return sanitizeIndexEntries(parsed)
   } catch {
     return null
   }
@@ -173,6 +296,33 @@ export function writeIndex(workspaceId: string, index: DraftIndexV2): boolean {
 
 function payloadId(workspaceId: string, draftKey: string): string {
   return `${workspaceId}:${draftKey}`
+}
+
+/** Reads the exact serialized draft payload without parsing workflow data. */
+export function readPayloadRaw(
+  workspaceId: string,
+  draftKey: string,
+): string | null | undefined {
+  if (!isStorageReadable()) return undefined
+  const prefix = localDraftPayloadPrefix(workspaceId)
+  if (prefix === null) return undefined
+  const result = safeLocalStorage.read(`${prefix}${draftKey}`)
+  return result.ok ? result.value : undefined
+}
+
+/** Writes an exact serialized draft payload. Used for lossless rollback. */
+export function writePayloadRaw(
+  workspaceId: string,
+  draftKey: string,
+  serializedPayload: string,
+): boolean {
+  if (!isStorageAvailable()) return false
+  const prefix = localDraftPayloadPrefix(workspaceId)
+  if (prefix === null) return false
+  localPayloadRevision++
+  return isDraftWritten(
+    safeLocalStorage.write(`${prefix}${draftKey}`, serializedPayload),
+  )
 }
 
 export function readPayload(
@@ -198,6 +348,13 @@ export function readPayload(
   }
 }
 
+// Same-document writes do not dispatch a storage event.
+let localPayloadRevision = 0
+
+export function getLocalPayloadRevision(): number {
+  return localPayloadRevision
+}
+
 export function writePayload(
   workspaceId: string,
   draftKey: string,
@@ -209,6 +366,7 @@ export function writePayload(
   if (storage === 'indexedDB')
     return writeMirroredPayload(payloadId(workspaceId, draftKey), payload)
 
+  localPayloadRevision++
   const raw = encodeDraftPayload(payload)
   if (raw === null) return false
   const prefix = localDraftPayloadPrefix(workspaceId, payload)
@@ -238,15 +396,17 @@ export function rollbackPayload(
   else deletePayload(workspaceId, draftKey)
 }
 
-export function deletePayload(workspaceId: string, draftKey: string): void {
+export function deletePayload(workspaceId: string, draftKey: string): boolean {
+  if (!isStorageAvailable()) return false
   const storage = draftPayloadStorage()
-  if (storage === 'pending') return
+  if (storage === 'pending') return false
   if (storage === 'indexedDB') {
     deleteMirroredPayload(payloadId(workspaceId, draftKey))
-    return
+    return true
   }
   const prefix = localDraftPayloadPrefix(workspaceId)
-  if (prefix !== null) safeLocalStorage.removeItem(`${prefix}${draftKey}`)
+  localPayloadRevision++
+  return prefix !== null && safeLocalStorage.remove(`${prefix}${draftKey}`).ok
 }
 
 /**
@@ -287,6 +447,7 @@ export interface LocalStorageUsage {
 export function measureLocalStorage(): LocalStorageUsage | null {
   const draftPrefixes = [
     StorageKeys.prefixes.draftIndex,
+    StorageKeys.prefixes.draftOwner,
     StorageKeys.prefixes.draftPayload,
     StorageKeys.prefixes.draftIndexV3,
     StorageKeys.prefixes.draftPayloadRescue,
@@ -327,13 +488,23 @@ export function measureLocalStorage(): LocalStorageUsage | null {
 export function deleteOrphanPayloads(
   workspaceId: string,
   indexKeys: Set<string>,
+  { preserveValid = false } = {},
 ): number {
   const payloadKeys = getPayloadKeys(workspaceId)
   let deleted = 0
 
   for (const key of payloadKeys) {
-    if (!indexKeys.has(key)) {
-      deletePayload(workspaceId, key)
+    // A valid unindexed payload may be between the two writes of a new
+    // draft. A cold reader cannot prove it was abandoned.
+    if (indexKeys.has(key)) continue
+    if (preserveValid) {
+      const raw = readPayloadRaw(workspaceId, key)
+      if (!raw || decodeDraftPayload(raw)) continue
+    }
+    const latest = readIndexSnapshot(workspaceId)
+    if (latest === null || (latest && Object.hasOwn(latest.entries, key)))
+      continue
+    if (deletePayload(workspaceId, key)) {
       deleted++
     }
   }
@@ -359,6 +530,7 @@ function findAndMigratePointer<T extends { workspaceId: string }>(
     if (storageKey === newKey) continue
     const pointer = readSessionValue(storageKey, isValid)
     if (pointer?.workspaceId !== targetWorkspaceId) continue
+    if (!isStorageAvailable()) return pointer
     if (safeSessionStorage.setItem(newKey, JSON.stringify(pointer)) !== 'ok')
       return null
     safeSessionStorage.removeItem(storageKey)
@@ -379,12 +551,12 @@ function readSessionPointer<T extends { workspaceId: string }>(
     if (json) {
       const pointer: unknown = JSON.parse(json)
       if (!isValid(pointer)) {
-        safeSessionStorage.removeItem(key)
+        if (isStorageAvailable()) safeSessionStorage.removeItem(key)
       } else if (
         targetWorkspaceId &&
         pointer.workspaceId !== targetWorkspaceId
       ) {
-        safeSessionStorage.removeItem(key)
+        if (isStorageAvailable()) safeSessionStorage.removeItem(key)
       } else {
         return pointer
       }
@@ -464,6 +636,7 @@ export function readActivePath(
   targetWorkspaceId?: string,
   previousClientId: string | null = null,
 ): ActivePathPointer | null {
+  if (!isStorageReadable()) return null
   return (
     (clientId
       ? readSessionPointer<ActivePathPointer>(
@@ -507,6 +680,7 @@ export function writeActivePath(
 
 /** Inverse of {@link writeActivePath}: drops both pointers it writes. */
 export function clearActivePath(clientId: string, workspaceId: string): void {
+  if (!isStorageAvailable()) return
   safeSessionStorage.removeItem(StorageKeys.activePath(clientId))
   safeLocalStorage.removeItem(StorageKeys.lastActivePath(workspaceId))
   removeSessionPointers(
@@ -515,6 +689,18 @@ export function clearActivePath(clientId: string, workspaceId: string): void {
     isValidActivePathPointer,
     null,
   )
+}
+
+/** Reads the durable open-path pointer used for browser-restart recovery. */
+export function readPersistentOpenPaths(
+  workspaceId: string,
+): OpenPathsPointer | null {
+  if (!isStorageReadable()) return null
+  const pointer = readLocalPointer<OpenPathsPointer>(
+    StorageKeys.lastOpenPaths(workspaceId),
+    isValidOpenPathsPointer,
+  )
+  return pointer?.workspaceId === workspaceId ? pointer : null
 }
 
 /**
@@ -527,6 +713,7 @@ export function readOpenPaths(
   targetWorkspaceId?: string,
   previousClientId: string | null = null,
 ): OpenPathsPointer | null {
+  if (!isStorageReadable()) return null
   return (
     (clientId
       ? readSessionPointer<OpenPathsPointer>(
@@ -537,12 +724,7 @@ export function readOpenPaths(
           previousClientId ? StorageKeys.openPaths(previousClientId) : null,
         )
       : null) ??
-    (targetWorkspaceId
-      ? readLocalPointer<OpenPathsPointer>(
-          StorageKeys.lastOpenPaths(targetWorkspaceId),
-          isValidOpenPathsPointer,
-        )
-      : null)
+    (targetWorkspaceId ? readPersistentOpenPaths(targetWorkspaceId) : null)
   )
 }
 
@@ -813,6 +995,7 @@ export function clearUnscopedDraftStorage(): void {
     StorageKeys.prefixes
   const scopedSegments = [
     [draftIndex, 2],
+    [StorageKeys.prefixes.draftOwner, 3],
     [draftPayload, 3],
     [draftIndexV3, 2],
     [draftPayloadRescue, 3],
@@ -850,6 +1033,7 @@ export function clearUnscopedAgentStorage(): void {
 export function clearAllWorkflowStorage(): Promise<boolean> {
   const localPrefixes = [
     StorageKeys.prefixes.draftIndex,
+    StorageKeys.prefixes.draftOwner,
     StorageKeys.prefixes.draftIndexV3,
     StorageKeys.prefixes.lastActivePath,
     StorageKeys.prefixes.lastOpenPaths,

@@ -5,7 +5,7 @@
  * All functions return new objects rather than mutating inputs.
  */
 
-import type { DraftEntryMeta, DraftIndexV2 } from './draftTypes'
+import type { DraftEntryMeta, DraftIndexV2, DraftPayloadV2 } from './draftTypes'
 import { MAX_DRAFTS } from './draftTypes'
 import { hashPath } from './hashUtil'
 
@@ -32,68 +32,76 @@ export function resolveDraftKey(index: DraftIndexV2, path: string): string {
   return key
 }
 
-/** Adopts the stored slot for `path` and preserves owners of colliding keys. */
-export function adoptContendedSlot(
-  cached: DraftIndexV2,
-  stored: DraftIndexV2 | null,
-  path: string,
+/** Restore only unclaimed slots whose original payload is still present. */
+export function restoreMissingSlots(
+  current: DraftIndexV2,
+  created: ReadonlyMap<string, DraftEntryMeta>,
+  read: (key: string) => DraftPayloadV2 | null,
 ): DraftIndexV2 {
-  if (!stored) return cached
-
-  const storedByKey: Partial<Record<string, DraftEntryMeta>> = stored.entries
-  const storedKey = resolveDraftKey(stored, path)
-  const storedOwner = storedByKey[storedKey]
-  const cachedKey = resolveDraftKey(cached, path)
-  if (storedOwner?.path === path && storedKey !== cachedKey) {
-    const index = reconcilePreviousSlot(
-      cached,
-      cachedKey,
-      path,
-      storedByKey[cachedKey],
+  let index = current
+  for (const [key, entry] of created) {
+    if (Object.hasOwn(index.entries, key) || getEntryByPath(index, entry.path))
+      continue
+    const payload = read(key)
+    if (
+      !payload ||
+      (payload.generation && payload.generation !== entry.generation) ||
+      payload.updatedAt !== (entry.payloadUpdatedAt ?? entry.updatedAt)
     )
-    return {
-      ...index,
-      order: touchOrder(index.order, storedKey),
-      entries: { ...index.entries, [storedKey]: storedOwner },
-    }
+      continue
+    index = upsertEntry(
+      index,
+      entry.path,
+      entry,
+      Number.POSITIVE_INFINITY,
+      key,
+    ).index
   }
-
-  let index = cached
-
-  for (;;) {
-    const draftKey = resolveDraftKey(index, path)
-    const owner = storedByKey[draftKey]
-    if (!owner || owner.path === path) return index
-
-    index = retainSlotOwner(
-      { ...index, updatedAt: Date.now() },
-      draftKey,
-      owner,
-    )
-  }
-}
-
-function reconcilePreviousSlot(
-  index: DraftIndexV2,
-  key: string,
-  path: string,
-  owner: DraftEntryMeta | undefined,
-): DraftIndexV2 {
-  if (owner) return retainSlotOwner(index, key, owner)
-  if (index.entries[key]?.path === path) return removeKeys(index, [key])
   return index
 }
 
-function retainSlotOwner(
+/**
+ * Re-applies observed revisions of entries a concurrent write rewound to an older
+ * `updatedAt`. Only entries whose stored revision is older are replaced, so a
+ * legitimate later mutation always wins and equal revisions stay untouched. The
+ * LRU order is not touched: every key already occupies its slot.
+ */
+export function revertEntriesMetadata(
   index: DraftIndexV2,
-  key: string,
-  owner: DraftEntryMeta,
+  observed: ReadonlyMap<string, DraftEntryMeta>,
 ): DraftIndexV2 {
-  return {
-    ...index,
-    order: index.order.includes(key) ? index.order : [...index.order, key],
-    entries: { ...index.entries, [key]: owner },
+  const occupied = new Set(
+    Object.values(index.entries).map((entry) => entry.path),
+  )
+  const waiting = new Map<string, string>()
+  const keys = [...observed.keys()]
+  let entries: Record<string, DraftEntryMeta> | undefined
+  // A move may free a destination skipped earlier. Revisit only that waiter.
+  // Cycles stay with the committed owners.
+  for (const key of keys) {
+    const entry = observed.get(key)!
+    const stored = Object.hasOwn(index.entries, key)
+      ? index.entries[key]
+      : undefined
+    if (
+      !stored ||
+      entry.updatedAt <= stored.updatedAt ||
+      stored.generation !== entry.generation
+    )
+      continue
+    if (stored.path !== entry.path && occupied.has(entry.path)) {
+      if (!waiting.has(entry.path)) waiting.set(entry.path, key)
+      continue
+    }
+    entries ??= { ...index.entries }
+    entries[key] = entry
+    occupied.delete(stored.path)
+    occupied.add(entry.path)
+    const released = waiting.get(stored.path)
+    if (released) keys.push(released)
   }
+  if (!entries) return index
+  return { v: 2, updatedAt: Date.now(), order: index.order, entries }
 }
 
 /**
@@ -222,9 +230,12 @@ export function moveEntry(
         ...index.entries,
         [draftKey]: {
           ...entry,
+          payloadUpdatedAt: entry.payloadUpdatedAt ?? entry.updatedAt,
           path: newPath,
           name: newName,
-          updatedAt: Date.now(),
+          // Strictly newer than the revision being replaced even inside one
+          // millisecond, so concurrent-snapshot detection can order the writes.
+          updatedAt: Math.max(Date.now(), entry.updatedAt + 1),
         },
       },
     },
