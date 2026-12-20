@@ -264,6 +264,8 @@ onBeforeUnmount(startCrdtLog())
 
 const rest = createAgentRestClient()
 
+const composerStore = useAgentComposerStore()
+const promptQueueStore = useAgentPromptQueueStore()
 const authStore = useAuthStore()
 const apiKeyAuthStore = useApiKeyAuthStore()
 const teamWorkspaceStore = useTeamWorkspaceStore()
@@ -273,13 +275,20 @@ const {
   onIdentityChange,
   retainIdentity,
   userId: agentUserId,
-} = useAgentPageSession(() =>
-  toSocketIdentity(
-    authStore.userId,
-    apiKeyAuthStore.currentUser?.id,
-    teamWorkspaceStore.activeWorkspaceId,
-    desktopHostUser.value?.workspaceId,
-  ),
+} = useAgentPageSession(
+  () =>
+    toSocketIdentity(
+      authStore.userId,
+      apiKeyAuthStore.currentUser?.id,
+      teamWorkspaceStore.activeWorkspaceId,
+      desktopHostUser.value?.workspaceId,
+    ),
+  () => authStore.isInitialized,
+  (previousAccount) => {
+    promptQueueStore.clearAccountQueues()
+    composerStore.clearAccountDrafts(previousAccount)
+    conversationStore.resetForAccountChange()
+  },
 )
 
 retainIdentity({
@@ -520,8 +529,6 @@ function onStandingPaywallShown(): void {
 const workflowStore = useWorkflowStore()
 const workflowService = useWorkflowService()
 const bindingStore = useAgentWorkflowTabBindingStore()
-const composerStore = useAgentComposerStore()
-const promptQueueStore = useAgentPromptQueueStore()
 const { selectedWorkflow: selectedTarget } = storeToRefs(agentPanelStore)
 const { dismissedSelectionSignature } = storeToRefs(agentPanelStore)
 const workflowResolver = useAgentWorkflowResolver({
