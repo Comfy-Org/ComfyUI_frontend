@@ -2071,7 +2071,7 @@
   },
   "src/lib/litegraph/src/LGraphCanvas.ts": {
     "comfy/no-new-error-throw": {
-      "count": 66
+      "count": 64
     },
     "comfy/no-positional-boolean-params": {
       "count": 13
@@ -2212,7 +2212,7 @@
   },
   "src/lib/litegraph/src/connectivitySystem.ts": {
     "comfy/no-new-error-throw": {
-      "count": 6
+      "count": 4
     }
   },
   "src/lib/litegraph/src/extensionPersistence.ts": {
@@ -3837,11 +3837,6 @@
       "count": 2
     }
   },
-  "src/platform/workflowErrors/missingModel/missingModelStore.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
   "src/platform/workflowErrors/missingModel/releaseModelOptions.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -4238,11 +4233,6 @@
   "src/renderer/extensions/painter/components/WidgetPainter.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
-    }
-  },
-  "src/renderer/extensions/painter/composables/usePainter.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 4
     }
   },
   "src/renderer/extensions/textEditor/promptEditorExperimentStore.test.ts": {
