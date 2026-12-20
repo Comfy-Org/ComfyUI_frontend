@@ -314,6 +314,23 @@ describe('useSubgraphStore', () => {
     expect(isInputHidden(reinserted, 'seed')).toBe(false)
     expect(isInputHidden(subgraphNode, 'seed')).toBe(true)
     expect(workflow.isModified).toBe(false)
+
+    const tracker = workflow.changeTracker
+    assert(tracker?.activeState)
+    const hiddenOn = (state: typeof tracker.activeState) =>
+      [
+        ...state.nodes,
+        ...(state.definitions?.subgraphs ?? []).flatMap(
+          (d) => (d as { nodes?: ComfyNode[] }).nodes ?? [],
+        ),
+      ].filter((node) => 'hiddenInputs' in node.properties)
+    expect(hiddenOn(tracker.initialState)).not.toHaveLength(0)
+    expect(hiddenOn(tracker.activeState)).toHaveLength(
+      hiddenOn(tracker.initialState).length,
+    )
+    expect(
+      ChangeTracker.graphEqual(tracker.initialState, tracker.activeState),
+    ).toBe(true)
   })
 
   it('keeps a blueprint modified when it is edited during the save', async () => {

@@ -64,6 +64,44 @@ function toPublishedState(state: ComfyWorkflowJSON): ComfyWorkflowJSON {
   } as ComfyWorkflowJSON
 }
 
+type WithNodes = { nodes?: (HasProperties & { id?: unknown })[] }
+
+function withLiveHiddenInputs(
+  published: ComfyWorkflowJSON,
+  live: ComfyWorkflowJSON,
+): ComfyWorkflowJSON {
+  const restore = <T extends HasProperties & { id?: unknown }>(
+    nodes: T[] | undefined,
+    liveNodes: T[] | undefined,
+  ) =>
+    nodes?.map((node) => {
+      const hidden = (
+        liveNodes?.find((n) => n.id === node.id)?.properties as
+          | Record<string, unknown>
+          | undefined
+      )?.[HIDDEN_INPUTS_PROPERTY]
+      if (hidden === undefined) return node
+      return {
+        ...node,
+        properties: { ...node.properties, [HIDDEN_INPUTS_PROPERTY]: hidden },
+      }
+    })
+  return {
+    ...published,
+    nodes: restore(published.nodes, live.nodes),
+    definitions: published.definitions && {
+      ...published.definitions,
+      subgraphs: published.definitions.subgraphs.map((definition, i) => {
+        const { nodes } = definition as WithNodes
+        const liveDefinition = live.definitions?.subgraphs[i] as
+          | WithNodes
+          | undefined
+        return { ...definition, nodes: restore(nodes, liveDefinition?.nodes) }
+      }),
+    },
+  } as ComfyWorkflowJSON
+}
+
 async function confirmOverwrite(name: string): Promise<boolean | null> {
   return await useDialogService().confirm({
     title: t('subgraphStore.overwriteBlueprintTitle'),
@@ -125,6 +163,13 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       )
     }
 
+    private rebaseOntoLiveState(live: ComfyWorkflowJSON | undefined): void {
+      const tracker = this.changeTracker
+      if (!live || !tracker?.activeState || this.isModified) return
+      tracker.initialState = withLiveHiddenInputs(tracker.initialState, live)
+      tracker.activeState = withLiveHiddenInputs(tracker.activeState, live)
+    }
+
     private persistingWithoutHiddenInputs<T>(
       persist: () => Promise<T>,
     ): Promise<T> {
@@ -157,6 +202,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       }
       // Extract metadata from subgraph.extra to workflow.extra before saving
       this.extractMetadataToWorkflowExtra()
+      const live = this.changeTracker?.activeState
       const ret = await this.persistingWithoutHiddenInputs(() =>
         super.save(options),
       )
@@ -164,6 +210,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       registerNodeDef(await this.load({ force: true }), {
         category: 'Subgraph Blueprints/User',
       })
+      this.rebaseOntoLiveState(live)
       return ret
     }
 
@@ -194,6 +241,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       this.hasPromptedSave = true
       // Extract metadata from subgraph.extra to workflow.extra before saving
       this.extractMetadataToWorkflowExtra()
+      const live = this.changeTracker?.activeState
       const ret = await this.persistingWithoutHiddenInputs(() =>
         super.saveAs(path),
       )
@@ -201,6 +249,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       registerNodeDef(await this.load({ force: true }), {
         category: 'Subgraph Blueprints/User',
       })
+      this.rebaseOntoLiveState(live)
       return ret
     }
     override async load({ force = false }: { force?: boolean } = {}): Promise<
