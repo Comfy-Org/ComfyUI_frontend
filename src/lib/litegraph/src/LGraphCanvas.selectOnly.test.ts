@@ -1,8 +1,8 @@
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   LGraph,
   LGraphCanvas,

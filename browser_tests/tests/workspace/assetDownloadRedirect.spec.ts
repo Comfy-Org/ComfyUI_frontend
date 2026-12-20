@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   assetDownloadRedirectTest as test,
   downloadStableOutput,
@@ -7,6 +5,7 @@ import {
 import { STABLE_OUTPUT } from '@e2e/fixtures/data/assetFixtures'
 import { WEB_SESSION_COOKIE } from '@e2e/fixtures/data/webSession'
 import { MOCK_WORKSPACE_TOKEN } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
 
 test.use({
   firebaseLogin: false,

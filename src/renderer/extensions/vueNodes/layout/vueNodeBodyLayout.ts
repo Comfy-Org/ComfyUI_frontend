@@ -1,5 +1,5 @@
-import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { WidgetSizing } from '@comfyorg/graph-model/widgets'
+import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ThemeTokens } from '@comfyorg/theme-core/themePresetSchema'
 import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 

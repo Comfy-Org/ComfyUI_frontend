@@ -1,7 +1,7 @@
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import en from '@/locales/en/main.json'
 
 import type { RecentRow } from './recentWorkflows'

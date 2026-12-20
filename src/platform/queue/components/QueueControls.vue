@@ -43,14 +43,13 @@
 </template>
 
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import ContextMenu from '@comfyorg/design-system/menu/ContextMenu'
+import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useInterruptibleJob } from '@/platform/queue/composables/useInterruptibleJob'

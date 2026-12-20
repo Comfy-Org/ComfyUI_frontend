@@ -1,3 +1,6 @@
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
+import { retryingSend } from '@comfyorg/api-client/fetchWithRetry'
+import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 import type {
   GlobalSetting,
   GlobalSettingKey,
@@ -6,16 +9,13 @@ import type {
 import { zErrorResponse, zGlobalSetting } from '@comfyorg/ingest-types/zod'
 
 import { getComfyApiBaseUrl } from '@/config/comfyApi'
-import { isCloud } from '@/platform/distribution/types'
-import { api } from '@/scripts/api'
+import { sessionRevokedRefusal } from '@/platform/auth/session/sessionRevokedError'
 import {
   fetchWithUnifiedRemint,
   shouldRemintCloudRequest,
 } from '@/platform/auth/unified/remintRetry'
-import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
-import type { AuthHeader } from '@comfyorg/api-client/authTypes'
-import { retryingSend } from '@comfyorg/api-client/fetchWithRetry'
-import { sessionRevokedRefusal } from '@/platform/auth/session/sessionRevokedError'
+import { isCloud } from '@/platform/distribution/types'
+import { api } from '@/scripts/api'
 
 export class GlobalSettingsApiError extends Error {
   constructor(

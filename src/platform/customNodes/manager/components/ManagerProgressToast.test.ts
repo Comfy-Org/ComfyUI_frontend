@@ -1,13 +1,13 @@
-import { render, screen, within } from '@testing-library/vue'
+import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import en from '@/locales/en/main.json'
-import { api } from '@/scripts/api'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
-import type { components } from '@comfyorg/api-client/generatedManagerTypes'
+import { api } from '@/scripts/api'
 
 import ManagerProgressToast from './ManagerProgressToast.vue'
 

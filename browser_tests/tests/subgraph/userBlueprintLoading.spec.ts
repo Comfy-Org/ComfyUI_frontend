@@ -1,8 +1,6 @@
-import { expect } from '@playwright/test'
-
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 const test = comfyPageFixture.extend({
   page: async ({ page }, use) => {

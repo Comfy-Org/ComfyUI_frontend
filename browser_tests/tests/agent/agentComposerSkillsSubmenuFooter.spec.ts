@@ -2,17 +2,16 @@ import type {
   AgentBuiltinSkillListResponse,
   AgentSkillListResponse,
 } from '@comfyorg/ingest-types'
-import type { Locator } from '@playwright/test'
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import {
   agentTest as test,
   bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Locator } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const USER_SKILLS: AgentSkillListResponse = {
   skills: [],

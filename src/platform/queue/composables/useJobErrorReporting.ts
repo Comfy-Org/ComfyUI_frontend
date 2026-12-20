@@ -1,8 +1,8 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import type { ExecutionErrorDialogInput } from '@/services/dialogService'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 type CopyHandler = (value: string) => void | Promise<unknown>
 

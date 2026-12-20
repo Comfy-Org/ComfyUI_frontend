@@ -59,17 +59,17 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref, watch } from 'vue'
 
-import UsageLogsTable from '@/platform/billing/components/settings/UsageLogsTable.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useExternalLink } from '@/composables/useExternalLink'
-import CreditsTile from '@/platform/billing/subscription/components/CreditsTile.vue'
-import CreditsTileLegacy from '@/platform/billing/legacy160/platform/billing/subscription/components/CreditsTile.vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useTelemetry } from '@comfyorg/telemetry'
+import UsageLogsTable from '@/platform/billing/components/settings/UsageLogsTable.vue'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import CreditsTileLegacy from '@/platform/billing/legacy160/platform/billing/subscription/components/CreditsTile.vue'
+import CreditsTile from '@/platform/billing/subscription/components/CreditsTile.vue'
 import { openSupportForm } from '@/platform/support/openSupportForm'
 
 const { flags } = useFeatureFlags()

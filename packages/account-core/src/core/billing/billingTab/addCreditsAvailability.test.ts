@@ -1,6 +1,6 @@
-import type { BillingTopUpDenial } from './addCreditsAvailability'
 import { describe, expect, it } from 'vitest'
 
+import type { BillingTopUpDenial } from './addCreditsAvailability'
 import { addCreditsAvailability } from './addCreditsAvailability'
 
 const refused = { resolved: true, canTopUp: false }

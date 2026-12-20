@@ -1,12 +1,12 @@
 import { partnerRunGateBlocksAutoQueue } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { api } from '@/scripts/api'
-import { useApp } from '@/scripts/appInstance'
 import {
   isInstantRunningMode,
   useQueueSettingsStore,
 } from '@/platform/queue/stores/queueSettingsStore'
 import { useQueuePendingTaskCountStore } from '@/platform/queue/stores/queueStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
 
 export function setupAutoQueueHandler() {
   const queueCountStore = useQueuePendingTaskCountStore()

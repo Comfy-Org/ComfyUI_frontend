@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 
-import BillingBanner from './BillingBanner.vue'
 import { billingBannerCopy } from './__fixtures__/bannerCopy'
+import BillingBanner from './BillingBanner.vue'
 
 const meta: Meta<typeof BillingBanner> = {
   title: 'Account UI/Billing/BillingBanner',

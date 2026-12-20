@@ -1,7 +1,9 @@
 import type { WorkspacePlanSummary } from '@comfyorg/ingest-types'
-import { fireEvent, render, screen, within } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import {
   afterEach,
@@ -13,30 +15,26 @@ import {
   vi,
 } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
-
-import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { createI18n } from 'vue-i18n'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import enMessages from '@/locales/en/main.json'
+import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
 import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   startDesktopHostSession,
   stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import type { BalanceInfo } from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-
-import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))

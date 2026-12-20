@@ -1,14 +1,3 @@
-import { useIntervalFn, useTimeoutFn } from '@vueuse/core'
-import {
-  computed,
-  onScopeDispose,
-  shallowReadonly,
-  shallowRef,
-  watch,
-} from 'vue'
-
-import { useBillingClient, useTopUp } from '@comfyorg/account-ui/billing'
-import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import type {
   BillingOperationState,
   BillingRecoverOptions,
@@ -28,7 +17,17 @@ import {
   isPreviousOperationFailed,
   matchesServerCode,
 } from '@comfyorg/account-core/billing'
+import { useBillingClient, useTopUp } from '@comfyorg/account-ui/billing'
+import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import type { EntryAutoTopUp } from '@comfyorg/billing-contract'
+import { useIntervalFn, useTimeoutFn } from '@vueuse/core'
+import {
+  computed,
+  onScopeDispose,
+  shallowReadonly,
+  shallowRef,
+  watch,
+} from 'vue'
 
 import type {
   CheckoutPage,

@@ -1,14 +1,19 @@
+import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { once } from 'es-toolkit'
 import type { WatchHandle } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { provideExtensionService } from '@/platform/extensions/services/extensionServiceAccess'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
-import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useApp } from '@/scripts/appInstance'
+import { captureLegacyGraphPatches } from '@/services/legacyGraphPatchCompat'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
@@ -18,11 +23,6 @@ import type {
   ComfyExtension,
   GraphConfigureContext,
 } from '@/types/comfy'
-import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useApp } from '@/scripts/appInstance'
-import { provideExtensionService } from '@/platform/extensions/services/extensionServiceAccess'
-import { captureLegacyGraphPatches } from '@/services/legacyGraphPatchCompat'
 
 const graphLoadLifecycleHooks = new Set<string>([
   'beforeLoadGraph',

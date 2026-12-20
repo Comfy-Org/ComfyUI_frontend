@@ -1,8 +1,7 @@
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 const TYPED_TITLE = 'Foggy cabin study'
 const PROMPT = 'Build me a pastel landscape with a cabin in fog'

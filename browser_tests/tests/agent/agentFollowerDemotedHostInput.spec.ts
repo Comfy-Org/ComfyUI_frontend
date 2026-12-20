@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -29,6 +27,7 @@ import {
   removeSubgraphInput,
   subgraphHostWidgets,
 } from '@e2e/fixtures/utils/subgraphHostInputs'
+import { expect } from '@playwright/test'
 
 test.describe(
   'PM-2827: Agent follower on a subgraph host whose seed input was removed',
