@@ -114,7 +114,7 @@ import { useFreeTierOnboarding } from '@/platform/cloud/onboarding/composables/u
 import { useSsoSignIn } from '@/platform/cloud/onboarding/composables/useSsoSignIn'
 import {
   CLOUD_AUTH_FIELD_CLASS,
-  CLOUD_AUTH_LINK_BUTTON_CLASS
+  CLOUD_AUTH_LINK_BUTTON_CLASS,
 } from '@/platform/cloud/onboarding/constants/authClasses'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { SignUpData } from '@/platform/auth/signin/signInSchema'
@@ -139,11 +139,11 @@ const {
   switchToEmailForm,
   switchToSocialLogin,
   signInWithGoogle,
-  signInWithGithub
+  signInWithGithub,
 } = useCloudAuthPage({
   isNewUser: true,
   successSummary: 'Sign up Completed',
-  defaultRedirect: () => ({ path: '/', query: route.query })
+  defaultRedirect: () => ({ path: '/', query: route.query }),
 })
 
 const signUpForm = ref<InstanceType<typeof SignUpForm> | null>(null)
@@ -154,7 +154,7 @@ const signUpWithEmail = async (values: SignUpData, turnstileToken?: string) => {
   const credential = await authActions.signUpWithEmail(
     values.email,
     values.password,
-    turnstileToken
+    turnstileToken,
   )
   if (credential) {
     await onAuthSuccess(credential)

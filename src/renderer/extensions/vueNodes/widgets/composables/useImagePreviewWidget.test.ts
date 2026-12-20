@@ -7,7 +7,7 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   CanvasPointer,
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
@@ -16,7 +16,7 @@ const mockCanvas = vi.hoisted(() => ({
   graph_mouse: [0, 0] as [number, number],
   pointer_is_down: false,
   canvas: document.createElement('canvas'),
-  setDirty: vi.fn()
+  setDirty: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
@@ -29,11 +29,11 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
       graph: {
         beforeChange: vi.fn(),
         afterChange: vi.fn(),
-        snapToGrid: vi.fn()
+        snapToGrid: vi.fn(),
       },
-      setDirty: vi.fn()
-    }
-  }
+      setDirty: vi.fn(),
+    },
+  },
 }))
 
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- import() would mark createImageHost used and retire its knip tag
@@ -43,12 +43,12 @@ vi.mock('@/scripts/ui/imagePreview', () => ({
     cellHeight: 100,
     cols: 2,
     rows: 1,
-    shiftX: 0
-  }))
+    shiftX: 0,
+  })),
 }))
 
 vi.mock(import('@/utils/imageUtil'), () => ({
-  is_all_same_aspect_ratio: vi.fn(() => true)
+  is_all_same_aspect_ratio: vi.fn(() => true),
 }))
 
 import { calculateImageGrid } from '@/scripts/ui/imagePreview'
@@ -82,7 +82,7 @@ function createMockCtx(): CanvasRenderingContext2D {
     lineCap: 'butt',
     textAlign: 'left',
     font: '',
-    filter: 'none'
+    filter: 'none',
   } as unknown as CanvasRenderingContext2D
 }
 
@@ -100,7 +100,7 @@ function createMockNode(overrides: Record<string, unknown> = {}): LGraphNode {
     widgets: [],
     graph: { setDirtyCanvas: vi.fn(), rootGraph: { id: 'test-graph' } },
     addCustomWidget: vi.fn((w) => w),
-    ...overrides
+    ...overrides,
   } as unknown as LGraphNode
 }
 
@@ -109,7 +109,7 @@ function createMockImage(width: number, height: number): HTMLImageElement {
     naturalWidth: width,
     naturalHeight: height,
     width,
-    height
+    height,
   } as HTMLImageElement
 }
 
@@ -120,7 +120,7 @@ function getWidget(node: LGraphNode): BaseWidget {
 
 const defaultInputSpec = fromPartial<InputSpec>({
   name: 'preview',
-  type: 'CUSTOM'
+  type: 'CUSTOM',
 })
 
 beforeEach(() => {
@@ -157,7 +157,7 @@ describe('useImagePreviewWidget', () => {
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'never',
-        panel: 'never'
+        panel: 'never',
       })
     })
   })
@@ -213,7 +213,7 @@ describe('useImagePreviewWidget', () => {
       const img = createMockImage(200, 100)
       const node = createMockNode({
         imgs: [img],
-        imageIndex: 0
+        imageIndex: 0,
       })
       constructor(node, defaultInputSpec)
 
@@ -234,7 +234,7 @@ describe('useImagePreviewWidget', () => {
       const img = createMockImage(200, 100)
       const node = createMockNode({
         imgs: [img],
-        imageIndex: 0
+        imageIndex: 0,
       })
       constructor(node, defaultInputSpec)
 
@@ -245,7 +245,7 @@ describe('useImagePreviewWidget', () => {
       widget.drawWidget(ctx, { width: 300 })
       Object.defineProperties(img, {
         naturalHeight: { value: 0 },
-        naturalWidth: { value: 0 }
+        naturalWidth: { value: 0 },
       })
       await Promise.resolve()
 
@@ -257,7 +257,7 @@ describe('useImagePreviewWidget', () => {
       const img = createMockImage(200, 100)
       const node = createMockNode({
         imgs: [img],
-        imageIndex: null
+        imageIndex: null,
       })
       constructor(node, defaultInputSpec)
 
@@ -282,7 +282,7 @@ describe('useImagePreviewWidget', () => {
       const img = createMockImage(200, 100)
       const node = createMockNode({
         imgs: [img],
-        imageIndex: 0
+        imageIndex: 0,
       })
       constructor(node, defaultInputSpec)
 
@@ -315,7 +315,7 @@ describe('useImagePreviewWidget', () => {
       const node = createMockNode({
         size: undefined as unknown as [number, number],
         imgs: [createMockImage(100, 100)],
-        imageIndex: 0
+        imageIndex: 0,
       })
       constructor(node, defaultInputSpec)
 
@@ -337,7 +337,7 @@ describe('useImagePreviewWidget', () => {
       const constructor = useImagePreviewWidget()
       const node = createMockNode({
         imgs: [createMockImage(200, 100), createMockImage(200, 100)],
-        imageIndex: 0
+        imageIndex: 0,
       })
       constructor(node, defaultInputSpec)
 
@@ -359,7 +359,7 @@ describe('useImagePreviewWidget', () => {
         imgs,
         imageIndex: null,
         overIndex: 1,
-        pointerDown: { index: 0, pos: [0, 0] }
+        pointerDown: { index: 0, pos: [0, 0] },
       })
       constructor(node, defaultInputSpec)
 
@@ -383,7 +383,7 @@ describe('useImagePreviewWidget', () => {
       const img = createMockImage(512, 768)
       const node = createMockNode({
         imgs: [img],
-        imageIndex: 0
+        imageIndex: 0,
       })
       constructor(node, defaultInputSpec)
 
@@ -396,7 +396,7 @@ describe('useImagePreviewWidget', () => {
       expect(ctx.fillText).toHaveBeenCalledWith(
         '512 × 768',
         expect.any(Number),
-        expect.any(Number)
+        expect.any(Number),
       )
     })
 
@@ -407,7 +407,7 @@ describe('useImagePreviewWidget', () => {
       const img = createMockImage(512, 768)
       const node = createMockNode({
         imgs: [img],
-        imageIndex: 0
+        imageIndex: 0,
       })
       constructor(node, defaultInputSpec)
 
@@ -454,7 +454,7 @@ describe('useImagePreviewWidget', () => {
       for (const img of imgs) {
         Object.defineProperties(img, {
           naturalHeight: { value: 0 },
-          naturalWidth: { value: 0 }
+          naturalWidth: { value: 0 },
         })
       }
       await Promise.resolve()
@@ -505,7 +505,7 @@ describe('useImagePreviewWidget', () => {
       const node = createMockNode({
         imgs,
         imageIndex: 0,
-        pointerDown: { index: 0, pos: [50, 50] }
+        pointerDown: { index: 0, pos: [50, 50] },
       })
       constructor(node, defaultInputSpec)
 
@@ -533,7 +533,7 @@ describe('useImagePreviewWidget', () => {
       const node = createMockNode({
         imgs,
         imageIndex: null,
-        overIndex: 1
+        overIndex: 1,
       })
       constructor(node, defaultInputSpec)
 
@@ -555,7 +555,7 @@ describe('useImagePreviewWidget', () => {
       const previewImg = createMockImage(200, 200)
       const node = createMockNode({
         imgs: [nodeImg],
-        imageIndex: 0
+        imageIndex: 0,
       })
       constructor(node, defaultInputSpec)
 
@@ -565,7 +565,7 @@ describe('useImagePreviewWidget', () => {
 
       widget.drawWidget(ctx, {
         width: 300,
-        previewImages: [previewImg]
+        previewImages: [previewImg],
       })
 
       await vi.waitFor(() => {
@@ -585,7 +585,7 @@ describe('useImagePreviewWidget', () => {
 
       const widget = getWidget(node)
       const pointer = fromPartial<CanvasPointer>({
-        eDown: new MouseEvent('pointerdown')
+        eDown: new MouseEvent('pointerdown'),
       })
 
       const result = widget.onPointerDown!(pointer, node, fromAny(mockCanvas))
@@ -599,7 +599,7 @@ describe('useImagePreviewWidget', () => {
 
       const widget = getWidget(node)
       const pointer = fromPartial<CanvasPointer>({
-        eDown: new MouseEvent('pointerdown')
+        eDown: new MouseEvent('pointerdown'),
       })
 
       widget.onPointerDown!(pointer, node, fromAny(mockCanvas))

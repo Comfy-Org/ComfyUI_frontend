@@ -26,7 +26,7 @@
         class="flex-auto"
         :style="{
           marginTop: `${IMAGE_PREVIEW_MARGIN_TOP}px`,
-          ...(fitsContainer && { minHeight: 0 })
+          ...(fitsContainer && { minHeight: 0 }),
         }"
       />
     </slot>

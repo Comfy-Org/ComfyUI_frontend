@@ -26,7 +26,7 @@ export function useEditKeybindingDialog() {
       newCombo: options.currentCombo,
       currentCombo: options.currentCombo,
       mode: options.mode ?? 'edit',
-      existingBinding: options.existingBinding ?? null
+      existingBinding: options.existingBinding ?? null,
     })
 
     const existingKeybindingOnCombo = computed(() => {
@@ -48,10 +48,10 @@ export function useEditKeybindingDialog() {
         dialogState,
         onUpdateCombo,
         commandLabel: options.commandLabel,
-        existingKeybindingOnCombo
+        existingKeybindingOnCombo,
       },
       headerProps: {},
-      footerProps: { dialogState, existingKeybindingOnCombo }
+      footerProps: { dialogState, existingKeybindingOnCombo },
     })
   }
 

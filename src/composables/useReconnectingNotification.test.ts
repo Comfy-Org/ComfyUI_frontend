@@ -19,18 +19,18 @@ function setupComposable(): ReturnType<typeof useReconnectingNotification> {
         g: {
           reconnecting: 'Reconnecting',
           reconnected: 'Reconnected',
-          sessionRevoked: 'Access ended'
+          sessionRevoked: 'Access ended',
         },
-        auth: { signOut: { signOut: 'Log Out' } }
-      }
-    }
+        auth: { signOut: { signOut: 'Log Out' } },
+      },
+    },
   })
   let result!: ReturnType<typeof useReconnectingNotification>
   const Wrapper = defineComponent({
     setup() {
       result = useReconnectingNotification()
       return () => null
-    }
+    },
   })
   render(Wrapper, { global: { plugins: [i18n] } })
   return result
@@ -59,8 +59,8 @@ describe('useReconnectingNotification', () => {
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'error',
-        title: 'Reconnecting'
-      })
+        title: 'Reconnecting',
+      }),
     )
   })
 
@@ -86,8 +86,8 @@ describe('useReconnectingNotification', () => {
       expect.objectContaining({
         kind: 'success',
         title: 'Reconnected',
-        duration: 2000
-      })
+        duration: 2000,
+      }),
     ])
   })
 
@@ -137,8 +137,8 @@ describe('useReconnectingNotification', () => {
           kind: 'error',
           title: 'Access ended',
           duration: Number.POSITIVE_INFINITY,
-          actions: [expect.objectContaining({ label: 'Log Out' })]
-        })
+          actions: [expect.objectContaining({ label: 'Log Out' })],
+        }),
       ])
     })
 
@@ -150,7 +150,7 @@ describe('useReconnectingNotification', () => {
       vi.advanceTimersByTime(2000)
 
       expect(useToast().toasts.map(({ title }) => title)).toEqual([
-        'Access ended'
+        'Access ended',
       ])
     })
 
@@ -187,7 +187,7 @@ describe('useReconnectingNotification', () => {
     async function setVisibility(state: 'visible' | 'hidden') {
       Object.defineProperty(document, 'visibilityState', {
         value: state,
-        configurable: true
+        configurable: true,
       })
       document.dispatchEvent(new Event('visibilitychange'))
       await nextTick()
@@ -213,7 +213,7 @@ describe('useReconnectingNotification', () => {
       // Extended delay (5000ms) elapses from the point visibility was regained.
       vi.advanceTimersByTime(3100)
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ kind: 'error', title: 'Reconnecting' })
+        expect.objectContaining({ kind: 'error', title: 'Reconnecting' }),
       )
     })
 
@@ -243,7 +243,7 @@ describe('useReconnectingNotification', () => {
       vi.advanceTimersByTime(2000) // base delay again, not the extended one
 
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ kind: 'error', title: 'Reconnecting' })
+        expect.objectContaining({ kind: 'error', title: 'Reconnecting' }),
       )
     })
   })

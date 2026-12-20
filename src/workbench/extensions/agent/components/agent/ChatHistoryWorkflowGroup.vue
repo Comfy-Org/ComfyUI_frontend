@@ -17,7 +17,7 @@ const {
   failedId = null,
   renamingSessionId = null,
   relativeTimeFor,
-  focusInput
+  focusInput,
 } = defineProps<{
   group: WorkflowHistoryGroup
   expanded: boolean
@@ -68,7 +68,7 @@ const emit = defineEmits<{
               'absolute size-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
               expanded
                 ? 'icon-[lucide--chevron-down]'
-                : 'icon-[lucide--chevron-right]'
+                : 'icon-[lucide--chevron-right]',
             )
           "
         />

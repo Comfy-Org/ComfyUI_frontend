@@ -5,7 +5,7 @@ import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { supportsVirtualCanvasImagePreview } from '@/composables/node/canvasImagePreviewTypes'
 import {
   isMediaPreviewWidgetName,
-  ownPreviewName
+  ownPreviewName,
 } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -18,7 +18,7 @@ import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultIte
 import {
   isAudioResult,
   isImageResult,
-  isVideoResult
+  isVideoResult,
 } from '@comfyorg/api-client/results/resultItem'
 
 interface MediaContext {
@@ -32,10 +32,10 @@ const MEDIA_KINDS = [
       isImageResult(item) &&
       !context.prefersVideo &&
       !isVideoResult(item) &&
-      !isAudioResult(item)
+      !isAudioResult(item),
   },
   { type: 'video', matches: isVideoResult },
-  { type: 'audio', matches: isAudioResult }
+  { type: 'audio', matches: isAudioResult },
 ] as const
 
 type NodePreviewMediaType = (typeof MEDIA_KINDS)[number]['type']
@@ -68,7 +68,7 @@ function prefersVideo({
   items,
   outputs,
   mediaTypeHint,
-  hasVideoInput
+  hasVideoInput,
 }: NodePreviewSources): boolean {
   return (
     (isVideoOutput(outputs) && items.some(isVideoResult)) ||
@@ -89,7 +89,7 @@ function mediaParts(sources: NodePreviewSources): NodeMediaPart[] {
 
 /** Splits a node's live frame and outputs into parts: the live frame first, then one part per media kind. */
 export function computeNodePreview(
-  sources: NodePreviewSources
+  sources: NodePreviewSources,
 ): NodePreviewPart[] {
   const url = sources.liveUrls?.at(-1)
   const live: NodeLivePart[] = url
@@ -101,7 +101,7 @@ export function computeNodePreview(
 /** The preview `node` shows for the given content, such as one instance's outputs. */
 export function nodePreviewOf(
   node: LGraphNode,
-  content: NodePreviewContent
+  content: NodePreviewContent,
 ): NodePreviewPart[] {
   return computeNodePreview({
     ...content,
@@ -109,7 +109,7 @@ export function nodePreviewOf(
       ? useNodeOutputStore().getNodeOutputItems(node, content.outputs)
       : [],
     mediaTypeHint: node.previewMediaType,
-    hasVideoInput: node.inputs.some((input) => input.type === 'VIDEO')
+    hasVideoInput: node.inputs.some((input) => input.type === 'VIDEO'),
   })
 }
 
@@ -130,8 +130,8 @@ export function nodePreview(node: LGraphNode): readonly NodePreviewPart[] {
       nodePreviewOf(node, {
         source: String(node.id),
         outputs: store.getNodeOutputs(node),
-        liveUrls: store.getNodePreviews(node)
-      })
+        liveUrls: store.getNodePreviews(node),
+      }),
     )
     previewComputeds.set(node, preview)
   }
@@ -140,13 +140,13 @@ export function nodePreview(node: LGraphNode): readonly NodePreviewPart[] {
 
 function interiorLiveParts(
   rootGraph: LGraph,
-  sources: ReadonlyArray<{ executionId: string; urls: readonly string[] }>
+  sources: ReadonlyArray<{ executionId: string; urls: readonly string[] }>,
 ): NodeLivePart[] {
   return sources.flatMap(({ executionId, urls }): NodeLivePart[] => {
     const url = urls.at(-1)
     const bubbledToNestedHost = getNodeByExecutionId(
       rootGraph,
-      executionId
+      executionId,
     )?.isSubgraphNode()
     return url && !bubbledToNestedHost
       ? [{ kind: 'live', source: executionId, url }]
@@ -161,14 +161,14 @@ function interiorLiveParts(
  */
 export function activityInside(
   node: LGraphNode,
-  shownElsewhere: ReadonlySet<string>
+  shownElsewhere: ReadonlySet<string>,
 ): NodeLivePart[] {
   const store = useNodeOutputStore()
   const hostExecutionId = createLeafNodeExecutionId(node.id)
   if (node.graph && node.graph === node.graph.rootGraph && hostExecutionId)
     return interiorLiveParts(
       node.graph,
-      store.getPreviewImagesInside(hostExecutionId)
+      store.getPreviewImagesInside(hostExecutionId),
     ).filter(({ source }) => !shownElsewhere.has(source))
   const url = store.getNodePreviews(node)?.at(-1)
   return url && !shownElsewhere.size
@@ -198,7 +198,7 @@ function previewDisplayId(node: LGraphNode, name: string) {
 export function chosenPreviewDisplay(
   node: LGraphNode,
   name = ownPreviewName(node),
-  id = previewDisplayId(node, name)
+  id = previewDisplayId(node, name),
 ): PreviewDisplay {
   return (id && useWidgetPreviewDisplayStore().get(id)?.mode) || 'auto'
 }
@@ -210,7 +210,7 @@ export function chosenPreviewDisplay(
 export function previewDisplay(
   node: LGraphNode,
   name = ownPreviewName(node),
-  id = previewDisplayId(node, name)
+  id = previewDisplayId(node, name),
 ): PreviewDisplay {
   const chosen = chosenPreviewDisplay(node, name, id)
   if (chosen !== 'auto') return chosen
@@ -221,12 +221,12 @@ export function previewDisplay(
 export function setPreviewDisplay(
   node: LGraphNode,
   display: PreviewDisplay,
-  name = ownPreviewName(node)
+  name = ownPreviewName(node),
 ): void {
   const id = previewDisplayId(node, name)
   if (!id) return
   useWidgetPreviewDisplayStore().set(
     id,
-    display === 'auto' ? undefined : { mode: display }
+    display === 'auto' ? undefined : { mode: display },
   )
 }

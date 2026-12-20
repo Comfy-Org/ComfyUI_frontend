@@ -19,16 +19,16 @@ vi.mock(import('./TourSpotlight.vue'), () => ({
         h('div', { 'data-testid': 'spotlight' }, [
           h('button', { onClick: () => emit('advance') }, 'advance'),
           h('button', { onClick: () => emit('back') }, 'back'),
-          h('button', { onClick: () => emit('skip') }, 'skip')
+          h('button', { onClick: () => emit('skip') }, 'skip'),
         ])
-    }
-  })
+    },
+  }),
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 let s: ReturnType<typeof useOnboardingTourStore>
@@ -36,7 +36,7 @@ let s: ReturnType<typeof useOnboardingTourStore>
 const spotlightStep: CoachStep = {
   kind: 'spotlight',
   name: 'run',
-  placement: 'right'
+  placement: 'right',
 }
 
 function landingStep(): CoachStep {
@@ -61,7 +61,7 @@ describe('TourOverlay', () => {
       backLabel: 'Back',
       countedStepIdx: 0,
       countedStepsTotal: 0,
-      waitingForTarget: false
+      waitingForTarget: false,
     })
     vi.mocked(store.next).mockResolvedValue(undefined)
     vi.mocked(store.back).mockResolvedValue(undefined)
@@ -102,7 +102,7 @@ describe('TourOverlay', () => {
     renderOverlay()
 
     await user.click(
-      await screen.findByRole('button', { name: 'Start tutorial' })
+      await screen.findByRole('button', { name: 'Start tutorial' }),
     )
     expect(s.next).toHaveBeenCalledOnce()
   })
@@ -114,7 +114,7 @@ describe('TourOverlay', () => {
     renderOverlay()
 
     expect(
-      await screen.findByRole('button', { name: 'Start tutorial' })
+      await screen.findByRole('button', { name: 'Start tutorial' }),
     ).toBeDisabled()
   })
 

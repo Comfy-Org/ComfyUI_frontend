@@ -5,7 +5,7 @@ import { createI18n } from 'vue-i18n'
 
 import type {
   NodeSelectionState,
-  useSelectionState
+  useSelectionState,
 } from '@/composables/graph/useSelectionState'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
@@ -23,15 +23,15 @@ type SelectedItem = ReturnType<
 const selectedItemsRef = ref<SelectedItem[]>([])
 const selectionFlags = ref<NodeSelectionState>({
   collapsed: false,
-  pinned: false
+  pinned: false,
 })
 
 function createSelectionStateMock(): ReturnType<typeof useSelectionState> {
   const selectedItems = computed(() => selectedItemsRef.value)
   const selectedNodes = computed(() =>
     selectedItems.value.filter(
-      (item): item is LGraphNode => item instanceof LGraphNode
-    )
+      (item): item is LGraphNode => item instanceof LGraphNode,
+    ),
   )
   return {
     selectedItems,
@@ -51,12 +51,12 @@ function createSelectionStateMock(): ReturnType<typeof useSelectionState> {
     hasImageNode: computed(() => false),
     hasOutputNodesSelected: computed(() => selectedNodes.value.length > 0),
     selectedNodesStates: computed(() => selectionFlags.value),
-    computeSelectionFlags: () => selectionFlags.value
+    computeSelectionFlags: () => selectionFlags.value,
   }
 }
 
 vi.mock(import('@/composables/graph/useSelectionState'), () => ({
-  useSelectionState: createSelectionStateMock
+  useSelectionState: createSelectionStateMock,
 }))
 
 const i18n = createI18n({
@@ -64,7 +64,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function mountMoreOptionsMenu() {
@@ -73,7 +73,7 @@ function mountMoreOptionsMenu() {
     setup() {
       result = useMoreOptionsMenu()
       return () => null
-    }
+    },
   })
   render(Harness, { global: { plugins: [i18n] } })
   return result
@@ -96,7 +96,7 @@ describe('useMoreOptionsMenu duplicate option', () => {
     ['a clonable node', [node()], true],
     ['a non-clonable node', [node(false)], false],
     ['only non-clonable nodes', [node(false), node(false)], false],
-    ['a mix of clonable and non-clonable nodes', [node(false), node()], true]
+    ['a mix of clonable and non-clonable nodes', [node(false), node()], true],
   ] as const)(
     'decides whether to offer Duplicate for %s',
     ([, items, expected]) => {
@@ -104,11 +104,11 @@ describe('useMoreOptionsMenu duplicate option', () => {
 
       const { menuOptions } = mountMoreOptionsMenu()
       const hasDuplicate = menuOptions.value.some(
-        (option) => 'id' in option && option.id === 'duplicate'
+        (option) => 'id' in option && option.id === 'duplicate',
       )
 
       expect(hasDuplicate).toBe(expected)
-    }
+    },
   )
 })
 
@@ -120,22 +120,22 @@ describe('useMoreOptionsMenu project permissions', () => {
       'project_admin in project',
       listProjectsByRole.projectAdmin,
       'proj-studio',
-      true
+      true,
     ],
     [
       'workspace_admin in project',
       listProjectsByRole.workspaceAdmin,
       'proj-studio',
-      true
+      true,
     ],
     ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
     [
       'viewer in default project',
       listProjectsByRole.viewer,
       'proj-default',
-      true
+      true,
     ],
-    ['projects off', null, null, true]
+    ['projects off', null, null, true],
   ] as const)(
     'gates Run Branch option by project.queue permission for %s',
     async ([, response, projectId, expected]) => {
@@ -148,10 +148,10 @@ describe('useMoreOptionsMenu project permissions', () => {
 
       const { menuOptions } = mountMoreOptionsMenu()
       const hasRunBranch = menuOptions.value.some(
-        (option) => 'id' in option && option.id === 'runBranch'
+        (option) => 'id' in option && option.id === 'runBranch',
       )
 
       expect(hasRunBranch).toBe(expected)
-    }
+    },
   )
 })

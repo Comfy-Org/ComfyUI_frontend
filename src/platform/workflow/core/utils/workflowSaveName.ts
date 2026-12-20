@@ -18,7 +18,7 @@ function trimDotsAndSpaces(segment: string): string {
 
 function cleanSegment(segment: string): string {
   return trimDotsAndSpaces(
-    segment.replace(UNSAFE_FILENAME_CHARS, '_').replace(/\.{2,}/g, '.')
+    segment.replace(UNSAFE_FILENAME_CHARS, '_').replace(/\.{2,}/g, '.'),
   )
 }
 

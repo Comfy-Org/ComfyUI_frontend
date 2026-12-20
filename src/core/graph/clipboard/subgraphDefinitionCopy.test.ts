@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type {
   ExportedSubgraph,
-  ISerialisedNode
+  ISerialisedNode,
 } from '@comfyorg/graph-model/serialisation'
 import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -19,11 +19,11 @@ describe('subgraphDefinitionCopyItems', () => {
 
     const items = subgraphDefinitionCopyItems({
       workflow: workflow([unrelated, wanted]),
-      subgraphId: wanted.id
+      subgraphId: wanted.id,
     })
 
     expect(items?.nodes).toEqual([
-      expect.objectContaining({ id: 1, type: wanted.id })
+      expect.objectContaining({ id: 1, type: wanted.id }),
     ])
     expect(items?.subgraphs?.map(definitionName)).toEqual(['Wanted'])
   })
@@ -32,24 +32,24 @@ describe('subgraphDefinitionCopyItems', () => {
     const grandchild = createTestSubgraphData({ name: 'Grandchild' })
     const child = createTestSubgraphData({
       name: 'Child',
-      nodes: [instanceOf(grandchild.id)]
+      nodes: [instanceOf(grandchild.id)],
     })
     const parent = createTestSubgraphData({
       name: 'Parent',
       nodes: [instanceOf(child.id)],
-      definitions: { subgraphs: [child] }
+      definitions: { subgraphs: [child] },
     })
     const sibling = createTestSubgraphData({ name: 'Sibling' })
 
     const items = subgraphDefinitionCopyItems({
       workflow: workflow([parent, sibling, grandchild]),
-      subgraphId: parent.id
+      subgraphId: parent.id,
     })
 
     expect(items?.subgraphs?.map(definitionName).sort()).toEqual([
       'Child',
       'Grandchild',
-      'Parent'
+      'Parent',
     ])
     expect(items?.subgraphs?.every(isFlat)).toBe(true)
   })
@@ -58,12 +58,12 @@ describe('subgraphDefinitionCopyItems', () => {
     const child = createTestSubgraphData({ name: 'Destination child' })
     const parent = createTestSubgraphData({
       name: 'Parent',
-      nodes: [instanceOf(child.id)]
+      nodes: [instanceOf(child.id)],
     })
     const root = createTestSubgraphData({
       name: 'Root',
       nodes: [instanceOf(parent.id)],
-      definitions: { subgraphs: [parent] }
+      definitions: { subgraphs: [parent] },
     })
     const destination = new Map([[child.id, child]])
 
@@ -71,8 +71,8 @@ describe('subgraphDefinitionCopyItems', () => {
       subgraphDefinitionCopyItems({
         workflow: workflow([root]),
         subgraphId: root.id,
-        destination
-      })
+        destination,
+      }),
     ).toBeUndefined()
   })
 
@@ -80,43 +80,43 @@ describe('subgraphDefinitionCopyItems', () => {
     expect(
       subgraphDefinitionCopyItems({
         workflow: workflow([createTestSubgraphData({ name: 'Other' })]),
-        subgraphId: createUuidv4()
-      })
+        subgraphId: createUuidv4(),
+      }),
     ).toBeUndefined()
   })
 
   it('returns nothing for a saved definition that is not a valid payload', () => {
     const broken = {
       ...createTestSubgraphData({ name: 'Broken' }),
-      inputNode: undefined
+      inputNode: undefined,
     }
 
     expect(
       subgraphDefinitionCopyItems({
         workflow: fromAny<ComfyWorkflowJSON, unknown>({
-          definitions: { subgraphs: [broken] }
+          definitions: { subgraphs: [broken] },
         }),
-        subgraphId: broken.id
-      })
+        subgraphId: broken.id,
+      }),
     ).toBeUndefined()
   })
 
   it('leaves the source and nested definitions untouched', () => {
     const child = createTestSubgraphData({
       name: 'Child',
-      nodes: [instanceOf('Note')]
+      nodes: [instanceOf('Note')],
     })
     const wanted = createTestSubgraphData({
       name: 'Wanted',
       nodes: [instanceOf(child.id)],
-      definitions: { subgraphs: [child] }
+      definitions: { subgraphs: [child] },
     })
     const source = workflow([wanted])
     const before = structuredClone(source)
 
     const items = subgraphDefinitionCopyItems({
       workflow: source,
-      subgraphId: wanted.id
+      subgraphId: wanted.id,
     })
     expect(items?.subgraphs).toHaveLength(2)
     items?.subgraphs?.forEach((definition) => (definition.name = 'mutated'))
@@ -134,7 +134,7 @@ function instanceOf(type: string): ISerialisedNode {
     flags: {},
     properties: {},
     order: 0,
-    mode: 0
+    mode: 0,
   }
 }
 
@@ -145,7 +145,7 @@ function workflow(subgraphs: ExportedSubgraph[]): ComfyWorkflowJSON {
     version: 1,
     nodes: [],
     links: [],
-    definitions: { subgraphs }
+    definitions: { subgraphs },
   })
 }
 

@@ -1,7 +1,7 @@
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   calculateMinimapScale,
-  calculateNodeBounds
+  calculateNodeBounds,
 } from '@/renderer/core/spatial/boundsCalculator'
 
 import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
@@ -12,7 +12,7 @@ import { renderMinimapToCanvas } from '@/renderer/extensions/minimap/minimapCanv
  * Used by workflow thumbnail generation.
  */
 export function createGraphThumbnail(
-  graph: LGraph | null | undefined
+  graph: LGraph | null | undefined,
 ): string | null {
   if (!graph || graph._nodes.length === 0) {
     return null
@@ -40,10 +40,10 @@ export function createGraphThumbnail(
       showLinks: false,
       showGroups: true,
       renderBypass: false,
-      renderError: false
+      renderError: false,
     },
     width,
-    height
+    height,
   })
 
   const dataUrl = canvas.toDataURL()

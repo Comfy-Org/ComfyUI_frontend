@@ -7,7 +7,7 @@ test.describe(
   { tag: '@vue-nodes' },
   () => {
     test('Can select all and delete Vue nodes with Delete key', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Get initial Vue node count
       await expect
@@ -20,7 +20,7 @@ test.describe(
 
       // Verify all Vue nodes are selected
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(
-        initialNodeCount
+        initialNodeCount,
       )
 
       // Delete with Delete key
@@ -31,7 +31,7 @@ test.describe(
     })
 
     test('Can select specific Vue node and delete it', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Get initial Vue node count
       await expect
@@ -56,7 +56,7 @@ test.describe(
     })
 
     test('Can select and delete Vue node with Backspace key', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialNodeCount = await comfyPage.vueNodes.getNodeCount()
 
@@ -74,7 +74,7 @@ test.describe(
     })
 
     test('Delete key does not delete node when typing in Vue node widgets', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialNodeCount = await comfyPage.nodeOps.getGraphNodesCount()
 
@@ -95,7 +95,7 @@ test.describe(
     })
 
     test('Delete key does not delete node when nothing is selected', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Ensure no Vue nodes are selected
       await comfyPage.vueNodes.clearSelection()
@@ -111,7 +111,7 @@ test.describe(
     })
 
     test('Can multi-select with Ctrl+click and delete multiple Vue nodes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialNodeCount = await comfyPage.vueNodes.getNodeCount()
 
@@ -122,7 +122,7 @@ test.describe(
 
       // Verify expected nodes are selected
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(
-        nodesToSelect.length
+        nodesToSelect.length,
       )
 
       // Delete selected Vue nodes
@@ -133,5 +133,5 @@ test.describe(
         .poll(() => comfyPage.vueNodes.getNodeCount())
         .toBe(initialNodeCount - nodesToSelect.length)
     })
-  }
+  },
 )

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { RequiredSocket } from '@e2e/fixtures/customNode/autoRun'
 import {
@@ -12,28 +12,28 @@ import {
   batchAutoRunnable,
   CLOUD_RUN_EXCLUSIONS,
   planAutoRuns,
-  SYNTH_PRODUCERS
+  SYNTH_PRODUCERS,
 } from '@e2e/fixtures/customNode/autoRun'
 import {
   LocalDesktopTarget,
-  isServerSideFault
+  isServerSideFault,
 } from '@e2e/fixtures/customNode/ComfyTarget'
 import { failureSummary } from '@e2e/fixtures/customNode/failureReport'
 import type {
   CloudManifestEntry,
-  CoreManifestEntry
+  CoreManifestEntry,
 } from '@e2e/fixtures/customNode/manifest'
 import { loadAllManifestPackNames } from '@e2e/fixtures/customNode/manifest'
 import {
   assertPackLedgerKeys,
-  packLedgerFor
+  packLedgerFor,
 } from '@e2e/fixtures/customNode/packLedger'
 import { describeRunOutcome } from '@e2e/fixtures/customNode/runResult'
 import type { RawNodeDef } from '@e2e/fixtures/customNode/typePairing'
 import { attachPageDiagnosticEvidence } from '@e2e/fixtures/utils/consoleErrorCollector'
 import {
   drainBackendToIdle,
-  waitForQueueQuiet
+  waitForQueueQuiet,
 } from '@e2e/fixtures/utils/customNodeSuite'
 
 const AUTO_RUN_BATCH = 10
@@ -52,7 +52,7 @@ const AUTO_RUN_EXCLUDE: Record<string, Record<string, string>> = {
     ImpactQueueTrigger:
       'queue-control node: backend execution emits impact-add-queue whenever its mode widget is on (the default), and the pack JS answers with a background app.queuePrompt whose re-entrancy refusal (app.processingQueue) then pins a bare VALIDATION_FAIL on whichever node the harness submits next',
     ImpactQueueTriggerCountdown:
-      'queue-control node: backend execution emits impact-add-queue while counting, and the pack JS answers with a background app.queuePrompt whose re-entrancy refusal poisons the next harness submission (same emitter chain as ImpactQueueTrigger; the pack installs no submit-time queue hook)'
+      'queue-control node: backend execution emits impact-add-queue while counting, and the pack JS answers with a background app.queuePrompt whose re-entrancy refusal poisons the next harness submission (same emitter chain as ImpactQueueTrigger; the pack installs no submit-time queue hook)',
   },
   'ComfyUI-KJNodes': {
     Screencap_mss:
@@ -65,7 +65,7 @@ const AUTO_RUN_EXCLUDE: Record<string, Record<string, string>> = {
     SplineEditor:
       'requires its pack JS to inject the spline JSON at queue time; raw defaults JSONDecodeError. Excluded unconditionally - curated-workflow candidate',
     StringToFloatList:
-      'requires its pack JS to normalize the list string at queue time; raw defaults ValueError. Excluded unconditionally - curated-workflow candidate'
+      'requires its pack JS to normalize the list string at queue time; raw defaults ValueError. Excluded unconditionally - curated-workflow candidate',
   },
   'was-node-suite-comfyui': {
     'BLIP Model Loader':
@@ -105,11 +105,11 @@ const AUTO_RUN_EXCLUDE: Record<string, Record<string, string>> = {
     CLIPSEG2:
       'calls transformers from_pretrained(CIDAS/clipseg-rd64-refined) inside execute when no model is wired; downloads from HuggingFace on a networked runner - same class as BLIP/SAM',
     'Image Crop Face':
-      'environment-variable execution: clean on macOS, AttributeError on Linux CI (OpenCV cascade lookup differs)'
+      'environment-variable execution: clean on macOS, AttributeError on Linux CI (OpenCV cascade lookup differs)',
   },
   'ComfyUI-Custom-Scripts': {
     'LoadText|pysssss':
-      'reads a text file chosen by a state-dependent combo; flips between clean and ValueError with backend content state (same class as WAS Text File History Loader)'
+      'reads a text file chosen by a state-dependent combo; flips between clean and ValueError with backend content state (same class as WAS Text File History Loader)',
   },
   ComfyUI_essentials: {
     'RemBGSession+':
@@ -119,28 +119,28 @@ const AUTO_RUN_EXCLUDE: Record<string, Record<string, string>> = {
     'TransparentBGSession+':
       'ML-session initializer like RemBGSession+; sets up/downloads a background-removal model at execution, unstable on a bare backend',
     'LoadCLIPSegModels+':
-      'downloads a CLIPSeg segmentation model at execution; network/model-dependent (same class as the excluded RemBG/TransparentBG loaders)'
-  }
+      'downloads a CLIPSeg segmentation model at execution; network/model-dependent (same class as the excluded RemBG/TransparentBG loaders)',
+  },
 }
 
 const manifestPackNames = loadAllManifestPackNames()
 assertPackLedgerKeys(
   'AUTO_RUN_WIDGET_INPUTS',
   AUTO_RUN_WIDGET_INPUTS,
-  manifestPackNames
+  manifestPackNames,
 )
 assertPackLedgerKeys('AUTO_RUN_EXCLUDE', AUTO_RUN_EXCLUDE, manifestPackNames)
 assertPackLedgerKeys(
   'CLOUD_RUN_EXCLUSIONS',
   CLOUD_RUN_EXCLUSIONS,
-  manifestPackNames
+  manifestPackNames,
 )
 
 export async function assertExecutionTier({
   comfyPage,
   entry,
   defs,
-  registeredKeys
+  registeredKeys,
 }: {
   comfyPage: ComfyPage
   entry: CoreManifestEntry | CloudManifestEntry
@@ -152,7 +152,7 @@ export async function assertExecutionTier({
   const queueBusy = await waitForQueueQuiet(comfyPage.page, 150_000)
   expect(
     queueBusy,
-    'the backend still has a running prompt after a 150s wait - a genuinely wedged (non-interruptible) execution; restart the test backend'
+    'the backend still has a running prompt after a 150s wait - a genuinely wedged (non-interruptible) execution; restart the test backend',
   ).toBe(0)
 
   const explicitRunExclusions = packLedgerFor(CLOUD_RUN_EXCLUSIONS, entry.pack)
@@ -161,20 +161,20 @@ export async function assertExecutionTier({
     ...Object.fromEntries(
       Object.entries(explicitRunExclusions).map(([node, exclusion]) => [
         node,
-        exclusion.reason
-      ])
-    )
+        exclusion.reason,
+      ]),
+    ),
   }
   for (const key of Object.keys(excluded))
     expect(
       keys,
-      `stale AUTO_RUN_EXCLUDE entry: ${key} is not registered by ${entry.pack}`
+      `stale AUTO_RUN_EXCLUDE entry: ${key} is not registered by ${entry.pack}`,
     ).toContain(key)
   for (const [key, reason] of Object.entries(excluded))
     console.warn(`${entry.pack}: ${key} excluded from auto-run (${reason})`)
   const verdicts = planAutoRuns(
     defs,
-    keys.filter((key) => !(key in excluded))
+    keys.filter((key) => !(key in excluded)),
   )
   const counts = new Map<string, number>()
   for (const verdict of verdicts)
@@ -182,7 +182,7 @@ export async function assertExecutionTier({
   console.warn(
     `${entry.pack} auto-run plan: ${[...counts.entries()]
       .map(([verdict, count]) => `${verdict}=${count}`)
-      .join(' ')}`
+      .join(' ')}`,
   )
 
   const batches = batchAutoRunnable(verdicts, AUTO_RUN_BATCH)
@@ -191,22 +191,22 @@ export async function assertExecutionTier({
       batches
         .flatMap((batch) => batch.map(({ key }) => key))
         .sort()
-        .join('\n')
+        .join('\n'),
     )
     .digest('hex')
   console.warn(
-    `${entry.pack} runnable corpus: count=${batches.flat().length} sha256=${runnableNodeTypesSha256}`
+    `${entry.pack} runnable corpus: count=${batches.flat().length} sha256=${runnableNodeTypesSha256}`,
   )
   const expectedRunnableCount = entry.expectedRunnableCount
   if (expectedRunnableCount === undefined)
     throw new Error(`${entry.pack} run tier has no runnable corpus`)
   expect(
     batches.flat(),
-    `${entry.pack} runnable corpus changed - inspect classifier or object_info drift before recalibrating`
+    `${entry.pack} runnable corpus changed - inspect classifier or object_info drift before recalibrating`,
   ).toHaveLength(expectedRunnableCount)
   expect(
     runnableNodeTypesSha256,
-    `${entry.pack} runnable node identities changed - inspect classifier or object_info drift before recalibrating`
+    `${entry.pack} runnable node identities changed - inspect classifier or object_info drift before recalibrating`,
   ).toBe(entry.expectedRunnableNodeTypesSha256)
   const hardFailures: string[] = []
   const cannotRun = new Map<string, string>()
@@ -227,7 +227,7 @@ export async function assertExecutionTier({
     }
     if (outcome.startsWith('HUNG_BACKEND')) {
       hardFailures.push(
-        `[${batch.map((verdict) => verdict.key).join(', ')}]: ${outcome} - add the offender to AUTO_RUN_EXCLUDE with its mechanism`
+        `[${batch.map((verdict) => verdict.key).join(', ')}]: ${outcome} - add the offender to AUTO_RUN_EXCLUDE with its mechanism`,
       )
       break
     }
@@ -238,7 +238,7 @@ export async function assertExecutionTier({
           comfyPage.page,
           entry.pack,
           [verdict],
-          SINGLE_RERUN_TIMEOUT
+          SINGLE_RERUN_TIMEOUT,
         )
       } catch (error) {
         if (!isServerSideFault(error)) throw error
@@ -248,7 +248,7 @@ export async function assertExecutionTier({
       if (single === 'PASS') ranClean.add(verdict.key)
       else if (single.startsWith('HUNG_BACKEND')) {
         hardFailures.push(
-          `${verdict.key}: ${single} - add to AUTO_RUN_EXCLUDE with its mechanism`
+          `${verdict.key}: ${single} - add to AUTO_RUN_EXCLUDE with its mechanism`,
         )
         break batchLoop
       } else cannotRun.set(verdict.key, single)
@@ -256,39 +256,39 @@ export async function assertExecutionTier({
   }
   const baseline = new Set(entry.cannotRunAlone ?? [])
   const runnable = new Set(
-    batches.flatMap((batch) => batch.map((verdict) => verdict.key))
+    batches.flatMap((batch) => batch.map((verdict) => verdict.key)),
   )
   for (const [key, detail] of cannotRun) {
     if (!baseline.has(key))
       hardFailures.push(
-        `${key}: ${detail} - not in cannotRunAlone; a regression, or a new baseline entry (attach the run log)`
+        `${key}: ${detail} - not in cannotRunAlone; a regression, or a new baseline entry (attach the run log)`,
       )
   }
   for (const key of baseline) {
     if (ranClean.has(key))
       hardFailures.push(
-        `${key}: ran clean but is listed in cannotRunAlone - remove the stale entry, or re-derive the baseline if it predates execution_cached accounting (a PARTIAL from a warm backend cache used to read as cannot-run)`
+        `${key}: ran clean but is listed in cannotRunAlone - remove the stale entry, or re-derive the baseline if it predates execution_cached accounting (a PARTIAL from a warm backend cache used to read as cannot-run)`,
       )
     else if (!runnable.has(key))
       hardFailures.push(
-        `${key}: listed in cannotRunAlone but is not auto-runnable on this backend - remove the stale entry`
+        `${key}: listed in cannotRunAlone but is not auto-runnable on this backend - remove the stale entry`,
       )
   }
   console.warn(
-    `${entry.pack} auto-ran ${ranClean.size} node(s) clean; ${cannotRun.size} cannot run alone (baseline ${baseline.size})`
+    `${entry.pack} auto-ran ${ranClean.size} node(s) clean; ${cannotRun.size} cannot run alone (baseline ${baseline.size})`,
   )
   if (environmentAbort !== undefined) hardFailures.push(environmentAbort)
   const autoRunFailureSummary = failureSummary(
     `${entry.pack} auto-run failures`,
     hardFailures,
-    'auto-run-failures.json'
+    'auto-run-failures.json',
   )
   if (hardFailures.length > 0) {
     console.warn(autoRunFailureSummary)
     await attachPageDiagnosticEvidence(
       test.info(),
       'auto-run-failures.json',
-      hardFailures
+      hardFailures,
     )
   }
   expect(hardFailures.length === 0, autoRunFailureSummary).toBe(true)
@@ -302,11 +302,11 @@ async function runBatch(
     needsPreviewSink?: boolean
     requiredSockets?: RequiredSocket[]
   }>,
-  timeoutMs: number = 20_000
+  timeoutMs: number = 20_000,
 ): Promise<string> {
   const batchWithInputs = batch.map((spec) => ({
     ...spec,
-    widgetInputs: packLedgerFor(AUTO_RUN_WIDGET_INPUTS, pack)[spec.key]
+    widgetInputs: packLedgerFor(AUTO_RUN_WIDGET_INPUTS, pack)[spec.key],
   }))
   const { ids, allIds, nodeIdByKey, sinkIdByKey } = await page.evaluate(
     ([nodes, producers, spacingY]) => {
@@ -318,7 +318,7 @@ async function runBatch(
       const sinkIdByKey: Partial<Record<string, string>> = {}
       for (const [index, spec] of nodes.entries()) {
         const node = window.LiteGraph!.createNode(spec.key, undefined, {
-          pos: [0, index * spacingY]
+          pos: [0, index * spacingY],
         })
         if (!node) throw new Error(`${spec.key}: createNode returned null`)
         window.app!.graph.add(node)
@@ -327,11 +327,11 @@ async function runBatch(
         nodeIdByKey[spec.key] = String(node.id)
         for (const [name, value] of Object.entries(spec.widgetInputs ?? {})) {
           const widget = node.widgets?.find(
-            (candidate) => candidate.name === name
+            (candidate) => candidate.name === name,
           )
           if (!widget)
             throw new Error(
-              `${spec.key}: required fixture widget ${name} is missing`
+              `${spec.key}: required fixture widget ${name} is missing`,
             )
           widget.value = value
         }
@@ -339,7 +339,7 @@ async function runBatch(
           spec.requiredSockets ?? []
         ).entries()) {
           const inputIndex = node.inputs.findIndex(
-            (input) => input.name === socket.name
+            (input) => input.name === socket.name,
           )
           if (inputIndex < 0) continue
           const producer = producers[socket.type]
@@ -349,9 +349,9 @@ async function runBatch(
             {
               pos: [
                 -420 - socketIndex * 40,
-                index * spacingY + socketIndex * 90
-              ]
-            }
+                index * spacingY + socketIndex * 90,
+              ],
+            },
           )
           if (!producerNode) continue
           window.app!.graph.add(producerNode)
@@ -360,7 +360,7 @@ async function runBatch(
         }
         if (spec.needsPreviewSink) {
           const sink = window.LiteGraph!.createNode('PreviewAny', undefined, {
-            pos: [460, index * spacingY]
+            pos: [460, index * spacingY],
           })!
           window.app!.graph.add(sink)
           node.connect(0, sink, 0)
@@ -371,17 +371,17 @@ async function runBatch(
       window.__cnIdBase = window.app!.graph.last_node_id
       return { ids, allIds, nodeIdByKey, sinkIdByKey }
     },
-    [batchWithInputs, SYNTH_PRODUCERS, GRID_SPACING.y] as const
+    [batchWithInputs, SYNTH_PRODUCERS, GRID_SPACING.y] as const,
   )
   const result = await target.runWorkflow(page, {
     expectedNodeIds: ids,
     graphNodeIds: allIds,
     proofOutputNodeByExpectedNode: Object.fromEntries(
       Object.entries(sinkIdByKey).flatMap(([key, sinkId]) =>
-        sinkId === undefined ? [] : [[nodeIdByKey[key], sinkId]]
-      )
+        sinkId === undefined ? [] : [[nodeIdByKey[key], sinkId]],
+      ),
     ),
-    timeoutMs
+    timeoutMs,
   })
   if (result.outcome === 'TIMEOUT') {
     if ((await drainBackendToIdle(page, 90_000)) !== 0)

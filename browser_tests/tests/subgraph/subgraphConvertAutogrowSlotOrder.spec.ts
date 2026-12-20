@@ -1,18 +1,18 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as baseTest
+  comfyPageFixture as baseTest,
 } from '@e2e/fixtures/ComfyPage'
 import {
   AUTOGROW_THEN_MASK_NODE_TITLE,
   AUTOGROW_THEN_MASK_NODE_TYPE,
-  autogrowThenMaskNodeDef
+  autogrowThenMaskNodeDef,
 } from '@e2e/fixtures/data/autogrowThenMaskNodeDef'
 import {
   AUTOGROW_NODE_ID,
   EXPECTED_CONNECTIONS,
   connectGrownGroupAndMask,
   innerConnections,
-  rootConnections
+  rootConnections,
 } from '@e2e/fixtures/utils/autogrowConvertToSubgraph'
 import { getInputNames } from '@e2e/fixtures/utils/nodeInputLinks'
 import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
@@ -23,14 +23,14 @@ const test = baseTest.extend({
       page,
       (objectInfo) => {
         objectInfo[AUTOGROW_THEN_MASK_NODE_TYPE] = autogrowThenMaskNodeDef
-      }
+      },
     )
     try {
       await use(page)
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 })
 
 test.describe(
@@ -45,7 +45,7 @@ test.describe(
     })
 
     test('the grown group sits ahead of mask before conversion', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await expect
         .poll(() => getInputNames(comfyPage, AUTOGROW_NODE_ID, ''))
@@ -55,7 +55,7 @@ test.describe(
           'images.image1',
           'images.image2',
           'images.image3',
-          'mask'
+          'mask',
         ])
       await expect
         .poll(() => rootConnections(comfyPage))
@@ -63,7 +63,7 @@ test.describe(
     })
 
     test('keeps every link on its input inside the subgraph', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.nodeOps.selectNodes([AUTOGROW_THEN_MASK_NODE_TITLE])
       const subgraphNodeId =
@@ -73,5 +73,5 @@ test.describe(
 
       expect(connections).toEqual(EXPECTED_CONNECTIONS)
     })
-  }
+  },
 )

@@ -4,7 +4,7 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -20,7 +20,7 @@ vi.mock(import('@/scripts/app'))
 describe(drawSubgraphActivityPreview, () => {
   it.for([
     { state: 'expanded', collapsed: false, drawn: 1 },
-    { state: 'collapsed', collapsed: true, drawn: 0 }
+    { state: 'collapsed', collapsed: true, drawn: 0 },
   ])(
     'draws the reserved preview zone $drawn times on a $state subgraph node',
     ({ collapsed, drawn }) => {
@@ -39,7 +39,7 @@ describe(drawSubgraphActivityPreview, () => {
       drawSubgraphActivityPreview(host, ctx)
 
       expect(ctx.strokeRect).toHaveBeenCalledTimes(drawn)
-    }
+    },
   )
 
   it('keeps the last loaded frame of a source on screen until its next frame loads', () => {
@@ -83,7 +83,7 @@ describe(drawSubgraphActivityPreview, () => {
     drawSubgraphActivityPreview(host, ctx)
 
     expect(vi.mocked(ctx.drawImage).mock.calls.map(([frame]) => frame)).toEqual(
-      [first, second]
+      [first, second],
     )
   })
 })

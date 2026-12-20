@@ -4,13 +4,13 @@ import { computed, ref, watch } from 'vue'
 
 import type {
   ColorPickerProps,
-  HSVA
+  HSVA,
 } from '@comfyorg/design-system/lib/color-picker/types'
 import {
   hexToHsva,
   hsvToRgb,
   hsvaToHex,
-  rgbToHex
+  rgbToHex,
 } from '@comfyorg/shared-frontend-utils/colorUtil'
 import Button from '@comfyorg/design-system/button/Button'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
@@ -70,7 +70,7 @@ watch(
       modelValue.value = hex
     }
   },
-  { deep: true, flush: 'sync' }
+  { deep: true, flush: 'sync' },
 )
 
 const baseRgb = computed(() => hsvToRgb(hsva.value))
@@ -95,7 +95,7 @@ const isOpen = ref(false)
             cn(
               'w-full gap-0 overflow-clip border border-solid border-transparent p-0 pr-2 font-normal',
               isOpen && 'border-border',
-              className
+              className,
             )
           "
         >
@@ -103,7 +103,7 @@ const isOpen = ref(false)
             class="m-2 size-4 shrink-0 rounded-sm"
             :style="{
               backgroundImage: `linear-gradient(${previewColor}, ${previewColor}), repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%)`,
-              backgroundSize: 'auto, 4px 4px'
+              backgroundSize: 'auto, 4px 4px',
             }"
           />
           <div

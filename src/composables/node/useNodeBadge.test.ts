@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { app } from '@/scripts/app'
 
 const mocks = vi.hoisted(() => ({
-  installNodeBadges: vi.fn()
+  installNodeBadges: vi.fn(),
 }))
 
 let badgeMode: Ref<string | undefined>
@@ -23,24 +23,24 @@ const canvas = {
   canvas: {
     addEventListener: vi.fn((name: string, listener: EventListener) => {
       canvasEventListeners.set(name, listener)
-    })
+    }),
   },
-  setDirty: vi.fn()
+  setDirty: vi.fn(),
 }
 let canvasStore: ReturnType<typeof useCanvasStore>
 
 vi.mock(import('@/systems/badgeSystem'), () => ({
-  installNodeBadges: mocks.installNodeBadges
+  installNodeBadges: mocks.installNodeBadges,
 }))
 vi.mock<unknown>(import('@/composables/node/useNodePricing'), () => ({
-  useNodePricing: () => ({ pricingRevision })
+  useNodePricing: () => ({ pricingRevision }),
 }))
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     get canvas() {
       return canvasStore.canvas
-    }
-  }
+    },
+  },
 }))
 
 const { useNodeBadge } = await import('./useNodeBadge')
@@ -51,8 +51,8 @@ function renderComposable() {
       setup() {
         useNodeBadge()
         return () => null
-      }
-    })
+      },
+    }),
   )
 }
 
@@ -128,14 +128,14 @@ describe('useNodeBadge', () => {
     canvasStore.canvas = null
 
     canvasEventListeners.get('litegraph:set-graph')?.(
-      new Event('litegraph:set-graph')
+      new Event('litegraph:set-graph'),
     )
 
     expect(canvas.setDirty).not.toHaveBeenCalled()
 
     canvasStore.canvas = fromPartial<LGraphCanvas>(canvas)
     canvasEventListeners.get('litegraph:set-graph')?.(
-      new Event('litegraph:set-graph')
+      new Event('litegraph:set-graph'),
     )
 
     expect(canvas.setDirty).toHaveBeenCalledWith(true, true)

@@ -22,7 +22,7 @@
         :class="
           cn(
             'flex w-full items-center gap-4',
-            isHeaderCollapsed ? 'min-w-0 flex-1' : 'mb-6'
+            isHeaderCollapsed ? 'min-w-0 flex-1' : 'mb-6',
           )
         "
       >
@@ -96,7 +96,7 @@
                 'sticky -top-px z-10 grid w-full items-center bg-background px-2 pt-[calc(--spacing(2)+1px)] pb-2',
                 activeView === 'pending'
                   ? uiConfig.pendingGridCols
-                  : uiConfig.headerGridCols
+                  : uiConfig.headerGridCols,
               )
             "
           >
@@ -133,7 +133,7 @@
                     'text-xs text-muted-foreground',
                     uiConfig.showCreditsColumn
                       ? 'justify-self-start'
-                      : 'justify-self-end'
+                      : 'justify-self-end',
                   )
                 "
               >
@@ -240,11 +240,11 @@
             ? $t(
                 'workspacePanel.members.totalMembersUnlimited',
                 { count: totalMembers },
-                totalMembers
+                totalMembers,
               )
             : $t('workspacePanel.members.totalMembersCount', {
                 count: totalMembers,
-                maxSeats: maxSeats
+                maxSeats: maxSeats,
               })
         }}
         {{ $t('workspacePanel.members.needMoreMembers') }}
@@ -315,7 +315,7 @@ const {
   toggleSort,
   showTeamPlans,
   handleResendInvite,
-  handleRevokeInvite
+  handleRevokeInvite,
 } = useMembersPanel()
 
 const { isHeaderCollapsed, handlePanelScroll } = useSettingsHeaderCollapse()
@@ -355,16 +355,16 @@ const emptyStateMessage = computed(() => {
 })
 
 const livePendingCount = computed(
-  () => pendingInvites.value.filter((invite) => invite.token).length
+  () => pendingInvites.value.filter((invite) => invite.token).length,
 )
 
 function handleContactUs() {
   window.open(
     buildSupportFormUrl(TEAM_PLAN_REQUEST_URL, {
-      email: useAuthStore().userEmail
+      email: useAuthStore().userEmail,
     }),
     '_blank',
-    'noopener,noreferrer'
+    'noopener,noreferrer',
   )
 }
 

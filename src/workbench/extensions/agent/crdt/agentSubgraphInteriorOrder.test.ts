@@ -2,7 +2,7 @@ import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import {
   assert,
@@ -10,7 +10,7 @@ import {
   describe,
   expect,
   it,
-  onTestFinished
+  onTestFinished,
 } from 'vitest'
 import * as Y from 'yjs'
 
@@ -18,12 +18,12 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -41,7 +41,7 @@ const INTERIOR_TYPES = [
   { type: 'CLIPLoader', widget: 'clip_name', value: 'clip.safetensors' },
   { type: 'MiniMaxH3SigmaShift', widget: 'shift', value: 1 },
   { type: 'VAELoader', widget: 'vae_name', value: 'vae.safetensors' },
-  { type: SAMPLER, widget: 'steps', value: 20 }
+  { type: SAMPLER, widget: 'steps', value: 20 },
 ] as const
 
 type InteriorType = (typeof INTERIOR_TYPES)[number]['type']
@@ -62,7 +62,7 @@ function registerInteriorTypes() {
           typeof value === 'number' ? 'number' : 'text',
           widget,
           value,
-          noop
+          noop,
         )
         this.serialize_widgets = true
       }
@@ -73,8 +73,11 @@ function registerInteriorTypes() {
 
 const CATALOG: WidgetCatalog = {
   types: Object.fromEntries(
-    INTERIOR_TYPES.map(({ type, widget }) => [type, { widget_order: [widget] }])
-  )
+    INTERIOR_TYPES.map(({ type, widget }) => [
+      type,
+      { widget_order: [widget] },
+    ]),
+  ),
 }
 
 function interiorGraph(interiors: readonly InteriorSpec[]): LGraph {
@@ -126,7 +129,7 @@ function setSteps(nodeId: number, value: number): GraphOperation {
     widget: 'steps',
     value,
     path: [String(HOST_ID), String(nodeId)],
-    inner_widget: 'steps'
+    inner_widget: 'steps',
   }
 }
 
@@ -136,7 +139,7 @@ function appliedOutcome({ op_id }: Op) {
 
 function followerSession(
   documentInteriors: readonly InteriorSpec[],
-  liveInteriors: readonly InteriorSpec[]
+  liveInteriors: readonly InteriorSpec[],
 ) {
   const hostDoc = mint(toWorkflow(interiorGraph(documentInteriors)), CATALOG)
   const graph = interiorGraph(liveInteriors)
@@ -155,7 +158,7 @@ function followerSession(
       actor: 'agent:test',
       base_version: opCount,
       stamp: [opCount, 'agent:test'],
-      ...operation
+      ...operation,
     }
   }
   function apply(...operations: GraphOperation[]) {
@@ -163,12 +166,12 @@ function followerSession(
     const vector = Y.encodeStateVector(hostDoc)
     const ops = operations.map(toOp)
     expect(applyOps(hostDoc, ops, CATALOG).outcomes).toEqual(
-      ops.map(appliedOutcome)
+      ops.map(appliedOutcome),
     )
     const update = Y.encodeStateAsUpdate(hostDoc, vector)
     follower.applyRemoteUpdate(update)
     expect(
-      projection.applyFrame({ workflowId: 'workflow', seq, update })
+      projection.applyFrame({ workflowId: 'workflow', seq, update }),
     ).toMatchObject({ applied: true })
   }
   return { subgraph, apply, projection }
@@ -189,10 +192,10 @@ describe('PM-2809 subgraph interior identity', () => {
         interiorGraph([
           { id: 128, type: 'CLIPLoader' },
           { id: 141, type: 'MiniMaxH3SigmaShift' },
-          { id: 119, type: 'VAELoader' }
-        ])
+          { id: 119, type: 'VAELoader' },
+        ]),
       ),
-      CATALOG
+      CATALOG,
     )
     const follower = new FollowerDoc()
     const first = new AgentCrdtProjection(() => graph)
@@ -200,7 +203,7 @@ describe('PM-2809 subgraph interior identity', () => {
     const seed = Y.encodeStateAsUpdate(hostDoc)
     follower.applyRemoteUpdate(seed)
     expect(
-      first.applyFrame({ workflowId: 'workflow', seq: 1, update: seed })
+      first.applyFrame({ workflowId: 'workflow', seq: 1, update: seed }),
     ).toMatchObject({ applied: true })
     const host = graph.getNodeById(toNodeId(HOST_ID))
     assert.instanceOf(host, SubgraphNode)
@@ -208,12 +211,12 @@ describe('PM-2809 subgraph interior identity', () => {
 
     const order = [141, 119, 128]
     subgraph._nodes.sort(
-      (a, b) => order.indexOf(Number(a.id)) - order.indexOf(Number(b.id))
+      (a, b) => order.indexOf(Number(a.id)) - order.indexOf(Number(b.id)),
     )
     expect(subgraph.nodes.map(nodeType)).toEqual([
       'MiniMaxH3SigmaShift',
       'VAELoader',
-      'CLIPLoader'
+      'CLIPLoader',
     ])
 
     const fresh = new AgentCrdtProjection(() => graph)
@@ -230,30 +233,30 @@ describe('PM-2809 subgraph interior identity', () => {
         widget: 'shift',
         value: 7,
         path: ['1', '141'],
-        inner_widget: 'shift'
-      } satisfies GraphOperation)
+        inner_widget: 'shift',
+      } satisfies GraphOperation),
     }
     expect(applyOps(hostDoc, [op], CATALOG).outcomes).toEqual([
-      { op_id: 'op-shift', outcome: 'applied' }
+      { op_id: 'op-shift', outcome: 'applied' },
     ])
     const update = Y.encodeStateAsUpdate(hostDoc, vector)
     follower.applyRemoteUpdate(update)
     expect(
-      fresh.applyFrame({ workflowId: 'workflow', seq: 2, update })
+      fresh.applyFrame({ workflowId: 'workflow', seq: 2, update }),
     ).toMatchObject({ applied: true })
 
     expect(liveInterior(subgraph, 141)).toEqual({ shift: 7 })
     expect(liveInterior(subgraph, 128)).toEqual({
-      clip_name: 'clip.safetensors'
+      clip_name: 'clip.safetensors',
     })
     expect(liveInterior(subgraph, 119)).toEqual({
-      vae_name: 'vae.safetensors'
+      vae_name: 'vae.safetensors',
     })
     expect(reportError).not.toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        errorType: 'agent_graph_interior_type_mismatch'
-      })
+        errorType: 'agent_graph_interior_type_mismatch',
+      }),
     )
   })
 
@@ -261,12 +264,12 @@ describe('PM-2809 subgraph interior identity', () => {
     const { subgraph, apply } = followerSession(
       [
         { id: 11, type: SAMPLER },
-        { id: 12, type: SAMPLER }
+        { id: 12, type: SAMPLER },
       ],
       [
         { id: 12, type: SAMPLER },
-        { id: 11, type: SAMPLER }
-      ]
+        { id: 11, type: SAMPLER },
+      ],
     )
 
     apply(setSteps(11, 7))
@@ -280,35 +283,35 @@ describe('PM-2809 subgraph interior identity', () => {
       name: 'a retained compatible id',
       liveInteriors: [
         { id: 10, type: 'CLIPLoader' },
-        { id: 12, type: SAMPLER }
+        { id: 12, type: SAMPLER },
       ],
-      clipId: 10
+      clipId: 10,
     },
     {
       name: 'an incompatible occupant of the old id',
       liveInteriors: [
         { id: 12, type: SAMPLER },
-        { id: 11, type: 'CLIPLoader' }
+        { id: 11, type: 'CLIPLoader' },
       ],
-      clipId: 11
-    }
+      clipId: 11,
+    },
   ] as const)(
     'pairs a re-numbered interior by remaining position with $name',
     ({ liveInteriors, clipId }) => {
       const { subgraph, apply } = followerSession(
         [
           { id: 11, type: SAMPLER },
-          { id: 10, type: 'CLIPLoader' }
+          { id: 10, type: 'CLIPLoader' },
         ],
-        liveInteriors
+        liveInteriors,
       )
 
       apply(setSteps(11, 7))
 
       expect(steps(subgraph, 12)).toBe(7)
       expect(liveInterior(subgraph, clipId)).toEqual({
-        clip_name: 'clip.safetensors'
+        clip_name: 'clip.safetensors',
       })
-    }
+    },
   )
 })

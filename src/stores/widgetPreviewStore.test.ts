@@ -19,7 +19,7 @@ describe('widgetPreviewStore', () => {
     const ids = {
       removed: widgetId(graph, toNodeId(1), 'mask'),
       sibling: widgetId(graph, toNodeId(2), 'mask'),
-      sameIdElsewhere: widgetId(otherGraph, toNodeId(1), 'mask')
+      sameIdElsewhere: widgetId(otherGraph, toNodeId(1), 'mask'),
     }
     for (const [name, id] of Object.entries(ids))
       store.setImageUrl(id, `blob:${name}`)

@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "نوع نموذج آخر",
     "missingModelImportWillReplace": "سيؤدي هذا الاستيراد إلى استبدال {model} في:",
     "modelAssociatedWithLink": "النموذج المرتبط بالرابط الذي قدمته:",
-    "modelAvailableInAllProjects": "متاح في جميع المشاريع ضمن مساحة العمل هذه",
     "modelInfo": {
       "addBaseModel": "أضف نموذجًا أساسيًا...",
       "addTag": "أضف وسمًا...",

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { expectPngsToMatch } from '@e2e/fixtures/utils/pngComparison'
@@ -17,32 +17,32 @@ for (const { renderer, tags, workflow, imageCount } of [
     renderer: 'classic',
     tags: ['@canvas'],
     workflow: 'default',
-    imageCount: 0
+    imageCount: 0,
   },
   {
     renderer: 'Vue',
     tags: ['@vue-nodes', '@canvas'],
     workflow: 'default',
-    imageCount: 0
+    imageCount: 0,
   },
   {
     renderer: 'Vue with image preview',
     tags: ['@vue-nodes', '@canvas'],
     workflow: 'widgets/load_image_widget',
-    imageCount: 1
-  }
+    imageCount: 1,
+  },
 ]) {
   test.describe(`Workflow image export: ${renderer}`, { tag: tags }, () => {
     test.use({
       viewport: { width: 1920, height: 1080 },
-      initialSettings: { 'Comfy.Minimap.Visible': false }
+      initialSettings: { 'Comfy.Minimap.Visible': false },
     })
 
     test('exported image matches the rendered canvas', async ({
-      comfyPage
+      comfyPage,
     }, testInfo) => {
       await mockViewFiles(comfyPage.page, {
-        'example.png': { path: assetPath('test_upload_image.png') }
+        'example.png': { path: assetPath('test_upload_image.png') },
       })
       await comfyPage.workflow.loadWorkflow(workflow)
       const images = comfyPage.page.getByTestId('main-image')
@@ -53,8 +53,8 @@ for (const { renderer, tags, workflow, imageCount } of [
             if (!(element instanceof HTMLImageElement))
               throw new Error('Preview is not an image')
             return element.decode()
-          })
-        )
+          }),
+        ),
       )
       const navigation = await comfyPage.canvasOps.snapshotNavigation()
 
@@ -77,14 +77,14 @@ for (const { renderer, tags, workflow, imageCount } of [
         const live = await comfyPage.page.screenshot({ clip })
         await testInfo.attach('exported-workflow.png', {
           body: exported,
-          contentType: 'image/png'
+          contentType: 'image/png',
         })
         await expectPngsToMatch(
           comfyPage.page,
           testInfo,
           'workflow-image',
           exported,
-          live
+          live,
         )
       })
     })
@@ -98,7 +98,7 @@ test.describe(
     test.use({ initialSettings: { 'Comfy.PromptFilename': false } })
 
     test('refuses an undecodable node instead of downloading a partial graph', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       await comfyPage.page
@@ -107,24 +107,24 @@ test.describe(
         .fill('invalid XML: \u0001')
       const downloads: string[] = []
       comfyPage.page.on('download', (download) =>
-        downloads.push(download.suggestedFilename())
+        downloads.push(download.suggestedFilename()),
       )
 
       await comfyPage.command.executeCommand('Comfy.ExportWorkflowImage')
 
       await expect(
-        comfyPage.toast.withText('Failed to export workflow image')
+        comfyPage.toast.withText('Failed to export workflow image'),
       ).toBeVisible()
       expect(downloads).toEqual([])
     })
 
     test('refuses a graph cleared by a drawing callback', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       const downloads: string[] = []
       comfyPage.page.on('download', (download) =>
-        downloads.push(download.suggestedFilename())
+        downloads.push(download.suggestedFilename()),
       )
 
       await comfyPage.page.evaluate(() => {
@@ -137,21 +137,21 @@ test.describe(
       })
 
       await expect(
-        comfyPage.toast.withText('Failed to export workflow image')
+        comfyPage.toast.withText('Failed to export workflow image'),
       ).toBeVisible()
       expect(downloads).toEqual([])
     })
 
     test('exports when a readable stylesheet imports inaccessible CSS', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       const url = 'https://workflow-export.invalid/import.css'
       await comfyPage.page.route(url, (route) =>
         route.fulfill({
           contentType: 'text/css',
-          body: 'body { --export-test: 1; }'
-        })
+          body: 'body { --export-test: 1; }',
+        }),
       )
       await comfyPage.page.addStyleTag({ content: `@import url("${url}");` })
       await expect
@@ -171,7 +171,7 @@ test.describe(
                 error instanceof DOMException && error.name === 'SecurityError'
               )
             }
-          })
+          }),
         )
         .toBe(true)
 
@@ -183,10 +183,10 @@ test.describe(
       expect(download.suggestedFilename()).toBe('default.png')
       expect(png.subarray(1, 4).toString()).toBe('PNG')
       await expect(
-        comfyPage.toast.withText('Failed to export workflow image')
+        comfyPage.toast.withText('Failed to export workflow image'),
       ).toBeHidden()
     })
-  }
+  },
 )
 
 test.describe(
@@ -199,13 +199,13 @@ test.describe(
       {
         title: 'embeds the workflow by default',
         metadata: undefined,
-        chunkKeys: expect.arrayContaining(['workflow'])
+        chunkKeys: expect.arrayContaining(['workflow']),
       },
       {
         title: 'leaves out the workflow when embedWorkflow is false',
         metadata: { embedWorkflow: false },
-        chunkKeys: expect.not.arrayContaining(['workflow'])
-      }
+        chunkKeys: expect.not.arrayContaining(['workflow']),
+      },
     ]) {
       test(title, async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow('default')
@@ -213,7 +213,7 @@ test.describe(
         const downloading = comfyPage.page.waitForEvent('download')
         await comfyPage.command.executeCommand(
           'Comfy.ExportWorkflowImage',
-          metadata
+          metadata,
         )
 
         const download = await downloading
@@ -223,5 +223,5 @@ test.describe(
         expect(Object.keys(chunks)).toEqual(chunkKeys)
       })
     }
-  }
+  },
 )

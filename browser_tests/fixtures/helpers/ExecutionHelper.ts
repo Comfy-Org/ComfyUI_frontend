@@ -2,15 +2,15 @@ import type { WebSocketRoute } from '@playwright/test'
 
 import type {
   NodeError,
-  PromptFailureResponse
+  PromptFailureResponse,
 } from '@comfyorg/api-client/types'
 import type {
   ExecutionErrorWsMessage,
-  NodeProgressState
+  NodeProgressState,
 } from '@comfyorg/api-client/executionTypes'
 import type {
   PromptOutputsSkippedFrame,
-  PromptOutputsSkippedNodeError
+  PromptOutputsSkippedNodeError,
 } from '@comfyorg/ingest-types'
 import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
@@ -20,11 +20,11 @@ const PROMPT_ROUTE_PATTERN = /\/api\/prompt$/
 const PREVIEW_IMAGE_WITH_METADATA = 4
 const RED_PIXEL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4z8AAAAMBAQD3A0FDAAAAAElFTkSuQmCC',
-  'base64'
+  'base64',
 )
 export const BLUE_PIXEL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQTX4NAAIkAXSaGkHUAAAAAElFTkSuQmCC',
-  'base64'
+  'base64',
 )
 
 type CloudExecutionErrorFrame = {
@@ -46,7 +46,7 @@ type RunOptions = {
 export function buildKSamplerError(
   type: NodeError['errors'][number]['type'],
   inputName: string,
-  message: string
+  message: string,
 ): NodeError {
   return {
     class_type: 'KSampler',
@@ -56,9 +56,9 @@ export function buildKSamplerError(
         type,
         message,
         details: '',
-        extra_info: { input_name: inputName }
-      }
-    ]
+        extra_info: { input_name: inputName },
+      },
+    ],
   }
 }
 
@@ -74,7 +74,7 @@ export class ExecutionHelper {
 
   constructor(
     comfyPage: ComfyPage,
-    private readonly ws?: WebSocketRoute
+    private readonly ws?: WebSocketRoute,
   ) {
     this.page = comfyPage.page
     this.command = comfyPage.command
@@ -85,7 +85,7 @@ export class ExecutionHelper {
     if (!this.ws) {
       throw new Error(
         'ExecutionHelper was constructed without a WebSocketRoute; ' +
-          'pass `ws` to use methods that send WS frames.'
+          'pass `ws` to use methods that send WS frames.',
       )
     }
     return this.ws
@@ -98,7 +98,7 @@ export class ExecutionHelper {
       start = this.ws !== undefined,
       nodeErrors = {},
       onPromptRequest,
-      beforePromptResponse
+      beforePromptResponse,
     } = options
 
     let fulfilled!: () => void
@@ -116,12 +116,12 @@ export class ExecutionHelper {
           contentType: 'application/json',
           body: JSON.stringify({
             prompt_id: jobId,
-            node_errors: nodeErrors
-          })
+            node_errors: nodeErrors,
+          }),
         })
         fulfilled()
       },
-      { times: 1 }
+      { times: 1 },
     )
 
     await this.command.executeCommand('Comfy.QueuePrompt')
@@ -132,15 +132,15 @@ export class ExecutionHelper {
   }
 
   async mockValidationFailure(
-    nodeErrors: Record<string, NodeError>
+    nodeErrors: Record<string, NodeError>,
   ): Promise<void> {
     const response: PromptFailureResponse = {
       node_errors: nodeErrors,
       error: {
         type: 'prompt_outputs_failed_validation',
         message: 'Prompt outputs failed validation',
-        details: ''
-      }
+        details: '',
+      },
     }
 
     await this.page.route(
@@ -149,10 +149,10 @@ export class ExecutionHelper {
         await route.fulfill({
           status: 400,
           contentType: 'application/json',
-          body: JSON.stringify(response)
+          body: JSON.stringify(response),
         })
       },
-      { times: 1 }
+      { times: 1 },
     )
   }
 
@@ -164,7 +164,7 @@ export class ExecutionHelper {
       parent_node_id: nodeId,
       real_node_id: nodeId,
       prompt_id: jobId,
-      image_type: 'image/png'
+      image_type: 'image/png',
     })
     const metadataBytes = new TextEncoder().encode(metadata)
 
@@ -198,8 +198,8 @@ export class ExecutionHelper {
     this.requireWs().send(
       JSON.stringify({
         type: 'execution_start',
-        data: { prompt_id: jobId, timestamp: Date.now() }
-      })
+        data: { prompt_id: jobId, timestamp: Date.now() },
+      }),
     )
   }
 
@@ -208,8 +208,8 @@ export class ExecutionHelper {
     this.requireWs().send(
       JSON.stringify({
         type: 'executing',
-        data: { prompt_id: jobId, node: nodeId }
-      })
+        data: { prompt_id: jobId, node: nodeId },
+      }),
     )
   }
 
@@ -217,7 +217,7 @@ export class ExecutionHelper {
   executed(
     jobId: string,
     nodeId: string,
-    output: Record<string, unknown> | null | undefined
+    output: Record<string, unknown> | null | undefined,
   ): void {
     this.requireWs().send(
       JSON.stringify({
@@ -226,9 +226,9 @@ export class ExecutionHelper {
           prompt_id: jobId,
           node: nodeId,
           display_node: nodeId,
-          output
-        }
-      })
+          output,
+        },
+      }),
     )
   }
 
@@ -237,8 +237,8 @@ export class ExecutionHelper {
     this.requireWs().send(
       JSON.stringify({
         type: 'execution_success',
-        data: { prompt_id: jobId, timestamp: Date.now() }
-      })
+        data: { prompt_id: jobId, timestamp: Date.now() },
+      }),
     )
   }
 
@@ -254,9 +254,9 @@ export class ExecutionHelper {
           node_type: 'Unknown',
           exception_message: message,
           exception_type: 'RuntimeError',
-          traceback: []
-        }
-      })
+          traceback: [],
+        },
+      }),
     )
   }
 
@@ -264,8 +264,8 @@ export class ExecutionHelper {
     this.requireWs().send(
       JSON.stringify({
         type: 'execution_warning',
-        data: { prompt_id: jobId, node: nodeId, text }
-      })
+        data: { prompt_id: jobId, node: nodeId, text },
+      }),
     )
   }
 
@@ -273,7 +273,7 @@ export class ExecutionHelper {
   validationError(
     jobId: string,
     nodeId: string,
-    nodeErrors: Record<string, NodeError>
+    nodeErrors: Record<string, NodeError>,
   ): void {
     this.requireWs().send(
       JSON.stringify({
@@ -285,9 +285,9 @@ export class ExecutionHelper {
           node_type: 'Unknown',
           exception_message: JSON.stringify({ node_errors: nodeErrors }),
           exception_type: 'prompt_outputs_failed_validation',
-          traceback: []
-        }
-      })
+          traceback: [],
+        },
+      }),
     )
   }
 
@@ -295,7 +295,7 @@ export class ExecutionHelper {
     jobId: string,
     nodeId: string,
     summary: string,
-    nodeErrors: Record<string, PromptOutputsSkippedNodeError>
+    nodeErrors: Record<string, PromptOutputsSkippedNodeError>,
   ): void {
     this.requireWs().send(
       JSON.stringify({
@@ -309,22 +309,22 @@ export class ExecutionHelper {
           exception_message: summary,
           exception_type: 'ValidationError',
           traceback: [],
-          node_errors: nodeErrors
-        }
-      } satisfies CloudExecutionErrorFrame)
+          node_errors: nodeErrors,
+        },
+      } satisfies CloudExecutionErrorFrame),
     )
   }
 
   /** Send `prompt_outputs_skipped` WS event for outputs Cloud skipped. */
   outputsSkipped(
     jobId: string,
-    nodeErrors: Record<string, PromptOutputsSkippedNodeError>
+    nodeErrors: Record<string, PromptOutputsSkippedNodeError>,
   ): void {
     this.requireWs().send(
       JSON.stringify({
         type: 'prompt_outputs_skipped',
-        data: { prompt_id: jobId, node_errors: nodeErrors }
-      } satisfies PromptOutputsSkippedFrame)
+        data: { prompt_id: jobId, node_errors: nodeErrors },
+      } satisfies PromptOutputsSkippedFrame),
     )
   }
 
@@ -338,9 +338,9 @@ export class ExecutionHelper {
           timestamp: Date.now(),
           node_id: nodeId,
           node_type: 'Unknown',
-          executed: []
-        }
-      })
+          executed: [],
+        },
+      }),
     )
   }
 
@@ -349,8 +349,8 @@ export class ExecutionHelper {
     this.requireWs().send(
       JSON.stringify({
         type: 'progress',
-        data: { prompt_id: jobId, node: nodeId, value, max }
-      })
+        data: { prompt_id: jobId, node: nodeId, value, max },
+      }),
     )
   }
 
@@ -366,7 +366,7 @@ export class ExecutionHelper {
       prompt_id: jobId,
       state: 'running',
       value,
-      max
+      max,
     }
     this.progressState(jobId, { [nodeId]: state })
     this.progress(jobId, nodeId, value, max)
@@ -377,8 +377,8 @@ export class ExecutionHelper {
     this.requireWs().send(
       JSON.stringify({
         type: 'progress_state',
-        data: { prompt_id: jobId, nodes }
-      })
+        data: { prompt_id: jobId, nodes },
+      }),
     )
   }
 
@@ -390,13 +390,13 @@ export class ExecutionHelper {
    */
   async completeWithHistory(
     jobId: string,
-    previewOutput: NonNullable<RawJobListItem['preview_output']>
+    previewOutput: NonNullable<RawJobListItem['preview_output']>,
   ): Promise<void> {
     this.completedJobs.push(
       createMockJob({
         id: jobId,
-        preview_output: previewOutput
-      })
+        preview_output: previewOutput,
+      }),
     )
 
     await this.assets.mockOutputHistory(this.completedJobs)
@@ -410,8 +410,8 @@ export class ExecutionHelper {
     this.requireWs().send(
       JSON.stringify({
         type: 'status',
-        data: { status: { exec_info: { queue_remaining: queueRemaining } } }
-      })
+        data: { status: { exec_info: { queue_remaining: queueRemaining } } },
+      }),
     )
   }
 }

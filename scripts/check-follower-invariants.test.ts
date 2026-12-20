@@ -17,7 +17,7 @@ import {
   checkOpProducersOutliveThePanel,
   checkPageSessionOwnsTransport,
   checkSessionOwnsFollowerLifetime,
-  findAgentSurfaceFiles
+  findAgentSurfaceFiles,
 } from './check-follower-invariants'
 
 const FOLLOWER_FILE = 'src/workbench/extensions/agent/crdt/follower.ts'
@@ -37,8 +37,8 @@ describe('checkNoOutboundUpdateB64', () => {
       expect.objectContaining({
         file: FOLLOWER_FILE,
         line: 3,
-        rule: 'no-outbound-update-b64'
-      })
+        rule: 'no-outbound-update-b64',
+      }),
     ])
   })
 
@@ -69,13 +69,13 @@ describe('checkNoOutboundUpdateB64', () => {
     "{ ['update_b64']: encoded }",
     'Object.assign(frame, { update_b64: encoded })',
     'frame.update_b64 = encoded',
-    "frame['update_b64'] = encoded"
+    "frame['update_b64'] = encoded",
   ])('fails outbound expression %s', (expression) => {
     expect(
       checkNoOutboundUpdateB64(
         FOLLOWER_FILE,
-        `socket.send(JSON.stringify(${expression}))`
-      )
+        `socket.send(JSON.stringify(${expression}))`,
+      ),
     ).toHaveLength(1)
   })
 
@@ -83,29 +83,29 @@ describe('checkNoOutboundUpdateB64', () => {
     { source: 'let update_b64; ({ update_b64 } = data)', expected: 0 },
     {
       source: 'let update_b64; ({ payload: { update_b64 } } = data)',
-      expected: 0
+      expected: 0,
     },
     { source: 'let update_b64; [{ update_b64 }] = data', expected: 0 },
     {
       source:
         'let update_b64; for ({ update_b64 } of frames) consume(update_b64)',
-      expected: 0
+      expected: 0,
     },
     {
       source: 'let update_b64; [...[{ update_b64 }]] = frames',
-      expected: 0
+      expected: 0,
     },
     {
       source: 'for (const frame of [{ update_b64: encoded }]) consume(frame)',
-      expected: 1
+      expected: 1,
     },
     {
       source: 'let payload; ({ payload = { update_b64: encoded } } = data)',
-      expected: 1
-    }
+      expected: 1,
+    },
   ])('classifies assignment pattern $source', ({ source, expected }) => {
     expect(checkNoOutboundUpdateB64(FOLLOWER_FILE, source)).toHaveLength(
-      expected
+      expected,
     )
   })
 })
@@ -120,7 +120,7 @@ describe('checkCatalogPinnedBySha', () => {
     'widget catalog\nhttps://github.com/Comfy-Org/repo/blob/master/catalog.json',
     'widget catalog https://github.com/Comfy-Org/repo/commits/latest/catalog.json',
     'widget catalog https://github.com/Org/repo/blob/feature/0123456789abcdef0123456789abcdef01234567/catalog.json',
-    'widget catalog https://github.com/Org/repo/blob/release-0123456789abcdef0123456789abcdef01234567/catalog.json'
+    'widget catalog https://github.com/Org/repo/blob/release-0123456789abcdef0123456789abcdef01234567/catalog.json',
   ])('fails an unpinned catalog citation: %s', (fixture) => {
     const violations = checkCatalogPinnedBySha(FOLLOWER_FILE, fixture)
     expect(violations).toHaveLength(1)
@@ -137,7 +137,7 @@ describe('checkCatalogPinnedBySha', () => {
     '// https://github.com/Org/repo/blob/main/catalog.json',
     '// https://raw.githubusercontent.com/Org/repo/main/catalog.json',
     '// widget vocabulary at https://github.com/Org/repo/tree/HEAD/spec.json',
-    '// see https://github.com/Org/repo/blob/main/widget-catalog.json for shapes'
+    '// see https://github.com/Org/repo/blob/main/widget-catalog.json for shapes',
   ])('fails a bare unpinned citation: %s', (fixture) => {
     const violations = checkCatalogPinnedBySha(FOLLOWER_FILE, fixture)
     expect(violations).toHaveLength(1)
@@ -147,7 +147,7 @@ describe('checkCatalogPinnedBySha', () => {
   test.for([
     '// https://raw.githubusercontent.com/Org/repo/0123456789abcdef0123456789abcdef01234567/catalog.json',
     '// unrelated link https://example.com/docs/main/index.html',
-    '// catalog pinned at meta.catalog_version, cited by sha256 8d062714'
+    '// catalog pinned at meta.catalog_version, cited by sha256 8d062714',
   ])('passes %s', (fixture) => {
     expect(checkCatalogPinnedBySha(FOLLOWER_FILE, fixture)).toEqual([])
   })
@@ -193,14 +193,14 @@ describe('checkNoHardcodedEndpoint', () => {
     "const socket = new WebSocket('//agent.comfy.org/ws')",
     'const socket = new WebSocket(`wss://${host}/ws`)',
     "const socket = new WebSocket(api.apiURL('/ws'))",
-    "const options = { endpoint: api.apiURL('/other-events') }"
+    "const options = { endpoint: api.apiURL('/other-events') }",
   ])('fails an alternate endpoint form: %s', (fixture) => {
     expect(checkNoHardcodedEndpoint(FOLLOWER_FILE, fixture)).toHaveLength(1)
   })
 
   test.for([
     "const socket = new WebSocket(api.apiURL('/agent/events'))",
-    "const socket = new WebSocket(api.apiURL('/api/agent/events'))"
+    "const socket = new WebSocket(api.apiURL('/api/agent/events'))",
   ])('passes the shared event endpoint: %s', (fixture) => {
     expect(checkNoHardcodedEndpoint(FOLLOWER_FILE, fixture)).toEqual([])
   })
@@ -212,7 +212,7 @@ describe('checkSessionOwnsFollowerLifetime', () => {
 
   test.for([
     'startAgentCrdtFollower(workflowId, { transport })',
-    'new AgentCrdtProjection(getGraph, applierDeps)'
+    'new AgentCrdtProjection(getGraph, applierDeps)',
   ])('fails a component constructing %s', (expression) => {
     const fixture = `<script setup lang="ts">
 const follower = ${expression}
@@ -220,15 +220,15 @@ onBeforeUnmount(() => follower.destroy())
 </script>`
     expect(
       checkSessionOwnsFollowerLifetime(PANEL_FILE, fixture).map(
-        ({ rule, line }) => ({ rule, line })
-      )
+        ({ rule, line }) => ({ rule, line }),
+      ),
     ).toEqual([{ rule: 'session-owns-follower-lifetime', line: 2 }])
   })
 
   test('fails a second replica minted outside the bridge', () => {
     const fixture = `const doc = new FollowerDoc()\n`
     expect(
-      checkSessionOwnsFollowerLifetime(OWNER, fixture).map(({ rule }) => rule)
+      checkSessionOwnsFollowerLifetime(OWNER, fixture).map(({ rule }) => rule),
     ).toEqual(['session-owns-follower-lifetime'])
   })
 
@@ -255,7 +255,7 @@ const crdt = useAgentCrdtFollower(boundWorkflowId, { transport: docTransport })
   test('reports the line in the .vue file, not in the extracted script', () => {
     const fixture = `<template>\n  <div />\n</template>\n\n<script setup lang="ts">\nconst b = new LayoutFollowerBridge(client)\n</script>`
     expect(checkSessionOwnsFollowerLifetime(PANEL_FILE, fixture)).toEqual([
-      expect.objectContaining({ line: 6 })
+      expect.objectContaining({ line: 6 }),
     ])
   })
 
@@ -263,8 +263,8 @@ const crdt = useAgentCrdtFollower(boundWorkflowId, { transport: docTransport })
     expect(
       checkSessionOwnsFollowerLifetime(
         'src/stores/workflowStore.ts',
-        'const b = new LayoutFollowerBridge(client)\n'
-      )
+        'const b = new LayoutFollowerBridge(client)\n',
+      ),
     ).toEqual([])
   })
 })
@@ -278,25 +278,27 @@ onBeforeUnmount(() => docTransport.destroy())
 </script>`
     expect(
       checkPageSessionOwnsTransport(PANEL_FILE, fixture).map(
-        ({ rule, line }) => ({ rule, line })
-      )
+        ({ rule, line }) => ({ rule, line }),
+      ),
     ).toEqual([
       { rule: 'page-session-owns-transport', line: 2 },
-      { rule: 'page-session-owns-transport', line: 3 }
+      { rule: 'page-session-owns-transport', line: 3 },
     ])
   })
 
   test('reports the line in the .vue file, not in the extracted script', () => {
     const fixture = `<template>\n  <div />\n</template>\n\n<script setup lang="ts">\nconst events = createAgentEventSource({})\n</script>`
     expect(checkPageSessionOwnsTransport(PANEL_FILE, fixture)).toEqual([
-      expect.objectContaining({ line: 6 })
+      expect.objectContaining({ line: 6 }),
     ])
   })
 
   test('fails closed when a .vue script block does not parse', () => {
     const fixture = `<script setup lang="ts">\nconst events = createAgentEventSource({\n</script>`
     expect(
-      checkPageSessionOwnsTransport(PANEL_FILE, fixture).map(({ rule }) => rule)
+      checkPageSessionOwnsTransport(PANEL_FILE, fixture).map(
+        ({ rule }) => rule,
+      ),
     ).toContain('syntax-error')
   })
 
@@ -309,22 +311,22 @@ onBeforeUnmount(() => docTransport.destroy())
   test.for([
     'generic="T extends Array<string>"',
     "generic='T extends Array<string>'",
-    'generic="T extends Record<string, () => void>"'
+    'generic="T extends Record<string, () => void>"',
   ])('catches the forbidden call in an SFC opened with %s', (attribute) => {
     const fixture = `<script setup lang="ts" ${attribute}>\nconst events = createAgentEventSource({})\n</script>`
     expect(checkPageSessionOwnsTransport(PANEL_FILE, fixture)).toEqual([
       expect.objectContaining({
         file: PANEL_FILE,
         line: 2,
-        rule: 'page-session-owns-transport'
-      })
+        rule: 'page-session-owns-transport',
+      }),
     ])
   })
 
   test('keeps real-line anchors when a generic opening tag spans lines', () => {
     const fixture = `<template>\n  <div />\n</template>\n\n<script\n  setup\n  lang="ts"\n  generic="T extends Array<string>"\n>\nconst events = createAgentEventSource({})\n</script>`
     expect(checkPageSessionOwnsTransport(PANEL_FILE, fixture)).toEqual([
-      expect.objectContaining({ line: 10 })
+      expect.objectContaining({ line: 10 }),
     ])
   })
 })
@@ -336,7 +338,7 @@ describe('checkPageSessionOwnsTransport allowed shapes', () => {
       return { events, docTransport: createAgentDocFrameTransport(events) }
     `
     expect(checkPageSessionOwnsTransport(PAGE_SESSION_OWNER, fixture)).toEqual(
-      []
+      [],
     )
   })
 
@@ -356,8 +358,8 @@ const { events, docTransport } = useAgentPageSession()
     expect(
       checkPageSessionOwnsTransport(
         'src/workbench/extensions/agent/crdt/agentDocFrameTransport.ts',
-        fixture
-      )
+        fixture,
+      ),
     ).toEqual([])
   })
 
@@ -371,7 +373,7 @@ const { events, docTransport } = useAgentPageSession()
   test('ignores files outside the agent surface', () => {
     const fixture = 'const events = createAgentEventSource({})'
     expect(
-      checkPageSessionOwnsTransport('src/scripts/app.ts', fixture)
+      checkPageSessionOwnsTransport('src/scripts/app.ts', fixture),
     ).toEqual([])
   })
 })
@@ -390,11 +392,11 @@ onBeforeUnmount(() =>
 </script>`
     expect(
       checkOpProducersOutliveThePanel(PANEL_FILE, fixture).map(
-        ({ rule, line }) => ({ rule, line })
-      )
+        ({ rule, line }) => ({ rule, line }),
+      ),
     ).toEqual([
       { rule: 'op-producers-outlive-the-panel', line: 2 },
-      { rule: 'op-producers-outlive-the-panel', line: 6 }
+      { rule: 'op-producers-outlive-the-panel', line: 6 },
     ])
   })
 
@@ -406,8 +408,8 @@ onBeforeUnmount(() =>
     `
     expect(
       checkOpProducersOutliveThePanel(FOLLOWER_FILE, fixture).map(
-        ({ rule, line }) => ({ rule, line })
-      )
+        ({ rule, line }) => ({ rule, line }),
+      ),
     ).toEqual([{ rule: 'op-producers-outlive-the-panel', line: 3 }])
   })
 
@@ -420,8 +422,8 @@ onBeforeUnmount(() =>
     `
     expect(
       checkOpProducersOutliveThePanel(FOLLOWER_FILE, fixture).map(
-        ({ rule, line }) => ({ rule, line })
-      )
+        ({ rule, line }) => ({ rule, line }),
+      ),
     ).toEqual([{ rule: 'op-producers-outlive-the-panel', line: 3 }])
   })
 
@@ -435,8 +437,8 @@ onBeforeUnmount(() =>
     `
     expect(
       checkOpProducersOutliveThePanel(FOLLOWER_FILE, fixture).map(
-        ({ rule, line }) => ({ rule, line })
-      )
+        ({ rule, line }) => ({ rule, line }),
+      ),
     ).toEqual([{ rule: 'op-producers-outlive-the-panel', line: 3 }])
   })
 
@@ -446,11 +448,11 @@ onBeforeUnmount(() =>
       fixture: `
       const releaseProducer = () => docOpMinter.detach()
       onScopeDispose(() => runFollowerTeardown([releaseProducer]))
-    `
+    `,
     },
     {
       name: 'whitespace before the call parenthesis',
-      fixture: `onBeforeUnmount(() => opSender.detach ())`
+      fixture: `onBeforeUnmount(() => opSender.detach ())`,
     },
     {
       name: 'a producer detach handed to a keyed teardown map by reference',
@@ -458,31 +460,31 @@ onBeforeUnmount(() =>
       onBeforeUnmount(() =>
         runPanelTeardown({ detachDocOpMinter: docOpMinter.detach })
       )
-    `
+    `,
     },
     {
       name: 'a producer detach bound to a name a disposal route is handed',
       fixture: `
       const releaseProducer = opSender.detach
       onBeforeUnmount(releaseProducer)
-    `
+    `,
     },
     {
       name: 'an optional-call detach',
-      fixture: `onBeforeUnmount(() => opSender.detach?.())`
+      fixture: `onBeforeUnmount(() => opSender.detach?.())`,
     },
     {
       name: 'an aliased factory import',
       fixture: `
       import { attachDocOpMinter as attach } from './crdt/docOpMinter'
       const minter = attach({})
-    `
-    }
+    `,
+    },
   ])('catches $name', ({ fixture }) => {
     expect(
       checkOpProducersOutliveThePanel(FOLLOWER_FILE, fixture).map(
-        ({ rule }) => rule
-      )
+        ({ rule }) => rule,
+      ),
     ).toEqual(['op-producers-outlive-the-panel'])
   })
 
@@ -498,8 +500,8 @@ onBeforeUnmount(() =>
     `
     expect(
       checkOpProducersOutliveThePanel(FOLLOWER_FILE, fixture).map(
-        ({ rule }) => rule
-      )
+        ({ rule }) => rule,
+      ),
     ).toEqual(['op-producers-outlive-the-panel'])
   })
 
@@ -511,8 +513,8 @@ onBeforeUnmount(() =>
     `
     expect(
       checkOpProducersOutliveThePanel(FOLLOWER_FILE, fixture).map(
-        ({ rule }) => rule
-      )
+        ({ rule }) => rule,
+      ),
     ).toEqual(['op-producers-outlive-the-panel'])
   })
 
@@ -523,11 +525,11 @@ const docOpMinter = attachDocOpMinter({})
 </script>`
     const violations = checkOpProducersOutliveThePanel(PANEL_FILE, fixture)
     const reference = expect.stringContaining(
-      'CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Stage 2'
+      'CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md Stage 2',
     )
     expect(violations.map(({ message }) => message)).toEqual([
       reference,
-      reference
+      reference,
     ])
   })
 })
@@ -541,7 +543,7 @@ describe('checkOpProducersOutliveThePanel allowed shapes', () => {
       }
     `
     expect(checkOpProducersOutliveThePanel(OP_PRODUCER_OWNER, fixture)).toEqual(
-      []
+      [],
     )
   })
 
@@ -552,7 +554,7 @@ describe('checkOpProducersOutliveThePanel allowed shapes', () => {
       })
     `
     expect(
-      checkOpProducersOutliveThePanel(FOLLOWER_SESSION_OWNER, fixture)
+      checkOpProducersOutliveThePanel(FOLLOWER_SESSION_OWNER, fixture),
     ).toEqual([])
   })
 
@@ -610,8 +612,8 @@ watch(connected, () => docOpMinter.deliverHeldRestores())
     `
     expect(
       checkOpProducersOutliveThePanel(FOLLOWER_FILE, fixture).map(
-        ({ rule }) => rule
-      )
+        ({ rule }) => rule,
+      ),
     ).toEqual(['op-producers-outlive-the-panel'])
   })
 
@@ -653,7 +655,7 @@ onBeforeUnmount(() =>
   test('ignores files outside the agent surface', () => {
     const fixture = 'const m = attachDocOpMinter({})'
     expect(
-      checkOpProducersOutliveThePanel('src/scripts/app.ts', fixture)
+      checkOpProducersOutliveThePanel('src/scripts/app.ts', fixture),
     ).toEqual([])
   })
 
@@ -661,8 +663,8 @@ onBeforeUnmount(() =>
     const fixture = `<script setup lang="ts">\nconst m = attachDocOpMinter({\n</script>`
     expect(
       checkOpProducersOutliveThePanel(PANEL_FILE, fixture).map(
-        ({ rule }) => rule
-      )
+        ({ rule }) => rule,
+      ),
     ).toContain('syntax-error')
   })
 })
@@ -680,7 +682,7 @@ describe('agent surface enforcement against this repository', () => {
     () => {
       expect(checkAgentSurfaceFiles(REPOSITORY_ROOT)).toEqual([])
     },
-    REPOSITORY_SCAN_TIMEOUT
+    REPOSITORY_SCAN_TIMEOUT,
   )
 
   test(
@@ -688,7 +690,7 @@ describe('agent surface enforcement against this repository', () => {
     () => {
       expect(checkFollowerFiles(REPOSITORY_ROOT)).toEqual([])
     },
-    REPOSITORY_SCAN_TIMEOUT
+    REPOSITORY_SCAN_TIMEOUT,
   )
 })
 
@@ -727,14 +729,14 @@ describe('checkFile', () => {
       expect.arrayContaining([
         'catalog-pinned-by-sha',
         'no-hardcoded-endpoint',
-        'no-outbound-update-b64'
-      ])
+        'no-outbound-update-b64',
+      ]),
     )
   })
 
   test('unparsable TypeScript fails closed with a syntax-error violation', () => {
     expect(
-      checkFile(FOLLOWER_FILE, 'const = {').map(({ rule }) => rule)
+      checkFile(FOLLOWER_FILE, 'const = {').map(({ rule }) => rule),
     ).toContain('syntax-error')
   })
 })
@@ -752,20 +754,20 @@ describe('filesystem contract', () => {
       expect.objectContaining({
         file: FOLLOWER_FILE,
         line: 1,
-        rule: 'declared-file-unreadable'
-      })
+        rule: 'declared-file-unreadable',
+      }),
     ])
   })
 
   test('a newly added CRDT seam file is in scope without an allowlist edit', () => {
     const file = 'src/workbench/extensions/agent/crdt/newFollowerSeam.ts'
     expect(
-      checkFile(file, "const socket = new WebSocket('wss://example.com/ws')")
+      checkFile(file, "const socket = new WebSocket('wss://example.com/ws')"),
     ).toEqual([
       expect.objectContaining({
         file,
-        rule: 'no-hardcoded-endpoint'
-      })
+        rule: 'no-hardcoded-endpoint',
+      }),
     ])
   })
 
@@ -773,58 +775,58 @@ describe('filesystem contract', () => {
     const crdtDirectory = join(root, 'src/workbench/extensions/agent/crdt')
     const transportDirectory = join(
       root,
-      'src/workbench/extensions/agent/services/agent'
+      'src/workbench/extensions/agent/services/agent',
     )
     mkdirSync(crdtDirectory, { recursive: true })
     mkdirSync(transportDirectory, { recursive: true })
     writeFileSync(
       join(crdtDirectory, 'follower.ts'),
-      "const endpoint = 'wss://example.com/ws'"
+      "const endpoint = 'wss://example.com/ws'",
     )
     writeFileSync(
       join(transportDirectory, 'transport.ts'),
-      "const endpoint = 'wss://example.com/ws'"
+      "const endpoint = 'wss://example.com/ws'",
     )
     writeFileSync(
       join(crdtDirectory, 'follower.test.ts'),
-      "const endpoint = 'wss://example.com/ws'"
+      "const endpoint = 'wss://example.com/ws'",
     )
     expect(
-      checkFollowerFiles(root).map(({ file, rule }) => ({ file, rule }))
+      checkFollowerFiles(root).map(({ file, rule }) => ({ file, rule })),
     ).toEqual([
       {
         file: 'src/workbench/extensions/agent/crdt/follower.ts',
-        rule: 'no-hardcoded-endpoint'
+        rule: 'no-hardcoded-endpoint',
       },
       {
         file: 'src/workbench/extensions/agent/services/agent/transport.ts',
-        rule: 'no-hardcoded-endpoint'
-      }
+        rule: 'no-hardcoded-endpoint',
+      },
     ])
   })
 
   test('scans exactly the files it is given, never a rediscovered set', () => {
     const files = [
       'src/workbench/extensions/agent/crdt/first.ts',
-      'src/workbench/extensions/agent/crdt/second.ts'
+      'src/workbench/extensions/agent/crdt/second.ts',
     ]
     expect(
-      checkFollowerFiles(root, files).map(({ file, rule }) => ({ file, rule }))
+      checkFollowerFiles(root, files).map(({ file, rule }) => ({ file, rule })),
     ).toEqual([
       {
         file: 'src/workbench/extensions/agent/crdt/first.ts',
-        rule: 'declared-file-unreadable'
+        rule: 'declared-file-unreadable',
       },
       {
         file: 'src/workbench/extensions/agent/crdt/second.ts',
-        rule: 'declared-file-unreadable'
-      }
+        rule: 'declared-file-unreadable',
+      },
     ])
   })
 
   test('an empty discovered scope fails closed', () => {
     expect(checkFollowerFiles(root)).toEqual([
-      expect.objectContaining({ rule: 'follower-scope-empty' })
+      expect.objectContaining({ rule: 'follower-scope-empty' }),
     ])
   })
 })

@@ -16,7 +16,7 @@ const CONTROL_WIDGET = /^control_(after_generate|filter_list)$/
 
 export function refusedWidgetCause(
   node: LGraphNode | undefined,
-  widgetName: string
+  widgetName: string,
 ): RefusedWidgetCause {
   if (SUFFIXED_NAME.test(widgetName)) return 'suffixed_name'
   if (CONTROL_WIDGET.test(widgetName)) return 'control_widget'

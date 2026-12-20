@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  isCloud: false,
 }))
 
 import JobFiltersBar from '@/platform/queue/components/job/JobFiltersBar.vue'
@@ -16,13 +16,13 @@ const i18n = createI18n({
     en: {
       g: {
         all: 'All',
-        completed: 'Completed'
+        completed: 'Completed',
       },
       queue: {
         jobList: {
           sortMostRecent: 'Most recent',
-          sortTotalGenerationTime: 'Total generation time'
-        }
+          sortTotalGenerationTime: 'Total generation time',
+        },
       },
       sideToolbar: {
         queueProgressOverlay: {
@@ -33,11 +33,11 @@ const i18n = createI18n({
           showAssets: 'Show assets',
           showAssetsPanel: 'Show assets panel',
           filterAllWorkflows: 'All workflows',
-          filterCurrentWorkflow: 'Current workflow'
-        }
-      }
-    }
-  }
+          filterCurrentWorkflow: 'Current workflow',
+        },
+      },
+    },
+  },
 })
 
 describe('JobFiltersBar', () => {
@@ -51,11 +51,11 @@ describe('JobFiltersBar', () => {
         selectedWorkflowFilter: 'all',
         selectedSortMode: 'mostRecent',
         hasFailedJobs: false,
-        onShowAssets: showAssetsSpy
+        onShowAssets: showAssetsSpy,
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     await user.click(screen.getByRole('button', { name: 'Show assets panel' }))
@@ -70,15 +70,15 @@ describe('JobFiltersBar', () => {
         selectedWorkflowFilter: 'all',
         selectedSortMode: 'mostRecent',
         hasFailedJobs: false,
-        hideShowAssetsAction: true
+        hideShowAssetsAction: true,
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     expect(
-      screen.queryByRole('button', { name: 'Show assets panel' })
+      screen.queryByRole('button', { name: 'Show assets panel' }),
     ).not.toBeInTheDocument()
   })
 })

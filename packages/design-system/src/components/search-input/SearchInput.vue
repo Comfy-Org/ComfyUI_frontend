@@ -4,7 +4,7 @@
       :class="
         cn(
           searchInputVariants({ size, invalid }),
-          disabled && 'pointer-events-none opacity-50'
+          disabled && 'pointer-events-none opacity-50',
         )
       "
       @click="focus"
@@ -31,7 +31,7 @@
             cn(
               'pointer-events-none absolute icon-[lucide--loader-circle] animate-spin',
               sizeConfig.iconPos,
-              sizeConfig.icon
+              sizeConfig.icon,
             )
           "
         />
@@ -42,7 +42,7 @@
               'pointer-events-none absolute',
               sizeConfig.iconPos,
               sizeConfig.icon,
-              icon
+              icon,
             )
           "
         />
@@ -55,7 +55,7 @@
           cn(
             'size-full border-none bg-transparent outline-none',
             sizeConfig.inputPl,
-            sizeConfig.inputText
+            sizeConfig.inputText,
           )
         "
         :placeholder
@@ -80,7 +80,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import type { SearchInputVariants } from './searchInput.variants'
 import {
   searchInputSizeConfig,
-  searchInputVariants
+  searchInputVariants,
 } from './searchInput.variants'
 
 const {
@@ -94,7 +94,7 @@ const {
   invalid = false,
   disabled = false,
   size = 'md',
-  class: className
+  class: className,
 } = defineProps<{
   placeholder?: string
   accessibleLabel: string
@@ -136,6 +136,6 @@ watchDebounced(
   (value: string) => {
     emit('search', value)
   },
-  { debounce: debounceTime }
+  { debounce: debounceTime },
 )
 </script>

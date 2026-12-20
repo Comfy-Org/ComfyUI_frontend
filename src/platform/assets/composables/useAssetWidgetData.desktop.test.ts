@@ -6,7 +6,7 @@ import { ref } from 'vue'
 import { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  isCloud: false,
 }))
 
 describe('useAssetWidgetData (desktop/isCloud=false)', () => {

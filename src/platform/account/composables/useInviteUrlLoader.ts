@@ -6,7 +6,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -16,7 +16,7 @@ import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 import {
   MEMBERSHIP_MANAGED_BY_DIRECTORY,
-  WorkspaceApiError
+  WorkspaceApiError,
 } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useWorkspaceSwitch } from '@/platform/workspace/composables/useWorkspaceSwitch'
@@ -60,7 +60,7 @@ export function useInviteUrlLoader() {
     hydratePreservedQuery(INVITE_NAMESPACE)
     const mergedQuery = mergePreservedQueryIntoQuery(
       INVITE_NAMESPACE,
-      route.query
+      route.query,
     )
 
     if (mergedQuery) {
@@ -84,15 +84,15 @@ export function useInviteUrlLoader() {
       name: 'cloud-login',
       query: {
         switchAccount: 'true',
-        previousFullPath: encodeURIComponent(route.fullPath)
-      }
+        previousFullPath: encodeURIComponent(route.fullPath),
+      },
     })
     toast.info(t('workspace.inviteNeedsSignIn'), {
       description: t('workspace.inviteNeedsSignInDetail'),
       action: {
         label: t('workspace.inviteSignIn'),
-        onClick: () => window.location.assign(href)
-      }
+        onClick: () => window.location.assign(href),
+      },
     })
   }
 
@@ -108,7 +108,7 @@ export function useInviteUrlLoader() {
     if (authStore.currentUser === null) {
       if (authStore.signedInWithSso) {
         toast.info(t('workspace.inviteSsoUnavailable'), {
-          description: t('workspace.inviteSsoUnavailableDetail')
+          description: t('workspace.inviteSsoUnavailableDetail'),
         })
       } else {
         offerSignInAgain()
@@ -129,7 +129,7 @@ export function useInviteUrlLoader() {
         description: t(
           'workspace.addedToNamedWorkspace',
           { workspaceName: result.workspaceName },
-          { escapeParameter: false }
+          { escapeParameter: false },
         ),
         action: {
           label: t('workspace.viewWorkspace'),
@@ -139,8 +139,8 @@ export function useInviteUrlLoader() {
             } else {
               toast.error(t('workspace.switchFailed'), { duration: 5000 })
             }
-          }
-        }
+          },
+        },
       })
     } catch (error) {
       if (ownsResponse()) await presentAcceptFailure(error, inviteParam)
@@ -166,7 +166,7 @@ export function useInviteUrlLoader() {
         : undefined
     if (isDirectoryManagedRefusal(error)) {
       toast.info(t('workspace.inviteDirectoryManaged'), {
-        description: t('workspace.inviteDirectoryManagedDetail')
+        description: t('workspace.inviteDirectoryManagedDetail'),
       })
       return
     }
@@ -182,19 +182,19 @@ export function useInviteUrlLoader() {
     } catch (dialogError) {
       reportError(dialogError, {
         errorType: 'error_showing_invite_landing_dialog',
-        surface: 'workspace'
+        surface: 'workspace',
       })
     }
     reportError(error, {
       errorType: 'error_accepting_workspace_invite',
-      surface: 'workspace'
+      surface: 'workspace',
     })
     toast.error(t('workspace.inviteFailed'), {
-      description: getErrorMessage(error) ?? t('g.unknownError')
+      description: getErrorMessage(error) ?? t('g.unknownError'),
     })
   }
 
   return {
-    loadInviteFromUrl
+    loadInviteFromUrl,
   }
 }

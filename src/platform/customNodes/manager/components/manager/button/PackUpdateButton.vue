@@ -52,7 +52,7 @@ type NodePack = components['schemas']['Node']
 const {
   nodePacks,
   hasDisabledUpdatePacks,
-  size = 'sm'
+  size = 'sm',
 } = defineProps<{
   nodePacks: NodePack[]
   hasDisabledUpdatePacks?: boolean
@@ -62,21 +62,21 @@ const {
 const manager = useComfyManagerStore()
 const { t } = useI18n()
 const enabledPacks = computed(() =>
-  nodePacks.filter((pack) => manager.isPackEnabled(pack.id))
+  nodePacks.filter((pack) => manager.isPackEnabled(pack.id)),
 )
 const isUpdating = computed(() =>
-  enabledPacks.value.some((pack) => manager.isPackInstalling(pack.id))
+  enabledPacks.value.some((pack) => manager.isPackInstalling(pack.id)),
 )
 const updateOptions = computed(() => [
   {
     label: t('manager.latestActive'),
     tooltip: t('manager.updateLatestActiveTooltip'),
-    command: () => manager.updatePacks(nodePacks, 'active')
+    command: () => manager.updatePacks(nodePacks, 'active'),
   },
   {
     label: t('manager.latestInstallable'),
     tooltip: t('manager.updateLatestInstallableTooltip'),
-    command: () => manager.updatePacks(nodePacks, 'installable')
-  }
+    command: () => manager.updatePacks(nodePacks, 'installable'),
+  },
 ])
 </script>

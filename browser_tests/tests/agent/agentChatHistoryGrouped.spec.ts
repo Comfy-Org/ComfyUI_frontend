@@ -5,7 +5,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { groupedHistoryTest as test } from '@e2e/fixtures/agentChatHistoryGroupedFixture'
 import {
   GROUPED_HISTORY_THREADS,
-  GROUPED_HISTORY_WORKFLOWS
+  GROUPED_HISTORY_WORKFLOWS,
 } from '@e2e/fixtures/data/agent/chatHistoryGrouped'
 
 test.describe(
@@ -13,51 +13,51 @@ test.describe(
   { tag: ['@cloud', '@agent'] },
   () => {
     test('pins current chat in 5-item Recent section, orders open and closed workflow groups, and reopens closed workflows', async ({
-      groupedHistory
+      groupedHistory,
     }) => {
       await groupedHistory.openWorkflowFromHistory(
         GROUPED_HISTORY_THREADS.productCurrent.title,
-        GROUPED_HISTORY_WORKFLOWS.product.name
+        GROUPED_HISTORY_WORKFLOWS.product.name,
       )
       await groupedHistory.openWorkflowFromHistory(
         GROUPED_HISTORY_THREADS.portraitOlder.title,
-        GROUPED_HISTORY_WORKFLOWS.portrait.name
+        GROUPED_HISTORY_WORKFLOWS.portrait.name,
       )
       await groupedHistory.openHistory()
 
       await test.step('Recent caps at 5 chats with current pinned first, workflow subtitle, and no 3|5 toggle', async () => {
         await expect(
-          groupedHistory.panel.root.getByRole('button', { name: /^[35]$/ })
+          groupedHistory.panel.root.getByRole('button', { name: /^[35]$/ }),
         ).toHaveCount(0)
 
         const recentButtons =
           groupedHistory.panel.historyRecentRegion.getByRole('button', {
             name: new RegExp(
-              `^(?!${enMessages.agent.copyMarkdown}$|${enMessages.agent.chatOptions}$).+`
-            )
+              `^(?!${enMessages.agent.copyMarkdown}$|${enMessages.agent.chatOptions}$).+`,
+            ),
           })
         await expect(recentButtons).toHaveCount(5)
         await expect(recentButtons.nth(0)).toHaveAccessibleName(
-          GROUPED_HISTORY_THREADS.portraitOlder.title
+          GROUPED_HISTORY_THREADS.portraitOlder.title,
         )
         await expect(recentButtons.nth(0)).toContainText(
-          GROUPED_HISTORY_WORKFLOWS.portrait.name
+          GROUPED_HISTORY_WORKFLOWS.portrait.name,
         )
         await expect(recentButtons.nth(1)).toHaveAccessibleName(
-          GROUPED_HISTORY_THREADS.portraitCurrent.title
+          GROUPED_HISTORY_THREADS.portraitCurrent.title,
         )
         await expect(recentButtons.nth(2)).toHaveAccessibleName(
-          GROUPED_HISTORY_THREADS.productCurrent.title
+          GROUPED_HISTORY_THREADS.productCurrent.title,
         )
         await expect(recentButtons.nth(2)).toContainText(
-          GROUPED_HISTORY_WORKFLOWS.product.name
+          GROUPED_HISTORY_WORKFLOWS.product.name,
         )
       })
 
       await test.step('Workflows orders current open workflow first and expands all open and closed workflow groups by default', async () => {
         const groupHeaders =
           groupedHistory.panel.historyWorkflowsRegion.locator(
-            'button[aria-expanded][aria-controls]'
+            'button[aria-expanded][aria-controls]',
           )
         await expect(groupHeaders).toHaveText([
           GROUPED_HISTORY_WORKFLOWS.portrait.name,
@@ -67,38 +67,40 @@ test.describe(
           GROUPED_HISTORY_WORKFLOWS.controlnet.name,
           GROUPED_HISTORY_WORKFLOWS.lora.name,
           GROUPED_HISTORY_WORKFLOWS.bgswap.name,
-          enMessages.agent.historyUntitledWorkflow
+          enMessages.agent.historyUntitledWorkflow,
         ])
 
         await expect(
-          groupedHistory.workflowHeader(GROUPED_HISTORY_WORKFLOWS.portrait.name)
+          groupedHistory.workflowHeader(
+            GROUPED_HISTORY_WORKFLOWS.portrait.name,
+          ),
         ).toHaveAttribute('aria-expanded', 'true')
         await expect(
-          groupedHistory.workflowHeader(GROUPED_HISTORY_WORKFLOWS.product.name)
+          groupedHistory.workflowHeader(GROUPED_HISTORY_WORKFLOWS.product.name),
         ).toHaveAttribute('aria-expanded', 'true')
         await expect(
           groupedHistory.workflowHeader(
-            GROUPED_HISTORY_WORKFLOWS.controlnet.name
-          )
+            GROUPED_HISTORY_WORKFLOWS.controlnet.name,
+          ),
         ).toHaveAttribute('aria-expanded', 'true')
         await expect(
           groupedHistory.workflowHeader(
-            enMessages.agent.historyUntitledWorkflow
-          )
+            enMessages.agent.historyUntitledWorkflow,
+          ),
         ).toHaveAttribute('aria-expanded', 'true')
         await expect(
           groupedHistory.workflowChatButton(
-            GROUPED_HISTORY_THREADS.controlnetRecent.title
-          )
+            GROUPED_HISTORY_THREADS.controlnetRecent.title,
+          ),
         ).toBeVisible()
       })
 
       await test.step('clicking a workflow header collapses and re-expands its chats and clicking a closed workflow chat reopens the tab', async () => {
         const controlnetHeader = groupedHistory.workflowHeader(
-          GROUPED_HISTORY_WORKFLOWS.controlnet.name
+          GROUPED_HISTORY_WORKFLOWS.controlnet.name,
         )
         const closedChat = groupedHistory.workflowChatButton(
-          GROUPED_HISTORY_THREADS.controlnetRecent.title
+          GROUPED_HISTORY_THREADS.controlnetRecent.title,
         )
 
         await controlnetHeader.click()
@@ -112,20 +114,20 @@ test.describe(
 
         await expect(
           groupedHistory.topbar.getWorkflowTab(
-            GROUPED_HISTORY_WORKFLOWS.controlnet.name
-          )
+            GROUPED_HISTORY_WORKFLOWS.controlnet.name,
+          ),
         ).toBeVisible()
         await expect(groupedHistory.topbar.getActiveTab()).toContainText(
-          GROUPED_HISTORY_WORKFLOWS.controlnet.name
+          GROUPED_HISTORY_WORKFLOWS.controlnet.name,
         )
         await expect(groupedHistory.panel.userMessageBubbles).toHaveText([
-          GROUPED_HISTORY_THREADS.controlnetRecent.prompt
+          GROUPED_HISTORY_THREADS.controlnetRecent.prompt,
         ])
       })
     })
 
     test('reuses workflow tab status visuals for waiting, failed, working, agent replied, and idle chats', async ({
-      groupedHistory
+      groupedHistory,
     }) => {
       await groupedHistory.openMixedWorkflowTabsWithStatuses()
       await groupedHistory.openHistory()
@@ -133,46 +135,46 @@ test.describe(
       await expect(
         groupedHistory.statusIcon(
           groupedHistory.recentChatButton(
-            GROUPED_HISTORY_THREADS.portraitCurrent.title
-          )
-        )
+            GROUPED_HISTORY_THREADS.portraitCurrent.title,
+          ),
+        ),
       ).toHaveAttribute('data-status', 'waiting')
 
       await expect(
         groupedHistory.statusIcon(
           groupedHistory.recentChatButton(
-            GROUPED_HISTORY_THREADS.productCurrent.title
-          )
-        )
+            GROUPED_HISTORY_THREADS.productCurrent.title,
+          ),
+        ),
       ).toHaveAttribute('data-status', 'failed')
 
       await expect(
         groupedHistory.statusIcon(
           groupedHistory.recentChatButton(
-            GROUPED_HISTORY_THREADS.logoCurrent.title
-          )
-        )
+            GROUPED_HISTORY_THREADS.logoCurrent.title,
+          ),
+        ),
       ).toHaveAttribute('data-status', 'busy')
 
       await expect(
         groupedHistory.statusIcon(
           groupedHistory.recentChatButton(
-            GROUPED_HISTORY_THREADS.musicCurrent.title
-          )
-        )
+            GROUPED_HISTORY_THREADS.musicCurrent.title,
+          ),
+        ),
       ).toHaveAttribute('data-status', 'unseen')
 
       await expect(
         groupedHistory.statusIcon(
           groupedHistory.recentChatButton(
-            GROUPED_HISTORY_THREADS.portraitOlder.title
-          )
-        )
+            GROUPED_HISTORY_THREADS.portraitOlder.title,
+          ),
+        ),
       ).toHaveCount(0)
     })
 
     test('retains a closed unsaved workflow name in Chat history after closing and reopening the agent panel', async ({
-      groupedHistory
+      groupedHistory,
     }) => {
       const scratchWorkflowName = 'Scratch Draft'
       const scratchPrompt = 'Draft color grading pass for scratch workflow'
@@ -182,20 +184,20 @@ test.describe(
         await groupedHistory.startChatInActiveWorkflow(scratchPrompt)
         await groupedHistory.openHistory()
         await expect(
-          groupedHistory.recentChatButton(scratchPrompt)
+          groupedHistory.recentChatButton(scratchPrompt),
         ).toContainText(scratchWorkflowName)
         await expect(
-          groupedHistory.workflowHeader(scratchWorkflowName)
+          groupedHistory.workflowHeader(scratchWorkflowName),
         ).toHaveAttribute('aria-expanded', 'true')
         await expect(
-          groupedHistory.workflowChatButton(scratchPrompt)
+          groupedHistory.workflowChatButton(scratchPrompt),
         ).toBeVisible()
         await groupedHistory.closeHistory()
       })
 
       await test.step('close the unsaved workflow by discarding changes', async () => {
         await groupedHistory.closeUnsavedWorkflowByDiscarding(
-          scratchWorkflowName
+          scratchWorkflowName,
         )
       })
 
@@ -210,12 +212,12 @@ test.describe(
         await expect(recentRow).toBeVisible()
         await expect(recentRow).toContainText(scratchWorkflowName)
         await expect(recentRow).not.toContainText(
-          enMessages.agent.historyUntitledWorkflow
+          enMessages.agent.historyUntitledWorkflow,
         )
 
         const scratchHeader = groupedHistory.workflowHeader(scratchWorkflowName)
         const untitledHeader = groupedHistory.workflowHeader(
-          enMessages.agent.historyUntitledWorkflow
+          enMessages.agent.historyUntitledWorkflow,
         )
         await expect(scratchHeader).toBeVisible()
         await expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
@@ -224,18 +226,18 @@ test.describe(
         await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           scratchWorkflowName,
           scratchPrompt,
-          [GROUPED_HISTORY_THREADS.unassignedOnly.title]
+          [GROUPED_HISTORY_THREADS.unassignedOnly.title],
         )
         await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           enMessages.agent.historyUntitledWorkflow,
           GROUPED_HISTORY_THREADS.unassignedOnly.title,
-          [scratchPrompt]
+          [scratchPrompt],
         )
       })
     })
 
     test('keeps two closed unnamed unsaved workflows in separate Chat history groups across panel remounts and reload', async ({
-      groupedHistory
+      groupedHistory,
     }) => {
       const firstPrompt = 'First unnamed draft prompt for contrast pass'
       const secondPrompt = 'Second unnamed draft prompt for vignette pass'
@@ -263,7 +265,7 @@ test.describe(
       await test.step('close and reopen the agent panel and verify both closed workflows stay separate groups', async () => {
         const secondDefaultGroupName = groupedHistory.duplicateWorkflowName(
           defaultWorkflowName,
-          2
+          2,
         )
         const untitledGroupName = enMessages.agent.historyUntitledWorkflow
 
@@ -282,17 +284,17 @@ test.describe(
         await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           defaultWorkflowName,
           secondPrompt,
-          [firstPrompt, unassignedTitle]
+          [firstPrompt, unassignedTitle],
         )
         await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           secondDefaultGroupName,
           firstPrompt,
-          [secondPrompt, unassignedTitle]
+          [secondPrompt, unassignedTitle],
         )
         await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           untitledGroupName,
           unassignedTitle,
-          [firstPrompt, secondPrompt]
+          [firstPrompt, secondPrompt],
         )
       })
 
@@ -300,11 +302,11 @@ test.describe(
         const firstUntitledGroupName = enMessages.agent.historyUntitledWorkflow
         const secondUntitledGroupName = groupedHistory.duplicateWorkflowName(
           firstUntitledGroupName,
-          2
+          2,
         )
         const thirdUntitledGroupName = groupedHistory.duplicateWorkflowName(
           firstUntitledGroupName,
-          3
+          3,
         )
 
         await groupedHistory.panel.reload()
@@ -321,19 +323,19 @@ test.describe(
         await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           firstUntitledGroupName,
           secondPrompt,
-          [firstPrompt, unassignedTitle]
+          [firstPrompt, unassignedTitle],
         )
         await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           secondUntitledGroupName,
           firstPrompt,
-          [secondPrompt, unassignedTitle]
+          [secondPrompt, unassignedTitle],
         )
         await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           thirdUntitledGroupName,
           unassignedTitle,
-          [firstPrompt, secondPrompt]
+          [firstPrompt, secondPrompt],
         )
       })
     })
-  }
+  },
 )

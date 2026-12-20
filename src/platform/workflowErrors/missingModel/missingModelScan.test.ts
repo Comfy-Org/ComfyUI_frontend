@@ -15,7 +15,7 @@ import {
   enrichWithEmbeddedMetadata,
   hasPendingVerification,
   verifyAssetSupportedCandidates,
-  MODEL_FILE_EXTENSIONS
+  MODEL_FILE_EXTENSIONS,
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
 import type { ReleaseModelOptions } from '@/platform/workflowErrors/missingModel/missingModelScan'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
@@ -37,11 +37,11 @@ vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => {
   type TestGraph = { _testNodes: TestNode[] }
   const getNodeExecutionIds = (node: TestNode) => [
     node._testExecutionId ?? String(node.id),
-    ...(node._testActiveExecutionIds ?? [])
+    ...(node._testActiveExecutionIds ?? []),
   ]
   const findNodeByExecutionId = (graph: TestGraph, executionId: string) =>
     graph._testNodes.find((node) =>
-      getNodeExecutionIds(node).includes(executionId)
+      getNodeExecutionIds(node).includes(executionId),
     )
   const isInactive = (node: LGraphNode | undefined) =>
     node?.mode === 2 || node?.mode === 4
@@ -65,34 +65,34 @@ vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => {
       return (
         !!node && !isInactive(node) && isAncestorPathActive(graph, executionId)
       )
-    }
+    },
   }
 })
 
 function makeComboWidget(
   name: string,
   value: string | number,
-  options: string[] = []
+  options: string[] = [],
 ): IComboWidget {
   return {
     type: 'combo',
     name,
     value,
     y: 0,
-    options: { values: options }
+    options: { values: options },
   }
 }
 
 function makeAssetWidget(
   name: string,
-  value: IBaseWidget['value']
+  value: IBaseWidget['value'],
 ): IBaseWidget {
   return {
     type: 'asset',
     name,
     value,
     y: 0,
-    options: {}
+    options: {},
   }
 }
 
@@ -102,13 +102,13 @@ function makeOtherWidget(name: string, value: number): IBaseWidget {
     name,
     value,
     y: 0,
-    options: {}
+    options: {},
   }
 }
 
 function stampInputConnectivity(node: LGraphNode): LGraphNode {
   return Object.assign(node, {
-    isInputConnected: (slot: number) => node.inputs[slot].link != null
+    isInputConnected: (slot: number) => node.inputs[slot].link != null,
   })
 }
 
@@ -116,7 +116,7 @@ function makeNode(
   id: number,
   type: string,
   widgets: IBaseWidget[] = [],
-  executionId?: string
+  executionId?: string,
 ): LGraphNode {
   const graph = createTestRootGraph()
   testGraphs.push(graph)
@@ -139,7 +139,7 @@ function makeNestedPromotedModelGraph({
   innerMode = 0,
   innerExecutionId = '65:77',
   sourceOptions = ['existing_model.safetensors'],
-  sourceValue = 'stale_model.safetensors'
+  sourceValue = 'stale_model.safetensors',
 }: {
   hostValue?: string
   leafActiveExecutionIds?: string[]
@@ -154,13 +154,13 @@ function makeNestedPromotedModelGraph({
   const sourceWidget = makeComboWidget('ckpt_name', sourceValue, sourceOptions)
   const sourceInput = createMockNodeInputSlot({
     name: 'ckpt_name',
-    link: innerLinkId
+    link: innerLinkId,
   })
   const leafNode = makeNode(
     42,
     'CheckpointLoaderSimple',
     [sourceWidget],
-    leafExecutionId
+    leafExecutionId,
   )
   Object.assign(leafNode, {
     _testActiveExecutionIds: leafActiveExecutionIds,
@@ -170,7 +170,7 @@ function makeNestedPromotedModelGraph({
     getSlotFromWidget: (widget: IBaseWidget | undefined) =>
       widget?.name === sourceWidget.name ? leafNode.inputs[0] : undefined,
     getWidgetFromSlot: (input: INodeInputSlot | undefined) =>
-      input === leafNode.inputs[0] ? sourceWidget : undefined
+      input === leafNode.inputs[0] ? sourceWidget : undefined,
   })
 
   const innerWidgetId = widgetId('graph', toNodeId(77), 'inner_ckpt')
@@ -178,7 +178,7 @@ function makeNestedPromotedModelGraph({
     name: 'inner_ckpt',
     link: outerLinkId,
     widget: { name: 'inner_ckpt' },
-    widgetId: innerWidgetId
+    widgetId: innerWidgetId,
   })
   const innerNode = fromAny<LGraphNode, unknown>({
     id: toNodeId(77),
@@ -193,21 +193,21 @@ function makeNestedPromotedModelGraph({
         : undefined,
     subgraph: {
       inputNode: {
-        slots: [{ name: 'inner_ckpt', linkIds: [innerLinkId] }]
+        slots: [{ name: 'inner_ckpt', linkIds: [innerLinkId] }],
       },
       getLink: (id: number) =>
         id === innerLinkId
           ? {
               resolve: () => ({
                 inputNode: leafNode,
-                input: leafNode.inputs[0]
-              })
+                input: leafNode.inputs[0],
+              }),
             }
           : null,
       getNodeById: (id: string | number) =>
-        String(id) === String(leafNode.id) ? leafNode : null
+        String(id) === String(leafNode.id) ? leafNode : null,
     },
-    _testExecutionId: innerExecutionId
+    _testExecutionId: innerExecutionId,
   })
   stampInputConnectivity(innerNode)
 
@@ -216,13 +216,13 @@ function makeNestedPromotedModelGraph({
     type: 'combo',
     value: hostValue,
     options: {},
-    label: 'Outer checkpoint'
+    label: 'Outer checkpoint',
   })
   const outerInput = createMockNodeInputSlot({
     name: 'outer_ckpt',
     link: null,
     widget: { name: 'outer_ckpt' },
-    widgetId: outerWidgetId
+    widgetId: outerWidgetId,
   })
   const outerNode = fromAny<LGraphNode, unknown>({
     id: toNodeId(65),
@@ -236,21 +236,21 @@ function makeNestedPromotedModelGraph({
         : undefined,
     subgraph: {
       inputNode: {
-        slots: [{ name: 'outer_ckpt', linkIds: [outerLinkId] }]
+        slots: [{ name: 'outer_ckpt', linkIds: [outerLinkId] }],
       },
       getLink: (id: number) =>
         id === outerLinkId
           ? {
               resolve: () => ({
                 inputNode: innerNode,
-                input: innerNode.inputs[0]
-              })
+                input: innerNode.inputs[0],
+              }),
             }
           : null,
       getNodeById: (id: string | number) =>
-        String(id) === String(innerNode.id) ? innerNode : null
+        String(id) === String(innerNode.id) ? innerNode : null,
     },
-    _testExecutionId: '65'
+    _testExecutionId: '65',
   })
   stampInputConnectivity(outerNode)
 
@@ -264,7 +264,7 @@ beforeEach(() => {
   const graphs: LGraph[] = []
   testGraphs = graphs
   vi.mocked(useAssetsStore().updateModelsForNodeType).mockImplementation(
-    mockUpdateModelsForNodeType
+    mockUpdateModelsForNodeType,
   )
   vi.mocked(useAssetsStore().getAssets).mockImplementation(mockGetAssets)
   return () => {
@@ -307,8 +307,8 @@ describe('scanNodeModelCandidates', () => {
     const graph = makeGraph([])
     const node = makeNode(1, 'CheckpointLoaderSimple', [
       makeComboWidget('ckpt_name', 'missing_model.safetensors', [
-        'existing_model.safetensors'
-      ])
+        'existing_model.safetensors',
+      ]),
     ])
 
     const result = scanNodeModelCandidates(graph, node, noAssetSupport)
@@ -320,7 +320,7 @@ describe('scanNodeModelCandidates', () => {
       widgetName: 'ckpt_name',
       isAssetSupported: false,
       name: 'missing_model.safetensors',
-      isMissing: true
+      isMissing: true,
     })
   })
 
@@ -330,8 +330,8 @@ describe('scanNodeModelCandidates', () => {
       makeComboWidget('unet_name', 'flux1-dev-fp8.safetensors', [
         'flux1-dev-bf16.safetensors',
         'flux1-schnell-fp8.safetensors',
-        'Flux\\flux1-dev-fp8.safetensors'
-      ])
+        'Flux\\flux1-dev-fp8.safetensors',
+      ]),
     ])
 
     const [candidate] = scanNodeModelCandidates(graph, node, noAssetSupport)
@@ -339,26 +339,26 @@ describe('scanNodeModelCandidates', () => {
     expect(candidate.isMissing).toBe(true)
     expect(candidate.replacements).toEqual([
       'Flux\\flux1-dev-fp8.safetensors',
-      'flux1-dev-bf16.safetensors'
+      'flux1-dev-bf16.safetensors',
     ])
   })
 
   it.for([
     {
       saved: 'SDXL/juggernaut.safetensors',
-      listed: 'SDXL\\juggernaut.safetensors'
+      listed: 'SDXL\\juggernaut.safetensors',
     },
     {
       saved: 'SDXL\\nested\\juggernaut.safetensors',
-      listed: 'SDXL/nested/juggernaut.safetensors'
-    }
+      listed: 'SDXL/nested/juggernaut.safetensors',
+    },
   ])(
     'rewrites $saved to the listed $listed when only separators differ',
     ({ saved, listed }) => {
       const graph = makeGraph([])
       const widget = makeComboWidget('ckpt_name', saved, [
         'SDXL\\other.safetensors',
-        listed
+        listed,
       ])
       const node = makeNode(1, 'CheckpointLoaderSimple', [widget])
 
@@ -368,15 +368,15 @@ describe('scanNodeModelCandidates', () => {
       expect(candidate).toMatchObject({
         name: listed,
         isMissing: false,
-        rewrittenFrom: saved
+        rewrittenFrom: saved,
       })
-    }
+    },
   )
 
   it.for([
     { mode: undefined, value: 'flux/flux1-dev.safetensors', missing: true },
     { mode: 'Never', value: 'flux/flux1-dev.safetensors', missing: true },
-    { mode: 'Exact name', value: 'flux1-dev.safetensors', missing: false }
+    { mode: 'Exact name', value: 'flux1-dev.safetensors', missing: false },
   ] as const)(
     'with automatic replacement $mode, leaves the widget at $value',
     ({ mode, value, missing }) => {
@@ -387,7 +387,7 @@ describe('scanNodeModelCandidates', () => {
       const widget = makeComboWidget(
         'ckpt_name',
         'flux/flux1-dev.safetensors',
-        ['flux1-dev.safetensors']
+        ['flux1-dev.safetensors'],
       )
       const node = makeNode(1, 'CheckpointLoaderSimple', [widget])
 
@@ -395,12 +395,12 @@ describe('scanNodeModelCandidates', () => {
 
       expect(widget.value).toBe(value)
       expect(candidate.isMissing).toBe(missing)
-    }
+    },
   )
 
   it.for([
     { case: 'an automatic replacement', listed: 'flux1-dev.safetensors' },
-    { case: 'a separator-only fix', listed: 'flux\\flux1-dev.safetensors' }
+    { case: 'a separator-only fix', listed: 'flux\\flux1-dev.safetensors' },
   ])(
     'updates the graph for $case without running widget or node hooks',
     ({ listed }) => {
@@ -408,7 +408,7 @@ describe('scanNodeModelCandidates', () => {
       const callback = vi.fn()
       const widget = Object.assign(
         makeComboWidget('ckpt_name', 'flux/flux1-dev.safetensors', [listed]),
-        { callback }
+        { callback },
       )
       const node = makeNode(1, 'CheckpointLoaderSimple', [widget])
       const onWidgetChanged = vi.fn()
@@ -421,14 +421,14 @@ describe('scanNodeModelCandidates', () => {
         noAssetSupport,
         undefined,
         undefined,
-        'Exact name'
+        'Exact name',
       )
 
       expect(widget.value).toBe(listed)
       expect(node.graph!._version).toBeGreaterThan(versionBefore)
       expect(callback).not.toHaveBeenCalled()
       expect(onWidgetChanged).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('suggests instead of replacing when the caller asks for no replacement', () => {
@@ -437,7 +437,7 @@ describe('scanNodeModelCandidates', () => {
     ] = 'Exact name'
     const graph = makeGraph([])
     const widget = makeComboWidget('ckpt_name', 'flux/flux1-dev.safetensors', [
-      'flux1-dev.safetensors'
+      'flux1-dev.safetensors',
     ])
     const node = makeNode(1, 'CheckpointLoaderSimple', [widget])
 
@@ -447,13 +447,13 @@ describe('scanNodeModelCandidates', () => {
       noAssetSupport,
       undefined,
       undefined,
-      'Never'
+      'Never',
     )
 
     expect(widget.value).toBe('flux/flux1-dev.safetensors')
     expect(candidate).toMatchObject({
       isMissing: true,
-      replacements: ['flux1-dev.safetensors']
+      replacements: ['flux1-dev.safetensors'],
     })
   })
 
@@ -464,8 +464,8 @@ describe('scanNodeModelCandidates', () => {
     const graph = makeGraph([])
     const node = makeNode(1, 'UNETLoader', [
       makeComboWidget('unet_name', 'flux1-dev-fp8.safetensors', [
-        'flux1-dev-bf16.safetensors'
-      ])
+        'flux1-dev-bf16.safetensors',
+      ]),
     ])
 
     const [candidate] = scanNodeModelCandidates(graph, node, noAssetSupport)
@@ -474,7 +474,7 @@ describe('scanNodeModelCandidates', () => {
       name: 'flux1-dev-bf16.safetensors',
       rewrittenFrom: 'flux1-dev-fp8.safetensors',
       replacedAutomatically: true,
-      isMissing: false
+      isMissing: false,
     })
   })
 
@@ -493,7 +493,7 @@ describe('scanNodeModelCandidates', () => {
       1,
       'CheckpointLoaderSimple',
       [makeComboWidget('ckpt_name', 'model.safetensors', [])],
-      ''
+      '',
     )
 
     const result = scanNodeModelCandidates(graph, node, noAssetSupport)
@@ -505,8 +505,8 @@ describe('scanNodeModelCandidates', () => {
     const graph = makeGraph([])
     const node = makeNode(1, 'CheckpointLoaderSimple', [
       makeComboWidget('ckpt_name', 'missing_model.safetensors', [
-        'other_model.safetensors'
-      ])
+        'other_model.safetensors',
+      ]),
     ])
     node.properties = {
       models: [
@@ -515,9 +515,9 @@ describe('scanNodeModelCandidates', () => {
           url: 'https://example.com/missing_model',
           directory: 'checkpoints',
           hash: 'abc123',
-          hash_type: 'sha256'
-        }
-      ]
+          hash_type: 'sha256',
+        },
+      ],
     }
 
     const result = scanNodeModelCandidates(graph, node, noAssetSupport)
@@ -532,23 +532,23 @@ describe('scanNodeModelCandidates', () => {
   it('preserves existing candidate fields when enriching (no overwrite)', () => {
     const graph = makeGraph([])
     const node = makeNode(1, 'CheckpointLoaderSimple', [
-      makeComboWidget('ckpt_name', 'missing_model.safetensors', [])
+      makeComboWidget('ckpt_name', 'missing_model.safetensors', []),
     ])
     node.properties = {
       models: [
         {
           name: 'missing_model.safetensors',
           url: 'https://example.com/new_url',
-          directory: 'checkpoints'
-        }
-      ]
+          directory: 'checkpoints',
+        },
+      ],
     }
 
     const result = scanNodeModelCandidates(
       graph,
       node,
       noAssetSupport,
-      () => 'checkpoints'
+      () => 'checkpoints',
     )
 
     expect(result).toHaveLength(1)
@@ -559,23 +559,23 @@ describe('scanNodeModelCandidates', () => {
   it('skips enrichment when candidate and embedded model directories differ', () => {
     const graph = makeGraph([])
     const node = makeNode(1, 'CheckpointLoaderSimple', [
-      makeComboWidget('ckpt_name', 'collision_model.safetensors', [])
+      makeComboWidget('ckpt_name', 'collision_model.safetensors', []),
     ])
     node.properties = {
       models: [
         {
           name: 'collision_model.safetensors',
           url: 'https://example.com/wrong_dir_url',
-          directory: 'wrong_dir'
-        }
-      ]
+          directory: 'wrong_dir',
+        },
+      ],
     }
 
     const result = scanNodeModelCandidates(
       graph,
       node,
       noAssetSupport,
-      () => 'checkpoints'
+      () => 'checkpoints',
     )
 
     expect(result).toHaveLength(1)
@@ -586,16 +586,16 @@ describe('scanNodeModelCandidates', () => {
   it('does not enrich candidates with mismatched model names', () => {
     const graph = makeGraph([])
     const node = makeNode(1, 'CheckpointLoaderSimple', [
-      makeComboWidget('ckpt_name', 'missing_model.safetensors', [])
+      makeComboWidget('ckpt_name', 'missing_model.safetensors', []),
     ])
     node.properties = {
       models: [
         {
           name: 'different_model.safetensors',
           url: 'https://example.com/different',
-          directory: 'checkpoints'
-        }
-      ]
+          directory: 'checkpoints',
+        },
+      ],
     }
 
     const result = scanNodeModelCandidates(graph, node, noAssetSupport)
@@ -610,9 +610,9 @@ describe('scanAllModelCandidates', () => {
     const graph = makeGraph([
       makeNode(1, 'CheckpointLoaderSimple', [
         makeComboWidget('ckpt_name', 'missing_model.safetensors', [
-          'existing_model.safetensors'
-        ])
-      ])
+          'existing_model.safetensors',
+        ]),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -624,8 +624,8 @@ describe('scanAllModelCandidates', () => {
         widgetName: 'ckpt_name',
         isAssetSupported: false,
         name: 'missing_model.safetensors',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
   })
 
@@ -633,9 +633,9 @@ describe('scanAllModelCandidates', () => {
     const graph = makeGraph([
       makeNode(1, 'CheckpointLoaderSimple', [
         makeComboWidget('ckpt_name', 'sd_xl_base_1.0.safetensors', [
-          'sd_xl_base_1.0.safetensors'
-        ])
-      ])
+          'sd_xl_base_1.0.safetensors',
+        ]),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -647,16 +647,16 @@ describe('scanAllModelCandidates', () => {
         widgetName: 'ckpt_name',
         isAssetSupported: false,
         name: 'sd_xl_base_1.0.safetensors',
-        isMissing: false
-      }
+        isMissing: false,
+      },
     ])
   })
 
   it('should skip non-model values (no model extension)', () => {
     const graph = makeGraph([
       makeNode(1, 'SomeNode', [
-        makeComboWidget('mode', 'custom_mode', ['fast', 'slow'])
-      ])
+        makeComboWidget('mode', 'custom_mode', ['fast', 'slow']),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -668,8 +668,8 @@ describe('scanAllModelCandidates', () => {
     const graph = makeGraph([
       makeNode(1, 'SomeNode', [
         makeOtherWidget('steps', 20),
-        makeOtherWidget('cfg', 7.5)
-      ])
+        makeOtherWidget('cfg', 7.5),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -680,11 +680,11 @@ describe('scanAllModelCandidates', () => {
   it('should produce separate entries for same model in different nodes', () => {
     const graph = makeGraph([
       makeNode(1, 'CheckpointLoaderSimple', [
-        makeComboWidget('ckpt_name', 'missing.safetensors', [])
+        makeComboWidget('ckpt_name', 'missing.safetensors', []),
       ]),
       makeNode(2, 'CheckpointLoaderSimple', [
-        makeComboWidget('ckpt_name', 'missing.safetensors', [])
-      ])
+        makeComboWidget('ckpt_name', 'missing.safetensors', []),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -698,10 +698,10 @@ describe('scanAllModelCandidates', () => {
     const graph = makeGraph([
       makeNode(1, 'LoraLoader', [
         makeComboWidget('lora_name', 'custom_lora.safetensors', [
-          'existing.safetensors'
+          'existing.safetensors',
         ]),
-        makeOtherWidget('strength', 0.8)
-      ])
+        makeOtherWidget('strength', 0.8),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -713,8 +713,8 @@ describe('scanAllModelCandidates', () => {
         widgetName: 'lora_name',
         isAssetSupported: false,
         name: 'custom_lora.safetensors',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
   })
 
@@ -730,14 +730,14 @@ describe('scanAllModelCandidates', () => {
     const graph = makeGraph([
       makeNode(1, 'WanVideoModelLoader', [
         makeComboWidget('model', 'Wan2_1-I2V-14B-480P_fp8_e4m3fn.safetensors', [
-          'Wan2_1-I2V-14B.safetensors'
-        ])
+          'Wan2_1-I2V-14B.safetensors',
+        ]),
       ]),
       makeNode(2, 'WanVideoLoraSelect', [
         makeComboWidget('lora', 'SquishSquish_18.safetensors', [
-          'default_lora.safetensors'
-        ])
-      ])
+          'default_lora.safetensors',
+        ]),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -745,22 +745,22 @@ describe('scanAllModelCandidates', () => {
     expect(result).toHaveLength(2)
     expect(result.map((r) => r.name)).toEqual([
       'Wan2_1-I2V-14B-480P_fp8_e4m3fn.safetensors',
-      'SquishSquish_18.safetensors'
+      'SquishSquish_18.safetensors',
     ])
   })
 
   it('should detect multiple missing models from different nodes', () => {
     const graph = makeGraph([
       makeNode(1, 'CheckpointLoaderSimple', [
-        makeComboWidget('ckpt_name', 'model_a.safetensors', [])
+        makeComboWidget('ckpt_name', 'model_a.safetensors', []),
       ]),
       makeNode(2, 'LoraLoader', [
         makeComboWidget('lora_name', 'lora_b.safetensors', []),
-        makeOtherWidget('strength', 0.8)
+        makeOtherWidget('strength', 0.8),
       ]),
       makeNode(3, 'VAELoader', [
-        makeComboWidget('vae_name', 'vae_c.safetensors', [])
-      ])
+        makeComboWidget('vae_name', 'vae_c.safetensors', []),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -772,8 +772,8 @@ describe('scanAllModelCandidates', () => {
     const graph = makeGraph([
       makeNode(1, 'CheckpointLoaderSimple', [
         makeComboWidget('ckpt_name', '  ', []),
-        makeComboWidget('other', '', [])
-      ])
+        makeComboWidget('other', '', []),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -784,8 +784,8 @@ describe('scanAllModelCandidates', () => {
   it('should set isMissing=undefined for asset-supported nodes', () => {
     const graph = makeGraph([
       makeNode(1, 'CheckpointLoaderSimple', [
-        makeComboWidget('ckpt_name', 'missing.safetensors', [])
-      ])
+        makeComboWidget('ckpt_name', 'missing.safetensors', []),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, () => true)
@@ -798,8 +798,8 @@ describe('scanAllModelCandidates', () => {
   it('should set isMissing=true for non-asset nodes with missing model', () => {
     const graph = makeGraph([
       makeNode(1, 'CustomLoader', [
-        makeComboWidget('model', 'custom.safetensors', [])
-      ])
+        makeComboWidget('model', 'custom.safetensors', []),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -812,14 +812,14 @@ describe('scanAllModelCandidates', () => {
   it('should pass directory from getDirectory callback', () => {
     const graph = makeGraph([
       makeNode(1, 'CheckpointLoaderSimple', [
-        makeComboWidget('ckpt_name', 'model.safetensors', [])
-      ])
+        makeComboWidget('ckpt_name', 'model.safetensors', []),
+      ]),
     ])
 
     const result = scanAllModelCandidates(
       graph,
       noAssetSupport,
-      () => 'checkpoints'
+      () => 'checkpoints',
     )
 
     expect(result[0].directory).toBe('checkpoints')
@@ -831,8 +831,8 @@ describe('scanAllModelCandidates', () => {
         99,
         'CheckpointLoaderSimple',
         [makeComboWidget('ckpt_name', 'subgraph_model.safetensors', [])],
-        '10:99'
-      )
+        '10:99',
+      ),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -845,8 +845,8 @@ describe('scanAllModelCandidates', () => {
   it('should detect missing models from asset widgets (Cloud combo replacement)', () => {
     const graph = makeGraph([
       makeNode(1, 'CheckpointLoaderSimple', [
-        makeAssetWidget('ckpt_name', 'missing_model.safetensors')
-      ])
+        makeAssetWidget('ckpt_name', 'missing_model.safetensors'),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -860,7 +860,7 @@ describe('scanAllModelCandidates', () => {
 
   it('should skip asset widgets with non-model values', () => {
     const graph = makeGraph([
-      makeNode(1, 'SomeNode', [makeAssetWidget('mode', 'not_a_model')])
+      makeNode(1, 'SomeNode', [makeAssetWidget('mode', 'not_a_model')]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -870,7 +870,7 @@ describe('scanAllModelCandidates', () => {
 
   it('should skip asset widgets with non-string values', () => {
     const graph = makeGraph([
-      makeNode(1, 'SomeNode', [makeAssetWidget('ckpt_name', 123)])
+      makeNode(1, 'SomeNode', [makeAssetWidget('ckpt_name', 123)]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -882,8 +882,8 @@ describe('scanAllModelCandidates', () => {
     const graph = makeGraph([
       makeNode(1, 'DualLoaderNode', [
         makeAssetWidget('ckpt_name', 'cloud_model.safetensors'),
-        makeComboWidget('vae_name', 'local_vae.safetensors', [])
-      ])
+        makeComboWidget('vae_name', 'local_vae.safetensors', []),
+      ]),
     ])
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -896,7 +896,7 @@ describe('scanAllModelCandidates', () => {
 
   it('skips muted nodes (mode === NEVER)', () => {
     const mutedNode = makeNode(10, 'CheckpointLoaderSimple', [
-      makeComboWidget('ckpt_name', 'model.safetensors', ['other.safetensors'])
+      makeComboWidget('ckpt_name', 'model.safetensors', ['other.safetensors']),
     ])
     mutedNode.mode = 2
 
@@ -908,7 +908,7 @@ describe('scanAllModelCandidates', () => {
 
   it('skips bypassed nodes (mode === BYPASS)', () => {
     const bypassedNode = makeNode(11, 'CheckpointLoaderSimple', [
-      makeComboWidget('ckpt_name', 'model.safetensors', ['other.safetensors'])
+      makeComboWidget('ckpt_name', 'model.safetensors', ['other.safetensors']),
     ])
     bypassedNode.mode = 4
 
@@ -920,7 +920,7 @@ describe('scanAllModelCandidates', () => {
 
   it('includes active nodes (mode === ALWAYS)', () => {
     const activeNode = makeNode(12, 'CheckpointLoaderSimple', [
-      makeComboWidget('ckpt_name', 'model.safetensors', ['other.safetensors'])
+      makeComboWidget('ckpt_name', 'model.safetensors', ['other.safetensors']),
     ])
     activeNode.mode = 0
 
@@ -936,17 +936,17 @@ describe('scanAllModelCandidates', () => {
     const sourceWidget = makeComboWidget(
       'ckpt_name',
       'stale_model.safetensors',
-      ['existing_model.safetensors']
+      ['existing_model.safetensors'],
     )
     const sourceInput = createMockNodeInputSlot({
       name: 'ckpt_name',
-      link: linkId
+      link: linkId,
     })
     const interiorNode = makeNode(
       42,
       'CheckpointLoaderSimple',
       [sourceWidget],
-      '65:42'
+      '65:42',
     )
     Object.assign(interiorNode, {
       inputs: [sourceInput],
@@ -960,10 +960,10 @@ describe('scanAllModelCandidates', () => {
           {
             name: 'missing_model.safetensors',
             url: 'https://example.com/missing_model',
-            directory: 'checkpoints'
-          }
-        ]
-      }
+            directory: 'checkpoints',
+          },
+        ],
+      },
     })
 
     const hostWidgetId = widgetId('graph', toNodeId(65), 'promoted_ckpt')
@@ -971,13 +971,13 @@ describe('scanAllModelCandidates', () => {
       type: 'combo',
       value: 'missing_model.safetensors',
       options: {},
-      label: 'Promoted checkpoint'
+      label: 'Promoted checkpoint',
     })
     const hostInput = createMockNodeInputSlot({
       name: 'promoted_ckpt',
       link: null,
       widget: { name: 'promoted_ckpt' },
-      widgetId: hostWidgetId
+      widgetId: hostWidgetId,
     })
     const hostNode = fromAny<LGraphNode, unknown>({
       id: toNodeId(65),
@@ -991,21 +991,21 @@ describe('scanAllModelCandidates', () => {
           : undefined,
       subgraph: {
         inputNode: {
-          slots: [{ name: 'promoted_ckpt', linkIds: [linkId] }]
+          slots: [{ name: 'promoted_ckpt', linkIds: [linkId] }],
         },
         getLink: (id: number) =>
           id === linkId
             ? {
                 resolve: () => ({
                   inputNode: interiorNode,
-                  input: interiorNode.inputs[0]
-                })
+                  input: interiorNode.inputs[0],
+                }),
               }
             : null,
         getNodeById: (id: string | number) =>
-          String(id) === String(interiorNode.id) ? interiorNode : null
+          String(id) === String(interiorNode.id) ? interiorNode : null,
       },
-      _testExecutionId: '65'
+      _testExecutionId: '65',
     })
     stampInputConnectivity(hostNode)
 
@@ -1014,7 +1014,7 @@ describe('scanAllModelCandidates', () => {
     const result = scanAllModelCandidates(
       graph,
       isAssetSupported,
-      () => 'checkpoints'
+      () => 'checkpoints',
     )
 
     expect(result).toHaveLength(1)
@@ -1026,7 +1026,7 @@ describe('scanAllModelCandidates', () => {
     expect(result[0].url).toBe('https://example.com/missing_model')
     expect(isAssetSupported).toHaveBeenCalledWith(
       'CheckpointLoaderSimple',
-      'ckpt_name'
+      'ckpt_name',
     )
   })
 
@@ -1035,13 +1035,13 @@ describe('scanAllModelCandidates', () => {
     const sourceWidget = makeComboWidget('ckpt_name', 'stale_model.safetensors')
     const sourceInput = createMockNodeInputSlot({
       name: 'ckpt_name',
-      link: linkId
+      link: linkId,
     })
     const interiorNode = makeNode(
       42,
       'CheckpointLoaderSimple',
       [sourceWidget],
-      '65:42'
+      '65:42',
     )
     interiorNode.mode = 4
     Object.assign(interiorNode, {
@@ -1050,7 +1050,7 @@ describe('scanAllModelCandidates', () => {
       isInputConnected: (slot: number) => slot === 0,
       getSlotFromWidget: (widget: IBaseWidget | undefined) =>
         widget?.name === sourceWidget.name ? interiorNode.inputs[0] : undefined,
-      getWidgetFromSlot: () => sourceWidget
+      getWidgetFromSlot: () => sourceWidget,
     })
 
     const hostWidgetId = widgetId('graph', toNodeId(65), 'promoted_ckpt')
@@ -1058,13 +1058,13 @@ describe('scanAllModelCandidates', () => {
       type: 'combo',
       value: 'missing_model.safetensors',
       options: {},
-      label: 'Promoted checkpoint'
+      label: 'Promoted checkpoint',
     })
     const hostInput = createMockNodeInputSlot({
       name: 'promoted_ckpt',
       link: null,
       widget: { name: 'promoted_ckpt' },
-      widgetId: hostWidgetId
+      widgetId: hostWidgetId,
     })
     const hostNode = fromAny<LGraphNode, unknown>({
       id: toNodeId(65),
@@ -1078,27 +1078,27 @@ describe('scanAllModelCandidates', () => {
           : undefined,
       subgraph: {
         inputNode: {
-          slots: [{ name: 'promoted_ckpt', linkIds: [linkId] }]
+          slots: [{ name: 'promoted_ckpt', linkIds: [linkId] }],
         },
         getLink: (id: number) =>
           id === linkId
             ? {
                 resolve: () => ({
                   inputNode: interiorNode,
-                  input: interiorNode.inputs[0]
-                })
+                  input: interiorNode.inputs[0],
+                }),
               }
             : null,
         getNodeById: (id: string | number) =>
-          String(id) === String(interiorNode.id) ? interiorNode : null
+          String(id) === String(interiorNode.id) ? interiorNode : null,
       },
-      _testExecutionId: '65'
+      _testExecutionId: '65',
     })
     stampInputConnectivity(hostNode)
 
     const result = scanAllModelCandidates(
       makeGraph([hostNode, interiorNode]),
-      noAssetSupport
+      noAssetSupport,
     )
 
     expect(result).toHaveLength(0)
@@ -1110,17 +1110,17 @@ describe('scanAllModelCandidates', () => {
     const sourceWidget = makeComboWidget(
       'ckpt_name',
       'stale_model.safetensors',
-      ['existing_model.safetensors']
+      ['existing_model.safetensors'],
     )
     const sourceInput = createMockNodeInputSlot({
       name: 'ckpt_name',
-      link: innerLinkId
+      link: innerLinkId,
     })
     const leafNode = makeNode(
       42,
       'CheckpointLoaderSimple',
       [sourceWidget],
-      '65:77:42'
+      '65:77:42',
     )
     Object.assign(leafNode, {
       inputs: [sourceInput],
@@ -1135,10 +1135,10 @@ describe('scanAllModelCandidates', () => {
           {
             name: 'missing_model.safetensors',
             url: 'https://example.com/nested_missing_model',
-            directory: 'checkpoints'
-          }
-        ]
-      }
+            directory: 'checkpoints',
+          },
+        ],
+      },
     })
 
     const innerWidgetId = widgetId('graph', toNodeId(77), 'inner_ckpt')
@@ -1146,7 +1146,7 @@ describe('scanAllModelCandidates', () => {
       name: 'inner_ckpt',
       link: outerLinkId,
       widget: { name: 'inner_ckpt' },
-      widgetId: innerWidgetId
+      widgetId: innerWidgetId,
     })
     const innerNode = fromAny<LGraphNode, unknown>({
       id: toNodeId(77),
@@ -1160,21 +1160,21 @@ describe('scanAllModelCandidates', () => {
           : undefined,
       subgraph: {
         inputNode: {
-          slots: [{ name: 'inner_ckpt', linkIds: [innerLinkId] }]
+          slots: [{ name: 'inner_ckpt', linkIds: [innerLinkId] }],
         },
         getLink: (id: number) =>
           id === innerLinkId
             ? {
                 resolve: () => ({
                   inputNode: leafNode,
-                  input: leafNode.inputs[0]
-                })
+                  input: leafNode.inputs[0],
+                }),
               }
             : null,
         getNodeById: (id: string | number) =>
-          String(id) === String(leafNode.id) ? leafNode : null
+          String(id) === String(leafNode.id) ? leafNode : null,
       },
-      _testExecutionId: '65:77'
+      _testExecutionId: '65:77',
     })
     stampInputConnectivity(innerNode)
 
@@ -1183,13 +1183,13 @@ describe('scanAllModelCandidates', () => {
       type: 'combo',
       value: 'missing_model.safetensors',
       options: {},
-      label: 'Outer checkpoint'
+      label: 'Outer checkpoint',
     })
     const outerInput = createMockNodeInputSlot({
       name: 'outer_ckpt',
       link: null,
       widget: { name: 'outer_ckpt' },
-      widgetId: outerWidgetId
+      widgetId: outerWidgetId,
     })
     const outerNode = fromAny<LGraphNode, unknown>({
       id: toNodeId(65),
@@ -1203,21 +1203,21 @@ describe('scanAllModelCandidates', () => {
           : undefined,
       subgraph: {
         inputNode: {
-          slots: [{ name: 'outer_ckpt', linkIds: [outerLinkId] }]
+          slots: [{ name: 'outer_ckpt', linkIds: [outerLinkId] }],
         },
         getLink: (id: number) =>
           id === outerLinkId
             ? {
                 resolve: () => ({
                   inputNode: innerNode,
-                  input: innerNode.inputs[0]
-                })
+                  input: innerNode.inputs[0],
+                }),
               }
             : null,
         getNodeById: (id: string | number) =>
-          String(id) === String(innerNode.id) ? innerNode : null
+          String(id) === String(innerNode.id) ? innerNode : null,
       },
-      _testExecutionId: '65'
+      _testExecutionId: '65',
     })
     stampInputConnectivity(outerNode)
 
@@ -1226,7 +1226,7 @@ describe('scanAllModelCandidates', () => {
     const result = scanAllModelCandidates(
       graph,
       isAssetSupported,
-      () => 'checkpoints'
+      () => 'checkpoints',
     )
 
     expect(result).toHaveLength(1)
@@ -1236,17 +1236,17 @@ describe('scanAllModelCandidates', () => {
       widgetName: 'outer_ckpt',
       name: 'missing_model.safetensors',
       isMissing: true,
-      url: 'https://example.com/nested_missing_model'
+      url: 'https://example.com/nested_missing_model',
     })
     expect(isAssetSupported).toHaveBeenCalledWith(
       'CheckpointLoaderSimple',
-      'ckpt_name'
+      'ckpt_name',
     )
   })
 
   it('skips nested promoted widgets when an intermediate subgraph is bypassed', () => {
     const graph = makeNestedPromotedModelGraph({
-      innerMode: 4
+      innerMode: 4,
     })
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -1258,7 +1258,7 @@ describe('scanAllModelCandidates', () => {
     const graph = makeNestedPromotedModelGraph({
       hostValue: 'existing_model.safetensors',
       sourceOptions: ['existing_model.safetensors'],
-      sourceValue: 'missing_model.safetensors'
+      sourceValue: 'missing_model.safetensors',
     })
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -1269,14 +1269,14 @@ describe('scanAllModelCandidates', () => {
       sourceExecutionId: '65:77:42',
       widgetName: 'outer_ckpt',
       name: 'existing_model.safetensors',
-      isMissing: false
+      isMissing: false,
     })
   })
 
   it('uses the host-relative path when the source node is shared by another host instance', () => {
     const graph = makeNestedPromotedModelGraph({
       leafExecutionId: '3:77:42',
-      leafActiveExecutionIds: ['65:77:42']
+      leafActiveExecutionIds: ['65:77:42'],
     })
 
     const result = scanAllModelCandidates(graph, noAssetSupport)
@@ -1287,14 +1287,14 @@ describe('scanAllModelCandidates', () => {
       sourceExecutionId: '65:77:42',
       widgetName: 'outer_ckpt',
       name: 'missing_model.safetensors',
-      isMissing: true
+      isMissing: true,
     })
   })
 })
 
 function makeCandidate(
   name: string,
-  opts: Partial<MissingModelCandidate> = {}
+  opts: Partial<MissingModelCandidate> = {},
 ): MissingModelCandidate {
   return {
     nodeId: opts.nodeId ?? 1,
@@ -1303,7 +1303,7 @@ function makeCandidate(
     isAssetSupported: opts.isAssetSupported ?? false,
     name,
     isMissing: opts.isMissing ?? true,
-    ...opts
+    ...opts,
   }
 }
 
@@ -1323,8 +1323,8 @@ describe('enrichWithEmbeddedMetadata', () => {
           order: 0,
           mode: 0,
           properties: {},
-          widgets_values: { ckpt_name: 'model_a.safetensors' }
-        }
+          widgets_values: { ckpt_name: 'model_a.safetensors' },
+        },
       ],
       links: [],
       groups: [],
@@ -1337,9 +1337,9 @@ describe('enrichWithEmbeddedMetadata', () => {
           url: 'https://example.com/model_a',
           directory: 'checkpoints',
           hash: 'abc123',
-          hash_type: 'sha256'
-        }
-      ]
+          hash_type: 'sha256',
+        },
+      ],
     })
 
     const result = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -1353,8 +1353,8 @@ describe('enrichWithEmbeddedMetadata', () => {
     const candidates = [
       makeCandidate('model_a.safetensors', {
         directory: 'existing_dir',
-        url: 'https://existing.com'
-      })
+        url: 'https://existing.com',
+      }),
     ]
     const graphData = fromPartial<ComfyWorkflowJSON>({
       last_node_id: 1,
@@ -1369,8 +1369,8 @@ describe('enrichWithEmbeddedMetadata', () => {
           order: 0,
           mode: 0,
           properties: {},
-          widgets_values: { ckpt_name: 'model_a.safetensors' }
-        }
+          widgets_values: { ckpt_name: 'model_a.safetensors' },
+        },
       ],
       links: [],
       groups: [],
@@ -1381,9 +1381,9 @@ describe('enrichWithEmbeddedMetadata', () => {
         {
           name: 'model_a.safetensors',
           url: 'https://new.com',
-          directory: 'new_dir'
-        }
-      ]
+          directory: 'new_dir',
+        },
+      ],
     })
 
     const result = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -1407,8 +1407,8 @@ describe('enrichWithEmbeddedMetadata', () => {
           order: 0,
           mode: 0,
           properties: {},
-          widgets_values: { ckpt_name: 'model_a.safetensors' }
-        }
+          widgets_values: { ckpt_name: 'model_a.safetensors' },
+        },
       ],
       links: [],
       groups: [],
@@ -1419,9 +1419,9 @@ describe('enrichWithEmbeddedMetadata', () => {
         {
           name: 'model_a.safetensors',
           url: 'https://example.com/model_a',
-          directory: 'checkpoints'
-        }
-      ]
+          directory: 'checkpoints',
+        },
+      ],
     })
 
     const originalUrl = candidates[0].url
@@ -1445,8 +1445,8 @@ describe('enrichWithEmbeddedMetadata', () => {
           order: 0,
           mode: 0,
           properties: {},
-          widgets_values: { ckpt_name: 'model_a.safetensors' }
-        }
+          widgets_values: { ckpt_name: 'model_a.safetensors' },
+        },
       ],
       links: [],
       groups: [],
@@ -1457,9 +1457,9 @@ describe('enrichWithEmbeddedMetadata', () => {
         {
           name: 'model_a.safetensors',
           url: 'https://example.com/model_a',
-          directory: 'checkpoints'
-        }
-      ]
+          directory: 'checkpoints',
+        },
+      ],
     })
 
     const result = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -1482,9 +1482,9 @@ describe('enrichWithEmbeddedMetadata', () => {
         {
           name: 'installed_model.safetensors',
           url: 'https://example.com',
-          directory: 'checkpoints'
-        }
-      ]
+          directory: 'checkpoints',
+        },
+      ],
     })
 
     const result = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -1494,7 +1494,7 @@ describe('enrichWithEmbeddedMetadata', () => {
 
   it('enriches existing candidates from node-sourced metadata', () => {
     const candidates = [
-      makeCandidate('node_model.safetensors', { nodeId: '1' })
+      makeCandidate('node_model.safetensors', { nodeId: '1' }),
     ]
     const graphData = fromPartial<ComfyWorkflowJSON>({
       last_node_id: 1,
@@ -1513,19 +1513,19 @@ describe('enrichWithEmbeddedMetadata', () => {
               {
                 name: 'node_model.safetensors',
                 url: 'https://example.com/node_model',
-                directory: 'checkpoints'
-              }
-            ]
+                directory: 'checkpoints',
+              },
+            ],
           },
-          widgets_values: { ckpt_name: 'node_model.safetensors' }
-        }
+          widgets_values: { ckpt_name: 'node_model.safetensors' },
+        },
       ],
       links: [],
       groups: [],
       config: {},
       extra: {},
       version: 0.4,
-      models: []
+      models: [],
     })
 
     const result = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -1553,19 +1553,19 @@ describe('enrichWithEmbeddedMetadata', () => {
               {
                 name: 'model.safetensors',
                 url: 'https://example.com/model',
-                directory: 'checkpoints'
-              }
-            ]
+                directory: 'checkpoints',
+              },
+            ],
           },
-          widgets_values: { ckpt_name: 'model.safetensors' }
-        }
+          widgets_values: { ckpt_name: 'model.safetensors' },
+        },
       ],
       links: [],
       groups: [],
       config: {},
       extra: {},
       version: 0.4,
-      models: []
+      models: [],
     })
 
     const result = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -1592,19 +1592,19 @@ describe('enrichWithEmbeddedMetadata', () => {
               {
                 name: 'model.safetensors',
                 url: 'https://example.com/model',
-                directory: 'checkpoints'
-              }
-            ]
+                directory: 'checkpoints',
+              },
+            ],
           },
-          widgets_values: { ckpt_name: 'model.safetensors' }
-        }
+          widgets_values: { ckpt_name: 'model.safetensors' },
+        },
       ],
       links: [],
       groups: [],
       config: {},
       extra: {},
       version: 0.4,
-      models: []
+      models: [],
     })
 
     const result = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -1614,14 +1614,14 @@ describe('enrichWithEmbeddedMetadata', () => {
 
   it.for([
     { state: 'muted', ancestorMode: 2 },
-    { state: 'bypassed', ancestorMode: 4 }
+    { state: 'bypassed', ancestorMode: 4 },
   ])(
     'does not enrich from metadata inside a $state ancestor subgraph',
     ({ ancestorMode }) => {
       const candidates = [
         makeCandidate('shared_model.safetensors', {
-          directory: 'checkpoints'
-        })
+          directory: 'checkpoints',
+        }),
       ]
       const graphData = fromPartial<ComfyWorkflowJSON>({
         last_node_id: 2,
@@ -1636,7 +1636,7 @@ describe('enrichWithEmbeddedMetadata', () => {
             order: 0,
             mode: 0,
             properties: {},
-            widgets_values: { ckpt_name: 'shared_model.safetensors' }
+            widgets_values: { ckpt_name: 'shared_model.safetensors' },
           },
           {
             id: 2,
@@ -1647,8 +1647,8 @@ describe('enrichWithEmbeddedMetadata', () => {
             order: 1,
             mode: ancestorMode,
             properties: {},
-            widgets_values: {}
-          }
+            widgets_values: {},
+          },
         ],
         links: [],
         groups: [],
@@ -1677,24 +1677,24 @@ describe('enrichWithEmbeddedMetadata', () => {
                         url: 'https://example.com/inactive-branch',
                         directory: 'checkpoints',
                         hash: 'inactive-hash',
-                        hash_type: 'sha256'
-                      }
-                    ]
+                        hash_type: 'sha256',
+                      },
+                    ],
                   },
                   widgets_values: {
-                    ckpt_name: 'shared_model.safetensors'
-                  }
-                }
+                    ckpt_name: 'shared_model.safetensors',
+                  },
+                },
               ],
               links: [],
               groups: [],
               config: {},
               extra: {},
               inputNode: {},
-              outputNode: {}
-            }
-          ]
-        }
+              outputNode: {},
+            },
+          ],
+        },
       })
 
       const result = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -1702,14 +1702,14 @@ describe('enrichWithEmbeddedMetadata', () => {
       expect(result[0].url).toBeUndefined()
       expect(result[0].hash).toBeUndefined()
       expect(result[0].hashType).toBeUndefined()
-    }
+    },
   )
 
   it('does not enrich candidates from different-directory metadata', () => {
     const candidates = [
       makeCandidate('collide_model.safetensors', {
-        directory: 'checkpoints'
-      })
+        directory: 'checkpoints',
+      }),
     ]
     const graphData = fromPartial<ComfyWorkflowJSON>({
       last_node_id: 1,
@@ -1727,12 +1727,12 @@ describe('enrichWithEmbeddedMetadata', () => {
             models: [
               {
                 name: 'collide_model.safetensors',
-                directory: 'loras'
-              }
-            ]
+                directory: 'loras',
+              },
+            ],
           },
-          widgets_values: ['unrelated_widget.safetensors']
-        }
+          widgets_values: ['unrelated_widget.safetensors'],
+        },
       ],
       links: [],
       groups: [],
@@ -1743,9 +1743,9 @@ describe('enrichWithEmbeddedMetadata', () => {
         {
           name: 'collide_model.safetensors',
           url: 'https://example.com/collide',
-          directory: 'loras'
-        }
-      ]
+          directory: 'loras',
+        },
+      ],
     })
 
     const result = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -1770,7 +1770,7 @@ describe('OSS missing model detection (non-Cloud path)', () => {
           order: 0,
           mode: 0,
           properties: {},
-          widgets_values: { ckpt_name: 'sd_xl_base_1.0.safetensors' }
+          widgets_values: { ckpt_name: 'sd_xl_base_1.0.safetensors' },
         },
         {
           id: 2,
@@ -1781,8 +1781,8 @@ describe('OSS missing model detection (non-Cloud path)', () => {
           order: 1,
           mode: 0,
           properties: {},
-          widgets_values: { lora_name: 'detail_enhancer.safetensors' }
-        }
+          widgets_values: { lora_name: 'detail_enhancer.safetensors' },
+        },
       ],
       links: [],
       groups: [],
@@ -1793,14 +1793,14 @@ describe('OSS missing model detection (non-Cloud path)', () => {
         {
           name: 'sd_xl_base_1.0.safetensors',
           url: 'https://example.com/sdxl',
-          directory: 'checkpoints'
+          directory: 'checkpoints',
         },
         {
           name: 'detail_enhancer.safetensors',
           url: 'https://example.com/lora',
-          directory: 'loras'
-        }
-      ]
+          directory: 'loras',
+        },
+      ],
     })
 
     const result = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -1810,7 +1810,7 @@ describe('OSS missing model detection (non-Cloud path)', () => {
 
   it('enriches live OSS candidates for dialog filtering', () => {
     const candidates: MissingModelCandidate[] = [
-      makeCandidate('missing_model.safetensors')
+      makeCandidate('missing_model.safetensors'),
     ]
     const graphData = fromPartial<ComfyWorkflowJSON>({
       last_node_id: 1,
@@ -1825,8 +1825,8 @@ describe('OSS missing model detection (non-Cloud path)', () => {
           order: 0,
           mode: 0,
           properties: {},
-          widgets_values: { ckpt_name: 'missing_model.safetensors' }
-        }
+          widgets_values: { ckpt_name: 'missing_model.safetensors' },
+        },
       ],
       links: [],
       groups: [],
@@ -1837,14 +1837,14 @@ describe('OSS missing model detection (non-Cloud path)', () => {
         {
           name: 'missing_model.safetensors',
           url: 'https://example.com/model',
-          directory: 'checkpoints'
+          directory: 'checkpoints',
         },
         {
           name: 'installed_model.safetensors',
           url: 'https://example.com/installed',
-          directory: 'checkpoints'
-        }
-      ]
+          directory: 'checkpoints',
+        },
+      ],
     })
 
     const result = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -1858,14 +1858,14 @@ describe('OSS missing model detection (non-Cloud path)', () => {
 
 const { mockUpdateModelsForNodeType, mockGetAssets } = vi.hoisted(() => ({
   mockUpdateModelsForNodeType: vi.fn().mockResolvedValue(undefined),
-  mockGetAssets: vi.fn().mockReturnValue([])
+  mockGetAssets: vi.fn().mockReturnValue([]),
 }))
 
 vi.mock(import('@/i18n'))
 
 function makeAssetCandidate(
   name: string,
-  opts: Partial<MissingModelCandidate> = {}
+  opts: Partial<MissingModelCandidate> = {},
 ): MissingModelCandidate {
   return {
     nodeId: opts.nodeId ?? 1,
@@ -1874,7 +1874,7 @@ function makeAssetCandidate(
     isAssetSupported: opts.isAssetSupported ?? true,
     name,
     isMissing: opts.isMissing,
-    ...opts
+    ...opts,
   }
 }
 
@@ -1892,7 +1892,7 @@ describe('verifyAssetSupportedCandidates', () => {
 
     expect(candidates[0].isMissing).toBe(true)
     expect(mockUpdateModelsForNodeType).toHaveBeenCalledWith(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
   })
 
@@ -1902,26 +1902,26 @@ describe('verifyAssetSupportedCandidates', () => {
     const candidates = [
       makeAssetCandidate('my_model.safetensors', {
         hash,
-        hashType: 'blake3'
+        hashType: 'blake3',
       }),
       makeAssetCandidate('other_model.safetensors', {
         hash: 'abc123',
-        hashType: 'blake3'
-      })
+        hashType: 'blake3',
+      }),
     ]
     mockGetAssets.mockReturnValue([
       {
         id: '1',
         name: 'my_model.safetensors',
         hash: null,
-        metadata: { filename: 'my_model.safetensors' }
+        metadata: { filename: 'my_model.safetensors' },
       },
       {
         id: '2',
         name: 'other_model.safetensors',
         hash: null,
-        metadata: { filename: 'other_model.safetensors' }
-      }
+        metadata: { filename: 'other_model.safetensors' },
+      },
     ])
 
     await verifyAssetSupportedCandidates(candidates)
@@ -1929,7 +1929,7 @@ describe('verifyAssetSupportedCandidates', () => {
     expect(candidates[0].isMissing).toBe(false)
     expect(candidates[1].isMissing).toBe(false)
     expect(mockUpdateModelsForNodeType).toHaveBeenCalledWith(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
   })
 
@@ -1937,11 +1937,11 @@ describe('verifyAssetSupportedCandidates', () => {
     const candidates = [
       makeAssetCandidate('model.safetensors', {
         hash: 'abc123',
-        hashType: 'sha256'
-      })
+        hashType: 'sha256',
+      }),
     ]
     mockGetAssets.mockReturnValue([
-      { id: '1', name: 'model.safetensors', hash: 'sha256:abc123' }
+      { id: '1', name: 'model.safetensors', hash: 'sha256:abc123' },
     ])
 
     await verifyAssetSupportedCandidates(candidates)
@@ -1956,8 +1956,8 @@ describe('verifyAssetSupportedCandidates', () => {
         id: '1',
         name: 'my_model.safetensors',
         hash: null,
-        metadata: { filename: 'my_model.safetensors' }
-      }
+        metadata: { filename: 'my_model.safetensors' },
+      },
     ])
 
     await verifyAssetSupportedCandidates(candidates)
@@ -1980,8 +1980,8 @@ describe('verifyAssetSupportedCandidates', () => {
     const candidates = [
       makeAssetCandidate('model.safetensors', {
         isAssetSupported: false,
-        isMissing: true
-      })
+        isMissing: true,
+      }),
     ]
 
     await verifyAssetSupportedCandidates(candidates)
@@ -1993,7 +1993,7 @@ describe('verifyAssetSupportedCandidates', () => {
   it('should skip candidates with isMissing already resolved', async () => {
     const candidates = [
       makeAssetCandidate('found.safetensors', { isMissing: false }),
-      makeAssetCandidate('missing.safetensors', { isMissing: true })
+      makeAssetCandidate('missing.safetensors', { isMissing: true }),
     ]
 
     await verifyAssetSupportedCandidates(candidates)
@@ -2006,7 +2006,7 @@ describe('verifyAssetSupportedCandidates', () => {
   it('should deduplicate nodeType calls to updateModelsForNodeType', async () => {
     const candidates = [
       makeAssetCandidate('model_a.safetensors'),
-      makeAssetCandidate('model_b.safetensors')
+      makeAssetCandidate('model_b.safetensors'),
     ]
 
     await verifyAssetSupportedCandidates(candidates)
@@ -2017,15 +2017,15 @@ describe('verifyAssetSupportedCandidates', () => {
   it('should call updateModelsForNodeType for each unique nodeType', async () => {
     const candidates = [
       makeAssetCandidate('model_a.safetensors', {
-        nodeType: 'CheckpointLoaderSimple'
+        nodeType: 'CheckpointLoaderSimple',
       }),
-      makeAssetCandidate('model_b.safetensors', { nodeType: 'LoraLoader' })
+      makeAssetCandidate('model_b.safetensors', { nodeType: 'LoraLoader' }),
     ]
 
     await verifyAssetSupportedCandidates(candidates)
 
     expect(mockUpdateModelsForNodeType).toHaveBeenCalledWith(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     expect(mockUpdateModelsForNodeType).toHaveBeenCalledWith('LoraLoader')
   })
@@ -2033,9 +2033,9 @@ describe('verifyAssetSupportedCandidates', () => {
   it('should leave candidates unresolved when their node type fails to load', async () => {
     const candidates = [
       makeAssetCandidate('checkpoint.safetensors', {
-        nodeType: 'CheckpointLoaderSimple'
+        nodeType: 'CheckpointLoaderSimple',
       }),
-      makeAssetCandidate('lora.safetensors', { nodeType: 'LoraLoader' })
+      makeAssetCandidate('lora.safetensors', { nodeType: 'LoraLoader' }),
     ]
     mockUpdateModelsForNodeType.mockImplementation(async (nodeType: string) => {
       if (nodeType === 'LoraLoader') throw new Error('load failed')
@@ -2047,10 +2047,10 @@ describe('verifyAssetSupportedCandidates', () => {
               id: '1',
               name: 'checkpoint.safetensors',
               hash: null,
-              metadata: { filename: 'checkpoint.safetensors' }
-            }
+              metadata: { filename: 'checkpoint.safetensors' },
+            },
           ]
-        : []
+        : [],
     )
 
     await verifyAssetSupportedCandidates(candidates)
@@ -2059,8 +2059,8 @@ describe('verifyAssetSupportedCandidates', () => {
     expect(candidates[1].isMissing).toBeUndefined()
     expect(
       mockUpdateModelsForNodeType.mock.calls.filter(
-        ([nodeType]) => nodeType === 'LoraLoader'
-      )
+        ([nodeType]) => nodeType === 'LoraLoader',
+      ),
     ).toHaveLength(2)
   })
 
@@ -2093,7 +2093,7 @@ describe('verifyAssetSupportedCandidates', () => {
   it('should not report installed models as missing when the store keeps failing to load them', async () => {
     const candidates = [makeAssetCandidate('installed.safetensors')]
     vi.mocked(useAssetsStore().getError).mockReturnValue(
-      new Error('fetch failed')
+      new Error('fetch failed'),
     )
     mockGetAssets.mockReturnValue([])
 
@@ -2128,8 +2128,8 @@ describe('verifyAssetSupportedCandidates', () => {
         id: '1',
         name: 'model.safetensors',
         hash: null,
-        metadata: { filename: 'model.safetensors' }
-      }
+        metadata: { filename: 'model.safetensors' },
+      },
     ])
 
     await verifyAssetSupportedCandidates(candidates, controller.signal)
@@ -2144,8 +2144,8 @@ describe('verifyAssetSupportedCandidates', () => {
         id: '1',
         name: 'my_model.safetensors',
         hash: null,
-        metadata: { filename: 'subfolder/my_model.safetensors' }
-      }
+        metadata: { filename: 'subfolder/my_model.safetensors' },
+      },
     ])
 
     await verifyAssetSupportedCandidates(candidates)
@@ -2170,26 +2170,26 @@ describe('on a developer-platform deployment', () => {
       when: 'the Release lists the model',
       widget: makeAssetWidget('ckpt_name', 'release_model.safetensors'),
       options: releaseModelOptions,
-      isMissing: false
+      isMissing: false,
     },
     {
       when: 'the Release lists the model on an asset-supported combo',
       widget: makeComboWidget('ckpt_name', 'release_model.safetensors'),
       options: releaseModelOptions,
-      isMissing: false
+      isMissing: false,
     },
     {
       when: 'the Release does not list the model',
       widget: makeAssetWidget('ckpt_name', 'other_model.safetensors'),
       options: releaseModelOptions,
-      isMissing: true
+      isMissing: true,
     },
     {
       when: 'the editor runs on Comfy Cloud',
       widget: makeAssetWidget('ckpt_name', 'release_model.safetensors'),
       options: undefined,
-      isMissing: true
-    }
+      isMissing: true,
+    },
   ])(
     'takes the model as missing: $isMissing, when $when',
     async ({ widget, options, isMissing }) => {
@@ -2198,14 +2198,14 @@ describe('on a developer-platform deployment', () => {
         graph,
         () => true,
         undefined,
-        options
+        options,
       )
 
       await verifyAssetSupportedCandidates(candidates)
 
       expect(candidates).toHaveLength(1)
       expect(candidates[0].isMissing).toBe(isMissing)
-    }
+    },
   )
 })
 
@@ -2218,14 +2218,14 @@ describe("while the page's deployment listing is slow", () => {
   function scanReleaseModel(releaseModelOptions: ReleaseModelOptions) {
     const graph = makeGraph([
       makeNode(1, 'CheckpointLoaderSimple', [
-        makeAssetWidget('ckpt_name', 'release_model.safetensors')
-      ])
+        makeAssetWidget('ckpt_name', 'release_model.safetensors'),
+      ]),
     ])
     return scanAllModelCandidates(
       graph,
       () => true,
       undefined,
-      releaseModelOptions
+      releaseModelOptions,
     )
   }
 
@@ -2233,8 +2233,8 @@ describe("while the page's deployment listing is slow", () => {
     const candidates = scanReleaseModel(
       () =>
         new Promise((resolve) =>
-          setTimeout(() => resolve(['release_model.safetensors']), 6000)
-        )
+          setTimeout(() => resolve(['release_model.safetensors']), 6000),
+        ),
     )
 
     const verifying = verifyAssetSupportedCandidates(candidates)
@@ -2252,7 +2252,7 @@ describe("while the page's deployment listing is slow", () => {
 
     expect(candidates[0].isMissing).toBe(true)
     expect(mockUpdateModelsForNodeType).toHaveBeenCalledWith(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
   })
 
@@ -2261,15 +2261,15 @@ describe("while the page's deployment listing is slow", () => {
       (_nodeType, _widgetName, signal) =>
         new Promise((resolve) =>
           signal?.addEventListener('abort', () => resolve(undefined), {
-            once: true
-          })
-        )
+            once: true,
+          }),
+        ),
     )
     const controller = new AbortController()
 
     const verifying = verifyAssetSupportedCandidates(
       candidates,
-      controller.signal
+      controller.signal,
     )
     controller.abort()
     await verifying
@@ -2283,7 +2283,7 @@ describe('remote combo inventory', () => {
   function makeRemoteCombo(value: string) {
     const widget = makeComboWidget('file_name', value, ['0', '1'])
     const inventory: { status: ComboWidgetInventoryStatus } = {
-      status: 'loading'
+      status: 'loading',
     }
     let release = () => {}
     const settled = new Promise<void>((resolve) => {
@@ -2291,7 +2291,7 @@ describe('remote combo inventory', () => {
     })
     registerComboWidgetInventory(widget, {
       getStatus: () => inventory.status,
-      waitForSettled: () => settled
+      waitForSettled: () => settled,
     })
     const node = makeNode(1, 'RemoteFileNode', [widget])
     const graph = makeGraph([node])
@@ -2304,7 +2304,7 @@ describe('remote combo inventory', () => {
       node,
       widget,
       settle,
-      scan: () => scanNodeModelCandidates(graph, node, noAssetSupport)
+      scan: () => scanNodeModelCandidates(graph, node, noAssetSupport),
     }
   }
 
@@ -2330,7 +2330,7 @@ describe('remote combo inventory', () => {
     expect(candidates.map((c) => c.isMissing)).toEqual([false, true])
     expect(candidates.map((c) => c.replacements)).toEqual([
       undefined,
-      ['sub/other.safetensors']
+      ['sub/other.safetensors'],
     ])
     expect(candidates.some(hasPendingVerification)).toBe(false)
   })
@@ -2344,7 +2344,7 @@ describe('remote combo inventory', () => {
     const verifying = verifyAssetSupportedCandidates(
       candidates,
       undefined,
-      (candidate) => verified.push(candidate)
+      (candidate) => verified.push(candidate),
     )
     first.settle('ready', ['first.safetensors'])
     await vi.waitFor(() => expect(verified).toEqual([candidates[0]]))
@@ -2384,15 +2384,15 @@ describe('remote combo inventory', () => {
           {
             name: 'selected.safetensors',
             url: 'https://example.com/selected.safetensors',
-            directory: 'checkpoints'
-          }
-        ]
-      }
+            directory: 'checkpoints',
+          },
+        ],
+      },
     })
     const [fromNode] = scan()
     const [fromWorkflow] = enrichWithEmbeddedMetadata(
       [fromNode],
-      fromPartial<ComfyWorkflowJSON>({ nodes: [], links: [] })
+      fromPartial<ComfyWorkflowJSON>({ nodes: [], links: [] }),
     )
     expect(fromNode.url).toBe('https://example.com/selected.safetensors')
     expect(hasPendingVerification(fromWorkflow)).toBe(true)
@@ -2411,7 +2411,7 @@ describe('remote combo inventory', () => {
 
     const verifying = verifyAssetSupportedCandidates(
       candidates,
-      controller.signal
+      controller.signal,
     )
     controller.abort()
     await verifying

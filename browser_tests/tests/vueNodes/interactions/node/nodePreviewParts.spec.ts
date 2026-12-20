@@ -2,7 +2,7 @@ import { mergeTests } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -15,7 +15,7 @@ const clip = { filename: 'clip.mp4', subfolder: '', type: 'output' }
 test.describe('Node preview parts', { tag: ['@vue-nodes', '@node'] }, () => {
   test('A run that saves images and a video shows the images and the video side by side', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     await comfyPage.nodeOps.clearGraph()
     await comfyPage.searchBoxV2.addNode('Preview Image')
@@ -25,16 +25,16 @@ test.describe('Node preview parts', { tag: ['@vue-nodes', '@node'] }, () => {
     execution.executed(await execution.run(), '1', { images: [still, clip] })
 
     await expect(
-      node.root.getByRole('region', { name: /Image preview/ })
+      node.root.getByRole('region', { name: /Image preview/ }),
     ).toBeVisible()
     await expect(
-      node.root.getByRole('region', { name: /Video preview/ })
+      node.root.getByRole('region', { name: /Video preview/ }),
     ).toBeVisible()
   })
 
   test('A node shows an image gallery or a video player, matching what its latest run produced', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     await comfyPage.nodeOps.clearGraph()
     await comfyPage.searchBoxV2.addNode('Preview Image')
@@ -69,7 +69,7 @@ test.describe('Node preview parts', { tag: ['@vue-nodes', '@node'] }, () => {
 
   test('A node that sends progress text and live frames in one run shows both', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     await comfyPage.nodeOps.clearGraph()
     await comfyPage.searchBoxV2.addNode('KSampler')
@@ -83,7 +83,7 @@ test.describe('Node preview parts', { tag: ['@vue-nodes', '@node'] }, () => {
 
     await expect(node.root.getByText('Denoising step 3 of 20')).toBeVisible()
     await expect(
-      node.root.getByRole('img', { name: 'Live sampling preview' })
+      node.root.getByRole('img', { name: 'Live sampling preview' }),
     ).toBeVisible()
   })
 })

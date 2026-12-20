@@ -25,7 +25,7 @@ const h = vi.hoisted(() => ({
   retryMint: vi.fn(),
   retryAvailability: vi.fn(),
   phase: 'signed-out' as 'signed-out' | 'authenticated',
-  onSignedIn: () => {}
+  onSignedIn: () => {},
 }))
 
 vi.mock(import('@/auth/useSignInController'), async () => {
@@ -44,33 +44,33 @@ vi.mock(import('@/auth/useSignInController'), async () => {
         signInWith: h.signInWith,
         submitEmail: h.submitEmail,
         retryMint: h.retryMint,
-        retryAvailability: h.retryAvailability
+        retryAvailability: h.retryAvailability,
       }
-    }
+    },
   }
 })
 
 vi.mock(import('@/config/ssoEnabled'), () => ({
-  readBillingWebSsoEnabled: h.ssoEnabled
+  readBillingWebSsoEnabled: h.ssoEnabled,
 }))
 
 vi.mock<unknown>(import('@/config/firebase'), () => ({
   resolveBillingWebIdentity: async () => ({
     currentUser: () => ({ email: h.accountEmail }),
-    signOut: h.signOut
-  })
+    signOut: h.signOut,
+  }),
 }))
 
 async function renderSignIn(path = '/sign-in') {
   const router = createBillingRouter(
     createMemoryHistory(),
     () => h.phase,
-    () => {}
+    () => {},
   )
   await router.push(path)
   await router.isReady()
   render(SignInView, {
-    global: { plugins: [createBillingI18n(), router] }
+    global: { plugins: [createBillingI18n(), router] },
   })
   return router
 }
@@ -95,20 +95,20 @@ beforeEach(() => {
 describe('SignInView', () => {
   it('returns to the link it was sent from once signed in', async () => {
     const router = await renderSignIn(
-      `/sign-in?returnTo=${encodeURIComponent(REFUSED_ENTRY)}`
+      `/sign-in?returnTo=${encodeURIComponent(REFUSED_ENTRY)}`,
     )
     h.phase = 'authenticated'
 
     h.onSignedIn()
 
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe(REFUSED_ENTRY)
+      expect(router.currentRoute.value.fullPath).toBe(REFUSED_ENTRY),
     )
   })
 
   it('leaves the page alone when a sign-in resolves after the tab already moved on', async () => {
     const router = await renderSignIn(
-      `/sign-in?returnTo=${encodeURIComponent(REFUSED_ENTRY)}`
+      `/sign-in?returnTo=${encodeURIComponent(REFUSED_ENTRY)}`,
     )
     h.phase = 'authenticated'
     await router.replace(REFUSED_ENTRY)
@@ -123,18 +123,18 @@ describe('SignInView', () => {
     await renderSignIn()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Use email instead' })
+      screen.getByRole('button', { name: 'Use email instead' }),
     )
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Email' }),
-      'someone@comfy.org'
+      'someone@comfy.org',
     )
     await userEvent.type(screen.getByLabelText('Password'), 'sup3r-secret!')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(h.submitEmail).toHaveBeenCalledExactlyOnceWith({
       email: 'someone@comfy.org',
-      password: 'sup3r-secret!'
+      password: 'sup3r-secret!',
     })
   })
 
@@ -142,11 +142,11 @@ describe('SignInView', () => {
     await renderSignIn()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Use email instead' })
+      screen.getByRole('button', { name: 'Use email instead' }),
     )
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Email' }),
-      'not-an-email'
+      'not-an-email',
     )
     await userEvent.type(screen.getByLabelText('Password'), 'sup3r-secret!')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -161,10 +161,10 @@ describe('SignInView', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Try again' })
+      screen.queryByRole('button', { name: 'Try again' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Sign in with Google' })
+      screen.getByRole('button', { name: 'Sign in with Google' }),
     ).toBeDisabled()
   })
 
@@ -173,16 +173,16 @@ describe('SignInView', () => {
     await renderSignIn()
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Sign-in is unavailable'
+      'Sign-in is unavailable',
     )
     expect(
-      screen.getByRole('button', { name: 'Sign in with Google' })
+      screen.getByRole('button', { name: 'Sign in with Google' }),
     ).toBeDisabled()
     expect(
-      screen.getByRole('button', { name: 'Sign in with GitHub' })
+      screen.getByRole('button', { name: 'Sign in with GitHub' }),
     ).toBeDisabled()
     expect(
-      screen.getByRole('button', { name: 'Use email instead' })
+      screen.getByRole('button', { name: 'Use email instead' }),
     ).toBeDisabled()
   })
 
@@ -199,7 +199,7 @@ describe('SignInView', () => {
     await renderSignIn()
 
     expect(
-      screen.queryByRole('button', { name: 'Try again' })
+      screen.queryByRole('button', { name: 'Try again' }),
     ).not.toBeInTheDocument()
   })
 
@@ -207,13 +207,14 @@ describe('SignInView', () => {
     {
       block: 'the email form',
       clicks: ['Use email instead'],
-      focused: () => screen.getByRole('textbox', { name: 'Email' })
+      focused: () => screen.getByRole('textbox', { name: 'Email' }),
     },
     {
       block: 'the provider buttons',
       clicks: ['Use email instead', 'Sign in with Google or GitHub instead'],
-      focused: () => screen.getByRole('button', { name: 'Sign in with Google' })
-    }
+      focused: () =>
+        screen.getByRole('button', { name: 'Sign in with Google' }),
+    },
   ])(
     'moves focus into $block when it swaps in',
     async ({ clicks, focused }) => {
@@ -224,19 +225,19 @@ describe('SignInView', () => {
       }
 
       expect(focused()).toHaveFocus()
-    }
+    },
   )
 
   it('shows the generic retry prompt when the mint fails for no named reason', async () => {
     h.initialState = {
       step: 'signedIn',
       origin: 'interactive',
-      mintFailed: true
+      mintFailed: true,
     }
     await renderSignIn()
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'You are signed in, but your workspace session could not be started'
+      'You are signed in, but your workspace session could not be started',
     )
   })
 
@@ -245,13 +246,13 @@ describe('SignInView', () => {
     ['SSO_REQUIRED', "This account can't manage billing for that workspace."],
     [
       'WORKSPACE_NOT_FOUND',
-      "This account can't access that workspace. Reopen billing from the app while signed in with the right account."
-    ]
+      "This account can't access that workspace. Reopen billing from the app while signed in with the right account.",
+    ],
   ] as const)('names the workspace refusal for %s', async ([code, message]) => {
     h.initialState = {
       step: 'signedIn',
       origin: 'interactive',
-      mintFailed: true
+      mintFailed: true,
     }
     h.sessionFailureCode = code
     await renderSignIn()
@@ -262,22 +263,22 @@ describe('SignInView', () => {
   it.for([
     'NOT_AUTHENTICATED',
     'INVALID_FIREBASE_TOKEN',
-    'TOKEN_EXCHANGE_FAILED'
+    'TOKEN_EXCHANGE_FAILED',
   ] as const)(
     'keeps the generic retry prompt for %s, not the catch-all "something went wrong"',
     async (code) => {
       h.initialState = {
         step: 'signedIn',
         origin: 'interactive',
-        mintFailed: true
+        mintFailed: true,
       }
       h.sessionFailureCode = code
       await renderSignIn()
 
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'You are signed in, but your workspace session could not be started'
+        'You are signed in, but your workspace session could not be started',
       )
-    }
+    },
   )
 
   it('offers no sign-in when the shared session holds but the workspace is refused (SO4)', async () => {
@@ -287,13 +288,13 @@ describe('SignInView', () => {
     await renderSignIn()
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      "This account can't manage billing for that workspace."
+      "This account can't manage billing for that workspace.",
     )
     expect(
-      screen.queryByRole('button', { name: 'Sign in with Google' })
+      screen.queryByRole('button', { name: 'Sign in with Google' }),
     ).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Retry session' })
+      screen.getByRole('button', { name: 'Retry session' }),
     ).toBeInTheDocument()
   })
 
@@ -304,13 +305,13 @@ describe('SignInView', () => {
     await renderSignIn()
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'You are signed in, but your workspace session could not be started'
+      'You are signed in, but your workspace session could not be started',
     )
     expect(
-      screen.queryByRole('button', { name: 'Sign in with Google' })
+      screen.queryByRole('button', { name: 'Sign in with Google' }),
     ).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Retry session' })
+      screen.getByRole('button', { name: 'Retry session' }),
     ).toBeInTheDocument()
   })
 
@@ -320,38 +321,38 @@ describe('SignInView', () => {
       h.initialState = {
         step: 'signedIn',
         origin: 'interactive',
-        mintFailed: true
+        mintFailed: true,
       }
       h.sessionFailureCode = code
       await renderSignIn(REFUSED_ENTRY)
 
       expect(
-        screen.getByRole('link', { name: 'Return to ComfyUI' })
+        screen.getByRole('link', { name: 'Return to ComfyUI' }),
       ).toHaveAttribute(
         'href',
-        'https://testcloud.comfy.org/?settings=plan-credits'
+        'https://testcloud.comfy.org/?settings=plan-credits',
       )
       expect(
-        screen.queryByRole('button', { name: 'Retry session' })
+        screen.queryByRole('button', { name: 'Retry session' }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('reports a click on the way back to the app', async () => {
     h.initialState = {
       step: 'signedIn',
       origin: 'interactive',
-      mintFailed: true
+      mintFailed: true,
     }
     h.sessionFailureCode = 'ACCESS_DENIED'
     const sent = trackedBillingEvents()
     document.addEventListener('click', (event) => event.preventDefault(), {
-      once: true
+      once: true,
     })
     await renderSignIn(REFUSED_ENTRY)
 
     await userEvent.click(
-      screen.getByRole('link', { name: 'Return to ComfyUI' })
+      screen.getByRole('link', { name: 'Return to ComfyUI' }),
     )
 
     expect(sent()).toStrictEqual([
@@ -359,35 +360,35 @@ describe('SignInView', () => {
         operation: 'web_return',
         stage: 'clicked',
         outcome: 'pending',
-        control: 'host_link'
-      }
+        control: 'host_link',
+      },
     ])
   })
 
   it.for([
     { code: 'NOT_AUTHENTICATED', path: REFUSED_ENTRY },
     { code: undefined, path: REFUSED_ENTRY },
-    { code: 'WORKSPACE_NOT_FOUND', path: '/sign-in' }
+    { code: 'WORKSPACE_NOT_FOUND', path: '/sign-in' },
   ] as const)(
     'keeps the retry for $code arriving at $path',
     async ({ code, path }) => {
       h.initialState = {
         step: 'signedIn',
         origin: 'interactive',
-        mintFailed: true
+        mintFailed: true,
       }
       h.sessionFailureCode = code
       await renderSignIn(path)
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Retry session' })
+        screen.getByRole('button', { name: 'Retry session' }),
       )
 
       expect(h.retryMint).toHaveBeenCalledOnce()
       expect(
-        screen.queryByRole('link', { name: 'Return to ComfyUI' })
+        screen.queryByRole('link', { name: 'Return to ComfyUI' }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   describe('an SSO_REQUIRED refusal with sso_enabled on', () => {
@@ -399,7 +400,7 @@ describe('SignInView', () => {
       h.initialState = {
         step: 'signedIn',
         origin: 'interactive',
-        mintFailed: true
+        mintFailed: true,
       }
     })
 
@@ -408,14 +409,14 @@ describe('SignInView', () => {
         refusal: 'naming its organization',
         organizationId: 'org_acme',
         path: REFUSED_ENTRY,
-        query: 'email=someone%40acme.com&organization=org_acme'
+        query: 'email=someone%40acme.com&organization=org_acme',
       },
       {
         refusal: 'naming no organization',
         organizationId: undefined,
         path: REFUSED_ENTRY,
-        query: 'email=someone%40acme.com'
-      }
+        query: 'email=someone%40acme.com',
+      },
     ])(
       'signs out and continues with SSO for a refusal $refusal',
       async ({ organizationId, path, query }) => {
@@ -426,21 +427,21 @@ describe('SignInView', () => {
         const router = await renderSignIn(path)
 
         const action = await screen.findByRole('button', {
-          name: 'Continue with SSO'
+          name: 'Continue with SSO',
         })
         expect(screen.getByRole('alert')).toHaveTextContent(
-          "Your organization requires single sign-onsomeone@acme.com signs in with your organization's single sign-on."
+          "Your organization requires single sign-onsomeone@acme.com signs in with your organization's single sign-on.",
         )
         await userEvent.click(action)
 
         expect(h.signOut).toHaveBeenCalledOnce()
         const backToThisPage = encodeURIComponent(
-          `${window.location.origin}${router.currentRoute.value.fullPath}`
+          `${window.location.origin}${router.currentRoute.value.fullPath}`,
         )
         expect(assign).toHaveBeenCalledExactlyOnceWith(
-          `${SSO_START}?${query}&return_to=${backToThisPage}`
+          `${SSO_START}?${query}&return_to=${backToThisPage}`,
         )
-      }
+      },
     )
 
     it('reports the notice once and the click as the same attempt', async () => {
@@ -451,7 +452,7 @@ describe('SignInView', () => {
       await renderSignIn(REFUSED_ENTRY)
 
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Continue with SSO' })
+        await screen.findByRole('button', { name: 'Continue with SSO' }),
       )
 
       const [[shown], [continued], ...rest] = trackSso.mock.calls
@@ -461,15 +462,15 @@ describe('SignInView', () => {
           surface: 'billing_web',
           trigger: 'session_refused',
           presentation: 'notice',
-          flow_id: expect.any(String)
-        }
+          flow_id: expect.any(String),
+        },
       })
       expect(continued).toEqual({
         name: 'app:sso_continue_clicked',
         properties: {
           surface: 'billing_web',
-          flow_id: shown.properties.flow_id
-        }
+          flow_id: shown.properties.flow_id,
+        },
       })
       expect(rest).toEqual([])
     })
@@ -480,10 +481,10 @@ describe('SignInView', () => {
 
       await vi.waitFor(() => expect(h.ssoEnabled).toHaveBeenCalled())
       expect(screen.getByRole('alert')).toHaveTextContent(
-        "This account can't manage billing for that workspace."
+        "This account can't manage billing for that workspace.",
       )
       expect(
-        screen.queryByRole('button', { name: 'Continue with SSO' })
+        screen.queryByRole('button', { name: 'Continue with SSO' }),
       ).toBeNull()
     })
 
@@ -495,17 +496,17 @@ describe('SignInView', () => {
       await renderSignIn(REFUSED_ENTRY)
 
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Continue with SSO' })
+        await screen.findByRole('button', { name: 'Continue with SSO' }),
       )
 
       expect(assign).not.toHaveBeenCalled()
       expect(
         await screen.findByText(
-          'Something went wrong while signing you in. Please try again.'
-        )
+          'Something went wrong while signing you in. Please try again.',
+        ),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Continue with SSO' })
+        screen.getByRole('button', { name: 'Continue with SSO' }),
       ).toBeInTheDocument()
     })
   })
@@ -517,16 +518,16 @@ describe('SignInView', () => {
     h.initialState = {
       step: 'signedIn',
       origin: 'interactive',
-      mintFailed: true
+      mintFailed: true,
     }
     await renderSignIn(REFUSED_ENTRY)
 
     await vi.waitFor(() => expect(h.ssoEnabled).toHaveBeenCalled())
     expect(screen.getByRole('alert')).toHaveTextContent(
-      "This account can't manage billing for that workspace."
+      "This account can't manage billing for that workspace.",
     )
     expect(
-      screen.queryByRole('button', { name: 'Continue with SSO' })
+      screen.queryByRole('button', { name: 'Continue with SSO' }),
     ).toBeNull()
     expect(trackSso).not.toHaveBeenCalled()
   })

@@ -1,7 +1,7 @@
 import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import type {
   TemplateModelMetadataBatchResult,
-  TemplateModelMetadataEntry
+  TemplateModelMetadataEntry,
 } from '@/platform/workflow/templates/utils/templateModelMetadata'
 import type { ResolvedTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
 import type { TemplateModelRequirementDetail } from '@/platform/workflow/templates/utils/templateModelRequirements'
@@ -52,7 +52,7 @@ type TemplateModelSetupOptions = {
 }
 
 function indexByIdentity<T extends { model: ModelWithUrl }>(
-  entries: readonly T[]
+  entries: readonly T[],
 ): Map<string, T> {
   const indexed = new Map<string, T>()
   for (const entry of entries) {
@@ -74,13 +74,13 @@ function deriveRow(
   { model, usedBy }: TemplateModelRequirementDetail,
   availability: ResolvedTemplateModelAvailability | undefined,
   metadata: TemplateModelMetadataEntry | undefined,
-  isDownloadable: (model: ModelWithUrl) => boolean
+  isDownloadable: (model: ModelWithUrl) => boolean,
 ): TemplateModelSetupRow {
   const row = {
     model,
     usedBy,
     fileSize: normalizeFileSize(metadata?.fileSize),
-    modelDirectory: model.directory.trim()
+    modelDirectory: model.directory.trim(),
   }
 
   if (availability?.status === 'installed') {
@@ -101,13 +101,13 @@ function deriveRow(
   }
   return {
     ...row,
-    status: isDownloadable(model) ? 'downloadable' : 'unavailable'
+    status: isDownloadable(model) ? 'downloadable' : 'unavailable',
   }
 }
 
 function totalDeclarations(
   rows: readonly TemplateModelSetupRow[],
-  sizeOf: (row: TemplateModelSetupRow) => number | null = (row) => row.fileSize
+  sizeOf: (row: TemplateModelSetupRow) => number | null = (row) => row.fileSize,
 ): TemplateModelDeclarationTotal {
   const seen = new Set<string>()
   let bytes = 0
@@ -145,7 +145,7 @@ type RowDownloads = {
 /** A row the bulk action would actually start or resume. */
 export function isModelDownloadCandidate(
   row: TemplateModelSetupRow,
-  { stateFor, canResume }: RowDownloads
+  { stateFor, canResume }: RowDownloads,
 ): boolean {
   if (row.status !== 'downloadable') return false
   const state = stateFor(row.model)
@@ -157,7 +157,7 @@ export function isModelDownloadCandidate(
 /** Nothing left to satisfy: already on disk, or downloaded in this session. */
 export function isModelRowComplete(
   row: TemplateModelSetupRow,
-  stateFor: (model: ModelWithUrl) => RowDownloadStatus
+  stateFor: (model: ModelWithUrl) => RowDownloadStatus,
 ): boolean {
   if (row.status === 'installed' || row.status === 'replaced') return true
   return stateFor(row.model).status === 'done'
@@ -169,17 +169,17 @@ export function isModelRowComplete(
  */
 export function remainingModelDownloadTotal(
   rows: readonly TemplateModelSetupRow[],
-  downloads: RowDownloads
+  downloads: RowDownloads,
 ): TemplateModelDeclarationTotal {
   return totalDeclarations(
     rows.filter((row) => isModelDownloadCandidate(row, downloads)),
-    (row) => bytesLeft(row, downloads.stateFor(row.model))
+    (row) => bytesLeft(row, downloads.stateFor(row.model)),
   )
 }
 
 function bytesLeft(
   row: TemplateModelSetupRow,
-  { receivedBytes, totalBytes, fraction }: RowDownloadStatus
+  { receivedBytes, totalBytes, fraction }: RowDownloadStatus,
 ): number | null {
   const received = receivedBytes ?? 0
   const size = totalBytes && totalBytes >= received ? totalBytes : row.fileSize
@@ -192,11 +192,11 @@ export function deriveTemplateModelSetup(
   requirements: readonly TemplateModelRequirementDetail[],
   availability: readonly ResolvedTemplateModelAvailability[],
   metadata: TemplateModelMetadataBatchResult,
-  { isDownloadable }: TemplateModelSetupOptions
+  { isDownloadable }: TemplateModelSetupOptions,
 ): TemplateModelSetupResult {
   const availabilityByIdentity = indexByIdentity(availability)
   const metadataByIdentity = indexByIdentity(
-    metadata.status === 'completed' ? metadata.entries : []
+    metadata.status === 'completed' ? metadata.entries : [],
   )
   const rows = requirements.map((requirement) => {
     const identity = getModelFileKey(requirement.model)
@@ -204,12 +204,12 @@ export function deriveTemplateModelSetup(
       requirement,
       availabilityByIdentity.get(identity),
       metadataByIdentity.get(identity),
-      isDownloadable
+      isDownloadable,
     )
   })
 
   return {
     rows,
-    declarationTotal: totalDeclarations(rows)
+    declarationTotal: totalDeclarations(rows),
   }
 }

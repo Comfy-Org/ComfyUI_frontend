@@ -8,17 +8,17 @@ import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
   getPreviewExposureHostLocator,
-  usePreviewExposureStore
+  usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
 import {
   chosenPreviewDisplay,
-  nodePreviewOf
+  nodePreviewOf,
 } from '@/systems/nodePreviewSystem'
 import type { NodePreviewPart } from '@/systems/nodePreviewSystem'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   appendNodeExecutionId,
-  createNodeLocatorId
+  createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
@@ -30,7 +30,7 @@ type PromotedPreview = {
 }
 
 export function usePromotedPreviews(
-  lgraphNode: MaybeRefOrGetter<LGraphNode | null | undefined>
+  lgraphNode: MaybeRefOrGetter<LGraphNode | null | undefined>,
 ) {
   const previewExposureStore = usePreviewExposureStore()
   const nodeOutputStore = useNodeOutputStore()
@@ -39,7 +39,7 @@ export function usePromotedPreviews(
     node: LGraphNode,
     source: NodeExecutionId,
     liveUrls: string[] | undefined,
-    outputs: NodeExecutionOutput | undefined
+    outputs: NodeExecutionOutput | undefined,
   ): NodePreviewPart[] {
     const parts = nodePreviewOf(node, { source, outputs, liveUrls })
     const live = parts.filter((part) => part.kind === 'live')
@@ -50,11 +50,11 @@ export function usePromotedPreviews(
     leafHost: SubgraphNode,
     sourceNodeId: NodeId,
     executionId: NodeExecutionId,
-    interiorNode: LGraphNode
+    interiorNode: LGraphNode,
   ): NodePreviewPart[] {
     const { previews, outputs } = nodeOutputStore.getInstanceOutputs(
       createNodeLocatorId(leafHost.subgraph.id, sourceNodeId),
-      executionId
+      executionId,
     )
     return toPromotedParts(interiorNode, executionId, previews, outputs)
   }
@@ -69,21 +69,21 @@ export function usePromotedPreviews(
     if (!hostLocator) return []
     const exposures = previewExposureStore.getExposures(
       rootGraphId,
-      hostLocator
+      hostLocator,
     )
     if (!exposures.length) return []
 
     const hostNodesByLocator = new Map<string, SubgraphNode>([
-      [hostLocator, node]
+      [hostLocator, node],
     ])
     const hostExecutionsByLocator = new Map<string, string>([
-      [hostLocator, String(node.id)]
+      [hostLocator, String(node.id)],
     ])
 
     function resolveNestedHost(
       rootGraphId: UUID,
       currentHostLocator: string,
-      sourceNodeId: NodeId
+      sourceNodeId: NodeId,
     ) {
       const currentHost = hostNodesByLocator.get(currentHostLocator)
       const sourceNode = currentHost?.subgraph.getNodeById(sourceNodeId)
@@ -96,7 +96,7 @@ export function usePromotedPreviews(
       hostNodesByLocator.set(nestedHostLocator, sourceNode)
       hostExecutionsByLocator.set(
         nestedHostLocator,
-        `${currentExecutionId}:${sourceNode.id}`
+        `${currentExecutionId}:${sourceNode.id}`,
       )
       return { rootGraphId, hostNodeLocator: nestedHostLocator }
     }
@@ -107,11 +107,11 @@ export function usePromotedPreviews(
         rootGraphId,
         hostLocator,
         exposure.name,
-        resolveNestedHost
+        resolveNestedHost,
       )
       const leaf = resolved?.leaf ?? {
         sourceNodeId: exposure.sourceNodeId,
-        sourcePreviewName: exposure.sourcePreviewName
+        sourcePreviewName: exposure.sourcePreviewName,
       }
       const leafHostLocator =
         resolved?.steps.at(-1)?.hostNodeLocator ?? hostLocator
@@ -123,7 +123,7 @@ export function usePromotedPreviews(
 
       const leafExecutionId = appendNodeExecutionId(
         leafHostExecutionId,
-        leaf.sourceNodeId
+        leaf.sourceNodeId,
       )
       if (!leafExecutionId) return []
 
@@ -131,7 +131,7 @@ export function usePromotedPreviews(
         leafHost,
         leaf.sourceNodeId,
         leafExecutionId,
-        interiorNode
+        interiorNode,
       )
       if (!parts.length) return []
 
@@ -140,8 +140,8 @@ export function usePromotedPreviews(
           name: exposure.name,
           sourceNodeId: leaf.sourceNodeId,
           sourceWidgetName: leaf.sourcePreviewName,
-          parts
-        }
+          parts,
+        },
       ]
     })
   })

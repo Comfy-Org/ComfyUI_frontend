@@ -16,27 +16,27 @@ beforeEach(() => {
       ? 'Ctrl+'
       : command.id === 'Comfy.Canvas.ZoomOut'
         ? 'Ctrl-'
-        : 'Ctrl+0'
+        : 'Ctrl+0',
   )
   for (const [commandId, key] of [
     ['Comfy.Canvas.ZoomIn', '+'],
     ['Comfy.Canvas.ZoomOut', '-'],
-    ['Comfy.Canvas.FitView', '0']
+    ['Comfy.Canvas.FitView', '0'],
   ]) {
     useCommandStore().registerCommand({ id: commandId, function: vi.fn() })
     useKeybindingStore().addDefaultKeybinding(
-      new KeybindingImpl({ commandId, combo: { key, ctrl: true } })
+      new KeybindingImpl({ commandId, combo: { key, ctrl: true } }),
     )
   }
   vi.mocked(useCanvasStore().setAppZoomFromPercentage).mockImplementation(
-    () => {}
+    () => {},
   )
 })
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: { en: {} },
 })
 
 vi.mock<unknown>(
@@ -45,25 +45,25 @@ vi.mock<unknown>(
   () => ({
     useMinimap: () => ({
       containerStyles: {
-        value: { backgroundColor: '#fff', borderRadius: '8px' }
-      }
-    })
-  })
+        value: { backgroundColor: '#fff', borderRadius: '8px' },
+      },
+    }),
+  }),
 )
 
 function renderComponent(props = {}) {
   return render(ZoomControlsModal, {
     props: {
       visible: true,
-      ...props
+      ...props,
     },
     global: {
       plugins: [i18n],
       stubs: {
         Button: false,
-        InputNumber: false
-      }
-    }
+        InputNumber: false,
+      },
+    },
   })
 }
 
@@ -76,7 +76,7 @@ describe('ZoomControlsModal', () => {
     await user.click(zoomInButton)
 
     expect(useCommandStore().execute).toHaveBeenCalledWith(
-      'Comfy.Canvas.ZoomIn'
+      'Comfy.Canvas.ZoomIn',
     )
   })
 
@@ -88,7 +88,7 @@ describe('ZoomControlsModal', () => {
     await user.click(zoomOutButton)
 
     expect(useCommandStore().execute).toHaveBeenCalledWith(
-      'Comfy.Canvas.ZoomOut'
+      'Comfy.Canvas.ZoomOut',
     )
   })
 
@@ -100,14 +100,14 @@ describe('ZoomControlsModal', () => {
     await user.click(fitViewButton)
 
     expect(useCommandStore().execute).toHaveBeenCalledWith(
-      'Comfy.Canvas.FitView'
+      'Comfy.Canvas.FitView',
     )
   })
 
   it.for([
     ['150', 150],
     ['0', 1],
-    ['1001', 1000]
+    ['1001', 1000],
   ] as const)(
     'applies typed zoom %s clamped to the allowed range on Enter',
     async ([typed, applied]) => {
@@ -119,9 +119,9 @@ describe('ZoomControlsModal', () => {
       await user.keyboard(`${typed}{Enter}`)
 
       expect(
-        useCanvasStore().setAppZoomFromPercentage
+        useCanvasStore().setAppZoomFromPercentage,
       ).toHaveBeenCalledExactlyOnceWith(applied)
-    }
+    },
   )
 
   it('should display keyboard shortcuts for commands', () => {

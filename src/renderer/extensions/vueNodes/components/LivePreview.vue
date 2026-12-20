@@ -14,7 +14,7 @@
       :class="
         cn(
           'pointer-events-none w-full flex-1 object-contain contain-size',
-          fitsContainer ? 'min-h-0' : 'min-h-55'
+          fitsContainer ? 'min-h-0' : 'min-h-55',
         )
       "
       @load="handleImageLoad"
@@ -47,7 +47,7 @@ watch(
   () => imageUrl,
   () => {
     imageError.value = false
-  }
+  },
 )
 
 const handleImageLoad = (event: Event) => {

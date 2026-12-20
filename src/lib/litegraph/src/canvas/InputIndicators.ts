@@ -109,7 +109,7 @@ export class InputIndicators implements Disposable {
       colour1: color1,
       colour2: color2,
       colour3: color3,
-      fontString
+      fontString,
     } = this
 
     const { fillStyle, font } = ctx
@@ -125,19 +125,19 @@ export class InputIndicators implements Disposable {
       textX + 0,
       textY,
       'Shift',
-      this.shiftDown ? color1 : inactiveColor
+      this.shiftDown ? color1 : inactiveColor,
     )
     textMarker(
       textX + 45,
       textY + 20,
       'Alt',
-      this.altDown ? color2 : inactiveColor
+      this.altDown ? color2 : inactiveColor,
     )
     textMarker(
       textX + 30,
       textY,
       'Control',
-      this.ctrlDown ? color3 : inactiveColor
+      this.ctrlDown ? color3 : inactiveColor,
     )
     textMarker(textX - 30, textY, '↩️', this.undoDown ? '#000' : 'transparent')
     textMarker(textX + 45, textY, '↪️', this.redoDown ? '#000' : 'transparent')

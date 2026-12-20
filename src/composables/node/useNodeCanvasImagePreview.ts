@@ -3,7 +3,7 @@ import { useImagePreviewWidget } from '@/renderer/extensions/vueNodes/widgets/co
 
 import {
   CANVAS_IMAGE_PREVIEW_WIDGET,
-  isMediaPreviewWidgetName
+  isMediaPreviewWidgetName,
 } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { chosenPreviewDisplay } from '@/systems/nodePreviewSystem'
 
@@ -27,7 +27,7 @@ export function useNodeCanvasImagePreview() {
     if (!node.widgets?.find((w) => w.name === CANVAS_IMAGE_PREVIEW_WIDGET)) {
       imagePreviewWidget(node, {
         type: 'IMAGE_PREVIEW',
-        name: CANVAS_IMAGE_PREVIEW_WIDGET
+        name: CANVAS_IMAGE_PREVIEW_WIDGET,
       })
     }
   }
@@ -40,7 +40,7 @@ export function useNodeCanvasImagePreview() {
     if (!node.widgets) return
 
     const widgetIdx = node.widgets.findIndex(
-      (w) => w.name === CANVAS_IMAGE_PREVIEW_WIDGET
+      (w) => w.name === CANVAS_IMAGE_PREVIEW_WIDGET,
     )
 
     if (widgetIdx > -1) {
@@ -78,6 +78,6 @@ export function useNodeCanvasImagePreview() {
     showCanvasImagePreview,
     reserveCanvasImagePreview,
     removeCanvasImagePreview,
-    applyPreviewDisplay
+    applyPreviewDisplay,
   }
 }

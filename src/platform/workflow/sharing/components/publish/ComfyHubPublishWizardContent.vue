@@ -110,7 +110,7 @@ const {
   onPublish,
   onRequireProfile,
   onGateComplete = () => {},
-  onGateClose = () => {}
+  onGateClose = () => {},
 } = defineProps<{
   currentStep: ComfyHubPublishStep
   formData: ComfyHubPublishFormData
@@ -132,25 +132,25 @@ const { flags } = useFeatureFlags()
 const { checkProfile, hasProfile, isFetchingProfile, profile } =
   useComfyHubProfileGate()
 const isProfileLoading = computed(
-  () => hasProfile.value === null || isFetchingProfile.value
+  () => hasProfile.value === null || isFetchingProfile.value,
 )
 const finishStepReady = ref(false)
 const assetsAcknowledged = ref(false)
 const isResolvingPublishAccess = ref(false)
 const isPublishInFlight = computed(
-  () => isPublishing || isResolvingPublishAccess.value
+  () => isPublishing || isResolvingPublishAccess.value,
 )
 const isFinishStepVisible = computed(
   () =>
     currentStep === 'finish' &&
     hasProfile.value === true &&
-    profile.value !== null
+    profile.value !== null,
 )
 const isPublishDisabled = computed(
   () =>
     isPublishInFlight.value ||
     (flags.comfyHubProfileGateEnabled && hasProfile.value !== true) ||
-    (isFinishStepVisible.value && !finishStepReady.value)
+    (isFinishStepVisible.value && !finishStepReady.value),
 )
 
 async function handlePublish() {

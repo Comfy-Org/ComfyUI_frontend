@@ -16,7 +16,7 @@ test.describe('User Select View', { tag: '@settings' }, () => {
 
   test('Redirects to user select view if no user is logged in', async ({
     userSelectPage,
-    page
+    page,
   }) => {
     await page.goto(userSelectPage.url)
     await expect(userSelectPage.container).toBeVisible()

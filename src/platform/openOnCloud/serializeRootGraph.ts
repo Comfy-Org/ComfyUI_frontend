@@ -7,7 +7,7 @@ export function serializeRootGraph(): unknown {
   } catch (error) {
     reportError(error, {
       errorType: 'failure_serializing_open_on_cloud_graph',
-      surface: 'graph'
+      surface: 'graph',
     })
     return null
   }

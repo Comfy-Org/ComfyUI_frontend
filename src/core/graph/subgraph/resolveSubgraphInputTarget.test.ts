@@ -4,7 +4,7 @@ import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgrap
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
@@ -17,7 +17,7 @@ function createOuterSubgraphSetup(inputNames: string[]): {
   outerSubgraphNode: SubgraphNode
 } {
   const outerSubgraph = createTestSubgraph({
-    inputs: inputNames.map((name) => ({ name, type: '*' }))
+    inputs: inputNames.map((name) => ({ name, type: '*' })),
   })
   const outerSubgraphNode = createTestSubgraphNode(outerSubgraph, { id: 1 })
   return { outerSubgraph, outerSubgraphNode }
@@ -27,16 +27,16 @@ function addLinkedNestedSubgraphNode(
   outerSubgraph: Subgraph,
   inputName: string,
   linkedInputName: string,
-  options: { widget?: string } = {}
+  options: { widget?: string } = {},
 ): { innerSubgraphNode: SubgraphNode } {
   const innerSubgraph = createTestSubgraph({
-    inputs: [{ name: linkedInputName, type: '*' }]
+    inputs: [{ name: linkedInputName, type: '*' }],
   })
   const innerSubgraphNode = createTestSubgraphNode(innerSubgraph, { id: 819 })
   outerSubgraph.add(innerSubgraphNode)
 
   const inputSlot = outerSubgraph.inputNode.slots.find(
-    (slot) => slot.name === inputName
+    (slot) => slot.name === inputName,
   )
   if (!inputSlot) throw new Error(`Missing subgraph input slot: ${inputName}`)
 
@@ -57,23 +57,23 @@ function addLinkedNestedSubgraphNode(
 describe('resolveSubgraphInputTarget', () => {
   test('returns target for widget-backed input on nested SubgraphNode', () => {
     const { outerSubgraph, outerSubgraphNode } = createOuterSubgraphSetup([
-      'width'
+      'width',
     ])
     addLinkedNestedSubgraphNode(outerSubgraph, 'width', 'width', {
-      widget: 'width'
+      widget: 'width',
     })
 
     const result = resolveSubgraphInputTarget(outerSubgraphNode, 'width')
 
     expect(result).toMatchObject({
       nodeId: '819',
-      widgetName: 'width'
+      widgetName: 'width',
     })
   })
 
   test('resolves non-widget input on nested SubgraphNode to immediate child target', () => {
     const { outerSubgraph, outerSubgraphNode } = createOuterSubgraphSetup([
-      'audio'
+      'audio',
     ])
     addLinkedNestedSubgraphNode(outerSubgraph, 'audio', 'audio')
 
@@ -81,48 +81,48 @@ describe('resolveSubgraphInputTarget', () => {
 
     expect(result).toMatchObject({
       nodeId: '819',
-      widgetName: 'audio'
+      widgetName: 'audio',
     })
   })
 
   test('resolves both widget and non-widget inputs on nested SubgraphNodes', () => {
     const { outerSubgraph, outerSubgraphNode } = createOuterSubgraphSetup([
       'width',
-      'audio'
+      'audio',
     ])
     const { innerSubgraphNode: widthChild } = addLinkedNestedSubgraphNode(
       outerSubgraph,
       'width',
       'width',
-      { widget: 'width' }
+      { widget: 'width' },
     )
     const { innerSubgraphNode: audioChild } = addLinkedNestedSubgraphNode(
       outerSubgraph,
       'audio',
-      'audio'
+      'audio',
     )
 
     expect(
-      resolveSubgraphInputTarget(outerSubgraphNode, 'width')
+      resolveSubgraphInputTarget(outerSubgraphNode, 'width'),
     ).toMatchObject({
       nodeId: String(widthChild.id),
-      widgetName: 'width'
+      widgetName: 'width',
     })
     expect(
-      resolveSubgraphInputTarget(outerSubgraphNode, 'audio')
+      resolveSubgraphInputTarget(outerSubgraphNode, 'audio'),
     ).toMatchObject({
       nodeId: String(audioChild.id),
-      widgetName: 'audio'
+      widgetName: 'audio',
     })
   })
 
   test('returns target for widget-backed input on plain interior node', () => {
     const { outerSubgraph, outerSubgraphNode } = createOuterSubgraphSetup([
-      'seed'
+      'seed',
     ])
 
     const inputSlot = outerSubgraph.inputNode.slots.find(
-      (slot) => slot.name === 'seed'
+      (slot) => slot.name === 'seed',
     )!
     const node = new LGraphNode('Interior-seed')
     node.id = toNodeId(42)
@@ -136,17 +136,17 @@ describe('resolveSubgraphInputTarget', () => {
 
     expect(result).toMatchObject({
       nodeId: '42',
-      widgetName: 'seed'
+      widgetName: 'seed',
     })
   })
 
   test('returns undefined for non-widget input on plain interior node', () => {
     const { outerSubgraph, outerSubgraphNode } = createOuterSubgraphSetup([
-      'image'
+      'image',
     ])
 
     const inputSlot = outerSubgraph.inputNode.slots.find(
-      (slot) => slot.name === 'image'
+      (slot) => slot.name === 'image',
     )!
     const node = new LGraphNode('Interior-image')
     const input = node.addInput('image_input', '*')
@@ -161,17 +161,17 @@ describe('resolveSubgraphInputTarget', () => {
   test('resolves widget and non-widget inputs on the same nested SubgraphNode independently', () => {
     const { outerSubgraph, outerSubgraphNode } = createOuterSubgraphSetup([
       'width',
-      'audio'
+      'audio',
     ])
 
     const innerSubgraph = createTestSubgraph({
       inputs: [
         { name: 'width', type: '*' },
-        { name: 'audio', type: '*' }
-      ]
+        { name: 'audio', type: '*' },
+      ],
     })
     const innerSubgraphNode = createTestSubgraphNode(innerSubgraph, {
-      id: 820
+      id: 820,
     })
     outerSubgraph.add(innerSubgraphNode)
 
@@ -182,32 +182,32 @@ describe('resolveSubgraphInputTarget', () => {
     const audioInput = innerSubgraphNode.addInput('audio', '*')
 
     const widthSlot = outerSubgraph.inputNode.slots.find(
-      (slot) => slot.name === 'width'
+      (slot) => slot.name === 'width',
     )!
     const audioSlot = outerSubgraph.inputNode.slots.find(
-      (slot) => slot.name === 'audio'
+      (slot) => slot.name === 'audio',
     )!
     widthSlot.connect(widthInput, innerSubgraphNode)
     audioSlot.connect(audioInput, innerSubgraphNode)
 
     expect(
-      resolveSubgraphInputTarget(outerSubgraphNode, 'width')
+      resolveSubgraphInputTarget(outerSubgraphNode, 'width'),
     ).toMatchObject({
       nodeId: '820',
-      widgetName: 'width'
+      widgetName: 'width',
     })
     expect(
-      resolveSubgraphInputTarget(outerSubgraphNode, 'audio')
+      resolveSubgraphInputTarget(outerSubgraphNode, 'audio'),
     ).toMatchObject({
       nodeId: '820',
-      widgetName: 'audio'
+      widgetName: 'audio',
     })
   })
 
   test('three-level nesting returns immediate child target, not deepest', () => {
     // outer → middle → inner (concrete)
     const innerSubgraph = createTestSubgraph({
-      inputs: [{ name: 'seed', type: '*' }]
+      inputs: [{ name: 'seed', type: '*' }],
     })
     const concreteNode = new LGraphNode('ConcreteNode')
     concreteNode.id = toNodeId(900)
@@ -218,10 +218,10 @@ describe('resolveSubgraphInputTarget', () => {
     innerSubgraph.inputNode.slots[0].connect(concreteInput, concreteNode)
 
     const middleSubgraph = createTestSubgraph({
-      inputs: [{ name: 'seed', type: '*' }]
+      inputs: [{ name: 'seed', type: '*' }],
     })
     const innerSubgraphNode = createTestSubgraphNode(innerSubgraph, {
-      id: 901
+      id: 901,
     })
     middleSubgraph.add(innerSubgraphNode)
     const middleInput = innerSubgraphNode.addInput('seed', '*')
@@ -230,10 +230,10 @@ describe('resolveSubgraphInputTarget', () => {
     middleSubgraph.inputNode.slots[0].connect(middleInput, innerSubgraphNode)
 
     const { outerSubgraph, outerSubgraphNode } = createOuterSubgraphSetup([
-      'seed'
+      'seed',
     ])
     const middleSubgraphNode = createTestSubgraphNode(middleSubgraph, {
-      id: 902
+      id: 902,
     })
     outerSubgraph.add(middleSubgraphNode)
     const outerInput = middleSubgraphNode.addInput('seed', '*')
@@ -246,7 +246,7 @@ describe('resolveSubgraphInputTarget', () => {
     // Should return the immediate child (middle), not the deepest (concrete)
     expect(result).toMatchObject({
       nodeId: '902',
-      widgetName: 'seed'
+      widgetName: 'seed',
     })
   })
 })

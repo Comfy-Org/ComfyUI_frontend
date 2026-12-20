@@ -8,14 +8,14 @@ import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import {
   createNodeExecutionId,
-  createNodeLocatorId
+  createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetPreviewDisplayStore } from '@/stores/widgetPreviewDisplayStore'
 import {
   CANVAS_IMAGE_PREVIEW_WIDGET,
-  SUBGRAPH_HOST_PREVIEW
+  SUBGRAPH_HOST_PREVIEW,
 } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
@@ -25,9 +25,10 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
 import { LGraphEventMode, TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   INodeOutputSlot,
-  LGraphNode as LiteGraphNode
+  LGraphNode as LiteGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
@@ -43,7 +44,7 @@ import { setSelectedIn } from '@/core/selection/selectionStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -53,7 +54,7 @@ import type { NodePreviewPart } from '@/systems/nodePreviewSystem'
 
 type ResizeCallback = (
   result: ResizeCallbackPayload,
-  element: HTMLElement
+  element: HTMLElement,
 ) => void
 
 type PromotedPreviews = ReturnType<
@@ -66,41 +67,43 @@ const mockData = vi.hoisted(() => ({
   mockLgraphNode: null as Record<string, unknown> | null,
   resizeCallback: null as ResizeCallback | null,
   livePreviewUrl: '',
-  promotedPreviews: [] as PromotedPreviews
+  promotedPreviews: [] as PromotedPreviews,
 }))
 const baseLgraphNodeMock = {
   hideOutputImages: false,
   inputs: [],
   isSubgraphNode: () => false,
   computeSize: (): [number, number] => [140, 26],
-  title_buttons: []
+  title_buttons: [],
 }
 const mockNodeEventHandlers = vi.hoisted(
   (): ReturnType<typeof useNodeEventHandlers> => ({
     handleNodeCollapse: vi.fn(),
     handleNodeRightClick: vi.fn(),
-    handleNodeTitleUpdate: vi.fn()
-  })
+    handleNodeTitleUpdate: vi.fn(),
+  }),
 )
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 vi.mock(import('@/utils/graphTraversalUtil'))
 vi.mocked(getNodeByLocatorId).mockImplementation(() =>
-  fromAny<LiteGraphNode, unknown>(mockData.mockLgraphNode ?? baseLgraphNodeMock)
+  fromAny<LiteGraphNode, unknown>(
+    mockData.mockLgraphNode ?? baseLgraphNodeMock,
+  ),
 )
 
 vi.mock(import('@/renderer/core/layout/transform/useTransformState'))
 
 vi.mock(
   import('@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'),
-  () => ({ useNodeEventHandlers: () => mockNodeEventHandlers })
+  () => ({ useNodeEventHandlers: () => mockNodeEventHandlers }),
 )
 
 vi.mock(
   import('@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'),
   () => ({
-    useMountedNodeSize: vi.fn()
-  })
+    useMountedNodeSize: vi.fn(),
+  }),
 )
 
 vi.mock<unknown>(import('@/scripts/app'), () => {
@@ -108,7 +111,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
     id: 'graph-test',
     getNodeById: vi.fn(),
     nodes: [],
-    subgraphs: new Map()
+    subgraphs: new Map(),
   }
   rootGraph.rootGraph = rootGraph
   return {
@@ -119,8 +122,8 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
       nodeOutputs: {},
       nodePreviewImages: {},
       getPreviewFormatParam: () => '',
-      getRandParam: () => ''
-    }
+      getRandParam: () => '',
+    },
   }
 })
 
@@ -136,9 +139,9 @@ vi.mock<unknown>(
       startDrag: vi.fn(),
       handleDrag: vi.fn(),
       endDrag: vi.fn(),
-      moveTo: vi.fn()
-    }))
-  })
+      moveTo: vi.fn(),
+    })),
+  }),
 )
 
 vi.mock(
@@ -149,9 +152,9 @@ vi.mock(
       progress: computed(() => mockData.mockProgress),
       progressPercentage: computed(() => undefined),
       progressState: computed(() => undefined),
-      executionState: computed(() => 'idle' as const)
-    }))
-  })
+      executionState: computed(() => 'idle' as const),
+    })),
+  }),
 )
 
 vi.mock<unknown>(
@@ -159,15 +162,15 @@ vi.mock<unknown>(
   () => ({
     useNodePreviewState: vi.fn(() => ({
       latestPreviewUrl: computed(() => mockData.livePreviewUrl),
-      shouldShowPreviewImg: computed(() => !!mockData.livePreviewUrl)
-    }))
-  })
+      shouldShowPreviewImg: computed(() => !!mockData.livePreviewUrl),
+    })),
+  }),
 )
 
 vi.mock(import('@/composables/node/usePromotedPreviews'), () => ({
   usePromotedPreviews: vi.fn(() => ({
-    promotedPreviews: computed(() => mockData.promotedPreviews)
-  }))
+    promotedPreviews: computed(() => mockData.promotedPreviews),
+  })),
 }))
 
 vi.mock(
@@ -177,14 +180,14 @@ vi.mock(
       mockData.resizeCallback = resizeCallback
       return {
         startResize: vi.fn(),
-        isResizing: ref(false)
+        isResizing: ref(false),
       }
-    })
-  })
+    }),
+  }),
 )
 
 vi.mock(import('@/renderer/core/layout/operations/graphLayoutAttachment'), {
-  spy: true
+  spy: true,
 })
 
 const i18n = createI18n({
@@ -193,16 +196,16 @@ const i18n = createI18n({
   messages: {
     en: {
       g: {
-        error: 'Error'
+        error: 'Error',
       },
       rightSidePanel: {
         errors: 'Issues',
         showAdvancedShort: 'Show Advanced',
-        showAdvancedInputsButton: 'Show Advanced Inputs'
+        showAdvancedInputsButton: 'Show Advanced Inputs',
       },
-      'Node Render Error': 'Node Render Error'
-    }
-  }
+      'Node Render Error': 'Node Render Error',
+    },
+  },
 })
 
 function getNodeRoot(container: Element): HTMLElement {
@@ -226,29 +229,29 @@ function renderLGraphNode(props: ComponentProps<typeof LGraphNode>) {
                   ComponentProps<typeof NodeWidgets>['processedWidgetModel']
                 >
               >,
-              required: true
-            }
+              required: true,
+            },
           },
           template:
-            '<div data-testid="node-widgets">{{ processedWidgetModel.processedWidgets.map((widget) => widget.widgetId).join(",") }}</div>'
+            '<div data-testid="node-widgets">{{ processedWidgetModel.processedWidgets.map((widget) => widget.widgetId).join(",") }}</div>',
         },
         NodeContent: {
           props: ['media'],
           template:
-            '<div data-testid="node-content">{{ media?.items?.map((item) => item.filename).join(",") }}</div>'
+            '<div data-testid="node-content">{{ media?.items?.map((item) => item.filename).join(",") }}</div>',
         },
-        SlotConnectionDot: true
-      }
-    }
+        SlotConnectionDot: true,
+      },
+    },
   })
 }
 function seedNodeOutputs(images: ResultItem[]) {
   const outputs = useNodeOutputStore()
   outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
-    images
+    images,
   })
   vi.mocked(outputs.getNodeOutputs).mockImplementation(
-    () => outputs.nodeOutputs['test-node-123']
+    () => outputs.nodeOutputs['test-node-123'],
   )
   return outputs
 }
@@ -262,7 +265,7 @@ const mockNodeData: NodeState = {
   flags: {},
   inputs: [],
   outputs: [],
-  properties: {}
+  properties: {},
 }
 
 const mockRerouteNodeData: NodeState = {
@@ -270,30 +273,38 @@ const mockRerouteNodeData: NodeState = {
   id: toNodeId('reroute-node-1'),
   title: '',
   type: 'Reroute',
-  titleMode: TitleMode.NO_TITLE
+  titleMode: TitleMode.NO_TITLE,
 }
 
 function selectMockNode() {
   const graph: Record<string, unknown> = {
     id: mockNodeData.graphId,
     getNodeById: () => null,
-    subgraphs: new Map()
+    subgraphs: new Map(),
   }
   graph.rootGraph = graph
   useCanvasStore().currentGraph = fromAny(graph)
   setSelectedIn(
     graphScopeOf(fromAny(graph)),
     toSelectableKey('node', mockNodeData.id),
-    true
+    true,
   )
+}
+
+const mockRootGraphId = toRootGraphId(mockNodeData.graphId)
+
+function showMockRootGraph() {
+  const graph = new LGraph()
+  graph.id = mockNodeData.graphId
+  useCanvasStore().currentGraph = graph
 }
 
 describe('LGraphNode', () => {
   beforeEach(() => {
     vi.mocked(getNodeByLocatorId).mockImplementation(() =>
       fromAny<LiteGraphNode, unknown>(
-        mockData.mockLgraphNode ?? { ...baseLgraphNodeMock }
-      )
+        mockData.mockLgraphNode ?? { ...baseLgraphNodeMock },
+      ),
     )
     mockData.mockExecuting = false
     mockData.mockProgress = undefined
@@ -321,7 +332,7 @@ describe('LGraphNode', () => {
 
     expect(getNodeRoot(container)).toHaveAttribute(
       'data-node-id',
-      'test-node-123'
+      'test-node-123',
     )
     expect(getNodeRoot(container)).toHaveAttribute('data-node-type', 'TestNode')
   })
@@ -337,7 +348,7 @@ describe('LGraphNode', () => {
         .flatMap(({ effect }) =>
           effect instanceof KeyframeEffect
             ? effect.getKeyframes().map(({ transform }) => transform)
-            : []
+            : [],
         )
 
     layoutStore.isDraggingVueNodes.value = true
@@ -345,7 +356,7 @@ describe('LGraphNode', () => {
     await nextTick()
     expect(heldTransforms()).toEqual([
       'translate(300px, 170px)',
-      'translate(300px, 170px)'
+      'translate(300px, 170px)',
     ])
 
     layoutStore.isDraggingVueNodes.value = false
@@ -364,7 +375,7 @@ describe('LGraphNode', () => {
 
     expect(mockNodeEventHandlers.handleNodeRightClick).toHaveBeenCalledWith(
       expect.any(MouseEvent),
-      mockNodeData.id
+      mockNodeData.id,
     )
   })
 
@@ -377,9 +388,9 @@ describe('LGraphNode', () => {
           NodeSlots: true,
           NodeWidgets: true,
           NodeContent: true,
-          SlotConnectionDot: true
-        }
-      }
+          SlotConnectionDot: true,
+        },
+      },
     })
 
     expect(container.textContent).toContain('Test Node')
@@ -389,7 +400,7 @@ describe('LGraphNode', () => {
     const fakeRootGraph: Record<string, unknown> = {
       id: 'graph-test',
       getNodeById: () => null,
-      subgraphs: new Map()
+      subgraphs: new Map(),
     }
     fakeRootGraph.rootGraph = fakeRootGraph
     useCanvasStore().currentGraph = fromAny(fakeRootGraph)
@@ -400,28 +411,28 @@ describe('LGraphNode', () => {
         type: 'customtext',
         value: 'A projected prompt',
         options: {},
-        label: 'prompt'
+        label: 'prompt',
       },
-      {}
+      {},
     )
 
     render(LGraphNode, {
       props: {
-        nodeData: { ...mockNodeData, graphId: 'graph-test' }
+        nodeData: { ...mockNodeData, graphId: 'graph-test' },
       },
       global: {
         plugins: [getActivePinia()!, i18n],
         stubs: {
           AsyncComponentWrapper: {
             props: ['modelValue'],
-            template: '<textarea :value="modelValue" />'
+            template: '<textarea :value="modelValue" />',
           },
           NodeHeader: true,
           NodeSlots: true,
           NodeContent: true,
-          SlotConnectionDot: true
-        }
-      }
+          SlotConnectionDot: true,
+        },
+      },
     })
 
     expect(await screen.findByRole('textbox')).toHaveValue('A projected prompt')
@@ -429,14 +440,14 @@ describe('LGraphNode', () => {
 
   it.for([
     { tier: 'advanced' as const, expectedHeight: '130px' },
-    { tier: 'shown' as const, expectedHeight: '362px' }
+    { tier: 'shown' as const, expectedHeight: '362px' },
   ])(
     'reserves image preview height only for a $tier expanding widget',
     ({ tier, expectedHeight }) => {
       const fakeRootGraph: Record<string, unknown> = {
         id: 'graph-test',
         getNodeById: () => null,
-        subgraphs: new Map()
+        subgraphs: new Map(),
       }
       fakeRootGraph.rootGraph = fakeRootGraph
       useCanvasStore().currentGraph = fromAny(fakeRootGraph)
@@ -446,74 +457,74 @@ describe('LGraphNode', () => {
         {},
         {
           surfaces: { canvas: 'shown', vueNode: tier, panel: tier },
-          suppression: { byExtension: false, byConnection: false }
-        }
+          suppression: { byExtension: false, byConnection: false },
+        },
       )
       seedNodeOutputs([{ filename: 'output.png', type: 'output' }])
 
       const { container } = renderLGraphNode({
-        nodeData: { ...mockNodeData, graphId: 'graph-test' }
+        nodeData: { ...mockNodeData, graphId: 'graph-test' },
       })
 
       expect(
-        getNodeRoot(container).style.getPropertyValue('--node-height')
+        getNodeRoot(container).style.getPropertyValue('--node-height'),
       ).toBe(expectedHeight)
-    }
+    },
   )
 
   it('reconciles the preview reserve once across resize and preview removal', async () => {
     const fakeRootGraph: Record<string, unknown> = {
       id: 'graph-test',
       getNodeById: () => mockData.mockLgraphNode,
-      subgraphs: new Map()
+      subgraphs: new Map(),
     }
     fakeRootGraph.rootGraph = fakeRootGraph
     mockData.mockLgraphNode = { ...baseLgraphNodeMock }
     useCanvasStore().currentGraph = fromAny(fakeRootGraph)
     useWidgetValueStore().registerWidget(
       widgetId('graph-test', mockNodeData.id, 'prompt'),
-      { name: 'prompt', type: 'customtext', value: '', options: {} }
+      { name: 'prompt', type: 'customtext', value: '', options: {} },
     )
     const outputs = seedNodeOutputs([
-      { filename: 'output.png', type: 'output' }
+      { filename: 'output.png', type: 'output' },
     ])
     const { container } = renderLGraphNode({
-      nodeData: { ...mockNodeData, graphId: 'graph-test' }
+      nodeData: { ...mockNodeData, graphId: 'graph-test' },
     })
 
     mockData.resizeCallback?.(
       {
         size: { width: 300, height: 500 },
-        position: { x: 10, y: 20 }
+        position: { x: 10, y: 20 },
       },
-      document.createElement('div')
+      document.createElement('div'),
     )
     expect(resizeNodeLayout).toHaveBeenLastCalledWith(
       mockData.mockLgraphNode,
       { width: 300, height: 238 },
-      expect.objectContaining({ position: { x: 10, y: 20 } })
+      expect.objectContaining({ position: { x: 10, y: 20 } }),
     )
 
     outputs.removeNodeOutputs(toNodeId('test-node-123'))
     await nextTick()
     expect(getNodeRoot(container).style.getPropertyValue('--node-height')).toBe(
-      '130px'
+      '130px',
     )
 
     outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
-      images: [{ filename: 'output.png', type: 'output' }]
+      images: [{ filename: 'output.png', type: 'output' }],
     })
     await nextTick()
     expect(getNodeRoot(container).style.getPropertyValue('--node-height')).toBe(
-      '362px'
+      '362px',
     )
 
     mockData.resizeCallback?.(
       {
         size: { width: 300, height: 500 },
-        position: { x: 10, y: 20 }
+        position: { x: 10, y: 20 },
       },
-      document.createElement('div')
+      document.createElement('div'),
     )
     expect(vi.mocked(resizeNodeLayout).mock.calls.at(-1)?.[1].height).toBe(238)
   })
@@ -552,18 +563,18 @@ describe('LGraphNode', () => {
       ...baseLgraphNodeMock,
       constructor: {
         comfyClass: 'LoadImage',
-        nodeData: { isCoreNode: true }
+        nodeData: { isCoreNode: true },
       },
       inputs: [{ name: 'image', widget: { name: 'image' } }],
-      isInputConnected: vi.fn(() => true)
+      isInputConnected: vi.fn(() => true),
     }
     seedNodeOutputs([{ filename: 'input.png', type: 'input' }])
 
     renderLGraphNode({
       nodeData: {
         ...mockNodeData,
-        type: 'LoadImage'
-      }
+        type: 'LoadImage',
+      },
     })
 
     expect(screen.queryByTestId('node-content')).not.toBeInTheDocument()
@@ -574,14 +585,14 @@ describe('LGraphNode', () => {
     { hideOutputImages: true, chosen: undefined, previewCount: 0 },
     { hideOutputImages: false, chosen: undefined, previewCount: 1 },
     { hideOutputImages: true, chosen: 'shown' as const, previewCount: 1 },
-    { hideOutputImages: false, chosen: 'hidden' as const, previewCount: 0 }
+    { hideOutputImages: false, chosen: 'hidden' as const, previewCount: 0 },
   ])(
     'renders $previewCount default previews with hideOutputImages=$hideOutputImages and display $chosen',
     ({ hideOutputImages, chosen, previewCount }) => {
       const rootGraph: Record<string, unknown> = {
         id: 'graph-test',
         getNodeById: () => mockData.mockLgraphNode,
-        subgraphs: new Map()
+        subgraphs: new Map(),
       }
       rootGraph.rootGraph = rootGraph
       useCanvasStore().currentGraph = fromAny(rootGraph)
@@ -590,41 +601,41 @@ describe('LGraphNode', () => {
         graph: rootGraph,
         hideOutputImages,
         widgets: [{ name: 'custom_widget', type: 'custom' }],
-        onDrawBackground: vi.fn()
+        onDrawBackground: vi.fn(),
       }
       if (chosen)
         useWidgetPreviewDisplayStore().set(
           widgetId('graph-test', mockNodeData.id, CANVAS_IMAGE_PREVIEW_WIDGET),
-          { mode: chosen }
+          { mode: chosen },
         )
       seedNodeOutputs([{ filename: 'comparison.png', type: 'temp' }])
 
       renderLGraphNode({ nodeData: { ...mockNodeData, graphId: 'graph-test' } })
 
       expect(screen.queryAllByTestId('node-content')).toHaveLength(previewCount)
-    }
+    },
   )
 
   it('shows images and a video from one run as separate previews', () => {
     const outputs = seedNodeOutputs([
-      { filename: 'output.png', type: 'output' }
+      { filename: 'output.png', type: 'output' },
     ])
     outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
       images: [{ filename: 'output.png', type: 'output' }],
-      video: [{ filename: 'output.webm', type: 'output' }]
+      video: [{ filename: 'output.webm', type: 'output' }],
     })
 
     renderLGraphNode({ nodeData: mockNodeData })
 
     expect(
-      screen.getAllByTestId('node-content').map((el) => el.textContent)
+      screen.getAllByTestId('node-content').map((el) => el.textContent),
     ).toEqual(['output.png', 'output.webm'])
   })
 
   it('resolves a replacement graph node when node state is rebuilt with the same id', async () => {
     mockData.mockLgraphNode = {
       ...baseLgraphNodeMock,
-      hideOutputImages: true
+      hideOutputImages: true,
     }
     seedNodeOutputs([{ filename: 'output.png', type: 'output' }])
     const { rerender } = renderLGraphNode({ nodeData: mockNodeData })
@@ -633,7 +644,7 @@ describe('LGraphNode', () => {
 
     mockData.mockLgraphNode = {
       ...baseLgraphNodeMock,
-      hideOutputImages: false
+      hideOutputImages: false,
     }
     await rerender({ nodeData: { ...mockNodeData } })
 
@@ -645,13 +656,13 @@ describe('LGraphNode', () => {
     outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
       text: ['Video saved'],
       images: [{ filename: 'output.mp4', type: 'output' }],
-      animated: [true]
+      animated: [true],
     })
 
     renderLGraphNode({ nodeData: mockNodeData })
 
     expect(screen.getByTestId('node-content')).toHaveTextContent(
-      /^output\.mp4$/
+      /^output\.mp4$/,
     )
   })
 
@@ -660,18 +671,18 @@ describe('LGraphNode', () => {
       ...baseLgraphNodeMock,
       constructor: {
         comfyClass: 'LoadImage',
-        nodeData: { isCoreNode: true }
+        nodeData: { isCoreNode: true },
       },
       inputs: [{ name: 'image', widget: { name: 'image' } }],
-      isInputConnected: vi.fn(() => true)
+      isInputConnected: vi.fn(() => true),
     }
     seedNodeOutputs([{ filename: 'output.png', type: 'output' }])
 
     renderLGraphNode({
       nodeData: {
         ...mockNodeData,
-        type: 'LoadImage'
-      }
+        type: 'LoadImage',
+      },
     })
 
     expect(screen.getByTestId('node-content')).toBeInTheDocument()
@@ -681,15 +692,15 @@ describe('LGraphNode', () => {
     { label: 'numeric', rawId: '9' },
     {
       label: 'insert_workflow-remapped',
-      rawId: 'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9'
-    }
+      rawId: 'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9',
+    },
   ])(
     'renders an executed output stored under the $label node locator',
     ({ rawId }) => {
       const fakeRootGraph: Record<string, unknown> = {
         id: 'graph-test',
         getNodeById: () => null,
-        subgraphs: new Map()
+        subgraphs: new Map(),
       }
       fakeRootGraph.rootGraph = fakeRootGraph
       useCanvasStore().currentGraph = fromAny(fakeRootGraph)
@@ -697,28 +708,28 @@ describe('LGraphNode', () => {
       mockData.mockLgraphNode = {
         ...baseLgraphNodeMock,
         id: nodeId,
-        graph: fakeRootGraph
+        graph: fakeRootGraph,
       }
       useNodeOutputStore().setOutputsByLocatorId(
         createNodeLocatorId(null, nodeId),
         {
-          images: [{ filename: 'output.png', type: 'output' }]
-        }
+          images: [{ filename: 'output.png', type: 'output' }],
+        },
       )
 
       renderLGraphNode({
-        nodeData: { ...mockNodeData, id: nodeId, graphId: 'graph-test' }
+        nodeData: { ...mockNodeData, id: nodeId, graphId: 'graph-test' },
       })
 
       expect(screen.getByTestId('node-content')).toHaveTextContent('output.png')
-    }
+    },
   )
 
   describe('a subgraph node during a run', () => {
     const exposure = {
       name: '$$canvas-image-preview',
       sourceNodeId: toNodeId(10),
-      sourceWidgetName: '$$canvas-image-preview'
+      sourceWidgetName: '$$canvas-image-preview',
     }
     const exposedImage: NodePreviewPart = {
       kind: 'media',
@@ -728,9 +739,9 @@ describe('LGraphNode', () => {
           filename: 'exposed.png',
           mediaType: 'images',
           nodeId: '10',
-          subfolder: ''
-        }
-      ]
+          subfolder: '',
+        },
+      ],
     }
 
     it.for<{
@@ -741,39 +752,39 @@ describe('LGraphNode', () => {
       {
         shows: 'one live preview per interior source running in parallel',
         promotedPreviews: [],
-        urls: ['blob:ten', 'blob:eleven']
+        urls: ['blob:ten', 'blob:eleven'],
       },
       {
         shows: 'the live previews inside below an exposed final output',
         promotedPreviews: [{ ...exposure, parts: [exposedImage] }],
-        urls: ['blob:ten', 'blob:eleven']
+        urls: ['blob:ten', 'blob:eleven'],
       },
       {
         shows: 'an exposed source once, in its exposure',
         promotedPreviews: [
           {
             ...exposure,
-            parts: [{ kind: 'live', source: '5:10', url: 'blob:ten' }]
-          }
+            parts: [{ kind: 'live', source: '5:10', url: 'blob:ten' }],
+          },
         ],
-        urls: ['blob:ten', 'blob:eleven']
-      }
+        urls: ['blob:ten', 'blob:eleven'],
+      },
     ])('shows $shows', ({ promotedPreviews, urls }) => {
       const rootGraph: Record<string, unknown> = {
         id: 'graph-test',
-        getNodeById: () => undefined
+        getNodeById: () => undefined,
       }
       rootGraph.rootGraph = rootGraph
       mockData.mockLgraphNode = {
         ...baseLgraphNodeMock,
         id: toNodeId(5),
         graph: rootGraph,
-        isSubgraphNode: () => true
+        isSubgraphNode: () => true,
       }
       mockData.promotedPreviews = promotedPreviews
       vi.mocked(useNodeOutputStore().getPreviewImagesInside).mockReturnValue([
         { executionId: '5:10', urls: ['blob:ten'] },
-        { executionId: '5:11', urls: ['blob:eleven'] }
+        { executionId: '5:11', urls: ['blob:eleven'] },
       ])
 
       renderLGraphNode({ nodeData: mockNodeData })
@@ -781,7 +792,7 @@ describe('LGraphNode', () => {
       expect(
         screen
           .getAllByRole('img', { name: 'g.liveSamplingPreview' })
-          .map((img) => img.getAttribute('src'))
+          .map((img) => img.getAttribute('src')),
       ).toEqual(urls)
     })
 
@@ -789,7 +800,7 @@ describe('LGraphNode', () => {
       const rootGraph: Record<string, unknown> = {
         id: 'graph-test',
         getNodeById: () => mockData.mockLgraphNode,
-        subgraphs: new Map()
+        subgraphs: new Map(),
       }
       rootGraph.rootGraph = rootGraph
       useCanvasStore().currentGraph = fromAny(rootGraph)
@@ -797,19 +808,19 @@ describe('LGraphNode', () => {
         ...baseLgraphNodeMock,
         id: toNodeId(5),
         graph: rootGraph,
-        isSubgraphNode: () => true
+        isSubgraphNode: () => true,
       }
       mockData.promotedPreviews = [
         { ...exposure, parts: [exposedImage] },
         {
           ...exposure,
           name: 'second exposure',
-          parts: [{ kind: 'live', source: '5:11', url: 'blob:eleven' }]
-        }
+          parts: [{ kind: 'live', source: '5:11', url: 'blob:eleven' }],
+        },
       ]
       useWidgetPreviewDisplayStore().set(
         widgetId('graph-test', mockNodeData.id, SUBGRAPH_HOST_PREVIEW),
-        { mode: 'shown' }
+        { mode: 'shown' },
       )
 
       renderLGraphNode({ nodeData: { ...mockNodeData, graphId: 'graph-test' } })
@@ -819,12 +830,12 @@ describe('LGraphNode', () => {
           output: within(region).queryByText(/exposed\.png/) !== null,
           live: within(region)
             .queryByRole('img', { name: 'g.liveSamplingPreview' })
-            ?.getAttribute('src')
-        }))
+            ?.getAttribute('src'),
+        })),
       ).toEqual([
         { output: true, live: undefined },
         { output: false, live: 'blob:eleven' },
-        { output: false, live: undefined }
+        { output: false, live: undefined },
       ])
     })
   })
@@ -835,10 +846,10 @@ describe('LGraphNode', () => {
       ...baseLgraphNodeMock,
       constructor: {
         comfyClass: 'LoadAudio',
-        nodeData: { isCoreNode: true }
+        nodeData: { isCoreNode: true },
       },
       inputs: [{ name: 'audio', widget: { name: 'audio' } }],
-      isInputConnected: vi.fn(() => isAudioLinked.value)
+      isInputConnected: vi.fn(() => isAudioLinked.value),
     }
     // widgetIds/nodeLocatorId derive from canvasStore.rootGraphId
     // (currentGraph.rootGraph.id), so this test needs a minimal root graph.
@@ -846,18 +857,18 @@ describe('LGraphNode', () => {
     const fakeRootGraph: Record<string, unknown> = {
       id: 'graph-test',
       getNodeById: () => mockData.mockLgraphNode,
-      subgraphs: new Map()
+      subgraphs: new Map(),
     }
     fakeRootGraph.rootGraph = fakeRootGraph
     useCanvasStore().currentGraph = fromAny(fakeRootGraph)
     const widgetValueStore = useWidgetValueStore()
     widgetValueStore.registerWidget(
       widgetId('graph-test', mockNodeData.id, 'audio'),
-      { type: 'combo', value: '', options: {} }
+      { type: 'combo', value: '', options: {} },
     )
     widgetValueStore.registerWidget(
       widgetId('graph-test', mockNodeData.id, 'audioUI'),
-      { type: 'audioUI', value: '', options: {} }
+      { type: 'audioUI', value: '', options: {} },
     )
 
     renderLGraphNode({
@@ -866,8 +877,8 @@ describe('LGraphNode', () => {
         // graphId must match the root graph id, or locatorIdFromState treats
         // it as a (non-UUID) subgraph id and resolves no lgraphNode.
         graphId: 'graph-test',
-        type: 'LoadAudio'
-      }
+        type: 'LoadAudio',
+      },
     })
 
     expect(screen.getByTestId('node-widgets')).not.toHaveTextContent('audioUI')
@@ -879,9 +890,10 @@ describe('LGraphNode', () => {
   })
 
   it('updates the ring and footer as a missing model gains and clears an unrelated error', async () => {
+    showMockRootGraph()
     const errors = useExecutionErrorStore()
     const models = useMissingModelStore()
-    models.setMissingModels([
+    models.setMissingModels(mockRootGraphId, [
       {
         nodeId: createNodeExecutionId([mockNodeData.id]),
         nodeType: 'TestNode',
@@ -889,8 +901,8 @@ describe('LGraphNode', () => {
         name: 'missing.safetensors',
         directory: 'checkpoints',
         isAssetSupported: false,
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
     useSettingStore().settingValues['Comfy.ErrorSystem.ShowMissingModels'] =
       true
@@ -899,27 +911,27 @@ describe('LGraphNode', () => {
     expect(screen.getByTestId('node-inner-wrapper')).toHaveClass('ring-warning')
     expect(screen.getByRole('button', { name: 'Issues' })).toBeInTheDocument()
 
-    errors.recordNodeErrors({
+    errors.recordNodeErrors(mockRootGraphId, {
       [mockNodeData.id]: nodeError([
-        validationError('required_input_missing', 'positive')
-      ])
+        validationError('required_input_missing', 'positive'),
+      ]),
     })
     await nextTick()
 
     expect(screen.getByTestId('node-inner-wrapper')).toHaveClass(
-      'ring-destructive'
+      'ring-destructive',
     )
     expect(screen.getByRole('button', { name: 'Error' })).toBeInTheDocument()
 
-    errors.recordNodeErrors(null)
+    errors.recordNodeErrors(mockRootGraphId, null)
     await nextTick()
     expect(screen.getByRole('button', { name: 'Issues' })).toBeInTheDocument()
 
-    models.setMissingModels([])
+    models.setMissingModels(mockRootGraphId, [])
     await nextTick()
     expect(screen.getByTestId('node-inner-wrapper')).not.toHaveClass('ring-4')
     expect(
-      screen.queryByRole('button', { name: 'Issues' })
+      screen.queryByRole('button', { name: 'Issues' }),
     ).not.toBeInTheDocument()
   })
 
@@ -942,7 +954,8 @@ describe('LGraphNode', () => {
     function markModelMissing() {
       useSettingStore().settingValues['Comfy.ErrorSystem.ShowMissingModels'] =
         true
-      useMissingModelStore().setMissingModels([
+      showMockRootGraph()
+      useMissingModelStore().setMissingModels(mockRootGraphId, [
         {
           nodeId: createNodeExecutionId([mockNodeData.id]),
           nodeType: 'TestNode',
@@ -950,16 +963,17 @@ describe('LGraphNode', () => {
           name: 'missing.safetensors',
           directory: 'checkpoints',
           isAssetSupported: false,
-          isMissing: true
-        }
+          isMissing: true,
+        },
       ])
     }
 
     function recordValidationError() {
-      useExecutionErrorStore().recordNodeErrors({
+      showMockRootGraph()
+      useExecutionErrorStore().recordNodeErrors(mockRootGraphId, {
         [mockNodeData.id]: nodeError([
-          validationError('required_input_missing', 'positive')
-        ])
+          validationError('required_input_missing', 'positive'),
+        ]),
       })
     }
 
@@ -972,9 +986,9 @@ describe('LGraphNode', () => {
             NodeSlots: true,
             NodeWidgets: true,
             NodeContent: true,
-            SlotConnectionDot: true
-          }
-        }
+            SlotConnectionDot: true,
+          },
+        },
       })
     }
 
@@ -1024,10 +1038,10 @@ describe('LGraphNode', () => {
 
   it('should widen the selection outline rounding when the node has an error', () => {
     selectMockNode()
-    useExecutionErrorStore().recordNodeErrors({
+    useExecutionErrorStore().recordNodeErrors(mockRootGraphId, {
       [mockNodeData.id]: nodeError([
-        validationError('required_input_missing', 'positive')
-      ])
+        validationError('required_input_missing', 'positive'),
+      ]),
     })
 
     renderLGraphNode({ nodeData: mockNodeData })
@@ -1039,7 +1053,7 @@ describe('LGraphNode', () => {
 
   it('should apply the bypass overlay when the node is bypassed', () => {
     renderLGraphNode({
-      nodeData: { ...mockNodeData, mode: LGraphEventMode.BYPASS }
+      nodeData: { ...mockNodeData, mode: LGraphEventMode.BYPASS },
     })
 
     const wrapper = screen.getByTestId('node-inner-wrapper')
@@ -1048,7 +1062,7 @@ describe('LGraphNode', () => {
 
   it('should apply the muted overlay when the node is muted', () => {
     renderLGraphNode({
-      nodeData: { ...mockNodeData, mode: LGraphEventMode.NEVER }
+      nodeData: { ...mockNodeData, mode: LGraphEventMode.NEVER },
     })
 
     const wrapper = screen.getByTestId('node-inner-wrapper')
@@ -1061,20 +1075,20 @@ describe('LGraphNode', () => {
       label: 'normal',
       mode: LGraphEventMode.ALWAYS,
       expectedOpacity: '0.6',
-      expectedModeAttribute: null
+      expectedModeAttribute: null,
     },
     {
       label: 'muted',
       mode: LGraphEventMode.NEVER,
       expectedOpacity: '0.3',
-      expectedModeAttribute: 'muted'
+      expectedModeAttribute: 'muted',
     },
     {
       label: 'bypassed',
       mode: LGraphEventMode.BYPASS,
       expectedOpacity: '0.3',
-      expectedModeAttribute: 'bypass'
-    }
+      expectedModeAttribute: 'bypass',
+    },
   ])(
     'composes global opacity with the $label node mode',
     ({ mode, expectedOpacity, expectedModeAttribute }) => {
@@ -1085,14 +1099,14 @@ describe('LGraphNode', () => {
       })
 
       const { container } = renderLGraphNode({
-        nodeData: { ...mockNodeData, mode }
+        nodeData: { ...mockNodeData, mode },
       })
 
       const root = getNodeRoot(container)
       expect(root.style.opacity).toBe(expectedOpacity)
       expect(root.getAttribute('data-mode')).toBe(expectedModeAttribute)
       expect(root).toHaveAttribute('data-translucent', 'true')
-    }
+    },
   )
 
   it('treats default node opacity as opaque despite the compositing cap', () => {
@@ -1104,18 +1118,18 @@ describe('LGraphNode', () => {
 
   it('drops the height var while collapsed and restores the size on expand', async () => {
     const { container, rerender } = renderLGraphNode({
-      nodeData: { ...mockNodeData, flags: { collapsed: false } }
+      nodeData: { ...mockNodeData, flags: { collapsed: false } },
     })
     const root = getNodeRoot(container)
     expect(root.style.getPropertyValue('--node-height')).toBe('130px')
 
     await rerender({
-      nodeData: { ...mockNodeData, flags: { collapsed: true } }
+      nodeData: { ...mockNodeData, flags: { collapsed: true } },
     })
     expect(root.style.getPropertyValue('--node-height')).toBe('')
 
     await rerender({
-      nodeData: { ...mockNodeData, flags: { collapsed: false } }
+      nodeData: { ...mockNodeData, flags: { collapsed: false } },
     })
     expect(root.style.getPropertyValue('--node-height')).toBe('130px')
   })
@@ -1124,8 +1138,8 @@ describe('LGraphNode', () => {
     const { container } = renderLGraphNode({
       nodeData: {
         ...mockNodeData,
-        flags: { collapsed: false }
-      }
+        flags: { collapsed: false },
+      },
     })
     const root = getNodeRoot(container)
 
@@ -1137,18 +1151,18 @@ describe('LGraphNode', () => {
     mockData.mockLgraphNode = {
       ...baseLgraphNodeMock,
       widgets: [
-        { name: 'advancedWidget', type: 'number', options: { advanced: true } }
-      ]
+        { name: 'advancedWidget', type: 'number', options: { advanced: true } },
+      ],
     }
     renderLGraphNode({
       nodeData: {
         ...mockNodeData,
-        flags: { collapsed: true }
-      }
+        flags: { collapsed: true },
+      },
     })
 
     expect(
-      screen.queryByRole('button', { name: /show advanced/i })
+      screen.queryByRole('button', { name: /show advanced/i }),
     ).not.toBeInTheDocument()
   })
 
@@ -1157,7 +1171,7 @@ describe('LGraphNode', () => {
     const rootGraph: Record<string, unknown> = {
       id: 'graph-test',
       getNodeById: () => mockData.mockLgraphNode,
-      subgraphs: new Map()
+      subgraphs: new Map(),
     }
     rootGraph.rootGraph = rootGraph
     useCanvasStore().currentGraph = fromAny(rootGraph)
@@ -1175,7 +1189,7 @@ describe('LGraphNode', () => {
     renderLGraphNode({ nodeData: mockNodeData })
 
     expect(
-      screen.queryByRole('button', { name: /show advanced/i })
+      screen.queryByRole('button', { name: /show advanced/i }),
     ).not.toBeInTheDocument()
   })
 
@@ -1183,44 +1197,45 @@ describe('LGraphNode', () => {
     mockData.mockLgraphNode = {
       ...baseLgraphNodeMock,
       widgets: [
-        { name: 'advancedWidget', type: 'number', options: { advanced: true } }
-      ]
+        { name: 'advancedWidget', type: 'number', options: { advanced: true } },
+      ],
     }
-    useExecutionErrorStore().recordNodeErrors({
+    showMockRootGraph()
+    useExecutionErrorStore().recordNodeErrors(mockRootGraphId, {
       [mockNodeData.id]: nodeError([
-        validationError('required_input_missing', 'positive')
-      ])
+        validationError('required_input_missing', 'positive'),
+      ]),
     })
     renderLGraphNode({
       nodeData: {
         ...mockNodeData,
-        flags: { collapsed: true }
-      }
+        flags: { collapsed: true },
+      },
     })
 
     expect(screen.getByRole('button', { name: 'Error' })).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /show advanced/i })
+      screen.queryByRole('button', { name: /show advanced/i }),
     ).not.toBeInTheDocument()
   })
 
   describe('Reroute node sizing', () => {
     it('should not enforce minimum width for reroute nodes', () => {
       const { container: rerouteContainer } = renderLGraphNode({
-        nodeData: mockRerouteNodeData
+        nodeData: mockRerouteNodeData,
       })
       const { container: regularContainer } = renderLGraphNode({
-        nodeData: mockNodeData
+        nodeData: mockNodeData,
       })
 
       const rerouteRoot = getNodeRoot(rerouteContainer)
       const regularRoot = getNodeRoot(regularContainer)
 
       const rerouteHasMinWidth = [...rerouteRoot.classList].some((c) =>
-        c.startsWith('min-w-')
+        c.startsWith('min-w-'),
       )
       const regularHasMinWidth = [...regularRoot.classList].some((c) =>
-        c.startsWith('min-w-')
+        c.startsWith('min-w-'),
       )
 
       expect(rerouteHasMinWidth).toBe(false)
@@ -1230,12 +1245,12 @@ describe('LGraphNode', () => {
     it('uses the litegraph computed width as the minimum width', () => {
       mockData.mockLgraphNode = {
         ...baseLgraphNodeMock,
-        computeSize: (): [number, number] => [162.4, 26]
+        computeSize: (): [number, number] => [162.4, 26],
       }
       const { container } = renderLGraphNode({ nodeData: mockNodeData })
 
       expect(
-        getNodeRoot(container).style.getPropertyValue('--min-node-width')
+        getNodeRoot(container).style.getPropertyValue('--min-node-width'),
       ).toBe('163px')
     })
 
@@ -1245,16 +1260,16 @@ describe('LGraphNode', () => {
         let measuredWidth = 180
         mockData.mockLgraphNode = {
           ...baseLgraphNodeMock,
-          computeSize: (): [number, number] => [measuredWidth, 26]
+          computeSize: (): [number, number] => [measuredWidth, 26],
         }
         const output: INodeOutputSlot = {
           name: 'out',
           type: 'IMAGE',
           links: [],
-          boundingRect: [0, 0, 0, 0]
+          boundingRect: [0, 0, 0, 0],
         }
         const { container, rerender } = renderLGraphNode({
-          nodeData: { ...mockNodeData, outputs: [output] }
+          nodeData: { ...mockNodeData, outputs: [output] },
         })
         const minWidth = () =>
           getNodeRoot(container).style.getPropertyValue('--min-node-width')
@@ -1264,31 +1279,31 @@ describe('LGraphNode', () => {
         await rerender({
           nodeData: {
             ...mockNodeData,
-            outputs: [{ ...output, [field]: 'a much longer output label' }]
-          }
+            outputs: [{ ...output, [field]: 'a much longer output label' }],
+          },
         })
 
         expect(minWidth()).toBe('330px')
-      }
+      },
     )
 
     it('measures the minimum width once a node loaded collapsed is expanded', async () => {
       let collapsed = true
       mockData.mockLgraphNode = {
         ...baseLgraphNodeMock,
-        computeSize: (): [number, number] => [collapsed ? 210 : 254, 26]
+        computeSize: (): [number, number] => [collapsed ? 210 : 254, 26],
       }
       const { container, rerender } = renderLGraphNode({
-        nodeData: { ...mockNodeData, flags: { collapsed: true } }
+        nodeData: { ...mockNodeData, flags: { collapsed: true } },
       })
 
       collapsed = false
       await rerender({
-        nodeData: { ...mockNodeData, flags: { collapsed: false } }
+        nodeData: { ...mockNodeData, flags: { collapsed: false } },
       })
 
       expect(
-        getNodeRoot(container).style.getPropertyValue('--min-node-width')
+        getNodeRoot(container).style.getPropertyValue('--min-node-width'),
       ).toBe('254px')
     })
 
@@ -1296,7 +1311,7 @@ describe('LGraphNode', () => {
       const rootGraph: Record<string, unknown> = {
         id: 'graph-test',
         getNodeById: () => mockData.mockLgraphNode,
-        subgraphs: new Map()
+        subgraphs: new Map(),
       }
       rootGraph.rootGraph = rootGraph
       useCanvasStore().currentGraph = fromAny(rootGraph)
@@ -1309,11 +1324,11 @@ describe('LGraphNode', () => {
         ...baseLgraphNodeMock,
         computeSize: (): [number, number] => [
           visibility.suppression.byExtension ? 140 : 310,
-          26
-        ]
+          26,
+        ],
       }
       const { container } = renderLGraphNode({
-        nodeData: { ...mockNodeData, graphId: 'graph-test' }
+        nodeData: { ...mockNodeData, graphId: 'graph-test' },
       })
       const minWidth = () =>
         getNodeRoot(container).style.getPropertyValue('--min-node-width')
@@ -1327,7 +1342,7 @@ describe('LGraphNode', () => {
 
     it('should use fixed height for reroute nodes', () => {
       const { container } = renderLGraphNode({
-        nodeData: mockRerouteNodeData
+        nodeData: mockRerouteNodeData,
       })
       const root = getNodeRoot(container)
       const hasFixedHeight = [...root.classList].some((c) => c.startsWith('h-'))
@@ -1336,7 +1351,7 @@ describe('LGraphNode', () => {
 
     it('should not render resize handle for reroute nodes', () => {
       const { container } = renderLGraphNode({
-        nodeData: mockRerouteNodeData
+        nodeData: mockRerouteNodeData,
       })
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       expect(container.querySelector('[role="button"][aria-label]')).toBeNull()
@@ -1346,7 +1361,7 @@ describe('LGraphNode', () => {
       const { container } = renderLGraphNode({ nodeData: mockNodeData })
       expect(
         // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
-        container.querySelector('[role="button"][aria-label]')
+        container.querySelector('[role="button"][aria-label]'),
       ).not.toBeNull()
     })
   })
@@ -1364,13 +1379,13 @@ describe('LGraphNode', () => {
 
       expect(contract?.requestedSize({ width: 300, height: 200 })).toEqual({
         width: 300,
-        height: 170
+        height: 170,
       })
     })
 
     it('measures its minimum height in graph units at the current zoom', () => {
       vi.mocked(useTransformState).mockReturnValue(
-        fromPartial({ camera: { x: 0, y: 0, z: 2 } })
+        fromPartial({ camera: { x: 0, y: 0, z: 2 } }),
       )
       const { container } = renderLGraphNode({ nodeData: mockNodeData })
       const root = getNodeRoot(container)
@@ -1384,16 +1399,16 @@ describe('LGraphNode', () => {
       { name: 'a reroute', nodeData: mockRerouteNodeData },
       {
         name: 'collapsed',
-        nodeData: { ...mockNodeData, flags: { collapsed: true } }
+        nodeData: { ...mockNodeData, flags: { collapsed: true } },
       },
       {
         name: 'pinned',
-        nodeData: { ...mockNodeData, flags: { pinned: true } }
+        nodeData: { ...mockNodeData, flags: { pinned: true } },
       },
       {
         name: 'declared not resizable',
-        nodeData: { ...mockNodeData, resizable: false }
-      }
+        nodeData: { ...mockNodeData, resizable: false },
+      },
     ])('offers no resize contract while the node is $name', ({ nodeData }) => {
       expect(offeredResizeContract(nodeData)).toBeUndefined()
     })
@@ -1403,11 +1418,11 @@ describe('LGraphNode', () => {
     it('clears the native file target when another handler already consumed the drop', async () => {
       mockData.mockLgraphNode = {
         ...baseLgraphNodeMock,
-        onDragOver: vi.fn()
+        onDragOver: vi.fn(),
       }
       app.dragOverNode = {
         id: toNodeId('previous-node'),
-        onDragDrop: vi.fn(() => false)
+        onDragDrop: vi.fn(() => false),
       }
       const { container } = renderLGraphNode({ nodeData: mockNodeData })
       const event = new Event('drop', { bubbles: true, cancelable: true })
@@ -1421,7 +1436,7 @@ describe('LGraphNode', () => {
     it('should set app.dragOverNode and let event bubble', async () => {
       mockData.mockLgraphNode = {
         ...baseLgraphNodeMock,
-        onDragOver: vi.fn()
+        onDragOver: vi.fn(),
       }
 
       const { container } = renderLGraphNode({ nodeData: mockNodeData })
@@ -1434,7 +1449,7 @@ describe('LGraphNode', () => {
       parent.addEventListener('drop', parentListener)
 
       nodeEl.dispatchEvent(
-        new Event('drop', { bubbles: true, cancelable: true })
+        new Event('drop', { bubbles: true, cancelable: true }),
       )
 
       expect(parentListener).toHaveBeenCalled()

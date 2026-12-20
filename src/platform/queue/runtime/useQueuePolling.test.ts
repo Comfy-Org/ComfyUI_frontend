@@ -11,7 +11,7 @@ function mountUseQueuePolling() {
     setup() {
       useQueuePolling()
       return {}
-    }
+    },
   })
 }
 

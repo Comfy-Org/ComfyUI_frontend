@@ -17,14 +17,14 @@ import type {
   SubscribeInput,
   SubscriptionCommandFailure,
   SubscriptionCommandOutcome,
-  SubscriptionCommandResult
+  SubscriptionCommandResult,
 } from '@comfyorg/account-core/billing'
 import { failureCategoryFor } from '@comfyorg/account-core/billing'
 
 import { t } from '@/i18n'
 import type {
   PreviewSubscribeResponse,
-  SubscribeResponse
+  SubscribeResponse,
 } from '@comfyorg/billing-core'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
@@ -55,7 +55,7 @@ export class SettledOperationError extends WorkspaceApiError {
     message: string,
     phase: string,
     readonly billingOpId: string | undefined,
-    failureCategory?: BillingTelemetryFailure['failure_category']
+    failureCategory?: BillingTelemetryFailure['failure_category'],
   ) {
     super(message, undefined, phase, failureCategory)
     this.name = 'SettledOperationError'
@@ -101,15 +101,15 @@ export interface SubscriptionRail {
   /** `callerStarted`: the caller reported `started`, so the rail reports only the terminal. */
   subscribe: (
     input: SubscribeInput,
-    options?: { readonly callerStarted?: boolean }
+    options?: { readonly callerStarted?: boolean },
   ) => Promise<SubscriptionRailOutcome<SettledSubscribeResponse>>
   previewSubscribe: (
-    input: PreviewSubscribeInput
+    input: PreviewSubscribeInput,
   ) => Promise<SubscriptionRailOutcome<PreviewSubscribeResponse>>
   cancelSubscription: () => Promise<SubscriptionRailOutcome<SettledCommand>>
   resubscribe: () => Promise<SubscriptionRailOutcome<SettledCommand>>
   openPaymentPortal: (
-    returnUrl: string
+    returnUrl: string,
   ) => Promise<SubscriptionRailOutcome<string>>
   /** Asks the server to drop a pending payment it reported `cancelable`. */
   cancelOperation: (opId: string) => Promise<SubscriptionRailOutcome>
@@ -119,12 +119,12 @@ const UNAVAILABLE = { status: 'unavailable' } as const
 
 const OBSERVED: SubscriptionRailOutcome<SettledCommand> = {
   status: 'ok',
-  value: { operationObserved: true }
+  value: { operationObserved: true },
 }
 
 const ALREADY_HELD: SubscriptionRailOutcome<SettledCommand> = {
   status: 'ok',
-  value: { operationObserved: false }
+  value: { operationObserved: false },
 }
 
 /**
@@ -133,7 +133,7 @@ const ALREADY_HELD: SubscriptionRailOutcome<SettledCommand> = {
  * sentence is the message, as on the legacy rail.
  */
 function projectFailure(
-  failure: SubscriptionCommandFailure
+  failure: SubscriptionCommandFailure,
 ): SubscriptionRailOutcome<never> {
   const httpStatus = 'httpStatus' in failure ? failure.httpStatus : undefined
   if (httpStatus === 404) return UNAVAILABLE
@@ -147,8 +147,8 @@ function projectFailure(
       error: new WorkspaceApiError(
         t('billingOperation.operationAlreadyPendingDetail'),
         undefined,
-        failure.code
-      )
+        failure.code,
+      ),
     }
   }
 
@@ -160,14 +160,14 @@ function projectFailure(
     error: new WorkspaceApiError(
       serverMessage ?? t('billingOperation.subscriptionFailedDetail'),
       httpStatus,
-      serverCode ?? failure.code
-    )
+      serverCode ?? failure.code,
+    ),
   }
 }
 
 function unsuccessfulSettleDetail({
   operation,
-  phase
+  phase,
 }: SubscriptionCommandOutcome): string {
   if (operation?.phase === 'failed')
     return declineDetail(operation.declineReason)
@@ -175,13 +175,13 @@ function unsuccessfulSettleDetail({
     return t(
       operation?.kind === 'cancel'
         ? 'billingOperation.cancelTimeout'
-        : 'billingOperation.subscriptionTimeout'
+        : 'billingOperation.subscriptionTimeout',
     )
   return t('billingOperation.subscriptionFailedDetail')
 }
 
 function projectUnsuccessfulSettle(
-  outcome: SubscriptionCommandOutcome
+  outcome: SubscriptionCommandOutcome,
 ): SubscriptionRailOutcome<never> {
   const { operation, phase } = outcome
   return {
@@ -190,8 +190,8 @@ function projectUnsuccessfulSettle(
       unsuccessfulSettleDetail(outcome),
       phase,
       operation?.id,
-      operation && failureCategoryFor(operation)
-    )
+      operation && failureCategoryFor(operation),
+    ),
   }
 }
 
@@ -201,7 +201,7 @@ function projectUnsuccessfulSettle(
  * with no operation is the server saying the state already held.
  */
 export function projectSubscriptionResult(
-  result: SubscriptionCommandResult
+  result: SubscriptionCommandResult,
 ): SubscriptionRailOutcome<SettledCommand> {
   if (result.status === 'error') return projectFailure(result)
   const { phase, operation } = result.value
@@ -226,7 +226,7 @@ export function projectSubscriptionResult(
  * documents no already-held code.
  */
 export function projectSubscribeResult(
-  result: SubscriptionCommandResult
+  result: SubscriptionCommandResult,
 ): SubscriptionRailOutcome<SettledSubscribeResponse> {
   if (result.status === 'error') return projectFailure(result)
   const { phase, operation, issuedStatus } = result.value
@@ -239,13 +239,13 @@ export function projectSubscribeResult(
       billing_op_id: operation.id,
       status: 'subscribed',
       requiredPayment: issuedStatus !== 'subscribed',
-      operationObserved: true
-    }
+      operationObserved: true,
+    },
   }
 }
 
 export function projectPreviewSubscribeResult(
-  result: PreviewSubscribeResult
+  result: PreviewSubscribeResult,
 ): SubscriptionRailOutcome<PreviewSubscribeResponse> {
   return result.status === 'error'
     ? projectFailure(result)
@@ -253,7 +253,7 @@ export function projectPreviewSubscribeResult(
 }
 
 export function projectPaymentPortalResult(
-  result: PaymentPortalResult
+  result: PaymentPortalResult,
 ): SubscriptionRailOutcome<string> {
   if (result.status === 'error') return projectFailure(result)
   return { status: 'ok', value: result.value.url }
@@ -261,7 +261,7 @@ export function projectPaymentPortalResult(
 
 const CANCEL_REFUSAL_COPY = {
   NOT_CANCELABLE: 'billingOperation.cancelPaymentNotCancelable',
-  PAYMENT_IN_FLIGHT: 'billingOperation.cancelPaymentInFlight'
+  PAYMENT_IN_FLIGHT: 'billingOperation.cancelPaymentInFlight',
 } as const
 
 /**
@@ -270,7 +270,7 @@ const CANCEL_REFUSAL_COPY = {
  * server's text stays diagnostic.
  */
 export function projectCancelOperationResult(
-  result: CancelOperationResult
+  result: CancelOperationResult,
 ): SubscriptionRailOutcome {
   if (result.status !== 'not_canceled' && result.status !== 'error')
     return { status: 'ok', value: undefined }
@@ -280,10 +280,10 @@ export function projectCancelOperationResult(
       t(
         result.status === 'not_canceled'
           ? CANCEL_REFUSAL_COPY[result.code]
-          : 'billingOperation.cancelPaymentFailed'
+          : 'billingOperation.cancelPaymentFailed',
       ),
       'httpStatus' in result ? result.httpStatus : undefined,
-      result.code
-    )
+      result.code,
+    ),
   }
 }

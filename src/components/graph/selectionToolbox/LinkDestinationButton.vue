@@ -71,7 +71,7 @@ const singleDestinationButton = computed(() => {
   const [destination] = destinations.value
   return {
     label: goToLabel(destination),
-    onClick: () => goTo(destination.node.id)
+    onClick: () => goTo(destination.node.id),
   }
 })
 
@@ -92,7 +92,7 @@ function destinationName(destination: LinkEnd): string {
 
 function goToLabel(destination: LinkEnd): string {
   return t('selectionToolbox.linkDestinations.goTo', {
-    node: destinationName(destination)
+    node: destinationName(destination),
   })
 }
 

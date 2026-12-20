@@ -1,21 +1,21 @@
 import { computed } from 'vue'
 import { mapValues } from 'es-toolkit'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { START_LOCATION, createMemoryHistory, createRouter } from 'vue-router'
 import type {
   RouteLocationNormalized,
   RouteLocationRaw,
-  RouteRecordRaw
+  RouteRecordRaw,
 } from 'vue-router'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   cloudOnboardingRoutes,
-  oauthConsentRedirect
+  oauthConsentRedirect,
 } from '@/platform/cloud/onboarding/onboardingCloudRoutes'
 import {
   captureOAuthRequestId,
-  clearOAuthRequestId
+  clearOAuthRequestId,
 } from '@/platform/cloud/oauth/oauthState'
 
 const VALID_REQUEST_ID = '550e8400-e29b-41d4-a716-446655440000'
@@ -23,14 +23,14 @@ const VALID_REQUEST_ID = '550e8400-e29b-41d4-a716-446655440000'
 const createSessionOrThrow = vi.fn().mockResolvedValue(undefined)
 
 vi.mock<unknown>(import('@/platform/auth/session/useSessionCookie'), () => ({
-  useSessionCookie: () => ({ createSessionOrThrow })
+  useSessionCookie: () => ({ createSessionOrThrow }),
 }))
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const oauthLayout = cloudOnboardingRoutes.find((r) => r.path === '/oauth')
 const consentRoute = oauthLayout?.children?.find(
-  (c) => c.name === 'cloud-oauth-consent'
+  (c) => c.name === 'cloud-oauth-consent',
 )
 const layoutLoader = oauthLayout?.component
 const consentLoader = consentRoute?.component
@@ -44,8 +44,8 @@ const resolvedComponents = await Promise.all(
   [layoutLoader, consentLoader].map(async (loader) =>
     typeof loader === 'function'
       ? await (loader as () => Promise<unknown>)()
-      : undefined
-  )
+      : undefined,
+  ),
 )
 
 /**
@@ -57,7 +57,7 @@ const resolvedComponents = await Promise.all(
 async function attemptNavigation(target: RouteLocationRaw) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: cloudOnboardingRoutes
+    routes: cloudOnboardingRoutes,
   })
   const attempts: RouteLocationNormalized[] = []
   router.beforeEach((to) => {
@@ -85,7 +85,7 @@ function stubViews(routes: readonly RouteRecordRaw[]): RouteRecordRaw[] {
       : {}),
     ...('children' in route && route.children
       ? { children: stubViews(route.children) }
-      : {})
+      : {}),
   })) as RouteRecordRaw[]
 }
 
@@ -101,7 +101,7 @@ function stubViews(routes: readonly RouteRecordRaw[]): RouteRecordRaw[] {
 async function completeNavigation(target: string) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: stubViews(cloudOnboardingRoutes)
+    routes: stubViews(cloudOnboardingRoutes),
   })
 
   expect(await router.push(target)).toBeUndefined()
@@ -120,7 +120,7 @@ describe('cloudOnboardingRoutes', () => {
 
   it('preserves the query and hash through the legacy /login redirect', async () => {
     const to = await attemptNavigation(
-      '/login?previousFullPath=%2Ffoo&campaign=one&campaign=two#section'
+      '/login?previousFullPath=%2Ffoo&campaign=one&campaign=two#section',
     )
 
     expect(to.name).toBe('cloud-login')
@@ -138,13 +138,13 @@ describe('cloudOnboardingRoutes', () => {
    */
   it('preserves repeated query keys through the legacy /login redirect', async () => {
     const to = await attemptNavigation(
-      '/login?source=legacy&campaign=one&campaign=two'
+      '/login?source=legacy&campaign=one&campaign=two',
     )
 
     expect(to.name).toBe('cloud-login')
     expect(to.query).toEqual({
       source: 'legacy',
-      campaign: ['one', 'two']
+      campaign: ['one', 'two'],
     })
   })
 
@@ -170,7 +170,7 @@ describe('cloudOnboardingRoutes', () => {
   it('forgot-password keeps the footer its terms and help links live in', () => {
     const cloudLayout = cloudOnboardingRoutes.find((r) => r.path === '/cloud')
     const forgotPassword = cloudLayout?.children?.find(
-      (c) => c.name === 'cloud-forgot-password'
+      (c) => c.name === 'cloud-forgot-password',
     )
 
     expect(forgotPassword).toBeDefined()
@@ -224,10 +224,10 @@ describe('legacy /login through the cloud-login guard', () => {
   it('keeps the workspace return path when login restores the session', async () => {
     useCurrentUser().isLoggedIn = computed(() => true)
     const previousFullPath = encodeURIComponent(
-      '/?workspace=team-a&workspace_open=1'
+      '/?workspace=team-a&workspace_open=1',
     )
     const to = await completeNavigation(
-      `/cloud/login?previousFullPath=${encodeURIComponent(previousFullPath)}`
+      `/cloud/login?previousFullPath=${encodeURIComponent(previousFullPath)}`,
     )
 
     expect(to.name).toBe('cloud-user-check')
@@ -266,11 +266,11 @@ describe('oauthConsentRedirect', () => {
 
     expect(
       createSessionOrThrow,
-      'an already-signed-in Firebase user carries no Cloud session cookie, so the consent challenge fetch fails without this'
+      'an already-signed-in Firebase user carries no Cloud session cookie, so the consent challenge fetch fails without this',
     ).toHaveBeenCalledOnce()
     expect(target).toEqual({
       name: 'cloud-oauth-consent',
-      query: { oauth_request_id: VALID_REQUEST_ID }
+      query: { oauth_request_id: VALID_REQUEST_ID },
     })
   })
 
@@ -283,11 +283,11 @@ describe('oauthConsentRedirect', () => {
 
       expect(target).toEqual({
         name: 'cloud-oauth-consent',
-        query: { oauth_request_id: VALID_REQUEST_ID }
+        query: { oauth_request_id: VALID_REQUEST_ID },
       })
       expect(console.warn).toHaveBeenCalledWith(
         'Failed to establish Cloud session cookie before OAuth consent:',
-        expect.any(Error)
+        expect.any(Error),
       )
     } finally {
       vi.mocked(console.warn).mockRestore()
@@ -301,7 +301,7 @@ const guardedRoutes = ['cloud-login', 'cloud-signup'].map((name) => {
   const route = cloudLayout?.children?.find((c) => c.name === name)
   if (Array.isArray(route?.beforeEnter)) {
     throw new Error(
-      `${name} now has an array of beforeEnter guards; runGuard drives only one`
+      `${name} now has an array of beforeEnter guards; runGuard drives only one`,
     )
   }
   if (typeof route?.beforeEnter !== 'function') {
@@ -314,7 +314,7 @@ type GuardedRoute = (typeof guardedRoutes)[number]
 
 async function runGuard(
   [name, guard]: GuardedRoute,
-  query: Record<string, string>
+  query: Record<string, string>,
 ) {
   const to = await attemptNavigation({ name, query })
   return guard.call(undefined, to, START_LOCATION, () => {})
@@ -340,14 +340,14 @@ describe.for(guardedRoutes)('%s beforeEnter', (route) => {
     useCurrentUser().isLoggedIn = computed(() => true)
     const workspace = '/?workspace=team-a&workspace_open=1'
     const query = new URLSearchParams({
-      previousFullPath: encodeURIComponent(workspace)
+      previousFullPath: encodeURIComponent(workspace),
     })
     const destination = `/cloud/user-check?${query}`
 
     expect(
       await runGuard(route, {
-        previousFullPath: encodeURIComponent(destination)
-      })
+        previousFullPath: encodeURIComponent(destination),
+      }),
     ).toBe(destination)
   })
 
@@ -357,15 +357,15 @@ describe.for(guardedRoutes)('%s beforeEnter', (route) => {
 
     expect(
       await runGuard(route, {
-        previousFullPath: encodeURIComponent('/?workspace=team-a')
-      })
+        previousFullPath: encodeURIComponent('/?workspace=team-a'),
+      }),
     ).toEqual({
       name: 'cloud-oauth-consent',
-      query: { oauth_request_id: VALID_REQUEST_ID }
+      query: { oauth_request_id: VALID_REQUEST_ID },
     })
     expect(
       createSessionOrThrow,
-      'routing to consent without the session cookie leaves the view making an unauthenticated request'
+      'routing to consent without the session cookie leaves the view making an unauthenticated request',
     ).toHaveBeenCalledOnce()
   })
 
@@ -374,7 +374,7 @@ describe.for(guardedRoutes)('%s beforeEnter', (route) => {
 
     expect(
       await runGuard(route, { switchAccount: '1' }),
-      'without this escape hatch a signed-in user can never reach the form to switch accounts'
+      'without this escape hatch a signed-in user can never reach the form to switch accounts',
     ).toBeUndefined()
   })
 
@@ -389,14 +389,15 @@ describe.for(guardedRoutes)('%s beforeEnter', (route) => {
 
 describe('legacy /cloud/oauth/consent redirect', () => {
   const legacyRoute = cloudOnboardingRoutes.find(
-    (r) => r.path === '/cloud/oauth/consent'
+    (r) => r.path === '/cloud/oauth/consent',
   )
 
   it('preserves the query the backend 302s with', () => {
     const redirect = legacyRoute?.redirect
-    if (typeof redirect !== 'function') {
-      throw new Error('legacy consent route has no redirect function')
-    }
+    assert(
+      typeof redirect === 'function',
+      'legacy consent route has no redirect function',
+    )
 
     const to = {
       name: undefined,
@@ -407,17 +408,17 @@ describe('legacy /cloud/oauth/consent redirect', () => {
       params: {},
       matched: [],
       meta: {},
-      redirectedFrom: undefined
+      redirectedFrom: undefined,
     }
 
     const target = redirect(to, to)
 
     expect(
       target,
-      'the backend still 302s to the old path, and dropping the query strands the consent view with no request to consent to'
+      'the backend still 302s to the old path, and dropping the query strands the consent view with no request to consent to',
     ).toEqual({
       path: '/oauth/consent',
-      query: { oauth_request_id: VALID_REQUEST_ID }
+      query: { oauth_request_id: VALID_REQUEST_ID },
     })
   })
 })

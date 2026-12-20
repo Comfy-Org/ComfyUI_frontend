@@ -21,17 +21,17 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 const lightIntensity = defineModel<number>('lightIntensity')
 
 const lightIntensityMaximum = useSettingStore().get(
-  'Comfy.Load3D.LightIntensityMaximum'
+  'Comfy.Load3D.LightIntensityMaximum',
 )
 const lightIntensityMinimum = useSettingStore().get(
-  'Comfy.Load3D.LightIntensityMinimum'
+  'Comfy.Load3D.LightIntensityMinimum',
 )
 const lightAdjustmentIncrement = useSettingStore().get(
-  'Comfy.Load3D.LightAdjustmentIncrement'
+  'Comfy.Load3D.LightAdjustmentIncrement',
 )
 
 const sliderValue = computed(() => [
-  lightIntensity.value ?? lightIntensityMinimum
+  lightIntensity.value ?? lightIntensityMinimum,
 ])
 
 function onSliderUpdate(val: number[] | undefined) {

@@ -6,7 +6,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import {
   canHavePreview,
   chosenPreviewDisplay,
-  setPreviewDisplay
+  setPreviewDisplay,
 } from '@/systems/nodePreviewSystem'
 import type { PreviewDisplay } from '@/systems/nodePreviewSystem'
 
@@ -17,20 +17,20 @@ const CHOICES = [
     id: 'previewShown',
     display: 'shown',
     label: 'contextMenu.Show Preview Zone',
-    icon: 'icon-[lucide--square-dashed]'
+    icon: 'icon-[lucide--square-dashed]',
   },
   {
     id: 'previewHidden',
     display: 'hidden',
     label: 'contextMenu.Hide Preview',
-    icon: 'icon-[lucide--eye-off]'
+    icon: 'icon-[lucide--eye-off]',
   },
   {
     id: 'previewAuto',
     display: 'auto',
     label: 'contextMenu.Show Preview Automatically',
-    icon: 'icon-[lucide--eye]'
-  }
+    icon: 'icon-[lucide--eye]',
+  },
 ] as const satisfies ReadonlyArray<{
   id: NodeMenuItemId
   display: PreviewDisplay
@@ -60,7 +60,7 @@ export function previewDisplayChoices(node: LGraphNode): Array<{
       id,
       label: t(label),
       icon,
-      choose: () => choosePreviewDisplay(node, display)
-    })
+      choose: () => choosePreviewDisplay(node, display),
+    }),
   )
 }

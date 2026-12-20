@@ -1,13 +1,13 @@
 import { cloneDeep } from 'es-toolkit/compat'
 import type {
   ClipboardItems,
-  ExportedSubgraph
+  ExportedSubgraph,
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 
 function definitionsById(
-  definitions: readonly ExportedSubgraph[]
+  definitions: readonly ExportedSubgraph[],
 ): Map<string, ExportedSubgraph> {
   const byId = new Map<string, ExportedSubgraph>()
   function visit(definition: ExportedSubgraph): void {
@@ -27,7 +27,7 @@ type ReachabilityOptions = {
 function reachableDefinitions({
   byId,
   subgraphId,
-  destination
+  destination,
 }: ReachabilityOptions): ExportedSubgraph[] | undefined {
   const reached = new Map<string, ExportedSubgraph>()
   const pending = [subgraphId]
@@ -55,7 +55,7 @@ type CopyOptions = {
 export function subgraphDefinitionCopyItems({
   workflow,
   subgraphId,
-  destination = new Map()
+  destination = new Map(),
 }: CopyOptions): ClipboardItems | undefined {
   const definitions = workflow?.definitions?.subgraphs
   if (!definitions?.length) return undefined
@@ -70,10 +70,10 @@ export function subgraphDefinitionCopyItems({
         flags: {},
         order: 0,
         mode: 0,
-        properties: {}
-      }
+        properties: {},
+      },
     ],
-    subgraphs: cloneDeep(definitions)
+    subgraphs: cloneDeep(definitions),
   })
   if (!parsed.success) return undefined
   const byId = definitionsById(parsed.data.subgraphs ?? [])

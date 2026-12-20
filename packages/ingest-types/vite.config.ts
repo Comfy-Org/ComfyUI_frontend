@@ -6,6 +6,6 @@ import { definePublishedPackageConfig } from '@comfyorg/published-package-build'
 export default defineConfig(
   definePublishedPackageConfig({
     packageDir: fileURLToPath(new URL('.', import.meta.url)),
-    external: [/^zod$/]
-  })
+    external: [/^zod$/],
+  }),
 )

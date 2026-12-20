@@ -24,8 +24,8 @@ describe('Textarea', () => {
     render(Textarea, {
       props: {
         modelValue: '',
-        'onUpdate:modelValue': onUpdate
-      }
+        'onUpdate:modelValue': onUpdate,
+      },
     })
 
     await user.type(screen.getByRole('textbox'), 'hi')
@@ -36,7 +36,7 @@ describe('Textarea', () => {
 
   it('forwards placeholder and rows attrs to the native textarea', () => {
     render(Textarea, {
-      attrs: { placeholder: 'Write something', rows: 6 }
+      attrs: { placeholder: 'Write something', rows: 6 },
     })
 
     const textarea = screen.getByPlaceholderText('Write something')
@@ -50,9 +50,9 @@ describe('Textarea', () => {
     render(Textarea, {
       props: {
         modelValue: '',
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { disabled: true }
+      attrs: { disabled: true },
     })
 
     const textarea = screen.getByRole('textbox')

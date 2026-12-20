@@ -18,13 +18,13 @@ const AuthPage = defineComponent({
   setup() {
     const { notice } = useSsoRequiredInlineHost('cloud_login')
     return () => h('pre', JSON.stringify(notice.value ?? null))
-  }
+  },
 })
 
 async function dialogShown() {
   await vi.dynamicImportSettled()
   return useDialogStore().dialogStack.some(
-    (dialog) => dialog.key === SSO_REQUIRED_DIALOG_KEY
+    (dialog) => dialog.key === SSO_REQUIRED_DIALOG_KEY,
   )
 }
 
@@ -38,16 +38,16 @@ describe('the SSO-required notice on an auth page', () => {
     render(AuthPage)
 
     expect(
-      presentSsoRequired('session_refused', { email: 'ada@acme.com' })
+      presentSsoRequired('session_refused', { email: 'ada@acme.com' }),
     ).toBe(true)
     expect(
-      presentSsoRequired('session_refused', { organizationId: 'org_meta' })
+      presentSsoRequired('session_refused', { organizationId: 'org_meta' }),
     ).toBe(true)
 
     expect(
       await screen.findByText(
-        JSON.stringify({ email: 'ada@acme.com', organizationId: 'org_meta' })
-      )
+        JSON.stringify({ email: 'ada@acme.com', organizationId: 'org_meta' }),
+      ),
     ).toBeInTheDocument()
     expect(await dialogShown()).toBe(false)
   })
@@ -57,7 +57,7 @@ describe('the SSO-required notice on an auth page', () => {
     surface: string
   }>([
     { trigger: 'firebase_sign_in', surface: 'cloud_login' },
-    { trigger: 'customer_create', surface: 'cloud_customer_create' }
+    { trigger: 'customer_create', surface: 'cloud_customer_create' },
   ])(
     'reports a $trigger refusal once, from $surface',
     ({ trigger, surface }) => {
@@ -73,10 +73,10 @@ describe('the SSO-required notice on an auth page', () => {
           surface,
           trigger,
           presentation: 'notice',
-          flow_id: expect.any(String)
-        }
+          flow_id: expect.any(String),
+        },
       })
-    }
+    },
   )
 
   it('falls back to the dialog once the page is gone', async () => {
@@ -85,7 +85,7 @@ describe('the SSO-required notice on an auth page', () => {
     page.unmount()
 
     expect(
-      presentSsoRequired('session_refused', { email: 'ada@acme.com' })
+      presentSsoRequired('session_refused', { email: 'ada@acme.com' }),
     ).toBe(true)
     expect(await dialogShown()).toBe(true)
   })
@@ -95,7 +95,7 @@ describe('the SSO-required notice on an auth page', () => {
     render(AuthPage)
 
     expect(
-      presentSsoRequired('session_refused', { email: 'ada@acme.com' })
+      presentSsoRequired('session_refused', { email: 'ada@acme.com' }),
     ).toBe(false)
     expect(screen.getByText('null')).toBeInTheDocument()
   })

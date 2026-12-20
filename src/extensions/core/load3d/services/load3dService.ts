@@ -11,14 +11,14 @@ import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import {
   cacheNodeToLoad3dMap,
   getNodeToLoad3dMapSync,
-  removeLoad3d
+  removeLoad3d,
 } from '@/extensions/core/load3d/load3dInstances'
 import type {
   AnimationItem,
   BackgroundRenderModeType,
   CameraType,
   MaterialMode,
-  UpDirection
+  UpDirection,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -52,7 +52,7 @@ type UseLoad3dViewerFn = (node?: LGraphNode) => {
   initializeViewer: (containerRef: HTMLElement, source: Load3d) => Promise<void>
   initializeStandaloneViewer: (
     containerRef: HTMLElement,
-    modelUrl: string
+    modelUrl: string,
   ) => Promise<void>
   cleanup: () => void
   handleResize: () => void
@@ -156,7 +156,7 @@ class Load3dService {
    */
   getOrCreateViewerSync<T extends UseLoad3dViewerFn>(
     node: LGraphNode,
-    useLoad3dViewer: T
+    useLoad3dViewer: T,
   ): ReturnType<T> {
     const nodeId = node.id
     if (!viewerInstances.has(nodeId)) {

@@ -5,7 +5,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
 import type { PointerEventOptions } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
@@ -16,24 +16,24 @@ import {
   keyEvent,
   loseCapture,
   pointerEvent,
-  selectedTitles
+  selectedTitles,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type {
   LGraphCanvas,
   LGraphGroup,
   LGraphNode,
-  LLink
+  LLink,
 } from '@/lib/litegraph/src/litegraph'
 import {
   CanvasPointer,
   LGraph,
   LiteGraph,
-  Reroute
+  Reroute,
 } from '@/lib/litegraph/src/litegraph'
 import {
   getSelectedLinkIds,
-  getSelectedSocket
+  getSelectedSocket,
 } from '@/lib/litegraph/src/canvas/linkSelection'
 import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -95,8 +95,8 @@ class Gesture {
     this.canvas.processMouseDown(
       pointerEvent('pointerdown', x, y, {
         timeStamp: this.stamp(after),
-        ...options
-      })
+        ...options,
+      }),
     )
   }
 
@@ -104,8 +104,8 @@ class Gesture {
     this.canvas.processMouseMove(
       pointerEvent('pointermove', x, y, {
         timeStamp: this.stamp(after),
-        ...options
-      })
+        ...options,
+      }),
     )
   }
 
@@ -113,8 +113,8 @@ class Gesture {
     this.canvas.processMouseUp(
       pointerEvent('pointerup', x, y, {
         timeStamp: this.stamp(after),
-        ...options
-      })
+        ...options,
+      }),
     )
   }
 
@@ -151,7 +151,7 @@ function recordCallbacks(canvas: LGraphCanvas, node: LGraphNode) {
     onDeselected: record('node.onDeselected'),
     onMouseDown: record('node.onMouseDown'),
     onMouseUp: record('node.onMouseUp'),
-    onDblClick: record('node.onDblClick')
+    onDblClick: record('node.onDblClick'),
   })
   canvas.onNodeSelected = record('canvas.onNodeSelected')
   canvas.onNodeDeselected = record('canvas.onNodeDeselected')
@@ -161,7 +161,7 @@ function recordCallbacks(canvas: LGraphCanvas, node: LGraphNode) {
   canvas.onNodeDblClicked = record('canvas.onNodeDblClicked')
   vi.spyOn(canvas, 'bringToFront').mockImplementation(record('bringToFront'))
   vi.spyOn(canvas, 'processContextMenu').mockImplementation(
-    record('processContextMenu')
+    record('processContextMenu'),
   )
   vi.spyOn(canvas, 'showLinkMenu').mockImplementation(() => {
     log.push('showLinkMenu')
@@ -187,7 +187,7 @@ function listenerKeys(spy: {
     target: spy.mock.contexts[i],
     type,
     listener,
-    capture: typeof options === 'boolean' ? options : Boolean(options?.capture)
+    capture: typeof options === 'boolean' ? options : Boolean(options?.capture),
   }))
 }
 
@@ -286,7 +286,7 @@ describe('CanvasPointer lifecycle callbacks', () => {
     pointer.up(pointerEvent('pointerup', 10, 20, { timeStamp: 2 }))
 
     const isClick = pointer.up(
-      pointerEvent('pointerup', 10, 20, { timeStamp: 3 })
+      pointerEvent('pointerup', 10, 20, { timeStamp: 3 }),
     )
 
     expect(isClick).toBe(true)
@@ -300,7 +300,7 @@ describe('CanvasPointer lifecycle callbacks', () => {
       pointer.down(pointerEvent('pointerdown', 10, 20, { timeStamp }))
       pointer.onClick = onClick
       pointer.up(
-        pointerEvent('pointerup', 10, 20, { timeStamp: timeStamp + 1 })
+        pointerEvent('pointerup', 10, 20, { timeStamp: timeStamp + 1 }),
       )
     }
     clickAt(100)
@@ -322,7 +322,7 @@ describe('CanvasPointer lifecycle callbacks', () => {
       pointer.down(pointerEvent('pointerdown', 10, 20, { timeStamp }))
       pointer.onClick = onClick
       pointer.up(
-        pointerEvent('pointerup', 10, 20, { timeStamp: timeStamp + 1 })
+        pointerEvent('pointerup', 10, 20, { timeStamp: timeStamp + 1 }),
       )
     }
 
@@ -335,7 +335,7 @@ describe('CanvasPointer lifecycle callbacks', () => {
 
   const releasedButtons = [
     { held: 'no buttons', buttons: 0 },
-    { held: 'another button', buttons: 2 }
+    { held: 'another button', buttons: 2 },
   ]
 
   it.for(releasedButtons)(
@@ -352,7 +352,7 @@ describe('CanvasPointer lifecycle callbacks', () => {
 
       expect(onClick).toHaveBeenCalledWith(releasedMove)
       expect(pointer.eUp).toBe(releasedMove)
-    }
+    },
   )
 
   it.for(releasedButtons)(
@@ -371,7 +371,7 @@ describe('CanvasPointer lifecycle callbacks', () => {
 
       expect(onDragEnd).toHaveBeenCalledWith(releasedMove)
       expect(onDragCancel).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('keeps the recorded release when idle hover moves follow it', () => {
@@ -413,20 +413,20 @@ describe('LGraphCanvas pointer gestures', () => {
         click: 'a plain click replacing the selection',
         modifiers: {},
         preselect: ['B'],
-        emitted: [['A']]
+        emitted: [['A']],
       },
       {
         click: 'a shift click adding a node',
         modifiers: { shiftKey: true },
         preselect: ['B'],
-        emitted: [['A', 'B']]
+        emitted: [['A', 'B']],
       },
       {
         click: 'a ctrl click removing a node',
         modifiers: { ctrlKey: true },
         preselect: ['A', 'B'],
-        emitted: [['B']]
-      }
+        emitted: [['B']],
+      },
     ])(
       '$click reports these onSelectionChange payloads',
       ({ modifiers, preselect, emitted }) => {
@@ -440,9 +440,9 @@ describe('LGraphCanvas pointer gestures', () => {
         gesture.click(A_BODY, modifiers)
 
         expect(reported).toEqual(
-          emitted.map((titles) => titles.map((title) => byTitle[title]))
+          emitted.map((titles) => titles.map((title) => byTitle[title])),
         )
-      }
+      },
     )
 
     it.for(['panning', 'select'] as const)(
@@ -463,13 +463,13 @@ describe('LGraphCanvas pointer gestures', () => {
           'node.onMouseDown',
           'node.onSelected',
           'canvas.onNodeSelected',
-          'canvas.onSelectionChange'
+          'canvas.onSelectionChange',
         ])
         expect(callbackArgs.get('node.onMouseDown')?.[0]?.[0]).toBeInstanceOf(
-          PointerEvent
+          PointerEvent,
         )
         expect(callbackArgs.get('canvas.onNodeSelected')).toEqual([[a]])
-      }
+      },
     )
 
     it('press brings an unpinned node to front before release', () => {
@@ -502,7 +502,7 @@ describe('LGraphCanvas pointer gestures', () => {
         'canvas.onNodeSelected',
         'canvas.onSelectionChange',
         'canvas.onNodeMoved',
-        'emit.after-change'
+        'emit.after-change',
       ])
       expect(callbackArgs.get('canvas.onNodeMoved')).toEqual([[a]])
     })
@@ -528,7 +528,7 @@ describe('LGraphCanvas pointer gestures', () => {
 
     it.for([
       { speed: 'quick', hold: 10 },
-      { speed: 'slow', hold: 500 }
+      { speed: 'slow', hold: 500 },
     ])(
       '$speed movement within the drift threshold stays a click',
       ({ hold }) => {
@@ -539,7 +539,7 @@ describe('LGraphCanvas pointer gestures', () => {
         expect(selectedTitles(canvas)).toEqual(['A'])
         expect(posOf(a)).toEqual([20, 40])
         expect(log).not.toContain('canvas.onNodeMoved')
-      }
+      },
     )
 
     it('currently emits onNodeMoved for a far release that did not move the node', () => {
@@ -558,10 +558,10 @@ describe('LGraphCanvas pointer gestures', () => {
       gesture.release(A_BODY)
 
       expect(callbackArgs.get('node.onMouseUp')).toEqual([
-        [expect.any(PointerEvent), expect.any(Array), canvas]
+        [expect.any(PointerEvent), expect.any(Array), canvas],
       ])
       expect(callbackArgs.get('node.onMouseUp')?.[0]?.[0]).toMatchObject({
-        type: 'pointerup'
+        type: 'pointerup',
       })
     })
 
@@ -621,7 +621,7 @@ describe('LGraphCanvas pointer gestures', () => {
         'node.onDblClick',
         'emit.node-double-click',
         'canvas.onShowNodePanel',
-        'canvas.onNodeDblClicked'
+        'canvas.onNodeDblClicked',
       ])
     })
 
@@ -713,7 +713,7 @@ describe('LGraphCanvas pointer gestures', () => {
 
       expect(log).toEqual([
         'canvas.onSelectionChange',
-        'emit.group-double-click'
+        'emit.group-double-click',
       ])
     })
 
@@ -749,7 +749,7 @@ describe('LGraphCanvas pointer gestures', () => {
 
     it.for([
       { click: 'normally', modifiers: {} },
-      { click: 'with ctrl', modifiers: { ctrlKey: true } }
+      { click: 'with ctrl', modifiers: { ctrlKey: true } },
     ])(
       'ignores stale reroute hits when links are hidden $click',
       ({ modifiers }) => {
@@ -762,14 +762,14 @@ describe('LGraphCanvas pointer gestures', () => {
         gesture.click(G_TITLE, modifiers)
 
         expect(selectedTitles(canvas)).toEqual(['G'])
-      }
+      },
     )
 
     it.for([
       { target: 'the title', at: G_TITLE, selectsGroup: true },
       { target: 'the body', at: [220, 150], selectsGroup: true },
       { target: 'the resize handle', at: G_RESIZE, selectsGroup: true },
-      { target: 'empty canvas', at: EMPTY, selectsGroup: false }
+      { target: 'empty canvas', at: EMPTY, selectsGroup: false },
     ] satisfies { target: string; at: Point; selectsGroup: boolean }[])(
       'press on $target selects the group: $selectsGroup',
       ({ at, selectsGroup }) => {
@@ -778,7 +778,7 @@ describe('LGraphCanvas pointer gestures', () => {
         gesture.press(at)
 
         expect(canvas.selected_group).toBe(selectsGroup ? group : null)
-      }
+      },
     )
 
     it('node click leaves selected_group untouched', () => {
@@ -842,7 +842,7 @@ describe('LGraphCanvas pointer gestures', () => {
 
     it.for([
       { slot: 'output', point: () => a.getOutputPos(0), expected: [0, 1] },
-      { slot: 'input', point: () => b.getInputPos(0), expected: [0] }
+      { slot: 'input', point: () => b.getInputPos(0), expected: [0] },
     ])(
       'clicking an $slot selects its links and clears the canvas selection',
       ({ point, expected }) => {
@@ -852,28 +852,28 @@ describe('LGraphCanvas pointer gestures', () => {
         gesture.click(point())
 
         expect(getSelectedLinkIds(graph)).toEqual(
-          expected.map((index) => linkIds[index])
+          expected.map((index) => linkIds[index]),
         )
         expect(selectedTitles(canvas)).toEqual([])
-      }
+      },
     )
 
     it.for([
       {
         name: 'Shift-click on an input',
         point: () => b.getInputPos(0),
-        modifiers: { shiftKey: true }
+        modifiers: { shiftKey: true },
       },
       {
         name: 'Ctrl-click on an output',
         point: () => a.getOutputPos(0),
-        modifiers: { ctrlKey: true }
+        modifiers: { ctrlKey: true },
       },
       {
         name: 'Meta-click on an output',
         point: () => a.getOutputPos(0),
-        modifiers: { metaKey: true }
-      }
+        modifiers: { metaKey: true },
+      },
     ])(
       'a $name keeps the canvas selection and selects no links',
       ({ point, modifiers }) => {
@@ -885,7 +885,7 @@ describe('LGraphCanvas pointer gestures', () => {
 
         expect(getSelectedLinkIds(graph)).toEqual([])
         expect(selectedTitles(canvas)).toEqual(['B'])
-      }
+      },
     )
 
     it('dragging from an output selects no links', () => {
@@ -907,7 +907,7 @@ describe('LGraphCanvas pointer gestures', () => {
         nodeId: a.id,
         node: a,
         slot: 0,
-        direction: 'output'
+        direction: 'output',
       })
       expect(getSelectedLinkIds(graph)).toEqual([])
       expect(selectedTitles(canvas)).toEqual([])
@@ -943,7 +943,7 @@ describe('LGraphCanvas pointer gestures', () => {
       gesture.press(REROUTE, { shiftKey: true })
       const connectingOnPress = canvas.linkConnector.isConnecting
       gesture.move([REROUTE[0] + CanvasPointer.maxClickDrift + 1, REROUTE[1]], {
-        shiftKey: true
+        shiftKey: true,
       })
 
       expect(connectingOnPress).toBe(false)
@@ -980,7 +980,7 @@ describe('LGraphCanvas pointer gestures', () => {
       canvas.links_render_mode = LinkRenderType.HIDDEN_LINK
       vi.mocked(layoutStore.queryLinkSegmentAtPoint).mockReturnValue({
         linkId: link.id,
-        rerouteId: null
+        rerouteId: null,
       })
 
       gesture.press(LINK_CENTER, { shiftKey: true })
@@ -1113,7 +1113,7 @@ describe('LGraphCanvas pointer gestures', () => {
       const link = connect(a, b)
       const reroute = graph.createReroute(
         [G_TITLE[0] - Reroute.slotOffset, G_TITLE[1]],
-        link
+        link,
       )
       assert(reroute)
       reroute.updateVisibility(G_TITLE)
@@ -1237,14 +1237,14 @@ describe('LGraphCanvas pointer gestures', () => {
     const targets: EventTarget[] = [canvas.canvas, document]
     const added = targets.map((target) => vi.spyOn(target, 'addEventListener'))
     const removed = targets.map((target) =>
-      vi.spyOn(target, 'removeEventListener')
+      vi.spyOn(target, 'removeEventListener'),
     )
     canvas.bindEvents()
 
     canvas.unbindEvents()
 
     expect(added.flatMap(listenerKeys)).toEqual(
-      expect.arrayContaining(removed.flatMap(listenerKeys))
+      expect.arrayContaining(removed.flatMap(listenerKeys)),
     )
   })
 
@@ -1283,9 +1283,9 @@ describe('LGraphCanvas pointer gestures', () => {
     it.for([
       {
         when: 'with ctrl and shift held',
-        modifiers: { ctrlKey: true, shiftKey: true }
+        modifiers: { ctrlKey: true, shiftKey: true },
       },
-      { when: 'after releasing ctrl', modifiers: { shiftKey: true } }
+      { when: 'after releasing ctrl', modifiers: { shiftKey: true } },
     ])('a buttonless move $when ends drag zoom', ({ modifiers }) => {
       gesture.move(EMPTY, { ...modifiers, buttons: 0 })
 
@@ -1298,7 +1298,7 @@ describe('LGraphCanvas pointer gestures', () => {
       const previous = {
         mouseWheelScroll: LiteGraph.mouseWheelScroll,
         canvasNavigationMode: LiteGraph.canvasNavigationMode,
-        leftMouseClickBehavior: LiteGraph.leftMouseClickBehavior
+        leftMouseClickBehavior: LiteGraph.leftMouseClickBehavior,
       }
       onTestFinished(() => {
         Object.assign(LiteGraph, previous)
@@ -1310,20 +1310,20 @@ describe('LGraphCanvas pointer gestures', () => {
         route: 'middle button',
         options: { button: 1 },
         key: 'Unbound',
-        left: 'select'
+        left: 'select',
       },
       {
         route: 'Alt+Shift in legacy mode',
         options: { altKey: true, shiftKey: true },
         key: 'Unbound',
-        left: 'panning'
+        left: 'panning',
       },
       {
         route: 'Space overrides selection',
         options: {},
         key: ' ',
-        left: 'select'
-      }
+        left: 'select',
+      },
     ] as const)(
       'pans at non-unit scale using $route',
       ({ options, key, left }) => {
@@ -1341,7 +1341,7 @@ describe('LGraphCanvas pointer gestures', () => {
         expect(selectedTitles(canvas)).toEqual(['A'])
         expect(posOf(a)).toEqual([20, 40])
         expect(canvas.read_only).toBe(false)
-      }
+      },
     )
 
     it.for([
@@ -1350,36 +1350,36 @@ describe('LGraphCanvas pointer gestures', () => {
         wheel: 'zoom',
         event: { deltaY: -120 },
         scale: 2.5,
-        offset: [-15, -27]
+        offset: [-15, -27],
       },
       {
         route: 'legacy wheel out',
         wheel: 'zoom',
         event: { deltaY: 120 },
         scale: 1.6,
-        offset: [57, 13.5]
+        offset: [57, 13.5],
       },
       {
         route: 'Ctrl overrides panning',
         wheel: 'panning',
         event: { deltaY: -120, ctrlKey: true },
         scale: 2.5,
-        offset: [-15, -27]
+        offset: [-15, -27],
       },
       {
         route: 'Shift maps vertical wheel to horizontal pan',
         wheel: 'panning',
         event: { deltaY: 120, shiftKey: true },
         scale: 2,
-        offset: [-43.49998, -9]
+        offset: [-43.49998, -9],
       },
       {
         route: 'two-axis trackpad pan',
         wheel: 'panning',
         event: { deltaX: 40, deltaY: -80 },
         scale: 2,
-        offset: [-6.6, 38.2]
-      }
+        offset: [-6.6, 38.2],
+      },
     ] as const)(
       'routes $route without moving graph content',
       ({ wheel, event, scale, offset }) => {
@@ -1397,8 +1397,8 @@ describe('LGraphCanvas pointer gestures', () => {
             altKey: false,
             shiftKey: false,
             metaKey: false,
-            ...event
-          })
+            ...event,
+          }),
         )
 
         expect(canvas.ds.scale).toBeCloseTo(scale, 5)
@@ -1406,12 +1406,12 @@ describe('LGraphCanvas pointer gestures', () => {
         expect(canvas.ds.offset[1]).toBeCloseTo(offset[1], 5)
         expect(selectedTitles(canvas)).toEqual(['A'])
         expect(posOf(a)).toEqual([20, 40])
-      }
+      },
     )
 
     it.for([
       { deltaY: -60, scale: 2.6 },
-      { deltaY: 120, scale: 0.8 }
+      { deltaY: 120, scale: 0.8 },
     ])('drag zoom uses signed displacement $deltaY', ({ deltaY, scale }) => {
       canvas.ds.scale = 2
       canvas.dragZoomEnabled = true

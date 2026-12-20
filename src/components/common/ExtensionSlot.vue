@@ -7,7 +7,7 @@
         if (el)
           mountCustomExtension(
             props.extension as CustomExtension,
-            el as HTMLElement
+            el as HTMLElement,
           )
       }
     "

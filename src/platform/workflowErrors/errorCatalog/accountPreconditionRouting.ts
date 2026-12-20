@@ -7,7 +7,7 @@ import {
   SIGN_IN_REQUIRED_CATALOG_ID,
   SUBSCRIPTION_REQUIRED_CATALOG_ID,
   SUBSCRIPTION_UPGRADE_REQUIRED_CATALOG_ID,
-  WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID
+  WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID,
 } from './catalogIds'
 import type { PromptError } from '@comfyorg/api-client/types'
 
@@ -30,18 +30,18 @@ const CATALOG_ID_TO_PRECONDITION = new Map<string, AccountPrecondition>([
   [SUBSCRIPTION_UPGRADE_REQUIRED_CATALOG_ID, 'subscription'],
   [INSUFFICIENT_CREDITS_CATALOG_ID, 'credits'],
   [WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID, 'credits'],
-  [PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID, 'personal_wallet_session']
+  [PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID, 'personal_wallet_session'],
 ])
 
 export function preconditionForCatalogId(
-  catalogId: string | undefined
+  catalogId: string | undefined,
 ): AccountPrecondition | undefined {
   if (!catalogId) return undefined
   return CATALOG_ID_TO_PRECONDITION.get(catalogId)
 }
 
 export function isAccountPreconditionCatalogId(
-  catalogId: string | undefined
+  catalogId: string | undefined,
 ): boolean {
   return preconditionForCatalogId(catalogId) !== undefined
 }
@@ -49,7 +49,7 @@ export function isAccountPreconditionCatalogId(
 // Classifies a single runtime error payload into the account precondition it
 // represents, or `undefined` when it is an ordinary workflow error.
 export function resolveAccountPrecondition(
-  info: RuntimeErrorInfo
+  info: RuntimeErrorInfo,
 ): AccountPrecondition | undefined {
   const match = resolveRuntimeCatalogMatch(info)
   if (
@@ -89,20 +89,20 @@ const REFUSAL_BY_REASON = new Map<string, PromptRefusal>([
   ['no_funds', { precondition: 'credits' }],
   [
     'manual_block',
-    { messageKey: 'subscription.plansLink.runRefusedManualBlock' }
+    { messageKey: 'subscription.plansLink.runRefusedManualBlock' },
   ],
   [
     'workspace_cap_exceeded',
-    { messageKey: 'subscription.plansLink.runRefusedWorkspaceCap' }
+    { messageKey: 'subscription.plansLink.runRefusedWorkspaceCap' },
   ],
   [
     'project_cap_exceeded',
-    { messageKey: 'subscription.plansLink.runRefusedProjectCap' }
+    { messageKey: 'subscription.plansLink.runRefusedProjectCap' },
   ],
   [
     'user_cap_exceeded',
-    { messageKey: 'subscription.plansLink.runRefusedUserCap' }
-  ]
+    { messageKey: 'subscription.plansLink.runRefusedUserCap' },
+  ],
 ])
 
 function servedRefusalReason(error: unknown): string | undefined {
@@ -121,7 +121,7 @@ function servedRefusal(error: unknown): PromptRefusal | undefined {
 
 /** The account precondition named by the `reason` Cloud serves on a run refusal. */
 export function promptRefusalPrecondition(
-  error: unknown
+  error: unknown,
 ): AccountPrecondition | undefined {
   const refusal = servedRefusal(error)
   return refusal && 'precondition' in refusal ? refusal.precondition : undefined
@@ -142,7 +142,7 @@ const BUDGET_CAP_SCOPE_BY_REASON = new Map<
   ['workspace_cap_exceeded', 'workspace'],
   ['user_cap_exceeded', 'user'],
   ['api_key_cap_exceeded', 'apiKey'],
-  ['deployment_cap_exceeded', 'deployment']
+  ['deployment_cap_exceeded', 'deployment'],
 ])
 
 interface BudgetCapRefusal {
@@ -151,11 +151,11 @@ interface BudgetCapRefusal {
 }
 
 function servedBudgetCap(
-  response: Record<string, unknown>
+  response: Record<string, unknown>,
 ): { reason: BudgetCapDeniedReason; scope: BudgetCapScope } | undefined {
   if (response.error_type !== 'budget_exceeded') return undefined
   const reason = [...BUDGET_CAP_SCOPE_BY_REASON.keys()].find(
-    (candidate) => candidate === response.denied_reason
+    (candidate) => candidate === response.denied_reason,
   )
   const scope = reason && BUDGET_CAP_SCOPE_BY_REASON.get(reason)
   return reason && scope ? { reason, scope } : undefined
@@ -171,7 +171,7 @@ function budgetResetsAt(response: Record<string, unknown>): string | undefined {
 /** The run refusal Cloud served; a hard cap names its cap in `denied_reason` once budget caps are read. */
 export function servedRunRefusal(
   response: unknown,
-  { readsBudgetCaps }: { readsBudgetCaps: boolean }
+  { readsBudgetCaps }: { readsBudgetCaps: boolean },
 ): unknown {
   if (!isPlainObject(response)) return undefined
   const refusal = response.error
@@ -181,7 +181,7 @@ export function servedRunRefusal(
   return {
     ...refusal,
     budget_cap: scope,
-    ...(resetsAt !== undefined && { budget_resets_at: resetsAt })
+    ...(resetsAt !== undefined && { budget_resets_at: resetsAt }),
   }
 }
 
@@ -203,7 +203,7 @@ function budgetAmounts(budget: unknown): BudgetAmounts | undefined {
   const {
     scope_kind: scopeKind,
     spent_credits: spentCredits,
-    limit_credits: limitCredits
+    limit_credits: limitCredits,
   } = budget
   return typeof scopeKind === 'string' &&
     typeof spentCredits === 'number' &&
@@ -214,7 +214,7 @@ function budgetAmounts(budget: unknown): BudgetAmounts | undefined {
 
 /** A hard-cap refusal as Cloud serves it to a workspace Owner: only when the budget carries its credit amounts. */
 export function ownerBudgetRefusal(
-  response: unknown
+  response: unknown,
 ): OwnerBudgetRefusal | undefined {
   if (!isPlainObject(response)) return undefined
   const cap = servedBudgetCap(response)
@@ -232,14 +232,14 @@ export function ownerBudgetRefusal(
     otherBudgets: blocking.slice(1).flatMap((budget: unknown) => {
       const other = budgetAmounts(budget)
       return other ? [other] : []
-    })
+    }),
   }
 }
 
 /** The i18n key of the Owner's budget sentence: it offers Raise only when Billing says the Owner can set budgets. */
 export function ownerBudgetRefusalKey(
   cap: BudgetCapScope | 'heldApiKey',
-  { canSetBudgets }: { canSetBudgets: boolean }
+  { canSetBudgets }: { canSetBudgets: boolean },
 ): string {
   return canSetBudgets
     ? `subscription.plansLink.budgetRefused.owner.${cap}`
@@ -248,14 +248,14 @@ export function ownerBudgetRefusalKey(
 
 /** The `denied_reason` of a hard-cap refusal Cloud served, and whether its budget names a reset date. */
 export function servedBudgetCapRefusal(
-  response: unknown
+  response: unknown,
 ): { reason: BudgetCapDeniedReason; hasResetDate: boolean } | undefined {
   if (!isPlainObject(response)) return undefined
   const cap = servedBudgetCap(response)
   return (
     cap && {
       reason: cap.reason,
-      hasResetDate: budgetResetsAt(response) !== undefined
+      hasResetDate: budgetResetsAt(response) !== undefined,
     }
   )
 }
@@ -271,7 +271,7 @@ export function isBudgetCheckUnavailable(response: unknown): boolean {
 /** Seconds to wait before trying again, from a `Retry-After` header given in seconds or as an HTTP date. */
 export function retryAfterSeconds(
   retryAfter: string | undefined,
-  now: number = Date.now()
+  now: number = Date.now(),
 ): number {
   if (retryAfter === undefined) return 0
   const seconds = Number(retryAfter)
@@ -283,7 +283,7 @@ export function retryAfterSeconds(
 function budgetCapRefusal(error: unknown): BudgetCapRefusal | undefined {
   if (!isPlainObject(error)) return undefined
   const scope = [...BUDGET_CAP_SCOPE_BY_REASON.values()].find(
-    (candidate) => candidate === error.budget_cap
+    (candidate) => candidate === error.budget_cap,
   )
   if (!scope) return undefined
   return typeof error.budget_resets_at === 'string'
@@ -293,7 +293,7 @@ function budgetCapRefusal(error: unknown): BudgetCapRefusal | undefined {
 
 /** The sentence for a hard-cap refusal read from `denied_reason`, and the reset date it names. */
 export function budgetCapRefusalMessage(
-  error: unknown
+  error: unknown,
 ): { key: string; resetsAt?: string } | undefined {
   const refusal = budgetCapRefusal(error)
   if (!refusal) return undefined
@@ -307,12 +307,12 @@ export function budgetCapRefusalMessage(
 /** Carries the `reason` and hard-cap facts Cloud serves on a run refusal onto the prompt error. */
 export function withRefusalReason(
   promptError: PromptError,
-  served: unknown
+  served: unknown,
 ): PromptError & { reason?: string } & Partial<BudgetCapRefusal> {
   const reason = servedRefusalReason(served)
   return {
     ...promptError,
     ...(reason !== undefined && { reason }),
-    ...budgetCapRefusal(served)
+    ...budgetCapRefusal(served),
   }
 }

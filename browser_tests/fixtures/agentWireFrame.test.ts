@@ -1,10 +1,10 @@
 import { applyOps, mint, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op, WireOp } from '@comfyorg/comfy-multi-player'
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import {
   mintOpId,
-  mintWireOps
+  mintWireOps,
 } from '@/workbench/extensions/agent/crdt/opEnvelope'
 import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
 
@@ -19,7 +19,7 @@ function addNode(id: number): GraphOperation {
     node_id: id,
     class_type: 'TestNode',
     pos: [10, 20],
-    node: { id, type: 'TestNode', pos: [10, 20] }
+    node: { id, type: 'TestNode', pos: [10, 20] },
   }
 }
 
@@ -30,7 +30,7 @@ describe('parseWireOps', () => {
     actor: MINT.actor,
     base_version: MINT.baseVersion,
     stamp: [MINT.baseVersion, MINT.actor],
-    workflow: { nodes: [], links: [] }
+    workflow: { nodes: [], links: [] },
   }
 
   it('reports a valid empty batch as ok for a frame that carries no ops', () => {
@@ -40,7 +40,7 @@ describe('parseWireOps', () => {
   it('reports invalid_frame for a non-array value', () => {
     expect(parseWireOps('not-an-array')).toEqual({
       ok: false,
-      reason: 'invalid_frame'
+      reason: 'invalid_frame',
     })
   })
 
@@ -48,7 +48,7 @@ describe('parseWireOps', () => {
     const [addOp] = mintWireOps([addNode(1)], MINT)
     expect(parseWireOps([addOp, { op: 'add_node' }])).toEqual({
       ok: false,
-      reason: 'invalid_frame'
+      reason: 'invalid_frame',
     })
   })
 
@@ -56,7 +56,7 @@ describe('parseWireOps', () => {
     const [addOp] = mintWireOps([addNode(1)], MINT)
     expect(parseWireOps([resetDoc, addOp])).toEqual({
       ok: true,
-      ops: [resetDoc, addOp]
+      ops: [resetDoc, addOp],
     })
   })
 
@@ -65,20 +65,20 @@ describe('parseWireOps', () => {
     const [addOp] = mintWireOps([addNode(1)], MINT)
 
     const parsed = parseWireOps([resetDoc, addOp])
-    if (!parsed.ok) throw new Error('expected a valid batch')
+    assert(parsed.ok, 'expected a valid batch')
     const result = applyOps(doc, parsed.ops as Op[])
 
     expect(result.outcomes).toEqual([
       {
         op_id: resetDoc.op_id,
         outcome: 'rejected',
-        reason: expect.objectContaining({ code: 'op_deferred' })
+        reason: expect.objectContaining({ code: 'op_deferred' }),
       },
       {
         op_id: addOp.op_id,
         outcome: 'rejected',
-        reason: expect.objectContaining({ code: 'batch_aborted' })
-      }
+        reason: expect.objectContaining({ code: 'batch_aborted' }),
+      },
     ])
     expect(nodesMap(doc).has('1')).toBe(false)
   })
@@ -87,22 +87,22 @@ describe('parseWireOps', () => {
 describe('isValidDocOpsBatch', () => {
   const envelope = (opId: string): WireOpEnvelope => ({
     op: 'add_node',
-    op_id: opId
+    op_id: opId,
   })
 
   it.for([
     { label: 'empty', ops: [] },
     {
       label: 'duplicate op_ids',
-      ops: [envelope('a'.repeat(32)), envelope('a'.repeat(32))]
-    }
+      ops: [envelope('a'.repeat(32)), envelope('a'.repeat(32))],
+    },
   ])('rejects a batch that is $label', ({ ops }) => {
     expect(isValidDocOpsBatch(ops)).toBe(false)
   })
 
   it('accepts a non-empty batch with unique op_ids', () => {
     expect(
-      isValidDocOpsBatch([envelope('a'.repeat(32)), envelope('b'.repeat(32))])
+      isValidDocOpsBatch([envelope('a'.repeat(32)), envelope('b'.repeat(32))]),
     ).toBe(true)
   })
 })

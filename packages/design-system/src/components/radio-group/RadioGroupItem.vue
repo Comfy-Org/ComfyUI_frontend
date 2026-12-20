@@ -4,7 +4,7 @@ import type { RadioGroupItemEmits, RadioGroupItemProps } from 'reka-ui'
 import {
   RadioGroupIndicator,
   RadioGroupItem,
-  useForwardPropsEmits
+  useForwardPropsEmits,
 } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
 
@@ -24,7 +24,7 @@ const forwarded = useForwardPropsEmits(reactiveOmit(props, 'class'), emits)
     :class="
       cn(
         'inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border bg-transparent outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-foreground',
-        props.class
+        props.class,
       )
     "
   >

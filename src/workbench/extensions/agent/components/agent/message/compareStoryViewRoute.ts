@@ -18,7 +18,7 @@ function parseViewFilename(value: string): string | undefined {
 }
 
 function routeFor(
-  value: string
+  value: string,
 ): { fixture: string; lastModified: string } | undefined {
   const filename = parseViewFilename(value)
   if (filename === undefined) return
@@ -31,7 +31,7 @@ function routeFor(
 function patchGlobals(): () => void {
   const srcDescriptor = Object.getOwnPropertyDescriptor(
     HTMLImageElement.prototype,
-    'src'
+    'src',
   )
   const setSrc = srcDescriptor?.set
   if (srcDescriptor && setSrc) {
@@ -39,7 +39,7 @@ function patchGlobals(): () => void {
       ...srcDescriptor,
       set(this: HTMLImageElement, value: string) {
         setSrc.call(this, routeFor(value)?.fixture ?? value)
-      }
+      },
     })
   }
 
@@ -76,7 +76,7 @@ function patchGlobals(): () => void {
  */
 export function installStoryViewRoute(
   files: Record<string, string>,
-  lastModified: string
+  lastModified: string,
 ): () => void {
   const route = { files, lastModified }
   routes.add(route)

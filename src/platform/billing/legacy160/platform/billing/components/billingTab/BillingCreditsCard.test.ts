@@ -23,7 +23,7 @@ function balanceOf(cents: {
     effectiveBalanceMicros: cents.effective,
     effectiveBalanceAuthoritative: true,
     prepaidBalanceMicros: cents.topUp,
-    cloudCreditBalanceMicros: cents.plan
+    cloudCreditBalanceMicros: cents.plan,
   }
 }
 
@@ -34,7 +34,7 @@ const activeFacts: CreditsCardFacts = {
   periodCreditGrant: null,
   planPoolCredits: 1000,
   nextCreditRefillAt: null,
-  endDate: null
+  endDate: null,
 }
 
 const SUBSCRIBE_NOTE =
@@ -44,7 +44,7 @@ const CARD_NOTES = [
   'You used 211 more credits than you had. Add credits to keep running.',
   'Already subtracts 286 credits from recent runs',
   SUBSCRIBE_NOTE,
-  "Couldn't load your balance."
+  "Couldn't load your balance.",
 ]
 
 const ENABLED: AddCreditsAvailability = { kind: 'enabled' }
@@ -52,7 +52,7 @@ const ENABLED: AddCreditsAvailability = { kind: 'enabled' }
 function renderCard(
   facts: CreditsCardFacts,
   addCredits: AddCreditsAvailability = ENABLED,
-  planCreditNote: string | null = null
+  planCreditNote: string | null = null,
 ) {
   return render(BillingCreditsCard, {
     props: { state: deriveCreditsCard(facts), addCredits, planCreditNote },
@@ -61,10 +61,10 @@ function renderCard(
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   })
 }
 
@@ -89,22 +89,22 @@ describe('BillingCreditsCard', () => {
       topUp: '633',
       inUse: false,
       addCredits: true,
-      notes: []
+      notes: [],
     },
     {
       case: 'an active plan with pending usage deducted from Available',
       facts: {
         balance: {
           ...balanceOf({ effective: 564.5, plan: 400, topUp: 300 }),
-          pendingChargesCents: 135.5
-        }
+          pendingChargesCents: 135.5,
+        },
       },
       available: '1,191',
       plan: '844 of 1,000',
       topUp: '633',
       inUse: false,
       addCredits: true,
-      notes: ['Already subtracts 286 credits from recent runs']
+      notes: ['Already subtracts 286 credits from recent runs'],
     },
     {
       case: 'plan credits used up while top-up remains',
@@ -114,7 +114,7 @@ describe('BillingCreditsCard', () => {
       topUp: '2,110',
       inUse: true,
       addCredits: true,
-      notes: []
+      notes: [],
     },
     {
       case: 'a plan whose credit grant is unknown',
@@ -124,7 +124,7 @@ describe('BillingCreditsCard', () => {
       topUp: '633',
       inUse: false,
       addCredits: true,
-      notes: []
+      notes: [],
     },
     {
       case: 'a paused plan keeps the real balance and empties the plan line',
@@ -134,7 +134,7 @@ describe('BillingCreditsCard', () => {
       topUp: '633',
       inUse: false,
       addCredits: true,
-      notes: []
+      notes: [],
     },
     {
       case: 'a negative balance with pools held at zero',
@@ -145,14 +145,14 @@ describe('BillingCreditsCard', () => {
       inUse: false,
       addCredits: true,
       notes: [
-        'You used 211 more credits than you had. Add credits to keep running.'
-      ]
+        'You used 211 more credits than you had. Add credits to keep running.',
+      ],
     },
     {
       case: 'no plan with the served plan-required note',
       facts: {
         planKind: 'noPlan',
-        balance: balanceOf({ effective: 200, plan: 0, topUp: 200 })
+        balance: balanceOf({ effective: 200, plan: 0, topUp: 200 }),
       },
       planCreditNote: SUBSCRIBE_NOTE,
       available: '422',
@@ -160,20 +160,20 @@ describe('BillingCreditsCard', () => {
       topUp: null,
       inUse: false,
       addCredits: true,
-      notes: [SUBSCRIBE_NOTE]
+      notes: [SUBSCRIBE_NOTE],
     },
     {
       case: 'an ended plan without a note',
       facts: {
         planKind: 'ended',
-        balance: balanceOf({ effective: 200, plan: 0, topUp: 200 })
+        balance: balanceOf({ effective: 200, plan: 0, topUp: 200 }),
       },
       available: '422',
       plan: null,
       topUp: null,
       inUse: false,
       addCredits: true,
-      notes: []
+      notes: [],
     },
     {
       case: 'a Free plan with the served plan-required note',
@@ -184,7 +184,7 @@ describe('BillingCreditsCard', () => {
       topUp: '633',
       inUse: false,
       addCredits: true,
-      notes: [SUBSCRIBE_NOTE]
+      notes: [SUBSCRIBE_NOTE],
     },
     {
       case: 'a server that refuses top-up to a member',
@@ -195,22 +195,22 @@ describe('BillingCreditsCard', () => {
       topUp: '633',
       inUse: false,
       addCredits: false,
-      notes: []
+      notes: [],
     },
     {
       case: 'a balance whose pending charges were not read',
       facts: {
         balance: {
           ...balanceOf({ effective: 700, plan: 400, topUp: 300 }),
-          effectiveBalanceAuthoritative: false
-        }
+          effectiveBalanceAuthoritative: false,
+        },
       },
       available: '—',
       plan: null,
       topUp: null,
       inUse: false,
       addCredits: false,
-      notes: ["Couldn't load your balance."]
+      notes: ["Couldn't load your balance."],
     },
     {
       case: 'a failed balance read',
@@ -220,30 +220,31 @@ describe('BillingCreditsCard', () => {
       topUp: null,
       inUse: false,
       addCredits: false,
-      notes: ["Couldn't load your balance."]
-    }
+      notes: ["Couldn't load your balance."],
+    },
   ])('renders $case', (row) => {
     renderCard(
       { ...activeFacts, ...row.facts },
       row.availability ?? ENABLED,
-      row.planCreditNote ?? null
+      row.planCreditNote ?? null,
     )
 
     expect(
-      screen.getByTestId('billing-credits-available').textContent.trim()
+      screen.getByTestId('billing-credits-available').textContent.trim(),
     ).toBe(row.available)
     expect(
-      screen.queryByTestId('billing-credits-plan')?.textContent.trim() ?? null
+      screen.queryByTestId('billing-credits-plan')?.textContent.trim() ?? null,
     ).toBe(row.plan)
     expect(
-      screen.queryByTestId('billing-credits-top-up')?.textContent.trim() ?? null
+      screen.queryByTestId('billing-credits-top-up')?.textContent.trim() ??
+        null,
     ).toBe(row.topUp)
     expect(screen.queryByText('In use now') !== null).toBe(row.inUse)
     expect(screen.queryByRole('button', { name: 'Add credits' }) !== null).toBe(
-      row.addCredits
+      row.addCredits,
     )
     expect(CARD_NOTES.filter((note) => screen.queryByText(note))).toEqual(
-      row.notes
+      row.notes,
     )
   })
 
@@ -257,29 +258,29 @@ describe('BillingCreditsCard', () => {
       case: 'paused top-up purchases on a plan',
       facts: {},
       reasonKey: 'credits.addCreditsRefusal.topupPurchasesPaused',
-      reason: "Buying credits isn't available right now. Try again later."
+      reason: "Buying credits isn't available right now. Try again later.",
     },
     {
       case: 'a past-due payment on a plan',
       facts: {},
       reasonKey: 'credits.addCreditsRefusal.paymentPastDue',
-      reason: 'Update your payment method to add credits.'
+      reason: 'Update your payment method to add credits.',
     },
     {
       case: 'another refusal without a plan',
       facts: {
         planKind: 'noPlan',
-        balance: balanceOf({ effective: 200, plan: 0, topUp: 200 })
+        balance: balanceOf({ effective: 200, plan: 0, topUp: 200 }),
       },
       reasonKey: 'credits.addCreditsRefusal.unavailable',
-      reason: "Adding credits isn't available for this workspace right now."
-    }
+      reason: "Adding credits isn't available for this workspace right now.",
+    },
   ])(
     'shows Add credits disabled with the reason for $case',
     async ({ facts, reasonKey, reason }) => {
       const { emitted } = renderCard(
         { ...activeFacts, ...facts },
-        { kind: 'disabled', reasonKey }
+        { kind: 'disabled', reasonKey },
       )
 
       const addCredits = screen.getByRole('button', { name: 'Add credits' })
@@ -287,7 +288,7 @@ describe('BillingCreditsCard', () => {
       expect(addCredits).toHaveAccessibleDescription(reason)
       await userEvent.click(addCredits)
       expect(emitted('addCredits')).toBeUndefined()
-    }
+    },
   )
 
   it.for<{
@@ -304,7 +305,7 @@ describe('BillingCreditsCard', () => {
       amount: '844 of 1,000',
       date: 'Refills October 1, 2026',
       used: '16% used',
-      meter: '16'
+      meter: '16',
     },
     {
       case: 'an active plan without a served refill date',
@@ -312,18 +313,18 @@ describe('BillingCreditsCard', () => {
       amount: '844 of 1,000',
       date: '',
       used: '16% used',
-      meter: '16'
+      meter: '16',
     },
     {
       case: 'a sales-managed plan refills on the served refill date',
       facts: {
         planKind: 'salesManaged',
-        nextCreditRefillAt: '2026-10-01T00:00:00Z'
+        nextCreditRefillAt: '2026-10-01T00:00:00Z',
       },
       amount: '844 of 1,000',
       date: 'Refills October 1, 2026',
       used: '16% used',
-      meter: '16'
+      meter: '16',
     },
     {
       case: 'a sales-managed plan without a served refill date',
@@ -331,54 +332,54 @@ describe('BillingCreditsCard', () => {
       amount: '844 of 1,000',
       date: '',
       used: '16% used',
-      meter: '16'
+      meter: '16',
     },
     {
       case: 'a paused plan the row cannot name refills after payment',
       facts: {
         planKind: 'unknown',
         billingStatus: 'paused',
-        nextCreditRefillAt: '2026-10-01T00:00:00Z'
+        nextCreditRefillAt: '2026-10-01T00:00:00Z',
       },
       amount: '0 of 1,000',
       date: 'Refills when the payment goes through',
       used: null,
-      meter: null
+      meter: null,
     },
     {
       case: 'an ending plan is available until its end date',
       facts: {
         planKind: 'ending',
         nextCreditRefillAt: '2026-10-01T00:00:00Z',
-        endDate: '2026-12-31T12:00:00Z'
+        endDate: '2026-12-31T12:00:00Z',
       },
       amount: '844 of 1,000',
       date: 'Available until December 31, 2026',
       used: '16% used',
-      meter: '16'
+      meter: '16',
     },
     {
       case: 'a plan with no known total shows no meter',
       facts: {
         planPoolCredits: null,
-        nextCreditRefillAt: '2026-10-01T00:00:00Z'
+        nextCreditRefillAt: '2026-10-01T00:00:00Z',
       },
       amount: '844',
       date: 'Refills October 1, 2026',
       used: null,
-      meter: null
+      meter: null,
     },
     {
       case: 'a paused plan keeps the pool but shows no usage',
       facts: {
         billingStatus: 'paused',
         planKind: 'paused',
-        nextCreditRefillAt: '2026-10-01T00:00:00Z'
+        nextCreditRefillAt: '2026-10-01T00:00:00Z',
       },
       amount: '0 of 1,000',
       date: 'Refills when the payment goes through',
       used: null,
-      meter: null
+      meter: null,
     },
     {
       case: 'used-up plan credits fill the meter',
@@ -386,24 +387,24 @@ describe('BillingCreditsCard', () => {
       amount: '0 of 1,000',
       date: '',
       used: '100% used',
-      meter: '100'
-    }
+      meter: '100',
+    },
   ])('splits the plan cell for $case', (row) => {
     renderCard({ ...activeFacts, ...row.facts })
 
     expect(screen.getByTestId('billing-credits-plan').textContent.trim()).toBe(
-      row.amount
+      row.amount,
     )
     expect(
       screen.queryByTestId('billing-credits-plan-date')?.textContent.trim() ??
-        ''
+        '',
     ).toBe(row.date)
     expect(
       screen.queryByTestId('billing-credits-plan-used')?.textContent.trim() ??
-        null
+        null,
     ).toBe(row.used)
     expect(
-      screen.queryByRole('meter')?.getAttribute('aria-valuenow') ?? null
+      screen.queryByRole('meter')?.getAttribute('aria-valuenow') ?? null,
     ).toBe(row.meter)
   })
 
@@ -419,43 +420,44 @@ describe('BillingCreditsCard', () => {
       grant: { state: 'amount', credits: 2000, period: 'MONTHLY' },
       plan: '844 of 2,000',
       topUp: '633',
-      meter: '58'
+      meter: '58',
     },
     {
       case: 'an unknown grant without a total or meter',
       grant: { state: 'unknown' },
       plan: '844',
       topUp: '633',
-      meter: null
+      meter: null,
     },
     {
       case: 'a none grant as Available alone',
       grant: { state: 'none' },
       plan: null,
       topUp: null,
-      meter: null
+      meter: null,
     },
     {
       case: 'an absent grant with the plan pool fallback',
       grant: null,
       plan: '844 of 1,000',
       topUp: '633',
-      meter: '16'
-    }
+      meter: '16',
+    },
   ])('renders $case', ({ grant, plan, topUp, meter }) => {
     renderCard({ ...activeFacts, periodCreditGrant: grant })
 
     expect(
-      screen.getByTestId('billing-credits-available').textContent.trim()
+      screen.getByTestId('billing-credits-available').textContent.trim(),
     ).toBe('1,477')
     expect(
-      screen.queryByTestId('billing-credits-plan')?.textContent.trim() ?? null
+      screen.queryByTestId('billing-credits-plan')?.textContent.trim() ?? null,
     ).toBe(plan)
     expect(
-      screen.queryByTestId('billing-credits-top-up')?.textContent.trim() ?? null
+      screen.queryByTestId('billing-credits-top-up')?.textContent.trim() ??
+        null,
     ).toBe(topUp)
     expect(
-      screen.queryByRole('meter')?.getAttribute('aria-valuenow') ?? null
+      screen.queryByRole('meter')?.getAttribute('aria-valuenow') ?? null,
     ).toBe(meter)
     expect(screen.getByRole('button', { name: 'Add credits' })).toBeVisible()
   })
@@ -472,29 +474,29 @@ describe('BillingCreditsCard', () => {
       display: 200,
       plan: 400,
       planLine: '422 of 1,000',
-      inUse: false
+      inUse: false,
     },
     {
       case: 'a served zero display balance over a raw plan balance',
       display: 0,
       plan: 400,
       planLine: '0 of 1,000',
-      inUse: true
+      inUse: true,
     },
     {
       case: 'an omitted display balance keeps the raw plan balance',
       display: undefined,
       plan: 400,
       planLine: '844 of 1,000',
-      inUse: false
+      inUse: false,
     },
     {
       case: 'an omitted display balance keeps a raw plan balance above the grant',
       display: undefined,
       plan: 600,
       planLine: '1,266 of 1,000',
-      inUse: false
-    }
+      inUse: false,
+    },
   ])(
     'shows the plan amount for $case',
     ({ display, plan, planLine, inUse }) => {
@@ -503,15 +505,15 @@ describe('BillingCreditsCard', () => {
         planPoolCredits: 1000,
         balance: {
           ...balanceOf({ effective: plan + 300, plan, topUp: 300 }),
-          cloudCreditDisplayBalanceCents: display
-        }
+          cloudCreditDisplayBalanceCents: display,
+        },
       })
 
       expect(
-        screen.getByTestId('billing-credits-plan').textContent.trim()
+        screen.getByTestId('billing-credits-plan').textContent.trim(),
       ).toBe(planLine)
       expect(screen.queryByText('In use now') !== null).toBe(inUse)
-    }
+    },
   )
 
   it('shows nothing under the amount without a date or a total', () => {
@@ -526,11 +528,11 @@ describe('BillingCreditsCard', () => {
       ...activeFacts,
       billingStatus: 'paused',
       planKind: 'paused',
-      nextCreditRefillAt: '2026-11-23T00:00:00Z'
+      nextCreditRefillAt: '2026-11-23T00:00:00Z',
     })
 
     expect(
-      screen.getByTestId('billing-credits-plan-date').textContent.trim()
+      screen.getByTestId('billing-credits-plan-date').textContent.trim(),
     ).toBe('Refills when the payment goes through')
     expect(screen.queryByRole('meter')).toBeNull()
   })
@@ -541,15 +543,15 @@ describe('BillingCreditsCard', () => {
     expect(screen.getByRole('heading', { name: /^Credits/ })).toHaveClass(
       'text-base',
       'font-medium',
-      'gap-1.5'
+      'gap-1.5',
     )
     expect(screen.getByTestId('billing-credits-surface')).toHaveClass(
       'rounded-xl',
-      'border-border'
+      'border-border',
     )
     expect(screen.getByTestId('billing-credits-available')).toHaveClass(
       'text-2xl',
-      'font-medium'
+      'font-medium',
     )
     expect(screen.getByText('844')).toHaveClass('font-semibold')
   })
@@ -570,10 +572,10 @@ describe('BillingCreditsCard', () => {
     {
       reason: 'topup_purchases_paused',
       addCreditsDisabled: [true],
-      pausedNotes: 1
+      pausedNotes: 1,
     },
     { reason: 'not_workspace_owner', addCreditsDisabled: [], pausedNotes: 0 },
-    { reason: undefined, addCreditsDisabled: [false], pausedNotes: 0 }
+    { reason: undefined, addCreditsDisabled: [false], pausedNotes: 0 },
   ])(
     'shows the top-up row for reason $reason with Add credits disabled $addCreditsDisabled',
     ({ reason, addCreditsDisabled, pausedNotes }) => {
@@ -582,21 +584,21 @@ describe('BillingCreditsCard', () => {
         addCreditsAvailability({
           resolved: true,
           canTopUp: reason === undefined,
-          denial: reason
-        })
+          denial: reason,
+        }),
       )
 
       expect(
         screen
           .queryAllByRole<HTMLButtonElement>('button', { name: 'Add credits' })
-          .map((addCredits) => addCredits.disabled)
+          .map((addCredits) => addCredits.disabled),
       ).toEqual(addCreditsDisabled)
       expect(
         screen.queryAllByText(
-          "Buying credits isn't available right now. Try again later."
-        )
+          "Buying credits isn't available right now. Try again later.",
+        ),
       ).toHaveLength(pausedNotes)
-    }
+    },
   )
 
   it('opens the top-up flow from Add credits', async () => {

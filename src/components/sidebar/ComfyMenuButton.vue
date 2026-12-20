@@ -16,7 +16,7 @@
         :class="
           cn(
             'flex h-(--sidebar-item-height) w-(--sidebar-width) shrink-0 flex-col rounded-none p-2 focus-visible:ring-inset',
-            open && 'bg-muted hover:bg-muted'
+            open && 'bg-muted hover:bg-muted',
           )
         "
         @click="onLogoMenuClick"
@@ -70,7 +70,7 @@ const settingsDialog = useSettingsDialog()
 const settingStore = useSettingStore()
 
 const nodes2Enabled = computed(
-  () => settingStore.get('Comfy.VueNodes.Enabled') ?? false
+  () => settingStore.get('Comfy.VueNodes.Enabled') ?? false,
 )
 
 const telemetry = useTelemetry()
@@ -78,14 +78,14 @@ const telemetry = useTelemetry()
 function onLogoMenuClick() {
   telemetry?.trackUiButtonClicked({
     button_id: 'sidebar_comfy_menu_opened',
-    element_group: 'sidebar'
+    element_group: 'sidebar',
   })
 }
 
 const EXTRA_ITEM_BUTTON_IDS: Partial<Record<string, string>> = {
   'back-home': 'comfy_menu_back_home_clicked',
   'browse-templates': 'comfy_menu_browse_templates_clicked',
-  'manage-extensions': 'comfy_menu_manage_extensions_clicked'
+  'manage-extensions': 'comfy_menu_manage_extensions_clicked',
 }
 
 function commandButtonId(commandId: string) {
@@ -105,7 +105,7 @@ function onMenuItemActivate(item: AppMenuItem) {
   if (!buttonId) return
   telemetry?.trackUiButtonClicked({
     button_id: buttonId,
-    element_group: 'comfy_menu'
+    element_group: 'comfy_menu',
   })
 }
 
@@ -119,7 +119,7 @@ const translateMenuItem = (item: AppMenuItem): AppMenuItem => {
     ? {
         ...item,
         label: translatedLabel,
-        items: item.items.map(translateMenuItem)
+        items: item.items.map(translateMenuItem),
       }
     : { ...item, label: translatedLabel }
 }
@@ -131,7 +131,7 @@ const showSettings = (defaultPanel?: SettingPanelType) => {
 const showManageExtensions = async () => {
   await useManagerDialog().openManager({
     initialTab: ManagerTab.All,
-    showToastOnLegacyError: false
+    showToastOnLegacyError: false,
   })
 }
 
@@ -142,7 +142,7 @@ const themeMenuItems = computed(() => {
     checked: () => themeStore.activePresetId === palette.id,
     command: async () => {
       await themeService.setActiveTheme(palette.id)
-    }
+    },
   }))
 })
 
@@ -151,7 +151,7 @@ const extraMenuItems = computed<MenuItem[]>(() => [
   {
     key: 'theme',
     label: t('menu.theme'),
-    items: themeMenuItems.value
+    items: themeMenuItems.value,
   },
   {
     key: 'nodes-2.0-toggle',
@@ -159,14 +159,14 @@ const extraMenuItems = computed<MenuItem[]>(() => [
     checked: nodes2Enabled.value,
     presentation: 'switch',
     class: 'select-none',
-    command: () => onNodes2ToggleChange(!nodes2Enabled.value)
+    command: () => onNodes2ToggleChange(!nodes2Enabled.value),
   },
   { separator: true },
   {
     key: 'browse-templates',
     label: t('menuLabels.Browse Templates'),
     icon: 'icon-[comfy--template]',
-    command: () => useWorkflowTemplateSelectorDialog().show('menu')
+    command: () => useWorkflowTemplateSelectorDialog().show('menu'),
   },
   {
     key: 'settings',
@@ -175,17 +175,17 @@ const extraMenuItems = computed<MenuItem[]>(() => [
     command: () => {
       telemetry?.trackUiButtonClicked({
         button_id: 'sidebar_settings_menu_opened',
-        element_group: 'sidebar'
+        element_group: 'sidebar',
       })
       showSettings()
-    }
+    },
   },
   {
     key: 'manage-extensions',
     label: t('menu.manageExtensions'),
     icon: 'icon-[comfy--extensions-blocks]',
-    command: showManageExtensions
-  }
+    command: showManageExtensions,
+  },
 ])
 
 const menuSeparator: MenuItem = { separator: true }
@@ -200,11 +200,11 @@ const backHomeItems = computed<MenuItem[]>(() =>
           label: t('menu.backHome'),
           icon: 'icon-[lucide--house]',
           badge: t('g.new'),
-          command: goBackHome
+          command: goBackHome,
         },
-        menuSeparator
+        menuSeparator,
       ]
-    : []
+    : [],
 )
 
 const translatedItems = computed<AppMenuItem[]>(() => {
@@ -218,7 +218,7 @@ const translatedItems = computed<AppMenuItem[]>(() => {
     helpItem = items.splice(
       helpIndex,
       1,
-      ...(isLastItem ? [menuSeparator] : [])
+      ...(isLastItem ? [menuSeparator] : []),
     )[0]
   }
   helpIndex = items.length
@@ -227,7 +227,7 @@ const translatedItems = computed<AppMenuItem[]>(() => {
     helpIndex,
     0,
     ...extraMenuItems.value,
-    ...(helpItem ? [menuSeparator, helpItem] : [])
+    ...(helpItem ? [menuSeparator, helpItem] : []),
   )
 
   return [...backHomeItems.value, ...items]
@@ -237,7 +237,7 @@ const onNodes2ToggleChange = async (value: boolean) => {
   await settingStore.set('Comfy.VueNodes.Enabled', value)
   telemetry?.trackUiButtonClicked({
     button_id: `menu_nodes_2.0_toggle_${value ? 'enabled' : 'disabled'}`,
-    element_group: 'sidebar'
+    element_group: 'sidebar',
   })
 }
 </script>

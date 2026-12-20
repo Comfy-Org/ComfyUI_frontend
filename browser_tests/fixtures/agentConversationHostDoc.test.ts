@@ -13,18 +13,18 @@ describe('HostDoc.applyWire', () => {
     const host = new HostDoc(
       'workflow-1',
       { nodes: [], links: [] },
-      { types: {} }
+      { types: {} },
     )
     const operation: GraphOperation = {
       op: 'add_node',
       node_id: 1,
       class_type: 'TestNode',
       pos: [137, 283],
-      node: { id: 1, type: 'TestNode', pos: [137, 283] }
+      node: { id: 1, type: 'TestNode', pos: [137, 283] },
     }
     const ops = mintWireOps([operation], {
       actor: 'human:test-user:tab-1',
-      baseVersion: 1
+      baseVersion: 1,
     })
 
     const first = host.applyWire(ops)
@@ -33,7 +33,7 @@ describe('HostDoc.applyWire', () => {
     expect(first.update).not.toBeNull()
     expect(first.result.data).toMatchObject({
       applied: [ops[0].op_id],
-      skipped: []
+      skipped: [],
     })
     expect(duplicate.update).toBeNull()
     expect(duplicate.result).toEqual(
@@ -42,9 +42,9 @@ describe('HostDoc.applyWire', () => {
         data: expect.objectContaining({
           ok: true,
           applied: [],
-          skipped: [ops[0].op_id]
-        })
-      })
+          skipped: [ops[0].op_id],
+        }),
+      }),
     )
   })
 
@@ -52,7 +52,7 @@ describe('HostDoc.applyWire', () => {
     const host = new HostDoc(
       'workflow-1',
       { nodes: [], links: [] },
-      { types: {} }
+      { types: {} },
     )
     const replica = new Y.Doc()
     const integrate = (frame: HostFrame | null) => {
@@ -71,10 +71,10 @@ describe('HostDoc.applyWire', () => {
             node_id: nodeId,
             class_type: 'TestNode',
             pos: [nodeId, nodeId],
-            node: { id: nodeId, type: 'TestNode', pos: [nodeId, nodeId] }
-          }
+            node: { id: nodeId, type: 'TestNode', pos: [nodeId, nodeId] },
+          },
         ],
-        { actor, baseVersion }
+        { actor, baseVersion },
       )
 
     integrate(host.applyWire(addNode(1, 'agent:test', 5)).update)
@@ -84,11 +84,11 @@ describe('HostDoc.applyWire', () => {
 
     expect(lost.result.data).toMatchObject({
       applied: [],
-      lww_dropped: [lost.outcomes[0].op_id]
+      lww_dropped: [lost.outcomes[0].op_id],
     })
     expect(replica.store.pendingStructs).toBeNull()
     const nodeIds = project(replica, { types: {} }).nodes.map((node) =>
-      String(node.id)
+      String(node.id),
     )
     expect(nodeIds).toHaveLength(2)
     expect(nodeIds).toEqual(expect.arrayContaining(['1', '2']))
@@ -98,25 +98,25 @@ describe('HostDoc.applyWire', () => {
     const host = new HostDoc(
       'workflow-1',
       { nodes: [], links: [] },
-      { types: {} }
+      { types: {} },
     )
     const operation: GraphOperation = {
       op: 'add_node',
       node_id: 1,
       class_type: 'TestNode',
       pos: [137, 283],
-      node: { id: 1, type: 'TestNode', pos: [137, 283] }
+      node: { id: 1, type: 'TestNode', pos: [137, 283] },
     }
     const [op] = mintWireOps([operation], {
       actor: 'human:test-user:tab-1',
-      baseVersion: 1
+      baseVersion: 1,
     })
 
     const { result } = host.applyWire([op, op])
 
     expect(result.data).toMatchObject({
       applied: [op.op_id],
-      skipped: [op.op_id]
+      skipped: [op.op_id],
     })
   })
 })

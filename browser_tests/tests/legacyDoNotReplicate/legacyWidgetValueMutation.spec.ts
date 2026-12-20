@@ -25,5 +25,5 @@ test(
     await expect.poll(() => inputs.nth(1).inputValue()).toBe('100')
     await expect.poll(() => inputs.nth(2).inputValue()).toBe('200')
     await expect.poll(() => inputs.nth(3).inputValue()).toBe('300')
-  }
+  },
 )

@@ -30,7 +30,7 @@ import type {
   WorkflowCreatedMetadata,
   WorkflowImportMetadata,
   WorkflowSavedMetadata,
-  WorkspaceInviteMetadata
+  WorkspaceInviteMetadata,
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
@@ -70,7 +70,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
 
     window.dataLayer.push({
       'gtm.start': new Date().getTime(),
-      event: 'gtm.js'
+      event: 'gtm.js',
     })
 
     const script = document.createElement('script')
@@ -96,7 +96,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
 
     const gtagScriptSrc = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`
     const existingGtagScript = document.querySelector(
-      `script[src="${gtagScriptSrc}"]`
+      `script[src="${gtagScriptSrc}"]`,
     )
 
     if (!existingGtagScript) {
@@ -114,15 +114,15 @@ export class GtmTelemetryProvider implements TelemetryProvider {
   }
 
   private sanitizeProperties(
-    properties?: Record<string, unknown>
+    properties?: Record<string, unknown>,
   ): Record<string, unknown> | undefined {
     if (!properties) return undefined
 
     return Object.fromEntries(
       Object.entries(properties).map(([key, value]) => [
         key,
-        typeof value === 'string' ? value.slice(0, 100) : value
-      ])
+        typeof value === 'string' ? value.slice(0, 100) : value,
+      ]),
     )
   }
 
@@ -135,7 +135,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
     this.pushEvent('page_view', {
       page_title: pageName,
       page_location: properties?.path,
-      page_referrer: properties?.referrer
+      page_referrer: properties?.referrer,
     })
   }
 
@@ -144,7 +144,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
     const payload = {
       method: metadata.method,
       ...(metadata.user_id ? { user_id: metadata.user_id } : {}),
-      ...(normalizedEmail ? { user_data: { email: normalizedEmail } } : {})
+      ...(normalizedEmail ? { user_data: { email: normalizedEmail } } : {}),
     }
 
     this.pushEvent(metadata.is_new_user ? 'sign_up' : 'login', payload)
@@ -156,7 +156,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
 
   trackSubscription(
     event: 'modal_opened' | 'subscribe_clicked',
-    metadata?: SubscriptionMetadata
+    metadata?: SubscriptionMetadata,
   ): void {
     const ga4EventName =
       event === 'modal_opened' ? 'view_promotion' : 'select_promotion'
@@ -165,8 +165,8 @@ export class GtmTelemetryProvider implements TelemetryProvider {
       metadata && {
         current_tier: metadata.current_tier,
         reason: metadata.reason,
-        refusal_type: metadata.refusal_type
-      }
+        refusal_type: metadata.refusal_type,
+      },
     )
   }
 
@@ -175,7 +175,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
   }
 
   trackMonthlySubscriptionSucceeded(
-    metadata?: SubscriptionSuccessMetadata
+    metadata?: SubscriptionSuccessMetadata,
   ): void {
     if (this.initialized && metadata?.ecommerce) {
       window.dataLayer?.push({ ecommerce: null })
@@ -183,7 +183,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
 
     this.pushEvent(
       'subscription_success',
-      metadata ? { ...metadata } : undefined
+      metadata ? { ...metadata } : undefined,
     )
   }
 
@@ -200,7 +200,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
       view_mode: properties.view_mode,
       is_app_mode: properties.is_app_mode,
       dock_state: properties.dock_state,
-      agent_panel_open: properties.agent_panel_open
+      agent_panel_open: properties.agent_panel_open,
     })
   }
 
@@ -211,13 +211,13 @@ export class GtmTelemetryProvider implements TelemetryProvider {
   trackExecutionError(metadata: ExecutionErrorMetadata): void {
     this.pushEvent('execution_error', {
       node_type: metadata.nodeType,
-      error: metadata.error
+      error: metadata.error,
     })
   }
 
   trackExecutionSuccess(metadata: ExecutionSuccessMetadata): void {
     this.pushEvent('execution_success', {
-      job_id: metadata.jobId
+      job_id: metadata.jobId,
     })
   }
 
@@ -225,27 +225,27 @@ export class GtmTelemetryProvider implements TelemetryProvider {
     this.pushEvent('select_content', {
       content_type: 'template',
       workflow_name: metadata.workflow_name,
-      template_category: metadata.template_category
+      template_category: metadata.template_category,
     })
   }
 
   trackTemplateLibraryOpened(metadata: TemplateLibraryMetadata): void {
     this.pushEvent('template_library_opened', {
-      source: metadata.source
+      source: metadata.source,
     })
   }
 
   trackTemplateLibraryClosed(metadata: TemplateLibraryClosedMetadata): void {
     this.pushEvent('template_library_closed', {
       template_selected: metadata.template_selected,
-      time_spent_seconds: metadata.time_spent_seconds
+      time_spent_seconds: metadata.time_spent_seconds,
     })
   }
 
   trackWorkflowImported(metadata: WorkflowImportMetadata): void {
     this.pushEvent('workflow_import', {
       missing_node_count: metadata.missing_node_count,
-      open_source: metadata.open_source
+      open_source: metadata.open_source,
     })
   }
 
@@ -255,7 +255,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
 
   trackSurvey(
     stage: 'opened' | 'submitted',
-    responses?: SurveyResponses
+    responses?: SurveyResponses,
   ): void {
     const ga4EventName =
       stage === 'opened' ? 'survey_opened' : 'survey_submitted'
@@ -266,7 +266,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
     const eventMap = {
       opened: 'email_verify_opened',
       requested: 'email_verify_requested',
-      completed: 'email_verify_completed'
+      completed: 'email_verify_completed',
     } as const
     this.pushEvent(eventMap[stage])
   }
@@ -274,26 +274,26 @@ export class GtmTelemetryProvider implements TelemetryProvider {
   trackWorkflowOpened(metadata: WorkflowImportMetadata): void {
     this.pushEvent('workflow_opened', {
       missing_node_count: metadata.missing_node_count,
-      open_source: metadata.open_source
+      open_source: metadata.open_source,
     })
   }
 
   trackWorkflowSaved(metadata: WorkflowSavedMetadata): void {
     this.pushEvent('workflow_saved', {
       is_app: metadata.is_app,
-      is_new: metadata.is_new
+      is_new: metadata.is_new,
     })
   }
 
   trackDefaultViewSet(metadata: DefaultViewSetMetadata): void {
     this.pushEvent('default_view_set', {
-      default_view: metadata.default_view
+      default_view: metadata.default_view,
     })
   }
 
   trackEnterLinear(metadata: EnterLinearMetadata): void {
     this.pushEvent('app_mode_opened', {
-      source: metadata.source
+      source: metadata.source,
     })
   }
 
@@ -302,33 +302,33 @@ export class GtmTelemetryProvider implements TelemetryProvider {
       step: metadata.step,
       source: metadata.source,
       view_mode: metadata.view_mode,
-      is_app_mode: metadata.is_app_mode
+      is_app_mode: metadata.is_app_mode,
     })
   }
 
   trackPageVisibilityChanged(metadata: PageVisibilityMetadata): void {
     this.pushEvent('page_visibility', {
       visibility_state: metadata.visibility_state,
-      agent_panel_open: metadata.agent_panel_open
+      agent_panel_open: metadata.agent_panel_open,
     })
   }
 
   trackTabCount(metadata: TabCountMetadata): void {
     this.pushEvent('tab_count', {
-      tab_count: metadata.tab_count
+      tab_count: metadata.tab_count,
     })
   }
 
   trackNodeSearch(metadata: NodeSearchMetadata): void {
     this.pushEvent('search', {
-      search_term: metadata.query
+      search_term: metadata.query,
     })
   }
 
   trackNodeSearchResultSelected(metadata: NodeSearchResultMetadata): void {
     this.pushEvent('select_item', {
       item_id: metadata.node_type,
-      search_term: metadata.last_query
+      search_term: metadata.last_query,
     })
   }
 
@@ -337,26 +337,26 @@ export class GtmTelemetryProvider implements TelemetryProvider {
       search_query: metadata.search_query,
       sort_by: metadata.sort_by,
       filtered_count: metadata.filtered_count,
-      total_count: metadata.total_count
+      total_count: metadata.total_count,
     })
   }
 
   trackSettingChanged(metadata: SettingChangedMetadata): void {
     this.pushEvent('setting_changed', {
-      setting_id: metadata.setting_id
+      setting_id: metadata.setting_id,
     })
   }
 
   trackUiButtonClicked(metadata: UiButtonClickMetadata): void {
     this.pushEvent('ui_button_click', {
       button_id: metadata.button_id,
-      element_group: metadata.element_group
+      element_group: metadata.element_group,
     })
   }
 
   trackHelpCenterOpened(metadata: HelpCenterOpenedMetadata): void {
     this.pushEvent('help_center_opened', {
-      source: metadata.source
+      source: metadata.source,
     })
   }
 
@@ -364,20 +364,20 @@ export class GtmTelemetryProvider implements TelemetryProvider {
     this.pushEvent('help_resource_click', {
       resource_type: metadata.resource_type,
       is_external: metadata.is_external,
-      source: metadata.source
+      source: metadata.source,
     })
   }
 
   trackHelpCenterClosed(metadata: HelpCenterClosedMetadata): void {
     this.pushEvent('help_center_closed', {
-      time_spent_seconds: metadata.time_spent_seconds
+      time_spent_seconds: metadata.time_spent_seconds,
     })
   }
 
   trackWorkflowCreated(metadata: WorkflowCreatedMetadata): void {
     this.pushEvent('workflow_created', {
       workflow_type: metadata.workflow_type,
-      previous_workflow_had_nodes: metadata.previous_workflow_had_nodes
+      previous_workflow_had_nodes: metadata.previous_workflow_had_nodes,
     })
   }
 
@@ -387,7 +387,7 @@ export class GtmTelemetryProvider implements TelemetryProvider {
 
   trackApiCreditTopupButtonPurchaseClicked(amount: number): void {
     this.pushEvent('credit_topup_clicked', {
-      credit_amount: amount
+      credit_amount: amount,
     })
   }
 }

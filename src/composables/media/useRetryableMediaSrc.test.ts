@@ -153,7 +153,7 @@ describe('useRetryableMediaSrc', () => {
     const media = runWithScope(() => useRetryableMediaSrc(source))
     const history = [media.src.value]
     const stopHistory = watch(media.src, (value) => history.push(value), {
-      flush: 'sync'
+      flush: 'sync',
     })
 
     media.onError()

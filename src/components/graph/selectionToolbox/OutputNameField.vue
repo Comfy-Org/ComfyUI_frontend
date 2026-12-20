@@ -70,7 +70,7 @@ useEventListener(
     if (root.value && target instanceof Node && !root.value.contains(target))
       emit('cancel')
   },
-  true
+  true,
 )
 
 function onRootEscape(event: KeyboardEvent): void {

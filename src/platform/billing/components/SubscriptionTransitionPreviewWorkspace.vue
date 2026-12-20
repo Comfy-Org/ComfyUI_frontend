@@ -33,11 +33,11 @@ import type { TeamPlanSelection } from '@/platform/billing/subscription/constant
 import type { IngestSubscriptionTier } from '@/platform/billing/subscription/constants/tierPricing'
 import {
   getTierCredits,
-  toTierKey
+  toTierKey,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type {
   BillingAuthenticationState,
-  PreviewSubscribeResponse
+  PreviewSubscribeResponse,
 } from '@comfyorg/billing-core'
 import { useCheckoutCopy } from '@/platform/billing/composables/useCheckoutCopy'
 
@@ -49,7 +49,7 @@ const {
   authenticationState = null,
   paymentCancelable = false,
   cancelingPayment = false,
-  cancelPaymentError = null
+  cancelPaymentError = null,
 } = defineProps<{
   previewData: PreviewSubscribeResponse
   isLoading?: boolean
@@ -95,12 +95,12 @@ const plan = computed(() =>
   teamPlan
     ? {
         name: t('subscription.teamPlan.name'),
-        monthlyCredits: teamPlan.credits
+        monthlyCredits: teamPlan.credits,
       }
     : {
         name: formatTierName(previewData.new_plan.tier),
-        monthlyCredits: tierMonthlyCredits(previewData.new_plan.tier)
-      }
+        monthlyCredits: tierMonthlyCredits(previewData.new_plan.tier),
+      },
 )
 
 const currentTierName = computed(() => {

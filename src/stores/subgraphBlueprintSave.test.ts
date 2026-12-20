@@ -5,7 +5,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { ref } from 'vue'
 
@@ -17,12 +17,12 @@ vi.mock(import('@/services/dialogService'))
 
 import {
   bindCanvasTracker,
-  resetCanvasTrackerForTest
+  resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   createTestSubgraphData,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
@@ -34,7 +34,7 @@ function putBlueprintOnCanvas() {
   const graph = app.rootGraph
   graph.clear()
   const subgraph = graph.createSubgraph(
-    createTestSubgraphData({ name: 'mine' })
+    createTestSubgraphData({ name: 'mine' }),
   )
   graph.add(createTestSubgraphNode(subgraph))
   return JSON.stringify(graph.serialize())
@@ -51,18 +51,18 @@ describe('subgraph blueprint save on the canvas', () => {
     useSettingStore().settingValues['Comfy.Workflow.WarnBlueprintOverwrite'] =
       false
     vi.mocked(api.listUserDataFullInfo).mockResolvedValue([
-      { path: 'mine.json', modified: 1, size: 1 }
+      { path: 'mine.json', modified: 1, size: 1 },
     ])
     vi.mocked(api.getGlobalSubgraphs).mockResolvedValue({})
     vi.mocked(api.getUserData).mockImplementation(
-      async () => new Response(stored, { status: 200 })
+      async () => new Response(stored, { status: 200 }),
     )
     vi.mocked(api.storeUserData).mockImplementation(async (_p, data) => {
       stored = String(data)
       return Response.json({
         path: 'subgraphs/mine.json',
         modified: Date.now(),
-        size: 2
+        size: 2,
       })
     })
   })
@@ -92,8 +92,8 @@ describe('subgraph blueprint save on the canvas', () => {
     {
       name: 'saveAs',
       persist: (blueprint: OpenBlueprint) =>
-        blueprint.saveAs('subgraphs/renamed.json')
-    }
+        blueprint.saveAs('subgraphs/renamed.json'),
+    },
   ])(
     'keeps capturing canvas edits on a blueprint tab after $name',
     async ({ persist }) => {
@@ -104,7 +104,7 @@ describe('subgraph blueprint save on the canvas', () => {
       activeTracker().captureCanvasState()
 
       expect(activeTracker().activeState.nodes[0].pos).toEqual([40, 60])
-    }
+    },
   )
 
   it('keeps the blueprint name on the canvas tab after saveAs', async () => {
@@ -114,7 +114,7 @@ describe('subgraph blueprint save on the canvas', () => {
     activeTracker().captureCanvasState()
 
     expect(activeTracker().activeState.definitions?.subgraphs[0].name).toBe(
-      'mine'
+      'mine',
     )
   })
 })

@@ -13,7 +13,7 @@ vi.mock(import('@/scripts/app'))
 describe(previewDisplayChoices, () => {
   it.for<{ chosen: PreviewDisplay; choices: string[] }>([
     { chosen: 'auto', choices: [] },
-    { chosen: 'shown', choices: ['previewHidden', 'previewAuto'] }
+    { chosen: 'shown', choices: ['previewHidden', 'previewAuto'] },
   ])(
     'offers $choices on a node without previews whose saved display is $chosen',
     ({ chosen, choices }) => {
@@ -24,6 +24,6 @@ describe(previewDisplayChoices, () => {
       setPreviewDisplay(node, chosen)
 
       expect(previewDisplayChoices(node).map(({ id }) => id)).toEqual(choices)
-    }
+    },
   )
 })
