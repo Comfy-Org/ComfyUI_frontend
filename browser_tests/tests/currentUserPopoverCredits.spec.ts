@@ -51,7 +51,7 @@ const mockTokenResponse: WorkspaceTokenResponse = {
   permissions: [],
 }
 
-const cancelledButActivePaidTierStatus: BillingStatusResponse = {
+const canceledButActivePaidTierStatus: BillingStatusResponse = {
   is_active: true,
   max_seats: 1,
   occupied_seats: 1,
@@ -112,7 +112,7 @@ const test = comfyPageFixture.extend({
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(cancelledButActivePaidTierStatus),
+        body: JSON.stringify(canceledButActivePaidTierStatus),
       }),
     )
 
@@ -183,7 +183,7 @@ test.describe(
   () => {
     test.use({ billingNewUx: false })
 
-    test('keeps both action buttons inside the popover when cancelled but active', async ({
+    test('keeps both action buttons inside the popover when canceled but active', async ({
       comfyPage,
     }) => {
       const page = comfyPage.page
