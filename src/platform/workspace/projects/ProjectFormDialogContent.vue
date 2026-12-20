@@ -408,6 +408,25 @@ function applyFailure(outcomeFailure: ProjectFailure) {
   }
 }
 
+function trackSubmitOutcome(
+  outcome: ProjectOutcome,
+  nameLeftDefault: boolean,
+  memberCount: number,
+) {
+  const result = outcome.ok ? 'succeeded' : 'failed'
+  const failureKind = outcome.ok ? undefined : outcome.failure.kind
+  if (project) {
+    trackProjectUpdated({ outcome: result, failureKind })
+    return
+  }
+  trackProjectCreated({
+    outcome: result,
+    nameLeftDefault,
+    memberCount,
+    failureKind,
+  })
+}
+
 async function submit() {
   if (!canSubmit.value) return
   saving.value = true
@@ -418,20 +437,7 @@ async function submit() {
   ).length
   const outcome = await saveProject()
   saving.value = false
-  const failureKind = outcome.ok ? undefined : outcome.failure.kind
-  if (!project) {
-    trackProjectCreated({
-      outcome: outcome.ok ? 'succeeded' : 'failed',
-      nameLeftDefault,
-      memberCount,
-      failureKind,
-    })
-  } else {
-    trackProjectUpdated({
-      outcome: outcome.ok ? 'succeeded' : 'failed',
-      failureKind,
-    })
-  }
+  trackSubmitOutcome(outcome, nameLeftDefault, memberCount)
   if (!outcome.ok) {
     if (
       outcome.failure.kind === 'permission_denied' ||
