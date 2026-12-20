@@ -1279,6 +1279,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   /** If true, enable drag zoom. Ctrl+Shift+Drag Up/Down: zoom canvas. */
   dragZoomEnabled: boolean = false
   private _dragZoomStart: {
+    pointerId: number | null
     pos: Point
     scale: number
     release: () => void
@@ -2369,8 +2370,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       !e.altKey &&
       e.buttons
     ) {
-      this.getCanvasWindow().addEventListener('blur', this._finishDragZoom)
+      const canvasWindow = this.getCanvasWindow()
+      canvasWindow.addEventListener('blur', this._finishDragZoom)
+      canvasWindow.addEventListener('pointerup', this._onZoomPointerUp, true)
       this._dragZoomStart = {
+        pointerId: e instanceof PointerEvent ? e.pointerId : null,
         pos: [e.x, e.y],
         scale: this.ds.scale,
         release: this.holdReadOnly(),
@@ -3229,10 +3233,23 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.graph.change()
   }
 
+  private readonly _onZoomPointerUp = (event: PointerEvent) => {
+    const start = this._dragZoomStart
+    if (
+      start &&
+      (start.pointerId === null
+        ? event.isPrimary
+        : event.pointerId === start.pointerId)
+    )
+      this._finishDragZoom()
+  }
+
   private readonly _finishDragZoom = (): void => {
     const start = this._dragZoomStart
     if (!start) return
-    this.getCanvasWindow().removeEventListener('blur', this._finishDragZoom)
+    const canvasWindow = this.getCanvasWindow()
+    canvasWindow.removeEventListener('blur', this._finishDragZoom)
+    canvasWindow.removeEventListener('pointerup', this._onZoomPointerUp, true)
     this._dragZoomStart = null
     start.release()
   }
@@ -3852,7 +3869,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const { graph, pointer } = this
     if (!graph) return
 
-    this._finishDragZoom()
+    this._onZoomPointerUp(e)
 
     this.adjustMouseEvent(e)
 

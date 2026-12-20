@@ -1317,6 +1317,19 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(canvas.read_only).toBe(false)
     })
 
+    it('allows keyboard unlock after the zoom pointer is released outside the canvas', () => {
+      document.body.dispatchEvent(
+        pointerEvent('pointerup', 0, 0, { pointerId: 2 }),
+      )
+      expect(canvas.read_only).toBe(true)
+
+      canvas.read_only = true
+      document.body.dispatchEvent(pointerEvent('pointerup', 0, 0))
+      expect(canvas.read_only).toBe(true)
+      canvas.read_only = false
+      expect(canvas.read_only).toBe(false)
+    })
+
     it('allows keyboard unlock after losing focus during drag zoom', () => {
       canvas.read_only = true
       window.dispatchEvent(new Event('blur'))
