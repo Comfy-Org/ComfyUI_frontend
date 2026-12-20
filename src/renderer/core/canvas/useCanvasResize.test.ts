@@ -1,5 +1,5 @@
-import { useDevicePixelRatio, useResizeObserver } from '@vueuse/core'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { useDevicePixelRatio, useResizeObserver } from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
 import { nextTick, ref, shallowRef } from 'vue'
