@@ -21,11 +21,12 @@ const AUTO_TOP_UP_ON: AutoReloadSettings = {
   configured: true,
   enabled: true,
   status: 'on',
-  threshold_credits: 2110,
-  reload_amount_cents: 1000,
-  reload_credits: 2110,
-  monthly_budget_cents: 5000,
-  spent_this_cycle_cents: 2828,
+  threshold_credits: 1000,
+  target_credits: 4220,
+  reload_amount_cents: 1527,
+  reload_credits: 3220,
+  monthly_budget_cents: 20000,
+  spent_this_cycle_cents: 17828,
   cycle_resets_at: '2027-01-28T00:00:00Z',
 }
 
@@ -51,12 +52,14 @@ const test = cloudAppFixture.extend<{
   taxNoticeEnabled: boolean
   lastSkippedReload: SkippedAutoReload | null
   addressStatus: 'correction_required' | 'not_required' | null
+  autoReloadSettings: AutoReloadSettings
   autoReloadAnswers: AutoReloadAnswer[]
   billing: CloudWorkspaceMockHelper
 }>({
   taxNoticeEnabled: [true, { option: true }],
   lastSkippedReload: [null, { option: true }],
   addressStatus: ['correction_required', { option: true }],
+  autoReloadSettings: [AUTO_TOP_UP_ON, { option: true }],
   autoReloadAnswers: [['settings'], { option: true }],
   billing: async (
     {
@@ -64,6 +67,7 @@ const test = cloudAppFixture.extend<{
       taxNoticeEnabled,
       lastSkippedReload,
       addressStatus,
+      autoReloadSettings,
       autoReloadAnswers,
     },
     use,
@@ -113,7 +117,7 @@ const test = cloudAppFixture.extend<{
         })
       return route.fulfill(
         jsonRoute({
-          ...AUTO_TOP_UP_ON,
+          ...autoReloadSettings,
           monthly_limit_includes_tax: true,
           last_skipped_reload: lastSkippedReload,
         }),
@@ -177,6 +181,10 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
       await expect(
         banner.getByRole('link', { name: 'Change monthly limit' }),
       ).toHaveAttribute('href', /\/profile\/billing/)
+      await billing.expectAutoTopUpUsage(
+        'On',
+        'Monthly limit: $178.28 of $200 used',
+      )
     })
   })
 
@@ -292,7 +300,18 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
   })
 
   test.describe('on a 390 px screen', () => {
-    test.use({ lastSkippedReload: SKIPPED_OVER_LIMIT })
+    test.use({
+      lastSkippedReload: SKIPPED_OVER_LIMIT,
+      autoReloadSettings: {
+        ...AUTO_TOP_UP_ON,
+        status: 'paused_by_budget',
+        paused_by_budget: true,
+        paused_by_budget_remainder: true,
+        target_credits: 5219,
+        reload_amount_cents: 2000,
+        reload_credits: 4219,
+      },
+    })
 
     test('stacks the fix full width and Manage under the card text', async ({
       billing,
@@ -306,6 +325,10 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
       const heading = card.getByRole('heading')
       const manage = card.getByRole('link', { name: 'Manage' })
 
+      await billing.expectAutoTopUpUsage(
+        'Limit reached',
+        'Monthly limit: $178.28 of $200.00 used',
+      )
       await expect(fix).toBeVisible()
       await expect(manage).toBeVisible()
       const [fixBox, bannerBox, headingBox, manageBox] = await Promise.all(
