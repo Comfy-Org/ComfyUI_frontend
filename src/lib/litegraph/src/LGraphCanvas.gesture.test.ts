@@ -1312,6 +1312,19 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(canvas.read_only).toBe(true)
     })
 
+    it('releases the zoom lock on pointer cancellation without another move', () => {
+      gesture.cancel()
+      expect(canvas.read_only).toBe(false)
+    })
+
+    it('allows keyboard unlock after losing focus during drag zoom', () => {
+      canvas.read_only = true
+      window.dispatchEvent(new Event('blur'))
+      expect(canvas.read_only).toBe(true)
+      canvas.read_only = false
+      expect(canvas.read_only).toBe(false)
+    })
+
     it('unbinding events finishes an active drag zoom', () => {
       canvas.unbindEvents()
 

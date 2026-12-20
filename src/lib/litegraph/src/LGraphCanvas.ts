@@ -2369,6 +2369,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       !e.altKey &&
       e.buttons
     ) {
+      this.getCanvasWindow().addEventListener('blur', this._finishDragZoom)
       this._dragZoomStart = {
         pos: [e.x, e.y],
         scale: this.ds.scale,
@@ -3228,9 +3229,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.graph.change()
   }
 
-  private _finishDragZoom(): void {
+  private readonly _finishDragZoom = (): void => {
     const start = this._dragZoomStart
     if (!start) return
+    this.getCanvasWindow().removeEventListener('blur', this._finishDragZoom)
     this._dragZoomStart = null
     start.release()
   }
@@ -3936,6 +3938,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   processMouseCancel(): void {
+    this._finishDragZoom()
     console.warn('Pointer cancel!')
     this.pointer.reset()
     if (clearRevealedLinks(this)) this.dirty_bgcanvas = true

@@ -280,7 +280,7 @@ describe('LGraphCanvas link drag auto-pan', () => {
     expect(canvas.read_only).toBe(true)
   })
 
-  it('restores editing when Space is pressed again before zoom finishes', () => {
+  it('restores editing when Space is pressed again after zoom loses focus', () => {
     dragLinkTo(300, 300)
     space('keydown')
     startZoom()
@@ -291,7 +291,7 @@ describe('LGraphCanvas link drag auto-pan', () => {
     expect(canvas.read_only).toBe(false)
   })
 
-  it('preserves a lock applied after link blur while zoom is finishing', () => {
+  it('preserves a lock applied after link blur ends zoom', () => {
     dragLinkTo(300, 300)
     space('keydown')
     startZoom()
@@ -306,7 +306,6 @@ describe('LGraphCanvas link drag auto-pan', () => {
     space('keydown')
     startZoom()
     window.dispatchEvent(new Event('blur'))
-    canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
 
     expect(canvas.read_only).toBe(false)
     expect(canvas.linkConnector.isConnecting).toBe(false)
