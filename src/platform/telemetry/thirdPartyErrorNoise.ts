@@ -89,7 +89,6 @@ function isVendorStorageError(exception: unknown): boolean {
   )
 }
 
-/** EIP-1193 code 4001: an injected wallet extension's "user rejected". */
 const WALLET_USER_REJECTED_CODE = 4001
 const WALLET_USER_REJECTED = /^user rejected the request\.?$/i
 
@@ -103,10 +102,6 @@ function isWalletUserRejection(reason: unknown): boolean {
   )
 }
 
-/**
- * A wallet extension rejecting its own request on page load reaches us as a
- * non-Error rejection with no frames, so `denyUrls` cannot match it.
- */
 function isFramelessWalletRejection(
   exception: unknown,
   reason: unknown,
@@ -117,8 +112,8 @@ function isFramelessWalletRejection(
 
 /**
  * Drops a browser-extension messaging failure that the app never emits,
- * storage failures thrown by vendor scripts (see `isVendorStorageError`), a
- * wallet extension's frameless "user rejected" rejection, and
+ * storage failures thrown by vendor scripts (see `isVendorStorageError`),
+ * frameless wallet "user rejected" rejections, and
  * events whose thrown error is an AbortError. That also drops timeouts
  * implemented as a bare `controller.abort()`; the noise reduction is worth it.
  * Chained causes are ignored so a first-party error wrapping one is kept.
