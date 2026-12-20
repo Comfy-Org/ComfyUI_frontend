@@ -85,6 +85,7 @@ const assetData = getAssetData()
 const filterSelected = ref('all')
 const ownershipSelected = ref<OwnershipOption>('all')
 const baseModelSelected = ref<Set<string>>(new Set())
+const searchQuery = ref('')
 
 const {
   dropdownItems: items,
@@ -101,6 +102,7 @@ const {
   filterSelected,
   ownershipSelected,
   baseModelSelected,
+  searchQuery,
 })
 
 const { updateSelectedItems, handleFilesUpdate } = useWidgetSelectActions({
@@ -173,6 +175,7 @@ async function updateFiles(files: File[]) {
       v-model:layout-mode="layoutMode"
       v-model:ownership-selected="ownershipSelected"
       v-model:base-model-selected="baseModelSelected"
+      v-model:search-query="searchQuery"
       :input-id
       :selected
       :items
