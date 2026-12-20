@@ -29,7 +29,7 @@ describe('router page views', () => {
     await router.replace('/?template=default+workflow#graph-d')
     expect(trackPageView).toHaveBeenCalledTimes(2)
 
-    await router.push('/user-select')
+    await router.push('/user-select?template=default+workflow#graph-d')
     expect(trackPageView).toHaveBeenCalledTimes(3)
   })
 
