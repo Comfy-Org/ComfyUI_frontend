@@ -44,6 +44,17 @@ describe('router page views', () => {
     expect(trackPageView).toHaveBeenCalledTimes(1)
   })
 
+  it('counts a __proto__ query change as a page view', async () => {
+    const trackPageView = useTelemetry()?.trackPageView
+    const router = await createAppRouter()
+    onTestFinished(() => router.options.history.destroy())
+    vi.spyOn(useUserStore(), 'initialize').mockResolvedValue()
+
+    await router.push('/#a')
+    await router.push('/?__proto__=x#b')
+    expect(trackPageView).toHaveBeenCalledTimes(2)
+  })
+
   it('does not count aborted navigation as a page view', async () => {
     const trackPageView = useTelemetry()?.trackPageView
     const router = await createAppRouter()

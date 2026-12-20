@@ -83,15 +83,37 @@ function getBasePath(): string {
   return window.location.pathname
 }
 
-/** Query string with keys sorted, so equivalent queries compare equal. Array values keep their order. */
-function queryFingerprint(query: LocationQueryRaw): string {
-  return stringifyQuery(
-    Object.fromEntries(
-      Object.keys(query)
-        .sort()
-        .map((key) => [key, query[key]]),
-    ),
-  )
+/**
+ * Decoded query pairs sorted by key, so equivalent queries compare equal.
+ * Built from the raw search string because vue-router drops keys such as
+ * `__proto__` from the parsed query. Repeated values keep their order.
+ */
+function queryFingerprint(search: string): string {
+  const decode = (text: string): string => {
+    const spaced = text.replaceAll('+', ' ')
+    try {
+      return decodeURIComponent(spaced)
+    } catch {
+      return spaced
+    }
+  }
+  return search
+    .replace(/^\?/, '')
+    .split('&')
+    .filter(Boolean)
+    .map((pair) => {
+      const [key, ...value] = pair.split('=')
+      return [decode(key), decode(value.join('='))] as const
+    })
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, value]) => `${key}=${value}`)
+    .join('&')
+}
+
+/** Raw query of the current URL (hash history keeps it inside the hash). */
+function currentSearch(router: Router): string {
+  if (window.location.protocol !== 'file:') return window.location.search
+  return stringifyQuery(router.currentRoute.value.query)
 }
 
 function trackPageView(): void {
@@ -157,12 +179,16 @@ export async function createAppRouter(): Promise<Router> {
     captureOAuthRequestId(to.query)
   })
 
+  let lastFingerprint = ''
   router.afterEach((to, from, failure) => {
     if (failure) return
+    const fingerprint = queryFingerprint(currentSearch(router))
+    const previous = lastFingerprint
+    lastFingerprint = fingerprint
     if (
       from !== START_LOCATION &&
       to.path === from.path &&
-      queryFingerprint(to.query) === queryFingerprint(from.query)
+      fingerprint === previous
     )
       return
     trackPageView()
