@@ -776,6 +776,46 @@ describe('LGraphCanvas link visibility interactions', () => {
       vi.advanceTimersByTime(300)
     }
 
+    it.for([
+      { kind: 'badge', labels: ['one'] },
+      { kind: 'stack', labels: ['one', 'one'] },
+    ])(
+      'keeps the slot drag after a competing Shift press on a $kind',
+      ({ labels }) => {
+        const { canvas, graph, links } = createStackFixture(labels)
+        const source = graph.getNodeById(links[0].origin_id)
+        assert.exists(source)
+        source.pos = [50, 100]
+        source.updateArea()
+        canvas.visible_nodes = [source]
+        const [x, y] = source.getOutputPos(0)
+        const init = { pointerId: 1, isPrimary: true, buttons: 1 }
+        canvas.processMouseDown(
+          new PointerEvent('pointerdown', { ...init, clientX: x, clientY: y }),
+        )
+        canvas.processMouseDown(
+          new PointerEvent('pointerdown', {
+            pointerId: 2,
+            isPrimary: false,
+            buttons: 1,
+            shiftKey: true,
+            clientX: 420,
+            clientY: 300,
+          }),
+        )
+        canvas.processMouseMove(
+          new PointerEvent('pointermove', {
+            ...init,
+            clientX: 350,
+            clientY: 200,
+          }),
+        )
+        expect(canvas.linkConnector.isConnecting).toBe(true)
+        window.dispatchEvent(new Event('blur'))
+        expect(canvas.linkConnector.isConnecting).toBe(false)
+      },
+    )
+
     it('waits to expand and cancels expansion throughout a held double click', () => {
       const { canvas, relayout, nameField } = createStackFixture()
 

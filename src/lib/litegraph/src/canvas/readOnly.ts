@@ -1,3 +1,5 @@
+import { reactive } from 'vue'
+
 interface Canvas {
   read_only: boolean
 }
@@ -8,10 +10,14 @@ interface Hold {
   count: number
 }
 
-const holds = new WeakMap<Canvas, Hold>()
+const holds = reactive(new WeakMap<Canvas, Hold>())
+
+export function pendingCanvasReadOnly(canvas: Canvas): boolean | undefined {
+  return holds.get(canvas)?.requested
+}
 
 export function toggleCanvasReadOnly(canvas: Canvas): void {
-  canvas.read_only = !(holds.get(canvas)?.requested ?? canvas.read_only)
+  canvas.read_only = !(pendingCanvasReadOnly(canvas) ?? canvas.read_only)
 }
 
 export function deferCanvasReadOnly(

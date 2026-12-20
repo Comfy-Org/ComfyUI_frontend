@@ -2359,7 +2359,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       canvasWindow.addEventListener('blur', this._finishDragZoom)
       canvasWindow.addEventListener('pointerup', this._onZoomPointerEnd, true)
       this._dragZoomStart = {
-        pointerId: e instanceof PointerEvent ? e.pointerId : null,
+        pointerId:
+          'pointerId' in e && typeof e.pointerId === 'number'
+            ? e.pointerId
+            : null,
         pos: [e.x, e.y],
         scale: this.ds.scale,
         release: holdCanvasReadOnly(this),
@@ -2552,6 +2555,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         break
 
       case 'linkBadge': {
+        if (getLinkPress(linkConnector)) return
         const { link } = target
         if (
           e.shiftKey &&
@@ -2571,6 +2575,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       case 'linkBadgeStack': {
+        if (getLinkPress(linkConnector)) return
         if (
           e.shiftKey &&
           target.side === 'output' &&

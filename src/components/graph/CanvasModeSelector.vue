@@ -101,6 +101,7 @@ import {
   menuButtonClass,
   menuContentClass,
 } from '@comfyorg/design-system/lib/menu/menuStyles'
+import { pendingCanvasReadOnly } from '@/lib/litegraph/src/canvas/readOnly'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -112,7 +113,12 @@ usePopoverViewportDismiss(isOpen, () => unrefElement(buttonRef))
 const commandStore = useCommandStore()
 const canvasStore = useCanvasStore()
 
-const isCanvasReadOnly = computed(() => canvasStore.canvas?.read_only ?? false)
+const isCanvasReadOnly = computed(() => {
+  const canvas = canvasStore.canvas
+  return canvas
+    ? (pendingCanvasReadOnly(canvas) ?? canvasStore.isReadOnly)
+    : false
+})
 
 const currentModeIcon = computed(() =>
   isCanvasReadOnly.value
