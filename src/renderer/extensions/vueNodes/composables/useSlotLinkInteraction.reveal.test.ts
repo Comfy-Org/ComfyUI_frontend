@@ -265,12 +265,57 @@ describe('hidden link visibility during slot drags', () => {
     expect(captureCanvasState).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the input connected when another press is waiting for movement', () => {
+  it.for(['blur', 'pointercancel', 'pointerup'] as const)(
+    'records a modified input drag exactly once on %s',
+    (ending) => {
+      const f = createFixture()
+      const captureCanvasState = vi.fn()
+      useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+        changeTracker: { captureCanvasState },
+      })
+      f.slot(f.target, 'input').drag(1, { ctrlKey: true, altKey: true })
+      expect(f.graph.getLink(f.link.id)).toBeUndefined()
+      expect(f.canvas.linkConnector.isConnecting).toBe(true)
+      expect(captureCanvasState).not.toHaveBeenCalled()
+
+      const end = {
+        blur: () => window.dispatchEvent(new Event('blur')),
+        pointercancel: () => finish('pointercancel'),
+        pointerup: () => finish('pointerup'),
+      }
+      end[ending]()
+      expect(captureCanvasState).toHaveBeenCalledTimes(1)
+      finish('pointerup')
+      expect(captureCanvasState).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('does not capture a disconnected input into another workflow on blur', () => {
+    const f = createFixture()
+    const captureCanvasState = vi.fn()
+    const store = useWorkflowStore()
+    store.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: { captureCanvasState },
+    })
+    f.slot(f.target, 'input').drag(1, { ctrlKey: true, altKey: true })
+    expect(f.graph.getLink(f.link.id)).toBeUndefined()
+    store.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: { captureCanvasState },
+    })
+    window.dispatchEvent(new Event('blur'))
+    expect(captureCanvasState).not.toHaveBeenCalled()
+  })
+
+  it('allows an input disconnect on retry after another pending press ends', () => {
     const f = createFixture()
     f.slot(f.source).down(1)
-    f.slot(f.otherTarget, 'input').drag(2, { ctrlKey: true, altKey: true })
+    const input = f.slot(f.otherTarget, 'input')
+    const modifiers = { ctrlKey: true, altKey: true }
+    input.drag(2, modifiers)
     window.dispatchEvent(new Event('blur'))
     expect(f.graph.getLink(f.otherLink.id)).toBe(f.otherLink)
+    input.down(3, modifiers)
+    expect(f.graph.getLink(f.otherLink.id)).toBeUndefined()
   })
 
   it('disconnects a different output without taking over a pending press', () => {

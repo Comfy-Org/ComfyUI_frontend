@@ -33,6 +33,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import type { Reroute } from '@/lib/litegraph/src/Reroute'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -77,6 +78,7 @@ interface SlotPress {
   readonly pointerId: number
   readonly node: LGraphNode | undefined
   readonly withModifier: boolean
+  readonly disconnectWorkflow: LoadedComfyWorkflow | null
 }
 
 interface PointerSession {
@@ -363,7 +365,10 @@ export function useSlotLinkInteraction({
     return null
   }
 
-  function cleanupInteraction() {
+  function cleanupInteraction({ dropped = false } = {}) {
+    const workflow =
+      press?.disconnectWorkflow ??
+      (dropped ? useWorkflowStore().activeWorkflow : null)
     autoPan?.stop()
     autoPan = null
     if (press) clearCanvasPointerHistory(press.pointerId)
@@ -379,6 +384,8 @@ export function useSlotLinkInteraction({
     dragContext.dispose()
     dragReveal.unrevealLinks()
     clearCompatible()
+    if (workflow && workflow === useWorkflowStore().activeWorkflow)
+      workflow.changeTracker.captureCanvasState()
   }
 
   const updatePointerState = (event: PointerEvent) => {
@@ -670,9 +677,8 @@ export function useSlotLinkInteraction({
       activeAdapter?.dropOnCanvas(canvasEvent)
     }
 
-    cleanupInteraction()
+    cleanupInteraction({ dropped: true })
     useApp().canvas.setDirty(true, true)
-    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
 
   const handlePointerUp = (event: PointerEvent) => {
@@ -786,9 +792,11 @@ export function useSlotLinkInteraction({
       return
     const disconnected =
       shouldBreakExistingInputLink && resolvedNode?.disconnectInput(index, true)
+    const disconnectWorkflow = disconnected
+      ? useWorkflowStore().activeWorkflow
+      : null
     if (!canStartLinkDrag(linkConnector)) {
-      if (disconnected)
-        useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+      disconnectWorkflow?.changeTracker.captureCanvasState()
       return
     }
     linkPress = trackLinkPress(linkConnector, () => adapter.reset())
@@ -910,6 +918,7 @@ export function useSlotLinkInteraction({
       pointerId: event.pointerId,
       node: resolvedNode ?? undefined,
       withModifier: hasModifierKey(event),
+      disconnectWorkflow,
     }
     gesture = reduceGesture(idleGesture, {
       type: 'down',
