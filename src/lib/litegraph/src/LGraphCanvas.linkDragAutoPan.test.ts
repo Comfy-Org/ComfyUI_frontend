@@ -213,6 +213,31 @@ describe('LGraphCanvas link drag auto-pan', () => {
     },
   )
 
+  it('ignores Space auto-repeat after pointer cancellation until a fresh press', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.processMouseCancel(
+      new PointerEvent('pointercancel', { isPrimary: true }),
+    )
+    expect(canvas.read_only).toBe(false)
+
+    const repeat = new KeyboardEvent('keydown', {
+      key: ' ',
+      repeat: true,
+      cancelable: true,
+    })
+    canvas.processKey(repeat)
+    window.dispatchEvent(new Event('blur'))
+    expect(repeat.defaultPrevented).toBe(true)
+    expect(canvas.read_only).toBe(false)
+    expect(canvas.dragging_canvas).toBe(false)
+
+    space('keydown')
+    expect(canvas.read_only).toBe(true)
+    space('keyup')
+    expect(canvas.read_only).toBe(false)
+  })
+
   it.for(['pointerup', 'pointercancel'] as const)(
     'keeps blur cleanup on the original link press after a second primary pointer sends %s',
     (end) => {

@@ -3999,7 +3999,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (e.target instanceof Element && e.target.localName == 'input') return
 
     if (e.type == 'keydown') {
-      if (e.key === ' ') {
+      const isSpace = e.key === ' '
+      block_default = isSpace
+      if (isSpace && (!e.repeat || this._spaceKeyHeld)) {
         const press = getLinkPress(this.linkConnector)
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
@@ -4018,7 +4020,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         this._autoPan?.stop()
         this.dragging_canvas =
           this.pointer.isDown || !!this.linkConnector.renderLinks.length
-        block_default = true
       } else if (e.key === 'Escape') {
         clearLinkSelection(this)
         if (this.linkConnector.isConnecting) {
