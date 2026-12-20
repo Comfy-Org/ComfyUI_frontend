@@ -19,7 +19,7 @@ export function useMessageSupport() {
   const reportSupportFailure = (error: unknown) => {
     reportError(error, {
       surface: 'billing',
-      errorType: 'contact_support_failed'
+      errorType: 'contact_support_failed',
     })
     toastErrorHandler(error)
   }
@@ -30,14 +30,14 @@ export function useMessageSupport() {
       telemetry?.trackHelpResourceClicked({
         resource_type: 'help_feedback',
         is_external: true,
-        source: 'subscription'
+        source: 'subscription',
       })
       openSupportForm('billing')
     },
     reportSupportFailure,
     () => {
       isLoadingSupport.value = false
-    }
+    },
   )
 
   return { isLoadingSupport, handleMessageSupport }
@@ -58,10 +58,10 @@ export function useSubscriptionActions() {
 
   const handleAddApiCredits = () => {
     telemetry?.trackAddApiCreditButtonClicked({
-      source: 'settings_billing_panel'
+      source: 'settings_billing_panel',
     })
     void showTopUpCreditsDialog({
-      source: paymentIntentSourceForAddCreditsClick('settings_billing_panel')
+      source: paymentIntentSourceForAddCreditsClick('settings_billing_panel'),
     })
   }
 
@@ -77,9 +77,9 @@ export function useSubscriptionActions() {
     window.open(
       productLink(
         'https://docs.comfy.org/get_started/cloud',
-        'subscription_learn_more'
+        'subscription_learn_more',
       ),
-      '_blank'
+      '_blank',
     )
   }
 
@@ -88,6 +88,6 @@ export function useSubscriptionActions() {
     handleAddApiCredits,
     handleMessageSupport,
     handleRefresh,
-    handleLearnMoreClick
+    handleLearnMoreClick,
   }
 }

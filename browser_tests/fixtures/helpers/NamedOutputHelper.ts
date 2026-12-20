@@ -11,13 +11,13 @@ import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 export class NamedOutputHelper {
   constructor(
     private readonly comfyPage: ComfyPage,
-    private readonly links: LinkVisibilityHelper
+    private readonly links: LinkVisibilityHelper,
   ) {}
 
   async openSlotMenu(
     nodeId: NodeId,
     direction: 'input' | 'output',
-    slotName: string
+    slotName: string,
   ): Promise<void> {
     const { contextMenu, page } = this.comfyPage
     if (this.comfyPage.isVueNodes) {
@@ -33,7 +33,7 @@ export class NamedOutputHelper {
   async clickSlot(
     nodeId: NodeId,
     direction: 'input' | 'output',
-    slotName: string
+    slotName: string,
   ): Promise<void> {
     if (this.comfyPage.isVueNodes) {
       await this.vueSlotDot(nodeId, direction, slotName).click()
@@ -59,7 +59,7 @@ export class NamedOutputHelper {
   async nameOutput(
     nodeId: NodeId,
     slotName: string,
-    value: string
+    value: string,
   ): Promise<void> {
     await this.openSlotMenu(nodeId, 'output', slotName)
     await this.chooseMenuPath('Name Output')
@@ -72,7 +72,7 @@ export class NamedOutputHelper {
   async showOutputLinks(
     nodeId: NodeId,
     slotName: string,
-    badgeRows: number[] = [0]
+    badgeRows: number[] = [0],
   ): Promise<number> {
     if (!this.comfyPage.isVueNodes) {
       const slot = await this.comfyPage.page.evaluate(
@@ -80,7 +80,7 @@ export class NamedOutputHelper {
           window
             .app!.graph.getNodeById(nodeId)
             ?.outputs.findIndex(({ name }) => name === slotName) ?? -1,
-        [nodeId, slotName] as const
+        [nodeId, slotName] as const,
       )
       for (const row of badgeRows)
         await this.showLinksAtOutputBadge(nodeId, slot, row)
@@ -96,19 +96,19 @@ export class NamedOutputHelper {
 
   async shiftDragOutputSlot(
     from: { nodeId: NodeId; slotName: string },
-    to: { nodeId: NodeId; slotName: string }
+    to: { nodeId: NodeId; slotName: string },
   ): Promise<void> {
     if (this.comfyPage.isVueNodes) {
       const { keyboard } = this.comfyPage.page
       await keyboard.down('Shift')
       await this.vueSlotDot(from.nodeId, 'output', from.slotName).dragTo(
-        this.vueSlotDot(to.nodeId, 'output', to.slotName)
+        this.vueSlotDot(to.nodeId, 'output', to.slotName),
       )
       await keyboard.up('Shift')
     } else {
       await this.comfyPage.canvasOps.shiftDrag(
         await this.slotClientPoint(from.nodeId, 'output', from.slotName),
-        await this.slotClientPoint(to.nodeId, 'output', to.slotName)
+        await this.slotClientPoint(to.nodeId, 'output', to.slotName),
       )
     }
     await this.links.parkPointer()
@@ -116,12 +116,12 @@ export class NamedOutputHelper {
 
   async shiftDragOutputBadge(
     from: { nodeId: NodeId; slot: number },
-    to: { nodeId: NodeId; slot: string | number }
+    to: { nodeId: NodeId; slot: string | number },
   ): Promise<void> {
     const [x, y] = await this.links.outputBadgeRowClientPoint(
       from.nodeId,
       from.slot,
-      0
+      0,
     )
     if (this.comfyPage.isVueNodes) {
       const { keyboard, mouse } = this.comfyPage.page
@@ -134,7 +134,7 @@ export class NamedOutputHelper {
     } else {
       await this.comfyPage.canvasOps.shiftDrag(
         { x, y },
-        await this.slotClientPoint(to.nodeId, 'output', to.slot)
+        await this.slotClientPoint(to.nodeId, 'output', to.slot),
       )
     }
     await this.links.parkPointer()
@@ -142,21 +142,21 @@ export class NamedOutputHelper {
 
   private vueSlot(nodeId: NodeId, slotName: string): Locator {
     return new VueNodeFixture(
-      this.comfyPage.vueNodes.getNodeLocator(String(nodeId))
+      this.comfyPage.vueNodes.getNodeLocator(String(nodeId)),
     ).getSlot(slotName)
   }
 
   private vueSlotDot(
     nodeId: NodeId,
     direction: 'input' | 'output',
-    slot: string | number
+    slot: string | number,
   ): Locator {
     const { page } = this.comfyPage
     return typeof slot === 'number'
       ? page.getByTestId('slot-connection-dot').filter({
           has: page.locator(
-            `[data-slot-key="${nodeId}-${direction === 'input' ? 'in' : 'out'}-${slot}"]`
-          )
+            `[data-slot-key="${nodeId}-${direction === 'input' ? 'in' : 'out'}-${slot}"]`,
+          ),
         })
       : this.vueSlot(nodeId, slot)
   }
@@ -164,7 +164,7 @@ export class NamedOutputHelper {
   private async slotClientPoint(
     nodeId: NodeId,
     direction: 'input' | 'output',
-    slot: string | number
+    slot: string | number,
   ): Promise<Position> {
     const node = await this.comfyPage.nodeOps.getNodeRefById(nodeId)
     if (typeof slot === 'string')
@@ -179,11 +179,11 @@ export class NamedOutputHelper {
   async showLinksAtOutputBadge(
     nodeId: NodeId,
     slot: number,
-    row = 0
+    row = 0,
   ): Promise<void> {
     await this.links.clickClientMenuAction(
       await this.links.outputBadgeRowClientPoint(nodeId, slot, row),
-      'Show Link'
+      'Show Link',
     )
   }
 
@@ -199,18 +199,18 @@ export class NamedOutputHelper {
           link && {
             id: String(link.id),
             originId: String(link.origin_id),
-            originSlot: link.origin_slot
+            originSlot: link.origin_slot,
           }
         )
       },
-      [nodeId, inputName] as const
+      [nodeId, inputName] as const,
     )
     if (!link) return undefined
     const workflow = await this.comfyPage.workflow.getExportedWorkflow()
     return {
       originId: link.originId,
       originSlot: link.originSlot,
-      presentation: workflow.extra?.linkPresentation?.[link.id]
+      presentation: workflow.extra?.linkPresentation?.[link.id],
     }
   }
 
@@ -245,7 +245,7 @@ export class NamedOutputHelper {
       if (camera() !== before) return false
       const [x, y] = canvas.ds.convertOffsetToCanvas([
         node.pos[0] + node.size[0] / 2,
-        node.pos[1] + node.size[1] / 2
+        node.pos[1] + node.size[1] / 2,
       ])
       const { clientWidth, clientHeight } = canvas.canvas
       return (

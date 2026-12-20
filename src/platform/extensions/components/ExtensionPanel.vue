@@ -80,7 +80,7 @@ import Message from '@comfyorg/design-system/message/Message'
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import {
   filterByQuery,
-  sortByText
+  sortByText,
 } from '@comfyorg/design-system/lib/table/tableUtils'
 import type { TableSortDirection } from '@comfyorg/design-system/lib/table/tableUtils'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
@@ -99,8 +99,8 @@ type FilterTypeKey = (typeof filterTypeKeys)[number]
 const filterTypes = computed(() =>
   filterTypeKeys.map((key) => ({
     label: t(`g.${key}`),
-    value: key
-  }))
+    value: key,
+  })),
 )
 const filterType = ref<FilterTypeKey>('all')
 const selectedNames = ref(new Set<string>())
@@ -120,14 +120,14 @@ const {
   hasPendingExtensionChanges,
   hasThirdPartyExtensions,
   isSavingExtensionPaths,
-  thirdPartyExtensions
+  thirdPartyExtensions,
 } = storeToRefs(extensionStore)
 const {
   isCoreExtension,
   isExtensionEnabled,
   isExtensionPathEnabledAtBoot,
   setExtensionPathEnabled,
-  setExtensionsEnabled
+  setExtensionsEnabled,
 } = extensionStore
 const toast = useToast()
 
@@ -148,18 +148,18 @@ const visibleExtensions = computed(() => {
   const filtered = filterByQuery(
     filteredExtensions.value,
     searchQuery.value,
-    (extension) => [extension.name]
+    (extension) => [extension.name],
   )
   return sortByText(
     filtered,
     nameSortDirection.value,
-    (extension) => extension.name
+    (extension) => extension.name,
   )
 })
 
 const selectAllState = computed<CheckboxCheckedState>(() => {
   const selectedCount = visibleExtensions.value.filter((extension) =>
-    selectedNames.value.has(extension.name)
+    selectedNames.value.has(extension.name),
   ).length
   if (selectedCount === 0) return false
   return selectedCount === visibleExtensions.value.length
@@ -178,7 +178,7 @@ function toggleAllVisible(selected: CheckboxCheckedState) {
   selectedNames.value = new Set(
     selected === true
       ? visibleExtensions.value.map((extension) => extension.name)
-      : []
+      : [],
   )
 }
 
@@ -188,7 +188,7 @@ async function handleExtensionPathEnabled(path: string, enabled: boolean) {
 
 async function handleExtensionsEnabled(
   names: readonly string[],
-  enabled: boolean
+  enabled: boolean,
 ) {
   warnIfUnsaved(await setExtensionsEnabled(names, enabled))
 }
@@ -198,14 +198,14 @@ function warnIfUnsaved(status: SettingWriteOutcome['status'] | undefined) {
     case 'refused':
       toast.warning(t('g.warning'), {
         description: t('g.extensionPathSaveRefused'),
-        duration: 5000
+        duration: 5000,
       })
       break
     case 'unconfirmed':
     case 'indeterminate':
       toast.warning(t('g.warning'), {
         description: t('g.extensionPathSaveUnconfirmed'),
-        duration: 5000
+        duration: 5000,
       })
       break
   }
@@ -223,39 +223,39 @@ const actions = computed<MenuItem[]>(() => [
   {
     label: t('g.enableSelected'),
     icon: 'icon-[lucide--check]',
-    command: () => handleExtensionsEnabled([...selectedNames.value], true)
+    command: () => handleExtensionsEnabled([...selectedNames.value], true),
   },
   {
     label: t('g.disableSelected'),
     icon: 'icon-[lucide--x]',
-    command: () => handleExtensionsEnabled([...selectedNames.value], false)
+    command: () => handleExtensionsEnabled([...selectedNames.value], false),
   },
   {
-    separator: true
+    separator: true,
   },
   {
     label: t('g.enableAll'),
     icon: 'icon-[lucide--check]',
-    command: () => handleExtensionsEnabled(namesOf(extensions.value), true)
+    command: () => handleExtensionsEnabled(namesOf(extensions.value), true),
   },
   {
     label: t('g.disableAll'),
     icon: 'icon-[lucide--x]',
-    command: () => handleExtensionsEnabled(namesOf(extensions.value), false)
+    command: () => handleExtensionsEnabled(namesOf(extensions.value), false),
   },
   {
     label: t('g.disableThirdParty'),
     icon: 'icon-[lucide--x]',
     command: () =>
       handleExtensionsEnabled(namesOf(thirdPartyExtensions.value), false),
-    disabled: !hasThirdPartyExtensions.value
+    disabled: !hasThirdPartyExtensions.value,
   },
   {
     label: t('g.disableAgentCreated'),
     icon: 'icon-[lucide--x]',
     command: () =>
       handleExtensionsEnabled(namesOf(agentExtensions.value), false),
-    disabled: !hasEditableAgentExtensions.value
-  }
+    disabled: !hasEditableAgentExtensions.value,
+  },
 ])
 </script>

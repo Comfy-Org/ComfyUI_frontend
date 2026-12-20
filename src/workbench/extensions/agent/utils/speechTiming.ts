@@ -22,9 +22,9 @@ export function speechTiming(parts: readonly SpeechPart[]): {
       const start = next + pauseBeforeMs
       return {
         starts: [...starts, start],
-        next: start + splitWords(text).length * WORD_STAGGER_MS
+        next: start + splitWords(text).length * WORD_STAGGER_MS,
       }
     },
-    { starts: [], next: 0 }
+    { starts: [], next: 0 },
   )
 }

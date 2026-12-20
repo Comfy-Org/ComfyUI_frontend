@@ -1,7 +1,7 @@
 import {
   createSharedComposable,
   useAsyncState,
-  useDocumentVisibility
+  useDocumentVisibility,
 } from '@vueuse/core'
 import { computed, onScopeDispose, watch } from 'vue'
 
@@ -12,7 +12,7 @@ import { billingApi } from '@/platform/billing/api/billingApi'
 import {
   busyRereadDelayMs,
   isSubscriptionChangeInProgress,
-  MAX_BUSY_REREADS
+  MAX_BUSY_REREADS,
 } from '@/platform/billing/composables/autoTopUpReadBusy'
 import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import type { AutoReloadSettings } from '@comfyorg/billing-core'
@@ -79,7 +79,7 @@ function useBillingAutoTopUpCardInternal() {
     try {
       const next = {
         scope: requestScope,
-        settings: await billingApi.getBillingAutoReload()
+        settings: await billingApi.getBillingAutoReload(),
       }
       if (serial !== refreshSerial) return committed
       if (busyScope === requestScope) busyScope = null
@@ -91,7 +91,7 @@ function useBillingAutoTopUpCardInternal() {
         reportError(error, {
           errorType: 'auto_top_up_read_failed',
           surface: 'billing',
-          ...transientReadReporting(error)
+          ...transientReadReporting(error),
         })
       }
       if (serial !== refreshSerial) return committed
@@ -113,7 +113,7 @@ function useBillingAutoTopUpCardInternal() {
 
   const read = useAsyncState(readCurrentScope, null, {
     immediate: false,
-    resetOnExecute: false
+    resetOnExecute: false,
   })
 
   const answer = computed(() => {
@@ -124,8 +124,8 @@ function useBillingAutoTopUpCardInternal() {
   const state = computed<AutoTopUpCardState>(() =>
     deriveAutoTopUpCard({
       isLoading: read.isLoading.value,
-      settings: answer.value?.settings ?? null
-    })
+      settings: answer.value?.settings ?? null,
+    }),
   )
 
   const isReady = computed(() => answer.value !== null && !read.isLoading.value)
@@ -163,5 +163,5 @@ function useBillingAutoTopUpCardInternal() {
 }
 
 export const useBillingAutoTopUpCard = createSharedComposable(
-  useBillingAutoTopUpCardInternal
+  useBillingAutoTopUpCardInternal,
 )

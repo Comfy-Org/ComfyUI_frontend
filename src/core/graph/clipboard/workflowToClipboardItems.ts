@@ -1,7 +1,7 @@
 import type {
   ClipboardItems,
   ISerializedGraph,
-  SerializableGraph
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
@@ -13,7 +13,7 @@ type LegacyWorkflowGraph = Omit<ISerializedGraph, 'links'> & {
 type WorkflowGraph = LegacyWorkflowGraph | SerializableGraph | ComfyWorkflowJSON
 
 export function workflowToClipboardItems(
-  workflow: WorkflowGraph
+  workflow: WorkflowGraph,
 ): ClipboardItems {
   const graph = structuredClone(workflow)
 
@@ -28,8 +28,8 @@ export function workflowToClipboardItems(
           : [],
     links: getLinks(graph),
     subgraphs: flattenSubgraphs(graph.definitions?.subgraphs ?? []).map(
-      dropLegacySubgraphNulls
-    )
+      dropLegacySubgraphNulls,
+    ),
   })
 }
 
@@ -38,7 +38,7 @@ const LEGACY_NULLABLE_NODE_KEYS = [
   'outputs',
   'widgets_values',
   'color',
-  'bgcolor'
+  'bgcolor',
 ] as const
 
 function dropLegacyNulls<T extends readonly unknown[]>(nodes: T): T {
@@ -76,8 +76,8 @@ function getLinks(graph: WorkflowGraph) {
   const parentIds = new Map<number, number | undefined>(
     graph.extra?.linkExtensions?.map(({ id: extensionId, parentId }) => [
       Number(extensionId),
-      parentId
-    ])
+      parentId,
+    ]),
   )
   return (graph.links ?? []).map((entry) => {
     if (!Array.isArray(entry)) return entry
@@ -89,7 +89,7 @@ function getLinks(graph: WorkflowGraph) {
       target_id,
       target_slot,
       type,
-      parentId: parentIds.get(id)
+      parentId: parentIds.get(id),
     }
     return { ...link, ...presentation?.[id] }
   })

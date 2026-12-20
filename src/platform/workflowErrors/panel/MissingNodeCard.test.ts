@@ -17,7 +17,7 @@ const mockIsCloud = vi.hoisted(() => ({ value: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 const mockMissingCoreNodes = ref<Record<string, { type: string }[]>>({})
@@ -29,24 +29,24 @@ const manager: WorkflowErrorManager = {
   useMissingNodes: () => ({
     missingCoreNodes: computed(() => mockMissingCoreNodes.value),
     missingNodePacks: computed(() => []),
-    isLoading: computed(() => false)
+    isLoading: computed(() => false),
   }),
   useManagerState: () => ({
     shouldShowManagerButtons: computed(
-      () => mockShouldShowManagerButtons.value
+      () => mockShouldShowManagerButtons.value,
     ),
-    shouldShowInstallButton: computed(() => false)
+    shouldShowInstallButton: computed(() => false),
   }),
   useApplyChanges: () => ({
     isRestarting: computed(() => mockIsRestarting.value),
-    applyChanges: mockApplyChanges
+    applyChanges: mockApplyChanges,
   }),
   usePackInstall: () => ({
     isInstalling: computed(() => false),
-    installAllPacks: vi.fn()
+    installAllPacks: vi.fn(),
   }),
   isPackInstalled: mockIsPackInstalled,
-  openManager: vi.fn()
+  openManager: vi.fn(),
 }
 
 vi.mock<unknown>(import('./MissingPackGroupRow.vue'), () => ({
@@ -59,8 +59,8 @@ vi.mock<unknown>(import('./MissingPackGroupRow.vue'), () => ({
       <button data-testid="open-manager-info" @click="$emit('open-manager-info', group.packId)" />
     </div>`,
     props: ['group', 'showInfoButton'],
-    emits: ['locate-node', 'open-manager-info']
-  }
+    emits: ['locate-node', 'open-manager-info'],
+  },
 }))
 
 const i18n = createI18n({
@@ -72,8 +72,8 @@ const i18n = createI18n({
         missingNodePacks: {
           ossManagerDisabledHint:
             'To install missing nodes, first run {pipCmd} in your Python environment to install Node Manager, then restart ComfyUI with the {flag} flag.',
-          applyChanges: 'Apply Changes'
-        }
+          applyChanges: 'Apply Changes',
+        },
       },
       loadWorkflowWarning: {
         newerVersionRequired:
@@ -81,21 +81,21 @@ const i18n = createI18n({
         newerVersionRequiredGeneric:
           'Some nodes require a newer version of ComfyUI. Please update to use all nodes.',
         coreNodesFromVersion: 'Requires ComfyUI {version}:',
-        unknownVersion: 'unknown'
-      }
-    }
+        unknownVersion: 'unknown',
+      },
+    },
   },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function makePackGroups(count = 2): MissingPackGroup[] {
   return Array.from({ length: count }, (_, i) => ({
     packId: `pack-${i}`,
     nodeTypes: [
-      { type: `MissingNode${i}`, nodeId: String(i), isReplaceable: false }
+      { type: `MissingNode${i}`, nodeId: String(i), isReplaceable: false },
     ],
-    isResolving: false
+    isResolving: false,
   }))
 }
 
@@ -103,20 +103,20 @@ function renderCard(
   props: Partial<{
     showInfoButton: boolean
     missingPackGroups: MissingPackGroup[]
-  }> = {}
+  }> = {},
 ) {
   const user = userEvent.setup()
   const result = render(MissingNodeCard, {
     props: {
       showInfoButton: false,
       missingPackGroups: makePackGroups(),
-      ...props
+      ...props,
     },
     global: {
       plugins: [i18n],
       provide: { [WorkflowErrorManagerKey]: manager },
-      stubs: { MissingNodeDeploymentOffer: true }
-    }
+      stubs: { MissingNodeDeploymentOffer: true },
+    },
   })
   return { ...result, user }
 }
@@ -124,7 +124,7 @@ function renderCard(
 describe('MissingNodeCard', () => {
   beforeEach(async () => {
     vi.spyOn(api, 'getSystemStats').mockResolvedValue(
-      fromPartial({ system: {}, devices: [] })
+      fromPartial({ system: {}, devices: [] }),
     )
     useSystemStatsStore()
     await useSystemStatsStore().refetchSystemStats()
@@ -149,7 +149,7 @@ describe('MissingNodeCard', () => {
 
     it('passes props correctly to MissingPackGroupRow children', () => {
       renderCard({
-        showInfoButton: true
+        showInfoButton: true,
       })
       const row = screen.getAllByTestId('pack-row')[0]
       expect(row.getAttribute('data-show-info-button')).toBe('true')
@@ -161,7 +161,7 @@ describe('MissingNodeCard', () => {
       mockIsCloud.value = false
       renderCard({ showInfoButton: false })
       expect(
-        screen.getByText('pip install -U --pre comfyui-manager')
+        screen.getByText('pip install -U --pre comfyui-manager'),
       ).toBeInTheDocument()
       expect(screen.getByText('--enable-manager')).toBeInTheDocument()
     })
@@ -214,7 +214,7 @@ describe('MissingNodeCard', () => {
       mockIsRestarting.value = true
       renderCard()
       expect(
-        screen.getByRole('button', { name: /apply changes/i })
+        screen.getByRole('button', { name: /apply changes/i }),
       ).toBeDisabled()
     })
 
@@ -235,12 +235,12 @@ describe('MissingNodeCard', () => {
         props: {
           showInfoButton: false,
           missingPackGroups: makePackGroups(),
-          onLocateNode
+          onLocateNode,
         },
         global: {
           plugins: [i18n],
-          provide: { [WorkflowErrorManagerKey]: manager }
-        }
+          provide: { [WorkflowErrorManagerKey]: manager },
+        },
       })
       await user.click(screen.getAllByTestId('locate-node')[0])
       expect(onLocateNode).toHaveBeenCalledWith('0')
@@ -253,12 +253,12 @@ describe('MissingNodeCard', () => {
         props: {
           showInfoButton: false,
           missingPackGroups: makePackGroups(),
-          onOpenManagerInfo
+          onOpenManagerInfo,
         },
         global: {
           plugins: [i18n],
-          provide: { [WorkflowErrorManagerKey]: manager }
-        }
+          provide: { [WorkflowErrorManagerKey]: manager },
+        },
       })
       await user.click(screen.getAllByTestId('open-manager-info')[0])
       expect(onOpenManagerInfo).toHaveBeenCalledWith('pack-0')
@@ -273,10 +273,10 @@ describe('MissingNodeCard', () => {
 
     it('renders warning with version when missing core nodes exist', () => {
       mockMissingCoreNodes.value = {
-        '1.2.0': [{ type: 'TestNode' }]
+        '1.2.0': [{ type: 'TestNode' }],
       }
       useSystemStatsStore().$patch({
-        systemStats: { system: { comfyui_version: '1.0.0' } }
+        systemStats: { system: { comfyui_version: '1.0.0' } },
       })
       const { container } = renderCard()
       expect(container.textContent).toContain('(current: 1.0.0)')
@@ -286,20 +286,20 @@ describe('MissingNodeCard', () => {
 
     it('renders generic message when version is unavailable', () => {
       mockMissingCoreNodes.value = {
-        '1.2.0': [{ type: 'TestNode' }]
+        '1.2.0': [{ type: 'TestNode' }],
       }
       renderCard()
       expect(
         screen.getByText(
-          'Some nodes require a newer version of ComfyUI. Please update to use all nodes.'
-        )
+          'Some nodes require a newer version of ComfyUI. Please update to use all nodes.',
+        ),
       ).toBeInTheDocument()
     })
 
     it('does not render warning on Cloud', () => {
       mockIsCloud.value = true
       mockMissingCoreNodes.value = {
-        '1.2.0': [{ type: 'TestNode' }]
+        '1.2.0': [{ type: 'TestNode' }],
       }
       const { container } = renderCard()
       expect(container.textContent).not.toContain('newer version of ComfyUI')
@@ -310,8 +310,8 @@ describe('MissingNodeCard', () => {
         '1.2.0': [
           { type: 'ZebraNode' },
           { type: 'AlphaNode' },
-          { type: 'ZebraNode' }
-        ]
+          { type: 'ZebraNode' },
+        ],
       }
       const { container } = renderCard()
       expect(container.textContent).toContain('AlphaNode, ZebraNode')
@@ -323,7 +323,7 @@ describe('MissingNodeCard', () => {
       mockMissingCoreNodes.value = {
         '1.1.0': [{ type: 'Node1' }],
         '1.3.0': [{ type: 'Node3' }],
-        '1.2.0': [{ type: 'Node2' }]
+        '1.2.0': [{ type: 'Node2' }],
       }
       const { container } = renderCard()
       const text = container.textContent
@@ -337,7 +337,7 @@ describe('MissingNodeCard', () => {
     it('handles empty string version key without crashing', () => {
       mockMissingCoreNodes.value = {
         '': [{ type: 'NoVersionNode' }],
-        '1.2.0': [{ type: 'VersionedNode' }]
+        '1.2.0': [{ type: 'VersionedNode' }],
       }
       const { container } = renderCard()
       expect(container.textContent).toContain('Requires ComfyUI 1.2.0:')

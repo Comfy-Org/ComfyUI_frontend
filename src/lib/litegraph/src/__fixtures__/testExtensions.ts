@@ -4,7 +4,7 @@ import { test as baseTest } from 'vitest'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
 import type {
   ISerializedGraph,
-  SerializableGraph
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 
 import floatingBranch from './assets/floatingBranch.json' with { type: 'json' }
@@ -36,13 +36,13 @@ export const test = baseTest.extend<LitegraphFixtures>({
   minimalSerializableGraph: structuredClone(minimalSerializableGraph),
   oldSchemaGraph: structuredClone(oldSchemaGraph),
   floatingLinkGraph: structuredClone(
-    floatingLink as unknown as ISerializedGraph
+    floatingLink as unknown as ISerializedGraph,
   ),
   linkedNodesGraph: structuredClone(linkedNodes as unknown as ISerializedGraph),
 
   floatingBranchGraph: async ({}, use) => {
     const cloned = structuredClone(
-      floatingBranch as unknown as ISerializedGraph
+      floatingBranch as unknown as ISerializedGraph,
     )
     const graph = new LGraph(cloned)
     await use(graph)
@@ -50,9 +50,9 @@ export const test = baseTest.extend<LitegraphFixtures>({
 
   reroutesComplexGraph: async ({}, use) => {
     const cloned = structuredClone(
-      reroutesComplex as unknown as ISerializedGraph
+      reroutesComplex as unknown as ISerializedGraph,
     )
     const graph = new LGraph(cloned)
     await use(graph)
-  }
+  },
 })

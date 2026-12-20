@@ -1,7 +1,7 @@
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type {
   ISerializedGraph,
-  ISerializedNode
+  ISerializedNode,
 } from '@comfyorg/graph-model/serialisation'
 
 function toWorkflowNode({ flags, ...node }: ISerializedNode) {

@@ -8,13 +8,13 @@ export const noAppSingletonImport: Rule = {
     type: 'suggestion',
     docs: {
       description:
-        'Reach the app through useApp() from @/scripts/appInstance instead of importing the singleton'
+        'Reach the app through useApp() from @/scripts/appInstance instead of importing the singleton',
     },
     schema: [],
     messages: {
       singleton:
-        "Do not import the `app` singleton. Call useApp() from '@/scripts/appInstance' so tests can supply their own app."
-    }
+        "Do not import the `app` singleton. Call useApp() from '@/scripts/appInstance' so tests can supply their own app.",
+    },
   },
   create(context) {
     return {
@@ -31,7 +31,7 @@ export const noAppSingletonImport: Rule = {
             context.report({ node: specifier, messageId: 'singleton' })
           }
         }
-      }
+      },
     }
-  }
+  },
 }

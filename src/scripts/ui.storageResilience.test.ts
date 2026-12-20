@@ -21,7 +21,7 @@ function installThrowingLocalStorage() {
     },
     setItem() {
       throw new Error('Access to storage is not allowed from this context.')
-    }
+    },
   })
 }
 
@@ -45,7 +45,7 @@ describe('menu position restore is resilient to unusable localStorage', () => {
     const app = attachToFreshApp()
     vi.stubGlobal('localStorage', {
       getItem: vi.fn(() => '{not valid json'),
-      setItem: vi.fn()
+      setItem: vi.fn(),
     })
 
     expect(() => app.ui.restoreMenuPosition()).not.toThrow()
@@ -58,7 +58,7 @@ describe('menu position restore is resilient to unusable localStorage', () => {
     })
     vi.stubGlobal('localStorage', {
       getItem: vi.fn(() => JSON.stringify({ x: 12, y: 34 })),
-      setItem
+      setItem,
     })
     app.ui.menuContainer.style.display = 'block'
 

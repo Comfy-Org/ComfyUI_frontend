@@ -7,7 +7,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type {
   ProcessedWidget,
-  WidgetUiCallbacks
+  WidgetUiCallbacks,
 } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
 import { computeProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
@@ -31,7 +31,7 @@ function getHostNode(nodeData: NodeState): LGraphNode | null {
 export function useProcessedWidgets(
   nodeDataGetter: () => NodeState | undefined,
   widgetIdsGetter: () => readonly WidgetId[] | undefined = () => undefined,
-  { contextMenu = true }: { contextMenu?: boolean } = {}
+  { contextMenu = true }: { contextMenu?: boolean } = {},
 ) {
   const canvasStore = useCanvasStore()
   const executionErrorStore = useExecutionErrorStore()
@@ -44,13 +44,13 @@ export function useProcessedWidgets(
 
   const ui: WidgetUiCallbacks = {
     getTooltipText: getWidgetTooltip,
-    handleNodeRightClick: contextMenu ? handleNodeRightClick : undefined
+    handleNodeRightClick: contextMenu ? handleNodeRightClick : undefined,
   }
 
   const showAdvanced = computed(
     () =>
       nodeDataGetter()?.showAdvanced ||
-      settingStore.get('Comfy.Node.AlwaysShowAdvancedWidgets')
+      settingStore.get('Comfy.Node.AlwaysShowAdvancedWidgets'),
   )
 
   const canSelectInputs = computed(() => {
@@ -63,7 +63,7 @@ export function useProcessedWidgets(
       !nodeHasError(
         nodeData,
         executionErrorStore.viewedDiagnostics,
-        getHostNode(nodeData)
+        getHostNode(nodeData),
       )
     )
   })
@@ -76,13 +76,13 @@ export function useProcessedWidgets(
       showAdvanced: showAdvanced.value,
       isGraphReady: useApp().isGraphReady,
       rootGraph: useApp().rootGraphOrUndefined ?? null,
-      ui
-    })
+      ui,
+    }),
   )
 
   return {
     canSelectInputs,
     nodeType,
-    processedWidgets
+    processedWidgets,
   }
 }

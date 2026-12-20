@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import { agentTwoSessionCrdtTest as test } from '@e2e/fixtures/agentTwoSessionCrdtFixture'
 import type {
   AgentBoundWorkflow,
-  AgentTwoSessionCrdtHarness
+  AgentTwoSessionCrdtHarness,
 } from '@e2e/fixtures/agentTwoSessionCrdtFixture'
 import { loadAgentConversation } from '@e2e/fixtures/data/agent/agentConversation'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
@@ -21,7 +21,7 @@ const BUILD_OPS: RecordedGraphOperation[] = BUILD.turns
 const BUILT_NODE_IDS = [
   '2478057798252548',
   '2514973844700532',
-  '2772376668635982'
+  '2772376668635982',
 ]
 
 test.describe(
@@ -31,17 +31,17 @@ test.describe(
     test.describe.configure({ timeout: 120_000 })
 
     async function displacedBuild(
-      twoSessionCrdt: AgentTwoSessionCrdtHarness
+      twoSessionCrdt: AgentTwoSessionCrdtHarness,
     ): Promise<AgentBoundWorkflow> {
       const alpha = twoSessionCrdt.addEmptyWorkflow(
         WORKFLOW_A.id,
         WORKFLOW_A.name,
-        BUILD.workflow.catalog
+        BUILD.workflow.catalog,
       )
       const bravo = twoSessionCrdt.addEmptyWorkflow(
         WORKFLOW_B.id,
         WORKFLOW_B.name,
-        BUILD.workflow.catalog
+        BUILD.workflow.catalog,
       )
 
       await test.step('thread one binds Alpha', async () => {
@@ -62,26 +62,26 @@ test.describe(
     }
 
     test('returning to the displaced build shows it on the canvas', async ({
-      twoSessionCrdt
+      twoSessionCrdt,
     }) => {
       await displacedBuild(twoSessionCrdt)
 
       await test.step('user clicks back to Alpha', async () => {
         await twoSessionCrdt.topbar.getWorkflowTab(WORKFLOW_A.name).click()
         await expect(twoSessionCrdt.topbar.getActiveTab()).toContainText(
-          WORKFLOW_A.name
+          WORKFLOW_A.name,
         )
       })
 
       const canvas = await twoSessionCrdt.canvasNodeIdsWhenSettled(
         BUILT_NODE_IDS,
-        SETTLE_TIMEOUT
+        SETTLE_TIMEOUT,
       )
       expect(canvas).toEqual(BUILT_NODE_IDS)
     })
 
     test('a later turn bound to the same workflow brings its build to the canvas', async ({
-      twoSessionCrdt
+      twoSessionCrdt,
     }) => {
       const alpha = await displacedBuild(twoSessionCrdt)
 
@@ -92,9 +92,9 @@ test.describe(
 
       await expect
         .poll(() => twoSessionCrdt.canvasNodeIds(), {
-          timeout: SETTLE_TIMEOUT
+          timeout: SETTLE_TIMEOUT,
         })
         .toEqual(BUILT_NODE_IDS)
     })
-  }
+  },
 )

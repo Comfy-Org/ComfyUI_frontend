@@ -52,7 +52,7 @@ function reportMissingInput(input: ReportInput): void {
     surface: 'platform',
     errorType: `error_report_${input}_unavailable`,
     level: 'warning',
-    sentryMode: 'once_per_page'
+    sentryMode: 'once_per_page',
   })
 }
 
@@ -71,8 +71,8 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
     return Object.fromEntries(
       card.errors.map((error, idx) => [
         idx,
-        enrichedDetails[idx] ?? error.displayDetails ?? error.details
-      ])
+        enrichedDetails[idx] ?? error.displayDetails ?? error.details,
+      ]),
     )
   })
 
@@ -108,7 +108,7 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
             nodeType: card.title,
             systemStats,
             serverLogs: logs,
-            workflow
+            workflow,
           })
           enrichedDetails[idx] = report
         } catch (e) {
@@ -116,7 +116,7 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
         }
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return { displayedDetailsMap }

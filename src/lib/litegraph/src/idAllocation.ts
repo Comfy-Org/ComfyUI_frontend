@@ -3,7 +3,7 @@ import type { LGraph } from '@comfyorg/graph-model/entityRegistry'
 import type {
   ISerializedGroup,
   ISerializedNode,
-  SerializableLLink
+  SerializableLLink,
 } from '@comfyorg/graph-model/serialisation'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import type { GroupId } from '@comfyorg/graph-model/groupId'
@@ -34,88 +34,88 @@ export function createLGraphState(): LGraphState {
     lastGroupId: 0,
     lastNodeId: 0,
     lastLinkId: toLinkId(0),
-    lastRerouteId: toRerouteId(0)
+    lastRerouteId: toRerouteId(0),
   }
 }
 
 export function collectReservedNodeIds(
   rootGraph: Pick<LGraph, 'nodes' | 'subgraphs'>,
-  rootNodes?: ISerializedNode[] | null
+  rootNodes?: ISerializedNode[] | null,
 ): Set<NodeId> {
   return new Set([
     ...(rootNodes ?? []).map((node) => toNodeId(node.id)),
     ...[rootGraph, ...rootGraph.subgraphs.values()].flatMap((owner) =>
-      owner.nodes.map((node) => node.id)
-    )
+      owner.nodes.map((node) => node.id),
+    ),
   ])
 }
 
 export function collectReservedGroupIds(
   graph: Pick<LGraph, 'groups' | 'subgraphs'>,
-  serializedGroups?: ISerializedGroup[] | null
+  serializedGroups?: ISerializedGroup[] | null,
 ): Set<number> {
   return new Set<number>([
     ...(serializedGroups ?? []).map((group) => group.id),
     ...[graph, ...graph.subgraphs.values()].flatMap((owner) =>
-      owner.groups.map((group) => group.id)
-    )
+      owner.groups.map((group) => group.id),
+    ),
   ])
 }
 
 export function collectReservedLinkIds(
   graph: Pick<LGraph, 'links' | 'floatingLinks' | 'subgraphs'>,
-  serializedFloatingLinks?: SerializableLLink[] | null
+  serializedFloatingLinks?: SerializableLLink[] | null,
 ): Set<number> {
   return new Set([
     ...(serializedFloatingLinks ?? []).map((link) => link.id),
     ...[graph, ...graph.subgraphs.values()].flatMap((owner) => [
       ...owner.links.keys(),
-      ...owner.floatingLinks.keys()
-    ])
+      ...owner.floatingLinks.keys(),
+    ]),
   ])
 }
 
 export function linkIdReservations(
-  graph: Pick<LGraph, 'links' | 'floatingLinks' | 'subgraphs'>
+  graph: Pick<LGraph, 'links' | 'floatingLinks' | 'subgraphs'>,
 ): ReservedIdIndex {
   return {
     has: (id) => {
       const linkId = toLinkId(id)
       return [graph, ...graph.subgraphs.values()].some(
-        (owner) => owner.links.has(linkId) || owner.floatingLinks.has(linkId)
+        (owner) => owner.links.has(linkId) || owner.floatingLinks.has(linkId),
       )
     },
-    collect: () => collectReservedLinkIds(graph)
+    collect: () => collectReservedLinkIds(graph),
   }
 }
 
 export function collectReservedRerouteIds(
-  graph: Pick<LGraph, 'reroutes' | 'subgraphs'>
+  graph: Pick<LGraph, 'reroutes' | 'subgraphs'>,
 ): Set<number> {
   return new Set<number>(
     [graph, ...graph.subgraphs.values()].flatMap((owner) =>
-      [...owner.reroutes.values()].map((reroute) => reroute.id)
-    )
+      [...owner.reroutes.values()].map((reroute) => reroute.id),
+    ),
   )
 }
 
 export function rerouteIdReservations(
-  graph: Pick<LGraph, 'reroutes' | 'subgraphs'>
+  graph: Pick<LGraph, 'reroutes' | 'subgraphs'>,
 ): ReservedIdIndex {
   return {
     has: (id) => {
       const rerouteId = toRerouteId(id)
       return [graph, ...graph.subgraphs.values()].some((owner) =>
-        owner.reroutes.has(rerouteId)
+        owner.reroutes.has(rerouteId),
       )
     },
-    collect: () => collectReservedRerouteIds(graph)
+    collect: () => collectReservedRerouteIds(graph),
   }
 }
 
 export function findNextAvailableId(
   usedIds: ReadonlySet<number>,
-  startAt = 1
+  startAt = 1,
 ): number {
   let candidate = Number.isSafeInteger(startAt) && startAt > 0 ? startAt : 1
   while (usedIds.has(candidate)) {
@@ -183,7 +183,7 @@ function mintCrdtDisjointId(reservedIds: ReservedIds): number {
  */
 function isExactIntegerLiteral(text: string): boolean {
   const match = /^[+-]?(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:e([+-]?\d+))?$/i.exec(
-    text
+    text,
   )
   if (!match) return false
   const intPart = match.at(1) ?? ''
@@ -247,7 +247,7 @@ export function matchesReservedBitConvention(id: NodeId): boolean {
 export function mintNodeId(
   state: LGraphState,
   mode: NodeIdMintMode,
-  reservedIds: ReservedIds
+  reservedIds: ReservedIds,
 ): NodeId {
   if (mode === 'crdt-disjoint') return toNodeId(mintCrdtDisjointId(reservedIds))
   const next = mintSequentialId(state.lastNodeId, reservedIds)
@@ -258,7 +258,7 @@ export function mintNodeId(
 
 export function mintGroupId(
   state: LGraphState,
-  reservedIds: ReservedIds
+  reservedIds: ReservedIds,
 ): GroupId {
   const id = mintSequentialId(state.lastGroupId, reservedIds)
   state.lastGroupId = id
@@ -268,7 +268,7 @@ export function mintGroupId(
 export function mintLinkId(
   state: LGraphState,
   reservedIds: ReservedIds,
-  mode: NodeIdMintMode = 'sequential'
+  mode: NodeIdMintMode = 'sequential',
 ): LinkId {
   if (mode === 'crdt-disjoint') return toLinkId(mintCrdtDisjointId(reservedIds))
   const lastLinkId = Number(state.lastLinkId)
@@ -279,7 +279,7 @@ export function mintLinkId(
 
 export function mintRerouteId(
   state: LGraphState,
-  reservedIds: ReservedIds
+  reservedIds: ReservedIds,
 ): RerouteId {
   const lastRerouteId = Number(state.lastRerouteId)
   const id = mintSequentialId(lastRerouteId, reservedIds)
@@ -308,7 +308,7 @@ export function observeGroupId(state: LGraphState, id: GroupId): void {
 export function observeLinkId(
   state: LGraphState,
   id: LinkId,
-  mode: NodeIdMintMode = 'sequential'
+  mode: NodeIdMintMode = 'sequential',
 ): void {
   if (
     Number.isSafeInteger(id) &&

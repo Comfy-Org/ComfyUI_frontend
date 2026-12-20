@@ -7,13 +7,13 @@ import {
   WIDGET_HISTORY_LIMIT,
   asHistoryReference,
   ownsNodeHistory,
-  useWidgetHistoryStore
+  useWidgetHistoryStore,
 } from './widgetHistoryStore'
 
 function scopeOf(rootGraphId: string, nodeId = 1, name = 'bboxes') {
   return {
     rootGraphId,
-    widgetId: widgetId(rootGraphId, toNodeId(nodeId), name)
+    widgetId: widgetId(rootGraphId, toNodeId(nodeId), name),
   }
 }
 
@@ -23,10 +23,10 @@ type Store = ReturnType<typeof useWidgetHistoryStore>
 
 function recordEdits(
   store: Store,
-  edits: readonly (readonly [unknown, string | undefined])[]
+  edits: readonly (readonly [unknown, string | undefined])[],
 ) {
   edits.forEach(([previous, mergeKey]) =>
-    store.record(scope, previous, mergeKey)
+    store.record(scope, previous, mergeKey),
   )
 }
 
@@ -54,7 +54,7 @@ describe(ownsNodeHistory, () => {
     { type: 'range', owns: true },
     { type: 'videoedit', owns: true },
     { type: 'number', owns: false },
-    { type: undefined, owns: false }
+    { type: undefined, owns: false },
   ])('returns $owns for widget type $type', ({ type, owns }) => {
     expect(ownsNodeHistory({ type })).toBe(owns)
   })
@@ -84,7 +84,7 @@ describe(useWidgetHistoryStore, () => {
         scope: () => target,
         canTravel: (direction) =>
           direction === 'undo' ? store.canUndo(target) : store.canRedo(target),
-        travel
+        travel,
       })
       return { travel, unmount }
     }
@@ -155,7 +155,7 @@ describe(useWidgetHistoryStore, () => {
       expect(store.latestTraveler(node, 'undo')).toBeUndefined()
       store.record(first, 'a')
       expect(
-        store.latestTraveler({ ...node, rootGraphId: 'root-b' }, 'undo')
+        store.latestTraveler({ ...node, rootGraphId: 'root-b' }, 'undo'),
       ).toBeUndefined()
       unmount()
       expect(store.latestTraveler(node, 'undo')).toBeUndefined()
@@ -177,14 +177,14 @@ describe(useWidgetHistoryStore, () => {
     {
       case: 'a value marked as a history reference by reference',
       mark: asHistoryReference,
-      same: true
+      same: true,
     },
     { case: 'a frozen value as a copy', mark: Object.freeze, same: false },
     {
       case: 'a plain value as a copy',
       mark: <T>(value: T) => value,
-      same: false
-    }
+      same: false,
+    },
   ])('stores $case', ({ mark, same }) => {
     const store = useWidgetHistoryStore()
     const value = mark({ pixels: [1, 2, 3] })
@@ -208,7 +208,7 @@ describe(useWidgetHistoryStore, () => {
 
     expect(store.storedSteps()).toEqual([
       { scope, value: 'redone' },
-      { scope: other, value: 'elsewhere' }
+      { scope: other, value: 'elsewhere' },
     ])
   })
 
@@ -227,7 +227,7 @@ describe(useWidgetHistoryStore, () => {
     'returns nothing to %s for an untouched widget',
     (direction) => {
       expect(useWidgetHistoryStore()[direction](scope, 'value')).toBeUndefined()
-    }
+    },
   )
 
   it('keeps only the latest steps', () => {
@@ -236,8 +236,8 @@ describe(useWidgetHistoryStore, () => {
       store,
       Array.from({ length: WIDGET_HISTORY_LIMIT + 2 }, (_, step) => [
         step,
-        undefined
-      ])
+        undefined,
+      ]),
     )
 
     expect(undoAll(store)).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3, 2])
@@ -248,26 +248,26 @@ describe(useWidgetHistoryStore, () => {
       case: 'the same key',
       edits: [
         ['first', 'text:0'],
-        ['second', 'text:0']
+        ['second', 'text:0'],
       ],
-      undone: ['first']
+      undone: ['first'],
     },
     {
       case: 'different keys',
       edits: [
         ['first', 'text:0'],
-        ['second', 'text:1']
+        ['second', 'text:1'],
       ],
-      undone: ['second', 'first']
+      undone: ['second', 'first'],
     },
     {
       case: 'no key',
       edits: [
         ['first', undefined],
-        ['second', undefined]
+        ['second', undefined],
       ],
-      undone: ['second', 'first']
-    }
+      undone: ['second', 'first'],
+    },
   ] as const)('undoes edits with $case', ({ edits, undone }) => {
     const store = useWidgetHistoryStore()
     recordEdits(store, edits)

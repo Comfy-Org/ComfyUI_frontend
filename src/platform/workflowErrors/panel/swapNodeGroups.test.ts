@@ -15,8 +15,8 @@ vi.mock(import('@/services/comfyRegistryService'), () => ({
     fromAny<ReturnType<typeof useComfyRegistryService>, unknown>({
       inferPackFromNodeName: vi.fn(async () => null),
       listAllPacks: vi.fn(async () => ({ nodes: [] })),
-      getPackById: vi.fn()
-    })
+      getPackById: vi.fn(),
+    }),
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -26,25 +26,25 @@ vi.mock(import('@/utils/graphTraversalUtil'), () => ({
   getExecutionIdByNode: vi.fn(),
   getRootParentNode: vi.fn(() => null),
   forEachNode: vi.fn(),
-  mapAllNodes: vi.fn(() => [])
+  mapAllNodes: vi.fn(() => []),
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  isCloud: false,
 }))
 
 vi.mock(import('@/i18n'), () => ({
   te: vi.fn(() => false),
   t: vi.fn((key: string) => key),
-  st: vi.fn((_key: string, fallback: string) => fallback)
+  st: vi.fn((_key: string, fallback: string) => fallback),
 }))
 
 vi.mock(import('@/utils/nodeTitleUtil'), () => ({
-  resolveNodeDisplayName: vi.fn(() => '')
+  resolveNodeDisplayName: vi.fn(() => ''),
 }))
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
-  isLGraphNode: vi.fn(() => false)
+  isLGraphNode: vi.fn(() => false),
 }))
 
 function makeMissingNodeType(
@@ -53,7 +53,7 @@ function makeMissingNodeType(
     nodeId?: string
     isReplaceable?: boolean
     replacement?: { new_node_id: string }
-  } = {}
+  } = {},
 ): MissingNodeType {
   return {
     type,
@@ -65,9 +65,9 @@ function makeMissingNodeType(
           new_node_id: opts.replacement.new_node_id,
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
+          output_mapping: null,
         }
-      : undefined
+      : undefined,
   }
 }
 
@@ -77,7 +77,7 @@ describe('swapNodeGroups computed', () => {
     showGraphOnCanvas(root)
     useMissingNodesErrorStore().surfaceMissingNodes(
       toRootGraphId(root.id),
-      nodeTypes
+      nodeTypes,
     )
 
     const searchQuery = ref('')
@@ -93,7 +93,7 @@ describe('swapNodeGroups computed', () => {
   it('returns empty array when no nodes are replaceable', () => {
     const swap = getSwapNodeGroups([
       makeMissingNodeType('NodeA', { isReplaceable: false }),
-      makeMissingNodeType('NodeB', { isReplaceable: false })
+      makeMissingNodeType('NodeB', { isReplaceable: false }),
     ])
     expect(swap.value).toEqual([])
   })
@@ -103,13 +103,13 @@ describe('swapNodeGroups computed', () => {
       makeMissingNodeType('OldNode', {
         nodeId: '1',
         isReplaceable: true,
-        replacement: { new_node_id: 'NewNode' }
+        replacement: { new_node_id: 'NewNode' },
       }),
       makeMissingNodeType('OldNode', {
         nodeId: '2',
         isReplaceable: true,
-        replacement: { new_node_id: 'NewNode' }
-      })
+        replacement: { new_node_id: 'NewNode' },
+      }),
     ])
     await nextTick()
     expect(swap.value).toHaveLength(1)
@@ -123,13 +123,13 @@ describe('swapNodeGroups computed', () => {
       makeMissingNodeType('TypeA', {
         nodeId: '1',
         isReplaceable: true,
-        replacement: { new_node_id: 'NewA' }
+        replacement: { new_node_id: 'NewA' },
       }),
       makeMissingNodeType('TypeB', {
         nodeId: '2',
         isReplaceable: true,
-        replacement: { new_node_id: 'NewB' }
-      })
+        replacement: { new_node_id: 'NewB' },
+      }),
     ])
     await nextTick()
     expect(swap.value).toHaveLength(2)
@@ -141,13 +141,13 @@ describe('swapNodeGroups computed', () => {
       makeMissingNodeType('Zebra', {
         nodeId: '1',
         isReplaceable: true,
-        replacement: { new_node_id: 'NewZ' }
+        replacement: { new_node_id: 'NewZ' },
       }),
       makeMissingNodeType('Alpha', {
         nodeId: '2',
         isReplaceable: true,
-        replacement: { new_node_id: 'NewA' }
-      })
+        replacement: { new_node_id: 'NewA' },
+      }),
     ])
     await nextTick()
     expect(swap.value[0].type).toBe('Alpha')
@@ -160,8 +160,8 @@ describe('swapNodeGroups computed', () => {
       makeMissingNodeType('OldNode', {
         nodeId: '1',
         isReplaceable: true,
-        replacement: { new_node_id: 'NewNode' }
-      })
+        replacement: { new_node_id: 'NewNode' },
+      }),
     ])
     await nextTick()
     expect(swap.value).toHaveLength(1)
@@ -172,9 +172,9 @@ describe('swapNodeGroups computed', () => {
     const swap = getSwapNodeGroups([
       makeMissingNodeType('OldNode', {
         nodeId: '1',
-        isReplaceable: true
+        isReplaceable: true,
         // no replacement
-      })
+      }),
     ])
     await nextTick()
     expect(swap.value).toHaveLength(1)

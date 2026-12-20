@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   FIXTURE_WORKSPACE_ID,
-  taxExemptionBodies
+  taxExemptionBodies,
 } from '@/platform/billing/taxExemption/__fixtures__/taxExemptionFixtures'
 import {
   httpTaxExemptionPort,
   parseTaxExemption,
   TAX_EXEMPTION_READ_DEADLINE_MS,
-  parseTaxExemptionUpload
+  parseTaxExemptionUpload,
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 import { api } from '@/scripts/api'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
@@ -24,7 +24,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 const PDF = new File(['%PDF-1.7'], 'certificate.pdf', {
-  type: 'application/pdf'
+  type: 'application/pdf',
 })
 
 describe('parseTaxExemption', () => {
@@ -32,53 +32,53 @@ describe('parseTaxExemption', () => {
     'keeps the $status fixture valid under the generated contract',
     (body) => {
       expect(zTaxExemption.safeParse(body).success).toBe(true)
-    }
+    },
   )
 
   it.for(Object.values(taxExemptionBodies))(
     'reads the $status body as served',
     (body) => {
       expect(parseTaxExemption(body, FIXTURE_WORKSPACE_ID)).toEqual(body)
-    }
+    },
   )
 
   it.for<{ name: string; body: unknown }>([
     {
       name: 'an approval without effective dates',
-      body: { ...taxExemptionBodies.approved, effective_to: undefined }
+      body: { ...taxExemptionBodies.approved, effective_to: undefined },
     },
     {
       name: 'needs changes without a reason',
-      body: { ...taxExemptionBodies.needs_changes, reason: '' }
+      body: { ...taxExemptionBodies.needs_changes, reason: '' },
     },
     {
       name: 'a body without can_upload',
-      body: { ...taxExemptionBodies.none, can_upload: undefined }
+      body: { ...taxExemptionBodies.none, can_upload: undefined },
     },
     {
       name: 'a certificate without a file name',
-      body: { ...taxExemptionBodies.declined, file_name: undefined }
+      body: { ...taxExemptionBodies.declined, file_name: undefined },
     },
     {
       name: 'a status the contract does not define',
-      body: { ...taxExemptionBodies.none, status: 'pending' }
+      body: { ...taxExemptionBodies.none, status: 'pending' },
     },
     {
       name: 'a submission time with a UTC offset instead of Z',
       body: {
         ...taxExemptionBodies.under_review,
-        submitted_at: '2027-01-05T09:00:00-08:00'
-      }
+        submitted_at: '2027-01-05T09:00:00-08:00',
+      },
     },
     {
       name: 'a null legal name',
-      body: { ...taxExemptionBodies.none, legal_name: null }
+      body: { ...taxExemptionBodies.none, legal_name: null },
     },
     {
       name: 'an answer about another workspace',
-      body: { ...taxExemptionBodies.approved, workspace_id: 'ws-other' }
+      body: { ...taxExemptionBodies.approved, workspace_id: 'ws-other' },
     },
-    { name: 'no body', body: null }
+    { name: 'no body', body: null },
   ])('reads $name as unavailable', ({ body }) => {
     expect(parseTaxExemption(body, FIXTURE_WORKSPACE_ID)).toBeNull()
   })
@@ -88,8 +88,8 @@ it('reads an optional legal name when the billing profile has one', () => {
   expect(
     parseTaxExemption(
       { ...taxExemptionBodies.none, legal_name: 'Comfy Studios, Inc.' },
-      FIXTURE_WORKSPACE_ID
-    )
+      FIXTURE_WORKSPACE_ID,
+    ),
   ).toEqual({ ...taxExemptionBodies.none, legal_name: 'Comfy Studios, Inc.' })
 })
 
@@ -99,8 +99,8 @@ describe('parseTaxExemptionUpload', () => {
       parseTaxExemptionUpload(
         200,
         taxExemptionBodies.under_review,
-        FIXTURE_WORKSPACE_ID
-      )
+        FIXTURE_WORKSPACE_ID,
+      ),
     ).toEqual({ kind: 'submitted', exemption: taxExemptionBodies.under_review })
   })
 
@@ -113,10 +113,10 @@ describe('parseTaxExemptionUpload', () => {
     [422, null, 'invalid_pdf'],
     [502, null, 'server_error'],
     [401, null, 'unexpected_response'],
-    [200, { status: 'under_review' }, 'unexpected_response']
+    [200, { status: 'under_review' }, 'unexpected_response'],
   ])('reads HTTP %i as %s', ([status, body, reason]) => {
     expect(parseTaxExemptionUpload(status, body, FIXTURE_WORKSPACE_ID)).toEqual(
-      { kind: 'failed', reason }
+      { kind: 'failed', reason },
     )
   })
 })
@@ -124,15 +124,15 @@ describe('parseTaxExemptionUpload', () => {
 describe('httpTaxExemptionPort', () => {
   it('reads the asked workspace without the cache', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      jsonResponse(taxExemptionBodies.approved)
+      jsonResponse(taxExemptionBodies.approved),
     )
 
     await expect(
-      httpTaxExemptionPort.read(FIXTURE_WORKSPACE_ID)
+      httpTaxExemptionPort.read(FIXTURE_WORKSPACE_ID),
     ).resolves.toEqual(taxExemptionBodies.approved)
     expect(api.fetchApi).toHaveBeenCalledWith(
       `/billing/tax-exemption?workspace_id=${FIXTURE_WORKSPACE_ID}`,
-      { cache: 'no-store', signal: expect.any(AbortSignal) }
+      { cache: 'no-store', signal: expect.any(AbortSignal) },
     )
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -145,32 +145,32 @@ describe('httpTaxExemptionPort', () => {
     { name: 'a 404', respond: async () => jsonResponse({}, 404) },
     {
       name: 'a body the contract does not allow',
-      respond: async () => jsonResponse({ status: 'approved' })
+      respond: async () => jsonResponse({ status: 'approved' }),
     },
     {
       name: 'a network failure',
       respond: () => Promise.reject(new TypeError('offline')),
-      sentryMode: 'never'
-    }
+      sentryMode: 'never',
+    },
   ])('reads $name as unavailable and reports it', async (scenario) => {
     vi.mocked(api.fetchApi).mockImplementation(scenario.respond)
 
     await expect(
-      httpTaxExemptionPort.read(FIXTURE_WORKSPACE_ID)
+      httpTaxExemptionPort.read(FIXTURE_WORKSPACE_ID),
     ).resolves.toBeNull()
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
         errorType: 'tax_exemption_read_failure',
-        ...(scenario.sentryMode && { sentryMode: scenario.sentryMode })
-      })
+        ...(scenario.sentryMode && { sentryMode: scenario.sentryMode }),
+      }),
     )
   })
 
   it('gives up on a status read whose body never finishes', async () => {
     vi.useFakeTimers()
     vi.mocked(api.fetchApi).mockResolvedValue(
-      new Response(new ReadableStream({ start() {} }), { status: 200 })
+      new Response(new ReadableStream({ start() {} }), { status: 200 }),
     )
 
     const read = httpTaxExemptionPort.read(FIXTURE_WORKSPACE_ID)
@@ -183,14 +183,14 @@ describe('httpTaxExemptionPort', () => {
 
   it('posts the PDF and workspace as multipart form data', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      jsonResponse(taxExemptionBodies.under_review)
+      jsonResponse(taxExemptionBodies.under_review),
     )
 
     await expect(
-      httpTaxExemptionPort.upload(FIXTURE_WORKSPACE_ID, PDF)
+      httpTaxExemptionPort.upload(FIXTURE_WORKSPACE_ID, PDF),
     ).resolves.toEqual({
       kind: 'submitted',
-      exemption: taxExemptionBodies.under_review
+      exemption: taxExemptionBodies.under_review,
     })
     const [route, init] = vi.mocked(api.fetchApi).mock.calls[0]
     expect(route).toBe('/billing/tax-exemption')
@@ -207,7 +207,7 @@ describe('httpTaxExemptionPort', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(jsonResponse({}, 503))
 
     await expect(
-      httpTaxExemptionPort.upload(FIXTURE_WORKSPACE_ID, PDF)
+      httpTaxExemptionPort.upload(FIXTURE_WORKSPACE_ID, PDF),
     ).resolves.toEqual({ kind: 'failed', reason: 'server_error' })
     const [error] = vi.mocked(reportError).mock.calls[0]
     expect(String(error)).not.toContain(PDF.name)
@@ -217,7 +217,7 @@ describe('httpTaxExemptionPort', () => {
     vi.mocked(api.fetchApi).mockRejectedValue(new TypeError('offline'))
 
     await expect(
-      httpTaxExemptionPort.upload(FIXTURE_WORKSPACE_ID, PDF)
+      httpTaxExemptionPort.upload(FIXTURE_WORKSPACE_ID, PDF),
     ).resolves.toEqual({ kind: 'failed', reason: 'server_error' })
   })
 })

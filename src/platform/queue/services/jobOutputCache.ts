@@ -10,12 +10,12 @@ import QuickLRU from '@alloc/quick-lru'
 
 import type {
   JobDetail,
-  JobOutputAsset
+  JobOutputAsset,
 } from '@comfyorg/api-client/jobs/jobTypes'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import {
   extractApiPrompt,
-  extractWorkflow
+  extractWorkflow,
 } from '@comfyorg/api-client/jobs/fetchJobs'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { TaskOutput } from '@comfyorg/api-client/executionTypes'
@@ -30,13 +30,13 @@ const MAX_JOB_DETAIL_CACHE_SIZE = 50
 const MAX_JOB_ASSETS_CACHE_SIZE = 50
 
 const taskCache = new QuickLRU<string, TaskItemImpl>({
-  maxSize: MAX_TASK_CACHE_SIZE
+  maxSize: MAX_TASK_CACHE_SIZE,
 })
 const jobDetailCache = new QuickLRU<string, JobDetail>({
-  maxSize: MAX_JOB_DETAIL_CACHE_SIZE
+  maxSize: MAX_JOB_DETAIL_CACHE_SIZE,
 })
 const jobAssetsCache = new QuickLRU<string, JobOutputAsset[]>({
-  maxSize: MAX_JOB_ASSETS_CACHE_SIZE
+  maxSize: MAX_JOB_ASSETS_CACHE_SIZE,
 })
 const inFlightJobDetails = new Map<string, Promise<JobDetail | undefined>>()
 const inFlightJobAssets = new Map<string, Promise<JobOutputAsset[]>>()
@@ -48,7 +48,7 @@ let latestTaskRequestId: string | null = null
 
 export function findActiveIndex(
   items: readonly AugmentedResultItem[],
-  url?: string
+  url?: string,
 ): number {
   return findResultIndexByUrl(items, url)
 }
@@ -58,7 +58,7 @@ export function findActiveIndex(
  * Returns null if a newer request superseded this one while loading.
  */
 export async function getOutputsForTask(
-  task: TaskItemImpl
+  task: TaskItemImpl,
 ): Promise<AugmentedResultItem[] | null> {
   const requestId = task.jobId
   latestTaskRequestId = requestId
@@ -104,7 +104,7 @@ function getPreviewableOutputs(outputs?: TaskOutput): AugmentedResultItem[] {
 }
 
 export function getPreviewableOutputsFromJobDetail(
-  jobDetail?: JobDetail
+  jobDetail?: JobDetail,
 ): AugmentedResultItem[] {
   return getPreviewableOutputs(jobDetail?.outputs)
 }
@@ -112,7 +112,7 @@ export function getPreviewableOutputsFromJobDetail(
 // ===== Job Detail Caching =====
 
 export async function getJobDetail(
-  jobId: string
+  jobId: string,
 ): Promise<JobDetail | undefined> {
   const cached = jobDetailCache.get(jobId)
   if (cached) return cached
@@ -162,7 +162,7 @@ export async function getJobAssets(jobId: string): Promise<JobOutputAsset[]> {
 }
 
 export async function getJobWorkflow(
-  jobId: string
+  jobId: string,
 ): Promise<ComfyWorkflowJSON | undefined> {
   const detail = await getJobDetail(jobId)
   return await extractWorkflow(detail)

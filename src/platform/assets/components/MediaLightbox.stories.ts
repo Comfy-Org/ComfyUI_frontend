@@ -11,7 +11,7 @@ const SAMPLE_IMAGES: AugmentedResultItem[] = [
     type: 'output',
     nodeId: 'node-1',
     mediaType: 'images',
-    url: 'https://i.imgur.com/OB0y6MR.jpg'
+    url: 'https://i.imgur.com/OB0y6MR.jpg',
   },
   {
     filename: 'portrait.jpg',
@@ -19,7 +19,7 @@ const SAMPLE_IMAGES: AugmentedResultItem[] = [
     type: 'output',
     nodeId: 'node-1',
     mediaType: 'images',
-    url: 'https://i.imgur.com/CzXTtJV.jpg'
+    url: 'https://i.imgur.com/CzXTtJV.jpg',
   },
   {
     filename: 'nature.jpg',
@@ -27,13 +27,13 @@ const SAMPLE_IMAGES: AugmentedResultItem[] = [
     type: 'output',
     nodeId: 'node-1',
     mediaType: 'images',
-    url: 'https://farm9.staticflickr.com/8505/8441256181_4e98d8bff5_z_d.jpg'
-  }
+    url: 'https://farm9.staticflickr.com/8505/8441256181_4e98d8bff5_z_d.jpg',
+  },
 ]
 
 const meta: Meta<typeof MediaLightbox> = {
   title: 'Platform/Assets/MediaLightbox',
-  component: MediaLightbox
+  component: MediaLightbox,
 }
 
 export default meta
@@ -67,8 +67,8 @@ export const MultipleImages: Story = {
           :all-gallery-items="items"
         />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const SingleImage: Story = {
@@ -95,8 +95,8 @@ export const SingleImage: Story = {
           :all-gallery-items="items"
         />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const Closed: Story = {
@@ -127,6 +127,6 @@ export const Closed: Story = {
           :all-gallery-items="items"
         />
       </div>
-    `
-  })
+    `,
+  }),
 }

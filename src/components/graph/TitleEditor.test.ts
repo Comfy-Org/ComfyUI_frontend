@@ -8,17 +8,17 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   useCanvasStore,
-  useTitleEditorStore
+  useTitleEditorStore,
 } from '@/renderer/core/canvas/canvasStore'
 
 import TitleEditor from './TitleEditor.vue'
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { canvas: { setDirty: vi.fn() } }
+  app: { canvas: { setDirty: vi.fn() } },
 }))
 
 vi.mock<unknown>(import('@/composables/element/useAbsolutePosition'), () => ({
-  useAbsolutePosition: () => ({ style: ref({}), updatePosition: vi.fn() })
+  useAbsolutePosition: () => ({ style: ref({}), updatePosition: vi.fn() }),
 }))
 
 describe('TitleEditor', () => {
@@ -28,7 +28,7 @@ describe('TitleEditor', () => {
   beforeEach(() => {
     canvas = fromPartial<LGraphCanvas>({
       allow_dragcanvas: true,
-      ds: { scale: 1, offset: [0, 0] }
+      ds: { scale: 1, offset: [0, 0] },
     })
     useCanvasStore().canvas = canvas
     node = new LGraphNode('Original title')

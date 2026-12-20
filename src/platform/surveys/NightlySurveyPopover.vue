@@ -57,7 +57,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import {
   defaultSurveyDeliveryDeps,
-  gateSurveyDelivery
+  gateSurveyDelivery,
 } from '@/platform/messaging/surveyDelivery'
 
 import TypeformEmbed from './TypeformEmbed.vue'
@@ -88,7 +88,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const { isEligible, delayMs, markSurveyShown, optOut } = useSurveyEligibility(
-  () => config
+  () => config,
 )
 
 const hasOpenedOnce = ref(openModel.value)
@@ -104,7 +104,7 @@ let showTimeout: ReturnType<typeof setTimeout> | null = null
 const wantedFeature = ref<string | null>(null)
 const delivery = gateSurveyDelivery(
   computed(() => (mode === 'eligible' ? wantedFeature.value : null)),
-  defaultSurveyDeliveryDeps()
+  defaultSurveyDeliveryDeps(),
 )
 
 watch(
@@ -129,7 +129,7 @@ watch(
       wantedFeature.value = config.featureId
     }, delayMs.value)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(delivery.allowed, async (allowed) => {

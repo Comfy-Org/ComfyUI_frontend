@@ -5,17 +5,17 @@ import { shallowReactive } from 'vue'
 import { dispatchModelDownload } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import type {
   ModelDownloadDispatchOutcome,
-  ModelWithUrl
+  ModelWithUrl,
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import {
   createTemplateModelDownloadState,
   getTemplateModelDownloadIdentity,
-  reduceTemplateModelDownloadState
+  reduceTemplateModelDownloadState,
 } from '@/platform/workflow/templates/utils/templateModelDownloadState'
 import type {
   TemplateModelDownloadEvent,
   TemplateModelDownloadHostEvent,
-  TemplateModelDownloadState
+  TemplateModelDownloadState,
 } from '@/platform/workflow/templates/utils/templateModelDownloadState'
 import { useElectronDownloadStore } from '@/stores/electronDownloadStore'
 import type { ElectronDownload } from '@/stores/electronDownloadStore'
@@ -23,11 +23,11 @@ import type { ElectronDownload } from '@/stores/electronDownloadStore'
 type FolderPaths = Record<string, string[]>
 
 type SubscribeDesktopProgress = (
-  listener: (progress: ComfyDownloadProgress) => void
+  listener: (progress: ComfyDownloadProgress) => void,
 ) => () => void
 
 type SubscribeLegacyProgress = (
-  listener: (download: ElectronDownload) => void
+  listener: (download: ElectronDownload) => void,
 ) => () => void
 
 type TemplateModelRowDownloadDependencies = {
@@ -40,7 +40,7 @@ type TemplateModelRowDownloadDependencies = {
   dispatchDownload?: (
     model: ModelWithUrl,
     paths: FolderPaths,
-    options: { revealLegacyDownload: false }
+    options: { revealLegacyDownload: false },
   ) => ModelDownloadDispatchOutcome
   subscribeDesktopProgress?: SubscribeDesktopProgress
   subscribeLegacyProgress?: SubscribeLegacyProgress
@@ -48,7 +48,7 @@ type TemplateModelRowDownloadDependencies = {
 
 function modelMatchesProgress(
   model: ModelWithUrl,
-  progress: { url: string; filename: string; directory?: string }
+  progress: { url: string; filename: string; directory?: string },
 ): boolean {
   return (
     model.url === progress.url &&
@@ -58,7 +58,7 @@ function modelMatchesProgress(
 }
 
 function activeAttempt(
-  state: TemplateModelDownloadState | undefined
+  state: TemplateModelDownloadState | undefined,
 ): number | undefined {
   if (!state) return undefined
   if (!['queued', 'starting', 'downloading'].includes(state.status)) return
@@ -66,13 +66,13 @@ function activeAttempt(
 }
 
 function subscribeToDesktopProgress(
-  listener: (progress: ComfyDownloadProgress) => void
+  listener: (progress: ComfyDownloadProgress) => void,
 ): () => void {
   return window.__comfyDesktop2?.onDownloadProgress?.(listener) ?? (() => {})
 }
 
 function subscribeToLegacyProgress(
-  listener: (download: ElectronDownload) => void
+  listener: (download: ElectronDownload) => void,
 ): () => void {
   return useElectronDownloadStore().subscribeToDownloadProgress(listener)
 }
@@ -101,7 +101,7 @@ function validFraction(value: number | undefined): number | null {
 
 function downloadFraction(
   receivedBytes: number | null,
-  totalBytes: number | null
+  totalBytes: number | null,
 ): number | null {
   if (receivedBytes === null || totalBytes === null) return null
   if (totalBytes <= 0 || receivedBytes > totalBytes) return null
@@ -110,7 +110,7 @@ function downloadFraction(
 
 function desktopProgressEvent(
   progress: ComfyDownloadProgress,
-  attempt: number
+  attempt: number,
 ): TemplateModelDownloadHostEvent {
   switch (progress.status) {
     case 'pending':
@@ -127,7 +127,7 @@ function desktopProgressEvent(
         totalBytes,
         fraction:
           downloadFraction(receivedBytes, totalBytes) ??
-          validFraction(progress.progress)
+          validFraction(progress.progress),
       }
     }
     case 'completed':
@@ -141,7 +141,7 @@ function desktopProgressEvent(
 
 function legacyProgressEvent(
   download: ElectronDownload,
-  attempt: number
+  attempt: number,
 ): TemplateModelDownloadHostEvent | null {
   switch (download.status) {
     case DownloadStatus.PENDING:
@@ -155,7 +155,7 @@ function legacyProgressEvent(
           download.status === DownloadStatus.PAUSED ? 'paused' : 'active',
         receivedBytes: validByteCount(download.receivedBytes),
         totalBytes: validByteCount(download.totalBytes),
-        fraction: validFraction(download.progress)
+        fraction: validFraction(download.progress),
       }
     case DownloadStatus.COMPLETED:
       return { type: 'completed', attempt }
@@ -189,7 +189,7 @@ export function useTemplateModelRowDownloads({
   folderPaths,
   dispatchDownload = dispatchModelDownload,
   subscribeDesktopProgress = subscribeToDesktopProgress,
-  subscribeLegacyProgress = subscribeToLegacyProgress
+  subscribeLegacyProgress = subscribeToLegacyProgress,
 }: TemplateModelRowDownloadDependencies) {
   let disposed = false
   const rows = shallowReactive(new Map<string, TrackedRow>())
@@ -215,7 +215,7 @@ export function useTemplateModelRowDownloads({
 
   function applyEvent(
     model: ModelWithUrl,
-    event: TemplateModelDownloadEvent
+    event: TemplateModelDownloadEvent,
   ): void {
     const identity = getTemplateModelDownloadIdentity(model)
     const row = rows.get(identity)
@@ -232,19 +232,19 @@ export function useTemplateModelRowDownloads({
     ) {
       current = reduceTemplateModelDownloadState(current, {
         type: 'started',
-        attempt: current.attempt
+        attempt: current.attempt,
       })
     }
     rows.set(identity, {
       ...row,
-      state: reduceTemplateModelDownloadState(current, event)
+      state: reduceTemplateModelDownloadState(current, event),
     })
   }
 
   function applyNativeEvent(
     model: ModelWithUrl,
     event: TemplateModelDownloadHostEvent,
-    jobId?: string
+    jobId?: string,
   ): void {
     const identity = getTemplateModelDownloadIdentity(model)
     if (jobId !== undefined && !acceptsJob(identity, event, jobId)) return
@@ -272,12 +272,12 @@ export function useTemplateModelRowDownloads({
     identity: string,
     row: TrackedRow,
     attempt: number,
-    jobId: string
+    jobId: string,
   ): boolean {
     if (claimantOf(row, attempt) !== jobId) return false
     rows.set(identity, {
       ...row,
-      endedJobs: new Set([...(row.endedJobs ?? []), jobId])
+      endedJobs: new Set([...(row.endedJobs ?? []), jobId]),
     })
     return true
   }
@@ -286,7 +286,7 @@ export function useTemplateModelRowDownloads({
     identity: string,
     row: TrackedRow,
     attempt: number,
-    jobId: string
+    jobId: string,
   ): boolean {
     const claimant = claimantOf(row, attempt)
     if (claimant !== undefined) return claimant === jobId
@@ -300,7 +300,7 @@ export function useTemplateModelRowDownloads({
   function acceptsJob(
     identity: string,
     event: TemplateModelDownloadHostEvent,
-    jobId: string
+    jobId: string,
   ): boolean {
     const row = rows.get(identity)
     if (!row) return false
@@ -311,7 +311,7 @@ export function useTemplateModelRowDownloads({
 
   function forMatchingModels(
     progress: { url: string; filename: string; directory?: string },
-    apply: (model: ModelWithUrl, attempt: number) => void
+    apply: (model: ModelWithUrl, attempt: number) => void,
   ): void {
     const matches: { model: ModelWithUrl; attempt: number }[] = []
     for (const { model, state } of rows.values()) {
@@ -330,7 +330,7 @@ export function useTemplateModelRowDownloads({
       applyNativeEvent(
         model,
         desktopProgressEvent(progress, attempt),
-        progress.id
+        progress.id,
       )
     })
   })
@@ -356,7 +356,7 @@ export function useTemplateModelRowDownloads({
   function handleOutcome(
     model: ModelWithUrl,
     attempt: number,
-    outcome: ModelDownloadDispatchOutcome
+    outcome: ModelDownloadDispatchOutcome,
   ): void {
     switch (outcome.status) {
       case 'host-requested':
@@ -368,7 +368,7 @@ export function useTemplateModelRowDownloads({
           (accepted) => {
             if (!accepted) fail(model, attempt)
           },
-          () => fail(model, attempt)
+          () => fail(model, attempt),
         )
         return
       case 'browser-requested':
@@ -388,7 +388,7 @@ export function useTemplateModelRowDownloads({
       handleOutcome(
         model,
         attempt,
-        dispatchDownload(model, folderPaths, { revealLegacyDownload: false })
+        dispatchDownload(model, folderPaths, { revealLegacyDownload: false }),
       )
     } catch {
       fail(model, attempt)
@@ -400,7 +400,7 @@ export function useTemplateModelRowDownloads({
     const identity = getTemplateModelDownloadIdentity(model)
     const current = initializeState(model)
     const queued = reduceTemplateModelDownloadState(current, {
-      type: 'request'
+      type: 'request',
     })
     if (queued === current) return
 

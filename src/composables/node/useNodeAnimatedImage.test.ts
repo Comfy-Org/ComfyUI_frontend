@@ -44,7 +44,7 @@ describe('useNodeAnimatedImage', () => {
     element.dispatchEvent(new PointerEvent('pointerdown', { button: 2 }))
 
     expect(useCanvasInteractions().forwardEventToCanvas).toHaveBeenCalledTimes(
-      1
+      1,
     )
     expect(useCanvasInteractions().handlePointerDown).not.toHaveBeenCalled()
   })

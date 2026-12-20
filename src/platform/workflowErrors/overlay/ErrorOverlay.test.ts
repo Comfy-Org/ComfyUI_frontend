@@ -9,7 +9,7 @@ import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
 import type {
   MissingPackGroup,
-  SwapNodeGroup
+  SwapNodeGroup,
 } from '@/platform/workflowErrors/panel/useErrorGroups'
 import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
@@ -28,7 +28,7 @@ import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
 import {
   trackBuildOfferClicked,
-  trackBuildOfferShown
+  trackBuildOfferShown,
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 
 import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
@@ -40,7 +40,7 @@ const distribution = vi.hoisted(() => ({
   DISTRIBUTION: 'localhost' as const,
   isDesktop: false,
   isCloud: false,
-  isNightly: false
+  isNightly: false,
 }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
 
@@ -59,7 +59,7 @@ const CLOUD_MISSING_NODES_MESSAGE =
 
 const askAgentMock = {
   canAskAgent: ref(true),
-  askAgentAboutIssues: vi.fn<AskAgentPort['askAgentAboutIssues']>()
+  askAgentAboutIssues: vi.fn<AskAgentPort['askAgentAboutIssues']>(),
 }
 
 const mockErrorGroups = await vi.hoisted(async () => {
@@ -69,7 +69,7 @@ const mockErrorGroups = await vi.hoisted(async () => {
     missingPackGroups: ref<MissingPackGroup[]>([]),
     missingModelGroups: ref<MissingModelGroup[]>([]),
     missingMediaGroups: ref<MissingMediaGroup[]>([]),
-    swapNodeGroups: ref<SwapNodeGroup[]>([])
+    swapNodeGroups: ref<SwapNodeGroup[]>([]),
   }
 })
 
@@ -81,30 +81,30 @@ const missingPortrait = {
   widgetName: 'image',
   mediaType: 'image' as const,
   name: 'portrait.png',
-  isMissing: true
+  isMissing: true,
 }
 
 vi.mock<unknown>(
   import('@/platform/workflowErrors/panel/useErrorGroups'),
   () => ({
-    useErrorGroups: () => mockErrorGroups
-  })
+    useErrorGroups: () => mockErrorGroups,
+  }),
 )
 
 vi.mock(import('@/composables/graph/useNodeErrorFlagSync'), () => ({
-  useNodeErrorFlagSync: vi.fn()
+  useNodeErrorFlagSync: vi.fn(),
 }))
 
 vi.mock(import('@/scripts/app'))
 
 vi.mock(import('@/platform/workflowErrors/missingModel/missingModelDownload'), {
-  spy: true
+  spy: true,
 })
 
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
   executionIdToNodeLocatorId: vi.fn((id: string) => id),
   getExecutionIdByNode: vi.fn(),
-  getNodeByExecutionId: vi.fn()
+  getNodeByExecutionId: vi.fn(),
 }))
 
 function createTestI18n() {
@@ -117,7 +117,7 @@ function createTestI18n() {
           close: 'Close',
           dismiss: 'Dismiss',
           error: 'Error',
-          warning: 'Warning'
+          warning: 'Warning',
         },
         errorOverlay: {
           multipleIssueCount: '{count} issue found | {count} issues found',
@@ -130,30 +130,30 @@ function createTestI18n() {
           createCustomBuild: 'Create Custom Build',
           checkingBuilds: 'Checking which builds can run this workflow',
           missingNodesOnCloud:
-            "Required custom nodes aren't supported on Cloud."
+            "Required custom nodes aren't supported on Cloud.",
         },
         errorCatalog: {
           missingErrors: {
-            missing_node: { displayMessageCloud: CLOUD_MISSING_NODES_MESSAGE }
-          }
+            missing_node: { displayMessageCloud: CLOUD_MISSING_NODES_MESSAGE },
+          },
         },
         agent: {
           errorContext: {
-            allLabel: 'All issues'
-          }
+            allLabel: 'All issues',
+          },
         },
         linearMode: {
           error: {
-            goto: 'Show errors in graph'
-          }
+            goto: 'Show errors in graph',
+          },
         },
         rightSidePanel: {
           missingModels: {
-            downloadAll: 'Download all'
-          }
-        }
-      }
-    }
+            downloadAll: 'Download all',
+          },
+        },
+      },
+    },
   })
 }
 
@@ -164,8 +164,8 @@ function makeNodeError(messages: string[]): NodeError {
     errors: messages.map((message) => ({
       type: 'execution_error',
       message,
-      details: 'details'
-    }))
+      details: 'details',
+    })),
   }
 }
 
@@ -174,8 +174,8 @@ function renderOverlay(props: { appMode?: boolean } = {}) {
     props,
     global: {
       plugins: [createTestI18n()],
-      provide: { [AskAgentPortKey]: askAgentMock }
-    }
+      provide: { [AskAgentPortKey]: askAgentMock },
+    },
   })
 }
 
@@ -194,23 +194,23 @@ describe('ErrorOverlay', () => {
     buildOffer.value = null
     vi.mocked(useIssuesToastBuildOffer).mockReturnValue({
       offer: computed(() => buildOffer.value),
-      open: openBuildOffer
+      open: openBuildOffer,
     })
   })
 
   it.for([
     {
       group: { type: 'missing_model', severity: 'missing' } as const,
-      label: 'Warning'
+      label: 'Warning',
     },
     {
       group: {
         type: 'execution' as const,
         severity: 'error' as const,
-        cards: []
+        cards: [],
       },
-      label: 'Error'
-    }
+      label: 'Error',
+    },
   ])('announces $label with aggregate issue copy', ({ group, label }) => {
     mockAllErrorGroups.value = [
       {
@@ -220,7 +220,7 @@ describe('ErrorOverlay', () => {
         displayTitle: 'Missing media',
         count: 1,
         priority: 0,
-        blockedLastRun: false
+        blockedLastRun: false,
       },
       {
         ...group,
@@ -228,8 +228,8 @@ describe('ErrorOverlay', () => {
         displayTitle: 'Another issue',
         count: 1,
         priority: 0,
-        blockedLastRun: false
-      }
+        blockedLastRun: false,
+      },
     ]
     useMissingMediaStore().setMissingMedia(ROOT, [missingPortrait])
     useErrorOverlayStore().showErrorOverlay(ROOT)
@@ -247,7 +247,7 @@ describe('ErrorOverlay', () => {
       displayTitle: 'Missing models',
       count,
       priority: 0,
-      blockedLastRun: false
+      blockedLastRun: false,
     }
   }
 
@@ -265,9 +265,9 @@ describe('ErrorOverlay', () => {
           isAssetSupported: false,
           isMissing: true,
           directory: 'checkpoints',
-          url: `https://huggingface.co/comfy/test/resolve/main/${name}`
-        }
-      }))
+          url: `https://huggingface.co/comfy/test/resolve/main/${name}`,
+        },
+      })),
     }
   }
 
@@ -280,7 +280,7 @@ describe('ErrorOverlay', () => {
     mockErrorGroups.missingModelGroups.value = [group]
     useMissingModelStore().setMissingModels(
       ROOT,
-      group.models.map(({ representative }) => representative)
+      group.models.map(({ representative }) => representative),
     )
     useErrorOverlayStore().showErrorOverlay(ROOT)
     return renderOverlay()
@@ -290,11 +290,11 @@ describe('ErrorOverlay', () => {
     vi.mocked(downloadModel).mockImplementation(() => {})
     const { emitted } = renderMissingModelOnlyOverlay([
       'a.safetensors',
-      'b.safetensors'
+      'b.safetensors',
     ])
 
     await userEvent.click(
-      screen.getByTestId('error-overlay-download-all-models')
+      screen.getByTestId('error-overlay-download-all-models'),
     )
 
     expect(downloadModel).toHaveBeenCalledTimes(2)
@@ -311,11 +311,11 @@ describe('ErrorOverlay', () => {
         displayTitle: 'Missing media',
         count: 1,
         priority: 0,
-        blockedLastRun: false
-      }
+        blockedLastRun: false,
+      },
     ]
     mockErrorGroups.missingModelGroups.value = [
-      downloadableMissingModelGroup(['a.safetensors'])
+      downloadableMissingModelGroup(['a.safetensors']),
     ]
     useMissingMediaStore().setMissingMedia(ROOT, [missingPortrait])
     useErrorOverlayStore().showErrorOverlay(ROOT)
@@ -323,14 +323,14 @@ describe('ErrorOverlay', () => {
 
     expect(screen.getByRole('status')).toBeVisible()
     expect(
-      screen.queryByTestId('error-overlay-download-all-models')
+      screen.queryByTestId('error-overlay-download-all-models'),
     ).not.toBeInTheDocument()
   })
 
   it('withdraws the toast download once a missing model is known to be gated', async () => {
     renderMissingModelOnlyOverlay()
     expect(
-      screen.getByTestId('error-overlay-download-all-models')
+      screen.getByTestId('error-overlay-download-all-models'),
     ).toBeVisible()
 
     useMissingModelStore().gatedRepoUrls[modelUrl] =
@@ -338,7 +338,7 @@ describe('ErrorOverlay', () => {
     await nextTick()
 
     expect(
-      screen.queryByTestId('error-overlay-download-all-models')
+      screen.queryByTestId('error-overlay-download-all-models'),
     ).not.toBeInTheDocument()
   })
 
@@ -349,7 +349,7 @@ describe('ErrorOverlay', () => {
     await nextTick()
 
     expect(
-      screen.getByTestId('error-overlay-download-all-models')
+      screen.getByTestId('error-overlay-download-all-models'),
     ).toHaveTextContent(/^Download all$/)
   })
 
@@ -367,16 +367,16 @@ describe('ErrorOverlay', () => {
           {
             id: '1',
             title: 'KSampler',
-            errors: [{ message: 'Only error' }]
-          }
-        ]
-      }
+            errors: [{ message: 'Only error' }],
+          },
+        ],
+      },
     ]
     const { emitted } = renderOverlay()
 
     const executionErrorStore = useExecutionErrorStore()
     executionErrorStore.recordNodeErrors(ROOT, {
-      '1': makeNodeError(['Only error'])
+      '1': makeNodeError(['Only error']),
     })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
@@ -384,10 +384,10 @@ describe('ErrorOverlay', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Only error')
     expect(screen.getByRole('status')).not.toHaveTextContent('1 ERROR')
     expect(screen.getByTestId('error-overlay-see-errors')).toHaveTextContent(
-      'View details'
+      'View details',
     )
     expect(screen.getByTestId('error-overlay-dismiss')).toHaveAccessibleName(
-      'Close'
+      'Close',
     )
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'View details' }))
@@ -409,16 +409,16 @@ describe('ErrorOverlay', () => {
             id: '1',
             title: 'KSampler',
             graphNodeId: '1',
-            errors: [{ message: 'Only error' }]
-          }
-        ]
-      }
+            errors: [{ message: 'Only error' }],
+          },
+        ],
+      },
     ]
     renderOverlay()
 
     const executionErrorStore = useExecutionErrorStore()
     executionErrorStore.recordNodeErrors(ROOT, {
-      '1': makeNodeError(['Only error'])
+      '1': makeNodeError(['Only error']),
     })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
@@ -433,11 +433,11 @@ describe('ErrorOverlay', () => {
     expect(context).toMatchObject({
       scope: 'card',
       label: 'Execution failed',
-      severity: 'error'
+      severity: 'error',
     })
     expect(context.problems[0]).toMatchObject({
       category: 'validation',
-      message: 'Only error'
+      message: 'Only error',
     })
   })
 
@@ -452,8 +452,8 @@ describe('ErrorOverlay', () => {
         toastMessage: 'Load image is missing a required media file.',
         count: 1,
         priority: 0,
-        blockedLastRun: false
-      }
+        blockedLastRun: false,
+      },
     ]
     mockErrorGroups.missingMediaGroups.value = [
       {
@@ -464,11 +464,11 @@ describe('ErrorOverlay', () => {
             mediaType: 'image',
             representative: missingPortrait,
             referencingNodes: [
-              { nodeId: '3', nodeType: 'LoadImage', widgetName: 'image' }
-            ]
-          }
-        ]
-      }
+              { nodeId: '3', nodeType: 'LoadImage', widgetName: 'image' },
+            ],
+          },
+        ],
+      },
     ]
     useMissingMediaStore().setMissingMedia(ROOT, [missingPortrait])
     renderOverlay()
@@ -492,7 +492,7 @@ describe('ErrorOverlay', () => {
         displayTitle: 'Missing media',
         count: 1,
         priority: 0,
-        blockedLastRun: false
+        blockedLastRun: false,
       },
       {
         type: 'missing_model',
@@ -501,8 +501,8 @@ describe('ErrorOverlay', () => {
         displayTitle: 'Missing models',
         count: 1,
         priority: 0,
-        blockedLastRun: false
-      }
+        blockedLastRun: false,
+      },
     ]
     useMissingMediaStore().setMissingMedia(ROOT, [missingPortrait])
     renderOverlay()
@@ -526,13 +526,13 @@ describe('ErrorOverlay', () => {
         priority: 0,
         blockedLastRun: false,
         cards: [
-          { id: '1', title: 'KSampler', errors: [{ message: 'Only error' }] }
-        ]
-      }
+          { id: '1', title: 'KSampler', errors: [{ message: 'Only error' }] },
+        ],
+      },
     ]
     askAgentMock.canAskAgent.value = false
     useExecutionErrorStore().recordNodeErrors(ROOT, {
-      '1': makeNodeError(['Only error'])
+      '1': makeNodeError(['Only error']),
     })
     renderOverlay()
     useErrorOverlayStore().showErrorOverlay(ROOT)
@@ -556,22 +556,22 @@ describe('ErrorOverlay', () => {
           {
             id: '1',
             title: 'KSampler',
-            errors: [{ message: 'Only error' }]
-          }
-        ]
-      }
+            errors: [{ message: 'Only error' }],
+          },
+        ],
+      },
     ]
     renderOverlay({ appMode: true })
 
     const executionErrorStore = useExecutionErrorStore()
     executionErrorStore.recordNodeErrors(ROOT, {
-      '1': makeNodeError(['Only error'])
+      '1': makeNodeError(['Only error']),
     })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('error-overlay-see-errors')).toHaveTextContent(
-      'Show errors in graph'
+      'Show errors in graph',
     )
   })
 
@@ -589,9 +589,9 @@ describe('ErrorOverlay', () => {
           {
             id: '1',
             title: 'KSampler',
-            errors: [{ message: 'Required input is missing' }]
-          }
-        ]
+            errors: [{ message: 'Required input is missing' }],
+          },
+        ],
       },
       {
         type: 'missing_node',
@@ -600,12 +600,12 @@ describe('ErrorOverlay', () => {
         displayTitle: 'Missing nodes',
         count: 1,
         priority: 1,
-        blockedLastRun: false
-      }
+        blockedLastRun: false,
+      },
     ]
     const { emitted } = renderOverlay()
     useExecutionErrorStore().recordNodeErrors(ROOT, {
-      '1': makeNodeError(['Required input is missing'])
+      '1': makeNodeError(['Required input is missing']),
     })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
@@ -615,7 +615,7 @@ describe('ErrorOverlay', () => {
       .click(screen.getByTestId('error-overlay-see-errors'))
 
     expect(emitted('viewErrors')).toEqual([
-      [['execution:missing_connection', 'missing_node']]
+      [['execution:missing_connection', 'missing_node']],
     ])
   })
 
@@ -634,8 +634,8 @@ describe('ErrorOverlay', () => {
           displayMessage: CLOUD_MISSING_NODES_MESSAGE,
           count: 1,
           priority: 1,
-          blockedLastRun: false
-        }
+          blockedLastRun: false,
+        },
       ]
       useMissingNodesErrorStore().setMissingNodeTypes(ROOT, ['MissingNode'])
       renderOverlay(props)
@@ -648,7 +648,7 @@ describe('ErrorOverlay', () => {
 
       expect(screen.queryByTestId('error-overlay-custom-build')).toBeNull()
       expect(screen.getByRole('status')).toHaveTextContent(
-        CLOUD_MISSING_NODES_MESSAGE
+        CLOUD_MISSING_NODES_MESSAGE,
       )
     })
 
@@ -661,7 +661,7 @@ describe('ErrorOverlay', () => {
       expect(button).toHaveAttribute('title', 'Switch to Portrait Studio')
       expect(screen.getAllByRole('button').at(-2)).toBe(button)
       expect(screen.getByRole('status')).not.toHaveTextContent(
-        'Replace them with supported nodes.'
+        'Replace them with supported nodes.',
       )
     })
 
@@ -671,7 +671,7 @@ describe('ErrorOverlay', () => {
       const offer = {
         surface: 'issues_toast',
         offer: 'create',
-        basis: 'editor_missing_list'
+        basis: 'editor_missing_list',
       }
       expect(trackBuildOfferShown).toHaveBeenCalledExactlyOnceWith(offer)
 
@@ -682,7 +682,7 @@ describe('ErrorOverlay', () => {
       expect(openBuildOffer).toHaveBeenCalledOnce()
       expect(trackBuildOfferClicked).toHaveBeenCalledExactlyOnceWith(offer)
       expect(
-        screen.getByTestId('error-overlay-custom-build')
+        screen.getByTestId('error-overlay-custom-build'),
       ).not.toHaveAttribute('title')
     })
 
@@ -696,10 +696,10 @@ describe('ErrorOverlay', () => {
       expect(button).toBeDisabled()
       expect(button).toHaveAttribute('aria-busy', 'true')
       expect(button).toHaveTextContent(
-        'Checking which builds can run this workflow'
+        'Checking which builds can run this workflow',
       )
       expect(screen.getByRole('status')).not.toHaveTextContent(
-        'Replace them with supported nodes.'
+        'Replace them with supported nodes.',
       )
     })
 
@@ -708,7 +708,7 @@ describe('ErrorOverlay', () => {
       await showMissingNodesToast()
 
       expect(issuesToastBuildOfferButton.value).toBe(
-        screen.getByTestId('error-overlay-custom-build')
+        screen.getByTestId('error-overlay-custom-build'),
       )
 
       useErrorOverlayStore().dismissErrorOverlay(ROOT)
@@ -728,20 +728,20 @@ describe('ErrorOverlay', () => {
           displayMessage: 'A required model is missing.',
           count: 1,
           priority: 1,
-          blockedLastRun: false
-        }
+          blockedLastRun: false,
+        },
       ]
       const { models } = downloadableMissingModelGroup(['a.safetensors'])
       useMissingModelStore().setMissingModels(
         ROOT,
-        models.map(({ representative }) => representative)
+        models.map(({ representative }) => representative),
       )
       renderOverlay()
       useErrorOverlayStore().showErrorOverlay(ROOT)
       await nextTick()
 
       expect(screen.getByRole('status')).toHaveTextContent(
-        'A required model is missing.'
+        'A required model is missing.',
       )
       expect(screen.queryByTestId('error-overlay-custom-build')).toBeNull()
     })

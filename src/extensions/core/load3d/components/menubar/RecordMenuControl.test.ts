@@ -9,7 +9,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 type Props = {
@@ -25,14 +25,14 @@ type Props = {
 function renderControl(props: Props = {}) {
   const result = render(RecordMenuControl, {
     props,
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...result, user: userEvent.setup() }
 }
 
 async function openRecordingMenu(user: ReturnType<typeof userEvent.setup>) {
   await user.click(
-    screen.getByRole('button', { name: 'Video recording of the scene [mp4]' })
+    screen.getByRole('button', { name: 'Video recording of the scene [mp4]' }),
   )
 }
 
@@ -59,7 +59,7 @@ describe('RecordMenuControl', () => {
     renderControl({
       isRecording: false,
       hasRecording: true,
-      recordingDuration: 65
+      recordingDuration: 65,
     })
 
     expect(screen.getByText('01:05')).toBeInTheDocument()
@@ -70,7 +70,7 @@ describe('RecordMenuControl', () => {
     const { user } = renderControl({
       hasRecording: true,
       recordingDuration: 4,
-      onExportRecording
+      onExportRecording,
     })
 
     await openRecordingMenu(user)
@@ -84,12 +84,12 @@ describe('RecordMenuControl', () => {
     const { user } = renderControl({
       hasRecording: true,
       recordingDuration: 4,
-      onStartRecording
+      onStartRecording,
     })
 
     await openRecordingMenu(user)
     await user.click(
-      screen.getByRole('button', { name: 'Start New Recording' })
+      screen.getByRole('button', { name: 'Start New Recording' }),
     )
 
     expect(onStartRecording).toHaveBeenCalledOnce()
@@ -100,14 +100,14 @@ describe('RecordMenuControl', () => {
     const { user } = renderControl({
       hasRecording: true,
       recordingDuration: 4,
-      onClearRecording
+      onClearRecording,
     })
 
     await openRecordingMenu(user)
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Delete Recording'
-      })
+        name: 'Delete Recording',
+      }),
     )
 
     expect(onClearRecording).toHaveBeenCalledOnce()
@@ -118,7 +118,7 @@ describe('RecordMenuControl', () => {
     const { user } = renderControl({
       hasRecording: true,
       recordingDuration: 4,
-      onClearRecording
+      onClearRecording,
     })
 
     await user.click(screen.getByRole('button', { name: 'Delete Recording' }))
@@ -131,8 +131,8 @@ describe('RecordMenuControl', () => {
 
     expect(
       screen.queryByRole('button', {
-        name: 'Video recording of the scene [mp4]'
-      })
+        name: 'Video recording of the scene [mp4]',
+      }),
     ).not.toBeInTheDocument()
   })
 })

@@ -30,7 +30,7 @@ const mountComposable = () => {
     setup() {
       composable = useQueueNotificationBanners()
       return {}
-    }
+    },
   })
   return { ...result, composable: composable! }
 }
@@ -49,30 +49,30 @@ describe(useQueueNotificationBanners, () => {
       ts?: number
       previewUrl?: string
       isImage?: boolean
-    } = {}
+    } = {},
   ): TaskItemImpl => {
     const {
       state = 'Completed',
       ts = Date.now(),
       previewUrl,
-      isImage = true
+      isImage = true,
     } = options
 
     const task: MockTask = {
       displayStatus: state,
-      executionEndTimestamp: ts
+      executionEndTimestamp: ts,
     }
 
     if (previewUrl) {
       task.previewOutput = {
         filename: isImage ? 'preview.png' : 'preview.txt',
-        url: previewUrl
+        url: previewUrl,
       }
     }
 
     return fromPartial<TaskItemImpl>({
       ...task,
-      displayStatus: state as TaskItemImpl['displayStatus']
+      displayStatus: state as TaskItemImpl['displayStatus'],
     })
   }
 
@@ -106,13 +106,13 @@ describe(useQueueNotificationBanners, () => {
 
     try {
       apiEvents.dispatchEvent(
-        new CustomEvent('promptQueued', { detail: { batchCount: 4 } })
+        new CustomEvent('promptQueued', { detail: { batchCount: 4 } }),
       )
       await nextTick()
 
       expect(composable.currentNotification.value).toEqual({
         type: 'queued',
-        count: 4
+        count: 4,
       })
 
       await vi.advanceTimersByTimeAsync(4000)
@@ -129,27 +129,27 @@ describe(useQueueNotificationBanners, () => {
     try {
       mockApi.dispatchCustomEvent('promptQueueing', {
         requestId: 1,
-        batchCount: 2
+        batchCount: 2,
       })
       await nextTick()
 
       expect(composable.currentNotification.value).toEqual({
         type: 'queuedPending',
         count: 2,
-        requestId: 1
+        requestId: 1,
       })
 
       apiEvents.dispatchEvent(
         new CustomEvent('promptQueued', {
-          detail: { requestId: 1, batchCount: 2 }
-        })
+          detail: { requestId: 1, batchCount: 2 },
+        }),
       )
       await nextTick()
 
       expect(composable.currentNotification.value).toEqual({
         type: 'queued',
         count: 2,
-        requestId: 1
+        requestId: 1,
       })
     } finally {
       unmount()
@@ -161,13 +161,13 @@ describe(useQueueNotificationBanners, () => {
 
     try {
       apiEvents.dispatchEvent(
-        new CustomEvent('promptQueued', { detail: { batchCount: 0 } })
+        new CustomEvent('promptQueued', { detail: { batchCount: 0 } }),
       )
       await nextTick()
 
       expect(composable.currentNotification.value).toEqual({
         type: 'queued',
-        count: 1
+        count: 1,
       })
     } finally {
       unmount()
@@ -185,17 +185,17 @@ describe(useQueueNotificationBanners, () => {
         tasks: [
           createTask({
             ts: now + 1_050,
-            previewUrl: 'https://example.com/preview.png'
-          })
-        ]
+            previewUrl: 'https://example.com/preview.png',
+          }),
+        ],
       })
 
       expect(composable.currentNotification.value).toEqual({
         type: 'completed',
         count: 1,
         thumbnailUrls: [
-          expect.stringContaining('https://example.com/preview.png')
-        ]
+          expect.stringContaining('https://example.com/preview.png'),
+        ],
       })
     } finally {
       unmount()
@@ -221,8 +221,8 @@ describe(useQueueNotificationBanners, () => {
       useQueueStore().historyTasks = [
         createTask({
           ts: now + 4_050,
-          previewUrl: 'https://example.com/race-preview.png'
-        })
+          previewUrl: 'https://example.com/race-preview.png',
+        }),
       ]
       await nextTick()
 
@@ -230,8 +230,8 @@ describe(useQueueNotificationBanners, () => {
         type: 'completed',
         count: 1,
         thumbnailUrls: [
-          expect.stringContaining('https://example.com/race-preview.png')
-        ]
+          expect.stringContaining('https://example.com/race-preview.png'),
+        ],
       })
 
       await vi.advanceTimersByTimeAsync(4000)
@@ -257,20 +257,20 @@ describe(useQueueNotificationBanners, () => {
         tasks: [
           createTask({
             ts: now + 2_050,
-            previewUrl: 'https://example.com/result.png'
+            previewUrl: 'https://example.com/result.png',
           }),
           createTask({ ts: now + 2_060 }),
           createTask({ ts: now + 2_070 }),
-          createTask({ state: 'Failed', ts: now + 2_080 })
-        ]
+          createTask({ state: 'Failed', ts: now + 2_080 }),
+        ],
       })
 
       expect(composable.currentNotification.value).toEqual({
         type: 'completed',
         count: 3,
         thumbnailUrls: [
-          expect.stringContaining('https://example.com/result.png')
-        ]
+          expect.stringContaining('https://example.com/result.png'),
+        ],
       })
 
       await vi.advanceTimersByTimeAsync(4000)
@@ -278,7 +278,7 @@ describe(useQueueNotificationBanners, () => {
 
       expect(composable.currentNotification.value).toEqual({
         type: 'failed',
-        count: 1
+        count: 1,
       })
     } finally {
       unmount()
@@ -296,21 +296,21 @@ describe(useQueueNotificationBanners, () => {
         tasks: [
           createTask({
             ts: now + 3_050,
-            previewUrl: 'https://example.com/preview-1.png'
+            previewUrl: 'https://example.com/preview-1.png',
           }),
           createTask({
             ts: now + 3_060,
-            previewUrl: 'https://example.com/preview-2.png'
+            previewUrl: 'https://example.com/preview-2.png',
           }),
           createTask({
             ts: now + 3_070,
-            previewUrl: 'https://example.com/preview-3.png'
+            previewUrl: 'https://example.com/preview-3.png',
           }),
           createTask({
             ts: now + 3_080,
-            previewUrl: 'https://example.com/preview-4.png'
-          })
-        ]
+            previewUrl: 'https://example.com/preview-4.png',
+          }),
+        ],
       })
 
       expect(composable.currentNotification.value).toEqual({
@@ -318,8 +318,8 @@ describe(useQueueNotificationBanners, () => {
         count: 4,
         thumbnailUrls: [
           expect.stringContaining('https://example.com/preview-1.png'),
-          expect.stringContaining('https://example.com/preview-2.png')
-        ]
+          expect.stringContaining('https://example.com/preview-2.png'),
+        ],
       })
     } finally {
       unmount()
@@ -333,24 +333,24 @@ describe(useQueueNotificationBanners, () => {
       await runBatch({
         start: 5_000,
         finish: 5_100,
-        tasks: [createTask({ state: 'Failed', ts: 5_050 })]
+        tasks: [createTask({ state: 'Failed', ts: 5_050 })],
       })
 
       expect(composable.currentNotification.value).toEqual({
         type: 'failed',
-        count: 1
+        count: 1,
       })
 
       mockApi.dispatchCustomEvent('promptQueueing', {
         requestId: 7,
-        batchCount: 1
+        batchCount: 1,
       })
       await nextTick()
 
       expect(composable.currentNotification.value).toEqual({
         type: 'queuedPending',
         count: 1,
-        requestId: 7
+        requestId: 7,
       })
     } finally {
       unmount()
@@ -366,26 +366,26 @@ describe(useQueueNotificationBanners, () => {
         finish: 6_100,
         tasks: [
           createTask({ ts: 6_050 }),
-          createTask({ state: 'Failed', ts: 6_060 })
-        ]
+          createTask({ state: 'Failed', ts: 6_060 }),
+        ],
       })
 
       expect(composable.currentNotification.value).toEqual({
         type: 'completed',
         count: 1,
-        thumbnailUrls: []
+        thumbnailUrls: [],
       })
 
       mockApi.dispatchCustomEvent('promptQueueing', {
         requestId: 8,
-        batchCount: 1
+        batchCount: 1,
       })
       await nextTick()
 
       expect(composable.currentNotification.value).toEqual({
         type: 'queuedPending',
         count: 1,
-        requestId: 8
+        requestId: 8,
       })
 
       await vi.advanceTimersByTimeAsync(4000)
@@ -393,7 +393,7 @@ describe(useQueueNotificationBanners, () => {
 
       expect(composable.currentNotification.value).toEqual({
         type: 'failed',
-        count: 1
+        count: 1,
       })
     } finally {
       unmount()
@@ -409,25 +409,25 @@ describe(useQueueNotificationBanners, () => {
         finish: 7_100,
         tasks: [
           createTask({ ts: 7_050 }),
-          createTask({ state: 'Failed', ts: 7_060 })
-        ]
+          createTask({ state: 'Failed', ts: 7_060 }),
+        ],
       })
 
       mockApi.dispatchCustomEvent('promptQueueing', {
         requestId: 9,
-        batchCount: 1
+        batchCount: 1,
       })
       await nextTick()
 
       expect(composable.currentNotification.value).toEqual({
         type: 'queuedPending',
         count: 1,
-        requestId: 9
+        requestId: 9,
       })
 
       mockApi.dispatchCustomEvent('promptQueueing', {
         requestId: 10,
-        batchCount: 1
+        batchCount: 1,
       })
       await nextTick()
 
@@ -437,7 +437,7 @@ describe(useQueueNotificationBanners, () => {
       expect(composable.currentNotification.value).toEqual({
         type: 'queuedPending',
         count: 1,
-        requestId: 10
+        requestId: 10,
       })
 
       await vi.advanceTimersByTimeAsync(4000)
@@ -445,7 +445,7 @@ describe(useQueueNotificationBanners, () => {
 
       expect(composable.currentNotification.value).toEqual({
         type: 'failed',
-        count: 1
+        count: 1,
       })
     } finally {
       unmount()

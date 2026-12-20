@@ -6,7 +6,7 @@ import { it as baseIt } from 'vitest'
 
 export const GIT_ENV = {
   GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null'
+  GIT_CONFIG_SYSTEM: '/dev/null',
 }
 
 export function write(dir: string, rel: string, contents: string): void {
@@ -31,5 +31,5 @@ export const it = baseIt.extend<{
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }
-  }
+  },
 })

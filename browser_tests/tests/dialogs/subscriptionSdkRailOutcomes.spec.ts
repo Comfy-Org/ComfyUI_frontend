@@ -7,7 +7,7 @@ import type {
   Plan,
   PreviewSubscribeResponse,
   SavedPaymentMethod,
-  SubscribeResponse
+  SubscribeResponse,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
@@ -16,7 +16,7 @@ import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 import {
   cloudAppExpect,
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { CancelSubscriptionDialog } from '@e2e/fixtures/components/CancelSubscriptionDialog'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
@@ -29,7 +29,7 @@ import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
 import { member, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 
 const RAIL_FEATURES = {
-  billing_control_enabled: true
+  billing_control_enabled: true,
 } satisfies RemoteConfig
 
 const OPERATION_ID = 'op-e2e-outcome'
@@ -40,21 +40,21 @@ const STANDARD_ANNUAL_PLAN = createPlan({
   tier: 'STANDARD',
   duration: 'ANNUAL',
   priceCents: 19_200,
-  monthlyCredits: 4_200
+  monthlyCredits: 4_200,
 })
 const CREATOR_ANNUAL_PLAN = createPlan({
   slug: 'creator-annual',
   tier: 'CREATOR',
   duration: 'ANNUAL',
   priceCents: 33_600,
-  monthlyCredits: 7_400
+  monthlyCredits: 7_400,
 })
 const PRO_ANNUAL_PLAN = createPlan({
   slug: 'pro-annual',
   tier: 'PRO',
   duration: 'ANNUAL',
   priceCents: 96_000,
-  monthlyCredits: 21_100
+  monthlyCredits: 21_100,
 })
 
 const ACTIVE_STANDARD_STATUS = {
@@ -72,7 +72,7 @@ const ACTIVE_STANDARD_STATUS = {
   scheduled_change: null,
   next_charge: null,
   max_seats: 1,
-  occupied_seats: 1
+  occupied_seats: 1,
 } satisfies BillingStatusResponse
 
 const ACTIVE_TEAM_STATUS = {
@@ -80,14 +80,14 @@ const ACTIVE_TEAM_STATUS = {
   subscription_tier: 'TEAM',
   plan_slug: 'team_per_credit_annual',
   team_credit_stop: { id: 'team_700', credits_monthly: 147_700, stop_usd: 700 },
-  max_seats: 5
+  max_seats: 5,
 } satisfies BillingStatusResponse
 
 const SETTLED_OPERATION = {
   id: OPERATION_ID,
   status: 'succeeded',
   started_at: '2026-09-21T00:00:00Z',
-  completed_at: '2026-09-21T00:00:05Z'
+  completed_at: '2026-09-21T00:00:05Z',
 } satisfies BillingOpStatusResponse
 
 const PARKED_OPERATION = {
@@ -95,12 +95,12 @@ const PARKED_OPERATION = {
   status: 'pending',
   phase: 'awaiting_payment_method',
   action_url: HOSTED_PAYMENT_URL,
-  started_at: '2026-09-21T00:00:00Z'
+  started_at: '2026-09-21T00:00:00Z',
 } satisfies BillingOpStatusResponse
 
 function quote(
   transitionType: PreviewSubscribeResponse['transition_type'],
-  plan: Plan
+  plan: Plan,
 ): PreviewSubscribeResponse {
   return {
     allowed: true,
@@ -111,7 +111,7 @@ function quote(
     cost_next_period_cents: plan.price_cents,
     credits_today_cents: plan.credits_cents,
     credits_next_period_cents: plan.credits_cents,
-    new_plan: plan
+    new_plan: plan,
   }
 }
 
@@ -142,7 +142,7 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
     opsRequests: [] as Request[],
     cancelRequests: [] as Request[],
     statusRequests: [] as Request[],
-    memberRemovals: [] as Request[]
+    memberRemovals: [] as Request[],
   }
 
   await page.addInitScript(() => {
@@ -154,10 +154,10 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
           ? {
               set href(destination: string) {
                 opened.push(destination)
-              }
+              },
             }
           : Reflect.get(target, property),
-      set: () => true
+      set: () => true,
     })
     window.open = (url?: string | URL) => {
       if (url) opened.push(String(url))
@@ -171,22 +171,22 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
       member({
         email: CLOUD_SELF_EMAIL,
         role: 'owner',
-        is_original_owner: true
-      })
+        is_original_owner: true,
+      }),
     ],
     features: RAIL_FEATURES,
-    billingCapabilities: createWorkspaceBillingCapabilities(setup.workspace)
+    billingCapabilities: createWorkspaceBillingCapabilities(setup.workspace),
   })
 
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/billing/status', (route) => {
     routes.statusRequests.push(route.request())
     return route.fulfill(jsonRoute(setup.billingStatus()))
   })
   await page.route('**/api/billing/plans', (route) =>
-    route.fulfill(jsonRoute(setup.plans ?? { plans: [] }))
+    route.fulfill(jsonRoute(setup.plans ?? { plans: [] })),
   )
   await page.route('**/api/billing/payment-methods', (route) =>
     route.fulfill(
@@ -196,10 +196,10 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
           type: 'card',
           brand: 'visa',
           last4: '4242',
-          is_default: true
-        }
-      ] satisfies SavedPaymentMethod[])
-    )
+          is_default: true,
+        },
+      ] satisfies SavedPaymentMethod[]),
+    ),
   )
   await page.route('**/api/billing/preview-subscribe', (route) => {
     routes.previewRequests.push(route.request())
@@ -211,16 +211,16 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
       jsonRoute(
         setup.subscribeResponse ?? {
           billing_op_id: OPERATION_ID,
-          status: 'subscribed'
-        }
-      )
+          status: 'subscribed',
+        },
+      ),
     )
   })
   await page.route('**/api/billing/subscription/cancel', (route) => {
     routes.cancelRequests.push(route.request())
     setup.onCancel?.()
     return route.fulfill(
-      jsonRoute({ billing_op_id: OPERATION_ID, status: 'pending' })
+      jsonRoute({ billing_op_id: OPERATION_ID, status: 'pending' }),
     )
   })
   await page.route('**/api/billing/ops/**', (route) => {
@@ -237,8 +237,8 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
     ...routes,
     openedUrls: () =>
       page.evaluate(
-        () => (window as unknown as { __openedUrls: string[] }).__openedUrls
-      )
+        () => (window as unknown as { __openedUrls: string[] }).__openedUrls,
+      ),
   }
 }
 
@@ -273,28 +273,28 @@ const successHeading = (page: Page) =>
 const PROCESSING_OPERATION = {
   id: OPERATION_ID,
   status: 'pending',
-  started_at: '2026-09-21T00:00:00Z'
+  started_at: '2026-09-21T00:00:00Z',
 } satisfies BillingOpStatusResponse
 
 test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
   test.beforeEach(({ page }) => keepPricingTableInApp(page))
 
   test('moves a team plan to a personal plan through the SDK transport', async ({
-    page
+    page,
   }) => {
     const routes = await setupRail(page, {
       workspace: workspace('team', 'owner'),
       billingStatus: () => ACTIVE_TEAM_STATUS,
       plans: {
         current_plan_slug: 'team_per_credit_annual',
-        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN, PRO_ANNUAL_PLAN]
+        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN, PRO_ANNUAL_PLAN],
       },
-      preview: quote('downgrade', CREATOR_ANNUAL_PLAN)
+      preview: quote('downgrade', CREATOR_ANNUAL_PLAN),
     })
 
     await page.goto(`${APP_URL}/?pricing=personal`)
     await cloudAppExpect(
-      page.getByRole('heading', { name: 'Choose a Plan' })
+      page.getByRole('heading', { name: 'Choose a Plan' }),
     ).toBeVisible()
     await page
       .getByRole('button', { name: /Creator Yearly$/ })
@@ -308,7 +308,7 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
     expect(idempotencyKey(issued)).toBeTruthy()
     expect(issued.postDataJSON()).toMatchObject({
       plan_slug: 'creator-annual',
-      idempotency_key: idempotencyKey(issued)
+      idempotency_key: idempotencyKey(issued),
     })
     expect(routes.previewRequests.length).toBeGreaterThan(0)
     expect(routes.previewRequests.map(billingClient)).not.toContain('legacy')
@@ -317,7 +317,7 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
 
   test('opens the hosted payment page once for a parked subscribe, and settles when the operation succeeds', async ({
     page,
-    toast
+    toast,
   }) => {
     let operation: BillingOpStatusResponse = PARKED_OPERATION
     const routes = await setupRail(page, {
@@ -325,20 +325,20 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
       billingStatus: () => ACTIVE_STANDARD_STATUS,
       plans: {
         current_plan_slug: 'standard-annual',
-        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN]
+        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN],
       },
       preview: quote('upgrade', CREATOR_ANNUAL_PLAN),
       subscribeResponse: {
         billing_op_id: OPERATION_ID,
         status: 'needs_payment_method',
-        payment_method_url: HOSTED_PAYMENT_URL
+        payment_method_url: HOSTED_PAYMENT_URL,
       },
-      operation: () => operation
+      operation: () => operation,
     })
 
     await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
     await cloudAppExpect(
-      page.getByRole('heading', { name: 'Confirm your upgrade' })
+      page.getByRole('heading', { name: 'Confirm your upgrade' }),
     ).toBeVisible()
     await page.getByRole('button', { name: 'Confirm upgrade' }).click()
 
@@ -346,7 +346,7 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
     expect(routes.subscribeRequests).toHaveLength(1)
     expect(billingClient(routes.subscribeRequests[0])).toBe('sdk')
     await expect(
-      toast.withText('Verify your payment to finish setting up your workspace')
+      toast.withText('Verify your payment to finish setting up your workspace'),
     ).toBeVisible()
 
     const pollsBefore = routes.opsRequests.length
@@ -368,7 +368,7 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
 
   test('shows the progress toast while a subscribe processes, and clears it when it settles', async ({
     page,
-    toast
+    toast,
   }) => {
     let operation: BillingOpStatusResponse = PROCESSING_OPERATION
     await setupRail(page, {
@@ -376,24 +376,24 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
       billingStatus: () => ACTIVE_STANDARD_STATUS,
       plans: {
         current_plan_slug: 'standard-annual',
-        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN]
+        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN],
       },
       preview: quote('upgrade', CREATOR_ANNUAL_PLAN),
       subscribeResponse: {
         billing_op_id: OPERATION_ID,
-        status: 'pending_payment'
+        status: 'pending_payment',
       },
-      operation: () => operation
+      operation: () => operation,
     })
 
     await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
     await cloudAppExpect(
-      page.getByRole('heading', { name: 'Confirm your upgrade' })
+      page.getByRole('heading', { name: 'Confirm your upgrade' }),
     ).toBeVisible()
     await page.getByRole('button', { name: 'Confirm upgrade' }).click()
 
     const progressToast = toast.withText(
-      'Processing payment — setting up your workspace...'
+      'Processing payment — setting up your workspace...',
     )
     await expect(progressToast).toBeVisible()
 
@@ -405,7 +405,7 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
   })
 
   test('shows the server end date for a cancelled plan after a reload', async ({
-    page
+    page,
   }) => {
     let canceled = false
     const routes = await setupRail(page, {
@@ -415,12 +415,12 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
           ? {
               ...ACTIVE_STANDARD_STATUS,
               subscription_status: 'canceled',
-              cancel_at: '2099-03-15T10:00:00Z'
+              cancel_at: '2099-03-15T10:00:00Z',
             }
           : ACTIVE_STANDARD_STATUS,
       onCancel: () => {
         canceled = true
-      }
+      },
     })
     await page.goto(APP_URL)
     await waitForCloudApp(page)
@@ -438,7 +438,7 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
     await expect(panel.getByText('Ends on Mar 15, 2099')).toBeVisible()
     await expect(panel.getByText(/Renews on/)).toBeHidden()
     const readsAfterReload = routes.statusRequests.slice(
-      statusReadsBeforeReload
+      statusReadsBeforeReload,
     )
     expect(readsAfterReload.length).toBeGreaterThan(0)
     expect(readsAfterReload.map(billingClient)).not.toContain('legacy')

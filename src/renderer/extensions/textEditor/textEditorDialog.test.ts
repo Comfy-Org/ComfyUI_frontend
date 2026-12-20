@@ -27,7 +27,7 @@ function renderDialogHost() {
 }
 
 function openEditor(
-  overrides: Partial<Parameters<typeof showTextEditor>[0]> = {}
+  overrides: Partial<Parameters<typeof showTextEditor>[0]> = {},
 ) {
   const onEdit = vi.fn()
   const close = showTextEditor({
@@ -36,14 +36,14 @@ function openEditor(
     nodeTitle: 'CLIP Text Encode',
     readOnly: () => false,
     onEdit,
-    ...overrides
+    ...overrides,
   })
   return { onEdit, close }
 }
 
 beforeEach(() => {
   useWorkflowStore().activeWorkflow = fromPartial({
-    changeTracker: { captureCanvasState, markModified, updateModified }
+    changeTracker: { captureCanvasState, markModified, updateModified },
   })
 })
 
@@ -54,7 +54,7 @@ afterEach(() => {
 describe('showTextEditor', () => {
   it.for([
     { nodeTitle: 'CLIP Text Encode', title: 'text · CLIP Text Encode' },
-    { nodeTitle: undefined, title: 'text' }
+    { nodeTitle: undefined, title: 'text' },
   ])('titles the dialog "$title"', async ({ nodeTitle, title }) => {
     renderDialogHost()
     openEditor({ nodeTitle })
@@ -94,7 +94,7 @@ describe('showTextEditor', () => {
     expect(editor).toHaveAttribute('readonly')
     expect(editor).toHaveValue('a portrait')
     expect(editor.selectionEnd - editor.selectionStart).toBe(
-      'a portrait'.length
+      'a portrait'.length,
     )
     expect(onEdit).not.toHaveBeenCalled()
   })
@@ -159,7 +159,7 @@ describe('showTextEditor', () => {
     expect([
       editor.selectionStart,
       editor.selectionEnd,
-      editor.selectionDirection
+      editor.selectionDirection,
     ]).toEqual([2, 10, 'backward'])
   })
 
@@ -178,7 +178,7 @@ describe('showTextEditor', () => {
 
   it.for([
     { browser: 'Chromium and Firefox', event: { isComposing: true } },
-    { browser: 'Safari', event: { keyCode: 229 } }
+    { browser: 'Safari', event: { keyCode: 229 } },
   ])(
     'stays open when Escape cancels an IME composition in $browser',
     async ({ event }) => {
@@ -187,12 +187,12 @@ describe('showTextEditor', () => {
       const editor = await screen.findByRole('textbox')
 
       editor.dispatchEvent(
-        createEvent.keyDown(editor, { key: 'Escape', ...event })
+        createEvent.keyDown(editor, { key: 'Escape', ...event }),
       )
       await nextTick()
 
       expect(screen.getByRole('dialog')).toBeVisible()
-    }
+    },
   )
 
   it('keeps the text and caret of an IME composition when the text changes elsewhere', async () => {
@@ -220,8 +220,8 @@ describe('showTextEditor', () => {
     openEditor({
       textareaAttributes: () => ({
         maxlength: maxlength.value,
-        placeholder: 'Describe the scene'
-      })
+        placeholder: 'Describe the scene',
+      }),
     })
     const editor = await screen.findByRole('textbox')
     expect(editor).toHaveAttribute('placeholder', 'Describe the scene')
@@ -233,7 +233,7 @@ describe('showTextEditor', () => {
 
   it.for([
     { trigger: undefined, reported: 'expand_button' },
-    { trigger: 'focus_view' as const, reported: 'focus_view' }
+    { trigger: 'focus_view' as const, reported: 'focus_view' },
   ])(
     'reports opening from $reported and closing with the edit count',
     async ({ trigger, reported }) => {
@@ -243,7 +243,7 @@ describe('showTextEditor', () => {
 
       expect(telemetry.trackPromptEditorOpened).toHaveBeenLastCalledWith({
         surface: 'dialog',
-        trigger: reported
+        trigger: reported,
       })
 
       await user.type(await screen.findByRole('textbox'), 'abc')
@@ -256,10 +256,10 @@ describe('showTextEditor', () => {
           end_reason: 'close',
           duration_ms: expect.any(Number),
           input_count: 3,
-          node_switch_count: 0
-        })
+          node_switch_count: 0,
+        }),
       )
-    }
+    },
   )
 
   it('ends the session once when the page hides with the editor open', async () => {
@@ -271,11 +271,11 @@ describe('showTextEditor', () => {
     editor.close()
 
     await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )
     expect(telemetry.trackPromptEditorClosed).toHaveBeenCalledOnce()
     expect(telemetry.trackPromptEditorClosed).toHaveBeenCalledWith(
-      expect.objectContaining({ end_reason: 'pagehide' })
+      expect.objectContaining({ end_reason: 'pagehide' }),
     )
   })
 
@@ -287,13 +287,13 @@ describe('showTextEditor', () => {
     it.for([
       { served: 'control', trigger: 'expand_button', attributed: true },
       { served: 'panel', trigger: 'expand_button', attributed: false },
-      { served: 'panel', trigger: 'focus_view', attributed: true }
+      { served: 'panel', trigger: 'focus_view', attributed: true },
     ] as const)(
       'attributes a $trigger session to the $served arm: $attributed',
       ({ served, trigger, attributed }) => {
         useRemoteConfigStore().acceptConfig(
           { 'prompt-editor-surface': served },
-          true
+          true,
         )
         renderDialogHost()
 
@@ -302,9 +302,9 @@ describe('showTextEditor', () => {
         expect(telemetry.trackPromptEditorOpened).toHaveBeenCalledWith({
           surface: 'dialog',
           trigger,
-          ...(attributed && { '$feature/prompt-editor-surface': served })
+          ...(attributed && { '$feature/prompt-editor-surface': served }),
         })
-      }
+      },
     )
   })
 

@@ -24,7 +24,7 @@ const {
   expiredMessage,
   failedMessage,
   errorClass,
-  loader = loadTurnstile
+  loader = loadTurnstile,
 } = defineProps<{
   siteKey: string
   theme?: 'light' | 'dark' | 'auto'
@@ -61,7 +61,7 @@ const { start: armTimeout, stop: clearLoadTimeout } = useTimeoutFn(
     unavailable.value = true
   },
   TURNSTILE_LOAD_TIMEOUT_MS,
-  { immediate: false }
+  { immediate: false },
 )
 
 const clearToken = () => {
@@ -126,7 +126,7 @@ onMounted(async () => {
         errorMessage.value = failedMessage
         unavailable.value = true
         if (widgetId && turnstile) turnstile.reset(widgetId)
-      }
+      },
     })
   } catch (error) {
     clearLoadTimeout()

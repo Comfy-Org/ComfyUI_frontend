@@ -27,6 +27,6 @@ export function printManualInstructions(options: ManualPrOptions): void {
     '  7. Click "Create pull request"',
     '',
     'Or, ask an AI agent: "Create a PR with this test file"',
-    `(The file is at ${options.testFilePath})`
+    `(The file is at ${options.testFilePath})`,
   ])
 }

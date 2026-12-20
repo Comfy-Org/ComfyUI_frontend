@@ -23,22 +23,22 @@ const menuItems = computed<MenuItem[]>(() => [
     label: t(
       single.value
         ? 'templateWorkflows.detail.retryDownload'
-        : 'templateWorkflows.detail.retryAllDownloads'
+        : 'templateWorkflows.detail.retryAllDownloads',
     ),
     icon: 'icon-[lucide--rotate-ccw]',
-    command: () => emit('retryAll')
+    command: () => emit('retryAll'),
   },
   {
     key: 'ask-agent',
     label: t(
       single.value
         ? 'templateWorkflows.detail.askAgentAboutFailure'
-        : 'templateWorkflows.detail.askAgentAboutFailures'
+        : 'templateWorkflows.detail.askAgentAboutFailures',
     ),
     icon: 'icon-[lucide--astroid]',
     visible: () => agent?.canAsk.value ?? false,
-    command: () => agent?.ask(failures)
-  }
+    command: () => agent?.ask(failures),
+  },
 ])
 </script>
 
@@ -50,7 +50,7 @@ const menuItems = computed<MenuItem[]>(() => [
           t(
             'templateWorkflows.detail.downloadsFailed',
             { count: failures.length },
-            failures.length
+            failures.length,
           )
         }}
         <i aria-hidden="true" class="icon-[lucide--circle-alert]" />

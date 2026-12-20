@@ -15,7 +15,7 @@ let sharedConverter: ReturnType<typeof useCanvasPositionConversion> | null =
  */
 export const useCanvasPositionConversion = (
   canvasElement: Parameters<typeof useElementBounding>[0],
-  lgCanvas: LGraphCanvas
+  lgCanvas: LGraphCanvas,
 ) => {
   const { left, top, update } = useElementBounding(canvasElement)
 
@@ -23,7 +23,7 @@ export const useCanvasPositionConversion = (
     const { offset, scale } = lgCanvas.ds
     return [
       (pos[0] - left.value) / scale - offset[0],
-      (pos[1] - top.value) / scale - offset[1]
+      (pos[1] - top.value) / scale - offset[1],
     ]
   }
 
@@ -31,14 +31,14 @@ export const useCanvasPositionConversion = (
     const { offset, scale } = lgCanvas.ds
     return [
       (pos[0] + offset[0]) * scale + left.value,
-      (pos[1] + offset[1]) * scale + top.value
+      (pos[1] + offset[1]) * scale + top.value,
     ]
   }
 
   return {
     clientPosToCanvasPos,
     canvasPosToClientPos,
-    update
+    update,
   }
 }
 

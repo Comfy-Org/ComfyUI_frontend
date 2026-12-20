@@ -2,7 +2,7 @@ import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import {
   extractFilesFromDragEvent,
   getDroppedAsset,
-  parseAssetInfo
+  parseAssetInfo,
 } from '@/platform/assets/integration/assetDrop'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -17,64 +17,64 @@ describe('assetDrop', () => {
 
     it('should return empty array when dataTransfer has no files', async () => {
       const actual = await extractFilesFromDragEvent(
-        new FakeDragEvent('drop', { dataTransfer: new DataTransfer() })
+        new FakeDragEvent('drop', { dataTransfer: new DataTransfer() }),
       )
       expect(actual).toEqual([])
     })
 
     it('should return single file from dataTransfer', async () => {
       const file = new File([new Uint8Array()], 'workflow.json', {
-        type: 'application/json'
+        type: 'application/json',
       })
       const dataTransfer = new DataTransfer()
       dataTransfer.items.add(file)
 
       const actual = await extractFilesFromDragEvent(
-        new FakeDragEvent('drop', { dataTransfer })
+        new FakeDragEvent('drop', { dataTransfer }),
       )
       expect(actual).toEqual([file])
     })
 
     it('should return multiple files from dataTransfer', async () => {
       const file1 = new File([new Uint8Array()], 'workflow1.json', {
-        type: 'application/json'
+        type: 'application/json',
       })
       const file2 = new File([new Uint8Array()], 'workflow2.json', {
-        type: 'application/json'
+        type: 'application/json',
       })
       const dataTransfer = new DataTransfer()
       dataTransfer.items.add(file1)
       dataTransfer.items.add(file2)
 
       const actual = await extractFilesFromDragEvent(
-        new FakeDragEvent('drop', { dataTransfer })
+        new FakeDragEvent('drop', { dataTransfer }),
       )
       expect(actual).toEqual([file1, file2])
     })
 
     it('should filter out bmp files', async () => {
       const jsonFile = new File([new Uint8Array()], 'workflow.json', {
-        type: 'application/json'
+        type: 'application/json',
       })
       const bmpFile = new File([new Uint8Array()], 'image.bmp', {
-        type: 'image/bmp'
+        type: 'image/bmp',
       })
       const dataTransfer = new DataTransfer()
       dataTransfer.items.add(jsonFile)
       dataTransfer.items.add(bmpFile)
 
       const actual = await extractFilesFromDragEvent(
-        new FakeDragEvent('drop', { dataTransfer })
+        new FakeDragEvent('drop', { dataTransfer }),
       )
       expect(actual).toEqual([jsonFile])
     })
 
     it('should return multiple image files from dataTransfer', async () => {
       const imageFile1 = new File([new Uint8Array()], 'image1.png', {
-        type: 'image/png'
+        type: 'image/png',
       })
       const imageFile2 = new File([new Uint8Array()], 'image2.jpg', {
-        type: 'image/jpeg'
+        type: 'image/jpeg',
       })
 
       const dataTransfer = new DataTransfer()
@@ -82,17 +82,17 @@ describe('assetDrop', () => {
       dataTransfer.items.add(imageFile2)
 
       const actual = await extractFilesFromDragEvent(
-        new FakeDragEvent('drop', { dataTransfer })
+        new FakeDragEvent('drop', { dataTransfer }),
       )
       expect(actual).toEqual([imageFile1, imageFile2])
     })
 
     it('should return multiple non-image files from dataTransfer', async () => {
       const file1 = new File([new Uint8Array()], 'file1.txt', {
-        type: 'text/plain'
+        type: 'text/plain',
       })
       const file2 = new File([new Uint8Array()], 'file2.txt', {
-        type: 'text/plain'
+        type: 'text/plain',
       })
 
       const dataTransfer = new DataTransfer()
@@ -100,7 +100,7 @@ describe('assetDrop', () => {
       dataTransfer.items.add(file2)
 
       const actual = await extractFilesFromDragEvent(
-        new FakeDragEvent('drop', { dataTransfer })
+        new FakeDragEvent('drop', { dataTransfer }),
       )
       expect(actual).toEqual([file1, file2])
     })
@@ -108,7 +108,7 @@ describe('assetDrop', () => {
     it('should fetch URI and return as File when text/uri-list is present', async () => {
       const uri = 'https://example.com/api/view?filename=test.png&type=input'
       const imageBlob = new Blob([new Uint8Array([0x89, 0x50])], {
-        type: 'image/png'
+        type: 'image/png',
       })
       vi.mocked(fetch).mockResolvedValue(new Response(imageBlob))
 
@@ -116,7 +116,7 @@ describe('assetDrop', () => {
       dataTransfer.setData('text/uri-list', uri)
 
       const actual = await extractFilesFromDragEvent(
-        new FakeDragEvent('drop', { dataTransfer })
+        new FakeDragEvent('drop', { dataTransfer }),
       )
 
       expect(fetch).toHaveBeenCalledOnce()
@@ -128,7 +128,7 @@ describe('assetDrop', () => {
     it('should handle text/x-moz-url type', async () => {
       const uri = 'https://example.com/api/view?filename=test.png&type=input'
       const imageBlob = new Blob([new Uint8Array([0x89, 0x50])], {
-        type: 'image/png'
+        type: 'image/png',
       })
       vi.mocked(fetch).mockResolvedValue(new Response(imageBlob))
 
@@ -136,7 +136,7 @@ describe('assetDrop', () => {
       dataTransfer.setData('text/x-moz-url', uri)
 
       const actual = await extractFilesFromDragEvent(
-        new FakeDragEvent('drop', { dataTransfer })
+        new FakeDragEvent('drop', { dataTransfer }),
       )
 
       expect(fetch).toHaveBeenCalledOnce()
@@ -149,22 +149,22 @@ describe('assetDrop', () => {
         status: 404,
         contentType: 'application/json',
         body: '{"code":"ASSET_NOT_FOUND","message":"Asset not found"}',
-        fileTypes: []
+        fileTypes: [],
       },
       {
         response: 'a 500 HTML error',
         status: 500,
         contentType: 'text/html',
         body: '<html>Internal Server Error</html>',
-        fileTypes: []
+        fileTypes: [],
       },
       {
         response: 'a 200 workflow JSON',
         status: 200,
         contentType: 'application/json',
         body: '{"nodes":[],"links":[],"version":0.4}',
-        fileTypes: ['application/json']
-      }
+        fileTypes: ['application/json'],
+      },
     ])(
       'yields files only for an OK response, given $response',
       async ({ status, contentType, body, fileTypes }) => {
@@ -172,19 +172,19 @@ describe('assetDrop', () => {
         vi.mocked(fetch).mockResolvedValue(
           new Response(body, {
             status,
-            headers: { 'content-type': contentType }
-          })
+            headers: { 'content-type': contentType },
+          }),
         )
 
         const dataTransfer = new DataTransfer()
         dataTransfer.setData('text/uri-list', uri)
 
         const actual = await extractFilesFromDragEvent(
-          new FakeDragEvent('drop', { dataTransfer })
+          new FakeDragEvent('drop', { dataTransfer }),
         )
 
         expect(actual.map((file) => file.type)).toEqual(fileTypes)
-      }
+      },
     )
 
     it('should return empty array when URI fetch fails', async () => {
@@ -195,7 +195,7 @@ describe('assetDrop', () => {
       dataTransfer.setData('text/uri-list', uri)
 
       const actual = await extractFilesFromDragEvent(
-        new FakeDragEvent('drop', { dataTransfer })
+        new FakeDragEvent('drop', { dataTransfer }),
       )
 
       expect(actual).toEqual([])
@@ -212,8 +212,8 @@ describe('assetDrop', () => {
           display_name: 'My asset',
           attachment_ref: 'stored-asset.png',
           media_kind: 'image',
-          preview_url: 'http://localhost/api/assets/asset/content'
-        })
+          preview_url: 'http://localhost/api/assets/asset/content',
+        }),
       )
       dataTransfer.setData('text/uri-list', 'http://localhost/api/view?x=1')
 
@@ -222,7 +222,7 @@ describe('assetDrop', () => {
         uri: 'http://localhost/api/view?x=1',
         ref: 'stored-asset.png',
         kind: 'image',
-        previewUrl: 'http://localhost/api/assets/asset/content'
+        previewUrl: 'http://localhost/api/assets/asset/content',
       })
     })
 
@@ -233,8 +233,8 @@ describe('assetDrop', () => {
         JSON.stringify({
           filename: 'asset.mp4',
           attachment_ref: 'stored-asset.mp4',
-          media_kind: 'video'
-        })
+          media_kind: 'video',
+        }),
       )
 
       expect(getDroppedAsset(dataTransfer)).toEqual({
@@ -242,22 +242,22 @@ describe('assetDrop', () => {
         uri: undefined,
         ref: 'stored-asset.mp4',
         kind: 'video',
-        previewUrl: undefined
+        previewUrl: undefined,
       })
     })
 
     it.for([
       {
         uri: 'https://cloud.comfy.org/api/view?filename=ComfyUI_00001_.png&type=output&subfolder=',
-        name: 'ComfyUI_00001_.png'
+        name: 'ComfyUI_00001_.png',
       },
       {
         uri: 'https://image.civitai.com/abc/f54b/original=true/Jab%20v2.jpeg',
-        name: 'Jab v2.jpeg'
+        name: 'Jab v2.jpeg',
       },
       { uri: 'https://example.com/', name: 'example.com' },
       { uri: 'https://example.com/a%2Fb.json', name: 'a_b.json' },
-      { uri: 'https://example.com/view?filename=a%5Cb.json', name: 'a_b.json' }
+      { uri: 'https://example.com/view?filename=a%5Cb.json', name: 'a_b.json' },
     ])(
       'names a URI-only drop from the URI, not the full URL ($uri)',
       ({ uri, name }) => {
@@ -265,20 +265,20 @@ describe('assetDrop', () => {
         dataTransfer.setData('text/uri-list', uri)
 
         expect(getDroppedAsset(dataTransfer)).toMatchObject({ name, uri })
-      }
+      },
     )
 
     it('names the fetched canvas-drop file from the URI so the workflow name has no URL', async () => {
       const uri =
         'https://image.civitai.com/abc/f54b/original=true/Jab.png?token=1'
       vi.mocked(fetch).mockResolvedValue(
-        new Response(new Blob(['{}'], { type: 'image/png' }))
+        new Response(new Blob(['{}'], { type: 'image/png' })),
       )
       const dataTransfer = new DataTransfer()
       dataTransfer.setData('text/uri-list', uri)
 
       const [file] = await extractFilesFromDragEvent(
-        new FakeDragEvent('drop', { dataTransfer })
+        new FakeDragEvent('drop', { dataTransfer }),
       )
 
       expect(file.name).toBe('Jab.png')
@@ -287,17 +287,17 @@ describe('assetDrop', () => {
     it('keeps an extensionless name and a JSON parser hint', async () => {
       vi.mocked(fetch).mockResolvedValue(
         new Response('{}', {
-          headers: { 'Content-Type': 'application/octet-stream' }
-        })
+          headers: { 'Content-Type': 'application/octet-stream' },
+        }),
       )
       const dataTransfer = new DataTransfer()
       dataTransfer.setData(
         'text/uri-list',
-        'https://example.com/download?filename=download&source=workflow.json'
+        'https://example.com/download?filename=download&source=workflow.json',
       )
 
       const [file] = await extractFilesFromDragEvent(
-        new FakeDragEvent('drop', { dataTransfer })
+        new FakeDragEvent('drop', { dataTransfer }),
       )
 
       expect(file.name).toBe('download')
@@ -308,7 +308,7 @@ describe('assetDrop', () => {
       const dataTransfer = new DataTransfer()
       dataTransfer.setData(
         'application/x-comfy-asset-info',
-        JSON.stringify({ filename: 'asset.png' })
+        JSON.stringify({ filename: 'asset.png' }),
       )
 
       expect(getDroppedAsset(dataTransfer)).toBeUndefined()
@@ -319,7 +319,7 @@ describe('assetDrop', () => {
     const baseItem = {
       filename: 'render.png',
       subfolder: 'outputs',
-      type: 'output'
+      type: 'output',
     }
 
     function transferWith(payload: unknown): DataTransfer {
@@ -333,7 +333,7 @@ describe('assetDrop', () => {
         ...baseItem,
         attachment_ref: 'ref-1',
         media_kind: 'image',
-        preview_url: 'https://example.com/p.png'
+        preview_url: 'https://example.com/p.png',
       }
 
       expect(parseAssetInfo(transferWith(payload))).toEqual(payload)
@@ -342,16 +342,16 @@ describe('assetDrop', () => {
     it.for([
       { name: 'attachment_ref', extra: { attachment_ref: '' } },
       { name: 'media_kind', extra: { media_kind: 'hologram' } },
-      { name: 'preview_url', extra: { preview_url: 'not a url' } }
+      { name: 'preview_url', extra: { preview_url: 'not a url' } },
     ])('rejects the whole payload when $name is malformed', ({ extra }) => {
       expect(
-        parseAssetInfo(transferWith({ ...baseItem, ...extra }))
+        parseAssetInfo(transferWith({ ...baseItem, ...extra })),
       ).toBeUndefined()
     })
 
     it('rejects a payload whose base fields are malformed', () => {
       expect(
-        parseAssetInfo(transferWith({ ...baseItem, type: 'bogus' }))
+        parseAssetInfo(transferWith({ ...baseItem, type: 'bogus' })),
       ).toBeUndefined()
     })
 
@@ -371,7 +371,7 @@ class FakeDragEvent extends DragEvent {
 
   constructor(
     type: string,
-    { dataTransfer, clientX, clientY }: DragEventInit = {}
+    { dataTransfer, clientX, clientY }: DragEventInit = {},
   ) {
     super(type)
     this.dataTransfer = dataTransfer ?? null

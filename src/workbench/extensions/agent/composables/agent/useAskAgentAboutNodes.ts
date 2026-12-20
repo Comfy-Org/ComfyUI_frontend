@@ -12,7 +12,7 @@ import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type {
   AgentNodeAsk,
-  NodeAskInputMethod
+  NodeAskInputMethod,
 } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import { captureNodeReference } from '@/workbench/extensions/agent/utils/captureNodeReference'
 
@@ -35,15 +35,15 @@ export function useAskAgentAboutNodes() {
         node,
         locatorId: workflowStore.nodeToNodeLocatorId(node),
         viewedGraph,
-        hostPath
-      })
+        hostPath,
+      }),
     )
   }
 
   async function askAgentAboutNodes(
     text: string,
     nodes: readonly LGraphNode[],
-    inputMethod: NodeAskInputMethod = 'selection_toolbox'
+    inputMethod: NodeAskInputMethod = 'selection_toolbox',
   ): Promise<void> {
     const question = text.trim()
     if (!panelStore.enabled || !question || !nodes.length) return
@@ -58,7 +58,7 @@ export function useAskAgentAboutNodes() {
       nodes: references.filter((node) => node !== undefined),
       workflowPath: activeWorkflow?.path,
       workflowInstanceId: activeWorkflow?.instanceId,
-      inputMethod
+      inputMethod,
     }
 
     const send = (): void => {
@@ -86,7 +86,7 @@ export function useAskAgentAboutNodes() {
     } catch (error) {
       reportError(error, {
         surface: 'agent',
-        errorType: 'agent_consent_setting_load_failure'
+        errorType: 'agent_consent_setting_load_failure',
       })
     }
   }

@@ -3,11 +3,11 @@ import type { Page, Route } from '@playwright/test'
 
 import type {
   TemplateInfo,
-  WorkflowTemplates
+  WorkflowTemplates,
 } from '@comfyorg/api-client/templateTypes'
 import {
   makeTemplate,
-  mockTemplateIndex
+  mockTemplateIndex,
 } from '@e2e/fixtures/data/templateFixtures'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -31,14 +31,14 @@ function cloneTemplates(templates: readonly TemplateInfo[]): TemplateInfo[] {
 }
 
 function cloneIndex(
-  index: readonly WorkflowTemplates[] | null
+  index: readonly WorkflowTemplates[] | null,
 ): WorkflowTemplates[] | null {
   return index ? index.map((m) => structuredClone(m)) : null
 }
 
 function addTemplates(
   config: TemplateConfig,
-  templates: TemplateInfo[]
+  templates: TemplateInfo[],
 ): TemplateConfig {
   return { ...config, templates: [...config.templates, ...templates] }
 }
@@ -62,7 +62,7 @@ export class TemplateHelper {
 
   constructor(
     private readonly page: Page,
-    config: TemplateConfig = emptyConfig()
+    config: TemplateConfig = emptyConfig(),
   ) {
     this.templates = cloneTemplates(config.templates)
     this.index = cloneIndex(config.index)
@@ -71,7 +71,7 @@ export class TemplateHelper {
   configure(...operators: TemplateOperator[]): void {
     const config = operators.reduce<TemplateConfig>(
       (cfg, op) => op(cfg),
-      emptyConfig()
+      emptyConfig(),
     )
     this.templates = cloneTemplates(config.templates)
     this.index = cloneIndex(config.index)
@@ -90,14 +90,14 @@ export class TemplateHelper {
         body: '{}',
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': 'no-store'
-        }
+          'Cache-Control': 'no-store',
+        },
       })
     }
 
     await this.page.route(
       ROUTE_PATTERN_WORKFLOW_TEMPLATES,
-      customTemplatesHandler
+      customTemplatesHandler,
     )
   }
 
@@ -109,8 +109,8 @@ export class TemplateHelper {
         body: JSON.stringify(payload),
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': 'no-store'
-        }
+          'Cache-Control': 'no-store',
+        },
       })
     }
 
@@ -124,8 +124,8 @@ export class TemplateHelper {
         path: 'browser_tests/assets/example.webp',
         headers: {
           'Content-Type': 'image/webp',
-          'Cache-Control': 'no-store'
-        }
+          'Cache-Control': 'no-store',
+        },
       })
     }
 
@@ -140,9 +140,9 @@ export class TemplateHelper {
         path: workflowPath,
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': 'no-store'
-        }
-      })
+          'Cache-Control': 'no-store',
+        },
+      }),
     )
   }
 
@@ -154,9 +154,9 @@ export class TemplateHelper {
         body: JSON.stringify(workflow),
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': 'no-store'
-        }
-      })
+          'Cache-Control': 'no-store',
+        },
+      }),
     )
   }
 
@@ -185,7 +185,7 @@ export function createTemplateHelper(
 ): TemplateHelper {
   const config = operators.reduce<TemplateConfig>(
     (cfg, op) => op(cfg),
-    emptyConfig()
+    emptyConfig(),
   )
   return new TemplateHelper(page, config)
 }
@@ -197,7 +197,7 @@ export function createTemplateHelper(
 export async function mockPaidTemplate(
   page: Page,
   name: string,
-  workflowPath: string
+  workflowPath: string,
 ): Promise<TemplateHelper> {
   const templates = createTemplateHelper(
     page,
@@ -206,9 +206,9 @@ export async function mockPaidTemplate(
         name,
         title: 'Paid Template',
         description: 'Uses partner nodes.',
-        openSource: false
-      })
-    ])
+        openSource: false,
+      }),
+    ]),
   )
   await templates.mock()
   await templates.mockWorkflow(name, workflowPath)

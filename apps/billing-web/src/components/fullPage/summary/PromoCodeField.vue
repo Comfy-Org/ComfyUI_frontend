@@ -58,7 +58,7 @@ function edit(event: Event) {
         :class="
           cn(
             buttonVariants({ variant: 'textonly', size: 'icon' }),
-            'max-lg:size-10'
+            'max-lg:size-10',
           )
         "
         @click="emit('dismiss')"

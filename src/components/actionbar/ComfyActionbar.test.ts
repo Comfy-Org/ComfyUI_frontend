@@ -26,10 +26,10 @@ vi.mock(
         async setup() {
           if (runButtonReady) await runButtonReady
         },
-        template: '<button type="button">Run</button><span />'
-      })
+        template: '<button type="button">Run</button><span />',
+      }),
     }
-  }
+  },
 )
 
 const renderActionbar = (showRunProgressBar: boolean) => {
@@ -40,14 +40,14 @@ const renderActionbar = (showRunProgressBar: boolean) => {
   useSettingStore().settingValues = {
     'Comfy.UseNewMenu': 'Top',
     'Comfy.Queue.QPOV2': true,
-    'Comfy.Queue.ShowRunProgressBar': showRunProgressBar
+    'Comfy.Queue.ShowRunProgressBar': showRunProgressBar,
   }
 
   const rendered = render(ComfyActionbar, {
     container: document.body.appendChild(document.createElement('div')),
     props: {
       dockedProgressContainer,
-      queueOverlayExpanded: false
+      queueOverlayExpanded: false,
     },
     global: {
       plugins: [pinia, i18n],
@@ -57,13 +57,13 @@ const renderActionbar = (showRunProgressBar: boolean) => {
         FreeTierQuota: true,
         PartnerNodesRunCaption: true,
         DeploymentSwitcher: {
-          template: '<div data-testid="deployment-switcher" />'
-        }
+          template: '<div data-testid="deployment-switcher" />',
+        },
       },
       directives: {
-        coachmark: vCoachmark
-      }
-    }
+        coachmark: vCoachmark,
+      },
+    },
   })
 
   return { dockedProgressContainer, rendered }
@@ -96,8 +96,8 @@ describe('ComfyActionbar', () => {
       /* oxlint-disable testing-library/no-node-access -- Teleport target verification requires scoping to the container element */
       expect(
         dockedProgressContainer.querySelector(
-          '[data-testid="queue-inline-progress"]'
-        )
+          '[data-testid="queue-inline-progress"]',
+        ),
       ).not.toBeNull()
       /* oxlint-enable testing-library/no-node-access */
     } finally {
@@ -114,8 +114,8 @@ describe('ComfyActionbar', () => {
       /* oxlint-disable testing-library/no-node-access -- Teleport target verification requires scoping to the container element */
       expect(
         dockedProgressContainer.querySelector(
-          '[data-testid="queue-inline-progress"]'
-        )
+          '[data-testid="queue-inline-progress"]',
+        ),
       ).toBeNull()
       /* oxlint-enable testing-library/no-node-access */
     } finally {
@@ -132,7 +132,7 @@ describe('ComfyActionbar deployment switcher', () => {
     const run = await rendered.findByText('Run')
     expect(
       rendered.getByTestId('deployment-switcher').compareDocumentPosition(run) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 })
@@ -152,17 +152,17 @@ describe('ComfyActionbar floating position', () => {
         }
         unobserve() {}
         disconnect() {}
-      }
+      },
     )
     let panelWidth = 200
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(
-      () => panelWidth
+      () => panelWidth,
     )
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40)
     localStorage.setItem('Comfy.MenuPosition.Docked', 'false')
     localStorage.setItem(
       'Comfy.MenuPosition.Floating',
-      JSON.stringify({ x: window.innerWidth - panelWidth, y: 100 })
+      JSON.stringify({ x: window.innerWidth - panelWidth, y: 100 }),
     )
     onTestFinished(() => {
       localStorage.clear()
@@ -192,22 +192,22 @@ describe('ComfyActionbar project permissions', () => {
       'project_admin in project',
       listProjectsByRole.projectAdmin,
       'proj-studio',
-      true
+      true,
     ],
     [
       'workspace_admin in project',
       listProjectsByRole.workspaceAdmin,
       'proj-studio',
-      true
+      true,
     ],
     ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
     [
       'viewer in default project',
       listProjectsByRole.viewer,
       'proj-default',
-      true
+      true,
     ],
-    ['projects off', null, null, true]
+    ['projects off', null, null, true],
   ] as const)(
     'shows Run button = %s for %s',
     async ([, response, projectId, expected]) => {
@@ -227,7 +227,7 @@ describe('ComfyActionbar project permissions', () => {
       } else {
         expect(rendered.queryByText('Run')).toBeNull()
       }
-    }
+    },
   )
 
   it('restores saved floating position for a viewer when the Run button is hidden', async () => {
@@ -236,7 +236,7 @@ describe('ComfyActionbar project permissions', () => {
     localStorage.setItem('Comfy.MenuPosition.Docked', 'false')
     localStorage.setItem(
       'Comfy.MenuPosition.Floating',
-      JSON.stringify({ x: 240, y: 180 })
+      JSON.stringify({ x: 240, y: 180 }),
     )
     onTestFinished(() => {
       setSelectedProjectId(undefined)
@@ -245,7 +245,7 @@ describe('ComfyActionbar project permissions', () => {
     })
 
     vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-      listProjectsByRole.viewer
+      listProjectsByRole.viewer,
     )
     const store = useProjectsStore()
     await store.load()
@@ -269,13 +269,13 @@ describe('ComfyActionbar project permissions', () => {
     })
     let panelWidth = 200
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(
-      () => panelWidth
+      () => panelWidth,
     )
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40)
     localStorage.setItem('Comfy.MenuPosition.Docked', 'false')
     localStorage.setItem(
       'Comfy.MenuPosition.Floating',
-      JSON.stringify({ x: window.innerWidth - 200, y: 180 })
+      JSON.stringify({ x: window.innerWidth - 200, y: 180 }),
     )
     onTestFinished(() => {
       runButtonReady = null
@@ -292,7 +292,7 @@ describe('ComfyActionbar project permissions', () => {
     expect(panel.style.left).toBe('0px')
 
     vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-      listProjectsByRole.viewer
+      listProjectsByRole.viewer,
     )
     const store = useProjectsStore()
     await store.load()

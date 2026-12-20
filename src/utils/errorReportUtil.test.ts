@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   REDACTED,
   sanitizeDiagnosticText,
-  sanitizeSecrets
+  sanitizeSecrets,
 } from '@/platform/telemetry/redact'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ISerializedGraph } from '@/lib/litegraph/src/litegraph'
@@ -25,9 +25,9 @@ const baseSystemStats: SystemStats = {
     embedded_python: false,
     argv: ['main.py'],
     ram_total: 0,
-    ram_free: 0
+    ram_free: 0,
   },
-  devices: []
+  devices: [],
 }
 
 const baseWorkflow = { nodes: [], links: [] } as unknown as ISerializedGraph
@@ -38,7 +38,7 @@ function buildError(serverLogs: unknown): ErrorReportData {
     exceptionMessage: 'boom',
     systemStats: baseSystemStats,
     serverLogs,
-    workflow: baseWorkflow
+    workflow: baseWorkflow,
   }
 }
 
@@ -53,7 +53,7 @@ describe('generateErrorReport', () => {
 
   it('stringifies object serverLogs instead of rendering [object Object]', () => {
     const report = generateErrorReport(
-      buildError({ entries: [{ msg: 'hello' }] })
+      buildError({ entries: [{ msg: 'hello' }] }),
     )
 
     expect(report).not.toContain('[object Object]')
@@ -70,11 +70,11 @@ describe('report source safety', () => {
         'The run exceeded the maximum runtime for your plan. token=private-value',
       systemStats: null,
       workflow: null,
-      traceback: 'RuntimeError: stopped'
+      traceback: 'RuntimeError: stopped',
     })
 
     expect(report).toContain(
-      `**Explanation:** The run exceeded the maximum runtime for your plan. token=${REDACTED}`
+      `**Explanation:** The run exceeded the maximum runtime for your plan. token=${REDACTED}`,
     )
     expect(report).toContain('**Exception Message:** boom\n')
     expect(report).not.toContain('private-value')
@@ -87,19 +87,19 @@ describe('report source safety', () => {
   it('redacts credentials from structured logs, workflow and arguments', () => {
     const report = generateErrorReport({
       ...buildError({
-        entries: [{ apiKey: 'private-log', msg: 'runtime limit' }]
+        entries: [{ apiKey: 'private-log', msg: 'runtime limit' }],
       }),
       workflow: {
         ...baseWorkflow,
-        extra: { apiKey: 'private-workflow', note: 'workflow note' }
+        extra: { apiKey: 'private-workflow', note: 'workflow note' },
       },
       systemStats: {
         ...baseSystemStats,
         system: {
           ...baseSystemStats.system,
-          argv: ['main.py', '--api-token', 'private-argv', '--cpu']
-        }
-      }
+          argv: ['main.py', '--api-token', 'private-argv', '--cpu'],
+        },
+      },
     })
 
     expect(report).toContain('runtime limit')
@@ -115,7 +115,7 @@ describe('report source safety', () => {
       exceptionMessage:
         'Failed to download https://example.org/model?token=private-query in load_model',
       traceback:
-        'File "/home/private-user/Comfy UI/main.py", line 8, in load_model\n    RuntimeError: password=private-password'
+        'File "/home/private-user/Comfy UI/main.py", line 8, in load_model\n    RuntimeError: password=private-password',
     })
 
     expect(report).toContain(`Failed to download ${REDACTED} in load_model`)
@@ -129,7 +129,7 @@ describe('report source safety', () => {
       ...buildError(''),
       exceptionMessage: 'Download failed: token=https://example.org/private',
       traceback:
-        '/home/private-user/Comfy UI/private-model.safetensors: load failed'
+        '/home/private-user/Comfy UI/private-model.safetensors: load failed',
     })
 
     expect(report).toContain(`Download failed: token=${REDACTED}\n`)
@@ -142,11 +142,11 @@ describe('report source safety', () => {
       ...buildError(''),
       exceptionMessage:
         'Authorization: Basic ZGVtbzpwYXNz; Authorization: Bearer private-bearer',
-      traceback: String.raw`token="private\" value"`
+      traceback: String.raw`token="private\" value"`,
     })
 
     expect(report).toContain(
-      `Authorization: ${REDACTED}; Authorization: ${REDACTED}`
+      `Authorization: ${REDACTED}; Authorization: ${REDACTED}`,
     )
     expect(report).toContain(`token="${REDACTED}"`)
     expect(report).not.toMatch(/ZGVtbzpwYXNz|private/)
@@ -157,7 +157,7 @@ describe('report source safety', () => {
       ...buildError(''),
       exceptionMessage:
         'Request failed with Bearer abcd.efgh-ijkl; retry later',
-      traceback: 'RuntimeError: Basic ZGVtbzpwYXNz was rejected'
+      traceback: 'RuntimeError: Basic ZGVtbzpwYXNz was rejected',
     })
 
     expect(report).toContain(`Request failed with ${REDACTED}; retry later`)
@@ -172,7 +172,7 @@ describe('report source safety', () => {
     [`password='example credential`, `password='${REDACTED}'`],
     [`token=${REDACTED} failure`, `token=${REDACTED} failure`],
     [`token="${REDACTED}" failure`, `token="${REDACTED}" failure`],
-    [`token='${REDACTED}' failure`, `token='${REDACTED}' failure`]
+    [`token='${REDACTED}' failure`, `token='${REDACTED}' failure`],
   ])('redacts or preserves a credential marker in %s', ([text, expected]) => {
     expect(sanitizeSecrets(text)).toBe(expected)
     expect(sanitizeDiagnosticText(text)).toBe(expected)
@@ -182,23 +182,23 @@ describe('report source safety', () => {
     {
       label: 'an unterminated quoted value',
       input: 'token="' + '\\'.repeat(10_000),
-      expected: `token="${REDACTED}"`
+      expected: `token="${REDACTED}"`,
     },
     {
       label: 'repeated path starts',
       input: '/x '.repeat(30_000),
-      expected: `${REDACTED} `.repeat(30_000)
+      expected: `${REDACTED} `.repeat(30_000),
     },
     {
       label: 'repeated unclosed bracketed path starts',
       input: '[/x '.repeat(30_000),
-      expected: '[' + REDACTED
+      expected: '[' + REDACTED,
     },
     {
       label: 'a dotted run',
       input: 'a.'.repeat(200_000),
-      expected: 'a.'.repeat(200_000)
-    }
+      expected: 'a.'.repeat(200_000),
+    },
   ])('sanitizes $label within a subprocess deadline', ({ input, expected }) => {
     const result = spawnSync(
       process.execPath,
@@ -209,15 +209,15 @@ describe('report source safety', () => {
         '--eval',
         `import { readFileSync } from "node:fs"
            import { sanitizeDiagnosticText } from "./src/platform/telemetry/redact.ts"
-           process.stdout.write(sanitizeDiagnosticText(readFileSync(0, "utf8")))`
+           process.stdout.write(sanitizeDiagnosticText(readFileSync(0, "utf8")))`,
       ],
       {
         input,
         encoding: 'utf8',
         maxBuffer: 4 * 1024 * 1024,
         timeout: 3000,
-        killSignal: 'SIGKILL'
-      }
+        killSignal: 'SIGKILL',
+      },
     )
 
     expect(result.error).toBeUndefined()
@@ -231,7 +231,7 @@ describe('report source safety', () => {
     ['open [/home/a/model.bin', 'open [' + REDACTED],
     [
       'open /home/a/[/private]/model file.bin: failed',
-      'open ' + REDACTED + ': failed'
+      'open ' + REDACTED + ': failed',
     ],
     ['open /home/a/private models/file.bin before retry', 'open ' + REDACTED],
     ['open "/ private/data.bin" failed', `open "${REDACTED}" failed`],
@@ -250,11 +250,11 @@ describe('report source safety', () => {
     [String.raw`[C:\Users\user\m.bin]: missing`, `[${REDACTED}]: missing`],
     [
       String.raw`open [C:\Users\user\model files\m.bin]: denied`,
-      `open [${REDACTED}]: denied`
+      `open [${REDACTED}]: denied`,
     ],
     [`open /home/a b/model.bin: denied`, `open ${REDACTED}: denied`],
     [`open C:\\Users\\a b\\m.bin: denied`, `open ${REDACTED}: denied`],
-    [`(path=./a b/c: x) at /d/e:12`, `(path=${REDACTED}: x) at ${REDACTED}`]
+    [`(path=./a b/c: x) at /d/e:12`, `(path=${REDACTED}: x) at ${REDACTED}`],
   ])('redacts the local path in %s', ([text, expected]) => {
     expect(sanitizeDiagnosticText(text)).toBe(expected)
   })
@@ -263,16 +263,16 @@ describe('report source safety', () => {
     const url = `${'a'.repeat(65)}://alice:pass@host/data?key=query`
 
     expect(sanitizeDiagnosticText(`open ${url} failed`)).toBe(
-      `open ${REDACTED} failed`
+      `open ${REDACTED} failed`,
     )
   })
 
   it('keeps log fences intact and truncates at a character boundary', () => {
     const report = generateErrorReport(
-      buildError('🙂' + 'a'.repeat(39999) + '\n`````')
+      buildError('🙂' + 'a'.repeat(39999) + '\n`````'),
     )
     const splitPairReport = generateErrorReport(
-      buildError('🙂' + 'a'.repeat(39999))
+      buildError('🙂' + 'a'.repeat(39999)),
     )
 
     expect(report).toContain('``````text\n')
@@ -287,7 +287,7 @@ describe('report source safety', () => {
     Object.defineProperty(error, 'workflow', {
       get() {
         throw new Error(privateCause)
-      }
+      },
     })
 
     const report = generateErrorReport(error)
@@ -298,12 +298,12 @@ describe('report source safety', () => {
     expect(report).not.toContain(privateCause)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: 'Could not render diagnostic report section: workflow'
+        message: 'Could not render diagnostic report section: workflow',
       }),
       {
         surface: 'platform',
-        errorType: 'error_rendering_diagnostic_report_source'
-      }
+        errorType: 'error_rendering_diagnostic_report_source',
+      },
     )
     const [[reportedError, options]] = vi.mocked(reportError).mock.calls
     expect(reportedError).not.toHaveProperty('cause')

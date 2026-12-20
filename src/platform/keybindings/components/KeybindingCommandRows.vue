@@ -17,7 +17,7 @@
           :class="
             cn(
               'flex min-w-0 items-center gap-1 truncate',
-              !command.expandable && 'pl-5'
+              !command.expandable && 'pl-5',
             )
           "
           :title="command.id"
@@ -27,14 +27,14 @@
             :class="
               cn(
                 'icon-[lucide--chevron-right] text-muted-foreground transition-transform',
-                expanded && 'rotate-90'
+                expanded && 'rotate-90',
               )
             "
           />
           <Tooltip
             v-if="
               command.keybindings.some(
-                (binding) => binding.combo.isBrowserReserved
+                (binding) => binding.combo.isBrowserReserved,
               )
             "
           >
@@ -194,8 +194,8 @@ function dispatchKeyboardContextMenu(event: KeyboardEvent) {
       bubbles: true,
       cancelable: true,
       clientX: left,
-      clientY: bottom
-    })
+      clientY: bottom,
+    }),
   )
 }
 </script>

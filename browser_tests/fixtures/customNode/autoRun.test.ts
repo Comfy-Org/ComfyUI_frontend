@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   batchAutoRunnable,
   classifyAutoRunnable,
-  planAutoRuns
+  planAutoRuns,
 } from '@e2e/fixtures/customNode/autoRun'
 
 const SYNTH = new Set([
@@ -13,7 +13,7 @@ const SYNTH = new Set([
   'FLOAT',
   'STRING',
   'BOOLEAN',
-  '*'
+  '*',
 ])
 
 describe('autoRun classifier', () => {
@@ -23,9 +23,9 @@ describe('autoRun classifier', () => {
       {
         input: { required: { value: ['INT', { default: 0 }] } },
         output: ['INT'],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('AUTO_RUNNABLE')
     expect(verdict.needsPreviewSink).toBe(true)
@@ -38,13 +38,13 @@ describe('autoRun classifier', () => {
         input: {
           required: {
             text: ['STRING', {}],
-            mode: [['raw value', 'tensor shape']]
-          }
+            mode: [['raw value', 'tensor shape']],
+          },
         },
         output: [],
-        output_node: true
+        output_node: true,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('AUTO_RUNNABLE')
     expect(verdict.needsPreviewSink).toBe(false)
@@ -59,18 +59,18 @@ describe('autoRun classifier', () => {
             destination: ['MASK'],
             source: ['MASK'],
             x: ['INT', { default: 0 }],
-            operation: [['multiply', 'add']]
-          }
+            operation: [['multiply', 'add']],
+          },
         },
         output: ['MASK'],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('CHAINABLE')
     expect(verdict.requiredSockets).toEqual([
       { name: 'destination', type: 'MASK' },
-      { name: 'source', type: 'MASK' }
+      { name: 'source', type: 'MASK' },
     ])
     expect(verdict.needsPreviewSink).toBe(true)
   })
@@ -81,9 +81,9 @@ describe('autoRun classifier', () => {
       {
         input: { required: { pixels: ['VAE,IMAGE'] } },
         output: ['IMAGE'],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('CHAINABLE')
     // The MEMBER is pushed, not the union string - the chain builder
@@ -97,9 +97,9 @@ describe('autoRun classifier', () => {
       {
         input: { required: { model: ['MODEL,VAE'] } },
         output: ['IMAGE'],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('NEEDS_WIRES')
     expect(verdict.reason).toContain('MODEL,VAE')
@@ -111,9 +111,9 @@ describe('autoRun classifier', () => {
       {
         input: { required: { samples: ['LATENT'], vae: ['VAE'] } },
         output: ['IMAGE'],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('NEEDS_WIRES')
     expect(verdict.reason).toContain('vae')
@@ -125,9 +125,9 @@ describe('autoRun classifier', () => {
       {
         input: { required: { text: ['STRING', { forceInput: true }] } },
         output: ['STRING'],
-        output_node: true
+        output_node: true,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('CHAINABLE')
     expect(verdict.requiredSockets).toEqual([{ name: 'text', type: 'STRING' }])
@@ -138,12 +138,14 @@ describe('autoRun classifier', () => {
       'PainterLike',
       {
         input: {
-          required: { mask: ['FILE_3D', { default: '', widgetType: 'STRING' }] }
+          required: {
+            mask: ['FILE_3D', { default: '', widgetType: 'STRING' }],
+          },
         },
         output: ['IMAGE'],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(declared.verdict).toBe('AUTO_RUNNABLE')
 
@@ -152,9 +154,9 @@ describe('autoRun classifier', () => {
       {
         input: { required: { mask: ['FILE_3D', { default: '' }] } },
         output: ['IMAGE'],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(undeclared.verdict).toBe('NEEDS_WIRES')
   })
@@ -165,13 +167,13 @@ describe('autoRun classifier', () => {
       {
         input: {
           required: {
-            mask: ['FILE_3D', { widgetType: 'STRING', forceInput: true }]
-          }
+            mask: ['FILE_3D', { widgetType: 'STRING', forceInput: true }],
+          },
         },
         output: ['IMAGE'],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('NEEDS_WIRES')
     expect(verdict.reason).toContain('mask')
@@ -183,9 +185,9 @@ describe('autoRun classifier', () => {
       {
         input: { required: { ckpt_name: [[]] } },
         output: ['MODEL'],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('NEEDS_MODELS')
     expect(verdict.reason).toContain('ckpt_name')
@@ -200,13 +202,13 @@ describe('autoRun classifier', () => {
       {
         input: {
           required: {
-            dim: ['COMBO', { multiselect: false, options: ['x', '-x', 'y'] }]
-          }
+            dim: ['COMBO', { multiselect: false, options: ['x', '-x', 'y'] }],
+          },
         },
         output: ['LATENT'],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('AUTO_RUNNABLE')
   })
@@ -219,12 +221,12 @@ describe('autoRun classifier', () => {
       'OutputComboLike',
       {
         input: {
-          required: { subset_options: [['A', 'B'], { forceInput: true }] }
+          required: { subset_options: [['A', 'B'], { forceInput: true }] },
         },
         output: ['COMBO'],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('NEEDS_WIRES')
     expect(verdict.reason).toContain('subset_options')
@@ -233,16 +235,16 @@ describe('autoRun classifier', () => {
   it('a V2-form combo with no static options means NEEDS_MODELS', () => {
     for (const spec of [
       ['COMBO', { multiselect: false, options: [] }],
-      ['COMBO', { remote: { route: '/internal/files/output' } }]
+      ['COMBO', { remote: { route: '/internal/files/output' } }],
     ]) {
       const verdict = classifyAutoRunnable(
         'LoadImageOutputLike',
         {
           input: { required: { image: spec } },
           output: ['IMAGE'],
-          output_node: false
+          output_node: false,
         },
-        SYNTH
+        SYNTH,
       )
       expect(verdict.verdict).toBe('NEEDS_MODELS')
       expect(verdict.reason).toContain('image')
@@ -255,9 +257,9 @@ describe('autoRun classifier', () => {
       {
         input: { required: { value: ['INT', {}] } },
         output: [],
-        output_node: false
+        output_node: false,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('NO_OBSERVABLE_OUTPUT')
   })
@@ -268,12 +270,12 @@ describe('autoRun classifier', () => {
       {
         input: {
           required: { expression: ['STRING', {}] },
-          optional: { a: ['*'] }
+          optional: { a: ['*'] },
         },
         output: ['INT', 'FLOAT'],
-        output_node: true
+        output_node: true,
       },
-      SYNTH
+      SYNTH,
     )
     expect(verdict.verdict).toBe('AUTO_RUNNABLE')
   })
@@ -283,25 +285,25 @@ describe('autoRun classifier', () => {
       A: {
         input: { required: { v: ['INT', {}] } },
         output: ['INT'],
-        output_node: false
+        output_node: false,
       },
       B: {
         input: { required: { x: ['SEGS'] } },
         output: ['SEGS'],
-        output_node: false
+        output_node: false,
       },
       C: {
         input: { required: { img: ['IMAGE'] } },
         output: ['IMAGE'],
-        output_node: false
+        output_node: false,
       },
-      EmptyImage: { input: { required: {} }, output: ['IMAGE'] }
+      EmptyImage: { input: { required: {} }, output: ['IMAGE'] },
     }
     const verdicts = planAutoRuns(defs, ['A', 'B', 'C'])
     expect(verdicts.map((verdict) => verdict.verdict)).toEqual([
       'AUTO_RUNNABLE',
       'NEEDS_WIRES',
-      'CHAINABLE'
+      'CHAINABLE',
     ])
     const batches = batchAutoRunnable(verdicts, 1)
     expect(batches.map((batch) => batch[0].key)).toEqual(['A', 'C'])

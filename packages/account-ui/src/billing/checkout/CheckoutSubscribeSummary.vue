@@ -40,7 +40,7 @@
     :class="
       cn(
         'flex flex-col gap-2 border-t border-border/50 pt-8',
-        compact && 'xl:pt-6'
+        compact && 'xl:pt-6',
       )
     "
   >
@@ -94,7 +94,7 @@ import type { CheckoutCopy } from './checkoutCopy'
 import type {
   CheckoutBillingCycle,
   CheckoutPlan,
-  CheckoutTax
+  CheckoutTax,
 } from './checkoutQuote'
 import {
   formatAmountDueToday,
@@ -102,7 +102,7 @@ import {
   formatQuoteMoney,
   formatRenewalAmount,
   isYearlyCheckout,
-  resolveRenewalDate
+  resolveRenewalDate,
 } from './checkoutQuote'
 
 const {
@@ -112,7 +112,7 @@ const {
   locale,
   previewData,
   billingCycle,
-  compact = false
+  compact = false,
 } = defineProps<{
   plan: CheckoutPlan
   tax?: CheckoutTax
@@ -125,10 +125,10 @@ const {
 }>()
 
 const isYearly = computed(() =>
-  isYearlyCheckout(previewData?.new_plan.duration, billingCycle)
+  isYearlyCheckout(previewData?.new_plan.duration, billingCycle),
 )
 const quotedPrice = computed(() =>
-  plan.pricedByQuote ? previewData?.new_plan : undefined
+  plan.pricedByQuote ? previewData?.new_plan : undefined,
 )
 
 const displayPrice = computed(() => {
@@ -138,7 +138,7 @@ const displayPrice = computed(() => {
   }
   return formatNumber(
     isYearly.value ? plan.monthlyPriceUsd.yearly : plan.monthlyPriceUsd.monthly,
-    locale
+    locale,
   )
 })
 
@@ -151,14 +151,14 @@ const billedLabel = computed(() => {
 })
 
 const refillLabel = computed(() =>
-  isYearly.value ? copy.eachYearCreditsRefill : copy.eachMonthCreditsRefill
+  isYearly.value ? copy.eachYearCreditsRefill : copy.eachMonthCreditsRefill,
 )
 
 const refillCredits = computed(() =>
   formatNumber(
     isYearly.value ? plan.monthlyCredits * 12 : plan.monthlyCredits,
-    locale
-  )
+    locale,
+  ),
 )
 
 const taxRows = computed(() => {
@@ -174,15 +174,15 @@ const taxRows = computed(() => {
     {
       kind: 'subtotal',
       label: tax.subtotal,
-      amount: money(previewData.subtotal_cents)
+      amount: money(previewData.subtotal_cents),
     },
-    taxRow
+    taxRow,
   ]
 })
 const totalDueToday = computed(
   () =>
     tax?.pending ??
-    (previewData ? formatAmountDueToday(previewData, locale) : '')
+    (previewData ? formatAmountDueToday(previewData, locale) : ''),
 )
 
 const renewalTerms = computed(() => {
@@ -195,7 +195,7 @@ const renewalTerms = computed(() => {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-    timeZone: 'UTC'
+    timeZone: 'UTC',
   })
   return copy.renewsAt(amount, date)
 })
@@ -209,9 +209,9 @@ const discounts = computed(() =>
       ? formatQuoteMoney(
           discount.amount_off_cents,
           previewData?.currency,
-          locale
+          locale,
         )
-      : ''
-  }))
+      : '',
+  })),
 )
 </script>

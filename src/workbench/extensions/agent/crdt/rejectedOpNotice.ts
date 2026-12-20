@@ -39,12 +39,12 @@ const WIDGET_WRITE_REJECTION_CODES = new Set([
   'opaque_widgets',
   'uncatalogued_widget_write',
   'unknown_widget',
-  'widget_out_of_range'
+  'widget_out_of_range',
 ])
 
 function isRejectedWidgetWrite(
   ops: readonly Op[],
-  failed: DocOpFailure | undefined
+  failed: DocOpFailure | undefined,
 ): boolean {
   if (failed === undefined) return false
   return (
@@ -59,7 +59,7 @@ function nodeFieldTarget(nodeId: string | number, field: string): string {
   return t(
     'agent.editRejected.targets.nodeField',
     { id: String(nodeId), field },
-    plain
+    plain,
   )
 }
 
@@ -77,7 +77,7 @@ function rejectedTarget(op: Op | undefined): string | undefined {
       return t(
         'agent.editRejected.targets.node',
         { id: String(op.node_id) },
-        plain
+        plain,
       )
     case 'clear':
       return t('agent.editRejected.targets.clear')
@@ -86,7 +86,7 @@ function rejectedTarget(op: Op | undefined): string | undefined {
       return t(
         'agent.editRejected.targets.link',
         { id: String(op.link_id) },
-        plain
+        plain,
       )
     default:
       return undefined
@@ -95,13 +95,13 @@ function rejectedTarget(op: Op | undefined): string | undefined {
 
 type FindLiveNode = (
   nodeId: string | number,
-  workflowId: string | undefined
+  workflowId: string | undefined,
 ) => LGraphNode | undefined
 
 function widgetCauseOf(
   op: Extract<Op, { op: 'set_widget' }>,
   findLiveNode: FindLiveNode,
-  workflowId: string | undefined
+  workflowId: string | undefined,
 ): { node?: LGraphNode; widgetCause?: RefusedWidgetCause } {
   if (op.path != null) return { widgetCause: 'subgraph_widget' }
   try {
@@ -114,7 +114,7 @@ function widgetCauseOf(
 
 function rejectedOpContext(
   op: Op | undefined,
-  widgetWrite: { findLiveNode: FindLiveNode; workflowId?: string } | undefined
+  widgetWrite: { findLiveNode: FindLiveNode; workflowId?: string } | undefined,
 ): {
   nodeId?: string | number
   classType?: string
@@ -127,13 +127,13 @@ function rejectedOpContext(
       const { node, widgetCause } = widgetCauseOf(
         op,
         widgetWrite.findLiveNode,
-        widgetWrite.workflowId
+        widgetWrite.workflowId,
       )
       return {
         nodeId: op.node_id,
         widget: op.widget,
         ...(widgetCause ? { widgetCause } : {}),
-        ...(node?.type ? { classType: node.type } : {})
+        ...(node?.type ? { classType: node.type } : {}),
       }
     }
     case 'set_node_field':
@@ -149,26 +149,26 @@ function rejectedOpContext(
 function withReason(
   notice: string,
   target: string | undefined,
-  code: string
+  code: string,
 ): string {
   const plain = { escapeParameter: false }
   if (target && code && code !== 'unspecified')
     return i18n.global.t(
       'agent.editRejected.withReason',
       { notice, target, code },
-      plain
+      plain,
     )
   if (target)
     return i18n.global.t(
       'agent.editRejected.withReasonTarget',
       { notice, target },
-      plain
+      plain,
     )
   if (!code || code === 'unspecified') return notice
   return i18n.global.t(
     'agent.editRejected.withReasonCode',
     { notice, code },
-    plain
+    plain,
   )
 }
 
@@ -188,7 +188,7 @@ function noticeKey(widgetWrite: boolean, partial: boolean): string {
 }
 
 export function createRejectedOpNotifier(
-  findLiveNode: FindLiveNode = () => undefined
+  findLiveNode: FindLiveNode = () => undefined,
 ) {
   const throttledToasts = new Map<
     string,
@@ -203,10 +203,10 @@ export function createRejectedOpNotifier(
         useToast().error(i18n.global.t('g.error'), {
           id: NOTICE_ID,
           description: detail,
-          duration: NOTICE_LIFE_MS
+          duration: NOTICE_LIFE_MS,
         }),
       NOTICE_LIFE_MS,
-      { edges: ['leading'] }
+      { edges: ['leading'] },
     )
     throttledToasts.set(kind, throttled)
     throttled(description)
@@ -217,7 +217,7 @@ export function createRejectedOpNotifier(
     result: OpsResultView,
     failed: DocOpFailure | undefined,
     code: string,
-    widgetWrite: boolean
+    widgetWrite: boolean,
   ): void {
     const accepted = new Set([...result.applied, ...result.skipped])
     reportLostEdit(
@@ -235,9 +235,9 @@ export function createRejectedOpNotifier(
           failed && rejectedOp(ops, failed),
           widgetWrite
             ? { findLiveNode, workflowId: result.workflowId }
-            : undefined
-        )
-      }
+            : undefined,
+        ),
+      },
     )
   }
 
@@ -257,7 +257,7 @@ export function createRejectedOpNotifier(
 
   function notifyLostEdits(
     result: OpsResultView,
-    { overwritten, unconfirmed }: LostEdits
+    { overwritten, unconfirmed }: LostEdits,
   ): void {
     if (overwritten.length > 0)
       reportLostEdit(
@@ -266,16 +266,16 @@ export function createRejectedOpNotifier(
         {
           code: 'lww_dropped',
           workflowId: result.workflowId,
-          errorType: 'error_applying_agent_graph_edit'
+          errorType: 'error_applying_agent_graph_edit',
         },
-        { shouldReport: mayReportLostEdit() }
+        { shouldReport: mayReportLostEdit() },
       )
     if (unconfirmed.length > 0)
       reportLostEdit(
         'unconfirmed',
         unconfirmed,
         { code: 'replayed_without_outcome', workflowId: result.workflowId },
-        { shouldReport: mayReportLostEdit() }
+        { shouldReport: mayReportLostEdit() },
       )
     if (!result.ok) return
     const kind =
@@ -295,8 +295,8 @@ export function createRejectedOpNotifier(
       const notice = i18n.global.t('agent.editRejected.widgetWrite')
       showToast(
         'agent.editRejected.widgetWrite',
-        withReason(notice, nodeFieldTarget(nodeId, widgetName), 'unspecified')
+        withReason(notice, nodeFieldTarget(nodeId, widgetName), 'unspecified'),
       )
-    }
+    },
   }
 }

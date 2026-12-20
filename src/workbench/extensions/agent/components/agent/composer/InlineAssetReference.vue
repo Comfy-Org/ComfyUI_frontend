@@ -11,7 +11,7 @@ import {
   inlineReferenceChipClass,
   inlineReferenceRemoveAnchorClass,
   inlineReferenceRemoveBadgeClass,
-  inlineReferenceRemoveButtonClass
+  inlineReferenceRemoveButtonClass,
 } from './inlineReferenceChipStyles'
 
 const { name, previewUrl, mediaKind, removeLabel } = defineProps<{
@@ -26,7 +26,7 @@ const hovered = useElementHover(chip)
 const { focused } = useFocusWithin(chip)
 watch(
   () => hovered.value || focused.value,
-  (active) => emit('highlight', active)
+  (active) => emit('highlight', active),
 )
 onBeforeUnmount(() => emit('highlight', false))
 </script>

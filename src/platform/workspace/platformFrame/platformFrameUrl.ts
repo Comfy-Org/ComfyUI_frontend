@@ -34,7 +34,7 @@ function platformBase(): string {
 
 export function platformFrameUrl(
   request: PlatformFrameRequest,
-  workspaceId: string | null
+  workspaceId: string | null,
 ): string {
   const url = new URL(`${platformBase()}/embed/custom-deployment`)
   url.searchParams.set('step', request.step)
@@ -57,12 +57,12 @@ export function platformFrameUrl(
 
 export function platformVersionPageUrl(
   version: { buildId: string; releaseId: string; workspaceId: string | null },
-  section?: 'deployments'
+  section?: 'deployments',
 ): string {
   const build = encodeURIComponent(version.buildId)
   const release = encodeURIComponent(version.releaseId)
   const url = new URL(
-    `${platformBase()}/profile/builds/${build}/releases/${release}`
+    `${platformBase()}/profile/builds/${build}/releases/${release}`,
   )
   if (version.workspaceId)
     url.searchParams.set('workspace', version.workspaceId)

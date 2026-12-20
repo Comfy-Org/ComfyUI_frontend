@@ -4,7 +4,7 @@ import log from 'loglevel'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import {
   selectLinkDestination,
-  selectSocketLinks
+  selectSocketLinks,
 } from '@/lib/litegraph/src/canvas/linkSelection'
 import type { LinkArrival } from '@/lib/litegraph/src/canvas/linkSelection'
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
@@ -54,7 +54,7 @@ export const useLinkDestinationNavigation = createSharedComposable(() => {
 
   function goToSocketLinkDestination(
     socket: { nodeId: NodeId; slot: number; direction: SlotDirection },
-    nodeId: NodeId
+    nodeId: NodeId,
   ): boolean {
     const graph = canvasStore.canvas?.graph
     if (!graph) return false
@@ -68,7 +68,7 @@ export const useLinkDestinationNavigation = createSharedComposable(() => {
 function fitsInView(
   scale: number,
   [, , width, height]: ReadOnlyRect,
-  [, , viewWidth, viewHeight]: ReadOnlyRect
+  [, , viewWidth, viewHeight]: ReadOnlyRect,
 ): boolean {
   const clearance = 2 * ARRIVAL_TOOLBOX_CLEARANCE
   return (

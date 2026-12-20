@@ -20,7 +20,7 @@ test.describe(
     const APPENDED = ' at sunset, golden hour, cinematic lighting'
 
     test('typing into a prompt widget survives a doc frame that resyncs it right after the run', async ({
-      agentConversation
+      agentConversation,
     }) => {
       test.setTimeout(60_000)
       await agentConversation.runTurns()
@@ -46,20 +46,20 @@ test.describe(
       const finalValue = await field.inputValue()
       await test.info().attach('typed-vs-final.txt', {
         body: `typed: a photo of a pier${APPENDED}\nfinal: ${finalValue}`,
-        contentType: 'text/plain'
+        contentType: 'text/plain',
       })
       await test.info().attach('widget-after-race.png', {
         body: await agentConversation.vueNodes
           .getNodeLocator(NEW_NODE_ID)
           .screenshot(),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await expect(field).toHaveValue(`a photo of a pier${APPENDED}`)
     })
 
     test('a later remote value held back behind an edit shows once the edit is acknowledged', async ({
-      agentConversation
+      agentConversation,
     }) => {
       await agentConversation.runTurns()
 
@@ -82,13 +82,13 @@ test.describe(
             node_id: NEW_NODE_ID,
             widget: 'text',
             value: REMOTE,
-            old: LOCAL
-          }
+            old: LOCAL,
+          },
         ])
       await expect(field).toHaveValue(LOCAL)
 
       acknowledge()
       await expect(field).toHaveValue(REMOTE)
     })
-  }
+  },
 )

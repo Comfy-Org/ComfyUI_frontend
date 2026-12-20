@@ -4,7 +4,7 @@ import type {
   AccountCredential,
   AccountUser,
   SessionResult,
-  SessionSnapshot
+  SessionSnapshot,
 } from '@comfyorg/account-core/session'
 import type { BillingSession } from '@comfyorg/account-core/billing'
 
@@ -12,7 +12,7 @@ import type { HandoffSession, TabStorage } from '@/handoff/handoffTab'
 import {
   endHandoffSession,
   handoffTab,
-  liveHandoffSession
+  liveHandoffSession,
 } from '@/handoff/handoffTab'
 
 function credentialOf(session: HandoffSession): AccountCredential {
@@ -22,7 +22,7 @@ function credentialOf(session: HandoffSession): AccountCredential {
     uid: session.userId,
     workspace: session.workspace,
     role: session.role,
-    permissions: []
+    permissions: [],
   }
 }
 
@@ -30,13 +30,13 @@ function userOf(session: HandoffSession): AccountUser {
   return {
     uid: session.userId,
     getIdToken: () =>
-      Promise.reject(new Error('A billing handoff tab has no ID token'))
+      Promise.reject(new Error('A billing handoff tab has no ID token')),
   }
 }
 
 export function createHandoffBillingSession(
   storage: TabStorage,
-  now: () => number = () => Date.now()
+  now: () => number = () => Date.now(),
 ): BillingSession {
   function getSnapshot(): SessionSnapshot {
     const session = liveHandoffSession(now())
@@ -44,7 +44,7 @@ export function createHandoffBillingSession(
       ? {
           phase: 'authenticated',
           user: userOf(session),
-          session: credentialOf(session)
+          session: credentialOf(session),
         }
       : { phase: 'signed-out', user: null, session: undefined }
   }
@@ -64,6 +64,6 @@ export function createHandoffBillingSession(
     remint: async () => {
       endHandoffSession(storage, now)
       return { status: 'error', code: 'NOT_AUTHENTICATED' }
-    }
+    },
   }
 }

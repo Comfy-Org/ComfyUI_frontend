@@ -1,10 +1,10 @@
 import type {
   CreateDeployBundleData,
-  DeployToCloudError
+  DeployToCloudError,
 } from '@comfyorg/ingest-types'
 import {
   zCreateDeployBundleResponse,
-  zDeployToCloudError
+  zDeployToCloudError,
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
@@ -17,7 +17,7 @@ type BundleRequest = CreateDeployBundleData['body']
 type BundleWorkflow = NonNullable<BundleRequest['workflow']>
 
 const zBundleCreated = zCreateDeployBundleResponse.extend({
-  url: z.url({ protocol: /^https$/ })
+  url: z.url({ protocol: /^https$/ }),
 })
 
 export type BundleFailureReason =
@@ -48,7 +48,7 @@ const REASON_BY_ERROR_CODE = {
   builder_unavailable: 'unavailable',
   builder_rejected: 'invalid_request',
   invalid_body: 'invalid_request',
-  multiple_credentials: 'invalid_request'
+  multiple_credentials: 'invalid_request',
 } satisfies Record<DeployToCloudError['error'], BundleFailureReason>
 
 async function readJson(response: Response): Promise<unknown> {
@@ -68,14 +68,14 @@ function failureReason(status: number, body: unknown): BundleFailureReason {
 
 async function postBundle(
   credential: AuthHeader,
-  request: BundleRequest
+  request: BundleRequest,
 ): Promise<BundlePost> {
   try {
     const response = await api.fetchApi('/deploy/bundle', {
       method: 'POST',
       headers: { ...credential, 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
-      timeoutMs: BUNDLE_TIMEOUT_MS
+      timeoutMs: BUNDLE_TIMEOUT_MS,
     })
     return { ok: true, response }
   } catch (cause) {
@@ -85,7 +85,7 @@ async function postBundle(
 
 async function uploadBundle(
   credential: AuthHeader,
-  request: BundleRequest
+  request: BundleRequest,
 ): Promise<BundleResult> {
   const sent = await postBundle(credential, request)
   if (!sent.ok) return { ok: false, reason: 'unavailable', cause: sent.cause }
@@ -95,7 +95,7 @@ async function uploadBundle(
     return {
       ok: false,
       reason: failureReason(sent.response.status, body),
-      cause: body
+      cause: body,
     }
   }
 
@@ -107,7 +107,7 @@ async function uploadBundle(
 
 export async function createInstallationBundle(
   credential: AuthHeader,
-  workflow?: BundleWorkflow
+  workflow?: BundleWorkflow,
 ): Promise<BundleResult> {
   const bundle = await uploadBundle(credential, { workflow })
   if (!workflow || bundle.ok || bundle.reason !== 'too_large') return bundle

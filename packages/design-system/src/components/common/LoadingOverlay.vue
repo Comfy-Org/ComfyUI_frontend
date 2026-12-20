@@ -11,7 +11,7 @@
             :class="
               cn(
                 'col-start-1 row-start-1 animate-spin rounded-full border-muted-foreground border-t-foreground',
-                spinnerSizeClass
+                spinnerSizeClass,
               )
             "
           />

@@ -11,7 +11,7 @@ const actions: ReturnType<typeof realUseAuthActions> = {
   signInWithEmail: vi.fn(async () => undefined),
   signUpWithEmail: vi.fn(async () => undefined),
   reportError: vi.fn(),
-  accessError: ref(false)
+  accessError: ref(false),
 }
 
 export const useAuthActions = vi.fn<typeof realUseAuthActions>(() => {

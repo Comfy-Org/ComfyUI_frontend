@@ -3,7 +3,7 @@ import {
   render,
   screen,
   waitFor,
-  within
+  within,
 } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,10 +23,10 @@ class FixedResizeObserver {
           contentRect: DOMRect.fromRect({ width: VIEWPORT, height: VIEWPORT }),
           contentBoxSize: size,
           borderBoxSize: size,
-          devicePixelContentBoxSize: size
-        }
+          devicePixelContentBoxSize: size,
+        },
       ],
-      this
+      this,
     )
   }
   unobserve() {}
@@ -51,8 +51,8 @@ function renderLightbox({ position = 50 } = {}) {
       closeLabel: 'Close',
       position,
       'onUpdate:open': onOpen,
-      'onUpdate:position': onPosition
-    }
+      'onUpdate:position': onPosition,
+    },
   })
   return { emitted, onOpen, onPosition }
 }
@@ -67,7 +67,7 @@ async function loadAfter(width = 2000, height = 1000) {
 async function dispatch(
   target: HTMLElement,
   event: Event,
-  fields: Record<string, number>
+  fields: Record<string, number>,
 ) {
   for (const [key, value] of Object.entries(fields)) {
     Object.defineProperty(event, key, { value })
@@ -77,7 +77,7 @@ async function dispatch(
 
 function wheel(
   target: HTMLElement,
-  { deltaY, ...point }: { deltaY: number; clientX: number; clientY: number }
+  { deltaY, ...point }: { deltaY: number; clientX: number; clientY: number },
 ) {
   const init = { deltaY, bubbles: true, cancelable: true }
   return dispatch(target, new WheelEvent('wheel', init), point)
@@ -95,12 +95,12 @@ function pointer(
     clientY: number
     pointerId?: number
     button?: number
-  }
+  },
 ) {
   return dispatch(target, new PointerEvent(type, { bubbles: true }), {
     ...point,
     pointerId,
-    button
+    button,
   })
 }
 
@@ -126,7 +126,7 @@ async function zoomedViewport() {
 
 function renderedTransform(): number[] {
   return (transformElement().style.transform.match(/-?[\d.]+/g) ?? []).map(
-    Number
+    Number,
   )
 }
 
@@ -150,14 +150,14 @@ describe('ImageCompareDialog', () => {
   beforeEach(() => {
     vi.stubGlobal('ResizeObserver', FixedResizeObserver)
     vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(
-      () => {}
+      () => {},
     )
   })
 
   it('opens as a labelled full-viewport dialog', async () => {
     renderLightbox()
     expect(
-      await screen.findByRole('dialog', { name: 'Before and after: up.png' })
+      await screen.findByRole('dialog', { name: 'Before and after: up.png' }),
     ).toHaveAccessibleDescription('Drag the divider to compare the images.')
   })
 
@@ -169,7 +169,9 @@ describe('ImageCompareDialog', () => {
     expect(within(container).getByRole('img', { name: 'up.png' })).toBeVisible()
     expect(within(container).getByTestId('compare-image-before')).toBeVisible()
     await waitFor(() =>
-      expect(container.style.transform).toBe('translate(0px, 250px) scale(0.5)')
+      expect(container.style.transform).toBe(
+        'translate(0px, 250px) scale(0.5)',
+      ),
     )
   })
 
@@ -181,8 +183,8 @@ describe('ImageCompareDialog', () => {
 
     await waitFor(() =>
       expect(transformElement().style.transform).toBe(
-        'translate(0px, 250px) scale(0.5)'
-      )
+        'translate(0px, 250px) scale(0.5)',
+      ),
     )
   })
 
@@ -195,11 +197,11 @@ describe('ImageCompareDialog', () => {
 
     await waitFor(() =>
       expect(transformElement().style.transform).toBe(
-        'translate(-3500px, -1500px) scale(4)'
-      )
+        'translate(-3500px, -1500px) scale(4)',
+      ),
     )
     expect(
-      within(transformElement()).getByTestId('compare-image-before')
+      within(transformElement()).getByTestId('compare-image-before'),
     ).toBeVisible()
   })
 
@@ -214,7 +216,7 @@ describe('ImageCompareDialog', () => {
     await pointer(viewport, 'pointerup', { clientX: -100, clientY: -50 })
 
     expect(transformElement().style.transform).toContain(
-      'translate(-100px, -50px)'
+      'translate(-100px, -50px)',
     )
   })
 
@@ -258,7 +260,7 @@ describe('ImageCompareDialog', () => {
     await pointer(viewport, 'pointerdown', {
       button: 2,
       clientX: 500,
-      clientY: 500
+      clientY: 500,
     })
     await pointer(viewport, 'pointermove', { clientX: 400, clientY: 450 })
 
@@ -272,7 +274,7 @@ describe('ImageCompareDialog', () => {
     await pointer(viewport, 'pointerdown', { clientX: 500, clientY: 500 })
     await pointer(viewport, 'lostpointercapture', {
       clientX: 500,
-      clientY: 500
+      clientY: 500,
     })
     await pointer(viewport, 'pointermove', { clientX: 400, clientY: 450 })
 
@@ -284,7 +286,7 @@ describe('ImageCompareDialog', () => {
     await loadAfter(1000, 2000)
 
     await waitFor(() =>
-      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '35')
+      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '35'),
     )
     expect(visibleBeforePercent()).toBeCloseTo(20)
   })
@@ -330,7 +332,7 @@ describe('ImageCompareDialog', () => {
       const { emitted } = renderLightbox()
       await fireEvent.error(await screen.findByTestId(testId))
       expect(emitted('unavailable')).toHaveLength(1)
-    }
+    },
   )
 
   it('clips Before at the screen-space divider', async () => {
@@ -342,7 +344,7 @@ describe('ImageCompareDialog', () => {
   it('moves the divider with the keyboard', async () => {
     const { onPosition } = renderLightbox()
     const slider = await screen.findByRole('slider', {
-      name: 'Before and after divider for up.png'
+      name: 'Before and after divider for up.png',
     })
     slider.focus()
     await userEvent.keyboard('{ArrowLeft}')
@@ -361,7 +363,7 @@ describe('ImageCompareDialog', () => {
       await pointer(thumb, 'pointerdown', { clientX, clientY: 500 })
       await pointer(thumb, 'pointermove', {
         clientX: clientX + 50,
-        clientY: 500
+        clientY: 500,
       })
       await pointer(thumb, 'pointerup', { clientX: clientX + 50, clientY: 500 })
     }

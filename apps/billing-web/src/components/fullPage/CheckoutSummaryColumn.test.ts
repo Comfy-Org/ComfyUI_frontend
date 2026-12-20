@@ -10,25 +10,25 @@ const UPGRADE: SummaryLedger = {
   headline: { amount: '$32.50', currency: 'USD' },
   credits: {
     count: '6,850',
-    qualifier: 'credits added today (expire July 28)'
+    qualifier: 'credits added today (expire July 28)',
   },
   items: [
     {
       label: 'Pro Plan - Prorated',
       amount: '$50.00',
-      sublines: ['Remaining time for Pro plan']
+      sublines: ['Remaining time for Pro plan'],
     },
     {
       label: 'Creator - Prorated',
       amount: '−$17.50',
-      sublines: ['Unused time from Creator plan']
-    }
+      sublines: ['Unused time from Creator plan'],
+    },
   ],
   discounts: [],
   chips: [],
   acceptsPromo: true,
   total: '$32.50',
-  trailing: ['Existing credits are kept', 'Renews at $100.00 on July 28, 2026']
+  trailing: ['Existing credits are kept', 'Renews at $100.00 on July 28, 2026'],
 }
 
 const LANDMARKS = [
@@ -36,13 +36,13 @@ const LANDMARKS = [
   '$50.00',
   'Unused time from Creator plan',
   'Total due today',
-  'Renews at $100.00 on July 28, 2026'
+  'Renews at $100.00 on July 28, 2026',
 ]
 
 function renderColumn(ledger?: SummaryLedger) {
   return render(CheckoutSummaryColumn, {
     props: { ledger },
-    global: { plugins: [createBillingI18n()] }
+    global: { plugins: [createBillingI18n()] },
   })
 }
 
@@ -50,11 +50,11 @@ function renderColumn(ledger?: SummaryLedger) {
 function ledgerOutline(): string[] {
   const nodes = [
     ...screen.getAllByRole('separator'),
-    ...LANDMARKS.flatMap((text) => screen.queryAllByText(text))
+    ...LANDMARKS.flatMap((text) => screen.queryAllByText(text)),
   ]
   return nodes
     .sort((a, b) =>
-      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
     )
     .map((node) => (node.tagName === 'HR' ? '---' : node.textContent.trim()))
 }
@@ -64,7 +64,7 @@ describe('CheckoutSummaryColumn', () => {
     renderColumn()
 
     expect(
-      screen.getByRole('region', { name: 'Order summary', busy: true })
+      screen.getByRole('region', { name: 'Order summary', busy: true }),
     ).toHaveTextContent('Loading…')
     expect(screen.queryAllByRole('separator')).toHaveLength(0)
     expect(screen.queryByText(/USD/)).not.toBeInTheDocument()
@@ -74,12 +74,12 @@ describe('CheckoutSummaryColumn', () => {
     renderColumn(UPGRADE)
 
     expect(
-      screen.getByText('Upgrade to Pro Plan · Comfy Studios')
+      screen.getByText('Upgrade to Pro Plan · Comfy Studios'),
     ).toBeInTheDocument()
     expect(screen.getAllByText('$32.50')).toHaveLength(2)
     expect(screen.getByText('USD')).toBeInTheDocument()
     expect(screen.getByText(/credits added today/)).toHaveTextContent(
-      '6,850 credits added today (expire July 28)'
+      '6,850 credits added today (expire July 28)',
     )
     expect(ledgerOutline()).toEqual([
       '---',
@@ -88,7 +88,7 @@ describe('CheckoutSummaryColumn', () => {
       'Unused time from Creator plan',
       '---',
       'Total due today',
-      'Renews at $100.00 on July 28, 2026'
+      'Renews at $100.00 on July 28, 2026',
     ])
   })
 
@@ -103,13 +103,13 @@ describe('CheckoutSummaryColumn', () => {
       chips: [],
       acceptsPromo: true,
       total: '$0.00',
-      trailing: ['Renews at $100.00 on July 28, 2026']
+      trailing: ['Renews at $100.00 on July 28, 2026'],
     })
 
     expect(ledgerOutline()).toEqual([
       '---',
       'Total due today',
-      'Renews at $100.00 on July 28, 2026'
+      'Renews at $100.00 on July 28, 2026',
     ])
     expect(screen.getByText('$0.00')).toBeInTheDocument()
   })
@@ -122,12 +122,12 @@ describe('CheckoutSummaryColumn', () => {
           items: [UPGRADE.items[0]],
           discounts: [
             { label: 'Promo code', amount: '−$7.50' },
-            { label: 'Education discount', amount: '−$10.00' }
-          ]
-        }
+            { label: 'Education discount', amount: '−$10.00' },
+          ],
+        },
       },
       slots: { default: '<p>chips and entry</p>' },
-      global: { plugins: [createBillingI18n()] }
+      global: { plugins: [createBillingI18n()] },
     })
 
     const expected = [
@@ -137,12 +137,14 @@ describe('CheckoutSummaryColumn', () => {
       'Education discount',
       '−$10.00',
       'chips and entry',
-      'Total due today'
+      'Total due today',
     ]
     const rendered = expected
       .map((text) => screen.getByText(text))
       .sort((a, b) =>
-        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
       )
       .map((node) => node.textContent.trim())
     expect(rendered).toEqual(expected)
@@ -152,7 +154,7 @@ describe('CheckoutSummaryColumn', () => {
     renderColumn({
       ...UPGRADE,
       family: 'scheduled',
-      headline: { amount: '$35', currency: 'USD', rate: '/ mo' }
+      headline: { amount: '$35', currency: 'USD', rate: '/ mo' },
     })
 
     expect(screen.getByText('$35')).toBeInTheDocument()
@@ -164,7 +166,7 @@ describe('CheckoutSummaryColumn discount rows', () => {
   const discounted = (...rows: [string, string][]): SummaryLedger => ({
     ...UPGRADE,
     items: [UPGRADE.items[0]],
-    discounts: rows.map(([label, amount]) => ({ label, amount }))
+    discounts: rows.map(([label, amount]) => ({ label, amount })),
   })
   const discountRows = () =>
     screen
@@ -174,21 +176,21 @@ describe('CheckoutSummaryColumn discount rows', () => {
 
   it('re-prices two unnamed discounts as rows of their own', async () => {
     const { rerender } = renderColumn(
-      discounted(['Promo code', '−$10.00'], ['Education discount', '−$4.00'])
+      discounted(['Promo code', '−$10.00'], ['Education discount', '−$4.00']),
     )
 
     await rerender({
       ledger: discounted(
         ['Education discount', '−$4.00'],
         ['Promo code', '−$10.00'],
-        ['Promo code', '−$5.00']
-      )
+        ['Promo code', '−$5.00'],
+      ),
     })
 
     expect(discountRows()).toEqual([
       'Education discount−$4.00',
       'Promo code−$10.00',
-      'Promo code−$5.00'
+      'Promo code−$5.00',
     ])
     expect(console.warn).not.toHaveBeenCalled()
   })
@@ -198,7 +200,9 @@ describe('CheckoutSummaryColumn server-reported rows', () => {
   function inPageOrder(nodes: Element[]): string[] {
     return nodes
       .sort((a, b) =>
-        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
       )
       .map((node) => (node.tagName === 'HR' ? '---' : node.textContent.trim()))
   }
@@ -213,11 +217,11 @@ describe('CheckoutSummaryColumn server-reported rows', () => {
           comparedRate: {
             keypath: 'checkout.fullPage.summary.item.comparedYearly',
             amount: '$7,560',
-            listAmount: '$8,400'
+            listAmount: '$8,400',
           },
-          sublines: []
-        }
-      ]
+          sublines: [],
+        },
+      ],
     })
 
     expect(screen.getByText('$8,400').tagName).toBe('S')
@@ -225,8 +229,8 @@ describe('CheckoutSummaryColumn server-reported rows', () => {
       screen.getByText(
         (_, element) =>
           element?.tagName === 'SPAN' &&
-          element.textContent.trim() === '$7,560 $8,400 /yr, billed yearly'
-      )
+          element.textContent.trim() === '$7,560 $8,400 /yr, billed yearly',
+      ),
     ).toBeInTheDocument()
     expect(screen.getByText('$7,560.00').tagName).not.toBe('S')
   })
@@ -236,16 +240,16 @@ describe('CheckoutSummaryColumn server-reported rows', () => {
       ...UPGRADE,
       items: [UPGRADE.items[0]],
       discounts: [
-        { label: 'Promo code', amount: '−$1,512.00', subline: 'First year' }
-      ]
+        { label: 'Promo code', amount: '−$1,512.00', subline: 'First year' },
+      ],
     })
 
     expect(
       inPageOrder([
         screen.getByText('First year'),
         screen.getByText('Promo code'),
-        screen.getByText('Total due today')
-      ])
+        screen.getByText('Total due today'),
+      ]),
     ).toEqual(['Promo code', 'First year', 'Total due today'])
   })
 
@@ -257,9 +261,9 @@ describe('CheckoutSummaryColumn server-reported rows', () => {
       balance: {
         label: 'Account balance',
         amount: '−$5.00',
-        subline: 'Credit already on your account'
+        subline: 'Credit already on your account',
       },
-      total: '$17.50'
+      total: '$17.50',
     })
 
     const labels = [
@@ -270,11 +274,11 @@ describe('CheckoutSummaryColumn server-reported rows', () => {
       'Account balance',
       '−$5.00',
       'Credit already on your account',
-      'Total due today'
+      'Total due today',
     ]
     const outline = inPageOrder([
       ...screen.getAllByRole('separator'),
-      ...labels.map((text) => screen.getByText(text))
+      ...labels.map((text) => screen.getByText(text)),
     ])
     expect(outline).toEqual([
       '---',
@@ -287,14 +291,14 @@ describe('CheckoutSummaryColumn server-reported rows', () => {
       '−$5.00',
       'Credit already on your account',
       '---',
-      'Total due today'
+      'Total due today',
     ])
     expect(
       screen.getByText(
         (_, element) =>
           element?.tagName === 'DIV' &&
-          element.textContent.replace(/\s/g, '') === 'Subtotal$32.50'
-      )
+          element.textContent.replace(/\s/g, '') === 'Subtotal$32.50',
+      ),
     ).toBeInTheDocument()
   })
 

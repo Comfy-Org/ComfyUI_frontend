@@ -27,14 +27,14 @@ const BASE_PARAMS = {
   include_total: false,
   limit: 100,
   sort: 'created_at',
-  tags_none: ['missing']
+  tags_none: ['missing'],
 } satisfies ListAssetsData['query']
 
 const BACKOFF_MS = 2000
 
 function assetsQueryInternal(
   params: ListAssetsData['query'] = {},
-  options: QueryOptions = {}
+  options: QueryOptions = {},
 ): AssetsList {
   const onError = options.onError ?? console.error
 
@@ -62,9 +62,9 @@ function assetsQueryInternal(
 
     const assetResponse = await doQuery(
       {
-        after: requestedCursor
+        after: requestedCursor,
       },
-      signal
+      signal,
     )
     if (!assetResponse) return
 
@@ -88,7 +88,7 @@ function assetsQueryInternal(
     if (!loadMorePromise) {
       const startingGeneration = loadGeneration
       const operation = enqueue('loadMore', doLoadMore).then(
-        () => loadGeneration > startingGeneration
+        () => loadGeneration > startingGeneration,
       )
       loadMorePromise = operation.finally(() => {
         loadMorePromise = undefined
@@ -146,9 +146,9 @@ function assetsQueryInternal(
       const assetResponse = await doQuery(
         {
           after: cursor,
-          limit: Math.min(MAX_PAGE_SIZE, Math.max(pageSize, remaining))
+          limit: Math.min(MAX_PAGE_SIZE, Math.max(pageSize, remaining)),
         },
-        signal
+        signal,
       )
       if (!assetResponse) {
         morePages.value = hadMorePages
@@ -178,7 +178,7 @@ function assetsQueryInternal(
     if (isByDate && hadMorePages) return
     const newest = await doQuery(
       { after: undefined, limit: 1, sort: 'created_at', order: 'desc' },
-      signal
+      signal,
     )
     if (!newest) {
       morePages.value = hadMorePages
@@ -241,13 +241,13 @@ function assetsQueryInternal(
 
   async function doQuery(
     overrideParams: ListAssetsData['query'],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) {
     const query = encodeParams({
       ...BASE_PARAMS,
       ...params,
       ...overrideParams,
-      ...cappedTotalParams()
+      ...cappedTotalParams(),
     })
     let resp: Response
     try {
@@ -288,7 +288,7 @@ function assetsQueryInternal(
     items,
     loadMore,
     loadNew,
-    refresh
+    refresh,
   }
 }
 
@@ -300,11 +300,11 @@ const sharedState: SharedPagedListState<
   cache: new Map(),
   factory: assetsQueryInternal,
   paramKeyFn: encodeParams,
-  itemKeyFn: (item) => item.id
+  itemKeyFn: (item) => item.id,
 }
 
 export function useAssetsQuery(
-  params: ListAssetsData['query']
+  params: ListAssetsData['query'],
 ): PagedList<AssetItem> {
   const list = getPagedList(params, sharedState)
   return {
@@ -313,24 +313,24 @@ export function useAssetsQuery(
     items: list.items,
     loadMore: () => list.loadMore(),
     invalidate: invalidateAll,
-    loadNew: loadNewAll
+    loadNew: loadNewAll,
   }
 }
 
 export async function invalidateAll(stale?: string[]) {
   await Promise.all(
-    [...sharedState.cache.values()].map((e) => e.list.invalidate(stale))
+    [...sharedState.cache.values()].map((e) => e.list.invalidate(stale)),
   )
 }
 
 export async function loadNewAll() {
   await Promise.all(
-    [...sharedState.cache.values()].map((e) => e.list.loadNew())
+    [...sharedState.cache.values()].map((e) => e.list.loadNew()),
   )
 }
 
 export async function refreshAll() {
   await Promise.all(
-    [...sharedState.cache.values()].map((e) => e.list.refresh())
+    [...sharedState.cache.values()].map((e) => e.list.refresh()),
   )
 }

@@ -23,7 +23,7 @@ export function useCustomDeploymentSetup() {
   const offered = computed(
     () =>
       needsDeployment.value &&
-      (pickStore.deployments.length === 0 || offer.value?.kind === 'none')
+      (pickStore.deployments.length === 0 || offer.value?.kind === 'none'),
   )
   const coversEveryMissingNode = computed(() => {
     const nodeTypes = viewedMissingNodeTypes()

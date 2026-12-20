@@ -48,7 +48,7 @@ describe('LGraph.configure clears graph-scoped stores for the incoming id', () =
 
     const payload = serializeToJson(graph)
     const droppedData = payload.nodes.find(
-      (n) => String(n.id) === String(dropped.id)
+      (n) => String(n.id) === String(dropped.id),
     )!
     delete droppedData.inputs![0].label
 
@@ -59,8 +59,8 @@ describe('LGraph.configure clears graph-scoped stores for the incoming id', () =
         type: 'text',
         value: 'a cat',
         options: {},
-        label: 'Dropped Label'
-      }
+        label: 'Dropped Label',
+      },
     )
     graph.configure(payload)
 
@@ -78,7 +78,7 @@ describe('LGraph.configure clears graph-scoped stores for the incoming id', () =
 
     graph.clear()
     store.setExposures(incomingId, '99', [
-      { sourceNodeId: '1', sourcePreviewName: 'preview', name: 'preview' }
+      { sourceNodeId: '1', sourcePreviewName: 'preview', name: 'preview' },
     ])
     graph.configure(payload)
 

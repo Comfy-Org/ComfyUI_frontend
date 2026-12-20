@@ -11,7 +11,7 @@ export let useLitegraphServiceAccess: () => LitegraphServiceAccess
 
 /** Called by `litegraphService` when it loads. */
 export function provideLitegraphService(
-  useService: () => LitegraphServiceAccess
+  useService: () => LitegraphServiceAccess,
 ): void {
   useLitegraphServiceAccess = useService
 }

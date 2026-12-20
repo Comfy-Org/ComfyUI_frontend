@@ -10,7 +10,7 @@ const READ_ATTEMPTS = 20
 const READ_INTERVAL_MS = 1500
 
 export function purchaseActivationOutcome(
-  purchase: TopupPurchaseReceipt
+  purchase: TopupPurchaseReceipt,
 ): AutoTopUpActivationOutcome {
   if (purchase.autoTopUpActivation === 'failed')
     return purchase.autoTopUpActivationReason === 'consent_changed'
@@ -26,14 +26,14 @@ export function purchaseActivationOutcome(
     settings: {
       threshold_credits: settings.threshold_credits,
       target_credits: settings.target_credits,
-      monthly_budget_cents: limit
-    }
+      monthly_budget_cents: limit,
+    },
   }
 }
 
 export async function waitForPurchaseActivation(
   read: (signal: AbortSignal) => Promise<TopupPurchaseReceipt | undefined>,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<AutoTopUpActivationOutcome> {
   for (let attempt = 1; attempt < READ_ATTEMPTS; attempt++) {
     await delay(READ_INTERVAL_MS, { signal })
@@ -47,7 +47,7 @@ export async function waitForPurchaseActivation(
 }
 
 function autoTopUpActivationOutcome(
-  checkout: HostedTopupCheckout
+  checkout: HostedTopupCheckout,
 ): AutoTopUpActivationOutcome | undefined {
   const settings = checkout.auto_top_up
   if (checkout.auto_top_up_activation === 'failed')
@@ -62,14 +62,14 @@ function autoTopUpActivationOutcome(
       target_credits: settings.target_credits,
       monthly_budget_cents: settings.monthly_budget_is_default
         ? null
-        : settings.monthly_budget_cents
-    }
+        : settings.monthly_budget_cents,
+    },
   }
 }
 
 export async function readAutoTopUpActivation(
   read: (signal: AbortSignal) => Promise<HostedTopupCheckout | undefined>,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<AutoTopUpActivationOutcome | 'retry' | undefined> {
   let fulfilled = false
   for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {

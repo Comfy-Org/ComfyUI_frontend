@@ -13,7 +13,7 @@ const WORKFLOW = 'selection/subgraph-with-regular-node'
 type Layout = { ref: [number, number]; target: [number, number] }
 const LAYOUTS: Record<string, Layout> = {
   'bottom-left': { ref: [200, 100], target: [150, 500] },
-  'bottom-right': { ref: [100, 100], target: [600, 500] }
+  'bottom-right': { ref: [100, 100], target: [600, 500] },
 }
 
 type NodeType = 'subgraph' | 'regular'
@@ -39,7 +39,7 @@ async function toggleBypass(comfyPage: ComfyPage, nodeRef: NodeReference) {
 async function assertSelectionEncompassesNodes(
   page: Page,
   comfyPage: ComfyPage,
-  nodeIds: string[]
+  nodeIds: string[],
 ) {
   await comfyPage.canvas.press('Control+a')
   await expect
@@ -85,19 +85,19 @@ test.describe(
       { type: 'regular', state: 'expanded', pos: 'bottom-left' },
       { type: 'regular', state: 'expanded', pos: 'bottom-right' },
       { type: 'regular', state: 'collapsed', pos: 'bottom-left' },
-      { type: 'regular', state: 'collapsed', pos: 'bottom-right' }
+      { type: 'regular', state: 'collapsed', pos: 'bottom-right' },
     ]
 
     for (const { type, state, pos } of vueCases) {
       test(`${type} node (${state}) at ${pos}: selection bounds encompass node`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         const targetId = getTargetId(type)
         const refId = getRefId(type)
 
         await comfyPage.nodeOps.repositionNodes({
           [refId]: LAYOUTS[pos].ref,
-          [targetId]: LAYOUTS[pos].target
+          [targetId]: LAYOUTS[pos].target,
         })
         await comfyPage.nextFrame()
 
@@ -112,11 +112,11 @@ test.describe(
 
         await assertSelectionEncompassesNodes(comfyPage.page, comfyPage, [
           refId,
-          targetId
+          targetId,
         ])
       })
     }
-  }
+  },
 )
 
 test.describe(
@@ -128,11 +128,11 @@ test.describe(
     })
 
     test('collapsed node narrows bounding box when bypass is removed', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.nodeOps.repositionNodes({
         [SUBGRAPH_ID]: LAYOUTS['bottom-right'].ref,
-        [REGULAR_ID]: LAYOUTS['bottom-right'].target
+        [REGULAR_ID]: LAYOUTS['bottom-right'].target,
       })
       await comfyPage.nextFrame()
 
@@ -148,16 +148,16 @@ test.describe(
 
       await assertSelectionEncompassesNodes(comfyPage.page, comfyPage, [
         SUBGRAPH_ID,
-        REGULAR_ID
+        REGULAR_ID,
       ])
     })
 
     test('collapsed node widens bounding box when bypass is added', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.nodeOps.repositionNodes({
         [SUBGRAPH_ID]: LAYOUTS['bottom-right'].ref,
-        [REGULAR_ID]: LAYOUTS['bottom-right'].target
+        [REGULAR_ID]: LAYOUTS['bottom-right'].target,
       })
       await comfyPage.nextFrame()
 
@@ -171,10 +171,10 @@ test.describe(
 
       await assertSelectionEncompassesNodes(comfyPage.page, comfyPage, [
         SUBGRAPH_ID,
-        REGULAR_ID
+        REGULAR_ID,
       ])
     })
-  }
+  },
 )
 
 test.describe(
@@ -190,16 +190,16 @@ test.describe(
       { state: 'expanded', pos: 'bottom-left' },
       { state: 'expanded', pos: 'bottom-right' },
       { state: 'collapsed', pos: 'bottom-left' },
-      { state: 'collapsed', pos: 'bottom-right' }
+      { state: 'collapsed', pos: 'bottom-right' },
     ]
 
     for (const { state, pos } of legacyCases) {
       test(`legacy node (${state}) at ${pos}: selection bounds encompass node`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.nodeOps.repositionNodes({
           [SUBGRAPH_ID]: LAYOUTS[pos].ref,
-          [REGULAR_ID]: LAYOUTS[pos].target
+          [REGULAR_ID]: LAYOUTS[pos].target,
         })
         await comfyPage.nextFrame()
 
@@ -211,9 +211,9 @@ test.describe(
 
         await assertSelectionEncompassesNodes(comfyPage.page, comfyPage, [
           SUBGRAPH_ID,
-          REGULAR_ID
+          REGULAR_ID,
         ])
       })
     }
-  }
+  },
 )

@@ -13,14 +13,14 @@ describe('buildReturnUrl', () => {
         environment: 'production',
         workspace: undefined,
         result,
-        reference: 'op_42'
+        reference: 'op_42',
       })
 
       expect(parseReturnResult(url?.href ?? '')).toEqual({
         result,
-        reference: 'op_42'
+        reference: 'op_42',
       })
-    }
+    },
   )
 
   it('keeps the query the destination already carries', () => {
@@ -29,10 +29,10 @@ describe('buildReturnUrl', () => {
         target: 'comfyui_credits',
         environment: 'staging',
         workspace: undefined,
-        result: 'success'
-      })?.href
+        result: 'success',
+      })?.href,
     ).toBe(
-      'https://stagingcloud.comfy.org/?settings=plan-credits&billing_result=success'
+      'https://stagingcloud.comfy.org/?settings=plan-credits&billing_result=success',
     )
   })
 
@@ -42,7 +42,7 @@ describe('buildReturnUrl', () => {
       environment: 'production',
       workspace: undefined,
       result: 'success',
-      reference: 'op 42/../'
+      reference: 'op 42/../',
     })
 
     expect(parseReturnResult(url?.href ?? '')).toEqual({ result: 'success' })
@@ -53,7 +53,7 @@ describe('buildReturnUrl', () => {
       target: 'comfyui_workspace',
       environment: 'production',
       workspace: undefined,
-      reference: 'op_42'
+      reference: 'op_42',
     })
 
     expect(parseReturnResult(url?.href ?? '')).toEqual({ reference: 'op_42' })
@@ -64,24 +64,24 @@ describe('buildReturnUrl', () => {
       buildReturnUrl({
         target: 'workshop_credits',
         environment: 'test',
-        workspace: 'ws_team'
-      })
+        workspace: 'ws_team',
+      }),
     ).toBeUndefined()
   })
 
   it.for([
     [
       'comfyui_workspace',
-      'https://cloud.comfy.org/?workspace=ws_team&billing_result=success'
+      'https://cloud.comfy.org/?workspace=ws_team&billing_result=success',
     ],
     [
       'comfyui_credits',
-      'https://cloud.comfy.org/?settings=plan-credits&workspace=ws_team&billing_result=success'
+      'https://cloud.comfy.org/?settings=plan-credits&workspace=ws_team&billing_result=success',
     ],
     [
       'platform_account',
-      'https://platform.comfy.org/?workspace=ws_team&billing_result=success'
-    ]
+      'https://platform.comfy.org/?workspace=ws_team&billing_result=success',
+    ],
   ] as const)(
     'names the billed workspace on the way back to %s',
     ([target, href]) => {
@@ -89,22 +89,22 @@ describe('buildReturnUrl', () => {
         target,
         environment: 'production',
         workspace: 'ws_team',
-        result: 'success'
+        result: 'success',
       })
 
       expect(url?.href).toBe(href)
       expect(readWorkspaceLink(url ?? '')).toEqual({
         status: 'ok',
-        workspaceId: 'ws_team'
+        workspaceId: 'ws_team',
       })
-    }
+    },
   )
 
   it('names no workspace when billing has none to report', () => {
     const url = buildReturnUrl({
       target: 'comfyui_credits',
       environment: 'production',
-      workspace: undefined
+      workspace: undefined,
     })
 
     expect(url?.href).toBe('https://cloud.comfy.org/?settings=plan-credits')
@@ -116,11 +116,11 @@ describe('buildReturnUrl', () => {
       const url = buildReturnUrl({
         target: 'comfyui_workspace',
         environment: 'production',
-        workspace
+        workspace,
       })
 
       expect(url?.href).toBe('https://cloud.comfy.org/')
-    }
+    },
   )
 })
 
@@ -130,7 +130,7 @@ describe('parseReturnResult', () => {
     'https://cloud.comfy.org/?billing_result=partially_refunded',
     'https://cloud.comfy.org/?billing_ref=op%2042',
     'not a url',
-    'http://['
+    'http://[',
   ])('reads nothing usable out of %s', (url) => {
     expect(parseReturnResult(url)).toEqual({})
   })

@@ -24,7 +24,7 @@ export const releaseNotificationFixture = comfyPageFixture.extend<{
           requests.push(url)
           await route.fulfill({
             status: releaseResponse.status,
-            json: releaseResponse.body
+            json: releaseResponse.body,
           })
         } else {
           await route.fallback()
@@ -32,6 +32,6 @@ export const releaseNotificationFixture = comfyPageFixture.extend<{
       })
       await use(requests)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })

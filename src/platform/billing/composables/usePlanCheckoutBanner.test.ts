@@ -11,7 +11,7 @@ const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/billing/api/billingApi'))
@@ -25,7 +25,7 @@ const status = {
   max_seats: 1,
   occupied_seats: 1,
   scheduled_change: null,
-  team_credit_stop: null
+  team_credit_stop: null,
 }
 
 describe('usePlanCheckoutBanner', () => {
@@ -83,7 +83,7 @@ describe('usePlanCheckoutBanner', () => {
   it('shows verify payment from the served checkout state', async () => {
     vi.mocked(billingApi.getBillingStatus).mockResolvedValue({
       ...status,
-      latest_subscription_op_id: 'op-1'
+      latest_subscription_op_id: 'op-1',
     })
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
       id: 'op-1',
@@ -92,7 +92,7 @@ describe('usePlanCheckoutBanner', () => {
       checkout_state: 'verify_payment',
       action_url: 'https://pay.example/verify',
       phase: 'in_progress',
-      authentication_state: 'succeeded'
+      authentication_state: 'succeeded',
     })
 
     const checkout = banner()
@@ -106,7 +106,7 @@ describe('usePlanCheckoutBanner', () => {
   it('stays hidden when checkout_state is omitted', async () => {
     vi.mocked(billingApi.getBillingStatus).mockResolvedValue({
       ...status,
-      latest_subscription_op_id: 'op-1'
+      latest_subscription_op_id: 'op-1',
     })
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
       id: 'op-1',
@@ -114,7 +114,7 @@ describe('usePlanCheckoutBanner', () => {
       status: 'pending',
       phase: 'awaiting_invoice_payment',
       authentication_state: 'requires_action',
-      action_url: 'https://pay.example/verify'
+      action_url: 'https://pay.example/verify',
     })
 
     const checkout = banner()
@@ -136,11 +136,11 @@ describe('usePlanCheckoutBanner', () => {
     vi.mocked(billingApi.getBillingStatus)
       .mockResolvedValueOnce({
         ...status,
-        latest_subscription_op_id: 'op-a'
+        latest_subscription_op_id: 'op-a',
       })
       .mockResolvedValueOnce({
         ...status,
-        latest_subscription_op_id: 'op-b'
+        latest_subscription_op_id: 'op-b',
       })
     vi.mocked(billingApi.getBillingOpStatus).mockImplementation(async (id) => {
       if (id === 'op-a') {
@@ -152,13 +152,13 @@ describe('usePlanCheckoutBanner', () => {
         id: 'op-b',
         started_at: '2026-10-22T00:00:00Z',
         status: 'pending',
-        checkout_state: 'payment_received'
+        checkout_state: 'payment_received',
       }
     })
 
     const checkout = banner()
     await vi.waitFor(() =>
-      expect(billingApi.getBillingOpStatus).toHaveBeenCalledWith('op-a')
+      expect(billingApi.getBillingOpStatus).toHaveBeenCalledWith('op-a'),
     )
 
     const workspace = useTeamWorkspaceStore()
@@ -166,7 +166,7 @@ describe('usePlanCheckoutBanner', () => {
     workspace.resetForIdentityChange()
     expect(workspace.workspaceTransitionGeneration).toBe(generation + 1)
     await vi.waitFor(() =>
-      expect(checkout.banner.value?.kind).toBe('paymentReceived')
+      expect(checkout.banner.value?.kind).toBe('paymentReceived'),
     )
 
     resolveOperationA({
@@ -174,7 +174,7 @@ describe('usePlanCheckoutBanner', () => {
       started_at: '2026-10-22T00:00:00Z',
       status: 'pending',
       checkout_state: 'verify_payment',
-      action_url: 'https://pay.example/a'
+      action_url: 'https://pay.example/a',
     })
     await Promise.resolve()
 

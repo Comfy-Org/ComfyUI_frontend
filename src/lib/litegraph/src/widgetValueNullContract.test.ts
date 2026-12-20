@@ -8,7 +8,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/platform/workflowErrors/nodeReplacement/cnrIdUtil'), () => ({
-  getCnrIdFromNode: () => undefined
+  getCnrIdFromNode: () => undefined,
 }))
 
 const NODE_TYPE = 'test/NullContractNode'
@@ -108,7 +108,7 @@ describe('widget value null contract', () => {
 
       node.configure({
         ...node.serialize(),
-        widgets_values: nullSlotTypeContract
+        widgets_values: nullSlotTypeContract,
       })
 
       expect(node.widgets?.map(({ value }) => value)).toEqual([30, null, 12345])
@@ -119,7 +119,7 @@ describe('widget value null contract', () => {
       const { graph } = makeGraphWithWidget(null)
 
       expect(
-        firstWidget(roundTripGraphWithoutLiveWidgetState(graph)).value
+        firstWidget(roundTripGraphWithoutLiveWidgetState(graph)).value,
       ).toBeNull()
     })
 
@@ -130,7 +130,7 @@ describe('widget value null contract', () => {
       node.configure({
         ...node.serialize(),
         widgets_values: [DEFAULT_VALUE],
-        widgets_values_named: { prompt: null }
+        widgets_values_named: { prompt: null },
       })
 
       expect(firstWidget(graph).value).toBeNull()

@@ -24,18 +24,18 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: enMessages },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function mountNotice({
   canView: initialCanView = false,
-  dismissed = false
+  dismissed = false,
 }: { canView?: boolean; dismissed?: boolean } = {}) {
   localStorage.clear()
   if (dismissed) {
     localStorage.setItem(
       projectsOwnerNoticeDismissedKey('ws-team', undefined),
-      'true'
+      'true',
     )
   }
   const canView = ref(initialCanView)
@@ -44,11 +44,11 @@ function mountNotice({
   Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-team' })
   Object.assign(useBillingCapabilities(), {
     canViewProjectsOwnerNotice: computed(() =>
-      receiveServerFact('can_view_projects_owner_notice', canView.value)
-    )
+      receiveServerFact('can_view_projects_owner_notice', canView.value),
+    ),
   })
   render(BillingProjectsOwnerNotice, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { canView }
 }
@@ -63,15 +63,15 @@ describe('BillingProjectsOwnerNotice telemetry', () => {
     await nextTick()
 
     expect(
-      screen.getByTestId('billing-projects-owner-notice')
+      screen.getByTestId('billing-projects-owner-notice'),
     ).toBeInTheDocument()
     expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
-      name: 'projects:owner_notice_viewed'
+      name: 'projects:owner_notice_viewed',
     })
 
     await user.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(
-      screen.queryByTestId('billing-projects-owner-notice')
+      screen.queryByTestId('billing-projects-owner-notice'),
     ).not.toBeInTheDocument()
     expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledTimes(1)
   })
@@ -80,7 +80,7 @@ describe('BillingProjectsOwnerNotice telemetry', () => {
     mountNotice({ canView: false })
 
     expect(
-      screen.queryByTestId('billing-projects-owner-notice')
+      screen.queryByTestId('billing-projects-owner-notice'),
     ).not.toBeInTheDocument()
     expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
   })
@@ -89,7 +89,7 @@ describe('BillingProjectsOwnerNotice telemetry', () => {
     mountNotice({ canView: true, dismissed: true })
 
     expect(
-      screen.queryByTestId('billing-projects-owner-notice')
+      screen.queryByTestId('billing-projects-owner-notice'),
     ).not.toBeInTheDocument()
     expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
   })

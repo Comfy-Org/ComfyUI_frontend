@@ -6,8 +6,8 @@ export const nestedSubgraphTopologies = {
     links: [
       ['10', 0, '8', 0],
       ['10', 1, '8', 1],
-      ['8', 0, '9', 0]
-    ]
+      ['8', 0, '9', 0],
+    ],
   },
   outer: {
     nodes: ['11', '3', '6'],
@@ -18,8 +18,8 @@ export const nestedSubgraphTopologies = {
       ['11', 3, '6', 1],
       ['11', 4, '-20', 1],
       ['3', 0, '-20', 0],
-      ['6', 0, '3', 6]
-    ]
+      ['6', 0, '3', 6],
+    ],
   },
   inner: {
     nodes: ['4', '5', '7'],
@@ -29,9 +29,9 @@ export const nestedSubgraphTopologies = {
       ['4', 1, '7', 1],
       ['4', 2, '-20', 4],
       ['5', 0, '-20', 1],
-      ['7', 0, '-20', 0]
-    ]
-  }
+      ['7', 0, '-20', 0],
+    ],
+  },
 } satisfies Record<'root' | 'outer' | 'inner', GraphTopology>
 
 export const outerSubgraphBreadcrumbId =

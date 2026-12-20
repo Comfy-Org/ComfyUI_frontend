@@ -26,19 +26,19 @@
  */
 import type {
   RequestAuthorization,
-  RequestAuthorizer
+  RequestAuthorizer,
 } from '#/core/requestAuth'
 import type {
   WebSession,
   WebSessionErrorCode,
   WebSessionFailure,
-  WebSessionResult
+  WebSessionResult,
 } from '#/core/sessionContracts'
 import type {
   BillingHttpResponse,
   BillingRequest,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
 import { sameBillingScope } from './billingScope'
@@ -46,7 +46,7 @@ import { readBillingErrorCode } from './billingErrorBody'
 import {
   DEFAULT_BILLING_TIMEOUT_MS,
   exchangeBillingRequest,
-  startRequestBudget
+  startRequestBudget,
 } from './transportExchange'
 
 export interface CredentialedBillingTransportOptions {
@@ -83,7 +83,7 @@ type Exchange = BillingResult<BillingHttpResponse>
  */
 function movedOutOfScope(
   source: BillingScopeSource,
-  captured: BillingScope
+  captured: BillingScope,
 ): boolean {
   const current = source.getScope()
   return current === undefined || !sameBillingScope(captured, current)
@@ -101,7 +101,7 @@ function markSessionEnded(response: BillingHttpResponse): BillingHttpResponse {
 const SESSION_ENDED: ReadonlySet<WebSessionErrorCode> = new Set([
   'NO_SESSION',
   'SESSION_EXPIRED',
-  'SESSION_REVOKED'
+  'SESSION_REVOKED',
 ])
 
 function isCsrfInvalid(response: BillingHttpResponse): boolean {
@@ -116,7 +116,7 @@ function rereadFailure({ code }: WebSessionFailure): Exchange {
     return { status: 'error', code: 'SUPERSEDED' }
   return {
     status: 'error',
-    code: SESSION_ENDED.has(code) ? 'NOT_AUTHENTICATED' : 'REQUEST_FAILED'
+    code: SESSION_ENDED.has(code) ? 'NOT_AUTHENTICATED' : 'REQUEST_FAILED',
   }
 }
 
@@ -136,7 +136,7 @@ async function exchangeWithSession(
     readonly signal: AbortSignal
     readonly stillInScope: () => boolean
     readonly send: (authorization: RequestAuthorization) => Promise<Exchange>
-  }
+  },
 ): Promise<Exchange> {
   const sendAs = async (current: WebSession) => {
     const authorization = await webSession.authorize(
@@ -144,8 +144,8 @@ async function exchangeWithSession(
       {
         target: 'ingest',
         method: request.method,
-        workspaceId: context.workspaceId
-      }
+        workspaceId: context.workspaceId,
+      },
     )
     return context.send(authorization)
   }
@@ -156,7 +156,7 @@ async function exchangeWithSession(
 
   const reread = await webSession.readSession({
     expectedUserId: session.user.id,
-    signal: context.signal
+    signal: context.signal,
   })
   if (reread.status === 'error') return rereadFailure(reread)
   if (!context.stillInScope()) return { status: 'error', code: 'SUPERSEDED' }
@@ -164,7 +164,7 @@ async function exchangeWithSession(
 }
 
 export function createCredentialedBillingTransport(
-  options: CredentialedBillingTransportOptions
+  options: CredentialedBillingTransportOptions,
 ): BillingTransport {
   const {
     resolveUrl,
@@ -172,13 +172,13 @@ export function createCredentialedBillingTransport(
     credentials = 'include',
     fetchImpl = fetch,
     defaultTimeoutMs = DEFAULT_BILLING_TIMEOUT_MS,
-    webSession
+    webSession,
   } = options
 
   type Send = (
     request: BillingRequest,
     captured: BillingScope,
-    signal: AbortSignal
+    signal: AbortSignal,
   ) => Promise<Exchange>
 
   const exchange = (
@@ -187,13 +187,13 @@ export function createCredentialedBillingTransport(
     auth: {
       readonly credentials?: RequestCredentials
       readonly headers?: Readonly<Record<string, string>>
-    }
+    },
   ) =>
     exchangeBillingRequest(request, {
       fetchImpl,
       url: resolveUrl(request.route),
       signal,
-      ...auth
+      ...auth,
     })
 
   const sendPlain: Send = (request, _captured, signal) =>
@@ -206,12 +206,12 @@ export function createCredentialedBillingTransport(
         workspaceId: captured.workspaceId,
         signal,
         stillInScope: () => !movedOutOfScope(scopeSource, captured),
-        send: (authorization) => exchange(request, signal, authorization)
+        send: (authorization) => exchange(request, signal, authorization),
       })
   }
 
   return async function transport(
-    request: BillingRequest
+    request: BillingRequest,
   ): Promise<BillingResult<BillingHttpResponse>> {
     const captured = scopeSource.getScope()
     const send =
@@ -224,7 +224,7 @@ export function createCredentialedBillingTransport(
 
     const budget = startRequestBudget(
       request.signal,
-      request.timeoutMs ?? defaultTimeoutMs
+      request.timeoutMs ?? defaultTimeoutMs,
     )
     try {
       const response = await send(request, captured, budget.signal)

@@ -9,7 +9,7 @@
       :class="
         cn(
           'pointer-events-none absolute top-4 left-3.75 z-1 text-muted-foreground',
-          composing ? 'icon-[lucide--astroid]' : 'icon-[lucide--search]'
+          composing ? 'icon-[lucide--astroid]' : 'icon-[lucide--search]',
         )
       "
       aria-hidden="true"
@@ -98,7 +98,7 @@ const {
   expanded = false,
   activeDescendant,
   uploadScope,
-  draftKey
+  draftKey,
 } = defineProps<{
   composing?: boolean
   shortcutHint?: string
@@ -124,13 +124,13 @@ const composerRef = useTemplateRef<{
   hasContent: boolean
 }>('composerRef')
 const composerHasContent = computed(
-  () => composing && (composerRef.value?.hasContent ?? false)
+  () => composing && (composerRef.value?.hasContent ?? false),
 )
 
 const KEY_ACTIONS: Record<string, () => void> = {
   Enter: () => emit('enter'),
   ArrowDown: () => emit('move', 1),
-  ArrowUp: () => emit('move', -1)
+  ArrowUp: () => emit('move', -1),
 }
 
 function updateQuery(value: string | number | undefined): void {

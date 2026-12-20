@@ -30,19 +30,19 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function pendingInviteFor(
   email: string,
-  token?: string
+  token?: string,
 ): WorkspacePendingInvite {
   return {
     id: `inv-${email}`,
     email,
     inviteDate: new Date(0),
     expiryDate: new Date(0),
-    token
+    token,
   }
 }
 
@@ -53,7 +53,7 @@ function inviteLinkFor(token: string) {
 function renderDialog() {
   const user = userEvent.setup()
   const result = render(InviteMemberDialogContent, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...result, user }
 }
@@ -70,7 +70,7 @@ beforeEach(() => {
   const billing = useBillingContext()
   Object.assign(billing, {
     maxSeats: computed(() => mockMaxSeats.value),
-    occupiedSeats: computed(() => mockOccupiedSeats.value)
+    occupiedSeats: computed(() => mockOccupiedSeats.value),
   })
   vi.mocked(useBillingContext).mockReturnValue(billing)
 
@@ -86,7 +86,7 @@ describe('InviteMemberDialogContent', () => {
     mockMaxSeats.value = 73
     mockOccupiedSeats.value = 0
     vi.mocked(useTeamWorkspaceStore().createInvite).mockImplementation(
-      async (email: string) => pendingInviteFor(email)
+      async (email: string) => pendingInviteFor(email),
     )
   })
 
@@ -158,7 +158,7 @@ describe('InviteMemberDialogContent', () => {
     expect(screen.getByText('a@b.com')).toBeInTheDocument()
     expect(screen.getByText('b@c.com')).toBeInTheDocument()
     expect(
-      screen.getByText('workspacePanel.inviteMemberDialog.seatLimitExceeded')
+      screen.getByText('workspacePanel.inviteMemberDialog.seatLimitExceeded'),
     ).toBeInTheDocument()
     expect(inviteButton()).toBeDisabled()
   })
@@ -170,7 +170,7 @@ describe('InviteMemberDialogContent', () => {
 
     expect(screen.getByText('not-an-email')).toBeInTheDocument()
     expect(
-      screen.getByText('workspacePanel.inviteMemberDialog.invalidEmailCount')
+      screen.getByText('workspacePanel.inviteMemberDialog.invalidEmailCount'),
     ).toBeInTheDocument()
     expect(inviteButton()).toBeDisabled()
 
@@ -187,15 +187,15 @@ describe('InviteMemberDialogContent', () => {
 
     expect(
       await screen.findByText(
-        'workspacePanel.inviteMemberDialog.invitedMessage'
-      )
+        'workspacePanel.inviteMemberDialog.invitedMessage',
+      ),
     ).toBeInTheDocument()
     expect(useTeamWorkspaceStore().createInvite).toHaveBeenCalledTimes(2)
     expect(useTeamWorkspaceStore().createInvite).toHaveBeenCalledWith('a@b.com')
     expect(useTeamWorkspaceStore().createInvite).toHaveBeenCalledWith('c@d.com')
     expect(useTelemetry()?.trackWorkspaceInviteSent).toHaveBeenCalledWith({
       source: 'settings_members',
-      count: 2
+      count: 2,
     })
 
     const closeButton = screen
@@ -204,14 +204,14 @@ describe('InviteMemberDialogContent', () => {
     await user.click(closeButton!)
 
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'invite-member'
+      key: 'invite-member',
     })
   })
 
   it('completes the invite when its billing refresh fails', async () => {
     const refreshError = new Error('refresh failed')
     vi.mocked(useBillingContext().fetchStatus).mockRejectedValueOnce(
-      refreshError
+      refreshError,
     )
     const { user } = renderDialog()
 
@@ -220,15 +220,15 @@ describe('InviteMemberDialogContent', () => {
 
     expect(
       await screen.findByText(
-        'workspacePanel.inviteMemberDialog.invitedMessage'
-      )
+        'workspacePanel.inviteMemberDialog.invitedMessage',
+      ),
     ).toBeInTheDocument()
     expect(useBillingContext().fetchStatus).toHaveBeenCalledOnce()
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(refreshError, {
         errorType: 'error_refreshing_billing_after_invite',
-        surface: 'billing'
-      })
+        surface: 'billing',
+      }),
     )
   })
 
@@ -237,7 +237,7 @@ describe('InviteMemberDialogContent', () => {
       async (email: string) => {
         if (email === 'fail@x.com') throw new Error('nope')
         return pendingInviteFor(email)
-      }
+      },
     )
     const { user } = renderDialog()
 
@@ -245,19 +245,19 @@ describe('InviteMemberDialogContent', () => {
     await user.click(inviteButton())
 
     await waitFor(() =>
-      expect(useTeamWorkspaceStore().createInvite).toHaveBeenCalledTimes(2)
+      expect(useTeamWorkspaceStore().createInvite).toHaveBeenCalledTimes(2),
     )
     expect(screen.getByText('fail@x.com')).toBeInTheDocument()
     expect(screen.queryByText('ok@x.com')).not.toBeInTheDocument()
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
-        title: 'workspacePanel.inviteMemberDialog.failedCount'
-      })
+        title: 'workspacePanel.inviteMemberDialog.failedCount',
+      }),
     ])
     expect(useTelemetry()?.trackWorkspaceInviteSent).toHaveBeenCalledWith({
       source: 'settings_members',
-      count: 1
+      count: 1,
     })
     expect(useBillingContext().fetchStatus).toHaveBeenCalledOnce()
     expect(inviteButton()).toBeEnabled()
@@ -265,7 +265,7 @@ describe('InviteMemberDialogContent', () => {
 
   it('stays on the form and keeps every chip when all invites fail', async () => {
     vi.mocked(useTeamWorkspaceStore().createInvite).mockRejectedValue(
-      new Error('nope')
+      new Error('nope'),
     )
     const { user } = renderDialog()
 
@@ -273,18 +273,18 @@ describe('InviteMemberDialogContent', () => {
     await user.click(inviteButton())
 
     await waitFor(() =>
-      expect(useTeamWorkspaceStore().createInvite).toHaveBeenCalledTimes(2)
+      expect(useTeamWorkspaceStore().createInvite).toHaveBeenCalledTimes(2),
     )
     expect(
-      screen.queryByText('workspacePanel.inviteLinks.sentLead')
+      screen.queryByText('workspacePanel.inviteLinks.sentLead'),
     ).not.toBeInTheDocument()
     expect(screen.getByText('a@b.com')).toBeInTheDocument()
     expect(screen.getByText('c@d.com')).toBeInTheDocument()
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
-        title: 'workspacePanel.inviteMemberDialog.failedCount'
-      })
+        title: 'workspacePanel.inviteMemberDialog.failedCount',
+      }),
     ])
     expect(useTelemetry()?.trackWorkspaceInviteSent).not.toHaveBeenCalled()
     expect(useBillingContext().fetchStatus).not.toHaveBeenCalled()
@@ -294,7 +294,7 @@ describe('InviteMemberDialogContent', () => {
   describe('invite link rows', () => {
     async function inviteAndConfirm(
       user: ReturnType<typeof userEvent.setup>,
-      emails: string
+      emails: string,
     ) {
       await user.type(emailInput(), emails)
       await user.click(inviteButton())
@@ -309,20 +309,20 @@ describe('InviteMemberDialogContent', () => {
 
     function copyLinkButtons() {
       return screen.queryAllByRole('button', {
-        name: 'workspacePanel.inviteLinks.copyLink'
+        name: 'workspacePanel.inviteLinks.copyLink',
       })
     }
 
     function copyAllButton() {
       return screen.queryByRole('button', {
-        name: 'workspacePanel.inviteLinks.copyAll'
+        name: 'workspacePanel.inviteLinks.copyAll',
       })
     }
 
     it('renders a row with a Copy link action per invited email', async () => {
       mockInviteListAfterSend([
         pendingInviteFor('a@b.com', 'tok-a'),
-        pendingInviteFor('c@d.com', 'tok-c')
+        pendingInviteFor('c@d.com', 'tok-c'),
       ])
       const { user } = renderDialog()
 
@@ -336,7 +336,7 @@ describe('InviteMemberDialogContent', () => {
     it('copies the row link and swaps the button label to Copied', async () => {
       mockInviteListAfterSend([
         pendingInviteFor('a@b.com', 'tok-a'),
-        pendingInviteFor('c@d.com', 'tok-c')
+        pendingInviteFor('c@d.com', 'tok-c'),
       ])
       const { user } = renderDialog()
       await inviteAndConfirm(user, 'a@b.com,c@d.com{Enter}')
@@ -347,8 +347,8 @@ describe('InviteMemberDialogContent', () => {
       expect(await navigator.clipboard.readText()).toBe(inviteLinkFor('tok-a'))
       expect(
         await screen.findByRole('button', {
-          name: 'workspacePanel.inviteLinks.copied'
-        })
+          name: 'workspacePanel.inviteLinks.copied',
+        }),
       ).toBeInTheDocument()
       // The other row keeps its Copy link label.
       expect(copyLinkButtons()).toHaveLength(1)
@@ -357,7 +357,7 @@ describe('InviteMemberDialogContent', () => {
     it('Copy all links writes tab-separated email/url pairs', async () => {
       mockInviteListAfterSend([
         pendingInviteFor('a@b.com', 'tok-a'),
-        pendingInviteFor('c@d.com', 'tok-c')
+        pendingInviteFor('c@d.com', 'tok-c'),
       ])
       const { user } = renderDialog()
       await inviteAndConfirm(user, 'a@b.com,c@d.com{Enter}')
@@ -366,14 +366,14 @@ describe('InviteMemberDialogContent', () => {
       await user.click(copyAllButton()!)
 
       expect(await navigator.clipboard.readText()).toBe(
-        `a@b.com\t${inviteLinkFor('tok-a')}\nc@d.com\t${inviteLinkFor('tok-c')}`
+        `a@b.com\t${inviteLinkFor('tok-a')}\nc@d.com\t${inviteLinkFor('tok-c')}`,
       )
     })
 
     it('hides the Copy action for invites without a token', async () => {
       mockInviteListAfterSend([
         pendingInviteFor('a@b.com', 'tok-a'),
-        pendingInviteFor('c@d.com')
+        pendingInviteFor('c@d.com'),
       ])
       const { user } = renderDialog()
 
@@ -398,8 +398,8 @@ describe('InviteMemberDialogContent', () => {
 
       expect(
         screen.queryByRole('button', {
-          name: 'workspacePanel.inviteLinks.copied'
-        })
+          name: 'workspacePanel.inviteLinks.copied',
+        }),
       ).not.toBeInTheDocument()
       expect(copyLinkButtons()).toHaveLength(1)
       writeText.mockRestore()
@@ -410,7 +410,7 @@ describe('InviteMemberDialogContent', () => {
       try {
         mockInviteListAfterSend([pendingInviteFor('a@b.com', 'tok-a')])
         const user = userEvent.setup({
-          advanceTimers: vi.advanceTimersByTime
+          advanceTimers: vi.advanceTimersByTime,
         })
         renderDialog()
         await inviteAndConfirm(user, 'a@b.com{Enter}')
@@ -419,15 +419,15 @@ describe('InviteMemberDialogContent', () => {
         await user.click(copyLinkButtons()[0])
         expect(
           await screen.findByRole('button', {
-            name: 'workspacePanel.inviteLinks.copied'
-          })
+            name: 'workspacePanel.inviteLinks.copied',
+          }),
         ).toBeInTheDocument()
 
         await vi.advanceTimersByTimeAsync(2100)
         expect(
           screen.queryByRole('button', {
-            name: 'workspacePanel.inviteLinks.copied'
-          })
+            name: 'workspacePanel.inviteLinks.copied',
+          }),
         ).not.toBeInTheDocument()
         expect(copyLinkButtons()).toHaveLength(1)
       } finally {
@@ -440,10 +440,10 @@ describe('InviteMemberDialogContent', () => {
       try {
         mockInviteListAfterSend([
           pendingInviteFor('a@b.com', 'tok-a'),
-          pendingInviteFor('c@d.com', 'tok-c')
+          pendingInviteFor('c@d.com', 'tok-c'),
         ])
         const user = userEvent.setup({
-          advanceTimers: vi.advanceTimersByTime
+          advanceTimers: vi.advanceTimersByTime,
         })
         renderDialog()
         await inviteAndConfirm(user, 'a@b.com c@d.com{Enter}')
@@ -452,8 +452,8 @@ describe('InviteMemberDialogContent', () => {
         await user.click(copyAllButton()!)
         expect(
           await screen.findByRole('button', {
-            name: 'workspacePanel.inviteLinks.copied'
-          })
+            name: 'workspacePanel.inviteLinks.copied',
+          }),
         ).toBeInTheDocument()
         expect(copyAllButton()).not.toBeInTheDocument()
 
@@ -461,8 +461,8 @@ describe('InviteMemberDialogContent', () => {
         expect(copyAllButton()).toBeInTheDocument()
         expect(
           screen.queryByRole('button', {
-            name: 'workspacePanel.inviteLinks.copied'
-          })
+            name: 'workspacePanel.inviteLinks.copied',
+          }),
         ).not.toBeInTheDocument()
       } finally {
         vi.useRealTimers()
@@ -479,7 +479,7 @@ describe('InviteMemberDialogContent', () => {
       await user.click(copyAllButton()!)
       await waitFor(async () => {
         expect(await navigator.clipboard.readText()).toBe(
-          buildInviteLink('tok-a')
+          buildInviteLink('tok-a'),
         )
       })
     })
@@ -501,7 +501,10 @@ describe('InviteMemberDialogContent', () => {
     // lookup is what is actually pinned.
     it('ignores a token from a different invite with the same address', async () => {
       mockInviteListAfterSend([
-        { ...pendingInviteFor('a@b.com', 'tok-elsewhere'), id: 'inv-unrelated' }
+        {
+          ...pendingInviteFor('a@b.com', 'tok-elsewhere'),
+          id: 'inv-unrelated',
+        },
       ])
       const { user } = renderDialog()
 
@@ -509,15 +512,15 @@ describe('InviteMemberDialogContent', () => {
 
       expect(
         await screen.findByText(
-          'workspacePanel.inviteMemberDialog.invitedMessage'
-        )
+          'workspacePanel.inviteMemberDialog.invitedMessage',
+        ),
       ).toBeInTheDocument()
       expect(copyLinkButtons()).toHaveLength(0)
     })
 
     it('takes the token from the matching id when the stored address differs', async () => {
       mockInviteListAfterSend([
-        { ...pendingInviteFor('a@b.com', 'tok-a'), email: 'A@B.com' }
+        { ...pendingInviteFor('a@b.com', 'tok-a'), email: 'A@B.com' },
       ])
       const { user } = renderDialog()
 
@@ -527,7 +530,7 @@ describe('InviteMemberDialogContent', () => {
       await user.click(copyLinkButtons()[0])
 
       expect(await navigator.clipboard.readText()).toBe(
-        buildInviteLink('tok-a')
+        buildInviteLink('tok-a'),
       )
     })
   })
@@ -539,7 +542,7 @@ describe('InviteMemberDialogContent', () => {
 
     expect(useTeamWorkspaceStore().createInvite).not.toHaveBeenCalled()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'invite-member'
+      key: 'invite-member',
     })
   })
 })

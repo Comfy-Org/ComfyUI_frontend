@@ -4,7 +4,7 @@ import {
   defineComponent,
   h,
   onMounted,
-  ref
+  ref,
 } from 'vue'
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -20,7 +20,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import type { SettingTreeNode } from '@/platform/settings/composables/useSettingSearch'
 import type {
   SettingPanelType,
-  SettingParams
+  SettingParams,
 } from '@comfyorg/settings-core/types'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { usePartnerNodeGovernanceStore } from '@/platform/workspace/stores/partnerNodeGovernanceStore'
@@ -46,7 +46,7 @@ const CATEGORY_ICONS: Record<string, string> = {
   user: 'icon-[lucide--user]',
   workspace: 'icon-[lucide--building-2]',
   'workspace-allowlist': 'icon-[comfy--ai-model]',
-  'workspace-members': 'icon-[lucide--users]'
+  'workspace-members': 'icon-[lucide--users]',
 }
 
 interface SettingPanelItem {
@@ -57,7 +57,7 @@ interface SettingPanelItem {
 
 export function useSettingUI(
   defaultPanel?: SettingPanelType,
-  scrollToSettingId?: string
+  scrollToSettingId?: string,
 ) {
   const { t } = useI18n()
   const { isLoggedIn } = useCurrentUser()
@@ -76,9 +76,9 @@ export function useSettingUI(
         (setting: SettingParams) =>
           setting.type !== 'hidden' &&
           !setting.deprecated &&
-          !(shouldRenderVueNodes.value && setting.hideInVueNodes)
+          !(shouldRenderVueNodes.value && setting.hideInVueNodes),
       ),
-      (setting: SettingParams) => setting.category || setting.id.split('.')
+      (setting: SettingParams) => setting.category || setting.id.split('.'),
     )
 
     const floatingSettings = (root.children ?? []).filter((node) => node.leaf)
@@ -88,7 +88,7 @@ export function useSettingUI(
         key: 'Other',
         label: 'Other',
         leaf: false,
-        children: floatingSettings
+        children: floatingSettings,
       })
     }
 
@@ -96,7 +96,7 @@ export function useSettingUI(
   })
 
   const settingCategories = computed<SettingTreeNode[]>(
-    () => settingRoot.value.children ?? []
+    () => settingRoot.value.children ?? [],
   )
 
   // Core setting categories (built-in to ComfyUI) in display order
@@ -107,23 +107,23 @@ export function useSettingUI(
     'Appearance',
     '3D',
     'Mask Editor',
-    'Other'
+    'Other',
   ]
   const CORE_CATEGORIES = new Set(CORE_CATEGORIES_ORDER)
 
   const coreSettingCategories = computed<SettingTreeNode[]>(() => {
     const categories = settingCategories.value.filter((node) =>
-      CORE_CATEGORIES.has(node.label)
+      CORE_CATEGORIES.has(node.label),
     )
     return categories.sort(
       (a, b) =>
         CORE_CATEGORIES_ORDER.indexOf(a.label) -
-        CORE_CATEGORIES_ORDER.indexOf(b.label)
+        CORE_CATEGORIES_ORDER.indexOf(b.label),
     )
   })
 
   const customNodeSettingCategories = computed<SettingTreeNode[]>(() =>
-    settingCategories.value.filter((node) => !CORE_CATEGORIES.has(node.label))
+    settingCategories.value.filter((node) => !CORE_CATEGORIES.has(node.label)),
   )
 
   // Define panel items
@@ -131,90 +131,90 @@ export function useSettingUI(
     node: {
       key: 'about',
       label: 'About',
-      children: []
+      children: [],
     },
     component: defineAsyncComponent(
-      () => import('@/components/dialog/content/setting/AboutPanel.vue')
-    )
+      () => import('@/components/dialog/content/setting/AboutPanel.vue'),
+    ),
   }
 
   const creditsPanel: SettingPanelItem = {
     node: {
       key: 'credits',
       label: 'Credits',
-      children: []
+      children: [],
     },
     component: defineAsyncComponent(
-      () => import('@/platform/billing/components/settings/CreditsPanel.vue')
-    )
+      () => import('@/platform/billing/components/settings/CreditsPanel.vue'),
+    ),
   }
 
   const userPanel: SettingPanelItem = {
     node: {
       key: 'user',
       label: 'User',
-      children: []
+      children: [],
     },
     component: defineAsyncComponent(
-      () => import('@/platform/auth/components/UserPanel.vue')
-    )
+      () => import('@/platform/auth/components/UserPanel.vue'),
+    ),
   }
 
   const workspaceSettingsPanelComponent = defineAsyncComponent(
     () =>
-      import('@/platform/account/components/dialogs/settings/WorkspaceSettingsPanelContent.vue')
+      import('@/platform/account/components/dialogs/settings/WorkspaceSettingsPanelContent.vue'),
   )
 
   const planCreditsPanel: SettingPanelItem = {
     node: {
       key: 'workspace',
       label: 'PlanCredits',
-      children: []
+      children: [],
     },
     component: workspaceSettingsPanelComponent,
-    props: { section: 'planCredits' }
+    props: { section: 'planCredits' },
   }
 
   const BillingTabCurrent = defineAsyncComponent(
     () =>
-      import('@/platform/account/components/dialogs/settings/BillingTab.vue')
+      import('@/platform/account/components/dialogs/settings/BillingTab.vue'),
   )
   // shortcut: the 1.60 tab, kept whole for the billing_new_ux_enabled rollback; delete with the flag.
   const BillingTabLegacy = defineAsyncComponent(
     () =>
-      import('@/platform/account/components/dialogs/settings/BillingTabLegacy.vue')
+      import('@/platform/account/components/dialogs/settings/BillingTabLegacy.vue'),
   )
 
   const billingPanel: SettingPanelItem = {
     node: {
       key: 'workspace',
       label: 'Billing',
-      children: []
+      children: [],
     },
     component: defineComponent(
       () => () =>
-        h(flags.billingNewUxEnabled ? BillingTabCurrent : BillingTabLegacy)
-    )
+        h(flags.billingNewUxEnabled ? BillingTabCurrent : BillingTabLegacy),
+    ),
   }
 
   const membersPanel: SettingPanelItem = {
     node: {
       key: 'workspace-members',
       label: 'Members',
-      children: []
+      children: [],
     },
     component: workspaceSettingsPanelComponent,
-    props: { section: 'members' }
+    props: { section: 'members' },
   }
 
   const allowlistPanel: SettingPanelItem = {
     node: {
       key: 'workspace-allowlist',
       label: 'Allowlist',
-      children: []
+      children: [],
     },
     component: workspaceSettingsPanelComponent,
-    props: { section: 'allowlist' }
+    props: { section: 'allowlist' },
   }
 
   const shouldShowWorkspacePanel = computed(() => isLoggedIn.value)
@@ -223,7 +223,7 @@ export function useSettingUI(
       isCloud &&
       shouldShowWorkspacePanel.value &&
       flags.partnerNodeGovernanceEnabled &&
-      workspaceRole.value === 'owner'
+      workspaceRole.value === 'owner',
   )
 
   const visibleWorkspacePanels = computed<SettingPanelItem[]>(() => {
@@ -234,7 +234,7 @@ export function useSettingUI(
     const canViewMembers = pendingServerFact(
       'BE-24066',
       isCloud ||
-        (canManageMembers.value && !flags.unifiedBillingSettingsEnabled)
+        (canManageMembers.value && !flags.unifiedBillingSettingsEnabled),
     )
     const workspacePanels = canViewMembers
       ? [planPanel, membersPanel]
@@ -248,48 +248,48 @@ export function useSettingUI(
     node: {
       key: 'secrets',
       label: 'Secrets',
-      children: []
+      children: [],
     },
     component: defineAsyncComponent(
-      () => import('@/platform/secrets/components/SecretsPanel.vue')
-    )
+      () => import('@/platform/secrets/components/SecretsPanel.vue'),
+    ),
   }
 
   const shouldShowSecretsPanel = computed(
-    () => flags.userSecretsEnabled && isLoggedIn.value
+    () => flags.userSecretsEnabled && isLoggedIn.value,
   )
 
   const keybindingPanel: SettingPanelItem = {
     node: {
       key: 'keybinding',
       label: 'Keybinding',
-      children: []
+      children: [],
     },
     component: defineAsyncComponent(
-      () => import('@/platform/keybindings/components/KeybindingPanel.vue')
-    )
+      () => import('@/platform/keybindings/components/KeybindingPanel.vue'),
+    ),
   }
 
   const extensionPanel: SettingPanelItem = {
     node: {
       key: 'extension',
       label: 'Extension',
-      children: []
+      children: [],
     },
     component: defineAsyncComponent(
-      () => import('@/platform/extensions/components/ExtensionPanel.vue')
-    )
+      () => import('@/platform/extensions/components/ExtensionPanel.vue'),
+    ),
   }
 
   const serverConfigPanel: SettingPanelItem = {
     node: {
       key: 'server-config',
       label: 'Server-Config',
-      children: []
+      children: [],
     },
     component: defineAsyncComponent(
-      () => import('@/platform/settings/components/ServerConfigPanel.vue')
-    )
+      () => import('@/platform/settings/components/ServerConfigPanel.vue'),
+    ),
   }
 
   const panels = computed<SettingPanelItem[]>(() => [
@@ -300,7 +300,7 @@ export function useSettingUI(
     keybindingPanel,
     extensionPanel,
     ...(isDesktop ? [serverConfigPanel] : []),
-    ...(shouldShowSecretsPanel.value ? [secretsPanel] : [])
+    ...(shouldShowSecretsPanel.value ? [secretsPanel] : []),
   ])
 
   /**
@@ -313,7 +313,7 @@ export function useSettingUI(
         if (found) return found
       }
       const hiddenPanel = panels.value.find(
-        (panel) => panel.node.key === defaultPanel
+        (panel) => panel.node.key === defaultPanel,
       )
       if (hiddenPanel) return translateCategory(hiddenPanel.node)
       return settingCategories.value[0]
@@ -335,8 +335,8 @@ export function useSettingUI(
     ...node,
     translatedLabel: t(
       `settingsCategories.${normalizeI18nKey(node.label)}`,
-      node.label
-    )
+      node.label,
+    ),
   })
 
   const workspaceMenuTreeNodes = computed<SettingTreeNode[]>(() => [
@@ -345,7 +345,7 @@ export function useSettingUI(
       label: 'Workspace',
       children: visibleWorkspacePanels.value
         .map((panel) => panel.node)
-        .map(translateCategory)
+        .map(translateCategory),
     }),
     translateCategory({
       key: 'general',
@@ -360,18 +360,18 @@ export function useSettingUI(
         translateCategory(keybindingPanel.node),
         translateCategory(extensionPanel.node),
         translateCategory(aboutPanel.node),
-        ...(isDesktop ? [translateCategory(serverConfigPanel.node)] : [])
-      ]
+        ...(isDesktop ? [translateCategory(serverConfigPanel.node)] : []),
+      ],
     }),
     ...(customNodeSettingCategories.value.length > 0
       ? [
           translateCategory({
             key: 'other',
             label: 'Other',
-            children: customNodeSettingCategories.value.map(translateCategory)
-          })
+            children: customNodeSettingCategories.value.map(translateCategory),
+          }),
         ]
-      : [])
+      : []),
   ])
 
   const groupedMenuTreeNodes = workspaceMenuTreeNodes
@@ -396,9 +396,9 @@ export function useSettingUI(
           governanceStore.status === 'ineligible' &&
           governanceStore.providers.length > 0
             ? { suffixIcon: 'icon-[lucide--crown]' }
-            : {})
-        }))
-      }))
+            : {}),
+        })),
+      })),
   )
 
   function findCategoryByKey(key: string): SettingTreeNode | null {
@@ -418,7 +418,7 @@ export function useSettingUI(
   })
 
   const unifiedBillingSettingsEnabled = computed(
-    () => flags.unifiedBillingSettingsEnabled
+    () => flags.unifiedBillingSettingsEnabled,
   )
 
   return {
@@ -430,6 +430,6 @@ export function useSettingUI(
     navGroups,
     unifiedBillingSettingsEnabled,
     findCategoryByKey,
-    findPanelByKey
+    findPanelByKey,
   }
 }

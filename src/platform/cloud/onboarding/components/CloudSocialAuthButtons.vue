@@ -5,7 +5,7 @@
     :button-class="
       cn(
         buttonVariants({ variant: 'brand-ghost', size: 'brand' }),
-        'w-full gap-3'
+        'w-full gap-3',
       )
     "
     label-class="inline-block"
@@ -33,7 +33,7 @@ import { buttonVariants } from '@comfyorg/design-system/button.variants'
 const {
   googleLabel,
   githubLabel,
-  showInAppBrowserNotice = false
+  showInAppBrowserNotice = false,
 } = defineProps<{
   googleLabel: string
   githubLabel: string
