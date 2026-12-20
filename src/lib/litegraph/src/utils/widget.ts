@@ -10,6 +10,7 @@ import type {
   WidgetRenderState,
 } from '@/stores/widgetValueStore'
 import { findLastIndex } from '@/utils/arrayUtil'
+import { divideDecimalByTen } from '@/utils/mathUtil'
 import type { UUID } from '@/utils/uuid'
 
 /**
@@ -18,7 +19,7 @@ import type { UUID } from '@/utils/uuid'
  * {@link IWidgetOptions.step} which is scaled up by 10x in the legacy frontend logic.
  */
 export function getWidgetStep(options: IWidgetOptions): number {
-  return options.step2 || (options.step || 10) * 0.1
+  return options.step2 || divideDecimalByTen(options.step || 10)
 }
 
 function localeNumberSymbols(locale: string) {

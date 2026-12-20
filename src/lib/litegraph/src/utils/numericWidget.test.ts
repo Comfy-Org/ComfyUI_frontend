@@ -73,6 +73,11 @@ describe('snapSteppedValue', () => {
       { precision: 0 },
       5.01,
     ],
+    ['a positive decimal tie', 0.15, 0.1, { precision: 1 }, 0.2],
+    ['a negative decimal tie', -0.15, 0.1, { precision: 1 }, -0.2],
+    ['a negative grid tie', -0.15, 0.1, { round: 0.1 }, -0.1],
+    ['a grid tie nearest zero', -0.05, 0.1, { round: 0.1 }, 0],
+    ['just below the tie', 0.14999999999999997, 0.1, { round: 0.1 }, 0.1],
     ['a quarter step at one decimal', 0.25 + 0.25, 0.25, { precision: 1 }, 0.5],
     ['away float error', 0.1 + 0.2, 0.1, { precision: 1 }, 0.3],
     [

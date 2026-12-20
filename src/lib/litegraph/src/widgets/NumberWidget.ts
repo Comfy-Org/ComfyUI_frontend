@@ -6,6 +6,7 @@ import {
   snapSteppedValue,
 } from '@/lib/litegraph/src/utils/numericWidget'
 import { evaluateInput, getWidgetStep } from '@/lib/litegraph/src/utils/widget'
+import { addDecimalSteps } from '@/utils/mathUtil'
 
 import { BaseSteppedWidget } from './BaseSteppedWidget'
 import type { WidgetEventOptions, WidgetValueOptions } from './BaseWidget'
@@ -48,7 +49,7 @@ export class NumberWidget
 
   private stepBy(steps: number, options: WidgetEventOptions) {
     const step = getWidgetStep(this.options)
-    const stepped = this.value + steps * step
+    const stepped = addDecimalSteps(this.value, step, steps)
     this.setValue(snapSteppedValue(stepped, step, this.options), options)
   }
 
