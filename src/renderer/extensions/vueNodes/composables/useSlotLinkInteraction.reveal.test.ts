@@ -346,24 +346,37 @@ describe('hidden link visibility during slot drags', () => {
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.otherLink.id)).toBe(true)
   })
 
-  it('allows an independent output disconnect without retrying a vetoed reset', async () => {
-    const f = createFixture()
-    const connector = f.canvas.linkConnector
-    f.slot(f.source).drag()
-    await nextTick()
-    const interrupted = connector.renderLinks.at(0)
-    assert.exists(interrupted)
-    const veto = vi.fn((event: Event) => event.preventDefault())
-    connector.events.addEventListener('reset', veto)
-    onTestFinished(() => connector.events.removeEventListener('reset', veto))
-    window.dispatchEvent(new Event('blur'))
+  it.for([
+    { type: 'input', resets: 2 },
+    { type: 'output', resets: 1 },
+  ] as const)(
+    'allows an independent $type disconnect despite a vetoed reset',
+    async ({ type, resets }) => {
+      const f = createFixture()
+      const connector = f.canvas.linkConnector
+      f.slot(f.source).drag()
+      await nextTick()
+      const interrupted = connector.renderLinks.at(0)
+      assert.exists(interrupted)
+      const veto = vi.fn((event: Event) => event.preventDefault())
+      connector.events.addEventListener('reset', veto)
+      onTestFinished(() => connector.events.removeEventListener('reset', veto))
+      window.dispatchEvent(new Event('blur'))
 
-    f.slot(f.otherSource).down(2, { ctrlKey: true, altKey: true })
+      const node = { input: f.otherTarget, output: f.otherSource }[type]
+      f.slot(node, type).down(2, { ctrlKey: true, altKey: true })
 
-    expect(f.graph.getLink(f.otherLink.id)).toBeUndefined()
-    expect(connector.renderLinks.at(0)).toBe(interrupted)
-    expect(veto).toHaveBeenCalledTimes(1)
-  })
+      expect(f.graph.getLink(f.otherLink.id)).toBeUndefined()
+      expect(connector.renderLinks.at(0)).toBe(interrupted)
+      expect(veto).toHaveBeenCalledTimes(resets)
+
+      connector.events.removeEventListener('reset', veto)
+      f.slot(f.source).drag(3)
+      expect(connector.isConnecting).toBe(true)
+      expect(connector.renderLinks.at(0)).not.toBe(interrupted)
+      expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
+    },
+  )
 
   it('respects a repeated reset veto until the extension releases the link', async () => {
     const f = createFixture()

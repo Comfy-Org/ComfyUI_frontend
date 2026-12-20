@@ -10,7 +10,6 @@ import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import {
   canDisconnectSlot,
   canStartLinkDrag,
-  getLinkPress,
   trackLinkPress,
 } from '@/lib/litegraph/src/canvas/bindLinkDrag'
 import type { GestureState } from '@/lib/litegraph/src/canvas/reduceGesture'
@@ -775,7 +774,7 @@ export function useSlotLinkInteraction({
 
     const { linkConnector } = adapter
     if (shouldBatchDisconnectOutputLinks && resolvedNode) {
-      if (getLinkPress(linkConnector) && !linkConnector.isConnecting) return
+      if (!canDisconnectSlot(linkConnector)) return
       resolvedNode.disconnectOutput(index)
       canvas.setDirty(true, true)
       event.preventDefault()
