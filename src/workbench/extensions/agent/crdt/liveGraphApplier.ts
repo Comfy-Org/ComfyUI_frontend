@@ -1358,13 +1358,13 @@ export class LiveGraphApplier {
           graph,
           doc,
           changes.interiorLinkDeletes,
-          context
+          context,
         )
         this.applyInteriorUnpairedDeletes(
           graph,
           doc,
           changes.interiorUnpairedDeletes,
-          context
+          context,
         )
         this.registerDefinitions(graph, doc)
 
@@ -2112,7 +2112,7 @@ export class LiveGraphApplier {
     graph: LGraph,
     doc: Y.Doc,
     deletes: FrameChanges['interiorLinkDeletes'],
-    context: RemoteApplyContext
+    context: RemoteApplyContext,
   ): void {
     if (!deletes || deletes.size === 0) return
     const docLinks = readSubgraphInteriorLinks(doc)
@@ -2142,7 +2142,7 @@ export class LiveGraphApplier {
     definitionId: string,
     live: LLink,
     link: InteriorLink | undefined,
-    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined
+    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
   ): boolean {
     if (!link || isInteriorIoEndpoint(link)) return false
     const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
@@ -2155,13 +2155,13 @@ export class LiveGraphApplier {
         liveOutputSlot(
           origin,
           slotNames?.get(link.origin)?.outputs,
-          link.originSlot
+          link.originSlot,
         ) &&
       live.target_slot ===
         resolveLiveInputSlot(
           target,
           slotNames?.get(link.target)?.inputs,
-          link.targetSlot
+          link.targetSlot,
         )
     )
   }
@@ -2170,7 +2170,7 @@ export class LiveGraphApplier {
     graph: LGraph,
     doc: Y.Doc,
     deletes: FrameChanges['interiorUnpairedDeletes'],
-    context: RemoteApplyContext
+    context: RemoteApplyContext,
   ): void {
     if (!deletes || deletes.size === 0) return
     const docTypes = readSubgraphInteriorTypes(doc)

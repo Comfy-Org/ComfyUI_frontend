@@ -2,7 +2,7 @@ import { mint } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
@@ -12,12 +12,12 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -67,7 +67,7 @@ function workflow({
   docLink,
   collidingDocLink,
   sameNodesDocLink,
-  rootIdCollidesWithSource
+  rootIdCollidesWithSource,
 }: WorkflowOptions): WorkflowJSON {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({ rootGraph: graph })
@@ -84,15 +84,15 @@ function workflow({
   const otherSink = add('interior-sink', OTHER_SINK_ID)
   if (docLink)
     source.connect(0, sink, 0, undefined, {
-      requestedId: toLinkId(DOC_LINK_ID)
+      requestedId: toLinkId(DOC_LINK_ID),
     })
   if (collidingDocLink)
     source.connect(0, otherSink, 0, undefined, {
-      requestedId: toLinkId(ROUTED_LINK_ID)
+      requestedId: toLinkId(ROUTED_LINK_ID),
     })
   if (sameNodesDocLink)
     source.connect(0, sink, 0, undefined, {
-      requestedId: toLinkId(ROUTED_LINK_ID)
+      requestedId: toLinkId(ROUTED_LINK_ID),
     })
   graph.add(createTestSubgraphNode(subgraph, { id: HOST_ID }))
   const rootNode = LiteGraph.createNode('interior-sink')!
@@ -116,7 +116,7 @@ function startFollower(options: WorkflowOptions = {}) {
   const update = Y.encodeStateAsUpdate(hostDoc)
   follower.applyRemoteUpdate(update)
   expect(
-    adapter.applyFrame({ workflowId: 'workflow', seq: 1, update })
+    adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
   ).toMatchObject({ applied: true })
   const host = graph.getNodeById(toNodeId(HOST_ID)) as SubgraphNode
   expect(host).toBeInstanceOf(SubgraphNode)
@@ -133,7 +133,7 @@ function liveNode(subgraph: LGraphType, id: number): LGraphNode {
 const envelope = {
   actor: 'human:test:tab',
   base_version: 1,
-  stamp: [1, 'human:test:tab']
+  stamp: [1, 'human:test:tab'],
 } satisfies Pick<Op, 'actor' | 'base_version' | 'stamp'>
 
 function routedAdd(nodeId: number): Op {
@@ -150,8 +150,8 @@ function routedAdd(nodeId: number): Op {
       type: 'interior-source',
       pos: [0, 0],
       inputs: [],
-      outputs: [{ name: 'value', type: 'INT', links: [] }]
-    }
+      outputs: [{ name: 'value', type: 'INT', links: [] }],
+    },
   }
 }
 
@@ -159,7 +159,7 @@ function routedConnect(
   linkId: number,
   fromNode: number,
   toSlot = 0,
-  fromSlot = 0
+  fromSlot = 0,
 ): Op {
   return {
     ...envelope,
@@ -171,7 +171,7 @@ function routedConnect(
     from_slot: fromSlot,
     to_node: SINK_ID,
     to_slot: toSlot,
-    link_type: 'INT'
+    link_type: 'INT',
   }
 }
 
@@ -182,7 +182,7 @@ function routedDelete(nodeId: number): Op {
     op: 'delete_node',
     path: [String(HOST_ID)],
     node_id: nodeId,
-    removed_links: []
+    removed_links: [],
   }
 }
 
@@ -214,15 +214,16 @@ describe('revertRejected on a refused routed interior add', () => {
 
   it('removes an added node whose live id a remapped document node left free', () => {
     const { adapter, graph, subgraph } = startFollower({
-      rootIdCollidesWithSource: true
+      rootIdCollidesWithSource: true,
     })
     const remapped = subgraph.nodes.find(
       (node) =>
-        node.type === 'interior-source' && node.id !== toNodeId(OTHER_SOURCE_ID)
+        node.type === 'interior-source' &&
+        node.id !== toNodeId(OTHER_SOURCE_ID),
     )
     expect(
       remapped?.id,
-      'the root node holding the source id remaps the interior source'
+      'the root node holding the source id remaps the interior source',
     ).not.toBe(toNodeId(SOURCE_ID))
     graph.remove(graph.getNodeById(toNodeId(SOURCE_ID))!)
     const added = LiteGraph.createNode('interior-source')!
@@ -266,12 +267,12 @@ describe('revertRejected on a refused routed interior connect', () => {
       liveNode(subgraph, SINK_ID),
       0,
       undefined,
-      { requestedId: toLinkId(ROUTED_LINK_ID) }
+      { requestedId: toLinkId(ROUTED_LINK_ID) },
     )
     expect(sinkFeed(subgraph)).toBe(String(SOURCE_ID))
 
     adapter.revertRejected('workflow', [
-      routedConnect(ROUTED_LINK_ID, SOURCE_ID)
+      routedConnect(ROUTED_LINK_ID, SOURCE_ID),
     ])
 
     expect(sinkFeed(subgraph)).toBeNull()
@@ -286,15 +287,15 @@ describe('revertRejected on a refused routed interior connect', () => {
       liveNode(subgraph, SINK_ID),
       0,
       undefined,
-      { requestedId: toLinkId(ROUTED_LINK_ID) }
+      { requestedId: toLinkId(ROUTED_LINK_ID) },
     )
     expect(sinkFeed(subgraph)).toBe(String(OTHER_SOURCE_ID))
     expect(liveNode(subgraph, SINK_ID).inputs[0].link).toBe(
-      toLinkId(ROUTED_LINK_ID)
+      toLinkId(ROUTED_LINK_ID),
     )
 
     adapter.revertRejected('workflow', [
-      routedConnect(ROUTED_LINK_ID, OTHER_SOURCE_ID)
+      routedConnect(ROUTED_LINK_ID, OTHER_SOURCE_ID),
     ])
 
     expect(sinkFeed(subgraph)).toBeNull()
@@ -305,12 +306,12 @@ describe('revertRejected on a refused routed interior connect', () => {
     subgraph.removeLink(toLinkId(ROUTED_LINK_ID))
     const sink = liveNode(subgraph, SINK_ID)
     liveNode(subgraph, SOURCE_ID).connect(0, sink, 1, undefined, {
-      requestedId: toLinkId(ROUTED_LINK_ID)
+      requestedId: toLinkId(ROUTED_LINK_ID),
     })
     expect(sink.inputs[1].link).toBe(toLinkId(ROUTED_LINK_ID))
 
     adapter.revertRejected('workflow', [
-      routedConnect(ROUTED_LINK_ID, SOURCE_ID, 1)
+      routedConnect(ROUTED_LINK_ID, SOURCE_ID, 1),
     ])
 
     expect(sink.inputs[1].link).toBeNull()
@@ -321,12 +322,12 @@ describe('revertRejected on a refused routed interior connect', () => {
     subgraph.removeLink(toLinkId(ROUTED_LINK_ID))
     const sink = liveNode(subgraph, SINK_ID)
     liveNode(subgraph, SOURCE_ID).connect(1, sink, 0, undefined, {
-      requestedId: toLinkId(ROUTED_LINK_ID)
+      requestedId: toLinkId(ROUTED_LINK_ID),
     })
     expect(subgraph.links.get(toLinkId(ROUTED_LINK_ID))?.origin_slot).toBe(1)
 
     adapter.revertRejected('workflow', [
-      routedConnect(ROUTED_LINK_ID, SOURCE_ID, 0, 1)
+      routedConnect(ROUTED_LINK_ID, SOURCE_ID, 0, 1),
     ])
 
     const feed = subgraph.links.get(sink.inputs[0].link!)
@@ -342,12 +343,12 @@ describe('revertRejected on a refused routed interior connect', () => {
       liveNode(subgraph, SINK_ID),
       0,
       undefined,
-      { requestedId: toLinkId(ROUTED_LINK_ID) }
+      { requestedId: toLinkId(ROUTED_LINK_ID) },
     )
 
     const outcome = adapter.revertRejected('workflow', [
       routedDelete(SOURCE_ID),
-      routedConnect(ROUTED_LINK_ID, OTHER_SOURCE_ID)
+      routedConnect(ROUTED_LINK_ID, OTHER_SOURCE_ID),
     ])
 
     expect(sinkFeed(subgraph)).toBeNull()
@@ -363,12 +364,12 @@ describe('revertRejected on a refused routed interior connect', () => {
       liveNode(subgraph, SINK_ID),
       0,
       undefined,
-      { requestedId: toLinkId(ROUTED_LINK_ID) }
+      { requestedId: toLinkId(ROUTED_LINK_ID) },
     )
     expect(sinkFeed(subgraph)).toBe(String(OTHER_SOURCE_ID))
 
     adapter.revertRejected('workflow', [
-      routedConnect(ROUTED_LINK_ID, OTHER_SOURCE_ID)
+      routedConnect(ROUTED_LINK_ID, OTHER_SOURCE_ID),
     ])
 
     expect(sinkFeed(subgraph)).toBe(String(SOURCE_ID))
@@ -378,20 +379,20 @@ describe('revertRejected on a refused routed interior connect', () => {
     const { adapter, subgraph } = startFollower({ docLink: true })
     const sink = liveNode(subgraph, SINK_ID)
     liveNode(subgraph, OTHER_SOURCE_ID).connect(0, sink, 0, undefined, {
-      requestedId: toLinkId(ROUTED_LINK_ID)
+      requestedId: toLinkId(ROUTED_LINK_ID),
     })
     const added = LiteGraph.createNode('interior-source')!
     added.id = toNodeId(ADDED_ID)
     subgraph.add(added)
     added.connect(0, sink, 0, undefined, {
-      requestedId: toLinkId(ROUTED_LINK_ID + 1)
+      requestedId: toLinkId(ROUTED_LINK_ID + 1),
     })
 
     adapter.revertRejected(
       'workflow',
       [routedConnect(ROUTED_LINK_ID, OTHER_SOURCE_ID)],
       undefined,
-      [routedConnect(ROUTED_LINK_ID + 1, ADDED_ID)]
+      [routedConnect(ROUTED_LINK_ID + 1, ADDED_ID)],
     )
 
     expect(sinkFeed(subgraph)).toBe(String(ADDED_ID))
@@ -403,12 +404,12 @@ describe('revertRejected on a refused routed interior connect', () => {
     added.id = toNodeId(ADDED_ID)
     subgraph.add(added)
     added.connect(0, liveNode(subgraph, SINK_ID), 0, undefined, {
-      requestedId: toLinkId(ROUTED_LINK_ID)
+      requestedId: toLinkId(ROUTED_LINK_ID),
     })
 
     adapter.revertRejected('workflow', [
       routedAdd(ADDED_ID),
-      routedConnect(ROUTED_LINK_ID, ADDED_ID)
+      routedConnect(ROUTED_LINK_ID, ADDED_ID),
     ])
 
     expect(subgraph.getNodeById(toNodeId(ADDED_ID))).toBeFalsy()

@@ -5,7 +5,7 @@ import type * as Y from 'yjs'
 import type { InteriorLink } from './agentSubgraphDefinitions'
 import {
   readSubgraphInteriorLinks,
-  readSubgraphInteriorTypes
+  readSubgraphInteriorTypes,
 } from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { docLinksIncident, readDocLink } from './liveGraphApplier'
@@ -108,7 +108,7 @@ export function changesForRejectedOps(
     resyncNodes,
     links: withoutOwnedInputs(doc, links, ownsInput),
     ...(interiors.size > 0 ? { interiors } : {}),
-    ...structure
+    ...structure,
   }
 }
 
@@ -139,7 +139,7 @@ function interiorResolver(doc: Y.Doc, docInteriorId: DocInteriorId) {
       nodesMap(doc).get(hostId)?.get('type'),
       route,
       readTypes,
-      docInteriorId
+      docInteriorId,
     )
   }
   const docId = (definitionId: string, liveId: string | number) =>
@@ -166,7 +166,7 @@ interface InteriorStructure {
 function interiorStructureChanges(
   doc: Y.Doc,
   ops: readonly Op[],
-  { newer = [], docInteriorId = SAME_INTERIOR_ID }: InteriorRejection
+  { newer = [], docInteriorId = SAME_INTERIOR_ID }: InteriorRejection,
 ): Partial<InteriorStructure> {
   const routed = ops.filter(isRoutedStructureOp)
   if (routed.length === 0) return {}
@@ -178,7 +178,7 @@ function interiorStructureChanges(
     interiorDeletes: new Map(),
     interiorUnpairedDeletes: new Map(),
     interiorLinkDeletes: new Map(),
-    interiorLinkAdds: new Map()
+    interiorLinkAdds: new Map(),
   }
   for (const op of routed) {
     const definitionId = resolve.definitionOf(op.path)
@@ -189,32 +189,32 @@ function interiorStructureChanges(
         definitionId,
         owned,
         deleted,
-        out
+        out,
       })
   }
   return {
     ...nonEmpty('interiorDeletes', out.interiorDeletes),
     ...nonEmpty('interiorUnpairedDeletes', out.interiorUnpairedDeletes),
     ...nonEmpty('interiorLinkDeletes', out.interiorLinkDeletes),
-    ...nonEmpty('interiorLinkAdds', out.interiorLinkAdds)
+    ...nonEmpty('interiorLinkAdds', out.interiorLinkAdds),
   }
 }
 
 function ownedInputs(
   resolve: InteriorResolver,
-  newer: readonly Op[]
+  newer: readonly Op[],
 ): Set<string> {
   return new Set(
     newer.filter(isRoutedConnect).flatMap((op) => {
       const input = resolve.inputOf(op)
       return input ? [inputKey(input)] : []
-    })
+    }),
   )
 }
 
 function deletedInteriors(
   resolve: InteriorResolver,
-  ops: readonly Op[]
+  ops: readonly Op[],
 ): Set<string> {
   const deleted = new Set<string>()
   for (const op of ops) {
@@ -231,7 +231,7 @@ function revertInteriorAdd(
   resolve: InteriorResolver,
   definitionId: string,
   op: Extract<Op, { op: 'add_node' }>,
-  out: InteriorStructure
+  out: InteriorStructure,
 ): void {
   const nodeId = resolve.docId(definitionId, op.node_id)
   if (nodeId === undefined) {
@@ -250,13 +250,13 @@ function revertInteriorConnect(
     definitionId,
     owned,
     deleted,
-    out
+    out,
   }: {
     definitionId: string
     owned: ReadonlySet<string>
     deleted: ReadonlySet<string>
     out: InteriorStructure
-  }
+  },
 ): void {
   const linkKey = String(op.link_id)
   if (!docHoldsLink(resolve, definitionId, links?.get(linkKey), op))
@@ -274,7 +274,7 @@ function docHoldsLink(
   resolve: InteriorResolver,
   definitionId: string,
   link: InteriorLink | undefined,
-  op: RoutedConnect
+  op: RoutedConnect,
 ): boolean {
   if (!link) return false
   return (
@@ -286,19 +286,19 @@ function docHoldsLink(
 
 function docLinksInto(
   links: ReadonlyMap<string, InteriorLink> | undefined,
-  input: InteriorInput
+  input: InteriorInput,
 ): string[] {
   return [...(links ?? [])]
     .filter(
       ([, link]) =>
-        link.target === input.nodeId && link.targetSlot === input.slot
+        link.target === input.nodeId && link.targetSlot === input.slot,
     )
     .map(([key]) => key)
 }
 
 function nonEmpty<K extends string>(
   key: K,
-  keyed: KeyedIds
+  keyed: KeyedIds,
 ): Partial<Record<K, KeyedIds>> {
   return keyed.size > 0 ? ({ [key]: keyed } as Record<K, KeyedIds>) : {}
 }
