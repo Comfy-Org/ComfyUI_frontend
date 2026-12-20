@@ -1,5 +1,4 @@
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { generateOutputAssets } from '@e2e/fixtures/data/assetFixtures'
 

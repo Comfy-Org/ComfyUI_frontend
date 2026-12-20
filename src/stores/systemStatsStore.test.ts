@@ -1,6 +1,6 @@
+import type { SystemStats } from '@comfyorg/api-client/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { SystemStats } from '@comfyorg/api-client/types'
 import { api } from '@/scripts/api'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 

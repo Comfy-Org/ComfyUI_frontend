@@ -2,9 +2,10 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { ChangeTracker } from '@/scripts/changeTracker'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { ChangeTracker } from '@/scripts/changeTracker'
+
 import { useAgentPanelStore } from './agentPanelStore'
 
 vi.mock(import('@comfyorg/telemetry'))

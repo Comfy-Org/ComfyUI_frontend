@@ -1,5 +1,3 @@
-import type { Locator } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
@@ -15,6 +13,7 @@ import {
 } from '@e2e/fixtures/utils/locatorBox'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import type { Locator } from '@playwright/test'
 
 test.describe(
   'Vue node growable regions',

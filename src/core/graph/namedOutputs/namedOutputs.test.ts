@@ -1,5 +1,11 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { layoutGraphLinkBadges } from '@/lib/litegraph/src/canvas/linkBadgeRenderer'
+import { drawHiddenLinkBadges } from '@/lib/litegraph/src/canvas/linkBadges'
 import {
   LGraph,
   LGraphCanvas,
@@ -7,6 +13,7 @@ import {
   LinkConnector,
 } from '@/lib/litegraph/src/litegraph'
 import type { Positionable, Subgraph } from '@/lib/litegraph/src/litegraph'
+import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import {
   createTestRootGraph,
   createTestSubgraph,
@@ -17,28 +24,14 @@ import {
   reorderSubgraphInputs,
   reorderSubgraphOutputs,
 } from '@/lib/litegraph/src/subgraph/subgraphUtils'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
+import type { SubMenuOption } from '@/renderer/extensions/graphContextMenu/menuOption'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
-import type { SubMenuOption } from '@/renderer/extensions/graphContextMenu/menuOption'
-import { layoutGraphLinkBadges } from '@/lib/litegraph/src/canvas/linkBadgeRenderer'
-import { drawHiddenLinkBadges } from '@/lib/litegraph/src/canvas/linkBadges'
 import {
   createMockCanvasPointerEvent,
   createMockCanvasRenderingContext2D,
 } from '@/utils/__tests__/canvasTestUtils'
 
-import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
-import {
-  nameFieldValue,
-  openOutputNameField,
-  submitNameField,
-} from './nameField'
-import { useNameFieldStore } from './nameFieldStore'
 import {
   connectWithHiddenLink,
   convertOutputsToNamedLinks,
@@ -50,6 +43,12 @@ import {
   renameNamedLinks,
   setOutputName,
 } from './namedOutputs'
+import {
+  nameFieldValue,
+  openOutputNameField,
+  submitNameField,
+} from './nameField'
+import { useNameFieldStore } from './nameFieldStore'
 
 function createHost(events: string[] = []) {
   return {

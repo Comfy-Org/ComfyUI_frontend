@@ -389,27 +389,37 @@
 </template>
 
 <script setup lang="ts">
-import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
-
-import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
-import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { cn } from '@comfyorg/tailwind-utils'
 import { createReusableTemplate, useTimestamp } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import CreditsTile from '@/platform/billing/subscription/components/CreditsTile.vue'
-import CreditsTileLegacy from '@/platform/billing/legacy160/platform/billing/subscription/components/CreditsTile.vue'
-import SubscriptionFooterLinks from '@/platform/billing/subscription/components/SubscriptionFooterLinks.vue'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import Badge from '@comfyorg/design-system/badge/Badge'
-import Button from '@comfyorg/design-system/button/Button'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useWorkspaceMenuItems } from '@/platform/account/composables/useWorkspaceMenuItems'
+import {
+  formatSubscriptionDate,
+  resolveSubscriptionTierKey,
+} from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
+import { useBillingBanner } from '@/platform/billing/composables/useBillingBanner'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { useResubscribe } from '@/platform/billing/composables/useResubscribe'
+import { useScheduledPlanChange } from '@/platform/billing/composables/useScheduledPlanChange'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
-import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
+import { useSubscriptionOperationView } from '@/platform/billing/composables/useSubscriptionRail'
+import { useWorkspacePlanPricing } from '@/platform/billing/composables/useWorkspacePlanPricing'
+import { useBillingBanner as useBillingBannerLegacy } from '@/platform/billing/legacy160/platform/billing/composables/useBillingBanner'
+import CreditsTileLegacy from '@/platform/billing/legacy160/platform/billing/subscription/components/CreditsTile.vue'
+import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
+import CreditsTile from '@/platform/billing/subscription/components/CreditsTile.vue'
+import SubscriptionFooterLinks from '@/platform/billing/subscription/components/SubscriptionFooterLinks.vue'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
+import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import {
   hasEndingNoticeStarted,
   isSalesManagedTier,
@@ -417,23 +427,12 @@ import {
 import type { IngestSubscriptionTier } from '@/platform/billing/subscription/constants/tierPricing'
 import type { TierBenefit } from '@/platform/billing/subscription/utils/tierBenefits'
 import { getCommonTierBenefits } from '@/platform/billing/subscription/utils/tierBenefits'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { isCloud } from '@/platform/distribution/types'
-import { useBillingBanner } from '@/platform/billing/composables/useBillingBanner'
-import { useBillingBanner as useBillingBannerLegacy } from '@/platform/billing/legacy160/platform/billing/composables/useBillingBanner'
-import { useResubscribe } from '@/platform/billing/composables/useResubscribe'
-import { useScheduledPlanChange } from '@/platform/billing/composables/useScheduledPlanChange'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useSubscriptionOperationView } from '@/platform/billing/composables/useSubscriptionRail'
-import { useWorkspaceMenuItems } from '@/platform/account/composables/useWorkspaceMenuItems'
-import { useWorkspacePlanPricing } from '@/platform/billing/composables/useWorkspacePlanPricing'
-import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { productLink } from '@/platform/links/productLink'
+import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import {
-  formatSubscriptionDate,
-  resolveSubscriptionTierKey,
-} from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
-import { productLink } from '@/platform/links/productLink'
 
 const { handlePanelScroll } = useSettingsHeaderCollapse()
 

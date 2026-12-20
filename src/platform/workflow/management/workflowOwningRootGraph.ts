@@ -1,8 +1,9 @@
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 export function findWorkflowOwningRootGraph(
   rootGraphId: RootGraphId,

@@ -1,13 +1,15 @@
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { until } from '@vueuse/core'
 
 import { useAppMode } from '@/composables/useAppMode'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   WorkflowOpening,
   MissingNodeType,
 } from '@/platform/workflowErrors/nodeReplacement/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { DEPLOYMENT_LISTING_MISSING_NODES_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
@@ -18,8 +20,8 @@ import {
   preloadWorkflowNeedsDeploymentDialog,
 } from '@/platform/workspace/openCustomDeploymentDialog'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
-import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   answersForWorkflow,
@@ -31,9 +33,7 @@ import type {
   CheckOutcome,
   CompatibilityCheck,
 } from '@/platform/workspace/workflowDeploymentOffer'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 /** How long the dialog waits for the compatibility check to settle what to offer before it stays closed. */
 export const COMPATIBILITY_WAIT_MS = 8000

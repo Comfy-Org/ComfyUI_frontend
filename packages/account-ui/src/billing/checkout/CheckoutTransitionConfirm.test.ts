@@ -1,12 +1,11 @@
+import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
-
-import CheckoutTransitionConfirm from './CheckoutTransitionConfirm.vue'
 import { checkoutCopy } from './__fixtures__/copy'
 import { exactPreview, plan } from './__fixtures__/preview'
+import CheckoutTransitionConfirm from './CheckoutTransitionConfirm.vue'
 
 type Props = InstanceType<typeof CheckoutTransitionConfirm>['$props']
 

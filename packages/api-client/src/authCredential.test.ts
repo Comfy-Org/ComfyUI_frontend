@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { AuthHeader } from './authTypes'
-
 import { authCredentialOf, notifyAuthCredential } from './authCredential'
+import type { AuthHeader } from './authTypes'
 
 describe('authCredentialOf', () => {
   it.for([

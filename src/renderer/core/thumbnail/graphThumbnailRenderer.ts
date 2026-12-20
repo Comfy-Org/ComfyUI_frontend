@@ -3,7 +3,6 @@ import {
   calculateMinimapScale,
   calculateNodeBounds,
 } from '@/renderer/core/spatial/boundsCalculator'
-
 import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 import { renderMinimapToCanvas } from '@/renderer/extensions/minimap/minimapCanvasRenderer'
 

@@ -4,12 +4,16 @@ import type {
   ProjectActionRefusedSurface,
   ProjectCopyOpenOutcome,
   ProjectCountBucket,
+  ProjectCreateBlockedReason,
+  ProjectFailureKind,
   ProjectMutationOutcome,
   ProjectRunTargetRepickOutcome,
   ProjectRunTargetRepickSource,
   ProjectRunTargetUnavailableReason,
   ProjectSwitchOutcome,
   ProjectUnsavedDialogChoice,
+  ProjectUpgradeOutcome,
+  ProjectUpgradeSurface,
   ProjectsTelemetryEvent,
 } from '@comfyorg/telemetry/types'
 
@@ -79,10 +83,12 @@ export function trackProjectCreated({
   outcome,
   nameLeftDefault,
   memberCount,
+  failureKind,
 }: {
   outcome: ProjectMutationOutcome
   nameLeftDefault: boolean
   memberCount: number
+  failureKind?: ProjectFailureKind
 }): void {
   send({
     name: 'projects:project_created',
@@ -90,6 +96,47 @@ export function trackProjectCreated({
       outcome,
       name_left_default: nameLeftDefault,
       member_count_bucket: countBucket(memberCount),
+      ...(failureKind && { failure_kind: failureKind }),
+    },
+  })
+}
+
+export function trackProjectUpdated({
+  outcome,
+  failureKind,
+}: {
+  outcome: ProjectMutationOutcome
+  failureKind?: ProjectFailureKind
+}): void {
+  send({
+    name: 'projects:project_updated',
+    properties: {
+      outcome,
+      ...(failureKind && { failure_kind: failureKind }),
+    },
+  })
+}
+
+export function trackCreateBlockedShown(
+  reason: ProjectCreateBlockedReason,
+): void {
+  send({
+    name: 'projects:create_blocked_shown',
+    properties: {
+      reason,
+    },
+  })
+}
+
+export function trackUpgradeClicked(
+  surface: ProjectUpgradeSurface,
+  outcome: ProjectUpgradeOutcome,
+): void {
+  send({
+    name: 'projects:upgrade_clicked',
+    properties: {
+      surface,
+      outcome,
     },
   })
 }

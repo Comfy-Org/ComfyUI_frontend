@@ -1,18 +1,16 @@
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type { Settings } from '@comfyorg/settings-core/types'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-
 import { i18n } from '@/i18n'
 import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { Settings } from '@comfyorg/settings-core/types'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 
 import InputSlot from './InputSlot.vue'
 import SharedNodeTooltip from './SharedNodeTooltip.vue'

@@ -1,6 +1,6 @@
+import type { AgentChatOpenFailureReason } from '@comfyorg/telemetry/types'
 import { computed, shallowRef } from 'vue'
 
-import type { AgentChatOpenFailureReason } from '@comfyorg/telemetry/types'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { CloudWorkflowRefreshOutcome } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowResolver'
 import type { ThreadListing } from '@/workbench/extensions/agent/services/agent/agentRestClient'

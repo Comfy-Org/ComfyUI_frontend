@@ -7,6 +7,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   countBucket,
   trackCopyOpened,
+  trackCreateBlockedShown,
   trackManageProjectClicked,
   trackOwnerNoticeViewed,
   trackProjectActionRefused,
@@ -14,10 +15,12 @@ import {
   trackProjectCreated,
   trackProjectSwitched,
   trackProjectSwitcherOpened,
+  trackProjectUpdated,
   trackRunTargetFallbackApplied,
   trackRunTargetRepicked,
   trackRunTargetUnavailable,
   trackUnsavedDialogResolved,
+  trackUpgradeClicked,
   trackWorkflowCopied,
   trackWorkflowDeleted,
 } from './projectsTelemetry'
@@ -118,6 +121,65 @@ describe('projects telemetry events', () => {
           name_left_default: true,
           member_count_bucket: '6-20',
         },
+      },
+    ])
+  })
+
+  it('adds the failure kind to a failed projects:project_created', () => {
+    trackProjectCreated({
+      outcome: 'failed',
+      nameLeftDefault: false,
+      memberCount: 0,
+      failureKind: 'limit_reached',
+    })
+
+    expect(sent()).toEqual([
+      {
+        name: 'projects:project_created',
+        properties: {
+          outcome: 'failed',
+          name_left_default: false,
+          member_count_bucket: '0',
+          failure_kind: 'limit_reached',
+        },
+      },
+    ])
+  })
+
+  it('sends projects:project_updated with outcome and optional failure kind', () => {
+    trackProjectUpdated({ outcome: 'succeeded' })
+    trackProjectUpdated({ outcome: 'failed', failureKind: 'name_taken' })
+
+    expect(sent()).toEqual([
+      {
+        name: 'projects:project_updated',
+        properties: { outcome: 'succeeded' },
+      },
+      {
+        name: 'projects:project_updated',
+        properties: { outcome: 'failed', failure_kind: 'name_taken' },
+      },
+    ])
+  })
+
+  it('sends projects:create_blocked_shown with the reason', () => {
+    trackCreateBlockedShown('frozen')
+
+    expect(sent()).toEqual([
+      {
+        name: 'projects:create_blocked_shown',
+        properties: { reason: 'frozen' },
+      },
+    ])
+  })
+
+  it('sends projects:upgrade_clicked with the surface and whether plans opened', () => {
+    trackUpgradeClicked('limit_notice', 'unavailable')
+
+    expect(sent()).toEqual([
+      {
+        name: 'projects:upgrade_clicked',
+        properties: { surface: 'limit_notice', outcome: 'unavailable' },
       },
     ])
   })
@@ -280,6 +342,9 @@ describe('projects telemetry events', () => {
       nameLeftDefault: false,
       memberCount: 0,
     })
+    trackProjectUpdated({ outcome: 'succeeded' })
+    trackCreateBlockedShown('limit_reached')
+    trackUpgradeClicked('blocked_dialog', 'opened')
     trackManageProjectClicked()
     trackWorkflowCopied({
       outcome: 'succeeded',

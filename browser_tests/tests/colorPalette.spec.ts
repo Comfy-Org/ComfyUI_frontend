@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
@@ -12,6 +9,8 @@ import {
   screenshotRegion,
 } from '@e2e/fixtures/utils/screenshotRegion'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 

@@ -1,5 +1,4 @@
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
-
 import workflow from '@e2e/assets/subgraphs/subgraph-with-two-save-image-links.json' with { type: 'json' }
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 

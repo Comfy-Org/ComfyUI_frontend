@@ -1,8 +1,8 @@
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { zTaskOutput } from '@comfyorg/api-client/executionTypes'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { zPromptResponse } from '@comfyorg/ingest-types/zod'
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Response } from '@playwright/test'
 import { z } from 'zod'
 

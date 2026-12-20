@@ -1,17 +1,16 @@
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { queuedExecutionFixture as wstest } from '@e2e/fixtures/queuedExecutionFixture'
+import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
+import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
 import {
   getPromotedWidgetNames,
   getPromotedWidgetCountByName,
 } from '@e2e/fixtures/utils/promotedWidgets'
-import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
-import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 test.describe('Vue Nodes Image Preview', { tag: '@vue-nodes' }, () => {
   async function loadImageOnNode(comfyPage: ComfyPage) {

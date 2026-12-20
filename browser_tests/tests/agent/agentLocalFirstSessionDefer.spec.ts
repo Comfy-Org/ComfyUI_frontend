@@ -1,7 +1,6 @@
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 const FIRST_SESSION_DEFERRED_STORAGE_KEY =
   'Comfy.AgentPanel.firstSessionDeferred'

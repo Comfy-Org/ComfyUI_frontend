@@ -2,9 +2,10 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
-import { SELECTION_BOUNDS_PADDING } from '@/base/common/selectionBounds'
 import { SelectionResizeHandles } from '@e2e/fixtures/components/SelectionResizeHandles'
 import { requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
+
+import { SELECTION_BOUNDS_PADDING } from '@/base/common/selectionBounds'
 
 test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
   test.beforeEach(async ({ comfyPage }) => {

@@ -1,10 +1,9 @@
-import type { Locator } from '@playwright/test'
-import { expect, mergeTests } from '@playwright/test'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { maskEditorTest as test } from '@e2e/fixtures/helpers/MaskEditorHelper'
 import { queuedExecutionFixture } from '@e2e/fixtures/queuedExecutionFixture'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import type { Locator } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
 
 const wstest = mergeTests(test, queuedExecutionFixture)
 

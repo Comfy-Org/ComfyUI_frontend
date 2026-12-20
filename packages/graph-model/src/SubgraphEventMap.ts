@@ -4,10 +4,8 @@ import type {
   SubgraphNode,
   SubgraphOutput,
 } from './entityRegistry'
-
-import type { IBaseWidget } from './widgets'
-
 import type { LGraphEventMap } from './LGraphEventMap'
+import type { IBaseWidget } from './widgets'
 
 export interface SubgraphEventMap extends LGraphEventMap {
   'adding-input': {

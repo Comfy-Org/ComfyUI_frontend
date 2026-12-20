@@ -1,17 +1,16 @@
-import type { Locator, Page } from '@playwright/test'
-import { z } from 'zod'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import {
   cloudAppExpect as expect,
   cloudAppFixture,
   waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
+import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import type { PersistedDraftPayload } from '@e2e/fixtures/utils/draftStorage'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
-import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Locator, Page } from '@playwright/test'
+import { z } from 'zod'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const zDraftPayload = z.object({ data: z.string() })
 const zTouchedGraph = z.object({ extra: z.object({ e2eTouch: z.unknown() }) })

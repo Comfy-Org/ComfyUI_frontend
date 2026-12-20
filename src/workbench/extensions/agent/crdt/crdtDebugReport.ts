@@ -1,13 +1,14 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { DISTRIBUTION } from '@/platform/distribution/types'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import {
   REDACTED,
   sanitizeSecrets,
   sanitizeEventPayloads,
   sanitizeArgv,
 } from '@/platform/telemetry/redact'
-import { DISTRIBUTION } from '@/platform/distribution/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { fence, truncate } from '@/utils/diagnosticReportFormat'
 import type {
@@ -15,11 +16,11 @@ import type {
   ToolPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
-import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import type { DevEvent } from './crdtLog'
 import { devEventReplacer } from './crdtLog'
-import type { MergeTraceEntry } from './mergeTrace'
+import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import type { MediaUiDiagnostic } from './mediaUiDiagnostics'
+import type { MergeTraceEntry } from './mergeTrace'
 const MAX_LOG_CHARS = 40000
 const MAX_WORKFLOW_CHARS = 200000
 const MAX_SECTION_CHARS = 60000

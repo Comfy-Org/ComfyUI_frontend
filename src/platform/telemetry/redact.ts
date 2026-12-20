@@ -1,6 +1,5 @@
-import { escapeRegExp } from 'es-toolkit'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { escapeRegExp } from 'es-toolkit'
 const MAX_REDACTION_DEPTH = 12
 const DEPTH_LIMIT_REDACTED = '[redacted at depth limit]'
 const SECRET_KEY_PATTERN =

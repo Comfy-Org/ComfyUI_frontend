@@ -1,5 +1,3 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { canvasMenuFixture } from '@e2e/fixtures/canvasMenuFixture'
 import { queuedExecutionFixture } from '@e2e/fixtures/queuedExecutionFixture'
 import {
@@ -7,6 +5,7 @@ import {
   resolveColorVariable,
 } from '@e2e/fixtures/utils/cssColors'
 import { readPanelStyle } from '@e2e/fixtures/utils/panelStyle'
+import { expect, mergeTests } from '@playwright/test'
 const test = mergeTests(queuedExecutionFixture, canvasMenuFixture)
 
 test.describe('Floating toolbars', { tag: ['@ui', '@canvas'] }, () => {

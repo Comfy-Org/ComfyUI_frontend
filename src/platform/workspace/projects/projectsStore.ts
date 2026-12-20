@@ -8,17 +8,17 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
+import {
+  currentProjectId,
+  onProjectNotFound,
+  setSelectedProjectId,
+} from '@/platform/remote/ingest/selectedProject'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   hasPendingDeploymentSwitchProject,
   takeDeploymentSwitchProject,
 } from '@/platform/workspace/deploymentSwitchProject'
 import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
-import {
-  currentProjectId,
-  onProjectNotFound,
-  setSelectedProjectId,
-} from '@/platform/remote/ingest/selectedProject'
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
