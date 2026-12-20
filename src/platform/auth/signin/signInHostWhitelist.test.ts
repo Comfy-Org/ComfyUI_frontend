@@ -12,7 +12,7 @@ describe('isHostWhitelisted', () => {
       'foo.localhost',
       'Foo.Localhost',
       'sub.foo.localhost',
-      'foo.localhost:5173'
+      'foo.localhost:5173',
     ])('should allow %o', (input) => {
       expect(isHostWhitelisted(input)).toBe(true)
     })
@@ -21,7 +21,7 @@ describe('isHostWhitelisted', () => {
       'localhost.com',
       'evil-localhost',
       'notlocalhost',
-      'foo.localhost.evil'
+      'foo.localhost.evil',
     ])('should NOT allow %o', (input) => {
       expect(isHostWhitelisted(input)).toBe(false)
     })
@@ -34,7 +34,7 @@ describe('isHostWhitelisted', () => {
       '127.255.255.255',
       '127.0.0.1:3000',
       '127.000.000.001',
-      '127.0.0.1.'
+      '127.0.0.1.',
     ])('should allow %o', (input) => {
       expect(isHostWhitelisted(input)).toBe(true)
     })
@@ -50,7 +50,7 @@ describe('isHostWhitelisted', () => {
       '0.0.0.0',
       '255.255.255.255',
       '127.0.0',
-      '127.0.0.1.5'
+      '127.0.0.1.5',
     ])('should NOT allow %o', (input) => {
       expect(isHostWhitelisted(input)).toBe(false)
     })
@@ -66,7 +66,7 @@ describe('isHostWhitelisted', () => {
       '0000:0000:0000:0000:0000:0000:0000:0001',
       '0:0::1',
       '0:0:0:0:0:0::1',
-      '::0:1'
+      '::0:1',
     ])('should allow %o', (input) => {
       expect(isHostWhitelisted(input)).toBe(true)
     })
@@ -83,7 +83,7 @@ describe('isHostWhitelisted', () => {
       '0:0:0:0:0:0:::1',
       '[::1%25lo0]',
       '[::1%25lo0]:5173',
-      '::1%25lo0'
+      '::1%25lo0',
     ])('should NOT allow %o', (input) => {
       expect(isHostWhitelisted(input)).toBe(false)
     })
@@ -99,7 +99,7 @@ describe('isHostWhitelisted', () => {
       'staging.comfy.org',
       'stagingcloud.comfy.org',
       'pr-123.testingcloud.comfy.org',
-      'api.v2.staging.comfy.org'
+      'api.v2.staging.comfy.org',
     ])('should allow %o', (input) => {
       expect(isHostWhitelisted(input)).toBe(true)
     })
@@ -110,7 +110,7 @@ describe('isHostWhitelisted', () => {
       'comfy.organization',
       'notcomfy.org',
       'comfy.org.hacker.net',
-      'mycomfy.org.example.com'
+      'mycomfy.org.example.com',
     ])('should NOT allow %o', (input) => {
       expect(isHostWhitelisted(input)).toBe(false)
     })

@@ -17,7 +17,7 @@ import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
 
 const { writePsd, downloadBlob } = vi.hoisted(() => ({
   writePsd: vi.fn((_psd: unknown) => new ArrayBuffer(4)),
-  downloadBlob: vi.fn()
+  downloadBlob: vi.fn(),
 }))
 
 vi.mock(import('ag-psd'), () => ({ writePsd }))
@@ -27,7 +27,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 const apps: App[] = []
 
@@ -38,8 +38,8 @@ function renderLayerEditorExport(session: LayerEditorSession) {
       setup() {
         layerEditorExport = useLayerEditorExport(session)
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(i18n)
   app.mount(document.createElement('div'))
@@ -65,7 +65,7 @@ function stubContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
     beginPath: noop,
     rect: noop,
     clip: noop,
-    putImageData: noop
+    putImageData: noop,
   } as unknown as CanvasRenderingContext2D
 }
 
@@ -75,7 +75,7 @@ beforeEach(() => {
   registerBuiltinKinds()
   HTMLCanvasElement.prototype.getContext = function (
     this: HTMLCanvasElement,
-    kind: string
+    kind: string,
   ) {
     return kind === '2d' ? stubContext(this) : null
   } as typeof HTMLCanvasElement.prototype.getContext
@@ -97,7 +97,7 @@ function rasterNode(
   id: string,
   name: string,
   opacity: number,
-  blend: BlendFn
+  blend: BlendFn,
 ): RasterData {
   return {
     id,
@@ -110,7 +110,7 @@ function rasterNode(
     locks: { content: false, position: false, visibility: false },
     contentId: `content-${id}`,
     naturalWidth: 16,
-    naturalHeight: 16
+    naturalHeight: 16,
   }
 }
 
@@ -125,14 +125,14 @@ function makeSession(nodes: RasterData[], glOk = true): LayerEditorSession {
     transform: { x: 0, y: 0, w: 64, h: 32, rotation: 0 },
     locks: { content: false, position: false, visibility: false },
     children: nodes,
-    passThrough: false
+    passThrough: false,
   }
   const doc: Document = {
     version: 2,
     width: 64,
     height: 32,
     root,
-    channels: []
+    channels: [],
   }
   const entries = new Map(
     nodes.map((n) => [
@@ -142,9 +142,9 @@ function makeSession(nodes: RasterData[], glOk = true): LayerEditorSession {
         canvas: contentCanvas(16, 16),
         width: 16,
         height: 16,
-        uploadedUrl: null
-      }
-    ])
+        uploadedUrl: null,
+      },
+    ]),
   )
   return {
     glOk: ref(glOk),
@@ -153,8 +153,8 @@ function makeSession(nodes: RasterData[], glOk = true): LayerEditorSession {
       readback: () => ({
         width: 64,
         height: 32,
-        data: new Uint8ClampedArray(0)
-      })
+        data: new Uint8ClampedArray(0),
+      }),
     },
     content: { get: (id: string) => entries.get(id) },
     editor: {
@@ -162,8 +162,8 @@ function makeSession(nodes: RasterData[], glOk = true): LayerEditorSession {
       anchorFloating: vi.fn(),
       guides: () => [],
       document: () => doc,
-      render: vi.fn()
-    }
+      render: vi.fn(),
+    },
   } as unknown as LayerEditorSession
 }
 
@@ -171,7 +171,7 @@ describe('useLayerEditorExport', () => {
   it('writes a psd matching the layer tree and triggers a download', async () => {
     const session = makeSession([
       rasterNode('a', 'Background', 1, 'normal'),
-      rasterNode('b', 'Overlay', 0.5, 'multiply')
+      rasterNode('b', 'Overlay', 0.5, 'multiply'),
     ])
     const { exporting, exportPsd } = renderLayerEditorExport(session)
 
@@ -186,12 +186,12 @@ describe('useLayerEditorExport', () => {
     expect(psd.children![0]).toMatchObject({
       name: 'Background',
       opacity: 1,
-      blendMode: 'normal'
+      blendMode: 'normal',
     })
     expect(psd.children![1]).toMatchObject({
       name: 'Overlay',
       opacity: 0.5,
-      blendMode: 'multiply'
+      blendMode: 'multiply',
     })
 
     expect(downloadBlob).toHaveBeenCalledTimes(1)
@@ -216,8 +216,8 @@ describe('useLayerEditorExport', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         description: 'layerEditor.exportPsdFailed',
-        kind: 'error'
-      })
+        kind: 'error',
+      }),
     ])
     expect(exporting.value).toBe(false)
     expect(session.requestRender).toHaveBeenCalled()
@@ -226,7 +226,7 @@ describe('useLayerEditorExport', () => {
   it('does nothing when the compositor is unavailable', async () => {
     const session = makeSession(
       [rasterNode('a', 'Background', 1, 'normal')],
-      false
+      false,
     )
     const { exportPsd } = renderLayerEditorExport(session)
 

@@ -19,7 +19,7 @@ interface FakeNode {
 }
 
 const hoisted = vi.hoisted(() => ({
-  rootGraph: undefined as { nodes: unknown[] } | undefined
+  rootGraph: undefined as { nodes: unknown[] } | undefined,
 }))
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
@@ -32,20 +32,20 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     },
     get isGraphReady() {
       return !!hoisted.rootGraph
-    }
-  }
+    },
+  },
 }))
 
 vi.mock(import('@/scripts/api'))
 
 function defineNodeDef(
   name: string,
-  { apiNode = false, displayName = '' } = {}
+  { apiNode = false, displayName = '' } = {},
 ) {
   useNodeDefStore().nodeDefsByName[name] = fromPartial<ComfyNodeDefImpl>({
     name,
     display_name: displayName,
-    api_node: apiNode
+    api_node: apiNode,
   })
 }
 
@@ -90,15 +90,15 @@ describe('usePartnerNodesInGraph', () => {
         node('PartnerA'),
         node('PartnerB'),
         node('LocalNode'),
-        node('UnknownType')
-      ]
+        node('UnknownType'),
+      ],
     }
 
     const { partnerNodes } = setup()
 
     expect(partnerNodes.value).toEqual([
       { nodeName: 'PartnerA', displayName: 'Partner A' },
-      { nodeName: 'PartnerB', displayName: 'PartnerB' }
+      { nodeName: 'PartnerB', displayName: 'PartnerB' },
     ])
   })
 
@@ -106,7 +106,7 @@ describe('usePartnerNodesInGraph', () => {
     useNodeDefStore().nodeDefsByName['MalformedDef'] =
       fromPartial<ComfyNodeDefImpl>({
         name: 'MalformedDef',
-        display_name: 'Malformed'
+        display_name: 'Malformed',
       })
     hoisted.rootGraph = { nodes: [node('MalformedDef')] }
 
@@ -114,7 +114,7 @@ describe('usePartnerNodesInGraph', () => {
 
     expect(
       hasPartnerNodes.value,
-      'a def without api_node must never read as a partner node'
+      'a def without api_node must never read as a partner node',
     ).toBe(false)
   })
 
@@ -122,15 +122,15 @@ describe('usePartnerNodesInGraph', () => {
     defineNodeDef('InnerPartner', { apiNode: true, displayName: 'Inner' })
     hoisted.rootGraph = {
       nodes: [
-        subgraphNode('Outer', [subgraphNode('Middle', [node('InnerPartner')])])
-      ]
+        subgraphNode('Outer', [subgraphNode('Middle', [node('InnerPartner')])]),
+      ],
     }
 
     const { hasPartnerNodes, partnerNodes } = setup()
 
     expect(hasPartnerNodes.value).toBe(true)
     expect(partnerNodes.value).toEqual([
-      { nodeName: 'InnerPartner', displayName: 'Inner' }
+      { nodeName: 'InnerPartner', displayName: 'Inner' },
     ])
   })
 
@@ -161,8 +161,8 @@ describe('usePartnerNodesInGraph', () => {
 
     Object.assign(useWorkflowStore(), {
       activeWorkflow: fromPartial<ComfyWorkflow>({
-        path: 'workflows/partner.json'
-      })
+        path: 'workflows/partner.json',
+      }),
     })
     await nextTick()
 

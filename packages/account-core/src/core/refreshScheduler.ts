@@ -3,7 +3,7 @@ import type {
   AccountUser,
   MintHandle,
   RefreshSchedulerOptions,
-  SessionFailure
+  SessionFailure,
 } from './sessionContracts'
 import { isPermanentSessionError } from './sessionContracts'
 
@@ -22,12 +22,12 @@ export interface RefreshHost {
   guardsHold: (
     guards: RefreshGuards,
     user: AccountUser,
-    mintId: number
+    mintId: number,
   ) => boolean
   mint: (user: AccountUser) => MintHandle
   commitRefreshed: (
     session: AccountCredential,
-    mintId: number
+    mintId: number,
   ) => SessionFailure | undefined
   commitPermanentFailure: (failure: SessionFailure) => void
   commitExpired: (expiring: AccountCredential) => SessionFailure | undefined
@@ -42,7 +42,7 @@ export interface RefreshScheduler {
 
 function disposeQuietly(
   dispose: (() => void) | undefined,
-  label: string
+  label: string,
 ): void {
   try {
     dispose?.()
@@ -53,7 +53,7 @@ function disposeQuietly(
 
 export function createRefreshScheduler(
   options: RefreshSchedulerOptions,
-  host: RefreshHost
+  host: RefreshHost,
 ): RefreshScheduler {
   const bufferMs = options.bufferMs ?? DEFAULT_BUFFER_MS
   const retryBaseMs = options.retryBaseMs ?? 5000
@@ -107,7 +107,7 @@ export function createRefreshScheduler(
     try {
       stopCredentialFeed = crossTab.port.onCredential(
         key,
-        adoptPublishedCredential
+        adoptPublishedCredential,
       )
       releaseLeadership = crossTab.port.requestLeadership(key, () => {
         if (generationAtRequest !== coordinationGeneration) return
@@ -162,7 +162,7 @@ export function createRefreshScheduler(
         scheduledTimer = undefined
         void runScheduledRefresh()
       },
-      Math.max(retryBaseMs, expiresAt - bufferMs - now) + jitter
+      Math.max(retryBaseMs, expiresAt - bufferMs - now) + jitter,
     )
   }
 
@@ -177,7 +177,7 @@ export function createRefreshScheduler(
         stopScheduledRefresh()
         reportOutcome?.({ outcome: 'expired', failure: committed })
       },
-      Math.max(0, expiring.expiresAt - now)
+      Math.max(0, expiring.expiresAt - now),
     )
   }
 
@@ -238,6 +238,6 @@ export function createRefreshScheduler(
       stopScheduledRefresh()
       clearExpiry()
       teardownCoordination()
-    }
+    },
   }
 }

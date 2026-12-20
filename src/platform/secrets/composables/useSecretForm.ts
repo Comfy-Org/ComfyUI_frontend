@@ -6,13 +6,13 @@ import { useI18n } from 'vue-i18n'
 import {
   createSecret,
   SecretsApiError,
-  updateSecret
+  updateSecret,
 } from '@/platform/secrets/api/secretsApi'
 import {
   DEFAULT_PROVIDER_IDS,
   getProviderHelpKey,
   getProviderLabel,
-  getProviderLogo
+  getProviderLogo,
 } from '@/platform/secrets/providers'
 import type {
   SecretCredentialOption,
@@ -20,7 +20,7 @@ import type {
   SecretErrorCode,
   SecretInputType,
   SecretMetadata,
-  SecretProviderInfo
+  SecretProviderInfo,
 } from '@/platform/secrets/types'
 
 interface SecretFormState {
@@ -72,7 +72,7 @@ export function useSecretForm(options: UseSecretFormOptions) {
     existingProviders,
     availableProviders = null,
     visible,
-    onSaved
+    onSaved,
   } = options
 
   const loading = ref(false)
@@ -84,13 +84,13 @@ export function useSecretForm(options: UseSecretFormOptions) {
   const form = reactive<SecretFormState>({
     name: '',
     secretValue: '',
-    provider: null
+    provider: null,
   })
 
   const errors = reactive<SecretFormErrors>({
     name: '',
     secretValue: '',
-    provider: ''
+    provider: '',
   })
 
   const providerInfoById = computed(() => {
@@ -120,7 +120,7 @@ export function useSecretForm(options: UseSecretFormOptions) {
       value: id,
       label: providerInfoById.value.get(id)?.label ?? getProviderLabel(id),
       logo: getProviderLogo(id),
-      disabled: mode === 'edit' ? false : existing.includes(id)
+      disabled: mode === 'edit' ? false : existing.includes(id),
     }))
   })
 
@@ -130,7 +130,7 @@ export function useSecretForm(options: UseSecretFormOptions) {
   })
 
   const storedCredentialType = computed(() =>
-    mode === 'edit' ? (toValue(secretRef)?.credential_type ?? null) : null
+    mode === 'edit' ? (toValue(secretRef)?.credential_type ?? null) : null,
   )
 
   const credentialType = computed<SecretCredentialType | null>({
@@ -138,20 +138,20 @@ export function useSecretForm(options: UseSecretFormOptions) {
       storedCredentialType.value ??
       (
         credentialOptions.value.find(
-          (option) => option.credential_type === selectedCredentialType.value
+          (option) => option.credential_type === selectedCredentialType.value,
         ) ?? credentialOptions.value.at(0)
       )?.credential_type ??
       null,
     set: (value) => {
       selectedCredentialType.value = value
-    }
+    },
   })
 
   const selectedInputType = computed<SecretInputType>(
     () =>
       credentialOptions.value.find(
-        (option) => option.credential_type === credentialType.value
-      )?.input_type ?? 'text'
+        (option) => option.credential_type === credentialType.value,
+      )?.input_type ?? 'text',
   )
 
   watch(providerOptions, (resolvedOptions) => {
@@ -164,7 +164,7 @@ export function useSecretForm(options: UseSecretFormOptions) {
   })
 
   const providerHelp = computed(() =>
-    t(getProviderHelpKey(form.provider ?? undefined) ?? 'secrets.providerHint')
+    t(getProviderHelpKey(form.provider ?? undefined) ?? 'secrets.providerHint'),
   )
 
   const apiError = computed(() => {
@@ -227,7 +227,7 @@ export function useSecretForm(options: UseSecretFormOptions) {
       form.secretValue = ''
       fileName.value = ''
       selectedCredentialType.value = null
-    }
+    },
   )
 
   watch(
@@ -238,7 +238,7 @@ export function useSecretForm(options: UseSecretFormOptions) {
       form.secretValue = ''
       fileName.value = ''
       errors.secretValue = ''
-    }
+    },
   )
 
   whenever(() => visible.value, resetForm)
@@ -291,11 +291,11 @@ export function useSecretForm(options: UseSecretFormOptions) {
           provider: form.provider!,
           ...(credentialType.value
             ? { credential_type: credentialType.value }
-            : {})
+            : {}),
         })
       } else if (secret) {
         const updatePayload: { name: string; secret_value?: string } = {
-          name: form.name.trim()
+          name: form.name.trim(),
         }
         if (form.secretValue) {
           updatePayload.secret_value = form.secretValue
@@ -326,6 +326,6 @@ export function useSecretForm(options: UseSecretFormOptions) {
     credentialType,
     fileName,
     loadSecretFromFile,
-    handleSubmit
+    handleSubmit,
   }
 }

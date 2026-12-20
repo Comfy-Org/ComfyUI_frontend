@@ -16,8 +16,8 @@ vi.mock(import('@/scripts/app'), () => ({
     canvasElRef: shallowRef(canvasEl),
     get canvasOrUndefined(): LGraphCanvas | undefined {
       return undefined
-    }
-  })
+    },
+  }),
 }))
 
 describe('canvasOrReport', () => {
@@ -34,7 +34,7 @@ describe('canvasOrReport', () => {
     bootstrapTracer.complete('failed')
     const press = new PointerEvent('pointerdown', {
       pointerType: 'touch',
-      isPrimary: true
+      isPrimary: true,
     })
 
     expect(canvasOrReport('press', press)).toBeUndefined()
@@ -54,9 +54,9 @@ describe('canvasOrReport', () => {
           hasWindowApp: false,
           hasCanvasEl: true,
           canvasElConnected: true,
-          targetIsCanvasEl: false
-        }
-      })
+          targetIsCanvasEl: false,
+        },
+      }),
     )
   })
 

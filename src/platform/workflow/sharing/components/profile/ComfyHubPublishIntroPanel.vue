@@ -49,7 +49,7 @@ const {
   onCreateProfile,
   onClose,
   showCloseButton = true,
-  isUpdate = false
+  isUpdate = false,
 } = defineProps<{
   onCreateProfile: () => void
   onClose: () => void

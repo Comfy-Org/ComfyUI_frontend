@@ -13,6 +13,6 @@ export function useCanvasRefresh() {
   }
 
   return {
-    refreshCanvas
+    refreshCanvas,
   }
 }

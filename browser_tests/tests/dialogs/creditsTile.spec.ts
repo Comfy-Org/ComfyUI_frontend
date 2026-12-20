@@ -13,7 +13,7 @@ import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
   mockWorkspaceList,
   mockWorkspaceTokenMint,
-  workspace
+  workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
@@ -21,7 +21,7 @@ const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const jsonRoute = (body: unknown) => ({
   status: 200,
   contentType: 'application/json',
-  body: JSON.stringify(body)
+  body: JSON.stringify(body),
 })
 
 const balanceRoute = (balance: {
@@ -34,7 +34,7 @@ const balanceRoute = (balance: {
     currency: 'usd',
     effective_balance_micros: balance.amount,
     cloud_credit_balance_micros: balance.monthly,
-    prepaid_balance_micros: balance.prepaid
+    prepaid_balance_micros: balance.prepaid,
   })
 
 const DEFAULT_BALANCE = { amount: 6000, monthly: 5000, prepaid: 1000 }
@@ -50,7 +50,7 @@ const mockBillingStatus: BillingStatusResponse = {
   subscription_tier: 'PRO',
   subscription_duration: 'MONTHLY',
   renewal_date: '2099-02-20T12:00:00Z',
-  has_funds: true
+  has_funds: true,
 }
 
 const freeBillingStatus: BillingStatusResponse = {
@@ -62,7 +62,7 @@ const freeBillingStatus: BillingStatusResponse = {
   scheduled_change: null,
   next_charge: null,
   subscription_tier: 'FREE',
-  has_funds: true
+  has_funds: true,
 }
 
 const endedPersonalBillingStatus: BillingStatusResponse = {
@@ -78,42 +78,42 @@ const endedPersonalBillingStatus: BillingStatusResponse = {
   subscription_duration: 'MONTHLY',
   plan_slug: 'pro-monthly',
   billing_status: 'inactive',
-  has_funds: true
+  has_funds: true,
 }
 
 const pastDueBillingStatus: BillingStatusResponse = {
   ...mockBillingStatus,
   is_active: false,
   plan_slug: 'pro-monthly',
-  billing_status: 'payment_failed'
+  billing_status: 'payment_failed',
 }
 
 async function mockCloudBoot(
   page: Page,
   billingControlEnabled = true,
-  billingStatus = mockBillingStatus
+  billingStatus = mockBillingStatus,
 ) {
   await page.route('**/api/features', (r) =>
     r.fulfill(
       jsonRoute({
-        billing_control_enabled: billingControlEnabled
-      } satisfies RemoteConfig)
-    )
+        billing_control_enabled: billingControlEnabled,
+      } satisfies RemoteConfig),
+    ),
   )
   await page.route('**/api/system_stats', (r) =>
-    r.fulfill(jsonRoute(mockSystemStats))
+    r.fulfill(jsonRoute(mockSystemStats)),
   )
   await page.route('**/api/users', (r) =>
     r.fulfill(
       jsonRoute({
         storage: 'server',
         migrated: true,
-        users: { 'test-user-e2e': 'E2E Test User' }
-      })
-    )
+        users: { 'test-user-e2e': 'E2E Test User' },
+      }),
+    ),
   )
   await page.route('**/api/settings', (r) =>
-    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/userdata**', (r) => r.fulfill(jsonRoute([])))
   await page.route('**/api/extensions', (r) => r.fulfill(jsonRoute([])))
@@ -127,34 +127,34 @@ async function mockCloudBoot(
   await mockWorkspaceList(page, [workspace('personal', 'owner')])
 
   await page.route('**/api/billing/status', (r) =>
-    r.fulfill(jsonRoute(billingStatus))
+    r.fulfill(jsonRoute(billingStatus)),
   )
   await page.route('**/api/billing/payment-portal', (r) =>
-    r.fulfill(jsonRoute({ url: 'https://billing.example/portal' }))
+    r.fulfill(jsonRoute({ url: 'https://billing.example/portal' })),
   )
   await page.route('**/api/billing/balance', (r) =>
-    r.fulfill(balanceRoute(DEFAULT_BALANCE))
+    r.fulfill(balanceRoute(DEFAULT_BALANCE)),
   )
   await page.route('**/api/billing/plans', (r) =>
-    r.fulfill(jsonRoute({ plans: [] }))
+    r.fulfill(jsonRoute({ plans: [] })),
   )
   await page.route('**/api/billing/capabilities', (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
     return r.fulfill(
       jsonRoute(
-        createWorkspaceBillingCapabilities(workspace('personal', 'owner'))
-      )
+        createWorkspaceBillingCapabilities(workspace('personal', 'owner')),
+      ),
     )
   })
 }
 
 async function mockBalance(
   page: Page,
-  balance: { amount: number; monthly: number; prepaid: number }
+  balance: { amount: number; monthly: number; prepaid: number },
 ) {
   await page.unroute('**/api/billing/balance')
   await page.route('**/api/billing/balance', (r) =>
-    r.fulfill(balanceRoute(balance))
+    r.fulfill(balanceRoute(balance)),
   )
 }
 
@@ -168,7 +168,7 @@ async function openSettings(page: Page) {
 
   await page.goto(APP_URL)
   await page.waitForFunction(() => !!window.app?.extensionManager, null, {
-    timeout: 45_000
+    timeout: 45_000,
   })
 
   await page
@@ -197,7 +197,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
   })
 
   test('opens Billing & invoices for a paid owner without a duplicate invoice link', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -205,7 +205,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
 
     const content = await openPlanAndCredits(page)
     await expect(
-      content.getByRole('button', { name: 'Invoice history' })
+      content.getByRole('button', { name: 'Invoice history' }),
     ).toHaveCount(0)
     await content.getByRole('button', { name: 'Billing & invoices' }).click()
 
@@ -215,7 +215,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
   })
 
   test('opens Billing & invoices for a Free owner without a subscription', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -231,7 +231,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
   })
 
   test('keeps Billing & invoices available after a Personal subscription ends', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -239,7 +239,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
 
     const content = await openPlanAndCredits(page)
     const billingPortal = content.getByRole('button', {
-      name: 'Billing & invoices'
+      name: 'Billing & invoices',
     })
     await expect(billingPortal).toBeVisible()
     await expect(content.getByTestId('subscription-state-card')).toHaveCount(0)
@@ -251,7 +251,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
   })
 
   test('keeps billing management available for a past-due subscription', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -259,10 +259,10 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
 
     const content = await openPlanAndCredits(page)
     await expect(
-      content.getByRole('button', { name: 'Billing & invoices' })
+      content.getByRole('button', { name: 'Billing & invoices' }),
     ).toBeVisible()
     await expect(
-      content.getByRole('button', { name: 'Change plan' })
+      content.getByRole('button', { name: 'Change plan' }),
     ).toHaveCount(0)
 
     await content.getByRole('button', { name: 'More Options' }).click()
@@ -270,7 +270,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
   })
 
   test('keeps V1 workspace navigation when billing controls are disabled', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -279,13 +279,13 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
     const nav = dialog.locator('nav')
 
     await expect(
-      nav.getByRole('button', { name: 'Workspace', exact: true })
+      nav.getByRole('button', { name: 'Workspace', exact: true }),
     ).toHaveCount(0)
     await expect(
-      nav.getByRole('button', { name: 'Plan & Credits', exact: true })
+      nav.getByRole('button', { name: 'Plan & Credits', exact: true }),
     ).toBeVisible()
     await expect(
-      nav.getByRole('button', { name: 'Members', exact: true })
+      nav.getByRole('button', { name: 'Members', exact: true }),
     ).toBeVisible()
 
     await nav
@@ -293,12 +293,12 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
       .click()
     const content = dialog.getByRole('main')
     await expect(
-      content.getByRole('button', { name: 'Activity', exact: true })
+      content.getByRole('button', { name: 'Activity', exact: true }),
     ).toBeVisible()
   })
 
   test('renders the unified tile with breakdown and add-credits', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -309,7 +309,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
       page
         .getByRole('dialog')
         .locator('nav')
-        .getByRole('button', { name: 'Members', exact: true })
+        .getByRole('button', { name: 'Members', exact: true }),
     ).toBeVisible()
 
     await expect(content.getByText('Total credits')).toBeVisible()
@@ -325,7 +325,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
     await expect(content.getByText('Used after monthly runs out')).toBeVisible()
 
     await expect(
-      content.getByRole('button', { name: 'Add credits' })
+      content.getByRole('button', { name: 'Add credits' }),
     ).toBeVisible()
 
     await page.setViewportSize({ width: 360, height: 800 })
@@ -345,10 +345,10 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
     const content = await openPlanAndCredits(page)
 
     await expect(
-      content.getByText('Monthly credits are used up. Refills Feb 20')
+      content.getByText('Monthly credits are used up. Refills Feb 20'),
     ).toBeVisible()
     await expect(
-      content.getByText("You're now spending additional credits.")
+      content.getByText("You're now spending additional credits."),
     ).toBeVisible()
     await expect(content.getByText('In use')).toBeVisible()
     await expect(content.getByText('0 left of 21,100')).toBeVisible()
@@ -357,14 +357,14 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
     await content.getByRole('button', { name: 'Refresh credits' }).click()
 
     await expect(
-      content.getByText("You're out of credits. Credits refill Feb 20")
+      content.getByText("You're out of credits. Credits refill Feb 20"),
     ).toBeVisible()
     await expect(
-      content.getByText('Add more credits to continue generating.')
+      content.getByText('Add more credits to continue generating.'),
     ).toBeVisible()
     await expect(content.getByText('In use')).toBeHidden()
     await expect(
-      content.getByRole('button', { name: 'Add credits' })
+      content.getByRole('button', { name: 'Add credits' }),
     ).toBeVisible()
   })
 })

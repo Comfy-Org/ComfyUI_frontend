@@ -8,7 +8,7 @@ export function useCanvasManager() {
   const prepareMask = async (
     image: HTMLImageElement,
     maskCanvasEl: HTMLCanvasElement,
-    maskContext: CanvasRenderingContext2D
+    maskContext: CanvasRenderingContext2D,
   ): Promise<void> => {
     const maskColor = store.maskColor
 
@@ -18,7 +18,7 @@ export function useCanvasManager() {
       0,
       0,
       maskCanvasEl.width,
-      maskCanvasEl.height
+      maskCanvasEl.height,
     )
 
     for (let i = 0; i < maskData.data.length; i += 4) {
@@ -36,7 +36,7 @@ export function useCanvasManager() {
   const invalidateCanvas = async (
     origImage: HTMLImageElement,
     maskImage: HTMLImageElement,
-    paintImage: HTMLImageElement | null
+    paintImage: HTMLImageElement | null,
   ): Promise<void> => {
     const { imgCanvas, maskCanvas, rgbCanvas, imgCtx, maskCtx, rgbCtx } = store
 
@@ -102,7 +102,7 @@ export function useCanvasManager() {
       0,
       0,
       maskCanvas.width,
-      maskCanvas.height
+      maskCanvas.height,
     )
 
     for (let i = 0; i < maskData.data.length; i += 4) {
@@ -117,7 +117,7 @@ export function useCanvasManager() {
   const initializeImages = async (
     baseImage: HTMLImageElement,
     maskImage: HTMLImageElement,
-    paintImage: HTMLImageElement | null = null
+    paintImage: HTMLImageElement | null = null,
   ): Promise<HTMLImageElement> => {
     const { imgCanvas, maskCanvas, rgbCanvas, imgCtx, maskCtx, rgbCtx } = store
 
@@ -151,6 +151,6 @@ export function useCanvasManager() {
   return {
     initializeImages,
     invalidateCanvas,
-    updateMaskColor
+    updateMaskColor,
   }
 }

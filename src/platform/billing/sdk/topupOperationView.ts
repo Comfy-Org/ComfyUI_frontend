@@ -7,18 +7,19 @@ import type {
   HostedTopupCheckoutResult,
   TopupBalanceAfter,
   TopupFailure,
-  TopupResult
+  TopupPurchaseState,
+  TopupResult,
 } from '@comfyorg/account-core/billing'
 import {
   declineDetailKey,
-  unwrapServerCode
+  unwrapServerCode,
 } from '@comfyorg/account-core/billing'
 
 import { t } from '@/i18n'
 import type {
   BillingAuthenticationState,
   BillingOperationPhase,
-  CreateTopupResponse
+  CreateTopupResponse,
 } from '@comfyorg/billing-core'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
@@ -39,7 +40,7 @@ export function declineDetail(reason: BillingDeclineReason): string {
 }
 
 export function projectTopupOperation(
-  state: BillingOperationState
+  state: BillingOperationState,
 ): TopupOperationView | undefined {
   if (state.kind !== 'topup') return undefined
   if (state.phase === 'reconciliation_needed') {
@@ -51,7 +52,7 @@ export function projectTopupOperation(
       authenticationState: 'reconciliation_needed',
       isAuthenticating: false,
       canRetryAuthentication: false,
-      errorMessage: null
+      errorMessage: null,
     }
   }
   if (state.phase !== 'pending') return undefined
@@ -69,7 +70,7 @@ export function projectTopupOperation(
     errorMessage:
       authenticationState === 'failed_retryable'
         ? declineDetail(state.declineReason ?? 'authentication_failed')
-        : null
+        : null,
   }
 }
 
@@ -80,19 +81,19 @@ export class UncreditedTopupResponse implements CreateTopupResponse {
     readonly billing_op_id: string,
     readonly status: 'failed' | 'pending',
     readonly amount_cents: number,
-    readonly terminal: BillingOperationTerminal
+    readonly terminal: BillingOperationTerminal,
   ) {}
 }
 
 function topupFailureError(
-  failure: TopupFailure | HostedTopupCheckoutFailure
+  failure: TopupFailure | HostedTopupCheckoutFailure,
 ): WorkspaceApiError {
   if (failure.code === 'OPERATION_ALREADY_PENDING') {
     return new WorkspaceApiError(
       t('billingOperation.topupAlreadyPendingDetail'),
       undefined,
       failure.code,
-      'stale_operation'
+      'stale_operation',
     )
   }
   const serverCode = 'serverCode' in failure ? failure.serverCode : undefined
@@ -107,12 +108,12 @@ function topupFailureError(
     topupFailureCategory(failure),
     undefined,
     'retryAfterSeconds' in failure ? failure.retryAfterSeconds : undefined,
-    'details' in failure ? failure.details : undefined
+    'details' in failure ? failure.details : undefined,
   )
 }
 
 function topupFailureCategory(
-  failure: TopupFailure | HostedTopupCheckoutFailure
+  failure: TopupFailure | HostedTopupCheckoutFailure,
 ): BillingTelemetryFailure['failure_category'] {
   switch (failure.code) {
     case 'REQUEST_FAILED':
@@ -129,7 +130,7 @@ function topupFailureCategory(
 
 export function projectTopupResult(
   result: TopupResult,
-  amountCents: number
+  amountCents: number,
 ): CreateTopupResponse {
   switch (result.status) {
     case 'ok':
@@ -137,7 +138,7 @@ export function projectTopupResult(
         billing_op_id: result.operation.id,
         topup_id: '',
         status: 'completed',
-        amount_cents: amountCents
+        amount_cents: amountCents,
       }
     case 'declined':
       return new UncreditedTopupResponse(
@@ -148,8 +149,8 @@ export function projectTopupResult(
           stage: 'failed',
           outcome: 'failure',
           failure_category: 'provider_decline',
-          decline_reason: result.operation.declineReason
-        }
+          decline_reason: result.operation.declineReason,
+        },
       )
     case 'unsettled':
       return new UncreditedTopupResponse(
@@ -160,13 +161,13 @@ export function projectTopupResult(
           ? {
               stage: 'timeout',
               outcome: 'failure',
-              failure_category: 'poll_timeout'
+              failure_category: 'poll_timeout',
             }
           : {
               stage: 'failed',
               outcome: 'failure',
-              failure_category: 'reconciliation_needed'
-            }
+              failure_category: 'reconciliation_needed',
+            },
       )
     case 'error':
       throw topupFailureError(result)
@@ -177,6 +178,40 @@ export interface TopupQuoteFacts {
   readonly credits: number
   readonly paymentConfigured: boolean
   readonly balanceAfter?: TopupBalanceAfter
+  readonly hostedCheckoutRequired?: boolean
+}
+
+export type TopupPurchaseReceipt = Pick<
+  TopupPurchaseState,
+  | 'status'
+  | 'autoTopUp'
+  | 'effectiveMonthlyBudgetCents'
+  | 'autoTopUpActivation'
+  | 'autoTopUpActivationReason'
+>
+
+export function projectTopupPurchaseReceipt(
+  purchase: TopupPurchaseReceipt,
+): TopupPurchaseReceipt {
+  const {
+    status,
+    autoTopUp,
+    effectiveMonthlyBudgetCents,
+    autoTopUpActivation,
+    autoTopUpActivationReason,
+  } = purchase
+  return {
+    status,
+    autoTopUp,
+    effectiveMonthlyBudgetCents,
+    autoTopUpActivation,
+    autoTopUpActivationReason,
+  }
+}
+
+export interface OpenedTopupPurchase {
+  readonly purchaseId: string
+  readonly offersEnrollment: boolean
 }
 
 export type HostedCheckoutSession = Pick<
@@ -185,7 +220,7 @@ export type HostedCheckoutSession = Pick<
 >
 
 export function projectHostedTopupCheckoutResult(
-  result: HostedTopupCheckoutResult
+  result: HostedTopupCheckoutResult,
 ): HostedCheckoutSession {
   if (result.status !== 'ok') throw topupFailureError(result)
   return result.sessionId === undefined

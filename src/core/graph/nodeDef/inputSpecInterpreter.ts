@@ -23,14 +23,14 @@ const warnSpecDrift: InputSpecDiagnosticSink = (spec, error, optionIndex) => {
       failure_kind: 'degraded',
       feature_area: 'node_definition',
       operation: 'parse_input_spec',
-      outcome: 'recovered'
+      outcome: 'recovered',
     },
     context: {
       controlType: spec.type,
       optionIndex,
-      issueCount: error.issues.length
+      issueCount: error.issues.length,
     },
-    level: 'warning'
+    level: 'warning',
   })
 }
 
@@ -38,7 +38,7 @@ export const validatedInputSpecInterpreter =
   createInputSpecInterpreter(warnSpecDrift)
 
 export const inputSpecInterpreter = createInputSpecInterpreter(warnSpecDrift, {
-  skipValidation: () => isCloud
+  skipValidation: () => isCloud,
 })
 
 export const {
@@ -47,5 +47,5 @@ export const {
   dynamicComboOptionKeys,
   dynamicComboOptionTypes,
   flattenInputSpecs,
-  collectSearchableOutputTypes
+  collectSearchableOutputTypes,
 } = validatedInputSpecInterpreter

@@ -3,7 +3,7 @@ import { autoTopUpCard } from '@/platform/billing/composables/__mocks__/useBilli
 import {
   autoTopUpEnabledFact,
   canManageAutoTopUpFact,
-  paymentRecoveryAvailableFact
+  paymentRecoveryAvailableFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -17,7 +17,7 @@ import { createI18n } from 'vue-i18n'
 
 import type {
   BalanceInfo,
-  SubscriptionInfo
+  SubscriptionInfo,
 } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
@@ -27,7 +27,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   BillingEventsResponse,
   BillingTopUpDenial,
-  TeamCreditStopSummary
+  TeamCreditStopSummary,
 } from '@comfyorg/billing-core'
 import { readWorkspaceBillingEvents } from '@/platform/billing/composables/readWorkspaceBillingEvents'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
@@ -47,10 +47,10 @@ type Subscription = Pick<SubscriptionInfo, 'duration' | 'renewalDate'> & {
 type TeamStop = TeamCreditStopSummary
 
 const eventsPage = (
-  events: Partial<BillingEventsResponse['events'][number]>[]
+  events: Partial<BillingEventsResponse['events'][number]>[],
 ) =>
   fromPartial<Awaited<ReturnType<typeof readWorkspaceBillingEvents>>>({
-    events
+    events,
   })
 
 const state = {
@@ -66,7 +66,7 @@ const state = {
   isLoading: false,
   balanceReadFailed: false,
   type: 'workspace' as 'workspace' | 'unknown',
-  telemetryUnavailable: false
+  telemetryUnavailable: false,
 }
 
 vi.mock(import('@/composables/useErrorHandling'))
@@ -78,7 +78,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(
   import('@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'),
   () =>
-    import('@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard')
+    import('@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard'),
 )
 
 vi.mock(import('@/platform/billing/subscription/composables/useSubscription'))
@@ -97,7 +97,7 @@ const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 const i18n = createI18n({
@@ -111,15 +111,15 @@ const i18n = createI18n({
             "Buying credits isn't available right now. Try again later.",
           paymentPastDue: 'Update your payment method to add credits.',
           unavailable:
-            "Adding credits isn't available for this workspace right now."
-        }
+            "Adding credits isn't available for this workspace right now.",
+        },
       },
       workspacePanel: {
         billingStatus: { updatePayment: 'Update payment' },
-        billingTab: { tryAgain: 'Try again' }
+        billingTab: { tryAgain: 'Try again' },
       },
       profileMenu: {
-        balanceUnavailable: "Couldn't load your balance."
+        balanceUnavailable: "Couldn't load your balance.",
       },
       subscription: {
         totalCredits: 'Total credits',
@@ -156,18 +156,18 @@ const i18n = createI18n({
         outOfCreditsDescription: 'Add more credits to continue generating.',
         addCredits: 'Add credits',
         subscribeToUseCredits: 'Subscribe to use credits on Cloud.',
-        resubscribeToUseCredits: 'Resubscribe to use credits on Cloud.'
-      }
-    }
-  }
+        resubscribeToUseCredits: 'Resubscribe to use credits on Cloud.',
+      },
+    },
+  },
 })
 
 function renderTile(props: Record<string, unknown> = {}) {
   return render(CreditsTile, {
     props,
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -177,12 +177,12 @@ function activeProSubscription() {
   state.subscription = {
     tier: 'PRO',
     duration: 'MONTHLY',
-    renewalDate: '2026-02-20T12:00:00Z'
+    renewalDate: '2026-02-20T12:00:00Z',
   }
   state.balance = {
     amountMicros: 500,
     cloudCreditBalanceMicros: 200,
-    prepaidBalanceMicros: 300
+    prepaidBalanceMicros: 300,
   }
 }
 
@@ -202,7 +202,7 @@ describe('CreditsTile', () => {
     initSettled: true,
     isInPersonalWorkspace: false,
     workspaceTransitionGeneration: 0,
-    identityGeneration: 0
+    identityGeneration: 0,
   })
 
   beforeEach(() => {
@@ -221,7 +221,7 @@ describe('CreditsTile', () => {
     const billing = useBillingContext()
     vi.mocked(useBillingContext).mockReturnValue(billing)
     billing.balance = computed(() =>
-      state.balance ? { currency: 'USD', ...state.balance } : null
+      state.balance ? { currency: 'USD', ...state.balance } : null,
     )
     billing.subscription = computed(() =>
       state.subscription
@@ -233,12 +233,12 @@ describe('CreditsTile', () => {
             isCancelled: false,
             hasFunds: true,
             agentHasFunds: true,
-            ...state.subscription
+            ...state.subscription,
           }
-        : null
+        : null,
     )
     billing.canAccessSubscriptionFeatures = computed(
-      () => state.canAccessSubscriptionFeatures
+      () => state.canAccessSubscriptionFeatures,
     )
     billing.subscriptionStatus = computed(() => state.subscriptionStatus)
     billing.isFreeTier = computed(() => state.isFreeTier)
@@ -249,12 +249,12 @@ describe('CreditsTile', () => {
     billing.balanceReadFailed = computed(() => state.balanceReadFailed)
     billing.type = computed(() => state.type)
     useSubscription().isYearlySubscription = computed(
-      () => state.personalIsYearly
+      () => state.personalIsYearly,
     )
     const telemetry = useTelemetry()
     if (!telemetry) throw new Error('Expected telemetry mock')
     vi.mocked(useTelemetry).mockImplementation(() =>
-      state.telemetryUnavailable ? null : telemetry
+      state.telemetryUnavailable ? null : telemetry,
     )
     state.balance = null
     state.subscription = null
@@ -298,7 +298,7 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'PRO',
       duration: 'ANNUAL',
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     const { container } = renderTile()
     expect(container.textContent).toContain('Yearly')
@@ -306,7 +306,7 @@ describe('CreditsTile', () => {
     expect(container.textContent).toContain('Used after yearly runs out')
     expect(container.textContent).not.toContain('Used after monthly runs out')
     expect(
-      screen.getByRole('progressbar').getAttribute('aria-valuetext')
+      screen.getByRole('progressbar').getAttribute('aria-valuetext'),
     ).toContain('yearly credits used')
   })
 
@@ -315,12 +315,12 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'TEAM',
       duration: 'ANNUAL',
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     state.currentTeamCreditStop = {
       id: 'team_700',
       credits_monthly: 147700,
-      stop_usd: 700
+      stop_usd: 700,
     }
     state.balance = { amountMicros: 840000, cloudCreditBalanceMicros: 840000 }
     state.personalIsYearly = false
@@ -338,16 +338,16 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'PRO',
       duration: 'ANNUAL',
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     state.balance = {
       amountMicros: 300,
       cloudCreditBalanceMicros: 0,
-      prepaidBalanceMicros: 300
+      prepaidBalanceMicros: 300,
     }
     const { container } = renderTile()
     expect(container.textContent).toContain(
-      'Yearly credits are used up. Refills Feb 20'
+      'Yearly credits are used up. Refills Feb 20',
     )
     expect(container.textContent).not.toContain('Monthly credits are used up')
   })
@@ -374,12 +374,12 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'STANDARD',
       duration: 'MONTHLY',
-      renewalDate: '2026-08-30T12:00:00Z'
+      renewalDate: '2026-08-30T12:00:00Z',
     }
     state.balance = {
       amountMicros: 1991,
       cloudCreditBalanceMicros: 1991,
-      prepaidBalanceMicros: 0
+      prepaidBalanceMicros: 0,
     }
 
     const { container } = renderTile()
@@ -396,12 +396,12 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'FOUNDERS_EDITION',
       duration: 'MONTHLY',
-      renewalDate: '2026-08-30T12:00:00Z'
+      renewalDate: '2026-08-30T12:00:00Z',
     }
     state.balance = {
       amountMicros: 2589,
       cloudCreditBalanceMicros: 2589,
-      prepaidBalanceMicros: 0
+      prepaidBalanceMicros: 0,
     }
 
     const { container } = renderTile()
@@ -416,16 +416,16 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'TEAM',
       duration: 'ANNUAL',
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     state.currentTeamCreditStop = {
       id: 'team_700',
       credits_monthly: 147700,
-      stop_usd: 700
+      stop_usd: 700,
     }
     state.balance = {
       amountMicros: 840000,
-      cloudCreditBalanceMicros: 840000
+      cloudCreditBalanceMicros: 840000,
     }
     const { container } = renderTile()
     expect(container.textContent).toContain('1,772,400 left of 1,772,400')
@@ -436,16 +436,16 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'TEAM',
       duration: 'MONTHLY',
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     state.currentTeamCreditStop = {
       id: 'team_700',
       credits_monthly: 147700,
-      stop_usd: 700
+      stop_usd: 700,
     }
     state.balance = {
       amountMicros: 70000,
-      cloudCreditBalanceMicros: 70000
+      cloudCreditBalanceMicros: 70000,
     }
     const { container } = renderTile()
     expect(container.textContent).toContain('147,700 left of 147,700')
@@ -456,11 +456,11 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'PRO',
       duration: 'ANNUAL',
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     state.balance = {
       amountMicros: 120000,
-      cloudCreditBalanceMicros: 120000
+      cloudCreditBalanceMicros: 120000,
     }
     const { container } = renderTile()
     expect(container.textContent).toContain('253,200 left of 253,200')
@@ -471,11 +471,11 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'PRO',
       duration: null,
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     state.balance = {
       amountMicros: 120000,
-      cloudCreditBalanceMicros: 120000
+      cloudCreditBalanceMicros: 120000,
     }
     const { container } = renderTile()
     expect(container.textContent).not.toContain('left of')
@@ -488,12 +488,12 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'PRO',
       duration: null,
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     state.balance = {
       amountMicros: 0,
       cloudCreditBalanceMicros: 0,
-      prepaidBalanceMicros: 0
+      prepaidBalanceMicros: 0,
     }
     const { container } = renderTile()
     expect(container.textContent).toContain("You're out of credits")
@@ -521,12 +521,12 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'PRO',
       duration: 'MONTHLY',
-      renewalDate: 'not-a-date'
+      renewalDate: 'not-a-date',
     }
     state.balance = {
       amountMicros: 0,
       cloudCreditBalanceMicros: 0,
-      prepaidBalanceMicros: 0
+      prepaidBalanceMicros: 0,
     }
     const { container } = renderTile()
     expect(container.textContent).toContain("You're out of credits")
@@ -549,7 +549,7 @@ describe('CreditsTile', () => {
       amountMicros: 0,
       effectiveBalanceMicros: 3_000,
       cloudCreditBalanceMicros: 0,
-      prepaidBalanceMicros: 3_000
+      prepaidBalanceMicros: 3_000,
     }
     renderTile({ zeroState: true })
     expect(screen.getByText('6,330')).toBeInTheDocument()
@@ -562,7 +562,7 @@ describe('CreditsTile', () => {
     expect(container.textContent).toContain('0remaining')
     expect(container.textContent).toContain('Additional credits')
     expect(container.textContent).toContain(
-      'Reactivate your plan to use these credits'
+      'Reactivate your plan to use these credits',
     )
     expect(screen.getByText('Add credits')).toBeInTheDocument()
     expect(screen.queryByText(/to use credits on Cloud/)).toBeNull()
@@ -577,26 +577,26 @@ describe('CreditsTile', () => {
 
       expect(screen.queryByText('Add credits')).toBeNull()
       expect(screen.queryByText(/to use credits on Cloud/)).toBeNull()
-    }
+    },
   )
 
   it.for<{ denial: BillingTopUpDenial | undefined; reason: string }>([
     {
       denial: 'topup_purchases_paused',
-      reason: "Buying credits isn't available right now. Try again later."
+      reason: "Buying credits isn't available right now. Try again later.",
     },
     {
       denial: 'payment_past_due',
-      reason: 'Update your payment method to add credits.'
+      reason: 'Update your payment method to add credits.',
     },
     {
       denial: 'creator_only_provisioning',
-      reason: "Adding credits isn't available for this workspace right now."
+      reason: "Adding credits isn't available for this workspace right now.",
     },
     {
       denial: undefined,
-      reason: "Adding credits isn't available for this workspace right now."
-    }
+      reason: "Adding credits isn't available for this workspace right now.",
+    },
   ])(
     'shows Add credits disabled with the reason for a $denial refusal',
     ({ denial, reason }) => {
@@ -608,7 +608,7 @@ describe('CreditsTile', () => {
       const addCredits = screen.getByRole('button', { name: 'Add credits' })
       expect(addCredits).toBeDisabled()
       expect(addCredits).toHaveAccessibleDescription(reason)
-    }
+    },
   )
 
   it.for(['not_workspace_owner', 'not_a_member'] as const)(
@@ -620,9 +620,9 @@ describe('CreditsTile', () => {
       renderTile()
 
       expect(
-        screen.queryByRole('button', { name: 'Add credits' })
+        screen.queryByRole('button', { name: 'Add credits' }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('enables Add credits when the server allows a top-up', () => {
@@ -642,14 +642,14 @@ describe('CreditsTile', () => {
     renderTile()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Update payment' })
+      screen.getByRole('button', { name: 'Update payment' }),
     )
 
     expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
     expect(
-      useTelemetry()?.trackPaymentRecoveryClicked
+      useTelemetry()?.trackPaymentRecoveryClicked,
     ).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ surface: 'credits_tile' })
+      expect.objectContaining({ surface: 'credits_tile' }),
     )
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
   })
@@ -669,12 +669,12 @@ describe('CreditsTile', () => {
     await nextTick()
 
     expect(
-      screen.getByRole('button', { name: 'Update payment' })
+      screen.getByRole('button', { name: 'Update payment' }),
     ).toBeInTheDocument()
     expect(
-      useTelemetry()?.trackPaymentRecoveryShown
+      useTelemetry()?.trackPaymentRecoveryShown,
     ).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ surface: 'credits_tile' })
+      expect.objectContaining({ surface: 'credits_tile' }),
     )
   })
 
@@ -684,17 +684,17 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'ENTERPRISE',
       duration: 'MONTHLY',
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     const { container } = renderTile({ inactivePlan: true })
 
     expect(container.textContent).toContain('Additional credits')
     expect(container.textContent).toContain('633')
     expect(container.textContent).toContain(
-      'Spendable once your plan is restored.'
+      'Spendable once your plan is restored.',
     )
     expect(container.textContent).not.toContain(
-      'Reactivate your plan to use these credits'
+      'Reactivate your plan to use these credits',
     )
     expect(screen.getByText('Add credits')).toBeInTheDocument()
     expect(screen.queryByText(/to use credits on Cloud/)).toBeNull()
@@ -706,17 +706,17 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'ENTERPRISE',
       duration: 'MONTHLY',
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     state.balance = {
       amountMicros: 0,
       cloudCreditBalanceMicros: 0,
-      prepaidBalanceMicros: 0
+      prepaidBalanceMicros: 0,
     }
     const { container } = renderTile({ inactivePlan: true })
 
     expect(container.textContent).toContain(
-      'Plan credits ended with your subscription.'
+      'Plan credits ended with your subscription.',
     )
     expect(screen.getByText('Add credits')).toBeInTheDocument()
     expect(screen.queryByText(/to use credits on Cloud/)).toBeNull()
@@ -728,7 +728,7 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: 'ENTERPRISE',
       duration: 'MONTHLY',
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     const { container } = renderTile()
 
@@ -742,7 +742,7 @@ describe('CreditsTile', () => {
     state.subscription = {
       tier: galactic,
       duration: 'MONTHLY',
-      renewalDate: '2026-02-20T12:00:00Z'
+      renewalDate: '2026-02-20T12:00:00Z',
     }
     const { container } = renderTile()
 
@@ -758,7 +758,7 @@ describe('CreditsTile', () => {
     expect(container.textContent).not.toContain('Additional credits')
     expect(screen.getByText('Add credits')).toBeInTheDocument()
     expect(
-      screen.getByText('Subscribe to use credits on Cloud.')
+      screen.getByText('Subscribe to use credits on Cloud.'),
     ).toBeInTheDocument()
   })
 
@@ -795,19 +795,19 @@ describe('CreditsTile', () => {
     state.balance = {
       amountMicros: 300,
       cloudCreditBalanceMicros: 0,
-      prepaidBalanceMicros: 300
+      prepaidBalanceMicros: 300,
     }
     const { container } = renderTile()
     expect(container.textContent).toContain(
-      'Monthly credits are used up. Refills Feb 20'
+      'Monthly credits are used up. Refills Feb 20',
     )
     expect(container.textContent).toContain(
-      "You're now spending additional credits."
+      "You're now spending additional credits.",
     )
     expect(screen.getByText('In use')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Add credits' })).toHaveClass(
       'bg-muted',
-      'hover:bg-accent'
+      'hover:bg-accent',
     )
   })
 
@@ -816,18 +816,18 @@ describe('CreditsTile', () => {
     state.balance = {
       amountMicros: 0,
       cloudCreditBalanceMicros: 0,
-      prepaidBalanceMicros: 0
+      prepaidBalanceMicros: 0,
     }
     const { container } = renderTile()
     expect(container.textContent).toContain(
-      "You're out of credits. Credits refill Feb 20"
+      "You're out of credits. Credits refill Feb 20",
     )
     expect(container.textContent).toContain(
-      'Add more credits to continue generating.'
+      'Add more credits to continue generating.',
     )
     expect(screen.queryByText('In use')).toBeNull()
     expect(screen.getByRole('button', { name: 'Add credits' })).toHaveClass(
-      'bg-foreground'
+      'bg-foreground',
     )
   })
 
@@ -837,7 +837,7 @@ describe('CreditsTile', () => {
     state.balanceReadFailed = true
     renderTile()
     expect(screen.getByTestId('credits-total-unavailable')).toHaveTextContent(
-      '—'
+      '—',
     )
     expect(screen.getByText("Couldn't load your balance.")).toBeInTheDocument()
     expect(screen.queryByText('0')).not.toBeInTheDocument()
@@ -853,7 +853,7 @@ describe('CreditsTile', () => {
     const readFailed = ref(true)
     const billing = useBillingContext()
     billing.balance = computed(() =>
-      readBalance.value ? { currency: 'USD', ...readBalance.value } : null
+      readBalance.value ? { currency: 'USD', ...readBalance.value } : null,
     )
     billing.balanceReadFailed = computed(() => readFailed.value)
     renderTile()
@@ -866,7 +866,7 @@ describe('CreditsTile', () => {
 
     expect(await screen.findByText('1,055')).toBeInTheDocument()
     expect(
-      screen.queryByText("Couldn't load your balance.")
+      screen.queryByText("Couldn't load your balance."),
     ).not.toBeInTheDocument()
   })
 
@@ -875,7 +875,7 @@ describe('CreditsTile', () => {
     state.balance = null
     renderTile()
     expect(
-      screen.queryByTestId('credits-total-unavailable')
+      screen.queryByTestId('credits-total-unavailable'),
     ).not.toBeInTheDocument()
   })
 
@@ -885,7 +885,7 @@ describe('CreditsTile', () => {
     state.balanceReadFailed = true
     renderTile({ zeroState: true })
     expect(screen.getByTestId('credits-total-unavailable')).toHaveTextContent(
-      '—'
+      '—',
     )
   })
 
@@ -896,7 +896,7 @@ describe('CreditsTile', () => {
     renderTile({ inactivePlan: true })
     expect(screen.getByTestId('credits-total-unavailable')).toBeInTheDocument()
     expect(
-      screen.queryByText('Reactivate your plan to use these credits')
+      screen.queryByText('Reactivate your plan to use these credits'),
     ).not.toBeInTheDocument()
   })
 
@@ -907,7 +907,7 @@ describe('CreditsTile', () => {
     state.isLoading = true
     renderTile()
     expect(
-      screen.queryByTestId('credits-total-unavailable')
+      screen.queryByTestId('credits-total-unavailable'),
     ).not.toBeInTheDocument()
   })
 
@@ -916,11 +916,11 @@ describe('CreditsTile', () => {
     state.balance = {
       amountMicros: 0,
       cloudCreditBalanceMicros: 0,
-      prepaidBalanceMicros: 0
+      prepaidBalanceMicros: 0,
     }
     renderTile()
     expect(
-      screen.queryByTestId('credits-total-unavailable')
+      screen.queryByTestId('credits-total-unavailable'),
     ).not.toBeInTheDocument()
     expect(screen.getAllByText('0').length).toBeGreaterThan(0)
   })
@@ -939,10 +939,10 @@ describe('CreditsTile', () => {
     renderTile()
     await userEvent.click(screen.getByText('Add credits'))
     expect(
-      useTelemetry()?.trackAddApiCreditButtonClicked
+      useTelemetry()?.trackAddApiCreditButtonClicked,
     ).toHaveBeenCalledOnce()
     expect(
-      useBillingDialogs().showTopUpCreditsDialog
+      useBillingDialogs().showTopUpCreditsDialog,
     ).toHaveBeenCalledExactlyOnceWith({ source: 'settings_billing_panel' })
   })
 
@@ -952,43 +952,43 @@ describe('CreditsTile', () => {
       canAccess: true,
       status: 'active',
       canTopUp: true,
-      note: null
+      note: null,
     },
     {
       plan: 'active',
       canAccess: true,
       status: 'active',
       canTopUp: false,
-      note: null
+      note: null,
     },
     {
       plan: 'none',
       canAccess: false,
       status: null,
       canTopUp: true,
-      note: 'Subscribe to use credits on Cloud.'
+      note: 'Subscribe to use credits on Cloud.',
     },
     {
       plan: 'none',
       canAccess: false,
       status: null,
       canTopUp: false,
-      note: null
+      note: null,
     },
     {
       plan: 'ended',
       canAccess: false,
       status: 'ended',
       canTopUp: true,
-      note: 'Resubscribe to use credits on Cloud.'
+      note: 'Resubscribe to use credits on Cloud.',
     },
     {
       plan: 'ended',
       canAccess: false,
       status: 'ended',
       canTopUp: false,
-      note: null
-    }
+      note: null,
+    },
   ] as const)(
     'renders add-credits and the note from can_top_up=$canTopUp on a $plan plan',
     ({ canAccess, status, canTopUp, note }) => {
@@ -1001,9 +1001,9 @@ describe('CreditsTile', () => {
 
       expect(screen.queryByText('Add credits') !== null).toBe(canTopUp)
       expect(screen.queryByText(/to use credits on Cloud/)?.textContent).toBe(
-        note ?? undefined
+        note ?? undefined,
       )
-    }
+    },
   )
 
   it('keeps offering add-credits on the free tier for non-cloud distributions', () => {
@@ -1027,7 +1027,7 @@ describe('CreditsTile', () => {
     expect(useBillingContext().fetchBalance).toHaveBeenCalledOnce()
     expect(useBillingContext().fetchStatus).toHaveBeenCalledOnce()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Refresh credits' })
+      screen.getByRole('button', { name: 'Refresh credits' }),
     )
     expect(useBillingContext().fetchBalance).toHaveBeenCalledTimes(2)
     expect(useBillingContext().fetchStatus).toHaveBeenCalledTimes(2)
@@ -1040,12 +1040,12 @@ describe('CreditsTile', () => {
 
     window.dispatchEvent(new Event('focus'))
     await waitFor(() =>
-      expect(useBillingContext().fetchBalance).toHaveBeenCalledTimes(2)
+      expect(useBillingContext().fetchBalance).toHaveBeenCalledTimes(2),
     )
 
     window.dispatchEvent(new Event('focus'))
     await waitFor(() =>
-      expect(useBillingContext().fetchBalance).toHaveBeenCalledTimes(3)
+      expect(useBillingContext().fetchBalance).toHaveBeenCalledTimes(3),
     )
     expect(useBillingContext().fetchStatus).toHaveBeenCalledTimes(3)
     expect(localStorage.getItem('pending_topup_timestamp')).not.toBeNull()
@@ -1055,7 +1055,7 @@ describe('CreditsTile', () => {
     activeProSubscription()
     renderTile()
     await waitFor(() =>
-      expect(useBillingContext().fetchBalance).toHaveBeenCalledOnce()
+      expect(useBillingContext().fetchBalance).toHaveBeenCalledOnce(),
     )
     await new Promise((resolve) => setTimeout(resolve, 0))
     vi.clearAllMocks()
@@ -1072,7 +1072,7 @@ describe('CreditsTile', () => {
 
     window.dispatchEvent(new Event('focus'))
     await waitFor(() =>
-      expect(useBillingContext().fetchBalance).toHaveBeenCalledOnce()
+      expect(useBillingContext().fetchBalance).toHaveBeenCalledOnce(),
     )
     window.dispatchEvent(new Event('focus'))
     expect(useBillingContext().fetchBalance).toHaveBeenCalledOnce()
@@ -1081,7 +1081,7 @@ describe('CreditsTile', () => {
     statusRefresh.resolve()
 
     await waitFor(() =>
-      expect(useBillingContext().fetchBalance).toHaveBeenCalledTimes(2)
+      expect(useBillingContext().fetchBalance).toHaveBeenCalledTimes(2),
     )
     expect(useBillingContext().fetchStatus).toHaveBeenCalledTimes(2)
     expect(readWorkspaceBillingEvents).toHaveBeenCalledTimes(2)
@@ -1091,7 +1091,7 @@ describe('CreditsTile', () => {
     activeProSubscription()
     renderTile()
     await waitFor(() =>
-      expect(useBillingContext().fetchBalance).toHaveBeenCalledOnce()
+      expect(useBillingContext().fetchBalance).toHaveBeenCalledOnce(),
     )
     await new Promise((resolve) => setTimeout(resolve, 0))
     vi.clearAllMocks()
@@ -1107,7 +1107,7 @@ describe('CreditsTile', () => {
 
     window.dispatchEvent(new Event('focus'))
     await waitFor(() =>
-      expect(useBillingContext().fetchBalance).toHaveBeenCalledOnce()
+      expect(useBillingContext().fetchBalance).toHaveBeenCalledOnce(),
     )
     window.dispatchEvent(new Event('focus'))
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -1116,7 +1116,7 @@ describe('CreditsTile', () => {
     statusRefresh.resolve()
 
     await waitFor(() =>
-      expect(useBillingContext().fetchBalance).toHaveBeenCalledTimes(2)
+      expect(useBillingContext().fetchBalance).toHaveBeenCalledTimes(2),
     )
     expect(useBillingContext().fetchStatus).toHaveBeenCalledTimes(2)
     expect(readWorkspaceBillingEvents).toHaveBeenCalledOnce()
@@ -1128,17 +1128,17 @@ describe('CreditsTile', () => {
     const events = [
       {
         event_type: 'credit_added',
-        createdAt: new Date(Date.now() + 1000).toISOString()
-      }
+        createdAt: new Date(Date.now() + 1000).toISOString(),
+      },
     ]
     vi.mocked(readWorkspaceBillingEvents).mockResolvedValueOnce(
-      eventsPage(events)
+      eventsPage(events),
     )
 
     renderTile()
 
     await waitFor(() =>
-      expect(localStorage.getItem('pending_topup_timestamp')).toBeNull()
+      expect(localStorage.getItem('pending_topup_timestamp')).toBeNull(),
     )
     expect(useTelemetry()?.trackApiCreditTopupSucceeded).toHaveBeenCalled()
     vi.clearAllMocks()
@@ -1146,7 +1146,7 @@ describe('CreditsTile', () => {
     window.dispatchEvent(new Event('focus'))
 
     await waitFor(() =>
-      expect(useBillingContext().fetchBalance).not.toHaveBeenCalled()
+      expect(useBillingContext().fetchBalance).not.toHaveBeenCalled(),
     )
     expect(readWorkspaceBillingEvents).not.toHaveBeenCalled()
   })
@@ -1156,7 +1156,7 @@ describe('CreditsTile', () => {
     workspaceIdentity.activeWorkspaceId = 'ws-1'
     localStorage.setItem('pending_topup_timestamp', Date.now().toString())
     let resolveReply!: (
-      value: Awaited<ReturnType<typeof readWorkspaceBillingEvents>>
+      value: Awaited<ReturnType<typeof readWorkspaceBillingEvents>>,
     ) => void
     const reply = new Promise<
       Awaited<ReturnType<typeof readWorkspaceBillingEvents>>
@@ -1172,9 +1172,9 @@ describe('CreditsTile', () => {
       eventsPage([
         {
           event_type: 'topup_completed',
-          createdAt: new Date(Date.now() + 1000).toISOString()
-        }
-      ])
+          createdAt: new Date(Date.now() + 1000).toISOString(),
+        },
+      ]),
     )
     await reply
 
@@ -1188,21 +1188,21 @@ describe('CreditsTile', () => {
     activeProSubscription()
     localStorage.setItem(
       'pending_topup_timestamp',
-      String(confirmedAtMs - 90_000)
+      String(confirmedAtMs - 90_000),
     )
     vi.mocked(readWorkspaceBillingEvents).mockResolvedValueOnce(
       eventsPage([
         {
           event_type: 'credit_added',
-          createdAt: new Date(confirmedAtMs - 1000).toISOString()
-        }
-      ])
+          createdAt: new Date(confirmedAtMs - 1000).toISOString(),
+        },
+      ]),
     )
 
     renderTile()
 
     await waitFor(() =>
-      expect(localStorage.getItem('pending_topup_timestamp')).toBeNull()
+      expect(localStorage.getItem('pending_topup_timestamp')).toBeNull(),
     )
     const telemetry = useTelemetry()
     assert.exists(telemetry)
@@ -1212,32 +1212,32 @@ describe('CreditsTile', () => {
           operation: 'topup',
           stage: 'succeeded',
           outcome: 'success',
-          duration_ms: 90_000
-        }
-      ]
+          duration_ms: 90_000,
+        },
+      ],
     ])
   })
 
   it('refreshes and reconciles a pending top-up when telemetry is unavailable', async () => {
     activeProSubscription()
     const telemetry = useTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     state.telemetryUnavailable = true
     localStorage.setItem('pending_topup_timestamp', Date.now().toString())
     const events = [
       {
         event_type: 'credit_added',
-        createdAt: new Date(Date.now() + 1000).toISOString()
-      }
+        createdAt: new Date(Date.now() + 1000).toISOString(),
+      },
     ]
     vi.mocked(readWorkspaceBillingEvents).mockResolvedValueOnce(
-      eventsPage(events)
+      eventsPage(events),
     )
 
     renderTile()
 
     await waitFor(() =>
-      expect(localStorage.getItem('pending_topup_timestamp')).toBeNull()
+      expect(localStorage.getItem('pending_topup_timestamp')).toBeNull(),
     )
     expect(useBillingContext().fetchBalance).toHaveBeenCalled()
     expect(telemetry.trackApiCreditTopupSucceeded).not.toHaveBeenCalled()
@@ -1249,8 +1249,8 @@ describe('CreditsTile', () => {
     const retryEvents = [
       {
         event_type: 'credit_added',
-        createdAt: new Date(Date.now() + 1000).toISOString()
-      }
+        createdAt: new Date(Date.now() + 1000).toISOString(),
+      },
     ]
     vi.mocked(readWorkspaceBillingEvents)
       .mockRejectedValueOnce(new Error('events unavailable'))
@@ -1259,15 +1259,15 @@ describe('CreditsTile', () => {
     renderTile()
     await waitFor(() =>
       expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(
-        new Error('events unavailable')
-      )
+        new Error('events unavailable'),
+      ),
     )
     expect(localStorage.getItem('pending_topup_timestamp')).not.toBeNull()
 
     window.dispatchEvent(new Event('focus'))
 
     await waitFor(() =>
-      expect(localStorage.getItem('pending_topup_timestamp')).toBeNull()
+      expect(localStorage.getItem('pending_topup_timestamp')).toBeNull(),
     )
     expect(readWorkspaceBillingEvents).toHaveBeenCalledTimes(2)
   })
@@ -1280,7 +1280,7 @@ describe('CreditsTile', () => {
     renderTile()
 
     await waitFor(() =>
-      expect(useBillingContext().fetchBalance).toHaveBeenCalled()
+      expect(useBillingContext().fetchBalance).toHaveBeenCalled(),
     )
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(readWorkspaceBillingEvents).not.toHaveBeenCalled()
@@ -1291,28 +1291,28 @@ describe('CreditsTile', () => {
     activeProSubscription()
     const workspaceBilling = ref(false)
     useBillingRouting().shouldUseWorkspaceBilling = computed(
-      () => workspaceBilling.value
+      () => workspaceBilling.value,
     )
     localStorage.setItem('pending_topup_timestamp', Date.now().toString())
     vi.mocked(readWorkspaceBillingEvents).mockResolvedValueOnce(
       eventsPage([
         {
           event_type: 'topup_completed',
-          createdAt: new Date(Date.now() + 1000).toISOString()
-        }
-      ])
+          createdAt: new Date(Date.now() + 1000).toISOString(),
+        },
+      ]),
     )
 
     renderTile()
     await waitFor(() =>
-      expect(useBillingContext().fetchBalance).toHaveBeenCalled()
+      expect(useBillingContext().fetchBalance).toHaveBeenCalled(),
     )
     expect(readWorkspaceBillingEvents).not.toHaveBeenCalled()
 
     workspaceBilling.value = true
 
     await waitFor(() =>
-      expect(localStorage.getItem('pending_topup_timestamp')).toBeNull()
+      expect(localStorage.getItem('pending_topup_timestamp')).toBeNull(),
     )
   })
 
@@ -1322,7 +1322,9 @@ describe('CreditsTile', () => {
     vi.mocked(useBillingContext().fetchBalance).mockRejectedValueOnce(failure)
     renderTile()
     await waitFor(() =>
-      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(failure)
+      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(
+        failure,
+      ),
     )
   })
 
@@ -1335,7 +1337,7 @@ describe('CreditsTile', () => {
     const settable: Served = {
       enabled: true,
       canManage: true,
-      setup: { state: 'ready' }
+      setup: { state: 'ready' },
     }
 
     function renderWithAutoTopUp(served: Served) {
@@ -1359,9 +1361,9 @@ describe('CreditsTile', () => {
       { case: 'the flag is off', served: { ...settable, enabled: false } },
       {
         case: 'the actor cannot manage auto top-up',
-        served: { ...settable, canManage: false }
+        served: { ...settable, canManage: false },
       },
-      { case: 'no setup fact is served', served: { ...settable, setup: null } }
+      { case: 'no setup fact is served', served: { ...settable, setup: null } },
     ])('skips the read when $case', ({ served }) => {
       const card = renderWithAutoTopUp(served)
 

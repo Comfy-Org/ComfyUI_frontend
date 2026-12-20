@@ -6,13 +6,13 @@ function createApi(isCloud: boolean) {
   const api = new ComfyApi({
     isCloud,
     featureFlagOverride: () => undefined,
-    onFreeMemory: () => {}
+    onFreeMemory: () => {},
   })
   const fetchApi = vi.spyOn(api, 'fetchApi').mockImplementation(async () =>
     Response.json({
       jobs: [],
-      pagination: { offset: 0, limit: 200, total: 0, has_more: false }
-    })
+      pagination: { offset: 0, limit: 200, total: 0, has_more: false },
+    }),
   )
   return { api, fetchApi }
 }
@@ -24,7 +24,7 @@ function cappedTotalParam(url: string) {
 describe('ComfyApi job lists', () => {
   it.for([
     { runtime: 'cloud', isCloud: true, expected: 'true' },
-    { runtime: 'local', isCloud: false, expected: null }
+    { runtime: 'local', isCloud: false, expected: null },
   ])(
     'sends capped_total=$expected on $runtime',
     async ({ isCloud, expected }) => {
@@ -36,6 +36,6 @@ describe('ComfyApi job lists', () => {
       const urls = fetchApi.mock.calls.map(([url]) => url)
       expect(urls).toHaveLength(2)
       expect(urls.map(cappedTotalParam)).toEqual([expected, expected])
-    }
+    },
   )
 })

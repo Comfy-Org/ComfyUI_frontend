@@ -25,7 +25,7 @@ describe('getAgentPanelOpen', () => {
 
     expect(
       getAgentPanelOpen(),
-      'storage holds true, so false proves the getItem throw was caught'
+      'storage holds true, so false proves the getItem throw was caught',
     ).toBe(false)
   })
 })

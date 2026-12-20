@@ -52,7 +52,7 @@ export function isBeingSetUp(reading: CpuServerReading | undefined): boolean {
 
 function stepAfter(
   step: CpuServerStep | undefined,
-  answer: CpuServerAnswer
+  answer: CpuServerAnswer,
 ): CpuServerStep | undefined {
   switch (answer) {
     case 'creating':
@@ -70,7 +70,7 @@ function stepAfter(
 function stepRead(
   step: CpuServerStep | undefined,
   answer: CpuServerAnswer,
-  onUnreadable: () => void
+  onUnreadable: () => void,
 ): CpuServerStep | undefined {
   if (answer === 'unknown' && step !== undefined) onUnreadable()
   return stepAfter(step, answer)
@@ -78,7 +78,7 @@ function stepRead(
 
 async function waitUnlessStopped(
   ms: number,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<boolean> {
   try {
     await delay(ms, { signal })
@@ -93,14 +93,14 @@ function reportReadFailure(error: unknown) {
   reportError(error, {
     errorType: CPU_SERVER_READ_ERROR_TYPE,
     surface: 'platform',
-    level: 'warning'
+    level: 'warning',
   })
 }
 
 function unlessStopped<T>(
   work: Promise<T>,
   signal: AbortSignal,
-  stopAt: number
+  stopAt: number,
 ): Promise<T | undefined> {
   if (signal.aborted || Date.now() >= stopAt) {
     work.catch(() => {})
@@ -117,7 +117,7 @@ function unlessStopped<T>(
       (error: unknown) => {
         release()
         reject(error)
-      }
+      },
     )
 
     function stop() {
@@ -136,7 +136,7 @@ async function askUntilSettled(
   firstReading: Promise<CpuServerReading>,
   signal: AbortSignal,
   step: { value: CpuServerStep | undefined },
-  onUnreadable: () => void
+  onUnreadable: () => void,
 ) {
   const stopAt = Date.now() + CPU_SERVER_ASK_FOR_MS
   let asking = firstReading
@@ -164,13 +164,13 @@ export interface CpuServerWatch {
 
 export function watchCpuServer(
   firstReading: Promise<CpuServerReading>,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): CpuServerWatch {
   const step = shallowRef<CpuServerStep | undefined>()
   const ready = new Promise<void>((resolve, reject) => {
     void askUntilSettled(firstReading, signal, step, resolve).then(
       resolve,
-      reject
+      reject,
     )
   })
   return { step: () => step.value, ready }

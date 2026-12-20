@@ -8,7 +8,7 @@ import type {
   INodeOutputSlot,
   ISerialisedNode,
   ISlotType,
-  LLink
+  LLink,
 } from '@/lib/litegraph/src/litegraph'
 import { NodeSlot } from '@/lib/litegraph/src/node/NodeSlot'
 import { outputHasLinks, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
@@ -18,7 +18,7 @@ import { assetService } from '@/platform/assets/services/assetService'
 import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
 import {
   getComboSpecComboOptions,
-  isComboInputSpec
+  isComboInputSpec,
 } from '@comfyorg/object-info-parser'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import { useApp } from '@/scripts/appInstance'
@@ -39,7 +39,7 @@ const replacePropertyName = 'Run widget replace on values'
 const HOST_BOUND_WIDGET_TYPES: ReadonlySet<string> = new Set([
   'AUDIOUPLOAD',
   'IMAGEUPLOAD',
-  'WEBCAM'
+  'WEBCAM',
 ])
 
 function canDriveFromPrimitive(input: INodeInputSlot): boolean {
@@ -48,7 +48,7 @@ function canDriveFromPrimitive(input: INodeInputSlot): boolean {
 }
 
 const isPrimitiveNode = (
-  node: LGraphNode
+  node: LGraphNode,
 ): node is PrimitiveNode & LGraphNode => node.type === 'PrimitiveNode'
 
 export class PrimitiveNode extends LGraphNode {
@@ -98,7 +98,7 @@ export class PrimitiveNode extends LGraphNode {
   }
 
   private _resolveComboValues(
-    defs?: Partial<Record<string, ComfyNodeDef>>
+    defs?: Partial<Record<string, ComfyNodeDef>>,
   ): (string | number)[] | undefined {
     const fromDefs = defs ? this._comboValuesFromDefs(defs) : undefined
     if (fromDefs !== undefined) return fromDefs
@@ -111,7 +111,7 @@ export class PrimitiveNode extends LGraphNode {
   }
 
   private _comboValuesFromDefs(
-    defs: Partial<Record<string, ComfyNodeDef>>
+    defs: Partial<Record<string, ComfyNodeDef>>,
   ): (string | number)[] | undefined {
     const graph = this.graph
     const links = graph ? outputLinks(graph, this.id, 0) : []
@@ -137,9 +137,9 @@ export class PrimitiveNode extends LGraphNode {
     return values
   }
 
-  override configure(serialisedNode: ISerialisedNode) {
-    const type = serialisedNode.outputs?.[0]?.type
-    super.configure(serialisedNode)
+  override configure(serializedNode: ISerialisedNode) {
+    const type = serializedNode.outputs?.[0]?.type
+    super.configure(serializedNode)
     if (
       !this.graph ||
       this.widgets?.length ||
@@ -151,7 +151,7 @@ export class PrimitiveNode extends LGraphNode {
     useWidgetValueStore().setNodeWidgetRestoration(
       this.graph.rootGraph.id,
       this.id,
-      createWidgetRestorationState(serialisedNode)
+      createWidgetRestorationState(serializedNode),
     )
   }
 
@@ -171,14 +171,14 @@ export class PrimitiveNode extends LGraphNode {
     if (this.graph)
       useWidgetValueStore().clearNodeWidgetRestoration(
         this.graph.rootGraph.id,
-        this.id
+        this.id,
       )
   }
 
   override onConnectionsChange(
     _type: ISlotType,
     _index: number,
-    connected: boolean
+    connected: boolean,
   ) {
     if (useApp().configuringGraph) {
       return
@@ -203,7 +203,7 @@ export class PrimitiveNode extends LGraphNode {
     _type: string,
     input: INodeInputSlot,
     target_node: LGraphNode,
-    target_slot: number
+    target_slot: number,
   ) {
     if (!canDriveFromPrimitive(input)) return false
     if (
@@ -243,7 +243,7 @@ export class PrimitiveNode extends LGraphNode {
     if (!link) {
       if (outputHasLinks(this.graph, this.id, 0)) {
         console.warn(
-          `PrimitiveNode ${this.id}: link store reports output 0 connected but no link resolves in the graph; resetting the widget.`
+          `PrimitiveNode ${this.id}: link store reports output 0 connected but no link resolves in the graph; resetting the widget.`,
         )
       }
       this.onLastDisconnect()
@@ -278,7 +278,7 @@ export class PrimitiveNode extends LGraphNode {
       widget[CONFIG] ?? config,
       theirNode,
       widget.name,
-      recreating
+      recreating,
     )
   }
 
@@ -286,7 +286,7 @@ export class PrimitiveNode extends LGraphNode {
     inputData: InputSpec,
     node: LGraphNode,
     widgetName: string,
-    recreating: boolean
+    recreating: boolean,
   ) {
     let type = inputData[0]
 
@@ -319,7 +319,7 @@ export class PrimitiveNode extends LGraphNode {
           value: null,
           callback: () => {},
           options: {},
-          y: 0
+          y: 0,
         })
       }
 
@@ -364,7 +364,7 @@ export class PrimitiveNode extends LGraphNode {
       this.graph.rootGraph.id,
       this.id,
       widget,
-      positionalIndex
+      positionalIndex,
     )
     if (restored) widget.value = restored.value
   }
@@ -372,7 +372,7 @@ export class PrimitiveNode extends LGraphNode {
   private _createAssetWidget(
     targetNode: LGraphNode,
     targetInputName: string,
-    inputData: InputSpec
+    inputData: InputSpec,
   ): IBaseWidget {
     const defaultValue = inputData[1]?.default as string | undefined
     return createAssetWidget({
@@ -380,7 +380,7 @@ export class PrimitiveNode extends LGraphNode {
       widgetName: 'value',
       nodeTypeForBrowser: targetNode.comfyClass ?? '',
       inputNameForBrowser: targetInputName,
-      defaultValue
+      defaultValue,
     })
   }
 
@@ -388,7 +388,7 @@ export class PrimitiveNode extends LGraphNode {
     widget: IBaseWidget,
     oldWidth: number,
     oldHeight: number,
-    recreating: boolean
+    recreating: boolean,
   ) {
     widget.callback = useChainCallback(widget.callback, () => {
       this.applyToGraph()
@@ -396,7 +396,7 @@ export class PrimitiveNode extends LGraphNode {
 
     this.setSize([
       Math.max(this.size[0], oldWidth),
-      Math.max(this.size[1], oldHeight)
+      Math.max(this.size[1], oldHeight),
     ])
 
     if (!recreating) {
@@ -456,7 +456,7 @@ export class PrimitiveNode extends LGraphNode {
     if (!config2) return false
 
     return !!mergeIfValid(output, config2, forceUpdate, () =>
-      this.recreateWidget()
+      this.recreateWidget(),
     )
   }
 
@@ -492,7 +492,7 @@ export class PrimitiveNode extends LGraphNode {
 }
 
 export function getWidgetConfig(
-  slot: Pick<INodeInputSlot | INodeOutputSlot, 'widget'>
+  slot: Pick<INodeInputSlot | INodeOutputSlot, 'widget'>,
 ): InputSpec {
   return slot.widget?.[CONFIG] ?? slot.widget?.[GET_CONFIG]?.() ?? ['*', {}]
 }
@@ -508,10 +508,10 @@ function getConfig(this: LGraphNode, widgetName: string) {
 /** @deprecated */
 export function convertToInput(
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): INodeInputSlot | undefined {
   console.warn(
-    'Please remove call to convertToInput. Widget to socket conversion is no longer necessary, as they co-exist now.'
+    'Please remove call to convertToInput. Widget to socket conversion is no longer necessary, as they co-exist now.',
   )
   return node.inputs.find((slot) => slot.widget?.name === widget.name)
 }
@@ -552,7 +552,7 @@ export function mergeIfValid(
   config2: InputSpec,
   forceUpdate?: boolean,
   recreateWidget?: () => IBaseWidget | undefined | void,
-  config1?: InputSpec
+  config1?: InputSpec,
 ): { customConfig: InputSpec[1] } {
   if (!config1) {
     config1 = getWidgetConfig(output)
@@ -583,11 +583,11 @@ export const widgetInputsExtension: ComfyExtension = {
   name: 'Comfy.WidgetInputs',
   async beforeRegisterNodeDef(
     nodeType: typeof LGraphNode,
-    _nodeData: ComfyNodeDef
+    _nodeData: ComfyNodeDef,
   ) {
     nodeType.prototype.convertWidgetToInput = function (this: LGraphNode) {
       console.warn(
-        'Please remove call to convertWidgetToInput. Widget to socket conversion is no longer necessary, as they co-exist now.'
+        'Please remove call to convertWidgetToInput. Widget to socket conversion is no longer necessary, as they co-exist now.',
       )
       return false
     }
@@ -610,7 +610,7 @@ export const widgetInputsExtension: ComfyExtension = {
             }
           }
         }
-      }
+      },
     )
 
     nodeType.prototype.onConfigure = useChainCallback(
@@ -624,7 +624,7 @@ export const widgetInputsExtension: ComfyExtension = {
             }
           }
         }
-      }
+      },
     )
 
     const origOnInputDblClick = nodeType.prototype.onInputDblClick
@@ -644,7 +644,7 @@ export const widgetInputsExtension: ComfyExtension = {
 
       const graph = useApp().canvas.graph
       const node = LiteGraph.createNode('PrimitiveNode', undefined, {
-        targetGraph: graph ?? undefined
+        targetGraph: graph ?? undefined,
       })
       if (!node || !graph) return r
 
@@ -652,7 +652,7 @@ export const widgetInputsExtension: ComfyExtension = {
 
       const pos: [number, number] = [
         this.pos[0] - node.size[0] - 30,
-        this.pos[1]
+        this.pos[1],
       ]
       while (graph.getNodeOnPos(pos[0], pos[1], graph.nodes))
         pos[1] += LiteGraph.NODE_TITLE_HEIGHT
@@ -668,9 +668,9 @@ export const widgetInputsExtension: ComfyExtension = {
     LiteGraph.registerNodeType(
       FrontendOnlyNodeType.PrimitiveNode,
       Object.assign(PrimitiveNode, {
-        title: 'Primitive'
-      })
+        title: 'Primitive',
+      }),
     )
     PrimitiveNode.category = 'utilities/primitive'
-  }
+  },
 }

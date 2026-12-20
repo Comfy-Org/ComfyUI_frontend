@@ -13,7 +13,7 @@ import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comf
 import { useConflictDetectionStore } from '@/platform/customNodes/manager/stores/conflictDetectionStore'
 import type {
   RegistryAccelerator,
-  RegistryOS
+  RegistryOS,
 } from '@/platform/customNodes/manager/types/compatibility.types'
 import type {
   ConflictDetectionResponse,
@@ -21,12 +21,12 @@ import type {
   ImportFailureMap,
   Node,
   NodeRequirements,
-  SystemEnvironment
+  SystemEnvironment,
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 import {
   consolidateConflictsByPackage,
   deriveStatusFlags,
-  evaluateCompatibility
+  evaluateCompatibility,
 } from '@/platform/customNodes/manager/utils/conflictUtils'
 import { normalizeOSList } from '@/platform/customNodes/manager/utils/systemCompatibility'
 import { getFrontendVersion } from '@/platform/customNodes/manager/utils/versionUtil'
@@ -38,7 +38,7 @@ export function useConflictDetection() {
     startFetchInstalled,
     installedPacks: installedRegistryPacks,
     installedPacksWithVersions,
-    isReady: installedPacksReady
+    isReady: installedPacksReady,
   } = useInstalledPacks()
 
   const isDetecting = ref(false)
@@ -63,7 +63,7 @@ export function useConflictDetection() {
 
   const bannedPackages = computed(() => conflictStore.bannedPackages)
   const securityPendingPackages = computed(
-    () => conflictStore.securityPendingPackages
+    () => conflictStore.securityPendingPackages,
   )
 
   function readRunningEnvironment(): SystemEnvironment {
@@ -72,7 +72,7 @@ export function useConflictDetection() {
       comfyui_version: systemStats?.system.comfyui_version ?? '',
       frontend_version: getFrontendVersion(),
       os: systemStats?.system.os ?? '',
-      accelerator: systemStats?.devices[0]?.type ?? ''
+      accelerator: systemStats?.devices[0]?.type ?? '',
     }
   }
 
@@ -89,7 +89,7 @@ export function useConflictDetection() {
         comfyui_version: undefined,
         frontend_version: undefined,
         os: undefined,
-        accelerator: undefined
+        accelerator: undefined,
       }
       systemEnvironment.value = fallbackEnvironment
       return fallbackEnvironment
@@ -105,7 +105,7 @@ export function useConflictDetection() {
         installedRegistryPacks.value.length === 0
       ) {
         console.warn(
-          '[ConflictDetection] No installed packages available from useInstalledPacks'
+          '[ConflictDetection] No installed packages available from useInstalledPacks',
         )
         return []
       }
@@ -121,14 +121,14 @@ export function useConflictDetection() {
 
       const nodeVersions = installedPacksWithVersions.value.map((pack) => ({
         node_id: pack.id,
-        version: pack.version
+        version: pack.version,
       }))
 
       if (nodeVersions.length > 0) {
         try {
           const bulkResponse = await registryService.getBulkNodeVersions(
             nodeVersions,
-            abortController.value.signal
+            abortController.value.signal,
           )
 
           if (bulkResponse && bulkResponse.node_versions.length > 0) {
@@ -136,12 +136,12 @@ export function useConflictDetection() {
               if (result.status === 'success' && result.node_version) {
                 versionDataMap.set(
                   result.identifier.node_id,
-                  result.node_version
+                  result.node_version,
                 )
               } else if (result.status === 'error') {
                 console.warn(
                   `[ConflictDetection] Failed to fetch version data for ${result.identifier.node_id}@${result.identifier.version}:`,
-                  result.error_message
+                  result.error_message,
                 )
               }
             })
@@ -149,7 +149,7 @@ export function useConflictDetection() {
         } catch (error) {
           console.warn(
             '[ConflictDetection] Failed to fetch bulk version data:',
-            error
+            error,
           )
         }
       }
@@ -161,7 +161,7 @@ export function useConflictDetection() {
         const isEnabled = managerStore.isPackEnabled(installedPackVersion.id)
 
         const packInfo = find(installedRegistryPacks.value, {
-          id: installedPackVersion.id
+          id: installedPackVersion.id,
         })
 
         if (versionData) {
@@ -181,13 +181,13 @@ export function useConflictDetection() {
 
             version_status: versionData.status,
             is_banned: isBanned,
-            is_pending: isPending
+            is_pending: isPending,
           }
 
           requirements.push(requirement)
         } else {
           console.warn(
-            `[ConflictDetection] No Registry data found for ${installedPackVersion.id}, using fallback`
+            `[ConflictDetection] No Registry data found for ${installedPackVersion.id}, using fallback`,
           )
 
           const fallbackRequirement: NodeRequirements = {
@@ -196,7 +196,7 @@ export function useConflictDetection() {
             installed_version: installedPackVersion.version,
             is_enabled: isEnabled,
             is_banned: false,
-            is_pending: false
+            is_pending: false,
           }
 
           requirements.push(fallbackRequirement)
@@ -207,7 +207,7 @@ export function useConflictDetection() {
     } catch (error) {
       console.warn(
         '[ConflictDetection] Failed to fetch package requirements:',
-        error
+        error,
       )
       return []
     }
@@ -215,7 +215,7 @@ export function useConflictDetection() {
 
   function analyzePackageConflicts(
     packageReq: NodeRequirements,
-    systemEnvInfo: SystemEnvironment
+    systemEnvInfo: SystemEnvironment,
   ): ConflictDetectionResult {
     const conflicts = evaluateCompatibility(
       {
@@ -227,9 +227,9 @@ export function useConflictDetection() {
         supported_comfyui_frontend_version:
           packageReq.supported_comfyui_frontend_version,
         isBanned: packageReq.is_banned,
-        isPending: packageReq.is_pending
+        isPending: packageReq.is_pending,
       },
-      systemEnvInfo
+      systemEnvInfo,
     )
 
     const hasConflict = conflicts.length > 0
@@ -239,7 +239,7 @@ export function useConflictDetection() {
       package_name: packageReq.name ?? '',
       has_conflict: hasConflict,
       conflicts,
-      is_compatible: !hasConflict
+      is_compatible: !hasConflict,
     }
   }
 
@@ -249,7 +249,7 @@ export function useConflictDetection() {
 
       if (installedPacksWithVersions.value.length === 0) {
         console.warn(
-          '[ConflictDetection] No installed packages available for import failure check'
+          '[ConflictDetection] No installed packages available for import failure check',
         )
         return {}
       }
@@ -258,7 +258,7 @@ export function useConflictDetection() {
 
       const bulkResult = await comfyManagerService.getImportFailInfoBulk(
         { cnr_ids: packageIds },
-        abortController.value?.signal
+        abortController.value?.signal,
       )
 
       if (bulkResult) {
@@ -277,14 +277,14 @@ export function useConflictDetection() {
     } catch (error) {
       console.warn(
         '[ConflictDetection] Failed to fetch import failure information:',
-        error
+        error,
       )
       return {}
     }
   }
 
   function detectImportFailConflicts(
-    importFailInfo: ImportFailureMap
+    importFailInfo: ImportFailureMap,
   ): ConflictDetectionResult[] {
     const results: ConflictDetectionResult[] = []
     if (typeof importFailInfo !== 'object') {
@@ -305,15 +305,15 @@ export function useConflictDetection() {
           {
             type: 'import_failed',
             current_value: errorMsg,
-            required_value: fullErrorInfo
-          }
+            required_value: fullErrorInfo,
+          },
         ],
-        is_compatible: false
+        is_compatible: false,
       })
 
       console.warn(
         `[ConflictDetection] Python import failure detected for ${packageId}:`,
-        errorMsg
+        errorMsg,
       )
     }
 
@@ -325,7 +325,7 @@ export function useConflictDetection() {
       return {
         success: false,
         error_message: 'Already detecting conflicts',
-        results: detectionResults.value
+        results: detectionResults.value,
       }
     }
 
@@ -344,11 +344,11 @@ export function useConflictDetection() {
           } catch (error) {
             console.warn(
               `[ConflictDetection] Failed to detect conflicts for package ${packageReq.name}:`,
-              error
+              error,
             )
             return null
           }
-        }
+        },
       )
 
       const conflictResults = await Promise.allSettled(conflictDetectionTasks)
@@ -366,7 +366,7 @@ export function useConflictDetection() {
 
       if (allResults.some((result) => result.has_conflict)) {
         const conflictedResults = allResults.filter(
-          (result) => result.has_conflict
+          (result) => result.has_conflict,
         )
 
         const mergedConflicts = consolidateConflictsByPackage(conflictedResults)
@@ -379,7 +379,7 @@ export function useConflictDetection() {
         const response: ConflictDetectionResponse = {
           success: true,
           results: mergedConflicts,
-          detected_system_environment: systemEnvInfo
+          detected_system_environment: systemEnvInfo,
         }
         return response
       } else {
@@ -390,14 +390,14 @@ export function useConflictDetection() {
       const response: ConflictDetectionResponse = {
         success: true,
         results: allResults,
-        detected_system_environment: systemEnvInfo
+        detected_system_environment: systemEnvInfo,
       }
 
       return response
     } catch (error) {
       console.error(
         '[ConflictDetection] Error during conflict detection:',
-        error
+        error,
       )
       detectionError.value =
         error instanceof Error ? error.message : String(error)
@@ -405,7 +405,7 @@ export function useConflictDetection() {
       return {
         success: false,
         error_message: detectionError.value,
-        results: []
+        results: [],
       }
     } finally {
       isDetecting.value = false
@@ -430,7 +430,7 @@ export function useConflictDetection() {
     } catch (error) {
       console.warn(
         '[ConflictDetection] Error during initialization (ignored):',
-        error
+        error,
       )
     }
   }
@@ -461,7 +461,7 @@ export function useConflictDetection() {
   }
 
   function checkNodeCompatibility(
-    node: Node | components['schemas']['NodeVersion']
+    node: Node | components['schemas']['NodeVersion'],
   ) {
     const { isBanned, isPending } = deriveStatusFlags(node.status)
     const environment = systemEnvironment.value ?? readRunningEnvironment()
@@ -474,19 +474,19 @@ export function useConflictDetection() {
         supported_comfyui_frontend_version:
           node.supported_comfyui_frontend_version,
         isBanned,
-        isPending
+        isPending,
       },
       {
         comfyui_version: environment.comfyui_version,
         frontend_version: getFrontendVersion(),
         os: environment.os,
-        accelerator: environment.accelerator
-      }
+        accelerator: environment.accelerator,
+      },
     )
 
     return {
       hasConflict: conflicts.length > 0,
-      conflicts
+      conflicts,
     }
   }
 
@@ -508,6 +508,6 @@ export function useConflictDetection() {
     cancelRequests,
     shouldShowConflictModalAfterUpdate,
 
-    checkNodeCompatibility
+    checkNodeCompatibility,
   }
 }

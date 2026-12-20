@@ -11,7 +11,7 @@ const HALFWAY_PROGRESS_PERCENT = 50
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { g: { playPause: 'Play / pause' } } }
+  messages: { en: { g: { playPause: 'Play / pause' } } },
 })
 
 type Animation = { name: string; index: number }
@@ -62,12 +62,12 @@ function renderComponent(opts: RenderOpts = {}) {
           'onUpdate:animationDuration': (v: number | undefined) => {
             if (v !== undefined) animationDuration.value = v
           },
-          onSeek: opts.onSeek
-        })
+          onSeek: opts.onSeek,
+        }),
     }),
     {
-      global: { plugins: [i18n] }
-    }
+      global: { plugins: [i18n] },
+    },
   )
 
   return {
@@ -77,7 +77,7 @@ function renderComponent(opts: RenderOpts = {}) {
     selectedSpeed,
     selectedAnimation,
     animationProgress,
-    user: userEvent.setup()
+    user: userEvent.setup(),
   }
 }
 
@@ -86,7 +86,7 @@ describe('AnimationControls', () => {
     renderComponent({ animations: [] })
 
     expect(
-      screen.queryByRole('button', { name: 'Play / pause' })
+      screen.queryByRole('button', { name: 'Play / pause' }),
     ).not.toBeInTheDocument()
   })
 
@@ -94,12 +94,12 @@ describe('AnimationControls', () => {
     renderComponent({
       animations: [
         { name: 'idle', index: 0 },
-        { name: 'walk', index: 1 }
-      ]
+        { name: 'walk', index: 1 },
+      ],
     })
 
     expect(
-      screen.getByRole('button', { name: 'Play / pause' })
+      screen.getByRole('button', { name: 'Play / pause' }),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('combobox')).toHaveLength(2)
     expect(await screen.findByRole('slider')).toBeInTheDocument()
@@ -108,7 +108,7 @@ describe('AnimationControls', () => {
   it('flips playing to true via v-model when starting from a paused state', async () => {
     const { user, playing } = renderComponent({
       animations: [{ name: 'idle', index: 0 }],
-      playing: false
+      playing: false,
     })
 
     await user.click(screen.getByRole('button', { name: 'Play / pause' }))
@@ -119,7 +119,7 @@ describe('AnimationControls', () => {
   it('flips playing to false via v-model when starting from a playing state', async () => {
     const { user, playing } = renderComponent({
       animations: [{ name: 'idle', index: 0 }],
-      playing: true
+      playing: true,
     })
 
     await user.click(screen.getByRole('button', { name: 'Play / pause' }))
@@ -132,7 +132,7 @@ describe('AnimationControls', () => {
     const { animationProgress, user } = renderComponent({
       animations: [{ name: 'idle', index: 0 }],
       animationProgress: 37.4,
-      onSeek
+      onSeek,
     })
 
     const slider = await screen.findByRole('slider')
@@ -147,7 +147,7 @@ describe('AnimationControls', () => {
     renderComponent({
       animations: [{ name: 'idle', index: 0 }],
       animationDuration: 30,
-      animationProgress: HALFWAY_PROGRESS_PERCENT
+      animationProgress: HALFWAY_PROGRESS_PERCENT,
     })
 
     expect(screen.getByText('15.0s / 30.0s')).toBeInTheDocument()
@@ -157,7 +157,7 @@ describe('AnimationControls', () => {
     renderComponent({
       animations: [{ name: 'idle', index: 0 }],
       animationDuration: 90,
-      animationProgress: HALFWAY_PROGRESS_PERCENT
+      animationProgress: HALFWAY_PROGRESS_PERCENT,
     })
 
     expect(screen.getByText('45.0s / 1:30.0')).toBeInTheDocument()
@@ -167,7 +167,7 @@ describe('AnimationControls', () => {
     renderComponent({
       animations: [{ name: 'idle', index: 0 }],
       animationDuration: 0,
-      animationProgress: 50
+      animationProgress: 50,
     })
 
     expect(screen.getByText('0.0s / 0.0s')).toBeInTheDocument()

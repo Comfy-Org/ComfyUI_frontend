@@ -49,7 +49,7 @@ const dialogStore = useDialogStore()
 const { knownEmail, leaving, continueWithSso } = useContinueWithSso(() => ({
   email,
   returnTo,
-  organizationId
+  organizationId,
 }))
 
 function dismiss() {

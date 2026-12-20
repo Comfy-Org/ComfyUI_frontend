@@ -10,7 +10,7 @@ interface ElementCountMismatch {
 
 export function compareViolationCounts(
   known: ElementCounts,
-  found: ElementCounts
+  found: ElementCounts,
 ): { exceeded: ElementCountMismatch[]; reduced: ElementCountMismatch[] } {
   const knownByRule = new Map(Object.entries(known))
   const foundByRule = new Map(Object.entries(found))
@@ -18,15 +18,15 @@ export function compareViolationCounts(
     (rule) => ({
       rule,
       knownElements: knownByRule.get(rule) ?? 0,
-      foundElements: foundByRule.get(rule) ?? 0
-    })
+      foundElements: foundByRule.get(rule) ?? 0,
+    }),
   )
   return {
     exceeded: counts.filter(
-      ({ knownElements, foundElements }) => foundElements > knownElements
+      ({ knownElements, foundElements }) => foundElements > knownElements,
     ),
     reduced: counts.filter(
-      ({ knownElements, foundElements }) => foundElements < knownElements
-    )
+      ({ knownElements, foundElements }) => foundElements < knownElements,
+    ),
   }
 }

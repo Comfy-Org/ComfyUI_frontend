@@ -14,16 +14,16 @@ const i18n = createI18n({
       g: {
         nMoreKeybindings: '+ {count} more',
         nMoreKeybindingsCompact: '+ {count}',
-        keybindingListAriaLabel: 'Keybindings: {combos}'
-      }
-    }
-  }
+        keybindingListAriaLabel: 'Keybindings: {combos}',
+      },
+    },
+  },
 })
 
 function makeKeybinding(key: string, ctrl = false, shift = false) {
   return new KeybindingImpl({
     commandId: 'test.cmd',
-    combo: { key, ctrl, shift }
+    combo: { key, ctrl, shift },
   })
 }
 
@@ -33,7 +33,7 @@ function renderList(props: {
 }) {
   return render(KeybindingList, {
     props,
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -48,30 +48,30 @@ describe('KeybindingList', () => {
     renderList({ keybindings: [makeKeybinding('A', true)] })
     expect(screen.getByTestId('keybinding-list')).toBeInTheDocument()
     expect(
-      screen.queryByTestId('keybinding-list-more-wide')
+      screen.queryByTestId('keybinding-list-more-wide'),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('keybinding-list-more-medium')
+      screen.queryByTestId('keybinding-list-more-medium'),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('keybinding-list-more-compact')
+      screen.queryByTestId('keybinding-list-more-compact'),
     ).not.toBeInTheDocument()
   })
 
   it('with 2 keybindings: omits wide-tier badge, shows medium/compact for narrow widths', () => {
     renderList({
-      keybindings: [makeKeybinding('A', true), makeKeybinding('B', true)]
+      keybindings: [makeKeybinding('A', true), makeKeybinding('B', true)],
     })
 
     expect(
-      screen.queryByTestId('keybinding-list-more-wide')
+      screen.queryByTestId('keybinding-list-more-wide'),
     ).not.toBeInTheDocument()
 
     expect(screen.getByTestId('keybinding-list-more-medium')).toHaveTextContent(
-      '+ 1 more'
+      '+ 1 more',
     )
     expect(
-      screen.getByTestId('keybinding-list-more-compact')
+      screen.getByTestId('keybinding-list-more-compact'),
     ).toHaveTextContent('+ 1')
   })
 
@@ -80,33 +80,33 @@ describe('KeybindingList', () => {
       keybindings: [
         makeKeybinding('A', true),
         makeKeybinding('B', true),
-        makeKeybinding('C', true)
-      ]
+        makeKeybinding('C', true),
+      ],
     })
 
     expect(screen.getByTestId('keybinding-list-more-wide')).toHaveTextContent(
-      '+ 1 more'
+      '+ 1 more',
     )
     expect(screen.getByTestId('keybinding-list-more-medium')).toHaveTextContent(
-      '+ 2 more'
+      '+ 2 more',
     )
     expect(
-      screen.getByTestId('keybinding-list-more-compact')
+      screen.getByTestId('keybinding-list-more-compact'),
     ).toHaveTextContent('+ 2')
   })
 
   it('uses a container query parent so the visible tier can adapt to width', () => {
     renderList({
-      keybindings: [makeKeybinding('A', true), makeKeybinding('B', true)]
+      keybindings: [makeKeybinding('A', true), makeKeybinding('B', true)],
     })
     expect(screen.getByTestId('keybinding-list').className).toContain(
-      '@container/keybindings'
+      '@container/keybindings',
     )
   })
 
   it('emits an accessible label listing all combos', () => {
     renderList({
-      keybindings: [makeKeybinding('A', true), makeKeybinding('B', true, true)]
+      keybindings: [makeKeybinding('A', true), makeKeybinding('B', true, true)],
     })
     const ariaText = screen.getByTestId('keybinding-list-aria').textContent
     expect(ariaText).toContain('Keybindings:')

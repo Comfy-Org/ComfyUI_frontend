@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import { CREDITS_PER_USD, formatCredits } from '@/base/credits/comfyCredits'
 import {
@@ -6,20 +6,20 @@ import {
   formatCreditsListValue,
   formatCreditsRangeValue,
   formatCreditsValue,
-  formatPricingResult
+  formatPricingResult,
 } from '@comfyorg/shared-frontend-utils/nodePricing'
 import { useNodePricing } from '@/composables/node/useNodePricing'
 import {
   LGraph,
   LGraphEventMode,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyNodeDef, PriceBadge } from '@comfyorg/object-info-parser'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -53,8 +53,8 @@ const creditValue = (usd: number): string => {
     value: rawCredits,
     numberOptions: {
       minimumFractionDigits: 0,
-      maximumFractionDigits: shouldShowDecimal(rawCredits) ? 1 : 0
-    }
+      maximumFractionDigits: shouldShowDecimal(rawCredits) ? 1 : 0,
+    },
   })
 }
 
@@ -65,17 +65,17 @@ function createMockNodeWithPriceBadge(
   nodeTypeName: string,
   priceBadge: PriceBadge,
   widgets: Array<{ name: string; value: unknown }> = [],
-  inputs: Array<{ name: string; connected?: boolean }> = []
+  inputs: Array<{ name: string; connected?: boolean }> = [],
 ): LGraphNode {
   const mockWidgets = widgets.map(({ name, value }) => ({
     name,
     value,
-    type: 'combo'
+    type: 'combo',
   }))
 
   const mockInputs: MockNodeInput[] = inputs.map(({ name, connected }) => ({
     name,
-    link: connected ? 1 : null
+    link: connected ? 1 : null,
   }))
 
   const baseNode = createMockLGraphNode()
@@ -87,9 +87,9 @@ function createMockNodeWithPriceBadge(
       nodeData: {
         name: nodeTypeName,
         api_node: true,
-        price_badge: priceBadge
-      }
-    }
+        price_badge: priceBadge,
+      },
+    },
   })
 }
 
@@ -97,24 +97,24 @@ const priceBadge = (
   expr: string,
   widgets: Array<{ name: string; type: string }> = [],
   inputs: string[] = [],
-  inputGroups: string[] = []
+  inputGroups: string[] = [],
 ): PriceBadge => ({
   engine: 'jsonata',
   expr,
-  depends_on: { widgets, inputs, input_groups: inputGroups }
+  depends_on: { widgets, inputs, input_groups: inputGroups },
 })
 
 function createMockNode(
   nodeData: MockNodeData,
   widgets: MockNodeWidget[] = [],
-  inputs: MockNodeInput[] = []
+  inputs: MockNodeInput[] = [],
 ): LGraphNode {
   const baseNode = createMockLGraphNode()
   return Object.assign(baseNode, {
     widgets,
     inputs,
     isInputConnected: (slot: number) => inputs[slot]?.link != null,
-    constructor: { nodeData }
+    constructor: { nodeData },
   })
 }
 
@@ -128,12 +128,12 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestStaticNode',
-        priceBadge('{"type":"usd","usd":0.05}')
+        priceBadge('{"type":"usd","usd":0.05}'),
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.05)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -141,11 +141,11 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestTextNode',
-        priceBadge('{"type":"text","text":"Free"}')
+        priceBadge('{"type":"text","text":"Free"}'),
       )
 
       await vi.waitFor(() => expect(getNodeDisplayPrice(node)).toBe('Free'), {
-        interval: 1
+        interval: 1,
       })
     })
   })
@@ -156,14 +156,14 @@ describe('useNodePricing', () => {
       const node = createMockNodeWithPriceBadge(
         'TestIntNode',
         priceBadge('{"type":"usd","usd": widgets.count * 0.01}', [
-          { name: 'count', type: 'INT' }
+          { name: 'count', type: 'INT' },
         ]),
-        [{ name: 'count', value: 5 }]
+        [{ name: 'count', value: 5 }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.05)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -172,9 +172,9 @@ describe('useNodePricing', () => {
       const node = createMockNodeWithPriceBadge(
         'TestSignatureNode',
         priceBadge('{"type":"text","text": widgets.prompt}', [
-          { name: 'prompt', type: 'STRING' }
+          { name: 'prompt', type: 'STRING' },
         ]),
-        [{ name: 'prompt', value: 'inner' }]
+        [{ name: 'prompt', value: 'inner' }],
       )
       const overrides = new Map([['prompt', 'outer']])
 
@@ -185,7 +185,7 @@ describe('useNodePricing', () => {
           expect(getNodeDisplayPrice(node)).toBe('inner')
           expect(getNodeDisplayPrice(node, overrides)).toBe('outer')
         },
-        { interval: 1 }
+        { interval: 1 },
       )
       expect(getNodeDisplayPrice(node)).toBe('inner')
     })
@@ -195,14 +195,14 @@ describe('useNodePricing', () => {
       const node = createMockNodeWithPriceBadge(
         'TestFloatNode',
         priceBadge('{"type":"usd","usd": widgets.rate * 10}', [
-          { name: 'rate', type: 'FLOAT' }
+          { name: 'rate', type: 'FLOAT' },
         ]),
-        [{ name: 'rate', value: 0.05 }]
+        [{ name: 'rate', value: 0.05 }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.5)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -211,14 +211,14 @@ describe('useNodePricing', () => {
       const node = createMockNodeWithPriceBadge(
         'TestComboNumericNode',
         priceBadge('{"type":"usd","usd": widgets.duration * 0.07}', [
-          { name: 'duration', type: 'COMBO' }
+          { name: 'duration', type: 'COMBO' },
         ]),
-        [{ name: 'duration', value: 5 }]
+        [{ name: 'duration', value: 5 }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.35)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -228,14 +228,14 @@ describe('useNodePricing', () => {
         'TestComboStringNode',
         priceBadge(
           '(widgets.mode = "pro") ? {"type":"usd","usd":0.10} : {"type":"usd","usd":0.05}',
-          [{ name: 'mode', type: 'COMBO' }]
+          [{ name: 'mode', type: 'COMBO' }],
         ),
-        [{ name: 'mode', value: 'Pro' }]
+        [{ name: 'mode', value: 'Pro' }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.1)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -244,14 +244,14 @@ describe('useNodePricing', () => {
       const node = createMockNodeWithPriceBadge(
         'TestBooleanNode',
         priceBadge('{"type":"usd","usd": widgets.premium ? 0.10 : 0.05}', [
-          { name: 'premium', type: 'BOOLEAN' }
+          { name: 'premium', type: 'BOOLEAN' },
         ]),
-        [{ name: 'premium', value: true }]
+        [{ name: 'premium', value: true }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.1)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -261,14 +261,14 @@ describe('useNodePricing', () => {
         'TestStringNode',
         priceBadge(
           '$contains(widgets.model, "pro") ? {"type":"usd","usd":0.10} : {"type":"usd","usd":0.05}',
-          [{ name: 'model', type: 'STRING' }]
+          [{ name: 'model', type: 'STRING' }],
         ),
-        [{ name: 'model', value: 'ProModel' }]
+        [{ name: 'model', value: 'ProModel' }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.1)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
   })
@@ -283,14 +283,14 @@ describe('useNodePricing', () => {
             $rates := {"720p": 0.05, "1080p": 0.10};
             {"type":"usd","usd": $lookup($rates, widgets.resolution)}
           )`,
-          [{ name: 'resolution', type: 'COMBO' }]
+          [{ name: 'resolution', type: 'COMBO' }],
         ),
-        [{ name: 'resolution', value: '1080p' }]
+        [{ name: 'resolution', value: '1080p' }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.1)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -305,18 +305,18 @@ describe('useNodePricing', () => {
           )`,
           [
             { name: 'mode', type: 'COMBO' },
-            { name: 'duration', type: 'INT' }
-          ]
+            { name: 'duration', type: 'INT' },
+          ],
         ),
         [
           { name: 'mode', value: 'pro' },
-          { name: 'duration', value: 10 }
-        ]
+          { name: 'duration', value: 10 },
+        ],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(1.0)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -332,18 +332,18 @@ describe('useNodePricing', () => {
           )`,
           [
             { name: 'resolution', type: 'COMBO' },
-            { name: 'duration', type: 'COMBO' }
-          ]
+            { name: 'duration', type: 'COMBO' },
+          ],
         ),
         [
           { name: 'resolution', value: '1080p' },
-          { name: 'duration', value: 5 }
-        ]
+          { name: 'duration', value: 5 },
+        ],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.56)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
   })
@@ -353,15 +353,15 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestRangeNode',
-        priceBadge('{"type":"range_usd","min_usd":0.05,"max_usd":0.10}')
+        priceBadge('{"type":"range_usd","min_usd":0.05,"max_usd":0.10}'),
       )
 
       await vi.waitFor(
         () =>
           expect(getNodeDisplayPrice(node)).toMatch(
-            /\d+\.?\d*-\d+\.?\d* credits\/Run/
+            /\d+\.?\d*-\d+\.?\d* credits\/Run/,
           ),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -369,15 +369,15 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestListNode',
-        priceBadge('{"type":"list_usd","usd":[0.05, 0.10, 0.15]}')
+        priceBadge('{"type":"list_usd","usd":[0.05, 0.10, 0.15]}'),
       )
 
       await vi.waitFor(
         () =>
           expect(getNodeDisplayPrice(node)).toMatch(
-            /\d+\.?\d*\/\d+\.?\d*\/\d+\.?\d* credits\/Run/
+            /\d+\.?\d*\/\d+\.?\d*\/\d+\.?\d* credits\/Run/,
           ),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -385,13 +385,13 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestSuffixNode',
-        priceBadge('{"type":"usd","usd":0.07,"format":{"suffix":"/second"}}')
+        priceBadge('{"type":"usd","usd":0.07,"format":{"suffix":"/second"}}'),
       )
 
       await vi.waitFor(
         () =>
           expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.07, '/second')),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -399,15 +399,15 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestApproximateNode',
-        priceBadge('{"type":"usd","usd":0.05,"format":{"approximate":true}}')
+        priceBadge('{"type":"usd","usd":0.05,"format":{"approximate":true}}'),
       )
 
       await vi.waitFor(
         () =>
           expect(getNodeDisplayPrice(node)).toMatch(
-            /^~\d+\.?\d* credits\/Run$/
+            /^~\d+\.?\d* credits\/Run$/,
           ),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -415,15 +415,15 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestNoteNode',
-        priceBadge('{"type":"usd","usd":0.05,"format":{"note":"(estimated)"}}')
+        priceBadge('{"type":"usd","usd":0.05,"format":{"note":"(estimated)"}}'),
       )
 
       await vi.waitFor(
         () =>
           expect(getNodeDisplayPrice(node)).toMatch(
-            /credits\/Run \(estimated\)$/
+            /credits\/Run \(estimated\)$/,
           ),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -432,16 +432,16 @@ describe('useNodePricing', () => {
       const node = createMockNodeWithPriceBadge(
         'TestCombinedFormatNode',
         priceBadge(
-          '{"type":"usd","usd":0.05,"format":{"approximate":true,"note":"(beta)","suffix":"/image"}}'
-        )
+          '{"type":"usd","usd":0.05,"format":{"approximate":true,"note":"(beta)","suffix":"/image"}}',
+        ),
       )
 
       await vi.waitFor(
         () =>
           expect(getNodeDisplayPrice(node)).toMatch(
-            /^~\d+\.?\d* credits\/image \(beta\)$/
+            /^~\d+\.?\d* credits\/image \(beta\)$/,
           ),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -450,16 +450,16 @@ describe('useNodePricing', () => {
       const node = createMockNodeWithPriceBadge(
         'TestListSeparatorNode',
         priceBadge(
-          '{"type":"list_usd","usd":[0.05, 0.10],"format":{"separator":" or "}}'
-        )
+          '{"type":"list_usd","usd":[0.05, 0.10],"format":{"separator":" or "}}',
+        ),
       )
 
       await vi.waitFor(
         () =>
           expect(getNodeDisplayPrice(node)).toMatch(
-            /\d+\.?\d* or \d+\.?\d* credits\/Run/
+            /\d+\.?\d* or \d+\.?\d* credits\/Run/,
           ),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
   })
@@ -472,15 +472,15 @@ describe('useNodePricing', () => {
         priceBadge(
           'inputs.image.connected ? {"type":"usd","usd":0.10} : {"type":"usd","usd":0.05}',
           [],
-          ['image']
+          ['image'],
         ),
         [],
-        [{ name: 'image', connected: true }]
+        [{ name: 'image', connected: true }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.1)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -491,15 +491,15 @@ describe('useNodePricing', () => {
         priceBadge(
           'inputs.image.connected ? {"type":"usd","usd":0.10} : {"type":"usd","usd":0.05}',
           [],
-          ['image']
+          ['image'],
         ),
         [],
-        [{ name: 'image', connected: false }]
+        [{ name: 'image', connected: false }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.05)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
   })
@@ -509,7 +509,7 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNode({
         name: 'RegularNode',
-        api_node: false
+        api_node: false,
       })
 
       const price = getNodeDisplayPrice(node)
@@ -520,7 +520,7 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNode({
         name: 'ApiNodeNoPricing',
-        api_node: true
+        api_node: true,
       })
 
       const price = getNodeDisplayPrice(node)
@@ -533,14 +533,14 @@ describe('useNodePricing', () => {
         'TestNullWidgetNode',
         priceBadge(
           '{"type":"usd","usd": (widgets.count != null) ? widgets.count * 0.01 : 0.05}',
-          [{ name: 'count', type: 'INT' }]
+          [{ name: 'count', type: 'INT' }],
         ),
-        [{ name: 'count', value: null }]
+        [{ name: 'count', value: null }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.05)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -550,14 +550,14 @@ describe('useNodePricing', () => {
         'TestMissingWidgetNode',
         priceBadge(
           '{"type":"usd","usd": (widgets.count != null) ? widgets.count * 0.01 : 0.05}',
-          [{ name: 'count', type: 'INT' }]
+          [{ name: 'count', type: 'INT' }],
         ),
-        []
+        [],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.05)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -567,14 +567,14 @@ describe('useNodePricing', () => {
         'TestUndefinedWidgetNode',
         priceBadge(
           '{"type":"usd","usd": (widgets.count != null) ? widgets.count * 0.01 : 0.05}',
-          [{ name: 'count', type: 'INT' }]
+          [{ name: 'count', type: 'INT' }],
         ),
-        [{ name: 'count', value: undefined }]
+        [{ name: 'count', value: undefined }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.05)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
   })
@@ -584,14 +584,14 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice, pricingRevision } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestRevisionNode',
-        priceBadge('{"type":"usd","usd":0.05}')
+        priceBadge('{"type":"usd","usd":0.05}'),
       )
 
       const before = pricingRevision.value
       getNodeDisplayPrice(node)
       await vi.waitFor(
         () => expect(pricingRevision.value).toBeGreaterThan(before),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -600,7 +600,7 @@ describe('useNodePricing', () => {
         useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestVueNodeRevision',
-        priceBadge('{"type":"usd","usd":0.05}')
+        priceBadge('{"type":"usd","usd":0.05}'),
       )
 
       LiteGraph.vueNodesMode = true
@@ -615,7 +615,7 @@ describe('useNodePricing', () => {
             expect(getNodeRevisionRef(nodeId).value).toBeGreaterThan(revBefore)
             expect(pricingRevision.value).toBeGreaterThan(tickBefore)
           },
-          { interval: 1 }
+          { interval: 1 },
         )
       } finally {
         LiteGraph.vueNodesMode = false
@@ -626,7 +626,7 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice, pricingRevision } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestCachedSignatureNode',
-        priceBadge('{"type":"usd","usd":0.05}')
+        priceBadge('{"type":"usd","usd":0.05}'),
       )
 
       const revisionBeforeEvaluation = pricingRevision.value
@@ -634,9 +634,9 @@ describe('useNodePricing', () => {
       await vi.waitFor(
         () =>
           expect(pricingRevision.value).toBeGreaterThan(
-            revisionBeforeEvaluation
+            revisionBeforeEvaluation,
           ),
-        { interval: 1 }
+        { interval: 1 },
       )
       const first = getNodeDisplayPrice(node)
       expect(first).toBe(creditsLabel(0.05))
@@ -648,7 +648,7 @@ describe('useNodePricing', () => {
       expect(second).toBe(first)
       expect(
         pricingRevision.value,
-        'a cache hit must not schedule another evaluation'
+        'a cache hit must not schedule another evaluation',
       ).toBe(tickAfterFirst)
     })
   })
@@ -657,22 +657,22 @@ describe('useNodePricing', () => {
     it('recovers the price badge when a failed string value is corrected to its numeric equivalent', async () => {
       const { getNodeDisplayPrice, pricingRevision } = useNodePricing()
       const rule = priceBadge('{"type":"usd","usd": widgets.steps * 0.01}', [
-        { name: 'steps', type: 'COMBO' }
+        { name: 'steps', type: 'COMBO' },
       ])
       const numericNode = createMockNodeWithPriceBadge(
         'TestNumericPriceBadgeNode',
         rule,
-        [{ name: 'steps', value: 10 }]
+        [{ name: 'steps', value: 10 }],
       )
       const correctedNode = createMockNodeWithPriceBadge(
         'TestCorrectedPriceBadgeNode',
         rule,
-        [{ name: 'steps', value: '10' }]
+        [{ name: 'steps', value: '10' }],
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(numericNode)).toBe(creditsLabel(0.1)),
-        { interval: 1 }
+        { interval: 1 },
       )
 
       const revisionBeforeFailure = pricingRevision.value
@@ -680,21 +680,21 @@ describe('useNodePricing', () => {
       await vi.waitFor(
         () =>
           expect(pricingRevision.value).toBeGreaterThan(revisionBeforeFailure),
-        { interval: 1 }
+        { interval: 1 },
       )
       expect(getNodeDisplayPrice(correctedNode)).toBe('')
 
       const stepsWidget = correctedNode.widgets?.find(
-        (widget) => widget.name === 'steps'
+        (widget) => widget.name === 'steps',
       )
-      if (!stepsWidget) throw new Error('Expected a steps widget')
+      assert.exists(stepsWidget, 'Expected a steps widget')
       stepsWidget.value = 10
 
       expect(getNodeDisplayPrice(correctedNode)).toBe('')
       await vi.waitFor(
         () =>
           expect(getNodeDisplayPrice(correctedNode)).toBe(creditsLabel(0.1)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -703,9 +703,9 @@ describe('useNodePricing', () => {
       const node = createMockNodeWithPriceBadge(
         'TestFailedPriceBadgeCacheNode',
         priceBadge('{"type":"usd","usd": widgets.steps * 0.01}', [
-          { name: 'steps', type: 'COMBO' }
+          { name: 'steps', type: 'COMBO' },
         ]),
-        [{ name: 'steps', value: '10' }]
+        [{ name: 'steps', value: '10' }],
       )
 
       const revisionBeforeFailure = pricingRevision.value
@@ -713,7 +713,7 @@ describe('useNodePricing', () => {
       await vi.waitFor(
         () =>
           expect(pricingRevision.value).toBeGreaterThan(revisionBeforeFailure),
-        { interval: 1 }
+        { interval: 1 },
       )
       const revisionAfterFailure = pricingRevision.value
 
@@ -762,7 +762,7 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestInvalidExprNode',
-        priceBadge('{"type":"usd","usd": (widgets.count * 0.01')
+        priceBadge('{"type":"usd","usd": (widgets.count * 0.01'),
       )
 
       expect(getNodeDisplayPrice(node)).toBe('')
@@ -772,7 +772,7 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice, pricingRevision } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestRuntimeErrorNode',
-        priceBadge('$lookup(undefined, "key")')
+        priceBadge('$lookup(undefined, "key")'),
       )
 
       const revisionBeforeEvaluation = pricingRevision.value
@@ -780,9 +780,9 @@ describe('useNodePricing', () => {
       await vi.waitFor(
         () =>
           expect(pricingRevision.value).toBeGreaterThan(
-            revisionBeforeEvaluation
+            revisionBeforeEvaluation,
           ),
-        { interval: 1 }
+        { interval: 1 },
       )
       expect(getNodeDisplayPrice(node)).toBe('')
     })
@@ -791,7 +791,7 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice, pricingRevision } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestInvalidResultTypeNode',
-        priceBadge('{"type":"invalid_type","value":123}')
+        priceBadge('{"type":"invalid_type","value":123}'),
       )
 
       const revisionBeforeEvaluation = pricingRevision.value
@@ -799,9 +799,9 @@ describe('useNodePricing', () => {
       await vi.waitFor(
         () =>
           expect(pricingRevision.value).toBeGreaterThan(
-            revisionBeforeEvaluation
+            revisionBeforeEvaluation,
           ),
-        { interval: 1 }
+        { interval: 1 },
       )
       expect(getNodeDisplayPrice(node)).toBe('')
     })
@@ -810,12 +810,12 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestLegacyFormatNode',
-        priceBadge('{"usd":0.05}')
+        priceBadge('{"usd":0.05}'),
       )
 
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.05)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
 
@@ -823,7 +823,7 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice, pricingRevision } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestNonObjectNode',
-        priceBadge('0.05')
+        priceBadge('0.05'),
       )
 
       const revisionBeforeEvaluation = pricingRevision.value
@@ -831,9 +831,9 @@ describe('useNodePricing', () => {
       await vi.waitFor(
         () =>
           expect(pricingRevision.value).toBeGreaterThan(
-            revisionBeforeEvaluation
+            revisionBeforeEvaluation,
           ),
-        { interval: 1 }
+        { interval: 1 },
       )
       expect(getNodeDisplayPrice(node)).toBe('')
     })
@@ -842,7 +842,7 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice, pricingRevision } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestNullResultNode',
-        priceBadge('null')
+        priceBadge('null'),
       )
 
       const revisionBeforeEvaluation = pricingRevision.value
@@ -850,9 +850,9 @@ describe('useNodePricing', () => {
       await vi.waitFor(
         () =>
           expect(pricingRevision.value).toBeGreaterThan(
-            revisionBeforeEvaluation
+            revisionBeforeEvaluation,
           ),
-        { interval: 1 }
+        { interval: 1 },
       )
       expect(getNodeDisplayPrice(node)).toBe('')
     })
@@ -872,26 +872,26 @@ describe('useNodePricing', () => {
             depends_on: {
               widgets: [],
               inputs: [],
-              input_groups: ['videos']
-            }
-          }
+              input_groups: ['videos'],
+            },
+          },
         },
         [],
         [
           { name: 'videos.clip1', link: 1 },
           { name: 'videos.clip2', link: 2 },
           { name: 'videos.clip3', link: null },
-          { name: 'other_input', link: 3 }
-        ]
+          { name: 'other_input', link: 3 },
+        ],
       )
 
       await vi.waitFor(
         () =>
           expect(
             getNodeDisplayPrice(node),
-            'two connected videos inputs at 0.05 each make 0.10'
+            'two connected videos inputs at 0.05 each make 0.10',
           ).toBe(creditsLabel(0.1)),
-        { interval: 1 }
+        { interval: 1 },
       )
     })
   })
@@ -928,12 +928,12 @@ describe('useNodePricing', () => {
       it('should show decimal for USD values that result in fractional credits', () => {
         const value1 = creditValue(0.05)
         expect(value1, '$0.05 at 211 credits per USD is 10.55 credits').toBe(
-          '10.6'
+          '10.6',
         )
 
         const value2 = creditValue(0.1)
         expect(value2, '$0.10 at 211 credits per USD is 21.1 credits').toBe(
-          '21.1'
+          '21.1',
         )
       })
 
@@ -954,12 +954,12 @@ describe('useNodePricing', () => {
         const { getNodeDisplayPrice } = useNodePricing()
         const node = createMockNodeWithPriceBadge(
           'TestDecimalNode',
-          priceBadge('{"type":"usd","usd":0.05}')
+          priceBadge('{"type":"usd","usd":0.05}'),
         )
 
         await vi.waitFor(
           () => expect(getNodeDisplayPrice(node)).toBe('10.6 credits/Run'),
-          { interval: 1 }
+          { interval: 1 },
         )
       })
 
@@ -967,12 +967,12 @@ describe('useNodePricing', () => {
         const { getNodeDisplayPrice } = useNodePricing()
         const node = createMockNodeWithPriceBadge(
           'TestWholeCreditsNode',
-          priceBadge('{"type":"usd","usd":1.00}')
+          priceBadge('{"type":"usd","usd":1.00}'),
         )
 
         await vi.waitFor(
           () => expect(getNodeDisplayPrice(node)).toBe('211 credits/Run'),
-          { interval: 1 }
+          { interval: 1 },
         )
       })
 
@@ -980,12 +980,12 @@ describe('useNodePricing', () => {
         const { getNodeDisplayPrice } = useNodePricing()
         const node = createMockNodeWithPriceBadge(
           'TestMixedRangeNode',
-          priceBadge('{"type":"range_usd","min_usd":0.05,"max_usd":1.00}')
+          priceBadge('{"type":"range_usd","min_usd":0.05,"max_usd":1.00}'),
         )
 
         await vi.waitFor(
           () => expect(getNodeDisplayPrice(node)).toBe('10.6-211 credits/Run'),
-          { interval: 1 }
+          { interval: 1 },
         )
       })
     })
@@ -1002,7 +1002,7 @@ describe('formatPricingResult', () => {
     it('should return valueOnly format', () => {
       const result = formatPricingResult(
         { type: 'usd', usd: 0.05 },
-        { valueOnly: true }
+        { valueOnly: true },
       )
       expect(result).toBe('10.6')
     })
@@ -1010,7 +1010,7 @@ describe('formatPricingResult', () => {
     it('should handle approximate prefix in valueOnly mode', () => {
       const result = formatPricingResult(
         { type: 'usd', usd: 0.05, format: { approximate: true } },
-        { valueOnly: true }
+        { valueOnly: true },
       )
       expect(result).toBe('~10.6')
     })
@@ -1026,7 +1026,7 @@ describe('formatPricingResult', () => {
       const result = formatPricingResult({
         type: 'range_usd',
         min_usd: 0.05,
-        max_usd: 0.1
+        max_usd: 0.1,
       })
       expect(result).toBe('10.6-21.1 credits/Run')
     })
@@ -1034,7 +1034,7 @@ describe('formatPricingResult', () => {
     it('should return valueOnly format', () => {
       const result = formatPricingResult(
         { type: 'range_usd', min_usd: 0.05, max_usd: 0.1 },
-        { valueOnly: true }
+        { valueOnly: true },
       )
       expect(result).toBe('10.6-21.1')
     })
@@ -1042,7 +1042,7 @@ describe('formatPricingResult', () => {
     it('should collapse range when min equals max', () => {
       const result = formatPricingResult(
         { type: 'range_usd', min_usd: 0.05, max_usd: 0.05 },
-        { valueOnly: true }
+        { valueOnly: true },
       )
       expect(result).toBe('10.6')
     })
@@ -1052,7 +1052,7 @@ describe('formatPricingResult', () => {
     it('should format list result', () => {
       const result = formatPricingResult({
         type: 'list_usd',
-        usd: [0.05, 0.1, 0.15]
+        usd: [0.05, 0.1, 0.15],
       })
       expect(result).toMatch(/\d+\.?\d*\/\d+\.?\d*\/\d+\.?\d* credits\/Run/)
     })
@@ -1060,7 +1060,7 @@ describe('formatPricingResult', () => {
     it('should return valueOnly format', () => {
       const result = formatPricingResult(
         { type: 'list_usd', usd: [0.05, 0.1] },
-        { valueOnly: true }
+        { valueOnly: true },
       )
       expect(result).toBe('10.6/21.1')
     })
@@ -1115,24 +1115,24 @@ describe('formatPricingResult', () => {
 
     it('returns empty for type:range_usd when min_usd or max_usd is NaN', () => {
       expect(
-        formatPricingResult({ type: 'range_usd', min_usd: NaN, max_usd: 0.1 })
+        formatPricingResult({ type: 'range_usd', min_usd: NaN, max_usd: 0.1 }),
       ).toBe('')
       expect(
-        formatPricingResult({ type: 'range_usd', min_usd: 0.05, max_usd: NaN })
+        formatPricingResult({ type: 'range_usd', min_usd: 0.05, max_usd: NaN }),
       ).toBe('')
     })
 
     it('returns empty for type:list_usd when usd is empty or all values are non-finite', () => {
       expect(formatPricingResult({ type: 'list_usd', usd: [] })).toBe('')
       expect(
-        formatPricingResult({ type: 'list_usd', usd: [NaN, 'x', null] })
+        formatPricingResult({ type: 'list_usd', usd: [NaN, 'x', null] }),
       ).toBe('')
     })
 
     it('drops non-finite entries from type:list_usd while keeping finite ones', () => {
       const result = formatPricingResult(
         { type: 'list_usd', usd: [0.05, NaN, 0.1] },
-        { valueOnly: true }
+        { valueOnly: true },
       )
       expect(result).toBe('10.6/21.1')
     })
@@ -1173,7 +1173,7 @@ describe('formatCreditsListValue', () => {
 
 describe('evaluateNodeDefPricing', () => {
   const createMockNodeDef = (
-    overrides: Partial<ComfyNodeDef> = {}
+    overrides: Partial<ComfyNodeDef> = {},
   ): ComfyNodeDef =>
     ({
       name: 'TestNode',
@@ -1185,7 +1185,7 @@ describe('evaluateNodeDefPricing', () => {
       output_name: [],
       output_is_list: [],
       python_module: 'test',
-      ...overrides
+      ...overrides,
     }) as ComfyNodeDef
 
   it('should return empty for node without price_badge', async () => {
@@ -1200,8 +1200,8 @@ describe('evaluateNodeDefPricing', () => {
       price_badge: {
         engine: 'jsonata',
         expr: '{"type":"usd","usd":0.05}',
-        depends_on: { widgets: [], inputs: [], input_groups: [] }
-      }
+        depends_on: { widgets: [], inputs: [], input_groups: [] },
+      },
     })
     const result = await evaluateNodeDefPricing(nodeDef)
     expect(result).toBe('10.6')
@@ -1216,18 +1216,18 @@ describe('evaluateNodeDefPricing', () => {
         depends_on: {
           widgets: [{ name: 'count', type: 'INT' }],
           inputs: [],
-          input_groups: []
-        }
+          input_groups: [],
+        },
       },
       input: {
         required: {
-          count: ['INT', { default: 10 }]
-        }
-      }
+          count: ['INT', { default: 10 }],
+        },
+      },
     })
     const result = await evaluateNodeDefPricing(nodeDef)
     expect(result, 'the default count 10 at $0.01 is $0.10, 21.1 credits').toBe(
-      '21.1'
+      '21.1',
     )
   })
 
@@ -1240,19 +1240,19 @@ describe('evaluateNodeDefPricing', () => {
         depends_on: {
           widgets: [{ name: 'mode', type: 'COMBO' }],
           inputs: [],
-          input_groups: []
-        }
+          input_groups: [],
+        },
       },
       input: {
         required: {
-          mode: [['standard', 'pro'], {}]
-        }
-      }
+          mode: [['standard', 'pro'], {}],
+        },
+      },
     })
     const result = await evaluateNodeDefPricing(nodeDef)
     expect(
       result,
-      'the first option, standard, prices at $0.05, 10.6 credits'
+      'the first option, standard, prices at $0.05, 10.6 credits',
     ).toBe('10.6')
   })
 
@@ -1268,12 +1268,12 @@ describe('evaluateNodeDefPricing', () => {
         depends_on: {
           widgets: [{ name: 'resolution', type: 'COMBO' }],
           inputs: [],
-          input_groups: []
-        }
+          input_groups: [],
+        },
       },
       input: {
-        required: {}
-      }
+        required: {},
+      },
     })
     const result = await evaluateNodeDefPricing(nodeDef)
     expect(result).toBe('')
@@ -1288,22 +1288,22 @@ describe('evaluateNodeDefPricing', () => {
         depends_on: {
           widgets: [{ name: 'model', type: 'COMFY_DYNAMICCOMBO_V3' }],
           inputs: [],
-          input_groups: []
-        }
+          input_groups: [],
+        },
       },
       input: {
         required: {
           model: [
             'COMFY_DYNAMICCOMBO_V3',
-            { options: [{ key: 'model_a' }, { key: 'model_b' }] }
-          ]
-        }
-      }
+            { options: [{ key: 'model_a' }, { key: 'model_b' }] },
+          ],
+        },
+      },
     })
     const result = await evaluateNodeDefPricing(nodeDef)
     expect(
       result,
-      'the first option key, model_a, prices at $0.05, 10.6 credits'
+      'the first option key, model_a, prices at $0.05, 10.6 credits',
     ).toBe('10.6')
   })
 
@@ -1316,9 +1316,9 @@ describe('evaluateNodeDefPricing', () => {
         depends_on: {
           widgets: [],
           inputs: ['image'],
-          input_groups: []
-        }
-      }
+          input_groups: [],
+        },
+      },
     })
     const result = await evaluateNodeDefPricing(nodeDef)
     expect(result).toBe('10.6')
@@ -1333,14 +1333,14 @@ describe('evaluateNodeDefPricing', () => {
         depends_on: {
           widgets: [],
           inputs: [],
-          input_groups: ['videos']
-        }
-      }
+          input_groups: ['videos'],
+        },
+      },
     })
     const result = await evaluateNodeDefPricing(nodeDef)
     expect(
       result,
-      'a zero videos count leaves the $0.05 base, 10.6 credits'
+      'a zero videos count leaves the $0.05 base, 10.6 credits',
     ).toBe('10.6')
   })
 
@@ -1350,8 +1350,8 @@ describe('evaluateNodeDefPricing', () => {
       price_badge: {
         engine: 'jsonata',
         expr: '$lookup(undefined, "key")',
-        depends_on: { widgets: [], inputs: [], input_groups: [] }
-      }
+        depends_on: { widgets: [], inputs: [], input_groups: [] },
+      },
     })
     const result = await evaluateNodeDefPricing(nodeDef)
     expect(result).toBe('')
@@ -1363,8 +1363,8 @@ describe('evaluateNodeDefPricing', () => {
       price_badge: {
         engine: 'jsonata',
         expr: '{"type":"range_usd","min_usd":0.05,"max_usd":0.10}',
-        depends_on: { widgets: [], inputs: [], input_groups: [] }
-      }
+        depends_on: { widgets: [], inputs: [], input_groups: [] },
+      },
     })
     const result = await evaluateNodeDefPricing(nodeDef)
     expect(result).toBe('10.6-21.1')
@@ -1376,8 +1376,8 @@ describe('evaluateNodeDefPricing', () => {
       price_badge: {
         engine: 'jsonata',
         expr: '{"type":"usd","usd":0.05,"format":{"approximate":true}}',
-        depends_on: { widgets: [], inputs: [], input_groups: [] }
-      }
+        depends_on: { widgets: [], inputs: [], input_groups: [] },
+      },
     })
     const result = await evaluateNodeDefPricing(nodeDef)
     expect(result).toBe('~10.6')
@@ -1388,7 +1388,7 @@ describe('estimateGraphRunCost', () => {
   const apiNodeType = (name: string, badge?: PriceBadge) => {
     class ApiNodeFixture extends LGraphNode {}
     Object.assign(ApiNodeFixture, {
-      nodeData: { name, api_node: true, price_badge: badge }
+      nodeData: { name, api_node: true, price_badge: badge },
     })
     return ApiNodeFixture
   }
@@ -1404,7 +1404,7 @@ describe('estimateGraphRunCost', () => {
   const addTo = <T extends LGraphNode>(
     graph: LGraph | Subgraph,
     node: T,
-    widgets: Array<{ name: string; value: string | number }> = []
+    widgets: Array<{ name: string; value: string | number }> = [],
   ): T => {
     for (const { name, value } of widgets)
       node.addWidget(
@@ -1412,7 +1412,7 @@ describe('estimateGraphRunCost', () => {
         name,
         value,
         () => undefined,
-        {}
+        {},
       )
     node.id = toNodeId(nextId++)
     graph.add(node)
@@ -1427,7 +1427,7 @@ describe('estimateGraphRunCost', () => {
 
   const usdBadge = (usd: number, format?: string) =>
     priceBadge(
-      `{"type":"usd","usd":${usd}${format ? `,"format":${format}` : ''}}`
+      `{"type":"usd","usd":${usd}${format ? `,"format":${format}` : ''}}`,
     )
 
   const estimate = async (graph: LGraph) =>
@@ -1437,8 +1437,8 @@ describe('estimateGraphRunCost', () => {
     apiNodeType(
       'Choice',
       priceBadge('{"type":"usd","usd": widgets.model = "cheap" ? 0.01 : 0.5}', [
-        { name: 'model', type: 'STRING' }
-      ])
+        { name: 'model', type: 'STRING' },
+      ]),
     )
 
   beforeEach(() => {
@@ -1450,7 +1450,7 @@ describe('estimateGraphRunCost', () => {
       graphWith((graph) => {
         addTo(graph, new (apiNodeType('A', usdBadge(0.05)))('a'))
         addTo(graph, new (apiNodeType('B', usdBadge(0.1)))('b'))
-      })
+      }),
     )
 
     expect(result.minUsd).toBeCloseTo(0.15)
@@ -1466,7 +1466,7 @@ describe('estimateGraphRunCost', () => {
       graphWith((graph) => {
         addTo(graph, new Repeated('first'))
         addTo(graph, new Repeated('second'))
-      })
+      }),
     )
 
     expect(result.minUsd).toBeCloseTo(0.1)
@@ -1477,14 +1477,14 @@ describe('estimateGraphRunCost', () => {
     const Scaled = apiNodeType(
       'Scaled',
       priceBadge('{"type":"usd","usd": widgets.n * 0.01}', [
-        { name: 'n', type: 'INT' }
-      ])
+        { name: 'n', type: 'INT' },
+      ]),
     )
     const result = await estimate(
       graphWith((graph) => {
         addTo(graph, new Scaled('two'), [{ name: 'n', value: 2 }])
         addTo(graph, new Scaled('five'), [{ name: 'n', value: 5 }])
-      })
+      }),
     )
 
     expect(result.minUsd).toBeCloseTo(0.07)
@@ -1499,10 +1499,10 @@ describe('estimateGraphRunCost', () => {
           graph,
           new (apiNodeType(
             'PerToken',
-            usdBadge(0.002, '{"suffix":" per 1K tokens"}')
-          ))('per-token')
+            usdBadge(0.002, '{"suffix":" per 1K tokens"}'),
+          ))('per-token'),
         )
-      })
+      }),
     )
 
     expect(result.minUsd).toBeCloseTo(0.05)
@@ -1517,7 +1517,7 @@ describe('estimateGraphRunCost', () => {
       graphWith((graph) => {
         addTo(graph, new (apiNodeType('PerRun', usdBadge(0.05)))('per-run'))
         addTo(graph, new (apiNodeType('NoBadge'))('no-badge'))
-      })
+      }),
     )
 
     expect(result.pricedCount).toBe(1)
@@ -1530,7 +1530,7 @@ describe('estimateGraphRunCost', () => {
     const result = await estimate(
       graphWith((graph) => {
         addTo(graph, new (apiNodeType('NoBadge'))('no-badge'))
-      })
+      }),
     )
 
     expect(result.coverage).toBe('none')
@@ -1542,7 +1542,7 @@ describe('estimateGraphRunCost', () => {
     const result = await estimate(
       graphWith((graph) => {
         addTo(graph, new (ossNodeType('KSampler'))('ksampler'))
-      })
+      }),
     )
 
     expect(result.pricedCount).toBe(0)
@@ -1557,11 +1557,11 @@ describe('estimateGraphRunCost', () => {
           graph,
           new (apiNodeType(
             'Range',
-            priceBadge('{"type":"range_usd","min_usd":0.05,"max_usd":0.2}')
-          ))('range')
+            priceBadge('{"type":"range_usd","min_usd":0.05,"max_usd":0.2}'),
+          ))('range'),
         )
         addTo(graph, new (apiNodeType('PerRun', usdBadge(0.05)))('per-run'))
-      })
+      }),
     )
 
     expect(result.minUsd).toBeCloseTo(0.1)
@@ -1575,11 +1575,11 @@ describe('estimateGraphRunCost', () => {
         addTo(
           graph,
           new (apiNodeType('Broken', priceBadge('$lookup(undefined, "key")')))(
-            'broken'
-          )
+            'broken',
+          ),
         )
         addTo(graph, new (apiNodeType('PerRun', usdBadge(0.05)))('per-run'))
-      })
+      }),
     )
 
     expect(result.pricedCount).toBe(1)
@@ -1589,7 +1589,7 @@ describe('estimateGraphRunCost', () => {
 
   it.for([
     ['muted', LGraphEventMode.NEVER],
-    ['bypassed', LGraphEventMode.BYPASS]
+    ['bypassed', LGraphEventMode.BYPASS],
   ] as const)(
     'leaves a %s api node out of the total entirely',
     async ([, mode]) => {
@@ -1598,10 +1598,10 @@ describe('estimateGraphRunCost', () => {
           addTo(graph, new (apiNodeType('Charged', usdBadge(0.05)))('charged'))
           const skipped = addTo(
             graph,
-            new (apiNodeType('Skipped', usdBadge(10)))('skipped')
+            new (apiNodeType('Skipped', usdBadge(10)))('skipped'),
           )
           skipped.mode = mode
-        })
+        }),
       )
 
       expect(result.minUsd).toBeCloseTo(0.05)
@@ -1609,7 +1609,7 @@ describe('estimateGraphRunCost', () => {
       expect(result.coverage).toBe('complete')
       expect(result.unpriced).toHaveLength(0)
       expect(result.perUnit).toHaveLength(0)
-    }
+    },
   )
 
   it('reports a top-level api node as unpriced when its pricing widget is fed by a link', async () => {
@@ -1623,7 +1623,7 @@ describe('estimateGraphRunCost', () => {
         const source = addTo(graph, new (ossNodeType('Source'))('source'))
         source.addOutput('value', 'STRING')
         source.connect(0, choice, choice.inputs.indexOf(modelInput))
-      })
+      }),
     )
 
     expect(result.pricedCount).toBe(0)
@@ -1631,8 +1631,8 @@ describe('estimateGraphRunCost', () => {
     expect(result.unpriced).toEqual([
       expect.objectContaining({
         nodeType: 'Choice',
-        price: { basis: 'unpriced', reason: 'ambiguous' }
-      })
+        price: { basis: 'unpriced', reason: 'ambiguous' },
+      }),
     ])
   })
 
@@ -1640,11 +1640,11 @@ describe('estimateGraphRunCost', () => {
     const instanceOf = (
       graph: LGraph,
       build: (subgraph: Subgraph) => void,
-      instances = 1
+      instances = 1,
     ): SubgraphNode[] => {
       const subgraph = createTestSubgraph({
         rootGraph: graph,
-        inputs: [{ name: 'input', type: '*' }]
+        inputs: [{ name: 'input', type: '*' }],
       })
       build(subgraph)
       return Array.from({ length: instances }, () => {
@@ -1660,7 +1660,7 @@ describe('estimateGraphRunCost', () => {
           instanceOf(graph, (subgraph) => {
             addTo(subgraph, new (apiNodeType('Inner', usdBadge(0.05)))('inner'))
           })
-        })
+        }),
       )
 
       expect(result.minUsd).toBeCloseTo(0.05)
@@ -1675,12 +1675,12 @@ describe('estimateGraphRunCost', () => {
             (subgraph) => {
               addTo(
                 subgraph,
-                new (apiNodeType('Inner', usdBadge(0.05)))('inner')
+                new (apiNodeType('Inner', usdBadge(0.05)))('inner'),
               )
             },
-            2
+            2,
           )
-        })
+        }),
       )
 
       expect(result.minUsd).toBeCloseTo(0.1)
@@ -1689,7 +1689,7 @@ describe('estimateGraphRunCost', () => {
 
     it.for([
       ['muted', LGraphEventMode.NEVER],
-      ['bypassed', LGraphEventMode.BYPASS]
+      ['bypassed', LGraphEventMode.BYPASS],
     ] as const)(
       'leaves the api nodes inside a %s instance out of the total entirely',
       async ([, mode]) => {
@@ -1697,19 +1697,19 @@ describe('estimateGraphRunCost', () => {
           graphWith((graph) => {
             addTo(
               graph,
-              new (apiNodeType('Charged', usdBadge(0.05)))('charged')
+              new (apiNodeType('Charged', usdBadge(0.05)))('charged'),
             )
             const [wrapper] = instanceOf(graph, (subgraph) => {
               addTo(subgraph, new (apiNodeType('Inner', usdBadge(10)))('inner'))
             })
             wrapper.mode = mode
-          })
+          }),
         )
 
         expect(result.minUsd).toBeCloseTo(0.05)
         expect(result.pricedCount).toBe(1)
         expect(result.coverage).toBe('complete')
-      }
+      },
     )
 
     it('prices an inner api node from its own widget while nothing is promoted', async () => {
@@ -1717,10 +1717,10 @@ describe('estimateGraphRunCost', () => {
         graphWith((graph) => {
           instanceOf(graph, (subgraph) => {
             addTo(subgraph, new (pricedByWidget())('choice'), [
-              { name: 'model', value: 'cheap' }
+              { name: 'model', value: 'cheap' },
             ])
           })
-        })
+        }),
       )
 
       expect(result.minUsd).toBeCloseTo(0.01)
@@ -1738,7 +1738,7 @@ describe('estimateGraphRunCost', () => {
             subgraph.inputNode.slots[0].connect(modelInput, inner)
           })
           wrapper._internalConfigureAfterSlots()
-        })
+        }),
       )
 
       expect(result.pricedCount).toBe(0)
@@ -1746,8 +1746,8 @@ describe('estimateGraphRunCost', () => {
       expect(result.unpriced).toEqual([
         expect.objectContaining({
           nodeType: 'Choice',
-          price: { basis: 'unpriced', reason: 'ambiguous' }
-        })
+          price: { basis: 'unpriced', reason: 'ambiguous' },
+        }),
       ])
     })
   })

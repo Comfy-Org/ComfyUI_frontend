@@ -14,7 +14,7 @@ const TRACKPAD_DETECTION_THRESHOLD = 50
 
 export function createMultilineInputElement(
   value: string,
-  placeholder: string
+  placeholder: string,
 ): HTMLTextAreaElement {
   const element = document.createElement('textarea')
   element.className = 'comfy-multiline-input'
@@ -27,11 +27,11 @@ export function createMultilineInputElement(
 
 function mirrorElementValueWrites(
   widget: BaseDOMWidget<string>,
-  element: HTMLTextAreaElement
+  element: HTMLTextAreaElement,
 ) {
   const native = Object.getOwnPropertyDescriptor(
     HTMLTextAreaElement.prototype,
-    'value'
+    'value',
   )
   const nativeGet = native?.get
   const nativeSet = native?.set
@@ -49,13 +49,13 @@ function mirrorElementValueWrites(
       } finally {
         mirroring = false
       }
-    }
+    },
   })
 }
 
 export function bindMultilineTextareaWidget(
   widget: BaseDOMWidget<string>,
-  element: HTMLTextAreaElement
+  element: HTMLTextAreaElement,
 ): void {
   const controller = new AbortController()
   const { signal } = controller
@@ -68,7 +68,7 @@ export function bindMultilineTextareaWidget(
       widget.value = element.value
       widget.callback?.(widget.value)
     },
-    { signal }
+    { signal },
   )
 
   forwardMiddleButtonToCanvas(element, signal)
@@ -77,7 +77,7 @@ export function bindMultilineTextareaWidget(
     'wheel',
     (event: WheelEvent) => {
       const gesturesEnabled = useSettingStore().get(
-        'LiteGraph.Pointer.TrackpadGestures'
+        'LiteGraph.Pointer.TrackpadGestures',
       )
       const deltaX = event.deltaX
       const deltaY = event.deltaY
@@ -118,7 +118,7 @@ export function bindMultilineTextareaWidget(
       event.preventDefault()
       useApp().canvas.processMouseWheel(event)
     },
-    { signal }
+    { signal },
   )
 
   widget.onRemove = useChainCallback(widget.onRemove, () => {
@@ -134,7 +134,7 @@ interface PromotedMultilineWidgetContext {
 }
 
 export function createPromotedMultilineWidget(
-  context: PromotedMultilineWidgetContext
+  context: PromotedMultilineWidgetContext,
 ): IBaseWidget | undefined {
   const { subgraphNode, input, widgetId, sourceWidget } = context
 
@@ -153,7 +153,7 @@ export function createPromotedMultilineWidget(
 
   const element = createMultilineInputElement(
     readValue(),
-    input.label ?? input.name
+    input.label ?? input.name,
   )
 
   const widget = new DOMWidgetImpl<HTMLTextAreaElement, string>({
@@ -169,8 +169,8 @@ export function createPromotedMultilineWidget(
       setValue: (value: string) => {
         element.value = value
         widgetStore.setValue(widgetId, value)
-      }
-    }
+      },
+    },
   })
 
   bindMultilineTextareaWidget(widget, element)

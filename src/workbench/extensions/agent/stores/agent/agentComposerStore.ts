@@ -6,19 +6,19 @@ import {
   ref,
   shallowReactive,
   shallowRef,
-  watch
+  watch,
 } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 import { z } from 'zod'
 
 import {
   lenientJsonSerializer,
-  useSafeLocalStorage
+  useSafeLocalStorage,
 } from '@/platform/storage/useSafeStorage'
 import {
   getAccountStorageScope,
   getAccountStorageSubject,
-  StorageKeys
+  StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 
@@ -33,17 +33,17 @@ import type {
   ComposerCaretRequest,
   ComposerInsertionPoint,
   ComposerPrompt,
-  ComposerReference
+  ComposerReference,
 } from '@/workbench/extensions/agent/types/composerPrompt'
 import { composerReferenceKey } from '@/workbench/extensions/agent/types/composerPrompt'
 import type {
   PromptSnapshot,
   WorkflowReference,
-  WorkflowReferenceMetadata
+  WorkflowReferenceMetadata,
 } from '@/workbench/extensions/agent/types/workflowReference'
 import {
   composerPromptForSubmission,
-  insertComposerReference
+  insertComposerReference,
 } from '@/workbench/extensions/agent/utils/composerPrompt'
 import { promptReferenceParts } from '@/workbench/extensions/agent/utils/promptReferenceParts'
 import { findLast } from '@/utils/arrayUtil'
@@ -58,7 +58,7 @@ interface ComposerDraft extends PromptSnapshot {
 
 function resetTextWhenReferencesCleared(
   text: string,
-  references: ComposerReference[]
+  references: ComposerReference[],
 ): string {
   return references.length === 0 && text.trim() === '' ? '' : text
 }
@@ -71,14 +71,14 @@ const zSavedWorkflowReference = z.object({
   id: z.string(),
   name: z.string(),
   unavailable: z.boolean().optional(),
-  textOffset: z.number()
+  textOffset: z.number(),
 })
 
 const zSavedDraft = z.object({
   threadId: z.string().nullable(),
   tabPath: z.string().optional(),
   text: z.string(),
-  workflowReferences: z.array(zSavedWorkflowReference)
+  workflowReferences: z.array(zSavedWorkflowReference),
 })
 
 type SavedDraft = z.infer<typeof zSavedDraft>
@@ -89,7 +89,7 @@ type SavedDraftOwner =
 
 const zSavedDrafts = z.union([
   z.array(zSavedDraft),
-  zSavedDraft.transform((draft) => [draft])
+  zSavedDraft.transform((draft) => [draft]),
 ])
 
 const zPendingSendBackup = z.object({
@@ -100,7 +100,7 @@ const zPendingSendBackup = z.object({
   workflowReferences: z.array(zSavedWorkflowReference),
   expectedText: z.string(),
   expectedSkillName: z.string().optional(),
-  knownTurnIds: z.array(z.string())
+  knownTurnIds: z.array(z.string()),
 })
 
 const zPendingSendBackups = z.array(zPendingSendBackup)
@@ -156,7 +156,7 @@ function applyWorkflowReferenceToPrompt(
   captured: Pick<
     CapturedReferenceInsertion,
     'from' | 'to' | 'expectedTrigger' | 'insertionPoint'
-  >
+  >,
 ): ComposerPrompt {
   if (captured.from !== undefined && captured.to !== undefined) {
     const start = Math.min(current.text.length, Math.max(0, captured.from))
@@ -174,15 +174,15 @@ function applyWorkflowReferenceToPrompt(
             ? item.textOffset - removed
             : item.textOffset > start
               ? start
-              : item.textOffset
+              : item.textOffset,
       }))
       const referenceIndex = references.filter(
-        (item) => item.textOffset <= start
+        (item) => item.textOffset <= start,
       ).length
       return insertComposerReference(
         { text, references },
         { kind: 'workflow', ...reference, textOffset: start },
-        { textOffset: start, referenceIndex }
+        { textOffset: start, referenceIndex },
       ).prompt
     }
   }
@@ -191,9 +191,9 @@ function applyWorkflowReferenceToPrompt(
     {
       kind: 'workflow',
       ...reference,
-      textOffset: captured.insertionPoint.textOffset
+      textOffset: captured.insertionPoint.textOffset,
     },
-    captured.insertionPoint
+    captured.insertionPoint,
   ).prompt
 }
 
@@ -209,7 +209,7 @@ function emptyKeptDraft(): KeptDraft {
     attachmentIds: [],
     origin: 'typed',
     starterPrompt: null,
-    prefill: NO_PREFILL
+    prefill: NO_PREFILL,
   }
 }
 
@@ -221,31 +221,31 @@ const NO_PREFILL: PrefillState = { status: 'none' }
 
 function isUntouchedPrefill(
   state: PrefillState,
-  current: ComposerPrompt
+  current: ComposerPrompt,
 ): boolean {
   return (
     state.status === 'prefilled' &&
     current.text === state.text &&
     current.references.some(
-      (item) => item.kind === 'error' && item.id === state.chipId
+      (item) => item.kind === 'error' && item.id === state.chipId,
     )
   )
 }
 
 function withoutPrefilledAsk(
   state: Extract<PrefillState, { status: 'prefilled' }>,
-  current: ComposerPrompt
+  current: ComposerPrompt,
 ): ComposerPrompt {
   const text = current.text.slice(
     0,
-    current.text.length - state.askSuffix.length
+    current.text.length - state.askSuffix.length,
   )
   return {
     text,
     references: current.references.map((item) => ({
       ...item,
-      textOffset: Math.min(item.textOffset, text.length)
-    }))
+      textOffset: Math.min(item.textOffset, text.length),
+    })),
   }
 }
 
@@ -258,13 +258,13 @@ function isBlankDraft(current: ComposerPrompt): boolean {
 
 function placeErrorChip(
   current: ComposerPrompt,
-  chip: Extract<ComposerReference, { kind: 'error' }>
+  chip: Extract<ComposerReference, { kind: 'error' }>,
 ): ComposerPrompt {
   const index = current.references.findIndex((item) => item.kind === 'error')
   if (index === -1)
     return insertComposerReference(current, chip, {
       textOffset: 0,
-      referenceIndex: 0
+      referenceIndex: 0,
     }).prompt
   return {
     text: current.text,
@@ -273,8 +273,8 @@ function placeErrorChip(
         if (itemIndex === index)
           return [{ ...chip, textOffset: item.textOffset }]
         return item.kind === 'error' ? [] : [item]
-      }
-    )
+      },
+    ),
   }
 }
 
@@ -300,36 +300,36 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     attachmentIds.value.flatMap((id) => {
       const attachment = assetsById.get(id)
       return attachment ? [attachment] : []
-    })
+    }),
   )
   const workflowReferences = computed(() =>
     prompt.value.references.flatMap((item) => {
       if (item.kind !== 'workflow') return []
       const { kind: _kind, ...reference } = item
       return [reference]
-    })
+    }),
   )
   const nodes = computed(() =>
     prompt.value.references.flatMap((item) =>
-      item.kind === 'node' ? [item.node] : []
-    )
+      item.kind === 'node' ? [item.node] : [],
+    ),
   )
   const selectionModeNodeKeys = ref<Set<string>>(new Set())
   const hasDraft = computed(
     () =>
       draft.value.trim() !== '' ||
       attachments.value.length > 0 ||
-      prompt.value.references.length > 0
+      prompt.value.references.length > 0,
   )
   const nodeScope = ref<string | null>(null)
   let skillScope: string | null = null
   const promptEpoch = ref(0)
   const errorChipId = computed(
-    () => prompt.value.references.find((item) => item.kind === 'error')?.id
+    () => prompt.value.references.find((item) => item.kind === 'error')?.id,
   )
   const errorContext = computed<AgentErrorContext | null>(() => {
     const reference = prompt.value.references.find(
-      (item) => item.kind === 'error'
+      (item) => item.kind === 'error',
     )
     return reference?.kind === 'error' ? reference.context : null
   })
@@ -337,7 +337,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   const errorReportMissing = computed(
     () =>
       errorChipId.value !== undefined &&
-      chipsMissingReport.has(errorChipId.value)
+      chipsMissingReport.has(errorChipId.value),
   )
   function markErrorReportMissing(chipId: string): void {
     chipsMissingReport.add(chipId)
@@ -346,14 +346,14 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     () =>
       errorChipId.value !== undefined &&
       attachments.value.some(
-        (attachment) => attachment.errorReportChipId === errorChipId.value
-      )
+        (attachment) => attachment.errorReportChipId === errorChipId.value,
+      ),
   )
   const promptOrigin = ref<AgentInputMethod>('typed')
   const starterPrompt = ref<AgentStarterPromptSource | null>(null)
   const insertionPoint = shallowRef<ComposerInsertionPoint>({
     textOffset: 0,
-    referenceIndex: 0
+    referenceIndex: 0,
   })
   const pendingCaret = shallowRef<ComposerCaretRequest | null>(null)
   const prefill = shallowRef<PrefillState>(NO_PREFILL)
@@ -424,7 +424,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       rejected.prompt.references.every(
         (reference, index) =>
           composerReferencePosition(reference) ===
-          composerReferencePosition(current.references[index])
+          composerReferencePosition(current.references[index]),
       )
     )
   })
@@ -464,17 +464,17 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       text,
       references: prompt.value.references.map((item) => ({
         ...item,
-        textOffset: Math.min(text.length, item.textOffset)
-      }))
+        textOffset: Math.min(text.length, item.textOffset),
+      })),
     })
     insertionPoint.value = {
       textOffset: text.length,
-      referenceIndex: prompt.value.references.length
+      referenceIndex: prompt.value.references.length,
     }
   }
 
   function resolveEditorReference(
-    item: ComposerReference
+    item: ComposerReference,
   ): ComposerReference[] {
     if (item.kind === 'node' && item.scope !== nodeScope.value) return []
     if (item.kind !== 'asset') return [item]
@@ -519,7 +519,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   function resolveSkillMetadata(next: ComposerPrompt): void {
     if (next.text !== prompt.value.text) return
     const previous = prompt.value.references.find(
-      (item) => item.kind === 'skill'
+      (item) => item.kind === 'skill',
     )
     const resolved = next.references.find((item) => item.kind === 'skill')
     if (
@@ -550,7 +550,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       kind: 'error' as const,
       id: uuidv4(),
       context,
-      textOffset: 0
+      textOffset: 0,
     }
     const placed = placeErrorChip(current, chip)
     const prefills = ask !== undefined && current.text.trim() === ''
@@ -560,12 +560,12 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
           status: 'prefilled',
           text: next.text,
           chipId: chip.id,
-          askSuffix: next.text.slice(placed.text.length)
+          askSuffix: next.text.slice(placed.text.length),
         }
       : NO_PREFILL
     const end = {
       textOffset: next.text.length,
-      referenceIndex: next.references.length
+      referenceIndex: next.references.length,
     }
     insertionPoint.value = end
     promptOrigin.value = 'error_context'
@@ -586,7 +586,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function clearErrorContext(): void {
     const references = prompt.value.references.filter(
-      (item) => item.kind !== 'error'
+      (item) => item.kind !== 'error',
     )
     if (references.length === prompt.value.references.length) return
     prefill.value = NO_PREFILL
@@ -594,7 +594,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     resetPromptHistory()
     updateDraft({
       text: resetTextWhenReferencesCleared(draft.value, references),
-      references
+      references,
     })
   }
 
@@ -602,7 +602,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     return promptReferenceParts(
       next.text,
       next.workflowReferences,
-      next.skillReference
+      next.skillReference,
     ).flatMap((part): ComposerReference[] => {
       if (part.type === 'text') return []
       if (part.type === 'workflow')
@@ -623,15 +623,15 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
           .filter((item) => item.kind !== 'workflow' && item.kind !== 'skill')
           .map((item) => ({
             ...item,
-            textOffset: Math.min(item.textOffset, next.text.length)
-          }))
-      ].sort((a, b) => a.textOffset - b.textOffset)
+            textOffset: Math.min(item.textOffset, next.text.length),
+          })),
+      ].sort((a, b) => a.textOffset - b.textOffset),
     })
   }
 
   function restorePrompt(
     next: ComposerPrompt,
-    included: ComposerAttachment[] = attachments.value
+    included: ComposerAttachment[] = attachments.value,
   ): void {
     for (const attachment of included) {
       const current = assetsById.get(attachment.id)
@@ -641,7 +641,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
         current?.previewUrl &&
         !attachment.previewUrl
           ? { previewUrl: current.previewUrl }
-          : {})
+          : {}),
       }
       if (current) revokePreview(current, restored)
       assetsById.set(attachment.id, restored)
@@ -658,9 +658,9 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     restorePrompt(
       {
         text: next.text,
-        references: snapshotReferences(next)
+        references: snapshotReferences(next),
       },
-      next.attachments
+      next.attachments,
     )
   }
 
@@ -670,21 +670,21 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       references: [
         ...references.map((item): ComposerReference => ({
           ...item,
-          kind: 'workflow'
+          kind: 'workflow',
         })),
-        ...prompt.value.references.filter((item) => item.kind !== 'workflow')
-      ].sort((a, b) => a.textOffset - b.textOffset)
+        ...prompt.value.references.filter((item) => item.kind !== 'workflow'),
+      ].sort((a, b) => a.textOffset - b.textOffset),
     })
   }
 
   function removeReference(key: string): void {
     const references = prompt.value.references.filter(
-      (item) => composerReferenceKey(item) !== key
+      (item) => composerReferenceKey(item) !== key,
     )
     if (references.length !== prompt.value.references.length)
       updateDraft({
         text: resetTextWhenReferencesCleared(draft.value, references),
-        references
+        references,
       })
   }
 
@@ -699,11 +699,11 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (nodes.value.length === 0) return
     resetPromptHistory()
     const references = prompt.value.references.filter(
-      (item) => item.kind !== 'node'
+      (item) => item.kind !== 'node',
     )
     updateDraft({
       text: resetTextWhenReferencesCleared(draft.value, references),
-      references
+      references,
     })
   }
 
@@ -730,8 +730,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
           if (item.kind !== 'node') return [item]
           const node = byKey.get(selectedNodeKey(item.node))
           return node ? [{ ...item, node }] : []
-        }
-      )
+        },
+      ),
     }
     if (nodeScope.value !== null) {
       for (const node of next) {
@@ -739,7 +739,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
           result.references.some(
             (item) =>
               item.kind === 'node' &&
-              selectedNodeKey(item.node) === selectedNodeKey(node)
+              selectedNodeKey(item.node) === selectedNodeKey(node),
           )
         )
           continue
@@ -749,9 +749,9 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
             kind: 'node',
             node: { ...node },
             scope: nodeScope.value,
-            textOffset: 0
+            textOffset: 0,
           },
-          insertionPoint.value
+          insertionPoint.value,
         )
         result = inserted.prompt
         insertionPoint.value = inserted.insertion
@@ -759,14 +759,14 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     }
     updateDraft({
       ...result,
-      text: resetTextWhenReferencesCleared(result.text, result.references)
+      text: resetTextWhenReferencesCleared(result.text, result.references),
     })
   }
 
   function setSelectionModeNodeKeys(keys: ReadonlySet<string>): void {
     const stagedKeys = new Set(nodes.value.map(selectedNodeKey))
     selectionModeNodeKeys.value = new Set(
-      [...keys].filter((key) => stagedKeys.has(key))
+      [...keys].filter((key) => stagedKeys.has(key)),
     )
   }
 
@@ -776,11 +776,11 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (!prompt.value.references.some((item) => item.kind === 'skill')) return
     resetPromptHistory()
     const references = prompt.value.references.filter(
-      (item) => item.kind !== 'skill'
+      (item) => item.kind !== 'skill',
     )
     updateDraft({
       text: resetTextWhenReferencesCleared(draft.value, references),
-      references
+      references,
     })
   }
 
@@ -800,7 +800,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   function attachmentsOwning(
-    sourceId: string
+    sourceId: string,
   ): readonly ComposerAttachment[] | undefined {
     if (attachmentIds.value.includes(sourceId)) return attachments.value
     for (const kept of keptDrafts.values()) {
@@ -812,7 +812,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function addAttachmentForSource(
     sourceId: string,
-    attachment: ComposerAttachment
+    attachment: ComposerAttachment,
   ): boolean {
     if (attachmentIds.value.includes(sourceId)) return addAttachment(attachment)
     if (assetsById.has(attachment.id) || retiredAssets.has(attachment.id))
@@ -820,7 +820,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     for (const [key, kept] of keptDrafts) {
       if (!kept.attachmentIds.includes(sourceId)) continue
       const existing = kept.attachmentIds.flatMap(
-        (id) => assetsById.get(id) ?? []
+        (id) => assetsById.get(id) ?? [],
       )
       if (
         attachment.sourceKey &&
@@ -830,7 +830,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       assetsById.set(attachment.id, { ...attachment })
       keptDrafts.set(key, {
         ...kept,
-        attachmentIds: [...kept.attachmentIds, attachment.id]
+        attachmentIds: [...kept.attachmentIds, attachment.id],
       })
       ensureThumbnail(attachment)
       return true
@@ -844,7 +844,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     const inserted = insertComposerReference(
       prompt.value,
       { kind: 'asset', attachment: { ...attachment }, textOffset: 0 },
-      insertionPoint.value
+      insertionPoint.value,
     )
     insertionPoint.value = inserted.insertion
     updateDraft(inserted.prompt)
@@ -853,7 +853,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function revokePreview(
     attachment: Pick<ComposerAttachment, 'previewUrl' | 'mediaUrl'>,
-    retained?: ComposerAttachment
+    retained?: ComposerAttachment,
   ): void {
     const retainedUrls = new Set([retained?.previewUrl, retained?.mediaUrl])
     for (const url of new Set([attachment.previewUrl, attachment.mediaUrl]))
@@ -863,7 +863,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function updateAttachment(
     id: string,
-    patch: Partial<ComposerAttachment>
+    patch: Partial<ComposerAttachment>,
   ): void {
     const previous = assetsById.get(id)
     if (!previous) {
@@ -879,7 +879,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     ensureThumbnail(attachment)
     if (
       prompt.value.references.some(
-        (item) => item.kind === 'asset' && item.attachment.id === id
+        (item) => item.kind === 'asset' && item.attachment.id === id,
       )
     )
       updateDraft({
@@ -887,8 +887,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
         references: prompt.value.references.map((item) =>
           item.kind === 'asset' && item.attachment.id === id
             ? { ...item, attachment }
-            : item
-        )
+            : item,
+        ),
       })
   }
 
@@ -908,7 +908,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       if (!kept.attachmentIds.includes(id)) continue
       keptDrafts.set(key, {
         ...kept,
-        attachmentIds: kept.attachmentIds.filter((item) => item !== id)
+        attachmentIds: kept.attachmentIds.filter((item) => item !== id),
       })
     }
     removeReference(`asset:${id}`)
@@ -931,7 +931,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function transferRetainedAssets(
     fromOwnerKey: string,
-    toOwnerKey: string
+    toOwnerKey: string,
   ): void {
     const ids = retainedByOwner.get(fromOwnerKey)
     retainedByOwner.delete(fromOwnerKey)
@@ -967,7 +967,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   function startExternalGateHold(
     clientMessageId: string,
     snapshot: GateHoldSnapshot,
-    backup: PendingSendBackupInput = {}
+    backup: PendingSendBackupInput = {},
   ): number {
     holdPendingSendDraft(clientMessageId, backup)
     const id = ++nextGateHoldId
@@ -983,9 +983,9 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       nodes: [...nodes.value],
       targetInstanceId: null,
       promptOrigin: promptOrigin.value,
-      starterPrompt: starterPrompt.value
+      starterPrompt: starterPrompt.value,
     },
-    backup: PendingSendBackupInput = {}
+    backup: PendingSendBackupInput = {},
   ): number {
     holdPendingSendDraft(clientMessageId, backup)
     clearDraft()
@@ -1009,7 +1009,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function restoreSubmissionMeta(
     origin: AgentInputMethod,
-    chip: AgentStarterPromptSource | null
+    chip: AgentStarterPromptSource | null,
   ): void {
     promptOrigin.value = origin
     starterPrompt.value = chip
@@ -1020,9 +1020,9 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     rejectedDraft.value = {
       prompt: {
         text: draftState.value.text,
-        references: [...draftState.value.references]
+        references: [...draftState.value.references],
       },
-      attachmentIds: [...attachmentIds.value]
+      attachmentIds: [...attachmentIds.value],
     }
   }
 
@@ -1042,7 +1042,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     const references = source.references.filter((item) => item.kind !== 'node')
     return {
       text: resetTextWhenReferencesCleared(source.text, references),
-      references
+      references,
     }
   }
 
@@ -1072,7 +1072,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       attachmentIds: ids,
       origin: promptOrigin.value,
       starterPrompt: starterPrompt.value,
-      prefill: prefill.value
+      prefill: prefill.value,
     })
     trimKeptDrafts(preserveAssetIds)
   }
@@ -1081,14 +1081,14 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     rejectedDraft.value = null
     restorePrompt(
       kept.prompt,
-      kept.attachmentIds.flatMap((id) => assetsById.get(id) ?? [])
+      kept.attachmentIds.flatMap((id) => assetsById.get(id) ?? []),
     )
     promptOrigin.value = kept.origin
     starterPrompt.value = kept.starterPrompt
     prefill.value = kept.prefill
     insertionPoint.value = {
       textOffset: prompt.value.text.length,
-      referenceIndex: prompt.value.references.length
+      referenceIndex: prompt.value.references.length,
     }
   }
 
@@ -1123,7 +1123,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function restoreKeptDraftSnapshot(
     key: string,
-    snapshot: GateHoldSnapshot
+    snapshot: GateHoldSnapshot,
   ): void {
     if (key === activeDraftKey || keptDrafts.has(key)) return
     keptDrafts.set(key, {
@@ -1131,7 +1131,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       attachmentIds: snapshot.attachments.map(({ id }) => id),
       origin: snapshot.promptOrigin,
       starterPrompt: snapshot.starterPrompt,
-      prefill: NO_PREFILL
+      prefill: NO_PREFILL,
     })
     trimKeptDrafts()
     persistDraft(key)
@@ -1140,13 +1140,13 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   function captureReferenceInsertion(
     from?: number,
     to?: number,
-    point?: ComposerInsertionPoint
+    point?: ComposerInsertionPoint,
   ): CapturedReferenceInsertion {
     const expectedTrigger =
       from !== undefined && to !== undefined
         ? prompt.value.text.slice(
             Math.max(0, from),
-            Math.max(Math.max(0, from), to)
+            Math.max(Math.max(0, from), to),
           )
         : undefined
     const captured: CapturedReferenceInsertion = {
@@ -1155,7 +1155,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       from,
       to,
       expectedTrigger,
-      insertionPoint: point ?? { ...insertionPoint.value }
+      insertionPoint: point ?? { ...insertionPoint.value },
     }
     activeCaptures.add(captured)
     for (const entry of activeCaptures) {
@@ -1166,7 +1166,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   function isCapturedInsertionLive(
-    captured: CapturedReferenceInsertion
+    captured: CapturedReferenceInsertion,
   ): boolean {
     return (
       captured.draftKey === activeDraftKey &&
@@ -1176,13 +1176,13 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function insertWorkflowReferenceInDraft(
     captured: CapturedReferenceInsertion,
-    reference: WorkflowReferenceMetadata
+    reference: WorkflowReferenceMetadata,
   ): void {
     if (!activeCaptures.delete(captured)) return
     const key = captured.draftKey
     if (key === activeDraftKey) {
       updateDraft(
-        applyWorkflowReferenceToPrompt(prompt.value, reference, captured)
+        applyWorkflowReferenceToPrompt(prompt.value, reference, captured),
       )
       return
     }
@@ -1191,7 +1191,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     keptDrafts.delete(key)
     keptDrafts.set(key, {
       ...kept,
-      prompt: applyWorkflowReferenceToPrompt(kept.prompt, reference, captured)
+      prompt: applyWorkflowReferenceToPrompt(kept.prompt, reference, captured),
     })
     trimKeptDrafts()
     persistDraft(key)
@@ -1212,7 +1212,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   const savedDraft = useSafeLocalStorage<unknown>(
     () => StorageKeys.agentComposerDraft(getAccountStorageScope()),
     null,
-    { serializer: lenientJsonSerializer<unknown>(null) }
+    { serializer: lenientJsonSerializer<unknown>(null) },
   )
   const savedPendingBackups = useSafeLocalStorage<unknown>(
     () => StorageKeys.agentPendingSendDraft(getAccountStorageScope()),
@@ -1220,8 +1220,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     {
       serializer: lenientJsonSerializer<unknown>(null),
       flush: 'sync',
-      listenToStorageChanges: false
-    }
+      listenToStorageChanges: false,
+    },
   )
   const draftThreadId = ref<string | null>()
   const draftTabPath = ref<string | null>()
@@ -1255,7 +1255,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function writeSavedDraftFor(
     owner: SavedDraftOwner,
-    content: Pick<SavedDraft, 'text' | 'workflowReferences'> | null
+    content: Pick<SavedDraft, 'text' | 'workflowReferences'> | null,
   ): void {
     const drafts = readSavedDrafts()
     const others = drafts.filter((entry) => !isSavedDraftFor(entry, owner))
@@ -1271,7 +1271,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   function savedContentFor(
-    key: string
+    key: string,
   ): Pick<SavedDraft, 'text' | 'workflowReferences'> | null {
     const isCurrent = key === currentDraftKey()
     const kept = isCurrent ? undefined : keptDrafts.get(key)
@@ -1299,7 +1299,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   function claimDraftOwner(
     key: string,
     threadId: string | null,
-    tabPath?: string | null
+    tabPath?: string | null,
   ): void {
     const next: SavedDraftOwner | null =
       threadId !== null
@@ -1343,7 +1343,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   function resolveBackupInput(
-    backup: PendingSendBackupInput
+    backup: PendingSendBackupInput,
   ): Omit<PendingSendBackup, 'clientMessageId' | 'threadId'> | null {
     const text = backup.text ?? draftState.value.text
     const references = backup.workflowReferences ?? workflowReferences.value
@@ -1362,31 +1362,31 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       workflowReferences: references,
       expectedText,
       expectedSkillName: backup.expectedSkillName,
-      knownTurnIds: [...(backup.knownTurnIds ?? [])]
+      knownTurnIds: [...(backup.knownTurnIds ?? [])],
     }
   }
 
   function holdPendingSendDraft(
     clientMessageId: string,
-    backup: PendingSendBackupInput = {}
+    backup: PendingSendBackupInput = {},
   ): void {
     const threadId = draftThreadId.value
     if (threadId === undefined) return
     const resolved = resolveBackupInput(backup)
     if (resolved === null) return
     const remaining = readPendingSendBackups().filter(
-      (entry) => entry.clientMessageId !== clientMessageId
+      (entry) => entry.clientMessageId !== clientMessageId,
     )
     writePendingSendBackups([
       ...remaining,
-      { clientMessageId, threadId, ...resolved }
+      { clientMessageId, threadId, ...resolved },
     ])
   }
 
   function transferPendingSendDraft(
     oldClientMessageId: string,
     newClientMessageId: string,
-    threadId: string | null
+    threadId: string | null,
   ): void {
     const backups = readPendingSendBackups()
     if (!backups.some((entry) => entry.clientMessageId === oldClientMessageId))
@@ -1398,17 +1398,17 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
               ...entry,
               clientMessageId: newClientMessageId,
               threadId,
-              tabPath: threadId === null ? entry.tabPath : undefined
+              tabPath: threadId === null ? entry.tabPath : undefined,
             }
-          : entry
-      )
+          : entry,
+      ),
     )
   }
 
   function rebindPendingSendDrafts(
     clientMessageIds: readonly string[],
     threadId: string,
-    knownTurnId: string
+    knownTurnId: string,
   ): void {
     if (clientMessageIds.length === 0) return
     const idSet = new Set(clientMessageIds)
@@ -1423,24 +1423,24 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
               tabPath: undefined,
               knownTurnIds: entry.knownTurnIds.includes(knownTurnId)
                 ? entry.knownTurnIds
-                : [...entry.knownTurnIds, knownTurnId]
+                : [...entry.knownTurnIds, knownTurnId],
             }
-          : entry
-      )
+          : entry,
+      ),
     )
   }
 
   function clearPendingSendDraft(clientMessageId: string): void {
     const backups = readPendingSendBackups()
     const next = backups.filter(
-      (entry) => entry.clientMessageId !== clientMessageId
+      (entry) => entry.clientMessageId !== clientMessageId,
     )
     if (next.length !== backups.length) writePendingSendBackups(next)
   }
 
   function classifyReloadBackups(
     backups: readonly PendingSendBackup[],
-    hydratedTurns: readonly HydratedUserTurn[]
+    hydratedTurns: readonly HydratedUserTurn[],
   ): {
     matchedIds: Set<string>
     latestUnmatched?: PendingSendBackup
@@ -1458,10 +1458,10 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
             {
               text: backup.expectedText,
               skillName: backup.expectedSkillName,
-              workflowReferences: backup.workflowReferences
+              workflowReferences: backup.workflowReferences,
             },
-            turn
-          )
+            turn,
+          ),
       )
       if (matched) {
         claimed.add(matched.turnId)
@@ -1475,18 +1475,18 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function reconcilePendingSendDraft(
     hydratedThreadId: string,
-    hydratedTurns: readonly HydratedUserTurn[]
+    hydratedTurns: readonly HydratedUserTurn[],
   ): void {
     const deferred = deferredReloadBackups.value.filter(
-      (entry) => entry.threadId === hydratedThreadId
+      (entry) => entry.threadId === hydratedThreadId,
     )
     if (deferred.length === 0) return
     deferredReloadBackups.value = deferredReloadBackups.value.filter(
-      (entry) => entry.threadId !== hydratedThreadId
+      (entry) => entry.threadId !== hydratedThreadId,
     )
     const { matchedIds: consumedIds, latestUnmatched } = classifyReloadBackups(
       deferred,
-      hydratedTurns
+      hydratedTurns,
     )
     if (
       latestUnmatched &&
@@ -1496,15 +1496,15 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       replaceDraft({
         text: latestUnmatched.text,
         workflowReferences: latestUnmatched.workflowReferences,
-        attachments: []
+        attachments: [],
       })
       consumedIds.add(latestUnmatched.clientMessageId)
     }
     if (consumedIds.size === 0) return
     writePendingSendBackups(
       readPendingSendBackups().filter(
-        (entry) => !consumedIds.has(entry.clientMessageId)
-      )
+        (entry) => !consumedIds.has(entry.clientMessageId),
+      ),
     )
   }
 
@@ -1530,7 +1530,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       draftTabPath.value = undefined
       clearDraft()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   watch(
@@ -1541,7 +1541,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       if (chat === undefined || draftThreadId.value !== undefined) return
       trackDraftThread(chat.threadId, chat.tabPath)
     },
-    { flush: 'post' }
+    { flush: 'post' },
   )
 
   function discardSavedDraftForThread(threadId: string): void {
@@ -1553,7 +1553,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   function rekeySavedDraft(
     blankDraftKey: string,
     threadDraftKey: string,
-    threadId: string
+    threadId: string,
   ): void {
     const previous = draftOwners.get(blankDraftKey)
     draftOwners.delete(blankDraftKey)
@@ -1566,7 +1566,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function discardPendingSendBackupsForThread(threadId: string): void {
     deferredReloadBackups.value = deferredReloadBackups.value.filter(
-      (entry) => entry.threadId !== threadId
+      (entry) => entry.threadId !== threadId,
     )
     const backups = readPendingSendBackups()
     const next = backups.filter((entry) => entry.threadId !== threadId)
@@ -1580,31 +1580,31 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
         entry.threadId === null &&
         (entry.tabPath === undefined ||
           activeTabPath === undefined ||
-          entry.tabPath === activeTabPath)
+          entry.tabPath === activeTabPath),
     )
     if (matching.length === 0) return
     const handledIds = new Set(matching.map((entry) => entry.clientMessageId))
     deferredReloadBackups.value = deferredReloadBackups.value.filter(
-      (entry) => !handledIds.has(entry.clientMessageId)
+      (entry) => !handledIds.has(entry.clientMessageId),
     )
     const latest = matching.at(-1)
     if (latest && !hasDraft.value) {
       replaceDraft({
         text: latest.text,
         workflowReferences: latest.workflowReferences,
-        attachments: []
+        attachments: [],
       })
       writePendingSendBackups(
         readPendingSendBackups().filter(
-          (entry) => entry.clientMessageId !== latest.clientMessageId
-        )
+          (entry) => entry.clientMessageId !== latest.clientMessageId,
+        ),
       )
     }
   }
 
   function restoreInitialPendingBackups(
     threadId: string | null,
-    activeTabPath?: string | null
+    activeTabPath?: string | null,
   ): void {
     const parsed = zPendingSendBackups.safeParse(savedPendingBackups.value)
     if (!parsed.success) {
@@ -1615,7 +1615,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       (entry) =>
         entry.threadId !== null ||
         entry.tabPath !== undefined ||
-        threadId === null
+        threadId === null,
     )
     deferredReloadBackups.value = kept
     if (threadId === null) restoreDeferredBlankBackup(activeTabPath)
@@ -1627,19 +1627,19 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     restoredDraftChats.add(chatKey)
     if (hasDraft.value) return
     const saved = findLast(readSavedDrafts(), (entry) =>
-      isSavedDraftFor(entry, owner)
+      isSavedDraftFor(entry, owner),
     )
     if (saved === undefined) return
     replaceDraft({
       text: saved.text,
       workflowReferences: saved.workflowReferences,
-      attachments: []
+      attachments: [],
     })
   }
 
   function trackDraftThread(
     threadId: string | null,
-    activeTabPath?: string | null
+    activeTabPath?: string | null,
   ): void {
     const key = currentDraftKey()
     claimDraftOwner(key, threadId, activeTabPath)
@@ -1739,6 +1739,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     isCapturedInsertionLive,
     insertWorkflowReferenceInDraft,
     discardDraft,
-    trackDraftThread
+    trackDraftThread,
   }
 })

@@ -10,7 +10,7 @@ interface ExtensionServiceAccess {
 export let useExtensionServiceAccess: () => ExtensionServiceAccess
 
 export function provideExtensionService(
-  useService: () => ExtensionServiceAccess
+  useService: () => ExtensionServiceAccess,
 ): void {
   useExtensionServiceAccess = useService
 }

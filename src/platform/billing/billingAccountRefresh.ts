@@ -22,8 +22,8 @@ export function refreshBillingAccount(returned: Event): Promise<unknown> {
       returned,
       read: Promise.allSettled([
         refreshBilling('account'),
-        refreshCapabilities()
-      ])
+        refreshCapabilities(),
+      ]),
     }
   }
   return latest.read

@@ -14,7 +14,7 @@ describe('useCachedRequest', () => {
       class MockAbortController {
         signal = { aborted: false }
         abort = abortSpy
-      }
+      },
     )
 
     mockRequestFn = vi.fn(async (params: unknown) => {
@@ -112,10 +112,10 @@ describe('useCachedRequest', () => {
           .reduce(
             (acc, key) => ({
               ...acc,
-              [key]: (params as Record<string, unknown>)[key]
+              [key]: (params as Record<string, unknown>)[key],
             }),
-            {}
-          )
+            {},
+          ),
       )
     }
 
@@ -142,7 +142,7 @@ describe('useCachedRequest', () => {
     const result = await promise
     expect(
       result,
-      'the mocked AbortController does not abort, so the request still resolves'
+      'the mocked AbortController does not abort, so the request still resolves',
     ).toEqual({ data: 'Result for {"id":1}' })
   })
 

@@ -6,7 +6,7 @@ type PlacementCanvas = Partial<
 
 export function commitPendingCanvasPlacement(
   canvas: PlacementCanvas | null | undefined,
-  event?: Event
+  event?: Event,
 ): boolean {
   if (event instanceof MouseEvent && event.button !== 0) return false
   const ghostNodeId = canvas?.state?.ghostNodeId
@@ -16,7 +16,7 @@ export function commitPendingCanvasPlacement(
 }
 
 export function createPanelPlacementCommit(
-  getCanvas: () => PlacementCanvas | null | undefined
+  getCanvas: () => PlacementCanvas | null | undefined,
 ): {
   onPointerDown: (event: PointerEvent) => void
   onFocusIn: (event: FocusEvent) => void
@@ -36,6 +36,6 @@ export function createPanelPlacementCommit(
     onFocusIn(event) {
       if (nonPrimaryPress) return
       commitPendingCanvasPlacement(getCanvas(), event)
-    }
+    },
   }
 }

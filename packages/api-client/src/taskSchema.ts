@@ -4,11 +4,11 @@ import { zTaskResponse as zGeneratedTaskResponse } from '@comfyorg/ingest-types/
 
 const zTaskStatus = z.union([
   zGeneratedTaskResponse.shape.status,
-  z.literal('cancelled')
+  z.literal('cancelled'),
 ])
 
 export const zTaskResponse = zGeneratedTaskResponse.extend({
-  status: zTaskStatus
+  status: zTaskStatus,
 })
 
 export type TaskResponse = z.infer<typeof zTaskResponse>

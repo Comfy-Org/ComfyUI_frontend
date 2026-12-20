@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
@@ -8,7 +8,7 @@ test.describe(
   { tag: ['@vue-nodes', '@widget'] },
   () => {
     test('a no-op custom draw hides only its widget and preserves its value', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
       const steps = comfyPage.vueNodes.getWidgetByName('KSampler', 'steps')
@@ -16,10 +16,10 @@ test.describe(
 
       await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => candidate.type === 'KSampler'
+          (candidate) => candidate.type === 'KSampler',
         )
         const widget = node?.widgets?.find(
-          (candidate) => candidate.name === 'steps'
+          (candidate) => candidate.name === 'steps',
         )
         if (!widget) throw new Error('KSampler steps widget not found')
 
@@ -36,16 +36,16 @@ test.describe(
         .poll(() =>
           comfyPage.page.evaluate(() => {
             const node = window.app!.graph.nodes.find(
-              (candidate) => candidate.type === 'KSampler'
+              (candidate) => candidate.type === 'KSampler',
             )
             return node?.serialize().widgets_values_named?.steps
-          })
+          }),
         )
         .toBe(37)
     })
 
     test('a connected custom draw is suppressed until its input disconnects', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.nodeOps.clearGraph()
 
@@ -74,7 +74,7 @@ test.describe(
       await expect(node).toBeVisible()
       const steps = comfyPage.vueNodes.getWidgetByName(
         'Connected custom draw',
-        'steps'
+        'steps',
       )
       await expect(steps).toBeVisible()
       await expect(node.locator('.lg-node-widget canvas')).toHaveCount(0)
@@ -82,23 +82,23 @@ test.describe(
         .poll(() =>
           comfyPage.page.evaluate(() => {
             const node = window.app!.graph.nodes.find(
-              (candidate) => candidate.title === 'Connected custom draw'
+              (candidate) => candidate.title === 'Connected custom draw',
             )
             const widget = node?.widgets?.find(
-              (candidate) => candidate.name === 'steps'
+              (candidate) => candidate.name === 'steps',
             )
             return widget &&
               'drawCalls' in widget &&
               typeof widget.drawCalls === 'number'
               ? widget.drawCalls
               : 0
-          })
+          }),
         )
         .toBe(0)
 
       await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => candidate.title === 'Connected custom draw'
+          (candidate) => candidate.title === 'Connected custom draw',
         )
         if (!node) throw new Error('Connected custom draw node not found')
 
@@ -112,42 +112,42 @@ test.describe(
         .poll(() =>
           comfyPage.page.evaluate(() => {
             const node = window.app!.graph.nodes.find(
-              (candidate) => candidate.title === 'Connected custom draw'
+              (candidate) => candidate.title === 'Connected custom draw',
             )
             const widget = node?.widgets?.find(
-              (candidate) => candidate.name === 'steps'
+              (candidate) => candidate.name === 'steps',
             )
             return widget &&
               'drawCalls' in widget &&
               typeof widget.drawCalls === 'number'
               ? widget.drawCalls
               : 0
-          })
+          }),
         )
         .toBeGreaterThan(0)
       await expect
         .poll(() =>
           comfyPage.page.evaluate(() => {
             const node = window.app!.graph.nodes.find(
-              (candidate) => candidate.title === 'Connected custom draw'
+              (candidate) => candidate.title === 'Connected custom draw',
             )
             return node?.serialize().widgets_values_named?.steps
-          })
+          }),
         )
         .toBe(20)
     })
 
     test('serialize false removes a widget from both positional and named values', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
 
       const { before, after } = await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => candidate.type === 'KSampler'
+          (candidate) => candidate.type === 'KSampler',
         )
         const widget = node?.widgets?.find(
-          (candidate) => candidate.name === 'steps'
+          (candidate) => candidate.name === 'steps',
         )
         if (!node || !widget) throw new Error('KSampler steps widget not found')
 
@@ -162,18 +162,18 @@ test.describe(
       expect(after.widgets_values_named).toEqual(
         Object.fromEntries(
           Object.entries(before.widgets_values_named ?? {}).filter(
-            ([name]) => name !== 'steps'
-          )
-        )
+            ([name]) => name !== 'steps',
+          ),
+        ),
       )
       expect(before.widgets_values).toContain(37)
       expect(after.widgets_values).toEqual(
-        before.widgets_values?.filter((value) => value !== 37)
+        before.widgets_values?.filter((value) => value !== 37),
       )
     })
 
     test('wholesale options replacement keeps a toggle functional and preserves hidden state', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('widgets/boolean_widget')
       const node = comfyPage.vueNodes.getNodeByTitle('Node With Boolean Input')
@@ -191,8 +191,8 @@ test.describe(
       await expect
         .poll(() =>
           comfyPage.page.evaluate(
-            () => window.app!.graph.nodes[0]?.widgets?.[0]?.value
-          )
+            () => window.app!.graph.nodes[0]?.widgets?.[0]?.value,
+          ),
         )
         .toBe(true)
 
@@ -207,5 +207,5 @@ test.describe(
       await expect(node).toBeVisible()
       await expect(enabledButton).toHaveCount(0)
     })
-  }
+  },
 )

@@ -15,16 +15,16 @@ interface TestSubscription {
 }
 
 const subscription = vi.hoisted(() => ({
-  value: { endDate: null, isCancelled: false } as TestSubscription
+  value: { endDate: null, isCancelled: false } as TestSubscription,
 }))
 
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingContext'),
   () => ({
     useBillingContext: () => ({
-      subscription: computed(() => subscription.value)
-    })
-  })
+      subscription: computed(() => subscription.value),
+    }),
+  }),
 )
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
@@ -38,11 +38,11 @@ function useDeleteWorkspaceGate() {
       setup() {
         result = createDeleteWorkspaceGate()
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(
-    createI18n({ legacy: false, locale: 'en', messages: { en: enMessages } })
+    createI18n({ legacy: false, locale: 'en', messages: { en: enMessages } }),
   )
   app.mount(document.createElement('div'))
   apps.push(app)
@@ -53,7 +53,7 @@ function useDeleteWorkspaceGate() {
 function serve({
   canDelete = false,
   denial,
-  resolved = true
+  resolved = true,
 }: {
   canDelete?: boolean
   denial?: string
@@ -61,7 +61,7 @@ function serve({
 }) {
   const capabilities = useBillingCapabilities()
   capabilities.canDeleteWorkspace = computed(() =>
-    receiveServerFact('can_delete_workspace', canDelete)
+    receiveServerFact('can_delete_workspace', canDelete),
   )
   capabilities.deleteWorkspaceDenial = computed(() => denial)
   capabilities.hasResolvedCapabilities = computed(() => resolved)
@@ -87,7 +87,7 @@ describe('useDeleteWorkspaceGate', () => {
     { denial: 'billing_operation_in_progress', status: 'disabled' },
     { denial: 'not_original_owner', status: 'disabled' },
     { denial: 'a_reason_this_client_predates', status: 'disabled' },
-    { denial: undefined, status: 'disabled' }
+    { denial: undefined, status: 'disabled' },
   ])('renders a refusal of $denial as $status', ({ denial, status }) => {
     serve({ denial })
 
@@ -110,24 +110,24 @@ describe('useDeleteWorkspaceGate', () => {
     {
       denial: 'plan_not_ended',
       tooltip:
-        'You can delete this workspace after its plan ends. Cancel it from Manage plan.'
+        'You can delete this workspace after its plan ends. Cancel it from Manage plan.',
     },
     {
       denial: 'billing_operation_parked',
-      tooltip: 'A recent payment needs a fix from our team. Contact support.'
+      tooltip: 'A recent payment needs a fix from our team. Contact support.',
     },
     {
       denial: 'billing_operation_in_progress',
-      tooltip: 'A billing change is in progress. Try again in a moment.'
+      tooltip: 'A billing change is in progress. Try again in a moment.',
     },
     {
       denial: 'not_original_owner',
-      tooltip: "This workspace can't be deleted right now."
+      tooltip: "This workspace can't be deleted right now.",
     },
     {
       denial: undefined,
-      tooltip: "This workspace can't be deleted right now."
-    }
+      tooltip: "This workspace can't be deleted right now.",
+    },
   ])('explains a refusal of $denial', ({ denial, tooltip }) => {
     serve({ denial })
 
@@ -138,12 +138,12 @@ describe('useDeleteWorkspaceGate', () => {
     subscription.value = {
       ...subscription.value,
       isCancelled: true,
-      endDate: '2026-08-01T00:00:00Z'
+      endDate: '2026-08-01T00:00:00Z',
     }
     serve({ denial: 'plan_not_ended' })
 
     expect(useDeleteWorkspaceGate().tooltip.value).toBe(
-      'You can delete this workspace after your plan ends on Aug 1, 2026.'
+      'You can delete this workspace after your plan ends on Aug 1, 2026.',
     )
   })
 
@@ -152,13 +152,13 @@ describe('useDeleteWorkspaceGate', () => {
     serve({ denial: 'plan_not_ended' })
 
     expect(useDeleteWorkspaceGate().tooltip.value).toBe(
-      'You can delete this workspace after its plan ends. Cancel it from Manage plan.'
+      'You can delete this workspace after its plan ends. Cancel it from Manage plan.',
     )
   })
 
   it.for([
     { canDelete: true, denial: undefined },
-    { canDelete: false, denial: 'personal_workspace' }
+    { canDelete: false, denial: 'personal_workspace' },
   ])('offers no tooltip for $denial when not disabled', (input) => {
     serve(input)
 

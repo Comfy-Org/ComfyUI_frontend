@@ -1,5 +1,5 @@
 import { zBillingStatusResponse } from '@comfyorg/ingest-types/zod'
-import type { BrowserContext, Page, Route } from '@playwright/test'
+import type { BrowserContext, Page, Request, Route } from '@playwright/test'
 
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import type { LiveCloudBillingConfig } from '@e2e/fixtures/utils/liveCloudBillingConfig'
@@ -8,7 +8,7 @@ import { loadLiveCloudBillingConfig } from '@e2e/fixtures/utils/liveCloudBilling
 import {
   getBlockedWriteViolation,
   getLiveCloudDestinationViolation,
-  isLiveCloudMutationAllowed
+  isLiveCloudMutationAllowed,
 } from '@e2e/fixtures/utils/liveCloudBillingPolicy'
 
 function needsCloudRewrite(url: URL, config: LiveCloudBillingConfig): boolean {
@@ -19,15 +19,43 @@ function needsCloudRewrite(url: URL, config: LiveCloudBillingConfig): boolean {
   )
 }
 
+function cloudTarget(url: URL, config: LiveCloudBillingConfig): URL {
+  return needsCloudRewrite(url, config)
+    ? new URL(url.pathname + url.search, config.PLAYWRIGHT_SETUP_API_URL)
+    : url
+}
+
+export function getLiveCloudMutationViolation(
+  request: Request,
+  origins: ReadonlySet<string>,
+  config: LiveCloudBillingConfig,
+): string | undefined {
+  const url = new URL(request.url())
+  if (
+    !origins.has(url.origin) ||
+    isLiveCloudMutationAllowed(
+      cloudTarget(url, config),
+      request.method(),
+      config,
+    )
+  )
+    return undefined
+  return getBlockedWriteViolation(
+    url,
+    request.method(),
+    config.PLAYWRIGHT_TEST_URL,
+  )
+}
+
 async function resendToCloud(
   route: Route,
   targetUrl: URL,
-  hasTestEnded: () => boolean
+  hasTestEnded: () => boolean,
 ) {
   try {
     const response = await route.fetch({
       url: targetUrl.href,
-      maxRedirects: 0
+      maxRedirects: 0,
     })
     await route.fulfill({ response })
   } catch {
@@ -39,7 +67,7 @@ async function resendToCloud(
 export async function installLiveCloudBillingRouting(
   context: BrowserContext,
   networkPolicy: NetworkPolicy,
-  config: LiveCloudBillingConfig
+  config: LiveCloudBillingConfig,
 ) {
   let testEnded = false
   await context.route('**/*', async (route) => {
@@ -48,33 +76,25 @@ export async function installLiveCloudBillingRouting(
     const destinationViolation = getLiveCloudDestinationViolation(
       url,
       networkPolicy.origins,
-      request.isNavigationRequest()
+      request.isNavigationRequest(),
     )
     if (destinationViolation) {
       networkPolicy.unexpected.add(destinationViolation)
       await route.abort('blockedbyclient')
       return
     }
-    const isCloudProxyRequest = needsCloudRewrite(url, config)
-    const targetUrl = isCloudProxyRequest
-      ? new URL(url.pathname + url.search, config.PLAYWRIGHT_SETUP_API_URL)
-      : url
-    if (
-      networkPolicy.origins.has(url.origin) &&
-      !isLiveCloudMutationAllowed(targetUrl, request.method(), config)
-    ) {
-      networkPolicy.unexpected.add(
-        getBlockedWriteViolation(
-          url,
-          request.method(),
-          config.PLAYWRIGHT_TEST_URL
-        )
-      )
+    const mutationViolation = getLiveCloudMutationViolation(
+      request,
+      networkPolicy.origins,
+      config,
+    )
+    if (mutationViolation) {
+      networkPolicy.unexpected.add(mutationViolation)
       await route.abort('blockedbyclient')
       return
     }
-    if (isCloudProxyRequest) {
-      await resendToCloud(route, targetUrl, () => testEnded)
+    if (needsCloudRewrite(url, config)) {
+      await resendToCloud(route, cloudTarget(url, config), () => testEnded)
       return
     }
     await route.fallback()
@@ -87,7 +107,7 @@ export async function installLiveCloudBillingRouting(
 export async function signInToLiveCloud(page: Page) {
   const config = loadLiveCloudBillingConfig()
   await new FeatureFlagHelper(page).seedFlags({
-    onboarding_survey_enabled: false
+    onboarding_survey_enabled: false,
   })
   await page.goto(`${config.PLAYWRIGHT_TEST_URL}/cloud/login`)
   await page
@@ -103,9 +123,9 @@ export async function signInToLiveCloud(page: Page) {
     page.waitForResponse(
       (response) =>
         response.url() === `${config.PLAYWRIGHT_TEST_URL}/api/billing/status` &&
-        response.status() === 200
+        response.status() === 200,
     ),
-    page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    page.getByRole('button', { name: 'Sign in', exact: true }).click(),
   ])
   zBillingStatusResponse.parse(await response.json())
 }

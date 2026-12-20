@@ -12,20 +12,20 @@ describe('NodeTitleButtons', () => {
       name: 'help',
       text: '\ue93b',
       label: 'Show help',
-      iconClass: 'icon-[lucide--circle-help]'
+      iconClass: 'icon-[lucide--circle-help]',
     })
     const pin = new LGraphButton({
       name: 'pin',
       text: '',
-      iconClass: 'icon-[lucide--pin]'
+      iconClass: 'icon-[lucide--pin]',
     })
     const { emitted } = render(NodeTitleButtons, {
-      props: { buttons: [help, pin] }
+      props: { buttons: [help, pin] },
     })
 
     expect(screen.getByRole('button', { name: 'Show help' })).toHaveAttribute(
       'data-node-tooltip',
-      'Show help'
+      'Show help',
     )
     await userEvent.click(screen.getByRole('button', { name: 'pin' }))
 

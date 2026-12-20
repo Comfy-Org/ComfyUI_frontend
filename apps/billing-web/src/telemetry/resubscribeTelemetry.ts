@@ -1,6 +1,6 @@
 import type {
   BillingTelemetryEvent,
-  PaymentIntentSource
+  PaymentIntentSource,
 } from '@comfyorg/account-core/billing'
 
 import type { AttemptEvents } from '@/telemetry/attemptTelemetry'
@@ -14,12 +14,12 @@ const describe = (entry: ResubscribeEntry) =>
     operation: 'resubscribe',
     source: 'billing_web_subscription',
     billing_client: 'sdk',
-    payment_intent_source: entry?.source
+    payment_intent_source: entry?.source,
   }) as const
 
 const resubscribeEvents: AttemptEvents<ResubscribeEntry> = {
   begin: (entry) => [
-    { ...describe(entry), stage: 'started', outcome: 'pending' }
+    { ...describe(entry), stage: 'started', outcome: 'pending' },
   ],
   end: (entry, outcome, durationMs) =>
     outcome.kind === 'succeeded'
@@ -28,7 +28,7 @@ const resubscribeEvents: AttemptEvents<ResubscribeEntry> = {
           stage: 'succeeded',
           outcome: 'success',
           billing_op_id: outcome.billingOpId,
-          duration_ms: durationMs
+          duration_ms: durationMs,
         }
       : {
           ...describe(entry),
@@ -37,13 +37,13 @@ const resubscribeEvents: AttemptEvents<ResubscribeEntry> = {
           ...outcome.failure,
           billing_op_id: outcome.billingOpId,
           decline_reason: outcome.declineReason,
-          duration_ms: durationMs
-        }
+          duration_ms: durationMs,
+        },
 }
 
 export function createResubscribeTelemetry({
   track = billingWebTelemetry.trackBillingEvent,
-  now
+  now,
 }: {
   readonly track?: (event: BillingTelemetryEvent) => void
   readonly now?: () => number

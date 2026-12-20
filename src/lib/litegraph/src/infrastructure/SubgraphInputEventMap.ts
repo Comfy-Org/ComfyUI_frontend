@@ -1,6 +1,6 @@
 import type {
   LGraphNode,
-  SubgraphInput
+  SubgraphInput,
 } from '@comfyorg/graph-model/entityRegistry'
 
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'

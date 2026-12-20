@@ -9,8 +9,8 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 
 vi.mock<unknown>(import('@/config'), () => ({
   default: {
-    app_version: '1.24.0'
-  }
+    app_version: '1.24.0',
+  },
 }))
 
 const { mockDismissalStorage } = await vi.hoisted(async () => {
@@ -43,8 +43,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.25.0',
-          required_frontend_version: '1.25.0'
-        }
+          required_frontend_version: '1.25.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -59,8 +59,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.23.0',
-          required_frontend_version: '1.23.0'
-        }
+          required_frontend_version: '1.23.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -70,7 +70,7 @@ describe('useVersionCompatibilityStore', () => {
       expect(store.isFrontendNewer).toBe(false)
       expect(
         store.hasVersionMismatch,
-        'the mocked frontend 1.24.0 meets the required 1.23.0'
+        'the mocked frontend 1.24.0 meets the required 1.23.0',
       ).toBe(false)
     })
 
@@ -78,8 +78,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.24.0',
-          required_frontend_version: '1.24.0'
-        }
+          required_frontend_version: '1.24.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -94,8 +94,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '',
-          required_frontend_version: ''
-        }
+          required_frontend_version: '',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -110,8 +110,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '080e6d4af809a46852d1c4b7ed85f06e8a3a72be',
-          required_frontend_version: 'not-a-version'
-        }
+          required_frontend_version: 'not-a-version',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -126,8 +126,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.22.0',
-          required_frontend_version: '1.23.0'
-        }
+          required_frontend_version: '1.23.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -137,7 +137,7 @@ describe('useVersionCompatibilityStore', () => {
       expect(store.isFrontendNewer).toBe(false)
       expect(
         store.hasVersionMismatch,
-        'the mocked frontend 1.24.0 meets the required 1.23.0, and a frontend newer than the backend never warns'
+        'the mocked frontend 1.24.0 meets the required 1.23.0, and a frontend newer than the backend never warns',
       ).toBe(false)
     })
   })
@@ -148,8 +148,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.25.0',
-          required_frontend_version: '1.25.0'
-        }
+          required_frontend_version: '1.25.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -161,14 +161,14 @@ describe('useVersionCompatibilityStore', () => {
     it('should not show warning when dismissed', async () => {
       const futureTime = Date.now() + 1000000
       mockDismissalStorage.value = {
-        '1.24.0-1.25.0-1.25.0': futureTime
+        '1.24.0-1.25.0-1.25.0': futureTime,
       }
 
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.25.0',
-          required_frontend_version: '1.25.0'
-        }
+          required_frontend_version: '1.25.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -181,8 +181,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.24.0',
-          required_frontend_version: '1.24.0'
-        }
+          required_frontend_version: '1.24.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -197,8 +197,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.25.0',
-          required_frontend_version: '1.25.0'
-        }
+          required_frontend_version: '1.25.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -206,7 +206,7 @@ describe('useVersionCompatibilityStore', () => {
 
       expect(store.shouldShowWarning).toBe(false)
       expect(mockSettingStore.get).toHaveBeenCalledWith(
-        'Comfy.VersionCompatibility.DisableWarnings'
+        'Comfy.VersionCompatibility.DisableWarnings',
       )
     })
   })
@@ -216,8 +216,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.25.0',
-          required_frontend_version: '1.25.0'
-        }
+          required_frontend_version: '1.25.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -226,7 +226,7 @@ describe('useVersionCompatibilityStore', () => {
       expect(store.warningMessage).toEqual({
         type: 'outdated',
         frontendVersion: '1.24.0',
-        requiredVersion: '1.25.0'
+        requiredVersion: '1.25.0',
       })
     })
 
@@ -234,8 +234,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.24.0',
-          required_frontend_version: '1.24.0'
-        }
+          required_frontend_version: '1.24.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -252,8 +252,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.25.0',
-          required_frontend_version: '1.25.0'
-        }
+          required_frontend_version: '1.25.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -261,21 +261,21 @@ describe('useVersionCompatibilityStore', () => {
       store.dismissWarning()
 
       expect(mockDismissalStorage.value).toEqual({
-        '1.24.0-1.25.0-1.25.0': now + 7 * 24 * 60 * 60 * 1000
+        '1.24.0-1.25.0-1.25.0': now + 7 * 24 * 60 * 60 * 1000,
       })
     })
 
     it('should check dismissal state from reactive storage', async () => {
       const futureTime = Date.now() + 1000000
       mockDismissalStorage.value = {
-        '1.24.0-1.25.0-1.25.0': futureTime
+        '1.24.0-1.25.0-1.25.0': futureTime,
       }
 
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.25.0',
-          required_frontend_version: '1.25.0'
-        }
+          required_frontend_version: '1.25.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -287,14 +287,14 @@ describe('useVersionCompatibilityStore', () => {
     it('should show warning if dismissal has expired', async () => {
       const pastTime = Date.now() - 1000
       mockDismissalStorage.value = {
-        '1.24.0-1.25.0-1.25.0': pastTime
+        '1.24.0-1.25.0-1.25.0': pastTime,
       }
 
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.25.0',
-          required_frontend_version: '1.25.0'
-        }
+          required_frontend_version: '1.25.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -306,14 +306,14 @@ describe('useVersionCompatibilityStore', () => {
     it('should show warning for different version combinations even if previous was dismissed', async () => {
       const futureTime = Date.now() + 1000000
       mockDismissalStorage.value = {
-        '1.24.0-1.25.0-1.25.0': futureTime
+        '1.24.0-1.25.0-1.25.0': futureTime,
       }
 
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.26.0',
-          required_frontend_version: '1.26.0'
-        }
+          required_frontend_version: '1.26.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -337,8 +337,8 @@ describe('useVersionCompatibilityStore', () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.24.0',
-          required_frontend_version: '1.24.0'
-        }
+          required_frontend_version: '1.24.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -358,20 +358,20 @@ describe('useVersionCompatibilityStore', () => {
             {
               name: 'comfyui-frontend-package',
               installed: '1.0.0',
-              required: '2.0.0'
+              required: '2.0.0',
             },
             {
               name: 'comfyui-workflow-templates',
               installed: '0.9.0',
-              required: '0.9.5'
+              required: '0.9.5',
             },
             {
               name: 'comfyui-embedded-docs',
               installed: '0.5.0',
-              required: '0.5.0'
-            }
-          ]
-        }
+              required: '0.5.0',
+            },
+          ],
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -381,8 +381,8 @@ describe('useVersionCompatibilityStore', () => {
         {
           name: 'comfyui-workflow-templates',
           installed: '0.9.0',
-          required: '0.9.5'
-        }
+          required: '0.9.5',
+        },
       ])
       expect(store.hasVersionMismatch).toBe(true)
       expect(store.shouldShowWarning).toBe(true)
@@ -390,8 +390,8 @@ describe('useVersionCompatibilityStore', () => {
         {
           name: 'comfyui-workflow-templates',
           installedVersion: '0.9.0',
-          requiredVersion: '0.9.5'
-        }
+          requiredVersion: '0.9.5',
+        },
       ])
     })
 
@@ -404,15 +404,15 @@ describe('useVersionCompatibilityStore', () => {
             {
               name: 'comfy-kitchen',
               installed: null,
-              required: '1.0.0'
+              required: '1.0.0',
             },
             {
               name: 'comfy-aimdo',
               installed: 'not-a-version',
-              required: '1.0.0'
-            }
-          ]
-        }
+              required: '1.0.0',
+            },
+          ],
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -431,22 +431,22 @@ describe('useVersionCompatibilityStore', () => {
             {
               name: 'comfy-kitchen',
               installed: '0.3.0.post1',
-              required: '0.4.0rc1'
+              required: '0.4.0rc1',
             },
             {
               name: 'comfy-aimdo',
               installed: '0.4.0',
-              required: '0.4.0.post1'
-            }
-          ]
-        }
+              required: '0.4.0.post1',
+            },
+          ],
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
       await store.checkVersionCompatibility()
 
       expect(store.outdatedComfyPackages.map((p) => p.name)).toEqual([
-        'comfy-kitchen'
+        'comfy-kitchen',
       ])
     })
 
@@ -461,10 +461,10 @@ describe('useVersionCompatibilityStore', () => {
             {
               name: 'comfyui-workflow-templates',
               installed: '0.9.0',
-              required: '0.9.5'
-            }
-          ]
-        }
+              required: '0.9.5',
+            },
+          ],
+        },
       })
       mockSystemStatsStore.isInitialized = true
 
@@ -473,7 +473,7 @@ describe('useVersionCompatibilityStore', () => {
 
       expect(mockDismissalStorage.value).toEqual({
         '1.24.0-1.24.0-1.24.0-comfyui-workflow-templates@0.9.0->0.9.5':
-          now + 7 * 24 * 60 * 60 * 1000
+          now + 7 * 24 * 60 * 60 * 1000,
       })
     })
 
@@ -481,20 +481,20 @@ describe('useVersionCompatibilityStore', () => {
       const packageA = {
         name: 'comfy-aimdo',
         installed: '0.1.0',
-        required: '0.2.0'
+        required: '0.2.0',
       }
       const packageB = {
         name: 'comfyui-workflow-templates',
         installed: '0.9.0',
-        required: '0.9.5'
+        required: '0.9.5',
       }
 
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.24.0',
           required_frontend_version: '1.24.0',
-          comfy_package_versions: [packageA, packageB]
-        }
+          comfy_package_versions: [packageA, packageB],
+        },
       })
       mockSystemStatsStore.isInitialized = true
       await store.checkVersionCompatibility()
@@ -506,8 +506,8 @@ describe('useVersionCompatibilityStore', () => {
         system: {
           comfyui_version: '1.24.0',
           required_frontend_version: '1.24.0',
-          comfy_package_versions: [packageB, packageA]
-        }
+          comfy_package_versions: [packageB, packageA],
+        },
       })
       await store.checkVersionCompatibility()
       store.dismissWarning()
@@ -521,14 +521,14 @@ describe('useVersionCompatibilityStore', () => {
 
       mockDismissalStorage.value = {
         'expired-key': now - 1,
-        'still-valid-key': now + 5000
+        'still-valid-key': now + 5000,
       }
 
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.25.0',
-          required_frontend_version: '1.25.0'
-        }
+          required_frontend_version: '1.25.0',
+        },
       })
       mockSystemStatsStore.isInitialized = true
       await store.checkVersionCompatibility()
@@ -548,10 +548,10 @@ describe('useVersionCompatibilityStore', () => {
             {
               name: 'comfyui-workflow-templates',
               installed: '0.9.0',
-              required: '0.9.5'
-            }
-          ]
-        }
+              required: '0.9.5',
+            },
+          ],
+        },
       })
       mockSystemStatsStore.isInitialized = true
 

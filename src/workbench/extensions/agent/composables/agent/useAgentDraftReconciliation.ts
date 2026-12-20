@@ -23,7 +23,7 @@ interface AgentDraftReconciliationOptions {
 export function useAgentDraftReconciliation({
   threadId,
   rekeySavingReference,
-  cancelUpload
+  cancelUpload,
 }: AgentDraftReconciliationOptions) {
   const composerStore = useAgentComposerStore()
   const conversationStore = useAgentConversationStore()
@@ -33,13 +33,13 @@ export function useAgentDraftReconciliation({
 
   const chatDrafts = useAgentChatDrafts({
     threadId,
-    activeBlankChatId: computed(() => conversationStore.activeBlankChatId)
+    activeBlankChatId: computed(() => conversationStore.activeBlankChatId),
   })
   const provisionalTitles = ref(new Map<string, string>())
 
   const activeBlankChatTabPath = computed(() => {
     const tabKey = conversationStore.tabKeyForBlankChat(
-      conversationStore.activeBlankChatId
+      conversationStore.activeBlankChatId,
     )
     if (tabKey === null) return workflowStore.activeWorkflow?.path ?? null
     return (
@@ -66,12 +66,12 @@ export function useAgentDraftReconciliation({
   function holdPendingSend(
     clientMessageId: string,
     assetIds: readonly string[],
-    backup: PendingSendBackup
+    backup: PendingSendBackup,
   ): void {
     if (assetIds.length > 0)
       composerStore.retainAssets(
         pendingAssetOwnerKey(clientMessageId),
-        assetIds
+        assetIds,
       )
     composerStore.holdPendingSendDraft(clientMessageId, backup)
   }
@@ -79,25 +79,25 @@ export function useAgentDraftReconciliation({
   function transferPendingSend(
     fromClientMessageId: string,
     toClientMessageId: string,
-    retriedThreadId: string | null
+    retriedThreadId: string | null,
   ): void {
     composerStore.transferPendingSendDraft(
       fromClientMessageId,
       toClientMessageId,
-      retriedThreadId
+      retriedThreadId,
     )
     composerStore.transferRetainedAssets(
       pendingAssetOwnerKey(fromClientMessageId),
-      pendingAssetOwnerKey(toClientMessageId)
+      pendingAssetOwnerKey(toClientMessageId),
     )
   }
 
   function discardPendingSendsOutsideWorkspace(
-    activeWorkspace: string | null
+    activeWorkspace: string | null,
   ): void {
     for (const clientMessageId of conversationStore.discardPendingSendsOutsideWorkspace(
       activeWorkspace,
-      composerStore.gateHold?.clientMessageId
+      composerStore.gateHold?.clientMessageId,
     ))
       releasePendingSend(clientMessageId)
   }
@@ -106,7 +106,7 @@ export function useAgentDraftReconciliation({
     chatDrafts.rekeyBlankDraft(blankChatId, acceptedThreadId)
     rekeySavingReference(
       blankChatId,
-      draftKeyForOrigin({ kind: 'thread', threadId: acceptedThreadId })
+      draftKeyForOrigin({ kind: 'thread', threadId: acceptedThreadId }),
     )
   }
 
@@ -120,7 +120,7 @@ export function useAgentDraftReconciliation({
   function dropProvisionalTitleUnlessPending(): void {
     if (
       !conversationStore.hasPendingSendForBlankChat(
-        conversationStore.activeBlankChatId
+        conversationStore.activeBlankChatId,
       )
     )
       provisionalTitles.value.delete(conversationStore.activeBlankChatId)
@@ -130,8 +130,8 @@ export function useAgentDraftReconciliation({
     return {
       kind: 'blank' as const,
       blankChatId: conversationStore.blankChatIdForTab(
-        workflowStore.activeWorkflow?.instanceId ?? null
-      )
+        workflowStore.activeWorkflow?.instanceId ?? null,
+      ),
     }
   }
 
@@ -144,7 +144,7 @@ export function useAgentDraftReconciliation({
       return
     for (const discardedId of conversationStore.discardFailedPendingSends(
       targetBlankOrigin,
-      workspaceStore.activeWorkspaceId ?? null
+      workspaceStore.activeWorkspaceId ?? null,
     ))
       releasePendingSend(discardedId)
     for (const { id } of composerStore.attachments) cancelUpload(id)
@@ -154,7 +154,7 @@ export function useAgentDraftReconciliation({
   function advanceBlankTabIfPending(): void {
     if (conversationStore.hasPendingSendForOrigin(activeTabBlankOrigin()))
       conversationStore.advanceBlankChatIdForTab(
-        workflowStore.activeWorkflow?.instanceId ?? null
+        workflowStore.activeWorkflow?.instanceId ?? null,
       )
   }
 
@@ -162,13 +162,13 @@ export function useAgentDraftReconciliation({
     watch(
       [threadId, activeBlankChatTabPath, chatDrafts.draftKey],
       ([id, tabPath]) => composerStore.trackDraftThread(id, tabPath),
-      { immediate: true, flush: 'sync' }
+      { immediate: true, flush: 'sync' },
     )
   }
 
   const subscriptions = [
     composerStore.onAssetPreviewUpdated(({ id, previewUrl }) =>
-      conversationStore.updatePendingAttachmentPreview(id, previewUrl)
+      conversationStore.updatePendingAttachmentPreview(id, previewUrl),
     ),
     conversationStore.onPendingSendsReconciled((clientMessageIds) => {
       for (const clientMessageId of clientMessageIds)
@@ -176,16 +176,16 @@ export function useAgentDraftReconciliation({
     }),
     conversationStore.onTranscriptHydrated(
       ({ threadId: hydratedThreadId, userTurns }) =>
-        composerStore.reconcilePendingSendDraft(hydratedThreadId, userTurns)
+        composerStore.reconcilePendingSendDraft(hydratedThreadId, userTurns),
     ),
     conversationStore.onBlankChatFailuresBound(
       ({ clientMessageIds, threadId: boundThreadId, acceptedTurnId }) =>
         composerStore.rebindPendingSendDrafts(
           clientMessageIds,
           boundThreadId,
-          acceptedTurnId
-        )
-    )
+          acceptedTurnId,
+        ),
+    ),
   ]
   onScopeDispose(() => {
     for (const subscription of subscriptions) subscription.off()
@@ -206,6 +206,6 @@ export function useAgentDraftReconciliation({
     dropProvisionalTitleUnlessPending,
     discardBlankComposerBeforeNewChat,
     advanceBlankTabIfPending,
-    trackDraftThread
+    trackDraftThread,
   }
 }

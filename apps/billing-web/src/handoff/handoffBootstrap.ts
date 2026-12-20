@@ -7,7 +7,7 @@ import {
   readTabMarker,
   sessionEnding,
   writeHandoffState,
-  writeTabMarker
+  writeTabMarker,
 } from '@/handoff/handoffTab'
 import { createTimeoutSignal } from '@/handoff/timeoutSignal'
 
@@ -44,7 +44,7 @@ function endingFor(status: number) {
 
 async function exchange(
   env: HandoffBootEnv,
-  token: string
+  token: string,
 ): Promise<HandoffState> {
   try {
     const response = await env.fetchImpl(
@@ -55,8 +55,8 @@ async function exchange(
         body: JSON.stringify({ token }),
         credentials: 'omit',
         cache: 'no-store',
-        signal: createTimeoutSignal(env.exchangeTimeoutMs)
-      }
+        signal: createTimeoutSignal(env.exchangeTimeoutMs),
+      },
     )
     if (!response.ok)
       return { kind: 'ended', ending: endingFor(response.status) }
@@ -71,7 +71,7 @@ async function exchange(
 
 const STORAGE_UNAVAILABLE: HandoffState = {
   kind: 'ended',
-  ending: 'storage_unavailable'
+  ending: 'storage_unavailable',
 }
 
 function settle(env: HandoffBootEnv, state: HandoffState): 'handoff' {
@@ -101,7 +101,7 @@ function restored(env: HandoffBootEnv, state: HandoffState): HandoffState {
 }
 
 export async function runHandoffBootstrap(
-  env: HandoffBootEnv
+  env: HandoffBootEnv,
 ): Promise<HandoffBootOutcome> {
   const read = readHandoffState(env.storage)
   const stored = read === 'unreadable' ? undefined : read

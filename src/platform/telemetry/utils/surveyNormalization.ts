@@ -1,7 +1,7 @@
 import Fuse from 'fuse.js'
 import type {
   SurveyResponses,
-  SurveyResponsesNormalized
+  SurveyResponsesNormalized,
 } from '@comfyorg/telemetry/types'
 
 interface CategoryMapping {
@@ -39,8 +39,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'director',
       'filmmaker',
       'post-production',
-      'editing'
-    ]
+      'editing',
+    ],
   },
   {
     name: 'Marketing / Advertising / Social Media',
@@ -60,8 +60,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'campaigns',
       'copywriting',
       'growth',
-      'engagement'
-    ]
+      'engagement',
+    ],
   },
   {
     name: 'Software / IT / AI',
@@ -88,8 +88,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'programming',
       'web development',
       'app development',
-      'saas'
-    ]
+      'saas',
+    ],
   },
   {
     name: 'Product & Industrial Design',
@@ -105,8 +105,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'cad',
       'prototype',
       'design engineering',
-      'invention'
-    ]
+      'invention',
+    ],
   },
   {
     name: 'Fine Art / Contemporary Art',
@@ -125,8 +125,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'digital art',
       'mixed media',
       'abstract',
-      'portrait'
-    ]
+      'portrait',
+    ],
   },
   {
     name: 'Education / Research',
@@ -148,8 +148,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'curriculum',
       'training',
       'instruction',
-      'pedagogy'
-    ]
+      'pedagogy',
+    ],
   },
   {
     name: 'Architecture / Engineering / Construction',
@@ -169,8 +169,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'interior design',
       'real estate',
       'planning',
-      'blueprints'
-    ]
+      'blueprints',
+    ],
   },
   {
     name: 'Gaming / Interactive Media',
@@ -192,8 +192,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'unity',
       'unity developer',
       'unreal',
-      'indie games'
-    ]
+      'indie games',
+    ],
   },
   {
     name: 'Photography / Videography',
@@ -209,8 +209,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'commercial photo',
       'stock photography',
       'photojournalism',
-      'event photography'
-    ]
+      'event photography',
+    ],
   },
   {
     name: 'Fashion / Beauty / Retail',
@@ -230,8 +230,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'cosmetics',
       'makeup',
       'accessories',
-      'boutique'
-    ]
+      'boutique',
+    ],
   },
   {
     name: 'Music / Performing Arts',
@@ -248,8 +248,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'performance',
       'theater',
       'stage',
-      'live events'
-    ]
+      'live events',
+    ],
   },
   {
     name: 'Healthcare / Medical / Life Science',
@@ -266,8 +266,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'clinical research',
       'hospital',
       'medicine',
-      'health'
-    ]
+      'health',
+    ],
   },
   {
     name: 'E-commerce / Print-on-Demand / Business',
@@ -282,8 +282,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'startup',
       'entrepreneur',
       'sales',
-      'online store'
-    ]
+      'online store',
+    ],
   },
   {
     name: 'Nonprofit / Government / Public Sector',
@@ -298,8 +298,8 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'charity',
       'civic',
       'community',
-      'social impact'
-    ]
+      'social impact',
+    ],
   },
   {
     name: 'Adult / NSFW',
@@ -312,9 +312,9 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
       'erotic',
       'explicit',
       'xxx',
-      'porn'
-    ]
-  }
+      'porn',
+    ],
+  },
 ]
 
 const USE_CASE_CATEGORIES: CategoryMapping[] = [
@@ -334,8 +334,8 @@ const USE_CASE_CATEGORIES: CategoryMapping[] = [
       'thumbnails',
       'posts',
       'campaigns',
-      'brand content'
-    ]
+      'brand content',
+    ],
   },
   {
     name: 'Art & Illustration',
@@ -349,8 +349,8 @@ const USE_CASE_CATEGORIES: CategoryMapping[] = [
       'character design',
       'digital art',
       'fantasy art',
-      'portraits'
-    ]
+      'portraits',
+    ],
   },
   {
     name: 'Product Visualization & Design',
@@ -365,8 +365,8 @@ const USE_CASE_CATEGORIES: CategoryMapping[] = [
       'mockup',
       '3d rendering',
       'industrial design',
-      'product photos'
-    ]
+      'product photos',
+    ],
   },
   {
     name: 'Film & Video Production',
@@ -382,8 +382,8 @@ const USE_CASE_CATEGORIES: CategoryMapping[] = [
       'storyboard',
       'storyboard creation',
       'cinematography',
-      'post production'
-    ]
+      'post production',
+    ],
   },
   {
     name: 'Gaming & Interactive Media',
@@ -401,8 +401,8 @@ const USE_CASE_CATEGORIES: CategoryMapping[] = [
       'virtual',
       'simulation',
       'metaverse',
-      'textures'
-    ]
+      'textures',
+    ],
   },
   {
     name: 'Architecture & Construction',
@@ -418,8 +418,8 @@ const USE_CASE_CATEGORIES: CategoryMapping[] = [
       'real estate',
       'real estate visualization',
       'floor plans',
-      'renderings'
-    ]
+      'renderings',
+    ],
   },
   {
     name: 'Education & Training',
@@ -437,8 +437,8 @@ const USE_CASE_CATEGORIES: CategoryMapping[] = [
       'academic',
       'academic projects',
       'instructional',
-      'workshops'
-    ]
+      'workshops',
+    ],
   },
   {
     name: 'Research & Development',
@@ -455,8 +455,8 @@ const USE_CASE_CATEGORIES: CategoryMapping[] = [
       'innovation',
       'innovation projects',
       'r&d',
-      'scientific visualization'
-    ]
+      'scientific visualization',
+    ],
   },
   {
     name: 'Personal & Hobby',
@@ -473,8 +473,8 @@ const USE_CASE_CATEGORIES: CategoryMapping[] = [
       'explore',
       'creative',
       'creative exploration',
-      'side project'
-    ]
+      'side project',
+    ],
   },
   {
     name: 'Photography & Image Processing',
@@ -490,9 +490,9 @@ const USE_CASE_CATEGORIES: CategoryMapping[] = [
       'editing',
       'enhancement',
       'restoration',
-      'photo manipulation'
-    ]
-  }
+      'photo manipulation',
+    ],
+  },
 ]
 
 const FUSE_OPTIONS = {
@@ -502,7 +502,7 @@ const FUSE_OPTIONS = {
   includeScore: true,
   includeMatches: true,
   ignoreLocation: true,
-  findAllMatches: true
+  findAllMatches: true,
 }
 
 const industryFuse = new Fuse(INDUSTRY_CATEGORIES, FUSE_OPTIONS)
@@ -553,7 +553,7 @@ export function normalizeUseCase(rawUseCase: unknown): string {
 }
 
 export function normalizeSurveyResponses(
-  responses: SurveyResponses
+  responses: SurveyResponses,
 ): SurveyResponsesNormalized {
   const normalized: SurveyResponsesNormalized = { ...responses }
 

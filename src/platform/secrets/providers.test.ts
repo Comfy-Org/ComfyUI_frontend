@@ -4,7 +4,7 @@ import {
   DEFAULT_PROVIDER_IDS,
   getProviderHelpKey,
   getProviderLabel,
-  getProviderLogo
+  getProviderLogo,
 } from './providers'
 
 describe('secret provider registry', () => {
@@ -27,11 +27,11 @@ describe('secret provider registry', () => {
     expect(getProviderHelpKey('gemini')).toBe('secrets.providerHelp.gemini')
     expect(
       getProviderHelpKey('huggingface'),
-      'model-download providers reuse the generic hint'
+      'model-download providers reuse the generic hint',
     ).toBeUndefined()
     expect(
       getProviderHelpKey('civitai'),
-      'model-download providers reuse the generic hint'
+      'model-download providers reuse the generic hint',
     ).toBeUndefined()
   })
 

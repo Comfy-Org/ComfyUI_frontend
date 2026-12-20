@@ -8,19 +8,19 @@ import { useSubscriptionDialog } from '@/platform/billing/subscription/composabl
 import { useTopUpUrlLoader } from '@/platform/billing/subscription/composables/useTopUpUrlLoader'
 import {
   BILLING_WEB_RETURN_PARAMS,
-  STRIPE_RETURN_PARAMS
+  STRIPE_RETURN_PARAMS,
 } from '@/platform/billing/subscription/utils/paymentReturnUrl'
 import { isCloud } from '@/platform/distribution/types'
 import {
   forgetPaymentLinkWorkspace,
   isPaymentLinkWorkspaceRefused,
-  rememberPaymentLinkWorkspace
+  rememberPaymentLinkWorkspace,
 } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
 import {
   clearPreservedQuery,
   getPreservedQueryParam,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useLocalHandoffUrlLoader } from '@/platform/openOnCloud/composables/useLocalHandoffUrlLoader'
@@ -39,7 +39,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 interface UrlActionStep {
   readonly failureLogMessage: string
   readonly run: (
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ) => Promise<boolean | void> | boolean | void
 }
 
@@ -77,18 +77,18 @@ const HANDLED_PARAMS = [
   LOCAL_HANDOFF_PARAM,
   WORKSPACE_SHELL_VERSION_PARAM,
   ...STRIPE_RETURN_PARAMS,
-  ...BILLING_WEB_RETURN_PARAMS
+  ...BILLING_WEB_RETURN_PARAMS,
 ]
 
 function deploymentLinkSteps(
-  loader: UrlActionLoaders['deploymentUrlLoader']
+  loader: UrlActionLoaders['deploymentUrlLoader'],
 ): UrlActionStep[] {
   if (!loader) return []
   return [
     {
       failureLogMessage: 'Failed to open deployment from URL:',
-      run: (isCurrent) => loader.loadDeploymentFromUrl(isCurrent)
-    }
+      run: (isCurrent) => loader.loadDeploymentFromUrl(isCurrent),
+    },
   ]
 }
 
@@ -100,45 +100,45 @@ interface ProjectLinkIdentity {
 const MAX_PROJECT_LINK_PASSES = 3
 
 function currentWorkflowId(
-  router: ReturnType<typeof useRouter>
+  router: ReturnType<typeof useRouter>,
 ): string | undefined {
   const raw = router.currentRoute.value.query.workflowId
   if (typeof raw === 'string') return raw
   return getPreservedQueryParam(
     PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-    'workflowId'
+    'workflowId',
   )
 }
 
 function readActiveProjectLink(
-  router: ReturnType<typeof useRouter>
+  router: ReturnType<typeof useRouter>,
 ): ProjectLinkIdentity | null {
   const query = router.currentRoute.value.query
   if ('project' in query) {
     return {
       project: String(query.project ?? ''),
       workflowId:
-        typeof query.workflowId === 'string' ? query.workflowId : undefined
+        typeof query.workflowId === 'string' ? query.workflowId : undefined,
     }
   }
   if ('workflowId' in query) return null
   const stashedProject = getPreservedQueryParam(
     PRESERVED_QUERY_NAMESPACES.PROJECT,
-    'project'
+    'project',
   )
   if (stashedProject === undefined) return null
   return {
     project: stashedProject,
     workflowId: getPreservedQueryParam(
       PRESERVED_QUERY_NAMESPACES.PROJECT,
-      'workflowId'
-    )
+      'workflowId',
+    ),
   }
 }
 
 function isSameProjectLink(
   a: ProjectLinkIdentity | null,
-  b: ProjectLinkIdentity | null
+  b: ProjectLinkIdentity | null,
 ): boolean {
   return (
     a !== null &&
@@ -152,7 +152,7 @@ function projectWorkflowSteps(
   loader: UrlActionLoaders['projectWorkflowUrlLoader'],
   router: ReturnType<typeof useRouter>,
   hasRetryableDeploymentLink: () => boolean,
-  onHandled: (link: ProjectLinkIdentity) => void
+  onHandled: (link: ProjectLinkIdentity) => void,
 ): UrlActionStep[] {
   if (!loader) return []
   return [
@@ -173,8 +173,8 @@ function projectWorkflowSteps(
             return
           }
         }
-      }
-    }
+      },
+    },
   ]
 }
 
@@ -182,7 +182,7 @@ function workflowLinkSteps(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
   router: ReturnType<typeof useRouter>,
   hasRetryableDeploymentLink: () => boolean,
-  handledProjectLink: () => ProjectLinkIdentity | null
+  handledProjectLink: () => ProjectLinkIdentity | null,
 ): UrlActionStep[] {
   if (!loader) return []
   return [
@@ -200,19 +200,19 @@ function workflowLinkSteps(
           return
         }
         await loader.openWorkflowLinkFromUrl(true)
-      }
-    }
+      },
+    },
   ]
 }
 
 function sweptWorkflowLinkParams(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
   query: LocationQuery,
-  handledWorkflowId: string | undefined
+  handledWorkflowId: string | undefined,
 ): string[] {
   const stashed = getPreservedQueryParam(
     PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-    'workflowId'
+    'workflowId',
   )
   if (
     stashed !== undefined &&
@@ -235,14 +235,14 @@ function sweptWorkflowLinkParams(
 const DEPLOYMENT_RETRY_PARAMS = new Set([
   'workspace',
   'deployment',
-  'workflows'
+  'workflows',
 ])
 
 const LINKED_TEMPLATE_PARAMS = [
   ...DEPLOYMENT_RETRY_PARAMS,
   'template',
   'source',
-  'mode'
+  'mode',
 ]
 
 function sweepStep(
@@ -250,7 +250,7 @@ function sweepStep(
   router: ReturnType<typeof useRouter>,
   hasRetryableDeploymentLink: () => boolean,
   isStartupRouteCurrent: () => boolean,
-  handledProjectLink: () => ProjectLinkIdentity | null
+  handledProjectLink: () => ProjectLinkIdentity | null,
 ): UrlActionStep {
   return {
     failureLogMessage: 'Failed to clear handled deep-link params from the URL:',
@@ -273,29 +273,30 @@ function sweepStep(
           (param) =>
             param in query &&
             !(retryingDeployment && DEPLOYMENT_RETRY_PARAMS.has(param)) &&
-            !(keepProjectParam && param === 'project')
+            !(keepProjectParam && param === 'project'),
         ),
         ...(keepProjectParam
           ? []
-          : sweptWorkflowLinkParams(loader, query, handled?.workflowId))
+          : sweptWorkflowLinkParams(loader, query, handled?.workflowId)),
       ]
       if (params.length === 0) return
       for (const param of params) delete query[param]
       await router.replace({ query, hash })
-    }
+    },
   }
 }
 
 const PAYMENT_LINK_NAMESPACES = [
   PRESERVED_QUERY_NAMESPACES.WORKSPACE,
   PRESERVED_QUERY_NAMESPACES.TOPUP,
-  PRESERVED_QUERY_NAMESPACES.PRICING
+  PRESERVED_QUERY_NAMESPACES.PRICING,
+  PRESERVED_QUERY_NAMESPACES.SETTINGS,
 ]
 
 const STARTUP_ACTION_NAMESPACES = [
   PRESERVED_QUERY_NAMESPACES.INVITE,
   PRESERVED_QUERY_NAMESPACES.PRICING,
-  PRESERVED_QUERY_NAMESPACES.TOPUP
+  PRESERVED_QUERY_NAMESPACES.TOPUP,
 ]
 
 function readStartupActionQuery(query: LocationQuery): LocationQueryRaw {
@@ -304,12 +305,12 @@ function readStartupActionQuery(query: LocationQuery): LocationQueryRaw {
       hydratePreservedQuery(namespace)
       return mergePreservedQueryIntoQuery(namespace, merged) ?? merged
     },
-    query
+    query,
   )
 }
 
 function rememberPaymentLinkStep(
-  router: ReturnType<typeof useRouter>
+  router: ReturnType<typeof useRouter>,
 ): UrlActionStep {
   return {
     failureLogMessage: 'Failed to remember the workspace a payment link names:',
@@ -319,28 +320,28 @@ function rememberPaymentLinkStep(
           hydratePreservedQuery(namespace)
           return mergePreservedQueryIntoQuery(namespace, merged) ?? merged
         },
-        router.currentRoute.value.query
+        router.currentRoute.value.query,
       )
       rememberPaymentLinkWorkspace(query)
-    }
+    },
   }
 }
 
 function deferredToNewerLink(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
-  steps: UrlActionStep[]
+  steps: UrlActionStep[],
 ): UrlActionStep[] {
   if (!loader) return steps
   return steps.map(({ failureLogMessage, run }) => ({
     failureLogMessage,
-    run: (isCurrent) => (loader.hasLinkInFlight() ? undefined : run(isCurrent))
+    run: (isCurrent) => (loader.hasLinkInFlight() ? undefined : run(isCurrent)),
   }))
 }
 
 async function loadInviteForStartup(
   loader: NonNullable<UrlActionLoaders['inviteUrlLoader']>,
   router: ReturnType<typeof useRouter>,
-  isCurrent = () => true
+  isCurrent = () => true,
 ) {
   let leftInviteEntry = false
   const stopTracking = watch(
@@ -348,7 +349,7 @@ async function loadInviteForStartup(
     () => {
       if (!isCurrent()) leftInviteEntry = true
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   try {
     await loader.loadInviteFromUrl(() => !leftInviteEntry && isCurrent())
@@ -362,14 +363,14 @@ function buildUrlActionSteps(
   router: ReturnType<typeof useRouter>,
   activeWorkspaceId: () => string | undefined,
   hasRetryableDeploymentLink: () => boolean,
-  isStartupRouteCurrent: () => boolean
+  isStartupRouteCurrent: () => boolean,
 ) {
   const paymentLinkGate = () => ({
-    workspaceLinkRefused: isPaymentLinkWorkspaceRefused(activeWorkspaceId())
+    workspaceLinkRefused: isPaymentLinkWorkspaceRefused(activeWorkspaceId()),
   })
   const targetSteps = [
     rememberPaymentLinkStep(router),
-    ...deploymentLinkSteps(loaders.deploymentUrlLoader)
+    ...deploymentLinkSteps(loaders.deploymentUrlLoader),
   ]
 
   let projectHandledLink: ProjectLinkIdentity | null = null
@@ -382,7 +383,7 @@ function buildUrlActionSteps(
       run: (isCurrent) =>
         hasRetryableDeploymentLink()
           ? undefined
-          : loader.loadWorkspaceFromUrl(isCurrent)
+          : loader.loadWorkspaceFromUrl(isCurrent),
     })
   }
   const laterSteps: UrlActionStep[] = []
@@ -390,49 +391,49 @@ function buildUrlActionSteps(
     const loader = loaders.inviteUrlLoader
     laterSteps.push({
       failureLogMessage: 'Failed to load invite from URL:',
-      run: (isCurrent) => loadInviteForStartup(loader, router, isCurrent)
+      run: (isCurrent) => loadInviteForStartup(loader, router, isCurrent),
     })
   }
   if (loaders.createWorkspaceUrlLoader) {
     const loader = loaders.createWorkspaceUrlLoader
     laterSteps.push({
       failureLogMessage: 'Failed to load create workspace from URL:',
-      run: () => loader.loadCreateWorkspaceFromUrl()
+      run: () => loader.loadCreateWorkspaceFromUrl(),
     })
   }
   if (loaders.pricingTableUrlLoader) {
     const loader = loaders.pricingTableUrlLoader
     laterSteps.push({
       failureLogMessage: 'Failed to load pricing table from URL:',
-      run: () => loader.loadPricingTableFromUrl(paymentLinkGate())
+      run: () => loader.loadPricingTableFromUrl(paymentLinkGate()),
     })
   }
   if (loaders.topUpUrlLoader) {
     const loader = loaders.topUpUrlLoader
     laterSteps.push({
       failureLogMessage: 'Failed to load top-up dialog from URL:',
-      run: () => loader.loadTopUpFromUrl(paymentLinkGate())
+      run: () => loader.loadTopUpFromUrl(paymentLinkGate()),
     })
   }
   if (loaders.settingsUrlLoader) {
     const loader = loaders.settingsUrlLoader
     laterSteps.push({
       failureLogMessage: 'Failed to load settings panel from URL:',
-      run: () => loader.loadSettingsFromUrl()
+      run: () => loader.loadSettingsFromUrl(paymentLinkGate()),
     })
   }
   if (loaders.assetsUrlLoader) {
     const loader = loaders.assetsUrlLoader
     laterSteps.push({
       failureLogMessage: 'Failed to open assets panel from URL:',
-      run: () => loader.loadAssetsFromUrl()
+      run: () => loader.loadAssetsFromUrl(),
     })
   }
   if (loaders.localHandoffUrlLoader) {
     const loader = loaders.localHandoffUrlLoader
     laterSteps.push({
       failureLogMessage: 'Failed to open the workflow handed over from local:',
-      run: () => loader.loadLocalHandoffFromUrl()
+      run: () => loader.loadLocalHandoffFromUrl(),
     })
   }
   laterSteps.push(
@@ -441,8 +442,8 @@ function buildUrlActionSteps(
       router,
       hasRetryableDeploymentLink,
       isStartupRouteCurrent,
-      handledProjectLink
-    )
+      handledProjectLink,
+    ),
   )
 
   return {
@@ -454,22 +455,22 @@ function buildUrlActionSteps(
         hasRetryableDeploymentLink,
         (link) => {
           projectHandledLink = link
-        }
+        },
       ),
       ...workflowLinkSteps(
         loaders.workflowLinkUrlLoader,
         router,
         hasRetryableDeploymentLink,
-        handledProjectLink
+        handledProjectLink,
       ),
-      ...deferredToNewerLink(loaders.workflowLinkUrlLoader, laterSteps)
-    ]
+      ...deferredToNewerLink(loaders.workflowLinkUrlLoader, laterSteps),
+    ],
   }
 }
 
 async function runUrlActionSteps(
   steps: UrlActionStep[],
-  isCurrent?: () => boolean
+  isCurrent?: () => boolean,
 ): Promise<boolean> {
   for (const step of steps) {
     if (isCurrent?.() === false) return false
@@ -483,7 +484,7 @@ async function runUrlActionSteps(
 }
 
 function schedulePendingCheckoutRecovery(
-  subscriptionDialog: ReturnType<typeof useSubscriptionDialog> | null
+  subscriptionDialog: ReturnType<typeof useSubscriptionDialog> | null,
 ) {
   if (!subscriptionDialog) return
 
@@ -491,9 +492,9 @@ function schedulePendingCheckoutRecovery(
     (error) => {
       reportError(error, {
         surface: 'platform',
-        errorType: 'billing_pending_checkout_resume_failure'
+        errorType: 'billing_pending_checkout_resume_failure',
       })
-    }
+    },
   )
 }
 
@@ -513,7 +514,7 @@ function instantiateCloudLoaders(): UrlActionLoaders {
     topUpUrlLoader: useIfCloud(useTopUpUrlLoader),
     settingsUrlLoader: useIfCloud(useSettingsUrlLoader),
     assetsUrlLoader: useIfCloud(useAssetsUrlLoader),
-    localHandoffUrlLoader: useIfCloud(useLocalHandoffUrlLoader)
+    localHandoffUrlLoader: useIfCloud(useLocalHandoffUrlLoader),
   }
 }
 
@@ -539,7 +540,7 @@ export function useUrlActionLoaders() {
         router,
         () => workspaceStore?.activeWorkspace?.id,
         hasRetryableDeploymentLink,
-        isLinkedTemplateRouteCurrent
+        isLinkedTemplateRouteCurrent,
       )
     : { targetSteps: [], remainingSteps: [] }
   let earlyTargetRun: Promise<boolean> | undefined
@@ -561,7 +562,7 @@ export function useUrlActionLoaders() {
         (param) =>
           !(param in query) ||
           JSON.stringify(query[param]) ===
-            JSON.stringify(startupRoute.query[param])
+            JSON.stringify(startupRoute.query[param]),
       )
     )
   }
@@ -582,7 +583,7 @@ export function useUrlActionLoaders() {
       PRESERVED_QUERY_NAMESPACES.WORKSPACE,
       PRESERVED_QUERY_NAMESPACES.DEPLOYMENT,
       PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
-      PRESERVED_QUERY_NAMESPACES.TEMPLATE
+      PRESERVED_QUERY_NAMESPACES.TEMPLATE,
     ])
       clearPreservedQuery(namespace)
 
@@ -610,7 +611,7 @@ export function useUrlActionLoaders() {
       () => {
         if (!isOnStartupHistoryEntry()) onLeave()
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
   }
 
@@ -621,7 +622,7 @@ export function useUrlActionLoaders() {
     })
     earlyTargetRun = runUrlActionSteps(
       targetSteps,
-      () => !leftStartupEntry && isOnStartupHistoryEntry() && isCurrent()
+      () => !leftStartupEntry && isOnStartupHistoryEntry() && isCurrent(),
     ).finally(stopTracking)
     return earlyTargetRun
   }
@@ -636,7 +637,7 @@ export function useUrlActionLoaders() {
           (param) =>
             !(param in query) ||
             JSON.stringify(query[param]) ===
-              JSON.stringify(startupActionQuery[param])
+              JSON.stringify(startupActionQuery[param]),
         )
       )
     }
@@ -655,6 +656,6 @@ export function useUrlActionLoaders() {
     hasRetryableDeploymentLink,
     isLinkedTemplateRouteCurrent,
     isOnStartupHistoryEntry,
-    clearLinkedTemplateRetry
+    clearLinkedTemplateRetry,
   }
 }

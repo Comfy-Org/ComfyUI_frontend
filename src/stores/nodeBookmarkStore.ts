@@ -10,7 +10,7 @@ import type { TreeNode } from '@/types/treeExplorerTypes'
 import {
   buildNodeDefTree,
   createDummyFolderNodeDef,
-  useNodeDefStore
+  useNodeDefStore,
 } from './nodeDefStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
@@ -20,13 +20,13 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
   const settingStore = useSettingStore()
   const nodeDefStore = useNodeDefStore()
   const bookmarks = computed<string[]>(() =>
-    settingStore.get(BOOKMARK_SETTING_ID)
+    settingStore.get(BOOKMARK_SETTING_ID),
   )
 
   const bookmarksSet = computed<Set<string>>(() => new Set(bookmarks.value))
 
   const bookmarkedRoot = computed<TreeNode<ComfyNodeDefImpl>>(() =>
-    buildBookmarkTree(bookmarks.value)
+    buildBookmarkTree(bookmarks.value),
   )
 
   const isBookmarked = (node: ComfyNodeDefImpl) => {
@@ -50,7 +50,7 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
   const unlessBookmarksSaving = <T>(edit: () => Promise<T>): Promise<T> =>
     queuedBookmarkEdits > 0
       ? Promise.reject(
-          new Error(t('sideToolbar.nodeLibraryTab.bookmarksStillSaving'))
+          new Error(t('sideToolbar.nodeLibraryTab.bookmarksStillSaving')),
         )
       : afterPendingBookmarkEdit(edit)
 
@@ -86,7 +86,7 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
   const writeBookmarkRemoved = async (nodePath: string) => {
     await settingStore.set(
       BOOKMARK_SETTING_ID,
-      bookmarks.value.filter((b: string) => b !== nodePath)
+      bookmarks.value.filter((b: string) => b !== nodePath),
     )
   }
 
@@ -95,7 +95,7 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
 
   const addNewBookmarkFolder = (
     parent: ComfyNodeDefImpl | undefined,
-    folderName: string
+    folderName: string,
   ) =>
     unlessBookmarksSaving(async () => {
       const parentPath = parent?.nodePath ?? ''
@@ -106,12 +106,12 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
 
   const renameBookmarkFolder = (
     folderNode: ComfyNodeDefImpl,
-    newName: string
+    newName: string,
   ) => unlessBookmarksSaving(() => renameFolder(folderNode, newName))
 
   const renameFolder = async (
     folderNode: ComfyNodeDefImpl,
-    newName: string
+    newName: string,
   ) => {
     if (!folderNode.isDummyFolder) {
       throw new Error('Cannot rename non-folder node')
@@ -136,8 +136,8 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     const outcome = await settingStore.set(
       BOOKMARK_SETTING_ID,
       bookmarks.value.map((b: string) =>
-        b.startsWith(folderPath) ? b.replace(folderPath, newNodePath) : b
-      )
+        b.startsWith(folderPath) ? b.replace(folderPath, newNodePath) : b,
+      ),
     )
     if (outcome.status === 'refused') return
     await renameBookmarkCustomization(folderPath, newNodePath)
@@ -154,8 +154,8 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     const outcome = await settingStore.set(
       BOOKMARK_SETTING_ID,
       bookmarks.value.filter(
-        (b: string) => b !== folderPath && !b.startsWith(folderPath)
-      )
+        (b: string) => b !== folderPath && !b.startsWith(folderPath),
+      ),
     )
     if (outcome.status === 'refused') return
     await deleteBookmarkCustomization(folderPath)
@@ -167,7 +167,7 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
 
   const updateBookmarkCustomization = async (
     nodePath: string,
-    customization: BookmarkCustomization
+    customization: BookmarkCustomization,
   ) => {
     const currentCustomization =
       nodePath in bookmarksCustomization.value
@@ -187,7 +187,7 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     } else {
       await settingStore.set('Comfy.NodeLibrary.BookmarksCustomization', {
         ...bookmarksCustomization.value,
-        [nodePath]: newCustomization
+        [nodePath]: newCustomization,
       })
     }
   }
@@ -195,13 +195,13 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
   const deleteBookmarkCustomization = async (nodePath: string) => {
     await settingStore.set('Comfy.NodeLibrary.BookmarksCustomization', {
       ...bookmarksCustomization.value,
-      [nodePath]: undefined
+      [nodePath]: undefined,
     } as Record<string, BookmarkCustomization>)
   }
 
   const renameBookmarkCustomization = async (
     oldNodePath: string,
-    newNodePath: string
+    newNodePath: string,
   ) => {
     const updatedCustomization = { ...bookmarksCustomization.value }
     if (oldNodePath in updatedCustomization) {
@@ -210,7 +210,7 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     }
     await settingStore.set(
       'Comfy.NodeLibrary.BookmarksCustomization',
-      updatedCustomization
+      updatedCustomization,
     )
   }
 
@@ -232,6 +232,6 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     deleteBookmarkCustomization,
     renameBookmarkCustomization,
     defaultBookmarkIcon,
-    defaultBookmarkColor
+    defaultBookmarkColor,
   }
 })

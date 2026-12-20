@@ -14,7 +14,7 @@ import BaseTerminal from './BaseTerminal.vue'
 
 const terminalCreated = (
   { terminal, useAutoSize }: ReturnType<typeof useTerminal>,
-  root: Ref<HTMLElement | undefined>
+  root: Ref<HTMLElement | undefined>,
 ) => {
   const terminalApi = electronAPI().Terminal
 
@@ -31,7 +31,7 @@ const terminalCreated = (
       if (isTerminalHidden()) return
 
       await terminalApi.resize(terminal.cols, terminal.rows)
-    }
+    },
   })
 
   onMounted(async () => {

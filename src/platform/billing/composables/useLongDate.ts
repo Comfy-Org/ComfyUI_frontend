@@ -10,7 +10,7 @@ export function useLongDate() {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
-      timeZone: 'UTC'
+      timeZone: 'UTC',
     })
   }
 

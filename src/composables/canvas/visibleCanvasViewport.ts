@@ -9,14 +9,14 @@ const rightPanels = ['#last-side-panel', '[data-testid="docked-agent-panel"]']
 
 export function useCanvasViewportObserver(
   element: () => HTMLCanvasElement | null,
-  update: () => void
+  update: () => void,
 ) {
   const panels = shallowRef<HTMLElement[]>([])
   const refresh = () => {
     const current = [
       ...document.querySelectorAll<HTMLElement>(
-        [leftPanel, ...rightPanels].join(',')
-      )
+        [leftPanel, ...rightPanels].join(','),
+      ),
     ]
     if (
       current.length === panels.value.length &&
@@ -31,7 +31,7 @@ export function useCanvasViewportObserver(
     (canvas) => {
       if (canvas) refresh()
     },
-    { immediate: true, flush: 'post' }
+    { immediate: true, flush: 'post' },
   )
   useResizeObserver(() => {
     const canvas = element()
@@ -39,7 +39,7 @@ export function useCanvasViewportObserver(
   }, update)
   useMutationObserver(() => element()?.ownerDocument.body, refresh, {
     childList: true,
-    subtree: true
+    subtree: true,
   })
 }
 
@@ -49,7 +49,7 @@ function renderedRect(selector: string): DOMRect | undefined {
 }
 
 export function measuredVisibleCanvasViewport(
-  canvas: Pick<LGraphCanvas, 'ds'>
+  canvas: Pick<LGraphCanvas, 'ds'>,
 ): ReadOnlyRect | null {
   const [width, height] = canvas.ds.getViewportSize()
   const leftCover = renderedRect(leftPanel)
@@ -62,13 +62,13 @@ export function measuredVisibleCanvasViewport(
   const left = Math.max(0, leftCover ? leftCover.right - canvasLeft : 0)
   const right = Math.min(
     width,
-    ...rightCovers.map((rect) => rect.left - canvasLeft)
+    ...rightCovers.map((rect) => rect.left - canvasLeft),
   )
   return right > left ? [left, 0, right - left, height] : null
 }
 
 export function visibleCanvasViewport(
-  canvas: Pick<LGraphCanvas, 'ds'>
+  canvas: Pick<LGraphCanvas, 'ds'>,
 ): ReadOnlyRect {
   const [width, height] = canvas.ds.getViewportSize()
   return measuredVisibleCanvasViewport(canvas) ?? [0, 0, width, height]

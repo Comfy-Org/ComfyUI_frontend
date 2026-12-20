@@ -21,7 +21,7 @@ let mockSystemStatsStore: ReturnType<typeof useSystemStatsStore>
 
 import {
   trackSearchQuery,
-  useSearchQueryTracking
+  useSearchQueryTracking,
 } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -30,16 +30,16 @@ vi.mock(
   import('@/platform/telemetry/searchQuery/useSearchQueryTracking'),
   () => ({
     useSearchQueryTracking: vi.fn(),
-    trackSearchQuery: vi.fn()
-  })
+    trackSearchQuery: vi.fn(),
+  }),
 )
 
 describe('useTemplateFiltering', () => {
   beforeEach(async () => {
     vi.spyOn(api, 'getSystemStats').mockResolvedValue(
       fromPartial<Awaited<ReturnType<typeof api.getSystemStats>>>({
-        system: { os: 'linux' }
-      })
+        system: { os: 'linux' },
+      }),
     )
     defaultSettingStore = useSettingStore()
     defaultRankingStore = useTemplateRankingStore()
@@ -49,11 +49,11 @@ describe('useTemplateFiltering', () => {
       'Comfy.Templates.SelectedModels': [],
       'Comfy.Templates.SelectedUseCases': [],
       'Comfy.Templates.SelectedRunsOn': [],
-      'Comfy.Templates.SortBy': 'newest'
+      'Comfy.Templates.SortBy': 'newest',
     }
     vi.mocked(defaultSettingStore.set).mockResolvedValue({ status: 'saved' })
     vi.mocked(defaultRankingStore.computeDefaultScore).mockImplementation(
-      (_date, _rank, usage = 0) => usage
+      (_date, _rank, usage = 0) => usage,
     )
     vi.mocked(defaultRankingStore.computeFreshness).mockReturnValue(0.5)
     vi.stubGlobal('__DISTRIBUTION__', 'localhost')
@@ -73,7 +73,7 @@ describe('useTemplateFiltering', () => {
         models: ['Flux'],
         date: '2024-06-01',
         vram: 15 * 1024 ** 3,
-        openSource: false
+        openSource: false,
       },
       {
         name: 'portrait-flow',
@@ -83,7 +83,7 @@ describe('useTemplateFiltering', () => {
         tags: ['Portrait'],
         models: ['SDXL'],
         date: '2024-05-15',
-        vram: 10 * 1024 ** 3
+        vram: 10 * 1024 ** 3,
       },
       {
         name: 'landscape-lite',
@@ -92,8 +92,8 @@ describe('useTemplateFiltering', () => {
         mediaSubtype: 'png',
         tags: ['Landscape'],
         models: ['SDXL', 'Flux'],
-        date: '2024-04-20'
-      }
+        date: '2024-04-20',
+      },
     ])
 
     const {
@@ -108,7 +108,7 @@ describe('useTemplateFiltering', () => {
       filteredCount,
       totalCount,
       removeUseCaseFilter,
-      resetFilters
+      resetFilters,
     } = useTemplateFiltering(templates)
 
     expect(totalCount.value).toBe(3)
@@ -117,7 +117,7 @@ describe('useTemplateFiltering', () => {
       'API',
       'Landscape',
       'Portrait',
-      'Video'
+      'Video',
     ])
     expect(availableRunsOn.value).toEqual(['ComfyUI', 'External or Remote API'])
 
@@ -126,25 +126,25 @@ describe('useTemplateFiltering', () => {
     await vi.runOnlyPendingTimersAsync()
     await nextTick()
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
-      'api-template'
+      'api-template',
     ])
 
     selectedRunsOn.value = ['External or Remote API']
     await nextTick()
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
-      'api-template'
+      'api-template',
     ])
 
     selectedModels.value = ['Flux']
     await nextTick()
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
-      'api-template'
+      'api-template',
     ])
 
     selectedUseCases.value = ['Video']
     await nextTick()
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
-      'api-template'
+      'api-template',
     ])
     expect(filteredCount.value).toBe(1)
 
@@ -159,13 +159,13 @@ describe('useTemplateFiltering', () => {
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
       'api-template',
       'portrait-flow',
-      'landscape-lite'
+      'landscape-lite',
     ])
   })
 
   it('resets the browse sort to newest', async () => {
     const { sortBy, resetFilters } = useTemplateFiltering(
-      ref<TemplateInfo[]>([])
+      ref<TemplateInfo[]>([]),
     )
     sortBy.value = 'popular'
 
@@ -176,7 +176,7 @@ describe('useTemplateFiltering', () => {
 
   it('applies a category sort without persisting it', async () => {
     const { sortBy, sortSelection, categorySort } = useTemplateFiltering(
-      ref<TemplateInfo[]>([])
+      ref<TemplateInfo[]>([]),
     )
     sortBy.value = 'newest'
     await vi.runOnlyPendingTimersAsync()
@@ -190,7 +190,7 @@ describe('useTemplateFiltering', () => {
     expect(sortBy.value).toBe('newest')
     expect(defaultSettingStore.set).not.toHaveBeenCalledWith(
       'Comfy.Templates.SortBy',
-      expect.anything()
+      expect.anything(),
     )
 
     categorySort.value = null
@@ -214,7 +214,7 @@ describe('useTemplateFiltering', () => {
 
   it('clears the category sort when the user picks a sort', () => {
     const { sortBy, sortSelection, categorySort } = useTemplateFiltering(
-      ref<TemplateInfo[]>([])
+      ref<TemplateInfo[]>([]),
     )
     categorySort.value = 'popular'
 
@@ -240,7 +240,7 @@ describe('useTemplateFiltering', () => {
 
   it('sends a catalog answer with its own inputs and counts', () => {
     const { reportCatalogAnswer } = useTemplateFiltering(
-      ref<TemplateInfo[]>([])
+      ref<TemplateInfo[]>([]),
     )
     vi.mocked(useTelemetry()!.trackTemplateFilterChanged).mockClear()
 
@@ -252,29 +252,29 @@ describe('useTemplateFiltering', () => {
       sort: 'popular',
       total: 12,
       scopeTotal: 741,
-      searchChanged: true
+      searchChanged: true,
     })
 
     expect(trackSearchQuery).toHaveBeenCalledExactlyOnceWith(
       'templates',
       'flux',
-      12
+      12,
     )
     expect(
-      useTelemetry()?.trackTemplateFilterChanged
+      useTelemetry()?.trackTemplateFilterChanged,
     ).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         search_query: 'flux',
         selected_models: ['Flux'],
         filtered_count: 12,
-        total_count: 741
-      })
+        total_count: 741,
+      }),
     )
   })
 
   it('sends no search event for a catalog answer to a filter-only change', () => {
     const { reportCatalogAnswer } = useTemplateFiltering(
-      ref<TemplateInfo[]>([])
+      ref<TemplateInfo[]>([]),
     )
 
     reportCatalogAnswer({
@@ -285,7 +285,7 @@ describe('useTemplateFiltering', () => {
       sort: 'popular',
       total: 12,
       scopeTotal: 741,
-      searchChanged: false
+      searchChanged: false,
     })
 
     expect(trackSearchQuery).not.toHaveBeenCalled()
@@ -296,7 +296,7 @@ describe('useTemplateFiltering', () => {
     const templates = ref<TemplateInfo[]>([])
     const { selectedModels, searchQuery, flushHeld } = useTemplateFiltering(
       templates,
-      { telemetryMode: () => mode.value }
+      { telemetryMode: () => mode.value },
     )
     const enabled = vi.mocked(useSearchQueryTracking).mock.calls.at(-1)?.[3]
     vi.mocked(useTelemetry()!.trackTemplateFilterChanged).mockClear()
@@ -315,22 +315,22 @@ describe('useTemplateFiltering', () => {
     expect(trackSearchQuery).toHaveBeenCalledExactlyOnceWith(
       'templates',
       'flux',
-      0
+      0,
     )
     expect(
-      useTelemetry()?.trackTemplateFilterChanged
+      useTelemetry()?.trackTemplateFilterChanged,
     ).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         selected_models: ['Flux'],
-        search_query: 'flux'
-      })
+        search_query: 'flux',
+      }),
     )
   })
 
   it('sends no local event while the catalog answers', async () => {
     const { selectedModels, flushHeld } = useTemplateFiltering(
       ref<TemplateInfo[]>([]),
-      { telemetryMode: () => 'skip' }
+      { telemetryMode: () => 'skip' },
     )
     vi.mocked(useTelemetry()!.trackTemplateFilterChanged).mockClear()
 
@@ -350,7 +350,7 @@ describe('useTemplateFiltering', () => {
         mediaType: 'image',
         mediaSubtype: 'png',
         date: '2024-01-01',
-        size: 300
+        size: 300,
       },
       {
         name: 'alpha-starter',
@@ -358,7 +358,7 @@ describe('useTemplateFiltering', () => {
         mediaType: 'image',
         mediaSubtype: 'png',
         date: '2024-07-01',
-        size: 100
+        size: 100,
       },
       {
         name: 'beta-pro',
@@ -366,15 +366,15 @@ describe('useTemplateFiltering', () => {
         mediaType: 'image',
         mediaSubtype: 'png',
         date: '2024-05-01',
-        size: 200
-      }
+        size: 200,
+      },
     ])
 
     const { sortBy, filteredTemplates } = useTemplateFiltering(templates)
 
     expect(
       filteredTemplates.value.map((template) => template.name),
-      'newest is the default sort'
+      'newest is the default sort',
     ).toEqual(['alpha-starter', 'beta-pro', 'zeta-extended'])
 
     sortBy.value = 'alphabetical'
@@ -382,7 +382,7 @@ describe('useTemplateFiltering', () => {
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
       'alpha-starter',
       'beta-pro',
-      'zeta-extended'
+      'zeta-extended',
     ])
 
     sortBy.value = 'model-size-low-to-high'
@@ -390,7 +390,7 @@ describe('useTemplateFiltering', () => {
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
       'alpha-starter',
       'beta-pro',
-      'zeta-extended'
+      'zeta-extended',
     ])
   })
 
@@ -402,7 +402,7 @@ describe('useTemplateFiltering', () => {
         description: '',
         mediaType: 'image',
         mediaSubtype: 'png',
-        usage: 10
+        usage: 10,
       },
       {
         name: 'high',
@@ -410,13 +410,13 @@ describe('useTemplateFiltering', () => {
         description: '',
         mediaType: 'image',
         mediaSubtype: 'png',
-        usage: 900
-      }
+        usage: 900,
+      },
     ])
 
   it('ranks "recommended" via computeDefaultScore', async () => {
     const { sortBy, filteredTemplates } = useTemplateFiltering(
-      usageRankedTemplates()
+      usageRankedTemplates(),
     )
 
     sortBy.value = 'recommended'
@@ -424,14 +424,14 @@ describe('useTemplateFiltering', () => {
 
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
       'high',
-      'low'
+      'low',
     ])
     expect(defaultRankingStore.computeDefaultScore).toHaveBeenCalled()
   })
 
   it('ranks "popular" by raw usage without the recommended score', async () => {
     const { sortBy, filteredTemplates } = useTemplateFiltering(
-      usageRankedTemplates()
+      usageRankedTemplates(),
     )
 
     sortBy.value = 'popular'
@@ -439,7 +439,7 @@ describe('useTemplateFiltering', () => {
 
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
       'high',
-      'low'
+      'low',
     ])
     expect(defaultRankingStore.computeDefaultScore).not.toHaveBeenCalled()
   })
@@ -452,7 +452,7 @@ describe('useTemplateFiltering', () => {
         description: '',
         mediaType: 'image',
         mediaSubtype: 'png',
-        openSource: true
+        openSource: true,
       },
       {
         name: 'partner',
@@ -460,8 +460,8 @@ describe('useTemplateFiltering', () => {
         description: '',
         mediaType: 'image',
         mediaSubtype: 'png',
-        openSource: false
-      }
+        openSource: false,
+      },
     ])
 
     const { selectedRunsOn, filteredTemplates } =
@@ -470,7 +470,7 @@ describe('useTemplateFiltering', () => {
     await nextTick()
 
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
-      'open'
+      'open',
     ])
   })
 
@@ -482,7 +482,7 @@ describe('useTemplateFiltering', () => {
         localizedTitle: 'Zebra',
         description: '',
         mediaType: 'image',
-        mediaSubtype: 'png'
+        mediaSubtype: 'png',
       },
       {
         name: 'a-raw',
@@ -490,8 +490,8 @@ describe('useTemplateFiltering', () => {
         localizedTitle: 'Ant',
         description: '',
         mediaType: 'image',
-        mediaSubtype: 'png'
-      }
+        mediaSubtype: 'png',
+      },
     ])
 
     const { sortBy, filteredTemplates } = useTemplateFiltering(templates)
@@ -500,7 +500,7 @@ describe('useTemplateFiltering', () => {
 
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
       'a-raw',
-      'z-raw'
+      'z-raw',
     ])
   })
 
@@ -510,13 +510,13 @@ describe('useTemplateFiltering', () => {
       title,
       description: '',
       mediaType: 'image',
-      mediaSubtype: 'png'
+      mediaSubtype: 'png',
     })
     const templates = ref<TemplateInfo[]>([
       make('ten', '1.10 Model'),
       make('two', '1.2 Model'),
       make('spaced', ' Apple'),
-      make('zebra', 'Zebra')
+      make('zebra', 'Zebra'),
     ])
 
     const { sortBy, filteredTemplates } = useTemplateFiltering(templates)
@@ -527,7 +527,7 @@ describe('useTemplateFiltering', () => {
       'spaced',
       'zebra',
       'two',
-      'ten'
+      'ten',
     ])
   })
 
@@ -536,12 +536,12 @@ describe('useTemplateFiltering', () => {
       templates.map((template) => template.name)
 
     const buildTemplate = (
-      overrides: Partial<TemplateInfo> & { name: string }
+      overrides: Partial<TemplateInfo> & { name: string },
     ): TemplateInfo => ({
       description: '',
       mediaType: 'image',
       mediaSubtype: 'png',
-      ...overrides
+      ...overrides,
     })
 
     async function searchFor(templates: TemplateInfo[], query: string) {
@@ -563,9 +563,9 @@ describe('useTemplateFiltering', () => {
         buildTemplate({
           name: 'z_image_t2i',
           title: 'Z-Image: Text to Image',
-          tags: ['Text to Image']
+          tags: ['Text to Image'],
         }),
-        buildTemplate({ name: 'video_gen', title: 'LTX Text to Video' })
+        buildTemplate({ name: 'video_gen', title: 'LTX Text to Video' }),
       ]
 
       const { filteredTemplates } = await searchFor(templates, 'img2img')
@@ -580,23 +580,23 @@ describe('useTemplateFiltering', () => {
           name: 'flux_upscale',
           title: 'Flux.1 Creative Upscale',
           models: ['Flux.1'],
-          tags: ['Image Upscale']
+          tags: ['Image Upscale'],
         }),
         buildTemplate({
           name: 'flux_txt2img',
           title: 'Flux.1 Text to Image',
-          models: ['Flux.1']
+          models: ['Flux.1'],
         }),
         buildTemplate({
           name: 'seedvr_upscale',
           title: 'SeedVR2 Upscale',
-          tags: ['Image Upscale']
-        })
+          tags: ['Image Upscale'],
+        }),
       ]
 
       const { filteredTemplates } = await searchByRelevance(
         templates,
-        'flux upscale'
+        'flux upscale',
       )
 
       expect(names(filteredTemplates.value)[0]).toBe('flux_upscale')
@@ -608,19 +608,19 @@ describe('useTemplateFiltering', () => {
           name: 'low_usage_upscale',
           title: 'Alpha Image Upscale',
           tags: ['Image Upscale'],
-          usage: 5
+          usage: 5,
         }),
         buildTemplate({
           name: 'high_usage_upscale',
           title: 'Beta Image Upscale',
           tags: ['Image Upscale'],
-          usage: 5000
-        })
+          usage: 5000,
+        }),
       ]
 
       const { filteredTemplates } = await searchByRelevance(
         templates,
-        'upscale'
+        'upscale',
       )
 
       expect(names(filteredTemplates.value)[0]).toBe('high_usage_upscale')
@@ -632,14 +632,14 @@ describe('useTemplateFiltering', () => {
           name: 'exact_match',
           title: 'Outpaint Studio',
           tags: ['Outpaint'],
-          usage: 1
+          usage: 1,
         }),
         buildTemplate({
           name: 'popular_weak_match',
           title: 'Portrait Generator',
           description: 'supports outpaint as a minor feature',
-          usage: 9000
-        })
+          usage: 9000,
+        }),
       ]
 
       const composable = useTemplateFiltering(ref(templates))
@@ -649,7 +649,7 @@ describe('useTemplateFiltering', () => {
       expect(composable.sortSelection.value).toBe('popular')
       expect(
         names(composable.filteredTemplates.value)[0],
-        'the accepted cost of a Popular default: a weak high-usage match leads'
+        'the accepted cost of a Popular default: a weak high-usage match leads',
       ).toBe('popular_weak_match')
     })
 
@@ -659,14 +659,14 @@ describe('useTemplateFiltering', () => {
           name: 'exact_match',
           title: 'Outpaint Studio',
           tags: ['Outpaint'],
-          usage: 1
+          usage: 1,
         }),
         buildTemplate({
           name: 'popular_weak_match',
           title: 'Portrait Generator',
           description: 'supports outpaint as a minor feature',
-          usage: 9000
-        })
+          usage: 9000,
+        }),
       ]
 
       const composable = await searchByRelevance(templates, 'outpaint')
@@ -679,14 +679,14 @@ describe('useTemplateFiltering', () => {
         buildTemplate({
           name: 'exact_low_usage',
           title: 'Outpaint Studio',
-          usage: 1
+          usage: 1,
         }),
         buildTemplate({
           name: 'weak_high_usage',
           title: 'Portrait',
           description: 'outpaint mentioned once',
-          usage: 9000
-        })
+          usage: 9000,
+        }),
       ]
 
       const composable = useTemplateFiltering(ref(templates))
@@ -694,20 +694,20 @@ describe('useTemplateFiltering', () => {
       await nextTick()
       expect(composable.sortSelection.value).toBe('popular')
       expect(names(composable.filteredTemplates.value)[0]).toBe(
-        'weak_high_usage'
+        'weak_high_usage',
       )
 
       composable.sortSelection.value = 'relevance'
       await nextTick()
       expect(composable.sortSelection.value).toBe('relevance')
       expect(names(composable.filteredTemplates.value)[0]).toBe(
-        'exact_low_usage'
+        'exact_low_usage',
       )
     })
 
     it('restores the browse sort when the search is cleared', async () => {
       const composable = useTemplateFiltering(
-        ref([buildTemplate({ name: 'only', title: 'Only' })])
+        ref([buildTemplate({ name: 'only', title: 'Only' })]),
       )
       composable.sortBy.value = 'newest'
 
@@ -719,14 +719,14 @@ describe('useTemplateFiltering', () => {
       await nextTick()
       expect(
         composable.sortSelection.value,
-        'the search default must never overwrite the persisted browse sort'
+        'the search default must never overwrite the persisted browse sort',
       ).toBe('newest')
       expect(composable.sortBy.value).toBe('newest')
     })
 
     it('keeps a browse sort chosen mid-search ephemeral', async () => {
       const composable = useTemplateFiltering(
-        ref([buildTemplate({ name: 'only', title: 'Only' })])
+        ref([buildTemplate({ name: 'only', title: 'Only' })]),
       )
       composable.sortBy.value = 'newest'
 
@@ -743,12 +743,12 @@ describe('useTemplateFiltering', () => {
 
     it('returns no results for a query that matches nothing', async () => {
       const templates = [
-        buildTemplate({ name: 'flux_image', title: 'Flux Image' })
+        buildTemplate({ name: 'flux_image', title: 'Flux Image' }),
       ]
 
       const { filteredTemplates, filteredCount } = await searchFor(
         templates,
-        'zzzznomatch'
+        'zzzznomatch',
       )
 
       expect(filteredTemplates.value).toEqual([])
@@ -760,8 +760,8 @@ describe('useTemplateFiltering', () => {
         buildTemplate({
           name: 'localized_only',
           title: 'raw english',
-          localizedTitle: 'aquarela'
-        })
+          localizedTitle: 'aquarela',
+        }),
       ]
 
       const { filteredTemplates } = await searchFor(templates, 'aquarela')
@@ -771,7 +771,7 @@ describe('useTemplateFiltering', () => {
 
     it('reports the visible sort to telemetry, not the persisted browse sort', async () => {
       const composable = useTemplateFiltering(
-        ref([buildTemplate({ name: 'only', title: 'Only' })])
+        ref([buildTemplate({ name: 'only', title: 'Only' })]),
       )
       composable.sortBy.value = 'newest'
       composable.searchQuery.value = 'only'
@@ -780,9 +780,9 @@ describe('useTemplateFiltering', () => {
 
       expect(
         useTelemetry()?.trackTemplateFilterChanged,
-        'telemetry must report the search default, not the persisted browse sort'
+        'telemetry must report the search default, not the persisted browse sort',
       ).toHaveBeenLastCalledWith(
-        expect.objectContaining({ sort_by: 'popular' })
+        expect.objectContaining({ sort_by: 'popular' }),
       )
     })
 
@@ -792,14 +792,14 @@ describe('useTemplateFiltering', () => {
           name: 'strong',
           title: 'Flux Upscale Pro',
           models: ['Flux'],
-          tags: ['Upscale']
+          tags: ['Upscale'],
         }),
         buildTemplate({
           name: 'weak',
           title: 'Flux Portrait',
           models: ['Flux'],
-          description: 'mentions upscale once'
-        })
+          description: 'mentions upscale once',
+        }),
       ]
 
       const composable = await searchByRelevance(templates, 'upscale')
@@ -808,14 +808,14 @@ describe('useTemplateFiltering', () => {
 
       expect(names(composable.filteredTemplates.value)).toEqual([
         'strong',
-        'weak'
+        'weak',
       ])
     })
 
     it('narrows to the query then restores the full set when cleared', async () => {
       const templates = [
         buildTemplate({ name: 'alpha_one', title: 'Alpha' }),
-        buildTemplate({ name: 'beta_two', title: 'Beta' })
+        buildTemplate({ name: 'beta_two', title: 'Beta' }),
       ]
 
       const composable = useTemplateFiltering(ref(templates))
@@ -831,7 +831,7 @@ describe('useTemplateFiltering', () => {
     it('records a non-negative largest usage score after an empty-result search', async () => {
       const templates = [
         buildTemplate({ name: 'gamma', title: 'Gamma', usage: 3 }),
-        buildTemplate({ name: 'delta', title: 'Delta', usage: 7 })
+        buildTemplate({ name: 'delta', title: 'Delta', usage: 7 }),
       ]
 
       const { filteredTemplates } = await searchFor(templates, 'zzzznomatch')
@@ -839,7 +839,7 @@ describe('useTemplateFiltering', () => {
 
       expect(
         defaultRankingStore.largestUsageScore,
-        'an empty result must give 0, not -Infinity, or usage-normalized scores break'
+        'an empty result must give 0, not -Infinity, or usage-normalized scores break',
       ).toBe(0)
     })
   })
@@ -852,15 +852,15 @@ describe('useTemplateFiltering', () => {
           description: 'Flux model template',
           models: ['Flux', 'Dall-E'],
           mediaType: 'image',
-          mediaSubtype: 'png'
-        }
+          mediaSubtype: 'png',
+        },
       ])
 
       const {
         selectedModels,
         activeModels,
         inactiveModels,
-        filteredTemplates
+        filteredTemplates,
       } = useTemplateFiltering(templates)
 
       selectedModels.value = ['Flux', 'Luma']
@@ -876,8 +876,8 @@ describe('useTemplateFiltering', () => {
           description: 'Luma video template',
           models: ['Luma', 'Runway'],
           mediaType: 'video',
-          mediaSubtype: 'mp4'
-        }
+          mediaSubtype: 'mp4',
+        },
       ]
 
       expect(activeModels.value).toEqual(['Luma'])
@@ -893,8 +893,8 @@ describe('useTemplateFiltering', () => {
           description: 'Template 1',
           models: ['Model1'],
           mediaType: 'image',
-          mediaSubtype: 'png'
-        }
+          mediaSubtype: 'png',
+        },
       ])
 
       const { selectedModels, activeModels } = useTemplateFiltering(templates)
@@ -921,7 +921,7 @@ describe('useTemplateFiltering', () => {
       mediaType: 'image',
       mediaSubtype: 'png',
       models: ['Wan 2.2'],
-      includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud]
+      includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud],
     }
 
     const desktopTemplate: TemplateInfo = {
@@ -930,7 +930,7 @@ describe('useTemplateFiltering', () => {
       mediaType: 'image',
       mediaSubtype: 'png',
       models: ['Wan 2.2'],
-      includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop]
+      includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop],
     }
 
     const universalTemplate: TemplateInfo = {
@@ -938,7 +938,7 @@ describe('useTemplateFiltering', () => {
       description: 'Universal template',
       mediaType: 'image',
       mediaSubtype: 'png',
-      models: ['Wan 2.2']
+      models: ['Wan 2.2'],
     }
 
     const multiDistTemplate: TemplateInfo = {
@@ -948,8 +948,8 @@ describe('useTemplateFiltering', () => {
       mediaSubtype: 'png',
       includeOnDistributions: [
         TemplateIncludeOnDistributionEnum.Cloud,
-        TemplateIncludeOnDistributionEnum.Desktop
-      ]
+        TemplateIncludeOnDistributionEnum.Desktop,
+      ],
     }
 
     it('excludes templates not matching the distribution filter', () => {
@@ -961,7 +961,7 @@ describe('useTemplateFiltering', () => {
 
       expect(filteredTemplates.value.map((t) => t.name)).toEqual([
         'cloud-only',
-        'universal'
+        'universal',
       ])
       expect(filteredCount.value).toBe(2)
       expect(totalCount.value).toBe(2)
@@ -975,7 +975,7 @@ describe('useTemplateFiltering', () => {
         mediaType: 'image',
         mediaSubtype: 'png',
         models: ['Flux'],
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud],
       }
 
       const templates = ref([cloudTemplate, desktopTemplate, fluxCloudTemplate])
@@ -998,14 +998,14 @@ describe('useTemplateFiltering', () => {
           name: 'template-a',
           description: 'Template A',
           mediaType: 'image',
-          mediaSubtype: 'png'
+          mediaSubtype: 'png',
         },
         {
           name: 'template-b',
           description: 'Template B',
           mediaType: 'image',
-          mediaSubtype: 'png'
-        }
+          mediaSubtype: 'png',
+        },
       ])
 
       const { filteredCount, totalCount } = useTemplateFiltering(templates)
@@ -1021,7 +1021,7 @@ describe('useTemplateFiltering', () => {
         description: 'Local template',
         mediaType: 'image',
         mediaSubtype: 'png',
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Local]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Local],
       }
 
       const templates = ref([localTemplate, cloudTemplate, desktopTemplate])
@@ -1062,7 +1062,7 @@ describe('useTemplateFiltering', () => {
 
       expect(filteredTemplates.value.map((t) => t.name)).toEqual([
         'cloud-only',
-        'universal'
+        'universal',
       ])
       expect(filteredCount.value).toBe(2)
       expect(totalCount.value).toBe(2)
@@ -1072,12 +1072,12 @@ describe('useTemplateFiltering', () => {
       const {
         filteredTemplates: desktopFilteredTemplates,
         filteredCount: desktopFilteredCount,
-        totalCount: desktopTotalCount
+        totalCount: desktopTotalCount,
       } = useTemplateFiltering(templates)
 
       expect(desktopFilteredTemplates.value.map((t) => t.name)).toEqual([
         'desktop-only',
-        'universal'
+        'universal',
       ])
       expect(desktopFilteredCount.value).toBe(2)
       expect(desktopTotalCount.value).toBe(2)
@@ -1092,7 +1092,7 @@ describe('useTemplateFiltering', () => {
         mediaSubtype: 'png',
         models: ['Flux'],
         tags: ['Image Gen'],
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud],
       }
       const desktopSD: TemplateInfo = {
         name: 'desktop-sd',
@@ -1101,7 +1101,7 @@ describe('useTemplateFiltering', () => {
         mediaSubtype: 'png',
         models: ['SD 1.5'],
         tags: ['Inpainting'],
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop],
       }
 
       const templates = ref([cloudFlux, desktopSD])
@@ -1123,14 +1123,14 @@ describe('useTemplateFiltering', () => {
         description: 'A very unique searchable description',
         mediaType: 'image',
         mediaSubtype: 'png',
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud],
       }
       const searchableDesktopTemplate: TemplateInfo = {
         name: 'searchable-desktop',
         description: 'A very unique searchable description',
         mediaType: 'image',
         mediaSubtype: 'png',
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop],
       }
 
       const templates = ref([searchableTemplate, searchableDesktopTemplate])
@@ -1155,7 +1155,7 @@ describe('useTemplateFiltering', () => {
         mediaType: 'image',
         mediaSubtype: 'png',
         tags: ['Video'],
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud],
       }
       const taggedDesktopTemplate: TemplateInfo = {
         name: 'tagged-desktop',
@@ -1163,7 +1163,7 @@ describe('useTemplateFiltering', () => {
         mediaType: 'image',
         mediaSubtype: 'png',
         tags: ['Video'],
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop],
       }
 
       const templates = ref([taggedCloudTemplate, taggedDesktopTemplate])
@@ -1185,7 +1185,7 @@ describe('useTemplateFiltering', () => {
         mediaType: 'image',
         mediaSubtype: 'png',
         openSource: false,
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud],
       }
       const apiDesktopTemplate: TemplateInfo = {
         name: 'api-desktop',
@@ -1193,7 +1193,7 @@ describe('useTemplateFiltering', () => {
         mediaType: 'image',
         mediaSubtype: 'png',
         openSource: false,
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Desktop],
       }
 
       const templates = ref([apiCloudTemplate, apiDesktopTemplate])
@@ -1215,7 +1215,7 @@ describe('useTemplateFiltering', () => {
         mediaType: 'image',
         mediaSubtype: 'png',
         models: ['Flux'],
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Cloud],
       }
 
       const templates = ref([cloudFlux])
@@ -1225,7 +1225,7 @@ describe('useTemplateFiltering', () => {
         activeModels,
         inactiveModels,
         filteredTemplates,
-        filteredCount
+        filteredCount,
       } = useTemplateFiltering(templates)
 
       selectedModels.value = ['SD 1.5']
@@ -1245,7 +1245,7 @@ describe('useTemplateFiltering', () => {
         description: 'Mac only',
         mediaType: 'image',
         mediaSubtype: 'png',
-        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Mac]
+        includeOnDistributions: [TemplateIncludeOnDistributionEnum.Mac],
       }
 
       const templates = ref([macTemplate, cloudTemplate])

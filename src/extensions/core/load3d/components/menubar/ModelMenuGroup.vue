@@ -87,25 +87,25 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import {
   actionClass,
-  menuPanelClass
+  menuPanelClass,
 } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import { usePopoverExclusivity } from '@/extensions/core/load3d/components/menubar/usePopoverExclusivity'
 import Button from '@comfyorg/design-system/button/Button'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import {
   menuButtonClass,
-  selectedMenuButtonClass
+  selectedMenuButtonClass,
 } from '@comfyorg/design-system/lib/menu/menuStyles'
 import type {
   MaterialMode,
   ModelConfig,
-  UpDirection
+  UpDirection,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 
 const {
   compact = false,
   hasSkeleton = false,
-  materialModes = ['original', 'clay', 'normal', 'wireframe']
+  materialModes = ['original', 'clay', 'normal', 'wireframe'],
 } = defineProps<{
   compact?: boolean
   hasSkeleton?: boolean
@@ -131,7 +131,7 @@ const upDirections: UpDirection[] = [
   '-y',
   '+y',
   '-z',
-  '+z'
+  '+z',
 ]
 
 function setUpDirection(direction: UpDirection) {

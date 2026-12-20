@@ -2,7 +2,7 @@ import type { PlanRowFacts } from './planRow'
 
 export function cloudCreditBannersAllowed(
   subscriptionState: PlanRowFacts['subscriptionState'],
-  isActive: boolean
+  isActive: boolean,
 ): boolean {
   if (subscriptionState === null) return isActive
   return (

@@ -9,7 +9,7 @@ import Button from '@comfyorg/design-system/button/Button'
 describe('Button', () => {
   it('renders slot content inside a button by default', () => {
     render(Button, {
-      slots: { default: 'Click me' }
+      slots: { default: 'Click me' },
     })
 
     expect(screen.getByRole('button', { name: 'Click me' })).toBeInTheDocument()
@@ -21,7 +21,7 @@ describe('Button', () => {
 
     render(Button, {
       slots: { default: 'Click me' },
-      attrs: { onClick }
+      attrs: { onClick },
     })
 
     await user.click(screen.getByRole('button', { name: 'Click me' }))
@@ -32,7 +32,7 @@ describe('Button', () => {
   it('marks the button busy and disabled while loading', () => {
     render(Button, {
       props: { loading: true },
-      slots: { default: 'Submit' }
+      slots: { default: 'Submit' },
     })
 
     const button = screen.getByRole('button', { name: 'Submit' })
@@ -46,7 +46,7 @@ describe('Button', () => {
 
     render(Button, {
       props: { loading: true },
-      attrs: { onClick }
+      attrs: { onClick },
     })
 
     await user.click(screen.getByRole('button'))
@@ -57,7 +57,7 @@ describe('Button', () => {
   it('disables the button when disabled prop is true', () => {
     render(Button, {
       props: { disabled: true },
-      slots: { default: 'Nope' }
+      slots: { default: 'Nope' },
     })
 
     expect(screen.getByRole('button', { name: 'Nope' })).toBeDisabled()
@@ -66,7 +66,7 @@ describe('Button', () => {
   it('renders as an anchor when as="a"', () => {
     const { container } = render(Button, {
       props: { as: 'a' },
-      slots: { default: 'Link' }
+      slots: { default: 'Link' },
     })
 
     // oxlint-disable-next-line testing-library/no-node-access
@@ -84,20 +84,20 @@ describe('Button', () => {
             <i class="icon-[lucide--trash]" />
           </Button>
         </TooltipProvider>
-      `
+      `,
     })
 
     await user.tab()
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Delete the node'
+      'Delete the node',
     )
     expect(screen.getByTestId('tooltip-content')).toHaveAttribute(
       'data-side',
-      'bottom'
+      'bottom',
     )
     expect(
-      screen.getByRole('button', { name: 'Delete' })
+      screen.getByRole('button', { name: 'Delete' }),
     ).toHaveAccessibleDescription('Delete the node')
   })
 
@@ -107,14 +107,14 @@ describe('Button', () => {
     render(Button, {
       props: { tooltip: 'Run the workflow' },
       attrs: { 'data-testid': 'run-button', 'aria-pressed': 'true', onClick },
-      slots: { default: 'Run' }
+      slots: { default: 'Run' },
     })
     const button = screen.getByRole('button', { name: 'Run' })
 
     await user.tab()
     expect(button).toHaveFocus()
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Run the workflow'
+      'Run the workflow',
     )
 
     await user.click(button)
@@ -127,7 +127,7 @@ describe('Button', () => {
     const user = userEvent.setup()
     const { rerender } = render(Button, {
       props: { tooltip: '' },
-      attrs: { 'aria-label': 'Category' }
+      attrs: { 'aria-label': 'Category' },
     })
     const button = screen.getByRole('button', { name: 'Category' })
 
@@ -145,22 +145,22 @@ describe('Button', () => {
       attrs: { 'aria-label': 'Delete' },
       slot: '<i class="icon-[lucide--trash]" />',
       tooltip: 'Delete',
-      description: ''
+      description: '',
     },
     {
       name: 'its text',
       attrs: {},
       slot: 'Run',
       tooltip: 'Run',
-      description: ''
+      description: '',
     },
     {
       name: 'neither',
       attrs: {},
       slot: 'Run',
       tooltip: 'Run the workflow',
-      description: 'Run the workflow'
-    }
+      description: 'Run the workflow',
+    },
   ])(
     'describes itself with "$description" when the tooltip repeats $name',
     async ({ attrs, slot, tooltip, description }) => {
@@ -172,10 +172,10 @@ describe('Button', () => {
       await screen.findByRole('tooltip')
       await waitFor(() =>
         expect(screen.getByRole('button')).toHaveAccessibleDescription(
-          description
-        )
+          description,
+        ),
       )
-    }
+    },
   )
 
   it('renders the tooltip slot in place of the tooltip text', async () => {
@@ -183,7 +183,7 @@ describe('Button', () => {
     render(Button, {
       props: { tooltip: 'Send' },
       attrs: { 'aria-label': 'Send' },
-      slots: { tooltip: 'Send <kbd>Enter</kbd>' }
+      slots: { tooltip: 'Send <kbd>Enter</kbd>' },
     })
 
     await user.tab()
@@ -203,11 +203,11 @@ describe('Button', () => {
   it('applies variant classes through buttonVariants', () => {
     render(Button, {
       props: { variant: 'primary' },
-      slots: { default: 'Primary' }
+      slots: { default: 'Primary' },
     })
 
     expect(screen.getByRole('button', { name: 'Primary' })).toHaveClass(
-      'bg-primary'
+      'bg-primary',
     )
   })
 })

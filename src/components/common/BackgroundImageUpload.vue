@@ -70,12 +70,12 @@ const uploadFile = async (file: File): Promise<string | null> => {
 
   const resp = await api.fetchApi('/upload/image', {
     method: 'POST',
-    body
+    body,
   })
 
   if (resp.status !== 200) {
     useToast().warning(
-      t('g.uploadFailed', { reason: `${resp.status} - ${resp.statusText}` })
+      t('g.uploadFailed', { reason: `${resp.status} - ${resp.statusText}` }),
     )
     return null
   }
@@ -96,7 +96,7 @@ const handleFileUpload = async (event: Event) => {
         const params = new URLSearchParams({
           filename: uploadedPath,
           type: 'input',
-          subfolder: 'backgrounds'
+          subfolder: 'backgrounds',
         })
         appendCloudResParam(params, file.name)
         modelValue.value = `/api/view?${params.toString()}`
@@ -104,8 +104,8 @@ const handleFileUpload = async (event: Event) => {
     } catch (error) {
       useToast().warning(
         t('g.uploadFailed', {
-          reason: getErrorMessage(error) ?? t('g.unknownError')
-        })
+          reason: getErrorMessage(error) ?? t('g.unknownError'),
+        }),
       )
     } finally {
       isUploading.value = false

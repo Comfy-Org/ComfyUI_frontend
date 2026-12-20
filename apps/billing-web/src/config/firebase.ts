@@ -1,10 +1,10 @@
 import type {
   CloudTelemetryConfig,
-  FirebaseIdentity
+  FirebaseIdentity,
 } from '@comfyorg/account-core/firebase'
 import {
   resolveCloudTelemetryConfig,
-  resolveFirebaseIdentity
+  resolveFirebaseIdentity,
 } from '@comfyorg/account-core/firebase'
 
 import { CLOUD_BASE_URL } from '@/config/env'
@@ -18,13 +18,13 @@ export function resolveBillingWebIdentity(): Promise<
   return resolveFirebaseIdentity({
     cloudBaseUrl: CLOUD_BASE_URL,
     appName: APP_NAME,
-    timeoutMs: CONFIG_FETCH_TIMEOUT_MS
+    timeoutMs: CONFIG_FETCH_TIMEOUT_MS,
   })
 }
 
 export function resolveBillingWebTelemetryConfig(): Promise<CloudTelemetryConfig> {
   return resolveCloudTelemetryConfig({
     cloudBaseUrl: CLOUD_BASE_URL,
-    timeoutMs: CONFIG_FETCH_TIMEOUT_MS
+    timeoutMs: CONFIG_FETCH_TIMEOUT_MS,
   })
 }

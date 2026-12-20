@@ -22,14 +22,14 @@ export async function readCanvasBox(page: Page): Promise<CanvasBox> {
       backingWidth: canvas.width,
       backingHeight: canvas.height,
       containerWidth: containerRect.width,
-      containerHeight: containerRect.height
+      containerHeight: containerRect.height,
     }
   })
 }
 
 export function expectDevicePixelBackingStore(
   box: CanvasBox,
-  dpr: number
+  dpr: number,
 ): void {
   expect(box.backingWidth).toBe(Math.round(box.layoutWidth * dpr))
   expect(box.backingHeight).toBe(Math.round(box.layoutHeight * dpr))

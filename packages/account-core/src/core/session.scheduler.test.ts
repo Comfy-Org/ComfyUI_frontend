@@ -6,7 +6,7 @@ import type {
   CrossTabRefreshPort,
   ScheduledRefreshReport,
   SessionClientOptions,
-  SessionSnapshot
+  SessionSnapshot,
 } from './session'
 import {
   EXCHANGE_URL,
@@ -14,23 +14,23 @@ import {
   manualIdentity,
   memoryStorage,
   mintResponse,
-  testUser
+  testUser,
 } from './__fixtures__/sessionFakes'
 import { createSessionClient } from './session'
 import { DEFAULT_BUFFER_MS } from './refreshScheduler'
 
 function makeClient(
   overrides: Partial<SessionClientOptions> = {},
-  identity?: AccountIdentity
+  identity?: AccountIdentity,
 ) {
   return createSessionClient(
     {
       exchangeUrl: EXCHANGE_URL,
       storage: memoryStorage(),
       refreshScheduler: {},
-      ...overrides
+      ...overrides,
     },
-    identity
+    identity,
   )
 }
 
@@ -42,7 +42,7 @@ describe('opt-in refresh scheduler', () => {
   it('arms a refresh at expiry minus the buffer and re-mints through the same snapshot', async () => {
     let minted = 0
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      mintResponse(`jwt-${(minted += 1)}`)
+      mintResponse(`jwt-${(minted += 1)}`),
     )
     const identity = manualIdentity()
     const client = makeClient({ fetchImpl }, identity.port)
@@ -53,13 +53,13 @@ describe('opt-in refresh scheduler', () => {
     })
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
 
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(
       client.getToken(),
-      'the scheduled re-mint must publish through the same snapshot the host already watches'
+      'the scheduled re-mint must publish through the same snapshot the host already watches',
     ).toBe('jwt-2')
   })
 
@@ -79,7 +79,7 @@ describe('opt-in refresh scheduler', () => {
     })
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     await vi.advanceTimersByTimeAsync(5000 + 10)
@@ -100,10 +100,10 @@ describe('opt-in refresh scheduler', () => {
       {
         fetchImpl,
         refreshScheduler: {
-          onScheduledOutcome: (report) => outcomes.push(report.outcome)
-        }
+          onScheduledOutcome: (report) => outcomes.push(report.outcome),
+        },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -115,18 +115,18 @@ describe('opt-in refresh scheduler', () => {
     await vi.advanceTimersByTimeAsync(35_000 + 10)
     expect(
       fetchImpl,
-      'one scheduled attempt plus three capped retries, then the chain must stop'
+      'one scheduled attempt plus three capped retries, then the chain must stop',
     ).toHaveBeenCalledTimes(5)
     expect(
       client.getToken(),
-      'a still-valid token keeps serving while there is time on it'
+      'a still-valid token keeps serving while there is time on it',
     ).toBe('jwt-1')
 
     await vi.advanceTimersByTimeAsync(DEFAULT_BUFFER_MS)
 
     expect(
       client.getToken(),
-      'an expired token with a dead scheduler must never stay in circulation'
+      'an expired token with a dead scheduler must never stay in circulation',
     ).toBeUndefined()
     expect(client.getSnapshot().phase).toBe('error')
     expect(outcomes.at(-1)).toBe('expired')
@@ -143,10 +143,10 @@ describe('opt-in refresh scheduler', () => {
             expires_at: new Date(Date.now() + 60_000).toISOString(),
             user_id: 'uid-1',
             workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
-            role: 'owner'
+            role: 'owner',
           }),
-          { status: 200 }
-        )
+          { status: 200 },
+        ),
     )
     const identity = manualIdentity()
     const client = makeClient({ fetchImpl }, identity.port)
@@ -177,7 +177,7 @@ describe('opt-in refresh scheduler', () => {
 
     expect(
       fetchImpl,
-      'a signed-out client re-minting on a timer would resurrect a dead session'
+      'a signed-out client re-minting on a timer would resurrect a dead session',
     ).toHaveBeenCalledOnce()
   })
 
@@ -199,7 +199,7 @@ describe('opt-in refresh scheduler', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(
       client.getSnapshot().phase,
-      'the host observes the permanent failure through the snapshot, not a retry storm'
+      'the host observes the permanent failure through the snapshot, not a retry storm',
     ).toBe('error')
   })
 
@@ -225,7 +225,7 @@ describe('opt-in refresh scheduler', () => {
 
     expect(
       fetchImpl,
-      'the old refresh timer must not resurrect a permanently-failed session'
+      'the old refresh timer must not resurrect a permanently-failed session',
     ).toHaveBeenCalledTimes(2)
     expect(client.getToken()).toBeUndefined()
   })
@@ -239,17 +239,17 @@ describe('opt-in refresh scheduler', () => {
           expires_at: new Date(Date.now() + NINETY_MINUTES_MS).toISOString(),
           user_id: 'uid-1',
           workspace: { id: wsId, name: 'Team', type: 'team' },
-          role: 'member'
+          role: 'member',
         }),
-        { status: 200 }
+        { status: 200 },
       )
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(async () =>
-        workspaceResponse('jwt-team', 'ws-team')
+        workspaceResponse('jwt-team', 'ws-team'),
       )
       .mockImplementation(async () =>
-        workspaceResponse('jwt-wrong', 'ws-other')
+        workspaceResponse('jwt-wrong', 'ws-other'),
       )
     const identity = manualIdentity()
     const client = makeClient({ fetchImpl, autoMint: false }, identity.port)
@@ -260,13 +260,13 @@ describe('opt-in refresh scheduler', () => {
     expect(client.getToken()).toBe('jwt-team')
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
 
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(
       client.getToken(),
-      'a scheduled 200 for the wrong workspace must not be committed under the target'
+      'a scheduled 200 for the wrong workspace must not be committed under the target',
     ).toBeUndefined()
     expect(client.getSnapshot().phase).toBe('error')
   })
@@ -284,10 +284,10 @@ describe('opt-in refresh scheduler', () => {
       {
         fetchImpl,
         refreshScheduler: {
-          onScheduledOutcome: (report) => reported.push(report)
-        }
+          onScheduledOutcome: (report) => reported.push(report),
+        },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -296,17 +296,17 @@ describe('opt-in refresh scheduler', () => {
     })
     expect(
       reported,
-      'the login mint is not a scheduled refresh; cloud does not track it'
+      'the login mint is not a scheduled refresh; cloud does not track it',
     ).toEqual([])
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
     expect(reported).toEqual([{ outcome: 'retry_scheduled' }])
     await vi.advanceTimersByTimeAsync(5000 + 10)
     expect(reported).toEqual([
       { outcome: 'retry_scheduled' },
-      { outcome: 'succeeded' }
+      { outcome: 'succeeded' },
     ])
 
     await vi.advanceTimersByTimeAsync(NINETY_MINUTES_MS * 10)
@@ -319,8 +319,8 @@ describe('opt-in refresh scheduler', () => {
       { outcome: 'retries_exhausted' },
       {
         outcome: 'expired',
-        failure: { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' }
-      }
+        failure: { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' },
+      },
     ])
   })
 
@@ -335,10 +335,10 @@ describe('opt-in refresh scheduler', () => {
       {
         fetchImpl,
         refreshScheduler: {
-          onScheduledOutcome: (report) => reported.push(report)
-        }
+          onScheduledOutcome: (report) => reported.push(report),
+        },
       },
-      identity.port
+      identity.port,
     )
     identity.fire(testUser())
     await vi.waitFor(() => {
@@ -349,7 +349,7 @@ describe('opt-in refresh scheduler', () => {
 
     expect(reported.at(-1)).toEqual({
       outcome: 'permanent_failure',
-      failure: { status: 'error', code: 'ACCESS_DENIED', httpStatus: 403 }
+      failure: { status: 'error', code: 'ACCESS_DENIED', httpStatus: 403 },
     })
   })
 
@@ -364,10 +364,10 @@ describe('opt-in refresh scheduler', () => {
       {
         fetchImpl,
         refreshScheduler: {
-          onScheduledOutcome: (report) => reported.push(report)
-        }
+          onScheduledOutcome: (report) => reported.push(report),
+        },
       },
-      identity.port
+      identity.port,
     )
     identity.fire(testUser())
     await vi.waitFor(() => {
@@ -375,51 +375,51 @@ describe('opt-in refresh scheduler', () => {
     })
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
 
     expect(
       reported.at(-1),
-      'the hook receives one tagged object, and a success carries no failure'
+      'the hook receives one tagged object, and a success carries no failure',
     ).toEqual({ outcome: 'succeeded' })
   })
 
   it('cannot represent an outcome paired with the wrong failure payload', () => {
     const permanentFailure: ScheduledRefreshReport = {
       outcome: 'permanent_failure',
-      failure: { status: 'error', code: 'ACCESS_DENIED' }
+      failure: { status: 'error', code: 'ACCESS_DENIED' },
     }
-    // @ts-expect-error
+    // @ts-expect-error a permanent failure must carry its failure payload
     const missingFailure: ScheduledRefreshReport = {
-      outcome: 'permanent_failure'
+      outcome: 'permanent_failure',
     }
     const successWithFailure: ScheduledRefreshReport = {
       outcome: 'succeeded',
-      // @ts-expect-error
-      failure: { status: 'error', code: 'ACCESS_DENIED' }
+      // @ts-expect-error a success cannot carry a failure payload
+      failure: { status: 'error', code: 'ACCESS_DENIED' },
     }
 
     expect(
       [
         permanentFailure.failure.code,
         missingFailure.outcome,
-        successWithFailure.outcome
+        successWithFailure.outcome,
       ],
-      'the two @ts-expect-error directives above are the real coverage; this only keeps the constructed values referenced'
+      'the two @ts-expect-error directives above are the real coverage; this only keeps the constructed values referenced',
     ).toEqual(['ACCESS_DENIED', 'permanent_failure', 'succeeded'])
   })
 
   it('rejects a success carrying a failure that reaches the contract through a variable', () => {
     const builtElsewhere = {
       outcome: 'succeeded' as const,
-      failure: { status: 'error' as const, code: 'ACCESS_DENIED' as const }
+      failure: { status: 'error' as const, code: 'ACCESS_DENIED' as const },
     }
-    // @ts-expect-error
+    // @ts-expect-error a success cannot carry a failure payload
     const laundered: ScheduledRefreshReport = builtElsewhere
 
     expect(
       laundered.outcome,
-      'the @ts-expect-error above is the coverage, and only failure?: never earns it; excess-property checking accepts an invalid report once it is no longer a fresh object literal'
+      'the @ts-expect-error above is the coverage, and only failure?: never earns it; excess-property checking accepts an invalid report once it is no longer a fresh object literal',
     ).toBe('succeeded')
   })
 
@@ -434,10 +434,10 @@ describe('opt-in refresh scheduler', () => {
       {
         fetchImpl,
         refreshScheduler: {
-          onScheduledOutcome: (report) => outcomes.push(report.outcome)
-        }
+          onScheduledOutcome: (report) => outcomes.push(report.outcome),
+        },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -459,10 +459,10 @@ describe('opt-in refresh scheduler', () => {
             expires_at: new Date(Date.now() + NINETY_MINUTES_MS).toISOString(),
             user_id: 'uid-1',
             workspace: { id: 'ws-team', name: 'Team', type: 'team' },
-            role: 'member'
+            role: 'member',
           }),
-          { status: 200 }
-        )
+          { status: 200 },
+        ),
     )
     const identity = manualIdentity()
     const client = makeClient({ fetchImpl, autoMint: false }, identity.port)
@@ -471,13 +471,13 @@ describe('opt-in refresh scheduler', () => {
     identity.fire(user)
     await client.ensureFresh(user, { workspaceId: 'ws-team' })
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
 
     const [, scheduledInit] = fetchImpl.mock.calls[1]
     expect(
       scheduledInit?.body,
-      'refreshing a team session with the personal default would silently switch workspaces'
+      'refreshing a team session with the personal default would silently switch workspaces',
     ).toBe(JSON.stringify({ workspace_id: 'ws-team' }))
   })
 
@@ -487,7 +487,7 @@ describe('opt-in refresh scheduler', () => {
       .fn<typeof fetch>()
       .mockImplementationOnce(async () => mintResponse('jwt-personal'))
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseScheduled = resolve))
+        () => new Promise<Response>((resolve) => (releaseScheduled = resolve)),
       )
       .mockImplementationOnce(
         async () =>
@@ -496,14 +496,14 @@ describe('opt-in refresh scheduler', () => {
               token: 'jwt-team',
               permissions: ['workspace:read'],
               expires_at: new Date(
-                Date.now() + NINETY_MINUTES_MS
+                Date.now() + NINETY_MINUTES_MS,
               ).toISOString(),
               user_id: 'uid-1',
               workspace: { id: 'ws-team', name: 'Team', type: 'team' },
-              role: 'member'
+              role: 'member',
             }),
-            { status: 200 }
-          )
+            { status: 200 },
+          ),
       )
     const identity = manualIdentity()
     const client = makeClient({ fetchImpl }, identity.port)
@@ -515,7 +515,7 @@ describe('opt-in refresh scheduler', () => {
     })
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
     const switched = await client.remint(user, { workspaceId: 'ws-team' })
     expect(switched?.status).toBe('ok')
@@ -525,11 +525,11 @@ describe('opt-in refresh scheduler', () => {
 
     expect(
       client.getToken(),
-      'a scheduled personal refresh resolving after a workspace switch must not silently revert it'
+      'a scheduled personal refresh resolving after a workspace switch must not silently revert it',
     ).toBe('jwt-team')
     const snapshot = client.getSnapshot()
     expect(
-      snapshot.phase === 'authenticated' && snapshot.session.workspace.id
+      snapshot.phase === 'authenticated' && snapshot.session.workspace.id,
     ).toBe('ws-team')
   })
 
@@ -538,7 +538,7 @@ describe('opt-in refresh scheduler', () => {
     const identity = manualIdentity()
     const client = makeClient(
       { fetchImpl, refreshScheduler: undefined },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -550,7 +550,7 @@ describe('opt-in refresh scheduler', () => {
 
     expect(
       fetchImpl,
-      'valid-on-read hosts opted into no timers'
+      'valid-on-read hosts opted into no timers',
     ).toHaveBeenCalledOnce()
   })
 
@@ -571,7 +571,7 @@ describe('opt-in refresh scheduler', () => {
     })
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
     await vi.waitFor(() => {
       expect(fetchImpl).toHaveBeenCalledTimes(2)
@@ -595,11 +595,11 @@ describe('opt-in refresh scheduler', () => {
 
     expect(
       joined,
-      'a joiner resolves to the committed session, not undefined, after the scheduler mints it'
+      'a joiner resolves to the committed session, not undefined, after the scheduler mints it',
     ).toMatchObject({ status: 'ok', session: { token: 'jwt-2' } })
     expect(
       authenticatedJwt2,
-      'one mint has a single commit owner; a joiner returns the committed result without republishing it'
+      'one mint has a single commit owner; a joiner returns the committed result without republishing it',
     ).toBe(1)
   })
 })
@@ -629,7 +629,7 @@ function fakeCrossTabPort() {
     onCredential: (_key, callback) => {
       feed = callback
       return stopFeed
-    }
+    },
   }
   return {
     port,
@@ -639,12 +639,12 @@ function fakeCrossTabPort() {
     leadershipRequests,
     published,
     keys,
-    stopFeed
+    stopFeed,
   }
 }
 
 function publishedCredential(
-  overrides: Partial<AccountCredential> = {}
+  overrides: Partial<AccountCredential> = {},
 ): AccountCredential {
   return {
     token: 'jwt-from-leader',
@@ -653,7 +653,7 @@ function publishedCredential(
     workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
     role: 'owner',
     permissions: ['workspace:read'],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -661,16 +661,16 @@ describe('cross-tab refresh coordination', () => {
   it('the leader refreshes on schedule and publishes the result', async () => {
     let minted = 0
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      mintResponse(`jwt-${(minted += 1)}`)
+      mintResponse(`jwt-${(minted += 1)}`),
     )
     const tab = fakeCrossTabPort()
     const identity = manualIdentity()
     const client = makeClient(
       {
         fetchImpl,
-        refreshScheduler: { crossTab: { port: tab.port } }
+        refreshScheduler: { crossTab: { port: tab.port } },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -680,17 +680,17 @@ describe('cross-tab refresh coordination', () => {
     tab.grantLeadership()
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
 
     expect(client.getToken()).toBe('jwt-2')
     expect(
       tab.published.map((credential) => credential.token),
-      'every coordinated commit is published, so siblings adopt instead of minting their own'
+      'every coordinated commit is published, so siblings adopt instead of minting their own',
     ).toEqual(['jwt-1', 'jwt-2'])
     expect(
       tab.keys[0],
-      'the key must carry the SERVER-RESOLVED workspace: target-based keys collide across workspaces minted via the personal {} body'
+      'the key must carry the SERVER-RESOLVED workspace: target-based keys collide across workspaces minted via the personal {} body',
     ).toBe('comfy-account-refresh:uid-1:ws-1')
   })
 
@@ -701,9 +701,9 @@ describe('cross-tab refresh coordination', () => {
     const client = makeClient(
       {
         fetchImpl,
-        refreshScheduler: { crossTab: { port: tab.port } }
+        refreshScheduler: { crossTab: { port: tab.port } },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -714,20 +714,20 @@ describe('cross-tab refresh coordination', () => {
     tab.receive(publishedCredential())
     expect(
       client.getToken(),
-      'a fresher published credential replaces the token this tab minted'
+      'a fresher published credential replaces the token this tab minted',
     ).toBe('jwt-from-leader')
 
     await vi.advanceTimersByTimeAsync(NINETY_MINUTES_MS / 2)
     expect(
       fetchImpl,
-      'an adopted credential re-arms the follower; no own mint before its refresh point'
+      'an adopted credential re-arms the follower; no own mint before its refresh point',
     ).toHaveBeenCalledOnce()
   })
 
   it('a follower falls back to its own mint when the leader goes quiet', async () => {
     let minted = 0
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      mintResponse(`jwt-${(minted += 1)}`)
+      mintResponse(`jwt-${(minted += 1)}`),
     )
     const tab = fakeCrossTabPort()
     const identity = manualIdentity()
@@ -735,10 +735,10 @@ describe('cross-tab refresh coordination', () => {
       {
         fetchImpl,
         refreshScheduler: {
-          crossTab: { port: tab.port, followerJitterMs: 10_000 }
-        }
+          crossTab: { port: tab.port, followerJitterMs: 10_000 },
+        },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -747,23 +747,23 @@ describe('cross-tab refresh coordination', () => {
     })
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10_000 + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10_000 + 10,
     )
 
     expect(
       client.getToken(),
-      'a quiet leader must never strand the follower on an expiring token'
+      'a quiet leader must never strand the follower on an expiring token',
     ).toBe('jwt-2')
     expect(
       tab.published.map((credential) => credential.token),
-      'the fallback mint is published so the rest of a leaderless cohort adopts instead of stampeding'
+      'the fallback mint is published so the rest of a leaderless cohort adopts instead of stampeding',
     ).toEqual(['jwt-1', 'jwt-2'])
   })
 
   it('a promoted follower retakes the schedule without jitter', async () => {
     let minted = 0
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      mintResponse(`jwt-${(minted += 1)}`)
+      mintResponse(`jwt-${(minted += 1)}`),
     )
     vi.spyOn(Math, 'random').mockReturnValue(0.999)
     const tab = fakeCrossTabPort()
@@ -772,10 +772,10 @@ describe('cross-tab refresh coordination', () => {
       {
         fetchImpl,
         refreshScheduler: {
-          crossTab: { port: tab.port, followerJitterMs: 60_000 }
-        }
+          crossTab: { port: tab.port, followerJitterMs: 60_000 },
+        },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -785,16 +785,16 @@ describe('cross-tab refresh coordination', () => {
 
     tab.grantLeadership()
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
 
     expect(
       client.getToken(),
-      'promotion must rearm at the refresh point, not the jittered fallback of the dead leader'
+      'promotion must rearm at the refresh point, not the jittered fallback of the dead leader',
     ).toBe('jwt-2')
     expect(tab.published.map((credential) => credential.token)).toEqual([
       'jwt-1',
-      'jwt-2'
+      'jwt-2',
     ])
   })
 
@@ -802,7 +802,7 @@ describe('cross-tab refresh coordination', () => {
     const outcomes: string[] = []
     let minted = 0
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      mintResponse(`jwt-${(minted += 1)}`)
+      mintResponse(`jwt-${(minted += 1)}`),
     )
     const port: CrossTabRefreshPort = {
       requestLeadership: (_key, onAcquired) => {
@@ -810,7 +810,7 @@ describe('cross-tab refresh coordination', () => {
         return vi.fn()
       },
       publishCredential: vi.fn(),
-      onCredential: () => vi.fn()
+      onCredential: () => vi.fn(),
     }
     const identity = manualIdentity()
     const client = makeClient(
@@ -818,10 +818,10 @@ describe('cross-tab refresh coordination', () => {
         fetchImpl,
         refreshScheduler: {
           crossTab: { port },
-          onScheduledOutcome: (report) => outcomes.push(report.outcome)
-        }
+          onScheduledOutcome: (report) => outcomes.push(report.outcome),
+        },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -829,13 +829,13 @@ describe('cross-tab refresh coordination', () => {
       expect(client.getToken()).toBe('jwt-1')
     })
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
 
     expect(client.getToken()).toBe('jwt-2')
     expect(
       outcomes,
-      'a reentrant double-arm leaks a second timer and reports the one refresh twice'
+      'a reentrant double-arm leaks a second timer and reports the one refresh twice',
     ).toEqual(['succeeded'])
   })
 
@@ -846,9 +846,9 @@ describe('cross-tab refresh coordination', () => {
     const client = makeClient(
       {
         fetchImpl,
-        refreshScheduler: { crossTab: { port: tab.port } }
+        refreshScheduler: { crossTab: { port: tab.port } },
       },
-      identity.port
+      identity.port,
     )
     const user = testUser()
 
@@ -868,13 +868,13 @@ describe('cross-tab refresh coordination', () => {
     tab.receive(
       publishedCredential({
         token: 'jwt-from-real-leader',
-        expiresAt: Date.now() + NINETY_MINUTES_MS * 2
-      })
+        expiresAt: Date.now() + NINETY_MINUTES_MS * 2,
+      }),
     )
 
     expect(
       client.getToken(),
-      'an abandoned request winning the grant race must not promote this tab into an adoption-deaf false leader'
+      'an abandoned request winning the grant race must not promote this tab into an adoption-deaf false leader',
     ).toBe('jwt-from-real-leader')
   })
 
@@ -892,9 +892,9 @@ describe('cross-tab refresh coordination', () => {
     const client = makeClient(
       {
         fetchImpl,
-        refreshScheduler: { crossTab: { port: tab.port, followerJitterMs: 0 } }
+        refreshScheduler: { crossTab: { port: tab.port, followerJitterMs: 0 } },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -911,12 +911,12 @@ describe('cross-tab refresh coordination', () => {
 
     expect(
       client.getToken(),
-      'a promoted leader with a dead retry chain must retake the schedule, not sit refreshless and adoption-deaf'
+      'a promoted leader with a dead retry chain must retake the schedule, not sit refreshless and adoption-deaf',
     ).toBe('jwt-2')
     await vi.advanceTimersByTimeAsync(DEFAULT_BUFFER_MS)
     expect(
       client.getToken(),
-      'the fresh credential cancels the pending clear-at-expiry of the old one'
+      'the fresh credential cancels the pending clear-at-expiry of the old one',
     ).toBe('jwt-2')
   })
 
@@ -934,11 +934,11 @@ describe('cross-tab refresh coordination', () => {
         refreshScheduler: {
           crossTab: {
             port: tab.port,
-            onCredentialAdopted: (credential) => adopted.push(credential)
-          }
-        }
+            onCredentialAdopted: (credential) => adopted.push(credential),
+          },
+        },
       },
-      identity.port
+      identity.port,
     )
     identity.fire(testUser())
     await vi.waitFor(() => {
@@ -951,20 +951,20 @@ describe('cross-tab refresh coordination', () => {
 
     expect(
       tab.leadershipRequests[0].abandoned,
-      'a leader with a dead chain must not sit on the lease'
+      'a leader with a dead chain must not sit on the lease',
     ).toBe(true)
     expect(
       tab.leadershipRequests.length,
-      'and must queue again so it can be promoted back if nobody else leads'
+      'and must queue again so it can be promoted back if nobody else leads',
     ).toBe(2)
 
     tab.receive(publishedCredential({ token: 'jwt-from-sibling' }))
     expect(
       client.getToken(),
-      'the sibling that took the lease refreshes for everyone, this tab included'
+      'the sibling that took the lease refreshes for everyone, this tab included',
     ).toBe('jwt-from-sibling')
     expect(adopted.map((credential) => credential.token)).toEqual([
-      'jwt-from-sibling'
+      'jwt-from-sibling',
     ])
   })
 
@@ -980,7 +980,7 @@ describe('cross-tab refresh coordination', () => {
         return () => undefined
       },
       publishCredential: () => undefined,
-      onCredential: () => () => undefined
+      onCredential: () => () => undefined,
     }
     const identity = manualIdentity()
     const client = makeClient(
@@ -988,10 +988,10 @@ describe('cross-tab refresh coordination', () => {
         fetchImpl,
         refreshScheduler: {
           crossTab: { port },
-          onScheduledOutcome: (report) => outcomes.push(report.outcome)
-        }
+          onScheduledOutcome: (report) => outcomes.push(report.outcome),
+        },
       },
-      identity.port
+      identity.port,
     )
     identity.fire(testUser())
     await vi.waitFor(() => {
@@ -1002,14 +1002,14 @@ describe('cross-tab refresh coordination', () => {
 
     expect(
       client.getToken(),
-      'a regrant re-arms the refresh; it must never cancel the hard expiry'
+      'a regrant re-arms the refresh; it must never cancel the hard expiry',
     ).toBeUndefined()
     expect(outcomes).toContain('expired')
     const callsAtExpiry = fetchImpl.mock.calls.length
     await vi.advanceTimersByTimeAsync(NINETY_MINUTES_MS)
     expect(
       fetchImpl.mock.calls.length,
-      'no chain keeps hammering the exchange after the credential is gone'
+      'no chain keeps hammering the exchange after the credential is gone',
     ).toBe(callsAtExpiry)
   })
 
@@ -1024,11 +1024,11 @@ describe('cross-tab refresh coordination', () => {
         refreshScheduler: {
           crossTab: {
             port: tab.port,
-            onCredentialAdopted: (credential) => adopted.push(credential.token)
-          }
-        }
+            onCredentialAdopted: (credential) => adopted.push(credential.token),
+          },
+        },
       },
-      identity.port
+      identity.port,
     )
     identity.fire(testUser())
     await vi.waitFor(() => {
@@ -1050,10 +1050,10 @@ describe('cross-tab refresh coordination', () => {
             expires_at: new Date(Date.now() + NINETY_MINUTES_MS).toISOString(),
             user_id: 'uid-1',
             workspace: { id: 'ws-team', name: 'Team', type: 'team' },
-            role: 'member'
+            role: 'member',
           }),
-          { status: 200 }
-        )
+          { status: 200 },
+        ),
     )
     const tab = fakeCrossTabPort()
     const identity = manualIdentity()
@@ -1061,9 +1061,9 @@ describe('cross-tab refresh coordination', () => {
       {
         fetchImpl,
         refreshScheduler: { crossTab: { port: tab.port } },
-        autoMint: false
+        autoMint: false,
       },
-      identity.port
+      identity.port,
     )
     const user = testUser()
     identity.fire(user)
@@ -1075,33 +1075,33 @@ describe('cross-tab refresh coordination', () => {
     tab.receive(
       publishedCredential({
         token: 'jwt-cross-workspace',
-        expiresAt: Date.now() + NINETY_MINUTES_MS * 2
-      })
+        expiresAt: Date.now() + NINETY_MINUTES_MS * 2,
+      }),
     )
 
     expect(
       client.getToken(),
-      'a published credential scoped to another workspace must never switch this tab'
+      'a published credential scoped to another workspace must never switch this tab',
     ).toBe('jwt-team')
     const snapshot = client.getSnapshot()
     expect(
-      snapshot.phase === 'authenticated' && snapshot.session.workspace.id
+      snapshot.phase === 'authenticated' && snapshot.session.workspace.id,
     ).toBe('ws-team')
   })
 
   it('the leader publishes a reactive re-mint, not only scheduled ones', async () => {
     let minted = 0
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      mintResponse(`jwt-${(minted += 1)}`)
+      mintResponse(`jwt-${(minted += 1)}`),
     )
     const tab = fakeCrossTabPort()
     const identity = manualIdentity()
     const client = makeClient(
       {
         fetchImpl,
-        refreshScheduler: { crossTab: { port: tab.port } }
+        refreshScheduler: { crossTab: { port: tab.port } },
       },
-      identity.port
+      identity.port,
     )
     const user = testUser()
 
@@ -1115,7 +1115,7 @@ describe('cross-tab refresh coordination', () => {
 
     expect(
       tab.published.map((credential) => credential.token),
-      'a 401-driven re-mint rotates the token; siblings left unpublished keep serving the rotated-out one'
+      'a 401-driven re-mint rotates the token; siblings left unpublished keep serving the rotated-out one',
     ).toEqual(['jwt-1', 'jwt-2'])
   })
 
@@ -1126,9 +1126,9 @@ describe('cross-tab refresh coordination', () => {
     const client = makeClient(
       {
         fetchImpl,
-        refreshScheduler: { crossTab: { port: tab.port } }
+        refreshScheduler: { crossTab: { port: tab.port } },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -1142,7 +1142,7 @@ describe('cross-tab refresh coordination', () => {
 
     expect(
       client.getToken(),
-      'the broadcast crosses a serialization boundary; only a valid same-user credential commits'
+      'the broadcast crosses a serialization boundary; only a valid same-user credential commits',
     ).toBe('jwt-own')
   })
 
@@ -1152,7 +1152,7 @@ describe('cross-tab refresh coordination', () => {
       .fn<typeof fetch>()
       .mockImplementationOnce(async () => mintResponse('jwt-1'))
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseOwn = resolve))
+        () => new Promise<Response>((resolve) => (releaseOwn = resolve)),
       )
     const tab = fakeCrossTabPort()
     const identity = manualIdentity()
@@ -1160,10 +1160,10 @@ describe('cross-tab refresh coordination', () => {
       {
         fetchImpl,
         refreshScheduler: {
-          crossTab: { port: tab.port, followerJitterMs: 10_000 }
-        }
+          crossTab: { port: tab.port, followerJitterMs: 10_000 },
+        },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -1172,7 +1172,7 @@ describe('cross-tab refresh coordination', () => {
     })
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10_000 + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10_000 + 10,
     )
     tab.receive(publishedCredential())
     releaseOwn(mintResponse('jwt-own-late'))
@@ -1180,7 +1180,7 @@ describe('cross-tab refresh coordination', () => {
 
     expect(
       client.getToken(),
-      'a late own mint resolving after an adoption must not overwrite it'
+      'a late own mint resolving after an adoption must not overwrite it',
     ).toBe('jwt-from-leader')
   })
 
@@ -1191,9 +1191,9 @@ describe('cross-tab refresh coordination', () => {
     const client = makeClient(
       {
         fetchImpl,
-        refreshScheduler: { crossTab: { port: tab.port } }
+        refreshScheduler: { crossTab: { port: tab.port } },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -1204,20 +1204,20 @@ describe('cross-tab refresh coordination', () => {
     tab.receive(
       publishedCredential({
         token: 'jwt-immortal',
-        expiresAt: Number.POSITIVE_INFINITY
-      })
+        expiresAt: Number.POSITIVE_INFINITY,
+      }),
     )
 
     expect(
       client.getToken(),
-      'a non-finite expiry can never lapse; a broadcast carrying one must never replace a good credential'
+      'a non-finite expiry can never lapse; a broadcast carrying one must never replace a good credential',
     ).toBe('jwt-own')
   })
 
   it('a committed mint survives a throwing credential publish and still reaches subscribers', async () => {
     let minted = 0
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      mintResponse(`jwt-${(minted += 1)}`)
+      mintResponse(`jwt-${(minted += 1)}`),
     )
     const port: CrossTabRefreshPort = {
       requestLeadership: (_key, onAcquired) => {
@@ -1227,7 +1227,7 @@ describe('cross-tab refresh coordination', () => {
       publishCredential: () => {
         throw new Error('postMessage failed')
       },
-      onCredential: () => vi.fn()
+      onCredential: () => vi.fn(),
     }
     const snapshots: SessionSnapshot[] = []
     const identity = manualIdentity()
@@ -1235,9 +1235,9 @@ describe('cross-tab refresh coordination', () => {
       {
         fetchImpl,
         refreshScheduler: { crossTab: { port } },
-        autoMint: false
+        autoMint: false,
       },
-      identity.port
+      identity.port,
     )
     client.subscribe((snapshot) => snapshots.push(snapshot))
 
@@ -1245,26 +1245,26 @@ describe('cross-tab refresh coordination', () => {
 
     await expect(
       client.ensureFresh(),
-      'a failing sibling publish must not reject a mint whose credential already committed'
+      'a failing sibling publish must not reject a mint whose credential already committed',
     ).resolves.toMatchObject({ status: 'ok' })
     expect(
       snapshots.at(-1),
-      'the committed credential must still reach subscribers after the publish throws'
+      'the committed credential must still reach subscribers after the publish throws',
     ).toMatchObject({ phase: 'authenticated', session: { token: 'jwt-1' } })
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
     expect(
       client.getToken(),
-      'the scheduler keeps rotating despite the throwing publish port'
+      'the scheduler keeps rotating despite the throwing publish port',
     ).toBe('jwt-2')
   })
 
   it('a committed mint survives a throwing coordination setup and degrades to per-tab scheduling', async () => {
     let minted = 0
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      mintResponse(`jwt-${(minted += 1)}`)
+      mintResponse(`jwt-${(minted += 1)}`),
     )
     const stopCredentialFeed = vi.fn()
     const port: CrossTabRefreshPort = {
@@ -1272,7 +1272,7 @@ describe('cross-tab refresh coordination', () => {
         throw new Error('locks.request threw')
       },
       publishCredential: vi.fn(),
-      onCredential: () => stopCredentialFeed
+      onCredential: () => stopCredentialFeed,
     }
     const snapshots: SessionSnapshot[] = []
     const identity = manualIdentity()
@@ -1280,9 +1280,9 @@ describe('cross-tab refresh coordination', () => {
       {
         fetchImpl,
         refreshScheduler: { crossTab: { port } },
-        autoMint: false
+        autoMint: false,
       },
-      identity.port
+      identity.port,
     )
     client.subscribe((snapshot) => snapshots.push(snapshot))
 
@@ -1290,30 +1290,30 @@ describe('cross-tab refresh coordination', () => {
 
     await expect(
       client.ensureFresh(),
-      'a throwing leadership request must not reject a mint whose credential already committed'
+      'a throwing leadership request must not reject a mint whose credential already committed',
     ).resolves.toMatchObject({ status: 'ok' })
     expect(
       stopCredentialFeed,
-      'setup-failure teardown must remove the listener it installed before the throw'
+      'setup-failure teardown must remove the listener it installed before the throw',
     ).toHaveBeenCalled()
     expect(
       snapshots.at(-1),
-      'the committed credential must still reach subscribers after coordination setup throws'
+      'the committed credential must still reach subscribers after coordination setup throws',
     ).toMatchObject({ phase: 'authenticated', session: { token: 'jwt-1' } })
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
     expect(
       client.getToken(),
-      'a failed coordination setup degrades this tab to per-tab scheduling and keeps rotating'
+      'a failed coordination setup degrades this tab to per-tab scheduling and keeps rotating',
     ).toBe('jwt-2')
   })
 
   it('a throwing cleanup callback during setup-failure teardown still degrades to per-tab scheduling', async () => {
     let minted = 0
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      mintResponse(`jwt-${(minted += 1)}`)
+      mintResponse(`jwt-${(minted += 1)}`),
     )
     const stopCredentialFeed = vi.fn(() => {
       throw new Error('removeEventListener threw')
@@ -1323,35 +1323,35 @@ describe('cross-tab refresh coordination', () => {
         throw new Error('locks.request threw')
       },
       publishCredential: vi.fn(),
-      onCredential: () => stopCredentialFeed
+      onCredential: () => stopCredentialFeed,
     }
     const identity = manualIdentity()
     const client = makeClient(
       {
         fetchImpl,
         refreshScheduler: { crossTab: { port } },
-        autoMint: false
+        autoMint: false,
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
 
     await expect(
       client.ensureFresh(),
-      'a throwing cleanup callback must not abort the standalone fallback'
+      'a throwing cleanup callback must not abort the standalone fallback',
     ).resolves.toMatchObject({ status: 'ok' })
     expect(
       stopCredentialFeed,
-      'setup-failure teardown still runs the listener disposer even when it throws'
+      'setup-failure teardown still runs the listener disposer even when it throws',
     ).toHaveBeenCalled()
 
     await vi.advanceTimersByTimeAsync(
-      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10
+      NINETY_MINUTES_MS - DEFAULT_BUFFER_MS + 10,
     )
     expect(
       client.getToken(),
-      'an isolated disposer throw still leaves this tab leading its own schedule'
+      'an isolated disposer throw still leaves this tab leading its own schedule',
     ).toBe('jwt-2')
   })
 })

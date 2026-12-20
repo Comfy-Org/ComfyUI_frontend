@@ -7,7 +7,7 @@
           'flex h-10 items-center gap-2 rounded-lg border border-solid border-transparent bg-secondary px-4 focus-within:border-foreground',
           error && 'border-destructive focus-within:border-destructive',
           locked && 'opacity-50',
-          ui.field
+          ui.field,
         )
       "
     >
@@ -36,7 +36,7 @@
           'm-0',
           reserveNote && 'min-h-5',
           hint && !error ? 'text-muted-foreground' : 'text-destructive',
-          ui.error
+          ui.error,
         )
       "
       :data-testid="noteTestId"
@@ -64,7 +64,7 @@ const {
   reserveNote,
   inputTestId,
   noteTestId,
-  ui
+  ui,
 } = defineProps<{
   input: string
   label: string

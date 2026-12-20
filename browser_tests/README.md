@@ -356,7 +356,7 @@ Skip screenshot tests locally:
 ```typescript
 // playwright.config.ts
 export default defineConfig({
-  grep: process.env.CI ? undefined : /^(?!.*screenshot).*$/
+  grep: process.env.CI ? undefined : /^(?!.*screenshot).*$/,
 })
 ```
 

@@ -11,7 +11,7 @@ export interface AutoTopUpCardFacts {
 }
 
 export function deriveAutoTopUpCard(
-  facts: AutoTopUpCardFacts
+  facts: AutoTopUpCardFacts,
 ): AutoTopUpCardState {
   if (facts.settings) return { kind: 'loaded', settings: facts.settings }
   return facts.isLoading ? { kind: 'loading' } : { kind: 'unavailable' }
@@ -29,7 +29,7 @@ export interface AutoTopUpSectionFacts {
 }
 
 export function deriveAutoTopUpSection(
-  facts: AutoTopUpSectionFacts
+  facts: AutoTopUpSectionFacts,
 ): AutoTopUpSection {
   if (!facts.autoTopUpEnabled) return { kind: 'hidden' }
   if (facts.canViewAutoTopUpCard) return { kind: 'card' }
@@ -46,7 +46,7 @@ export interface AutoTopUpSetupFacts {
 
 const PAUSED_PLAN_REASONS: ReadonlySet<AutoTopUpSetup['reason']> = new Set([
   'payment_past_due',
-  'billing_paused'
+  'billing_paused',
 ])
 
 export function isAutoTopUpNotAvailable(setup: AutoTopUpSetup | null): boolean {
@@ -71,7 +71,7 @@ export interface AutoTopUpOffViewFacts {
 }
 
 export function autoTopUpOffView(
-  facts: AutoTopUpOffViewFacts
+  facts: AutoTopUpOffViewFacts,
 ): AutoTopUpOffView {
   const needsDefault =
     facts.setup?.state === 'frozen' &&

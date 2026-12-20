@@ -25,7 +25,7 @@ export function layoutToYNode(layout: NodeLayout): NodeLayoutMap {
     layout.position.x,
     layout.position.y,
     layout.size.width,
-    layout.size.height
+    layout.size.height,
   ])
   ynode.set('zIndex', layout.zIndex)
   ynode.set('visible', layout.visible)
@@ -44,7 +44,7 @@ export function yNodeToLayout(ynode: NodeLayoutMap): NodeLayout {
     size: { width, height },
     bounds: { x, y, width, height },
     zIndex: (ynode.get('zIndex') ?? 0) as number,
-    visible: (ynode.get('visible') ?? true) as boolean
+    visible: (ynode.get('visible') ?? true) as boolean,
   }
 }
 
@@ -64,7 +64,7 @@ export function layoutToYGroup(layout: GroupLayout): GroupLayoutMap {
     layout.position.x,
     layout.position.y,
     layout.size.width,
-    layout.size.height
+    layout.size.height,
   ])
   return ygroup
 }
@@ -72,14 +72,14 @@ export function layoutToYGroup(layout: GroupLayout): GroupLayoutMap {
 export function setYGroupRect(
   ygroup: GroupLayoutMap,
   position: GroupLayout['position'],
-  size: GroupLayout['size']
+  size: GroupLayout['size'],
 ): void {
   ygroup.set('rect', [position.x, position.y, size.width, size.height])
 }
 
 export function yGroupToLayout(
   ygroup: GroupLayoutMap,
-  groupId: GroupId
+  groupId: GroupId,
 ): GroupLayout {
   const [x, y, width, height] =
     (ygroup.get('rect') as StoredRect | undefined) ?? DEFAULT_GROUP_RECT
@@ -87,6 +87,6 @@ export function yGroupToLayout(
   return {
     id: typeof storedId === 'number' ? toGroupId(storedId) : groupId,
     position: { x, y },
-    size: { width, height }
+    size: { width, height },
   }
 }

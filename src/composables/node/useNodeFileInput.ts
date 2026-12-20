@@ -19,7 +19,7 @@ export function useNodeFileInput(node: LGraphNode, options: FileInputOptions) {
     accept,
     allow_batch = false,
     fileFilter = () => true,
-    onSelect
+    onSelect,
   } = options
 
   let fileInput: HTMLInputElement | null = document.createElement('input')
@@ -45,6 +45,6 @@ export function useNodeFileInput(node: LGraphNode, options: FileInputOptions) {
   })
 
   return {
-    openFileSelection: () => fileInput?.click()
+    openFileSelection: () => fileInput?.click(),
   }
 }

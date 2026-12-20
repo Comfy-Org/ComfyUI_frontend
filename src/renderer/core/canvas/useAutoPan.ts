@@ -21,7 +21,7 @@ export function calculateEdgePanSpeed(
   minBound: number,
   maxBound: number,
   scale: number,
-  maxPanSpeed: number
+  maxPanSpeed: number,
 ): number {
   if (maxPanSpeed <= 0) return 0
 
@@ -68,7 +68,7 @@ export class AutoPanController {
     if (this.stopFrame) return
     this.lastFrameTime = performance.now()
     this.stopFrame = onCanvasFrame(this.canvas, 'update', (frameIntervalMs) =>
-      this.tick(frameIntervalMs)
+      this.tick(frameIntervalMs),
     )
   }
 
@@ -92,14 +92,14 @@ export class AutoPanController {
       rect.left,
       rect.right,
       scale,
-      maxPanSpeed
+      maxPanSpeed,
     )
     const panY = calculateEdgePanSpeed(
       this.pointerY,
       rect.top,
       rect.bottom,
       scale,
-      maxPanSpeed
+      maxPanSpeed,
     )
 
     if (panX === 0 && panY === 0) return

@@ -12,14 +12,14 @@ test.describe(
       page,
       agentPanel,
       chatDeleteServer,
-      toast
+      toast,
     }) => {
       chatDeleteServer.setFailDeletes(true)
       await agentPanel.historyButton.click()
 
       const rowTitle = agentPanel.historyRecentRegion.getByRole('button', {
         name: 'Duck workflow chat',
-        exact: true
+        exact: true,
       })
       await expect(rowTitle).toBeVisible()
       await agentPanel.historyRecentRegion
@@ -41,5 +41,5 @@ test.describe(
       await expect(rowTitle).toBeVisible()
       await expect(errorToast).toHaveCount(0)
     })
-  }
+  },
 )

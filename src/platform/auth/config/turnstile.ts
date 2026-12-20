@@ -1,6 +1,6 @@
 import {
   configValueOrDefault,
-  useRemoteConfigStore
+  useRemoteConfigStore,
 } from '@/platform/remoteConfig/remoteConfigStore'
 
 const TURNSTILE_ALWAYS_PASS_DEV_SITE_KEY = '1x00000000000000000000AA'
@@ -17,6 +17,6 @@ export function getTurnstileSiteKey(): string {
   return configValueOrDefault(
     useRemoteConfigStore().config,
     'turnstile_sitekey',
-    __USE_PROD_CONFIG__ ? PROD_TURNSTILE_SITE_KEY : STAGING_TURNSTILE_SITE_KEY
+    __USE_PROD_CONFIG__ ? PROD_TURNSTILE_SITE_KEY : STAGING_TURNSTILE_SITE_KEY,
   )
 }

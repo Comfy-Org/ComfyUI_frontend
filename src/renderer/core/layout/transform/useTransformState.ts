@@ -12,12 +12,12 @@ function useTransformStateIndividual() {
   const camera = reactive<Camera>({
     x: 0,
     y: 0,
-    z: 1
+    z: 1,
   })
 
   const transformStyle = computed(() => ({
     transform: `scale3d(${camera.z}, ${camera.z}, ${camera.z}) translate3d(${camera.x}px, ${camera.y}px, 0)`,
-    transformOrigin: '0 0'
+    transformOrigin: '0 0',
   }))
 
   function syncWithCanvas(canvas: LGraphCanvas) {
@@ -29,14 +29,14 @@ function useTransformStateIndividual() {
   const screenToCanvas = (point: Point): Point => {
     return {
       x: point.x / camera.z - camera.x,
-      y: point.y / camera.z - camera.y
+      y: point.y / camera.z - camera.y,
     }
   }
 
   function canvasToScreen(point: Point): Point {
     return {
       x: (point.x + camera.x) * camera.z,
-      y: (point.y + camera.y) * camera.z
+      y: (point.y + camera.y) * camera.z,
     }
   }
 
@@ -45,10 +45,10 @@ function useTransformStateIndividual() {
     transformStyle,
     syncWithCanvas,
     screenToCanvas,
-    canvasToScreen
+    canvasToScreen,
   }
 }
 
 export const useTransformState = createSharedComposable(
-  useTransformStateIndividual
+  useTransformStateIndividual,
 )

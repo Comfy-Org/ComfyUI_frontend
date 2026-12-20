@@ -5,7 +5,7 @@ import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { registerNodeHeightFit } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
@@ -16,7 +16,7 @@ vi.mock(import('@/scripts/app'))
 function select(graph: LGraph, node: LGraphNode) {
   const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
     skip_events: true,
-    skip_render: true
+    skip_render: true,
   })
   const canvasStore = useCanvasStore()
   canvasStore.canvas = canvas
@@ -42,7 +42,7 @@ describe('useSelectedNodeActions.fitSelectedNodeHeights', () => {
 
   it.for([
     { name: 'pinned', lock: (node: LGraphNode) => node.pin(true) },
-    { name: 'collapsed', lock: (node: LGraphNode) => node.collapse() }
+    { name: 'collapsed', lock: (node: LGraphNode) => node.collapse() },
   ])('leaves a $name node at its size', ({ lock }) => {
     const graph = createTestSubgraph().rootGraph
     const node = new LGraphNode('Locked')

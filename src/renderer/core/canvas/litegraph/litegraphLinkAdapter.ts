@@ -4,13 +4,13 @@ import type { CanvasColour } from '@comfyorg/graph-model/interfaces'
 import type {
   PointTuple as Point,
   Point2D as PointObj,
-  Bounds
+  Bounds,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import {
   LinkDirection,
   LinkMarkerShape,
-  LinkRenderType
+  LinkRenderType,
 } from '@comfyorg/graph-model/globalEnums'
 import { CanvasPathRenderer } from '@/renderer/core/canvas/pathRenderer'
 import type {
@@ -18,7 +18,7 @@ import type {
   Direction,
   LinkRenderData,
   RenderContext as PathRenderContext,
-  RenderMode
+  RenderMode,
 } from '@/renderer/core/canvas/pathRenderer'
 import { setLinkPolyline } from '@/renderer/core/canvas/linkPolylines'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -54,7 +54,7 @@ export class LitegraphLinkAdapter {
 
   private pathRenderContextFor(
     context: LinkRenderContext,
-    skipBorder: boolean
+    skipBorder: boolean,
   ): PathRenderContext {
     const cached = this.pathContexts.get(context)
     const pathContext = cached ?? this.convertToPathRenderContext(context)
@@ -86,7 +86,7 @@ export class LitegraphLinkAdapter {
   }
 
   private convertToPathRenderContext(
-    context: LinkRenderContext
+    context: LinkRenderContext,
   ): PathRenderContext {
     const shouldShowArrows =
       context.scale >= LITEGRAPH_MIN_SCALE_FOR_LINK_ARROWS &&
@@ -109,21 +109,21 @@ export class LitegraphLinkAdapter {
           context.linkMarkerShape === LinkMarkerShape.Arrow
             ? 'arrow'
             : 'circle',
-        highQuality: context.highQualityRender
+        highQuality: context.highQualityRender,
       },
       colors: {
         default: String(context.defaultLinkColor),
         byType: this.convertColorMap(context.linkTypeColors),
-        highlighted: '#FFF'
+        highlighted: '#FFF',
       },
       patterns: {
-        disabled: context.disabledPattern
+        disabled: context.disabledPattern,
       },
       animation: {
-        time: litegraph().getTime() * 0.001
+        time: litegraph().getTime() * 0.001,
       },
       scale: context.scale,
-      highlightedIds: new Set(Array.from(context.highlightedLinks).map(String))
+      highlightedIds: new Set(Array.from(context.highlightedLinks).map(String)),
     }
   }
 
@@ -150,7 +150,7 @@ export class LitegraphLinkAdapter {
   }
 
   private convertColorMap(
-    colors: Record<string, CanvasColour>
+    colors: Record<string, CanvasColour>,
   ): Record<string, string> {
     const result: Record<string, string> = {}
     for (const [key, value] of Object.entries(colors)) {
@@ -162,7 +162,7 @@ export class LitegraphLinkAdapter {
   private applySplineOffset(
     point: PointObj,
     direction: LinkDirection,
-    distance: number
+    distance: number,
   ): void {
     switch (direction) {
       case LinkDirection.LEFT:
@@ -200,7 +200,7 @@ export class LitegraphLinkAdapter {
       endControl?: Readonly<Point>
       num_sublines?: number
       disabled?: boolean
-    } = {}
+    } = {},
   ): void {
     const startDir = start_dir || LinkDirection.RIGHT
     const endDir = end_dir || LinkDirection.LEFT
@@ -216,7 +216,7 @@ export class LitegraphLinkAdapter {
       color: color !== null ? String(color) : undefined,
       type: link?.type !== undefined ? String(link.type) : undefined,
       flow: flowBool,
-      disabled: extras.disabled || false
+      disabled: extras.disabled || false,
     }
 
     if (context.renderMode === LinkRenderType.SPLINE_LINK) {
@@ -224,7 +224,7 @@ export class LitegraphLinkAdapter {
       const hasEndCtrl = !!extras.endControl
 
       const dist = Math.sqrt(
-        (b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])
+        (b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]),
       )
       const factor = 0.25
 
@@ -234,18 +234,18 @@ export class LitegraphLinkAdapter {
         cps.push(
           {
             x: a[0] + (extras.startControl![0] || 0),
-            y: a[1] + (extras.startControl![1] || 0)
+            y: a[1] + (extras.startControl![1] || 0),
           },
           {
             x: b[0] + (extras.endControl![0] || 0),
-            y: b[1] + (extras.endControl![1] || 0)
-          }
+            y: b[1] + (extras.endControl![1] || 0),
+          },
         )
         linkData.controlPoints = cps
       } else if (hasStartCtrl && !hasEndCtrl) {
         const start = {
           x: a[0] + (extras.startControl![0] || 0),
-          y: a[1] + (extras.startControl![1] || 0)
+          y: a[1] + (extras.startControl![1] || 0),
         }
         const end = { x: b[0], y: b[1] }
         this.applySplineOffset(end, endDir, dist * factor)
@@ -256,7 +256,7 @@ export class LitegraphLinkAdapter {
         this.applySplineOffset(start, startDir, dist * factor)
         const end = {
           x: b[0] + (extras.endControl![0] || 0),
-          y: b[1] + (extras.endControl![1] || 0)
+          y: b[1] + (extras.endControl![1] || 0),
         }
         cps.push(start, end)
         linkData.controlPoints = cps
@@ -278,7 +278,7 @@ export class LitegraphLinkAdapter {
     if (linkSegment) {
       linkSegment.path = path
       setLinkPolyline(linkSegment, () =>
-        this.pathRenderer.polylineOf(linkData, pathContext.style.mode)
+        this.pathRenderer.polylineOf(linkData, pathContext.style.mode),
       )
 
       if (linkData.centerPos) {
@@ -294,11 +294,11 @@ export class LitegraphLinkAdapter {
         const bounds = this.calculateLinkBounds(
           [linkData.startPoint.x, linkData.startPoint.y] as Readonly<Point>,
           [linkData.endPoint.x, linkData.endPoint.y] as Readonly<Point>,
-          linkData
+          linkData,
         )
         const centerPos = linkData.centerPos || {
           x: (linkData.startPoint.x + linkData.endPoint.x) / 2,
-          y: (linkData.startPoint.y + linkData.endPoint.y) / 2
+          y: (linkData.startPoint.y + linkData.endPoint.y) / 2,
         }
 
         if (!extras.reroute) {
@@ -310,7 +310,7 @@ export class LitegraphLinkAdapter {
             sourceNodeId: link.origin_id,
             targetNodeId: link.target_id,
             sourceSlot: link.origin_slot,
-            targetSlot: link.target_slot
+            targetSlot: link.target_slot,
           })
         }
 
@@ -318,7 +318,7 @@ export class LitegraphLinkAdapter {
         layoutStore.updateLinkSegmentLayout(link.id, rerouteId, {
           path: path,
           bounds: bounds,
-          centerPos: centerPos
+          centerPos: centerPos,
         })
       }
     }
@@ -328,10 +328,10 @@ export class LitegraphLinkAdapter {
     ctx: CanvasRenderingContext2D,
     from: Readonly<Point>,
     to: Readonly<Point>,
-    colour: CanvasColour,
+    color: CanvasColour,
     startDir: LinkDirection,
     endDir: LinkDirection,
-    context: LinkRenderContext
+    context: LinkRenderContext,
   ): void {
     this.renderLinkDirect(
       ctx,
@@ -340,23 +340,23 @@ export class LitegraphLinkAdapter {
       null,
       false,
       null,
-      colour,
+      color,
       startDir,
       endDir,
       {
         ...context,
-        linkMarkerShape: LinkMarkerShape.None
+        linkMarkerShape: LinkMarkerShape.None,
       },
       {
-        disabled: false
-      }
+        disabled: false,
+      },
     )
   }
 
   private calculateLinkBounds(
     startPos: Readonly<Point>,
     endPos: Readonly<Point>,
-    linkData: LinkRenderData
+    linkData: LinkRenderData,
   ): Bounds {
     let minX = Math.min(startPos[0], endPos[0])
     let maxX = Math.max(startPos[0], endPos[0])
@@ -378,7 +378,7 @@ export class LitegraphLinkAdapter {
       x: minX - lineWidthAndHitTolerancePadding,
       y: minY - lineWidthAndHitTolerancePadding,
       width: maxX - minX + 2 * lineWidthAndHitTolerancePadding,
-      height: maxY - minY + 2 * lineWidthAndHitTolerancePadding
+      height: maxY - minY + 2 * lineWidthAndHitTolerancePadding,
     }
   }
 }

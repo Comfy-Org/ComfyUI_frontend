@@ -12,11 +12,11 @@ import type {
   AskUserResolution,
   AssistantMessage,
   DeleteApprovalPart,
-  RunApprovalPart
+  RunApprovalPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   createAssistantMessage,
-  toAskOrNoticePart
+  toAskOrNoticePart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
 import AgentMessage from './AgentMessage.vue'
@@ -29,7 +29,7 @@ function thinkingMessage(thinkingText?: string): AssistantMessage {
     parts: [],
     streaming: true,
     thinking: true,
-    thinkingText
+    thinkingText,
   }
 }
 
@@ -39,7 +39,7 @@ function paywallMessage(message?: string): AssistantMessage {
     role: 'assistant',
     parts: [{ type: 'paywall', message }],
     streaming: false,
-    thinking: false
+    thinking: false,
   }
 }
 
@@ -47,7 +47,7 @@ describe('AgentMessage credit usage', () => {
   beforeEach(() => {
     useRemoteConfigStore().acceptConfig(
       { 'agent-credit-usage-summary': 'treatment' },
-      true
+      true,
     )
   })
 
@@ -58,14 +58,14 @@ describe('AgentMessage credit usage', () => {
           ...createAssistantMessage(toTurnId('msg-credits')),
           parts: [{ type: 'text', text: 'Done', state: 'done' }],
           streaming: false,
-          creditsUsed: 1.274
-        }
+          creditsUsed: 1.274,
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByTestId('agent-credit-usage')).toHaveTextContent(
-      /^Agent used 1\.27 credits$/
+      /^Agent used 1\.27 credits$/,
     )
   })
 
@@ -76,14 +76,14 @@ describe('AgentMessage credit usage', () => {
           ...createAssistantMessage(toTurnId('msg-one-credit')),
           parts: [{ type: 'text', text: 'Done', state: 'done' }],
           streaming: false,
-          creditsUsed: 1
-        }
+          creditsUsed: 1,
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByTestId('agent-credit-usage')).toHaveTextContent(
-      /^Agent used 1 credit$/
+      /^Agent used 1 credit$/,
     )
   })
 
@@ -94,14 +94,14 @@ describe('AgentMessage credit usage', () => {
           ...createAssistantMessage(toTurnId('msg-rounded-credit')),
           parts: [{ type: 'text', text: 'Done', state: 'done' }],
           streaming: false,
-          creditsUsed: 1.001
-        }
+          creditsUsed: 1.001,
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByTestId('agent-credit-usage')).toHaveTextContent(
-      /^Agent used 1 credit$/
+      /^Agent used 1 credit$/,
     )
   })
 
@@ -115,10 +115,10 @@ describe('AgentMessage credit usage', () => {
             ...createAssistantMessage(toTurnId('msg-tiny-credit')),
             parts: [{ type: 'text', text: 'Done', state: 'done' }],
             streaming: false,
-            creditsUsed: 0.004
-          }
+            creditsUsed: 0.004,
+          },
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       const usage = screen.getByTestId('agent-credit-usage')
@@ -140,14 +140,14 @@ describe('AgentMessage credit usage', () => {
             ...createAssistantMessage(toTurnId('msg-russian-credit')),
             parts: [{ type: 'text', text: 'Done', state: 'done' }],
             streaming: false,
-            creditsUsed: microUsdToCredits(6038)
-          }
+            creditsUsed: microUsdToCredits(6038),
+          },
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       expect(screen.getByTestId('agent-credit-usage')).toHaveTextContent(
-        /^Агент использовал 1,27 кредита$/
+        /^Агент использовал 1,27 кредита$/,
       )
     } finally {
       i18n.global.locale.value = previousLocale
@@ -165,14 +165,14 @@ describe('AgentMessage credit usage', () => {
             ...createAssistantMessage(toTurnId('msg-russian-tiny-credit')),
             parts: [{ type: 'text', text: 'Done', state: 'done' }],
             streaming: false,
-            creditsUsed: microUsdToCredits(1)
-          }
+            creditsUsed: microUsdToCredits(1),
+          },
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       expect(screen.getByTestId('agent-credit-usage')).toHaveTextContent(
-        /^Агент использовал <0,01 кредита$/
+        /^Агент использовал <0,01 кредита$/,
       )
     } finally {
       i18n.global.locale.value = previousLocale
@@ -185,10 +185,10 @@ describe('AgentMessage credit usage', () => {
         message: {
           ...createAssistantMessage(toTurnId('msg-no-credits')),
           parts: [{ type: 'text', text: 'Done', state: 'done' }],
-          streaming: false
-        }
+          streaming: false,
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.queryByTestId('agent-credit-usage')).not.toBeInTheDocument()
@@ -197,7 +197,7 @@ describe('AgentMessage credit usage', () => {
   it('hides usage in the control arm', () => {
     useRemoteConfigStore().acceptConfig(
       { 'agent-credit-usage-summary': 'control' },
-      true
+      true,
     )
     render(AgentMessage, {
       props: {
@@ -205,10 +205,10 @@ describe('AgentMessage credit usage', () => {
           ...createAssistantMessage(toTurnId('msg-control')),
           parts: [{ type: 'text', text: 'Done', state: 'done' }],
           streaming: false,
-          creditsUsed: 1.274
-        }
+          creditsUsed: 1.274,
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.queryByTestId('agent-credit-usage')).not.toBeInTheDocument()
@@ -220,22 +220,22 @@ describe('AgentMessage paywall reply', () => {
     render(AgentMessage, {
       props: {
         message: paywallMessage(),
-        paywallPresentation: { kind: 'subscribed', showUpgrade: true }
+        paywallPresentation: { kind: 'subscribed', showUpgrade: true },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByText('Out of credits')).toBeInTheDocument()
     expect(
       screen.getByText(
-        'This workspace has spent its monthly credits and its top-up balance. Add credits to keep the agent running.'
-      )
+        'This workspace has spent its monthly credits and its top-up balance. Add credits to keep the agent running.',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Add credits' })
+      screen.getByRole('button', { name: 'Add credits' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Upgrade plan' })
+      screen.getByRole('button', { name: 'Upgrade plan' }),
     ).toBeInTheDocument()
   })
 
@@ -246,44 +246,44 @@ describe('AgentMessage paywall reply', () => {
     render(AgentMessage, {
       props: {
         message: paywallMessage(serverMessage),
-        paywallPresentation: { kind: 'unavailable' }
+        paywallPresentation: { kind: 'unavailable' },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const card = screen.getByRole('alert')
     expect(within(card).getByText(serverMessage)).toBeInTheDocument()
     expect(
       screen.queryByText(
-        'This workspace has spent its monthly credits and its top-up balance. Add credits to keep the agent running.'
-      )
+        'This workspace has spent its monthly credits and its top-up balance. Add credits to keep the agent running.',
+      ),
     ).not.toBeInTheDocument()
   })
 
   it.for([
     {
       paywallPresentation: { kind: 'subscribed' as const, showUpgrade: true },
-      body: 'This workspace has spent its monthly credits and its top-up balance. Add credits to keep the agent running.'
+      body: 'This workspace has spent its monthly credits and its top-up balance. Add credits to keep the agent running.',
     },
     {
       paywallPresentation: { kind: 'unresolved' as const },
-      body: "You've run out of available credits."
-    }
+      body: "You've run out of available credits.",
+    },
   ])(
     'prefers the localized $paywallPresentation.kind body over the server denial reason',
     ({ paywallPresentation, body }) => {
       render(AgentMessage, {
         props: {
           message: paywallMessage(serverMessage),
-          paywallPresentation
+          paywallPresentation,
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       const card = screen.getByRole('alert')
       expect(within(card).getByText(body)).toBeInTheDocument()
       expect(card).not.toHaveTextContent(serverMessage)
-    }
+    },
   )
 
   it('exposes distinct actions for adding credits and upgrading', async () => {
@@ -292,10 +292,10 @@ describe('AgentMessage paywall reply', () => {
     render(AgentMessage, {
       props: {
         message: paywallMessage(),
-        paywallPresentation: { kind: 'subscribed', showUpgrade: true }
+        paywallPresentation: { kind: 'subscribed', showUpgrade: true },
       },
       attrs: { onPaywallAction },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await user.click(screen.getByRole('button', { name: 'Add credits' }))
@@ -303,7 +303,7 @@ describe('AgentMessage paywall reply', () => {
 
     expect(onPaywallAction.mock.calls).toEqual([
       ['addCredits', 'refused_send'],
-      ['upgrade', 'refused_send']
+      ['upgrade', 'refused_send'],
     ])
   })
 
@@ -322,22 +322,22 @@ describe('AgentMessage paywall reply', () => {
               prompt: 'Paused until credits are added.',
               message: 'Paused until credits are added.',
               reason: 'no_funds',
-              recheckAfterSeconds: 60
-            }
+              recheckAfterSeconds: 60,
+            },
           ],
           streaming: false,
-          thinking: false
+          thinking: false,
         },
-        paywallPresentation: { kind: 'subscribed', showUpgrade: true }
+        paywallPresentation: { kind: 'subscribed', showUpgrade: true },
       },
       attrs: { onPaywallAction },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await user.click(screen.getByRole('button', { name: 'Add credits' }))
 
     expect(onPaywallAction.mock.calls).toEqual([
-      ['addCredits', 'credits_exhausted']
+      ['addCredits', 'credits_exhausted'],
     ])
   })
 })
@@ -351,17 +351,17 @@ describe('AgentMessage thinking narration', () => {
         {
           type: 'text',
           text: '[Download result](https://assets.example/result.png)',
-          state: 'done'
-        }
-      ]
+          state: 'done',
+        },
+      ],
     }
     render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(
-      screen.getByRole('link', { name: 'Download result' })
+      screen.getByRole('link', { name: 'Download result' }),
     ).toHaveAttribute('href', 'https://assets.example/result.png')
   })
 
@@ -369,26 +369,26 @@ describe('AgentMessage thinking narration', () => {
     const message: AssistantMessage = {
       ...createAssistantMessage('msg-actions' as TurnId),
       streaming: false,
-      parts: [{ type: 'text', text: '**Ready**', state: 'done' }]
+      parts: [{ type: 'text', text: '**Ready**', state: 'done' }],
     }
     render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await userEvent.click(
-      screen.getByRole('button', { name: /copy as markdown/i })
+      screen.getByRole('button', { name: /copy as markdown/i }),
     )
 
     expect(
-      await screen.findByRole('menuitem', { name: /copy as markdown/i })
+      await screen.findByRole('menuitem', { name: /copy as markdown/i }),
     ).toBeVisible()
   })
 
   it('shows the live narration text while thinking', () => {
     render(AgentMessage, {
       props: { message: thinkingMessage('Reading the graph') },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByText('Reading the graph')).toBeInTheDocument()
@@ -398,7 +398,7 @@ describe('AgentMessage thinking narration', () => {
   it('falls back to the static label without narration', () => {
     render(AgentMessage, {
       props: { message: thinkingMessage() },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByText('Thinking...')).toBeInTheDocument()
@@ -414,17 +414,17 @@ describe('AgentMessage thinking narration', () => {
       data: {
         delta: 'Considering the request',
         message_id: 'msg-0',
-        thread_id: 'thread-0'
-      }
+        thread_id: 'thread-0',
+      },
     })
 
     const { rerender } = render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByRole('listitem')).toHaveTextContent(
-      'Considering the request'
+      'Considering the request',
     )
     expect(screen.getAllByText('Considering the request')).toHaveLength(1)
 
@@ -433,35 +433,35 @@ describe('AgentMessage thinking narration', () => {
       data: {
         delta: 'No graph edits are needed.',
         message_id: 'msg-0',
-        thread_id: 'thread-0'
-      }
+        thread_id: 'thread-0',
+      },
     })
     await rerender({ message })
 
     expect(screen.getByText('No graph edits are needed.')).toBeInTheDocument()
     expect(screen.getByRole('listitem')).toHaveTextContent(
-      'Considering the request'
+      'Considering the request',
     )
     expect(
-      screen.queryByRole('button', { name: /^worked/i })
+      screen.queryByRole('button', { name: /^worked/i }),
     ).not.toBeInTheDocument()
 
     transport.ingest({
       type: 'agent_message_done',
-      data: { message_id: 'msg-0', thread_id: 'thread-0' }
+      data: { message_id: 'msg-0', thread_id: 'thread-0' },
     })
     await rerender({ message })
 
     const summary = screen.getByRole('button', { name: /^worked/i })
     expect(summary).toHaveAttribute('aria-expanded', 'false')
     expect(
-      screen.queryByText('Considering the request')
+      screen.queryByText('Considering the request'),
     ).not.toBeInTheDocument()
     expect(screen.getByText('No graph edits are needed.')).toBeInTheDocument()
 
     await userEvent.click(summary)
     expect(screen.getByRole('listitem')).toHaveTextContent(
-      'Considering the request'
+      'Considering the request',
     )
   })
 
@@ -476,13 +476,13 @@ describe('AgentMessage thinking narration', () => {
       data: {
         delta: 'Inspecting the graph',
         message_id: 'msg-0',
-        thread_id: 'thread-0'
-      }
+        thread_id: 'thread-0',
+      },
     })
 
     const { rerender } = render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByText('Inspecting the graph')).toBeInTheDocument()
@@ -496,28 +496,28 @@ describe('AgentMessage thinking narration', () => {
         status: 'success',
         duration_ms: 900,
         message_id: 'msg-0',
-        thread_id: 'thread-0'
-      }
+        thread_id: 'thread-0',
+      },
     })
     await rerender({ message })
 
     expect(
       screen
         .getAllByRole('listitem')
-        .map((row) => row.textContent.replace(/\s+/g, ' ').trim())
+        .map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
     ).toEqual(['Inspecting the graph', 'Set widget'])
     expect(
-      screen.queryByRole('button', { name: /worked/i })
+      screen.queryByRole('button', { name: /worked/i }),
     ).not.toBeInTheDocument()
 
     transport.ingest({
       type: 'agent_message_done',
-      data: { message_id: 'msg-0', thread_id: 'thread-0' }
+      data: { message_id: 'msg-0', thread_id: 'thread-0' },
     })
     await rerender({ message })
 
     const summary = screen.getByRole('button', {
-      name: 'Worked for 3 seconds'
+      name: 'Worked for 3 seconds',
     })
     expect(summary).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Set widget')).not.toBeInTheDocument()
@@ -539,13 +539,13 @@ describe('AgentMessage thinking narration', () => {
         tool_name: 'ls_nodes',
         status: 'running',
         message_id: 'msg-0',
-        thread_id: 'thread-0'
-      }
+        thread_id: 'thread-0',
+      },
     })
 
     const { rerender } = render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.queryByText('Working...')).not.toBeInTheDocument()
@@ -557,8 +557,8 @@ describe('AgentMessage thinking narration', () => {
         tool_name: 'ls_nodes',
         status: 'success',
         message_id: 'msg-0',
-        thread_id: 'thread-0'
-      }
+        thread_id: 'thread-0',
+      },
     })
     await rerender({ message })
 
@@ -569,8 +569,8 @@ describe('AgentMessage thinking narration', () => {
       data: {
         delta: 'Here is what I found.',
         message_id: 'msg-0',
-        thread_id: 'thread-0'
-      }
+        thread_id: 'thread-0',
+      },
     })
     await rerender({ message })
 
@@ -578,7 +578,7 @@ describe('AgentMessage thinking narration', () => {
 
     transport.ingest({
       type: 'agent_message_done',
-      data: { message_id: 'msg-0', thread_id: 'thread-0' }
+      data: { message_id: 'msg-0', thread_id: 'thread-0' },
     })
     await rerender({ message })
 
@@ -593,28 +593,28 @@ describe('AgentMessage thinking narration', () => {
         callId: 'tool_0',
         name: 'set_widget',
         state: 'done',
-        ok: true
+        ok: true,
       },
       { type: 'text', text: 'The first edit is complete.', state: 'done' },
       {
         type: 'thinking',
         text: 'Planning the next step',
-        state: 'streaming'
-      }
+        state: 'streaming',
+      },
     ]
     render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(
       screen
         .getAllByRole('listitem')
-        .map((row) => row.textContent.replace(/\s+/g, ' ').trim())
+        .map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
     ).toEqual(['Set widget', 'Planning the next step'])
     expect(screen.getByText('The first edit is complete.')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /^worked/i })
+      screen.queryByRole('button', { name: /^worked/i }),
     ).not.toBeInTheDocument()
   })
 
@@ -628,7 +628,7 @@ describe('AgentMessage thinking narration', () => {
         callId: 'tool_0',
         name: 'set_widget',
         state: 'done',
-        ok: true
+        ok: true,
       },
       { type: 'text', text: 'Between calls', state: 'done' },
       {
@@ -636,26 +636,26 @@ describe('AgentMessage thinking narration', () => {
         callId: 'tool_1',
         name: 'add_node',
         state: 'done',
-        ok: true
-      }
+        ok: true,
+      },
     ]
     render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const summary = screen.getByRole('button', { name: /^worked/i })
     const narration = screen.getByText('Between calls')
     expect(
       summary.compareDocumentPosition(narration) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
 
     await userEvent.click(summary)
     expect(
       screen
         .getAllByRole('listitem')
-        .map((row) => row.textContent.replace(/\s+/g, ' ').trim())
+        .map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
     ).toEqual(['Set widget', 'Add node'])
   })
 
@@ -668,7 +668,7 @@ describe('AgentMessage thinking narration', () => {
         type: 'thinking',
         text: 'Inspecting the graph',
         state: 'done',
-        durationMs: 1300
+        durationMs: 1300,
       },
       {
         type: 'tool',
@@ -676,7 +676,7 @@ describe('AgentMessage thinking narration', () => {
         name: 'list_slots',
         state: 'done',
         ok: true,
-        durationMs: 500
+        durationMs: 500,
       },
       {
         type: 'tool',
@@ -684,19 +684,19 @@ describe('AgentMessage thinking narration', () => {
         name: 'set_widget',
         state: 'done',
         ok: true,
-        durationMs: 800
+        durationMs: 800,
       },
       {
         type: 'thinking',
         text: 'Checking the result',
         state: 'done',
-        durationMs: 700
+        durationMs: 700,
       },
-      { type: 'text', text: 'The workflow is ready.', state: 'done' }
+      { type: 'text', text: 'The workflow is ready.', state: 'done' },
     ]
     render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const summary = screen.getByRole('button', { name: /^worked/i })
@@ -708,12 +708,12 @@ describe('AgentMessage thinking narration', () => {
     expect(
       screen
         .getAllByRole('listitem')
-        .map((row) => row.textContent.replace(/\s+/g, ' ').trim())
+        .map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
     ).toEqual([
       'Inspecting the graph',
       'List slots',
       'Set widget',
-      'Checking the result'
+      'Checking the result',
     ])
   })
 })
@@ -728,8 +728,8 @@ describe('AgentMessage fallback content', () => {
         { type: 'tabLink', workflowId: 'workflow-1', name: 'First workflow' },
         { type: 'tabLink', workflowId: 'workflow-2', name: 'Second workflow' },
         { type: 'notice', level: 'info', text: 'Saved locally' },
-        { type: 'notice', level: 'error', text: 'Could not publish' }
-      ]
+        { type: 'notice', level: 'error', text: 'Could not publish' },
+      ],
     }
 
     render(AgentMessage, {
@@ -740,14 +740,14 @@ describe('AgentMessage fallback content', () => {
           TabLinkCard: {
             props: ['workflowId', 'name'],
             template:
-              '<span data-testid="tab-link">{{ workflowId }}:{{ name }}</span>'
-          }
-        }
-      }
+              '<span data-testid="tab-link">{{ workflowId }}:{{ name }}</span>',
+          },
+        },
+      },
     })
 
     expect(
-      within(screen.getByRole('group')).getAllByTestId('tab-link')
+      within(screen.getByRole('group')).getAllByTestId('tab-link'),
     ).toHaveLength(2)
     expect(screen.getByRole('status')).toHaveTextContent('Saved locally')
     expect(screen.getByRole('alert')).toHaveTextContent('Could not publish')
@@ -763,19 +763,19 @@ describe('AgentMessage fallback content', () => {
           type: 'notice',
           level: 'error',
           text: 'Billing status is temporarily unavailable; please retry.',
-          retryAfterSeconds: 30
-        }
-      ]
+          retryAfterSeconds: 30,
+        },
+      ],
     }
 
     render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent(
-      'Billing status is temporarily unavailable; please retry.'
+      'Billing status is temporarily unavailable; please retry.',
     )
     expect(alert).toHaveTextContent('You can try again in 30s.')
   })
@@ -789,14 +789,14 @@ describe('AgentMessage fallback content', () => {
         {
           type: 'notice',
           level: 'error',
-          text: 'This workspace is blocked. Contact support to restore access.'
-        }
-      ]
+          text: 'This workspace is blocked. Contact support to restore access.',
+        },
+      ],
     }
 
     render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.queryByText(/try again in/i)).not.toBeInTheDocument()
@@ -811,19 +811,19 @@ describe('AgentMessage fallback content', () => {
         {
           type: 'thinking',
           text: 'Reasoning before the answer',
-          state: 'done'
+          state: 'done',
         },
-        { type: 'text', text: 'Finished without tools', state: 'done' }
-      ]
+        { type: 'text', text: 'Finished without tools', state: 'done' },
+      ],
     }
 
     render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(
-      screen.queryByText('Reasoning before the answer')
+      screen.queryByText('Reasoning before the answer'),
     ).not.toBeInTheDocument()
     expect(screen.getByText('Finished without tools')).toBeInTheDocument()
   })
@@ -833,7 +833,7 @@ describe('AgentMessage fallback content', () => {
       ...thinkingMessage(),
       streaming: false,
       thinking: false,
-      parts: [{ type: 'text', text: 'Finished', state: 'done' }]
+      parts: [{ type: 'text', text: 'Finished', state: 'done' }],
     }
 
     const { emitted } = render(AgentMessage, {
@@ -844,10 +844,10 @@ describe('AgentMessage fallback content', () => {
           MessageFeedback: {
             emits: ['feedback'],
             template:
-              '<button type="button" @click="$emit(\'feedback\', \'up\')">Vote up</button>'
-          }
-        }
-      }
+              '<button type="button" @click="$emit(\'feedback\', \'up\')">Vote up</button>',
+          },
+        },
+      },
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Vote up' }))
@@ -858,7 +858,7 @@ describe('AgentMessage fallback content', () => {
 
 describe('AgentMessage run approval', () => {
   const approvalMessage = (
-    approval: Partial<RunApprovalPart> = {}
+    approval: Partial<RunApprovalPart> = {},
   ): AssistantMessage => ({
     id: 'msg-approval' as TurnId,
     role: 'assistant',
@@ -868,39 +868,39 @@ describe('AgentMessage run approval', () => {
         askId: 'turn-1:call-1',
         workflowId: 'workflow-1',
         workflowName: 'Portrait workflow',
-        ...approval
-      }
+        ...approval,
+      },
     ],
     streaming: true,
-    thinking: false
+    thinking: false,
   })
 
   it('renders the Figma copy and emits workflow, cancel, and run actions', async () => {
     const { emitted } = render(AgentMessage, {
       props: { message: approvalMessage() },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(
-      screen.getByText('Comfy Agent wants to run the workflow:')
+      screen.getByText('Comfy Agent wants to run the workflow:'),
     ).toBeInTheDocument()
     expect(screen.getByText('Do you approve?')).toBeInTheDocument()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Portrait workflow' })
+      screen.getByRole('button', { name: 'Portrait workflow' }),
     )
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await userEvent.click(screen.getByRole('button', { name: 'Run' }))
 
     expect(emitted().openWorkflow).toEqual([
-      ['turn-1:call-1', 'workflow-1', 'Portrait workflow']
+      ['turn-1:call-1', 'workflow-1', 'Portrait workflow'],
     ])
     expect(emitted().approvalShown).toEqual([
-      ['turn-1:call-1', 'msg-approval', 'workflow-1']
+      ['turn-1:call-1', 'msg-approval', 'workflow-1'],
     ])
     expect(emitted().answerAsk).toEqual([
       ['turn-1:call-1', { selected: ['cancel'] }],
-      ['turn-1:call-1', { selected: ['run'] }]
+      ['turn-1:call-1', { selected: ['run'] }],
     ])
   })
 
@@ -908,9 +908,9 @@ describe('AgentMessage run approval', () => {
     render(AgentMessage, {
       props: {
         message: approvalMessage(),
-        answeringAskIds: new Set(['turn-1:call-1'])
+        answeringAskIds: new Set(['turn-1:call-1']),
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     for (const name of ['Cancel', 'Run']) {
@@ -923,16 +923,16 @@ describe('AgentMessage run approval', () => {
   it('omits the redundant workflow name for a 1:1 bound chat', () => {
     render(AgentMessage, {
       props: {
-        message: approvalMessage()
+        message: approvalMessage(),
       },
       global: {
         plugins: [i18n],
-        provide: { [agentBoundWorkflowIdKey as symbol]: ref('workflow-1') }
-      }
+        provide: { [agentBoundWorkflowIdKey as symbol]: ref('workflow-1') },
+      },
     })
 
     expect(
-      screen.getByText('Comfy Agent wants to run this workflow.')
+      screen.getByText('Comfy Agent wants to run this workflow.'),
     ).toBeInTheDocument()
     expect(screen.queryByText('Portrait workflow')).not.toBeInTheDocument()
     expect(screen.getByText('Do you approve?')).toBeInTheDocument()
@@ -942,32 +942,32 @@ describe('AgentMessage run approval', () => {
     {
       approval: { workflowName: '  ' },
       expectedLabel: 'workflow-1',
-      interactive: true
+      interactive: true,
     },
     {
       approval: { workflowId: undefined, workflowName: undefined },
       expectedLabel: 'this workflow',
-      interactive: false
-    }
+      interactive: false,
+    },
   ] as const)(
     'falls back to “$expectedLabel” when backend naming data is unavailable',
     ({ approval, expectedLabel, interactive }) => {
       render(AgentMessage, {
         props: { message: approvalMessage(approval) },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       if (interactive) {
         expect(
-          screen.getByRole('button', { name: expectedLabel })
+          screen.getByRole('button', { name: expectedLabel }),
         ).toBeInTheDocument()
       } else {
         expect(
-          screen.queryByRole('button', { name: expectedLabel })
+          screen.queryByRole('button', { name: expectedLabel }),
         ).not.toBeInTheDocument()
         expect(screen.getByText(expectedLabel)).toBeInTheDocument()
       }
-    }
+    },
   )
 })
 
@@ -982,21 +982,21 @@ describe('AgentMessage ask_user question', () => {
         prompt: 'Which model should I use?',
         options: [
           { id: 'sdxl', label: 'SDXL', description: 'Fast, 1024px' },
-          { id: 'flux', label: 'Flux Dev' }
+          { id: 'flux', label: 'Flux Dev' },
         ],
         minSelections: 1,
         maxSelections: 1,
-        allowOther: false
-      }
+        allowOther: false,
+      },
     ],
     streaming: true,
-    thinking: false
+    thinking: false,
   })
 
   it('renders the question card without a working spinner and forwards the answer', async () => {
     const { emitted } = render(AgentMessage, {
       props: { message: askMessage() },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByText('Which model should I use?')).toBeInTheDocument()
@@ -1006,7 +1006,7 @@ describe('AgentMessage ask_user question', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
 
     expect(emitted().answerAsk).toEqual([
-      ['turn-1:call-1', { selected: ['flux'] }]
+      ['turn-1:call-1', { selected: ['flux'] }],
     ])
   })
 
@@ -1016,12 +1016,12 @@ describe('AgentMessage ask_user question', () => {
       ...message,
       parts: [
         { type: 'runApproval', askId: 'turn-1:call-0', workflowName: 'Draft' },
-        ...message.parts
-      ]
+        ...message.parts,
+      ],
     }
     const { rerender } = render(AgentMessage, {
       props: { message: withApproval },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await userEvent.click(screen.getByRole('radio', { name: 'Flux Dev' }))
 
@@ -1034,9 +1034,9 @@ describe('AgentMessage ask_user question', () => {
     render(AgentMessage, {
       props: {
         message: askMessage(),
-        answeringAskIds: new Set(['turn-1:call-1'])
+        answeringAskIds: new Set(['turn-1:call-1']),
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled()
@@ -1052,7 +1052,7 @@ describe('AgentMessage delete approval', () => {
     prompt: 'Delete the 2 nodes you added?',
     options: [
       { id: 'delete', label: 'Delete' },
-      { id: 'keep', label: 'Keep' }
+      { id: 'keep', label: 'Keep' },
     ],
     min_selections: 1,
     max_selections: 1,
@@ -1061,10 +1061,10 @@ describe('AgentMessage delete approval', () => {
       action: 'delete_nodes',
       nodes: [
         { id: '12', type: 'KSampler', title: 'Hero sampler' },
-        { id: '13', type: 'VAEDecode', title: '' }
-      ]
+        { id: '13', type: 'VAEDecode', title: '' },
+      ],
     },
-    ...frame
+    ...frame,
   })
 
   const deleteMessage = (frame: Partial<AskFrame> = {}): AssistantMessage => ({
@@ -1072,44 +1072,44 @@ describe('AgentMessage delete approval', () => {
     role: 'assistant',
     parts: [toAskOrNoticePart(deleteFrame(frame))],
     streaming: true,
-    thinking: false
+    thinking: false,
   })
 
   it('lists the nodes it would delete', () => {
     render(AgentMessage, {
       props: { message: deleteMessage() },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(
-      screen.getByText('Delete the 2 nodes you added?')
+      screen.getByText('Delete the 2 nodes you added?'),
     ).toBeInTheDocument()
     const nodes = within(
       screen.getByRole('list', {
-        name: 'Nodes the agent asked to delete'
-      })
+        name: 'Nodes the agent asked to delete',
+      }),
     )
     expect(
-      nodes.getAllByRole('listitem').map((item) => item.textContent.trim())
+      nodes.getAllByRole('listitem').map((item) => item.textContent.trim()),
     ).toEqual([
       expect.stringMatching(/^Hero sampler\s*#12$/),
-      expect.stringMatching(/^VAEDecode\s*#13$/)
+      expect.stringMatching(/^VAEDecode\s*#13$/),
     ])
   })
 
   it.for([
     { button: 'Keep', selected: 'keep' },
-    { button: 'Delete', selected: 'delete' }
+    { button: 'Delete', selected: 'delete' },
   ])('answers $selected from $button', async ({ button, selected }) => {
     const { emitted } = render(AgentMessage, {
       props: { message: deleteMessage() },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await userEvent.click(screen.getByRole('button', { name: button }))
 
     expect(emitted().answerAsk).toEqual([
-      ['turn-2:call-4', { selected: [selected] }]
+      ['turn-2:call-4', { selected: [selected] }],
     ])
   })
 
@@ -1117,9 +1117,9 @@ describe('AgentMessage delete approval', () => {
     render(AgentMessage, {
       props: {
         message: deleteMessage(),
-        answeringAskIds: new Set(['turn-2:call-4'])
+        answeringAskIds: new Set(['turn-2:call-4']),
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByRole('button', { name: 'Keep' })).toBeDisabled()
@@ -1133,11 +1133,11 @@ describe('AgentMessage delete approval', () => {
           context: {
             action: 'delete_nodes',
             nodes: [{ id: '12', type: 'KSampler' }],
-            hidden_node_count: 3
-          }
-        })
+            hidden_node_count: 3,
+          },
+        }),
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByText('3 more nodes not listed')).toBeVisible()
@@ -1149,48 +1149,48 @@ describe('AgentMessage delete approval', () => {
     prompt: 'Delete the 2 nodes you added?',
     nodes: [
       { id: '12', name: 'Hero sampler' },
-      { id: '13', name: 'VAEDecode' }
+      { id: '13', name: 'VAEDecode' },
     ],
-    hiddenNodeCount: 0
+    hiddenNodeCount: 0,
   }
 
   const renderResolved = (part: DeleteApprovalPart) =>
     render(AgentMessage, {
       props: { message: { ...deleteMessage(), parts: [part] } },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
   it.for<{ name: string; resolution: AskUserResolution; text: string }>([
     {
       name: 'delete',
       resolution: { status: 'answered', selected: ['delete'] },
-      text: 'Answered: delete them'
+      text: 'Answered: delete them',
     },
     {
       name: 'keep',
       resolution: { status: 'answered', selected: ['keep'] },
-      text: 'Answered: keep them'
+      text: 'Answered: keep them',
     },
     {
       name: 'an answer the server did not name',
       resolution: { status: 'answered', selected: [] },
-      text: 'Answered'
+      text: 'Answered',
     },
     {
       name: 'no answer',
       resolution: { status: 'closed' },
-      text: 'This request was closed without an answer.'
+      text: 'This request was closed without an answer.',
     },
     {
       name: 'a local retirement',
       resolution: { status: 'retired' },
-      text: 'This request is no longer open here.'
+      text: 'This request is no longer open here.',
     },
     {
       name: 'an unconfirmed answer',
       resolution: { status: 'unconfirmed' },
-      text: "We couldn't confirm your answer. Check the canvas before trying again."
-    }
+      text: "We couldn't confirm your answer. Check the canvas before trying again.",
+    },
   ])(
     'reads back $name once resolved, with no buttons left',
     ({ resolution, text }) => {
@@ -1198,31 +1198,31 @@ describe('AgentMessage delete approval', () => {
 
       expect(screen.getByRole('status').textContent.trim()).toBe(text)
       expect(
-        screen.queryByRole('button', { name: 'Delete' })
+        screen.queryByRole('button', { name: 'Delete' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Keep' })
+        screen.queryByRole('button', { name: 'Keep' }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
     {
       name: 'one listed node',
       hiddenNodeCount: 0,
-      text: 'Answered: delete it'
+      text: 'Answered: delete it',
     },
     {
       name: 'one listed and two unlisted nodes',
       hiddenNodeCount: 2,
-      text: 'Answered: delete them'
-    }
+      text: 'Answered: delete them',
+    },
   ])('reads back a delete of $name', ({ hiddenNodeCount, text }) => {
     renderResolved({
       ...deleteCard,
       nodes: [{ id: '12' }],
       hiddenNodeCount,
-      resolution: { status: 'answered', selected: ['delete'] }
+      resolution: { status: 'answered', selected: ['delete'] },
     })
 
     expect(screen.getByRole('status').textContent.trim()).toBe(text)
@@ -1244,18 +1244,18 @@ describe('AgentMessage ask the panel cannot render', () => {
               options: [{ id: 'yes', label: 'Yes' }],
               min_selections: 1,
               max_selections: 1,
-              allow_other: false
-            })
+              allow_other: false,
+            }),
           ],
           streaming: true,
-          thinking: false
-        }
+          thinking: false,
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(
-      screen.getByText("The agent is waiting on a step this panel can't show.")
+      screen.getByText("The agent is waiting on a step this panel can't show."),
     ).toBeInTheDocument()
     expect(screen.queryByText('Erase everything?')).not.toBeInTheDocument()
     expect(screen.queryByText('Working...')).not.toBeInTheDocument()
@@ -1274,9 +1274,9 @@ describe('AgentMessage turn wait status', () => {
     { reason: 'upstream_throttled', expected: 'Agent is busy. Starting soon…' },
     {
       reason: 'turn_capacity_unavailable',
-      expected: 'Agent is busy. Starting soon…'
+      expected: 'Agent is busy. Starting soon…',
     },
-    { reason: 'unexpected_reason', expected: 'Agent is busy. Starting soon…' }
+    { reason: 'unexpected_reason', expected: 'Agent is busy. Starting soon…' },
   ])(
     'replaces Thinking with "$expected" for wait reason $reason',
     ({ reason, expected }) => {
@@ -1284,16 +1284,16 @@ describe('AgentMessage turn wait status', () => {
         props: {
           message: {
             ...createAssistantMessage(toTurnId('msg-wait')),
-            waitHint: { reason, position: 0, episode: 1 }
-          }
+            waitHint: { reason, position: 0, episode: 1 },
+          },
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       expect(screen.getByText(expected)).toBeInTheDocument()
       expect(screen.queryByText('Thinking...')).not.toBeInTheDocument()
       expect(screen.queryByText('Working...')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('replaces Working with the wait row after an earlier tool call finished', () => {
@@ -1307,17 +1307,17 @@ describe('AgentMessage turn wait status', () => {
               callId: 'c-1',
               name: 'read_graph',
               state: 'done',
-              ok: true
-            }
+              ok: true,
+            },
           ],
-          waitHint: { reason: 'fleet_capacity', position: 0, episode: 1 }
-        }
+          waitHint: { reason: 'fleet_capacity', position: 0, episode: 1 },
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(
-      screen.getByText('Agent is busy. Starting soon…')
+      screen.getByText('Agent is busy. Starting soon…'),
     ).toBeInTheDocument()
     expect(screen.queryByText('Working...')).not.toBeInTheDocument()
   })
@@ -1326,17 +1326,17 @@ describe('AgentMessage turn wait status', () => {
     const askPart: RunApprovalPart = {
       type: 'runApproval',
       askId: 'ask-1',
-      workflowName: 'Portrait'
+      workflowName: 'Portrait',
     }
     render(AgentMessage, {
       props: {
         message: {
           ...createAssistantMessage(toTurnId('msg-wait-ask')),
           parts: [askPart],
-          waitHint: { reason: 'turn_user_full', position: 0, episode: 1 }
-        }
+          waitHint: { reason: 'turn_user_full', position: 0, episode: 1 },
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.queryByText('Waiting to start…')).not.toBeInTheDocument()
@@ -1349,10 +1349,10 @@ describe('AgentMessage turn wait status', () => {
           ...createAssistantMessage(toTurnId('msg-wait-done')),
           streaming: false,
           parts: [{ type: 'text', text: 'Done.', state: 'done' }],
-          waitHint: { reason: 'turn_user_full', position: 0, episode: 1 }
-        }
+          waitHint: { reason: 'turn_user_full', position: 0, episode: 1 },
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.queryByText('Waiting to start…')).not.toBeInTheDocument()

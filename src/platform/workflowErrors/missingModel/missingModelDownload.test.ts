@@ -2,7 +2,7 @@ import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useElectronDownloadStore } from '@/stores/electronDownloadStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   clearMetadataCache,
@@ -13,12 +13,12 @@ import {
   isModelDownloadable,
   isTrustedHuggingFaceUrl,
   openGatedRepoPage,
-  toBrowsableUrl
+  toBrowsableUrl,
 } from './missingModelDownload'
 
 const { mockIsDesktop, mockStartDownload } = vi.hoisted(() => ({
   mockIsDesktop: { value: false },
-  mockStartDownload: vi.fn()
+  mockStartDownload: vi.fn(),
 }))
 
 vi.mock(
@@ -30,15 +30,15 @@ vi.mock(
       get isDesktop() {
         return mockIsDesktop.value
       },
-      isNightly: false
-    }) as const
+      isNightly: false,
+    }) as const,
 )
 
 function downloadableModel(): Parameters<typeof dispatchModelDownload>[0] {
   return {
     name: 'model.safetensors',
     url: 'https://huggingface.co/org/model/resolve/main/model.safetensors',
-    directory: 'checkpoints'
+    directory: 'checkpoints',
   }
 }
 beforeEach(() => {
@@ -50,7 +50,7 @@ beforeEach(() => {
 
 beforeEach(() => {
   vi.mocked(useElectronDownloadStore().start).mockImplementation(
-    mockStartDownload
+    mockStartDownload,
   )
 })
 
@@ -62,7 +62,7 @@ describe('fetchModelMetadata', () => {
 
   it('fetches file size via HEAD for non-Civitai URLs', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(null, { headers: { 'content-length': '1048576' } })
+      new Response(null, { headers: { 'content-length': '1048576' } }),
     )
 
     const url = 'https://huggingface.co/org/model/resolve/main/head.safetensors'
@@ -75,14 +75,14 @@ describe('fetchModelMetadata', () => {
   it('uses Civitai API for Civitai model URLs', async () => {
     const url = 'https://civitai.com/api/download/models/123'
     vi.mocked(fetch).mockResolvedValueOnce(
-      Response.json({ files: [{ sizeKB: 1024, downloadUrl: url }] })
+      Response.json({ files: [{ sizeKB: 1024, downloadUrl: url }] }),
     )
 
     const metadata = await fetchModelMetadata(url)
     expect(metadata.fileSize).toBe(1024 * 1024)
     expect(metadata.gatedRepoUrl).toBeNull()
     expect(fetch).toHaveBeenCalledWith(
-      'https://civitai.com/api/v1/model-versions/123'
+      'https://civitai.com/api/v1/model-versions/123',
     )
   })
 
@@ -90,7 +90,7 @@ describe('fetchModelMetadata', () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 500 }))
 
     const metadata = await fetchModelMetadata(
-      'https://civitai.com/api/download/models/123'
+      'https://civitai.com/api/download/models/123',
     )
     expect(metadata.fileSize).toBeNull()
     expect(metadata.gatedRepoUrl).toBeNull()
@@ -113,7 +113,7 @@ describe('fetchModelMetadata', () => {
     const url = 'https://civitai.com/api/download/models/123'
     respondToFetch(
       'https://civitai.com/api/v1/model-versions/123',
-      () => new Response(null, { status: 500 })
+      () => new Response(null, { status: 500 }),
     )
 
     expect((await fetchModelMetadata(url)).fileSize).toBeNull()
@@ -127,16 +127,16 @@ describe('fetchModelMetadata', () => {
       vi.mocked(fetch).mockResolvedValueOnce(
         new Response(null, {
           status,
-          headers: { 'x-error-code': 'GatedRepo' }
-        })
+          headers: { 'x-error-code': 'GatedRepo' },
+        }),
       )
 
       const metadata = await fetchModelMetadata(
-        `https://huggingface.co/bfl/FLUX.1/resolve/main/gated-${status}.safetensors`
+        `https://huggingface.co/bfl/FLUX.1/resolve/main/gated-${status}.safetensors`,
       )
       expect(metadata.gatedRepoUrl).toBe('https://huggingface.co/bfl/FLUX.1')
       expect(metadata.fileSize).toBeNull()
-    }
+    },
   )
 
   it('caches gated HuggingFace metadata', async () => {
@@ -145,8 +145,8 @@ describe('fetchModelMetadata', () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       new Response(null, {
         status: 403,
-        headers: { 'x-error-code': 'GatedRepo' }
-      })
+        headers: { 'x-error-code': 'GatedRepo' },
+      }),
     )
 
     await fetchModelMetadata(url)
@@ -161,11 +161,11 @@ describe('fetchModelMetadata', () => {
       vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status }))
 
       const metadata = await fetchModelMetadata(
-        `https://huggingface.co/org/model/resolve/main/not-gated-${status}.safetensors`
+        `https://huggingface.co/org/model/resolve/main/not-gated-${status}.safetensors`,
       )
       expect(metadata.gatedRepoUrl).toBeNull()
       expect(metadata.fileSize).toBeNull()
-    }
+    },
   )
 
   it('does not cache a non-gated HuggingFace failure', async () => {
@@ -176,8 +176,8 @@ describe('fetchModelMetadata', () => {
       () =>
         new Response(null, {
           status: 404,
-          headers: { 'x-error-code': 'GatedRepo' }
-        })
+          headers: { 'x-error-code': 'GatedRepo' },
+        }),
     )
 
     expect((await fetchModelMetadata(url)).gatedRepoUrl).toBeNull()
@@ -187,7 +187,7 @@ describe('fetchModelMetadata', () => {
 
   it('does not treat non-HuggingFace hosts as gated', async () => {
     const metadata = await fetchModelMetadata(
-      'https://huggingface.co.evil.com/org/model/resolve/main/gated.safetensors'
+      'https://huggingface.co.evil.com/org/model/resolve/main/gated.safetensors',
     )
     expect(metadata.gatedRepoUrl).toBeNull()
     expect(metadata.fileSize).toBeNull()
@@ -207,7 +207,7 @@ describe('fetchModelMetadata', () => {
       'https://huggingface.co/org/model/resolve/main/cached.safetensors'
 
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(null, { headers: { 'content-length': '500' } })
+      new Response(null, { headers: { 'content-length': '500' } }),
     )
 
     const first = await fetchModelMetadata(url)
@@ -235,7 +235,7 @@ describe('fetchModelMetadata', () => {
     const url =
       'https://huggingface.co/org/model/resolve/main/invalid-size.safetensors'
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(null, { headers: { 'content-length': 'abc' } })
+      new Response(null, { headers: { 'content-length': 'abc' } }),
     )
 
     const metadata = await fetchModelMetadata(url)
@@ -249,12 +249,12 @@ describe('fetchModelMetadata', () => {
       'https://huggingface.co/org/model/resolve/main/network-retry.safetensors'
     respondToFetch(
       url,
-      () => new Response(null, { headers: { 'content-length': '1024' } })
+      () => new Response(null, { headers: { 'content-length': '1024' } }),
     )
     respondToFetch(
       url,
       () => Promise.reject(new TypeError('Failed to fetch')),
-      { times: 1 }
+      { times: 1 },
     )
 
     const first = await fetchModelMetadata(url)
@@ -270,10 +270,10 @@ describe('fetchModelMetadata', () => {
       'https://huggingface.co/org/model/resolve/main/retry.safetensors'
     respondToFetch(
       url,
-      () => new Response(null, { headers: { 'content-length': '1024' } })
+      () => new Response(null, { headers: { 'content-length': '1024' } }),
     )
     respondToFetch(url, () => new Response(null, { status: 503 }), {
-      times: 1
+      times: 1,
     })
 
     expect((await fetchModelMetadata(url)).fileSize).toBeNull()
@@ -286,12 +286,12 @@ describe('fetchModelMetadata', () => {
       'https://huggingface.co/org/model/resolve/main/dedup.safetensors'
 
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(null, { headers: { 'content-length': '2048' } })
+      new Response(null, { headers: { 'content-length': '2048' } }),
     )
 
     const [first, second] = await Promise.all([
       fetchModelMetadata(url),
-      fetchModelMetadata(url)
+      fetchModelMetadata(url),
     ])
 
     expect(first.fileSize).toBe(2048)
@@ -312,7 +312,7 @@ describe('fetchModelMetadataWithStatus', () => {
 
     expect(fetch).toHaveBeenCalledWith(url, {
       method: 'HEAD',
-      signal: controller.signal
+      signal: controller.signal,
     })
   })
 
@@ -323,21 +323,23 @@ describe('fetchModelMetadataWithStatus', () => {
       prepare: () =>
         vi
           .mocked(fetch)
-          .mockResolvedValueOnce(new Response(null, { status: 404 }))
+          .mockResolvedValueOnce(new Response(null, { status: 404 })),
     },
     {
       name: 'a network error',
       slug: 'network',
       prepare: () =>
-        vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'))
-    }
+        vi
+          .mocked(fetch)
+          .mockRejectedValueOnce(new TypeError('Failed to fetch')),
+    },
   ])('reports $name for an allowed URL as failed', async (testCase) => {
     testCase.prepare()
 
     await expect(
       fetchModelMetadataWithStatus(
-        `https://huggingface.co/org/model/resolve/main/${testCase.slug}.safetensors`
-      )
+        `https://huggingface.co/org/model/resolve/main/${testCase.slug}.safetensors`,
+      ),
     ).resolves.toEqual({ metadata: emptyMetadata, resolution: 'failed' })
   })
 
@@ -348,67 +350,67 @@ describe('fetchModelMetadataWithStatus', () => {
       response: () =>
         new Response(null, {
           status: 403,
-          headers: { 'x-error-code': 'GatedRepo' }
+          headers: { 'x-error-code': 'GatedRepo' },
         }),
       metadata: {
         fileSize: null,
-        gatedRepoUrl: 'https://huggingface.co/bfl/FLUX.1'
-      }
+        gatedRepoUrl: 'https://huggingface.co/bfl/FLUX.1',
+      },
     },
     {
       name: 'a successful response without size',
       url: 'https://huggingface.co/org/model/resolve/main/no-size.safetensors',
       response: () => new Response(),
-      metadata: emptyMetadata
-    }
+      metadata: emptyMetadata,
+    },
   ])('reports $name as resolved', async (testCase) => {
     vi.mocked(fetch).mockResolvedValueOnce(testCase.response())
 
     await expect(fetchModelMetadataWithStatus(testCase.url)).resolves.toEqual({
       metadata: testCase.metadata,
-      resolution: 'resolved'
+      resolution: 'resolved',
     })
   })
 
   it.for([
     {
       url: 'https://example.com/model.safetensors',
-      resolution: 'resolved'
+      resolution: 'resolved',
     },
     {
       url: 'https://civitai.com/api/v1/models/123',
-      resolution: 'failed'
-    }
+      resolution: 'failed',
+    },
   ] as const)(
     'reports $url as $resolution without a request',
     async ({ url, resolution }) => {
       await expect(fetchModelMetadataWithStatus(url)).resolves.toEqual({
         metadata: emptyMetadata,
-        resolution
+        resolution,
       })
       expect(fetch).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('shares one inflight request and cache with the legacy metadata API', async () => {
     const url =
       'https://huggingface.co/org/model/resolve/main/shared-outcome.safetensors'
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(null, { headers: { 'content-length': '2048' } })
+      new Response(null, { headers: { 'content-length': '2048' } }),
     )
 
     const [outcome, legacyMetadata] = await Promise.all([
       fetchModelMetadataWithStatus(url),
-      fetchModelMetadata(url)
+      fetchModelMetadata(url),
     ])
 
     expect(outcome).toEqual({
       metadata: { fileSize: 2048, gatedRepoUrl: null },
-      resolution: 'resolved'
+      resolution: 'resolved',
     })
     expect(legacyMetadata).toEqual({
       fileSize: 2048,
-      gatedRepoUrl: null
+      gatedRepoUrl: null,
     })
     await expect(fetchModelMetadataWithStatus(url)).resolves.toEqual(outcome)
     expect(fetch).toHaveBeenCalledTimes(1)
@@ -423,7 +425,7 @@ describe('isTrustedHuggingFaceUrl', () => {
     { url: 'https://huggingface.co.evil.com/org/model', expected: false },
     { url: 'https://huggingface.co@evil.example/org/model', expected: false },
     { url: 'https://user:pass@huggingface.co/org/model', expected: true },
-    { url: 'javascript:alert(1)', expected: false }
+    { url: 'javascript:alert(1)', expected: false },
   ] as const)('returns $expected for $url', ({ url, expected }) => {
     expect(isTrustedHuggingFaceUrl(url)).toBe(expected)
   })
@@ -433,16 +435,16 @@ describe('toBrowsableUrl', () => {
   it('replaces /resolve/ with /blob/ in HuggingFace URLs', () => {
     expect(
       toBrowsableUrl(
-        'https://huggingface.co/org/model/resolve/main/file.safetensors'
-      )
+        'https://huggingface.co/org/model/resolve/main/file.safetensors',
+      ),
     ).toBe('https://huggingface.co/org/model/blob/main/file.safetensors')
   })
 
   it('keeps trust validation separate from URL formatting', () => {
     expect(
       toBrowsableUrl(
-        'http://huggingface.co/org/model/resolve/main/file.safetensors'
-      )
+        'http://huggingface.co/org/model/resolve/main/file.safetensors',
+      ),
     ).toBe('http://huggingface.co/org/model/blob/main/file.safetensors')
   })
 
@@ -460,31 +462,31 @@ describe('toBrowsableUrl', () => {
   it('preserves query params in HuggingFace URLs', () => {
     expect(
       toBrowsableUrl(
-        'https://huggingface.co/bfl/FLUX.1/resolve/main/model.safetensors?download=true'
-      )
+        'https://huggingface.co/bfl/FLUX.1/resolve/main/model.safetensors?download=true',
+      ),
     ).toBe(
-      'https://huggingface.co/bfl/FLUX.1/blob/main/model.safetensors?download=true'
+      'https://huggingface.co/bfl/FLUX.1/blob/main/model.safetensors?download=true',
     )
   })
 
   it('converts Civitai api/download URL to model page', () => {
     expect(
-      toBrowsableUrl('https://civitai.com/api/download/models/12345')
+      toBrowsableUrl('https://civitai.com/api/download/models/12345'),
     ).toBe('https://civitai.com/models/12345')
   })
 
   it('converts Civitai api/v1 URL to model page', () => {
     expect(toBrowsableUrl('https://civitai.com/api/v1/models/12345')).toBe(
-      'https://civitai.com/models/12345'
+      'https://civitai.com/models/12345',
     )
   })
 
   it('converts civitai.red URLs to model pages', () => {
     expect(
-      toBrowsableUrl('https://civitai.red/api/download/models/12345')
+      toBrowsableUrl('https://civitai.red/api/download/models/12345'),
     ).toBe('https://civitai.red/models/12345')
     expect(toBrowsableUrl('https://civitai.red/api/v1/models/12345')).toBe(
-      'https://civitai.red/models/12345'
+      'https://civitai.red/models/12345',
     )
   })
 })
@@ -493,7 +495,7 @@ describe('openGatedRepoPage', () => {
   it('opens gated repo pages without a download attribute', () => {
     const clickedAnchors: HTMLAnchorElement[] = []
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-      this: HTMLAnchorElement
+      this: HTMLAnchorElement,
     ) {
       clickedAnchors.push(this)
     })
@@ -523,23 +525,23 @@ describe('model URL allowlist', () => {
   it.for([
     {
       name: 'fake_model.safetensors',
-      url: 'http://localhost:8188/api/devtools/fake_model.safetensors'
+      url: 'http://localhost:8188/api/devtools/fake_model.safetensors',
     },
     {
       name: 'RealESRGAN_x4plus.pth',
-      url: 'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth'
-    }
+      url: 'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth',
+    },
   ])('allows exact URL $url', async ({ name, url }) => {
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(null, { headers: { 'content-length': '1' } })
+      new Response(null, { headers: { 'content-length': '1' } }),
     )
 
     expect(
       isModelDownloadable({
         name,
         url,
-        directory: 'checkpoints'
-      })
+        directory: 'checkpoints',
+      }),
     ).toBe(true)
 
     const metadata = await fetchModelMetadata(url)
@@ -557,14 +559,14 @@ describe('model URL allowlist', () => {
     'http://127.0.0.1:8188/api/devtools/fake_model.safetensors',
     'http://[::1]:8188/api/devtools/fake_model.safetensors',
     'http://localhost.evil:8188/api/devtools/fake_model.safetensors',
-    'https://example.com/model.safetensors'
+    'https://example.com/model.safetensors',
   ])('blocks URL %s before metadata fetch', async (url) => {
     expect(
       isModelDownloadable({
         name: 'fake_model.safetensors',
         url,
-        directory: 'checkpoints'
-      })
+        directory: 'checkpoints',
+      }),
     ).toBe(false)
 
     const metadata = await fetchModelMetadata(url)
@@ -580,8 +582,8 @@ describe('isModelDownloadable', () => {
       isModelDownloadable({
         name: 'model.safetensors',
         url: 'https://civitai.red/api/download/models/12345',
-        directory: 'checkpoints'
-      })
+        directory: 'checkpoints',
+      }),
     ).toBe(true)
   })
 })
@@ -599,7 +601,7 @@ describe('dispatchModelDownload', () => {
 
     expect(outcome).toEqual({
       status: 'not-dispatched',
-      reason: 'missing-directory-path'
+      reason: 'missing-directory-path',
     })
     expect(useSidebarTabStore().activeSidebarTabId).toBeNull()
     expect(mockStartDownload).not.toHaveBeenCalled()
@@ -611,12 +613,12 @@ describe('dispatchModelDownload', () => {
     const outcome = dispatchModelDownload(
       downloadableModel(),
       { checkpoints: ['/models/checkpoints'] },
-      { revealLegacyDownload: false }
+      { revealLegacyDownload: false },
     )
 
     expect(outcome).toMatchObject({
       status: 'host-requested',
-      host: 'electron'
+      host: 'electron',
     })
     expect(useSidebarTabStore().activeSidebarTabId).toBeNull()
     expect(mockStartDownload).toHaveBeenCalledOnce()
@@ -626,18 +628,19 @@ describe('dispatchModelDownload', () => {
     const desktopDownloadModel = vi.fn().mockResolvedValue(false)
     window.__comfyDesktop2 = {
       isRemote: () => false,
-      downloadModel: desktopDownloadModel
+      downloadModel: desktopDownloadModel,
     }
 
     const outcome = dispatchModelDownload(downloadableModel(), {})
 
     expect(outcome).toMatchObject({
       status: 'host-requested',
-      host: 'desktop2'
+      host: 'desktop2',
     })
-    if (outcome.status !== 'host-requested') {
-      throw new Error('Expected a Desktop2 host request')
-    }
+    assert(
+      outcome.status === 'host-requested',
+      'Expected a Desktop2 host request',
+    )
     await expect(outcome.hostResult).resolves.toBe(false)
     expect(mockStartDownload).not.toHaveBeenCalled()
   })
@@ -646,18 +649,19 @@ describe('dispatchModelDownload', () => {
     const bridgeError = new Error('Desktop2 bridge rejected')
     window.__comfyDesktop2 = {
       isRemote: () => false,
-      downloadModel: vi.fn().mockRejectedValue(bridgeError)
+      downloadModel: vi.fn().mockRejectedValue(bridgeError),
     }
 
     const outcome = dispatchModelDownload(downloadableModel(), {})
 
     expect(outcome).toMatchObject({
       status: 'host-requested',
-      host: 'desktop2'
+      host: 'desktop2',
     })
-    if (outcome.status !== 'host-requested') {
-      throw new Error('Expected a Desktop2 host request')
-    }
+    assert(
+      outcome.status === 'host-requested',
+      'Expected a Desktop2 host request',
+    )
     await expect(outcome.hostResult).rejects.toBe(bridgeError)
   })
 
@@ -667,16 +671,17 @@ describe('dispatchModelDownload', () => {
     mockStartDownload.mockRejectedValueOnce(electronError)
 
     const outcome = dispatchModelDownload(downloadableModel(), {
-      checkpoints: ['/models/checkpoints']
+      checkpoints: ['/models/checkpoints'],
     })
 
     expect(outcome).toMatchObject({
       status: 'host-requested',
-      host: 'electron'
+      host: 'electron',
     })
-    if (outcome.status !== 'host-requested') {
-      throw new Error('Expected an Electron host request')
-    }
+    assert(
+      outcome.status === 'host-requested',
+      'Expected an Electron host request',
+    )
     await expect(outcome.hostResult).rejects.toBe(electronError)
   })
 })
@@ -690,16 +695,16 @@ describe('downloadModel', () => {
   it.for([
     {
       name: 'model.safetensors',
-      url: 'https://huggingface.co/org/model/resolve/main/model.safetensors'
+      url: 'https://huggingface.co/org/model/resolve/main/model.safetensors',
     },
     {
       name: 'fake_model.safetensors',
-      url: 'http://localhost:8188/api/devtools/fake_model.safetensors'
-    }
+      url: 'http://localhost:8188/api/devtools/fake_model.safetensors',
+    },
   ])('opens browser downloads for allowlisted URL $url', ({ name, url }) => {
     const clickedAnchors: HTMLAnchorElement[] = []
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-      this: HTMLAnchorElement
+      this: HTMLAnchorElement,
     ) {
       clickedAnchors.push(this)
     })
@@ -708,9 +713,9 @@ describe('downloadModel', () => {
       {
         name,
         url,
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      {}
+      {},
     )
 
     expect(clickedAnchors).toHaveLength(1)
@@ -723,7 +728,7 @@ describe('downloadModel', () => {
   it.for([
     'javascript:alert(1)',
     'not a url',
-    'http://localhost:6379/model.safetensors'
+    'http://localhost:6379/model.safetensors',
   ])('does not open browser downloads for blocked URLs (%s)', (url) => {
     const anchorClick = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
@@ -733,9 +738,9 @@ describe('downloadModel', () => {
       {
         name: 'model.safetensors',
         url,
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      {}
+      {},
     )
 
     expect(anchorClick).not.toHaveBeenCalled()
@@ -748,16 +753,16 @@ describe('downloadModel', () => {
       >()
     window.__comfyDesktop2 = {
       isRemote: () => false,
-      downloadModel: desktopDownloadModel
+      downloadModel: desktopDownloadModel,
     }
 
     downloadModel(
       {
         name: 'model.safetensors',
         url: 'http://localhost:6379/model.safetensors',
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      { checkpoints: ['/models/checkpoints'] }
+      { checkpoints: ['/models/checkpoints'] },
     )
 
     expect(desktopDownloadModel).not.toHaveBeenCalled()
@@ -771,9 +776,9 @@ describe('downloadModel', () => {
       {
         name: 'model.safetensors',
         url: 'http://localhost:6379/model.safetensors',
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      { checkpoints: ['/models/checkpoints'] }
+      { checkpoints: ['/models/checkpoints'] },
     )
 
     expect(mockStartDownload).not.toHaveBeenCalled()
@@ -791,22 +796,22 @@ describe('downloadModel', () => {
       .mockResolvedValue(true)
     window.__comfyDesktop2 = {
       isRemote: () => false,
-      downloadModel: desktopDownloadModel
+      downloadModel: desktopDownloadModel,
     }
 
     downloadModel(
       {
         name: 'model.safetensors',
         url: 'https://huggingface.co/org/model/resolve/main/model.safetensors',
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      { checkpoints: ['/models/checkpoints'] }
+      { checkpoints: ['/models/checkpoints'] },
     )
 
     expect(desktopDownloadModel).toHaveBeenCalledWith(
       'https://huggingface.co/org/model/resolve/main/model.safetensors',
       'model.safetensors',
-      'checkpoints'
+      'checkpoints',
     )
     expect(anchorClick).not.toHaveBeenCalled()
     expect(mockStartDownload).not.toHaveBeenCalled()
@@ -817,14 +822,14 @@ describe('downloadModel', () => {
       install: 'local',
       remoteFlag: undefined,
       expectedDesktopCalls: 1,
-      expectedBrowserCalls: 0
+      expectedBrowserCalls: 0,
     },
     {
       install: 'remote',
       remoteFlag: true,
       expectedDesktopCalls: 0,
-      expectedBrowserCalls: 1
-    }
+      expectedBrowserCalls: 1,
+    },
   ])(
     'routes a $install install on Desktop builds without isRemote',
     ({ remoteFlag, expectedDesktopCalls, expectedBrowserCalls }) => {
@@ -843,15 +848,15 @@ describe('downloadModel', () => {
         {
           name: 'model.safetensors',
           url: 'https://huggingface.co/org/model/resolve/main/model.safetensors',
-          directory: 'checkpoints'
+          directory: 'checkpoints',
         },
-        { checkpoints: ['/models/checkpoints'] }
+        { checkpoints: ['/models/checkpoints'] },
       )
 
       expect(desktopDownloadModel).toHaveBeenCalledTimes(expectedDesktopCalls)
       expect(anchorClick).toHaveBeenCalledTimes(expectedBrowserCalls)
       expect(mockStartDownload).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('logs Desktop2 bridge failures without falling back to browser download', async () => {
@@ -866,23 +871,23 @@ describe('downloadModel', () => {
       .mockRejectedValue(bridgeError)
     window.__comfyDesktop2 = {
       isRemote: () => false,
-      downloadModel: desktopDownloadModel
+      downloadModel: desktopDownloadModel,
     }
 
     downloadModel(
       {
         name: 'model.safetensors',
         url: 'https://huggingface.co/org/model/resolve/main/model.safetensors',
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      { checkpoints: ['/models/checkpoints'] }
+      { checkpoints: ['/models/checkpoints'] },
     )
 
     await vi.waitFor(() => {
       expect(reportError).toHaveBeenCalledWith(bridgeError, {
         surface: 'platform',
         errorType: 'error_starting_model_download',
-        tags: { host: 'desktop2' }
+        tags: { host: 'desktop2' },
       })
     })
     expect(anchorClick).not.toHaveBeenCalled()
@@ -903,23 +908,23 @@ describe('downloadModel', () => {
       })
     window.__comfyDesktop2 = {
       isRemote: () => false,
-      downloadModel: desktopDownloadModel
+      downloadModel: desktopDownloadModel,
     }
 
     downloadModel(
       {
         name: 'model.safetensors',
         url: 'https://huggingface.co/org/model/resolve/main/model.safetensors',
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      { checkpoints: ['/models/checkpoints'] }
+      { checkpoints: ['/models/checkpoints'] },
     )
 
     await vi.waitFor(() => {
       expect(reportError).toHaveBeenCalledWith(bridgeError, {
         surface: 'platform',
         errorType: 'error_starting_model_download',
-        tags: { host: 'desktop2' }
+        tags: { host: 'desktop2' },
       })
     })
     expect(anchorClick).not.toHaveBeenCalled()
@@ -937,16 +942,16 @@ describe('downloadModel', () => {
       .mockResolvedValue(true)
     window.__comfyDesktop2 = {
       isRemote: () => true,
-      downloadModel: desktopDownloadModel
+      downloadModel: desktopDownloadModel,
     }
 
     downloadModel(
       {
         name: 'model.safetensors',
         url: 'https://huggingface.co/org/model/resolve/main/model.safetensors',
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      { checkpoints: ['/models/checkpoints'] }
+      { checkpoints: ['/models/checkpoints'] },
     )
 
     expect(desktopDownloadModel).not.toHaveBeenCalled()
@@ -960,16 +965,16 @@ describe('downloadModel', () => {
       {
         name: 'model.safetensors',
         url: 'https://huggingface.co/org/model/resolve/main/model.safetensors',
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      { checkpoints: ['/models/checkpoints'] }
+      { checkpoints: ['/models/checkpoints'] },
     )
 
     expect(useSidebarTabStore().activeSidebarTabId).toBe('model-library')
     expect(mockStartDownload).toHaveBeenCalledWith({
       url: 'https://huggingface.co/org/model/resolve/main/model.safetensors',
       savePath: '/models/checkpoints',
-      filename: 'model.safetensors'
+      filename: 'model.safetensors',
     })
   })
 
@@ -979,7 +984,7 @@ describe('downloadModel', () => {
     mockStartDownload.mockRejectedValueOnce(rejection)
 
     const result = downloadModel(downloadableModel(), {
-      checkpoints: ['/models/checkpoints']
+      checkpoints: ['/models/checkpoints'],
     })
 
     expect(result).toBeUndefined()
@@ -987,7 +992,7 @@ describe('downloadModel', () => {
       expect(reportError).toHaveBeenCalledWith(rejection, {
         surface: 'platform',
         errorType: 'error_starting_model_download',
-        tags: { host: 'electron' }
+        tags: { host: 'electron' },
       })
     })
   })
@@ -1001,13 +1006,13 @@ describe('downloadModel', () => {
 
     expect(() =>
       downloadModel(downloadableModel(), {
-        checkpoints: ['/models/checkpoints']
-      })
+        checkpoints: ['/models/checkpoints'],
+      }),
     ).not.toThrow()
     expect(reportError).toHaveBeenCalledWith(failure, {
       surface: 'platform',
       errorType: 'error_starting_model_download',
-      tags: { host: 'electron' }
+      tags: { host: 'electron' },
     })
   })
 })

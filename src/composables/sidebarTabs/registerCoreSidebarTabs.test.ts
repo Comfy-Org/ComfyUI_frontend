@@ -10,42 +10,42 @@ import type { SidebarTabExtension } from '@/types/extensionTypes'
 
 vi.mock(import('@/i18n'), () => ({
   t: (key: string) => key,
-  te: () => false
+  te: () => false,
 }))
 
 const stubTab = (id: string): SidebarTabExtension => ({
   id,
   title: id,
   type: 'vue',
-  component: {}
+  component: {},
 })
 
 vi.mock(import('@/platform/assets/integration/useAssetsSidebarTab'), () => ({
-  useAssetsSidebarTab: () => stubTab('assets')
+  useAssetsSidebarTab: () => stubTab('assets'),
 }))
 vi.mock(import('@/platform/queue/sidebar/useJobHistorySidebarTab'), () => ({
-  useJobHistorySidebarTab: () => stubTab('job-history')
+  useJobHistorySidebarTab: () => stubTab('job-history'),
 }))
 vi.mock(import('@/composables/sidebarTabs/useNodeLibrarySidebarTab'), () => ({
-  useNodeLibrarySidebarTab: () => stubTab('node-library')
+  useNodeLibrarySidebarTab: () => stubTab('node-library'),
 }))
 vi.mock(
   import('@/platform/assets/integration/useModelLibrarySidebarTab'),
   () => ({
-    useModelLibrarySidebarTab: () => stubTab('model-library')
-  })
+    useModelLibrarySidebarTab: () => stubTab('model-library'),
+  }),
 )
 vi.mock(
   import('@/platform/workflow/management/composables/useWorkflowsSidebarTab'),
-  () => ({ useWorkflowsSidebarTab: () => stubTab('workflows') })
+  () => ({ useWorkflowsSidebarTab: () => stubTab('workflows') }),
 )
 vi.mock(
   import('@/platform/workflow/management/composables/useAppsSidebarTab'),
-  () => ({ useAppsSidebarTab: () => stubTab('apps') })
+  () => ({ useAppsSidebarTab: () => stubTab('apps') }),
 )
 
 vi.mock(import('@/platform/localMcp/registerLocalMcpSurface'), () => ({
-  registerLocalMcpSurface: vi.fn()
+  registerLocalMcpSurface: vi.fn(),
 }))
 
 const coreTabIds = [
@@ -53,7 +53,7 @@ const coreTabIds = [
   'node-library',
   'model-library',
   'workflows',
-  'apps'
+  'apps',
 ]
 
 const coreToggleCommandIds = [
@@ -61,7 +61,7 @@ const coreToggleCommandIds = [
   'Workspace.ToggleSidebarTab.assets',
   'Workspace.ToggleSidebarTab.model-library',
   'Workspace.ToggleSidebarTab.node-library',
-  'Workspace.ToggleSidebarTab.workflows'
+  'Workspace.ToggleSidebarTab.workflows',
 ]
 
 const allToggleCommandIds = [
@@ -70,7 +70,7 @@ const allToggleCommandIds = [
   'Workspace.ToggleSidebarTab.job-history',
   'Workspace.ToggleSidebarTab.model-library',
   'Workspace.ToggleSidebarTab.node-library',
-  'Workspace.ToggleSidebarTab.workflows'
+  'Workspace.ToggleSidebarTab.workflows',
 ]
 
 describe('registerCoreSidebarTabs', () => {
@@ -139,13 +139,13 @@ describe('registerCoreSidebarTabs', () => {
           'Workspace.ToggleFocusMode',
           'Comfy.ToggleCanvasInfo',
           'Comfy.Canvas.ToggleMinimap',
-          'Comfy.Canvas.ToggleLinkVisibility'
-        ]
+          'Comfy.Canvas.ToggleLinkVisibility',
+        ],
       ],
       [
         ['View'],
-        ['Comfy.Canvas.ZoomIn', 'Comfy.Canvas.ZoomOut', 'Comfy.Canvas.FitView']
-      ]
+        ['Comfy.Canvas.ZoomIn', 'Comfy.Canvas.ZoomOut', 'Comfy.Canvas.FitView'],
+      ],
     ])
   })
 })

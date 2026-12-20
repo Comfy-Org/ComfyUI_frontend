@@ -30,12 +30,12 @@ function spawnSyncRunner(cwd: string | undefined): CommandRunner {
     const result = spawnSync(command, args, {
       cwd,
       encoding: 'utf-8',
-      stdio: 'pipe'
+      stdio: 'pipe',
     })
     return {
       status: result.error ? null : result.status,
       stdout: commandOutputToString(result.stdout),
-      stderr: result.error?.message ?? commandOutputToString(result.stderr)
+      stderr: result.error?.message ?? commandOutputToString(result.stderr),
     }
   }
 }
@@ -72,12 +72,12 @@ function explainCommitFailure(stderr: string, testFilePath: string): string {
       '',
       "  await expect(comfyPage.page.getByText('Queue')).toBeVisible()",
       '',
-      lintSummary
+      lintSummary,
     ].join('\n')
   }
 
   const tsErrorMatch = lintSummary.match(
-    /(browser_tests\/[^\s(]+)\((\d+),\d+\): error TS\d+: (.+)/
+    /(browser_tests\/[^\s(]+)\((\d+),\d+\): error TS\d+: (.+)/,
   )
   if (tsErrorMatch) {
     const [, brokenFile, line, message] = tsErrorMatch
@@ -85,7 +85,7 @@ function explainCommitFailure(stderr: string, testFilePath: string): string {
     const heading = isOtherFile
       ? [
           'A DIFFERENT file has a type error and is blocking this commit —',
-          'not the test you just recorded:'
+          'not the test you just recorded:',
         ]
       : ['Your recorded test has a type error:']
     const fix = isOtherFile
@@ -95,7 +95,7 @@ function explainCommitFailure(stderr: string, testFilePath: string): string {
           '',
           `  rm ${brokenFile}`,
           '',
-          'Then re-run `comfy-test pr` to try again.'
+          'Then re-run `comfy-test pr` to try again.',
         ]
       : ['Fix the error above, then re-run `comfy-test pr`.']
 
@@ -107,14 +107,14 @@ function explainCommitFailure(stderr: string, testFilePath: string): string {
       '',
       ...fix,
       '',
-      lintSummary
+      lintSummary,
     ].join('\n')
   }
 
   return [
     'The pre-commit checks (lint) failed on the generated test:',
     '',
-    lintSummary
+    lintSummary,
   ].join('\n')
 }
 
@@ -136,7 +136,7 @@ export async function checkGhAvailable(): Promise<{
   try {
     execSync('gh auth status', {
       stdio: 'pipe',
-      encoding: 'utf-8'
+      encoding: 'utf-8',
     })
     return { available: true, authenticated: true, version }
   } catch {
@@ -161,7 +161,7 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
   const originalBranch = run('git', [
     'rev-parse',
     '--abbrev-ref',
-    'HEAD'
+    'HEAD',
   ]).stdout.trim()
 
   const onFeatureBranch =
@@ -173,7 +173,7 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
       '--exit-code',
       '--heads',
       'origin',
-      originalBranch
+      originalBranch,
     ]).status === 0
   const baseBranch =
     onFeatureBranch && baseOnOrigin ? originalBranch : DEFAULT_BASE_BRANCH
@@ -184,17 +184,17 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
         `Stacking this PR on ${originalBranch} (where you started), not`,
         `${DEFAULT_BASE_BRANCH}. It will only show the commit(s) you're`,
         `adding now — merge or land ${originalBranch} first for those to`,
-        'reach main.'
+        'reach main.',
       ])
     } else {
       warn(
         `${originalBranch} is not pushed to origin`,
-        `falling back to ${DEFAULT_BASE_BRANCH} as the PR base`
+        `falling back to ${DEFAULT_BASE_BRANCH} as the PR base`,
       )
       const ahead = run('git', [
         'rev-list',
         '--count',
-        `${DEFAULT_BASE_REF}..HEAD`
+        `${DEFAULT_BASE_REF}..HEAD`,
       ])
       const aheadCount = Number(ahead.stdout.trim())
       if (ahead.status === 0 && Number.isFinite(aheadCount) && aheadCount > 0) {
@@ -205,7 +205,7 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
           `${originalBranch} first, or switch to an up-to-date`,
           `${DEFAULT_BASE_BRANCH}:`,
           '',
-          `  git checkout ${DEFAULT_BASE_BRANCH} && git pull`
+          `  git checkout ${DEFAULT_BASE_BRANCH} && git pull`,
         ])
       }
     }
@@ -224,7 +224,7 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
       'Branch creation failed',
       stderr.includes('already exists')
         ? `${branchName} already exists — pass a different test name, or delete that branch`
-        : stderr
+        : stderr,
     )
     return { success: false, error: stderr }
   }
@@ -243,7 +243,7 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
     '--include-untracked',
     '--',
     '.',
-    `:!${relativeTestFilePath}`
+    `:!${relativeTestFilePath}`,
   ])
   const stashed = stash.status === 0 && !/No local changes/.test(stash.stdout)
   const restoreStashed = () => {
@@ -252,7 +252,7 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
     if (pop.status !== 0) {
       fail(
         'Could not restore your other unstaged changes automatically',
-        'Run `git stash pop` manually to get them back.'
+        'Run `git stash pop` manually to get them back.',
       )
     }
   }
@@ -262,20 +262,20 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
     '-m',
     commitMsg,
     '--',
-    options.testFilePath
+    options.testFilePath,
   ])
   if (commit.status !== 0) {
     const stderr = commit.stderr.trim()
     fail(
       'Git commit failed',
-      explainCommitFailure(stderr, options.testFilePath)
+      explainCommitFailure(stderr, options.testFilePath),
     )
     restoreStashed()
     abandonBranch()
     info([
       `You're back on ${originalBranch || 'your original branch'}; the`,
       `empty ${branchName} branch was removed. Fix the issue above and`,
-      're-run `comfy-test pr` to try again — your test file is untouched.'
+      're-run `comfy-test pr` to try again — your test file is untouched.',
     ])
     return { success: false, error: stderr }
   }
@@ -289,7 +289,7 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
       'Git push failed',
       /permission|denied|403/i.test(stderr)
         ? 'no write access to this repository — fork it and push there instead'
-        : stderr
+        : stderr,
     )
     return { success: false, error: stderr, needsManualSteps: true }
   }
@@ -303,7 +303,7 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
     '--title',
     prTitle,
     '--body',
-    prBody
+    prBody,
   ])
   if (pr.status !== 0) {
     const stderr = pr.stderr.trim()
@@ -312,7 +312,7 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
       `The branch ${branchName} is pushed, so nothing is lost.`,
       'Open the pull request from it directly, or retry with:',
       '',
-      `  gh pr create --base ${baseBranch} --head ${branchName}`
+      `  gh pr create --base ${baseBranch} --head ${branchName}`,
     ])
     return { success: false, error: stderr, needsManualSteps: true }
   }
@@ -323,13 +323,13 @@ export async function createPr(options: PrOptions): Promise<PrResult> {
     success: true,
     url,
     currentBranch: branchName,
-    originalBranch: originalBranch || undefined
+    originalBranch: originalBranch || undefined,
   }
 }
 
 export function switchBranch(
   branch: string,
-  options: { cwd?: string; run?: CommandRunner } = {}
+  options: { cwd?: string; run?: CommandRunner } = {},
 ): { success: boolean; error?: string } {
   const run = options.run ?? spawnSyncRunner(options.cwd)
   const result = run('git', ['checkout', branch])

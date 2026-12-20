@@ -15,7 +15,7 @@ describe('core node menu sections', () => {
       const { t } = createI18n({
         legacy: false,
         locale,
-        messages: { en, fr }
+        messages: { en, fr },
       }).global
       const options: MenuOption[] = [
         { id: 'delete', label: t('contextMenu.Delete') },
@@ -23,13 +23,13 @@ describe('core node menu sections', () => {
         { id: 'pin', label: t('contextMenu.Unpin') },
         { id: 'copy', label: t('contextMenu.Copy') },
         { id: 'openImage', label: t('contextMenu.Open Image') },
-        { id: 'widget:graph:1:seed:favorite', label: 'Favorite seed' }
+        { id: 'widget:graph:1:seed:favorite', label: 'Favorite seed' },
       ]
 
       expect(
         buildStructuredMenu(options, 'Extensions').map(
-          (option) => option.label ?? option.type
-        )
+          (option) => option.label ?? option.type,
+        ),
       ).toEqual([
         t('contextMenu.Open Image'),
         'divider',
@@ -41,9 +41,9 @@ describe('core node menu sections', () => {
         'divider',
         'Favorite seed',
         'divider',
-        t('contextMenu.Delete')
+        t('contextMenu.Delete'),
       ])
-    }
+    },
   )
 
   it('orders the classic layout like the litegraph native menu', () => {
@@ -57,15 +57,15 @@ describe('core node menu sections', () => {
       { id: 'rename', label: 'Rename' },
       { id: 'nodeInfo', label: 'Node Info' },
       { id: 'convertSubgraph', label: 'Convert to Subgraph' },
-      { id: 'widget:graph:1:seed:favorite', label: 'Favorite seed' }
+      { id: 'widget:graph:1:seed:favorite', label: 'Favorite seed' },
     ]
 
     expect(
       buildStructuredMenu(
         options,
         'Extensions',
-        CLASSIC_NODE_MENU_SECTIONS
-      ).map((option) => option.label ?? option.type)
+        CLASSIC_NODE_MENU_SECTIONS,
+      ).map((option) => option.label ?? option.type),
     ).toEqual([
       'Favorite seed',
       'Convert to Subgraph',
@@ -79,7 +79,7 @@ describe('core node menu sections', () => {
       'Bypass',
       'Duplicate',
       'divider',
-      'Delete'
+      'Delete',
     ])
   })
 
@@ -97,21 +97,21 @@ describe('core node menu sections', () => {
     {
       name: 'Delete only',
       options: [{ id: 'delete', label: 'Delete' }],
-      expected: ['Delete']
+      expected: ['Delete'],
     },
     {
       name: 'unclassified core contribution',
       options: [{ label: 'Custom' }],
-      expected: ['Extensions', 'Custom']
-    }
+      expected: ['Extensions', 'Custom'],
+    },
   ] satisfies { name: string; options: MenuOption[]; expected: string[] }[])(
     'avoids empty sections and stray dividers for $name',
     ({ options, expected }) => {
       expect(
         buildStructuredMenu(options, 'Extensions').map(
-          (option) => option.label ?? option.type
-        )
+          (option) => option.label ?? option.type,
+        ),
       ).toEqual(expected)
-    }
+    },
   )
 })

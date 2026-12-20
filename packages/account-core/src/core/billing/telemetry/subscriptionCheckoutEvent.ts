@@ -8,13 +8,13 @@ import type {
   BillingRecoveredSucceeded,
   BillingRequestSent,
   BillingStarted,
-  BillingTimedOut
+  BillingTimedOut,
 } from './stages'
 import type {
   BillingCycle,
   PaymentIntentSource,
   SubscriptionCheckoutTier,
-  SubscriptionCheckoutType
+  SubscriptionCheckoutType,
 } from './vocabulary'
 
 export type SubscriptionCheckoutUi = 'embedded' | 'full_page'

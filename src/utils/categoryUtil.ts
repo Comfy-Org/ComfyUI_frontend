@@ -33,7 +33,7 @@ export const getCategoryIcon = (categoryId: string): string => {
 
     upscaling: 'icon-[lucide--maximize-2]',
     controlnet: 'icon-[lucide--sliders-horizontal]',
-    'area-composition': 'icon-[lucide--layout-grid]'
+    'area-composition': 'icon-[lucide--layout-grid]',
   }
 
   return iconMap[categoryId.toLowerCase()] || 'icon-[lucide--folder]'
@@ -73,7 +73,7 @@ const PROVIDER_COLORS: Record<string, string | [string, string]> = {
   veo: ['#4285F4', '#EB4335'],
   vidu: ['#047FFE', '#40EDD8'],
   wan: ['#6156EC', '#F4F3FD'],
-  wavespeed: '#B6B6B6'
+  wavespeed: '#B6B6B6',
 }
 
 export function getProviderName(category: string): string {

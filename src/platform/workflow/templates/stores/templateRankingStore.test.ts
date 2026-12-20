@@ -48,7 +48,7 @@ describe('templateRankingStore', () => {
         .split('T')[0]
       expect(
         store.computeDefaultScore(threeYearsAgo, undefined, 0),
-        'no usage, neutral curation 0.5 x 0.3, floor freshness 0.1 x 0.2'
+        'no usage, neutral curation 0.5 x 0.3, floor freshness 0.1 x 0.2',
       ).toBeCloseTo(0.17, 2)
     })
 
@@ -68,7 +68,7 @@ describe('templateRankingStore', () => {
       store.largestUsageScore = 100
 
       expect(store.computeDefaultScore('2024-01-01', 0, 0)).toBe(
-        store.computeDefaultScore('2024-01-01', undefined, 0)
+        store.computeDefaultScore('2024-01-01', undefined, 0),
       )
     })
 

@@ -12,8 +12,8 @@ export function useTerminal(element: Ref<HTMLElement | undefined>) {
   const terminal = markRaw(
     new Terminal({
       convertEol: true,
-      theme: isDesktop ? { background: '#171717' } : undefined
-    })
+      theme: isDesktop ? { background: '#171717' } : undefined,
+    }),
   )
   terminal.loadAddon(fitAddon)
 
@@ -23,7 +23,7 @@ export function useTerminal(element: Ref<HTMLElement | undefined>) {
     ((event.key === 'c' && terminal.hasSelection()) || event.key === 'v')
 
   terminal.attachCustomKeyEventHandler(
-    (event) => !isCopyOrPasteLeftToBrowser(event)
+    (event) => !isCopyOrPasteLeftToBrowser(event),
   )
 
   onMounted(async () => {
@@ -44,7 +44,7 @@ export function useTerminal(element: Ref<HTMLElement | undefined>) {
       autoCols = true,
       minCols = Number.NEGATIVE_INFINITY,
       minRows = Number.NEGATIVE_INFINITY,
-      onResize
+      onResize,
     }: {
       root: Ref<HTMLElement | undefined>
       autoRows?: boolean
@@ -72,12 +72,12 @@ export function useTerminal(element: Ref<HTMLElement | undefined>) {
         terminal.resize(
           Math.max(
             autoCols ? ensureValidCols(dims?.cols) : terminal.cols,
-            minCols
+            minCols,
           ),
           Math.max(
             autoRows ? ensureValidRows(dims?.rows) : terminal.rows,
-            minRows
-          )
+            minRows,
+          ),
         )
         onResize?.()
       }
@@ -96,6 +96,6 @@ export function useTerminal(element: Ref<HTMLElement | undefined>) {
       })
 
       return { resize }
-    }
+    },
   }
 }

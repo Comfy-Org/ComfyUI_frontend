@@ -1,87 +1,52 @@
 import { until } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { ref } from 'vue'
 
 import { t } from '@/i18n'
-// oxlint-disable-next-line comfy/no-restricted-paths
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { isMissingWarningVisible } from '@/platform/settings/missingWarningVisibility'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { getAncestorExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
-import type {
-  NodeExecutionId,
-  NodeLocatorId
-} from '@comfyorg/graph-model/nodeIdentification'
-import { getActiveGraphNodeIds } from '@/utils/graphTraversalUtil'
+import { useRootGraphCandidates } from '@/platform/workflowErrors/rootGraphCandidates'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 export const useMissingModelStore = defineStore('missingModel', () => {
-  const canvasStore = useCanvasStore()
-  const workflowStore = useWorkflowStore()
-
-  const missingModelCandidates = ref<MissingModelCandidate[] | null>(null)
+  const candidates = useRootGraphCandidates<MissingModelCandidate>({
+    onRemoved: clearInteractionStateOfUnlisted,
+  })
   const isRefreshingMissingModels = ref(false)
-  const scanningController = shallowRef<AbortController | null>(null)
   const workflowLoadsInProgress = ref(0)
-  const isScanningMissingModels = computed(
-    () => workflowLoadsInProgress.value > 0 || scanningController.value !== null
-  )
 
-  const visibleMissingModelCandidates = computed(() =>
-    isMissingWarningVisible('models') ? missingModelCandidates.value : null
-  )
+  function isScanningMissingModels(rootGraphId: RootGraphId): boolean {
+    return (
+      workflowLoadsInProgress.value > 0 || candidates.isVerifying(rootGraphId)
+    )
+  }
 
-  const hasMissingModels = computed(
-    () => !!visibleMissingModelCandidates.value?.length
-  )
+  function visibleMissingModelCandidatesFor(
+    rootGraphId: RootGraphId,
+  ): MissingModelCandidate[] | null {
+    return isMissingWarningVisible('models')
+      ? candidates.candidatesFor(rootGraphId)
+      : null
+  }
 
-  const missingModelCount = computed(
-    () => visibleMissingModelCandidates.value?.length ?? 0
-  )
+  function hasMissingModels(rootGraphId: RootGraphId): boolean {
+    return !!visibleMissingModelCandidatesFor(rootGraphId)?.length
+  }
 
-  const missingModelNodeIds = computed<Set<string>>(() => {
+  function missingModelCount(rootGraphId: RootGraphId): number {
+    return visibleMissingModelCandidatesFor(rootGraphId)?.length ?? 0
+  }
+
+  function missingModelNodeIds(rootGraphId: RootGraphId): Set<string> {
     const ids = new Set<string>()
-    if (!visibleMissingModelCandidates.value) return ids
-    for (const m of visibleMissingModelCandidates.value) {
+    for (const m of visibleMissingModelCandidatesFor(rootGraphId) ?? []) {
       if (m.nodeId != null) ids.add(String(m.nodeId))
       if (m.sourceExecutionId != null) ids.add(String(m.sourceExecutionId))
     }
     return ids
-  })
-
-  const missingModelWidgetKeys = computed<Set<string>>(() => {
-    const keys = new Set<string>()
-    if (!visibleMissingModelCandidates.value) return keys
-    for (const m of visibleMissingModelCandidates.value) {
-      keys.add(`${String(m.nodeId)}::${m.widgetName}`)
-    }
-    return keys
-  })
-
-  const missingModelAncestorExecutionIds = computed<Set<NodeExecutionId>>(
-    () => {
-      const ids = new Set<NodeExecutionId>()
-      for (const nodeId of missingModelNodeIds.value) {
-        for (const id of getAncestorExecutionIds(nodeId)) {
-          ids.add(id)
-        }
-      }
-      return ids
-    }
-  )
-
-  const activeMissingModelGraphIds = computed<Set<string>>(() => {
-    const rootGraph = useApp().rootGraphOrUndefined
-    if (!rootGraph) return new Set()
-    return getActiveGraphNodeIds(
-      rootGraph,
-      canvasStore.currentGraph ?? rootGraph,
-      missingModelAncestorExecutionIds.value
-    )
-  })
+  }
 
   const modelExpandState = ref<Record<string, boolean>>({})
   const selectedLibraryModel = ref<Record<string, string>>({})
@@ -90,25 +55,8 @@ export const useMissingModelStore = defineStore('missingModel', () => {
   const fileSizes = ref<Record<string, number>>({})
   const gatedRepoUrls = ref<Record<string, string>>({})
 
-  let _verificationAbortController: AbortController | null = null
-
-  function createVerificationAbortController(): AbortController {
-    _verificationAbortController?.abort()
-    const controller = new AbortController()
-    _verificationAbortController = controller
-    scanningController.value = controller
-    controller.signal.addEventListener('abort', () => endScan(controller), {
-      once: true
-    })
-    return controller
-  }
-
-  function endScan(controller: AbortController) {
-    if (scanningController.value === controller) scanningController.value = null
-  }
-
-  async function untilScanEnds() {
-    await until(isScanningMissingModels).toBe(false)
+  async function untilScanEnds(rootGraphId: RootGraphId) {
+    await until(() => isScanningMissingModels(rootGraphId)).toBe(false)
   }
 
   async function whileWorkflowLoads<T>(load: () => Promise<T>): Promise<T> {
@@ -120,140 +68,52 @@ export const useMissingModelStore = defineStore('missingModel', () => {
     }
   }
 
-  function setMissingModels(models: MissingModelCandidate[]) {
-    missingModelCandidates.value = models.length ? models : null
+  function clearInteractionStateOfUnlisted(removed: MissingModelCandidate[]) {
+    for (const { name } of removed) {
+      if (candidates.hasCandidateAnywhere((m) => m.name === name)) continue
+      delete modelExpandState.value[name]
+      delete selectedLibraryModel.value[name]
+      delete importTaskIds.value[name]
+    }
   }
 
   function removeMissingModelByNameOnNodes(
+    rootGraphId: RootGraphId,
     modelName: string,
-    nodeIds: Set<string>
+    nodeIds: Set<string>,
   ) {
-    if (!missingModelCandidates.value) return
-    const remaining = missingModelCandidates.value.filter(
+    candidates.retainCandidates(
+      rootGraphId,
       (m) =>
         m.name !== modelName ||
         m.nodeId == null ||
-        !nodeIds.has(String(m.nodeId))
+        !nodeIds.has(String(m.nodeId)),
     )
-    if (remaining.length === missingModelCandidates.value.length) return
-    missingModelCandidates.value = remaining.length ? remaining : null
   }
 
-  function removeMissingModelByWidget(nodeId: string, widgetName: string) {
-    if (!missingModelCandidates.value) return
-    const remaining = missingModelCandidates.value.filter(
-      (m) => !(String(m.nodeId) === nodeId && m.widgetName === widgetName)
-    )
-    if (remaining.length === missingModelCandidates.value.length) return
-    missingModelCandidates.value = remaining.length ? remaining : null
-  }
-
-  function clearInteractionStateForName(name: string) {
-    delete modelExpandState.value[name]
-    delete selectedLibraryModel.value[name]
-    delete importTaskIds.value[name]
-  }
-
-  function removeMissingModelsByNodeId(nodeId: string) {
-    if (!missingModelCandidates.value) return
-    const removedNames = new Set(
-      missingModelCandidates.value
-        .filter((m) => String(m.nodeId) === nodeId)
-        .map((m) => m.name)
-    )
-    if (removedNames.size === 0) return
-    missingModelCandidates.value = missingModelCandidates.value.filter(
-      (m) => String(m.nodeId) !== nodeId
-    )
-    for (const name of removedNames) {
-      if (!missingModelCandidates.value.some((m) => m.name === name)) {
-        clearInteractionStateForName(name)
-      }
-    }
-    if (!missingModelCandidates.value.length)
-      missingModelCandidates.value = null
-  }
-
-  function removeMissingModelsByPrefix(
-    containerExecIdWithTrailingColon: string
+  function removeMissingModelsBySourceScope(
+    rootGraphId: RootGraphId,
+    executionId: string,
   ) {
-    if (!missingModelCandidates.value) return
-    const removedNames = new Set<string>()
-    const remaining: MissingModelCandidate[] = []
-    for (const m of missingModelCandidates.value) {
-      if (m.nodeId == null) {
-        remaining.push(m)
-        continue
-      }
-      if (String(m.nodeId).startsWith(containerExecIdWithTrailingColon)) {
-        removedNames.add(m.name)
-      } else {
-        remaining.push(m)
-      }
-    }
-    if (removedNames.size === 0) return
-    missingModelCandidates.value = remaining.length ? remaining : null
-    for (const name of removedNames) {
-      if (!remaining.some((m) => m.name === name)) {
-        clearInteractionStateForName(name)
-      }
-    }
-  }
-
-  function removeMissingModelsBySourceScope(executionId: string) {
-    if (!missingModelCandidates.value) return
     const prefix = `${executionId}:`
-    const removedNames = new Set<string>()
-    const remaining: MissingModelCandidate[] = []
-    for (const candidate of missingModelCandidates.value) {
-      const sourceExecutionId =
+    candidates.retainCandidates(rootGraphId, (candidate) => {
+      const source =
         candidate.sourceExecutionId == null
           ? undefined
           : String(candidate.sourceExecutionId)
-      if (
-        sourceExecutionId === executionId ||
-        sourceExecutionId?.startsWith(prefix)
-      ) {
-        removedNames.add(candidate.name)
-      } else {
-        remaining.push(candidate)
-      }
-    }
-    if (removedNames.size === 0) return
-    missingModelCandidates.value = remaining.length ? remaining : null
-    for (const name of removedNames) {
-      if (!remaining.some((candidate) => candidate.name === name)) {
-        clearInteractionStateForName(name)
-      }
-    }
+      return !(source === executionId || source?.startsWith(prefix))
+    })
   }
 
-  function addMissingModels(models: MissingModelCandidate[]) {
-    if (!models.length) return
-    const existing = missingModelCandidates.value ?? []
-    const existingKeys = new Set(
-      existing.map((m) => `${String(m.nodeId)}::${m.widgetName}::${m.name}`)
+  function isWidgetMissingModel(
+    rootGraphId: RootGraphId,
+    nodeId: string,
+    widgetName: string,
+  ): boolean {
+    return (
+      isMissingWarningVisible('models') &&
+      candidates.candidatesOnWidget(rootGraphId, nodeId, widgetName).length > 0
     )
-    const newModels = models.filter(
-      (m) =>
-        !existingKeys.has(`${String(m.nodeId)}::${m.widgetName}::${m.name}`)
-    )
-    if (!newModels.length) return
-    missingModelCandidates.value = [...existing, ...newModels]
-  }
-
-  function hasMissingModelOnNode(nodeLocatorId: NodeLocatorId): boolean {
-    const executionId =
-      workflowStore.nodeLocatorIdToNodeExecutionId(nodeLocatorId)
-    return executionId ? missingModelNodeIds.value.has(executionId) : false
-  }
-
-  function isWidgetMissingModel(nodeId: string, widgetName: string): boolean {
-    return missingModelWidgetKeys.value.has(`${nodeId}::${widgetName}`)
-  }
-
-  function isContainerWithMissingModel(node: LGraphNode): boolean {
-    return activeMissingModelGraphIds.value.has(String(node.id))
   }
 
   function setFolderPaths(paths: Record<string, string[]>) {
@@ -268,18 +128,6 @@ export const useMissingModelStore = defineStore('missingModel', () => {
     gatedRepoUrls.value[url] = repoUrl
   }
 
-  function clearMissingModels() {
-    _verificationAbortController?.abort()
-    _verificationAbortController = null
-    missingModelCandidates.value = null
-    modelExpandState.value = {}
-    selectedLibraryModel.value = {}
-    importTaskIds.value = {}
-    folderPaths.value = {}
-    fileSizes.value = {}
-    gatedRepoUrls.value = {}
-  }
-
   function isAbortError(error: unknown) {
     return error instanceof Error && error.name === 'AbortError'
   }
@@ -291,7 +139,7 @@ export const useMissingModelStore = defineStore('missingModel', () => {
     try {
       const { surfaced } = await useApp().refreshMissingModels({
         silent: true,
-        reloadDefs: options.reloadDefs
+        reloadDefs: options.reloadDefs,
       })
       const release = () => {
         isRefreshingMissingModels.value = false
@@ -303,39 +151,36 @@ export const useMissingModelStore = defineStore('missingModel', () => {
 
       console.error('Failed to refresh missing models:', error)
       useToast().error(t('g.error'), {
-        description: t('rightSidePanel.missingModels.refreshFailed')
+        description: t('rightSidePanel.missingModels.refreshFailed'),
       })
     }
   }
 
   return {
-    missingModelCandidates,
-    visibleMissingModelCandidates,
+    missingModelCandidatesFor: candidates.candidatesFor,
+    visibleMissingModelCandidatesFor,
     isRefreshingMissingModels,
     isScanningMissingModels,
     hasMissingModels,
     missingModelCount,
     missingModelNodeIds,
-    activeMissingModelGraphIds,
-    missingModelAncestorExecutionIds,
 
-    setMissingModels,
-    addMissingModels,
+    setMissingModels: candidates.setCandidates,
+    addMissingModels: candidates.addCandidates,
     removeMissingModelByNameOnNodes,
-    removeMissingModelByWidget,
-    removeMissingModelsByNodeId,
-    removeMissingModelsByPrefix,
+    removeMissingModelByWidget: candidates.removeCandidatesByWidget,
+    removeMissingModelsByNodeId: candidates.removeCandidatesByNodeId,
+    removeMissingModelsInContainer: candidates.removeCandidatesInContainer,
     removeMissingModelsBySourceScope,
-    clearMissingModels,
+    clearMissingModels: candidates.clear,
     refreshMissingModels,
-    createVerificationAbortController,
-    endScan,
+    restartVerification: candidates.restartVerification,
+    endVerification: candidates.endVerification,
+    abortVerification: candidates.abortVerification,
     untilScanEnds,
     whileWorkflowLoads,
 
-    hasMissingModelOnNode,
     isWidgetMissingModel,
-    isContainerWithMissingModel,
 
     modelExpandState,
     selectedLibraryModel,
@@ -346,6 +191,6 @@ export const useMissingModelStore = defineStore('missingModel', () => {
 
     setFolderPaths,
     setFileSize,
-    setGatedRepoUrl
+    setGatedRepoUrl,
   }
 })

@@ -3,7 +3,7 @@ import {
   evaluatePricingBasis,
   formatPricingResult,
   getCompiledRuleForNodeType,
-  normalizeWidgetValue
+  normalizeWidgetValue,
 } from '@comfyorg/shared-frontend-utils/nodePricing'
 import type {
   ApiNodeCostEntry,
@@ -12,7 +12,7 @@ import type {
   JsonataEvalContext,
   JsonataPricingRule,
   NodeRunPrice,
-  NormalizedWidgetValue
+  NormalizedWidgetValue,
 } from '@comfyorg/shared-frontend-utils/nodePricing'
 import { readonly, ref } from 'vue'
 import type { Ref } from 'vue'
@@ -32,7 +32,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 const buildJsonataContext = (
   node: LGraphNode,
   rule: JsonataPricingRule,
-  widgetOverrides?: ReadonlyMap<string, unknown>
+  widgetOverrides?: ReadonlyMap<string, unknown>,
 ): JsonataEvalContext => {
   const widgets: Record<string, NormalizedWidgetValue> = {}
   for (const dep of rule.depends_on.widgets) {
@@ -53,7 +53,7 @@ const buildJsonataContext = (
     const prefix = groupName + '.'
     inputGroups[groupName] = node.inputs.filter(
       (inp: INodeInputSlot, index: number) =>
-        inp.name.startsWith(prefix) && node.isInputConnected(index)
+        inp.name.startsWith(prefix) && node.isInputConnected(index),
     ).length
   }
 
@@ -73,7 +73,7 @@ const safeValueForSig = (v: unknown): string => {
 
 const buildSignature = (
   ctx: JsonataEvalContext,
-  rule: JsonataPricingRule
+  rule: JsonataPricingRule,
 ): string => {
   const parts: string[] = []
   for (const dep of rule.depends_on.widgets) {
@@ -129,7 +129,7 @@ const scheduleEvaluation = (
   node: LGraphNode,
   rule: CompiledJsonataPricingRule,
   ctx: JsonataEvalContext,
-  sig: string
+  sig: string,
 ) => {
   const running = inflight.get(node)
   if (running && running.sig === sig) return
@@ -157,7 +157,7 @@ const scheduleEvaluation = (
 }
 
 const getRuleForNode = (
-  node: LGraphNode
+  node: LGraphNode,
 ): CompiledJsonataPricingRule | undefined => {
   const nodeData = nodeDefinition(node)
   if (!nodeData?.api_node) return undefined
@@ -179,12 +179,12 @@ const getNodePriceBadge = (nodeType: string): PriceBadge | undefined => {
 const EMPTY_EVAL_CONTEXT: JsonataEvalContext = {
   widgets: {},
   inputs: {},
-  inputGroups: {}
+  inputGroups: {},
 }
 
 const UNRESOLVED_PRICE: NodeRunPrice = {
   basis: 'unpriced',
-  reason: 'ambiguous'
+  reason: 'ambiguous',
 }
 
 type CostBearingNode = {
@@ -198,7 +198,7 @@ const isRunExcluded = (node: LGraphNode): boolean =>
 
 const collectApiNodes = (
   graph: LGraph | Subgraph,
-  wrapper?: SubgraphNode
+  wrapper?: SubgraphNode,
 ): CostBearingNode[] =>
   graph.nodes.flatMap((node) => {
     if (isRunExcluded(node)) return []
@@ -209,13 +209,13 @@ const collectApiNodes = (
 
 const widgetInputSlot = (node: LGraphNode, widgetName: string): number =>
   node.inputs.findIndex(
-    (input: INodeInputSlot) => input.widget?.name === widgetName
+    (input: INodeInputSlot) => input.widget?.name === widgetName,
   )
 
 const isSlotPromoted = (
   wrapper: SubgraphNode,
   node: LGraphNode,
-  slot: number
+  slot: number,
 ): boolean =>
   wrapper.inputs.some(
     (input) =>
@@ -223,12 +223,12 @@ const isSlotPromoted = (
       (input._subgraphSlot?.linkIds ?? []).some((linkId: LinkId) => {
         const link = wrapper.subgraph.getLink(linkId)
         return link?.target_id === node.id && link.target_slot === slot
-      })
+      }),
   )
 
 const hasPromotedPricingWidget = (
   { node, wrapper }: CostBearingNode,
-  rule: CompiledJsonataPricingRule
+  rule: CompiledJsonataPricingRule,
 ): boolean => {
   if (!wrapper) return false
   return rule.depends_on.widgets.some((dep) => {
@@ -239,7 +239,7 @@ const hasPromotedPricingWidget = (
 
 const hasLinkedPricingWidget = (
   node: LGraphNode,
-  rule: CompiledJsonataPricingRule
+  rule: CompiledJsonataPricingRule,
 ): boolean =>
   rule.depends_on.widgets.some((dep) => {
     const slot = widgetInputSlot(node, dep.name)
@@ -247,7 +247,7 @@ const hasLinkedPricingWidget = (
   })
 
 const costEntryFor = async (
-  costNode: CostBearingNode
+  costNode: CostBearingNode,
 ): Promise<ApiNodeCostEntry> => {
   const { node, nodeData } = costNode
   const badge = nodeData.price_badge
@@ -263,21 +263,21 @@ const costEntryFor = async (
   const context = rule ? buildJsonataContext(node, rule) : EMPTY_EVAL_CONTEXT
   return {
     ...entry,
-    price: await evaluatePricingBasis(nodeData.name, badge, context)
+    price: await evaluatePricingBasis(nodeData.name, badge, context),
   }
 }
 
 const estimateGraphRunCost = async (
-  graph: LGraph
+  graph: LGraph,
 ): Promise<ApiNodeCostEstimate> =>
   estimateApiNodeRunCost(
-    await Promise.all(collectApiNodes(graph).map(costEntryFor))
+    await Promise.all(collectApiNodes(graph).map(costEntryFor)),
   )
 
 export const useNodePricing = () => {
   const getNodeDisplayPrice = (
     node: LGraphNode,
-    widgetOverrides?: ReadonlyMap<string, unknown>
+    widgetOverrides?: ReadonlyMap<string, unknown>,
   ): string => {
     void pricingTick.value
 
@@ -311,7 +311,7 @@ export const useNodePricing = () => {
     for (const n of [
       ...widgetNames,
       ...dependsOn.inputs,
-      ...dependsOn.input_groups
+      ...dependsOn.input_groups,
     ]) {
       if (!out.includes(n)) out.push(n)
     }
@@ -349,6 +349,6 @@ export const useNodePricing = () => {
     getInputGroupPrefixes,
     getInputNames,
     getNodeRevisionRef,
-    pricingRevision: readonly(pricingTick)
+    pricingRevision: readonly(pricingTick),
   }
 }

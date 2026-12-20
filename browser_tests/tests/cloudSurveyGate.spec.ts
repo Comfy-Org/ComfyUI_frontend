@@ -6,14 +6,14 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import {
   cloudAppExpect,
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const BOOT_FEATURES = {
-  onboarding_survey_enabled: true
+  onboarding_survey_enabled: true,
 } satisfies RemoteConfig
 
 async function mockSurveyNotCompleted(page: Page) {
@@ -21,8 +21,8 @@ async function mockSurveyNotCompleted(page: Page) {
     r.fulfill({
       status: 404,
       contentType: 'application/json',
-      body: JSON.stringify({ code: 'NOT_FOUND', message: 'Setting not found' })
-    })
+      body: JSON.stringify({ code: 'NOT_FOUND', message: 'Setting not found' }),
+    }),
   )
 }
 
@@ -33,15 +33,15 @@ async function mockSurveyTransient401(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         code: 'UNAUTHORIZED',
-        message: 'User authentication required'
-      })
-    })
+        message: 'User authentication required',
+      }),
+    }),
   )
 }
 
 test.describe('Cloud onboarding survey gate', { tag: '@cloud' }, () => {
   test('a transient 401 on the survey check does not bounce a working user to the survey', async ({
-    page
+    page,
   }) => {
     await mockCloudBoot(page, { features: BOOT_FEATURES })
     await mockSurveyTransient401(page)
@@ -54,7 +54,7 @@ test.describe('Cloud onboarding survey gate', { tag: '@cloud' }, () => {
   })
 
   test('a not-completed (404) user landing on / is routed to the survey', async ({
-    page
+    page,
   }) => {
     await mockCloudBoot(page, { features: BOOT_FEATURES })
     await mockSurveyNotCompleted(page)

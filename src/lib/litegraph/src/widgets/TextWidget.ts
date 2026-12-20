@@ -17,7 +17,7 @@ export class TextWidget
 
   override drawWidget(
     ctx: CanvasRenderingContext2D,
-    options: DrawWidgetOptions
+    options: DrawWidgetOptions,
   ) {
     const { width, showText = true } = options
     const { fillStyle, strokeStyle, textAlign } = ctx
@@ -41,7 +41,7 @@ export class TextWidget
         }
       },
       e,
-      extensionValue(this.options)?.multiline ?? false
+      extensionValue(this.options)?.multiline ?? false,
     )
   }
 }

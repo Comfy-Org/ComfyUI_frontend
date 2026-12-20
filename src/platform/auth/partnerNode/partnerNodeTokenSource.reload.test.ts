@@ -5,7 +5,7 @@ import { createPartnerNodeTokenSource } from '@/platform/auth/partnerNode/partne
 import type { PartnerNodeTokenTarget } from '@/platform/auth/partnerNode/partnerNodeTokenSource'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 const MINT_URL = 'https://cloud.test/api/auth/token'
@@ -19,20 +19,20 @@ function mintResponse(token: string) {
     user_id: 'uid-1',
     workspace: { id: 'ws-a', name: 'Team', type: 'team' },
     role: 'owner',
-    permissions: []
+    permissions: [],
   })
 }
 
 const target: PartnerNodeTokenTarget = {
   ownerUid: 'user-a',
   workspaceId: 'ws-a',
-  credential: async () => 'firebase-id-token'
+  credential: async () => 'firebase-id-token',
 }
 
 const pageLoad = () =>
   createPartnerNodeTokenSource({
     apiUrl: (route) => `https://cloud.test/api${route}`,
-    now: () => NOW
+    now: () => NOW,
   })
 
 describe('sign-out after a reload, a new tab or a crash', () => {
@@ -46,7 +46,7 @@ describe('sign-out after a reload, a new tab or a crash', () => {
     await afterReload.revokeLogin('firebase-id-token')
 
     expect(
-      fetchRequests(REVOKE_URL).map((r) => r.headers.get('Authorization'))
+      fetchRequests(REVOKE_URL).map((r) => r.headers.get('Authorization')),
     ).toEqual(['Bearer firebase-id-token'])
   })
 })

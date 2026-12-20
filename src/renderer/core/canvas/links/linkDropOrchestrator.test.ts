@@ -13,14 +13,14 @@ import type { SlotId } from '@comfyorg/graph-model/slotId'
 
 import {
   resolveNodeSurfaceSlotCandidate,
-  resolveSlotTargetCandidate
+  resolveSlotTargetCandidate,
 } from './linkDropOrchestrator'
 
 const NODE_ID = toNodeId('node-1')
 const getGraphSlotLayout = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/renderer/core/canvas/litegraph/slotCalculations'), () => ({
-  getGraphSlotLayout
+  getGraphSlotLayout,
 }))
 
 function createSlotLayout(): SlotLayout {
@@ -29,7 +29,7 @@ function createSlotLayout(): SlotLayout {
     index: 1,
     type: 'input',
     position: { x: 10, y: 20 },
-    bounds: { x: 5, y: 15, width: 10, height: 10 }
+    bounds: { x: 5, y: 15, width: 10, height: 10 },
   }
 }
 
@@ -52,7 +52,7 @@ function createAdapter() {
     renderLinks: [{ fromSlot: { type: 'number' } }],
     linkConnector: { state: { connectingTo: 'input' } },
     isInputValidDrop,
-    isOutputValidDrop
+    isOutputValidDrop,
   })
 
   return { adapter, isInputValidDrop, isOutputValidDrop }
@@ -75,7 +75,7 @@ describe('resolveSlotTargetCandidate', () => {
     const context = {
       adapter,
       graph: fromPartial<LGraph>({}),
-      session: createSlotLinkDragContext()
+      session: createSlotLinkDragContext(),
     }
 
     const firstCandidate = resolveSlotTargetCandidate(target, context)
@@ -92,7 +92,7 @@ describe('resolveSlotTargetCandidate', () => {
     const node = new LGraphNode('test')
     node.id = NODE_ID
     const widget = node.addWidget('number', 'advanced', 0, null, {
-      advanced: true
+      advanced: true,
     })
     const input = node.addInput('advanced', 'number')
     input.widget = { name: widget.name }
@@ -105,7 +105,7 @@ describe('resolveSlotTargetCandidate', () => {
     const candidate = resolveNodeSurfaceSlotCandidate(target, {
       adapter,
       graph,
-      session: createSlotLinkDragContext()
+      session: createSlotLinkDragContext(),
     })
 
     expect(candidate).toBeNull()
@@ -114,7 +114,7 @@ describe('resolveSlotTargetCandidate', () => {
 
     layoutStore.setDerivedSlotAnchors(graph.rootGraph.id, NODE_ID, {
       input: new Map([[0, { x: 0, y: 40 }]]),
-      output: new Map()
+      output: new Map(),
     })
     getGraphSlotLayout.mockReturnValue(createSlotLayout())
 
@@ -122,8 +122,8 @@ describe('resolveSlotTargetCandidate', () => {
       resolveNodeSurfaceSlotCandidate(target, {
         adapter,
         graph,
-        session: createSlotLinkDragContext()
-      })
+        session: createSlotLinkDragContext(),
+      }),
     ).toEqual({ layout: createSlotLayout(), compatible: true })
   })
 
@@ -144,8 +144,8 @@ describe('resolveSlotTargetCandidate', () => {
       resolveNodeSurfaceSlotCandidate(target, {
         adapter,
         graph,
-        session: createSlotLinkDragContext()
-      })
+        session: createSlotLinkDragContext(),
+      }),
     ).toEqual({ layout: createSlotLayout(), compatible: true })
   })
 })

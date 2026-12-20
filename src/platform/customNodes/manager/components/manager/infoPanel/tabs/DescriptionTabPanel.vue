@@ -73,7 +73,7 @@ const { nodePack } = defineProps<{
 const safeRepositoryHref = computed<string | undefined>(() =>
   nodePack.repository && isSafeExternalUrl(nodePack.repository)
     ? nodePack.repository
-    : undefined
+    : undefined,
 )
 
 const isGitHubLink = (url: string): boolean => url.includes('github.com')
@@ -103,7 +103,7 @@ interface LicenseObject {
 }
 
 const parseLicenseObject = (
-  licenseObj: LicenseObject
+  licenseObj: LicenseObject,
 ): { text: string; isSafeUrl: boolean } => {
   const licenseFile = licenseObj.file || licenseObj.text
 
@@ -115,27 +115,27 @@ const parseLicenseObject = (
     const url = createLicenseUrl(licenseFile, nodePack.repository)
     return {
       text: url,
-      isSafeUrl: !!url && isSafeExternalUrl(url)
+      isSafeUrl: !!url && isSafeExternalUrl(url),
     }
   } else if (licenseObj.text) {
     return {
       text: licenseObj.text,
-      isSafeUrl: false
+      isSafeUrl: false,
     }
   } else if (typeof licenseFile === 'string') {
     return {
       text: licenseFile,
-      isSafeUrl: false
+      isSafeUrl: false,
     }
   }
   return {
     text: JSON.stringify(licenseObj),
-    isSafeUrl: false
+    isSafeUrl: false,
   }
 }
 
 const formatLicense = (
-  license: string
+  license: string,
 ): { text: string; isSafeUrl: boolean } | null => {
   if (license === '{}') return null
 
@@ -150,12 +150,12 @@ const formatLicense = (
       const url = createLicenseUrl(license, nodePack.repository)
       return {
         text: url,
-        isSafeUrl: !!url && isSafeExternalUrl(url)
+        isSafeUrl: !!url && isSafeExternalUrl(url),
       }
     }
     return {
       text: license,
-      isSafeUrl: false
+      isSafeUrl: false,
     }
   }
 }
@@ -166,6 +166,6 @@ const licenseInfo = computed(() => {
 })
 
 const safeLicenseHref = computed<string | undefined>(() =>
-  licenseInfo.value?.isSafeUrl ? licenseInfo.value.text : undefined
+  licenseInfo.value?.isSafeUrl ? licenseInfo.value.text : undefined,
 )
 </script>

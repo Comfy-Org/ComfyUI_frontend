@@ -46,7 +46,7 @@ export function createSlotLinkDragContext(): SlotLinkDragContext {
     },
     dispose: () => {
       state.reset()
-    }
+    },
   }
 
   return state

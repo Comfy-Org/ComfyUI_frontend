@@ -9,14 +9,14 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 export const releaseModelOptions: ReleaseModelOptions = async (
   nodeType,
   widgetName,
-  signal
+  signal,
 ) => {
   const deploymentPick = useDeploymentPickStore()
   if (deploymentPick.bootDeployment === undefined) {
     await settledWithin(
       deploymentPick.loadOnce(),
       DEPLOYMENT_LISTING_BACKSTOP_MS,
-      signal
+      signal,
     )
   }
   if (signal?.aborted || !deploymentPick.bootDeployment) return undefined
@@ -31,7 +31,7 @@ export function cloudReleaseModelOptions(): ReleaseModelOptions | undefined {
 function settledWithin(
   work: Promise<void>,
   ceilingMs: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<void> {
   if (signal?.aborted) return Promise.resolve()
   return new Promise((resolve) => {

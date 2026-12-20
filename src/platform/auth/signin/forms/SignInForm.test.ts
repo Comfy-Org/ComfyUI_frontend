@@ -25,12 +25,12 @@ describe('SignInForm', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: enMessages }
+      messages: { en: enMessages },
     })
     const user = userEvent.setup()
     const result = render(SignInForm, {
       global: { plugins: [i18n] },
-      props
+      props,
     })
     return { ...result, user }
   }
@@ -41,7 +41,7 @@ describe('SignInForm', () => {
 
   function getPasswordInput() {
     return screen.getByPlaceholderText(
-      enMessages.auth.login.passwordPlaceholder
+      enMessages.auth.login.passwordPlaceholder,
     )
   }
 
@@ -52,7 +52,7 @@ describe('SignInForm', () => {
       await user.click(screen.getByText(forgotPasswordText))
 
       await waitFor(() =>
-        expect(getEmailInput()).toHaveAttribute('aria-invalid', 'true')
+        expect(getEmailInput()).toHaveAttribute('aria-invalid', 'true'),
       )
       expect(getEmailInput()).toHaveFocus()
       expect(useToast().toasts).toEqual([])
@@ -74,7 +74,7 @@ describe('SignInForm', () => {
       await waitFor(() => {
         expect(onSubmit).toHaveBeenCalledWith({
           email: 'test@example.com',
-          password: 'password123'
+          password: 'password123',
         })
       })
     })
@@ -97,10 +97,10 @@ describe('SignInForm', () => {
       renderComponent()
 
       expect(
-        screen.getByRole('progressbar', { name: 'Loading' })
+        screen.getByRole('progressbar', { name: 'Loading' }),
       ).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: loginButtonText })
+        screen.queryByRole('button', { name: loginButtonText }),
       ).not.toBeInTheDocument()
     })
 
@@ -109,7 +109,7 @@ describe('SignInForm', () => {
 
       expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: loginButtonText })
+        screen.getByRole('button', { name: loginButtonText }),
       ).toBeInTheDocument()
     })
   })
@@ -138,12 +138,12 @@ describe('SignInForm', () => {
       const { user } = renderComponent()
 
       await user.click(
-        screen.getByRole('button', { name: enMessages.auth.showPassword })
+        screen.getByRole('button', { name: enMessages.auth.showPassword }),
       )
 
       expect(getPasswordInput()).toHaveAttribute('type', 'text')
       expect(
-        screen.getByRole('button', { name: enMessages.auth.hidePassword })
+        screen.getByRole('button', { name: enMessages.auth.hidePassword }),
       ).toHaveAttribute('aria-pressed', 'true')
     })
   })
@@ -156,14 +156,14 @@ describe('SignInForm', () => {
       await user.tab()
 
       expect(
-        screen.getByRole('button', { name: forgotPasswordText })
+        screen.getByRole('button', { name: forgotPasswordText }),
       ).toHaveFocus()
       await user.keyboard('{Enter}')
 
       await waitFor(() =>
         expect(useAuthActions().sendPasswordReset).toHaveBeenCalledWith(
-          'test@example.com'
-        )
+          'test@example.com',
+        ),
       )
       expect(useToast().toasts).toEqual([])
     })

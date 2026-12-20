@@ -11,7 +11,7 @@ function mountUseQueuePolling() {
     setup() {
       useQueuePolling()
       return {}
-    }
+    },
   })
 }
 
@@ -77,7 +77,7 @@ describe('useQueuePolling', () => {
     await vi.advanceTimersByTimeAsync(3_000)
     expect(
       store.update,
-      'the reset timer does not fire at the original 8 s mark'
+      'the reset timer does not fire at the original 8 s mark',
     ).not.toHaveBeenCalled()
 
     await vi.advanceTimersByTimeAsync(5_000)
@@ -98,7 +98,7 @@ describe('useQueuePolling', () => {
     await vi.advanceTimersByTimeAsync(1_000)
     expect(
       store.update,
-      'the second poll comes 12 s (8 s x 1.5) after the first'
+      'the second poll comes 12 s (8 s x 1.5) after the first',
     ).toHaveBeenCalledTimes(2)
   })
 
@@ -116,7 +116,7 @@ describe('useQueuePolling', () => {
     await vi.advanceTimersByTimeAsync(8_000)
     expect(
       store.update,
-      'polling resumes once the in-flight update completes'
+      'polling resumes once the in-flight update completes',
     ).toHaveBeenCalledOnce()
   })
 
@@ -138,7 +138,7 @@ describe('useQueuePolling', () => {
     await vi.advanceTimersByTimeAsync(8_000)
     expect(
       store.update,
-      'the backoff is back to 8 s after the count changed'
+      'the backoff is back to 8 s after the count changed',
     ).toHaveBeenCalledOnce()
   })
 })

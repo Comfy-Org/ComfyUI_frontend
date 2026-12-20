@@ -9,7 +9,7 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 type Translate = (
   key: string,
   named: Record<string, string | number>,
-  options: { escapeParameter: boolean }
+  options: { escapeParameter: boolean },
 ) => string
 
 export const COMFY_CLOUD_ROW = 'comfy-cloud'
@@ -32,7 +32,7 @@ const STATUS_LABEL_KEYS = new Map([
   ['failed', 'deploymentSwitcher.status.failed'],
   ['queued', 'deploymentSwitcher.status.starting'],
   ['starting', 'deploymentSwitcher.status.starting'],
-  ['provisioning', 'deploymentSwitcher.status.provisioning']
+  ['provisioning', 'deploymentSwitcher.status.provisioning'],
 ])
 
 const DISTINGUISHING_ID_PREFIX_LENGTH = 'dep-f24d36bb'.length
@@ -42,12 +42,12 @@ function shortId(deploymentId: string): string {
 }
 
 function labelMessage(
-  deployment: WorkspaceDeployment
+  deployment: WorkspaceDeployment,
 ): [key: string, values: Record<string, string | number>] {
   if (deployment.deployment_name) {
     return [
       'deploymentSwitcher.namedDeployment',
-      { name: deployment.deployment_name }
+      { name: deployment.deployment_name },
     ]
   }
   if (
@@ -56,12 +56,12 @@ function labelMessage(
   ) {
     return [
       'deploymentSwitcher.deployment',
-      { build: deployment.build_name, version: deployment.release_version }
+      { build: deployment.build_name, version: deployment.release_version },
     ]
   }
   return [
     'deploymentSwitcher.unnamedDeployment',
-    { id: shortId(deployment.deployment_id) }
+    { id: shortId(deployment.deployment_id) },
   ]
 }
 
@@ -96,13 +96,13 @@ function deploymentNames(t: Translate) {
     if (deploymentName === null) return title(deployment)
     return text('deploymentSwitcher.fullLabel', {
       build: title(deployment),
-      deployment: deploymentName
+      deployment: deploymentName,
     })
   }
 
   function statusText(status: string): string {
     return text(
-      STATUS_LABEL_KEYS.get(status) ?? 'deploymentSwitcher.status.notReady'
+      STATUS_LABEL_KEYS.get(status) ?? 'deploymentSwitcher.status.notReady',
     )
   }
 
@@ -110,7 +110,7 @@ function deploymentNames(t: Translate) {
     if (deployment.status !== 'ready') return statusText(deployment.status)
     if (deployment.release_version === undefined) return null
     return text('deploymentSwitcher.version', {
-      version: deployment.release_version
+      version: deployment.release_version,
     })
   }
 
@@ -120,12 +120,12 @@ function deploymentNames(t: Translate) {
     if (rowDetail === null) return label
     return text('deploymentSwitcher.labelWithDetail', {
       label,
-      detail: rowDetail
+      detail: rowDetail,
     })
   }
 
   function rowLabels(
-    deployment: WorkspaceDeployment | null
+    deployment: WorkspaceDeployment | null,
   ): DeploymentRowLabels {
     if (!deployment) {
       const cloud = text('deploymentSwitcher.comfyCloud')
@@ -135,7 +135,7 @@ function deploymentNames(t: Translate) {
         title: cloud,
         name: null,
         detail: null,
-        tooltip: cloud
+        tooltip: cloud,
       }
     }
     return {
@@ -145,7 +145,7 @@ function deploymentNames(t: Translate) {
       name: name(deployment),
       detail: detail(deployment),
       tooltip: rowTooltip(deployment),
-      tone: deploymentStatusTone(deployment.status)
+      tone: deploymentStatusTone(deployment.status),
     }
   }
 
@@ -172,7 +172,7 @@ export function fullDeploymentLabel(deployment: WorkspaceDeployment): string {
 
 export function useBootDeploymentFullLabel() {
   const { bootDeployment, listingRefused } = storeToRefs(
-    useDeploymentPickStore()
+    useDeploymentPickStore(),
   )
   const { fullLabel } = deploymentNames(translate)
   return computed(() => {
@@ -188,13 +188,13 @@ export function useBootDeploymentFullLabel() {
 export function useDeploymentLabels() {
   const { t } = useI18n()
   const { pickedDeployment, defaultDeployment, changeSinceBoot } = storeToRefs(
-    useDeploymentPickStore()
+    useDeploymentPickStore(),
   )
   const names = deploymentNames(t)
 
   const currentLabel = computed(() => names.fullLabel(pickedDeployment.value))
   const defaultTitle = computed(() =>
-    defaultDeployment.value ? names.title(defaultDeployment.value) : null
+    defaultDeployment.value ? names.title(defaultDeployment.value) : null,
   )
   const changeSinceBootMessage = computed(() => {
     if (changeSinceBoot.value === null) return null
@@ -203,7 +203,7 @@ export function useDeploymentLabels() {
       : t(
           'deploymentSwitcher.deploymentChanged',
           { deployment: currentLabel.value },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
   })
 
@@ -212,6 +212,6 @@ export function useDeploymentLabels() {
     deploymentFullLabel: names.fullLabel,
     currentLabel,
     defaultTitle,
-    changeSinceBootMessage
+    changeSinceBootMessage,
   }
 }

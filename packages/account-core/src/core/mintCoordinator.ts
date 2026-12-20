@@ -14,7 +14,7 @@ export function canJoin(
   inFlight: InFlightMint | undefined,
   uid: string,
   target: string | undefined,
-  forced: boolean
+  forced: boolean,
 ): inFlight is InFlightMint {
   return (
     inFlight !== undefined &&
@@ -29,7 +29,7 @@ interface MintCoordinator {
     uid: string,
     target: string | undefined,
     forced: boolean,
-    start: () => MintHandle
+    start: () => MintHandle,
   ) => MintDispatch
   abandon: () => void
 }
@@ -43,7 +43,7 @@ export function createMintCoordinator(): MintCoordinator {
         return {
           mintId: inFlight.mintId,
           response: inFlight.promise,
-          joined: true
+          joined: true,
         }
       }
       const { mintId, response } = start()
@@ -56,6 +56,6 @@ export function createMintCoordinator(): MintCoordinator {
     },
     abandon() {
       inFlight = undefined
-    }
+    },
   }
 }

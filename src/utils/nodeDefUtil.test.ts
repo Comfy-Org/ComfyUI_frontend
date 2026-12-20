@@ -6,7 +6,7 @@ import type {
   ComboInputSpecV2,
   FloatInputSpec,
   InputSpec,
-  IntInputSpec
+  IntInputSpec,
 } from '@comfyorg/object-info-parser'
 import { mergeInputSpec } from '@/utils/nodeDefUtil'
 
@@ -119,16 +119,16 @@ describe('nodeDefUtil', () => {
           {
             options: ['A', 'B', 'C'],
             default: 'A',
-            tooltip: 'Select an option'
-          }
+            tooltip: 'Select an option',
+          },
         ]
         const spec2: ComboInputSpecV2 = [
           'COMBO',
           {
             options: ['B', 'C', 'D'],
             default: 'B',
-            multiline: true
-          }
+            multiline: true,
+          },
         ]
 
         const result = mergeInputSpec(spec1, spec2) as ComboInputSpecV2 | null
@@ -160,7 +160,7 @@ describe('nodeDefUtil', () => {
 
         const result = mergeInputSpec(
           spec1,
-          fromAny<IntInputSpec, unknown>(spec2)
+          fromAny<IntInputSpec, unknown>(spec2),
         )
 
         expect(result).toBeNull()
@@ -172,16 +172,16 @@ describe('nodeDefUtil', () => {
           {
             default: 'value1',
             tooltip: 'Tooltip 1',
-            step: 1
-          }
+            step: 1,
+          },
         ]
         const spec2: InputSpec = [
           'STRING',
           {
             default: 'value2',
             tooltip: 'Tooltip 2',
-            step: 1
-          }
+            step: 1,
+          },
         ]
 
         const result = mergeInputSpec(spec1, spec2)

@@ -1,26 +1,26 @@
 import type {
   ComfyDownloadProgress,
-  ComfyDesktop2Bridge
+  ComfyDesktop2Bridge,
 } from '@comfyorg/comfyui-desktop-bridge-types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 
 import {
   toTemplateModelDownloadState,
-  useTemplateModelDownloads
+  useTemplateModelDownloads,
 } from '@/platform/workflow/templates/composables/useTemplateModelDownloads'
 import { useTemplateModelRowDownloads } from '@/platform/workflow/templates/composables/useTemplateModelRowDownloads'
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 
 vi.mock(
   import('@/platform/workflow/templates/composables/useTemplateModelRowDownloads'),
-  { spy: true }
+  { spy: true },
 )
 
 const model = {
   name: 'model.safetensors',
   url: 'https://huggingface.co/comfy/test/resolve/main/model.safetensors',
-  directory: 'checkpoints'
+  directory: 'checkpoints',
 }
 
 const progressListeners: ((progress: ComfyDownloadProgress) => void)[] = []
@@ -41,7 +41,7 @@ function installDesktopHost() {
     onDownloadProgress: (listener) => {
       progressListeners.push(listener)
       return () => {}
-    }
+    },
   }
 }
 
@@ -62,13 +62,13 @@ describe(useTemplateModelDownloads, () => {
       filename: model.name,
       directory: model.directory,
       status: 'downloading',
-      progress: 0.5
+      progress: 0.5,
     })
     downloads.request(model)
 
     expect(downloads.stateFor(model)).toMatchObject({
       status: 'downloading',
-      fraction: 0.5
+      fraction: 0.5,
     })
     expect(hostDownloadModel).not.toHaveBeenCalled()
     expect(useTemplateModelRowDownloads).not.toHaveBeenCalled()
@@ -78,7 +78,7 @@ describe(useTemplateModelDownloads, () => {
     useTemplateModelDownloads({ folderPaths: { checkpoints: ['/models'] } })
 
     expect(useTemplateModelRowDownloads).toHaveBeenCalledWith({
-      folderPaths: { checkpoints: ['/models'] }
+      folderPaths: { checkpoints: ['/models'] },
     })
   })
 
@@ -112,7 +112,7 @@ describe(useTemplateModelDownloads, () => {
       filename: model.name,
       directory: model.directory,
       status: 'paused',
-      progress: 0.5
+      progress: 0.5,
     })
     return { downloads, stopTracking }
   }
@@ -121,21 +121,21 @@ describe(useTemplateModelDownloads, () => {
     {
       name: 'the host can resume it',
       bridge: { resumeDownload: vi.fn().mockResolvedValue(true) },
-      resumable: true
+      resumable: true,
     },
-    { name: 'the host has no resume', bridge: {}, resumable: false }
+    { name: 'the host has no resume', bridge: {}, resumable: false },
   ])(
     'offers a paused download for resuming only when $name',
     ({ bridge, resumable }) => {
       const { downloads } = pausedOnCanvas(bridge)
 
       expect(downloads.canResume(model)).toBe(resumable)
-    }
+    },
   )
 
   it('does not offer resuming once the dialog tracks downloads itself', () => {
     const { downloads, stopTracking } = pausedOnCanvas({
-      resumeDownload: vi.fn().mockResolvedValue(true)
+      resumeDownload: vi.fn().mockResolvedValue(true),
     })
     stopTracking()
 
@@ -178,7 +178,7 @@ describe(useTemplateModelDownloads, () => {
       filename: model.name,
       directory: model.directory,
       status: 'completed',
-      progress: 1
+      progress: 1,
     })
 
     const downloads = useTemplateModelDownloads({ folderPaths: {} }, [model])
@@ -195,7 +195,7 @@ describe(toTemplateModelDownloadState, () => {
     { from: { status: 'done' }, to: { status: 'done', attempt: 1 } },
     {
       from: { status: 'failed' },
-      to: { status: 'failed', attempt: 1, reason: 'error' }
+      to: { status: 'failed', attempt: 1, reason: 'error' },
     },
     {
       from: {
@@ -203,7 +203,7 @@ describe(toTemplateModelDownloadState, () => {
         paused: true,
         receivedBytes: 1,
         totalBytes: 4,
-        fraction: 0.25
+        fraction: 0.25,
       },
       to: {
         status: 'downloading',
@@ -211,9 +211,9 @@ describe(toTemplateModelDownloadState, () => {
         activity: 'paused',
         receivedBytes: 1,
         totalBytes: 4,
-        fraction: 0.25
-      }
-    }
+        fraction: 0.25,
+      },
+    },
   ] as const)('maps $from.status to $to.status', ({ from, to }) => {
     expect(toTemplateModelDownloadState(from)).toEqual(to)
   })

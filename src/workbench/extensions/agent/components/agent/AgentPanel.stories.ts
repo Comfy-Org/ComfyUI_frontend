@@ -4,7 +4,7 @@ import { FREE_USE_VARIANTS } from '@/workbench/extensions/agent/experiments/free
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   buildHistoryGroups,
-  EMPTY_HISTORY_GROUPS
+  EMPTY_HISTORY_GROUPS,
 } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 import '@/workbench/extensions/agent/agentPanel.css'
 
@@ -19,24 +19,24 @@ const meta: Meta<typeof AgentPanel> = {
     entries: [],
     historyGroups: EMPTY_HISTORY_GROUPS,
     userName: 'Comfy user',
-    activeTab: { path: 'workflows/portrait.json', name: 'portrait' }
+    activeTab: { path: 'workflows/portrait.json', name: 'portrait' },
   },
   argTypes: {
-    freeUsePlacement: { control: 'select', options: FREE_USE_VARIANTS }
+    freeUsePlacement: { control: 'select', options: FREE_USE_VARIANTS },
   },
   decorators: [
     () => ({
       template:
-        '<div class="agent-scope bg-secondary h-screen w-100"><story /></div>'
-    })
-  ]
+        '<div class="agent-scope bg-secondary h-screen w-100"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
 type Story = StoryObj<typeof meta>
 
 export const PanelSpacing: Story = {
-  name: 'T-26 / PM-670 / FE-1324 Panel spacing'
+  name: 'T-26 / PM-670 / FE-1324 Panel spacing',
 }
 
 export const WithHistory: Story = {
@@ -49,25 +49,25 @@ export const WithHistory: Story = {
           title: 'Portrait lighting',
           updatedAt: Date.now() - 4 * 60_000,
           titleSource: 'server',
-          workflowId: 'wf-portrait'
+          workflowId: 'wf-portrait',
         },
         {
           id: 'upscale',
           title: 'Upscale a product photo',
           updatedAt: Date.now() - 38 * 60_000,
           titleSource: 'server',
-          workflowId: 'wf-product'
-        }
+          workflowId: 'wf-product',
+        },
       ],
       activeSessionId: 'portrait',
       currentWorkflowId: 'wf-portrait',
       workflowsById: new Map([
         ['wf-portrait', { name: 'Portrait retouch', isOpen: true }],
-        ['wf-product', { name: 'Product shots', isOpen: false }]
+        ['wf-product', { name: 'Product shots', isOpen: false }],
       ]),
-      fallbackWorkflowName: 'Untitled workflow'
-    })
-  }
+      fallbackWorkflowName: 'Untitled workflow',
+    }),
+  },
 }
 
 export const ChipStates: Story = {
@@ -75,8 +75,8 @@ export const ChipStates: Story = {
     selectionTags: [
       {
         id: '12',
-        title: 'A selected node with a long descriptive title'
-      }
+        title: 'A selected node with a long descriptive title',
+      },
     ],
     entries: [
       {
@@ -88,18 +88,18 @@ export const ChipStates: Story = {
           {
             id: 'available-workflow',
             name: 'Available portrait workflow with a long name',
-            textOffset: 8
+            textOffset: 8,
           },
           {
             id: 'missing-workflow',
             name: 'Unavailable workflow',
             unavailable: true,
-            textOffset: 14
-          }
-        ]
-      }
-    ]
-  }
+            textOffset: 14,
+          },
+        ],
+      },
+    ],
+  },
 }
 
 export const FreeUseNoticeStates: Story = {
@@ -118,7 +118,7 @@ export const FreeUseNoticeStates: Story = {
           </div>
         </div>
       </div>
-    `
+    `,
   }),
-  decorators: [() => ({ template: '<story />' })]
+  decorators: [() => ({ template: '<story />' })],
 }

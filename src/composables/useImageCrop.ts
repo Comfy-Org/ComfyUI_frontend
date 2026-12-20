@@ -4,11 +4,10 @@ import { computed, ref, toValue, watch } from 'vue'
 
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { locateWidgetNode } from '@/composables/widgetHistoryScope'
-import { resolveWidgetInputSource } from '@/composables/widgetInputSource'
+import { useWidgetInputImageUrl } from '@/composables/widgetInputSource'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
@@ -42,7 +41,7 @@ const CROP_BOX_BORDER = 1
 
 export function imageCropLoadingAfterUrlChange(
   url: string | null,
-  previous: string | null | undefined
+  previous: string | null | undefined,
 ): boolean | null {
   if (url == null) return false
   if (url !== previous) return true
@@ -55,7 +54,7 @@ export const ASPECT_RATIOS = {
   '4:3': 4 / 3,
   '16:9': 16 / 9,
   '9:16': 9 / 16,
-  custom: null
+  custom: null,
 } as const
 
 interface UseImageCropOptions {
@@ -66,18 +65,17 @@ interface UseImageCropOptions {
   onEditEnd?: () => void
 }
 
-function imageInputSlot(node: LGraphNode): number {
-  if (node.isSubgraphNode()) return 0
-
-  const slot = node.inputs.findIndex((input) =>
-    LiteGraph.isValidConnection('IMAGE', input.type)
-  )
-  return slot === -1 ? 0 : slot
+function imageInputName(node: LGraphNode): string | undefined {
+  const image = node.isSubgraphNode()
+    ? undefined
+    : node.inputs.find((input) =>
+        LiteGraph.isValidConnection('IMAGE', input.type),
+      )
+  return (image ?? node.inputs.at(0))?.name
 }
 
 export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
   const { widgetId, imageEl, containerEl, modelValue, onEditEnd } = options
-  const nodeOutputStore = useNodeOutputStore()
 
   const node = useLiveGraphNode(() => {
     const location = locateWidgetNode(toValue(widgetId), nodeId)
@@ -99,28 +97,28 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     get: () => modelValue.value.x,
     set: (v: number) => {
       modelValue.value.x = v
-    }
+    },
   })
 
   const cropY = computed({
     get: () => modelValue.value.y,
     set: (v: number) => {
       modelValue.value.y = v
-    }
+    },
   })
 
   const cropWidth = computed({
     get: () => modelValue.value.width || 512,
     set: (v: number) => {
       modelValue.value.width = v
-    }
+    },
   })
 
   const cropHeight = computed({
     get: () => modelValue.value.height || 512,
     set: (v: number) => {
       modelValue.value.height = v
-    }
+    },
   })
 
   const isDragging = ref(false)
@@ -144,7 +142,7 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     get: () => {
       if (lockedRatio.value == null) return 'custom'
       const entry = Object.entries(ASPECT_RATIOS).find(
-        ([, v]) => v === lockedRatio.value
+        ([, v]) => v === lockedRatio.value,
       )
       return entry ? entry[0] : 'custom'
     },
@@ -157,7 +155,7 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
         ASPECT_RATIOS[key as keyof typeof ASPECT_RATIOS] ?? null
       applyLockedRatio()
       onEditEnd?.()
-    }
+    },
   })
 
   const isLockEnabled = computed({
@@ -169,7 +167,7 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
       if (!locked) {
         lockedRatio.value = null
       }
-    }
+    },
   })
 
   function applyLockedRatio() {
@@ -194,26 +192,18 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     }
   })
 
-  const inputImageUrl = computed<string | null>(() => {
-    const cropNode = node.value
-    if (!cropNode) return null
-
-    const sourceNode = resolveWidgetInputSource(
-      cropNode,
-      imageInputSlot(cropNode),
-      nodeId
-    )
-    if (!sourceNode) return null
-
-    return nodeOutputStore.getNodeImageUrls(sourceNode)?.[0] ?? null
-  })
+  const inputImageUrl = useWidgetInputImageUrl(
+    node,
+    () => node.value && imageInputName(node.value),
+    nodeId,
+  )
 
   watch(
     inputImageUrl,
     (url) => {
       imageUrl.value = url
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   watch(
@@ -224,7 +214,7 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
         isLoading.value = next
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const updateDisplayedDimensions = () => {
@@ -288,7 +278,7 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     left: `${imageOffsetX.value + cropX.value * scaleFactor.value - CROP_BOX_BORDER}px`,
     top: `${imageOffsetY.value + cropY.value * scaleFactor.value - CROP_BOX_BORDER}px`,
     width: `${cropWidth.value * scaleFactor.value}px`,
-    height: `${cropHeight.value * scaleFactor.value}px`
+    height: `${cropHeight.value * scaleFactor.value}px`,
   }))
 
   const CORNER_DIRECTIONS = new Set<ResizeDirection>(['nw', 'ne', 'sw', 'se'])
@@ -307,8 +297,8 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
         style: {
           left: `${x + HANDLE_SIZE}px`,
           top: `${y - HANDLE_SIZE / 2}px`,
-          width: `${Math.max(0, w - HANDLE_SIZE * 2)}px`
-        }
+          width: `${Math.max(0, w - HANDLE_SIZE * 2)}px`,
+        },
       },
       {
         direction: 'bottom',
@@ -316,8 +306,8 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
         style: {
           left: `${x + HANDLE_SIZE}px`,
           top: `${y + h - HANDLE_SIZE / 2}px`,
-          width: `${Math.max(0, w - HANDLE_SIZE * 2)}px`
-        }
+          width: `${Math.max(0, w - HANDLE_SIZE * 2)}px`,
+        },
       },
       {
         direction: 'left',
@@ -325,8 +315,8 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
         style: {
           left: `${x - HANDLE_SIZE / 2}px`,
           top: `${y + HANDLE_SIZE}px`,
-          height: `${Math.max(0, h - HANDLE_SIZE * 2)}px`
-        }
+          height: `${Math.max(0, h - HANDLE_SIZE * 2)}px`,
+        },
       },
       {
         direction: 'right',
@@ -334,8 +324,8 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
         style: {
           left: `${x + w - HANDLE_SIZE / 2}px`,
           top: `${y + HANDLE_SIZE}px`,
-          height: `${Math.max(0, h - HANDLE_SIZE * 2)}px`
-        }
+          height: `${Math.max(0, h - HANDLE_SIZE * 2)}px`,
+        },
       },
       {
         direction: 'nw',
@@ -344,8 +334,8 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
           left: `${x - borderMid - CORNER_HIT_SIZE / 2}px`,
           top: `${y - borderMid - CORNER_HIT_SIZE / 2}px`,
           width: `${CORNER_HIT_SIZE}px`,
-          height: `${CORNER_HIT_SIZE}px`
-        }
+          height: `${CORNER_HIT_SIZE}px`,
+        },
       },
       {
         direction: 'ne',
@@ -354,8 +344,8 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
           left: `${x + w + borderMid - CORNER_HIT_SIZE / 2}px`,
           top: `${y - borderMid - CORNER_HIT_SIZE / 2}px`,
           width: `${CORNER_HIT_SIZE}px`,
-          height: `${CORNER_HIT_SIZE}px`
-        }
+          height: `${CORNER_HIT_SIZE}px`,
+        },
       },
       {
         direction: 'sw',
@@ -364,8 +354,8 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
           left: `${x - borderMid - CORNER_HIT_SIZE / 2}px`,
           top: `${y + h + borderMid - CORNER_HIT_SIZE / 2}px`,
           width: `${CORNER_HIT_SIZE}px`,
-          height: `${CORNER_HIT_SIZE}px`
-        }
+          height: `${CORNER_HIT_SIZE}px`,
+        },
       },
       {
         direction: 'se',
@@ -374,16 +364,16 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
           left: `${x + w + borderMid - CORNER_HIT_SIZE / 2}px`,
           top: `${y + h + borderMid - CORNER_HIT_SIZE / 2}px`,
           width: `${CORNER_HIT_SIZE}px`,
-          height: `${CORNER_HIT_SIZE}px`
-        }
-      }
+          height: `${CORNER_HIT_SIZE}px`,
+        },
+      },
     ]
   })
 
   const resizeHandles = computed<ResizeHandle[]>(() => {
     if (!isLockEnabled.value) return allResizeHandles.value
     return allResizeHandles.value.filter((h) =>
-      CORNER_DIRECTIONS.has(h.direction)
+      CORNER_DIRECTIONS.has(h.direction),
     )
   })
 
@@ -430,10 +420,10 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     const maxY = naturalHeight.value - cropHeight.value
 
     cropX.value = Math.round(
-      Math.max(0, Math.min(maxX, dragStartCropX.value + deltaX))
+      Math.max(0, Math.min(maxX, dragStartCropX.value + deltaX)),
     )
     cropY.value = Math.round(
-      Math.max(0, Math.min(maxY, dragStartCropY.value + deltaY))
+      Math.max(0, Math.min(maxY, dragStartCropY.value + deltaY)),
     )
   }
 
@@ -498,7 +488,7 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
       const maxWidth = naturalWidth.value - resizeStartCropX.value
       newWidth = Math.max(
         MIN_CROP_SIZE_SOURCE_PX,
-        Math.min(maxWidth, resizeStartCropWidth.value + deltaX)
+        Math.min(maxWidth, resizeStartCropWidth.value + deltaX),
       )
     }
 
@@ -512,7 +502,7 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
       const maxHeight = naturalHeight.value - resizeStartCropY.value
       newHeight = Math.max(
         MIN_CROP_SIZE_SOURCE_PX,
-        Math.min(maxHeight, resizeStartCropHeight.value + deltaY)
+        Math.min(maxHeight, resizeStartCropHeight.value + deltaY),
       )
     }
 
@@ -530,7 +520,7 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     dir: ResizeDirection,
     deltaX: number,
     deltaY: number,
-    ratio: number
+    ratio: number,
   ) {
     const affectsLeft = dir === 'nw' || dir === 'sw'
     const affectsTop = dir === 'nw' || dir === 'ne'
@@ -621,6 +611,6 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     handleDragEnd,
     handleResizeStart,
     handleResizeMove,
-    handleResizeEnd
+    handleResizeEnd,
   }
 }

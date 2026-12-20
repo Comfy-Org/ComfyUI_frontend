@@ -16,7 +16,7 @@ import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import type {
   ComfyApp,
   ComfyExtension,
-  GraphConfigureContext
+  GraphConfigureContext,
 } from '@/types/comfy'
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -29,23 +29,23 @@ const graphLoadLifecycleHooks = new Set<string>([
   'beforeConfigureGraph',
   'afterConfigureGraph',
   'afterLoadGraph',
-  'onGraphLoadError'
+  'onGraphLoadError',
 ] satisfies (keyof ComfyExtension)[])
 
 const graphLoadEntrypoints = [
   'loadGraphData',
-  'loadApiJson'
+  'loadApiJson',
 ] satisfies (keyof ComfyApp)[]
 
 const graphConfigureHooks = new Set<string>([
   'beforeConfigureGraph',
-  'afterConfigureGraph'
+  'afterConfigureGraph',
 ])
 
 function argsWithApp(
   method: string,
   args: readonly unknown[],
-  app: ComfyApp
+  app: ComfyApp,
 ): unknown[] {
   return graphConfigureHooks.has(method)
     ? [...args.slice(0, -1), app, ...args.slice(-1)]
@@ -74,7 +74,7 @@ function createGraphLoadHookDispatch(app: ComfyApp) {
   for (const name of graphLoadEntrypoints) {
     const original = app[name]
     overrides.set(name, (...args: unknown[]) =>
-      dispatching ? Promise.resolve(false) : Reflect.apply(original, app, args)
+      dispatching ? Promise.resolve(false) : Reflect.apply(original, app, args),
     )
   }
   {
@@ -85,7 +85,7 @@ function createGraphLoadHookDispatch(app: ComfyApp) {
       return Reflect.apply(original, app, [
         file,
         openSource,
-        withGraphLoadHookOrigin(options)
+        withGraphLoadHookOrigin(options),
       ])
     })
   }
@@ -95,13 +95,13 @@ function createGraphLoadHookDispatch(app: ComfyApp) {
       if (override !== undefined) return override
       const value: unknown = Reflect.get(target, property, target)
       return typeof value === 'function' ? value.bind(target) : value
-    }
+    },
   })
   return {
     hookApp,
     endDispatch: () => {
       dispatching = false
-    }
+    },
   }
 }
 
@@ -114,27 +114,27 @@ function createSetupHookApp(app: ComfyApp, extensionName: string): ComfyApp {
           const attributedManager = target as typeof target & {
             registerSidebarTabForExtension?: (
               tab: Parameters<typeof target.registerSidebarTab>[0],
-              extensionName: string
+              extensionName: string,
             ) => void
           }
           return attributedManager.registerSidebarTabForExtension
             ? attributedManager.registerSidebarTabForExtension(
                 tab,
-                extensionName
+                extensionName,
               )
             : target.registerSidebarTab(tab)
         }
       }
       const value: unknown = Reflect.get(target, property, target)
       return typeof value === 'function' ? value.bind(target) : value
-    }
+    },
   })
   return new Proxy(app, {
     get(target, property) {
       if (property === 'extensionManager') return extensionManager
       const value: unknown = Reflect.get(target, property, target)
       return typeof value === 'function' ? value.bind(target) : value
-    }
+    },
   })
 }
 
@@ -158,7 +158,7 @@ export const useExtensionService = () => {
   const {
     wrapWithErrorHandling,
     wrapWithErrorHandlingAsync,
-    toastErrorHandler
+    toastErrorHandler,
   } = useErrorHandling()
 
   const registerExtension = (extension: ComfyExtension) => {
@@ -174,7 +174,7 @@ export const useExtensionService = () => {
 
     const contributes = extensionStore.contributes(extension.name)
     const addKeybinding = wrapWithErrorHandling(
-      keybindingStore.addDefaultKeybinding
+      keybindingStore.addDefaultKeybinding,
     )
     const addSetting = wrapWithErrorHandling(settingStore.addExtensionSetting)
 
@@ -212,15 +212,15 @@ export const useExtensionService = () => {
           console.error('[Extension Auth Hook Error]', {
             extension: extension.name,
             hook: 'onAuthUserResolved',
-            error
+            error,
           })
           toastErrorHandler(error)
-        }
+        },
       )
       authHookHandles.push(
         onUserResolved((user) => {
           void handleUserResolved(user)
-        })
+        }),
       )
     }
 
@@ -232,15 +232,15 @@ export const useExtensionService = () => {
           console.error('[Extension Auth Hook Error]', {
             extension: extension.name,
             hook: 'onAuthTokenRefreshed',
-            error
+            error,
           })
           toastErrorHandler(error)
-        }
+        },
       )
       authHookHandles.push(
         onTokenRefreshed(() => {
           void handleTokenRefreshed()
-        })
+        }),
       )
     }
 
@@ -252,15 +252,15 @@ export const useExtensionService = () => {
           console.error('[Extension Auth Hook Error]', {
             extension: extension.name,
             hook: 'onAuthUserLogout',
-            error
+            error,
           })
           toastErrorHandler(error)
-        }
+        },
       )
       authHookHandles.push(
         onUserLogout(() => {
           void handleUserLogout()
-        })
+        }),
       )
     }
 
@@ -306,7 +306,7 @@ export const useExtensionService = () => {
             `Error calling extension '${ext.name}' method '${method}'`,
             { error },
             { extension: ext },
-            { args }
+            { args },
           )
         }
       }
@@ -318,7 +318,7 @@ export const useExtensionService = () => {
     legacyMenuCompat.setCurrentExtension(ext.name)
     try {
       return await sidebarTabStore.attributeRegistrationsTo(ext.name, () =>
-        captureLegacyGraphPatches(useApp(), ext, 'setup', call)
+        captureLegacyGraphPatches(useApp(), ext, 'setup', call),
       )
     } finally {
       legacyMenuCompat.setCurrentExtension(null)
@@ -329,7 +329,7 @@ export const useExtensionService = () => {
     method: T,
     args: Parameters<ComfyExtensionParamsWithoutApp<T>>,
     app: ComfyApp,
-    onResult: (ext: ComfyExtension, result: unknown) => void
+    onResult: (ext: ComfyExtension, result: unknown) => void,
   ) => {
     const host = useApp()
     const hookArgs = argsWithApp(method, args, app)
@@ -340,10 +340,10 @@ export const useExtensionService = () => {
         const result: unknown =
           method === 'setup'
             ? runSetupHook(ext, () =>
-                fn.call(ext, ...args, createSetupHookApp(app, ext.name))
+                fn.call(ext, ...args, createSetupHookApp(app, ext.name)),
               )
             : captureLegacyGraphPatches(host, ext, method, () =>
-                fn.call(ext, ...hookArgs)
+                fn.call(ext, ...hookArgs),
               )
         onResult(ext, result)
       } catch (error) {
@@ -365,10 +365,10 @@ export const useExtensionService = () => {
         method,
         args,
         graphLoadDispatch?.hookApp ?? useApp(),
-        (ext, result) => calls.push({ ext, result })
+        (ext, result) => calls.push({ ext, result }),
       )
       return await settleHookCalls(calls, (ext, error) =>
-        logHookError(ext, method, args, error)
+        logHookError(ext, method, args, error),
       )
     } finally {
       graphLoadDispatch?.endDispatch()
@@ -385,7 +385,7 @@ export const useExtensionService = () => {
           app,
           ext,
           'nodeCreated',
-          () => fn.call(ext, node, app)
+          () => fn.call(ext, node, app),
         )
         if (result !== undefined) queueNodeCreatedResult({ ext, node, result })
       } catch (error) {
@@ -412,13 +412,13 @@ export const useExtensionService = () => {
               fn.call(
                 extension,
                 ...args,
-                createSetupHookApp(useApp(), extension.name)
-              )
-            )
+                createSetupHookApp(useApp(), extension.name),
+              ),
+            ),
           )
         } else {
           await captureLegacyGraphPatches(useApp(), extension, method, () =>
-            fn.call(extension, ...args, useApp())
+            fn.call(extension, ...args, useApp()),
           )
         }
       } catch (error) {
@@ -436,7 +436,7 @@ export const useExtensionService = () => {
     invokeExtensions,
     invokeExtensionsAsync,
     invokeStartupHook,
-    invokeNodeCreated
+    invokeNodeCreated,
   }
 }
 
@@ -444,13 +444,13 @@ function logHookError(
   ext: ComfyExtension,
   method: string,
   args: readonly unknown[],
-  error: unknown
+  error: unknown,
 ) {
   console.error(
     `Error calling extension '${ext.name}' method '${method}'`,
     { error },
     { extension: ext },
-    { args }
+    { args },
   )
 }
 
@@ -461,16 +461,16 @@ interface HookCall {
 
 async function settleHookCalls(
   calls: HookCall[],
-  logError: (ext: ComfyExtension, error: unknown) => void
+  logError: (ext: ComfyExtension, error: unknown) => void,
 ): Promise<unknown[]> {
   const awaited = calls.filter(({ result }) => result !== undefined)
   const settling = awaited.map(({ result }) => Promise.resolve(result))
   const values = await Promise.all(settling).catch(() =>
     Promise.all(
       settling.map((result, position) =>
-        result.catch((error) => logError(awaited[position].ext, error))
-      )
-    )
+        result.catch((error) => logError(awaited[position].ext, error)),
+      ),
+    ),
   )
   awaited.forEach((call, position) => {
     call.result = values[position]
@@ -503,10 +503,10 @@ async function handleNodeCreatedRejections() {
     if (start > 0) await Promise.resolve()
     for (const { ext, node, result } of pending.slice(
       start,
-      start + NODE_CREATED_SETTLE_CHUNK
+      start + NODE_CREATED_SETTLE_CHUNK,
     )) {
       Promise.resolve(result).catch((error: unknown) =>
-        logHookError(ext, 'nodeCreated', [node], error)
+        logHookError(ext, 'nodeCreated', [node], error),
       )
     }
   }

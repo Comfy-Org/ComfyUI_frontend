@@ -1,13 +1,11 @@
 // oxlint-disable no-misused-spread
 import { describe, expect, it, vi } from 'vitest'
 
-import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphNode
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import type {
+  LGraph,
+  LGraphNode,
+  Subgraph,
+} from '@/lib/litegraph/src/litegraph'
 import {
   collectAllNodes,
   collectFromNodes,
@@ -41,7 +39,6 @@ import {
   isMissingCandidateActive,
   findSubgraphNodePathById,
   executionIdToNodeLocatorId,
-  resolveInputSourceNode
 } from '@/utils/graphTraversalUtil'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -55,14 +52,14 @@ function createMockNode(
     subgraph?: Subgraph
     callback?: () => void
     graph?: LGraph
-  } = {}
+  } = {},
 ): LGraphNode {
   const node = createMockLGraphNode({
     id: toNodeId(id),
     isSubgraphNode: options.isSubgraph ? () => true : undefined,
     subgraph: options.subgraph,
     onExecutionStart: options.callback,
-    graph: options.graph
+    graph: options.graph,
   }) satisfies Partial<LGraphNode>
   options.graph?.nodes.push(node)
   return node
@@ -76,14 +73,14 @@ function createMockGraph(nodes: LGraphNode[]): LGraph {
     _nodes: nodes,
     nodes: nodes,
     isRootGraph: true,
-    getNodeById: (id) => nodes.find((n) => String(n.id) === String(id)) || null
+    getNodeById: (id) => nodes.find((n) => String(n.id) === String(id)) || null,
   } satisfies Partial<LGraph> as LGraph
 }
 
 function createMockSubgraph(
   id: string,
   nodes: LGraphNode[],
-  rootGraph?: LGraph
+  rootGraph?: LGraph,
 ): Subgraph {
   const graph = {
     id,
@@ -92,7 +89,7 @@ function createMockSubgraph(
     isRootGraph: false,
     rootGraph,
     getNodeById: (nodeId) =>
-      nodes.find((n) => String(n.id) === String(nodeId)) || null
+      nodes.find((n) => String(n.id) === String(nodeId)) || null,
   } satisfies Partial<Subgraph> as Subgraph
   return graph
 }
@@ -107,8 +104,8 @@ describe('graphTraversalUtil', () => {
       expect(
         executionIdFromState(graph, {
           id: toNodeId(''),
-          graphId: ROOT_GRAPH_ID
-        })
+          graphId: ROOT_GRAPH_ID,
+        }),
       ).toBeNull()
     })
   })
@@ -118,12 +115,12 @@ describe('graphTraversalUtil', () => {
       const inner = createMockSubgraph('inner-uuid', [])
       const innerNode = createMockNode('27', {
         isSubgraph: true,
-        subgraph: inner
+        subgraph: inner,
       })
       const outer = createMockSubgraph('outer-uuid', [innerNode])
       const outerNode = createMockNode('57', {
         isSubgraph: true,
-        subgraph: outer
+        subgraph: outer,
       })
       const root = createMockGraph([outerNode])
 
@@ -181,7 +178,7 @@ describe('graphTraversalUtil', () => {
       it('should return subgraph path for nested node', () => {
         expect(getSubgraphPathFromExecutionId('123:456:789')).toEqual([
           '123',
-          '456'
+          '456',
         ])
       })
 
@@ -235,12 +232,12 @@ describe('graphTraversalUtil', () => {
         const deepSubgraph = createMockSubgraph('deep-uuid', [])
         const midNode = createMockNode('2', {
           isSubgraph: true,
-          subgraph: deepSubgraph
+          subgraph: deepSubgraph,
         })
         const midSubgraph = createMockSubgraph('mid-uuid', [midNode])
         const topNode = createMockNode('1', {
           isSubgraph: true,
-          subgraph: midSubgraph
+          subgraph: midSubgraph,
         })
         const graph = createMockGraph([topNode])
 
@@ -286,7 +283,7 @@ describe('graphTraversalUtil', () => {
         const node2 = createMockNode(2, {
           isSubgraph: true,
           subgraph,
-          callback: callback2
+          callback: callback2,
         })
 
         const graph = createMockGraph([node1, node2])
@@ -307,7 +304,7 @@ describe('graphTraversalUtil', () => {
         const midNode1 = createMockNode(200, { callback: callbacks[2] })
         const midNode2 = createMockNode(201, {
           isSubgraph: true,
-          subgraph: deepSubgraph
+          subgraph: deepSubgraph,
         })
         const midSubgraph = createMockSubgraph('mid-uuid', [midNode1, midNode2])
 
@@ -315,7 +312,7 @@ describe('graphTraversalUtil', () => {
         const node2 = createMockNode(2, {
           isSubgraph: true,
           subgraph: midSubgraph,
-          callback: callbacks[1]
+          callback: callbacks[1],
         })
 
         const graph = createMockGraph([node1, node2])
@@ -343,7 +340,7 @@ describe('graphTraversalUtil', () => {
 
         const nodes = [
           createMockNode(1),
-          createMockNode(2, { isSubgraph: true, subgraph })
+          createMockNode(2, { isSubgraph: true, subgraph }),
         ]
 
         const graph = createMockGraph(nodes)
@@ -380,7 +377,7 @@ describe('graphTraversalUtil', () => {
 
         const nodes = [
           createMockNode(1),
-          createMockNode(2, { isSubgraph: true, subgraph })
+          createMockNode(2, { isSubgraph: true, subgraph }),
         ]
 
         const graph = createMockGraph(nodes)
@@ -408,16 +405,16 @@ describe('graphTraversalUtil', () => {
         const midNode = createMockNode(200)
         const midSubgraphNode = createMockNode(201, {
           isSubgraph: true,
-          subgraph: deepSubgraph
+          subgraph: deepSubgraph,
         })
         const midSubgraph = createMockSubgraph('mid-uuid', [
           midNode,
-          midSubgraphNode
+          midSubgraphNode,
         ])
 
         const nodes = [
           createMockNode(1),
-          createMockNode(2, { isSubgraph: true, subgraph: midSubgraph })
+          createMockNode(2, { isSubgraph: true, subgraph: midSubgraph }),
         ]
 
         const graph = createMockGraph(nodes)
@@ -432,11 +429,11 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph('self-cycle-uuid', innerNodes)
         innerNodes.push(
           createMockNode(10, { isSubgraph: true, subgraph }),
-          createMockNode(11)
+          createMockNode(11),
         )
 
         const graph = createMockGraph([
-          createMockNode(1, { isSubgraph: true, subgraph })
+          createMockNode(1, { isSubgraph: true, subgraph }),
         ])
 
         const results = mapAllNodes(graph, (node) => Number(node.id))
@@ -448,17 +445,17 @@ describe('graphTraversalUtil', () => {
         const firstNodes: LGraphNode[] = []
         const first = createMockSubgraph('first-cycle-uuid', firstNodes)
         const second = createMockSubgraph('second-cycle-uuid', [
-          createMockNode(20, { isSubgraph: true, subgraph: first })
+          createMockNode(20, { isSubgraph: true, subgraph: first }),
         ])
         firstNodes.push(
-          createMockNode(10, { isSubgraph: true, subgraph: second })
+          createMockNode(10, { isSubgraph: true, subgraph: second }),
         )
         const graph = createMockGraph([
-          createMockNode(1, { isSubgraph: true, subgraph: first })
+          createMockNode(1, { isSubgraph: true, subgraph: first }),
         ])
 
         expect(mapAllNodes(graph, (node) => Number(node.id))).toEqual([
-          20, 10, 1
+          20, 10, 1,
         ])
       })
 
@@ -468,7 +465,7 @@ describe('graphTraversalUtil', () => {
 
         const graph = createMockGraph([
           createMockNode(1, { isSubgraph: true, subgraph }),
-          createMockNode(2, { isSubgraph: true, subgraph })
+          createMockNode(2, { isSubgraph: true, subgraph }),
         ])
 
         const results = mapAllNodes(graph, (node) => Number(node.id))
@@ -484,11 +481,11 @@ describe('graphTraversalUtil', () => {
 
         const graph = createMockGraph([
           createMockNode(1, { isSubgraph: true, subgraph }),
-          createMockNode(2, { isSubgraph: true, subgraph })
+          createMockNode(2, { isSubgraph: true, subgraph }),
         ])
 
         expect(mapUniqueNodes(graph, (node) => Number(node.id))).toEqual([
-          100, 1, 2
+          100, 1, 2,
         ])
       })
 
@@ -497,15 +494,15 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph('cycle-uuid', innerNodes)
         innerNodes.push(
           createMockNode(10, { isSubgraph: true, subgraph }),
-          createMockNode(11)
+          createMockNode(11),
         )
 
         const graph = createMockGraph([
-          createMockNode(1, { isSubgraph: true, subgraph })
+          createMockNode(1, { isSubgraph: true, subgraph }),
         ])
 
         expect(mapUniqueNodes(graph, (node) => Number(node.id))).toEqual([
-          10, 11, 1
+          10, 11, 1,
         ])
       })
     })
@@ -532,7 +529,7 @@ describe('graphTraversalUtil', () => {
 
         const nodes = [
           createMockNode(1),
-          createMockNode(2, { isSubgraph: true, subgraph })
+          createMockNode(2, { isSubgraph: true, subgraph }),
         ]
 
         const graph = createMockGraph(nodes)
@@ -565,7 +562,7 @@ describe('graphTraversalUtil', () => {
           createMockNode(1),
           { ...createMockNode(2), type: subgraphId } as LGraphNode,
           createMockNode(3),
-          { ...createMockNode(4), type: subgraphId } as LGraphNode
+          { ...createMockNode(4), type: subgraphId } as LGraphNode,
         ]
         const graph = createMockGraph(nodes)
 
@@ -584,11 +581,11 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph('self-cycle-uuid', innerNodes)
         innerNodes.push(
           createMockNode(10, { isSubgraph: true, subgraph }),
-          createMockNode(11)
+          createMockNode(11),
         )
 
         const graph = createMockGraph([
-          createMockNode(1, { isSubgraph: true, subgraph })
+          createMockNode(1, { isSubgraph: true, subgraph }),
         ])
 
         const visited: number[] = []
@@ -603,13 +600,13 @@ describe('graphTraversalUtil', () => {
         const firstNodes: LGraphNode[] = []
         const first = createMockSubgraph('first-cycle-uuid', firstNodes)
         const second = createMockSubgraph('second-cycle-uuid', [
-          createMockNode(20, { isSubgraph: true, subgraph: first })
+          createMockNode(20, { isSubgraph: true, subgraph: first }),
         ])
         firstNodes.push(
-          createMockNode(10, { isSubgraph: true, subgraph: second })
+          createMockNode(10, { isSubgraph: true, subgraph: second }),
         )
         const graph = createMockGraph([
-          createMockNode(1, { isSubgraph: true, subgraph: first })
+          createMockNode(1, { isSubgraph: true, subgraph: first }),
         ])
 
         const visited: number[] = []
@@ -626,7 +623,7 @@ describe('graphTraversalUtil', () => {
 
         const graph = createMockGraph([
           createMockNode(1, { isSubgraph: true, subgraph }),
-          createMockNode(2, { isSubgraph: true, subgraph })
+          createMockNode(2, { isSubgraph: true, subgraph }),
         ])
 
         const visited: number[] = []
@@ -655,7 +652,7 @@ describe('graphTraversalUtil', () => {
 
         const nodes = [
           createMockNode(1),
-          createMockNode(2, { isSubgraph: true, subgraph })
+          createMockNode(2, { isSubgraph: true, subgraph }),
         ]
 
         const graph = createMockGraph(nodes)
@@ -681,7 +678,7 @@ describe('graphTraversalUtil', () => {
 
         const nodes = [
           createMockNode(1),
-          createMockNode(2, { isSubgraph: true, subgraph })
+          createMockNode(2, { isSubgraph: true, subgraph }),
         ]
 
         const graph = createMockGraph(nodes)
@@ -696,11 +693,11 @@ describe('graphTraversalUtil', () => {
         const deepSubgraph = createMockSubgraph(targetUuid, [])
 
         const midSubgraph = createMockSubgraph('mid-uuid', [
-          createMockNode(200, { isSubgraph: true, subgraph: deepSubgraph })
+          createMockNode(200, { isSubgraph: true, subgraph: deepSubgraph }),
         ])
 
         const graph = createMockGraph([
-          createMockNode(1, { isSubgraph: true, subgraph: midSubgraph })
+          createMockNode(1, { isSubgraph: true, subgraph: midSubgraph }),
         ])
 
         const found = findSubgraphByUuid(graph, targetUuid)
@@ -712,7 +709,7 @@ describe('graphTraversalUtil', () => {
       it('should return null for non-existent UUID', () => {
         const subgraph = createMockSubgraph('some-uuid', [])
         const graph = createMockGraph([
-          createMockNode(1, { isSubgraph: true, subgraph })
+          createMockNode(1, { isSubgraph: true, subgraph }),
         ])
 
         const found = findSubgraphByUuid(graph, 'non-existent-uuid')
@@ -740,7 +737,7 @@ describe('graphTraversalUtil', () => {
 
         const subgraphNode = createMockNode('456', {
           isSubgraph: true,
-          subgraph
+          subgraph,
         })
 
         const graph = createMockGraph([createMockNode('123'), subgraphNode])
@@ -757,13 +754,13 @@ describe('graphTraversalUtil', () => {
 
         const midNode = createMockNode('456', {
           isSubgraph: true,
-          subgraph: deepSubgraph
+          subgraph: deepSubgraph,
         })
         const midSubgraph = createMockSubgraph('mid-uuid', [midNode])
 
         const topNode = createMockNode('123', {
           isSubgraph: true,
-          subgraph: midSubgraph
+          subgraph: midSubgraph,
         })
 
         const graph = createMockGraph([topNode])
@@ -777,7 +774,7 @@ describe('graphTraversalUtil', () => {
       it('should return null for invalid path', () => {
         const subgraph = createMockSubgraph('sub-uuid', [createMockNode('789')])
         const graph = createMockGraph([
-          createMockNode('456', { isSubgraph: true, subgraph })
+          createMockNode('456', { isSubgraph: true, subgraph }),
         ])
 
         const found = getNodeByExecutionId(graph, '123:789')
@@ -802,12 +799,12 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph('sub-uuid', [targetNode])
         const host = createMockNode(remappedNodeId, {
           isSubgraph: true,
-          subgraph
+          subgraph,
         })
         const graph = createMockGraph([host])
 
         expect(getNodeByExecutionId(graph, `${remappedNodeId}:7`)).toBe(
-          targetNode
+          targetNode,
         )
       })
     })
@@ -827,13 +824,13 @@ describe('graphTraversalUtil', () => {
 
         const midNode = createMockNode('456', {
           isSubgraph: true,
-          subgraph: deepSubgraph
+          subgraph: deepSubgraph,
         })
         const midSubgraph = createMockSubgraph('mid-uuid', [midNode])
 
         const topNode = createMockNode('123', {
           isSubgraph: true,
-          subgraph: midSubgraph
+          subgraph: midSubgraph,
         })
 
         const rootGraph = createMockGraph([topNode])
@@ -857,7 +854,7 @@ describe('graphTraversalUtil', () => {
         const node = createMockNode('42')
         const rootGraph = createMockGraph([node])
         expect(getExecutionIdForNodeInGraph(rootGraph, rootGraph, '42')).toBe(
-          '42'
+          '42',
         )
       })
 
@@ -866,7 +863,7 @@ describe('graphTraversalUtil', () => {
         const rootGraph = createMockGraph([node])
         const otherRoot = createMockGraph([])
         expect(getExecutionIdForNodeInGraph(otherRoot, rootGraph, '42')).toBe(
-          '42'
+          '42',
         )
       })
 
@@ -875,12 +872,12 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph('sub-uuid', [interior])
         const subgraphNode = createMockNode('65', {
           isSubgraph: true,
-          subgraph
+          subgraph,
         })
         const rootGraph = createMockGraph([subgraphNode])
 
         expect(getExecutionIdForNodeInGraph(rootGraph, subgraph, '63')).toBe(
-          '65:63'
+          '65:63',
         )
       })
 
@@ -889,17 +886,17 @@ describe('graphTraversalUtil', () => {
         const deep = createMockSubgraph('deep', [interior])
         const midNode = createMockNode('456', {
           isSubgraph: true,
-          subgraph: deep
+          subgraph: deep,
         })
         const mid = createMockSubgraph('mid', [midNode])
         const topNode = createMockNode('123', {
           isSubgraph: true,
-          subgraph: mid
+          subgraph: mid,
         })
         const rootGraph = createMockGraph([topNode])
 
         expect(getExecutionIdForNodeInGraph(rootGraph, deep, '999')).toBe(
-          '123:456:999'
+          '123:456:999',
         )
       })
 
@@ -908,13 +905,13 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph('sub-uuid', [interior])
         const subgraphNode = createMockNode('65', {
           isSubgraph: true,
-          subgraph
+          subgraph,
         })
         const rootGraph = createMockGraph([subgraphNode])
         interior.graph = null
 
         expect(
-          getExecutionIdForNodeInGraph(rootGraph, subgraph, interior.id)
+          getExecutionIdForNodeInGraph(rootGraph, subgraph, interior.id),
         ).toBe('65:63')
       })
 
@@ -924,7 +921,7 @@ describe('graphTraversalUtil', () => {
         const rootGraph = createMockGraph([])
 
         expect(
-          getExecutionIdForNodeInGraph(rootGraph, orphanSubgraph, '63')
+          getExecutionIdForNodeInGraph(rootGraph, orphanSubgraph, '63'),
         ).toBe('63')
       })
     })
@@ -945,7 +942,7 @@ describe('graphTraversalUtil', () => {
         const subgraph = makeActiveSubgraph('sub', [interior])
         const container = createMockNode('65', {
           isSubgraph: true,
-          subgraph
+          subgraph,
         })
         const rootGraph = createMockGraph([container])
 
@@ -959,7 +956,7 @@ describe('graphTraversalUtil', () => {
           id: 65,
           isSubgraphNode: () => true,
           subgraph,
-          mode: LGraphEventMode.BYPASS
+          mode: LGraphEventMode.BYPASS,
         }) satisfies Partial<LGraphNode>
         const rootGraph = createMockGraph([container])
 
@@ -971,14 +968,14 @@ describe('graphTraversalUtil', () => {
         const deep = makeActiveSubgraph('deep', [interior])
         const midNode = createMockNode('456', {
           isSubgraph: true,
-          subgraph: deep
+          subgraph: deep,
         })
         const mid = makeActiveSubgraph('mid', [midNode])
         const topNode = createMockLGraphNode({
           id: 123,
           isSubgraphNode: () => true,
           subgraph: mid,
-          mode: LGraphEventMode.NEVER
+          mode: LGraphEventMode.NEVER,
         }) satisfies Partial<LGraphNode>
         const rootGraph = createMockGraph([topNode])
 
@@ -1000,7 +997,7 @@ describe('graphTraversalUtil', () => {
       it('returns false when the target node itself is bypassed', () => {
         const node = createMockLGraphNode({
           id: 42,
-          mode: LGraphEventMode.BYPASS
+          mode: LGraphEventMode.BYPASS,
         }) satisfies Partial<LGraphNode>
         const rootGraph = createMockGraph([node])
 
@@ -1014,7 +1011,7 @@ describe('graphTraversalUtil', () => {
           id: 65,
           isSubgraphNode: () => true,
           subgraph,
-          mode: LGraphEventMode.BYPASS
+          mode: LGraphEventMode.BYPASS,
         }) satisfies Partial<LGraphNode>
         const rootGraph = createMockGraph([container])
 
@@ -1030,7 +1027,7 @@ describe('graphTraversalUtil', () => {
           id: 65,
           isSubgraphNode: () => true,
           subgraph,
-          mode: LGraphEventMode.BYPASS
+          mode: LGraphEventMode.BYPASS,
         }) satisfies Partial<LGraphNode>
         return createMockGraph([container])
       }
@@ -1040,14 +1037,14 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph('sub', [interior])
         const container = createMockNode('65', {
           isSubgraph: true,
-          subgraph
+          subgraph,
         })
         const rootGraph = createMockGraph([container])
         expect(
           isMissingCandidateActive(rootGraph, {
             nodeId: toNodeId('65:63'),
-            isMissing: true
-          })
+            isMissing: true,
+          }),
         ).toBe(true)
       })
 
@@ -1056,9 +1053,9 @@ describe('graphTraversalUtil', () => {
         expect(
           isMissingCandidateActive(rootGraph, {
             nodeId: toNodeId('65:63'),
-            isMissing: true
+            isMissing: true,
           }),
-          'a container bypassed after the pipeline-start filter must not resurface the candidate'
+          'a container bypassed after the pipeline-start filter must not resurface the candidate',
         ).toBe(false)
       })
 
@@ -1067,14 +1064,14 @@ describe('graphTraversalUtil', () => {
         expect(
           isMissingCandidateActive(rootGraph, {
             nodeId: toNodeId('1'),
-            isMissing: undefined
-          })
+            isMissing: undefined,
+          }),
         ).toBe(false)
         expect(
           isMissingCandidateActive(rootGraph, {
             nodeId: toNodeId('1'),
-            isMissing: false
-          })
+            isMissing: false,
+          }),
         ).toBe(false)
       })
 
@@ -1083,8 +1080,8 @@ describe('graphTraversalUtil', () => {
         expect(
           isMissingCandidateActive(rootGraph, {
             nodeId: undefined,
-            isMissing: true
-          })
+            isMissing: true,
+          }),
         ).toBe(true)
       })
 
@@ -1094,8 +1091,8 @@ describe('graphTraversalUtil', () => {
           isMissingCandidateActive(rootGraph, {
             nodeId: '65',
             sourceExecutionId: '65:63',
-            isMissing: true
-          })
+            isMissing: true,
+          }),
         ).toBe(false)
       })
     })
@@ -1105,15 +1102,15 @@ describe('graphTraversalUtil', () => {
         const rootNode = createMockNode('65')
         const sourceNode = createMockLGraphNode({
           id: 42,
-          mode: LGraphEventMode.BYPASS
+          mode: LGraphEventMode.BYPASS,
         }) satisfies Partial<LGraphNode>
         const rootGraph = createMockGraph([rootNode, sourceNode])
 
         expect(
           isCandidateScopeActive(rootGraph, {
             nodeId: '65',
-            sourceExecutionId: '42'
-          })
+            sourceExecutionId: '42',
+          }),
         ).toBe(false)
       })
     })
@@ -1125,7 +1122,7 @@ describe('graphTraversalUtil', () => {
         node.graph = graph
         const execId = executionIdFromState(graph, {
           id: toNodeId(123),
-          graphId: ROOT_GRAPH_ID
+          graphId: ROOT_GRAPH_ID,
         })
         expect(execId).toBe('123')
       })
@@ -1134,7 +1131,7 @@ describe('graphTraversalUtil', () => {
         const graph = createMockGraph([])
         const execId = executionIdFromState(graph, {
           id: toNodeId(777),
-          graphId: ROOT_GRAPH_ID
+          graphId: ROOT_GRAPH_ID,
         })
         expect(execId).toBe('777')
       })
@@ -1144,7 +1141,7 @@ describe('graphTraversalUtil', () => {
         const rawId = 'insert:abc123:root:node:5'
         const execId = executionIdFromState(graph, {
           id: toNodeId(rawId),
-          graphId: ROOT_GRAPH_ID
+          graphId: ROOT_GRAPH_ID,
         })
         expect(execId).toBe(rawId)
       })
@@ -1155,7 +1152,7 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph(subgraphUuid, [targetNode])
         const topNode = createMockNode('123', {
           isSubgraph: true,
-          subgraph
+          subgraph,
         })
         const rootGraph = createMockGraph([topNode])
 
@@ -1165,7 +1162,7 @@ describe('graphTraversalUtil', () => {
 
         const execId = executionIdFromState(rootGraph, {
           id: toNodeId(999),
-          graphId: subgraphUuid
+          graphId: subgraphUuid,
         })
 
         expect(execId).toBe('123:999')
@@ -1176,7 +1173,7 @@ describe('graphTraversalUtil', () => {
       it('should return the bare id for a root-graph node', () => {
         const locatorId = locatorIdFromState(
           { id: toNodeId(123), graphId: ROOT_GRAPH_ID },
-          ROOT_GRAPH_ID
+          ROOT_GRAPH_ID,
         )
         expect(locatorId).toBe('123')
       })
@@ -1185,7 +1182,7 @@ describe('graphTraversalUtil', () => {
         const subgraphUuid = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'
         const locatorId = locatorIdFromState(
           { id: toNodeId(999), graphId: subgraphUuid },
-          ROOT_GRAPH_ID
+          ROOT_GRAPH_ID,
         )
         expect(locatorId).toBe(`${subgraphUuid}:999`)
       })
@@ -1194,7 +1191,7 @@ describe('graphTraversalUtil', () => {
         const rawId = 'insert:abc123:root:node:5'
         const locatorId = locatorIdFromState(
           { id: toNodeId(rawId), graphId: ROOT_GRAPH_ID },
-          ROOT_GRAPH_ID
+          ROOT_GRAPH_ID,
         )
         expect(locatorId).toBe('~root:insert%3Aabc123%3Aroot%3Anode%3A5')
       })
@@ -1204,10 +1201,10 @@ describe('graphTraversalUtil', () => {
         const rawId = 'insert:abc123:root:node:5'
         const locatorId = locatorIdFromState(
           { id: toNodeId(rawId), graphId: subgraphUuid },
-          ROOT_GRAPH_ID
+          ROOT_GRAPH_ID,
         )
         expect(locatorId).toBe(
-          `~subgraph:${subgraphUuid}:insert%3Aabc123%3Aroot%3Anode%3A5`
+          `~subgraph:${subgraphUuid}:insert%3Aabc123%3Aroot%3Anode%3A5`,
         )
       })
     })
@@ -1221,14 +1218,14 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph(subgraphUuid, [interiorNode])
         const graph = createMockGraph([
           rootNode,
-          createMockNode('456', { isSubgraph: true, subgraph })
+          createMockNode('456', { isSubgraph: true, subgraph }),
         ])
 
         expect(
-          getNodeByState(graph, { id: nodeId, graphId: ROOT_GRAPH_ID })
+          getNodeByState(graph, { id: nodeId, graphId: ROOT_GRAPH_ID }),
         ).toBe(rootNode)
         expect(
-          getNodeByState(graph, { id: nodeId, graphId: subgraphUuid })
+          getNodeByState(graph, { id: nodeId, graphId: subgraphUuid }),
         ).toBe(interiorNode)
       })
     })
@@ -1251,7 +1248,7 @@ describe('graphTraversalUtil', () => {
 
         const graph = createMockGraph([
           createMockNode('123'),
-          createMockNode('456', { isSubgraph: true, subgraph })
+          createMockNode('456', { isSubgraph: true, subgraph }),
         ])
 
         const locatorId = `${targetUuid}:789`
@@ -1270,10 +1267,10 @@ describe('graphTraversalUtil', () => {
 
       it('should return null when subgraph UUID not found', () => {
         const subgraph = createMockSubgraph('some-uuid', [
-          createMockNode('789')
+          createMockNode('789'),
         ])
         const graph = createMockGraph([
-          createMockNode('456', { isSubgraph: true, subgraph })
+          createMockNode('456', { isSubgraph: true, subgraph }),
         ])
 
         const locatorId = 'non-existent-uuid:789'
@@ -1316,7 +1313,7 @@ describe('graphTraversalUtil', () => {
           createMockNode(1),
           { ...createMockNode(2), type: subgraphId } as LGraphNode,
           createMockNode(3),
-          { ...createMockNode(4), type: subgraphId } as LGraphNode
+          { ...createMockNode(4), type: subgraphId } as LGraphNode,
         ]
         const graph = createMockGraph(nodes)
 
@@ -1333,7 +1330,7 @@ describe('graphTraversalUtil', () => {
         const rootNodes = [
           { ...createMockNode(1), type: subgraphId } as LGraphNode,
           createMockNode(2),
-          { ...createMockNode(3), type: subgraphId } as LGraphNode
+          { ...createMockNode(3), type: subgraphId } as LGraphNode,
         ]
         const rootGraph = createMockGraph(rootNodes)
 
@@ -1360,7 +1357,7 @@ describe('graphTraversalUtil', () => {
         const nodes = [
           { ...createMockNode(1), type: subgraphId } as LGraphNode,
           { ...createMockNode(2), type: subgraphId } as LGraphNode,
-          createMockNode(3)
+          createMockNode(3),
         ]
         const graph = createMockGraph(nodes)
 
@@ -1381,12 +1378,12 @@ describe('graphTraversalUtil', () => {
           createMockNode(1),
           { ...createMockNode(2), type: subgraphId } as LGraphNode,
           createMockNode(3),
-          { ...createMockNode(4), type: subgraphId } as LGraphNode
+          { ...createMockNode(4), type: subgraphId } as LGraphNode,
         ]
         const graph = createMockGraph(nodes)
 
         const results = mapSubgraphNodes(graph, subgraphId, (node) =>
-          Number(node.id)
+          Number(node.id),
         )
 
         expect(results).toEqual([2, 4])
@@ -1395,7 +1392,7 @@ describe('graphTraversalUtil', () => {
       it('should return empty array for null inputs', () => {
         expect(mapSubgraphNodes(null, 'id', (n) => n.id)).toEqual([])
         expect(
-          mapSubgraphNodes(createMockGraph([]), null, (n) => n.id)
+          mapSubgraphNodes(createMockGraph([]), null, (n) => n.id),
         ).toEqual([])
       })
 
@@ -1404,18 +1401,18 @@ describe('graphTraversalUtil', () => {
         const nodes = [
           { ...createMockNode(1), type: subgraphId } as LGraphNode,
           { ...createMockNode(2), type: 'other' } as LGraphNode,
-          { ...createMockNode(3), type: subgraphId } as LGraphNode
+          { ...createMockNode(3), type: subgraphId } as LGraphNode,
         ]
         const graph = createMockGraph(nodes)
 
         const results = mapSubgraphNodes(graph, subgraphId, (node) => ({
           id: Number(node.id),
-          isTarget: true
+          isTarget: true,
         }))
 
         expect(results).toEqual([
           { id: 1, isTarget: true },
-          { id: 3, isTarget: true }
+          { id: 3, isTarget: true },
         ])
       })
     })
@@ -1426,7 +1423,7 @@ describe('graphTraversalUtil', () => {
           { id: 'input', constructor: { comfyClass: 'SubgraphInputNode' } },
           { id: 'output', constructor: { comfyClass: 'SubgraphOutputNode' } },
           { id: 'user1', constructor: { comfyClass: 'CLIPTextEncode' } },
-          { id: 'user2', constructor: { comfyClass: 'KSampler' } }
+          { id: 'user2', constructor: { comfyClass: 'KSampler' } },
         ] as LGraphNode[]
 
         const subgraph = createMockSubgraph('sub-uuid', nodes)
@@ -1439,7 +1436,7 @@ describe('graphTraversalUtil', () => {
       it('should handle subgraph with only IO nodes', () => {
         const nodes = [
           { id: 'input', constructor: { comfyClass: 'SubgraphInputNode' } },
-          { id: 'output', constructor: { comfyClass: 'SubgraphOutputNode' } }
+          { id: 'output', constructor: { comfyClass: 'SubgraphOutputNode' } },
         ] as LGraphNode[]
 
         const subgraph = createMockSubgraph('sub-uuid', nodes)
@@ -1451,7 +1448,7 @@ describe('graphTraversalUtil', () => {
       it('should handle subgraph with only user nodes', () => {
         const nodes = [
           { id: 'user1', constructor: { comfyClass: 'CLIPTextEncode' } },
-          { id: 'user2', constructor: { comfyClass: 'KSampler' } }
+          { id: 'user2', constructor: { comfyClass: 'KSampler' } },
         ] as LGraphNode[]
 
         const subgraph = createMockSubgraph('sub-uuid', nodes)
@@ -1475,7 +1472,7 @@ describe('graphTraversalUtil', () => {
         const nodes = [
           createMockNode('1'),
           createMockNode('2'),
-          createMockNode('3')
+          createMockNode('3'),
         ]
 
         traverseNodesDepthFirst(nodes, {
@@ -1483,12 +1480,12 @@ describe('graphTraversalUtil', () => {
             visited.push(`${node.id}:${context}`)
             return `${context}-${node.id}`
           },
-          initialContext: 'root'
+          initialContext: 'root',
         })
 
         expect(
           visited,
-          'stack-based DFS visits siblings last-in-first-out'
+          'stack-based DFS visits siblings last-in-first-out',
         ).toEqual(['3:root', '2:root', '1:root'])
       })
 
@@ -1498,7 +1495,7 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph('sub-uuid', [subNode])
         const nodes = [
           createMockNode('1'),
-          createMockNode('2', { isSubgraph: true, subgraph })
+          createMockNode('2', { isSubgraph: true, subgraph }),
         ]
 
         traverseNodesDepthFirst(nodes, {
@@ -1506,12 +1503,12 @@ describe('graphTraversalUtil', () => {
             visited.push(`${node.id}:${depth}`)
             return depth + 1
           },
-          initialContext: 0
+          initialContext: 0,
         })
 
         expect(
           visited,
-          'a subgraph node is followed by its children before the next sibling'
+          'a subgraph node is followed by its children before the next sibling',
         ).toEqual(['2:0', 'sub1:1', '1:0'])
       })
 
@@ -1522,7 +1519,7 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph('sub-uuid', [subNode])
         const nodes = [
           createMockNode('1'),
-          createMockNode('2', { isSubgraph: true, subgraph })
+          createMockNode('2', { isSubgraph: true, subgraph }),
         ]
 
         traverseNodesDepthFirst(nodes, {
@@ -1532,12 +1529,12 @@ describe('graphTraversalUtil', () => {
             return context
           },
           initialContext: null,
-          expandSubgraphs: false
+          expandSubgraphs: false,
         })
 
         expect(
           visited,
-          'stack-based DFS visits siblings last-in-first-out'
+          'stack-based DFS visits siblings last-in-first-out',
         ).toEqual(['2', '1'])
         expect(contexts).toEqual([null, null])
         expect(visited).not.toContain('sub1')
@@ -1551,13 +1548,13 @@ describe('graphTraversalUtil', () => {
 
         const midNode = createMockNode('200', {
           isSubgraph: true,
-          subgraph: deepSubgraph
+          subgraph: deepSubgraph,
         })
         const midSubgraph = createMockSubgraph('mid-uuid', [midNode])
 
         const topNode = createMockNode('100', {
           isSubgraph: true,
-          subgraph: midSubgraph
+          subgraph: midSubgraph,
         })
 
         traverseNodesDepthFirst([topNode], {
@@ -1565,7 +1562,7 @@ describe('graphTraversalUtil', () => {
             visited.push(`${node.id}:${path}`)
             return path ? `${path}/${node.id}` : String(node.id)
           },
-          initialContext: ''
+          initialContext: '',
         })
 
         expect(visited).toEqual(['100:', '200:100', '300:100/200'])
@@ -1577,18 +1574,18 @@ describe('graphTraversalUtil', () => {
         const nodes = [
           createMockNode('1'),
           createMockNode('2'),
-          createMockNode('3')
+          createMockNode('3'),
         ]
 
         const results = collectFromNodes(nodes, {
           collector: (node) => `node-${node.id}`,
           contextBuilder: (_node, context) => context,
-          initialContext: null
+          initialContext: null,
         })
 
         expect(
           results,
-          'stack-based DFS visits siblings last-in-first-out'
+          'stack-based DFS visits siblings last-in-first-out',
         ).toEqual(['node-3', 'node-2', 'node-1'])
       })
 
@@ -1596,18 +1593,18 @@ describe('graphTraversalUtil', () => {
         const nodes = [
           createMockNode('1'),
           createMockNode('2'),
-          createMockNode('3')
+          createMockNode('3'),
         ]
 
         const results = collectFromNodes(nodes, {
           collector: (node) => (Number(node.id) > 1 ? `node-${node.id}` : null),
           contextBuilder: (_node, context) => context,
-          initialContext: null
+          initialContext: null,
         })
 
         expect(
           results,
-          'stack-based DFS visits siblings last-in-first-out'
+          'stack-based DFS visits siblings last-in-first-out',
         ).toEqual(['node-3', 'node-2'])
       })
 
@@ -1616,21 +1613,21 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph('sub-uuid', subNodes)
         const nodes = [
           createMockNode('1'),
-          createMockNode('2', { isSubgraph: true, subgraph })
+          createMockNode('2', { isSubgraph: true, subgraph }),
         ]
 
         const results = collectFromNodes(nodes, {
           collector: (node, prefix: string) => `${prefix}${node.id}`,
           contextBuilder: (node, prefix: string) => `${prefix}${node.id}-`,
           initialContext: 'node-',
-          expandSubgraphs: true
+          expandSubgraphs: true,
         })
 
         expect(results, 'subgraph children keep their original order').toEqual([
           'node-2',
           'node-2-10',
           'node-2-11',
-          'node-1'
+          'node-1',
         ])
       })
 
@@ -1639,19 +1636,19 @@ describe('graphTraversalUtil', () => {
         const subgraph = createMockSubgraph('sub-uuid', subNodes)
         const nodes = [
           createMockNode('1'),
-          createMockNode('2', { isSubgraph: true, subgraph })
+          createMockNode('2', { isSubgraph: true, subgraph }),
         ]
 
         const results = collectFromNodes(nodes, {
           collector: (node) => String(node.id),
           contextBuilder: (_node, context) => context,
           initialContext: null,
-          expandSubgraphs: false
+          expandSubgraphs: false,
         })
 
         expect(
           results,
-          'stack-based DFS visits siblings last-in-first-out'
+          'stack-based DFS visits siblings last-in-first-out',
         ).toEqual(['2', '1'])
       })
     })
@@ -1667,7 +1664,7 @@ describe('graphTraversalUtil', () => {
 
         expect(
           executionIds,
-          'stack-based DFS visits siblings last-in-first-out'
+          'stack-based DFS visits siblings last-in-first-out',
         ).toEqual(['789', '456', '123'])
       })
 
@@ -1691,7 +1688,7 @@ describe('graphTraversalUtil', () => {
 
         expect(
           executionIds,
-          'a subgraph node is followed by its children before the next sibling'
+          'a subgraph node is followed by its children before the next sibling',
         ).toEqual(['2', '2:10', '2:11', '1'])
       })
 
@@ -1702,14 +1699,14 @@ describe('graphTraversalUtil', () => {
 
         const midNode = createMockNode('20', {
           isSubgraph: true,
-          subgraph: deepSubgraph
+          subgraph: deepSubgraph,
         })
         const midSubgraph = createMockSubgraph('mid-uuid', [midNode])
 
         const topNode = createMockNode('10', {
           isSubgraph: true,
           subgraph: midSubgraph,
-          graph
+          graph,
         })
 
         const executionIds = getExecutionIdsForSelectedNodes([topNode])
@@ -1730,7 +1727,7 @@ describe('graphTraversalUtil', () => {
 
         expect(
           executionIds,
-          'subgraph children keep their original order'
+          'subgraph children keep their original order',
         ).toEqual(['3', '2', '2:100', '2:101', '1'])
       })
 
@@ -1745,7 +1742,7 @@ describe('graphTraversalUtil', () => {
         const node = createMockNode('1', {
           isSubgraph: true,
           subgraph: emptySubgraph,
-          graph
+          graph,
         })
 
         const executionIds = getExecutionIdsForSelectedNodes([node])
@@ -1755,13 +1752,13 @@ describe('graphTraversalUtil', () => {
 
       it('should handle nodes with very long execution paths', () => {
         let currentSubgraph = createMockSubgraph('deep-10', [
-          createMockNode('10')
+          createMockNode('10'),
         ])
 
         for (let i = 9; i >= 1; i--) {
           const node = createMockNode(`${i}0`, {
             isSubgraph: true,
-            subgraph: currentSubgraph
+            subgraph: currentSubgraph,
           })
           currentSubgraph = createMockSubgraph(`deep-${i}`, [node])
         }
@@ -1770,7 +1767,7 @@ describe('graphTraversalUtil', () => {
         const topNode = createMockNode('1', {
           isSubgraph: true,
           subgraph: currentSubgraph,
-          graph
+          graph,
         })
 
         const executionIds = getExecutionIdsForSelectedNodes([topNode])
@@ -1783,12 +1780,12 @@ describe('graphTraversalUtil', () => {
       it('should handle duplicate node IDs in different subgraphs', () => {
         const subgraph1 = createMockSubgraph('sub1-uuid', [
           createMockNode('100'),
-          createMockNode('101')
+          createMockNode('101'),
         ])
 
         const subgraph2 = createMockSubgraph('sub2-uuid', [
           createMockNode('100'),
-          createMockNode('101')
+          createMockNode('101'),
         ])
 
         const graph = createMockGraph([])
@@ -1803,7 +1800,7 @@ describe('graphTraversalUtil', () => {
           '2:101',
           '1',
           '1:100',
-          '1:101'
+          '1:101',
         ])
       })
 
@@ -1818,7 +1815,7 @@ describe('graphTraversalUtil', () => {
         const node = createMockNode('parent', {
           isSubgraph: true,
           subgraph: bigSubgraph,
-          graph
+          graph,
         })
 
         const start = performance.now()
@@ -1839,7 +1836,7 @@ describe('graphTraversalUtil', () => {
         const midNode1 = createMockNode('201')
         const midNode2 = createMockNode('202', {
           isSubgraph: true,
-          subgraph: deepSubgraph
+          subgraph: deepSubgraph,
         })
         const midSubgraph = createMockSubgraph('mid-uuid', [midNode1, midNode2])
 
@@ -1847,7 +1844,7 @@ describe('graphTraversalUtil', () => {
         createMockNode('100', {
           isSubgraph: true,
           subgraph: midSubgraph,
-          graph
+          graph,
         })
         createMockNode('1', { graph })
         createMockNode('2', { graph })
@@ -1882,7 +1879,7 @@ describe('graphTraversalUtil', () => {
       const graph = createMockGraph([createMockNode(REMAPPED_ID)])
 
       expect(executionIdToNodeLocatorId(graph, REMAPPED_ID)).toBe(
-        '~root:insert%3A0fbd38ecb13037d0b3b0ca78b8a20a5a%3Aroot%3Anode%3A9'
+        '~root:insert%3A0fbd38ecb13037d0b3b0ca78b8a20a5a%3Aroot%3Anode%3A9',
       )
     })
 
@@ -1901,28 +1898,28 @@ describe('graphTraversalUtil', () => {
       const graph = createMockGraph([host, literal])
 
       expect(executionIdToNodeLocatorId(graph, '123:999')).toBe(
-        `${subgraphUuid}:999`
+        `${subgraphUuid}:999`,
       )
     })
 
     it('falls back to a literal root id when the parsed subgraph leaf does not exist', () => {
       const subgraph = createMockSubgraph(
         'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-        []
+        [],
       )
       const host = createMockNode('123', { isSubgraph: true, subgraph })
       const literal = createMockNode('123:999')
       const graph = createMockGraph([host, literal])
 
       expect(executionIdToNodeLocatorId(graph, '123:999')).toBe(
-        '~root:123%3A999'
+        '~root:123%3A999',
       )
     })
 
     it('leaves a missing subgraph leaf unresolved without a literal root id', () => {
       const subgraph = createMockSubgraph(
         'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-        []
+        [],
       )
       const host = createMockNode('123', { isSubgraph: true, subgraph })
       const graph = createMockGraph([host])
@@ -1936,61 +1933,13 @@ describe('graphTraversalUtil', () => {
       const subgraph = createMockSubgraph(subgraphUuid, [interior])
       const host = createMockNode(REMAPPED_ID, {
         isSubgraph: true,
-        subgraph
+        subgraph,
       })
       const graph = createMockGraph([host])
 
       expect(executionIdToNodeLocatorId(graph, `${REMAPPED_ID}:7`)).toBe(
-        `${subgraphUuid}:7`
+        `${subgraphUuid}:7`,
       )
     })
-  })
-})
-
-describe('resolveInputSourceNode', () => {
-  function createHostedConsumer() {
-    const rootGraph = createTestRootGraph()
-    const subgraph = createTestSubgraph({
-      rootGraph,
-      inputs: [{ name: 'image', type: 'IMAGE' }]
-    })
-    const host = createTestSubgraphNode(subgraph)
-    rootGraph.add(host)
-
-    const source = new LGraphNode('Source')
-    source.addOutput('IMAGE', 'IMAGE')
-    rootGraph.add(source)
-    source.connect(0, host, 0)
-
-    const consumer = new LGraphNode('Consumer')
-    const input = consumer.addInput('image', 'IMAGE')
-    subgraph.add(consumer)
-    subgraph.inputNode.slots[0].connect(input, consumer)
-
-    return { rootGraph, host, source, consumer }
-  }
-
-  it('follows a subgraph input out through the host that instantiates it', () => {
-    const { host, source, consumer } = createHostedConsumer()
-
-    expect(resolveInputSourceNode(consumer, 0, host)).toBe(source)
-  })
-
-  it('stops at the subgraph input without a host', () => {
-    const { consumer } = createHostedConsumer()
-
-    expect(resolveInputSourceNode(consumer, 0)).toBeUndefined()
-  })
-
-  it('ignores a host that instantiates a different subgraph', () => {
-    const { rootGraph, consumer } = createHostedConsumer()
-    const otherHost = createTestSubgraphNode(
-      createTestSubgraph({
-        rootGraph,
-        inputs: [{ name: 'image', type: 'IMAGE' }]
-      })
-    )
-
-    expect(resolveInputSourceNode(consumer, 0, otherHost)).toBeUndefined()
   })
 })

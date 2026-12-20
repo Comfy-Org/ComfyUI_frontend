@@ -2,19 +2,19 @@ import type {
   WidgetSurface,
   WidgetSurfaceTier,
   WidgetSurfaces,
-  WidgetVisibilityComponent
+  WidgetVisibilityComponent,
 } from '@comfyorg/graph-model/widgetVisibility'
 export type {
   WidgetSurface,
   WidgetSurfaces,
-  WidgetVisibilityComponent
+  WidgetVisibilityComponent,
 } from '@comfyorg/graph-model/widgetVisibility'
 
 import { isPlainObject } from 'es-toolkit'
 
 import {
   WIDGET_SURFACES,
-  WIDGET_SURFACE_TIERS
+  WIDGET_SURFACE_TIERS,
 } from '@comfyorg/graph-model/widgetSurfaces'
 export { WIDGET_SURFACES } from '@comfyorg/graph-model/widgetSurfaces'
 
@@ -22,7 +22,7 @@ function isWidgetSurfaces(value: unknown): value is WidgetSurfaces {
   return (
     isPlainObject(value) &&
     WIDGET_SURFACES.every((surface) =>
-      WIDGET_SURFACE_TIERS.some((tier) => value[surface] === tier)
+      WIDGET_SURFACE_TIERS.some((tier) => value[surface] === tier),
     )
   )
 }
@@ -41,7 +41,7 @@ export interface WidgetVisibilitySource {
 }
 
 export function isLegacyHiddenWidgetType(
-  type: string | null | undefined
+  type: string | null | undefined,
 ): boolean {
   if (!type) return false
   const normalized = type.toLowerCase()
@@ -49,7 +49,7 @@ export function isLegacyHiddenWidgetType(
 }
 
 export function isLegacyWidgetHidingType(
-  type: string | null | undefined
+  type: string | null | undefined,
 ): boolean {
   if (!type) return false
   return (
@@ -60,7 +60,7 @@ export function isLegacyWidgetHidingType(
 }
 
 export function deriveWidgetSurfaces(
-  source: WidgetVisibilitySource
+  source: WidgetVisibilitySource,
 ): WidgetSurfaces {
   const canvas: WidgetSurfaceTier = source.advanced ? 'advanced' : 'shown'
   const specTier: WidgetSurfaceTier =
@@ -71,20 +71,20 @@ export function deriveWidgetSurfaces(
   const surfaces: WidgetSurfaces = {
     canvas,
     vueNode,
-    panel: source.options?.hideInPanel ? 'never' : vueNode
+    panel: source.options?.hideInPanel ? 'never' : vueNode,
   }
   const declaredSurfaces = source.options?.surfaces
   return isWidgetSurfaces(declaredSurfaces)
     ? {
         canvas: declaredSurfaces.canvas,
         vueNode: declaredSurfaces.vueNode,
-        panel: declaredSurfaces.panel
+        panel: declaredSurfaces.panel,
       }
     : surfaces
 }
 
 export function deriveWidgetVisibility(
-  source: WidgetVisibilitySource
+  source: WidgetVisibilitySource,
 ): WidgetVisibilityComponent {
   const hidden =
     source.hidden ??
@@ -92,13 +92,13 @@ export function deriveWidgetVisibility(
     isLegacyHiddenWidgetType(source.type)
   return {
     surfaces: deriveWidgetSurfaces(source),
-    suppression: { byExtension: hidden, byConnection: false }
+    suppression: { byExtension: hidden, byConnection: false },
   }
 }
 
 function isTierVisible(
   tier: WidgetSurfaceTier,
-  view: { showAdvanced: boolean }
+  view: { showAdvanced: boolean },
 ): boolean {
   switch (tier) {
     case 'shown':
@@ -117,7 +117,7 @@ function isTierVisible(
 export function isWidgetVisibleOnSurface(
   visibility: WidgetVisibilityComponent,
   surface: WidgetSurface,
-  view: { showAdvanced: boolean }
+  view: { showAdvanced: boolean },
 ): boolean {
   const { surfaces, suppression } = visibility
   if (suppression.byExtension || suppression.byConnection) return false
@@ -126,7 +126,7 @@ export function isWidgetVisibleOnSurface(
 
 export function occupiesCanvasRow(
   visibility: WidgetVisibilityComponent,
-  view: { showAdvanced: boolean }
+  view: { showAdvanced: boolean },
 ): boolean {
   if (visibility.suppression.byExtension) return false
   return (
@@ -152,20 +152,20 @@ export function isWidgetHidden(visibility: WidgetVisibilityComponent): boolean {
 }
 
 export function isWidgetHiddenInPanel(
-  visibility: WidgetVisibilityComponent
+  visibility: WidgetVisibilityComponent,
 ): boolean {
   return visibility.surfaces.panel === 'never'
 }
 
 export function setWidgetHiddenInPanel(
   visibility: WidgetVisibilityComponent,
-  hidden: boolean
+  hidden: boolean,
 ): void {
   visibility.surfaces.panel = hidden ? 'never' : visibility.surfaces.vueNode
 }
 
 export function isWidgetAdvanced(
-  visibility: WidgetVisibilityComponent
+  visibility: WidgetVisibilityComponent,
 ): boolean {
   const { canvas, vueNode, panel } = visibility.surfaces
   return canvas === 'advanced' || vueNode === 'advanced' || panel === 'advanced'
@@ -174,7 +174,7 @@ export function isWidgetAdvanced(
 export function setWidgetAdvanced(
   visibility: WidgetVisibilityComponent,
   advanced: boolean,
-  surfaces: readonly WidgetSurface[] = WIDGET_SURFACES
+  surfaces: readonly WidgetSurface[] = WIDGET_SURFACES,
 ): void {
   const from: WidgetSurfaceTier = advanced ? 'shown' : 'advanced'
   const to: WidgetSurfaceTier = advanced ? 'advanced' : 'shown'
@@ -186,18 +186,18 @@ export function setWidgetAdvanced(
 
 export function applyLegacyHiddenWrite(
   visibility: WidgetVisibilityComponent,
-  hidden: boolean
+  hidden: boolean,
 ): void {
   visibility.suppression.byExtension = hidden
 }
 
 export function applyLegacyCanvasOnlyWrite(
   visibility: WidgetVisibilityComponent,
-  source: WidgetVisibilitySource
+  source: WidgetVisibilitySource,
 ): void {
   const { vueNode, panel } = deriveWidgetSurfaces({
     ...source,
-    advanced: visibility.surfaces.canvas === 'advanced'
+    advanced: visibility.surfaces.canvas === 'advanced',
   })
   visibility.surfaces.vueNode = vueNode
   visibility.surfaces.panel = panel
@@ -206,7 +206,7 @@ export function applyLegacyCanvasOnlyWrite(
 export function applyLegacyAdvancedWrite(
   visibility: WidgetVisibilityComponent,
   advanced: boolean | undefined,
-  hasRegistrationAdvanced: boolean
+  hasRegistrationAdvanced: boolean,
 ): void {
   const surfaces: readonly WidgetSurface[] = hasRegistrationAdvanced
     ? ['canvas']

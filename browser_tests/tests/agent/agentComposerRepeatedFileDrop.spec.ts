@@ -19,12 +19,12 @@ test(
     await drops.dropFilesOn(panel.root, [file])
     await expect(panel.attachmentChips).toHaveCount(1)
     await expect(
-      panel.root.getByRole('status', { name: 'Uploading' })
+      panel.root.getByRole('status', { name: 'Uploading' }),
     ).toBeVisible()
     await drops.dropFilesOn(panel.root, [file])
     await expect(panel.attachmentChips).toHaveCount(1)
     const notice = toast.withText(
-      'test_upload_image.png is already in the asset tray'
+      'test_upload_image.png is already in the asset tray',
     )
     await expect(notice).toHaveCount(1)
     await expect(panel.composer).toBeFocused()
@@ -32,7 +32,7 @@ test(
     await notice.getByRole('button', { name: 'Close' }).click()
     assetUpload.finish()
     await expect(
-      panel.root.getByRole('status', { name: 'Uploading' })
+      panel.root.getByRole('status', { name: 'Uploading' }),
     ).toHaveCount(0)
     await drops.dropFilesOn(panel.root, [file])
     await expect(panel.attachmentChips).toHaveCount(1)
@@ -48,24 +48,24 @@ test(
       .getByRole('menuitem', { name: 'test_upload_image.png', exact: true })
       .click()
     await expect(
-      panel.composer.getByTestId('asset-reference-chip')
+      panel.composer.getByTestId('asset-reference-chip'),
     ).toHaveCount(2)
     await panel.attachmentChip('test_upload_image.png').hover()
     await panel
       .attachmentChip('test_upload_image.png')
       .getByRole('button', {
         name: 'Remove test_upload_image.png',
-        exact: true
+        exact: true,
       })
       .click()
     await expect(panel.attachmentChips).toHaveCount(0)
     await expect(
-      panel.composer.getByTestId('asset-reference-chip')
+      panel.composer.getByTestId('asset-reference-chip'),
     ).toHaveCount(0)
     await drops.dropFilesOn(panel.root, [file])
     await expect(panel.attachmentChips).toHaveCount(1)
     await expect(panel.composer).toContainText('Keep this draft')
-  }
+  },
 )
 
 test(
@@ -86,14 +86,14 @@ test(
     await expect(panel.attachmentChip('silence.wav')).toBeVisible()
     await expect(toast.withText('Skipped 2 duplicate assets')).toHaveCount(1)
     await expect(
-      panel.root.getByRole('status', { name: 'Uploading', exact: true })
+      panel.root.getByRole('status', { name: 'Uploading', exact: true }),
     ).toHaveCount(2)
     await expect(panel.composer).toBeFocused()
     await expect(panel.composer).toContainText('Keep this draft')
     assetUpload.finish()
     await expect(
-      panel.root.getByRole('status', { name: 'Uploading', exact: true })
+      panel.root.getByRole('status', { name: 'Uploading', exact: true }),
     ).toHaveCount(0)
     await expect(panel.attachmentChips).toHaveCount(2)
-  }
+  },
 )

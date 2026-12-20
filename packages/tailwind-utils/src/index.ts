@@ -8,9 +8,9 @@ const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
       'font-size': ['text-xxs', 'text-xxxs'],
-      'max-h': [{ 'max-h': ['none'] }]
-    }
-  }
+      'max-h': [{ 'max-h': ['none'] }],
+    },
+  },
 })
 
 export function cn(...inputs: ClassArray) {

@@ -4,7 +4,7 @@ import type { Ref } from 'vue'
 import type {
   PaymentPortalResult,
   SubscribeInput,
-  SubscriptionCommandResult
+  SubscriptionCommandResult,
 } from '@comfyorg/account-core/billing'
 
 import type { BillingClient } from './billingClient'
@@ -20,7 +20,7 @@ export interface Checkout extends PaymentAttempt {
   readonly submitting: Readonly<Ref<boolean>>
   readonly result: Readonly<Ref<SubscriptionCommandResult | undefined>>
   readonly subscribe: (
-    input: SubscribeInput
+    input: SubscribeInput,
   ) => Promise<SubscriptionCommandResult>
   readonly resubscribe: () => Promise<SubscriptionCommandResult>
   readonly retry: () => Promise<SubscriptionCommandResult>
@@ -31,7 +31,7 @@ export interface Checkout extends PaymentAttempt {
 
 const NOTHING_TO_RETRY: SubscriptionCommandResult = {
   status: 'error',
-  code: 'INVALID_REQUEST'
+  code: 'INVALID_REQUEST',
 }
 
 export function useCheckout(options: CheckoutOptions): Checkout {
@@ -44,7 +44,7 @@ export function useCheckout(options: CheckoutOptions): Checkout {
   let lastInput: SubscribeInput | undefined
 
   async function run(
-    command: () => Promise<SubscriptionCommandResult>
+    command: () => Promise<SubscriptionCommandResult>,
   ): Promise<SubscriptionCommandResult> {
     submitting.value = true
     const outcome = await command()
@@ -67,7 +67,7 @@ export function useCheckout(options: CheckoutOptions): Checkout {
   }
 
   async function openPaymentPortal(
-    input: { readonly returnUrl?: string } = {}
+    input: { readonly returnUrl?: string } = {},
   ) {
     const portal = await client.commands.openPaymentPortal(input)
     if (portal.status === 'ok') openUrl(portal.value.url, navigationMode)
@@ -81,6 +81,6 @@ export function useCheckout(options: CheckoutOptions): Checkout {
     subscribe,
     resubscribe: () => run(() => client.commands.resubscribe()),
     retry,
-    openPaymentPortal
+    openPaymentPortal,
   }
 }

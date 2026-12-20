@@ -18,12 +18,12 @@ function createMockPopover(): Pick<
 describe('useSearchBoxStore', () => {
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-      createMockMinimapCanvas().getContext
+      createMockMinimapCanvas().getContext,
     )
     const canvas = new LGraphCanvas(
       document.createElement('canvas'),
       new LGraph(),
-      { skip_render: true }
+      { skip_render: true },
     )
     canvas.ds.scale = 2
     canvas.ds.offset = [0, 25]
@@ -70,10 +70,10 @@ describe('useSearchBoxStore', () => {
       store.setPopoverRef(mockPopover)
       const adjustMouseEvent = vi.spyOn(
         useCanvasStore().getCanvas(),
-        'adjustMouseEvent'
+        'adjustMouseEvent',
       )
       window.dispatchEvent(
-        new MouseEvent('mousemove', { clientX: 100, clientY: 200 })
+        new MouseEvent('mousemove', { clientX: 100, clientY: 200 }),
       )
       await nextTick()
 
@@ -83,7 +83,7 @@ describe('useSearchBoxStore', () => {
 
       expect(
         store.visible,
-        'legacy mode opens the popover instead of the new search box'
+        'legacy mode opens the popover instead of the new search box',
       ).toBe(false)
 
       expect(mockPopover.showSearchBox).toHaveBeenCalledWith(
@@ -91,8 +91,8 @@ describe('useSearchBoxStore', () => {
           clientX: 100,
           clientY: 200,
           canvasX: 50,
-          canvasY: 75
-        })
+          canvasY: 75,
+        }),
       )
       expect(adjustMouseEvent).toHaveBeenCalledOnce()
     })

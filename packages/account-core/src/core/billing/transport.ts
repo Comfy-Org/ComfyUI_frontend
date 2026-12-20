@@ -2,7 +2,7 @@ import type { SessionRequestOptions } from '#/core/session'
 import type {
   AccountCredential,
   SessionErrorCode,
-  SessionFailure
+  SessionFailure,
 } from '#/core/sessionContracts'
 import type {
   BillingErrorCode,
@@ -11,12 +11,12 @@ import type {
   BillingRequest,
   BillingResult,
   BillingSession,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
 import {
   DEFAULT_BILLING_TIMEOUT_MS,
   exchangeBillingRequest,
-  startRequestBudget
+  startRequestBudget,
 } from './transportExchange'
 
 export interface SessionBillingTransportOptions {
@@ -44,19 +44,19 @@ function billingFailureForSession(failure: SessionFailure): BillingFailure {
     code: codeForSessionFailure(failure.code),
     ...(failure.httpStatus === undefined
       ? {}
-      : { httpStatus: failure.httpStatus })
+      : { httpStatus: failure.httpStatus }),
   }
 }
 
 export function createSessionBillingTransport(
-  options: SessionBillingTransportOptions
+  options: SessionBillingTransportOptions,
 ): BillingTransport {
   const {
     session,
     resolveUrl,
     workspaceId,
     fetchImpl = fetch,
-    defaultTimeoutMs = DEFAULT_BILLING_TIMEOUT_MS
+    defaultTimeoutMs = DEFAULT_BILLING_TIMEOUT_MS,
   } = options
 
   const superseded = (uid: string, workspace: string): boolean => {
@@ -70,11 +70,11 @@ export function createSessionBillingTransport(
   }
 
   async function ensureBillingSession(
-    mintOptions: SessionRequestOptions
+    mintOptions: SessionRequestOptions,
   ): Promise<BillingResult<AccountCredential>> {
     const minted = await session.ensureFresh(undefined, {
       ...mintOptions,
-      preserveCredentialOnTransientFailure: true
+      preserveCredentialOnTransientFailure: true,
     })
     if (minted === undefined) {
       return { status: 'error', code: 'NOT_AUTHENTICATED' }
@@ -86,13 +86,13 @@ export function createSessionBillingTransport(
   function send(
     request: BillingRequest,
     token: string,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<BillingResult<BillingHttpResponse>> {
     return exchangeBillingRequest(request, {
       fetchImpl,
       url: resolveUrl(request.route),
       signal,
-      headers: { Authorization: `Bearer ${token}` }
+      headers: { Authorization: `Bearer ${token}` },
     })
   }
 
@@ -101,7 +101,7 @@ export function createSessionBillingTransport(
     response: BillingHttpResponse,
     mintOptions: SessionRequestOptions & { readonly signal: AbortSignal },
     expectedUid: string,
-    expectedWorkspace: string
+    expectedWorkspace: string,
   ): Promise<BillingResult<BillingHttpResponse>> {
     if (response.httpStatus !== 401) return { status: 'ok', value: response }
 
@@ -110,7 +110,7 @@ export function createSessionBillingTransport(
     if (!replayable) {
       return {
         status: 'ok',
-        value: { ...response, authenticationRetrySkipped: true }
+        value: { ...response, authenticationRetrySkipped: true },
       }
     }
 
@@ -126,7 +126,7 @@ export function createSessionBillingTransport(
   }
 
   return async function transport(
-    request: BillingRequest
+    request: BillingRequest,
   ): Promise<BillingResult<BillingHttpResponse>> {
     const timeoutMs = request.timeoutMs ?? defaultTimeoutMs
     const budget = startRequestBudget(request.signal, timeoutMs)
@@ -134,7 +134,7 @@ export function createSessionBillingTransport(
     const mintOptions = {
       signal: budget.signal,
       timeoutMs,
-      ...(target === undefined ? {} : { workspaceId: target })
+      ...(target === undefined ? {} : { workspaceId: target }),
     }
 
     try {
@@ -146,7 +146,7 @@ export function createSessionBillingTransport(
       const firstAttempt = await send(
         request,
         minted.value.token,
-        budget.signal
+        budget.signal,
       )
       if (firstAttempt.status === 'error') return firstAttempt
 
@@ -155,7 +155,7 @@ export function createSessionBillingTransport(
         firstAttempt.value,
         mintOptions,
         uid,
-        workspace
+        workspace,
       )
       if (finalAttempt.status === 'error') return finalAttempt
 

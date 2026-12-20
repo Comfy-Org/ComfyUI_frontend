@@ -90,7 +90,7 @@ import {
   isAudioResult,
   isImageResult,
   isTextResult,
-  isVideoResult
+  isVideoResult,
 } from '@comfyorg/api-client/results/resultItem'
 
 import ResultAudio from './ResultAudio.vue'
@@ -124,7 +124,7 @@ watch(
       void nextTick(() => dialogRef.value?.focus())
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const neighborImageUrls = computed(() => {
@@ -133,7 +133,7 @@ const neighborImageUrls = computed(() => {
   return [-1, 1]
     .map(
       (step) =>
-        props.allGalleryItems[(props.activeIndex + step + count) % count]
+        props.allGalleryItems[(props.activeIndex + step + count) % count],
     )
     .filter(isImageResult)
     .map(resultItemUrl)
@@ -148,7 +148,7 @@ watch(
       image.src = url
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function close() {
@@ -184,7 +184,7 @@ function handleKeyDown(event: KeyboardEvent) {
   const actions: Record<string, () => void> = {
     ArrowLeft: () => navigateImage(-1),
     ArrowRight: () => navigateImage(1),
-    Escape: () => close()
+    Escape: () => close(),
   }
 
   const action = actions[event.key]

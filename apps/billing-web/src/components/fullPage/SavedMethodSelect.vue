@@ -7,7 +7,7 @@ import {
   SelectPortal,
   SelectRoot,
   SelectTrigger,
-  SelectViewport
+  SelectViewport,
 } from 'reka-ui'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -17,7 +17,7 @@ import {
   selectContentClass,
   selectItemVariants,
   selectTriggerVariants,
-  stopEscapeToDocument
+  stopEscapeToDocument,
 } from '@comfyorg/design-system/select.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -30,7 +30,7 @@ const selectedId = defineModel<string>({ required: true })
 const { t } = useI18n()
 
 const chosen = computed(() =>
-  methods.find((method) => method.id === selectedId.value)
+  methods.find((method) => method.id === selectedId.value),
 )
 
 function partsOf(method: SavedPaymentMethod) {
@@ -38,7 +38,7 @@ function partsOf(method: SavedPaymentMethod) {
     ? {
         icon: 'icon-[lucide--wallet]',
         name: t('checkout.fullPage.saved.alipay'),
-        detail: undefined
+        detail: undefined,
       }
     : {
         icon: 'icon-[lucide--credit-card]',
@@ -46,7 +46,7 @@ function partsOf(method: SavedPaymentMethod) {
         detail:
           method.last4 === undefined
             ? undefined
-            : t('checkout.fullPage.saved.last4', { last4: method.last4 })
+            : t('checkout.fullPage.saved.last4', { last4: method.last4 }),
       }
 }
 </script>
@@ -76,7 +76,7 @@ function partsOf(method: SavedPaymentMethod) {
       :class="
         cn(
           selectTriggerVariants({ size: 'lg', border: 'none' }),
-          'w-full gap-3 bg-background px-4 text-sm'
+          'w-full gap-3 bg-background px-4 text-sm',
         )
       "
     >

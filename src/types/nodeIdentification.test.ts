@@ -13,7 +13,7 @@ import {
   isNodeLocatorId,
   parseNodeExecutionId,
   parseNodeLocatorId,
-  tryNormalizeNodeExecutionId
+  tryNormalizeNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
 
 describe('nodeIdentification', () => {
@@ -22,7 +22,7 @@ describe('nodeIdentification', () => {
     const validNodeId = '123'
     const validNodeLocatorId = createNodeLocatorId(
       validUuid,
-      toNodeId(validNodeId)
+      toNodeId(validNodeId),
     )
 
     describe('isNodeLocatorId', () => {
@@ -32,21 +32,21 @@ describe('nodeIdentification', () => {
         expect(isNodeLocatorId(`${validUuid}:node_1`)).toBe(true)
         expect(isNodeLocatorId('123'), 'a bare root-graph node id').toBe(true)
         expect(isNodeLocatorId('node_1'), 'a bare root-graph node id').toBe(
-          true
+          true,
         )
         expect(isNodeLocatorId('5'), 'a bare root-graph node id').toBe(true)
       })
 
       it('should return false for invalid formats', () => {
         expect(isNodeLocatorId('123:456'), 'no UUID in the first part').toBe(
-          false
+          false,
         )
         expect(isNodeLocatorId('not-a-uuid:123')).toBe(false)
         expect(isNodeLocatorId(''), 'empty string').toBe(false)
         expect(isNodeLocatorId(':123'), 'empty UUID').toBe(false)
         expect(isNodeLocatorId(`${validUuid}:`), 'empty node id').toBe(false)
         expect(isNodeLocatorId(`${validUuid}:123:456`), 'too many parts').toBe(
-          false
+          false,
         )
         expect(isNodeLocatorId(`${validUuid}:node:1`)).toBe(false)
         expect(isNodeLocatorId(123), 'not a string').toBe(false)
@@ -56,27 +56,27 @@ describe('nodeIdentification', () => {
 
       it('should require a valid UUID as the subgraph prefix', () => {
         expect(
-          isNodeLocatorId('00000000-0000-0000-0000-000000000000:123')
+          isNodeLocatorId('00000000-0000-0000-0000-000000000000:123'),
         ).toBe(true)
         expect(
-          isNodeLocatorId('A1B2C3D4-E5F6-7890-ABCD-EF1234567890:123')
+          isNodeLocatorId('A1B2C3D4-E5F6-7890-ABCD-EF1234567890:123'),
         ).toBe(true)
 
         expect(
           isNodeLocatorId('00000000-0000-0000-0000-00000000000:123'),
-          'UUID too short'
+          'UUID too short',
         ).toBe(false)
         expect(
           isNodeLocatorId('00000000-0000-0000-0000-0000000000000:123'),
-          'UUID too long'
+          'UUID too long',
         ).toBe(false)
         expect(
           isNodeLocatorId('00000000_0000_0000_0000_000000000000:123'),
-          'UUID with the wrong separator'
+          'UUID with the wrong separator',
         ).toBe(false)
         expect(
           isNodeLocatorId('g0000000-0000-0000-0000-000000000000:123'),
-          'UUID with a non-hex digit'
+          'UUID with a non-hex digit',
         ).toBe(false)
       })
     })
@@ -89,7 +89,7 @@ describe('nodeIdentification', () => {
         const result = parseNodeLocatorId(validNodeLocatorId)
         expect(result).toEqual({
           subgraphUuid: validUuid,
-          localNodeId: '123'
+          localNodeId: '123',
         })
       })
 
@@ -98,7 +98,7 @@ describe('nodeIdentification', () => {
         const result = parseNodeLocatorId(stringNodeId)
         expect(result).toEqual({
           subgraphUuid: validUuid,
-          localNodeId: 'node_1'
+          localNodeId: 'node_1',
         })
       })
 
@@ -106,20 +106,20 @@ describe('nodeIdentification', () => {
         const result = parseNodeLocatorId('123')
         expect(result).toEqual({
           subgraphUuid: null,
-          localNodeId: '123'
+          localNodeId: '123',
         })
 
         const stringResult = parseNodeLocatorId('node_1')
         expect(stringResult).toEqual({
           subgraphUuid: null,
-          localNodeId: 'node_1'
+          localNodeId: 'node_1',
         })
       })
 
       it('should return null for invalid formats', () => {
         expect(
           parseNodeLocatorId('123:456'),
-          'no UUID in the first part'
+          'no UUID in the first part',
         ).toBeNull()
         expect(parseNodeLocatorId(`${validUuid}:node:1`)).toBeNull()
         expect(parseNodeLocatorId('')).toBeNull()
@@ -130,7 +130,7 @@ describe('nodeIdentification', () => {
         (locatorId) => {
           expect(parseNodeLocatorId(locatorId)).toBeNull()
           expect(isNodeLocatorId(locatorId)).toBe(false)
-        }
+        },
       )
     })
 
@@ -158,45 +158,45 @@ describe('nodeIdentification', () => {
           name: 'colon-bearing root-level id',
           subgraphUuid: null,
           rawId: 'insert:abc123:root:node:5',
-          expectedLocator: '~root:insert%3Aabc123%3Aroot%3Anode%3A5'
+          expectedLocator: '~root:insert%3Aabc123%3Aroot%3Anode%3A5',
         },
         {
           name: 'colon-bearing subgraph-local id',
           subgraphUuid: validUuid,
           rawId: 'insert:abc123:root:node:5',
-          expectedLocator: `~subgraph:${validUuid}:insert%3Aabc123%3Aroot%3Anode%3A5`
+          expectedLocator: `~subgraph:${validUuid}:insert%3Aabc123%3Aroot%3Anode%3A5`,
         },
         {
           name: 'root id shaped like a subgraph locator',
           subgraphUuid: null,
           rawId: `${validUuid}:123`,
-          expectedLocator: `~root:${validUuid}%3A123`
+          expectedLocator: `~root:${validUuid}%3A123`,
         },
         {
           name: 'empty root id',
           subgraphUuid: null,
           rawId: '',
-          expectedLocator: '~root:'
+          expectedLocator: '~root:',
         },
         {
           name: 'non-integer numeric root id',
           subgraphUuid: null,
           rawId: 1.5,
-          expectedLocator: '~root:1.5'
+          expectedLocator: '~root:1.5',
         },
         {
           name: 'root id containing a literal escape sequence',
           subgraphUuid: null,
           rawId: 'a%3Ab:c',
-          expectedLocator: '~root:a%253Ab%3Ac'
-        }
+          expectedLocator: '~root:a%253Ab%3Ac',
+        },
       ])('encodes $name', ({ subgraphUuid, rawId, expectedLocator }) => {
         const locatorId = createNodeLocatorId(subgraphUuid, rawId)
 
         expect(locatorId).toBe(expectedLocator)
         expect(parseNodeLocatorId(locatorId)).toEqual({
           subgraphUuid,
-          localNodeId: String(rawId)
+          localNodeId: String(rawId),
         })
       })
 
@@ -204,7 +204,7 @@ describe('nodeIdentification', () => {
         'rejects malformed encoded locator %s',
         (locatorId) => {
           expect(parseNodeLocatorId(locatorId)).toBeNull()
-        }
+        },
       )
     })
   })
@@ -250,16 +250,16 @@ describe('nodeIdentification', () => {
         expect(parseNodeExecutionId('123:456:789')).toEqual([
           '123',
           '456',
-          '789'
+          '789',
         ])
         expect(parseNodeExecutionId('node_1:node_2')).toEqual([
           'node_1',
-          'node_2'
+          'node_2',
         ])
         expect(parseNodeExecutionId('123:node_2:456')).toEqual([
           '123',
           'node_2',
-          '456'
+          '456',
         ])
         expect(parseNodeExecutionId('123')).toEqual(['123'])
         expect(parseNodeExecutionId('node_1')).toEqual(['node_1'])
@@ -276,20 +276,20 @@ describe('nodeIdentification', () => {
     describe('createNodeExecutionId', () => {
       it('should create execution IDs from node arrays', () => {
         expect(createNodeExecutionId([toNodeId(123), toNodeId(456)])).toBe(
-          '123:456'
+          '123:456',
         )
         expect(
-          createNodeExecutionId([toNodeId(123), toNodeId(456), toNodeId(789)])
+          createNodeExecutionId([toNodeId(123), toNodeId(456), toNodeId(789)]),
         ).toBe('123:456:789')
         expect(
-          createNodeExecutionId([toNodeId('node_1'), toNodeId('node_2')])
+          createNodeExecutionId([toNodeId('node_1'), toNodeId('node_2')]),
         ).toBe('node_1:node_2')
         expect(
           createNodeExecutionId([
             toNodeId(123),
             toNodeId('node_2'),
-            toNodeId(456)
-          ])
+            toNodeId(456),
+          ]),
         ).toBe('123:node_2:456')
       })
 
@@ -311,7 +311,7 @@ describe('nodeIdentification', () => {
 
       it('should return null for path segments with separators', () => {
         expect(
-          createNodeExecutionId([toNodeId(123), toNodeId('node:1')])
+          createNodeExecutionId([toNodeId(123), toNodeId('node:1')]),
         ).toBeNull()
       })
     })
@@ -352,7 +352,7 @@ describe('nodeIdentification', () => {
       const nodeIds: NodeId[] = [
         toNodeId(123),
         toNodeId('node_2'),
-        toNodeId(456)
+        toNodeId(456),
       ]
 
       const executionId = createNodeExecutionId(nodeIds)
@@ -378,7 +378,7 @@ describe('nodeIdentification', () => {
       expect(getAncestorExecutionIds('65:70:63')).toEqual([
         '65',
         '65:70',
-        '65:70:63'
+        '65:70:63',
       ])
     })
   })

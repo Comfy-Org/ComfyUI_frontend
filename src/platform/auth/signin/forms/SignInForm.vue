@@ -31,7 +31,7 @@
               :class="
                 cn(
                   'p-0 select-none',
-                  !canResetPassword && 'cursor-not-allowed opacity-50'
+                  !canResetPassword && 'cursor-not-allowed opacity-50',
                 )
               "
               @click="handleForgotPassword"
@@ -93,14 +93,14 @@ const emailInputId = 'comfy-org-sign-in-email'
 
 const { handleSubmit, meta, validateField, values } = useForm({
   validationSchema: signInSchema,
-  initialValues: { email: '', password: '' }
+  initialValues: { email: '', password: '' },
 })
 const isEmailValid = useIsFieldValid('email')
 const canResetPassword = computed(() => !!values.email && isEmailValid.value)
 
 const onSubmit = useThrottleFn(
   handleSubmit((formValues) => emit('submit', formValues)),
-  1_500
+  1_500,
 )
 
 async function handleForgotPassword() {

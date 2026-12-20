@@ -25,7 +25,7 @@ vi.mock(import('@/platform/assets/composables/useJobOutputHistory'), () => ({
       history.items = []
     })
     return history
-  })
+  }),
 }))
 
 vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), () => ({
@@ -33,22 +33,22 @@ vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), () => ({
     tags?.[0] === 'output' ? 'output' : 'input',
   mapInputFileToAssetItem: vi.fn(),
   mapTaskOutputToAssetItem: vi.fn(),
-  unflattenOutputAssets: vi.fn()
+  unflattenOutputAssets: vi.fn(),
 }))
 
 const { jobDetailResults } = vi.hoisted(() => ({
-  jobDetailResults: new Map<string, unknown>()
+  jobDetailResults: new Map<string, unknown>(),
 }))
 
 vi.mock<unknown>(import('@/platform/queue/services/jobOutputCache'), () => ({
   getJobDetail: (jobId: string) =>
-    Promise.resolve(jobDetailResults.get(jobId) ?? undefined)
+    Promise.resolve(jobDetailResults.get(jobId) ?? undefined),
 }))
 
 function makeAsset(
   id: string,
   jobId: string,
-  opts?: { allOutputs?: AugmentedResultItem[]; outputCount?: number }
+  opts?: { allOutputs?: AugmentedResultItem[]; outputCount?: number },
 ): AssetItem {
   return fromPartial({
     id,
@@ -62,30 +62,30 @@ function makeAsset(
       ...(opts?.allOutputs ? { allOutputs: opts.allOutputs } : {}),
       ...(opts?.outputCount !== undefined
         ? { outputCount: opts.outputCount }
-        : {})
-    }
+        : {}),
+    },
   })
 }
 
 function makeResult(
   filename: string,
-  nodeId: string = '1'
+  nodeId: string = '1',
 ): AugmentedResultItem {
   return {
     filename,
     subfolder: '',
     type: 'output',
     nodeId,
-    mediaType: 'images'
+    mediaType: 'images',
   }
 }
 
 beforeEach(() => {
   vi.mocked(useLinearOutputStore().selectAsLatest).mockImplementation(
-    () => undefined
+    () => undefined,
   )
   vi.mocked(useLinearOutputStore().resolveIfReady).mockImplementation(
-    () => undefined
+    () => undefined,
   )
 })
 
@@ -96,7 +96,7 @@ describe(useOutputHistory, () => {
     Object.assign(useLinearOutputStore(), { activeWorkflowInProgressItems: [] })
     useLinearOutputStore().selectedId = null
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/test.json'
+      path: 'workflows/test.json',
     })
     useExecutionStore().jobIdToSessionWorkflowPath = new Map()
     Object.assign(useExecutionStore(), { isActiveWorkflowRunning: false })
@@ -110,11 +110,11 @@ describe(useOutputHistory, () => {
     it('filters assets to match active workflow path', () => {
       useExecutionStore().jobIdToSessionWorkflowPath = new Map([
         ['job-1', 'workflows/test.json'],
-        ['job-2', 'workflows/other.json']
+        ['job-2', 'workflows/other.json'],
       ])
       useJobOutputHistory().items = [
         makeAsset('a1', 'job-1'),
-        makeAsset('a2', 'job-2')
+        makeAsset('a2', 'job-2'),
       ]
 
       const { outputs } = useOutputHistory()
@@ -126,7 +126,7 @@ describe(useOutputHistory, () => {
     it('returns empty when no workflow is active', () => {
       useWorkflowStore().activeWorkflow = fromPartial({ path: '' })
       useExecutionStore().jobIdToSessionWorkflowPath = new Map([
-        ['job-1', 'workflows/test.json']
+        ['job-1', 'workflows/test.json'],
       ])
       useJobOutputHistory().items = [makeAsset('a1', 'job-1')]
 
@@ -138,15 +138,15 @@ describe(useOutputHistory, () => {
     it('updates when active workflow changes', async () => {
       useExecutionStore().jobIdToSessionWorkflowPath = new Map([
         ['job-1', 'workflows/a.json'],
-        ['job-2', 'workflows/b.json']
+        ['job-2', 'workflows/b.json'],
       ])
       useJobOutputHistory().items = [
         makeAsset('a1', 'job-1'),
-        makeAsset('a2', 'job-2')
+        makeAsset('a2', 'job-2'),
       ]
 
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/a.json'
+        path: 'workflows/a.json',
       })
       const { outputs } = useOutputHistory()
 
@@ -154,7 +154,7 @@ describe(useOutputHistory, () => {
       expect(toValue(outputs.items)[0].id).toBe('a1')
 
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/b.json'
+        path: 'workflows/b.json',
       })
       await nextTick()
 
@@ -176,7 +176,7 @@ describe(useOutputHistory, () => {
       const results = [makeResult('a.png'), makeResult('b.png')]
       const asset = makeAsset('a1', 'job-1', {
         allOutputs: results,
-        outputCount: 2
+        outputCount: 2,
       })
 
       const { allOutputs } = useOutputHistory()
@@ -184,11 +184,11 @@ describe(useOutputHistory, () => {
 
       expect(outputs.map(({ filename }) => filename)).toEqual([
         'b.png',
-        'a.png'
+        'a.png',
       ])
       expect(results.map(({ filename }) => filename)).toEqual([
         'a.png',
-        'b.png'
+        'b.png',
       ])
     })
 
@@ -200,14 +200,14 @@ describe(useOutputHistory, () => {
         type: 'output',
         nodeId: '1',
         mediaType: 'text',
-        content: 'hello'
+        content: 'hello',
       }
       const asset = {
         ...makeAsset('a1', 'job-1', {
           allOutputs: [text],
-          outputCount: 1
+          outputCount: 1,
         }),
-        preview_url: undefined
+        preview_url: undefined,
       }
 
       const { allOutputs } = useOutputHistory()
@@ -219,11 +219,11 @@ describe(useOutputHistory, () => {
       const results = [
         makeResult('a.png', '1'),
         makeResult('b.png', '2'),
-        makeResult('c.png', '3')
+        makeResult('c.png', '3'),
       ]
       const asset = makeAsset('a1', 'job-1', {
         allOutputs: results,
-        outputCount: 3
+        outputCount: 3,
       })
 
       const appModeStore = useAppModeStore()
@@ -240,7 +240,7 @@ describe(useOutputHistory, () => {
       const results = [makeResult('a.png', '1'), makeResult('b.png', '2')]
       const asset = makeAsset('a1', 'job-1', {
         allOutputs: results,
-        outputCount: 2
+        outputCount: 2,
       })
 
       const { allOutputs } = useOutputHistory()
@@ -253,7 +253,7 @@ describe(useOutputHistory, () => {
       const results = [makeResult('a.png', '1'), makeResult('b.png', '2')]
       const asset = makeAsset('a1', 'job-1', {
         allOutputs: results,
-        outputCount: 2
+        outputCount: 2,
       })
 
       const appModeStore = useAppModeStore()
@@ -276,14 +276,14 @@ describe(useOutputHistory, () => {
           id: 'item-1',
           jobId: 'job-1',
           state: 'image',
-          output: makeResult('a.png')
+          output: makeResult('a.png'),
         },
         {
           id: 'item-2',
           jobId: 'job-1',
           state: 'image',
-          output: makeResult('b.png')
-        }
+          output: makeResult('b.png'),
+        },
       ]
       const asset = makeAsset('a1', 'job-1')
 
@@ -303,10 +303,10 @@ describe(useOutputHistory, () => {
             images: [
               { filename: 'a.png', subfolder: '', type: 'output' },
               { filename: 'b.png', subfolder: '', type: 'output' },
-              { filename: 'c.png', subfolder: '', type: 'output' }
-            ]
-          }
-        }
+              { filename: 'c.png', subfolder: '', type: 'output' },
+            ],
+          },
+        },
       })
       const asset = makeAsset('a1', 'job-1')
 
@@ -329,10 +329,10 @@ describe(useOutputHistory, () => {
       const results = [makeResult('a.png')]
       const asset = makeAsset('a1', 'job-1', {
         allOutputs: results,
-        outputCount: 1
+        outputCount: 1,
       })
       useExecutionStore().jobIdToSessionWorkflowPath = new Map([
-        ['job-1', 'workflows/test.json']
+        ['job-1', 'workflows/test.json'],
       ])
       useLinearOutputStore().pendingResolve = new Set(['job-1'])
       useJobOutputHistory().items = [asset]
@@ -343,10 +343,10 @@ describe(useOutputHistory, () => {
 
       expect(useLinearOutputStore().resolveIfReady).toHaveBeenCalledWith(
         'job-1',
-        true
+        true,
       )
       expect(useLinearOutputStore().selectAsLatest).toHaveBeenCalledWith(
-        'history:a1:0'
+        'history:a1:0',
       )
     })
 
@@ -355,10 +355,10 @@ describe(useOutputHistory, () => {
       const results = [makeResult('a.png')]
       const asset = makeAsset('a1', 'job-1', {
         allOutputs: results,
-        outputCount: 1
+        outputCount: 1,
       })
       useExecutionStore().jobIdToSessionWorkflowPath = new Map([
-        ['job-1', 'workflows/test.json']
+        ['job-1', 'workflows/test.json'],
       ])
       useLinearOutputStore().pendingResolve = new Set(['job-1'])
       useJobOutputHistory().items = [asset]
@@ -369,7 +369,7 @@ describe(useOutputHistory, () => {
 
       expect(useLinearOutputStore().resolveIfReady).toHaveBeenCalledWith(
         'job-1',
-        true
+        true,
       )
       expect(useLinearOutputStore().selectAsLatest).not.toHaveBeenCalled()
     })
@@ -387,7 +387,7 @@ describe(useOutputHistory, () => {
   describe('selectFirstHistory', () => {
     it('selects first media item', () => {
       useExecutionStore().jobIdToSessionWorkflowPath = new Map([
-        ['job-1', 'workflows/test.json']
+        ['job-1', 'workflows/test.json'],
       ])
       useJobOutputHistory().items = [makeAsset('a1', 'job-1')]
 
@@ -395,7 +395,7 @@ describe(useOutputHistory, () => {
       selectFirstHistory()
 
       expect(useLinearOutputStore().selectAsLatest).toHaveBeenCalledWith(
-        'history:a1:0'
+        'history:a1:0',
       )
     })
 
@@ -416,12 +416,12 @@ describe(useOutputHistory, () => {
     it('returns false when there are active in-progress items', () => {
       Object.assign(useLinearOutputStore(), {
         activeWorkflowInProgressItems: [
-          { id: 'item-1', jobId: 'job-1', state: 'skeleton' }
-        ]
+          { id: 'item-1', jobId: 'job-1', state: 'skeleton' },
+        ],
       })
       useQueueStore().runningTasks = fromPartial([{ jobId: 'job-1' }])
       useExecutionStore().jobIdToSessionWorkflowPath = new Map([
-        ['job-1', 'workflows/test.json']
+        ['job-1', 'workflows/test.json'],
       ])
 
       const { mayBeActiveWorkflowPending } = useOutputHistory()
@@ -431,7 +431,7 @@ describe(useOutputHistory, () => {
     it('returns true when a running task matches the active workflow', () => {
       useQueueStore().runningTasks = fromPartial([{ jobId: 'job-1' }])
       useExecutionStore().jobIdToSessionWorkflowPath = new Map([
-        ['job-1', 'workflows/test.json']
+        ['job-1', 'workflows/test.json'],
       ])
 
       const { mayBeActiveWorkflowPending } = useOutputHistory()
@@ -441,7 +441,7 @@ describe(useOutputHistory, () => {
     it('returns false when only pending tasks exist', () => {
       useQueueStore().pendingTasks = fromPartial([{ jobId: 'job-1' }])
       useExecutionStore().jobIdToSessionWorkflowPath = new Map([
-        ['job-1', 'workflows/test.json']
+        ['job-1', 'workflows/test.json'],
       ])
 
       const { mayBeActiveWorkflowPending } = useOutputHistory()
@@ -451,7 +451,7 @@ describe(useOutputHistory, () => {
     it('returns false when tasks belong to another workflow', () => {
       useQueueStore().runningTasks = fromPartial([{ jobId: 'job-1' }])
       useExecutionStore().jobIdToSessionWorkflowPath = new Map([
-        ['job-1', 'workflows/other.json']
+        ['job-1', 'workflows/other.json'],
       ])
 
       const { mayBeActiveWorkflowPending } = useOutputHistory()

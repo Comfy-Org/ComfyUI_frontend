@@ -12,7 +12,7 @@ export function getNodeMenuSource(canvas: LGraphCanvas) {
 export function withNodeMenuSource<T>(
   canvas: LGraphCanvas,
   source: MenuSource,
-  collect: () => T
+  collect: () => T,
 ): T {
   const previous = sources.get(canvas)
   sources.set(canvas, source)

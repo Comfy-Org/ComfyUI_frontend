@@ -19,7 +19,7 @@ interface CloudValidationError {
 }
 
 export function isCloudValidationError(
-  value: unknown
+  value: unknown,
 ): value is CloudValidationError {
   return (
     value !== null &&
@@ -29,7 +29,7 @@ export function isCloudValidationError(
 }
 
 export function tryExtractValidationError(
-  exceptionMessage: string
+  exceptionMessage: string,
 ): CloudValidationError | null {
   const jsonStart = exceptionMessage.indexOf('{')
   const jsonEnd = exceptionMessage.lastIndexOf('}')
@@ -37,7 +37,7 @@ export function tryExtractValidationError(
 
   try {
     const parsed: unknown = JSON.parse(
-      exceptionMessage.substring(jsonStart, jsonEnd + 1)
+      exceptionMessage.substring(jsonStart, jsonEnd + 1),
     )
     return isCloudValidationError(parsed) ? parsed : null
   } catch {
@@ -63,7 +63,7 @@ export function normalizePromptError(error: unknown): PromptError | null {
       details:
         'details' in error && typeof error.details === 'string'
           ? error.details
-          : ''
+          : '',
     }
   }
 
@@ -73,7 +73,7 @@ export function normalizePromptError(error: unknown): PromptError | null {
 }
 
 function isExtraInfo(
-  value: unknown
+  value: unknown,
 ): value is NonNullable<NodeValidationError['extra_info']> {
   return (
     value !== null &&
@@ -93,23 +93,23 @@ function toNodeValidationErrors(error: unknown): NodeValidationError[] {
   return [
     isExtraInfo(extraInfo)
       ? { ...promptError, extra_info: extraInfo }
-      : promptError
+      : promptError,
   ]
 }
 
 export function normalizeRelayedNodeErrors(
-  nodeErrors: Record<string, PromptOutputsSkippedNodeError>
+  nodeErrors: Record<string, PromptOutputsSkippedNodeError>,
 ): Record<string, NodeError> {
   return Object.fromEntries(
     Object.entries(nodeErrors).flatMap(([nodeId, nodeError]) => {
       const errors = nodeError.errors.flatMap(toNodeValidationErrors)
       return errors.length > 0 ? [[nodeId, { ...nodeError, errors }]] : []
-    })
+    }),
   )
 }
 
 export function isMissingNodePromptError(
-  promptError: PromptError | null | undefined
+  promptError: PromptError | null | undefined,
 ): boolean {
   return promptError?.type === 'missing_node_type'
 }
@@ -126,13 +126,13 @@ function usableNodeError(nodeError: NodeError | null): NodeError | null {
 }
 
 function usableNodeErrors(
-  nodeErrors: Record<SerializedNodeId, NodeError | null> | undefined
+  nodeErrors: Record<SerializedNodeId, NodeError | null> | undefined,
 ): Record<SerializedNodeId, NodeError> {
   return Object.fromEntries(
     Object.entries(nodeErrors ?? {}).flatMap(([nodeId, nodeError]) => {
       const usable = usableNodeError(nodeError)
       return usable ? [[nodeId, usable] as const] : []
-    })
+    }),
   )
 }
 
@@ -147,8 +147,8 @@ function relayedRejection(exceptionMessage: string): CloudValidationError {
     error: {
       type: 'prompt_outputs_failed_validation',
       message: exceptionMessage,
-      details: exceptionMessage
-    }
+      details: exceptionMessage,
+    },
   }
 }
 
@@ -161,7 +161,7 @@ function relaysNodeErrors(detail: CloudValidationDetail): boolean {
 }
 
 export function cloudValidationErrorOf(
-  detail: CloudValidationDetail
+  detail: CloudValidationDetail,
 ): CloudValidationError | null {
   if (!relaysNodeErrors(detail)) {
     return tryExtractValidationError(detail.exception_message)
@@ -173,7 +173,7 @@ export function cloudValidationErrorOf(
 }
 
 export function classifyCloudValidationError(
-  detail: CloudValidationDetail
+  detail: CloudValidationDetail,
 ): CloudValidationResult | null {
   const extracted = cloudValidationErrorOf(detail)
   if (!extracted) return null
@@ -189,14 +189,14 @@ export function classifyCloudValidationError(
 
 export function errorsForSlot(
   errors: NodeError['errors'],
-  slotName: string
+  slotName: string,
 ): NodeError['errors'] {
   return errors.filter((error) => error.extra_info?.input_name === slotName)
 }
 
 export function hasErrorForSlot(
   errors: NodeError['errors'],
-  slotName: string
+  slotName: string,
 ): boolean {
   return errors.some((error) => error.extra_info?.input_name === slotName)
 }
@@ -205,7 +205,7 @@ export const SIMPLE_ERROR_TYPES = new Set([
   'value_bigger_than_max',
   'value_smaller_than_min',
   'value_not_in_list',
-  'required_input_missing'
+  'required_input_missing',
 ])
 
 export type NodeValidationError = NodeError['errors'][number]
@@ -219,13 +219,13 @@ export const INPUT_LEVEL_VALIDATION_ERROR_TYPES = new Set([
   'value_bigger_than_max',
   'value_not_in_list',
   'custom_validation_failed',
-  'exception_during_inner_validation'
+  'exception_during_inner_validation',
 ])
 
 export const NODE_LEVEL_VALIDATION_ERROR_TYPES = new Set([
   'PARTNER_NODE_DISABLED',
   'exception_during_validation',
-  'dependency_cycle'
+  'dependency_cycle',
 ])
 
 export function getInputConfigBounds(error: NodeValidationError): {
@@ -243,18 +243,18 @@ export function getInputConfigBounds(error: NodeValidationError): {
 }
 
 export function isImageNotLoadedValidationError(
-  error: NodeValidationError
+  error: NodeValidationError,
 ): boolean {
   return (
     error.type === 'custom_validation_failed' &&
     /invalid image file|\[errno 21\].*is a directory/i.test(
-      [error.message, error.details].filter(Boolean).join('\n')
+      [error.message, error.details].filter(Boolean).join('\n'),
     )
   )
 }
 
 export function isNodeLevelValidationError(
-  error: NodeValidationError
+  error: NodeValidationError,
 ): boolean {
   return (
     !INPUT_LEVEL_VALIDATION_ERROR_TYPES.has(error.type) ||
@@ -265,13 +265,13 @@ export function isNodeLevelValidationError(
 export function isValueStillOutOfRange(
   value: number,
   targetWidgetErrors: NodeError['errors'],
-  widgetBounds: { min?: number; max?: number }
+  widgetBounds: { min?: number; max?: number },
 ): boolean {
   const hasMaxError = targetWidgetErrors.some(
-    (e) => e.type === 'value_bigger_than_max'
+    (e) => e.type === 'value_bigger_than_max',
   )
   const hasMinError = targetWidgetErrors.some(
-    (e) => e.type === 'value_smaller_than_min'
+    (e) => e.type === 'value_smaller_than_min',
   )
 
   return (

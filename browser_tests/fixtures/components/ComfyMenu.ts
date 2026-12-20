@@ -7,7 +7,7 @@ import {
   NodeLibrarySidebarTab,
   NodeLibrarySidebarTabV2,
   SidebarTab,
-  WorkflowsSidebarTab
+  WorkflowsSidebarTab,
 } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -86,7 +86,7 @@ export class ComfyMenu {
         )
       },
       currentTheme,
-      { timeout: 5000 }
+      { timeout: 5000 },
     )
   }
 

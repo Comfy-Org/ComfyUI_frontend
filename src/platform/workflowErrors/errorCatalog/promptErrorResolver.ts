@@ -2,7 +2,7 @@ import type { ResolvedErrorMessage, RunErrorMessageSource } from './types'
 
 import {
   budgetCapRefusalMessage,
-  promptRefusalMessageKey
+  promptRefusalMessageKey,
 } from './accountPreconditionRouting'
 import type { ErrorResolveContext } from './catalogI18n'
 import { translateCatalogMessage } from './catalogI18n'
@@ -20,11 +20,11 @@ const KNOWN_PROMPT_ERROR_TYPES = new Set([
   'op_rejected',
   'prefix_abort',
   'guard_trip',
-  'apply_failed'
+  'apply_failed',
 ])
 
 function getPromptExceptionMessage(
-  error: Extract<RunErrorMessageSource, { kind: 'prompt' }>['error']
+  error: Extract<RunErrorMessageSource, { kind: 'prompt' }>['error'],
 ): string {
   const message = error.message.trim()
   const prefixedType = `${error.type}: `
@@ -36,12 +36,12 @@ function getPromptExceptionMessage(
 export function formatResetDate(resetsAt: string): string {
   return new Date(resetsAt).toLocaleDateString(i18n.global.locale.value, {
     month: 'short',
-    day: 'numeric'
+    day: 'numeric',
   })
 }
 
 function partialBatchLine(
-  error: Extract<RunErrorMessageSource, { kind: 'prompt' }>['error']
+  error: Extract<RunErrorMessageSource, { kind: 'prompt' }>['error'],
 ): string | undefined {
   if (!('batch_queued' in error) || !('batch_requested' in error))
     return undefined
@@ -53,7 +53,7 @@ function partialBatchLine(
 
 export function resolvePromptErrorMessage(
   error: Extract<RunErrorMessageSource, { kind: 'prompt' }>['error'],
-  context: ErrorResolveContext
+  context: ErrorResolveContext,
 ): ResolvedErrorMessage {
   const budgetCapMessage = context.isCloud
     ? budgetCapRefusalMessage(error)
@@ -69,7 +69,7 @@ export function resolvePromptErrorMessage(
       displayTitle: t('subscription.plansLink.runRefusedTitle'),
       displayMessage: batchLine ? `${batchLine}\n${refusal}` : refusal,
       toastUnclamped: true,
-      ...(batchLine && { toastTitle: batchLine, toastMessage: refusal })
+      ...(batchLine && { toastTitle: batchLine, toastMessage: refusal }),
     }
   }
 
@@ -79,14 +79,14 @@ export function resolvePromptErrorMessage(
   if (refusalMessageKey) {
     return {
       displayTitle: t('subscription.plansLink.runRefusedTitle'),
-      displayMessage: t(refusalMessageKey)
+      displayMessage: t(refusalMessageKey),
     }
   }
 
   const promptExceptionMessage = getPromptExceptionMessage(error)
   const runtimeMatch = resolveRuntimeCatalogMatch({
     exceptionType: error.type,
-    exceptionMessage: promptExceptionMessage
+    exceptionMessage: promptExceptionMessage,
   })
   if (runtimeMatch) {
     return resolveRuntimeCatalogCopy(
@@ -96,8 +96,8 @@ export function resolvePromptErrorMessage(
       {
         includeToast: false,
         params: runtimeMatch.params,
-        detailsFallback: runtimeMatch.detailsFallback
-      }
+        detailsFallback: runtimeMatch.detailsFallback,
+      },
     )
   }
 
@@ -113,11 +113,11 @@ export function resolvePromptErrorMessage(
   return {
     displayTitle: translateCatalogMessage(
       `errorCatalog.promptErrors.${errorTypeKey}.title`,
-      error.message
+      error.message,
     ),
     displayMessage: st(
       `errorCatalog.promptErrors.${errorTypeKey}.desc`,
-      error.message
-    )
+      error.message,
+    ),
   }
 }

@@ -13,13 +13,13 @@ describe('ComfyNodeDefImpl', () => {
       description: 'A test node',
       input: {
         required: {
-          intInput: ['INT', { min: 0, max: 100, default: 50 }]
-        }
+          intInput: ['INT', { min: 0, max: 100, default: 50 }],
+        },
       },
       output: ['INT'],
       output_is_list: [false],
       output_name: ['intOutput'],
-      output_node: false
+      output_node: false,
     } as ComfyNodeDefV1
 
     const result = new ComfyNodeDefImpl(plainObject)
@@ -36,8 +36,8 @@ describe('ComfyNodeDefImpl', () => {
         index: 0,
         name: 'intOutput',
         type: 'INT',
-        is_list: false
-      }
+        is_list: false,
+      },
     ])
     expect(result.deprecated).toBe(false)
   })
@@ -51,14 +51,14 @@ describe('ComfyNodeDefImpl', () => {
       description: 'A test node',
       input: {
         required: {
-          intInput: ['INT', { min: 0, max: 100, default: 50 }]
-        }
+          intInput: ['INT', { min: 0, max: 100, default: 50 }],
+        },
       },
       output: ['INT'],
       output_is_list: [false],
       output_name: ['intOutput'],
       deprecated: true,
-      output_node: false
+      output_node: false,
     } as ComfyNodeDefV1
 
     const result = new ComfyNodeDefImpl(plainObject)
@@ -74,13 +74,13 @@ describe('ComfyNodeDefImpl', () => {
       description: 'A test node',
       input: {
         required: {
-          intInput: ['INT', { min: 0, max: 100, default: 50 }]
-        }
+          intInput: ['INT', { min: 0, max: 100, default: 50 }],
+        },
       },
       output: ['INT'],
       output_is_list: [false],
       output_name: ['intOutput'],
-      output_node: false
+      output_node: false,
     } as ComfyNodeDefV1
 
     const result = new ComfyNodeDefImpl(plainObject)
@@ -98,7 +98,7 @@ describe('ComfyNodeDefImpl', () => {
       output: ['STRING', ['COMBO', 'option1', 'option2'], 'FLOAT'],
       output_is_list: [true, false, false],
       output_name: ['stringOutput', 'comboOutput', 'floatOutput'],
-      output_node: false
+      output_node: false,
     } as ComfyNodeDefV1
 
     const result = new ComfyNodeDefImpl(plainObject)
@@ -108,21 +108,21 @@ describe('ComfyNodeDefImpl', () => {
         index: 0,
         name: 'stringOutput',
         type: 'STRING',
-        is_list: true
+        is_list: true,
       },
       {
         index: 1,
         name: 'comboOutput',
         type: 'COMBO',
         is_list: false,
-        options: ['COMBO', 'option1', 'option2']
+        options: ['COMBO', 'option1', 'option2'],
       },
       {
         index: 2,
         name: 'floatOutput',
         type: 'FLOAT',
-        is_list: false
-      }
+        is_list: false,
+      },
     ])
   })
 
@@ -137,7 +137,7 @@ describe('ComfyNodeDefImpl', () => {
       output: ['INT', 'FLOAT', 'FLOAT'],
       output_is_list: [false, true, true],
       output_name: ['INT', 'FLOAT', 'FLOAT'],
-      output_node: false
+      output_node: false,
     } as ComfyNodeDefV1
 
     const result = new ComfyNodeDefImpl(plainObject)
@@ -147,20 +147,20 @@ describe('ComfyNodeDefImpl', () => {
         index: 0,
         name: 'INT',
         type: 'INT',
-        is_list: false
+        is_list: false,
       },
       {
         index: 1,
         name: 'FLOAT',
         type: 'FLOAT',
-        is_list: true
+        is_list: true,
       },
       {
         index: 2,
         name: 'FLOAT',
         type: 'FLOAT',
-        is_list: true
-      }
+        is_list: true,
+      },
     ])
   })
 
@@ -175,7 +175,7 @@ describe('ComfyNodeDefImpl', () => {
       output: ['INT', 'FLOAT', 'STRING'],
       output_is_list: [false, false, false],
       output_name: ['output', 'output', 'uniqueOutput'],
-      output_node: false
+      output_node: false,
     } as ComfyNodeDefV1
 
     const result = new ComfyNodeDefImpl(plainObject)
@@ -184,20 +184,20 @@ describe('ComfyNodeDefImpl', () => {
         index: 0,
         name: 'output',
         type: 'INT',
-        is_list: false
+        is_list: false,
       },
       {
         index: 1,
         name: 'output',
         type: 'FLOAT',
-        is_list: false
+        is_list: false,
       },
       {
         index: 2,
         name: 'uniqueOutput',
         type: 'STRING',
-        is_list: false
-      }
+        is_list: false,
+      },
     ])
   })
 
@@ -212,7 +212,7 @@ describe('ComfyNodeDefImpl', () => {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     } as ComfyNodeDefV1
 
     const result = new ComfyNodeDefImpl(plainObject)
@@ -227,7 +227,7 @@ describe('ComfyNodeDefImpl', () => {
       category: 'Test',
       python_module: 'test_module',
       description: 'A node with no outputs',
-      output_node: false
+      output_node: false,
     } as ComfyNodeDefV1
 
     const result = new ComfyNodeDefImpl(plainObject)
@@ -245,17 +245,17 @@ describe('ComfyNodeDefImpl', () => {
       input: {
         required: {
           intInput: ['INT', { min: 0, max: 100, default: 50 }],
-          stringInput: ['STRING', { multiline: true }]
+          stringInput: ['STRING', { multiline: true }],
         },
         optional: {
           booleanInput: ['BOOLEAN', { default: true }],
-          floatInput: ['FLOAT', { step: 0.1 }]
-        }
+          floatInput: ['FLOAT', { step: 0.1 }],
+        },
       },
       output: ['INT'],
       output_is_list: [false],
       output_name: ['result'],
-      output_node: false
+      output_node: false,
     } as ComfyNodeDefV1
 
     const result = new ComfyNodeDefImpl(plainObject)
@@ -271,7 +271,7 @@ describe('ComfyNodeDefImpl', () => {
   it.for([
     { api_node: true, expected: true },
     { api_node: false, expected: false },
-    { api_node: undefined, expected: false }
+    { api_node: undefined, expected: false },
   ] as { api_node: boolean | undefined; expected: boolean }[])(
     'should handle api_node field: $api_node',
     ({ api_node, expected }) => {
@@ -281,9 +281,9 @@ describe('ComfyNodeDefImpl', () => {
         category: 'Test',
         python_module: 'test_module',
         description: 'A node with API',
-        api_node
+        api_node,
       } as ComfyNodeDefV1)
       expect(result.api_node).toBe(expected)
-    }
+    },
   )
 })

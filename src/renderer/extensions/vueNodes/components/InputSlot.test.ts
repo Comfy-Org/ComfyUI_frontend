@@ -1,5 +1,5 @@
 import { getActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 import { render, screen } from '@testing-library/vue'
@@ -20,8 +20,8 @@ import SharedNodeTooltip from './SharedNodeTooltip.vue'
 vi.mock(
   import('@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'),
   () => ({
-    useSlotLinkReveal: () => ({ revealLinks: vi.fn(), unrevealLinks: vi.fn() })
-  })
+    useSlotLinkReveal: () => ({ revealLinks: vi.fn(), unrevealLinks: vi.fn() }),
+  }),
 )
 
 vi.mock(import('@/composables/useErrorHandling'))
@@ -30,9 +30,9 @@ vi.mock<unknown>(
   import('@/renderer/core/canvas/links/slotLinkDragUIState'),
   () => ({
     useSlotLinkDragUIState: () => ({
-      state: { active: false, compatible: new Map() }
-    })
-  })
+      state: { active: false, compatible: new Map() },
+    }),
+  }),
 )
 
 vi.mock(
@@ -41,18 +41,18 @@ vi.mock(
     useSlotLinkInteraction: () => ({
       onClick: vi.fn(),
       onDoubleClick: vi.fn(),
-      onPointerDown: vi.fn()
-    })
-  })
+      onPointerDown: vi.fn(),
+    }),
+  }),
 )
 
 vi.mock<unknown>(import('@/renderer/core/layout/slots/slotIdentifier'), () => ({
-  getSlotKey: () => 'mock-key'
+  getSlotKey: () => 'mock-key',
 }))
 
 const SlotConnectionDotStub = defineComponent({
   name: 'SlotConnectionDot',
-  template: '<div />'
+  template: '<div data-testid="slot-connection-dot" />',
 })
 
 const nodeDef: ComfyNodeDef = {
@@ -63,38 +63,38 @@ const nodeDef: ComfyNodeDef = {
   description: '',
   input: {
     required: {
-      raw_seed: ['INT', { tooltip: 'Metadata seed tooltip' }]
-    }
+      raw_seed: ['INT', { tooltip: 'Metadata seed tooltip' }],
+    },
   },
   output: [],
-  output_node: false
+  output_node: false,
 }
 
 function renderInputSlot(
   slotData: INodeSlot,
   nodeType = nodeDef.name,
   dotOnly = false,
-  standalone = dotOnly
+  standalone = dotOnly,
 ) {
   const pinia = getActivePinia()!
   const settingStore = useSettingStore(pinia)
   vi.spyOn(settingStore, 'get').mockImplementation(
     <K extends keyof Settings>(key: K): Settings[K] =>
-      (key === 'Comfy.EnableTooltips' ? true : undefined) as Settings[K]
+      (key === 'Comfy.EnableTooltips' ? true : undefined) as Settings[K],
   )
   useNodeDefStore(pinia).addNodeDef(nodeDef)
   render(
     () =>
       h(TooltipProvider, { delayDuration: 0 }, () => [
         h(InputSlot, { slotData, index: 0, nodeType, dotOnly, standalone }),
-        h(SharedNodeTooltip)
+        h(SharedNodeTooltip),
       ]),
     {
       global: {
         plugins: [i18n, pinia],
-        stubs: { SlotConnectionDot: SlotConnectionDotStub }
-      }
-    }
+        stubs: { SlotConnectionDot: SlotConnectionDotStub },
+      },
+    },
   )
 
   return userEvent.setup()
@@ -106,15 +106,15 @@ describe('InputSlot', () => {
       {
         name: 'raw_seed',
         localized_name: 'Localized Seed',
-        type: 'INT'
+        type: 'INT',
       } as INodeSlot,
       nodeDef.name,
-      true
+      true,
     )
 
     expect(screen.getByLabelText('Localized Seed')).toHaveAttribute(
       'data-slot-type',
-      'INT'
+      'INT',
     )
   })
 
@@ -123,11 +123,11 @@ describe('InputSlot', () => {
       {
         name: 'raw_seed',
         localized_name: 'Localized Seed',
-        type: 'INT'
+        type: 'INT',
       } as INodeSlot,
       nodeDef.name,
       true,
-      false
+      false,
     )
 
     expect(screen.queryByLabelText('Localized Seed')).not.toBeInTheDocument()
@@ -137,17 +137,69 @@ describe('InputSlot', () => {
     const user = renderInputSlot({
       name: 'raw_seed',
       localized_name: 'Localized Seed',
-      type: 'INT'
+      type: 'INT',
     } as INodeSlot)
 
     await user.hover(screen.getByText('Localized Seed'))
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Metadata seed tooltip'
+      'Metadata seed tooltip',
     )
     expect(screen.getByTestId('tooltip-content')).toHaveAttribute(
       'data-side',
-      'left'
+      'left',
     )
+  })
+
+  describe('double-click on its label', () => {
+    const seedSlot: INodeSlot = {
+      name: 'raw_seed',
+      localized_name: 'Localized Seed',
+      type: 'INT',
+      boundingRect: [0, 0, 0, 0],
+    }
+
+    function recordBubblingClicks() {
+      const clicks: string[] = []
+      function record(event: MouseEvent) {
+        clicks.push(`${event.type} ${event.detail}`)
+      }
+      document.addEventListener('click', record)
+      document.addEventListener('dblclick', record)
+      onTestFinished(() => {
+        document.removeEventListener('click', record)
+        document.removeEventListener('dblclick', record)
+      })
+      return clicks
+    }
+
+    it('opens the label editor and bubbles only its first click to ancestor listeners', async () => {
+      const user = renderInputSlot(seedSlot)
+      const clicks = recordBubblingClicks()
+
+      await user.dblClick(screen.getByText('Localized Seed'))
+
+      expect(screen.getByRole('textbox')).toHaveValue('Localized Seed')
+      expect(clicks).toEqual(['click 1'])
+    })
+
+    it('inside the open label editor does not bubble to ancestor listeners', async () => {
+      const user = renderInputSlot(seedSlot)
+      await user.dblClick(screen.getByText('Localized Seed'))
+      const clicks = recordBubblingClicks()
+
+      await user.dblClick(screen.getByRole('textbox'))
+
+      expect(clicks).toEqual([])
+    })
+
+    it('elsewhere on the slot still bubbles to ancestor listeners', async () => {
+      const user = renderInputSlot(seedSlot)
+      const clicks = recordBubblingClicks()
+
+      await user.dblClick(screen.getByTestId('slot-connection-dot'))
+
+      expect(clicks).toEqual(['click 1', 'click 2', 'dblclick 2'])
+    })
   })
 
   it('uses the localized display name in the translated fallback', async () => {
@@ -155,14 +207,14 @@ describe('InputSlot', () => {
       {
         name: 'raw_count',
         localized_name: 'Localized Count',
-        type: 'INT'
+        type: 'INT',
       } as INodeSlot,
-      'UnknownNode'
+      'UnknownNode',
     )
 
     await user.hover(screen.getByText('Localized Count'))
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Input: Localized Count'
+      'Input: Localized Count',
     )
   })
 })

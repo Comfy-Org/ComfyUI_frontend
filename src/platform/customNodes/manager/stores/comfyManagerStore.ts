@@ -18,7 +18,7 @@ import { useComfyManagerService } from '@/platform/customNodes/manager/services/
 import type {
   NodePackId,
   RegistryPack,
-  TaskLog
+  TaskLog,
 } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 import { versionStatusFilters } from '@/platform/customNodes/manager/utils/nodePackVersionUtil'
@@ -57,7 +57,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
   const requestFailures = ref<ManagerTaskHistory>({})
   const taskHistory = computed(() => ({
     ...requestFailures.value,
-    ...serverTaskHistory.value
+    ...serverTaskHistory.value,
   }))
   const queueError = ref<string | null>(null)
   const succeededTasksIds = ref<string[]>([])
@@ -66,25 +66,57 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     history: {},
     running_queue: [],
     pending_queue: [],
-    installed_packs: {}
+    installed_packs: {},
   })
 
   const taskIdToPackId = ref(new Map<string, NodePackId>())
 
+  const logStreams = new Map<string, () => Promise<void>>()
+  const releaseLogStream = async (stop: () => Promise<void>) => {
+    try {
+      await stop()
+    } catch (error) {
+      reportError(error, {
+        surface: 'platform',
+        errorType: 'failure_stopping_task_log_stream',
+      })
+    }
+  }
+  const stopLogStream = (taskId: string) => {
+    const stop = logStreams.get(taskId)
+    if (!stop) return
+    logStreams.delete(taskId)
+    void releaseLogStream(stop)
+  }
+  const stopFinishedLogStreams = (
+    taskId: string,
+    state: components['schemas']['MessageTaskDone']['state'],
+  ) => {
+    const unfinished = [...state.running_queue, ...state.pending_queue]
+    for (const requestId of logStreams.keys()) {
+      if (
+        isTaskForRequest(taskId, requestId) &&
+        !unfinished.some((task) => isTaskForRequest(task.ui_id, requestId))
+      ) {
+        stopLogStream(requestId)
+      }
+    }
+  }
+
   const managerQueue = useManagerQueue(
     serverTaskHistory,
     taskQueue,
-    installedPacks
+    installedPacks,
   )
   const pendingRequests = ref(
-    new Map<string, 'submitting' | 'queued' | 'confirmed'>()
+    new Map<string, 'submitting' | 'queued' | 'confirmed'>(),
   )
   let queueStartRequest = 0
   const isProcessingTasks = computed(
     () =>
       managerQueue.isProcessing.value ||
       pendingRequests.value.size > 0 ||
-      updatingPacksIds.value.size > 0
+      updatingPacksIds.value.size > 0,
   )
 
   useEventListener(
@@ -94,13 +126,13 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       event: CustomEvent<
         | components['schemas']['MessageTaskStarted']
         | components['schemas']['MessageTaskDone']
-      >
+      >,
     ) => {
       const { ui_id: taskId, state } = event.detail
       const observedIds = [
         ...state.running_queue.map((task) => task.ui_id),
         ...state.pending_queue.map((task) => task.ui_id),
-        ...Object.keys(state.history)
+        ...Object.keys(state.history),
       ]
       for (const id of observedIds) {
         delete requestFailures.value[id]
@@ -117,6 +149,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
         const packId = taskIdToPackId.value.get(taskId)
         if (packId) installingPacksIds.value.delete(packId)
         taskIdToPackId.value.delete(taskId)
+        stopFinishedLogStreams(taskId, state)
       }
       if (
         managerQueue.currentQueueLength.value > 0 ||
@@ -124,7 +157,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       ) {
         queueError.value = null
       }
-    }
+    },
   )
 
   const setStale = () => {
@@ -139,7 +172,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     return (
       pendingRequests.value.has(requestId) ||
       [...taskQueue.value.running_queue, ...taskQueue.value.pending_queue].some(
-        (task) => isTaskForRequest(task.ui_id, requestId)
+        (task) => isTaskForRequest(task.ui_id, requestId),
       )
     )
   }
@@ -164,7 +197,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     for (const task of Object.values(taskHistory.value)) {
       if (task.status?.status_str === 'success') {
         successTasksIds.push(task.ui_id)
-      } else {
+      } else if (task.status?.status_str !== 'skip') {
         failTasksIds.push(task.ui_id)
       }
     }
@@ -178,7 +211,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       partitionTasks()
       partitionTaskLogs()
     },
-    { deep: true }
+    { deep: true },
   )
 
   const getPackId = (pack: ManagerPackInstalled) => pack.cnr_id || pack.aux_id
@@ -255,7 +288,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     const runningQueue = taskQueue.value.running_queue
     const requestId = queueStartRequest
     const status = await managerService.getQueueStatus(
-      api.clientId ?? api.initialClientId ?? 'unknown'
+      api.clientId ?? api.initialClientId ?? 'unknown',
     )
     if (requestId !== queueStartRequest) return true
     if (status === null) return false
@@ -286,13 +319,14 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
 
   const enqueueTaskWithLogs = async (
     task: (taskId: string) => Promise<string | null>,
-    taskName: string
+    taskName: string,
   ) => {
     const taskId = uuidv4()
-    const { logs } = useServerLogs({
+    const { logs, stopListening } = useServerLogs({
       ui_id: taskId,
-      immediate: true
+      immediate: true,
     })
+    logStreams.set(taskId, stopListening)
 
     pendingRequests.value.set(taskId, 'submitting')
     taskLogs.value.push({ taskName, taskId, logs: logs.value })
@@ -304,6 +338,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       if (packId) installingPacksIds.value.delete(packId)
       taskIdToPackId.value.delete(taskId)
       pendingRequests.value.delete(taskId)
+      stopLogStream(taskId)
       const message = managerService.error.value ?? t('g.unknownError')
       toast.error(t('g.error'), { description: message })
 
@@ -315,9 +350,9 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
         status: {
           status_str: 'error',
           completed: false,
-          messages: [message]
+          messages: [message],
         },
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
       }
       return
     }
@@ -338,7 +373,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
         if (installedPack.ver !== params.selected_version) {
           actionDescription = t('manager.changingVersion', {
             from: installedPack.ver,
-            to: params.selected_version
+            to: params.selected_version,
           })
         } else {
           actionDescription = t('g.enabling')
@@ -352,22 +387,22 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       }
       await enqueueTaskWithLogs(task, `${actionDescription} ${params.id}`)
     },
-    { maxSize: 1 }
+    { maxSize: 1 },
   )
 
   async function switchPack(
     pack: RegistryPack & { id: NodePackId },
-    policy: keyof typeof versionStatusFilters
+    policy: keyof typeof versionStatusFilters,
   ) {
     const registry = useComfyRegistryService()
     const packName = pack.name ?? pack.id
     const versions = await registry.getPackVersions(pack.id, {
-      statuses: versionStatusFilters[policy]
+      statuses: versionStatusFilters[policy],
     })
     if (!isEnabledPackId(pack.id)) return
     if (versions === null) {
       toast.error(packName, {
-        description: registry.error.value ?? t('manager.errorConnecting')
+        description: registry.error.value ?? t('manager.errorConnecting'),
       })
       return
     }
@@ -378,7 +413,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     }
     if (version === getInstalledPackVersion(pack.id)) {
       toast.info(packName, {
-        description: t('manager.updateVersionInstalled', { version })
+        description: t('manager.updateVersionInstalled', { version }),
       })
       return
     }
@@ -388,17 +423,17 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       selected_version: version,
       repository: pack.repository ?? '',
       channel: 'default',
-      mode: 'cache'
+      mode: 'cache',
     })
   }
 
   async function updatePacks(
     packs: RegistryPack[],
-    policy: keyof typeof versionStatusFilters = 'active'
+    policy: keyof typeof versionStatusFilters = 'active',
   ) {
     const packsToUpdate = packs.filter(
       (pack): pack is RegistryPack & { id: NodePackId } =>
-        isEnabledPackId(pack.id) && !isInstallingPackId(pack.id)
+        isEnabledPackId(pack.id) && !isInstallingPackId(pack.id),
     )
     if (!packsToUpdate.length) return
     for (const pack of packsToUpdate) {
@@ -411,10 +446,10 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     } catch (error) {
       reportError(error, {
         surface: 'platform',
-        errorType: 'failure_updating_node_packs'
+        errorType: 'failure_updating_node_packs',
       })
       toast.error(t('manager.update'), {
-        description: t('manager.updateFailed')
+        description: t('manager.updateFailed'),
       })
     } finally {
       for (const pack of packsToUpdate) {
@@ -426,7 +461,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
 
   const uninstallPack = async (
     params: ManagerPackInfo,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     installPack.clear()
     installPack.cancel()
@@ -434,7 +469,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     installingPacksIds.value.add(params.id)
     const uninstallParams: components['schemas']['UninstallPackParams'] = {
       node_name: params.id,
-      is_unknown: false
+      is_unknown: false,
     }
     const task = (taskId: string) => {
       taskIdToPackId.value.set(taskId, params.id)
@@ -442,7 +477,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     }
     await enqueueTaskWithLogs(
       task,
-      t('manager.uninstalling', { id: params.id })
+      t('manager.uninstalling', { id: params.id }),
     )
   }
 
@@ -451,13 +486,13 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       updateAllPacks.cancel()
       const updateParams: components['schemas']['UpdatePackParams'] = {
         node_name: params.id,
-        node_ver: params.version
+        node_ver: params.version,
       }
       const task = (taskId: string) =>
         managerService.updatePack(updateParams, taskId, signal)
       await enqueueTaskWithLogs(task, t('g.updating', { id: params.id }))
     },
-    { maxSize: 1 }
+    { maxSize: 1 },
   )
 
   const updateAllPacks = useCachedRequest<UpdateAllPacksParams, void>(
@@ -466,13 +501,13 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
         managerService.updateAllPacks(params, taskId, signal)
       await enqueueTaskWithLogs(task, t('manager.updatingAllPacks'))
     },
-    { maxSize: 1 }
+    { maxSize: 1 },
   )
 
   const disablePack = async (params: ManagerPackInfo, signal?: AbortSignal) => {
     const disableParams: components['schemas']['DisablePackParams'] = {
       node_name: params.id,
-      is_unknown: false
+      is_unknown: false,
     }
     const task = (taskId: string) =>
       managerService.disablePack(disableParams, taskId, signal)
@@ -481,7 +516,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
 
   const enablePack = async (params: ManagerPackInfo, signal?: AbortSignal) => {
     const enableParams: components['schemas']['EnablePackParams'] = {
-      cnr_id: params.id
+      cnr_id: params.id,
     }
     const task = (taskId: string) =>
       managerService.enablePack(enableParams, taskId, signal)
@@ -512,13 +547,14 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     taskIdToPackId.value.clear()
     pendingRequests.value.clear()
     queueStartRequest++
+    for (const taskId of logStreams.keys()) stopLogStream(taskId)
     managerQueue.isProcessing.value = false
 
     taskQueue.value = {
       history: {},
       running_queue: [],
       pending_queue: [],
-      installed_packs: {}
+      installed_packs: {},
     }
   }
 
@@ -557,6 +593,6 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     updatePacks,
     updateAllPacks,
     disablePack,
-    enablePack
+    enablePack,
   }
 })

@@ -9,7 +9,7 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
@@ -68,7 +68,7 @@ export function useDeploymentUrlLoader() {
   const { isApiKeyLogin } = useCurrentUser()
   const { switchWorkspace } = useWorkspaceSwitch()
   const { activeWorkspace, workspaceName } = storeToRefs(
-    useTeamWorkspaceStore()
+    useTeamWorkspaceStore(),
   )
   const pickStore = useDeploymentPickStore()
   let pendingRetry:
@@ -87,7 +87,7 @@ export function useDeploymentUrlLoader() {
     () => {
       if (pendingRetry?.isCurrent() === false) cancelDeploymentRetry()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   let disposed = false
   onScopeDispose(() => {
@@ -106,9 +106,9 @@ export function useDeploymentUrlLoader() {
             if (pendingRetry !== retry) return
             if (retry.isCurrent()) window.location.reload()
             else cancelDeploymentRetry()
-          }
-        }
-      })
+          },
+        },
+      }),
     }
     pendingRetry = retry
   }
@@ -116,7 +116,7 @@ export function useDeploymentUrlLoader() {
   async function stripParams(
     query: LocationQueryRaw,
     keys: ('workspace' | 'deployment')[],
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ) {
     if (isCurrent?.() === false) return
     const cleanQuery = { ...query }
@@ -126,7 +126,7 @@ export function useDeploymentUrlLoader() {
     } catch (error) {
       console.warn(
         '[useDeploymentUrlLoader] Failed to clean URL params:',
-        error
+        error,
       )
     }
     if (isCurrent?.() === false) return
@@ -139,9 +139,9 @@ export function useDeploymentUrlLoader() {
       t(
         'deploymentSwitcher.linkWorkspaceRefused',
         { workspaceName: workspaceName.value },
-        { escapeParameter: false }
+        { escapeParameter: false },
       ),
-      { duration: 8000 }
+      { duration: 8000 },
     )
   }
 
@@ -149,7 +149,7 @@ export function useDeploymentUrlLoader() {
     query: LocationQueryRaw,
     workspaceId: string,
     switchedTo: string | null,
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
     if (switchedTo !== workspaceId && setSwitchTarget(workspaceId)) {
       if (await switchWorkspace(workspaceId, isCurrent)) return true
@@ -162,7 +162,7 @@ export function useDeploymentUrlLoader() {
 
   async function pickDeployment(
     linkValue: string,
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
     const deploymentId = linkValue === COMFY_CLOUD_LINK_VALUE ? null : linkValue
     const { path, query } = route
@@ -191,7 +191,7 @@ export function useDeploymentUrlLoader() {
       () => {
         if (!ownsPick()) canceled = true
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
     const clearLink = async (signal?: AbortSignal) => {
       const mayClear = () => !signal?.aborted && ownsPick()
@@ -200,13 +200,13 @@ export function useDeploymentUrlLoader() {
       await stripParams(
         linkQuery(route.query),
         ['workspace', 'deployment'],
-        mayClear
+        mayClear,
       )
     }
     const outcome = await pickStore
       .pickFromLink(deploymentId, {
         isCurrent: ownsPick,
-        beforeReload: clearLink
+        beforeReload: clearLink,
       })
       .finally(stopWatching)
     if (outcome.kind === 'picked') return true
@@ -220,14 +220,14 @@ export function useDeploymentUrlLoader() {
     if (outcome.kind === 'refused' && ownsPick()) {
       toast.error(t('deploymentSwitcher.linkRefused'), {
         description: outcome.message,
-        duration: 8000
+        duration: 8000,
       })
     }
     return false
   }
 
   async function loadDeploymentFromUrl(
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
     if (isCurrent?.() === false) return false
     cancelDeploymentRetry()
@@ -250,6 +250,6 @@ export function useDeploymentUrlLoader() {
   return {
     loadDeploymentFromUrl,
     hasRetryableDeploymentLink,
-    cancelDeploymentRetry
+    cancelDeploymentRetry,
   }
 }

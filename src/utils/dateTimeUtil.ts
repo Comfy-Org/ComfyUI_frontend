@@ -1,13 +1,13 @@
 const isoFractionalSecondsPattern = /\.(\d+)(?=Z|[+-]\d{2}:?\d{2}|$)/
 
 export function parseIsoDateSafe(
-  input: string | null | undefined
+  input: string | null | undefined,
 ): Date | null {
   if (!input) return null
   const normalized = input.replace(
     isoFractionalSecondsPattern,
     (_, fractionalSeconds: string) =>
-      `.${fractionalSeconds.slice(0, 3).padEnd(3, '0')}`
+      `.${fractionalSeconds.slice(0, 3).padEnd(3, '0')}`,
   )
   const date = new Date(normalized)
   return Number.isNaN(date.getTime()) ? null : date
@@ -46,23 +46,23 @@ export const formatShortMonthDay = (ts: number, locale: string): string => {
   const d = new Date(ts)
   return new Intl.DateTimeFormat(locale, {
     month: 'short',
-    day: 'numeric'
+    day: 'numeric',
   }).format(d)
 }
 
 export const formatClockTime = (
   ts: number,
   locale: string,
-  clockPreferenceLocale?: string
+  clockPreferenceLocale?: string,
 ): string => {
   const d = new Date(ts)
   const { hourCycle } = new Intl.DateTimeFormat(clockPreferenceLocale, {
-    hour: 'numeric'
+    hour: 'numeric',
   }).resolvedOptions()
   return new Intl.DateTimeFormat(locale, {
     hour: 'numeric',
     minute: '2-digit',
     second: '2-digit',
-    hourCycle
+    hourCycle,
   }).format(d)
 }

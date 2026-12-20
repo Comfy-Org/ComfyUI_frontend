@@ -6,7 +6,7 @@ import {
   LGraphCanvas,
   LiteGraph,
   LGraph,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 
 import { LGraph as DirectLGraph } from '@/lib/litegraph/src/LGraph'
@@ -59,10 +59,10 @@ describe('Litegraph module', () => {
     expect(fill).not.toHaveBeenCalled()
 
     expect(liteGraph.slot_types_default_out).toEqual({
-      IMAGE: ['Reroute', 'SaveImage']
+      IMAGE: ['Reroute', 'SaveImage'],
     })
     expect(liteGraph.registered_slot_in_types).toEqual({
-      IMAGE: { nodes: ['PreviewImage'] }
+      IMAGE: { nodes: ['PreviewImage'] },
     })
     expect(fill).toHaveBeenCalledTimes(1)
   })

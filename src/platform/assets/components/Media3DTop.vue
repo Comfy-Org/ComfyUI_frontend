@@ -27,7 +27,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import type { AssetMeta } from '@comfyorg/assets-core/media'
 import {
   findServerPreviewUrl,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 
 const { asset } = defineProps<{ asset: AssetMeta }>()
@@ -73,7 +73,7 @@ watch(
       hasAttempted.value = false
       revokeThumbnail()
     }
-  }
+  },
 )
 
 watch(
@@ -88,7 +88,7 @@ watch(
       thumbnailSrc.value = newPreviewUrl
       hasAttempted.value = true
     }
-  }
+  },
 )
 
 onBeforeUnmount(revokeThumbnail)

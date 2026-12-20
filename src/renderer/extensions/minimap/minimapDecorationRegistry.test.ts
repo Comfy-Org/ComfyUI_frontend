@@ -2,22 +2,22 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   getMinimapDecorations,
-  registerMinimapDecorationLayer
+  registerMinimapDecorationLayer,
 } from '@/platform/canvas/minimapDecorationRegistry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const scopeA = {
   rootGraphId: toRootGraphId('workflow-a'),
-  owningGraphId: toOwningGraphId('workflow-a')
+  owningGraphId: toOwningGraphId('workflow-a'),
 }
 const scopeB = {
   rootGraphId: toRootGraphId('workflow-b'),
-  owningGraphId: toOwningGraphId('workflow-b')
+  owningGraphId: toOwningGraphId('workflow-b'),
 }
 
 describe('minimapDecorationRegistry', () => {
@@ -28,12 +28,12 @@ describe('minimapDecorationRegistry', () => {
     const incoming = registerMinimapDecorationLayer('test.takeover')
     expect(
       reportError,
-      'a replacement registering before the outgoing layer tears down is reported as a duplicate'
+      'a replacement registering before the outgoing layer tears down is reported as a duplicate',
     ).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'minimap_decoration_layer_duplicate'
-      })
+        errorType: 'minimap_decoration_layer_duplicate',
+      }),
     )
     expect(getMinimapDecorations(scopeA)).toEqual([])
 
@@ -42,7 +42,7 @@ describe('minimapDecorationRegistry', () => {
     incoming.replace([{ target: { ...scopeA, nodeId: toNodeId('2') } }])
     expect(
       getMinimapDecorations(scopeA).map(({ target }) => target.nodeId),
-      "the replaced layer is inert, and disposing it keeps the replacement's rows"
+      "the replaced layer is inert, and disposing it keeps the replacement's rows",
     ).toEqual(['2'])
 
     incoming.dispose()
@@ -54,8 +54,8 @@ describe('minimapDecorationRegistry', () => {
     layer.replace([
       {
         target: { ...scopeA, nodeId: toNodeId('7') },
-        enter: 'pop'
-      }
+        enter: 'pop',
+      },
     ])
     const enteredAt = getMinimapDecorations(scopeA)[0]?.enteredAt
 
@@ -63,8 +63,8 @@ describe('minimapDecorationRegistry', () => {
     layer.replace([
       {
         target: { ...scopeA, nodeId: toNodeId('7') },
-        enter: 'pop'
-      }
+        enter: 'pop',
+      },
     ])
     expect(getMinimapDecorations(scopeA)[0]?.enteredAt).toBe(enteredAt)
 
@@ -78,8 +78,8 @@ describe('minimapDecorationRegistry', () => {
     layer.dispose()
     layer.replace([
       {
-        target: { ...scopeA, nodeId: toNodeId('8') }
-      }
+        target: { ...scopeA, nodeId: toNodeId('8') },
+      },
     ])
     expect(getMinimapDecorations(scopeA)).toEqual([])
   })
@@ -105,21 +105,21 @@ describe('minimapDecorationRegistry', () => {
     layer.replace(
       ['1', '2', '3'].map((id) => ({
         target: { ...scopeA, nodeId: toNodeId(id) },
-        enter: 'pop' as const
-      }))
+        enter: 'pop' as const,
+      })),
     )
 
     expect(
-      getMinimapDecorations(scopeA).map(({ enteredAt }) => enteredAt)
+      getMinimapDecorations(scopeA).map(({ enteredAt }) => enteredAt),
     ).toEqual([1_000, 1_050, 1_100])
 
     now.mockReturnValue(2_000)
     layer.replace([
       { target: { ...scopeA, nodeId: toNodeId('2') }, enter: 'pop' },
-      { target: { ...scopeA, nodeId: toNodeId('4') }, enter: 'pop' }
+      { target: { ...scopeA, nodeId: toNodeId('4') }, enter: 'pop' },
     ])
     expect(
-      getMinimapDecorations(scopeA).map(({ enteredAt }) => enteredAt)
+      getMinimapDecorations(scopeA).map(({ enteredAt }) => enteredAt),
     ).toEqual([1_050, 2_050])
     layer.dispose()
   })

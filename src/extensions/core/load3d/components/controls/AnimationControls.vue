@@ -15,7 +15,7 @@
           :class="
             cn(
               'size-4.5 text-foreground',
-              playing ? 'icon-[lucide--pause]' : 'icon-[lucide--play]'
+              playing ? 'icon-[lucide--pause]' : 'icon-[lucide--play]',
             )
           "
         />
@@ -97,10 +97,10 @@ const playing = defineModel<boolean>('playing')
 const selectedSpeed = defineModel<number>('selectedSpeed')
 const selectedAnimation = defineModel<number>('selectedAnimation')
 const animationProgress = defineModel<number>('animationProgress', {
-  default: 0
+  default: 0,
 })
 const animationDuration = defineModel<number>('animationDuration', {
-  default: 0
+  default: 0,
 })
 
 const emit = defineEmits<{
@@ -112,7 +112,7 @@ const speedOptions = [
   { name: '0.5x', value: 0.5 },
   { name: '1x', value: 1 },
   { name: '1.5x', value: 1.5 },
-  { name: '2x', value: 2 }
+  { name: '2x', value: 2 },
 ]
 
 const currentTime = computed(() => {

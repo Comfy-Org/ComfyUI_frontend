@@ -2,7 +2,7 @@
 import {
   useEventListener,
   useInfiniteScroll,
-  useResizeObserver
+  useResizeObserver,
 } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import type { ComponentPublicInstance } from 'vue'
@@ -13,7 +13,7 @@ import {
   toValue,
   useTemplateRef,
   watch,
-  watchEffect
+  watchEffect,
 } from 'vue'
 
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
@@ -22,7 +22,7 @@ import OutputHistoryItem from '@/renderer/extensions/linearMode/OutputHistoryIte
 import { useLinearOutputStore } from '@/renderer/extensions/linearMode/linearOutputStore'
 import type {
   OutputSelection,
-  SelectionValue
+  SelectionValue,
 } from '@/renderer/extensions/linearMode/linearModeTypes'
 import OutputPreviewItem from '@/renderer/extensions/linearMode/OutputPreviewItem.vue'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
@@ -44,20 +44,20 @@ const emit = defineEmits<{
 }>()
 
 const queueCount = computed(
-  () => queueStore.runningTasks.length + queueStore.pendingTasks.length
+  () => queueStore.runningTasks.length + queueStore.pendingTasks.length,
 )
 
 const itemClass = cn(
   'shrink-0 cursor-pointer rounded-lg border-2 border-transparent p-1 outline-none',
-  'relative data-[state=checked]:border-foreground'
+  'relative data-[state=checked]:border-foreground',
 )
 
 const hasActiveContent = computed(
-  () => store.activeWorkflowInProgressItems.length > 0
+  () => store.activeWorkflowInProgressItems.length > 0,
 )
 
 const visibleHistory = computed(() =>
-  toValue(outputs.items).filter((a) => allOutputs(a).length > 0)
+  toValue(outputs.items).filter((a) => allOutputs(a).length > 0),
 )
 
 const selectableItems = computed(() => {
@@ -69,7 +69,7 @@ const selectableItems = computed(() => {
     items.push({
       id: `slot:${item.id}`,
       kind: 'inProgress',
-      itemId: item.id
+      itemId: item.id,
     })
   }
   for (const asset of toValue(outputs.items)) {
@@ -79,7 +79,7 @@ const selectableItems = computed(() => {
         id: `history:${asset.id}:${k}`,
         kind: 'history',
         assetId: asset.id,
-        key: k
+        key: k,
       })
     }
   }
@@ -87,7 +87,7 @@ const selectableItems = computed(() => {
 })
 
 const selectionMap = computed(
-  () => new Map(selectableItems.value.map((v) => [v.id, v]))
+  () => new Map(selectableItems.value.map((v) => [v.id, v])),
 )
 
 const selectedValue = computed(() => {
@@ -99,7 +99,7 @@ function itemAttrs(id: string) {
   const selected = store.selectedId === id
   return {
     'data-state': selected ? 'checked' : 'unchecked',
-    tabindex: selected ? 0 : -1
+    tabindex: selected ? 0 : -1,
   }
 }
 
@@ -121,19 +121,19 @@ function doEmit() {
   }
   if (sel.kind === 'inProgress') {
     const item = store.activeWorkflowInProgressItems.find(
-      (i) => i.id === sel.itemId
+      (i) => i.id === sel.itemId,
     )
     if (!item || item.state === 'skeleton') {
       emit('updateSelection', { canShowPreview: true, showSkeleton: true })
     } else if (item.state === 'latent') {
       emit('updateSelection', {
         canShowPreview: true,
-        latentPreviewUrl: item.latentPreviewUrl
+        latentPreviewUrl: item.latentPreviewUrl,
       })
     } else {
       emit('updateSelection', {
         output: item.output,
-        canShowPreview: true
+        canShowPreview: true,
       })
     }
     return
@@ -144,7 +144,7 @@ function doEmit() {
   emit('updateSelection', {
     asset,
     output,
-    canShowPreview: isFirst
+    canShowPreview: isFirst,
   })
 }
 
@@ -163,14 +163,14 @@ watch(
       store.selectAsLatest(null)
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(() => toValue(outputs.items), keepHistorySelectionStable)
 
 function keepHistorySelectionStable(
   newAssets: readonly AssetItem[],
-  oldAssets: readonly AssetItem[]
+  oldAssets: readonly AssetItem[],
 ) {
   if (
     newAssets.length === oldAssets.length ||
@@ -214,7 +214,7 @@ watch(
       if (delta !== 0) el.scrollLeft += delta
       lastScrollWidth = el.scrollWidth
     })
-  }
+  },
 )
 
 useInfiniteScroll(
@@ -223,8 +223,8 @@ useInfiniteScroll(
     await outputs.loadMore()
   },
   {
-    canLoadMore: () => toValue(outputs.hasMore)
-  }
+    canLoadMore: () => toValue(outputs.hasMore),
+  },
 )
 
 function navigateToAdjacent(direction: 1 | -1) {
@@ -238,7 +238,7 @@ function navigateToAdjacent(direction: 1 | -1) {
   nextTick(() => {
     selectedItemEl.value?.scrollIntoView({
       block: 'nearest',
-      inline: 'nearest'
+      inline: 'nearest',
     })
   })
 }
@@ -268,7 +268,7 @@ useEventListener(
       navigateToAdjacent(-1)
     }
   },
-  { capture: true, passive: false }
+  { capture: true, passive: false },
 )
 
 useEventListener(
@@ -279,14 +279,14 @@ useEventListener(
     e.preventDefault()
     if (outputsRef.value) outputsRef.value.scrollLeft += e.deltaY
   },
-  { passive: false }
+  { passive: false },
 )
 
 const keyHandlers: Record<string, 1 | -1> = {
   ArrowUp: -1,
   ArrowDown: 1,
   ArrowLeft: -1,
-  ArrowRight: 1
+  ArrowRight: 1,
 }
 useEventListener(document.body, 'keydown', (e: KeyboardEvent) => {
   if (

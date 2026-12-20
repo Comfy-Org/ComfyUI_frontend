@@ -40,7 +40,7 @@ const {
   resetRoot,
   captureExpandedKeys,
   getExpandedKeys,
-  mockToggleNodeOnEvent
+  mockToggleNodeOnEvent,
 } = vi.hoisted(() => {
   let capturedRoot: TreeExplorerNode | null = null
   let capturedExpandedKeys: Record<string, boolean> = {}
@@ -56,7 +56,7 @@ const {
       capturedExpandedKeys = keys
     },
     getExpandedKeys: () => capturedExpandedKeys,
-    mockToggleNodeOnEvent: vi.fn()
+    mockToggleNodeOnEvent: vi.fn(),
   }
 })
 
@@ -72,14 +72,14 @@ const mockModel = fromPartial<ComfyModelDef>({
   simplified_file_name: 'model',
   title: 'Model',
   directory: 'checkpoints',
-  searchable: 'checkpoints/model.safetensors',
-  load: () => Promise.resolve()
+  searchable: ['checkpoints/model.safetensors'],
+  load: () => Promise.resolve(),
 })
 
 vi.mock(import('@/composables/useFeatureFlags'))
 type DeploymentModelsFrame = ReturnType<typeof useDeploymentModelsFrame>
 const modelsFrame = vi.hoisted(() => ({
-  deploymentId: undefined as DeploymentModelsFrame['bootDeploymentId']['value']
+  deploymentId: undefined as DeploymentModelsFrame['bootDeploymentId']['value'],
 }))
 const showDeploymentUploadDialog = vi.hoisted(() => vi.fn())
 vi.mock(import('@/platform/assets/composables/useModelUpload'), async () => {
@@ -88,8 +88,8 @@ vi.mock(import('@/platform/assets/composables/useModelUpload'), async () => {
     useModelUpload: () => ({
       isUploadButtonEnabled: computed(() => true),
       showUploadDialog: vi.fn(),
-      showDeploymentUploadDialog
-    })
+      showDeploymentUploadDialog,
+    }),
   }
 })
 vi.mock(
@@ -99,17 +99,17 @@ vi.mock(
     return {
       useDeploymentModelsFrame: () => ({
         bootDeploymentId: computed(() => modelsFrame.deploymentId),
-        addModels: vi.fn(() => true)
-      })
+        addModels: vi.fn(() => true),
+      }),
     }
-  }
+  },
 )
 const mockExpandNode = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('@/composables/useTreeExpansion'), () => ({
   useTreeExpansion: () => ({
     expandNode: mockExpandNode,
-    toggleNodeOnEvent: mockToggleNodeOnEvent
-  })
+    toggleNodeOnEvent: mockToggleNodeOnEvent,
+  }),
 }))
 
 vi.mock<unknown>(import('@/components/common/TreeExplorer.vue'), async () => {
@@ -125,28 +125,28 @@ vi.mock<unknown>(import('@/components/common/TreeExplorer.vue'), async () => {
       }) {
         watchEffect(() => captureRoot(props.root))
         watchEffect(() => captureExpandedKeys(props.expandedKeys))
-      }
-    }
+      },
+    },
   }
 })
 
 vi.mock<unknown>(
   import('@comfyorg/design-system/navigation/SidebarTopArea'),
   () => ({
-    default: { name: 'SidebarTopArea', template: '<div><slot /></div>' }
-  })
+    default: { name: 'SidebarTopArea', template: '<div><slot /></div>' },
+  }),
 )
 
 vi.mock<unknown>(import('./SidebarTabTemplate.vue'), () => ({
   default: {
     name: 'SidebarTabTemplate',
     template:
-      '<div><slot name="tool-buttons" /><slot name="header" /><slot name="body" /></div>'
-  }
+      '<div><slot name="tool-buttons" /><slot name="header" /><slot name="body" /></div>',
+  },
 }))
 
 vi.mock<unknown>(import('./modelLibrary/ElectronDownloadItems.vue'), () => ({
-  default: { name: 'ElectronDownloadItems', template: '<div />' }
+  default: { name: 'ElectronDownloadItems', template: '<div />' },
 }))
 
 const i18n = createI18n({
@@ -155,18 +155,18 @@ const i18n = createI18n({
   messages: {
     en: {
       sideToolbar: {
-        modelLibraryTab: { noMatch: 'No models match “{query}”' }
+        modelLibraryTab: { noMatch: 'No models match “{query}”' },
       },
       modelSearch: {
-        askAgent: { findAndDownload: 'Ask agent to find and download it' }
-      }
-    }
-  }
+        askAgent: { findAndDownload: 'Ask agent to find and download it' },
+      },
+    },
+  },
 })
 
 const askAgentPort = {
   canAskAgent: ref(false),
-  askAgentAboutIssues: vi.fn(async () => {})
+  askAgentAboutIssues: vi.fn(async () => {}),
 }
 
 describe('ModelLibrarySidebarTab', () => {
@@ -183,8 +183,8 @@ describe('ModelLibrarySidebarTab', () => {
       global: {
         plugins: [i18n],
         stubs: { teleport: true },
-        provide: { [AskAgentPortKey]: askAgentPort }
-      }
+        provide: { [AskAgentPortKey]: askAgentPort },
+      },
     })
   }
 
@@ -200,7 +200,7 @@ describe('ModelLibrarySidebarTab', () => {
     }
     const askRow = () =>
       screen.queryByRole('button', {
-        name: 'Ask agent to find and download it'
+        name: 'Ask agent to find and download it',
       })
 
     it('says nothing matched and offers the agent', async () => {
@@ -208,15 +208,15 @@ describe('ModelLibrarySidebarTab', () => {
       const user = await searchFor('juggernaut')
 
       expect(
-        screen.getByText('No models match “juggernaut”')
+        screen.getByText('No models match “juggernaut”'),
       ).toBeInTheDocument()
       await user.click(askRow()!)
 
       expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
         expect.objectContaining({
           entryPoint: 'model_search',
-          label: 'juggernaut'
-        })
+          label: 'juggernaut',
+        }),
       )
     })
 
@@ -233,7 +233,7 @@ describe('ModelLibrarySidebarTab', () => {
       await searchFor('juggernaut')
 
       expect(
-        screen.getByText('No models match “juggernaut”')
+        screen.getByText('No models match “juggernaut”'),
       ).toBeInTheDocument()
       expect(askRow()).not.toBeInTheDocument()
     })
@@ -248,7 +248,7 @@ describe('ModelLibrarySidebarTab', () => {
     renderComponent()
 
     expect(
-      screen.queryByTestId('model-library-add-to-deployment')
+      screen.queryByTestId('model-library-add-to-deployment'),
     ).not.toBeInTheDocument()
   })
 
@@ -258,8 +258,8 @@ describe('ModelLibrarySidebarTab', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'sideToolbar.addModelsToDeployment'
-      })
+        name: 'sideToolbar.addModelsToDeployment',
+      }),
     )
 
     expect(showDeploymentUploadDialog).toHaveBeenCalledOnce()
@@ -267,14 +267,14 @@ describe('ModelLibrarySidebarTab', () => {
 
   it.for([
     { label: 'off a custom deployment', deployment: undefined, flag: true },
-    { label: 'with library models off', deployment: 'dep-1', flag: false }
+    { label: 'with library models off', deployment: 'dep-1', flag: false },
   ])('shows no workspace library $label', ({ deployment, flag }) => {
     modelsFrame.deploymentId = deployment
     vi.mocked(useFeatureFlags().flags).runtimeLibraryModelsEnabled = flag
     renderComponent()
 
     expect(
-      screen.queryByTestId('workspace-library-section')
+      screen.queryByTestId('workspace-library-section'),
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('tree-explorer')).toBeInTheDocument()
   })
@@ -294,7 +294,7 @@ describe('ModelLibrarySidebarTab', () => {
     beforeEach(() => {
       library.clear()
       vi.spyOn(assetService, 'getWorkspaceLibraryModels').mockImplementation(
-        async (folder) => ({ names: library.get(folder) ?? [], blocked: [] })
+        async (folder) => ({ names: library.get(folder) ?? [], blocked: [] }),
       )
       modelsFrame.deploymentId = 'dep-1'
       vi.mocked(useFeatureFlags().flags).runtimeLibraryModelsEnabled = true
@@ -304,11 +304,11 @@ describe('ModelLibrarySidebarTab', () => {
         release_id: 'release-1',
         status: 'ready',
         can_start: false,
-        created_at: '2026-10-01T00:00:00Z'
+        created_at: '2026-10-01T00:00:00Z',
       }
       Object.assign(useModelStore(), {
         modelFolders: [fromPartial<ModelFolder>({ directory: 'loras' })],
-        visibleModelFolders: []
+        visibleModelFolders: [],
       })
     })
 
@@ -319,21 +319,21 @@ describe('ModelLibrarySidebarTab', () => {
 
       await user.click(
         screen.getByRole('button', {
-          name: 'sideToolbar.workspaceLibrary.title'
-        })
+          name: 'sideToolbar.workspaceLibrary.title',
+        }),
       )
       expect(
-        await screen.findByRole('button', { name: 'alpha.safetensors' })
+        await screen.findByRole('button', { name: 'alpha.safetensors' }),
       ).toBeInTheDocument()
 
       library.set('loras', ['gamma.safetensors'])
       await user.click(screen.getByRole('button', { name: 'g.refresh' }))
 
       expect(
-        await screen.findByRole('button', { name: 'gamma.safetensors' })
+        await screen.findByRole('button', { name: 'gamma.safetensors' }),
       ).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'alpha.safetensors' })
+        screen.queryByRole('button', { name: 'alpha.safetensors' }),
       ).not.toBeInTheDocument()
     })
 
@@ -344,33 +344,33 @@ describe('ModelLibrarySidebarTab', () => {
 
       await user.click(
         screen.getByRole('button', {
-          name: 'sideToolbar.workspaceLibrary.title'
-        })
+          name: 'sideToolbar.workspaceLibrary.title',
+        }),
       )
       expect(
-        await screen.findByRole('button', { name: 'beta.safetensors' })
+        await screen.findByRole('button', { name: 'beta.safetensors' }),
       ).toBeInTheDocument()
 
       await user.type(screen.getByRole('combobox'), 'alpha')
       await vi.advanceTimersByTimeAsync(300)
 
       expect(
-        screen.getByRole('button', { name: 'alpha.safetensors' })
+        screen.getByRole('button', { name: 'alpha.safetensors' }),
       ).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'beta.safetensors' })
+        screen.queryByRole('button', { name: 'beta.safetensors' }),
       ).not.toBeInTheDocument()
     })
   })
 
   it('starts a ghost drag carrying the widget value to fill on placement', async () => {
     const mockNodeDef = fromPartial<ComfyNodeDefImpl>({
-      name: 'CheckpointLoaderSimple'
+      name: 'CheckpointLoaderSimple',
     })
 
     vi.mocked(useModelToNodeStore().getNodeProvider).mockReturnValue({
       nodeDef: mockNodeDef,
-      key: 'ckpt_name'
+      key: 'ckpt_name',
     })
 
     renderComponent()
@@ -387,11 +387,11 @@ describe('ModelLibrarySidebarTab', () => {
     await modelLeaf?.handleClick?.(mockEvent)
 
     expect(useModelToNodeStore().getNodeProvider).toHaveBeenCalledWith(
-      'checkpoints'
+      'checkpoints',
     )
     expect(useNodeDragToCanvas().startDrag).toHaveBeenCalledWith(mockNodeDef, {
       widgetValues: [{ selector: 'ckpt_name', value: 'model.safetensors' }],
-      source: 'sidebar_drag'
+      source: 'sidebar_drag',
     })
   })
 
@@ -402,10 +402,10 @@ describe('ModelLibrarySidebarTab', () => {
         fromPartial<ComfyModelDef>({
           key: 'checkpoints/model.safetensors',
           directory: 'checkpoints',
-          searchable: 'checkpoints/model.safetensors',
-          load
-        })
-      ]
+          searchable: ['checkpoints/model.safetensors'],
+          load,
+        }),
+      ],
     })
     renderComponent()
     await nextTick()
@@ -441,12 +441,12 @@ describe('ModelLibrarySidebarTab', () => {
     useAssetDownloadStore().lastCompletedDownload = {
       taskId: 'task-1',
       modelType: 'checkpoints',
-      timestamp: Date.now()
+      timestamp: Date.now(),
     }
     await nextTick()
 
     expect(useModelStore().refreshModelFolder).toHaveBeenCalledWith(
-      'checkpoints'
+      'checkpoints',
     )
   })
 
@@ -470,7 +470,7 @@ describe('ModelLibrarySidebarTab', () => {
       const leafLabels = () => {
         const { children: folders = [] } = getRoot()
         return folders.flatMap(({ children: leaves = [] }) =>
-          leaves.map((leaf) => leaf.label)
+          leaves.map((leaf) => leaf.label),
         )
       }
       expect(leafLabels()).toEqual(['model'])
@@ -484,10 +484,10 @@ describe('ModelLibrarySidebarTab', () => {
             simplified_file_name: 'model-new',
             title: 'Model New',
             directory: 'checkpoints',
-            searchable: 'checkpoints/model-new.safetensors',
-            load: () => Promise.resolve()
-          })
-        ]
+            searchable: ['checkpoints/model-new.safetensors'],
+            load: () => Promise.resolve(),
+          }),
+        ],
       })
       await nextTick()
 
@@ -506,7 +506,7 @@ describe('ModelLibrarySidebarTab', () => {
       const leafLabels = () => {
         const { children: folders = [] } = getRoot()
         return folders.flatMap(({ children: leaves = [] }) =>
-          leaves.map((leaf) => leaf.label)
+          leaves.map((leaf) => leaf.label),
         )
       }
       expect(leafLabels()).toEqual(['model'])
@@ -532,11 +532,11 @@ describe('ModelLibrarySidebarTab', () => {
               simplified_file_name: `bulk-${i}`,
               title: `bulk-${i}`,
               directory: 'checkpoints',
-              searchable: `checkpoints/bulk-${i}.safetensors`,
-              load: () => Promise.resolve()
-            })
-          )
-        ]
+              searchable: [`checkpoints/bulk-${i}.safetensors`],
+              load: () => Promise.resolve(),
+            }),
+          ),
+        ],
       })
 
       await user.type(screen.getByRole('combobox'), 'bulk')
@@ -544,12 +544,44 @@ describe('ModelLibrarySidebarTab', () => {
 
       const { children: folders = [] } = getRoot()
       const leafCount = folders.flatMap(
-        ({ children: leaves = [] }) => leaves
+        ({ children: leaves = [] }) => leaves,
       ).length
       expect(leafCount).toBe(500)
       expect(
-        screen.getByText('sideToolbar.searchResultsCapped')
+        screen.getByText('sideToolbar.searchResultsCapped'),
       ).toBeInTheDocument()
+    })
+
+    it('keeps exact matches within the cap ahead of typo matches', async () => {
+      const user = userEvent.setup()
+      renderComponent()
+      await nextTick()
+      const model = (name: string) =>
+        fromPartial<ComfyModelDef>({
+          key: `checkpoints/${name}.safetensors`,
+          file_name: `${name}.safetensors`,
+          simplified_file_name: name,
+          title: name,
+          directory: 'checkpoints',
+          searchable: [`checkpoints/${name}.safetensors`],
+          load: () => Promise.resolve(),
+        })
+      Object.assign(useModelStore(), {
+        models: [
+          ...Array.from({ length: 520 }, (_, i) => model(`smapler-${i}`)),
+          model('sampler-exact'),
+        ],
+      })
+
+      await user.type(screen.getByRole('combobox'), 'sampler')
+      await vi.advanceTimersByTimeAsync(300)
+
+      const { children: folders = [] } = getRoot()
+      const leafLabels = folders.flatMap(({ children: leaves = [] }) =>
+        leaves.map((leaf) => leaf.label),
+      )
+      expect(leafLabels).toHaveLength(500)
+      expect(leafLabels).toContain('sampler-exact')
     })
 
     it('does not re-expand a collapsed folder when a reload lands mid-search', async () => {
@@ -562,7 +594,7 @@ describe('ModelLibrarySidebarTab', () => {
       await nextTick()
       expect(
         getExpandedKeys()['root/checkpoints'],
-        "the query's initial result folders auto-expand"
+        "the query's initial result folders auto-expand",
       ).toBe(true)
 
       collapseFolderThroughSharedExpandedKeys('root/checkpoints')
@@ -576,10 +608,10 @@ describe('ModelLibrarySidebarTab', () => {
             simplified_file_name: 'model-late',
             title: 'Model Late',
             directory: 'checkpoints',
-            searchable: 'checkpoints/model-late.safetensors',
-            load: () => Promise.resolve()
-          })
-        ]
+            searchable: ['checkpoints/model-late.safetensors'],
+            load: () => Promise.resolve(),
+          }),
+        ],
       })
       await nextTick()
       await nextTick()
@@ -597,7 +629,7 @@ describe('ModelLibrarySidebarTab', () => {
       await nextTick()
       expect(
         getExpandedKeys()['root/checkpoints'],
-        'no folder auto-expands while the query matches nothing'
+        'no folder auto-expands while the query matches nothing',
       ).toBeUndefined()
 
       Object.assign(useModelStore(), {
@@ -609,10 +641,10 @@ describe('ModelLibrarySidebarTab', () => {
             simplified_file_name: 'zzz-model',
             title: 'Zzz Model',
             directory: 'checkpoints',
-            searchable: 'checkpoints/zzz-model.safetensors',
-            load: () => Promise.resolve()
-          })
-        ]
+            searchable: ['checkpoints/zzz-model.safetensors'],
+            load: () => Promise.resolve(),
+          }),
+        ],
       })
       await nextTick()
       await nextTick()
@@ -625,7 +657,7 @@ describe('ModelLibrarySidebarTab', () => {
     it('surfaces an error toast when the eager load fails on mount', async () => {
       vi.mocked(useFeatureFlags().flags).assetsEnabled = true
       vi.mocked(useModelStore().loadModels).mockRejectedValueOnce(
-        new Error('walk failed')
+        new Error('walk failed'),
       )
 
       renderComponent()
@@ -635,8 +667,8 @@ describe('ModelLibrarySidebarTab', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           description: 'sideToolbar.modelLibraryLoadFailed',
-          kind: 'error'
-        })
+          kind: 'error',
+        }),
       ])
     })
 

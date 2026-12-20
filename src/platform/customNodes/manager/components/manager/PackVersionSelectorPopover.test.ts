@@ -22,18 +22,18 @@ const defaultMockVersions: components['schemas']['NodeVersion'][] = [
     supported_os: ['windows', 'linux'],
     supported_accelerators: ['CPU'],
     supported_comfyui_version: '>=0.1.0',
-    supported_comfyui_frontend_version: '>=1.0.0'
+    supported_comfyui_frontend_version: '>=1.0.0',
   },
   {
     version: '0.9.0',
     status: 'NodeVersionStatusActive',
-    createdAt: '2022-12-01'
+    createdAt: '2022-12-01',
   },
   {
     version: '0.8.0',
     status: 'NodeVersionStatusActive',
-    createdAt: '2022-11-01'
-  }
+    createdAt: '2022-11-01',
+  },
 ]
 
 const mockNodePack = {
@@ -48,10 +48,10 @@ const mockNodePack = {
     supported_comfyui_frontend_version: '>=1.0.0',
     supported_python_version: '>=3.8',
     is_banned: false,
-    has_registry_data: true
+    has_registry_data: true,
   },
   repository: 'https://github.com/user/repo',
-  has_registry_data: true
+  has_registry_data: true,
 }
 
 const mockGetPackVersions = vi.fn()
@@ -64,8 +64,8 @@ const mockCheckNodeCompatibility = vi.fn()
 vi.mock<unknown>(import('@/services/comfyRegistryService'), () => ({
   useComfyRegistryService: vi.fn(() => ({
     getPackVersions: mockGetPackVersions,
-    error: mockRegistryError
-  }))
+    error: mockRegistryError,
+  })),
 }))
 
 vi.mock<unknown>(
@@ -75,9 +75,9 @@ vi.mock<unknown>(
     useConflictDetection: vi.fn(() => ({
       checkNodeCompatibility: mockCheckNodeCompatibility,
       collectSystemEnvironment: vi.fn(),
-      systemEnvironment: ref({ comfyui_version: '0.3.10' })
-    }))
-  })
+      systemEnvironment: ref({ comfyui_version: '0.3.10' }),
+    })),
+  }),
 )
 
 const VERIFIED = enMessages.manager.status.verified
@@ -91,7 +91,7 @@ describe('PackVersionSelectorPopover', () => {
   beforeEach(() => {
     mockRegistryError.value = null
     vi.spyOn(api, 'getSystemStats').mockResolvedValue(
-      fromPartial({ system: { os: 'linux', argv: [] }, devices: [] })
+      fromPartial({ system: { os: 'linux', argv: [] }, devices: [] }),
     )
     const store = useComfyManagerStore()
     vi.mocked(store.getInstalledPackVersion).mockReturnValue('')
@@ -108,7 +108,7 @@ describe('PackVersionSelectorPopover', () => {
   function renderComponent({
     props = {},
     onCancel,
-    onSubmit
+    onSubmit,
   }: {
     props?: Record<string, unknown>
     onCancel?: () => void
@@ -117,7 +117,7 @@ describe('PackVersionSelectorPopover', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: enMessages }
+      messages: { en: enMessages },
     })
     const user = userEvent.setup()
     const result = render(PackVersionSelectorPopover, {
@@ -125,12 +125,12 @@ describe('PackVersionSelectorPopover', () => {
         nodePack: mockNodePack,
         ...props,
         ...(onCancel ? { onCancel } : {}),
-        ...(onSubmit ? { onSubmit } : {})
+        ...(onSubmit ? { onSubmit } : {}),
       },
       global: {
         plugins: [i18n],
-        components: { VerifiedIcon }
-      }
+        components: { VerifiedIcon },
+      },
     })
     return { ...result, user }
   }
@@ -142,22 +142,22 @@ describe('PackVersionSelectorPopover', () => {
       error: null,
       label: 'Latest stable',
       message:
-        'This pack has no Active releases. Select a Flagged release to request installation, subject to Manager security settings.'
+        'This pack has no Active releases. Select a Flagged release to request installation, subject to Manager security settings.',
     },
     {
       name: 'an empty version list',
       versions: [],
       error: null,
       label: 'Latest',
-      message: 'This pack has no Active releases.'
+      message: 'This pack has no Active releases.',
     },
     {
       name: 'a failed version lookup',
       versions: null,
       error: 'Failed to get pack versions',
       label: 'Latest',
-      message: 'Versions could not be loaded. Close this picker and try again.'
-    }
+      message: 'Versions could not be loaded. Close this picker and try again.',
+    },
   ] satisfies {
     name: string
     versions: components['schemas']['NodeVersion'][] | null
@@ -171,7 +171,7 @@ describe('PackVersionSelectorPopover', () => {
       mockGetPackVersions.mockResolvedValueOnce(versions)
       const { user } = renderComponent()
       const latest = await screen.findByRole('option', {
-        name: label
+        name: label,
       })
       expect(latest).toHaveAttribute('aria-disabled', 'true')
       expect(screen.getByText(message)).toBeVisible()
@@ -181,27 +181,31 @@ describe('PackVersionSelectorPopover', () => {
       expect(mockInstallPack).toHaveBeenCalledWith(
         expect.objectContaining({
           version: 'nightly',
-          selected_version: 'nightly'
-        })
+          selected_version: 'nightly',
+        }),
       )
-    }
+    },
   )
 
   it('allows an explicit Flagged release when neither Latest nor Nightly is available', async () => {
     mockGetPackVersions.mockResolvedValueOnce([
-      { version: '1.2.0', status: 'NodeVersionStatusFlagged' }
+      { version: '1.2.0', status: 'NodeVersionStatusFlagged' },
     ])
     const { user } = renderComponent({
       props: {
-        nodePack: { ...mockNodePack, latest_version: undefined, repository: '' }
-      }
+        nodePack: {
+          ...mockNodePack,
+          latest_version: undefined,
+          repository: '',
+        },
+      },
     })
 
     expect(
-      await screen.findByRole('option', { name: 'Latest stable' })
+      await screen.findByRole('option', { name: 'Latest stable' }),
     ).toHaveAttribute('aria-disabled', 'true')
     expect(
-      screen.queryByRole('option', { name: 'Nightly' })
+      screen.queryByRole('option', { name: 'Nightly' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Install' })).toBeDisabled()
 
@@ -209,7 +213,7 @@ describe('PackVersionSelectorPopover', () => {
     expect(screen.getByRole('button', { name: 'Install' })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Install' }))
     expect(mockInstallPack).toHaveBeenCalledWith(
-      expect.objectContaining({ version: '1.2.0', selected_version: '1.2.0' })
+      expect.objectContaining({ version: '1.2.0', selected_version: '1.2.0' }),
     )
   })
 
@@ -242,7 +246,7 @@ describe('PackVersionSelectorPopover', () => {
     expect(screen.getByText('0.8.0')).toBeInTheDocument()
     expect(
       screen.queryByRole('option', { name: `${VERIFIED} 1.0.0` }),
-      'the latest version appears only inside the Latest label, not as a duplicate option'
+      'the latest version appears only inside the Latest label, not as a duplicate option',
     ).not.toBeInTheDocument()
   })
 
@@ -263,14 +267,14 @@ describe('PackVersionSelectorPopover', () => {
       version: '0.9.0',
       label: '0.9.0',
       activeLabel: 'Latest (1.0.0)',
-      latestLabels: ['Latest (1.0.0)']
+      latestLabels: ['Latest (1.0.0)'],
     },
     {
       version: '1.0.0',
       label: 'Latest (1.0.0)',
       activeLabel: 'Latest stable (0.9.0)',
-      latestLabels: ['Latest (1.0.0)', 'Latest stable (0.9.0)']
-    }
+      latestLabels: ['Latest (1.0.0)', 'Latest stable (0.9.0)'],
+    },
   ])(
     'leaves Flagged version $version unmarked and installable',
     async ({ version, label, activeLabel, latestLabels }) => {
@@ -280,11 +284,11 @@ describe('PackVersionSelectorPopover', () => {
           status:
             item.version === version
               ? 'NodeVersionStatusFlagged'
-              : 'NodeVersionStatusActive'
+              : 'NodeVersionStatusActive',
         }))
       mockGetPackVersions.mockResolvedValueOnce(versions)
       const { user } = renderComponent({
-        props: { nodePack: { ...mockNodePack, latest_version: versions[0] } }
+        props: { nodePack: { ...mockNodePack, latest_version: versions[0] } },
       })
 
       const option = await screen.findByRole('option', { name: label })
@@ -292,18 +296,18 @@ describe('PackVersionSelectorPopover', () => {
       expect(
         screen
           .getAllByRole('option', { name: /Latest/ })
-          .map((item) => item.textContent)
+          .map((item) => item.textContent),
       ).toEqual(latestLabels)
       expect(
-        screen.getByRole('option', { name: `${VERIFIED} ${activeLabel}` })
+        screen.getByRole('option', { name: `${VERIFIED} ${activeLabel}` }),
       ).toBeVisible()
 
       await user.click(option)
       await user.click(screen.getByRole('button', { name: 'Install' }))
       expect(mockInstallPack).toHaveBeenCalledWith(
-        expect.objectContaining({ version, selected_version: version })
+        expect.objectContaining({ version, selected_version: version }),
       )
-    }
+    },
   )
 
   it('prevents another version install while the pack has a pending task', async () => {
@@ -311,7 +315,7 @@ describe('PackVersionSelectorPopover', () => {
     vi.mocked(useComfyManagerStore().isPackInstalling).mockReturnValue(true)
     const { user } = renderComponent()
     await user.click(
-      await screen.findByRole('option', { name: `${VERIFIED} 0.9.0` })
+      await screen.findByRole('option', { name: `${VERIFIED} 0.9.0` }),
     )
     const install = screen.getByRole('button', { name: 'Install' })
     expect(install).toBeDisabled()
@@ -324,41 +328,41 @@ describe('PackVersionSelectorPopover', () => {
       summary: undefined,
       fetched: 'NodeVersionStatusFlagged',
       latestName: `${VERIFIED} Latest stable (0.9.0)`,
-      versionName: 'Latest (1.0.0)'
+      versionName: 'Latest (1.0.0)',
     },
     {
       summary: 'NodeVersionStatusActive',
       fetched: 'NodeVersionStatusFlagged',
       latestName: `${VERIFIED} Latest stable (0.9.0)`,
-      versionName: 'Latest (1.0.0)'
+      versionName: 'Latest (1.0.0)',
     },
     {
       summary: 'NodeVersionStatusFlagged',
       fetched: 'NodeVersionStatusActive',
       latestName: `${VERIFIED} Latest (1.0.0)`,
-      versionName: `${VERIFIED} Latest (1.0.0)`
-    }
+      versionName: `${VERIFIED} Latest (1.0.0)`,
+    },
   ] as const)(
     'uses fetched status $fetched over summary $summary for explicit versions',
     async ({ summary, fetched, latestName, versionName }) => {
       const versions: components['schemas']['NodeVersion'][] = [
         { ...defaultMockVersions[0], status: fetched },
-        { version: '0.9.0', status: 'NodeVersionStatusActive' }
+        { version: '0.9.0', status: 'NodeVersionStatusActive' },
       ]
       mockGetPackVersions.mockResolvedValueOnce(versions)
       renderComponent({
         props: {
           nodePack: {
             ...mockNodePack,
-            latest_version: { ...mockNodePack.latest_version, status: summary }
-          }
-        }
+            latest_version: { ...mockNodePack.latest_version, status: summary },
+          },
+        },
       })
       expect(
-        await screen.findByRole('option', { name: latestName })
+        await screen.findByRole('option', { name: latestName }),
       ).toHaveAttribute('aria-selected', 'true')
       expect(screen.getByRole('option', { name: versionName })).toBeVisible()
-    }
+    },
   )
 
   it('pins Latest before Latest stable while keeping Active selected by default', async () => {
@@ -367,29 +371,29 @@ describe('PackVersionSelectorPopover', () => {
       { version: '1.1.0', status: 'NodeVersionStatusFlagged' },
       { version: '3.0.0', status: 'NodeVersionStatusBanned' },
       { version: '1.2.0', status: 'NodeVersionStatusFlagged' },
-      { version: '0.9.0', status: 'NodeVersionStatusActive' }
+      { version: '0.9.0', status: 'NodeVersionStatusActive' },
     ]
     mockGetPackVersions.mockResolvedValueOnce(versions)
     const { user } = renderComponent()
     const stable = await screen.findByRole('option', {
-      name: `${VERIFIED} Latest stable (0.9.0)`
+      name: `${VERIFIED} Latest stable (0.9.0)`,
     })
     const latest = screen.getByRole('option', { name: 'Latest (1.2.0)' })
     expect(screen.getAllByRole('option').slice(0, 2)).toEqual([latest, stable])
     expect(stable).toHaveAttribute('aria-selected', 'true')
     expect(latest).toHaveAttribute('aria-selected', 'false')
     expect(
-      screen.queryByRole('option', { name: '1.2.0' })
+      screen.queryByRole('option', { name: '1.2.0' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('option', { name: `${VERIFIED} 0.9.0` })
+      screen.queryByRole('option', { name: `${VERIFIED} 0.9.0` }),
     ).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Install' }))
     expect(mockInstallPack).toHaveBeenCalledWith(
       expect.objectContaining({
         version: '0.9.0',
-        selected_version: '0.9.0'
-      })
+        selected_version: '0.9.0',
+      }),
     )
   })
 
@@ -397,19 +401,19 @@ describe('PackVersionSelectorPopover', () => {
     {
       installedVersion: '0.9.0',
       latestInstalled: true,
-      selectedLabel: `${VERIFIED} Latest stable (0.9.0)`
+      selectedLabel: `${VERIFIED} Latest stable (0.9.0)`,
     },
     {
       installedVersion: '1.0.0',
       latestInstalled: false,
-      selectedLabel: 'Latest (1.0.0)'
-    }
+      selectedLabel: 'Latest (1.0.0)',
+    },
   ])(
     'checks Latest against installed Active version, with $installedVersion installed',
     async ({ installedVersion, latestInstalled, selectedLabel }) => {
       mockGetPackVersions.mockResolvedValueOnce([
         { version: '1.0.0', status: 'NodeVersionStatusFlagged' },
-        { version: '0.9.0', status: 'NodeVersionStatusActive' }
+        { version: '0.9.0', status: 'NodeVersionStatusActive' },
       ])
       const store = useComfyManagerStore()
       vi.mocked(store.isPackInstalled).mockReturnValue(true)
@@ -417,13 +421,13 @@ describe('PackVersionSelectorPopover', () => {
       renderComponent()
 
       const latest = await screen.findByRole('option', {
-        name: `${VERIFIED} Latest stable (0.9.0)`
+        name: `${VERIFIED} Latest stable (0.9.0)`,
       })
       expect(latest).toHaveAttribute('aria-disabled', String(latestInstalled))
       expect(
-        screen.getByRole('option', { name: selectedLabel })
+        screen.getByRole('option', { name: selectedLabel }),
       ).toHaveAttribute('aria-selected', 'true')
-    }
+    },
   )
 
   it('calls installPack and emits submit when install button is clicked', async () => {
@@ -442,8 +446,8 @@ describe('PackVersionSelectorPopover', () => {
         id: mockNodePack.id,
         repository: mockNodePack.repository,
         version: '0.9.0',
-        selected_version: '0.9.0'
-      })
+        selected_version: '0.9.0',
+      }),
     )
 
     expect(onSubmit).toHaveBeenCalledOnce()
@@ -452,7 +456,7 @@ describe('PackVersionSelectorPopover', () => {
   it('does not queue installation without a pack ID', async () => {
     mockGetPackVersions.mockResolvedValueOnce(defaultMockVersions)
     const { user } = renderComponent({
-      props: { nodePack: { ...mockNodePack, id: '' } }
+      props: { nodePack: { ...mockNodePack, id: '' } },
     })
     await waitForPromises()
 
@@ -490,14 +494,14 @@ describe('PackVersionSelectorPopover', () => {
 
       const newVersions = [
         { version: '2.0.0', createdAt: '2023-06-01' },
-        { version: '1.9.0', createdAt: '2023-05-01' }
+        { version: '1.9.0', createdAt: '2023-05-01' },
       ]
       mockGetPackVersions.mockResolvedValueOnce(newVersions)
 
       const newNodePack = {
         ...mockNodePack,
         id: 'different-pack',
-        name: 'Different Pack'
+        name: 'Different Pack',
       }
       await rerender({ nodePack: newNodePack })
       await waitForPromises()
@@ -520,7 +524,7 @@ describe('PackVersionSelectorPopover', () => {
       const updatedNodePack = {
         ...mockNodePack,
         name: 'Updated Test Pack',
-        description: 'New description'
+        description: 'New description',
       }
       await rerender({ nodePack: updatedNodePack })
       await waitForPromises()
@@ -537,7 +541,7 @@ describe('PackVersionSelectorPopover', () => {
       await user.click(screen.getByText('0.9.0'))
 
       expect(
-        screen.getByRole('option', { name: `${VERIFIED} 0.9.0` })
+        screen.getByRole('option', { name: `${VERIFIED} 0.9.0` }),
       ).toHaveAttribute('aria-selected', 'true')
 
       const store = useComfyManagerStore()
@@ -547,26 +551,26 @@ describe('PackVersionSelectorPopover', () => {
         {
           version: '3.0.0',
           status: 'NodeVersionStatusActive',
-          createdAt: '2023-07-01'
+          createdAt: '2023-07-01',
         },
         {
           version: '0.9.0',
           status: 'NodeVersionStatusActive',
-          createdAt: '2023-04-01'
-        }
+          createdAt: '2023-04-01',
+        },
       ])
 
       const newNodePack = {
         id: 'another-pack',
         name: 'Another Pack',
         status: 'NodeStatusActive',
-        latest_version: { version: '3.0.0' }
+        latest_version: { version: '3.0.0' },
       }
       await rerender({ nodePack: newNodePack })
       await waitForPromises()
 
       expect(
-        screen.getByRole('option', { name: `${VERIFIED} 0.9.0` })
+        screen.getByRole('option', { name: `${VERIFIED} 0.9.0` }),
       ).toHaveAttribute('aria-selected', 'true')
     })
   })
@@ -577,17 +581,17 @@ describe('PackVersionSelectorPopover', () => {
 
       const packWithRepo = {
         ...mockNodePack,
-        latest_version: undefined
+        latest_version: undefined,
       }
 
       renderComponent({
-        props: { nodePack: packWithRepo }
+        props: { nodePack: packWithRepo },
       })
       await waitForPromises()
 
       expect(screen.getByRole('option', { name: 'Nightly' })).toHaveAttribute(
         'aria-selected',
-        'true'
+        'true',
       )
     })
 
@@ -596,17 +600,17 @@ describe('PackVersionSelectorPopover', () => {
 
       const unclaimedNodePack = {
         ...mockNodePack,
-        publisher: { name: 'Unclaimed' }
+        publisher: { name: 'Unclaimed' },
       }
 
       renderComponent({
-        props: { nodePack: unclaimedNodePack }
+        props: { nodePack: unclaimedNodePack },
       })
       await waitForPromises()
 
       expect(screen.getByRole('option', { name: 'Nightly' })).toHaveAttribute(
         'aria-selected',
-        'true'
+        'true',
       )
     })
   })
@@ -623,9 +627,9 @@ describe('PackVersionSelectorPopover', () => {
               {
                 type: 'os',
                 current_value: 'windows',
-                required_value: 'linux'
-              }
-            ]
+                required_value: 'linux',
+              },
+            ],
           }
         }
         return { hasConflict: false, conflicts: [] }
@@ -634,11 +638,11 @@ describe('PackVersionSelectorPopover', () => {
       const nodePackWithCompatibility = {
         ...mockNodePack,
         supported_os: ['linux'],
-        supported_accelerators: ['CUDA']
+        supported_accelerators: ['CUDA'],
       }
 
       const { container } = renderComponent({
-        props: { nodePack: nodePackWithCompatibility }
+        props: { nodePack: nodePackWithCompatibility },
       })
       await waitForPromises()
 
@@ -646,7 +650,7 @@ describe('PackVersionSelectorPopover', () => {
 
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const warningIcons = container.querySelectorAll(
-        '.icon-\\[lucide--triangle-alert\\]'
+        '.icon-\\[lucide--triangle-alert\\]',
       )
       expect(warningIcons.length).toBeGreaterThan(0)
     })
@@ -654,7 +658,7 @@ describe('PackVersionSelectorPopover', () => {
     const osConflict = {
       type: 'os',
       current_value: 'darwin',
-      required_value: 'linux'
+      required_value: 'linux',
     } as const
     const OS_WARNING =
       'Operating system not supported (current: darwin, required: linux) 0.9.0'
@@ -665,44 +669,44 @@ describe('PackVersionSelectorPopover', () => {
         status: 'NodeVersionStatusActive',
         hasConflict: false,
         conflicts: [],
-        name: `${VERIFIED} 0.9.0`
+        name: `${VERIFIED} 0.9.0`,
       },
       {
         packStatus: 'NodeStatusActive',
         status: 'NodeVersionStatusActive',
         hasConflict: true,
         conflicts: [osConflict],
-        name: OS_WARNING
+        name: OS_WARNING,
       },
       {
         packStatus: 'NodeStatusActive',
         status: 'NodeVersionStatusFlagged',
         hasConflict: true,
         conflicts: [osConflict],
-        name: OS_WARNING
+        name: OS_WARNING,
       },
       {
         packStatus: 'NodeStatusBanned',
         status: 'NodeVersionStatusActive',
         hasConflict: false,
         conflicts: [],
-        name: '0.9.0'
-      }
+        name: '0.9.0',
+      },
     ] as const)(
       'names a $status version of a $packStatus pack with hasConflict $hasConflict "$name"',
       async ({ packStatus, status, hasConflict, conflicts, name }) => {
         mockGetPackVersions.mockResolvedValueOnce([
           defaultMockVersions[0],
-          { version: '0.9.0', status }
+          { version: '0.9.0', status },
         ])
         mockCheckNodeCompatibility.mockReturnValue({ hasConflict, conflicts })
 
         renderComponent({
-          props: { nodePack: { ...mockNodePack, status: packStatus } }
+          props: { nodePack: { ...mockNodePack, status: packStatus } },
         })
 
         expect(await screen.findByRole('option', { name })).toBeVisible()
-      }
+      },
     )
 
     it('shows version conflict warnings for ComfyUI and frontend versions', async () => {
@@ -714,30 +718,30 @@ describe('PackVersionSelectorPopover', () => {
           conflicts.push({
             type: 'comfyui_version',
             current_value: '0.5.0',
-            required_value: versionData.supported_comfyui_version
+            required_value: versionData.supported_comfyui_version,
           })
         }
         if (versionData.supported_comfyui_frontend_version) {
           conflicts.push({
             type: 'frontend_version',
             current_value: '1.0.0',
-            required_value: versionData.supported_comfyui_frontend_version
+            required_value: versionData.supported_comfyui_frontend_version,
           })
         }
         return {
           hasConflict: conflicts.length > 0,
-          conflicts
+          conflicts,
         }
       })
 
       const nodePackWithVersionRequirements = {
         ...mockNodePack,
         supported_comfyui_version: '>=1.0.0',
-        supported_comfyui_frontend_version: '>=2.0.0'
+        supported_comfyui_frontend_version: '>=2.0.0',
       }
 
       const { container } = renderComponent({
-        props: { nodePack: nodePackWithVersionRequirements }
+        props: { nodePack: nodePackWithVersionRequirements },
       })
       await waitForPromises()
 
@@ -745,7 +749,7 @@ describe('PackVersionSelectorPopover', () => {
 
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const warningIcons = container.querySelectorAll(
-        '.icon-\\[lucide--triangle-alert\\]'
+        '.icon-\\[lucide--triangle-alert\\]',
       )
       expect(warningIcons.length).toBeGreaterThan(0)
     })
@@ -754,31 +758,31 @@ describe('PackVersionSelectorPopover', () => {
       { status: 'NodeVersionStatusBanned', type: 'banned' },
       {
         status: 'NodeVersionStatusPending',
-        type: 'pending'
-      }
+        type: 'pending',
+      },
     ] as const)(
       'shows $type warnings from version status',
       async ({ status, type }) => {
         const versions: components['schemas']['NodeVersion'][] = [
-          { ...defaultMockVersions[0], status }
+          { ...defaultMockVersions[0], status },
         ]
         mockGetPackVersions.mockResolvedValueOnce(versions)
         mockCheckNodeCompatibility.mockImplementation(
           (version: components['schemas']['NodeVersion']) => ({
             hasConflict: version.status === status,
             conflicts: [
-              { type, current_value: status, required_value: 'active' }
-            ]
-          })
+              { type, current_value: status, required_value: 'active' },
+            ],
+          }),
         )
         renderComponent()
         const latest = await screen.findByRole('option', {
-          name: new RegExp(`${type}.*1\\.0\\.0`, 'i')
+          name: new RegExp(`${type}.*1\\.0\\.0`, 'i'),
         })
         expect(
-          within(latest).getByRole('img', { name: /banned|pending/i })
+          within(latest).getByRole('img', { name: /banned|pending/i }),
         ).toBeVisible()
-      }
+      },
     )
   })
 })

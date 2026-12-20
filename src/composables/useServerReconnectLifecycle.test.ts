@@ -16,9 +16,10 @@ vi.mock(
   () => {
     const refreshNodeDefinitionsOnReconnect = vi.fn(async () => {})
     return {
-      useReconnectNodeDefinitionRefresh: () => refreshNodeDefinitionsOnReconnect
+      useReconnectNodeDefinitionRefresh: () =>
+        refreshNodeDefinitionsOnReconnect,
     }
-  }
+  },
 )
 
 vi.mock(import('@/platform/queue/runtime/useReconnectQueueRefresh'), () => {
@@ -34,8 +35,8 @@ vi.mock(import('@/composables/useReconnectingNotification'), () => {
     useReconnectingNotification: () => ({
       onReconnected,
       onReconnecting,
-      onRevokedSocketEnded
-    })
+      onRevokedSocketEnded,
+    }),
   }
 })
 
@@ -73,14 +74,14 @@ describe('useServerReconnectLifecycle', () => {
     api.dispatchCustomEvent('revokedSocketEnded')
 
     expect(
-      useReconnectingNotification().onRevokedSocketEnded
+      useReconnectingNotification().onRevokedSocketEnded,
     ).toHaveBeenCalledOnce()
     expect(useReconnectQueueRefresh()).not.toHaveBeenCalled()
   })
 
   it('refreshes the queue even while the node definition refresh is still running', () => {
     vi.mocked(useReconnectNodeDefinitionRefresh()).mockReturnValueOnce(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     startLifecycle()
 
@@ -99,9 +100,9 @@ describe('useServerReconnectLifecycle', () => {
       expect(reportError).toHaveBeenCalledWith(
         failure,
         expect.objectContaining({
-          errorType: 'failure_refreshing_queue_after_reconnect'
-        })
-      )
+          errorType: 'failure_refreshing_queue_after_reconnect',
+        }),
+      ),
     )
   })
 

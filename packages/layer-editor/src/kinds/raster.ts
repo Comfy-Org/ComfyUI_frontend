@@ -5,7 +5,7 @@ import type { NodeKind } from '#/nodeKind'
 import type { RasterData, Transform } from '#/node'
 import type {
   CompactRect as Rect,
-  Point2D as Vec2
+  Point2D as Vec2,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 function defaultTransform(w: number, h: number): Transform {
@@ -29,14 +29,14 @@ export const rasterKind: NodeKind<RasterData> = {
       locks: init.locks ?? {
         content: false,
         position: false,
-        visibility: false
+        visibility: false,
       },
       contentId: init.contentId ?? '',
       url: init.url,
       naturalWidth: nw,
       naturalHeight: nh,
       lockAlpha: init.lockAlpha ?? false,
-      mask: init.mask
+      mask: init.mask,
     }
   },
 
@@ -53,7 +53,7 @@ export const rasterKind: NodeKind<RasterData> = {
       `content:${node.id}`,
       node.contentId,
       entry.canvas,
-      node.transform
+      node.transform,
     )
   },
 
@@ -62,12 +62,12 @@ export const rasterKind: NodeKind<RasterData> = {
       x: node.transform.x,
       y: node.transform.y,
       w: node.transform.w,
-      h: node.transform.h
+      h: node.transform.h,
     }
   },
 
   hitTest(node: RasterData, pt: Vec2): boolean {
     const b = this.bbox(node)
     return pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h
-  }
+  },
 }

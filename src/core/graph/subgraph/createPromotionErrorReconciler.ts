@@ -2,7 +2,7 @@ import type {
   LGraphNode,
   Subgraph,
   SubgraphEventMap,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 
 interface PromotionErrorReconcilerHandlers {
@@ -10,7 +10,7 @@ interface PromotionErrorReconcilerHandlers {
   rescanHost: (subgraphNode: SubgraphNode) => void
   removeHostWidgetCandidate: (
     subgraphNode: SubgraphNode,
-    widgetName: string
+    widgetName: string,
   ) => void
 }
 
@@ -29,7 +29,7 @@ interface Subscription {
 export function createPromotionErrorReconciler({
   dropOutOfScope,
   rescanHost,
-  removeHostWidgetCandidate
+  removeHostWidgetCandidate,
 }: PromotionErrorReconcilerHandlers): PromotionErrorReconciler {
   const subscriptions = new Map<Subgraph, Subscription>()
   const attachedHosts = new WeakSet<LGraphNode>()
@@ -43,14 +43,14 @@ export function createPromotionErrorReconciler({
 
   const subscribe = (subgraph: Subgraph): (() => void) => {
     const onDemoted = (
-      event: CustomEvent<SubgraphEventMap['widget-demoted']>
+      event: CustomEvent<SubgraphEventMap['widget-demoted']>,
     ) => {
       const { subgraphNode, widget } = event.detail
       removeHostWidgetCandidate(subgraphNode, widget.name)
       reconcileOnceOwnershipSettles(subgraphNode)
     }
     const onPromoted = (
-      event: CustomEvent<SubgraphEventMap['widget-promoted']>
+      event: CustomEvent<SubgraphEventMap['widget-promoted']>,
     ) => {
       reconcileOnceOwnershipSettles(event.detail.subgraphNode)
     }
@@ -72,7 +72,7 @@ export function createPromotionErrorReconciler({
 
     subscriptions.set(subgraph, {
       unsubscribe: subscribe(subgraph),
-      hostCount: 1
+      hostCount: 1,
     })
     for (const node of subgraph.nodes) attachNode(node)
   }

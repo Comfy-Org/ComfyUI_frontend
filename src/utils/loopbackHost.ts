@@ -36,7 +36,7 @@ function isLocalhostLabel(h: string): boolean {
 
 const IPV4_OCTET = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|0?\\d?\\d)'
 const V4_LOOPBACK_RE = new RegExp(
-  '^127\\.' + IPV4_OCTET + '\\.' + IPV4_OCTET + '\\.' + IPV4_OCTET + '$'
+  '^127\\.' + IPV4_OCTET + '\\.' + IPV4_OCTET + '\\.' + IPV4_OCTET + '$',
 )
 
 function isIPv4Loopback(h: string): boolean {
@@ -52,7 +52,7 @@ const V6_COLON_TERMINATED_ZERO_GROUPS_AFTER_COMPRESSION = '((?:0{1,4}:){0,6})'
 const V6_FINAL_GROUP_EQUAL_TO_ONE = '0{0,3}1'
 const V6_COMPRESSED_LOOPBACK_RE = new RegExp(
   `^${V6_ZERO_GROUPS_BEFORE_COMPRESSION}::${V6_COLON_TERMINATED_ZERO_GROUPS_AFTER_COMPRESSION}${V6_FINAL_GROUP_EQUAL_TO_ONE}$`,
-  'i'
+  'i',
 )
 
 function isIPv6Loopback(h: string): boolean {

@@ -4,7 +4,7 @@ export type {
   CheckoutReactivationCopy,
   CheckoutSavedMethodCopy,
   CheckoutSuccessCopy,
-  CheckoutTermsCopy
+  CheckoutTermsCopy,
 } from './checkoutCopy'
 export type { CheckoutBillingCycle, CheckoutPlan } from './checkoutQuote'
 export {
@@ -14,13 +14,13 @@ export {
   formatRenewalAmount,
   isAnnualDuration,
   isYearlyCheckout,
-  resolveRenewalDate
+  resolveRenewalDate,
 } from './checkoutQuote'
 export {
   EMAIL_DELIMITER,
   isValidEmail,
   normalizeEmail,
-  sanitizeInviteEmails
+  sanitizeInviteEmails,
 } from './inviteEmails'
 export { default as CheckoutPaymentForm } from './CheckoutPaymentForm.vue'
 export { default as CheckoutSavedMethods } from './CheckoutSavedMethods.vue'

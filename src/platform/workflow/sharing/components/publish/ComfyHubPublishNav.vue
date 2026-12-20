@@ -10,7 +10,7 @@
           cn(
             isProfileCreationFlow &&
               step.name === 'finish' &&
-              'rounded-lg bg-accent'
+              'rounded-lg bg-accent',
           )
         "
       >
@@ -22,7 +22,7 @@
               'h-10 w-full justify-start rounded-lg px-4 py-3 text-left',
               isCurrentStep(step.name) &&
                 !(isProfileCreationFlow && step.name === 'finish') &&
-                'bg-muted'
+                'bg-muted',
             )
           "
           @click="$emit('stepClick', step.name)"
@@ -37,7 +37,7 @@
                   ? 'border-foreground bg-foreground'
                   : isCompletedStep(step.name)
                     ? 'border-foreground text-foreground'
-                    : 'border-muted-foreground text-muted-foreground'
+                    : 'border-muted-foreground text-muted-foreground',
               )
             "
           >
@@ -89,14 +89,18 @@ const steps = [
   {
     name: 'describe' as const,
     number: 1,
-    label: t('comfyHubPublish.stepDescribe')
+    label: t('comfyHubPublish.stepDescribe'),
   },
   {
     name: 'examples' as const,
     number: 2,
-    label: t('comfyHubPublish.stepExamples')
+    label: t('comfyHubPublish.stepExamples'),
   },
-  { name: 'finish' as const, number: 3, label: t('comfyHubPublish.stepFinish') }
+  {
+    name: 'finish' as const,
+    number: 3,
+    label: t('comfyHubPublish.stepFinish'),
+  },
 ]
 
 const isProfileCreationFlow = computed(() => currentStep === 'profileCreation')

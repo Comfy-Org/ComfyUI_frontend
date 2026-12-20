@@ -38,12 +38,12 @@ type GlobalWindow = typeof globalThis
 let _runWhenIdle: (
   targetWindow: GlobalWindow,
   callback: (idle: IdleDeadline) => void,
-  timeout?: number
+  timeout?: number,
 ) => IDisposable
 
 export let runWhenGlobalIdle: (
   callback: (idle: IdleDeadline) => void,
-  timeout?: number
+  timeout?: number,
 ) => IDisposable
 
 const ONE_FRAME_AT_64_FPS_MS = 15
@@ -66,7 +66,7 @@ const ONE_FRAME_AT_64_FPS_MS = 15
           didTimeout: true,
           timeRemaining() {
             return Math.max(0, end - Date.now())
-          }
+          },
         }
 
         runner(Object.freeze(deadline))
@@ -79,14 +79,14 @@ const ONE_FRAME_AT_64_FPS_MS = 15
             return
           }
           disposed = true
-        }
+        },
       }
     }
   } else {
     _runWhenIdle = (targetWindow: typeof safeGlobal, runner, timeout?) => {
       const handle: number = targetWindow.requestIdleCallback(
         runner,
-        typeof timeout === 'number' ? { timeout } : undefined
+        typeof timeout === 'number' ? { timeout } : undefined,
       )
 
       let disposed = false
@@ -97,7 +97,7 @@ const ONE_FRAME_AT_64_FPS_MS = 15
           }
           disposed = true
           targetWindow.cancelIdleCallback(handle)
-        }
+        },
       }
     }
   }

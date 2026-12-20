@@ -25,35 +25,35 @@ const testState = vi.hoisted(() => {
     mutationFns: {
       moveNode: vi.fn(),
       batchMoveNodes:
-        vi.fn<ReturnType<typeof useLayoutMutations>['batchMoveNodes']>()
+        vi.fn<ReturnType<typeof useLayoutMutations>['batchMoveNodes']>(),
     },
     nodeSnap: {
       shouldSnap: vi.fn(() => false),
-      applySnapToPosition: vi.fn((pos: { x: number; y: number }) => pos)
+      applySnapToPosition: vi.fn((pos: { x: number; y: number }) => pos),
     },
     capturedOnPan: {
-      current: null as ((dx: number, dy: number) => void) | null
+      current: null as ((dx: number, dy: number) => void) | null,
     },
     capturedAutoPanInstance: {
       current: null as {
         updatePointer: ReturnType<typeof vi.fn>
         start: ReturnType<typeof vi.fn>
         stop: ReturnType<typeof vi.fn>
-      } | null
+      } | null,
     },
-    mockDs: { offset: [0, 0] as [number, number], scale: 1 }
+    mockDs: { offset: [0, 0] as [number, number], scale: 1 },
   }
 })
 
 vi.mock(import('@/renderer/core/canvas/useAutoPan'), () => ({
-  AutoPanController: vi.fn()
+  AutoPanController: vi.fn(),
 }))
 
 vi.mock<unknown>(
   import('@/renderer/core/layout/operations/layoutMutations'),
   () => ({
-    useLayoutMutations: () => testState.mutationFns
-  })
+    useLayoutMutations: () => testState.mutationFns,
+  }),
 )
 
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
@@ -61,8 +61,8 @@ vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 vi.mock<unknown>(
   import('@/renderer/extensions/vueNodes/composables/useNodeSnap'),
   () => ({
-    useNodeSnap: () => testState.nodeSnap
-  })
+    useNodeSnap: () => testState.nodeSnap,
+  }),
 )
 
 vi.mock(
@@ -71,10 +71,10 @@ vi.mock(
     const { shallowRef } = await import('vue')
     const shiftKeySync: ReturnType<typeof useShiftKeySync> = {
       trackShiftKey: vi.fn(() => () => {}),
-      isShiftHeld: shallowRef(false)
+      isShiftHeld: shallowRef(false),
     }
     return { useShiftKeySync: () => shiftKeySync }
-  }
+  },
 )
 
 const { useNodeDrag } =
@@ -92,13 +92,13 @@ function createScopedDrag() {
 function pointerEvent(
   clientX: number,
   clientY: number,
-  shiftKey = false
+  shiftKey = false,
 ): PointerEvent {
   return new PointerEvent('pointermove', {
     clientX,
     clientY,
     pointerId: 1,
-    shiftKey
+    shiftKey,
   })
 }
 
@@ -112,13 +112,13 @@ beforeEach(() => {
     (_rootGraphId, nodeId) => {
       const layout = testState.nodeLayouts.get(nodeId)
       return layout ? fromPartial<NodeLayout>(layout) : null
-    }
+    },
   )
   vi.mocked(AutoPanController).mockImplementation(function (opts) {
     const controller = {
       updatePointer: vi.fn(),
       start: vi.fn(),
-      stop: vi.fn()
+      stop: vi.fn(),
     }
     testState.capturedOnPan.current = opts.onPan
     testState.capturedAutoPanInstance.current = controller
@@ -129,7 +129,7 @@ beforeEach(() => {
   testState.nodeLayouts.clear()
   testState.nodeSnap.shouldSnap.mockReturnValue(false)
   testState.nodeSnap.applySnapToPosition.mockImplementation(
-    (pos: { x: number; y: number }) => pos
+    (pos: { x: number; y: number }) => pos,
   )
   testState.capturedOnPan.current = null
   testState.capturedAutoPanInstance.current = null
@@ -143,7 +143,7 @@ beforeEach(() => {
     ds: testState.mockDs,
     auto_pan_speed: 10,
     setDirty: vi.fn(),
-    canvas: document.createElement('canvas')
+    canvas: document.createElement('canvas'),
   })
   const scope = effectScope()
   dragScope = scope
@@ -153,15 +153,15 @@ beforeEach(() => {
 describe('useNodeDrag', () => {
   it('batches multi-node drag updates into one mutation call per frame', () => {
     Object.assign(useCanvasStore(), {
-      selectedNodeIds: new Set([node1, toNodeId('2')])
+      selectedNodeIds: new Set([node1, toNodeId('2')]),
     })
     testState.nodeLayouts.set('1', {
       position: { x: 100, y: 100 },
-      size: { width: 200, height: 120 }
+      size: { width: 200, height: 120 },
     })
     testState.nodeLayouts.set('2', {
       position: { x: 200, y: 180 },
-      size: { width: 210, height: 130 }
+      size: { width: 210, height: 130 },
     })
 
     const { startDrag, handleDrag } = createScopedDrag()
@@ -175,8 +175,8 @@ describe('useNodeDrag', () => {
       ROOT_GRAPH_ID,
       [
         { nodeId: '1', position: { x: 120, y: 120 } },
-        { nodeId: '2', position: { x: 220, y: 200 } }
-      ]
+        { nodeId: '2', position: { x: 220, y: 200 } },
+      ],
     )
     expect(testState.mutationFns.moveNode).not.toHaveBeenCalled()
   })
@@ -185,7 +185,7 @@ describe('useNodeDrag', () => {
     Object.assign(useCanvasStore(), { selectedNodeIds: new Set([node1]) })
     testState.nodeLayouts.set('1', {
       position: { x: 50, y: 80 },
-      size: { width: 180, height: 110 }
+      size: { width: 180, height: 110 },
     })
 
     const transform = dragScope.run(useTransformState)
@@ -202,7 +202,7 @@ describe('useNodeDrag', () => {
     expect(testState.mutationFns.batchMoveNodes).toHaveBeenCalledTimes(1)
     expect(testState.mutationFns.batchMoveNodes).toHaveBeenCalledWith(
       ROOT_GRAPH_ID,
-      [{ nodeId: '1', position: { x: 65, y: 96.5 } }]
+      [{ nodeId: '1', position: { x: 65, y: 96.5 } }],
     )
     expect(testState.mutationFns.moveNode).not.toHaveBeenCalled()
   })
@@ -216,7 +216,7 @@ describe('useNodeDrag', () => {
     setCanvasSelection([selectedNode, selectedGroup])
     testState.nodeLayouts.set('1', {
       position: { x: 100, y: 100 },
-      size: { width: 200, height: 120 }
+      size: { width: 200, height: 120 },
     })
 
     const { startDrag, handleDrag } = createScopedDrag()
@@ -233,12 +233,12 @@ describe('useNodeDrag', () => {
     Object.assign(useCanvasStore(), { selectedNodeIds: new Set([node1]) })
     testState.nodeLayouts.set('1', {
       position: { x: 50, y: 80 },
-      size: { width: 180, height: 110 }
+      size: { width: 180, height: 110 },
     })
     testState.nodeSnap.shouldSnap.mockReturnValue(true)
     testState.nodeSnap.applySnapToPosition.mockImplementation(({ x, y }) => ({
       x: x + 5,
-      y: y + 7
+      y: y + 7,
     }))
 
     const { startDrag, handleDrag, endDrag } = createScopedDrag()
@@ -248,7 +248,7 @@ describe('useNodeDrag', () => {
           const layout = testState.nodeLayouts.get(nodeId)
           if (layout) layout.position = position
         }
-      }
+      },
     )
 
     startDrag(pointerEvent(5, 10), node1, false)
@@ -257,9 +257,9 @@ describe('useNodeDrag', () => {
     advanceFrame()
 
     expect(
-      testState.mutationFns.batchMoveNodes
+      testState.mutationFns.batchMoveNodes,
     ).toHaveBeenCalledExactlyOnceWith(ROOT_GRAPH_ID, [
-      { nodeId: '1', position: { x: 70, y: 100 } }
+      { nodeId: '1', position: { x: 70, y: 100 } },
     ])
     expect(layoutStore.batchUpdateNodeBounds).toHaveBeenCalledTimes(1)
     expect(layoutStore.batchUpdateNodeBounds).toHaveBeenCalledWith(
@@ -271,11 +271,11 @@ describe('useNodeDrag', () => {
             x: 75,
             y: 107,
             width: 180,
-            height: 110
-          }
-        }
+            height: 110,
+          },
+        },
       ],
-      { source: LayoutSource.Vue }
+      { source: LayoutSource.Vue },
     )
   })
 
@@ -283,7 +283,7 @@ describe('useNodeDrag', () => {
     Object.assign(useCanvasStore(), { selectedNodeIds: new Set([node1]) })
     testState.nodeLayouts.set('1', {
       position: { x: 50, y: 80 },
-      size: { width: 180, height: 110 }
+      size: { width: 180, height: 110 },
     })
     testState.nodeSnap.shouldSnap.mockReturnValue(true)
     const { startDrag, handleDrag, cancelDrag } = createScopedDrag()
@@ -305,18 +305,18 @@ describe('useNodeDrag', () => {
     {
       clearedGraph: ROOT_GRAPH_ID,
       title: 'ends the drag when the root graph is cleared, as undo does',
-      moves: 0
+      moves: 0,
     },
     {
       clearedGraph: 'unrelated-graph',
       title: 'keeps dragging when an unrelated graph is cleared',
-      moves: 2
-    }
+      moves: 2,
+    },
   ])('$title', ({ clearedGraph, moves }) => {
     Object.assign(useCanvasStore(), { selectedNodeIds: new Set([node1]) })
     testState.nodeLayouts.set('1', {
       position: { x: 50, y: 80 },
-      size: { width: 180, height: 110 }
+      size: { width: 180, height: 110 },
     })
     const { startDrag, handleDrag } = createScopedDrag()
     startDrag(pointerEvent(5, 10), node1, false)
@@ -336,7 +336,7 @@ describe('useNodeDrag', () => {
     Object.assign(useCanvasStore(), { selectedNodeIds: new Set([node1]) })
     testState.nodeLayouts.set('1', {
       position: { x: 50, y: 80 },
-      size: { width: 180, height: 110 }
+      size: { width: 180, height: 110 },
     })
     const { startDrag, handleDrag } = createScopedDrag()
     startDrag(pointerEvent(5, 10), node1, false)
@@ -355,14 +355,14 @@ describe('useNodeDrag', () => {
     Object.assign(useCanvasStore(), { selectedNodeIds: new Set([node1]) })
     testState.nodeLayouts.set('1', {
       position: { x: 50, y: 80 },
-      size: { width: 180, height: 110 }
+      size: { width: 180, height: 110 },
     })
     const { startDrag } = createScopedDrag()
 
     startDrag(pointerEvent(5, 10, true), node1, false)
 
     expect(useShiftKeySync().trackShiftKey).toHaveBeenCalledExactlyOnceWith(
-      false
+      false,
     )
   })
 })
@@ -374,15 +374,15 @@ describe('useNodeDrag auto-pan', () => {
     testState.nodeLayouts.clear()
     testState.nodeLayouts.set('1', {
       position: { x: 100, y: 200 },
-      size: { width: 200, height: 100 }
+      size: { width: 200, height: 100 },
     })
     testState.nodeLayouts.set('2', {
       position: { x: 300, y: 400 },
-      size: { width: 200, height: 100 }
+      size: { width: 200, height: 100 },
     })
     testState.nodeSnap.shouldSnap.mockReturnValue(false)
     testState.nodeSnap.applySnapToPosition.mockImplementation(
-      (pos: { x: number; y: number }) => pos
+      (pos: { x: number; y: number }) => pos,
     )
     testState.capturedOnPan.current = null
     testState.capturedAutoPanInstance.current = null
@@ -399,7 +399,7 @@ describe('useNodeDrag auto-pan', () => {
 
     expect(testState.mutationFns.batchMoveNodes).toHaveBeenLastCalledWith(
       ROOT_GRAPH_ID,
-      [{ nodeId: '1', position: { x: 110, y: 200 } }]
+      [{ nodeId: '1', position: { x: 110, y: 200 } }],
     )
 
     testState.mutationFns.batchMoveNodes.mockClear()
@@ -409,13 +409,13 @@ describe('useNodeDrag auto-pan', () => {
 
     expect(testState.mutationFns.batchMoveNodes).toHaveBeenCalledWith(
       ROOT_GRAPH_ID,
-      [{ nodeId: '1', position: { x: 115, y: 200 } }]
+      [{ nodeId: '1', position: { x: 115, y: 200 } }],
     )
   })
 
   it('moves all selected nodes when auto-pan fires', () => {
     Object.assign(useCanvasStore(), {
-      selectedNodeIds: new Set([node1, toNodeId('2')])
+      selectedNodeIds: new Set([node1, toNodeId('2')]),
     })
     const drag = createScopedDrag()
 
@@ -440,7 +440,7 @@ describe('useNodeDrag auto-pan', () => {
     drag.handleDrag(pointerEvent(790, 300), node1)
 
     const autoPan = testState.capturedAutoPanInstance.current
-    if (!autoPan) throw new Error('Auto-pan controller was not created')
+    assert.exists(autoPan, 'Auto-pan controller was not created')
     expect(autoPan.start).toHaveBeenCalledTimes(1)
     expect(autoPan.updatePointer).toHaveBeenCalledWith(790, 300)
   })
@@ -451,7 +451,7 @@ describe('useNodeDrag auto-pan', () => {
 
     drag.handleDrag(pointerEvent(790, 300), node1)
     const autoPan = testState.capturedAutoPanInstance.current
-    if (!autoPan) throw new Error('Auto-pan controller was not created')
+    assert.exists(autoPan, 'Auto-pan controller was not created')
 
     advanceFrame()
     drag.handleDrag(pointerEvent(795, 305), node1)
@@ -505,7 +505,7 @@ describe('useNodeDrag non-node positionables', () => {
         if (group.pinned) return
         pos[0] += deltaX
         pos[1] += deltaY
-      }
+      },
     }
     setCanvasSelection([fromPartial(group)])
     return group
@@ -515,7 +515,7 @@ describe('useNodeDrag non-node positionables', () => {
     Object.assign(useCanvasStore(), { selectedNodeIds: new Set([node1]) })
     testState.nodeLayouts.set('1', {
       position: { x: 0, y: 0 },
-      size: { width: 100, height: 50 }
+      size: { width: 100, height: 50 },
     })
 
     const { startDrag, handleDrag } = createScopedDrag()

@@ -31,7 +31,7 @@ class FakeWebSocket {
   addEventListener = vi.fn(
     (event: string, handler: (event: unknown) => void) => {
       this.handlers[event] = handler
-    }
+    },
   )
   close = vi.fn(() => {
     this.readyState = FakeWebSocket.CLOSED
@@ -109,7 +109,7 @@ describe('ComfyApi realtime socket reset', () => {
 
     expect(
       FakeWebSocket.instances,
-      'a late close on the replaced socket must not reconnect'
+      'a late close on the replaced socket must not reconnect',
     ).toHaveLength(2)
   })
 
@@ -134,7 +134,7 @@ describe('ComfyApi realtime socket reset', () => {
     expect(api.socket).toBe(last)
     expect(
       FakeWebSocket.instances,
-      "B's token resolves after C bumped the connect generation, so B opens no socket"
+      "B's token resolves after C bumped the connect generation, so B opens no socket",
     ).toHaveLength(2)
     expect(last.url).toContain('token=token-c')
     expect(last.url).not.toContain('token=token-b')

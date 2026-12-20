@@ -11,7 +11,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -34,11 +34,11 @@ import { resolveNode } from '@/utils/litegraphUtil'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 
 vi.mock(import('@/base/common/downloadUtil'), () => ({
-  downloadFile: vi.fn()
+  downloadFile: vi.fn(),
 }))
 
 vi.mock(import('@/services/hdrViewerService'), () => ({
-  openHdrViewer: vi.fn()
+  openHdrViewer: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -47,7 +47,7 @@ vi.mock(import('@/utils/litegraphUtil'), { spy: true })
 
 function setZoom(scale: number) {
   useTransformState().syncWithCanvas(
-    fromPartial<LGraphCanvas>({ ds: { offset: [0, 0], scale } })
+    fromPartial<LGraphCanvas>({ ds: { offset: [0, 0], scale } }),
   )
 }
 
@@ -74,19 +74,19 @@ const i18n = createI18n({
         unknownFile: 'Unknown file',
         loading: 'Loading',
         viewGrid: 'Grid view',
-        galleryThumbnail: 'Gallery thumbnail'
+        galleryThumbnail: 'Gallery thumbnail',
       },
       hdrViewer: {
         hdrImage: 'HDR image',
-        openInHdrViewer: 'Open in HDR Viewer'
-      }
-    }
-  }
+        openInHdrViewer: 'Open in HDR Viewer',
+      },
+    },
+  },
 })
 
 function outputItem(
   filename: string,
-  overrides: Partial<AugmentedResultItem> = {}
+  overrides: Partial<AugmentedResultItem> = {},
 ): AugmentedResultItem {
   return {
     filename,
@@ -94,7 +94,7 @@ function outputItem(
     type: 'output',
     mediaType: 'images',
     nodeId: '1',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -106,23 +106,23 @@ function settleBudget(...visibleNodeIds: number[]) {
   useImagePreviewStore().evaluateBudget(
     visibleNodeIds.map((id, index) => ({
       id: toNodeId(id),
-      bounds: { left: index * 10, top: 0, right: index * 10 + 10, bottom: 10 }
+      bounds: { left: index * 10, top: 0, right: index * 10 + 10, bottom: 10 },
     })),
-    { left: 0, top: 0, right: 100, bottom: 100 }
+    { left: 0, top: 0, right: 100, bottom: 100 },
   )
 }
 
 describe('ImagePreview', () => {
   beforeEach(() => {
     vi.mocked(useImagePreviewStore().getDisplayImage).mockImplementation(
-      async (source) => ({ source })
+      async (source) => ({ source }),
     )
     useSettingStore().settingValues['Comfy.Node.DownscaleImagePreviews'] = true
     setZoom(0.5)
   })
 
   const defaultProps = {
-    items: [outputItem('test1.png'), outputItem('test2.png')]
+    items: [outputItem('test1.png'), outputItem('test2.png')],
   }
   const defaultUrls = [viewUrl('test1.png'), viewUrl('test2.png')]
 
@@ -135,9 +135,9 @@ describe('ImagePreview', () => {
           'i-lucide:venetian-mask': true,
           'i-lucide:download': true,
           'i-lucide:x': true,
-          'i-lucide:image-off': true
-        }
-      }
+          'i-lucide:image-off': true,
+        },
+      },
     })
   }
 
@@ -166,12 +166,12 @@ describe('ImagePreview', () => {
       class extends NativeObserver {
         constructor(
           callback: IntersectionObserverCallback,
-          options?: IntersectionObserverInit
+          options?: IntersectionObserverInit,
         ) {
           super(callback, options)
           observers.push(callback)
         }
-      }
+      },
     )
     onTestFinished(() => {
       runImageOutput.observeFailure('tracked-run', 'cancelled')
@@ -197,7 +197,7 @@ describe('ImagePreview', () => {
         target: image,
         isIntersecting,
         boundingClientRect: new DOMRect(0, 0, 32, 32),
-        intersectionRect: new DOMRect(0, 0, 32, 32)
+        intersectionRect: new DOMRect(0, 0, 32, 32),
       })
       const callback = observers.at(-1)
       assert.exists(callback)
@@ -257,7 +257,7 @@ describe('ImagePreview', () => {
     const hits = vi.fn(() => [coveringNode, opaqueCover, preview])
     Object.defineProperty(document, 'elementsFromPoint', {
       configurable: true,
-      value: hits
+      value: hits,
     })
     onTestFinished(() => {
       Reflect.deleteProperty(document, 'elementsFromPoint')
@@ -282,7 +282,7 @@ describe('ImagePreview', () => {
     notify(true)
     expect(emit).toHaveBeenCalledTimes(2)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible' })
+      expect.objectContaining({ outcome: 'visible' }),
     )
   })
 
@@ -293,15 +293,15 @@ describe('ImagePreview', () => {
     vi.mocked(getDisplayImage).mockResolvedValue({
       source: viewUrl('large.png'),
       blob: new Blob(['display pixels']),
-      originalSize: { width: 4096, height: 2048 }
+      originalSize: { width: 4096, height: 2048 },
     })
     const { unmount } = renderImagePreview({
-      items: [outputItem('large.png')]
+      items: [outputItem('large.png')],
     })
 
     const image = await screen.findByTestId<HTMLImageElement>('main-image')
     await vi.waitFor(() =>
-      expect(image).toHaveAttribute('src', 'blob:display-copy')
+      expect(image).toHaveAttribute('src', 'blob:display-copy'),
     )
     expect(image).toHaveAttribute('data-full-src', viewUrl('large.png'))
     vi.spyOn(image, 'naturalWidth', 'get').mockReturnValue(1024)
@@ -319,16 +319,16 @@ describe('ImagePreview', () => {
     vi.mocked(store.getDisplayImage).mockResolvedValue({
       source: viewUrl('large.png'),
       blob: new Blob(['display pixels']),
-      originalSize: { width: 4096, height: 2048 }
+      originalSize: { width: 4096, height: 2048 },
     })
     const { unmount } = renderImagePreview({
       items: [outputItem('large.png')],
       nodeId: toNodeId(7),
-      soleImage: true
+      soleImage: true,
     })
     const image = await screen.findByTestId('main-image')
     await vi.waitFor(() =>
-      expect(image).toHaveAttribute('src', 'blob:display-copy')
+      expect(image).toHaveAttribute('src', 'blob:display-copy'),
     )
     await fireEvent.load(image)
 
@@ -341,12 +341,12 @@ describe('ImagePreview', () => {
     const store = useImagePreviewStore()
     store.rememberImageSize(`${viewUrl('known.png')}&rand=0.1`, {
       width: 2048,
-      height: 1024
+      height: 1024,
     })
     renderImagePreview({
       items: [outputItem('known.png')],
       nodeId: toNodeId(7),
-      soleImage: true
+      soleImage: true,
     })
     await vi.advanceTimersByTimeAsync(300)
     expect(store.budgetImages.get(toNodeId(7))?.pixels).toBe(2_097_152)
@@ -355,7 +355,7 @@ describe('ImagePreview', () => {
 
     expect(await screen.findByTestId('main-image')).toHaveAttribute(
       'src',
-      viewUrl('known.png')
+      viewUrl('known.png'),
     )
     expect(store.getDisplayImage).not.toHaveBeenCalled()
   })
@@ -366,7 +366,7 @@ describe('ImagePreview', () => {
     renderImagePreview({
       items: [outputItem('known.png')],
       nodeId: toNodeId(7),
-      soleImage: true
+      soleImage: true,
     })
     await vi.advanceTimersByTimeAsync(300)
     expect(store.getDisplayImage).not.toHaveBeenCalled()
@@ -376,8 +376,8 @@ describe('ImagePreview', () => {
     await vi.waitFor(() =>
       expect(store.getDisplayImage).toHaveBeenCalledWith(
         viewUrl('known.png'),
-        1024
-      )
+        1024,
+      ),
     )
   })
 
@@ -387,18 +387,18 @@ describe('ImagePreview', () => {
     const copy = Promise.resolve({
       source: viewUrl('fresh.png'),
       blob: new Blob(['display pixels']),
-      originalSize: { width: 2048, height: 1024 }
+      originalSize: { width: 2048, height: 1024 },
     })
     vi.mocked(store.getDisplayImage).mockReturnValue(copy)
     vi.mocked(store.peekDisplayImage).mockReturnValue(copy)
     renderImagePreview({
       items: [outputItem('fresh.png')],
       nodeId: toNodeId(7),
-      soleImage: true
+      soleImage: true,
     })
     const image = await screen.findByTestId('main-image')
     await vi.waitFor(() =>
-      expect(image).toHaveAttribute('src', 'blob:display-copy')
+      expect(image).toHaveAttribute('src', 'blob:display-copy'),
     )
     await fireEvent.load(image)
     await vi.advanceTimersByTimeAsync(300)
@@ -406,7 +406,7 @@ describe('ImagePreview', () => {
     expect(store.budgetImages.get(toNodeId(7))?.pixels).toBe(2_097_152)
     expect(screen.getByTestId('main-image')).toHaveAttribute(
       'src',
-      'blob:display-copy'
+      'blob:display-copy',
     )
   })
 
@@ -414,19 +414,19 @@ describe('ImagePreview', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
     const copy = Promise.resolve({
       source: viewUrl('large.png'),
-      blob: new Blob(['display pixels'])
+      blob: new Blob(['display pixels']),
     })
     const { getDisplayImage, peekDisplayImage } = useImagePreviewStore()
     vi.mocked(getDisplayImage).mockReturnValue(copy)
     vi.mocked(peekDisplayImage).mockReturnValue(copy)
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockRejectedValue(
-      new DOMException('decode failed', 'EncodingError')
+      new DOMException('decode failed', 'EncodingError'),
     )
     const items = [outputItem('large.png')]
     const { rerender } = renderImagePreview({ items })
     const image = await screen.findByTestId('main-image')
     await vi.waitFor(() =>
-      expect(image).toHaveAttribute('src', 'blob:display-copy')
+      expect(image).toHaveAttribute('src', 'blob:display-copy'),
     )
     await fireEvent.load(image)
 
@@ -435,7 +435,7 @@ describe('ImagePreview', () => {
 
     expect(screen.getByTestId('main-image')).toHaveAttribute(
       'src',
-      'blob:display-copy'
+      'blob:display-copy',
     )
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -444,7 +444,7 @@ describe('ImagePreview', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
     const copy = Promise.resolve({
       source: viewUrl('large.png'),
-      blob: new Blob(['display pixels'])
+      blob: new Blob(['display pixels']),
     })
     const { getDisplayImage, peekDisplayImage } = useImagePreviewStore()
     vi.mocked(getDisplayImage).mockReturnValue(copy)
@@ -455,11 +455,11 @@ describe('ImagePreview', () => {
       .mockResolvedValue(undefined)
     renderImagePreview({
       items: [outputItem('large.png')],
-      fullResolution: true
+      fullResolution: true,
     })
     const image = await screen.findByTestId('main-image')
     await vi.waitFor(() =>
-      expect(image).toHaveAttribute('src', 'blob:display-copy')
+      expect(image).toHaveAttribute('src', 'blob:display-copy'),
     )
     await vi.waitFor(() => expect(decode).toHaveBeenCalledOnce())
 
@@ -468,8 +468,8 @@ describe('ImagePreview', () => {
     await vi.waitFor(() =>
       expect(screen.getByTestId('main-image')).toHaveAttribute(
         'src',
-        viewUrl('large.png')
-      )
+        viewUrl('large.png'),
+      ),
     )
   })
 
@@ -479,14 +479,14 @@ describe('ImagePreview', () => {
     renderImagePreview({
       items: [outputItem('first.png')],
       nodeId: toNodeId(7),
-      soleImage: false
+      soleImage: false,
     })
 
     await vi.waitFor(() =>
       expect(store.getDisplayImage).toHaveBeenCalledWith(
         viewUrl('first.png'),
-        1024
-      )
+        1024,
+      ),
     )
     expect(store.budgetImages.has(toNodeId(7))).toBe(false)
   })
@@ -496,37 +496,37 @@ describe('ImagePreview', () => {
     const store = useImagePreviewStore()
     vi.mocked(store.getDisplayImage).mockImplementation(async (source) => ({
       source,
-      blob: new Blob(['display pixels'])
+      blob: new Blob(['display pixels']),
     }))
     store.rememberImageSize(viewUrl('first.png'), { width: 2048, height: 1024 })
     store.rememberImageSize(viewUrl('second.png'), {
       width: 2048,
-      height: 1024
+      height: 1024,
     })
     const props = { nodeId: toNodeId(7), soleImage: true }
     const { rerender } = renderImagePreview({
       ...props,
-      items: [outputItem('first.png')]
+      items: [outputItem('first.png')],
     })
     await nextTick()
     settleBudget(7, 8)
     expect(await screen.findByTestId('main-image')).toHaveAttribute(
       'src',
-      viewUrl('first.png')
+      viewUrl('first.png'),
     )
 
     await rerender({ ...props, items: [outputItem('second.png')] })
     await vi.advanceTimersByTimeAsync(300)
     expect(screen.queryByTestId('main-image')?.getAttribute('src')).not.toBe(
-      viewUrl('second.png')
+      viewUrl('second.png'),
     )
 
     settleBudget()
     await vi.waitFor(() =>
       expect(screen.getByTestId('main-image')).toHaveAttribute(
         'src',
-        'blob:display-copy'
-      )
+        'blob:display-copy',
+      ),
     )
   })
 
@@ -534,14 +534,14 @@ describe('ImagePreview', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
     const { getDisplayImage } = useImagePreviewStore()
     let resolve = (
-      _image: Awaited<ReturnType<typeof getDisplayImage>>
+      _image: Awaited<ReturnType<typeof getDisplayImage>>,
     ): void => {
       throw new Error('Display image promise was not initialized')
     }
     vi.mocked(getDisplayImage).mockReturnValue(
       new Promise((resolvePending) => {
         resolve = resolvePending
-      })
+      }),
     )
     renderImagePreview({ items: [outputItem('large.png')] })
 
@@ -553,19 +553,19 @@ describe('ImagePreview', () => {
     await vi.waitFor(() =>
       expect(screen.getByTestId('main-image')).toHaveAttribute(
         'src',
-        'blob:display-copy'
-      )
+        'blob:display-copy',
+      ),
     )
   })
 
   it('shows the original of a lone image when full resolution is requested', async () => {
     vi.mocked(useImagePreviewStore().getDisplayImage).mockResolvedValue({
       source: viewUrl('large.png'),
-      blob: new Blob(['display pixels'])
+      blob: new Blob(['display pixels']),
     })
     renderImagePreview({
       items: [outputItem('large.png')],
-      fullResolution: true
+      fullResolution: true,
     })
 
     const image = await screen.findByTestId('main-image')
@@ -577,7 +577,7 @@ describe('ImagePreview', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
     const copy = Promise.resolve({
       source: viewUrl('large.png'),
-      blob: new Blob(['display pixels'])
+      blob: new Blob(['display pixels']),
     })
     const { getDisplayImage, peekDisplayImage } = useImagePreviewStore()
     vi.mocked(getDisplayImage).mockReturnValue(copy)
@@ -586,13 +586,13 @@ describe('ImagePreview', () => {
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockReturnValue(
       new Promise<void>((resolve) => {
         finishDecode = resolve
-      })
+      }),
     )
     const items = [outputItem('large.png')]
     const { rerender } = renderImagePreview({ items })
     const image = await screen.findByTestId('main-image')
     await vi.waitFor(() =>
-      expect(image).toHaveAttribute('src', 'blob:display-copy')
+      expect(image).toHaveAttribute('src', 'blob:display-copy'),
     )
     await fireEvent.load(image)
 
@@ -600,18 +600,18 @@ describe('ImagePreview', () => {
     await vi.advanceTimersByTimeAsync(300)
     expect(screen.getByTestId('main-image')).toHaveAttribute(
       'src',
-      'blob:display-copy'
+      'blob:display-copy',
     )
     expect(
-      screen.queryByRole('status', { name: 'Loading' })
+      screen.queryByRole('status', { name: 'Loading' }),
     ).not.toBeInTheDocument()
 
     finishDecode()
     await vi.waitFor(() =>
       expect(screen.getByTestId('main-image')).toHaveAttribute(
         'src',
-        viewUrl('large.png')
-      )
+        viewUrl('large.png'),
+      ),
     )
   })
 
@@ -619,11 +619,11 @@ describe('ImagePreview', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
     vi.mocked(useImagePreviewStore().getDisplayImage).mockResolvedValue({
       source: viewUrl('large.png'),
-      blob: new Blob(['display pixels'])
+      blob: new Blob(['display pixels']),
     })
     const { rerender } = renderImagePreview({
       items: [outputItem('large.png')],
-      fullResolution: true
+      fullResolution: true,
     })
     await fireEvent.error(await screen.findByTestId('main-image'))
     expect(screen.getByRole('alert')).toBeInTheDocument()
@@ -634,8 +634,8 @@ describe('ImagePreview', () => {
     await vi.waitFor(() =>
       expect(screen.getByTestId('main-image')).toHaveAttribute(
         'src',
-        'blob:display-copy'
-      )
+        'blob:display-copy',
+      ),
     )
   })
 
@@ -644,7 +644,7 @@ describe('ImagePreview', () => {
     const { rerender } = renderImagePreview({ items })
     const image = await screen.findByTestId('main-image')
     await vi.waitFor(() =>
-      expect(image).toHaveAttribute('src', viewUrl('small.png'))
+      expect(image).toHaveAttribute('src', viewUrl('small.png')),
     )
     await fireEvent.load(image)
 
@@ -653,7 +653,7 @@ describe('ImagePreview', () => {
 
     expect(screen.getByTestId('main-image')).toBe(image)
     expect(
-      screen.queryByRole('status', { name: 'Loading' })
+      screen.queryByRole('status', { name: 'Loading' }),
     ).not.toBeInTheDocument()
   })
 
@@ -661,14 +661,14 @@ describe('ImagePreview', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
     vi.mocked(useImagePreviewStore().getDisplayImage).mockResolvedValue({
       source: defaultUrls[0],
-      blob: new Blob(['display pixels'])
+      blob: new Blob(['display pixels']),
     })
     renderImagePreview({ fullResolution: true })
     await switchToGallery(userEvent.setup())
 
     const image = screen.getByTestId('main-image')
     await vi.waitFor(() =>
-      expect(image).toHaveAttribute('src', 'blob:display-copy')
+      expect(image).toHaveAttribute('src', 'blob:display-copy'),
     )
     expect(image).toHaveAttribute('data-full-src', defaultUrls[0])
   })
@@ -679,7 +679,7 @@ describe('ImagePreview', () => {
     const { getDisplayImage } = useImagePreviewStore()
     vi.mocked(getDisplayImage).mockResolvedValue({
       source: defaultUrls[0],
-      blob: new Blob(['display pixels'])
+      blob: new Blob(['display pixels']),
     })
     renderImagePreview()
     await switchToGallery(userEvent.setup())
@@ -694,23 +694,23 @@ describe('ImagePreview', () => {
     const { getDisplayImage } = useImagePreviewStore()
     let nextCopy = 0
     vi.spyOn(URL, 'createObjectURL').mockImplementation(
-      () => `blob:copy-${nextCopy++}`
+      () => `blob:copy-${nextCopy++}`,
     )
     const revoke = vi.spyOn(URL, 'revokeObjectURL')
     let resolveNext = (
-      _image: Awaited<ReturnType<typeof getDisplayImage>>
+      _image: Awaited<ReturnType<typeof getDisplayImage>>,
     ): void => {
       throw new Error('Next image promise was not initialized')
     }
     const next = new Promise<Awaited<ReturnType<typeof getDisplayImage>>>(
       (resolve) => {
         resolveNext = resolve
-      }
+      },
     )
     vi.mocked(getDisplayImage)
       .mockResolvedValueOnce({
         source: defaultUrls[0],
-        blob: new Blob(['first image'])
+        blob: new Blob(['first image']),
       })
       .mockReturnValueOnce(next)
     renderImagePreview()
@@ -721,8 +721,8 @@ describe('ImagePreview', () => {
     await vi.waitFor(() =>
       expect(screen.getByTestId('main-image')).toHaveAttribute(
         'src',
-        'blob:copy-0'
-      )
+        'blob:copy-0',
+      ),
     )
 
     await user.click(screen.getByRole('button', { name: 'View image 2 of 2' }))
@@ -731,17 +731,17 @@ describe('ImagePreview', () => {
     expect(revoke).toHaveBeenCalledWith('blob:copy-0')
     resolveNext({
       source: defaultUrls[1],
-      blob: new Blob(['second image'])
+      blob: new Blob(['second image']),
     })
     await vi.waitFor(() =>
       expect(screen.getByTestId('main-image')).toHaveAttribute(
         'src',
-        'blob:copy-1'
-      )
+        'blob:copy-1',
+      ),
     )
     expect(screen.getByTestId('main-image')).toHaveAttribute(
       'data-full-src',
-      defaultUrls[1]
+      defaultUrls[1],
     )
     await user.keyboard('{Escape}')
     await vi.waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:copy-1'))
@@ -755,7 +755,7 @@ describe('ImagePreview', () => {
 
     it.for([
       { name: 'zoomed out', zoom: 0.5, preloaded: [] },
-      { name: 'zoomed in', zoom: 1, preloaded: batch }
+      { name: 'zoomed in', zoom: 1, preloaded: batch },
     ])(
       'preloads display copies of a grid only when $name',
       async ({ zoom, preloaded }) => {
@@ -767,7 +767,7 @@ describe('ImagePreview', () => {
           .mocked(useImagePreviewStore().getDisplayImage)
           .mock.calls.map(([source]) => source)
         expect(requested).toEqual(preloaded)
-      }
+      },
     )
 
     it('preloads only the gallery neighbors when zoomed in', async () => {
@@ -785,7 +785,7 @@ describe('ImagePreview', () => {
         .mocked(getDisplayImage)
         .mock.calls.map(([source]) => source)
       expect(requested).toEqual(
-        expect.arrayContaining([batch[0], batch[1], batch[2]])
+        expect.arrayContaining([batch[0], batch[1], batch[2]]),
       )
       expect(requested).not.toContain(batch[3])
     })
@@ -802,26 +802,26 @@ describe('ImagePreview', () => {
       name: 'a node with several saved outputs',
       props: { nodeId: '1' },
       images: [{ filename: 'test1.png' }, { filename: 'test2.png' }],
-      expected: 1
+      expected: 1,
     },
     {
       name: 'a node with a single saved output',
       props: { nodeId: '1' },
       images: [{ filename: 'test1.png' }],
-      expected: 0
+      expected: 0,
     },
     {
       name: 'previews that are not saved outputs',
       props: { nodeId: '1' },
       images: [],
-      expected: 0
+      expected: 0,
     },
     {
       name: 'images without a node',
       props: {},
       images: [{ filename: 'test1.png' }, { filename: 'test2.png' }],
-      expected: 0
-    }
+      expected: 0,
+    },
   ] satisfies {
     name: string
     props: { nodeId?: string }
@@ -832,21 +832,21 @@ describe('ImagePreview', () => {
     ({ props, images, expected }) => {
       vi.mocked(resolveNode).mockReturnValue(createMockLGraphNode({ id: 1 }))
       vi.spyOn(useNodeOutputStore(), 'getNodeOutputs').mockReturnValue({
-        images
+        images,
       })
 
       renderImagePreview(props)
 
       expect(
-        screen.queryAllByRole('button', { name: 'Download images' })
+        screen.queryAllByRole('button', { name: 'Download images' }),
       ).toHaveLength(expected)
-    }
+    },
   )
 
   it('offers only the single image download in gallery view', async () => {
     vi.mocked(resolveNode).mockReturnValue(createMockLGraphNode({ id: 1 }))
     vi.spyOn(useNodeOutputStore(), 'getNodeOutputs').mockReturnValue({
-      images: [{ filename: 'test1.png' }, { filename: 'test2.png' }]
+      images: [{ filename: 'test1.png' }, { filename: 'test2.png' }],
     })
     renderImagePreview({ nodeId: '1' })
     const user = userEvent.setup()
@@ -854,10 +854,10 @@ describe('ImagePreview', () => {
     await switchToGallery(user)
 
     expect(
-      screen.getByRole('button', { name: 'Download image' })
+      screen.getByRole('button', { name: 'Download image' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Download images' })
+      screen.queryByRole('button', { name: 'Download images' }),
     ).not.toBeInTheDocument()
   })
 
@@ -868,19 +868,19 @@ describe('ImagePreview', () => {
     expect(screen.getByTestId('hdr-open-button')).toBeInTheDocument()
     expect(screen.queryByTestId('main-image')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('status', { name: 'Loading' })
+      screen.queryByRole('status', { name: 'Loading' }),
     ).not.toBeInTheDocument()
   })
 
   it('shows the server preview of an exr output and still offers the HDR viewer', async () => {
     renderImagePreview({
-      items: [outputItem('out.exr', { preview_id: 'p1' })]
+      items: [outputItem('out.exr', { preview_id: 'p1' })],
     })
     const user = userEvent.setup()
 
     expect(screen.getByTestId('main-image')).toHaveAttribute(
       'src',
-      '/api/assets/p1/content?disposition=inline'
+      '/api/assets/p1/content?disposition=inline',
     )
 
     await user.click(screen.getByRole('button', { name: 'Open in HDR Viewer' }))
@@ -900,7 +900,7 @@ describe('ImagePreview', () => {
     await switchToGallery(user)
 
     const navigationDots = screen.getAllByRole('button', {
-      name: /View image/
+      name: /View image/,
     })
     expect(navigationDots).toHaveLength(2)
   })
@@ -909,7 +909,7 @@ describe('ImagePreview', () => {
     renderImagePreview({ items: [defaultProps.items[0]] })
 
     const navigationDots = screen.queryAllByRole('button', {
-      name: /View image/
+      name: /View image/,
     })
     expect(navigationDots).toHaveLength(0)
   })
@@ -920,7 +920,7 @@ describe('ImagePreview', () => {
     await switchToGallery(user)
 
     expect(
-      screen.queryByRole('button', { name: 'Edit or mask image' })
+      screen.queryByRole('button', { name: 'Edit or mask image' }),
     ).not.toBeInTheDocument()
   })
 
@@ -928,35 +928,35 @@ describe('ImagePreview', () => {
     renderImagePreview({ items: [defaultProps.items[0]] })
 
     expect(
-      screen.getByRole('button', { name: 'Edit or mask image' })
+      screen.getByRole('button', { name: 'Edit or mask image' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Download image' })
+      screen.getByRole('button', { name: 'Download image' }),
     ).toBeInTheDocument()
 
     await vi.waitFor(() =>
-      expect(screen.getByTestId('main-image')).toHaveAttribute('src')
+      expect(screen.getByTestId('main-image')).toHaveAttribute('src'),
     )
     await fireEvent.error(screen.getByTestId('main-image'))
     await nextTick()
 
     expect(
-      screen.queryByRole('button', { name: 'Edit or mask image' })
+      screen.queryByRole('button', { name: 'Edit or mask image' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Download image' })
+      screen.queryByRole('button', { name: 'Download image' }),
     ).not.toBeInTheDocument()
     await vi.waitFor(() =>
       expect(
         useTelemetry()?.trackImageLoadFailed,
-        'the failure is reported only after its diagnostic probe settles'
+        'the failure is reported only after its diagnostic probe settles',
       ).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           source: 'node_image_preview',
           probe_outcome: expect.any(String),
-          page_age_ms: expect.any(Number)
-        })
-      )
+          page_age_ms: expect.any(Number),
+        }),
+      ),
     )
   })
 
@@ -965,14 +965,14 @@ describe('ImagePreview', () => {
     const user = userEvent.setup()
 
     const downloadButton = screen.getByRole('button', {
-      name: 'Download image'
+      name: 'Download image',
     })
     await user.click(downloadButton)
 
     expect(downloadFile).toHaveBeenCalledWith(
       defaultUrls[0],
       undefined,
-      'node_preview'
+      'node_preview',
     )
   })
 
@@ -984,7 +984,7 @@ describe('ImagePreview', () => {
     expect(screen.getByRole('img')).toHaveAttribute('src', defaultUrls[0])
 
     const navigationDots = screen.getAllByRole('button', {
-      name: /View image/
+      name: /View image/,
     })
     await user.click(navigationDots[1])
     await nextTick()
@@ -998,7 +998,7 @@ describe('ImagePreview', () => {
     await switchToGallery(user)
 
     const navigationDots = screen.getAllByRole('button', {
-      name: /View image/
+      name: /View image/,
     })
 
     expect(navigationDots[0]).toHaveAttribute('aria-current', 'true')
@@ -1016,7 +1016,7 @@ describe('ImagePreview', () => {
 
     expect(await screen.findByRole('img')).toHaveAttribute(
       'alt',
-      'View image 1 of 1'
+      'View image 1 of 1',
     )
   })
 
@@ -1028,7 +1028,7 @@ describe('ImagePreview', () => {
     expect(screen.getByRole('img')).toHaveAttribute('alt', 'View image 1 of 2')
 
     const navigationDots = screen.getAllByRole('button', {
-      name: /View image/
+      name: /View image/,
     })
     await user.click(navigationDots[1])
     await nextTick()
@@ -1043,7 +1043,7 @@ describe('ImagePreview', () => {
       { keys: '{ArrowRight}{ArrowRight}', index: 0 },
       { keys: '{ArrowLeft}', index: 1 },
       { keys: '{ArrowRight}{Home}', index: 0 },
-      { keys: '{End}', index: 1 }
+      { keys: '{End}', index: 1 },
     ])('navigates with $keys to image $index', async ({ keys, index }) => {
       renderImagePreview()
       const user = userEvent.setup()
@@ -1055,8 +1055,8 @@ describe('ImagePreview', () => {
       await vi.waitFor(() =>
         expect(screen.getByTestId('main-image')).toHaveAttribute(
           'src',
-          defaultUrls[index]
-        )
+          defaultUrls[index],
+        ),
       )
     })
 
@@ -1064,7 +1064,7 @@ describe('ImagePreview', () => {
       const { container } = renderImagePreview()
 
       const gridThumbnails = screen.getAllByRole('button', {
-        name: /^View image/
+        name: /^View image/,
       })
       expect(gridThumbnails).toHaveLength(2)
 
@@ -1077,7 +1077,7 @@ describe('ImagePreview', () => {
 
     it('ignores arrow keys for single image', async () => {
       renderImagePreview({
-        items: [defaultProps.items[0]]
+        items: [defaultProps.items[0]],
       })
       const user = userEvent.setup()
       await user.click(screen.getByRole('region'))
@@ -1085,7 +1085,7 @@ describe('ImagePreview', () => {
       await user.keyboard('{ArrowRight}')
 
       await vi.waitFor(() =>
-        expect(screen.getByRole('img')).toHaveAttribute('src', defaultUrls[0])
+        expect(screen.getByRole('img')).toHaveAttribute('src', defaultUrls[0]),
       )
     })
   })
@@ -1096,7 +1096,7 @@ describe('ImagePreview', () => {
 
       screen.getByRole('region')
       const gridThumbnails = screen.queryAllByRole('button', {
-        name: /^View image/
+        name: /^View image/,
       })
       expect(gridThumbnails).toHaveLength(0)
     })
@@ -1106,7 +1106,7 @@ describe('ImagePreview', () => {
       const user = userEvent.setup()
 
       const thumbnails = screen.getAllByRole('button', {
-        name: /^View image/
+        name: /^View image/,
       })
       await user.click(thumbnails[1])
       await nextTick()
@@ -1134,7 +1134,7 @@ describe('ImagePreview', () => {
       await nextTick()
 
       const gridThumbnails = screen.getAllByRole('button', {
-        name: /^View image/
+        name: /^View image/,
       })
       expect(gridThumbnails).toHaveLength(2)
     })
@@ -1150,13 +1150,13 @@ describe('ImagePreview', () => {
         items: [
           outputItem('new1.png'),
           outputItem('new2.png'),
-          outputItem('new3.png')
-        ]
+          outputItem('new3.png'),
+        ],
       })
       await nextTick()
 
       const gridThumbnails = screen.getAllByRole('button', {
-        name: /^View image/
+        name: /^View image/,
       })
       expect(gridThumbnails).toHaveLength(3)
     })
@@ -1164,7 +1164,7 @@ describe('ImagePreview', () => {
     it.for([
       { thumbnail: 'first', index: 0 },
       { thumbnail: 'second', index: 1 },
-      { thumbnail: 'third', index: 2 }
+      { thumbnail: 'third', index: 2 },
     ])(
       'ignores a load failure of the $thumbnail thumbnail from a replaced batch',
       async ({ index }) => {
@@ -1174,13 +1174,13 @@ describe('ImagePreview', () => {
             items: [
               outputItem('old1.png'),
               outputItem('old2.png'),
-              outputItem('old3.png')
-            ]
+              outputItem('old3.png'),
+            ],
           },
           global: {
             plugins: [getActivePinia()!, i18n],
-            config: { errorHandler }
-          }
+            config: { errorHandler },
+          },
         })
         const replacedThumbnails = screen.getAllByAltText(/^Gallery thumbnail/)
 
@@ -1189,7 +1189,7 @@ describe('ImagePreview', () => {
 
         expect(errorHandler).not.toHaveBeenCalled()
         expect(screen.getByTestId('main-image')).toBeInTheDocument()
-      }
+      },
     )
   })
 
@@ -1199,9 +1199,9 @@ describe('ImagePreview', () => {
       {
         mode: 'full-size setting',
         downscale: false,
-        fullResolution: undefined
+        fullResolution: undefined,
       },
-      { mode: 'full-resolution prop', downscale: true, fullResolution: true }
+      { mode: 'full-resolution prop', downscale: true, fullResolution: true },
     ] as const)(
       'keeps rendering when the selected image is dropped from the batch ($mode)',
       async ({ downscale, fullResolution }) => {
@@ -1212,20 +1212,20 @@ describe('ImagePreview', () => {
           props: { fullResolution, items: [outputItem('first.png')] },
           global: {
             plugins: [getActivePinia()!, i18n],
-            config: { errorHandler }
-          }
+            config: { errorHandler },
+          },
         })
         await rerender({
           fullResolution,
           items: [
             outputItem('old1.png'),
             outputItem('old2.png'),
-            outputItem('old3.png')
-          ]
+            outputItem('old3.png'),
+          ],
         })
         const user = userEvent.setup()
         const thumbnails = screen.getAllByRole('button', {
-          name: /^View image/
+          name: /^View image/,
         })
         await user.click(thumbnails[2])
         await nextTick()
@@ -1237,10 +1237,10 @@ describe('ImagePreview', () => {
         await vi.waitFor(() =>
           expect(screen.getByRole('img')).toHaveAttribute(
             'src',
-            viewUrl('new.png')
-          )
+            viewUrl('new.png'),
+          ),
         )
-      }
+      },
     )
   })
 
@@ -1249,7 +1249,7 @@ describe('ImagePreview', () => {
       const sync = vi.spyOn(useNodeOutputStore(), 'syncLegacyNodeImgs')
       renderImagePreview({
         items: [outputItem('test1.png', { type: 'input' })],
-        nodeId: '1'
+        nodeId: '1',
       })
 
       const img = await screen.findByRole('img')
@@ -1262,7 +1262,7 @@ describe('ImagePreview', () => {
       const sync = vi.spyOn(useNodeOutputStore(), 'syncLegacyNodeImgs')
       const { unmount } = renderImagePreview({
         items: [outputItem('test1.png', { type: 'input' })],
-        nodeId: '1'
+        nodeId: '1',
       })
       const img = await screen.findByRole('img')
 
@@ -1276,18 +1276,18 @@ describe('ImagePreview', () => {
   describe('batch cycling with identical URLs', () => {
     it('should not enter persistent loading state when cycling through identical images', async () => {
       const user = userEvent.setup({
-        advanceTimers: vi.advanceTimersByTime
+        advanceTimers: vi.advanceTimersByTime,
       })
       const sameItem = outputItem('test.png')
       const { container } = renderImagePreview({
-        items: [sameItem, { ...sameItem }, { ...sameItem }]
+        items: [sameItem, { ...sameItem }, { ...sameItem }],
       })
       await switchToGallery(user)
 
       await fireEvent.load(await screen.findByRole('img'))
       await nextTick()
       expect(
-        container.querySelector('[aria-busy="true"]')
+        container.querySelector('[aria-busy="true"]'),
       ).not.toBeInTheDocument()
 
       const dots = screen.getAllByRole('button', { name: /View image/ })
@@ -1298,7 +1298,7 @@ describe('ImagePreview', () => {
       await nextTick()
 
       expect(
-        container.querySelector('[aria-busy="true"]')
+        container.querySelector('[aria-busy="true"]'),
       ).not.toBeInTheDocument()
     })
   })
@@ -1306,7 +1306,7 @@ describe('ImagePreview', () => {
   describe('URL change detection', () => {
     it('should NOT reset loading state when items prop is reassigned with identical URLs', async () => {
       const user = userEvent.setup({
-        advanceTimers: vi.advanceTimersByTime
+        advanceTimers: vi.advanceTimersByTime,
       })
       const items = [outputItem('test.png')]
       const { container, rerender } = renderImagePreview({ items })
@@ -1316,7 +1316,7 @@ describe('ImagePreview', () => {
       await nextTick()
 
       expect(
-        container.querySelector('[aria-busy="true"]')
+        container.querySelector('[aria-busy="true"]'),
       ).not.toBeInTheDocument()
 
       await rerender({ items: items.map((item) => ({ ...item })) })
@@ -1326,13 +1326,13 @@ describe('ImagePreview', () => {
       await nextTick()
 
       expect(
-        container.querySelector('[aria-busy="true"]')
+        container.querySelector('[aria-busy="true"]'),
       ).not.toBeInTheDocument()
     })
 
     it('should reset loading state when items prop changes to different URLs', async () => {
       const user = userEvent.setup({
-        advanceTimers: vi.advanceTimersByTime
+        advanceTimers: vi.advanceTimersByTime,
       })
       const items = [outputItem('test.png')]
       const { container, rerender } = renderImagePreview({ items })
@@ -1341,7 +1341,7 @@ describe('ImagePreview', () => {
       await nextTick()
 
       expect(
-        container.querySelector('[aria-busy="true"]')
+        container.querySelector('[aria-busy="true"]'),
       ).not.toBeInTheDocument()
 
       void user

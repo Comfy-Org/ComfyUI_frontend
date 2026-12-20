@@ -5,7 +5,7 @@ import { useGLSLRenderer } from '@/renderer/glsl/useGLSLRenderer'
 import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
 
 vi.mock(import('@/renderer/glsl/glslUtils'), () => ({
-  detectPassCount: vi.fn().mockReturnValue(1)
+  detectPassCount: vi.fn().mockReturnValue(1),
 }))
 
 interface MockGL {
@@ -129,7 +129,7 @@ function createMockGLContext(): MockGL {
     clear: vi.fn(),
 
     getExtension: vi.fn().mockReturnValue({ loseContext: vi.fn() }),
-    isContextLost: vi.fn().mockReturnValue(false)
+    isContextLost: vi.fn().mockReturnValue(false),
   }
 }
 
@@ -151,7 +151,7 @@ describe('useGLSLRenderer', () => {
           this.width = w
           this.height = h
         }
-      }
+      },
     )
     vi.stubGlobal(
       'OffscreenCanvas',
@@ -170,7 +170,7 @@ describe('useGLSLRenderer', () => {
         convertToBlob() {
           return Promise.resolve(new Blob(['fake'], { type: 'image/webp' }))
         }
-      }
+      },
     )
     mockGL = createMockGLContext()
     vi.mocked(detectPassCount).mockReturnValue(1)
@@ -212,7 +212,7 @@ describe('useGLSLRenderer', () => {
       renderer.init(64, 64)
       expect(mockGL.pixelStorei).toHaveBeenCalledWith(
         mockGL.UNPACK_FLIP_Y_WEBGL,
-        true
+        true,
       )
     })
 
@@ -467,10 +467,10 @@ describe('useGLSLRenderer', () => {
     it('throws for out-of-range index', () => {
       const image = new Image()
       expect(() => renderer.bindInputImage(5, image)).toThrow(
-        'Input index 5 out of range (max 4)'
+        'Input index 5 out of range (max 4)',
       )
       expect(() => renderer.bindInputImage(-1, image)).toThrow(
-        'Input index -1 out of range'
+        'Input index -1 out of range',
       )
     })
 
@@ -540,7 +540,7 @@ describe('useGLSLRenderer', () => {
       renderer.render()
       expect(mockGL.bindFramebuffer).toHaveBeenLastCalledWith(
         mockGL.FRAMEBUFFER,
-        null
+        null,
       )
     })
 
@@ -598,7 +598,7 @@ describe('useGLSLRenderer', () => {
     it('throws when renderer is not initialized', async () => {
       renderer = useGLSLRenderer()
       await expect(renderer.toBlob()).rejects.toThrow(
-        'Renderer not initialized'
+        'Renderer not initialized',
       )
     })
   })
@@ -612,7 +612,7 @@ describe('useGLSLRenderer', () => {
 
       expect(mockGL.pixelStorei).toHaveBeenCalledWith(
         mockGL.UNPACK_FLIP_Y_WEBGL,
-        true
+        true,
       )
       expect(mockGL.pixelStorei).toHaveBeenCalledTimes(1)
 
@@ -713,14 +713,14 @@ describe('useGLSLRenderer', () => {
         maxFloatUniforms: 1,
         maxIntUniforms: 1,
         maxBoolUniforms: 1,
-        maxCurves: 1
+        maxCurves: 1,
       }
       renderer = useGLSLRenderer(config)
       renderer.init(128, 128)
       renderer.compileFragment(validSource)
       expect(
         mockGL.getUniformLocation,
-        '2 built-in (u_resolution, u_pass) + 2 inputs + 1 float + 1 int + 1 bool + 1 curve'
+        '2 built-in (u_resolution, u_pass) + 2 inputs + 1 float + 1 int + 1 bool + 1 curve',
       ).toHaveBeenCalledTimes(8)
     })
 
@@ -730,7 +730,7 @@ describe('useGLSLRenderer', () => {
       renderer.compileFragment(validSource)
       expect(
         mockGL.getUniformLocation,
-        '2 built-in + 5 inputs + 20 floats + 20 ints + 10 bools + 4 curves'
+        '2 built-in + 5 inputs + 20 floats + 20 ints + 10 bools + 4 curves',
       ).toHaveBeenCalledTimes(61)
     })
   })

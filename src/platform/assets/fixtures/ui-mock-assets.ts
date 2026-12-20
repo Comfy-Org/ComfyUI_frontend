@@ -23,7 +23,7 @@ const fakeFunnyModelNames = [
   '🧙‍♀️_wizard_hat_diffusion_xl',
   '🎪_circus_peanut_model_v4',
   '🦒_giraffe_neck_generator',
-  '🎲_random_stuff_checkpoint_max'
+  '🎲_random_stuff_checkpoint_max',
 ]
 
 const obviouslyFakeDescriptions = [
@@ -46,7 +46,7 @@ const obviouslyFakeDescriptions = [
   '🧙‍♀️ WIZARD MOCK: Magically fake spells cast with demo ingredients',
   '🎪 CIRCUS FAKE: Big top mock entertainment under the demo tent',
   '🦒 TALL FAKE: Reaches new heights of obviously fake content',
-  '🎲 RANDOM MOCK: Generates random fake stuff for your demo pleasure'
+  '🎲 RANDOM MOCK: Generates random fake stuff for your demo pleasure',
 ]
 
 const modelCategories = ['checkpoints', 'loras', 'embeddings', 'vae']
@@ -55,7 +55,7 @@ const fileExtensions = ['.safetensors', '.ckpt', '.pt']
 const mimeTypes = [
   'application/octet-stream',
   'application/x-pytorch',
-  'application/x-safetensors'
+  'application/x-safetensors',
 ]
 
 function getRandomElement<T>(array: T[]): T {
@@ -90,7 +90,7 @@ export function createMockAssets(count: number = 20): AssetItem[] {
     const mimeType = getRandomElement(mimeTypes)
     const sizeInBytes = getRandomNumber(
       500 * 1024 * 1024,
-      8 * 1024 * 1024 * 1024
+      8 * 1024 * 1024 * 1024,
     )
     const createdAt = getRandomISODate()
     const updatedAt = createdAt
@@ -110,7 +110,7 @@ export function createMockAssets(count: number = 20): AssetItem[] {
         category,
         'fake-data',
         ...(Math.random() > 0.5 ? ['demo-mode'] : ['test-only']),
-        ...(Math.random() > 0.7 ? ['obviously-mock'] : [])
+        ...(Math.random() > 0.7 ? ['obviously-mock'] : []),
       ],
       preview_url: `/api/assets/mock-asset-uuid-${(index + 1).toString().padStart(3, '0')}-fake/content`,
       created_at: createdAt,
@@ -121,8 +121,8 @@ export function createMockAssets(count: number = 20): AssetItem[] {
         base_model: baseModel,
         production_forbidden_sentinel: PRODUCTION_FORBIDDEN_MOCK_ASSET_SENTINEL,
         original_name: fakeFunnyModelNames[index],
-        warning: '🚨 THIS IS FAKE DEMO DATA - NOT A REAL MODEL! 🚨'
-      }
+        warning: '🚨 THIS IS FAKE DEMO DATA - NOT A REAL MODEL! 🚨',
+      },
     }
   })
 }
@@ -149,7 +149,7 @@ export function createAssetWithoutUserMetadata() {
 
 export function createAssetWithSpecificExtension(
   extension: string,
-  isImmutable?: boolean
+  isImmutable?: boolean,
 ) {
   const asset = createMockAssets(1)[0]
   asset.name = `test-model.${extension}`

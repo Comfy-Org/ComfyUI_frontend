@@ -14,7 +14,7 @@ export function useWorkflowValidation() {
 
   function tryFixLinks(
     graphData: ComfyWorkflowJSON,
-    options: { silent?: boolean } = {}
+    options: { silent?: boolean } = {},
   ) {
     const { silent = false } = options
 
@@ -25,13 +25,13 @@ export function useWorkflowValidation() {
       logger: {
         log: (...args: unknown[]) => {
           logs.push(args.join(' '))
-        }
-      }
+        },
+      },
     })
 
     if (!silent && logs.length > 0) {
       toast.warning(t('toastMessages.workflowValidationTitle'), {
-        description: logs.join('\n')
+        description: logs.join('\n'),
       })
     }
 
@@ -40,8 +40,8 @@ export function useWorkflowValidation() {
         toast.success(t('toastMessages.workflowLinksFixedTitle'), {
           description: t('toastMessages.workflowLinksFixed', {
             patched: linkValidation.patched,
-            deleted: linkValidation.deleted
-          })
+            deleted: linkValidation.deleted,
+          }),
         })
       }
     }
@@ -53,7 +53,7 @@ export function useWorkflowValidation() {
     graphData: ComfyWorkflowJSON,
     options: {
       silent?: boolean
-    } = {}
+    } = {},
   ): Promise<ValidationResult> {
     const { silent = false } = options
 
@@ -68,7 +68,7 @@ export function useWorkflowValidation() {
     if (validatedGraphData) {
       try {
         validatedData = tryFixLinks(validatedGraphData, {
-          silent
+          silent,
         }) as ComfyWorkflowJSON
       } catch (err) {
         console.error(err)
@@ -76,11 +76,11 @@ export function useWorkflowValidation() {
     }
 
     return {
-      graphData: validatedData
+      graphData: validatedData,
     }
   }
 
   return {
-    validateWorkflow
+    validateWorkflow,
   }
 }

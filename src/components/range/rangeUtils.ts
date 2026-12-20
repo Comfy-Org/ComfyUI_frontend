@@ -9,7 +9,7 @@ export function positionToGamma(position: number): number {
   const clamped = clamp(
     position,
     MIN_POSITION_WITH_FINITE_GAMMA,
-    MAX_POSITION_WITH_NONZERO_GAMMA
+    MAX_POSITION_WITH_NONZERO_GAMMA,
   )
   return -Math.log2(clamped)
 }

@@ -10,7 +10,7 @@ declare global {
 
 test.describe('Concurrent confirm dialogs', () => {
   test('settles both promises when two confirmations are requested at once', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(() => {
       window.__confirmOutcomes = []
@@ -26,7 +26,7 @@ test.describe('Concurrent confirm dialogs', () => {
         .confirm({
           title: 'Second',
           type: 'default',
-          message: 'second request'
+          message: 'second request',
         })
         .then(record('second'))
     })

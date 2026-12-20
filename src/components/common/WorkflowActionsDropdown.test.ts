@@ -18,13 +18,13 @@ beforeEach(() => {
   useKeybindingStore().addDefaultKeybinding(
     new KeybindingImpl({
       commandId: 'Comfy.ToggleLinear',
-      combo: { key: 'l', ctrl: true }
-    })
+      combo: { key: 'l', ctrl: true },
+    }),
   )
 })
 
 const spies = vi.hoisted(() => ({
-  action: vi.fn()
+  action: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -38,10 +38,10 @@ vi.mock<unknown>(import('@/composables/useWorkflowActionsMenu'), async () => {
           id: 'test-action-id',
           label: 'Test action',
           badge: 'NEW',
-          command: spies.action
-        }
-      ])
-    })
+          command: spies.action,
+        },
+      ]),
+    }),
   }
 })
 
@@ -57,10 +57,10 @@ const i18n = createI18n({
         enterNodeGraph: 'Enter node graph',
         enterAppMode: 'Enter app mode',
         workflowActions: 'Workflow actions',
-        activeModeWorkflowActions: '{mode} mode, workflow actions'
-      }
-    }
-  }
+        activeModeWorkflowActions: '{mode} mode, workflow actions',
+      },
+    },
+  },
 })
 
 function renderDropdown() {
@@ -68,8 +68,8 @@ function renderDropdown() {
   const result = render(WorkflowActionsDropdown, {
     props: { source: 'test' },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   return { ...result, user }
 }
@@ -87,7 +87,7 @@ describe('WorkflowActionsDropdown', () => {
     const active = screen.getByRole('button', { name: /workflow actions/ })
     expect(
       active,
-      'label-in-name: the visible "Graph" label must stay in the accessible name'
+      'label-in-name: the visible "Graph" label must stay in the accessible name',
     ).toHaveAttribute('aria-label', 'Graph mode, workflow actions')
   })
 
@@ -96,7 +96,7 @@ describe('WorkflowActionsDropdown', () => {
 
     expect(
       screen.getByRole('button', { name: 'Enter app mode' }),
-      'an exact name match rules out a "mode, workflow actions" suffix'
+      'an exact name match rules out a "mode, workflow actions" suffix',
     ).toBeInTheDocument()
   })
 
@@ -108,7 +108,7 @@ describe('WorkflowActionsDropdown', () => {
     const active = screen.getByRole('button', { name: /workflow actions/ })
     expect(active).toHaveAttribute('aria-label', 'App mode, workflow actions')
     expect(
-      screen.getByRole('button', { name: 'Enter node graph' })
+      screen.getByRole('button', { name: 'Enter node graph' }),
     ).toBeInTheDocument()
   })
 
@@ -120,7 +120,7 @@ describe('WorkflowActionsDropdown', () => {
     const active = screen.getByRole('button', { name: /workflow actions/ })
     expect(active).toHaveAttribute('aria-label', 'App mode, workflow actions')
     expect(
-      screen.getByRole('button', { name: 'Enter node graph' })
+      screen.getByRole('button', { name: 'Enter node graph' }),
     ).toBeInTheDocument()
   })
 
@@ -131,7 +131,7 @@ describe('WorkflowActionsDropdown', () => {
     expect(active).toHaveAttribute('aria-haspopup', 'menu')
     expect(active).toHaveAttribute('aria-expanded', 'false')
     expect(
-      screen.getByRole('button', { name: 'Enter app mode' })
+      screen.getByRole('button', { name: 'Enter app mode' }),
     ).not.toHaveAttribute('aria-haspopup')
   })
 
@@ -143,12 +143,12 @@ describe('WorkflowActionsDropdown', () => {
     expect(useCommandStore().execute).toHaveBeenCalledWith(
       'Comfy.ToggleLinear',
       {
-        metadata: { source: 'test' }
-      }
+        metadata: { source: 'test' },
+      },
     )
     expect(
       screen.getByRole('button', { name: /workflow actions/ }),
-      'the switch must not also open the menu'
+      'the switch must not also open the menu',
     ).toHaveAttribute('aria-expanded', 'false')
     expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
   })
@@ -163,7 +163,7 @@ describe('WorkflowActionsDropdown', () => {
     expect(active).toHaveAttribute('aria-expanded', 'true')
     expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
       button_id: 'test',
-      element_group: 'workflow_actions'
+      element_group: 'workflow_actions',
     })
   })
 
@@ -181,10 +181,10 @@ describe('WorkflowActionsDropdown', () => {
         [
           {
             button_id: 'workflow_actions_test_action_id_clicked',
-            element_group: 'workflow_actions'
-          }
-        ]
-      ]
+            element_group: 'workflow_actions',
+          },
+        ],
+      ],
     )
   })
 
@@ -208,12 +208,12 @@ describe('WorkflowActionsDropdown', () => {
     expect(useCommandStore().execute).toHaveBeenCalledWith(
       'Comfy.ToggleLinear',
       {
-        metadata: { source: 'test' }
-      }
+        metadata: { source: 'test' },
+      },
     )
     expect(
       screen.getByRole('button', { name: /workflow actions/ }),
-      'the keydown must not reach the trigger and open the menu'
+      'the keydown must not reach the trigger and open the menu',
     ).toHaveAttribute('aria-expanded', 'false')
     expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
   })
@@ -230,11 +230,11 @@ describe('WorkflowActionsDropdown', () => {
 
     expect(
       bubbledKeys,
-      'app-level keybindings rely on keydowns bubbling'
+      'app-level keybindings rely on keydowns bubbling',
     ).toContain('r')
     expect(
       bubbledKeys,
-      'only the keys that would open the reka trigger may be stopped'
+      'only the keys that would open the reka trigger may be stopped',
     ).not.toContain('Enter')
   })
 
@@ -266,7 +266,7 @@ describe('WorkflowActionsDropdown', () => {
 
     expect(
       screen.getByRole('button', { name: /workflow actions/ }),
-      'reka returns focus to the group when the menu closes, so the group hands it to an interactive segment'
+      'reka returns focus to the group when the menu closes, so the group hands it to an interactive segment',
     ).toHaveFocus()
   })
 
@@ -281,7 +281,7 @@ describe('WorkflowActionsDropdown', () => {
     await nextTick()
 
     expect(
-      screen.getByRole('button', { name: /workflow actions/ })
+      screen.getByRole('button', { name: /workflow actions/ }),
     ).toHaveFocus()
   })
 })

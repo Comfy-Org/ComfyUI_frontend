@@ -13,27 +13,35 @@ interface DocumentFragment {
 const TEMPLATE_INSTRUCTIONS: readonly (readonly [string, RegExp])[] = [
   [
     'eslint directive',
-    /^eslint-(?:disable(?:-next-line|-line)?|enable)(?:\s+[\w@/.-]+(?:\s*,\s*[\w@/.-]+)*)?$/
+    /^eslint-(?:disable(?:-next-line|-line)?|enable)(?:\s+[\w@/.-]+(?:\s*,\s*[\w@/.-]+)*)?$/,
   ],
   [
     'vue language tools directive',
-    /^@vue-(?:ignore|expect-error|skip)$|^@vue-generic\s+\{[^]*\}$/
+    /^@vue-(?:ignore|expect-error|skip)$|^@vue-generic\s+\{[^]*\}$/,
   ],
   [
     'fallow-ignore',
-    /^fallow-ignore(?:-next-line|-line|-file)?(?:\s+[\w@/.-]+(?:\s*,\s*[\w@/.-]+)*)?$/
+    /^fallow-ignore(?:-next-line|-line|-file)?(?:\s+[\w@/.-]+(?:\s*,\s*[\w@/.-]+)*)?$/,
   ],
-  ['formatter ignore', /^(?:prettier|oxfmt)-ignore(?:-attribute)?$/]
+  ['formatter ignore', /^(?:prettier|oxfmt)-ignore(?:-attribute)?$/],
 ]
 
+const EXPRESSION_INSTRUCTIONS = TEMPLATE_INSTRUCTIONS.filter(
+  ([name]) => name === 'fallow-ignore',
+)
+
 function templateInstruction(comment: TemplateComment): string | null {
+  const instructions =
+    comment.type === 'HTMLComment'
+      ? TEMPLATE_INSTRUCTIONS
+      : EXPRESSION_INSTRUCTIONS
   const text = comment.value.trim()
-  const match = TEMPLATE_INSTRUCTIONS.find(([, pattern]) => pattern.test(text))
+  const match = instructions.find(([, pattern]) => pattern.test(text))
   return match ? match[0] : null
 }
 
 function documentFragment(
-  services: Rule.RuleContext['sourceCode']['parserServices']
+  services: Rule.RuleContext['sourceCode']['parserServices'],
 ): DocumentFragment | null {
   if (
     !services ||
@@ -54,13 +62,13 @@ const noTemplateComments: Rule.RuleModule = {
     type: 'suggestion',
     docs: {
       description:
-        'Allow only machine-instruction comments in Vue SFC markup; see the no-comment policy in AGENTS.md'
+        'Allow only machine-instruction comments in Vue SFC markup; see the no-comment policy in AGENTS.md',
     },
     schema: [],
     messages: {
       template:
-        'Delete this template comment. Say it with a component or a name, and put the reason in the commit message, the PR description, or an ADR.'
-    }
+        'Delete this template comment. Say it with a component or a name, and put the reason in the commit message, the PR description, or an ADR.',
+    },
   },
   create(context) {
     return {
@@ -72,16 +80,16 @@ const noTemplateComments: Rule.RuleModule = {
           context.report({
             loc: {
               start: context.sourceCode.getLocFromIndex(comment.range[0]),
-              end: context.sourceCode.getLocFromIndex(comment.range[1])
+              end: context.sourceCode.getLocFromIndex(comment.range[1]),
             },
-            messageId: 'template'
+            messageId: 'template',
           })
         }
-      }
+      },
     }
-  }
+  },
 }
 
 export default {
-  rules: { 'no-template-comments': noTemplateComments }
+  rules: { 'no-template-comments': noTemplateComments },
 }

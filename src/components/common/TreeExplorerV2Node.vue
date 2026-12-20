@@ -72,7 +72,7 @@
         :class="
           cn(
             'icon-[lucide--chevron-down] text-muted-foreground transition-transform',
-            !isExpanded && '-rotate-90'
+            !isExpanded && '-rotate-90',
           )
         "
       />
@@ -105,7 +105,7 @@ import { useNodePreviewAndDrag } from '@/composables/node/useNodePreviewAndDrag'
 import Button from '@comfyorg/design-system/button/Button'
 import {
   treeItemClass,
-  treeItemIndent
+  treeItemIndent,
 } from '@comfyorg/design-system/lib/tree/treeStyles'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
@@ -115,7 +115,7 @@ import type { RenderedTreeExplorerNode } from '@/types/treeExplorerTypes'
 import { cn } from '@comfyorg/tailwind-utils'
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 
 const { item } = defineProps<{
@@ -125,7 +125,7 @@ const { item } = defineProps<{
 const emit = defineEmits<{
   nodeClick: [
     node: RenderedTreeExplorerNode<ComfyNodeDefImpl>,
-    event: MouseEvent
+    event: MouseEvent,
   ]
 }>()
 
@@ -142,7 +142,7 @@ const isBookmarked = computed(() => {
 })
 
 const isUserBlueprint = computed(() =>
-  subgraphStore.isUserBlueprint(nodeDef.value?.name)
+  subgraphStore.isUserBlueprint(nodeDef.value?.name),
 )
 
 function toggleBookmark() {
@@ -170,13 +170,13 @@ const {
   handleMouseEnter: baseHandleMouseEnter,
   handleMouseLeave,
   handleDragStart: baseHandleDragStart,
-  handleDragEnd
+  handleDragEnd,
 } = useNodePreviewAndDrag(nodeDef, previewRef)
 
 function handleClick(
   e: MouseEvent,
   handleToggle: () => void,
-  handleSelect: () => void
+  handleSelect: () => void,
 ) {
   handleSelect()
   if (item.value.type === 'folder') {

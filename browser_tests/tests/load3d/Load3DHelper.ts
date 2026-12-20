@@ -109,7 +109,7 @@ export class Load3DHelper {
     const page = this.node.page()
     const uploaded = page.waitForResponse(
       (response) =>
-        response.url().includes('/upload/') && response.status() === 200
+        response.url().includes('/upload/') && response.status() === 200,
     )
     const fileChooser = page.waitForEvent('filechooser')
     await this.getUploadButton('upload 3d model').click()
@@ -153,7 +153,7 @@ export class Load3DHelper {
 
   async waitForModelLoaded(): Promise<void> {
     await expect(this.node.getByTestId(TestIds.loading.overlay)).toBeHidden({
-      timeout: 30000
+      timeout: 30000,
     })
   }
 }

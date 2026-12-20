@@ -1,14 +1,15 @@
 import type {
   LGraphNode,
   SubgraphInputNode,
-  SubgraphOutput
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 
 import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
+import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
 import {
   linkIdReservations,
-  mintLinkId
+  mintLinkId,
 } from '@/lib/litegraph/src/idAllocation'
 import { anchorRerouteChain } from '@/lib/litegraph/src/Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
@@ -16,11 +17,11 @@ import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEven
 import type { SubgraphInputEventMap } from '@/lib/litegraph/src/infrastructure/SubgraphInputEventMap'
 import type {
   PointTuple as Point,
-  ReadOnlyRect
+  ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
@@ -55,7 +56,7 @@ export class SubgraphInput extends SubgraphSlot {
   override connect(
     slot: INodeInputSlot,
     node: LGraphNode,
-    afterRerouteId?: RerouteId
+    afterRerouteId?: RerouteId,
   ): LLink | undefined {
     const { subgraph } = this.parent
 
@@ -77,7 +78,8 @@ export class SubgraphInput extends SubgraphSlot {
 
     const linkId = mintLinkId(
       subgraph.state,
-      linkIdReservations(subgraph.rootGraph)
+      linkIdReservations(subgraph.rootGraph),
+      idMintModeFor(subgraph),
     )
 
     const link = new LLink(
@@ -87,7 +89,7 @@ export class SubgraphInput extends SubgraphSlot {
       this.parent.slots.indexOf(this),
       node.id,
       inputIndex,
-      afterRerouteId
+      afterRerouteId,
     )
 
     if (!replaceLinkTopology(subgraph, existingLink, link)) {
@@ -110,7 +112,7 @@ export class SubgraphInput extends SubgraphSlot {
       this.events.dispatch('input-connected', {
         input: slot,
         widget: inputWidget,
-        node
+        node,
       })
       if (subgraph.getLink(link.id) !== link) return
 
@@ -119,7 +121,7 @@ export class SubgraphInput extends SubgraphSlot {
         inputIndex,
         true,
         link,
-        slot
+        slot,
       )
       if (subgraph.getLink(link.id) !== link) return
 
@@ -156,7 +158,7 @@ export class SubgraphInput extends SubgraphSlot {
         }
 
         const widget = resolved.inputNode.widgets.find(
-          (w) => w.name === widgetNamePojo.name
+          (w) => w.name === widgetNamePojo.name,
         )
         if (!widget) {
           console.warn('Widget not found', widgetNamePojo)
@@ -169,8 +171,7 @@ export class SubgraphInput extends SubgraphSlot {
     return widgets
   }
 
-  matchesWidget(otherWidget: IBaseWidget): boolean {
-    const widget = this._widgetRef?.deref()
+  matchesWidget(otherWidget: IBaseWidget, widget = this._widget): boolean {
     if (!widget) return true
 
     if (
@@ -214,7 +215,7 @@ export class SubgraphInput extends SubgraphSlot {
    * the fromSlot should be an input slot.
    */
   override isValidTarget(
-    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
+    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput,
   ): boolean {
     if (isNodeSlot(fromSlot) && 'link' in fromSlot) {
       return LiteGraph.isValidConnection(this.type, fromSlot.type)

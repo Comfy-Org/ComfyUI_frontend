@@ -1,3 +1,6 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   assert,
   beforeEach,
@@ -5,11 +8,11 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
-import { nextTick, reactive, toRaw } from 'vue'
+import { computed, nextTick, reactive, toRaw } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -17,25 +20,25 @@ import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   bindCanvasTracker,
   isCanvasOwner,
-  resetCanvasTrackerForTest
+  resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
 import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import {
   resetReportedWorkflowStateAnomaliesForTests,
-  UnreadableWorkflowError
+  UnreadableWorkflowError,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
 import {
   ComfyWorkflow,
-  useWorkflowStore
+  useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
@@ -43,7 +46,7 @@ import { api } from '@/scripts/api'
 import { app as comfyApp } from '@/scripts/app'
 import {
   initDefaultWorkflow,
-  resetDefaultWorkflowForTesting
+  resetDefaultWorkflowForTesting,
 } from '@/platform/workflow/core/services/defaultWorkflowService'
 import { defaultGraph, defaultGraphJSON } from '@/scripts/defaultGraph'
 import { ChangeTracker } from '@/scripts/changeTracker'
@@ -65,8 +68,8 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     canvas: undefined,
     get canvasOrUndefined() {
       return this.canvas
-    }
-  }
+    },
+  },
 }))
 
 vi.mock(import('@/utils/syncUtil'), { spy: true })
@@ -74,7 +77,7 @@ vi.mock(import('@/utils/syncUtil'), { spy: true })
 const mockAssert = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/base/assert'), () => ({
-  assert: mockAssert
+  assert: mockAssert,
 }))
 
 const BOOKMARK_INDEX = 'workflows/.index.json'
@@ -83,7 +86,7 @@ type BookmarkReadFailure = number | Error | { malformedBody: string }
 
 function serveBookmarkIndex(
   favorites?: string[],
-  otherFields: Record<string, unknown> = {}
+  otherFields: Record<string, unknown> = {},
 ) {
   let stored = favorites && JSON.stringify({ ...otherFields, favorites })
   let readFailure: BookmarkReadFailure | undefined
@@ -162,7 +165,7 @@ function serveBookmarkIndex(
       while ((await Promise.race([settled, writeHeld()])) !== 'settled') {
         heldWrites.pop()?.()
       }
-    }
+    },
   }
 }
 
@@ -177,14 +180,14 @@ describe('useWorkflowStore', () => {
       filenames.map((filename) => ({
         path: filename,
         modified: new Date().getTime(),
-        size: PERSISTED_FILE_SIZE
-      }))
+        size: PERSISTED_FILE_SIZE,
+      })),
     )
     return await store.syncWorkflows()
   }
 
   const syncRemoteWorkflowsWithMeta = async (
-    files: Array<{ path: string; modified: number; size: number }>
+    files: Array<{ path: string; modified: number; size: number }>,
   ) => {
     vi.mocked(api.listUserDataFullInfo).mockResolvedValue(files)
     return await store.syncWorkflows()
@@ -196,12 +199,12 @@ describe('useWorkflowStore', () => {
       data?: string
       name?: string
       isTemporary?: boolean
-    } = {}
+    } = {},
   ) => {
     const draftStore = useWorkflowDraftStoreV2()
     draftStore.saveDraft(path, options.data ?? '{"dirty":true}', {
       name: options.name ?? path.split('/').at(-1) ?? path,
-      isTemporary: options.isTemporary ?? false
+      isTemporary: options.isTemporary ?? false,
     })
     return draftStore
   }
@@ -211,7 +214,7 @@ describe('useWorkflowStore', () => {
       id: 'Comfy.Workflow.Persist',
       name: 'Persist workflow state',
       type: 'boolean',
-      defaultValue: true
+      defaultValue: true,
     }
   }
 
@@ -231,17 +234,17 @@ describe('useWorkflowStore', () => {
 
     vi.mocked(api.getUserData).mockResolvedValue({
       status: 200,
-      json: () => Promise.resolve({ favorites: [] })
+      json: () => Promise.resolve({ favorites: [] }),
     } as Response)
     vi.mocked(api.storeUserData).mockResolvedValue({
-      status: 200
+      status: 200,
     } as Response)
   })
 
   describe('syncWorkflows', () => {
     it('does not report a 401 listing (the session ended)', async () => {
       vi.mocked(api.listUserDataFullInfo).mockRejectedValue(
-        new UnauthorizedError("Error getting user data list 'workflows': 401 ")
+        new UnauthorizedError("Error getting user data list 'workflows': 401 "),
       )
 
       await store.syncWorkflows()
@@ -251,7 +254,7 @@ describe('useWorkflowStore', () => {
 
     it('still reports a listing failure that is not a 401', async () => {
       const failure = new Error(
-        "Error getting user data list 'workflows': 500 "
+        "Error getting user data list 'workflows': 500 ",
       )
       vi.mocked(api.listUserDataFullInfo).mockRejectedValue(failure)
 
@@ -259,7 +262,7 @@ describe('useWorkflowStore', () => {
 
       expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
         surface: 'graph',
-        errorType: 'error_listing_workflows'
+        errorType: 'error_listing_workflows',
       })
     })
 
@@ -277,13 +280,13 @@ describe('useWorkflowStore', () => {
 
     it('should not unload the active workflow during sync', async () => {
       await syncRemoteWorkflowsWithMeta([
-        { path: 'a.json', modified: 100, size: 1 }
+        { path: 'a.json', modified: 100, size: 1 },
       ])
       const workflow = store.getWorkflowByPath('workflows/a.json')!
 
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve(defaultGraphJSON)
+        text: () => Promise.resolve(defaultGraphJSON),
       } as Response)
 
       await store.openWorkflow(workflow)
@@ -291,7 +294,7 @@ describe('useWorkflowStore', () => {
       expect(store.activeWorkflow?.isLoaded).toBe(true)
 
       await syncRemoteWorkflowsWithMeta([
-        { path: 'a.json', modified: 200, size: 2 }
+        { path: 'a.json', modified: 200, size: 2 },
       ])
 
       expect(store.activeWorkflow?.isLoaded).toBe(true)
@@ -302,25 +305,25 @@ describe('useWorkflowStore', () => {
     it('keeps the unsaved edits of a background tab whose file changed remotely', async () => {
       await syncRemoteWorkflowsWithMeta([
         { path: 'edited.json', modified: 100, size: 1 },
-        { path: 'active.json', modified: 100, size: 1 }
+        { path: 'active.json', modified: 100, size: 1 },
       ])
       const edited = store.getWorkflowByPath('workflows/edited.json')!
       vi.mocked(api.getUserData).mockImplementation(
-        async () => new Response(defaultGraphJSON, { status: 200 })
+        async () => new Response(defaultGraphJSON, { status: 200 }),
       )
       await store.openWorkflow(edited)
       edited.changeTracker!.activeState = {
         ...edited.changeTracker!.activeState,
-        extra: { unsaved: true }
+        extra: { unsaved: true },
       }
       edited.isModified = true
       await store.openWorkflow(
-        store.getWorkflowByPath('workflows/active.json')!
+        store.getWorkflowByPath('workflows/active.json')!,
       )
 
       await syncRemoteWorkflowsWithMeta([
         { path: 'edited.json', modified: 200, size: 2 },
-        { path: 'active.json', modified: 100, size: 1 }
+        { path: 'active.json', modified: 100, size: 1 },
       ])
 
       expect(edited.isLoaded).toBe(true)
@@ -332,20 +335,20 @@ describe('useWorkflowStore', () => {
     it('still drops the cached content of an unmodified background tab whose file changed', async () => {
       await syncRemoteWorkflowsWithMeta([
         { path: 'clean.json', modified: 100, size: 1 },
-        { path: 'active.json', modified: 100, size: 1 }
+        { path: 'active.json', modified: 100, size: 1 },
       ])
       const clean = store.getWorkflowByPath('workflows/clean.json')!
       vi.mocked(api.getUserData).mockImplementation(
-        async () => new Response(defaultGraphJSON, { status: 200 })
+        async () => new Response(defaultGraphJSON, { status: 200 }),
       )
       await store.openWorkflow(clean)
       await store.openWorkflow(
-        store.getWorkflowByPath('workflows/active.json')!
+        store.getWorkflowByPath('workflows/active.json')!,
       )
 
       await syncRemoteWorkflowsWithMeta([
         { path: 'clean.json', modified: 200, size: 2 },
-        { path: 'active.json', modified: 100, size: 1 }
+        { path: 'active.json', modified: 100, size: 1 },
       ])
 
       expect(clean.isLoaded).toBe(false)
@@ -357,7 +360,7 @@ describe('useWorkflowStore', () => {
 
       async function loadSyncedWorkflow() {
         await syncRemoteWorkflowsWithMeta([
-          { path: 'a.json', modified: 100, size: 1 }
+          { path: 'a.json', modified: 100, size: 1 },
         ])
         const workflow = store.getWorkflowByPath('workflows/a.json')
         assert(workflow)
@@ -366,9 +369,9 @@ describe('useWorkflowStore', () => {
             status: 200,
             text: () =>
               Promise.resolve(
-                JSON.stringify({ ...defaultGraph, id: rootGraphId })
-              )
-          })
+                JSON.stringify({ ...defaultGraph, id: rootGraphId }),
+              ),
+          }),
         )
         await workflow.load()
         return workflow
@@ -377,7 +380,7 @@ describe('useWorkflowStore', () => {
       function recordNodeHistory() {
         const scope = {
           rootGraphId,
-          widgetId: widgetId(rootGraphId, toNodeId(1), 'bboxes')
+          widgetId: widgetId(rootGraphId, toNodeId(1), 'bboxes'),
         }
         useWidgetHistoryStore().record(scope, [])
         return () => useWidgetHistoryStore().canUndo(scope)
@@ -388,7 +391,7 @@ describe('useWorkflowStore', () => {
         const hasHistory = recordNodeHistory()
 
         await syncRemoteWorkflowsWithMeta([
-          { path: 'a.json', modified: 200, size: 2 }
+          { path: 'a.json', modified: 200, size: 2 },
         ])
 
         expect(hasHistory()).toBe(false)
@@ -406,33 +409,33 @@ describe('useWorkflowStore', () => {
 
     it('should not unload a loaded workflow if metadata has not changed', async () => {
       await syncRemoteWorkflowsWithMeta([
-        { path: 'a.json', modified: 100, size: 1 }
+        { path: 'a.json', modified: 100, size: 1 },
       ])
       const workflow = store.getWorkflowByPath('workflows/a.json')!
 
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve(defaultGraphJSON)
+        text: () => Promise.resolve(defaultGraphJSON),
       } as Response)
 
       await workflow.load()
       expect(workflow.isLoaded).toBe(true)
 
       await syncRemoteWorkflowsWithMeta([
-        { path: 'a.json', modified: 100, size: 1 }
+        { path: 'a.json', modified: 100, size: 1 },
       ])
       expect(workflow.isLoaded).toBe(true)
     })
 
     it('should unload a loaded workflow if metadata has changed and it is not active', async () => {
       await syncRemoteWorkflowsWithMeta([
-        { path: 'a.json', modified: 100, size: 1 }
+        { path: 'a.json', modified: 100, size: 1 },
       ])
       const workflow = store.getWorkflowByPath('workflows/a.json')!
 
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve(defaultGraphJSON)
+        text: () => Promise.resolve(defaultGraphJSON),
       } as Response)
 
       await workflow.load()
@@ -441,7 +444,7 @@ describe('useWorkflowStore', () => {
       expect(workflow.originalContent).toBe(defaultGraphJSON)
 
       await syncRemoteWorkflowsWithMeta([
-        { path: 'a.json', modified: 200, size: 2 }
+        { path: 'a.json', modified: 200, size: 2 },
       ])
 
       expect(workflow.lastModified).toBe(200)
@@ -453,18 +456,18 @@ describe('useWorkflowStore', () => {
 
     it('disposes the owned graph when a remote change unloads the workflow', async () => {
       await syncRemoteWorkflowsWithMeta([
-        { path: 'a.json', modified: 100, size: 1 }
+        { path: 'a.json', modified: 100, size: 1 },
       ])
       const workflow = store.getWorkflowByPath('workflows/a.json')!
       vi.mocked(api.getUserData).mockResolvedValue(
-        new Response(defaultGraphJSON, { status: 200 })
+        new Response(defaultGraphJSON, { status: 200 }),
       )
       await workflow.load()
       const graph = fromPartial<LGraph>({ clear: vi.fn() })
       workflow.adoptGraph(graph)
 
       await syncRemoteWorkflowsWithMeta([
-        { path: 'a.json', modified: 200, size: 2 }
+        { path: 'a.json', modified: 200, size: 2 },
       ])
 
       expect(workflow.graph).toBeNull()
@@ -473,11 +476,11 @@ describe('useWorkflowStore', () => {
 
     it('disposes the owned graph when the workflow file is deleted remotely', async () => {
       await syncRemoteWorkflowsWithMeta([
-        { path: 'a.json', modified: 100, size: 1 }
+        { path: 'a.json', modified: 100, size: 1 },
       ])
       const workflow = store.getWorkflowByPath('workflows/a.json')!
       vi.mocked(api.getUserData).mockResolvedValue(
-        new Response(defaultGraphJSON, { status: 200 })
+        new Response(defaultGraphJSON, { status: 200 }),
       )
       await workflow.load()
       const graph = fromPartial<LGraph>({ clear: vi.fn() })
@@ -508,10 +511,10 @@ describe('useWorkflowStore', () => {
           JSON.stringify({
             ...defaultGraph,
             id: servedId,
-            last_node_id: 4242
+            last_node_id: 4242,
           }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
       )
       await initDefaultWorkflow()
 
@@ -551,7 +554,7 @@ describe('useWorkflowStore', () => {
     it('migrates a legacy id without mutating the input', () => {
       const workflowData = fromPartial<ComfyWorkflowJSON>({
         ...defaultGraph,
-        id: 'video-point-prompt-example'
+        id: 'video-point-prompt-example',
       })
       const originalData = structuredClone(workflowData)
 
@@ -569,9 +572,9 @@ describe('useWorkflowStore', () => {
         extra: {
           linearData: {
             inputs: [reactive<LinearInput>(['1', 'seed'])],
-            outputs: []
-          }
-        }
+            outputs: [],
+          },
+        },
       })
 
       const workflow = store.createNewTemporary('proxy.json', workflowData)
@@ -587,7 +590,7 @@ describe('useWorkflowStore', () => {
         incomingId: 'legacy-a',
         legacyId: 'legacy-a',
         expectedPath: 'external/repeat.json',
-        expectedResetCount: 1
+        expectedResetCount: 1,
       },
       {
         label: 'a different legacy id',
@@ -595,15 +598,15 @@ describe('useWorkflowStore', () => {
         incomingId: 'legacy-b',
         legacyId: 'legacy-a',
         expectedPath: 'workflows/repeat.json',
-        expectedResetCount: 0
+        expectedResetCount: 0,
       },
       {
         label: 'equivalent UUID casing',
         existingId: '9cea40bb-b0cf-4b40-a758-8935cfe8d52f',
         incomingId: '9CEA40BB-B0CF-4B40-A758-8935CFE8D52F',
         expectedPath: 'external/repeat.json',
-        expectedResetCount: 1
-      }
+        expectedResetCount: 1,
+      },
     ])(
       'returns $expectedPath for an external same-name workflow with $label',
       ({
@@ -611,12 +614,12 @@ describe('useWorkflowStore', () => {
         incomingId,
         legacyId,
         expectedPath,
-        expectedResetCount
+        expectedResetCount,
       }) => {
         const existingWorkflow = new ComfyWorkflow({
           path: 'external/repeat.json',
           modified: Date.now(),
-          size: -1
+          size: -1,
         })
         existingWorkflow.changeTracker = createMockChangeTracker()
         existingWorkflow.changeTracker.activeState.id = existingId
@@ -625,14 +628,14 @@ describe('useWorkflowStore', () => {
 
         const result = store.createTemporary(
           'repeat.json',
-          fromPartial<ComfyWorkflowJSON>({ ...defaultGraph, id: incomingId })
+          fromPartial<ComfyWorkflowJSON>({ ...defaultGraph, id: incomingId }),
         )
 
         expect(result.path).toBe(expectedPath)
         expect(existingWorkflow.changeTracker.reset).toHaveBeenCalledTimes(
-          expectedResetCount
+          expectedResetCount,
         )
-      }
+      },
     )
   })
 
@@ -642,7 +645,7 @@ describe('useWorkflowStore', () => {
 
       vi.spyOn(workflow, 'load').mockImplementation(async () => {
         workflow.changeTracker = createMockChangeTracker({
-          workflow
+          workflow,
         })
         return workflow as LoadedComfyWorkflow
       })
@@ -674,7 +677,7 @@ describe('useWorkflowStore', () => {
       expect(workflow.isTemporary).toBe(false)
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve(defaultGraphJSON)
+        text: () => Promise.resolve(defaultGraphJSON),
       } as Response)
       await workflow.load()
 
@@ -690,24 +693,24 @@ describe('useWorkflowStore', () => {
       enableWorkflowPersistence()
 
       await syncRemoteWorkflowsWithMeta([
-        { path: 'a.json', modified: 100, size: 1 }
+        { path: 'a.json', modified: 100, size: 1 },
       ])
 
       const workflow = store.getWorkflowByPath('workflows/a.json')!
       const draftGraph = JSON.parse(defaultGraphJSON)
       draftGraph.extra = {
         ...draftGraph.extra,
-        draftMarker: 'v2'
+        draftMarker: 'v2',
       }
 
       saveV2Draft(workflow.path, {
         data: JSON.stringify(draftGraph),
-        name: 'a.json'
+        name: 'a.json',
       })
 
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve(defaultGraphJSON)
+        text: () => Promise.resolve(defaultGraphJSON),
       } as Response)
 
       await workflow.load()
@@ -719,16 +722,16 @@ describe('useWorkflowStore', () => {
     describe('restoring a saved workflow over its draft', () => {
       const loadWithDraft = async (
         draftData: string,
-        fileData = defaultGraphJSON
+        fileData = defaultGraphJSON,
       ) => {
         enableWorkflowPersistence()
         await syncRemoteWorkflowsWithMeta([
-          { path: 'a.json', modified: 100, size: 1 }
+          { path: 'a.json', modified: 100, size: 1 },
         ])
         const workflow = store.getWorkflowByPath('workflows/a.json')!
         saveV2Draft(workflow.path, { data: draftData, name: 'a.json' })
         vi.mocked(api.getUserData).mockResolvedValue(
-          new Response(fileData, { status: 200 })
+          new Response(fileData, { status: 200 }),
         )
         await workflow.load()
         return workflow
@@ -750,12 +753,12 @@ describe('useWorkflowStore', () => {
       it('reopens a workflow whose definitions carry no subgraph list over a matching draft', async () => {
         const graphWithEmptyDefinitions = JSON.stringify({
           ...defaultGraph,
-          definitions: {}
+          definitions: {},
         })
 
         const workflow = await loadWithDraft(
           graphWithEmptyDefinitions,
-          graphWithEmptyDefinitions
+          graphWithEmptyDefinitions,
         )
 
         expect(workflow.isLoaded).toBe(true)
@@ -764,19 +767,19 @@ describe('useWorkflowStore', () => {
 
       it('keeps the draft viewport without marking it modified', async () => {
         const workflow = await loadWithDraft(
-          draftWithExtra({ ds: { scale: 2.5, offset: [40, -80] } })
+          draftWithExtra({ ds: { scale: 2.5, offset: [40, -80] } }),
         )
 
         expect(workflow.activeState?.extra?.ds).toEqual({
           scale: 2.5,
-          offset: [40, -80]
+          offset: [40, -80],
         })
         expect(workflow.isModified).toBe(false)
       })
 
       it('marks it modified when the draft only changes app mode', async () => {
         const workflow = await loadWithDraft(
-          draftWithExtra({ linearMode: true })
+          draftWithExtra({ linearMode: true }),
         )
 
         expect(workflow.activeState?.extra?.linearMode).toBe(true)
@@ -787,7 +790,7 @@ describe('useWorkflowStore', () => {
         const fileId = '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e'
         const workflow = await loadWithDraft(
           JSON.stringify({ ...defaultGraph, id: 'legacy-draft-id' }),
-          JSON.stringify({ ...defaultGraph, id: fileId })
+          JSON.stringify({ ...defaultGraph, id: fileId }),
         )
 
         expect(workflow.activeState?.id).toBe(fileId)
@@ -798,7 +801,7 @@ describe('useWorkflowStore', () => {
         const fileId = '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e'
         const workflow = await loadWithDraft(
           JSON.stringify({ ...defaultGraph, id: 42 }),
-          JSON.stringify({ ...defaultGraph, id: fileId })
+          JSON.stringify({ ...defaultGraph, id: fileId }),
         )
 
         expect(workflow.activeState?.id).toBe(fileId)
@@ -810,8 +813,8 @@ describe('useWorkflowStore', () => {
           '[]',
           JSON.stringify({
             ...defaultGraph,
-            id: '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e'
-          })
+            id: '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e',
+          }),
         )
 
         expect(workflow.activeState).toEqual([])
@@ -837,23 +840,23 @@ describe('useWorkflowStore', () => {
       const remoteModifiedAt = Date.now() + 60_000
 
       await syncRemoteWorkflowsWithMeta([
-        { path: 'a.json', modified: remoteModifiedAt, size: 1 }
+        { path: 'a.json', modified: remoteModifiedAt, size: 1 },
       ])
 
       const workflow = store.getWorkflowByPath('workflows/a.json')!
       const draftGraph = JSON.parse(defaultGraphJSON)
       draftGraph.extra = {
         ...draftGraph.extra,
-        draftMarker: 'stale-v2'
+        draftMarker: 'stale-v2',
       }
       const draftStore = saveV2Draft(workflow.path, {
         data: JSON.stringify(draftGraph),
-        name: 'a.json'
+        name: 'a.json',
       })
 
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve(defaultGraphJSON)
+        text: () => Promise.resolve(defaultGraphJSON),
       } as Response)
 
       await workflow.load()
@@ -872,7 +875,7 @@ describe('useWorkflowStore', () => {
       expect(workflow.isLoaded).toBe(false)
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve(defaultGraphJSON)
+        text: () => Promise.resolve(defaultGraphJSON),
       } as Response)
 
       const loadedWorkflow = await store.openWorkflow(workflow)
@@ -896,10 +899,10 @@ describe('useWorkflowStore', () => {
       onTestFinished(resetCanvasTrackerForTest)
       await syncRemoteWorkflows(['a.json'])
       vi.mocked(api.getUserData).mockImplementation(
-        async () => new Response(defaultGraphJSON, { status: 200 })
+        async () => new Response(defaultGraphJSON, { status: 200 }),
       )
       const opened = await store.openWorkflow(
-        store.getWorkflowByPath('workflows/a.json')!
+        store.getWorkflowByPath('workflows/a.json')!,
       )
       bindCanvasTracker(opened.changeTracker)
       return opened
@@ -929,7 +932,7 @@ describe('useWorkflowStore', () => {
       const samePath = await new ComfyWorkflow({
         path: 'workflows/a.json',
         modified: Date.now(),
-        size: 1
+        size: 1,
       }).load()
 
       const opened = await store.openWorkflow(samePath)
@@ -943,7 +946,7 @@ describe('useWorkflowStore', () => {
       const replacement = await new ComfyWorkflow({
         path: 'workflows/a.json',
         modified: Date.now(),
-        size: 1
+        size: 1,
       }).load()
       store.attachWorkflow(replacement)
 
@@ -969,7 +972,7 @@ describe('useWorkflowStore', () => {
       workflowC = store.getWorkflowByPath('workflows/c.json')!
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve(defaultGraphJSON)
+        text: () => Promise.resolve(defaultGraphJSON),
       } as Response)
     })
 
@@ -977,12 +980,12 @@ describe('useWorkflowStore', () => {
       await store.openWorkflow(workflowA)
       store.openWorkflowsInBackground({
         left: [workflowB.path],
-        right: [workflowC.path]
+        right: [workflowC.path],
       })
       expect(openWorkflowPaths()).toEqual([
         workflowB.path,
         workflowA.path,
-        workflowC.path
+        workflowC.path,
       ])
     })
 
@@ -990,7 +993,7 @@ describe('useWorkflowStore', () => {
       await store.openWorkflow(workflowA)
       store.openWorkflowsInBackground({
         left: [workflowC.path],
-        right: [workflowB.path]
+        right: [workflowB.path],
       })
       expect(store.activeWorkflow).not.toBeUndefined()
       expect(store.activeWorkflow!.path).toBe(workflowA.path)
@@ -1000,7 +1003,7 @@ describe('useWorkflowStore', () => {
       expect(store.openWorkflows.length).toBe(0)
       store.openWorkflowsInBackground({
         left: [workflowA.path],
-        right: [workflowB.path]
+        right: [workflowB.path],
       })
       expect(openWorkflowPaths()).toEqual([workflowA.path, workflowB.path])
     })
@@ -1008,7 +1011,7 @@ describe('useWorkflowStore', () => {
     it('should not open duplicate workflows', async () => {
       store.openWorkflowsInBackground({
         left: [workflowA.path, workflowB.path, workflowA.path],
-        right: [workflowB.path, workflowA.path, workflowB.path]
+        right: [workflowB.path, workflowA.path, workflowB.path],
       })
       expect(openWorkflowPaths()).toEqual([workflowA.path, workflowB.path])
     })
@@ -1016,7 +1019,7 @@ describe('useWorkflowStore', () => {
     it('should not open workflow that is already open', async () => {
       await store.openWorkflow(workflowA)
       store.openWorkflowsInBackground({
-        left: [workflowA.path]
+        left: [workflowA.path],
       })
       expect(openWorkflowPaths()).toEqual([workflowA.path])
       expect(store.activeWorkflow?.path).toBe(workflowA.path)
@@ -1026,7 +1029,7 @@ describe('useWorkflowStore', () => {
       await store.openWorkflow(workflowA)
       store.openWorkflowsInBackground({
         left: ['workflows/invalid::$-path.json'],
-        right: ['workflows/deleted-since-last-session.json']
+        right: ['workflows/deleted-since-last-session.json'],
       })
       expect(openWorkflowPaths()).toEqual([workflowA.path])
       expect(store.activeWorkflow?.path).toBe(workflowA.path)
@@ -1059,7 +1062,7 @@ describe('useWorkflowStore', () => {
           const newPath = args[0] as string
           ;(this as typeof workflow).path = newPath
           return this as typeof workflow
-        }
+        },
       )
 
       const newPath = 'workflows/dir/renamed.json'
@@ -1075,13 +1078,13 @@ describe('useWorkflowStore', () => {
 
       const moved = await store.renameWorkflow(
         workflow,
-        'workflows/dir/renamed.json'
+        'workflows/dir/renamed.json',
       )
 
       expect(moved).toBe(true)
       expect(server.favorites()).toEqual(['workflows/dir/renamed.json'])
       expect(bookmarkStore.isBookmarked('workflows/dir/renamed.json')).toBe(
-        true
+        true,
       )
     })
 
@@ -1091,12 +1094,12 @@ describe('useWorkflowStore', () => {
       const workflow = store.createTemporary('original.json')
 
       expect(
-        await store.renameWorkflow(workflow, 'workflows/renamed.json')
+        await store.renameWorkflow(workflow, 'workflows/renamed.json'),
       ).toBe('bookmarks-not-updated')
 
       expect(workflow.path).toBe('workflows/renamed.json')
       expect(store.getWorkflowByPath('workflows/renamed.json')?.key).toBe(
-        workflow.key
+        workflow.key,
       )
       expect(server.favorites()).toEqual(['workflows/original.json'])
     })
@@ -1110,12 +1113,12 @@ describe('useWorkflowStore', () => {
 
       expect(store.openWorkflows.map((workflow) => workflow.path)).toEqual([
         'workflows/First.json',
-        'workflows/Second.json'
+        'workflows/Second.json',
       ])
       expect(toRaw(store.openWorkflows[0])).toBe(toRaw(first))
       expect(toRaw(store.openWorkflows[1])).toBe(toRaw(second))
       expect(store.getWorkflowByPath('workflows/Second.json')?.key).toBe(
-        second.key
+        second.key,
       )
       expect(store.getWorkflowByPath('workflows/First.json')).not.toBeNull()
     })
@@ -1127,13 +1130,13 @@ describe('useWorkflowStore', () => {
 
       const results = await Promise.all([
         store.renameWorkflow(second, 'workflows/Third.json'),
-        store.renameWorkflow(first, 'workflows/Second.json')
+        store.renameWorkflow(first, 'workflows/Second.json'),
       ])
 
       expect(results).toEqual([true, true])
       expect(store.openWorkflows.map((workflow) => workflow.path)).toEqual([
         'workflows/Second.json',
-        'workflows/Third.json'
+        'workflows/Third.json',
       ])
     })
 
@@ -1158,17 +1161,17 @@ describe('useWorkflowStore', () => {
 
       expect(await Promise.all([holderRename, takerRename])).toEqual([
         true,
-        true
+        true,
       ])
       expect(store.openWorkflows.map((workflow) => workflow.path)).toEqual([
         'workflows/Second.json',
-        'workflows/Third.json'
+        'workflows/Third.json',
       ])
       expect(store.getWorkflowByPath('workflows/Second.json')?.key).toBe(
-        first.key
+        first.key,
       )
       expect(store.getWorkflowByPath('workflows/Third.json')?.key).toBe(
-        second.key
+        second.key,
       )
     })
 
@@ -1178,14 +1181,14 @@ describe('useWorkflowStore', () => {
       const newPath = 'workflows/renamed.json'
       const draftStore = saveV2Draft(oldPath, {
         name: workflow.key,
-        isTemporary: true
+        isTemporary: true,
       })
 
       vi.spyOn(Object.getPrototypeOf(workflow), 'rename').mockImplementation(
         async function (this: unknown, ...args: unknown[]) {
           ;(this as typeof workflow).path = args[0] as string
           return this as typeof workflow
-        }
+        },
       )
 
       await store.renameWorkflow(workflow, newPath)
@@ -1204,7 +1207,7 @@ describe('useWorkflowStore', () => {
           const newPath = args[0] as string
           ;(this as typeof workflow).path = newPath
           return this as typeof workflow
-        }
+        },
       )
 
       const newName = 'renamed'
@@ -1222,8 +1225,8 @@ describe('useWorkflowStore', () => {
         name: 'throwing',
         remove: () => {
           throw new Error('onRemoved failed')
-        }
-      }
+        },
+      },
     ])('keeps the replacement graph after $name cleanup', ({ remove }) => {
       const workflow = store.createTemporary('replacement.json')
       const first = new LGraph()
@@ -1246,6 +1249,18 @@ describe('useWorkflowStore', () => {
       expect(clearSecond).not.toHaveBeenCalled()
       expect(previous.onRemoved).toHaveBeenCalledOnce()
     })
+
+    it('updates the active workflow graph when the raw instance adopts one', async () => {
+      const workflow = store.createTemporary('adopted.json')
+      await store.openWorkflow(workflow)
+      const activeGraph = computed(() => store.activeWorkflow?.graph ?? null)
+      expect(activeGraph.value).toBeNull()
+      const graph = new LGraph()
+
+      toRaw(workflow).adoptGraph(graph)
+
+      expect(activeGraph.value).toBe(graph)
+    })
   })
 
   describe('closeWorkflow', () => {
@@ -1264,11 +1279,18 @@ describe('useWorkflowStore', () => {
       const graph = new LGraph()
       const clear = vi.spyOn(graph, 'clear')
       workflow.adoptGraph(graph)
+      const releasedRootGraphId = toRootGraphId(graph.id)
+      useExecutionErrorStore().recordNodeErrors(releasedRootGraphId, {
+        '1': nodeError([validationError('required_input_missing', 'clip')]),
+      })
 
       await store.closeWorkflow(workflow)
 
       expect(workflow.graph).toBeNull()
       expect(clear).toHaveBeenCalledOnce()
+      expect(
+        useExecutionErrorStore().nodeErrorsFor(releasedRootGraphId),
+      ).toBeNull()
     })
     it('forgets a closed temporary workflow even when releasing its graph throws', async () => {
       const workflow = store.createTemporary('test.json')
@@ -1290,7 +1312,7 @@ describe('useWorkflowStore', () => {
       await syncRemoteWorkflows(['a.json'])
       const workflow = store.getWorkflowByPath('workflows/a.json')!
       vi.mocked(api.getUserData).mockResolvedValue(
-        new Response(defaultGraphJSON, { status: 200 })
+        new Response(defaultGraphJSON, { status: 200 }),
       )
       await store.openWorkflow(workflow)
       workflow.isModified = true
@@ -1325,18 +1347,18 @@ describe('useWorkflowStore', () => {
         expect.objectContaining({ message: 'onRemoved failed' }),
         {
           surface: 'graph',
-          errorType: 'failure_disposing_workflow_graph'
-        }
+          errorType: 'failure_disposing_workflow_graph',
+        },
       )
     })
     it('unloads workflow state and file content when a node removal hook throws', async () => {
       vi.mocked(api.getUserData).mockResolvedValue(
-        new Response(defaultGraphJSON, { status: 200 })
+        new Response(defaultGraphJSON, { status: 200 }),
       )
       const workflow = new ComfyWorkflow({
         path: 'workflows/test.json',
         modified: 100,
-        size: 1
+        size: 1,
       })
       await workflow.load()
       workflow.activeMode = 'app'
@@ -1360,14 +1382,14 @@ describe('useWorkflowStore', () => {
         isLoaded: workflow.isLoaded,
         activeMode: workflow.activeMode,
         content: workflow.content,
-        originalContent: workflow.originalContent
+        originalContent: workflow.originalContent,
       }).toEqual({
         graph: null,
         changeTracker: null,
         isLoaded: false,
         activeMode: null,
         content: null,
-        originalContent: null
+        originalContent: null,
       })
     })
     it('forgets the node histories of the closed workflow only', async () => {
@@ -1378,11 +1400,11 @@ describe('useWorkflowStore', () => {
       const histories = useWidgetHistoryStore()
       const closed = {
         rootGraphId,
-        widgetId: widgetId(rootGraphId, toNodeId(1), 'b')
+        widgetId: widgetId(rootGraphId, toNodeId(1), 'b'),
       }
       const other = {
         rootGraphId: 'other',
-        widgetId: widgetId('other', toNodeId(1), 'b')
+        widgetId: widgetId('other', toNodeId(1), 'b'),
       }
       histories.record(closed, [])
       histories.record(other, [])
@@ -1424,7 +1446,7 @@ describe('useWorkflowStore', () => {
     it('removes a bookmark this tab never loaded when deleting the workflow', async () => {
       const server = serveBookmarkIndex([
         'workflows/test.json',
-        'workflows/x.json'
+        'workflows/x.json',
       ])
       const workflow = store.createTemporary('test.json')
 
@@ -1442,7 +1464,7 @@ describe('useWorkflowStore', () => {
       await store.openWorkflow(doomed)
       expect(store.openWorkflows.map((w) => w.path)).toEqual([
         survivor.path,
-        doomed.path
+        doomed.path,
       ])
 
       await store.deleteWorkflow(doomed)
@@ -1450,13 +1472,42 @@ describe('useWorkflowStore', () => {
       expect(store.isOpen(doomed)).toBe(false)
       expect(store.openWorkflows.map((w) => w.path)).toEqual([survivor.path])
     })
+
+    it('reports file removal before a later draft cleanup failure', async () => {
+      const workflow = store.createTemporary('cleanup-fails.json')
+      vi.spyOn(workflow, 'delete').mockResolvedValue()
+      vi.spyOn(useWorkflowDraftStoreV2(), 'removeDraft').mockImplementation(
+        () => {
+          throw new Error('draft index write failed')
+        },
+      )
+      const onFileRemoved = vi.fn()
+
+      await expect(
+        store.deleteWorkflow(workflow, { onFileRemoved }),
+      ).rejects.toThrow('draft index write failed')
+
+      expect(onFileRemoved).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not report file removal when the delete request fails', async () => {
+      const workflow = store.createTemporary('delete-refused.json')
+      vi.spyOn(workflow, 'delete').mockRejectedValue(new Error('409'))
+      const onFileRemoved = vi.fn()
+
+      await expect(
+        store.deleteWorkflow(workflow, { onFileRemoved }),
+      ).rejects.toThrow('409')
+
+      expect(onFileRemoved).not.toHaveBeenCalled()
+    })
   })
 
   describe('openWorkflows integrity', () => {
     it('should retain a missing active workflow until it becomes inactive', async () => {
       await syncRemoteWorkflows(['a.json', 'b.json'])
       vi.mocked(api.getUserData).mockImplementation(() =>
-        Promise.resolve(new Response(defaultGraphJSON, { status: 200 }))
+        Promise.resolve(new Response(defaultGraphJSON, { status: 200 })),
       )
       const survivor = store.getWorkflowByPath('workflows/a.json')!
       const removed = store.getWorkflowByPath('workflows/b.json')!
@@ -1470,7 +1521,7 @@ describe('useWorkflowStore', () => {
       expect(store.isOpen(removed)).toBe(true)
       expect(store.openWorkflows.map((w) => w.path)).toEqual([
         survivor.path,
-        removed.path
+        removed.path,
       ])
 
       await store.openWorkflow(survivor)
@@ -1488,7 +1539,7 @@ describe('useWorkflowStore', () => {
       vi.mocked(syncEntities).mockImplementationOnce(
         async (_dir, entityByPath) => {
           delete entityByPath[workflow.path]
-        }
+        },
       )
 
       await store.syncWorkflows()
@@ -1499,37 +1550,40 @@ describe('useWorkflowStore', () => {
 
     it.for([
       { openOrder: ['orphan', 'alpha', 'beta'] },
-      { openOrder: ['alpha', 'orphan', 'beta'] }
+      { openOrder: ['alpha', 'orphan', 'beta'] },
     ])(
       'should navigate and reorder tabs by their surviving index when opened as $openOrder',
       async ({ openOrder }) => {
         const workflows = Object.fromEntries(
-          openOrder.map((name) => [name, store.createTemporary(`${name}.json`)])
+          openOrder.map((name) => [
+            name,
+            store.createTemporary(`${name}.json`),
+          ]),
         )
         for (const name of openOrder) await store.openWorkflow(workflows[name])
         await store.openWorkflow(workflows.alpha)
         vi.mocked(syncEntities).mockImplementationOnce(
           async (_dir, entityByPath) => {
             delete entityByPath[workflows.orphan.path]
-          }
+          },
         )
 
         await store.syncWorkflows()
 
         expect(store.openedWorkflowIndexShift(1)?.path).toBe(
-          workflows.beta.path
+          workflows.beta.path,
         )
         expect(store.openedWorkflowIndexShift(-1)?.path).toBe(
-          workflows.beta.path
+          workflows.beta.path,
         )
 
         store.reorderWorkflows(0, 1)
 
         expect(store.openWorkflows.map((w) => w.path)).toEqual([
           workflows.beta.path,
-          workflows.alpha.path
+          workflows.alpha.path,
         ])
-      }
+      },
     )
   })
 
@@ -1545,11 +1599,11 @@ describe('useWorkflowStore', () => {
         const savedContent = JSON.stringify(savedState)
         workflow.changeTracker = createMockChangeTracker({
           workflow,
-          activeState: savedState
+          activeState: savedState,
         })
         workflow.isModified = isModified
         vi.mocked(api.storeUserData).mockResolvedValue(
-          Response.json({ path, modified: 300, size: savedContent.length })
+          Response.json({ path, modified: 300, size: savedContent.length }),
         )
 
         await workflow.save()
@@ -1557,12 +1611,12 @@ describe('useWorkflowStore', () => {
         expect(api.storeUserData).toHaveBeenCalledExactlyOnceWith(
           path,
           savedContent,
-          expect.objectContaining({ overwrite: true })
+          expect.objectContaining({ overwrite: true }),
         )
         expect(workflow.originalContent).toBe(savedContent)
         expect(workflow.initialState).toEqual(savedState)
         expect(workflow.isModified).toBe(false)
-      }
+      },
     )
 
     it('restores edits made during a save even when the server timestamp is ahead', async () => {
@@ -1575,7 +1629,7 @@ describe('useWorkflowStore', () => {
       const editedState = { ...defaultGraph, extra: { note: 'new edit' } }
       const tracker = createMockChangeTracker({
         workflow,
-        activeState: savedState
+        activeState: savedState,
       })
       workflow.changeTracker = tracker
       workflow.isModified = true
@@ -1584,7 +1638,7 @@ describe('useWorkflowStore', () => {
       vi.mocked(api.storeUserData).mockReturnValueOnce(
         new Promise((resolve) => {
           finishSave = () => resolve(Response.json({ path, modified, size: 1 }))
-        })
+        }),
       )
 
       const saving = workflow.save()
@@ -1594,12 +1648,12 @@ describe('useWorkflowStore', () => {
       await saving
 
       vi.mocked(api.getUserData).mockResolvedValueOnce(
-        Response.json(savedState)
+        Response.json(savedState),
       )
       const reopened = await new ComfyWorkflow({
         path,
         modified,
-        size: 1
+        size: 1,
       }).load()
       expect(reopened.activeState.extra?.note).toBe('new edit')
       expect(reopened.isModified).toBe(true)
@@ -1615,7 +1669,7 @@ describe('useWorkflowStore', () => {
       const editedState = { ...defaultGraph, extra: { note: 'new edit' } }
       const tracker = createMockChangeTracker({
         workflow,
-        activeState: savedState
+        activeState: savedState,
       })
       workflow.changeTracker = tracker
       const saveDraft = vi
@@ -1624,7 +1678,7 @@ describe('useWorkflowStore', () => {
           throw new DOMException('Storage unavailable', 'SecurityError')
         })
       vi.mocked(api.storeUserData).mockResolvedValueOnce(
-        Response.json({ path, modified: 300, size: 1 })
+        Response.json({ path, modified: 300, size: 1 }),
       )
 
       const saving = workflow.save()
@@ -1646,10 +1700,10 @@ describe('useWorkflowStore', () => {
       vi.mocked(api.getUserData).mockReturnValue(
         new Promise((resolve) => {
           finishFetch = () => resolve(Response.json(defaultGraph))
-        })
+        }),
       )
       vi.mocked(api.storeUserData).mockResolvedValue(
-        Response.json({ path: workflow.path, modified: 300, size: 2 })
+        Response.json({ path: workflow.path, modified: 300, size: 2 }),
       )
 
       const opening = workflow.load()
@@ -1667,7 +1721,7 @@ describe('useWorkflowStore', () => {
       await syncRemoteWorkflows(['a.json'])
       const workflow = store.getWorkflowByPath('workflows/a.json')!
       vi.mocked(api.getUserData).mockImplementation(async () =>
-        Response.json(defaultGraph)
+        Response.json(defaultGraph),
       )
 
       const stale = workflow.load()
@@ -1683,7 +1737,7 @@ describe('useWorkflowStore', () => {
       const workflow = store.createTemporary('ext.json', content)
       expect(workflow.isLoaded).toBe(false)
       vi.mocked(api.storeUserData).mockResolvedValue(
-        Response.json({ path: workflow.path, modified: 300, size: 2 })
+        Response.json({ path: workflow.path, modified: 300, size: 2 }),
       )
 
       await store.saveWorkflow(workflow)
@@ -1692,13 +1746,13 @@ describe('useWorkflowStore', () => {
       assert.exists(stored)
       expect(stored[0]).toBe('workflows/ext.json')
       expect(JSON.parse(stored[1] as string).extra).toEqual({
-        note: 'from extension'
+        note: 'from extension',
       })
       expect(workflow.isTemporary).toBe(false)
       expect(mockAssert).not.toHaveBeenCalledWith(
         false,
         'Workflow saved without an active state',
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -1707,7 +1761,7 @@ describe('useWorkflowStore', () => {
       const workflow = store.getWorkflowByPath('workflows/a.json')!
       vi.mocked(api.getUserData).mockResolvedValue(Response.json(defaultGraph))
       vi.mocked(api.storeUserData).mockResolvedValue(
-        Response.json({ path: workflow.path, modified: 300, size: 2 })
+        Response.json({ path: workflow.path, modified: 300, size: 2 }),
       )
 
       await store.saveWorkflow(workflow)
@@ -1716,7 +1770,7 @@ describe('useWorkflowStore', () => {
       expect(api.storeUserData).toHaveBeenCalledWith(
         'workflows/a.json',
         expect.any(String),
-        expect.objectContaining({ overwrite: true })
+        expect.objectContaining({ overwrite: true }),
       )
     })
 
@@ -1727,7 +1781,7 @@ describe('useWorkflowStore', () => {
       const load = vi.spyOn(workflow, 'load')
 
       await expect(store.saveWorkflow(workflow)).rejects.toThrow(
-        /^Cannot save a workflow before it is loaded$/
+        /^Cannot save a workflow before it is loaded$/,
       )
       expect(load).not.toHaveBeenCalled()
       expect(api.storeUserData).not.toHaveBeenCalled()
@@ -1741,7 +1795,7 @@ describe('useWorkflowStore', () => {
       workflow.isModified = true
 
       workflow.changeTracker = createMockChangeTracker({
-        workflow
+        workflow,
       })
       vi.mocked(api.storeUserData).mockResolvedValue({
         status: 200,
@@ -1749,8 +1803,8 @@ describe('useWorkflowStore', () => {
           Promise.resolve({
             path: 'workflows/new-test.json',
             modified: Date.now(),
-            size: 2
-          })
+            size: 2,
+          }),
       } as Response)
 
       const newWorkflow = await workflow.saveAs('workflows/new-test.json')
@@ -1760,7 +1814,7 @@ describe('useWorkflowStore', () => {
 
       expect(newWorkflow.path).toBe('workflows/new-test.json')
       expect(newWorkflow.content).toBe(
-        JSON.stringify(workflow.changeTracker.activeState)
+        JSON.stringify(workflow.changeTracker.activeState),
       )
       expect(newWorkflow.isModified).toBe(false)
     })
@@ -1795,7 +1849,7 @@ describe('useWorkflowStore', () => {
     it('should correctly update state when a subgraph is active', async () => {
       const subgraph = createTestSubgraph({
         name: 'Level 2 Subgraph',
-        rootGraph: comfyApp.rootGraph
+        rootGraph: comfyApp.rootGraph,
       })
       vi.mocked(comfyApp.canvas).subgraph = subgraph
 
@@ -1809,7 +1863,7 @@ describe('useWorkflowStore', () => {
     it('should update automatically when activeWorkflow changes', async () => {
       const initialSubgraph = createTestSubgraph({
         name: 'Initial Subgraph',
-        rootGraph: comfyApp.rootGraph
+        rootGraph: comfyApp.rootGraph,
       })
       vi.mocked(comfyApp.canvas).subgraph = initialSubgraph
 
@@ -1835,7 +1889,7 @@ describe('useWorkflowStore', () => {
       const rootGraph = comfyApp.rootGraph
       const subgraph = createTestSubgraph({
         id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-        rootGraph
+        rootGraph,
       })
       rootGraph.add(createTestSubgraphNode(subgraph, { id: 123 }))
       comfyApp.canvas.subgraph = subgraph
@@ -1853,8 +1907,8 @@ describe('useWorkflowStore', () => {
         {
           rawId: 'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9',
           locatorId:
-            '~root:insert%3A0fbd38ecb13037d0b3b0ca78b8a20a5a%3Aroot%3Anode%3A9'
-        }
+            '~root:insert%3A0fbd38ecb13037d0b3b0ca78b8a20a5a%3Aroot%3Anode%3A9',
+        },
       ])(
         'should key root node id $rawId under $locatorId',
         ({ rawId, locatorId }) => {
@@ -1863,17 +1917,17 @@ describe('useWorkflowStore', () => {
 
           expect(result).toBe(locatorId)
           expect(store.nodeLocatorIdToNodeId(result)).toBe(rawId)
-        }
+        },
       )
 
       it('should use provided subgraph instead of active one', () => {
         const customSubgraphId = '11111111-2222-4333-8444-555555555555'
         const customSubgraph = createTestSubgraph({
-          id: customSubgraphId
+          id: customSubgraphId,
         })
         const result = store.nodeIdToNodeLocatorId(
           toNodeId(789),
-          customSubgraph
+          customSubgraph,
         )
         expect(result).toBe(`${customSubgraphId}:789`)
       })
@@ -1882,12 +1936,12 @@ describe('useWorkflowStore', () => {
         const customSubgraphId = '11111111-2222-4333-8444-555555555555'
         const customSubgraph = createTestSubgraph({ id: customSubgraphId })
         vi.spyOn(customSubgraph, 'rootGraph', 'get').mockReturnValue(
-          fromAny<LGraph, undefined>(undefined)
+          fromAny<LGraph, undefined>(undefined),
         )
 
         const result = store.nodeIdToNodeLocatorId(
           toNodeId(789),
-          customSubgraph
+          customSubgraph,
         )
 
         expect(result).toBe(`${customSubgraphId}:789`)
@@ -1915,8 +1969,8 @@ describe('useWorkflowStore', () => {
         const result = store.nodeLocatorIdToNodeId(
           createNodeLocatorId(
             'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-            toNodeId(456)
-          )
+            toNodeId(456),
+          ),
         )
         expect(result).toBe(toNodeId(456))
       })
@@ -1925,20 +1979,20 @@ describe('useWorkflowStore', () => {
         const result = store.nodeLocatorIdToNodeId(
           createNodeLocatorId(
             'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-            toNodeId('node_1')
-          )
+            toNodeId('node_1'),
+          ),
         )
         expect(result).toBe('node_1')
       })
 
       it('should handle simple node IDs (root graph)', () => {
         const result = store.nodeLocatorIdToNodeId(
-          createNodeLocatorId(null, toNodeId(123))
+          createNodeLocatorId(null, toNodeId(123)),
         )
         expect(result).toBe(toNodeId(123))
 
         const stringResult = store.nodeLocatorIdToNodeId(
-          createNodeLocatorId(null, toNodeId('node_1'))
+          createNodeLocatorId(null, toNodeId('node_1')),
         )
         expect(stringResult).toBe('node_1')
       })
@@ -1946,17 +2000,17 @@ describe('useWorkflowStore', () => {
       it('should decode an encoded root-leaf locator to its node id', () => {
         const locatorId = createNodeLocatorId(
           null,
-          'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9'
+          'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9',
         )
         const result = store.nodeLocatorIdToNodeId(locatorId)
         expect(result).toBe(
-          'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9'
+          'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9',
         )
       })
 
       it('should return null for an unparseable locator', () => {
         const locatorId = fromAny<NodeLocatorId, string>(
-          '~subgraph:not-a-uuid:5'
+          '~subgraph:not-a-uuid:5',
         )
 
         expect(store.nodeLocatorIdToNodeId(locatorId)).toBeNull()
@@ -1968,15 +2022,15 @@ describe('useWorkflowStore', () => {
         const result = store.nodeLocatorIdToNodeExecutionId(
           createNodeLocatorId(
             'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-            toNodeId(456)
-          )
+            toNodeId(456),
+          ),
         )
         expect(result).toBe('123:456')
       })
 
       it('should handle simple node IDs (root graph)', () => {
         const result = store.nodeLocatorIdToNodeExecutionId(
-          createNodeLocatorId(null, toNodeId(123))
+          createNodeLocatorId(null, toNodeId(123)),
         )
         expect(result).toBe('123')
       })
@@ -1985,15 +2039,15 @@ describe('useWorkflowStore', () => {
         const result = store.nodeLocatorIdToNodeExecutionId(
           createNodeLocatorId(
             '99999999-8888-4777-8666-555555555555',
-            toNodeId(456)
-          )
+            toNodeId(456),
+          ),
         )
         expect(result).toBeNull()
       })
 
       it('should return null for an unparseable locator', () => {
         const locatorId = fromAny<NodeLocatorId, string>(
-          '~subgraph:not-a-uuid:5'
+          '~subgraph:not-a-uuid:5',
         )
 
         expect(store.nodeLocatorIdToNodeExecutionId(locatorId)).toBeNull()
@@ -2002,18 +2056,18 @@ describe('useWorkflowStore', () => {
       it('should mint a leaf execution id from an encoded root-leaf locator', () => {
         const locatorId = createNodeLocatorId(
           null,
-          'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9'
+          'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9',
         )
         const result = store.nodeLocatorIdToNodeExecutionId(locatorId)
         expect(result).toBe(
-          'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9'
+          'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9',
         )
       })
 
       it('should append an encoded subgraph leaf to its execution path', () => {
         const locatorId = createNodeLocatorId(
           'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-          'insert:abc123:root:node:5'
+          'insert:abc123:root:node:5',
         )
 
         const result = store.nodeLocatorIdToNodeExecutionId(locatorId)
@@ -2026,17 +2080,17 @@ describe('useWorkflowStore', () => {
         const rootGraph = createTestRootGraph()
         const subgraph = createTestSubgraph({
           id: subgraphUuid,
-          rootGraph
+          rootGraph,
         })
         rootGraph.add(
-          createTestSubgraphNode(subgraph, { id: 'insert:op:root:node:3' })
+          createTestSubgraphNode(subgraph, { id: 'insert:op:root:node:3' }),
         )
         vi.mocked(comfyApp).rootGraph = rootGraph
 
         expect(
           store.nodeLocatorIdToNodeExecutionId(
-            createNodeLocatorId(subgraphUuid, toNodeId(7))
-          )
+            createNodeLocatorId(subgraphUuid, toNodeId(7)),
+          ),
         ).toBe('insert:op:root:node:3:7')
       })
     })
@@ -2054,7 +2108,7 @@ describe('useWorkflowStore', () => {
       workflowC = store.getWorkflowByPath('workflows/c.json')!
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve(defaultGraphJSON)
+        text: () => Promise.resolve(defaultGraphJSON),
       } as Response)
     })
 
@@ -2123,7 +2177,7 @@ describe('useWorkflowStore', () => {
       const workflow = store.getWorkflowByPath('workflows/a.json')!
       const draftStore = saveV2Draft('workflows/a.json', {
         name: 'a.json',
-        isTemporary: false
+        isTemporary: false,
       })
       expect(draftStore.getDraft('workflows/a.json')).toBeTruthy()
 
@@ -2137,7 +2191,7 @@ describe('useWorkflowStore', () => {
       const workflow = store.getWorkflowByPath('workflows/a.json')!
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve(defaultGraphJSON)
+        text: () => Promise.resolve(defaultGraphJSON),
       } as Response)
       await workflow.load()
       workflow.isModified = true
@@ -2153,7 +2207,7 @@ describe('useWorkflowStore', () => {
       const workflow = store.createTemporary('temp.json')
       const draftStore = saveV2Draft(workflow.path, {
         name: 'temp.json',
-        isTemporary: true
+        isTemporary: true,
       })
       expect(draftStore.getDraft(workflow.path)).toBeTruthy()
 
@@ -2167,7 +2221,7 @@ describe('useWorkflowStore', () => {
     const storedAs = (content: string) =>
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve(content)
+        text: () => Promise.resolve(content),
       } as Response)
 
     const failedAssertions = () =>
@@ -2177,7 +2231,7 @@ describe('useWorkflowStore', () => {
       expect(mockAssert).toHaveBeenCalledWith(
         false,
         message,
-        expect.objectContaining(context)
+        expect.objectContaining(context),
       )
 
     beforeEach(() => {
@@ -2196,18 +2250,18 @@ describe('useWorkflowStore', () => {
 
           expect(workflow.isLoaded).toBe(false)
           expect(workflow.changeTracker).toBeNull()
-        }
+        },
       )
 
       it('rejects stored null even when a newer draft exists, and keeps the draft', async () => {
         enableWorkflowPersistence()
         await syncRemoteWorkflowsWithMeta([
-          { path: 'a.json', modified: 100, size: 1 }
+          { path: 'a.json', modified: 100, size: 1 },
         ])
         const workflow = store.getWorkflowByPath('workflows/a.json')!
         const draftStore = saveV2Draft(workflow.path, {
           data: defaultGraphJSON,
-          name: 'a.json'
+          name: 'a.json',
         })
         storedAs('null')
 
@@ -2234,10 +2288,10 @@ describe('useWorkflowStore', () => {
           hasActiveState: false,
           isPersisted: true,
           isTemporary: false,
-          originalContentKind: 'null'
+          originalContentKind: 'null',
         })
         expect(JSON.stringify(mockAssert.mock.calls)).not.toContain(
-          'secret-name'
+          'secret-name',
         )
       })
 
@@ -2251,7 +2305,7 @@ describe('useWorkflowStore', () => {
         expect(error).toBeInstanceOf(UnreadableWorkflowError)
         expect((error as UnreadableWorkflowError).reason).toBe('not-object')
         expect((error as UnreadableWorkflowError).workflowPath).toBe(
-          'workflows/secret-name.json'
+          'workflows/secret-name.json',
         )
         expect((error as Error).message).not.toContain('secret-name')
       })
@@ -2269,9 +2323,9 @@ describe('useWorkflowStore', () => {
           expect((error as UnreadableWorkflowError).reason).toBe('empty')
           expectReported('Workflow content is missing or empty', {
             method: 'ComfyWorkflow.load',
-            isPersisted: true
+            isPersisted: true,
           })
-        }
+        },
       )
 
       it('keeps the typed error when the anomaly assertion throws in development', async () => {
@@ -2283,7 +2337,7 @@ describe('useWorkflowStore', () => {
         storedAs('null')
 
         await expect(workflow.load()).rejects.toBeInstanceOf(
-          UnreadableWorkflowError
+          UnreadableWorkflowError,
         )
       })
 
@@ -2293,7 +2347,7 @@ describe('useWorkflowStore', () => {
         storedAs('null')
 
         await expect(store.openWorkflow(workflow)).rejects.toBeInstanceOf(
-          UnreadableWorkflowError
+          UnreadableWorkflowError,
         )
 
         expect(store.openWorkflows).not.toContain(workflow)
@@ -2314,7 +2368,7 @@ describe('useWorkflowStore', () => {
         '[object Object]',
         'undefined',
         '{"nodes":[],',
-        'Workflow content is not a JSON object'
+        'Workflow content is not a JSON object',
       ])('rejects stored content %j as unparseable', async (content) => {
         await syncRemoteWorkflows(['a.json'])
         const workflow = store.getWorkflowByPath('workflows/a.json')!
@@ -2338,7 +2392,7 @@ describe('useWorkflowStore', () => {
         expectReported('Workflow content is not valid JSON', {
           method: 'ComfyWorkflow.load',
           isPersisted: true,
-          originalContentKind: 'unparseable'
+          originalContentKind: 'unparseable',
         })
         const reported = JSON.stringify(mockAssert.mock.calls)
         expect(reported).not.toContain('secret-name')
@@ -2354,7 +2408,7 @@ describe('useWorkflowStore', () => {
         storedAs('[object Object]')
 
         await expect(workflow.load()).rejects.toBeInstanceOf(
-          UnreadableWorkflowError
+          UnreadableWorkflowError,
         )
       })
     })
@@ -2371,7 +2425,7 @@ describe('useWorkflowStore', () => {
             : workflow.saveAs('workflows/copy.json')
 
         await expect(attempt).rejects.toThrow(
-          /^Cannot save a workflow before it is loaded$/
+          /^Cannot save a workflow before it is loaded$/,
         )
         expect(api.storeUserData).not.toHaveBeenCalled()
         expect(workflow.content).toBe(contentBefore)
@@ -2379,7 +2433,7 @@ describe('useWorkflowStore', () => {
           method: `ComfyWorkflow.${method}`,
           isLoaded: false,
           hasChangeTracker: false,
-          hasActiveState: false
+          hasActiveState: false,
         })
       })
     })
@@ -2401,8 +2455,8 @@ describe('useWorkflowStore', () => {
             method: 'workflowStore.openWorkflow',
             isActive: true,
             isLoaded: false,
-            hasInitialState: false
-          }
+            hasInitialState: false,
+          },
         )
       })
 
@@ -2448,8 +2502,8 @@ describe('useWorkflowStore', () => {
             hasActiveState: false,
             isPersisted: false,
             isTemporary: true,
-            originalContentKind: 'object'
-          }
+            originalContentKind: 'object',
+          },
         )
         expect(opened).toBe(neverLoaded)
         expect(opened.isLoaded).toBe(true)
@@ -2469,27 +2523,27 @@ describe('useWorkflowBookmarkStore', () => {
       name: 'its copy is out of date',
       arrange: async (
         store: ReturnType<typeof useWorkflowBookmarkStore>,
-        server: ReturnType<typeof serveBookmarkIndex>
+        server: ReturnType<typeof serveBookmarkIndex>,
       ) => {
         server.saveElsewhere([x])
         await store.loadBookmarks()
         server.saveElsewhere([x, y])
-      }
+      },
     },
     {
       name: 'it never loaded them',
-      arrange: async () => {}
+      arrange: async () => {},
     },
     {
       name: 'loading them failed',
       arrange: async (
         store: ReturnType<typeof useWorkflowBookmarkStore>,
-        server: ReturnType<typeof serveBookmarkIndex>
+        server: ReturnType<typeof serveBookmarkIndex>,
       ) => {
         server.failNextRead(503)
         await store.loadBookmarks()
-      }
-    }
+      },
+    },
   ])(
     'keeps bookmarks saved elsewhere when this tab adds one and $name',
     async ({ arrange }) => {
@@ -2501,9 +2555,9 @@ describe('useWorkflowBookmarkStore', () => {
 
       expect(server.index()).toEqual({
         sortOrder: 'name',
-        favorites: [x, y, p]
+        favorites: [x, y, p],
       })
-    }
+    },
   )
 
   it.for(['[]', 'null', '42'])(
@@ -2518,16 +2572,16 @@ describe('useWorkflowBookmarkStore', () => {
 
       expect({ moved, added }).toEqual({ moved: true, added: true })
       expect(server.index()).toEqual({ favorites: [p] })
-    }
+    },
   )
 
   it.for([
     { name: 'answers with an error status', failure: 503 },
     {
       name: 'answers with malformed JSON',
-      failure: { malformedBody: '{"favorites": [' }
+      failure: { malformedBody: '{"favorites": [' },
     },
-    { name: 'cannot be reached', failure: new TypeError('Failed to fetch') }
+    { name: 'cannot be reached', failure: new TypeError('Failed to fetch') },
   ] satisfies { name: string; failure: BookmarkReadFailure }[])(
     'refuses a change and reports it when reading the saved bookmarks first $name',
     async ({ failure }) => {
@@ -2542,13 +2596,13 @@ describe('useWorkflowBookmarkStore', () => {
       expect(server.favorites()).toEqual([x, y])
       expect(api.storeUserData).not.toHaveBeenCalled()
       expect(useToast().toasts).toEqual([
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       ])
       expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
         errorType: 'failure_loading_workflow_bookmarks',
-        surface: 'platform'
+        surface: 'platform',
       })
-    }
+    },
   )
 
   it('refuses a change but keeps a 401 read (the session ended) out of Sentry', async () => {
@@ -2565,7 +2619,7 @@ describe('useWorkflowBookmarkStore', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
       errorType: 'failure_loading_workflow_bookmarks',
       surface: 'platform',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
   })
 
@@ -2585,7 +2639,7 @@ describe('useWorkflowBookmarkStore', () => {
     {
       name: 'answers with an error status',
       failure: 500,
-      bookmarkReports: []
+      bookmarkReports: [],
     },
     {
       name: 'cannot be reached',
@@ -2595,11 +2649,11 @@ describe('useWorkflowBookmarkStore', () => {
           expect.any(TypeError),
           {
             errorType: 'failure_saving_workflow_bookmarks',
-            surface: 'platform'
-          }
-        ]
-      ]
-    }
+            surface: 'platform',
+          },
+        ],
+      ],
+    },
   ])(
     'shows the bookmark as unset, keeps the others and resolves false when the server $name',
     async ({ failure, bookmarkReports }) => {
@@ -2616,10 +2670,10 @@ describe('useWorkflowBookmarkStore', () => {
       expect(store.isBookmarked(x)).toBe(true)
       expect(store.isBookmarked(y)).toBe(true)
       expect(useToast().toasts).toEqual([
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       ])
       expect(vi.mocked(reportError).mock.calls).toEqual(bookmarkReports)
-    }
+    },
   )
 
   it('shows a bookmark as set while its save is in flight', async () => {

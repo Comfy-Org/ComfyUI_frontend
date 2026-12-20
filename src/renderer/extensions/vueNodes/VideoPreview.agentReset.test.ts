@@ -7,7 +7,7 @@ import {
   describe,
   expect,
   it,
-  onTestFinished
+  onTestFinished,
 } from 'vitest'
 import { computed, defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -38,20 +38,23 @@ const WORKFLOW_ID = 'wf-media'
 const CATALOG: WidgetCatalog = {
   types: {
     MediaNode: { widget_order: [] },
-    OtherMediaNode: { widget_order: [] }
-  }
+    OtherMediaNode: { widget_order: [] },
+  },
 }
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
   return {
     ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
+    nodes: nodes.map(({ flags, ...node }) => ({
+      ...node,
+      flags: { ...flags },
+    })),
   }
 }
 
@@ -74,7 +77,7 @@ function videoItemFor(nodeId: string | number): AugmentedResultItem {
     type: 'output',
     mediaType: 'video',
     nodeId,
-    previewUrl: stableVideoUrlFor(nodeId)
+    previewUrl: stableVideoUrlFor(nodeId),
   }
 }
 
@@ -84,7 +87,7 @@ function renderCanvasHost(graph: LGraph) {
   const host = defineComponent({
     setup() {
       const allNodes = computed(() =>
-        nodeDataStore.getGraphNodesFor(scope.rootGraphId, scope.owningGraphId)
+        nodeDataStore.getGraphNodesFor(scope.rootGraphId, scope.owningGraphId),
       )
       return () =>
         h(
@@ -96,16 +99,16 @@ function renderCanvasHost(graph: LGraph) {
               [
                 h(NodeContent, {
                   nodeId: nodeData.id,
-                  media: { type: 'video', items: [videoItemFor(nodeData.id)] }
-                })
-              ]
-            )
-          )
+                  media: { type: 'video', items: [videoItemFor(nodeData.id)] },
+                }),
+              ],
+            ),
+          ),
         )
-    }
+    },
   })
   const { unmount } = render(host, {
-    global: { plugins: [getActivePinia()!, i18n] }
+    global: { plugins: [getActivePinia()!, i18n] },
   })
   onTestFinished(unmount)
   const videoFor = (nodeId: string | number): HTMLVideoElement | null => {
@@ -120,7 +123,7 @@ function renderCanvasHost(graph: LGraph) {
     recordIds: () =>
       nodeDataStore
         .getGraphNodesFor(scope.rootGraphId, scope.owningGraphId)
-        .map(({ id }) => String(id))
+        .map(({ id }) => String(id)),
   }
 }
 
@@ -138,7 +141,7 @@ function bindProjection(graph: LGraph, saved: ISerialisedGraph) {
       seq: ++seq,
       update,
       actor: 'agent:comfy:host',
-      opIds: []
+      opIds: [],
     })
   }
   expect(deliverTo(follower, host)).toMatchObject({ applied: true })
@@ -199,11 +202,11 @@ describe('a node video element survives an agent lineage reset', () => {
     expect(
       await replaceLineage({
         ...saved,
-        nodes: saved.nodes.map((serialised) => ({
-          ...serialised,
-          type: 'OtherMediaNode'
-        }))
-      })
+        nodes: saved.nodes.map((serialized) => ({
+          ...serialized,
+          type: 'OtherMediaNode',
+        })),
+      }),
     ).toMatchObject({ applied: true })
     await nextTick()
 

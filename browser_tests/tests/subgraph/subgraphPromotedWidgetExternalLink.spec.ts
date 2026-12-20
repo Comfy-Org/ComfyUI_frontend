@@ -30,12 +30,12 @@ async function centerOf(locator: Locator) {
 async function isInputConnected(
   comfyPage: ComfyPage,
   nodeId: string,
-  slot: number
+  slot: number,
 ) {
   return comfyPage.page.evaluate(
     ([id, slot]) =>
       window.app!.graph.getNodeById(id)?.isInputConnected(slot) ?? false,
-    [toNodeId(nodeId), slot] as const
+    [toNodeId(nodeId), slot] as const,
   )
 }
 
@@ -43,13 +43,13 @@ async function wireFirstOutputInto(
   comfyPage: ComfyPage,
   sourceId: string,
   targetId: string,
-  targetInput: number
+  targetInput: number,
 ) {
   const from = comfyPage.vueNodes.getOutputSlotConnectionDot(sourceId, 0)
   const to = comfyPage.vueNodes.getInputSlotConnectionDot(targetId, targetInput)
   await comfyPage.canvasOps.dragAndDrop(
     await centerOf(from),
-    await centerOf(to)
+    await centerOf(to),
   )
   await expect
     .poll(() => isInputConnected(comfyPage, targetId, targetInput))
@@ -59,7 +59,7 @@ async function wireFirstOutputInto(
 async function wireEndpointOffsetFromSlotDot(
   comfyPage: ComfyPage,
   nodeId: string,
-  slot: number
+  slot: number,
 ) {
   const dot = comfyPage.vueNodes.getInputSlotConnectionDot(nodeId, slot)
   const dotCenter = await centerOf(dot)
@@ -70,11 +70,11 @@ async function wireEndpointOffsetFromSlotDot(
         .getElementById('graph-canvas')!
         .getBoundingClientRect()
       const [, y] = window.app!.canvas.ds.convertOffsetToCanvas(
-        node.getInputPos(slot)
+        node.getInputPos(slot),
       )
       return canvasRect.y + y
     },
-    [toNodeId(nodeId), slot] as const
+    [toNodeId(nodeId), slot] as const,
   )
   return Math.abs(endpointY - dotCenter.y)
 }
@@ -82,11 +82,11 @@ async function wireEndpointOffsetFromSlotDot(
 async function attachNodeScreenshot(
   testInfo: TestInfo,
   node: Locator,
-  name: string
+  name: string,
 ) {
   await testInfo.attach(name, {
     body: await node.screenshot(),
-    contentType: 'image/png'
+    contentType: 'image/png',
   })
 }
 
@@ -100,10 +100,10 @@ test.describe(
 
     for (const [label, targetId, targetInput] of [
       ['promoted subgraph host', HOST_ID, HOST_WIDTH_INPUT],
-      ['plain EmptyLatentImage', PLAIN_LATENT_ID, PLAIN_WIDTH_INPUT]
+      ['plain EmptyLatentImage', PLAIN_LATENT_ID, PLAIN_WIDTH_INPUT],
     ] as const) {
       test(`keeps the width label visible after an Int is wired into the ${label}`, async ({
-        comfyPage
+        comfyPage,
       }, testInfo) => {
         const node = comfyPage.vueNodes.getNodeLocator(targetId)
         const widthLabel = node.getByText('width', { exact: true })
@@ -114,12 +114,12 @@ test.describe(
           comfyPage,
           PRIMITIVE_INT_ID,
           targetId,
-          targetInput
+          targetInput,
         )
 
         await expect(
           comfyPage.vueNodes.getInputSlotConnectionDot(targetId, targetInput),
-          'the linked width slot dot keeps anchoring the wire'
+          'the linked width slot dot keeps anchoring the wire',
         ).toBeVisible()
         await attachNodeScreenshot(testInfo, node, 'after-wire.png')
         await expect(widthLabel).toBeVisible()
@@ -127,7 +127,7 @@ test.describe(
     }
 
     test('keeps the promoted text control visible and disabled after a String is wired into the host', async ({
-      comfyPage
+      comfyPage,
     }, testInfo) => {
       const host = comfyPage.vueNodes.getNodeLocator(HOST_ID)
       const textarea = host.getByRole('textbox', { name: 'text', exact: true })
@@ -138,19 +138,19 @@ test.describe(
         comfyPage,
         PRIMITIVE_STRING_ID,
         HOST_ID,
-        HOST_TEXT_INPUT
+        HOST_TEXT_INPUT,
       )
 
       await attachNodeScreenshot(testInfo, host, 'after-wire.png')
       await expect(textarea).toBeVisible()
       await expect(textarea).toBeDisabled()
       await expect(
-        comfyPage.vueNodes.getInputSlotConnectionDot(HOST_ID, HOST_TEXT_INPUT)
+        comfyPage.vueNodes.getInputSlotConnectionDot(HOST_ID, HOST_TEXT_INPUT),
       ).toBeVisible()
     })
 
     test('hides the text control after a String is wired into a plain CLIPTextEncode', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = comfyPage.vueNodes.getNodeLocator(PLAIN_TEXT_ENCODE_ID)
       const textarea = node.getByRole('textbox', { name: 'text', exact: true })
@@ -160,12 +160,12 @@ test.describe(
         comfyPage,
         PRIMITIVE_STRING_ID,
         PLAIN_TEXT_ENCODE_ID,
-        PLAIN_TEXT_INPUT
+        PLAIN_TEXT_INPUT,
       )
 
       await expect(textarea).toHaveCount(0)
       await expect(
-        node.locator('.lg-slot--input[aria-label="text"]')
+        node.locator('.lg-slot--input[aria-label="text"]'),
       ).toBeVisible()
     })
 
@@ -175,21 +175,21 @@ test.describe(
         'plain EmptyLatentImage',
         PLAIN_LATENT_ID,
         PLAIN_BATCH_SIZE_INPUT,
-        'batch_size'
-      ]
+        'batch_size',
+      ],
     ] as const) {
       test(`keeps the wire on the ${label} slot dot after undo and redo`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await wireFirstOutputInto(
           comfyPage,
           PRIMITIVE_INT_ID,
           targetId,
-          targetInput
+          targetInput,
         )
         await expect
           .poll(() =>
-            wireEndpointOffsetFromSlotDot(comfyPage, targetId, targetInput)
+            wireEndpointOffsetFromSlotDot(comfyPage, targetId, targetInput),
           )
           .toBeLessThanOrEqual(ENDPOINT_TOLERANCE_PX)
 
@@ -201,7 +201,7 @@ test.describe(
         await expect(
           comfyPage.vueNodes
             .getNodeLocator(targetId)
-            .getByLabel(slotName, { exact: true })
+            .getByLabel(slotName, { exact: true }),
         ).toBeVisible()
 
         await comfyPage.canvas.click({ position: SECOND_EMPTY_CANVAS_POSITION })
@@ -213,10 +213,10 @@ test.describe(
           .poll(
             () =>
               wireEndpointOffsetFromSlotDot(comfyPage, targetId, targetInput),
-            { message: `wire end drifted off the ${slotName} slot after redo` }
+            { message: `wire end drifted off the ${slotName} slot after redo` },
           )
           .toBeLessThanOrEqual(ENDPOINT_TOLERANCE_PX)
       })
     }
-  }
+  },
 )

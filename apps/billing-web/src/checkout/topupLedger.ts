@@ -8,7 +8,7 @@ const S = 'checkout.fullPage.summary'
 
 export function buildTopupLedger(
   quote: TopupQuote,
-  { workspace, t, locale }: Omit<LedgerContext, 'tierName'>
+  { workspace, t, locale }: Omit<LedgerContext, 'tierName'>,
 ): SummaryLedger {
   const action = t(`${S}.verb.topUp`, {})
   const amount = formatQuoteMoney(quote.amountCents, 'usd', locale)
@@ -21,7 +21,7 @@ export function buildTopupLedger(
     headline: {
       amount: new Intl.NumberFormat(locale).format(quote.credits),
       currency: t(`${S}.credits.bare`, {}),
-      icon: 'coins'
+      icon: 'coins',
     },
     items: [
       {
@@ -29,15 +29,15 @@ export function buildTopupLedger(
         amount,
         sublines: [
           t(`${S}.item.creditsExpire`, {
-            date: longDate(quote.expiresAt, locale)
-          })
-        ]
-      }
+            date: longDate(quote.expiresAt, locale),
+          }),
+        ],
+      },
     ],
     discounts: [],
     chips: [],
     acceptsPromo: false,
     total: amount,
-    trailing: []
+    trailing: [],
   }
 }

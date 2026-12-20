@@ -4,7 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -29,7 +29,7 @@ it.for(['types', 'packages/graph-model/src'])(
     writeFiles(root, {
       'package.json': JSON.stringify({
         name: 'type-consumer',
-        version: '1.0.0'
+        version: '1.0.0',
       }),
       [`${registryDirectory}/entityRegistry.ts`]: `
       export interface Graph {}
@@ -71,11 +71,11 @@ it.for(['types', 'packages/graph-model/src'])(
     `,
       'index.ts': `export { Graph } from './Graph'
       export { Node } from './Node'
-      export { Box } from './Box'`
+      export { Box } from './Box'`,
     })
     const transform = createLitegraphDeclarationTransform(
       root,
-      join(root, registryDirectory)
+      join(root, registryDirectory),
     )
     const options: ts.CompilerOptions = {
       target: ts.ScriptTarget.ESNext,
@@ -86,18 +86,18 @@ it.for(['types', 'packages/graph-model/src'])(
       types: [],
       declaration: true,
       emitDeclarationOnly: true,
-      outDir: join(root, 'out')
+      outDir: join(root, 'out'),
     }
     const program = ts.createProgram([join(root, 'index.ts')], options)
     expect(
       ts
         .getPreEmitDiagnostics(program)
-        .map((diagnostic) => diagnostic.messageText)
+        .map((diagnostic) => diagnostic.messageText),
     ).toEqual([])
     program.emit(undefined, (file, text) => {
       writeFiles(dirname(file), {
         [file.slice(dirname(file).length + 1)]:
-          transform(file, text)?.content ?? text
+          transform(file, text)?.content ?? text,
       })
     })
     const entry = join(root, 'out/index.d.ts')
@@ -109,26 +109,26 @@ it.for(['types', 'packages/graph-model/src'])(
           compiler: {
             overrideTsconfig: {
               compilerOptions: { types: [], skipLibCheck: true },
-              files: [entry]
-            }
+              files: [entry],
+            },
           },
           apiReport: { enabled: false },
           docModel: { enabled: false },
           tsdocMetadata: { enabled: false },
           dtsRollup: {
             enabled: true,
-            untrimmedFilePath: join(root, 'bundle.d.ts')
-          }
+            untrimmedFilePath: join(root, 'bundle.d.ts'),
+          },
         },
         configObjectFullPath: join(root, 'api-extractor.json'),
-        packageJsonFullPath: join(root, 'package.json')
+        packageJsonFullPath: join(root, 'package.json'),
       }),
       {
         localBuild: true,
         messageCallback: (message) => {
           message.handled = true
-        }
-      }
+        },
+      },
     )
     expect(result.succeeded).toBe(true)
     const bundle = readFileSync(join(root, 'bundle.d.ts'), 'utf8')
@@ -149,17 +149,17 @@ it.for(['types', 'packages/graph-model/src'])(
       node.graph = graph
       export const concrete: Graph = node.graph
       export const generic: Box<string> = new Box('value')
-    `
+    `,
     })
     const consumer = ts.createProgram([join(root, 'consumer.ts')], {
       ...options,
       skipLibCheck: false,
-      noEmit: true
+      noEmit: true,
     })
     expect(
       ts
         .getPreEmitDiagnostics(consumer)
-        .map((diagnostic) => diagnostic.messageText)
+        .map((diagnostic) => diagnostic.messageText),
     ).toEqual([])
-  }
+  },
 )

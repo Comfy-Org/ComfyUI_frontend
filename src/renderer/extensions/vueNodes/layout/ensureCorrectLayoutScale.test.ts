@@ -6,14 +6,14 @@ import type { LGraph, LGraphExtra } from '@/lib/litegraph/src/LGraph'
 import { LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import type {
   PointTuple as Point,
-  Rect
+  Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { attachGroupLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { RENDER_SCALE_FACTOR } from '@/renderer/core/layout/transform/graphRenderTransform'
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { canvas: undefined }
+  app: { canvas: undefined },
 }))
 
 import { ensureCorrectLayoutScale } from './ensureCorrectLayoutScale'
@@ -33,7 +33,7 @@ function createNode(id: string, x: number, y: number, w: number, h: number) {
     },
     get boundingRect(): Rect {
       return [this.pos[0], this.pos[1], this.size[0], this.size[1]]
-    }
+    },
   }
 }
 
@@ -45,7 +45,7 @@ function createMockGraph(nodes: MockNode[], extra: LGraphExtra = {}): LGraph {
     nodes: fromAny<LGraph['nodes'], unknown>(nodes),
     groups: [],
     reroutes: new Map(),
-    extra
+    extra,
   })
   Object.defineProperty(graph, 'rootGraph', { get: () => graph })
   return graph
@@ -58,7 +58,7 @@ const TWO_NODE_LAYOUT_ANCHOR = TWO_NODE_LAYOUT_MIN_POS - CREATE_BOUNDS_PADDING
 function twoNodeLayout(): MockNode[] {
   return [
     createNode('1', TWO_NODE_LAYOUT_MIN_POS, TWO_NODE_LAYOUT_MIN_POS, 120, 80),
-    createNode('2', 320, 140, 100, 80)
+    createNode('2', 320, 140, 100, 80),
   ]
 }
 
@@ -70,7 +70,7 @@ function distanceBetweenNodes(nodes: MockNode[]): number {
 function snapshotGeometry(nodes: MockNode[]) {
   return nodes.map((n) => ({
     pos: [...n.pos] as [number, number],
-    size: [...n.size] as [number, number]
+    size: [...n.size] as [number, number],
   }))
 }
 
@@ -78,7 +78,7 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
   it('normalizes legacy Vue-scaled graph once', () => {
     const nodes = twoNodeLayout()
     const graph = createMockGraph(nodes, {
-      workflowRendererVersion: 'Vue'
+      workflowRendererVersion: 'Vue',
     })
 
     const beforeDistance = distanceBetweenNodes(nodes)
@@ -90,14 +90,14 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
     const afterDistance = distanceBetweenNodes(nodes)
     expect(afterDistance / beforeDistance).toBeCloseTo(
       1 / RENDER_SCALE_FACTOR,
-      5
+      5,
     )
   })
 
   it('is idempotent — second call is a no-op', () => {
     const nodes = twoNodeLayout()
     const graph = createMockGraph(nodes, {
-      workflowRendererVersion: 'Vue'
+      workflowRendererVersion: 'Vue',
     })
 
     ensureCorrectLayoutScale(undefined, graph)
@@ -113,7 +113,7 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
   it('does not re-normalize when graph is already marked Vue-corrected even with Vue override', () => {
     const nodes = twoNodeLayout()
     const graph = createMockGraph(nodes, {
-      workflowRendererVersion: 'Vue-corrected'
+      workflowRendererVersion: 'Vue-corrected',
     })
 
     const before = snapshotGeometry(nodes)
@@ -135,14 +135,14 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
     const afterDistance = distanceBetweenNodes(nodes)
     expect(afterDistance / beforeDistance).toBeCloseTo(
       1 / RENDER_SCALE_FACTOR,
-      5
+      5,
     )
   })
 
   it('is a no-op for already-corrected graphs', () => {
     const nodes = twoNodeLayout()
     const graph = createMockGraph(nodes, {
-      workflowRendererVersion: 'Vue-corrected'
+      workflowRendererVersion: 'Vue-corrected',
     })
 
     const before = snapshotGeometry(nodes)
@@ -155,7 +155,7 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
   it('is a no-op for LG metadata', () => {
     const nodes = twoNodeLayout()
     const graph = createMockGraph(nodes, {
-      workflowRendererVersion: 'LG'
+      workflowRendererVersion: 'LG',
     })
 
     const before = snapshotGeometry(nodes)
@@ -179,7 +179,7 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
   it('skips null subgraph IO nodes', () => {
     const nodes = twoNodeLayout()
     const graph = createMockGraph(nodes, {
-      workflowRendererVersion: 'Vue'
+      workflowRendererVersion: 'Vue',
     }) as LGraph & {
       inputNode: null
       outputNode: null
@@ -195,13 +195,13 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
   it('normalizes reroutes', () => {
     const nodes = twoNodeLayout()
     const graph = createMockGraph(nodes, {
-      workflowRendererVersion: 'Vue'
+      workflowRendererVersion: 'Vue',
     })
 
     const reroute = fromPartial<Reroute>({
       id: 1,
       pos: [200, 200] as Point,
-      linkIds: new Set([1])
+      linkIds: new Set([1]),
     })
     graph.reroutes.set(toRerouteId(1), reroute)
 
@@ -211,18 +211,18 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
     const relative = 200 - anchor
     expect(reroute.pos[0]).toBeCloseTo(
       anchor + relative / RENDER_SCALE_FACTOR,
-      5
+      5,
     )
     expect(reroute.pos[1]).toBeCloseTo(
       anchor + relative / RENDER_SCALE_FACTOR,
-      5
+      5,
     )
   })
 
   it('normalizes registered groups in one bounds write', () => {
     const nodes = twoNodeLayout()
     const graph = createMockGraph(nodes, {
-      workflowRendererVersion: 'Vue'
+      workflowRendererVersion: 'Vue',
     })
 
     const group = new LGraphGroup('normalize-me', toGroupId(810))
@@ -236,7 +236,7 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
     ensureCorrectLayoutScale(undefined, graph)
 
     const boundsWrites = applyOperation.mock.calls.filter(
-      ([operation]) => operation.type === 'setGroupBounds'
+      ([operation]) => operation.type === 'setGroupBounds',
     )
     expect(boundsWrites).toHaveLength(1)
 
@@ -245,11 +245,11 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
     const layout = layoutStore.getGroupLayout(graph.id, toGroupId(810))
     expect(layout?.position.x).toBeCloseTo(
       anchor + relative / RENDER_SCALE_FACTOR,
-      5
+      5,
     )
     expect(layout?.position.y).toBeCloseTo(
       anchor + relative / RENDER_SCALE_FACTOR,
-      5
+      5,
     )
     expect(layout?.size.width).toBeCloseTo(300 / RENDER_SCALE_FACTOR, 5)
     expect(layout?.size.height).toBeCloseTo(200 / RENDER_SCALE_FACTOR, 5)
@@ -258,7 +258,7 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
   it('updates group geometry in place without replacing arrays', () => {
     const nodes = twoNodeLayout()
     const graph = createMockGraph(nodes, {
-      workflowRendererVersion: 'Vue'
+      workflowRendererVersion: 'Vue',
     })
 
     const group = new LGraphGroup('normalize-me')
@@ -280,7 +280,7 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
     for (let i = 0; i < 5; i++) {
       const nodes = twoNodeLayout()
       const graph = createMockGraph(nodes, {
-        workflowRendererVersion: 'Vue'
+        workflowRendererVersion: 'Vue',
       })
 
       ensureCorrectLayoutScale(undefined, graph)

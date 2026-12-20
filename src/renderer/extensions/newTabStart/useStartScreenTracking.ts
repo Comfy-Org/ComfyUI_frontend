@@ -2,7 +2,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   NewTabAction,
   NewTabActionDetails,
-  NewTabContext
+  NewTabContext,
 } from '@comfyorg/telemetry/types'
 
 const ENDS_SEARCH = new Set<NewTabAction>([
@@ -10,11 +10,11 @@ const ENDS_SEARCH = new Set<NewTabAction>([
   'search_ask_agent',
   'agent_sent',
   'recent',
-  'popular_template'
+  'popular_template',
 ])
 
 export function useStartScreenTracking({
-  hasRecents
+  hasRecents,
 }: {
   hasRecents: () => boolean
 }) {
@@ -30,7 +30,7 @@ export function useStartScreenTracking({
     shownTabs.add(tab)
     useTelemetry()?.trackNewTabScreenShown({
       ...context(),
-      is_return: isReturn
+      is_return: isReturn,
     })
   }
 
@@ -39,7 +39,7 @@ export function useStartScreenTracking({
     useTelemetry()?.trackNewTabAction({
       action: name,
       ...details,
-      ...context()
+      ...context(),
     })
   }
 

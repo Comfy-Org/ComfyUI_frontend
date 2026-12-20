@@ -6,33 +6,33 @@ import { mockAssets } from '@/platform/assets/fixtures/ui-mock-assets'
 
 const baseAsset = mockAssets[0]
 const createAssetData = (
-  overrides: Partial<AssetDisplayItem> = {}
+  overrides: Partial<AssetDisplayItem> = {},
 ): AssetDisplayItem => ({
   ...baseAsset,
   secondaryText:
     'High-quality realistic images with perfect detail and natural lighting effects for professional photography',
   badges: [
     { label: 'checkpoints', type: 'type' },
-    { label: '2.1 GB', type: 'size' }
+    { label: '2.1 GB', type: 'size' },
   ],
   stats: {
     downloadCount: '1.8k',
-    stars: '4.2k'
+    stars: '4.2k',
   },
-  ...overrides
+  ...overrides,
 })
 
 const meta: Meta<typeof AssetCard> = {
   title: 'Platform/Assets/AssetCard',
   component: AssetCard,
   parameters: {
-    layout: 'centered'
+    layout: 'centered',
   },
   decorators: [
     () => ({
-      template: '<div class="p-8 bg-background"><story /></div>'
-    })
-  ]
+      template: '<div class="p-8 bg-background"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -41,84 +41,84 @@ type Story = StoryObj<typeof meta>
 export const Interactive: Story = {
   args: {
     asset: createAssetData(),
-    interactive: true
+    interactive: true,
   },
   decorators: [
     () => ({
-      template: '<div class="p-8 bg-background max-w-96"><story /></div>'
-    })
+      template: '<div class="p-8 bg-background max-w-96"><story /></div>',
+    }),
   ],
   parameters: {
     docs: {
       description: {
         story:
-          'Default AssetCard with complete data including badges and all stats.'
-      }
-    }
-  }
+          'Default AssetCard with complete data including badges and all stats.',
+      },
+    },
+  },
 }
 
 export const NonInteractive: Story = {
   args: {
     asset: createAssetData(),
-    interactive: false
+    interactive: false,
   },
   decorators: [
     () => ({
-      template: '<div class="p-8 bg-background max-w-96"><story /></div>'
-    })
+      template: '<div class="p-8 bg-background max-w-96"><story /></div>',
+    }),
   ],
   parameters: {
     docs: {
       description: {
         story:
-          'AssetCard in non-interactive mode - renders as div without button semantics.'
-      }
-    }
-  }
+          'AssetCard in non-interactive mode - renders as div without button semantics.',
+      },
+    },
+  },
 }
 
 export const WithPreviewImage: Story = {
   args: {
     asset: createAssetData({
-      preview_url: '/assets/images/comfy-logo-single.svg'
+      preview_url: '/assets/images/comfy-logo-single.svg',
     }),
-    interactive: true
+    interactive: true,
   },
   decorators: [
     () => ({
-      template: '<div class="p-8 bg-background max-w-96"><story /></div>'
-    })
+      template: '<div class="p-8 bg-background max-w-96"><story /></div>',
+    }),
   ],
   parameters: {
     docs: {
       description: {
-        story: 'AssetCard with a preview image displayed.'
-      }
-    }
-  }
+        story: 'AssetCard with a preview image displayed.',
+      },
+    },
+  },
 }
 
 export const FallbackGradient: Story = {
   args: {
     asset: createAssetData({
-      preview_url: undefined
+      preview_url: undefined,
     }),
-    interactive: true
+    interactive: true,
   },
   decorators: [
     () => ({
-      template: '<div class="p-8 bg-background max-w-96"><story /></div>'
-    })
+      template: '<div class="p-8 bg-background max-w-96"><story /></div>',
+    }),
   ],
   parameters: {
     docs: {
       description: {
         story:
-          'AssetCard showing fallback gradient when no preview image is available.'
-      }
-    }
-  }
+          'AssetCard showing fallback gradient when no preview image is available.',
+      },
+    },
+  },
 }
 
 export const EdgeCases: Story = {
@@ -128,30 +128,30 @@ export const EdgeCases: Story = {
       const edgeCases = [
         createAssetData({
           name: 'Complete Data',
-          secondaryText: 'Asset with all data present for comparison'
+          secondaryText: 'Asset with all data present for comparison',
         }),
         createAssetData({
           id: 'no-badges',
           name: 'No Badges',
           secondaryText:
             'Testing graceful handling when badges are not provided',
-          badges: []
+          badges: [],
         }),
         createAssetData({
           id: 'no-stars',
           name: 'No Stars',
           secondaryText: 'Testing missing stars data gracefully',
           stats: {
-            downloadCount: '1.8k'
-          }
+            downloadCount: '1.8k',
+          },
         }),
         createAssetData({
           id: 'no-downloads',
           name: 'No Downloads',
           secondaryText: 'Testing missing downloads data gracefully',
           stats: {
-            stars: '4.2k'
-          }
+            stars: '4.2k',
+          },
         }),
         createAssetData({
           id: 'no-date',
@@ -159,20 +159,20 @@ export const EdgeCases: Story = {
           secondaryText: 'Testing missing date data gracefully',
           stats: {
             stars: '4.2k',
-            downloadCount: '1.8k'
-          }
+            downloadCount: '1.8k',
+          },
         }),
         createAssetData({
           id: 'no-stats',
           name: 'No Stats',
           secondaryText: 'Testing when all stats are missing',
-          stats: {}
+          stats: {},
         }),
         createAssetData({
           id: 'long-desc',
           name: 'Long Description',
           secondaryText:
-            'This is a very long description that should demonstrate how the component handles text overflow and truncation with ellipsis. The description continues with even more content to ensure we test the 2-line clamp behavior properly and see how it renders when there is significantly more text than can fit in the allocated space.'
+            'This is a very long description that should demonstrate how the component handles text overflow and truncation with ellipsis. The description continues with even more content to ensure we test the 2-line clamp behavior properly and see how it renders when there is significantly more text than can fit in the allocated space.',
         }),
         createAssetData({
           id: 'minimal',
@@ -180,8 +180,8 @@ export const EdgeCases: Story = {
           secondaryText: 'Basic model',
           tags: ['models'],
           badges: [],
-          stats: {}
-        })
+          stats: {},
+        }),
       ]
 
       return { edgeCases }
@@ -196,15 +196,15 @@ export const EdgeCases: Story = {
           @select="(asset) => console.log('Selected:', asset)"
         />
       </div>
-    `
+    `,
   }),
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         story:
-          'All AssetCard edge cases in a grid layout to test graceful handling of missing data, badges, stats, and long descriptions.'
-      }
-    }
-  }
+          'All AssetCard edge cases in a grid layout to test graceful handling of missing data, badges, stats, and long descriptions.',
+      },
+    },
+  },
 }

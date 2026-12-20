@@ -15,7 +15,7 @@ import frMessages from '@/locales/fr/main.json' with { type: 'json' }
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   zAgentAdmissionError,
-  zAgentWsEvent
+  zAgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import {
@@ -29,7 +29,7 @@ import {
   THINKING_TEXT,
   TOOL_CALL_EVENT,
   agentMessageDeltaEvent,
-  agentTest
+  agentTest,
 } from '@e2e/tests/agent/agentPanelMocks'
 
 const test = mergeTests(agentTest, webSocketFixture)
@@ -42,8 +42,8 @@ const NO_FUNDS_ERROR = zAgentAdmissionError.parse({
   error: {
     message: 'Add credits to continue.',
     reason: 'no_funds',
-    type: 'PAYMENT_REQUIRED'
-  }
+    type: 'PAYMENT_REQUIRED',
+  },
 })
 
 test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
@@ -55,18 +55,18 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     test('does not expose the Agent button', async ({
       agentPanel,
       page,
-      postedMessages
+      postedMessages,
     }) => {
       expect(postedMessages).toHaveLength(0)
 
       const tabBarActions = page.getByTestId(
-        TestIds.topbar.integratedTabBarActions
+        TestIds.topbar.integratedTabBarActions,
       )
       await expect(tabBarActions).toBeVisible()
       await expect(tabBarActions).toHaveAttribute(
         'data-agent-gate-settled',
         'true',
-        { timeout: 30_000 }
+        { timeout: 30_000 },
       )
 
       await expect(agentPanel.openButton).toHaveCount(0)
@@ -78,7 +78,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     agentPanel,
     page,
     postedMessages,
-    getAgentSocket
+    getAgentSocket,
   }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
 
@@ -89,13 +89,13 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
     pushEvent(ws, THINKING_EVENT)
     const streamingLabel = agentPanel.root.getByText(THINKING_TEXT, {
-      exact: true
+      exact: true,
     })
     await expect(streamingLabel).toBeVisible()
 
     await expect
       .poll(() =>
-        streamingLabel.evaluate((el) => getComputedStyle(el).animationName)
+        streamingLabel.evaluate((el) => getComputedStyle(el).animationName),
       )
       .toBe('agent-shimmer')
   })
@@ -103,7 +103,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
   test('shows the greeting, inserts a suggested prompt, and completes a chat turn', async ({
     agentPanel,
     postedMessages,
-    getAgentSocket
+    getAgentSocket,
   }) => {
     test.setTimeout(30_000)
 
@@ -112,7 +112,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
     await expect(panel.getByRole('note')).toHaveCount(1)
     await expect(
-      panel.getByRole('note', { name: 'Free use notice' })
+      panel.getByRole('note', { name: 'Free use notice' }),
     ).toBeVisible()
     await expect(panel.getByText(/^Hello/)).toBeVisible()
     await expect(panel.getByText('What do you want to make?')).toBeVisible()
@@ -128,7 +128,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await expect(composer).toHaveText(firstPrompt)
     expect(
       postedMessages,
-      'inserting a prompt must not POST a message'
+      'inserting a prompt must not POST a message',
     ).toHaveLength(0)
 
     const ws = await getAgentSocket()
@@ -142,30 +142,30 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
     pushEvent(ws, TOOL_CALL_EVENT)
     const summary = panel.getByRole('button', {
-      name: new RegExp(`^${enMessages.agent.worked}(?: for .+)?$`)
+      name: new RegExp(`^${enMessages.agent.worked}(?: for .+)?$`),
     })
     await expect(summary).toHaveCount(0)
     await expect(panel.getByText('Set widget')).toBeVisible()
     await expect(panel.getByText(THINKING_TEXT, { exact: true })).toBeVisible()
     await expect(
-      panel.getByText(enMessages.agent.working, { exact: true })
+      panel.getByText(enMessages.agent.working, { exact: true }),
     ).toBeVisible()
 
     pushEvent(ws, INTERMEDIATE_MESSAGE_EVENT)
     await expect(
       panel.getByText(
-        'The first graph edit is complete. I will check the remaining work.'
-      )
+        'The first graph edit is complete. I will check the remaining work.',
+      ),
     ).toBeVisible()
     await expect(summary).toHaveCount(0)
     await expect(panel.getByText('Set widget')).toBeVisible()
     await expect(
-      panel.getByText(enMessages.agent.working, { exact: true })
+      panel.getByText(enMessages.agent.working, { exact: true }),
     ).toHaveCount(0)
 
     pushEvent(ws, RESUMED_THINKING_EVENT)
     await expect(
-      panel.getByText('Checking the remaining edits.', { exact: true })
+      panel.getByText('Checking the remaining edits.', { exact: true }),
     ).toBeVisible()
     await expect(summary).toHaveCount(0)
     await expect(panel.getByText('Set widget')).toBeVisible()
@@ -174,7 +174,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
     await expect(summary).toHaveCount(0)
     await expect(
-      panel.getByText('Checking the remaining edits.', { exact: true })
+      panel.getByText('Checking the remaining edits.', { exact: true }),
     ).toBeVisible()
 
     pushEvent(ws, RESIZE_IMAGE_TOOL_EVENT)
@@ -191,13 +191,13 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
     pushEvent(ws, MESSAGE_DELTA_EVENT)
     await expect(
-      panel.locator('strong', { hasText: 'fully ready' })
+      panel.locator('strong', { hasText: 'fully ready' }),
     ).toBeVisible()
     await expect(activityRows).toHaveCount(5)
 
     pushEvent(ws, RESUMED_THINKING_EVENT)
     await expect(
-      panel.getByText('Checking the remaining edits.', { exact: true })
+      panel.getByText('Checking the remaining edits.', { exact: true }),
     ).toHaveCount(2)
     await expect(activityRows).toHaveCount(6)
     await expect(summary).toHaveCount(0)
@@ -210,7 +210,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await expect(summary).toHaveAttribute('aria-expanded', 'false')
     await expect(activityRows).toHaveCount(0)
     await expect(
-      panel.locator('strong', { hasText: 'fully ready' })
+      panel.locator('strong', { hasText: 'fully ready' }),
     ).toBeVisible()
 
     await summary.click()
@@ -218,7 +218,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await expect(activityRows).toHaveCount(6)
     await expect(panel.getByText(THINKING_TEXT, { exact: true })).toBeVisible()
     await expect(
-      panel.getByText('Checking the remaining edits.', { exact: true })
+      panel.getByText('Checking the remaining edits.', { exact: true }),
     ).toHaveCount(2)
     await expect(panel.getByText('Set widget')).toBeVisible()
     await expect(panel.getByText('Opened a new tab')).toBeVisible()
@@ -247,7 +247,9 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
       pushEvent(
         ws,
-        agentMessageDeltaEvent('Select it and press Ctrl+B to bypass the node.')
+        agentMessageDeltaEvent(
+          'Select it and press Ctrl+B to bypass the node.',
+        ),
       )
       pushEvent(ws, MESSAGE_DONE_EVENT)
 
@@ -258,16 +260,16 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
       await expect(reply.locator('kbd')).toHaveText(['Alt', 'Q'])
       await expect(reply).toContainText('Alt+Q')
       await expect(reply).not.toContainText('Ctrl+B')
-    }
+    },
   )
 
   test('identifies a generated video and honors its play affordance', async ({
     agentPanel,
     comfyPage,
     getAgentSocket,
-    postedMessages
+    postedMessages,
   }) => {
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
     await agentPanel.open()
 
     await test.step('Receive a reply with an image and a video', async () => {
@@ -279,8 +281,8 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         ws,
         agentMessageDeltaEvent(
           '![generated_still.png](https://media.comfy.org/website/comfy-agent/generated_still.png)\n\n' +
-            '[generated_clip.mp4](https://media.comfy.org/website/comfy-agent/generated_clip.mp4)'
-        )
+            '[generated_clip.mp4](https://media.comfy.org/website/comfy-agent/generated_clip.mp4)',
+        ),
       )
     })
 
@@ -289,7 +291,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         .getByRole('button', { name: 'generated_still.png', exact: true })
         .click()
       const imageOpenedGallery = comfyPage.page.getByRole('dialog', {
-        name: enMessages.g.gallery
+        name: enMessages.g.gallery,
       })
       await imageOpenedGallery
         .getByRole('button', { name: enMessages.g.next })
@@ -300,15 +302,16 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         .poll(() =>
           navigatedVideo.evaluate(
             (video: HTMLVideoElement) =>
-              video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA
-          )
+              video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA,
+          ),
         )
         .toBe(true)
       await expect
         .poll(() =>
           navigatedVideo.evaluate(
-            (video: HTMLVideoElement) => video.paused && video.currentTime === 0
-          )
+            (video: HTMLVideoElement) =>
+              video.paused && video.currentTime === 0,
+          ),
         )
         .toBe(true)
       await comfyPage.mediaLightbox.closeButton.click()
@@ -316,7 +319,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
     const videoTile = agentPanel.root.getByRole('button', {
       name: enMessages.agent.openVideo.replace('{name}', 'generated_clip.mp4'),
-      exact: true
+      exact: true,
     })
     const preview = videoTile.getByTestId('reply-video-preview')
 
@@ -330,7 +333,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
       await preview.hover()
       await expect
         .poll(() =>
-          preview.evaluate((video: HTMLVideoElement) => video.currentTime)
+          preview.evaluate((video: HTMLVideoElement) => video.currentTime),
         )
         .toBeGreaterThan(0)
       await expect(affordance).toHaveCount(0)
@@ -344,7 +347,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
       await expect(player).toBeVisible()
       await expect
         .poll(() =>
-          player.evaluate((video: HTMLVideoElement) => video.currentTime)
+          player.evaluate((video: HTMLVideoElement) => video.currentTime),
         )
         .toBeGreaterThan(0)
     })
@@ -353,7 +356,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
   test.describe('reply media whose file is missing', () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.page.route(/\/api\/view\?.*missing_clip/, (route) =>
-        route.fulfill({ status: 404, body: '' })
+        route.fulfill({ status: 404, body: '' }),
       )
     })
 
@@ -361,7 +364,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
       'says a generated video could not be loaded',
       { tag: '@screenshot' },
       async ({ agentPanel, comfyPage, getAgentSocket, postedMessages }) => {
-        await comfyPage.page.mouse.move(0, 0)
+        await comfyPage.page.mouse.move(-1, -1)
         await agentPanel.open()
 
         await agentPanel.sendMessage('Generate a short video')
@@ -369,23 +372,23 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         pushEvent(
           await getAgentSocket(),
           agentMessageDeltaEvent(
-            '![your video](/api/view?filename=missing_clip_00001_.mp4&type=output)'
-          )
+            '![your video](/api/view?filename=missing_clip_00001_.mp4&type=output)',
+          ),
         )
         pushEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
 
         const tile = agentPanel.root.getByRole('button', {
           name: enMessages.agent.assetLoadFailed.replace(
             '{name}',
-            'your video'
+            'your video',
           ),
-          exact: true
+          exact: true,
         })
         await expect(tile).toBeDisabled()
         await expect(tile.getByTestId('reply-video-preview')).toHaveCount(0)
         await expect(tile.getByTestId('reply-video-affordance')).toHaveCount(0)
         await expectElementScreenshot(tile, 'agent-reply-missing-video.png')
-      }
+      },
     )
   })
 
@@ -394,13 +397,13 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
     test('localizes an admission paywall without losing the rejected prompt', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       const panel = agentPanel.root
       const composer = panel.getByRole('textbox', {
         name: frMessages.agent.placeholder,
-        exact: true
+        exact: true,
       })
       const prompt = 'Build a product photo workflow'
 
@@ -410,7 +413,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
           await route.fulfill({
             status: 402,
             contentType: 'application/json',
-            body: JSON.stringify(NO_FUNDS_ERROR)
+            body: JSON.stringify(NO_FUNDS_ERROR),
           })
         })
       })
@@ -426,24 +429,24 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
       await test.step('keep the failed message in the chat and surface the localized paywall', async () => {
         await expect(panel.getByTestId('user-message-bubble')).toHaveText(
-          prompt
+          prompt,
         )
         await expect(composer).toHaveText('')
         const paywall = agentPanel.conversation.getByRole('alert').filter({
-          hasText: frMessages.agent.paywall.title
+          hasText: frMessages.agent.paywall.title,
         })
         await expect(paywall).toContainText(frMessages.agent.paywall.title)
         await expect(paywall).toContainText(
-          frMessages.agent.paywall.body.subscribed
+          frMessages.agent.paywall.body.subscribed,
         )
         await expect(paywall).not.toContainText(NO_FUNDS_ERROR.error.message)
         const retryButton = agentPanel.conversation.getByRole('button', {
           name: frMessages.g.retry,
-          exact: true
+          exact: true,
         })
         const deleteButton = agentPanel.conversation.getByRole('button', {
           name: frMessages.g.delete,
-          exact: true
+          exact: true,
         })
         await expect(retryButton).toBeEnabled()
         await expect(deleteButton).toBeEnabled()
@@ -457,7 +460,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     agentPanel,
     comfyPage,
     getAgentSocket,
-    postedMessages
+    postedMessages,
   }) => {
     test.setTimeout(30_000)
     const page = comfyPage.page
@@ -470,7 +473,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
       await expect.poll(() => postedMessages.length).toBe(1)
       pushEvent(await getAgentSocket(), THINKING_EVENT)
       await expect(
-        agentPanel.root.getByRole('button', { name: enMessages.agent.stop })
+        agentPanel.root.getByRole('button', { name: enMessages.agent.stop }),
       ).toBeVisible()
       await expect(paywall).toHaveCount(0)
       pushEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
@@ -488,7 +491,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
           seq: 1,
           role: 'user',
           status: 'complete',
-          content: { text: 'Complete this workflow without a refusal' }
+          content: { text: 'Complete this workflow without a refusal' },
         },
         {
           id: firstTurn.message_id,
@@ -497,13 +500,13 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
           seq: 2,
           role: 'assistant',
           status: 'complete',
-          content: { text: 'Done.' }
-        }
+          content: { text: 'Done.' },
+        },
       ]
       await page.route('**/api/agent/threads/*/messages', (route) =>
         route.request().method() === 'GET'
           ? route.fulfill(jsonRoute(history))
-          : route.fallback()
+          : route.fallback(),
       )
       agentBilling.setFundingState('funded')
       const recovery = agentBilling.holdNextFundedRefresh()
@@ -523,7 +526,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await test.step('reopen without the stale paywall', async () => {
       await agentPanel.open()
       await expect(
-        agentPanel.root.getByTestId('user-message-bubble')
+        agentPanel.root.getByTestId('user-message-bubble'),
       ).toHaveText(['Complete this workflow without a refusal'])
       await expect(paywall).toHaveCount(0)
       agentBilling.resumeRefreshes()
@@ -532,7 +535,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await test.step('show the standing paywall after a second exhaustion', async () => {
       agentBilling.setFundingState('exhausted')
       await agentPanel.sendMessage(
-        'Complete another workflow without a refusal'
+        'Complete another workflow without a refusal',
       )
       await expect.poll(() => postedMessages.length).toBe(2)
       expect(acceptedTurns).toHaveLength(2)
@@ -542,11 +545,11 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         await getAgentSocket(),
         zAgentWsEvent.parse({
           ...THINKING_EVENT,
-          data: { ...THINKING_EVENT.data, message_id: secondTurn.message_id }
-        })
+          data: { ...THINKING_EVENT.data, message_id: secondTurn.message_id },
+        }),
       )
       await expect(
-        agentPanel.root.getByRole('button', { name: enMessages.agent.stop })
+        agentPanel.root.getByRole('button', { name: enMessages.agent.stop }),
       ).toBeVisible()
       pushEvent(
         await getAgentSocket(),
@@ -554,25 +557,30 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
           ...MESSAGE_DONE_EVENT,
           data: {
             ...MESSAGE_DONE_EVENT.data,
-            message_id: secondTurn.message_id
-          }
-        })
+            message_id: secondTurn.message_id,
+          },
+        }),
       )
       await expect(paywall).toBeVisible()
     })
 
     await test.step('remove the standing paywall after the final funded refresh', async () => {
+      const recovery = agentBilling.holdNextFundedRefresh()
       agentBilling.setFundingState('funded')
       await paywall
         .getByRole('button', { name: enMessages.agent.paywall.addCredits })
         .click()
+      await new TopUpCreditsDialog(page).waitForVisible()
+      await recovery.entered
+      recovery.release()
+      await recovery.completed
       await expect(paywall).toHaveCount(0)
     })
   })
 
   test('keeps a failed prompt available to retry', async ({
     agentPanel,
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.route(
       '**/api/agent/threads/*/messages',
@@ -580,9 +588,9 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         if (route.request().method() !== 'POST') return route.fallback()
         await route.fulfill({
           status: 500,
-          body: 'Agent temporarily unavailable'
+          body: 'Agent temporarily unavailable',
         })
-      }
+      },
     )
     await agentPanel.open()
 
@@ -591,10 +599,10 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await agentPanel.sendButton.click()
 
     await expect(agentPanel.root.getByTestId('user-message-bubble')).toHaveText(
-      prompt
+      prompt,
     )
     await expect(agentPanel.pendingSendError).toContainText(
-      enMessages.agent.sendFailed
+      enMessages.agent.sendFailed,
     )
     await expect(agentPanel.composer).toHaveText('')
     await expect(agentPanel.retryPendingButton).toBeEnabled()
@@ -603,7 +611,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
   test('shows a privacy-safe failure without retrying an unreadable accepted response', async ({
     agentPanel,
-    comfyPage
+    comfyPage,
   }) => {
     let postCount = 0
     await comfyPage.page.route(
@@ -614,16 +622,16 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         await route.fulfill({
           status: 202,
           contentType: 'application/json',
-          body: 'not-json'
+          body: 'not-json',
         })
-      }
+      },
     )
     await agentPanel.open()
 
     await agentPanel.sendMessage('Build a product photo workflow')
 
     await expect(agentPanel.pendingSendError).toHaveText(
-      enMessages.agent.sendFailedUncertain
+      enMessages.agent.sendFailedUncertain,
     )
     await expect(agentPanel.composer).toHaveText('')
     await expect(agentPanel.retryPendingButton).toHaveCount(0)
@@ -631,16 +639,69 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     expect(postCount).toBe(1)
   })
 
+  test('offers Retry after Cloud rejects the send before starting a turn', async ({
+    agentPanel,
+    comfyPage,
+  }) => {
+    let postCount = 0
+    let releaseRetryAcknowledgement!: () => void
+    const retryAcknowledgement = new Promise<void>((resolve) => {
+      releaseRetryAcknowledgement = resolve
+    })
+    await comfyPage.page.route(
+      '**/api/agent/threads/*/messages',
+      async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        postCount += 1
+        if (postCount === 1) {
+          await route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              error: { message: 'Turn could not start' },
+            }),
+          })
+          return
+        }
+        await retryAcknowledgement
+        await route.fulfill({
+          status: 202,
+          contentType: 'application/json',
+          body: JSON.stringify({ thread_id: 'th-html', message_id: 'm-html' }),
+        })
+      },
+    )
+    await agentPanel.open()
+
+    await agentPanel.sendMessage('Build a product photo workflow')
+
+    await expect(agentPanel.pendingSendError).toHaveText(
+      `${enMessages.agent.sendFailed}: Turn could not start`,
+    )
+    await expect(agentPanel.retryPendingButton).toBeEnabled()
+
+    await agentPanel.retryPendingButton.click()
+
+    try {
+      await expect.poll(() => postCount).toBe(2)
+      await expect(agentPanel.sendingSpinner).toBeVisible()
+    } finally {
+      releaseRetryAcknowledgement()
+    }
+    await expect(agentPanel.sendingSpinner).toHaveCount(0)
+    await expect(agentPanel.pendingSendError).toHaveCount(0)
+  })
+
   test.describe('diagnostic report', () => {
     test.use({
       permissions: ['clipboard-read', 'clipboard-write'],
-      crdtDebugEnabled: true
+      crdtDebugEnabled: true,
     })
 
     test('copies retained tool metadata with privacy sources turned off', async ({
       agentPanel,
       comfyPage,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       await test.step('turn off every optional privacy source', async () => {
         await agentPanel.open()
@@ -653,16 +714,16 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         await composer.fill('private diagnostic prompt')
         await agentPanel.root.getByRole('button', { name: 'Send' }).click()
         await expect(
-          agentPanel.root.getByRole('button', { name: 'Stop' })
+          agentPanel.root.getByRole('button', { name: 'Stop' }),
         ).toBeVisible()
         await expect(
-          agentPanel.root.getByTestId('user-message-bubble')
+          agentPanel.root.getByTestId('user-message-bubble'),
         ).toHaveText('private diagnostic prompt')
         await expect(agentPanel.sendingSpinner).toHaveCount(0)
         const ws = await getAgentSocket()
         pushEvent(ws, THINKING_EVENT)
         await expect(
-          agentPanel.root.getByText(THINKING_TEXT, { exact: true })
+          agentPanel.root.getByText(THINKING_TEXT, { exact: true }),
         ).toBeVisible()
 
         pushEvent(ws, TOOL_CALL_EVENT)
@@ -680,10 +741,10 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
               settings: report.includes('- Settings: turned off'),
               workflow: report.includes('- Workflow: turned off'),
               toolStatus: report.includes(
-                '- Agent tool calls: collected (1/1 retained calls)'
+                '- Agent tool calls: collected (1/1 retained calls)',
               ),
               toolName: report.includes('"name": "set_widget"'),
-              privateThinking: report.includes(THINKING_TEXT)
+              privateThinking: report.includes(THINKING_TEXT),
             }
           })
           .toEqual({
@@ -692,7 +753,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
             workflow: true,
             toolStatus: true,
             toolName: true,
-            privateThinking: false
+            privateThinking: false,
           })
       })
     })
@@ -701,12 +762,12 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
   test.describe('composer sizing', () => {
     test.use({
       viewport: { width: 1920, height: 1080 },
-      permissions: ['clipboard-read', 'clipboard-write']
+      permissions: ['clipboard-read', 'clipboard-write'],
     })
 
     test('caps long text at 400px and scrolls internally', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       await agentPanel.open()
 
@@ -719,13 +780,13 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
       await expect
         .poll(() =>
           input.evaluate((element) =>
-            Math.round(element.getBoundingClientRect().height)
-          )
+            Math.round(element.getBoundingClientRect().height),
+          ),
         )
         .toBeGreaterThan(200)
 
       await comfyPage.clipboard.writeText(
-        'An overflowing prompt line\n'.repeat(60)
+        'An overflowing prompt line\n'.repeat(60),
       )
       await composer.press('ControlOrMeta+a')
       await composer.press('ControlOrMeta+v')
@@ -733,12 +794,12 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         .poll(() =>
           input.evaluate((element) => ({
             height: Math.round(element.getBoundingClientRect().height),
-            scrolls: element.scrollHeight > element.clientHeight
-          }))
+            scrolls: element.scrollHeight > element.clientHeight,
+          })),
         )
         .toEqual({ height: 400, scrolls: true })
       await expect(
-        panel.getByText('What do you want to make?')
+        panel.getByText('What do you want to make?'),
       ).toBeInViewport()
 
       await panel
@@ -748,18 +809,18 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         .poll(() =>
           input.evaluate((element) => ({
             height: Math.round(element.getBoundingClientRect().height),
-            scrolls: element.scrollHeight > element.clientHeight
-          }))
+            scrolls: element.scrollHeight > element.clientHeight,
+          })),
         )
         .toEqual({ height: 400, scrolls: true })
       await expect(
-        panel.getByText('What do you want to make?')
+        panel.getByText('What do you want to make?'),
       ).toBeInViewport()
     })
 
     test('starts typing from a click below the first prompt line', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       await agentPanel.open()
 
@@ -772,7 +833,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
   })
 
   test('T-28 / PM-677 / FE-1320 keeps the Agent scrollbar track transparent', async ({
-    agentPanel
+    agentPanel,
   }) => {
     await agentPanel.open()
 
@@ -786,7 +847,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         .backgroundColor,
       backgroundImage: getComputedStyle(element, '::-webkit-scrollbar-track')
         .backgroundImage,
-      scrollbarColor: getComputedStyle(element).scrollbarColor
+      scrollbarColor: getComputedStyle(element).scrollbarColor,
     }))
 
     expect(track.backgroundColor).toBe('rgba(0, 0, 0, 0)')
@@ -796,7 +857,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
   test('sizes the add-to-prompt menu around its longest item', async ({
     agentPanel,
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
     await agentPanel.open()
@@ -808,17 +869,17 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
     const menu = page.getByRole('menu')
     const longestItem = menu.getByRole('menuitem', {
-      name: enMessages.agent.addFromAssets
+      name: enMessages.agent.addFromAssets,
     })
     const icon = longestItem.locator('[class*="icon-["]')
     const label = longestItem.getByText(enMessages.agent.addFromAssets, {
-      exact: true
+      exact: true,
     })
     const items = menu.getByRole('menuitem')
 
     await expect(longestItem).toBeVisible()
     await expect(items.nth(0)).toHaveAccessibleName(
-      enMessages.agent.addFromAssets
+      enMessages.agent.addFromAssets,
     )
     await expect(items.nth(1)).toHaveAccessibleName(enMessages.agent.nodes)
     await expect(items.nth(2)).toHaveAccessibleName(enMessages.agent.workflows)
@@ -830,7 +891,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         const [itemBox, iconBox, labelBox] = await Promise.all([
           longestItem.boundingBox(),
           icon.boundingBox(),
-          label.boundingBox()
+          label.boundingBox(),
         ])
         if (!itemBox || !iconBox || !labelBox) return Number.POSITIVE_INFINITY
 
@@ -844,7 +905,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
   test('uses the server upload limit for Agent file attachments', async ({
     comfyPage,
-    agentPanel
+    agentPanel,
   }) => {
     test.setTimeout(60_000)
     const page = comfyPage.page
@@ -857,14 +918,14 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         body: JSON.stringify({
           name: 'uploaded_movie.mp4',
           subfolder: '',
-          type: 'input'
-        })
+          type: 'input',
+        }),
       })
     })
     await page.evaluate(() => {
       window.app!.api.serverFeatureFlags.value = {
         ...window.app!.api.serverFeatureFlags.value,
-        max_upload_size: 24 * 1024 * 1024
+        max_upload_size: 24 * 1024 * 1024,
       }
     })
 
@@ -881,33 +942,33 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await fileInput.setInputFiles({
       name: 'movie.mp4',
       mimeType: 'video/mp4',
-      buffer: mp4Buffer(21 * 1024 * 1024)
+      buffer: mp4Buffer(21 * 1024 * 1024),
     })
     expect((await uploadResponse).ok()).toBe(true)
     await expect(
       panel
         .getByTestId('composer-asset-section')
-        .getByRole('group', { name: 'movie.mp4' })
+        .getByRole('group', { name: 'movie.mp4' }),
     ).toBeVisible()
     await expect.poll(() => uploadCount).toBe(1)
 
     await fileInput.setInputFiles({
       name: 'too-large.mp4',
       mimeType: 'video/mp4',
-      buffer: mp4Buffer(25 * 1024 * 1024)
+      buffer: mp4Buffer(25 * 1024 * 1024),
     })
     await expect(
-      comfyPage.toast.withText('too-large.mp4 is larger than 24 MB')
+      comfyPage.toast.withText('too-large.mp4 is larger than 24 MB'),
     ).toBeVisible()
     await expect(
-      panel.getByRole('group', { name: 'too-large.mp4' })
+      panel.getByRole('group', { name: 'too-large.mp4' }),
     ).toHaveCount(0)
     await expect.poll(() => uploadCount).toBe(1)
   })
 
   test('exits node selection when the active workflow changes', async ({
     agentPanel,
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
     await agentPanel.open()
@@ -928,7 +989,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
   test('edits and resubmits the last prompt after stopping its turn', async ({
     agentPanel,
     postedMessages,
-    getAgentSocket
+    getAgentSocket,
   }) => {
     await agentPanel.open()
 
@@ -942,17 +1003,17 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await expect.poll(() => postedMessages.length).toBe(1)
 
     await expect(
-      panel.getByRole('button', { name: enMessages.g.edit, exact: true })
+      panel.getByRole('button', { name: enMessages.g.edit, exact: true }),
     ).toHaveCount(0)
     await panel.getByRole('button', { name: enMessages.agent.stop }).click()
     await expect(
-      panel.getByRole('button', { name: enMessages.g.edit, exact: true })
+      panel.getByRole('button', { name: enMessages.g.edit, exact: true }),
     ).toHaveCount(0)
 
     pushEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
     const editButton = panel.getByRole('button', {
       name: enMessages.g.edit,
-      exact: true
+      exact: true,
     })
     await expect(editButton).toHaveCount(1)
     await expect(editButton).toHaveCSS('pointer-events', 'none')

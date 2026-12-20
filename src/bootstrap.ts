@@ -14,13 +14,13 @@ try {
     const { reportError } = await import('@comfyorg/telemetry/reportError')
     reportError(error, {
       errorType: 'failure_initializing_app',
-      surface: 'platform'
+      surface: 'platform',
     })
   } catch (reporterFailure) {
     console.error(
       '[bootstrap] failed to report app initialization failure',
       error,
-      reporterFailure
+      reporterFailure,
     )
   }
 }

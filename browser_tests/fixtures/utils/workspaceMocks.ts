@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from '@playwright/test'
 
 import type {
   Member,
-  WorkspaceWithRole
+  WorkspaceWithRole,
 } from '@/platform/workspace/api/workspaceApi'
 
 import { currentWorkspace } from '@e2e/fixtures/data/webSession'
@@ -12,7 +12,7 @@ export const MOCK_WORKSPACE_TOKEN = 'mock-workspace-token'
 
 export function workspace(
   type: 'personal' | 'team',
-  role: 'owner' | 'member'
+  role: 'owner' | 'member',
 ): WorkspaceWithRole {
   return {
     id: `ws-${type}`,
@@ -20,25 +20,25 @@ export function workspace(
     type,
     role,
     created_at: '2026-01-01T00:00:00Z',
-    joined_at: '2026-01-01T00:00:00Z'
+    joined_at: '2026-01-01T00:00:00Z',
   }
 }
 
 export function member(
-  overrides: Partial<Member> & Pick<Member, 'email' | 'role'>
+  overrides: Partial<Member> & Pick<Member, 'email' | 'role'>,
 ): Member {
   return {
     id: `user-${overrides.email}`,
     name: overrides.email,
     joined_at: '2026-01-01T00:00:00Z',
     is_original_owner: false,
-    ...overrides
+    ...overrides,
   }
 }
 
 export async function mockWorkspaceTokenMint(
   routeTarget: Page | BrowserContext,
-  ws: Pick<WorkspaceWithRole, 'id' | 'name' | 'type' | 'role'>
+  ws: Pick<WorkspaceWithRole, 'id' | 'name' | 'type' | 'role'>,
 ) {
   await routeTarget.route('**/api/auth/token', (r) =>
     r.fulfill(
@@ -48,15 +48,15 @@ export async function mockWorkspaceTokenMint(
         user_id: 'uid-1',
         workspace: { id: ws.id, name: ws.name, type: ws.type },
         role: ws.role,
-        permissions: []
-      })
-    )
+        permissions: [],
+      }),
+    ),
   )
 }
 
 export async function mockWorkspaceList(
   routeTarget: Page | BrowserContext,
-  workspaces: WorkspaceWithRole[]
+  workspaces: WorkspaceWithRole[],
 ): Promise<void> {
   await routeTarget.route('**/api/workspaces', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
@@ -68,7 +68,7 @@ export async function mockWorkspaceList(
       .headerValue('x-comfy-workspace-id')
     const selected = workspaces.find(({ id }) => id === workspaceId)
     await route.fulfill(
-      selected ? jsonRoute(currentWorkspace(selected)) : { status: 404 }
+      selected ? jsonRoute(currentWorkspace(selected)) : { status: 404 },
     )
   })
 }
@@ -76,7 +76,7 @@ export async function mockWorkspaceList(
 export async function mockWorkspace(
   routeTarget: Page | BrowserContext,
   ws: WorkspaceWithRole,
-  members: Member[]
+  members: Member[],
 ) {
   await mockWorkspaceList(routeTarget, [ws])
   await mockWorkspaceTokenMint(routeTarget, ws)
@@ -84,19 +84,19 @@ export async function mockWorkspace(
     r.fulfill(
       jsonRoute({
         members,
-        pagination: { offset: 0, limit: 50, total: members.length }
-      })
-    )
+        pagination: { offset: 0, limit: 50, total: members.length },
+      }),
+    ),
   )
 }
 
 export async function mockDeploymentRolloutRefusal(
-  routeTarget: Page | BrowserContext
+  routeTarget: Page | BrowserContext,
 ): Promise<void> {
   await routeTarget.route('**/api/workspaces/*/deployments', (route) =>
     route.fulfill({
       ...jsonRoute({ error: 'Deployment selection is outside the rollout' }),
-      status: 403
-    })
+      status: 403,
+    }),
   )
 }

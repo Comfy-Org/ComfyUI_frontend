@@ -12,12 +12,12 @@ test.describe(
 
     const NESTED_DEFINITIONS_INTACT = [
       { name: 'subgraph 2', nodes: 3, links: 7 },
-      { name: 'subgraph 3', nodes: 3, links: 6 }
+      { name: 'subgraph 3', nodes: 3, links: 6 },
     ]
 
     const NESTED_DEFINITIONS_AFTER_WRAP = [
       { name: 'New Subgraph', nodes: 3, links: 4 },
-      ...NESTED_DEFINITIONS_INTACT
+      ...NESTED_DEFINITIONS_INTACT,
     ]
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -25,7 +25,7 @@ test.describe(
     })
 
     test('keeps the wrapped and nested definitions populated', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await expect
         .poll(() => comfyPage.subgraph.getDefinitionInventory())
@@ -35,7 +35,7 @@ test.describe(
         await comfyPage.nodeOps.selectNodes(WRAPPED_SELECTION)
         expect(
           [...(await comfyPage.nodeOps.getSelectedNodeIds())].sort(),
-          'all three nodes must be selected, or the conversion under test is not the one being asserted'
+          'all three nodes must be selected, or the conversion under test is not the one being asserted',
         ).toEqual(['10', '8', '9'])
 
         const host = await comfyPage.nodeOps.getNodeRefById('10')
@@ -48,7 +48,7 @@ test.describe(
     })
 
     test('keeps the nested definitions populated in the saved workflow', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await test.step('Wrap the subgraph host together with its siblings', async () => {
         await comfyPage.nodeOps.selectNodes(WRAPPED_SELECTION)
@@ -80,20 +80,20 @@ test.describe(
         await test.step('Assert the deepest interior still renders its three nodes', async () => {
           await expect(comfyPage.vueNodes.nodes).toHaveCount(3)
           await expect(
-            comfyPage.vueNodes.getNodeByTitle('Load Checkpoint')
+            comfyPage.vueNodes.getNodeByTitle('Load Checkpoint'),
           ).toBeVisible()
           await expect(
-            comfyPage.vueNodes.getNodeByTitle('Empty Latent Image')
+            comfyPage.vueNodes.getNodeByTitle('Empty Latent Image'),
           ).toBeVisible()
           await expect(
-            comfyPage.vueNodes.getNodeByTitle('CLIP Text Encode (Prompt)')
+            comfyPage.vueNodes.getNodeByTitle('CLIP Text Encode (Prompt)'),
           ).toBeVisible()
           await comfyPage.attachScreenshot(
             'nested-subgraph-interior-after-wrap',
-            { runInCI: true }
+            { runInCI: true },
           )
         })
-      }
+      },
     )
-  }
+  },
 )

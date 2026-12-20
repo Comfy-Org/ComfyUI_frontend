@@ -10,7 +10,7 @@ export interface ConnectedInput {
 export async function getInputNames(
   comfyPage: ComfyPage,
   nodeId: string,
-  namePrefix: string
+  namePrefix: string,
 ): Promise<string[]> {
   return comfyPage.page.evaluate(
     ({ nodeId, namePrefix }) => {
@@ -21,14 +21,14 @@ export async function getInputNames(
         .map((input) => input.name)
         .filter((name) => name.startsWith(namePrefix))
     },
-    { nodeId: toNodeId(nodeId), namePrefix }
+    { nodeId: toNodeId(nodeId), namePrefix },
   )
 }
 
 export async function getConnectedInputs(
   comfyPage: ComfyPage,
   nodeId: string,
-  namePrefix: string
+  namePrefix: string,
 ): Promise<ConnectedInput[]> {
   return comfyPage.page.evaluate(
     ({ nodeId, namePrefix }) => {
@@ -43,7 +43,7 @@ export async function getConnectedInputs(
         return [{ name: input.name, originNodeId: String(link.origin_id) }]
       })
     },
-    { nodeId: toNodeId(nodeId), namePrefix }
+    { nodeId: toNodeId(nodeId), namePrefix },
   )
 }
 
@@ -56,15 +56,15 @@ export interface AutogrowInputGroup {
 export async function readAutogrowInputGroup(
   comfyPage: ComfyPage,
   nodeId: string,
-  namePrefix: string
+  namePrefix: string,
 ): Promise<AutogrowInputGroup> {
   const [slotNames, connections] = await Promise.all([
     getInputNames(comfyPage, nodeId, namePrefix),
-    getConnectedInputs(comfyPage, nodeId, namePrefix)
+    getConnectedInputs(comfyPage, nodeId, namePrefix),
   ])
   return {
     slotNames,
     connections,
-    trailingSlotIndex: connections.length
+    trailingSlotIndex: connections.length,
   }
 }

@@ -57,7 +57,7 @@ In doing a code review, you should make sure that:
 - Code has appropriate unit tests.
 - Tests are well-designed.
 - The developer used clear names for everything.
-- The diff adds no comments other than machine instructions with no prose. Treat every other added comment as a blocking finding, including comments that explain why. Ask for a rename, an extraction, a type, or a test, and move the rationale to the commit message, the PR description, or an ADR.
+- The diff adds no comments other than machine instructions with no prose, and JSDoc on exported symbols of the published types that states a contract the name and type cannot show (`@deprecated` pointers included; see ADR DEVEX-LINT-0132). Treat every other added comment as a blocking finding, including comments that explain why. Ask for a rename, an extraction, a type, or a test, and move the rationale to the commit message, the PR description, or an ADR.
 - Code is appropriately documented (in `docs/`, or an ADR under `docs/adr/` for an architectural decision).
 - The code conforms to our style guides.
 

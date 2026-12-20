@@ -13,7 +13,7 @@ vi.mock(import('@/scripts/api'))
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderDialog() {
@@ -31,7 +31,7 @@ describe('AssetExportProgressDialog', () => {
     await nextTick()
 
     expect(screen.queryByText('Pending')).toBeNull()
-    expect(screen.getAllByText('Cancelled')).not.toHaveLength(0)
+    expect(screen.getAllByText('Canceled')).not.toHaveLength(0)
     expect(screen.queryByText('All exports completed')).toBeNull()
   })
 
@@ -43,7 +43,7 @@ describe('AssetExportProgressDialog', () => {
     await nextTick()
 
     expect(
-      screen.getByText('All exports completed', { selector: 'span' })
+      screen.getByText('All exports completed', { selector: 'span' }),
     ).toBeVisible()
   })
 
@@ -62,7 +62,7 @@ describe('AssetExportProgressDialog announcements', () => {
   it.for([
     { status: 'running', announcement: 'Exporting Assets' },
     { status: 'failed', announcement: '1 export failed' },
-    { status: 'completed', announcement: 'All exports completed' }
+    { status: 'completed', announcement: 'All exports completed' },
   ] as const)(
     'announces "$announcement" when the export is $status',
     async ({ status, announcement }) => {
@@ -72,8 +72,8 @@ describe('AssetExportProgressDialog announcements', () => {
       await nextTick()
 
       expect(
-        screen.getByText(announcement, { selector: '[role="status"]' })
+        screen.getByText(announcement, { selector: '[role="status"]' }),
       ).toBeInTheDocument()
-    }
+    },
   )
 })

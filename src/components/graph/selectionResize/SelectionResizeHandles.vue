@@ -22,7 +22,7 @@
         :class="
           cn(
             'pointer-events-none absolute -translate-1/2 rounded-full bg-smoke-400 opacity-0 shadow-sm ring-1 ring-background transition-opacity group-hover:opacity-100',
-            handle.markClass
+            handle.markClass,
           )
         "
         :style="handle.markStyle"
@@ -42,12 +42,12 @@ import { SELECTION_BOUNDS_PADDING } from '@/base/common/selectionBounds'
 import { useWindowDragFollower } from '@/components/graph/pointerDrag/useWindowDragFollower'
 import {
   hitAreaOf,
-  resizeHandlesFor
+  resizeHandlesFor,
 } from '@/components/graph/selectionResize/selectionResizeHandleLayout'
 import type { FrameOnScreen } from '@/components/graph/selectionResize/selectionResizeHandleLayout'
 import {
   resizableSelection,
-  useSelectionResizeSession
+  useSelectionResizeSession,
 } from '@/components/graph/selectionResize/useSelectionResizeSession'
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
@@ -75,7 +75,7 @@ function selectionFrame(canvas: LGraphCanvas): FrameOnScreen | null {
     y: top,
     width: width * scale,
     height: height * scale,
-    padding: SELECTION_BOUNDS_PADDING * scale
+    padding: SELECTION_BOUNDS_PADDING * scale,
   }
 }
 
@@ -88,10 +88,10 @@ watch(
       onCanvasFrame(canvas, 'present', () => {
         const next = selectionFrame(canvas)
         if (!isEqual(next, frame.value)) frame.value = next
-      })
+      }),
     )
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const handles = computed(() => {
@@ -101,7 +101,7 @@ const handles = computed(() => {
     (handle) => {
       const { x, y, width, height, markOffset } = hitAreaOf(
         handle.edges,
-        frameOnScreen
+        frameOnScreen,
       )
       return {
         ...handle,
@@ -109,11 +109,11 @@ const handles = computed(() => {
           left: `${x}px`,
           top: `${y}px`,
           width: `${width}px`,
-          height: `${height}px`
+          height: `${height}px`,
         },
-        markStyle: { left: `${markOffset.x}px`, top: `${markOffset.y}px` }
+        markStyle: { left: `${markOffset.x}px`, top: `${markOffset.y}px` },
       }
-    }
+    },
   )
 })
 
@@ -134,7 +134,7 @@ function startDrag(event: PointerEvent, edges: SelectionResizeEdges) {
       session.preview({ x: x - startX, y: y - startY })
     },
     commit: session.commit,
-    cancel: session.cancel
+    cancel: session.cancel,
   })
   if (event.currentTarget instanceof HTMLElement)
     event.currentTarget.setPointerCapture(event.pointerId)

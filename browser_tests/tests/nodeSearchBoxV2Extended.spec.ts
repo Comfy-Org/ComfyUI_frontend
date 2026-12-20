@@ -3,7 +3,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { RootCategory } from '@/components/searchbox/v2/rootCategories'
 
@@ -11,8 +11,8 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
   test.use({
     initialSettings: {
       'Comfy.LinkRelease.Action': 'search box',
-      'Comfy.LinkRelease.ActionShift': 'search box'
-    }
+      'Comfy.LinkRelease.ActionShift': 'search box',
+    },
   })
 
   test('Double-click on empty canvas opens search', async ({ comfyPage }) => {
@@ -23,7 +23,7 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
   })
 
   test('Escape closes search box without adding node', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { searchBoxV2 } = comfyPage
     const initialCount = await comfyPage.nodeOps.getGraphNodesCount()
@@ -39,7 +39,7 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
 
   for (const closeKey of ['Enter', 'Escape'] as const) {
     test(`Reopening search after ${closeKey} has no persisted state`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
 
@@ -104,7 +104,7 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
 
   test.describe('Link release', () => {
     test('Keyboard selection places the ghost at the wire drop without further pointer movement', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { page, searchBoxV2 } = comfyPage
       await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
@@ -115,7 +115,7 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       await test.step('Drop a wire and select using only the keyboard', async () => {
         await comfyPage.canvasOps.dragAndDrop(
           await output.getPosition(),
-          dropPosition
+          dropPosition,
         )
         await expect(searchBoxV2.input).toBeVisible()
         await searchBoxV2.input.pressSequentially('VAE Decode')
@@ -130,22 +130,22 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
             page.evaluate((position) => {
               const app = window.app!
               const node = app.graph.nodes.find(
-                ({ id }) => id === app.canvas.state.ghostNodeId
+                ({ id }) => id === app.canvas.state.ghostNodeId,
               )
               if (!node) return Infinity
               const [x, y] = app.canvasPosToClientPos([
                 node.pos[0] + node.size[0] / 2,
-                node.pos[1] - 10
+                node.pos[1] - 10,
               ])
               return Math.hypot(x - position.x, y - position.y)
-            }, dropPosition)
+            }, dropPosition),
           )
           .toBeLessThan(2)
       })
     })
 
     test('Link release opens search with pre-applied type filter', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
 
@@ -174,7 +174,7 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
         .poll(() =>
           comfyPage.nodeOps
             .getNodeRefsByType(NODE_TYPE)
-            .then((refs) => refs.length)
+            .then((refs) => refs.length),
         )
         .toBe(refsBefore.length + 1)
 
@@ -204,7 +204,7 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
     })
 
     test('Multiple type filters (Input + Output) narrows results', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
 
@@ -223,12 +223,12 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
     })
 
     test('Root filter + search query narrows results', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
 
       await searchBoxV2.open()
-      await searchBoxV2.input.fill('Sampler')
+      await searchBoxV2.input.fill('Load')
       await expect(searchBoxV2.results.first()).toBeVisible()
       const unfilteredCount = await searchBoxV2.getOptionCount()
 
@@ -324,17 +324,17 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
           .poll(() =>
             comfyPage.nodeOps
               .getNodeRefsByTitle('New Subgraph')
-              .then((refs) => refs.length)
+              .then((refs) => refs.length),
           )
           .toBe(1)
         const subgraphNodes =
           await comfyPage.nodeOps.getNodeRefsByTitle('New Subgraph')
         await subgraphNodes[0].click('title')
         await comfyPage.command.executeCommand('Comfy.PublishSubgraph', {
-          name: blueprintName
+          name: blueprintName,
         })
         await expect(comfyPage.toast.visibleToasts).toHaveCount(1, {
-          timeout: 5000
+          timeout: 5000,
         })
         await comfyPage.toast.closeToasts(1)
 
@@ -342,16 +342,16 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
         await searchBoxV2.open()
 
         const blueprintsChip = searchBoxV2.rootCategoryButton(
-          RootCategory.Blueprint
+          RootCategory.Blueprint,
         )
         await expect(blueprintsChip).toBeVisible()
         await blueprintsChip.click()
         await searchBoxV2.input.fill(blueprintName)
 
         await expect(
-          searchBoxV2.results.filter({ hasText: blueprintName })
+          searchBoxV2.results.filter({ hasText: blueprintName }),
         ).toHaveCount(1)
-      }
+      },
     )
   })
 
@@ -404,7 +404,7 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
     test('Node ID name shown when setting enabled', async ({ comfyPage }) => {
       await comfyPage.settings.setSetting(
         'Comfy.NodeSearchBoxImpl.ShowIdName',
-        true
+        true,
       )
       const { searchBoxV2 } = comfyPage
 
@@ -417,11 +417,11 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
     })
 
     test('Follow-cursor disabled places node without ghost mode', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.NodeSearchBoxImpl.FollowCursor',
-        false
+        false,
       )
       const { searchBoxV2 } = comfyPage
       const initialCount = await comfyPage.nodeOps.getGraphNodesCount()
@@ -437,14 +437,14 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       await comfyPage.expectNodeCount(initialCount + 1)
 
       await expect(
-        comfyPage.page.locator('[data-node-id][data-ghost]')
+        comfyPage.page.locator('[data-node-id][data-ghost]'),
       ).toHaveCount(0)
     })
   })
 
   test.describe('Nested dynamic input types', () => {
     test('Input filter surfaces a type nested in a DynamicCombo option', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
 
@@ -455,12 +455,12 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       await searchBoxV2.applyTypeFilter('input', 'IMAGE')
 
       await expect(
-        searchBoxV2.results.filter({ hasText: 'Node With Dynamic Combo' })
+        searchBoxV2.results.filter({ hasText: 'Node With Dynamic Combo' }),
       ).toHaveCount(1)
     })
 
     test('Input filter surfaces a type nested three levels deep', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
 
@@ -471,13 +471,13 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       await searchBoxV2.applyTypeFilter('input', 'MASK')
 
       await expect(
-        searchBoxV2.results.filter({ hasText: 'Node With Dynamic Combo' })
+        searchBoxV2.results.filter({ hasText: 'Node With Dynamic Combo' }),
       ).toHaveCount(1)
     })
 
     for (const side of ['input', 'output'] as const) {
       test(`Dynamic control wrappers are not offered as ${side} filter values`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         const { searchBoxV2 } = comfyPage
 
@@ -501,13 +501,13 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
 
       await comfyPage.canvasOps.dragAndDrop(
         await imageInput.getPosition(),
-        DefaultGraphPositions.emptySpace
+        DefaultGraphPositions.emptySpace,
       )
     }
 
     async function hasConnectedInputOfType(
       node: Awaited<ReturnType<typeof dynamicComboNode>>,
-      type: string
+      type: string,
     ) {
       return await node.comfyPage.page.evaluate(
         ([nodeId, type]) => {
@@ -515,19 +515,19 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
           if (!graphNode) throw new Error(`Node ${nodeId} not found`)
           return graphNode.findInputByType(type)?.slot.link != null
         },
-        [node.id, type] as const
+        [node.id, type] as const,
       )
     }
 
     async function dynamicComboNode(comfyPage: ComfyPage) {
       const [node] = await comfyPage.nodeOps.getNodeRefsByType(
-        'DevToolsNodeWithDynamicCombo'
+        'DevToolsNodeWithDynamicCombo',
       )
       return node
     }
 
     test('Link release via the search box connects through a combo option', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
 

@@ -23,7 +23,7 @@ export interface SlotLocks {
   request: <T>(
     name: string,
     options: { ifAvailable: true },
-    callback: (lock: SlotLock | null) => Promise<T> | T
+    callback: (lock: SlotLock | null) => Promise<T> | T,
   ) => Promise<T>
 }
 
@@ -63,7 +63,7 @@ function budgetSpent(budget: DailyBudget, use: BudgetUse): boolean {
 function spend(
   budget: DailyBudget,
   use: BudgetUse,
-  messageId: string
+  messageId: string,
 ): DailyBudget {
   if (use === 'daily') return { ...budget, pushedMessageId: messageId }
   if (use === 'tester') return { ...budget, testerMessageId: messageId }
@@ -72,7 +72,7 @@ function spend(
 
 function budgetBlock(
   store: BudgetStore,
-  request: SlotRequest
+  request: SlotRequest,
 ): 'budget_used' | 'budget_unreadable' | null {
   if (request.budget === 'none') return null
   try {
@@ -87,7 +87,7 @@ function budgetBlock(
 export function claimPushedSlot(
   locks: SlotLocks,
   store: BudgetStore,
-  request: SlotRequest
+  request: SlotRequest,
 ): Promise<SlotResult> {
   const timeoutMs = renderTimeout(request.renderTimeoutMs)
   return new Promise<SlotResult>((resolveResult, rejectResult) => {
@@ -103,7 +103,7 @@ export function claimPushedSlot(
           return
         }
         return holdSlot(store, request, timeoutMs, (claim) =>
-          resolveResult({ claimed: true, claim })
+          resolveResult({ claimed: true, claim }),
         )
       })
       .catch(rejectResult)
@@ -122,7 +122,7 @@ function holdSlot(
   store: BudgetStore,
   request: SlotRequest,
   timeoutMs: number,
-  onClaim: (claim: SlotClaim) => void
+  onClaim: (claim: SlotClaim) => void,
 ): Promise<'released' | 'render_timeout'> {
   let rendered = false
   let ended = false
@@ -150,7 +150,7 @@ function holdSlot(
       return saved
     },
     release: () => endWith('released'),
-    released
+    released,
   })
   return released
 }
@@ -158,7 +158,7 @@ function holdSlot(
 function saveSpend(
   store: BudgetStore,
   request: SlotRequest,
-  day: string
+  day: string,
 ): RenderConfirmation {
   if (request.budget === 'none') return 'confirmed'
   try {
@@ -183,7 +183,7 @@ export function createTabLocalLocks(): SlotLocks {
       } finally {
         held.delete(name)
       }
-    }
+    },
   }
 }
 
@@ -192,7 +192,7 @@ export function createStorageBudgetStore(
     getItem: (key: string) => string | null
     setItem: (key: string, value: string) => unknown
   },
-  key = 'Comfy.Messaging.DailyBudget'
+  key = 'Comfy.Messaging.DailyBudget',
 ): BudgetStore {
   return {
     read() {
@@ -208,7 +208,7 @@ export function createStorageBudgetStore(
     write(budget) {
       const result = storage.setItem(key, JSON.stringify(budget))
       if (typeof result === 'string' && result !== 'ok') return false
-    }
+    },
   }
 }
 
