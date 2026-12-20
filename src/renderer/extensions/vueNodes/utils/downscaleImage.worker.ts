@@ -2,13 +2,13 @@ import { limitAsync } from 'es-toolkit'
 
 import type {
   DownscaleRequest,
-  DownscaleResponse
+  DownscaleResponse,
 } from './downscaleImageMessages'
 import { isAnimatedImage } from './imageAnimation'
 
 async function downscale({
   source,
-  maxEdge
+  maxEdge,
 }: DownscaleRequest): Promise<DownscaleResponse['result']> {
   const response = await fetch(source)
   if (!response.ok) return undefined
@@ -22,7 +22,7 @@ async function downscale({
 
     const canvas = new OffscreenCanvas(
       Math.round(full.width * scale),
-      Math.round(full.height * scale)
+      Math.round(full.height * scale),
     )
     const ctx = canvas.getContext('2d')
     if (!ctx) return undefined
@@ -30,7 +30,7 @@ async function downscale({
     ctx.drawImage(full, 0, 0, canvas.width, canvas.height)
     const copy = await canvas.convertToBlob({
       type: 'image/webp',
-      quality: 0.9
+      quality: 0.9,
     })
     return { originalSize, blob: copy }
   } finally {

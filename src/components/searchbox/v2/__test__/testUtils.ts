@@ -3,7 +3,7 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 export function createMockNodeDef(
-  overrides: Partial<ComfyNodeDef> = {}
+  overrides: Partial<ComfyNodeDef> = {},
 ): ComfyNodeDefImpl {
   return new ComfyNodeDefImpl({
     name: 'TestNode',
@@ -18,7 +18,7 @@ export function createMockNodeDef(
     output_node: false,
     deprecated: false,
     experimental: false,
-    ...overrides
+    ...overrides,
   })
 }
 

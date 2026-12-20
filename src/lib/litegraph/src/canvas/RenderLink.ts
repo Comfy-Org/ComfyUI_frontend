@@ -4,7 +4,7 @@ import type {
   Reroute,
   SubgraphIONode,
   SubgraphInput,
-  SubgraphOutput
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
 
 import type { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
@@ -14,7 +14,7 @@ import type { SlotIndex } from '@comfyorg/graph-model/interfaces'
 import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 
 import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
@@ -64,20 +64,20 @@ export interface RenderLink {
   connectToInput(
     node: LGraphNode,
     input: INodeInputSlot,
-    events?: CustomEventTarget<LinkConnectorEventMap>
+    events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void
   connectToOutput(
     node: LGraphNode,
     output: INodeOutputSlot,
-    events?: CustomEventTarget<LinkConnectorEventMap>
+    events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void
   connectToSubgraphInput(
     input: SubgraphInput,
-    events?: CustomEventTarget<LinkConnectorEventMap>
+    events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void
   connectToSubgraphOutput(
     output: SubgraphOutput,
-    events?: CustomEventTarget<LinkConnectorEventMap>
+    events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void
 
   connectToRerouteInput(
@@ -85,17 +85,17 @@ export interface RenderLink {
     {
       node,
       input,
-      link
+      link,
     }: { node: LGraphNode; input: INodeInputSlot; link: LLink },
     events: CustomEventTarget<LinkConnectorEventMap>,
-    originalReroutes: Reroute[]
+    originalReroutes: Reroute[],
   ): void
 
   connectToRerouteOutput(
     reroute: Reroute,
     outputNode: LGraphNode,
     output: INodeOutputSlot,
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ): void
 }
 

@@ -2,11 +2,11 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IVideoEditWidget,
   IWidgetVideoEditOptions,
-  VideoEditValue
+  VideoEditValue,
 } from '@comfyorg/graph-model/widgets'
 import type {
   InputSpec as InputSpecV2,
-  VideoEditInputSpec
+  VideoEditInputSpec,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
@@ -17,17 +17,17 @@ export const useVideoEditWidget = (): ComfyWidgetConstructorV2 => {
 
     const defaultValue: VideoEditValue = spec.default ?? {
       ...(features.includes('trim') && {
-        trim: { start_time: 0, duration: 0 }
+        trim: { start_time: 0, duration: 0 },
       }),
       ...(features.includes('crop') && {
-        crop: { x: 0, y: 0, width: 0, height: 0 }
-      })
+        crop: { x: 0, y: 0, width: 0, height: 0 },
+      }),
     }
 
     const options: IWidgetVideoEditOptions = {
       features,
       serialize: true,
-      hideInPanel: true
+      hideInPanel: true,
     }
 
     const rawWidget = node.addWidget(
@@ -35,7 +35,7 @@ export const useVideoEditWidget = (): ComfyWidgetConstructorV2 => {
       spec.name,
       structuredClone(defaultValue),
       () => {},
-      options
+      options,
     )
 
     if (rawWidget.type !== 'videoedit') {

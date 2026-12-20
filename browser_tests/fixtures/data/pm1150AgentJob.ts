@@ -1,7 +1,7 @@
 import { createRouteMockJob } from '@e2e/fixtures/jobsRouteFixture'
 import type {
   JobDetail,
-  RawJobListItem
+  RawJobListItem,
 } from '@comfyorg/api-client/jobs/jobTypes'
 
 /**
@@ -18,22 +18,22 @@ const PM_1150_API_PROMPT = {
   '1': {
     class_type: 'CheckpointLoaderSimple',
     inputs: { ckpt_name: 'v1-5-pruned-emaonly.ckpt' },
-    _meta: { title: 'Load Checkpoint' }
+    _meta: { title: 'Load Checkpoint' },
   },
   '2': {
     class_type: 'CLIPTextEncode',
     inputs: { text: 'a duck wearing a wizard hat', clip: ['1', 1] },
-    _meta: { title: 'CLIP Text Encode (Prompt)' }
+    _meta: { title: 'CLIP Text Encode (Prompt)' },
   },
   '3': {
     class_type: 'CLIPTextEncode',
     inputs: { text: 'blurry, low quality', clip: ['1', 1] },
-    _meta: { title: 'CLIP Text Encode (Negative)' }
+    _meta: { title: 'CLIP Text Encode (Negative)' },
   },
   '4': {
     class_type: 'EmptyLatentImage',
     inputs: { width: 512, height: 512, batch_size: 1 },
-    _meta: { title: 'Empty Latent Image' }
+    _meta: { title: 'Empty Latent Image' },
   },
   '5': {
     class_type: 'KSampler',
@@ -47,20 +47,20 @@ const PM_1150_API_PROMPT = {
       model: ['1', 0],
       positive: ['2', 0],
       negative: ['3', 0],
-      latent_image: ['4', 0]
+      latent_image: ['4', 0],
     },
-    _meta: { title: 'KSampler' }
+    _meta: { title: 'KSampler' },
   },
   '6': {
     class_type: 'VAEDecode',
     inputs: { samples: ['5', 0], vae: ['1', 2] },
-    _meta: { title: 'VAE Decode' }
+    _meta: { title: 'VAE Decode' },
   },
   '7': {
     class_type: 'SaveImage',
     inputs: { filename_prefix: 'ComfyUI', images: ['6', 0] },
-    _meta: { title: 'Save Image' }
-  }
+    _meta: { title: 'Save Image' },
+  },
 } as const
 
 export const pm1150Job: RawJobListItem = createRouteMockJob({
@@ -70,10 +70,10 @@ export const pm1150Job: RawJobListItem = createRouteMockJob({
     subfolder: '',
     type: 'output',
     nodeId: '7',
-    mediaType: 'images'
+    mediaType: 'images',
   },
   outputs_count: 1,
-  workflow_id: 'agent-service-workflow'
+  workflow_id: 'agent-service-workflow',
 })
 
 export const pm1150JobDetail: JobDetail = {
@@ -81,12 +81,12 @@ export const pm1150JobDetail: JobDetail = {
   outputs: {
     '7': {
       images: [
-        { filename: 'agent_job_output.png', subfolder: '', type: 'output' }
-      ]
-    }
+        { filename: 'agent_job_output.png', subfolder: '', type: 'output' },
+      ],
+    },
   },
   // No `extra_data` at all — the fallback path this fixture exercises.
   workflow: {
-    prompt: PM_1150_API_PROMPT
-  }
+    prompt: PM_1150_API_PROMPT,
+  },
 }

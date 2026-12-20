@@ -92,14 +92,14 @@ onMounted(() => {
   // Impression event — uses trackUiButtonClicked as no dedicated impression tracker exists
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'cloud_notification_modal_impression',
-    element_group: 'cloud_notification'
+    element_group: 'cloud_notification',
   })
 })
 
 function onDismiss() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'cloud_notification_continue_locally_clicked',
-    element_group: 'cloud_notification'
+    element_group: 'cloud_notification',
   })
   useDialogStore().closeDialog()
 }
@@ -107,16 +107,16 @@ function onDismiss() {
 function onExplore() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'cloud_notification_explore_cloud_clicked',
-    element_group: 'cloud_notification'
+    element_group: 'cloud_notification',
   })
 
   window.open(
     productLink(
       'https://comfy.org/cloud/?utm_id=desktop-onload-modal&utm_source_platform=mac-desktop',
-      'cloud_notification'
+      'cloud_notification',
     ),
     '_blank',
-    'noopener,noreferrer'
+    'noopener,noreferrer',
   )
   useDialogStore().closeDialog()
 }

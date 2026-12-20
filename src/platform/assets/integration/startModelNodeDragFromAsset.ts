@@ -7,7 +7,7 @@ import type { ResolveModelNodeError } from '@/platform/assets/integration/resolv
 
 export function startModelNodeDragFromAsset(
   asset: AssetItem,
-  source: NodeAddSource = 'sidebar_drag'
+  source: NodeAddSource = 'sidebar_drag',
 ): ResolveModelNodeError | undefined {
   const resolved = resolveModelNodeFromAsset(asset)
   if (!resolved.success) return resolved.error

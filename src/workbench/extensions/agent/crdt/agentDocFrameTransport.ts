@@ -13,7 +13,7 @@ export interface AgentDocFrameTransport extends DocFrameTransport {
 }
 
 export function createAgentDocFrameTransport(
-  source: AgentEventSocket
+  source: AgentEventSocket,
 ): AgentDocFrameTransport {
   const target = new EventTarget()
   let unsubscribe: (() => void) | null = null
@@ -54,6 +54,6 @@ export function createAgentDocFrameTransport(
     destroy() {
       unsubscribe?.()
       unsubscribe = null
-    }
+    },
   }
 }

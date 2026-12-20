@@ -10,7 +10,7 @@
         t(
           'rightSidePanel.missingModels.downloadingModel',
           { model: modelName },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       "
       aria-valuemin="0"
@@ -23,7 +23,7 @@
         :class="
           cn(
             'block h-full rounded-full bg-primary transition-all duration-200 ease-linear',
-            progressPercent === undefined && 'w-full animate-pulse'
+            progressPercent === undefined && 'w-full animate-pulse',
           )
         "
         :style="
@@ -81,7 +81,7 @@ const progressText = computed(() => {
       ? t(
           'rightSidePanel.missingModels.downloadPausedProgress',
           { progress: bytes },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       : t('rightSidePanel.missingModels.downloadPaused')
   }

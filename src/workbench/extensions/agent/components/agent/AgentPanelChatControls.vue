@@ -15,7 +15,7 @@ const {
   sessionId = null,
   chatKey,
   customTitle,
-  entries
+  entries,
 } = defineProps<{
   blocked?: boolean
   sessionId?: string | null
@@ -35,7 +35,7 @@ const { t } = useI18n()
 const activeChatKey = computed(() => chatKey ?? sessionId ?? '')
 const sessionTitle = computed(() => customTitle || deriveSessionTitle(entries))
 const displayTitle = computed(
-  () => sessionTitle.value || t('agent.newChatTitle')
+  () => sessionTitle.value || t('agent.newChatTitle'),
 )
 
 const renaming = ref(false)
@@ -51,7 +51,7 @@ watch(
     renaming.value = false
     renameChatKey = null
   },
-  { flush: 'sync' }
+  { flush: 'sync' },
 )
 
 async function startRename(): Promise<void> {
@@ -102,15 +102,15 @@ const chatMenuItems = computed<MenuItem[]>(() => [
   {
     label: t('g.rename'),
     icon: 'icon-[lucide--pencil]',
-    command: startRename
+    command: startRename,
   },
   { separator: true },
   {
     label: t('g.delete'),
     icon: 'icon-[lucide--trash-2]',
     variant: 'destructive',
-    command: onDeleteChat
-  }
+    command: onDeleteChat,
+  },
 ])
 </script>
 

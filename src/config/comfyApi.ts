@@ -1,7 +1,7 @@
 import { parseUrl } from '@/utils/urlSafety'
 import {
   configValueOrDefault,
-  useRemoteConfigStore
+  useRemoteConfigStore,
 } from '@/platform/remoteConfig/remoteConfigStore'
 
 const PROD_API_BASE_URL = 'https://api.comfy.org'
@@ -33,12 +33,12 @@ function resolveBaseUrl(
     | 'comfy_api_base_url'
     | 'comfy_cloud_base_url'
     | 'comfy_platform_base_url',
-  defaultValue: string
+  defaultValue: string,
 ): string {
   const value = configValueOrDefault(
     useRemoteConfigStore().config,
     key,
-    defaultValue
+    defaultValue,
   )
 
   try {

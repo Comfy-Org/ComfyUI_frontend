@@ -4,7 +4,7 @@ vi.mock(import('firebase/auth'))
 
 import {
   fakeBillingSdk,
-  pendingSubscription
+  pendingSubscription,
 } from '@/platform/billing/sdk/billingSdkTestUtils'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
@@ -21,7 +21,7 @@ vi.mock(import('@comfyorg/telemetry'))
 
 const mockCreateBillingSdk = vi.hoisted(() => vi.fn<() => BillingSdk>())
 vi.mock(import('@comfyorg/billing-core/sdk'), () => ({
-  createBillingSdk: mockCreateBillingSdk
+  createBillingSdk: mockCreateBillingSdk,
 }))
 
 let harness: ReturnType<typeof fakeBillingSdk>
@@ -46,8 +46,8 @@ describe('useSubscriptionOperationView', () => {
       isSettingUp: true,
       subscriptionActionOperation: billingOperation({
         workspaceId: 'ws-1',
-        actionUrl: HOSTED_STEP
-      })
+        actionUrl: HOSTED_STEP,
+      }),
     })
 
     const view = useSubscriptionOperationView()
@@ -61,7 +61,7 @@ describe('useSubscriptionOperationView', () => {
     vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = true
     Object.assign(useBillingOperationStore(), {
       isSettingUp: false,
-      subscriptionActionOperation: undefined
+      subscriptionActionOperation: undefined,
     })
 
     const view = useSubscriptionOperationView()

@@ -12,7 +12,7 @@ interface CanvasClassAccess {
     options: IContextMenuOptions<string>,
     event: MouseEvent,
     menu: ContextMenu<string>,
-    node: { title: string; font_size?: number }
+    node: { title: string; font_size?: number },
   ): void
   onMenuNodeRemove(): void
 }

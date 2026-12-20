@@ -10,7 +10,7 @@ import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/a
 import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
 import {
   retainAgentFollowerSessionsForPage,
-  useAgentCrdtFollower
+  useAgentCrdtFollower,
 } from '@/workbench/extensions/agent/crdt/useAgentCrdtFollower'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
@@ -24,16 +24,16 @@ vi.mock(
   () => ({
     retainAgentFollowerSessionsForPage:
       vi.fn<typeof retainAgentFollowerSessionsForPage>(),
-    useAgentCrdtFollower: vi.fn<typeof useAgentCrdtFollower>()
-  })
+    useAgentCrdtFollower: vi.fn<typeof useAgentCrdtFollower>(),
+  }),
 )
 
 vi.mock(import('@/workbench/extensions/agent/agentPageOpMinter'), () => ({
-  retainDocOpMinterForPage: vi.fn<typeof retainDocOpMinterForPage>()
+  retainDocOpMinterForPage: vi.fn<typeof retainDocOpMinterForPage>(),
 }))
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'), {
-  spy: true
+  spy: true,
 })
 
 function crdtStatus(overrides: Partial<AgentCrdtStatus> = {}): AgentCrdtStatus {
@@ -54,9 +54,9 @@ function crdtStatus(overrides: Partial<AgentCrdtStatus> = {}): AgentCrdtStatus {
       errored: 0,
       gap: 0,
       reset: 0,
-      dropped: 0
+      dropped: 0,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -64,7 +64,7 @@ function setup({
   bound = 'wf-1',
   active = true,
   status = crdtStatus(),
-  openWorkflowsHoldingNode = () => []
+  openWorkflowsHoldingNode = () => [],
 }: {
   bound?: string | null
   openWorkflowsHoldingNode?: Options['openWorkflowsHoldingNode']
@@ -76,19 +76,22 @@ function setup({
     fromPartial({
       status: followerStatus,
       retrySubscription: vi.fn(),
-      canResumeHeldWorkflow: () => false
-    })
+      canResumeHeldWorkflow: () => false,
+    }),
   )
   const deliverHeldRestores = vi.fn()
-  vi.mocked(retainDocOpMinterForPage).mockReturnValue({ deliverHeldRestores })
+  vi.mocked(retainDocOpMinterForPage).mockReturnValue({
+    deliverHeldRestores,
+    defersLinkIntent: () => false,
+  })
   const lineage = new Map<string, { workflowId: string; lineageSeq: number }>()
   vi.mocked(workflowService.readWorkflowDraftLineage).mockImplementation(
-    (path) => lineage.get(path) ?? null
+    (path) => lineage.get(path) ?? null,
   )
   vi.mocked(workflowService.writeWorkflowDraftLineage).mockImplementation(
     (path, value) => {
       lineage.set(path, value)
-    }
+    },
   )
   const transport = {} as AgentDocFrameTransport
   const boundWorkflowId = ref<string | null>(bound)
@@ -96,7 +99,7 @@ function setup({
   const userId = ref<string | null>('user-1')
   const bindingStore = useAgentWorkflowTabBindingStore()
   vi.spyOn(bindingStore, 'tabPathFor').mockImplementation((workflowId) =>
-    workflowId === 'wf-1' ? 'workflows/one.json' : undefined
+    workflowId === 'wf-1' ? 'workflows/one.json' : undefined,
   )
   const conversationStore = useAgentConversationStore()
   const setCanvasSyncGate = vi.spyOn(conversationStore, 'setCanvasSyncGate')
@@ -110,7 +113,7 @@ function setup({
           renderer: {
             hasCanvas: () => false,
             withRemoteActor: (_actor, fn) => fn(),
-            viewportBounds: () => null
+            viewportBounds: () => null,
           },
           boundWorkflowId,
           isBoundWorkflowActive: computed(() => boundActive.value),
@@ -122,12 +125,12 @@ function setup({
           canvasFor: () => null,
           boundRootGraphId: () => null,
           visibleWorkflowIdFor: () => null,
-          openWorkflowsHoldingNode
+          openWorkflowsHoldingNode,
         })
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   assert.exists(sync)
   const followerCall = vi.mocked(useAgentCrdtFollower).mock.lastCall
@@ -151,7 +154,7 @@ function setup({
     setCanvasSyncGate,
     gate: gate[0],
     outcomeCount: gate[1]!,
-    unmount
+    unmount,
   }
 }
 
@@ -163,7 +166,7 @@ describe(useAgentDocumentSync, () => {
     expect(followerWorkflowId).toBe(boundWorkflowId)
     expect(followerOptions.transport).toBe(transport)
     expect(retainAgentFollowerSessionsForPage).toHaveBeenCalledExactlyOnceWith(
-      transport
+      transport,
     )
     expect(retainDocOpMinterForPage).toHaveBeenCalledOnce()
   })
@@ -183,11 +186,11 @@ describe(useAgentDocumentSync, () => {
 
     followerOptions.events?.onLineageConfirmed?.({
       workflowId: 'wf-1',
-      lineageSeq: 7
+      lineageSeq: 7,
     })
     expect(lineage.get('workflows/one.json')).toEqual({
       workflowId: 'wf-1',
-      lineageSeq: 7
+      lineageSeq: 7,
     })
     expect(followerOptions.knownLineageFor?.('wf-1')).toBe(7)
 
@@ -201,14 +204,14 @@ describe(useAgentDocumentSync, () => {
 
     followerOptions.events?.onLineageConfirmed?.({
       workflowId: 'wf-unbound',
-      lineageSeq: 2
+      lineageSeq: 2,
     })
     expect(lineage.size).toBe(0)
   })
 
   it('passes the open-tab node lookup to the op producer so background-tab writes are attributed', () => {
     const openWorkflowsHoldingNode = vi.fn<Options['openWorkflowsHoldingNode']>(
-      () => []
+      () => [],
     )
     const { minterInputs } = setup({ openWorkflowsHoldingNode })
 
@@ -239,32 +242,32 @@ describe(useAgentDocumentSync, () => {
 
     it('awaits confirmation while the follower is connected', () => {
       expect(setup({ status: crdtStatus({ connected: true }) }).gate()).toBe(
-        'awaiting'
+        'awaiting',
       )
     })
 
     it('is none while the follower is disabled or reconnecting, and unavailable once it gave up', () => {
       expect(setup({ status: crdtStatus({ enabled: false }) }).gate()).toBe(
-        'none'
+        'none',
       )
       expect(setup().gate()).toBe('none')
       expect(
-        setup({ status: crdtStatus({ terminal: 'retry_exhausted' }) }).gate()
+        setup({ status: crdtStatus({ terminal: 'retry_exhausted' }) }).gate(),
       ).toBe('unavailable')
     })
 
     it('counts live applied outcomes from the follower status', () => {
       const { outcomeCount } = setup({
         status: crdtStatus({
-          outcomes: { ...crdtStatus().outcomes, appliedLive: 4 }
-        })
+          outcomes: { ...crdtStatus().outcomes, appliedLive: 4 },
+        }),
       })
       expect(outcomeCount()).toBe(4)
     })
 
     it('releases the gate when the consumer unmounts', () => {
       const { unmount, setCanvasSyncGate } = setup({
-        status: crdtStatus({ connected: true })
+        status: crdtStatus({ connected: true }),
       })
 
       unmount()

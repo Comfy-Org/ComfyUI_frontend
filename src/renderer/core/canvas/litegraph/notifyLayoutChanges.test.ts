@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
@@ -25,7 +25,7 @@ function setup() {
     [Symbol.dispose]() {
       stop()
       graph.clear()
-    }
+    },
   }
 }
 
@@ -39,7 +39,7 @@ describe('notifyLayoutChanges', () => {
     useLayoutMutations(LayoutSource.Vue).setNodeZIndex(
       context.graph.id,
       context.node.id,
-      100
+      100,
     )
 
     await vi.waitFor(() => expect(context.setDirty).toHaveBeenCalled())
@@ -69,9 +69,9 @@ describe('notifyLayoutChanges', () => {
           nodeId: node.id,
           size: { width: 300, height: 200 },
           timestamp: Date.now(),
-          source: LayoutSource.Vue
+          source: LayoutSource.Vue,
         })
-      }
+      },
     },
     {
       path: 'batched',
@@ -81,13 +81,13 @@ describe('notifyLayoutChanges', () => {
           [
             {
               nodeId: node.id,
-              bounds: { x: 0, y: 0, width: 300, height: 200 }
-            }
+              bounds: { x: 0, y: 0, width: 300, height: 200 },
+            },
           ],
-          { source: LayoutSource.Vue }
+          { source: LayoutSource.Vue },
         )
-      }
-    }
+      },
+    },
   ])('fires onResize for an external $path resize', async ({ resize }) => {
     using context = setup()
     const onResize = vi.fn()
@@ -106,9 +106,9 @@ describe('notifyLayoutChanges', () => {
     node.onResize = onResize
     const layout = layoutStore.getNodeLayoutRef(
       graph.rootGraph.id,
-      node.id
+      node.id,
     ).value
-    if (!layout) throw new Error('Expected registered node layout')
+    assert.exists(layout, 'Expected registered node layout')
 
     layoutStore.batchUpdateNodeBounds(
       graph.rootGraph.id,
@@ -119,11 +119,11 @@ describe('notifyLayoutChanges', () => {
             x: 50,
             y: 60,
             width: layout.size.width,
-            height: layout.size.height
-          }
-        }
+            height: layout.size.height,
+          },
+        },
       ],
-      { source: LayoutSource.Vue }
+      { source: LayoutSource.Vue },
     )
     await vi.waitFor(() => expect(setDirtyCalled()).toBe(true))
 
@@ -146,7 +146,7 @@ describe('notifyLayoutChanges', () => {
       nodeId: otherNode.id,
       size: { width: 300, height: 200 },
       timestamp: Date.now(),
-      source: LayoutSource.Canvas
+      source: LayoutSource.Canvas,
     })
     await Promise.resolve()
 
@@ -166,10 +166,10 @@ describe('notifyLayoutChanges', () => {
       layout: {
         id: groupId,
         position: { x: 0, y: 0 },
-        size: { width: 100, height: 100 }
+        size: { width: 100, height: 100 },
       },
       timestamp: Date.now(),
-      source: LayoutSource.Vue
+      source: LayoutSource.Vue,
     })
     setDirty.mockClear()
 
@@ -180,7 +180,7 @@ describe('notifyLayoutChanges', () => {
       position: { x: 10, y: 10 },
       size: { width: 120, height: 110 },
       timestamp: Date.now(),
-      source: LayoutSource.Vue
+      source: LayoutSource.Vue,
     })
 
     await vi.waitFor(() => expect(setDirty).toHaveBeenCalledWith(true, true))
@@ -193,8 +193,8 @@ describe('notifyLayoutChanges', () => {
       {
         index: 0,
         type: 'input' as const,
-        bounds: { x: 0, y: 10, width: 0, height: 0 }
-      }
+        bounds: { x: 0, y: 10, width: 0, height: 0 },
+      },
     ]
 
     layoutStore.updateNodeSlotOffsets(graph.rootGraph.id, node.id, offsets)
@@ -206,7 +206,7 @@ describe('notifyLayoutChanges', () => {
     expect(setDirty).not.toHaveBeenCalled()
 
     layoutStore.updateNodeSlotOffsets(graph.rootGraph.id, node.id, [
-      { ...offsets[0], bounds: { x: 0, y: 20, width: 0, height: 0 } }
+      { ...offsets[0], bounds: { x: 0, y: 20, width: 0, height: 0 } },
     ])
     await vi.waitFor(() => expect(setDirty).toHaveBeenCalledWith(true, true))
   })
@@ -220,7 +220,7 @@ describe('notifyLayoutChanges', () => {
     useLayoutMutations(LayoutSource.Canvas).moveNode(
       graph.rootGraph.id,
       node.id,
-      { x: 10, y: 10 }
+      { x: 10, y: 10 },
     )
     await Promise.resolve()
 

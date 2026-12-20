@@ -7,7 +7,7 @@ export function captureNodeReference({
   node,
   locatorId,
   viewedGraph,
-  hostPath
+  hostPath,
 }: {
   node: LGraphNode
   locatorId: NodeLocatorId
@@ -17,7 +17,7 @@ export function captureNodeReference({
   const reference = {
     id: String(node.id),
     locatorId,
-    title: node.title || node.type
+    title: node.title || node.type,
   }
   if (node.graph?.isRootGraph !== false) return reference
   if (!hostPath?.length || node.graph.id !== viewedGraph?.id) return undefined
@@ -25,6 +25,6 @@ export function captureNodeReference({
   return {
     ...reference,
     hostPath: hosts,
-    address: [...hosts, reference.id].join('/')
+    address: [...hosts, reference.id].join('/'),
   }
 }

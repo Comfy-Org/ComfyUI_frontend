@@ -24,6 +24,6 @@ function select(value: string) {
 
 provide(TAB_LIST_INJECTION_KEY, {
   modelValue,
-  select
+  select,
 })
 </script>

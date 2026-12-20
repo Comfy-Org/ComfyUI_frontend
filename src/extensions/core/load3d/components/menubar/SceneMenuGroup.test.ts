@@ -10,7 +10,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function makeConfig(overrides: Partial<SceneConfig> = {}): SceneConfig {
@@ -19,7 +19,7 @@ function makeConfig(overrides: Partial<SceneConfig> = {}): SceneConfig {
     backgroundColor: '#000000',
     backgroundImage: '',
     backgroundRenderMode: 'tiled',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -34,7 +34,7 @@ type Props = {
 function renderGroup(props: Props = {}) {
   const result = render(SceneMenuGroup, {
     props: { config: makeConfig(), ...props },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...result, user: userEvent.setup() }
 }
@@ -53,10 +53,10 @@ describe('SceneMenuGroup', () => {
     renderGroup({ hdriActive: true })
 
     expect(
-      screen.queryByRole('button', { name: 'BG Color' })
+      screen.queryByRole('button', { name: 'BG Color' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'BG Image' })
+      screen.queryByRole('button', { name: 'BG Image' }),
     ).not.toBeInTheDocument()
   })
 
@@ -65,7 +65,7 @@ describe('SceneMenuGroup', () => {
 
     expect(screen.getByRole('button', { name: 'BG Color' })).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'BG Image' })
+      screen.queryByRole('button', { name: 'BG Image' }),
     ).not.toBeInTheDocument()
   })
 
@@ -73,7 +73,7 @@ describe('SceneMenuGroup', () => {
     const onUpdateBackgroundImage = vi.fn()
     const { user } = renderGroup({
       config: makeConfig({ backgroundImage: 'bg.png' }),
-      onUpdateBackgroundImage
+      onUpdateBackgroundImage,
     })
 
     expect(screen.getByRole('button', { name: 'Panorama' })).toBeInTheDocument()
@@ -86,9 +86,9 @@ describe('SceneMenuGroup', () => {
     renderGroup({
       config: makeConfig({
         backgroundImage: 'bg.png',
-        backgroundRenderMode: 'panorama'
+        backgroundRenderMode: 'panorama',
       }),
-      fov: 75
+      fov: 75,
     })
 
     expect(screen.getByRole('button', { name: 'FOV' })).toBeInTheDocument()

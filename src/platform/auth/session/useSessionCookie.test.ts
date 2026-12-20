@@ -29,7 +29,7 @@ describe('useSessionCookie', () => {
       vi.mocked(webSession.whenReady).mockReturnValue(
         new Promise<void>((resolve) => {
           markReady = resolve
-        })
+        }),
       )
       let settled = false
 
@@ -47,7 +47,7 @@ describe('useSessionCookie', () => {
       await call
 
       expect(settled).toBe(true)
-    }
+    },
   )
 
   it('createSession starts the web session without waiting for it', async () => {
@@ -55,7 +55,7 @@ describe('useSessionCookie', () => {
     vi.mocked(webSession.start).mockReturnValue(true)
     vi.mocked(webSession.whenReady).mockReturnValue(new Promise<void>(() => {}))
     vi.mocked(webSession.whenSessionCreated).mockReturnValue(
-      new Promise<WebSessionErrorCode | undefined>(() => {})
+      new Promise<WebSessionErrorCode | undefined>(() => {}),
     )
 
     await useSessionCookie().createSession()
@@ -68,9 +68,9 @@ describe('useSessionCookie', () => {
     {
       name: 'another refusal',
       refusal: 'SESSION_REQUEST_REFUSED',
-      requiresSso: false
+      requiresSso: false,
     },
-    { name: 'no refusal', refusal: undefined, requiresSso: false }
+    { name: 'no refusal', refusal: undefined, requiresSso: false },
   ] satisfies {
     name: string
     refusal: WebSessionErrorCode | undefined
@@ -84,14 +84,14 @@ describe('useSessionCookie', () => {
 
       expect(await useSessionCookie().sessionRequiresSso()).toBe(requiresSso)
       expect(webSession.start).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it.for([
     { name: 'ensureSessionCookie', expected: undefined },
     { name: 'createSession', expected: undefined },
     { name: 'createSessionOrThrow', expected: undefined },
-    { name: 'sessionRequiresSso', expected: false }
+    { name: 'sessionRequiresSso', expected: false },
   ] as const)(
     '$name leaves the web session alone off Cloud',
     async ({ name, expected }) => {
@@ -99,13 +99,13 @@ describe('useSessionCookie', () => {
 
       await expect(useSessionCookie()[name]()).resolves.toBe(expected)
       expect(useCloudWebSessionStore().start).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     { name: 'ensureSessionCookie', expected: undefined },
     { name: 'createSession', expected: undefined },
-    { name: 'sessionRequiresSso', expected: false }
+    { name: 'sessionRequiresSso', expected: false },
   ] as const)(
     '$name leaves the web session alone for an API-key login',
     async ({ name, expected }) => {
@@ -113,7 +113,7 @@ describe('useSessionCookie', () => {
 
       await expect(useSessionCookie()[name]()).resolves.toBe(expected)
       expect(useCloudWebSessionStore().start).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('createSessionOrThrow still starts the web session for an API-key login', async () => {

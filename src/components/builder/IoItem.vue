@@ -43,13 +43,13 @@ const entries = computed(() => {
     items.push({
       label: t('g.rename'),
       command: () => (isEditing.value = true),
-      icon: 'icon-[lucide--pencil]'
+      icon: 'icon-[lucide--pencil]',
     })
   if (remove)
     items.push({
       label: t('g.delete'),
       command: remove,
-      icon: 'icon-[lucide--trash-2]'
+      icon: 'icon-[lucide--trash-2]',
     })
   return items
 })
@@ -68,7 +68,7 @@ const entries = computed(() => {
           cn(
             'drag-handle h-5 text-sm',
             isEditing && 'relative -top-0.5 -left-1 -mt-px mb-px -ml-px',
-            !isEditing && 'truncate'
+            !isEditing && 'truncate',
           )
         "
         data-testid="builder-io-item-title"

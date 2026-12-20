@@ -5,14 +5,14 @@ import type { DeployEnv } from '@comfyorg/shared-frontend-utils/telemetry'
 const DATADOG_ENV_BY_HOSTNAME = new Map<string, DeployEnv>([
   ['cloud.comfy.org', 'prod-v2'],
   ['stagingcloud.comfy.org', 'stg-v2'],
-  ['testcloud.comfy.org', 'test-v2']
+  ['testcloud.comfy.org', 'test-v2'],
 ])
 
 let installedRum: DatadogRum | undefined
 
 /** The Datadog deploy environment for a hostname, or `undefined` when untracked. */
 export function resolveDeployEnv(
-  hostname = window.location.hostname
+  hostname = window.location.hostname,
 ): DeployEnv | undefined {
   return (
     DATADOG_ENV_BY_HOSTNAME.get(hostname) ??

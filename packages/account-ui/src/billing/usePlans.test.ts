@@ -6,13 +6,13 @@ import {
   NOW,
   NO_RESPONSE,
   createBillingHarness,
-  httpOk
+  httpOk,
 } from './__fixtures__/billingHarness'
 import { usePlans } from './usePlans'
 
 const CATALOG = {
   current_plan_slug: 'free',
-  plans: [{ slug: 'creator_monthly', price_cents: 2000n }]
+  plans: [{ slug: 'creator_monthly', price_cents: 2000n }],
 }
 
 beforeEach(() => {
@@ -34,7 +34,7 @@ describe('usePlans', () => {
     await expect(plans.refresh()).resolves.toEqual(NO_RESPONSE)
     expect(
       plans.plans.value,
-      'an unreachable backend is not an empty catalog'
+      'an unreachable backend is not an empty catalog',
     ).toMatchObject(CATALOG)
     expect(plans.failure.value).toEqual(NO_RESPONSE)
   })
@@ -49,16 +49,16 @@ describe('usePlans', () => {
     moveToWorkspace('ws-2')
     await expect(superseded).resolves.toEqual({
       status: 'error',
-      code: 'SUPERSEDED'
+      code: 'SUPERSEDED',
     })
 
     expect(
       plans.plans.value,
-      'a catalog priced for the workspace the host left is not this one'
+      'a catalog priced for the workspace the host left is not this one',
     ).toBeUndefined()
     expect(
       plans.failure.value,
-      'the user did not cause the switch and has nothing to retry'
+      'the user did not cause the switch and has nothing to retry',
     ).toBeUndefined()
   })
 
@@ -92,7 +92,7 @@ describe('usePlans', () => {
 
     await expect(stale).resolves.toEqual({
       status: 'error',
-      code: 'SUPERSEDED'
+      code: 'SUPERSEDED',
     })
     expect(plans.plans.value).toMatchObject(movedTo)
   })

@@ -8,7 +8,7 @@ export async function fulfillDesktopLoginRedeem(page: Page): Promise<void> {
   await page.route('**/api/auth/desktop-login-codes/redeem', (route) =>
     route.fulfill({
       status: 200,
-      json: { status: 'redeemed' } satisfies DesktopLoginCodeRedeemResponse
-    })
+      json: { status: 'redeemed' } satisfies DesktopLoginCodeRedeemResponse,
+    }),
   )
 }

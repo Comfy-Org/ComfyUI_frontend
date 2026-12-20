@@ -10,7 +10,7 @@ export interface AgentPromptDraft {
 
 /** Whether a draft has anything to send: text, an attachment or a workflow reference, as the composer allows. */
 export function hasAgentPromptDraftContent(
-  draft: AgentPromptDraft | undefined
+  draft: AgentPromptDraft | undefined,
 ): draft is AgentPromptDraft {
   return (
     !!draft &&

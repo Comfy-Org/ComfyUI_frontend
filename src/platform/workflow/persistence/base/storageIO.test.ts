@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -24,10 +24,11 @@ import {
   readIndex,
   readOpenPaths,
   readPayload,
+  resetStorageAvailable,
   writeActivePath,
   writeIndex,
   writeOpenPaths,
-  writePayload
+  writePayload,
 } from './storageIO'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
@@ -35,6 +36,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 describe('storageIO', () => {
   beforeEach(() => {
     vi.resetModules()
+    resetStorageAvailable()
   })
 
   describe('index operations', () => {
@@ -50,9 +52,9 @@ describe('storageIO', () => {
             path: 'workflows/test.json',
             name: 'test',
             isTemporary: true,
-            updatedAt: Date.now()
-          }
-        }
+            updatedAt: Date.now(),
+          },
+        },
       }
 
       expect(writeIndex(workspaceId, index)).toBe(true)
@@ -70,7 +72,7 @@ describe('storageIO', () => {
     it('returns null for invalid JSON', () => {
       localStorage.setItem(
         'Comfy.Workflow.DraftIndex.v2:test-workspace',
-        'invalid'
+        'invalid',
       )
       expect(readIndex(workspaceId)).toBeNull()
     })
@@ -78,7 +80,7 @@ describe('storageIO', () => {
     it('returns null for wrong version', () => {
       localStorage.setItem(
         'Comfy.Workflow.DraftIndex.v2:test-workspace',
-        JSON.stringify({ v: 1 })
+        JSON.stringify({ v: 1 }),
       )
       expect(readIndex(workspaceId)).toBeNull()
     })
@@ -91,7 +93,7 @@ describe('storageIO', () => {
     it('reads and writes payload', () => {
       const payload: DraftPayloadV2 = {
         data: '{"nodes":[]}',
-        updatedAt: Date.now()
+        updatedAt: Date.now(),
       }
 
       expect(writePayload(workspaceId, draftKey, payload)).toBe(true)
@@ -108,7 +110,7 @@ describe('storageIO', () => {
     it('deletes payload', () => {
       const payload: DraftPayloadV2 = {
         data: '{}',
-        updatedAt: Date.now()
+        updatedAt: Date.now(),
       }
       writePayload(workspaceId, draftKey, payload)
       expect(readPayload(workspaceId, draftKey)).not.toBeNull()
@@ -150,7 +152,7 @@ describe('storageIO', () => {
       const studioScope = getWorkflowPersistenceScope()
       writePayload(studioScope, 'studio-draft', {
         data: '{}',
-        updatedAt: 1
+        updatedAt: 1,
       })
       setSelectedProjectId(undefined)
 
@@ -163,11 +165,11 @@ describe('storageIO', () => {
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-1:keep', '{"data":""}')
       localStorage.setItem(
         'Comfy.Workflow.Draft.v2:ws-1:orphan1',
-        '{"data":""}'
+        '{"data":""}',
       )
       localStorage.setItem(
         'Comfy.Workflow.Draft.v2:ws-1:orphan2',
-        '{"data":""}'
+        '{"data":""}',
       )
 
       const indexKeys = new Set(['keep'])
@@ -197,7 +199,7 @@ describe('storageIO', () => {
       const pointer = {
         workspaceId: 'ws-1',
         paths: ['workflows/a.json', 'workflows/b.json'],
-        activeIndex: 1
+        activeIndex: 1,
       }
       writeOpenPaths(clientId, pointer)
 
@@ -218,7 +220,7 @@ describe('storageIO', () => {
       const pointer = {
         workspaceId,
         paths: ['workflows/a.json', 'workflows/b.json'],
-        activeIndex: 0
+        activeIndex: 0,
       }
       writeOpenPaths(oldClientId, pointer)
 
@@ -241,7 +243,7 @@ describe('storageIO', () => {
       writeOpenPaths(oldClientId, {
         workspaceId: 'workspace-A',
         paths: ['workflows/a.json'],
-        activeIndex: 0
+        activeIndex: 0,
       })
 
       // Read with new clientId looking for workspace-B - should not find
@@ -257,14 +259,14 @@ describe('storageIO', () => {
       writeOpenPaths('other-client', {
         workspaceId,
         paths: ['workflows/old.json'],
-        activeIndex: 0
+        activeIndex: 0,
       })
 
       // Store pointer with exact clientId match
       const exactPointer = {
         workspaceId,
         paths: ['workflows/exact.json'],
-        activeIndex: 0
+        activeIndex: 0,
       }
       writeOpenPaths(clientId, exactPointer)
 
@@ -279,25 +281,25 @@ describe('storageIO', () => {
       // Store pointer for workspace-A under this clientId
       writeActivePath(clientId, {
         workspaceId: 'ws-A',
-        path: 'workflows/stale.json'
+        path: 'workflows/stale.json',
       })
 
       // Store pointer for workspace-B under a different clientId
       writeActivePath('old-client', {
         workspaceId: 'ws-B',
-        path: 'workflows/correct.json'
+        path: 'workflows/correct.json',
       })
 
       // Reading with workspace-B should skip the stale ws-A pointer and find the fallback
       const result = readActivePath(clientId, 'ws-B')
       expect(result).toEqual({
         workspaceId: 'ws-B',
-        path: 'workflows/correct.json'
+        path: 'workflows/correct.json',
       })
 
       // Stale pointer should have been removed
       const raw = sessionStorage.getItem(
-        `Comfy.Workflow.ActivePath:${clientId}`
+        `Comfy.Workflow.ActivePath:${clientId}`,
       )
       expect(JSON.parse(raw!).workspaceId).toBe('ws-B')
     })
@@ -309,13 +311,13 @@ describe('storageIO', () => {
         writeOpenPaths('load-1', {
           workspaceId,
           paths: ['workflows/a.json', 'workflows/b.json', 'workflows/c.json'],
-          activeIndex: 0
+          activeIndex: 0,
         })
 
         const latest = {
           workspaceId,
           paths: ['workflows/c.json', 'workflows/a.json'],
-          activeIndex: 0
+          activeIndex: 0,
         }
         writeOpenPaths('load-2', latest)
 
@@ -328,7 +330,7 @@ describe('storageIO', () => {
 
         expect(readActivePath('load-3', workspaceId)).toEqual({
           workspaceId,
-          path: 'workflows/c.json'
+          path: 'workflows/c.json',
         })
       })
 
@@ -336,20 +338,20 @@ describe('storageIO', () => {
         const older = {
           workspaceId,
           paths: ['workflows/a.json', 'workflows/b.json'],
-          activeIndex: 0
+          activeIndex: 0,
         }
         const latest = {
           workspaceId,
           paths: ['workflows/b.json'],
-          activeIndex: 0
+          activeIndex: 0,
         }
         sessionStorage.setItem(
           'Comfy.Workflow.OpenPaths:load-1',
-          JSON.stringify(older)
+          JSON.stringify(older),
         )
         sessionStorage.setItem(
           'Comfy.Workflow.OpenPaths:load-2',
-          JSON.stringify(latest)
+          JSON.stringify(latest),
         )
 
         expect(readOpenPaths('load-3', workspaceId, 'load-2')).toEqual(latest)
@@ -358,16 +360,16 @@ describe('storageIO', () => {
       it('prefers the previous page load’s active tab over older leftovers', () => {
         sessionStorage.setItem(
           'Comfy.Workflow.ActivePath:load-1',
-          JSON.stringify({ workspaceId, path: 'workflows/a.json' })
+          JSON.stringify({ workspaceId, path: 'workflows/a.json' }),
         )
         sessionStorage.setItem(
           'Comfy.Workflow.ActivePath:load-2',
-          JSON.stringify({ workspaceId, path: 'workflows/b.json' })
+          JSON.stringify({ workspaceId, path: 'workflows/b.json' }),
         )
 
         expect(readActivePath('load-3', workspaceId, 'load-2')).toEqual({
           workspaceId,
-          path: 'workflows/b.json'
+          path: 'workflows/b.json',
         })
       })
 
@@ -377,40 +379,40 @@ describe('storageIO', () => {
           JSON.stringify({
             workspaceId,
             paths: ['workflows/load-1.json'],
-            activeIndex: 0
-          })
+            activeIndex: 0,
+          }),
         )
         sessionStorage.setItem(
           'Comfy.Workflow.OpenPaths:load-2',
           JSON.stringify({
             workspaceId,
             paths: ['workflows/load-2.json'],
-            activeIndex: 0
-          })
+            activeIndex: 0,
+          }),
         )
         sessionStorage.setItem(
           'Comfy.Workflow.OpenPaths:load-3',
           JSON.stringify({
             workspaceId,
             paths: ['workflows/load-3.json'],
-            activeIndex: 0
-          })
+            activeIndex: 0,
+          }),
         )
         const latest = {
           workspaceId,
           paths: ['workflows/latest.json'],
-          activeIndex: 0
+          activeIndex: 0,
         }
         writeOpenPaths('load-4', latest)
 
         expect(
-          sessionStorage.getItem('Comfy.Workflow.OpenPaths:load-1')
+          sessionStorage.getItem('Comfy.Workflow.OpenPaths:load-1'),
         ).toBeNull()
         expect(
-          sessionStorage.getItem('Comfy.Workflow.OpenPaths:load-2')
+          sessionStorage.getItem('Comfy.Workflow.OpenPaths:load-2'),
         ).toBeNull()
         expect(
-          sessionStorage.getItem('Comfy.Workflow.OpenPaths:load-3')
+          sessionStorage.getItem('Comfy.Workflow.OpenPaths:load-3'),
         ).toBeNull()
         expect(readOpenPaths('load-5', workspaceId)).toEqual(latest)
       })
@@ -419,12 +421,12 @@ describe('storageIO', () => {
         writeOpenPaths('load-1', {
           workspaceId,
           paths: ['workflows/old.json'],
-          activeIndex: 0
+          activeIndex: 0,
         })
         const latest = {
           workspaceId,
           paths: ['workflows/latest.json'],
-          activeIndex: 0
+          activeIndex: 0,
         }
         const setItem = vi
           .spyOn(sessionStorage, 'setItem')
@@ -448,13 +450,13 @@ describe('storageIO', () => {
         const other = {
           workspaceId: 'ws-other',
           paths: ['workflows/other.json'],
-          activeIndex: 0
+          activeIndex: 0,
         }
         writeOpenPaths('load-1', other)
         writeOpenPaths('load-2', {
           workspaceId,
           paths: ['workflows/a.json'],
-          activeIndex: 0
+          activeIndex: 0,
         })
 
         expect(readOpenPaths('load-3', 'ws-other')).toEqual(other)
@@ -476,14 +478,14 @@ describe('storageIO', () => {
       localStorage.setItem('Comfy.Workflow.Draft.v2:user-b:ws-2:def', '{}')
       localStorage.setItem(
         'Comfy.Workflow.Draft.v2:unauthenticated:personal:abc',
-        '{}'
+        '{}',
       )
       localStorage.setItem('unrelated', 'keep')
 
       clearUnscopedDraftStorage()
 
       const remaining = [...Array(localStorage.length)].map((_, index) =>
-        localStorage.key(index)
+        localStorage.key(index),
       )
       expect(remaining).toHaveLength(5)
       expect(remaining).toEqual(
@@ -492,8 +494,8 @@ describe('storageIO', () => {
           'Comfy.Workflow.Draft.v2:user-a:personal:abc',
           'Comfy.Workflow.Draft.v2:user-b:ws-2:def',
           'Comfy.Workflow.DraftIndex.v2:user-a:personal',
-          'unrelated'
-        ])
+          'unrelated',
+        ]),
       )
     })
   })
@@ -511,7 +513,7 @@ describe('storageIO', () => {
       clearUnscopedAgentStorage()
 
       const remaining = [...Array(localStorage.length)].map((_, index) =>
-        localStorage.key(index)
+        localStorage.key(index),
       )
       expect(remaining).toHaveLength(4)
       expect(remaining).toEqual(
@@ -519,8 +521,8 @@ describe('storageIO', () => {
           'Comfy.Agent.ThreadId:user-a:personal',
           'Comfy.Agent.WorkflowTabBindings:user-b:ws-2',
           'Comfy.Agent.SkillDrafts:personal',
-          'unrelated'
-        ])
+          'unrelated',
+        ]),
       )
     })
   })
@@ -538,24 +540,32 @@ describe('storageIO', () => {
       clearV1DraftStorage()
 
       const remaining = [...Array(localStorage.length)].map((_, index) =>
-        localStorage.key(index)
+        localStorage.key(index),
       )
       expect(remaining).toHaveLength(3)
       expect(remaining).toEqual(
         expect.arrayContaining([
           'Comfy.Workflow.DraftIndex.v2:personal',
           'Comfy.Workflow.Draft.v2:personal:abc',
-          'unrelated'
-        ])
+          'unrelated',
+        ]),
       )
     })
   })
 
   describe('clearAllWorkflowStorage', () => {
     it('clears all restorable workflow keys from localStorage', () => {
+      expect(
+        writePayload('ws-1', 'private-draft', {
+          data: '{"private":"workflow-content"}',
+          updatedAt: 1,
+        }),
+      ).toBe(true)
       localStorage.setItem('Comfy.Workflow.DraftIndex.v2:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-1:abc', '{}')
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-2:def', '{}')
+      localStorage.setItem('Comfy.Workflow.DraftIndex.v3:ws-1', '{}')
+      localStorage.setItem('Comfy.Workflow.Draft.v3:tab.1|ws-1:abc', '{}')
       localStorage.setItem('Comfy.Workflow.LastActivePath:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.LastOpenPaths:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.Drafts:ws-1', '{}')
@@ -568,12 +578,14 @@ describe('storageIO', () => {
       localStorage.setItem('workflow', '{}')
       localStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkflowStorage()
+      void clearAllWorkflowStorage()
 
+      expect(readPayload('ws-1', 'private-draft')).toBeNull()
+      expect(getPayloadKeys('ws-1')).toEqual([])
       expect(
-        [...Array(localStorage.length)].map((_, index) =>
-          localStorage.key(index)
-        )
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch'),
       ).toEqual(['unrelated'])
       expect(localStorage.getItem('unrelated')).toBe('keep')
     })
@@ -584,29 +596,29 @@ describe('storageIO', () => {
       sessionStorage.setItem('Comfy.PreviousWorkflow', 'workflows/old.json')
       sessionStorage.setItem(
         'Comfy.PreviousWorkflow:client-1',
-        'workflows/old.json'
+        'workflows/old.json',
       )
       sessionStorage.setItem('Comfy.OpenWorkflowsPaths:client-1', '[]')
       sessionStorage.setItem('Comfy.ActiveWorkflowIndex:client-1', '0')
       sessionStorage.setItem('workflow:client-1', '{}')
       sessionStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkflowStorage()
+      void clearAllWorkflowStorage()
 
       expect(
-        sessionStorage.getItem('Comfy.Workflow.ActivePath:client-1')
+        sessionStorage.getItem('Comfy.Workflow.ActivePath:client-1'),
       ).toBeNull()
       expect(
-        sessionStorage.getItem('Comfy.Workflow.OpenPaths:client-2')
+        sessionStorage.getItem('Comfy.Workflow.OpenPaths:client-2'),
       ).toBeNull()
       expect(
-        sessionStorage.getItem('Comfy.PreviousWorkflow:client-1')
+        sessionStorage.getItem('Comfy.PreviousWorkflow:client-1'),
       ).toBeNull()
       expect(
-        sessionStorage.getItem('Comfy.OpenWorkflowsPaths:client-1')
+        sessionStorage.getItem('Comfy.OpenWorkflowsPaths:client-1'),
       ).toBeNull()
       expect(
-        sessionStorage.getItem('Comfy.ActiveWorkflowIndex:client-1')
+        sessionStorage.getItem('Comfy.ActiveWorkflowIndex:client-1'),
       ).toBeNull()
       expect(sessionStorage.getItem('workflow:client-1')).toBeNull()
       expect(sessionStorage.getItem('unrelated')).toBe('keep')
@@ -616,7 +628,7 @@ describe('storageIO', () => {
       const isolatedStorageIO = await import('./storageIO')
 
       isolatedStorageIO.prepareWorkflowLogoutTransition()
-      isolatedStorageIO.clearAllWorkflowStorage()
+      void isolatedStorageIO.clearAllWorkflowStorage()
 
       expect(isolatedStorageIO.isStorageAvailable()).toBe(false)
       expect(
@@ -624,26 +636,32 @@ describe('storageIO', () => {
           v: 2,
           updatedAt: 1,
           order: [],
-          entries: {}
-        })
+          entries: {},
+        }),
       ).toBe(false)
       expect(
         isolatedStorageIO.writePayload('ws-1', 'draft-1', {
           data: '{}',
-          updatedAt: 1
-        })
+          updatedAt: 1,
+        }),
       ).toBe(false)
       isolatedStorageIO.writeActivePath('client-1', {
         workspaceId: 'ws-1',
-        path: 'workflows/a.json'
+        path: 'workflows/a.json',
       })
       isolatedStorageIO.writeOpenPaths('client-1', {
         workspaceId: 'ws-1',
         paths: ['workflows/a.json'],
-        activeIndex: 0
+        activeIndex: 0,
       })
 
-      expect(localStorage).toHaveLength(0)
+      expect(isolatedStorageIO.readIndex('ws-1')).toBeNull()
+      expect(isolatedStorageIO.readPayload('ws-1', 'draft-1')).toBeNull()
+      expect(
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch'),
+      ).toEqual([])
       expect(sessionStorage).toHaveLength(0)
     })
 
@@ -652,28 +670,70 @@ describe('storageIO', () => {
       sessionStorage.setItem('Comfy.Workflow.ActivePath:client-1', '{}')
       markStorageUnavailable()
 
-      clearAllWorkflowStorage()
+      void clearAllWorkflowStorage()
 
       expect(
-        localStorage.getItem('Comfy.Workflow.LastActivePath:personal')
+        localStorage.getItem('Comfy.Workflow.LastActivePath:personal'),
       ).toBeNull()
       expect(
-        sessionStorage.getItem('Comfy.Workflow.ActivePath:client-1')
+        sessionStorage.getItem('Comfy.Workflow.ActivePath:client-1'),
       ).toBeNull()
     })
   })
 
   describe('clearAllWorkspaceStorage', () => {
-    it('forgets the build the account was following on logout', () => {
+    it('finishes logout cleanup only after durable drafts are deleted', async () => {
+      const storageIO = await import('./storageIO')
+      const payloads = await import('./draftPayloadStore')
+      const data = new Map<string, DraftPayloadV2>([
+        ['ws-1:draft', { data: '{"private":true}', updatedAt: Date.now() }],
+      ])
+      let releaseClear = () => {}
+      const deletion = new Promise<void>((resolve) => {
+        releaseClear = resolve
+      })
+      let startedClear = () => {}
+      const started = new Promise<void>((resolve) => {
+        startedClear = resolve
+      })
+      payloads.resetDraftPayloadStoreForTests({ next: 'pending' })
+      onTestFinished(() => payloads.resetDraftPayloadStoreForTests())
+      localStorage.setItem('Comfy.Workflow.DraftIndex.v3:ws-1', '{}')
+      await payloads.hydrateDraftPayloads({
+        open: async () => ({
+          close: () => {},
+          loadAll: async () => new Map(data),
+          update: async () => undefined,
+          clear: async () => {
+            startedClear()
+            await deletion
+            data.clear()
+          },
+        }),
+      })
       sessionStorage.setItem('Comfy.Deployment.FollowedBuild', '{}')
       sessionStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkspaceStorage()
+      let finished = false
+      const cleared = storageIO.clearAllWorkspaceStorage().then(() => {
+        finished = true
+      })
+      onTestFinished(async () => {
+        releaseClear()
+        await cleared
+      })
+      await started
 
+      expect(finished).toBe(false)
       expect(
-        sessionStorage.getItem('Comfy.Deployment.FollowedBuild')
+        sessionStorage.getItem('Comfy.Deployment.FollowedBuild'),
       ).toBeNull()
       expect(sessionStorage.getItem('unrelated')).toBe('keep')
+
+      releaseClear()
+      await cleared
+
+      expect(data.size).toBe(0)
     })
 
     it('clears scoped and legacy Agent persistence on account logout', () => {
@@ -689,26 +749,28 @@ describe('storageIO', () => {
       localStorage.setItem('Comfy.Agent.DeletedThreads', '[]')
       localStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkspaceStorage()
+      void clearAllWorkspaceStorage()
 
       expect(
-        [...Array(localStorage.length)].map((_, index) =>
-          localStorage.key(index)
-        )
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch'),
       ).toEqual(['unrelated'])
+      expect(localStorage.getItem('unrelated')).toBe('keep')
     })
 
     it('clears saved skill drafts on account logout', () => {
       localStorage.setItem('Comfy.Agent.SkillDrafts:["scope"]', '{}')
       localStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkspaceStorage()
+      void clearAllWorkspaceStorage()
 
       expect(
-        [...Array(localStorage.length)].map((_, index) =>
-          localStorage.key(index)
-        )
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch'),
       ).toEqual(['unrelated'])
+      expect(localStorage.getItem('unrelated')).toBe('keep')
     })
   })
 
@@ -719,23 +781,23 @@ describe('storageIO', () => {
       const successfulFlush = vi.fn()
       const flushError = new DOMException(
         'Storage unavailable',
-        'SecurityError'
+        'SecurityError',
       )
       isolatedStorageIO.registerWorkflowPersistence({
         flush: () => {
           throw flushError
         },
         cancel: () => {},
-        resumeAfterAbort: () => {}
+        resumeAfterAbort: () => {},
       })
       isolatedStorageIO.registerWorkflowPersistence({
         flush: successfulFlush,
         cancel: () => {},
-        resumeAfterAbort: () => {}
+        resumeAfterAbort: () => {},
       })
 
       expect(() =>
-        isolatedStorageIO.prepareWorkflowWorkspaceTransition()
+        isolatedStorageIO.prepareWorkflowWorkspaceTransition(),
       ).not.toThrow()
 
       expect(successfulFlush).toHaveBeenCalledOnce()
@@ -743,7 +805,7 @@ describe('storageIO', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(flushError, {
         surface: 'workspace',
         errorType: 'failure_flushing_workflow_persistence',
-        level: 'error'
+        level: 'error',
       })
     })
 
@@ -755,8 +817,8 @@ describe('storageIO', () => {
       expect(
         isolatedStorageIO.writePayload('ws-1', 'blocked', {
           data: '{}',
-          updatedAt: 1
-        })
+          updatedAt: 1,
+        }),
       ).toBe(false)
 
       cancelTransition.release()
@@ -764,8 +826,8 @@ describe('storageIO', () => {
       expect(
         isolatedStorageIO.writePayload('ws-1', 'resumed', {
           data: '{}',
-          updatedAt: 2
-        })
+          updatedAt: 2,
+        }),
       ).toBe(true)
     })
 
@@ -781,8 +843,8 @@ describe('storageIO', () => {
       expect(
         isolatedStorageIO.writePayload('ws-1', 'draft', {
           data: '{}',
-          updatedAt: 1
-        })
+          updatedAt: 1,
+        }),
       ).toBe(false)
     })
 
@@ -821,10 +883,10 @@ describe('storageIO', () => {
           writesDuringCancel.push(
             isolatedStorageIO.writePayload('ws-1', 'stale', {
               data: '{}',
-              updatedAt: 1
-            })
+              updatedAt: 1,
+            }),
           ),
-        resumeAfterAbort: () => {}
+        resumeAfterAbort: () => {},
       })
 
       isolatedStorageIO.prepareWorkflowLogoutTransition()
@@ -841,22 +903,22 @@ describe('storageIO', () => {
         cancel: () => {
           throw error
         },
-        resumeAfterAbort: () => {}
+        resumeAfterAbort: () => {},
       })
       isolatedStorageIO.registerWorkflowPersistence({
         flush: () => {},
         cancel: successfulCancel,
-        resumeAfterAbort: () => {}
+        resumeAfterAbort: () => {},
       })
 
       expect(() =>
-        isolatedStorageIO.prepareWorkflowLogoutTransition()
+        isolatedStorageIO.prepareWorkflowLogoutTransition(),
       ).not.toThrow()
 
       expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
         surface: 'workspace',
         errorType: 'failure_cancelling_workflow_persistence',
-        level: 'error'
+        level: 'error',
       })
       expect(isolatedStorageIO.isStorageAvailable()).toBe(false)
       expect(successfulCancel).toHaveBeenCalledOnce()
@@ -868,7 +930,7 @@ describe('storageIO', () => {
       isolatedStorageIO.registerWorkflowPersistence({
         flush: () => {},
         cancel: () => {},
-        resumeAfterAbort
+        resumeAfterAbort,
       })
 
       const accountSwitch = isolatedStorageIO.prepareWorkflowLogoutTransition()
@@ -885,7 +947,7 @@ describe('storageIO', () => {
       isolatedStorageIO.registerWorkflowPersistence({
         flush: () => {},
         cancel: () => {},
-        resumeAfterAbort
+        resumeAfterAbort,
       })
 
       const firstLogout = isolatedStorageIO.prepareWorkflowLogoutTransition()
@@ -923,12 +985,12 @@ describe('storageIO', () => {
         cancel: () => {},
         resumeAfterAbort: () => {
           throw error
-        }
+        },
       })
       isolatedStorageIO.registerWorkflowPersistence({
         flush: () => {},
         cancel: () => {},
-        resumeAfterAbort: successfulResume
+        resumeAfterAbort: successfulResume,
       })
       const transition = isolatedStorageIO.prepareWorkflowLogoutTransition()
 
@@ -937,7 +999,7 @@ describe('storageIO', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
         surface: 'workspace',
         errorType: 'failure_resuming_workflow_persistence',
-        level: 'error'
+        level: 'error',
       })
       expect(successfulResume).toHaveBeenCalledOnce()
     })
@@ -973,7 +1035,7 @@ describe('storageIO', () => {
       isolatedStorageIO.fenceWorkflowStorageForAuthState()
 
       expect(isolatedStorageIO.abortWorkflowStorageAuthFence(staleOwner)).toBe(
-        false
+        false,
       )
       expect(isolatedStorageIO.isStorageAvailable()).toBe(false)
     })
@@ -993,7 +1055,7 @@ describe('storageIO', () => {
 
       isolatedStorageIO.writePayload('ws-1', 'draft', {
         data: '{}',
-        updatedAt: 1
+        updatedAt: 1,
       })
       isolatedStorageIO.prepareWorkflowLogoutTransition()
 
@@ -1005,7 +1067,7 @@ describe('storageIO', () => {
       const isolatedStorageIO = await import('./storageIO')
       isolatedStorageIO.writePayload('ws-1', 'draft', {
         data: '{}',
-        updatedAt: 1
+        updatedAt: 1,
       })
       isolatedStorageIO.prepareWorkflowWorkspaceTransition()
 
@@ -1032,7 +1094,7 @@ describe('storageIO', () => {
 
       isolatedStorageIO.writePayload('ws-1', 'draft', {
         data: '{}',
-        updatedAt: 1
+        updatedAt: 1,
       })
       const cancelTransition =
         isolatedStorageIO.prepareWorkflowWorkspaceTransition()
@@ -1063,22 +1125,22 @@ describe('storageIO', () => {
       expect(localStorage.getItem('Comfy.ActiveWorkflowIndex')).toBeNull()
       expect(localStorage.getItem('workflow')).toBeNull()
       expect(
-        sessionStorage.getItem('Comfy.Workflow.ActivePath:client-1')
+        sessionStorage.getItem('Comfy.Workflow.ActivePath:client-1'),
       ).toBeNull()
       expect(
-        sessionStorage.getItem('Comfy.Workflow.OpenPaths:client-1')
+        sessionStorage.getItem('Comfy.Workflow.OpenPaths:client-1'),
       ).toBeNull()
       expect(sessionStorage.getItem('workflow:client-1')).toBeNull()
       expect(sessionStorage).toHaveLength(1)
       expect(sessionStorage.getItem('unrelated')).toBe('keep')
       expect(localStorage.getItem('Comfy.Workflow.DraftIndex.v2:ws-1')).toBe(
-        '{}'
+        '{}',
       )
       expect(localStorage.getItem('Comfy.Workflow.Draft.v2:ws-1:abc')).toBe(
-        '{}'
+        '{}',
       )
       expect(localStorage.getItem('Comfy.Workflow.LastOpenPaths:ws-1')).toBe(
-        '{}'
+        '{}',
       )
       expect(localStorage.getItem('Comfy.Workflow.Drafts:ws-1')).toBe('{}')
     })
@@ -1107,7 +1169,7 @@ describe('storageIO', () => {
         storageDraftBytes: 0,
         storageKeyCount: 0,
         largestOtherStorageKey: null,
-        largestOtherStorageKeyBytes: 0
+        largestOtherStorageKeyBytes: 0,
       })
     })
   })

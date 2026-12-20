@@ -33,7 +33,7 @@
 /**
  * The plan-change confirm's disclosure that the change reactivates a
  * subscription set to end. A charge above the current monthly price is
- * emphasised and has to be acknowledged (`checkboxLabel` set).
+ * emphasized and has to be acknowledged (`checkboxLabel` set).
  */
 import { computed } from 'vue'
 
@@ -51,7 +51,7 @@ const confirmed = defineModel<boolean>('confirmed', { required: true })
 const amountClass = computed(() =>
   cn(
     'font-bold text-foreground',
-    checkboxLabel !== null && 'text-base font-extrabold'
-  )
+    checkboxLabel !== null && 'text-base font-extrabold',
+  ),
 )
 </script>

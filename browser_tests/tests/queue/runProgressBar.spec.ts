@@ -11,8 +11,8 @@ const wstest = mergeTests(test, webSocketFixture)
 wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
   wstest.use({
     initialSettings: {
-      'Comfy.Queue.QPOV2': true
-    }
+      'Comfy.Queue.QPOV2': true,
+    },
   })
 
   wstest(
@@ -26,7 +26,7 @@ wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
       await expect(comfyPage.actionbar.inlineProgressNodeFill).toBeVisible()
       await comfyPage.actionbar.expectInlineProgressFlushWithCardBottom()
       await comfyPage.actionbar.expectInlineProgressClearOfControls()
-    }
+    },
   )
 
   wstest(
@@ -45,7 +45,7 @@ wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
 
       execution.executionSuccess(jobId)
       await expect(comfyPage.actionbar.inlineProgress).toBeHidden()
-    }
+    },
   )
 
   wstest(
@@ -73,15 +73,15 @@ wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
       execution.nodeRunning(visibleJobId, '3', 10, 20)
       execution.executionSuccess(backgroundJobId)
       await comfyPage.actionbar.expectInlineProgressFilledFraction(0.5)
-    }
+    },
   )
 })
 
 wstest.describe('Queue progress overlay', { tag: ['@ui'] }, () => {
   wstest.use({
     initialSettings: {
-      'Comfy.Queue.QPOV2': false
-    }
+      'Comfy.Queue.QPOV2': false,
+    },
   })
 
   wstest(
@@ -98,17 +98,17 @@ wstest.describe('Queue progress overlay', { tag: ['@ui'] }, () => {
           progressNodeFill.evaluate(
             (element) =>
               element.getBoundingClientRect().width /
-              (element as HTMLElement).offsetWidth
-          )
+              (element as HTMLElement).offsetWidth,
+          ),
         )
         .toBeCloseTo(0.25, 1)
 
       const initialLayoutWidth = await progressNodeFill.evaluate(
-        (element) => (element as HTMLElement).offsetWidth
+        (element) => (element as HTMLElement).offsetWidth,
       )
 
       const animationStates = await progressNodeFill.evaluate((element) =>
-        element.getAnimations().map((animation) => animation.playState)
+        element.getAnimations().map((animation) => animation.playState),
       )
       expect(animationStates).toEqual(['paused'])
 
@@ -118,19 +118,19 @@ wstest.describe('Queue progress overlay', { tag: ['@ui'] }, () => {
           progressNodeFill.evaluate(
             (element) =>
               element.getBoundingClientRect().width /
-              (element as HTMLElement).offsetWidth
-          )
+              (element as HTMLElement).offsetWidth,
+          ),
         )
         .toBeCloseTo(0.9, 1)
 
       await expect
         .poll(() =>
           progressNodeFill.evaluate(
-            (element) => (element as HTMLElement).offsetWidth
-          )
+            (element) => (element as HTMLElement).offsetWidth,
+          ),
         )
         .toBe(initialLayoutWidth)
-    }
+    },
   )
 })
 
@@ -140,7 +140,7 @@ wstest.describe('Node progress bar', { tag: ['@ui', '@vue-nodes'] }, () => {
     async ({ comfyPage, getWebSocket }) => {
       const execution = new ExecutionHelper(comfyPage, await getWebSocket())
       const nodeId = await comfyPage.page.evaluate(() =>
-        String(window.app!.graph.nodes[0].id)
+        String(window.app!.graph.nodes[0].id),
       )
       const jobId = await execution.run()
       execution.executionStart(jobId)
@@ -154,16 +154,16 @@ wstest.describe('Node progress bar', { tag: ['@ui', '@vue-nodes'] }, () => {
       const trackPlacement = async () => {
         const [nodeBox, headerBox, trackBox] = await Promise.all(
           [node, vueNode.header, fill.locator('..')].map((locator) =>
-            locator.boundingBox()
-          )
+            locator.boundingBox(),
+          ),
         )
         if (!nodeBox || !headerBox || !trackBox) return null
         return {
           left: Math.round(trackBox.x - nodeBox.x),
           widthBeyondNode: Math.round(trackBox.width - nodeBox.width),
           centerBelowHeader: Math.round(
-            trackBox.y + trackBox.height / 2 - headerBox.y - headerBox.height
-          )
+            trackBox.y + trackBox.height / 2 - headerBox.y - headerBox.height,
+          ),
         }
       }
       await expect
@@ -192,6 +192,6 @@ wstest.describe('Node progress bar', { tag: ['@ui', '@vue-nodes'] }, () => {
 
       execution.nodeRunning(jobId, nodeId, 10, 20)
       await expect.poll(filledFraction).toBeCloseTo(0.5, 2)
-    }
+    },
   )
 })

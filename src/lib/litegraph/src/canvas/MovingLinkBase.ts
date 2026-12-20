@@ -3,7 +3,7 @@ import type {
   LLink,
   Reroute,
   SubgraphInput,
-  SubgraphOutput
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
 
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -17,7 +17,7 @@ import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geomet
 import type { SlotIndex } from '@comfyorg/graph-model/interfaces'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 
@@ -63,26 +63,26 @@ export abstract class MovingLinkBase implements RenderLink {
     readonly link: LLink,
     readonly toType: 'input' | 'output',
     readonly fromReroute?: Reroute,
-    readonly dragDirection: LinkDirection = LinkDirection.CENTER
+    readonly dragDirection: LinkDirection = LinkDirection.CENTER,
   ) {
     const {
       origin_id: outputNodeId,
       target_id: inputNodeId,
       origin_slot: outputIndex,
-      target_slot: inputIndex
+      target_slot: inputIndex,
     } = link
 
     // Store output info
     const outputNode = network.getNodeById(outputNodeId) ?? undefined
     if (!outputNode)
       throw new Error(
-        `Creating MovingRenderLink for link [${link.id}] failed: Output node [${outputNodeId}] not found.`
+        `Creating MovingRenderLink for link [${link.id}] failed: Output node [${outputNodeId}] not found.`,
       )
 
     const outputSlot = outputNode.outputs.at(outputIndex)
     if (!outputSlot)
       throw new Error(
-        `Creating MovingRenderLink for link [${link.id}] failed: Output slot [${outputIndex}] not found.`
+        `Creating MovingRenderLink for link [${link.id}] failed: Output slot [${outputIndex}] not found.`,
       )
 
     this.outputNodeId = outputNodeId
@@ -95,13 +95,13 @@ export abstract class MovingLinkBase implements RenderLink {
     const inputNode = network.getNodeById(inputNodeId) ?? undefined
     if (!inputNode)
       throw new Error(
-        `Creating DraggingRenderLink for link [${link.id}] failed: Input node [${inputNodeId}] not found.`
+        `Creating DraggingRenderLink for link [${link.id}] failed: Input node [${inputNodeId}] not found.`,
       )
 
     const inputSlot = inputNode.inputs.at(inputIndex)
     if (!inputSlot)
       throw new Error(
-        `Creating DraggingRenderLink for link [${link.id}] failed: Input slot [${inputIndex}] not found.`
+        `Creating DraggingRenderLink for link [${link.id}] failed: Input slot [${inputIndex}] not found.`,
       )
 
     this.inputNodeId = inputNodeId
@@ -117,45 +117,45 @@ export abstract class MovingLinkBase implements RenderLink {
 
   abstract canConnectToInput(
     inputNode: NodeLike,
-    input: INodeInputSlot
+    input: INodeInputSlot,
   ): boolean
   abstract canConnectToOutput(
     outputNode: NodeLike,
-    output: INodeOutputSlot
+    output: INodeOutputSlot,
   ): boolean
   abstract connectToInput(
     node: LGraphNode,
     input: INodeInputSlot,
-    events?: CustomEventTarget<LinkConnectorEventMap>
+    events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void
   abstract connectToOutput(
     node: LGraphNode,
     output: INodeOutputSlot,
-    events?: CustomEventTarget<LinkConnectorEventMap>
+    events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void
   abstract connectToSubgraphInput(
     input: SubgraphInput,
-    events?: CustomEventTarget<LinkConnectorEventMap>
+    events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void
   abstract connectToSubgraphOutput(
     output: SubgraphOutput,
-    events?: CustomEventTarget<LinkConnectorEventMap>
+    events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void
   abstract connectToRerouteInput(
     reroute: Reroute,
     {
       node,
       input,
-      link
+      link,
     }: { node: LGraphNode; input: INodeInputSlot; link: LLink },
     events: CustomEventTarget<LinkConnectorEventMap>,
-    originalReroutes: Reroute[]
+    originalReroutes: Reroute[],
   ): void
   abstract connectToRerouteOutput(
     reroute: Reroute,
     outputNode: LGraphNode,
     output: INodeOutputSlot,
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ): void
 
   abstract disconnect(): boolean

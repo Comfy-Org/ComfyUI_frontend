@@ -25,21 +25,22 @@ function fakeRoutedPage(): {
     },
     send: (raw: string) => {
       sentFrames.push(JSON.parse(raw))
-    }
+    },
   })
   const page = fromPartial<Page>({
+    addInitScript: async () => undefined,
     routeWebSocket: async (
       url: string | RegExp,
-      handler: (route: WebSocketRoute) => unknown
+      handler: (route: WebSocketRoute) => unknown,
     ) => {
       if (url instanceof RegExp && url.test(AGENT_EVENTS_URL)) handler(socket)
       else handler(fromPartial<WebSocketRoute>({ send: () => {} }))
-    }
+    },
   })
   return {
     page,
     emitClientFrame: (frame: unknown) => onMessage?.(JSON.stringify(frame)),
-    sentFrames: () => [...sentFrames]
+    sentFrames: () => [...sentFrames],
   }
 }
 
@@ -56,7 +57,7 @@ describe('AgentFollowerHostSocket transport', () => {
     const host = new HostDoc(
       WORKFLOW_ID,
       { nodes: [], links: [] },
-      { types: {} }
+      { types: {} },
     )
     const { page, emitClientFrame, sentFrames } = fakeRoutedPage()
     const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
@@ -64,12 +65,12 @@ describe('AgentFollowerHostSocket transport', () => {
 
     emitClientFrame({
       type: 'doc_subscribe',
-      data: { workflow_id: WORKFLOW_ID, state_vector_b64: 'AA==' }
+      data: { workflow_id: WORKFLOW_ID, state_vector_b64: 'AA==' },
     })
 
     expect(sentFrames().map((frame) => frame.type)).toEqual([
       'doc_subscribed',
-      'doc_update'
+      'doc_update',
     ])
     expect(hostSocket.subscribeCount()).toBe(1)
   })
@@ -80,7 +81,7 @@ describe('AgentFollowerHostSocket subscribe counts', () => {
     const host = new HostDoc(
       WORKFLOW_ID,
       { nodes: [], links: [] },
-      { types: {} }
+      { types: {} },
     )
     const { page, emitClientFrame, sentFrames } = fakeRoutedPage()
     const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
@@ -88,7 +89,7 @@ describe('AgentFollowerHostSocket subscribe counts', () => {
     hostSocket.refuseSubscribes('overloaded', 1)
     const subscribe = {
       type: 'doc_subscribe',
-      data: { workflow_id: WORKFLOW_ID, state_vector_b64: 'AA==' }
+      data: { workflow_id: WORKFLOW_ID, state_vector_b64: 'AA==' },
     }
 
     emitClientFrame(subscribe)
@@ -113,8 +114,8 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
       data: {
         workflow_id: WORKFLOW_ID,
         tab: 'tab-1',
-        ops: [{ op: 'add_node' }]
-      }
+        ops: [{ op: 'add_node' }],
+      },
     })
 
     expect(hostSocket.humanOpOutcomes()).toEqual([])
@@ -122,8 +123,8 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
       type: 'doc_ops_result',
       data: expect.objectContaining({
         ok: false,
-        code: 'invalid_frame'
-      })
+        code: 'invalid_frame',
+      }),
     })
   })
 
@@ -140,14 +141,14 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
       data: {
         workflow_id: WORKFLOW_ID,
         tab: 'tab-1',
-        ops: [numbered, missing, malformed]
-      }
+        ops: [numbered, missing, malformed],
+      },
     })
 
     expect(hostSocket.clientDocFrames().at(-1)?.baseVersions).toEqual([
       1,
       null,
-      null
+      null,
     ])
   })
 
@@ -169,21 +170,21 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
             node_id: 1,
             class_type: 'TestNode',
             pos: [10, 20],
-            node: { id: 1, type: 'TestNode', pos: [10, 20] }
-          }
-        ]
-      }
+            node: { id: 1, type: 'TestNode', pos: [10, 20] },
+          },
+        ],
+      },
     })
 
     expect(hostSocket.humanOpOutcomes()).toEqual([
-      { op_id: 'a'.repeat(32), outcome: 'applied' }
+      { op_id: 'a'.repeat(32), outcome: 'applied' },
     ])
     expect(sentFrames()).toEqual([
       {
         type: 'doc_ops_result',
-        data: expect.objectContaining({ ok: true })
+        data: expect.objectContaining({ ok: true }),
       },
-      { type: 'doc_update', data: expect.objectContaining({}) }
+      { type: 'doc_update', data: expect.objectContaining({}) },
     ])
   })
 
@@ -196,20 +197,20 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
     node_id: nodeId,
     class_type: 'TestNode',
     pos: [10, 20],
-    node: { id: nodeId, type: 'TestNode', pos: [10, 20] }
+    node: { id: nodeId, type: 'TestNode', pos: [10, 20] },
   })
 
   it('releases a held batch against the workflow that sent it', async () => {
     const {
       host: primaryHost,
       hostSocket,
-      emitClientFrame
+      emitClientFrame,
     } = await installHost('hold')
     const secondaryWorkflowId = 'wf-2'
     const secondaryHost = new HostDoc(
       secondaryWorkflowId,
       { nodes: [], links: [] },
-      { types: {} }
+      { types: {} },
     )
     hostSocket.addWorkflow(secondaryWorkflowId, secondaryHost)
 
@@ -218,8 +219,8 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
       data: {
         workflow_id: secondaryWorkflowId,
         tab: 'tab-1',
-        ops: [validOp('c'.repeat(32), 3)]
-      }
+        ops: [validOp('c'.repeat(32), 3)],
+      },
     })
     hostSocket.releaseHeldClientOps()
 
@@ -233,29 +234,29 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
       tab: undefined,
       actor: 'human:test-user:tab-1',
       stampActor: 'human:test-user:tab-1',
-      code: 'invalid_frame'
+      code: 'invalid_frame',
     },
     {
       label: 'an actor minted for another tab',
       tab: 'tab-2',
       actor: 'human:test-user:tab-1',
       stampActor: 'human:test-user:tab-1',
-      code: 'forbidden'
+      code: 'forbidden',
     },
     {
       label: 'a stamp minted for another user',
       tab: 'tab-1',
       actor: 'human:test-user:tab-1',
       stampActor: 'human:other-user:tab-1',
-      code: 'forbidden'
+      code: 'forbidden',
     },
     {
       label: 'a stamp minted for another tab',
       tab: 'tab-1',
       actor: 'human:test-user:tab-1',
       stampActor: 'human:test-user:tab-2',
-      code: 'forbidden'
-    }
+      code: 'forbidden',
+    },
   ])(
     'refuses a doc_ops batch with $label before applyWire runs',
     async ({ tab, actor, stampActor, code }) => {
@@ -268,18 +269,18 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
           workflow_id: WORKFLOW_ID,
           tab,
           ops: [
-            { ...validOp('a'.repeat(32), 1), actor, stamp: [1, stampActor] }
-          ]
-        }
+            { ...validOp('a'.repeat(32), 1), actor, stamp: [1, stampActor] },
+          ],
+        },
       })
 
       expect(hostSocket.humanOpOutcomes()).toEqual([])
       expect(Object.keys(host.graph().nodes)).toEqual([])
       expect(sentFrames().at(-1)).toEqual({
         type: 'doc_ops_result',
-        data: expect.objectContaining({ ok: false, code })
+        data: expect.objectContaining({ ok: false, code }),
       })
-    }
+    },
   )
 
   it('refuses a batch whose ops name two writers', async () => {
@@ -296,16 +297,16 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
           {
             ...validOp('b'.repeat(32), 2),
             actor: otherWriter,
-            stamp: [1, otherWriter]
-          }
-        ]
-      }
+            stamp: [1, otherWriter],
+          },
+        ],
+      },
     })
 
     expect(hostSocket.humanOpOutcomes()).toEqual([])
     expect(sentFrames().at(-1)).toEqual({
       type: 'doc_ops_result',
-      data: expect.objectContaining({ ok: false, code: 'forbidden' })
+      data: expect.objectContaining({ ok: false, code: 'forbidden' }),
     })
   })
 
@@ -317,8 +318,8 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
       data: {
         workflow_id: WORKFLOW_ID,
         tab: 'tab-2',
-        ops: [validOp('a'.repeat(32), 1)]
-      }
+        ops: [validOp('a'.repeat(32), 1)],
+      },
     })
 
     hostSocket.releaseHeldClientOps()
@@ -326,7 +327,7 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
     expect(hostSocket.humanOpOutcomes()).toEqual([])
     expect(sentFrames().at(-1)).toEqual({
       type: 'doc_ops_result',
-      data: expect.objectContaining({ ok: false, code: 'forbidden' })
+      data: expect.objectContaining({ ok: false, code: 'forbidden' }),
     })
   })
 
@@ -337,18 +338,18 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
 
     emitClientFrame({
       type: 'doc_ops',
-      data: { workflow_id: WORKFLOW_ID, tab: 'tab-2', ops }
+      data: { workflow_id: WORKFLOW_ID, tab: 'tab-2', ops },
     })
     emitClientFrame({
       type: 'doc_ops',
-      data: { workflow_id: WORKFLOW_ID, tab: 'tab-1', ops }
+      data: { workflow_id: WORKFLOW_ID, tab: 'tab-1', ops },
     })
 
     expect(sentFrames()).toEqual([
       {
         type: 'doc_ops_result',
-        data: expect.objectContaining({ ok: false, code: 'forbidden' })
-      }
+        data: expect.objectContaining({ ok: false, code: 'forbidden' }),
+      },
     ])
     expect(hostSocket.humanOpOutcomes()).toEqual([])
   })
@@ -361,8 +362,8 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
       data: {
         workflow_id: WORKFLOW_ID,
         tab: 'tab-1',
-        ops: [validOp('a'.repeat(32), 1)]
-      }
+        ops: [validOp('a'.repeat(32), 1)],
+      },
     }
 
     emitClientFrame(frame)
@@ -373,7 +374,7 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
     emitClientFrame(frame)
 
     expect(hostSocket.humanOpOutcomes()).toEqual([
-      { op_id: 'a'.repeat(32), outcome: 'applied' }
+      { op_id: 'a'.repeat(32), outcome: 'applied' },
     ])
   })
 
@@ -382,8 +383,8 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
     { label: 'an empty ops batch', ops: [] },
     {
       label: 'a duplicate op_id within the batch',
-      ops: [validOp('a'.repeat(32), 1), validOp('a'.repeat(32), 2)]
-    }
+      ops: [validOp('a'.repeat(32), 1), validOp('a'.repeat(32), 2)],
+    },
   ])(
     'rejects a doc_ops frame with $label as invalid_frame before applyWire runs',
     async ({ ops }) => {
@@ -391,7 +392,7 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
 
       emitClientFrame({
         type: 'doc_ops',
-        data: { workflow_id: WORKFLOW_ID, tab: 'tab-1', ops }
+        data: { workflow_id: WORKFLOW_ID, tab: 'tab-1', ops },
       })
 
       expect(hostSocket.humanOpOutcomes()).toEqual([])
@@ -399,9 +400,9 @@ describe('AgentFollowerHostSocket human doc_ops handling', () => {
         type: 'doc_ops_result',
         data: expect.objectContaining({
           ok: false,
-          code: 'invalid_frame'
-        })
+          code: 'invalid_frame',
+        }),
       })
-    }
+    },
   )
 })

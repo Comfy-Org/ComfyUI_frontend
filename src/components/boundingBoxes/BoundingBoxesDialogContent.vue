@@ -20,7 +20,7 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   setWidgetValue,
   widgetLive,
-  widgetValue
+  widgetValue,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 
 const { nodeId, widgetId, close } = defineProps<{
@@ -34,14 +34,14 @@ const graph: LGraph | null | undefined = live?.node.graph
 
 const listeners = new AbortController()
 graph?.rootGraph.events.addEventListener('configuring', close, {
-  signal: listeners.signal
+  signal: listeners.signal,
 })
 graph?.events.addEventListener(
   'node:removed',
   ({ detail }) => {
     if (detail.node === live?.node) close()
   },
-  { signal: listeners.signal }
+  { signal: listeners.signal },
 )
 onMounted(() => {
   if (!live) close()
@@ -53,6 +53,6 @@ const modelValue = computed<BoundingBox[]>({
     const value = widgetValue(widgetId)
     return Array.isArray(value) ? value : []
   },
-  set: (boxes) => setWidgetValue(widgetId, boxes)
+  set: (boxes) => setWidgetValue(widgetId, boxes),
 })
 </script>

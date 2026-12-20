@@ -11,12 +11,12 @@ const workflow = z
   .object({
     jobs: z.object({
       dispatch: z.object({
-        steps: z.array(z.object({ run: z.string().optional() }))
-      })
-    })
+        steps: z.array(z.object({ run: z.string().optional() })),
+      }),
+    }),
   })
   .parse(
-    parse(readFileSync('.github/workflows/cloud-dispatch-build.yaml', 'utf8'))
+    parse(readFileSync('.github/workflows/cloud-dispatch-build.yaml', 'utf8')),
   )
 const script = workflow.jobs.dispatch.steps.find((step) => step.run)?.run
 if (!script) throw new Error('Missing dispatch payload step')
@@ -33,19 +33,19 @@ describe('cloud build dispatch payload', () => {
           branch: 'main',
           pr_number: '',
           variant: '',
-          asset_cache_bust: 'cache-salt'
-        }
-      }
+          asset_cache_bust: 'cache-salt',
+        },
+      },
     },
     {
       branch: 'core/1.59',
       labels: [],
-      expected: { should_dispatch: 'false' }
+      expected: { should_dispatch: 'false' },
     },
     {
       branch: 'feature/fix',
       labels: [],
-      expected: { should_dispatch: 'false' }
+      expected: { should_dispatch: 'false' },
     },
     {
       branch: 'feature/fix',
@@ -60,9 +60,9 @@ describe('cloud build dispatch payload', () => {
           branch: 'feature/fix',
           pr_number: '42',
           variant: 'cpu',
-          asset_cache_bust: 'cache-salt'
-        }
-      }
+          asset_cache_bust: 'cache-salt',
+        },
+      },
     },
     {
       branch: 'feature/fix',
@@ -77,10 +77,10 @@ describe('cloud build dispatch payload', () => {
           branch: 'feature/fix',
           pr_number: '42',
           variant: 'gpu',
-          asset_cache_bust: 'cache-salt'
-        }
-      }
-    }
+          asset_cache_bust: 'cache-salt',
+        },
+      },
+    },
   ])('routes a push to $branch with $labels', (scenario) => {
     const directory = mkdtempSync(join(tmpdir(), 'cloud-dispatch-'))
     onTestFinished(() => rmSync(directory, { recursive: true, force: true }))
@@ -89,7 +89,7 @@ describe('cloud build dispatch payload', () => {
     writeFileSync(
       join(directory, 'gh'),
       '#!/bin/sh\nprintf "%s" "$FAKE_PRS"\n',
-      { mode: 0o755 }
+      { mode: 0o755 },
     )
 
     const result = spawnSync('bash', ['--noprofile', '--norc', '-c', script], {
@@ -106,10 +106,10 @@ describe('cloud build dispatch payload', () => {
           {
             number: 42,
             head: { repo: { full_name: 'Comfy-Org/ComfyUI_frontend' } },
-            labels: scenario.labels.map((name) => ({ name }))
-          }
-        ])
-      }
+            labels: scenario.labels.map((name) => ({ name })),
+          },
+        ]),
+      },
     })
 
     expect(result.stderr).toBe('')
@@ -123,7 +123,7 @@ describe('cloud build dispatch payload', () => {
           const key = line.slice(0, separator)
           const value = line.slice(separator + 1)
           return [key, key === 'json' ? JSON.parse(value) : value]
-        })
+        }),
     )
     expect(outputs).toEqual(scenario.expected)
   })

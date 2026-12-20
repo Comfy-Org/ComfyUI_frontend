@@ -34,7 +34,7 @@ export class ComfyNodeSearchBoxV2 {
     this.input = this.dialog.getByRole('combobox')
     const filterPopover = page.getByTestId(searchBoxV2.typeFilterPopover)
     this.filterSearch = filterPopover.getByRole('textbox', {
-      name: 'Search'
+      name: 'Search',
     })
     this.results = this.dialog.getByTestId(searchBoxV2.resultItem)
     this.filterOptions = filterPopover.getByTestId(searchBoxV2.filterOption)
@@ -44,7 +44,7 @@ export class ComfyNodeSearchBoxV2 {
     this.sidebarToggle = this.dialog.getByTestId(searchBoxV2.sidebarToggle)
     this.sidebarBackdrop = this.dialog.getByTestId(searchBoxV2.sidebarBackdrop)
     this.filterChipsScroll = this.dialog.getByTestId(
-      searchBoxV2.filterChipsScroll
+      searchBoxV2.filterChipsScroll,
     )
   }
 
@@ -65,13 +65,13 @@ export class ComfyNodeSearchBoxV2 {
 
   async getOptionCount(): Promise<number> {
     return this.results.evaluateAll((mountedOptions) =>
-      Number(mountedOptions[0]?.getAttribute('aria-setsize') ?? 0)
+      Number(mountedOptions[0]?.getAttribute('aria-setsize') ?? 0),
     )
   }
 
   async applyTypeFilter(
     key: 'input' | 'output',
-    typeName: string
+    typeName: string,
   ): Promise<void> {
     const trigger = this.typeFilterButton(key)
     await trigger.click()
@@ -114,25 +114,35 @@ export class ComfyNodeSearchBoxV2 {
     await this.input.fill(query)
     await expect(this.results.first()).toContainText(query)
     await this.comfyPage.page.keyboard.press('Enter')
+    await this.waitForClosed()
+    await this.comfyPage.page.mouse.click(position.x, position.y)
+  }
+
+  /** Close with Escape and wait until the canvas receives pointer input again. */
+  async dismiss(): Promise<void> {
+    await this.comfyPage.page.keyboard.press('Escape')
+    await this.waitForClosed()
+  }
+
+  private async waitForClosed(): Promise<void> {
     await expect(this.dialog).toBeHidden()
     await expect(this.comfyPage.page.getByTestId('dialog-overlay')).toHaveCount(
-      0
+      0,
     )
-    await this.comfyPage.page.mouse.click(position.x, position.y)
   }
 
   /** {@link addNode}, returning the id the graph gave the added node. */
   async addNodeAndGetId(
     query: string,
-    options: { position?: Position } = {}
+    options: { position?: Position } = {},
   ): Promise<string> {
     const before = new Set(await this.comfyPage.workflow.getGraphNodeIds())
     await this.addNode(query, options)
     await expect
       .poll(async () =>
         (await this.comfyPage.workflow.getGraphNodeIds()).filter(
-          (id) => !before.has(id)
-        )
+          (id) => !before.has(id),
+        ),
       )
       .toHaveLength(1)
     const after = await this.comfyPage.workflow.getGraphNodeIds()

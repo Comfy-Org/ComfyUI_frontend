@@ -29,7 +29,7 @@ const meta: Meta = {
       PopoverRoot,
       PopoverTrigger,
       SingleSelect,
-      ToastDock
+      ToastDock,
     },
     setup() {
       return {
@@ -38,9 +38,9 @@ const meta: Meta = {
         selected: ref('a'),
         options: [
           { name: 'Alpha', value: 'a' },
-          { name: 'Beta', value: 'b' }
+          { name: 'Beta', value: 'b' },
         ],
-        items: [{ label: 'Actions', items: [{ label: 'Nested action' }] }]
+        items: [{ label: 'Actions', items: [{ label: 'Nested action' }] }],
       }
     },
     template: `
@@ -83,8 +83,8 @@ const meta: Meta = {
           </PopoverRoot>
         </div>
       </ToastDock>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta

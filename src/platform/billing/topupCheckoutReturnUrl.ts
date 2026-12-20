@@ -9,7 +9,7 @@ const TOPUP_RETURN_PATH = '/return/topup'
 const BILLING_WEB_ORIGINS: Readonly<Record<BillingEnvironment, string>> = {
   production: 'https://billing.comfy.org',
   staging: 'https://stagingbilling.comfy.org',
-  test: 'https://testbilling.comfy.org'
+  test: 'https://testbilling.comfy.org',
 }
 
 interface TopupCheckoutReturnContext {
@@ -24,7 +24,7 @@ function currentContext(): TopupCheckoutReturnContext {
     servesCloudWeb: isCloud && window.__comfyDesktop2 === undefined,
     currentUrl: window.location.href,
     billingWebBase: getBillingWebUrl(),
-    environment: hostBillingEnvironment()
+    environment: hostBillingEnvironment(),
   }
 }
 
@@ -33,7 +33,7 @@ function currentContext(): TopupCheckoutReturnContext {
  * billing-web's neutral return page; undefined when no billing-web origin resolves.
  */
 export function topupCheckoutReturnUrl(
-  context: TopupCheckoutReturnContext = currentContext()
+  context: TopupCheckoutReturnContext = currentContext(),
 ): string | undefined {
   if (context.servesCloudWeb) return context.currentUrl
 

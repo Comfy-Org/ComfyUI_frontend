@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import {
   arrangePlacements,
   boxesOf,
-  lanesAlong
+  lanesAlong,
 } from '@comfyorg/graph-model/arrange/arrange'
 import type { AlignAction, Axis } from '@comfyorg/graph-model/arrange/arrange'
 import { isResizable, placementsOf } from '@/lib/litegraph/src/utils/arrange'
@@ -16,7 +16,7 @@ import { LayoutSource } from '@/renderer/core/layout/types'
 
 const DISTRIBUTE_AXIS: Partial<Record<AlignAction, Axis>> = {
   distributeX: 'x',
-  distributeY: 'y'
+  distributeY: 'y',
 }
 
 function isMatchSize(action: AlignAction) {
@@ -30,7 +30,7 @@ export function useAlignSelection() {
   const canvasStore = useCanvasStore()
 
   const movableNodes = computed(() =>
-    selectedNodes.value.filter((node) => !node.pinned)
+    selectedNodes.value.filter((node) => !node.pinned),
   )
   const resizableNodes = computed(() => movableNodes.value.filter(isResizable))
 
@@ -61,7 +61,7 @@ export function useAlignSelection() {
         return was?.x === position.x && was.y === position.y
           ? []
           : [{ nodeId, position }]
-      })
+      }),
     )
     for (const node of nodes) {
       const box = after.get(node.id)?.box
@@ -81,7 +81,7 @@ export function useAlignSelection() {
             graph: canvas.graph,
             axis,
             lanes,
-            selectionSize: canvas.selectedItems.size
+            selectionSize: canvas.selectedItems.size,
           }
         : null
   }

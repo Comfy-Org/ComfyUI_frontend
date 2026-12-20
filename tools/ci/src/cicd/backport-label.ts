@@ -22,7 +22,7 @@
  * The slash-to-dash mapping is deliberately identical to that `tr`, including
  * its non-injectivity (`release/hotfix` and `release-hotfix` both encode to
  * `release-hotfix`). Matching the producer exactly is the point: an "injective"
- * encoding here would stop recognising the branches the workflow actually
+ * encoding here would stop recognizing the branches the workflow actually
  * creates. Divergence, not the shared collision, would be the bug — and it is
  * harmless in practice because the label grants nothing on its own and real
  * targets are `core/x.y`, which have no dashed twin.
@@ -37,7 +37,7 @@ export function toSafeBranchName(branch: string): string {
  * `backport-<pr>-to-<target>`, but a human finishing a conflicted cherry-pick
  * by hand almost always ends up with `<user>/backport-<pr>-to-<target>` —
  * that is what `gh` and most local conventions produce. Two such PRs appeared
- * in one week (#15102, #15103) and had to be labelled by hand.
+ * in one week (#15102, #15103) and had to be labeled by hand.
  *
  * Widening the prefix does not widen what counts as a backport: the
  * `\d+-to-` core and the base check below still do that work, so branches
@@ -56,7 +56,7 @@ const BACKPORT_BRANCH_PATTERN = /^(?:.*\/)?backport-\d+-to-(.+)$/
  */
 export function isBackportBranchForBase(
   headRef: string,
-  baseRef: string
+  baseRef: string,
 ): boolean {
   const match = BACKPORT_BRANCH_PATTERN.exec(headRef)
   if (!match) return false
@@ -80,7 +80,7 @@ export function planBackportLabels(prs: PullRequestSummary[]): number[] {
   const needsLabel = prs.filter(
     (pr) =>
       isBackportBranchForBase(pr.headRefName, pr.baseRefName) &&
-      !pr.labels.some((label) => label.name === BACKPORT_LABEL)
+      !pr.labels.some((label) => label.name === BACKPORT_LABEL),
   )
   return [...new Set(needsLabel.map((pr) => pr.number))].sort((a, b) => a - b)
 }

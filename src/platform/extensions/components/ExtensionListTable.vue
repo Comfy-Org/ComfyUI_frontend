@@ -37,7 +37,7 @@
           emit(
             'setSelected',
             extension.name,
-            !selectedNames.has(extension.name)
+            !selectedNames.has(extension.name),
           )
         "
       >
@@ -110,7 +110,7 @@ const { extensions, selectedNames, enabledByName, selectAllState, actions } =
   }>()
 
 const direction = defineModel<TableSortDirection | null>('direction', {
-  required: true
+  required: true,
 })
 
 const emit = defineEmits<{

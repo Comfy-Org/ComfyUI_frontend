@@ -34,9 +34,9 @@ const app = createSSRApp({
         modelValue: undefined,
         options: [option],
         searchLabel: 'Search',
-        emptyText: 'None'
-      })
-    ])
+        emptyText: 'None',
+      }),
+    ]),
 })
 
 const html = await renderToString(app)
@@ -45,14 +45,14 @@ assert.match(html, /value="7"/)
 assert.match(html, /bg-secondary/)
 assert.match(
   html,
-  /<button data-variant="secondary"[^>]*>(<!--[^>]*-->)*Packed button/
+  /<button data-variant="secondary"[^>]*>(<!--[^>]*-->)*Packed button/,
 )
 assert.match(html, /aria-label="Packed select"/)
 await Promise.all(
   ['common/textTickerUtils', 'lib/tab/tabKeys'].map((entry) =>
     assert.rejects(import(`@comfyorg/design-system/${entry}`), {
-      code: 'ERR_MODULE_NOT_FOUND'
-    })
-  )
+      code: 'ERR_MODULE_NOT_FOUND',
+    }),
+  ),
 )
 process.stdout.write('Packed components render with host Reka context.\n')

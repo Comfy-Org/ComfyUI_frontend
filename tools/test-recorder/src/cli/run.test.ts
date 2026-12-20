@@ -28,7 +28,7 @@ describe('runCommand', () => {
 
   it('lets an explicit shell option override the platform default', () => {
     const result = runCommand('node', ['-e', 'process.exit(3)'], {
-      shell: false
+      shell: false,
     })
     expect(result.status).toBe(3)
   })
@@ -41,7 +41,7 @@ describe('quoteForCmd', () => {
 
   it('quotes a path containing spaces so it stays one argument', () => {
     expect(quoteForCmd(String.raw`C:\dev\my repo\a.ts`)).toBe(
-      String.raw`"C:\dev\my repo\a.ts"`
+      String.raw`"C:\dev\my repo\a.ts"`,
     )
   })
 

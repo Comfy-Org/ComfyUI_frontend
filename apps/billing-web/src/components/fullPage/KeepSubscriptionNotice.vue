@@ -32,7 +32,7 @@ watch(
   (state) => {
     if (state === 'invalid') box.value?.focus()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 </script>
 
@@ -52,7 +52,7 @@ watch(
       :class="
         cn(
           'flex items-start gap-2 py-0.5',
-          locked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+          locked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
         )
       "
     >
@@ -72,7 +72,7 @@ watch(
             'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground text-transparent transition-colors',
             'peer-focus-visible:ring-2 peer-focus-visible:ring-foreground peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-muted',
             'peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background',
-            'peer-aria-invalid:border-coral-500 peer-aria-invalid:ring-3 peer-aria-invalid:ring-coral-500/40'
+            'peer-aria-invalid:border-coral-500 peer-aria-invalid:ring-3 peer-aria-invalid:ring-coral-500/40',
           )
         "
         aria-hidden="true"

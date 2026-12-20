@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   getErrorMessage,
-  toError
+  toError,
 } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 describe('toError', () => {

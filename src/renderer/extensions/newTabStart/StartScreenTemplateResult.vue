@@ -55,7 +55,7 @@ import { useRemainingDownload } from './search/useRemainingDownload'
 const {
   template,
   active = false,
-  loading = false
+  loading = false,
 } = defineProps<{
   template: TemplateInfo
   active?: boolean
@@ -69,13 +69,13 @@ const { getTemplateThumbnailUrl, getTemplateTitle } = useTemplateWorkflows()
 
 const AUDIO_THUMBNAIL_STYLE = {
   backgroundImage: 'url(/assets/images/default-template.png)',
-  backgroundSize: 'cover'
+  backgroundSize: 'cover',
 }
 
 const isAudio = computed(() => template.mediaType === 'audio')
 const sourceModule = computed(() => template.sourceModule ?? 'default')
 const thumbnailSrc = computed(() =>
-  getTemplateThumbnailUrl(template, sourceModule.value)
+  getTemplateThumbnailUrl(template, sourceModule.value),
 )
 const title = computed(() => getTemplateTitle(template, sourceModule.value))
 
@@ -87,14 +87,14 @@ const { stop: stopWatchingScreen } = useIntersectionObserver(
     if (!entry?.isIntersecting) return
     onScreen.value = true
     stopWatchingScreen()
-  }
+  },
 )
 const downloadBytes = useRemainingDownload(() => template, { onScreen })
 const details = computed(() =>
   templateResultDetailParts(template, {
     downloadBytes: downloadBytes.value,
     t,
-    locale: locale.value
-  })
+    locale: locale.value,
+  }),
 )
 </script>

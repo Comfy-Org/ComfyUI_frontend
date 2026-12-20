@@ -6,7 +6,7 @@ type ArrayElement = NodeOf<'ArrayExpression'>['elements'][number]
 const SORT_METHODS = new Set(['sort', 'toSorted'])
 
 function isDefaultSort(
-  node: CallNode['arguments'][number] | CallNode['callee']
+  node: CallNode['arguments'][number] | CallNode['callee'],
 ): node is CallNode {
   return (
     node.type === 'CallExpression' &&
@@ -54,13 +54,13 @@ export const preferArrayContaining: Rule = {
     type: 'suggestion',
     docs: {
       description:
-        'Compare arrays without regard to order through expect.arrayContaining instead of sorting'
+        'Compare arrays without regard to order through expect.arrayContaining instead of sorting',
     },
     schema: [],
     messages: {
       sortedComparison:
-        'Do not sort to compare arrays without regard to order. Use expect(actual).toEqual(expect.arrayContaining([...])), and add toHaveLength when extra items must fail.'
-    }
+        'Do not sort to compare arrays without regard to order. Use expect(actual).toEqual(expect.arrayContaining([...])), and add toHaveLength when extra items must fail.',
+    },
   },
   create(context) {
     return {
@@ -69,7 +69,7 @@ export const preferArrayContaining: Rule = {
         if (isExpectSubject(node) || isSortedLiteral(node)) {
           context.report({ node, messageId: 'sortedComparison' })
         }
-      }
+      },
     }
-  }
+  },
 }

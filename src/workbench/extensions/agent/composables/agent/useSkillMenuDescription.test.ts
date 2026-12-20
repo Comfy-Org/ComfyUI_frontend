@@ -6,7 +6,7 @@ import { useSkillMenuDescription } from './useSkillMenuDescription'
 function hoverPortrait() {
   const scope = effectScope()
   const description = scope.run(() =>
-    useSkillMenuDescription(() => ({ name: 'portrait', description: '' }))
+    useSkillMenuDescription(() => ({ name: 'portrait', description: '' })),
   )
   assert.exists(description)
   description.requestDescription('hover')
@@ -35,7 +35,7 @@ describe('useSkillMenuDescription', () => {
     {
       pointer: 'leaves',
       move: (description) => description.leaveDescription(),
-      described: undefined
+      described: undefined,
     },
     {
       pointer: 'leaves and returns',
@@ -43,8 +43,8 @@ describe('useSkillMenuDescription', () => {
         description.leaveDescription()
         description.keepDescriptionOpen()
       },
-      described: 'portrait'
-    }
+      described: 'portrait',
+    },
   ])(
     'describes $described after the close delay when the pointer $pointer',
     async ({ move, described }) => {
@@ -54,7 +54,7 @@ describe('useSkillMenuDescription', () => {
       move(description)
       vi.advanceTimersByTime(150)
       expect(description.describedSkill.value?.name).toBe(described)
-    }
+    },
   )
 
   it('leaves no pending hover-close timer after its scope is disposed', () => {

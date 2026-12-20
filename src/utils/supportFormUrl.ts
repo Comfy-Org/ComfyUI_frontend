@@ -6,7 +6,7 @@ interface SupportFormIdentity {
 /** Appends the signed-in user's details as the form's pre-fill parameters. */
 export function buildSupportFormUrl(
   baseUrl: string,
-  { email, userId }: SupportFormIdentity = {}
+  { email, userId }: SupportFormIdentity = {},
 ): string {
   const url = new URL(baseUrl)
   if (email) url.searchParams.set('email', email)

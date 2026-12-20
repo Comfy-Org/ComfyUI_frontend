@@ -10,7 +10,7 @@ vi.mock(import('@/i18n'))
 
 function createMockDragEvent(
   type: string,
-  options: { hasFiles?: boolean; files?: File[]; types?: string[] } = {}
+  options: { hasFiles?: boolean; files?: File[]; types?: string[] } = {},
 ): DragEvent {
   const files = options.files || []
   const types = options.types ?? (options.hasFiles ? ['Files'] : [])
@@ -18,7 +18,7 @@ function createMockDragEvent(
   const dataTransfer: Partial<DataTransfer> = {
     types,
     files: createMockFileList(files),
-    dropEffect: 'none'
+    dropEffect: 'none',
   }
 
   const event = new Event(type, { bubbles: true, cancelable: true })
@@ -38,7 +38,7 @@ describe('useLoad3dDrag', () => {
 
   it('should initialize with default state', () => {
     const { isDragging, dragMessage } = useLoad3dDrag({
-      onModelDrop: mockOnModelDrop
+      onModelDrop: mockOnModelDrop,
     })
 
     expect(isDragging.value).toBe(false)
@@ -48,7 +48,7 @@ describe('useLoad3dDrag', () => {
   describe('handleDragOver', () => {
     it('should set isDragging to true when files are being dragged', () => {
       const { isDragging, handleDragOver } = useLoad3dDrag({
-        onModelDrop: mockOnModelDrop
+        onModelDrop: mockOnModelDrop,
       })
 
       const event = createMockDragEvent('dragover', { hasFiles: true })
@@ -63,7 +63,7 @@ describe('useLoad3dDrag', () => {
       const disabled = ref(true)
       const { isDragging, handleDragOver } = useLoad3dDrag({
         onModelDrop: mockOnModelDrop,
-        disabled
+        disabled,
       })
 
       const event = createMockDragEvent('dragover', { hasFiles: true })
@@ -75,7 +75,7 @@ describe('useLoad3dDrag', () => {
 
     it('should not set isDragging when no files are being dragged', () => {
       const { isDragging, handleDragOver } = useLoad3dDrag({
-        onModelDrop: mockOnModelDrop
+        onModelDrop: mockOnModelDrop,
       })
 
       const event = createMockDragEvent('dragover', { hasFiles: false })
@@ -89,7 +89,7 @@ describe('useLoad3dDrag', () => {
   describe('handleDragLeave', () => {
     it('should reset isDragging to false', () => {
       const { isDragging, handleDragLeave, handleDragOver } = useLoad3dDrag({
-        onModelDrop: mockOnModelDrop
+        onModelDrop: mockOnModelDrop,
       })
 
       // First set isDragging to true
@@ -106,13 +106,13 @@ describe('useLoad3dDrag', () => {
   describe('handleDrop', () => {
     it('should call onModelDrop with valid model file', async () => {
       const { handleDrop } = useLoad3dDrag({
-        onModelDrop: mockOnModelDrop
+        onModelDrop: mockOnModelDrop,
       })
 
       const modelFile = new File([], 'model.glb', { type: 'model/gltf-binary' })
       const event = createMockDragEvent('drop', {
         hasFiles: true,
-        files: [modelFile]
+        files: [modelFile],
       })
 
       await handleDrop(event)
@@ -122,20 +122,20 @@ describe('useLoad3dDrag', () => {
 
     it('should show error toast for unsupported file types', async () => {
       const { handleDrop } = useLoad3dDrag({
-        onModelDrop: mockOnModelDrop
+        onModelDrop: mockOnModelDrop,
       })
 
       const invalidFile = new File([], 'image.png', { type: 'image/png' })
       const event = createMockDragEvent('drop', {
         hasFiles: true,
-        files: [invalidFile]
+        files: [invalidFile],
       })
 
       await handleDrop(event)
 
       expect(mockOnModelDrop).not.toHaveBeenCalled()
       expect(useToast().warning).toHaveBeenCalledWith(
-        'load3d.unsupportedFileType'
+        'load3d.unsupportedFileType',
       )
     })
 
@@ -143,13 +143,13 @@ describe('useLoad3dDrag', () => {
       const disabled = ref(true)
       const { handleDrop } = useLoad3dDrag({
         onModelDrop: mockOnModelDrop,
-        disabled
+        disabled,
       })
 
       const modelFile = new File([], 'model.glb', { type: 'model/gltf-binary' })
       const event = createMockDragEvent('drop', {
         hasFiles: true,
-        files: [modelFile]
+        files: [modelFile],
       })
 
       await handleDrop(event)
@@ -159,7 +159,7 @@ describe('useLoad3dDrag', () => {
 
     it('should reset isDragging after drop', async () => {
       const { isDragging, handleDrop, handleDragOver } = useLoad3dDrag({
-        onModelDrop: mockOnModelDrop
+        onModelDrop: mockOnModelDrop,
       })
 
       // Set isDragging to true
@@ -171,7 +171,7 @@ describe('useLoad3dDrag', () => {
       const modelFile = new File([], 'model.glb', { type: 'model/gltf-binary' })
       const dropEvent = createMockDragEvent('drop', {
         hasFiles: true,
-        files: [modelFile]
+        files: [modelFile],
       })
 
       await handleDrop(dropEvent)
@@ -181,7 +181,7 @@ describe('useLoad3dDrag', () => {
 
     it('should support all valid 3D model extensions', async () => {
       const { handleDrop } = useLoad3dDrag({
-        onModelDrop: mockOnModelDrop
+        onModelDrop: mockOnModelDrop,
       })
 
       const extensions = [...SUPPORTED_EXTENSIONS]
@@ -192,7 +192,7 @@ describe('useLoad3dDrag', () => {
         const modelFile = new File([], `model${ext}`)
         const event = createMockDragEvent('drop', {
           hasFiles: true,
-          files: [modelFile]
+          files: [modelFile],
         })
 
         await handleDrop(event)
@@ -203,12 +203,12 @@ describe('useLoad3dDrag', () => {
 
     it('should handle empty file list', async () => {
       const { handleDrop } = useLoad3dDrag({
-        onModelDrop: mockOnModelDrop
+        onModelDrop: mockOnModelDrop,
       })
 
       const event = createMockDragEvent('drop', {
         hasFiles: true,
-        files: []
+        files: [],
       })
 
       await handleDrop(event)
@@ -221,7 +221,7 @@ describe('useLoad3dDrag', () => {
   describe('event ownership', () => {
     it.for([
       { name: 'dragover', handler: 'handleDragOver' },
-      { name: 'drop', handler: 'handleDrop' }
+      { name: 'drop', handler: 'handleDrop' },
     ] as const)(
       'leaves a $name without files to the node',
       async ({ name, handler }) => {
@@ -234,34 +234,34 @@ describe('useLoad3dDrag', () => {
         expect(event.cancelBubble).toBe(false)
         expect(drag.isDragging.value).toBe(false)
         expect(mockOnModelDrop).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it.for([
       { name: 'dragover', handler: 'handleDragOver', disabled: false },
       { name: 'drop', handler: 'handleDrop', disabled: false },
       { name: 'dragover', handler: 'handleDragOver', disabled: true },
-      { name: 'drop', handler: 'handleDrop', disabled: true }
+      { name: 'drop', handler: 'handleDrop', disabled: true },
     ] as const)(
       'claims a $name carrying files when disabled is $disabled',
       async ({ name, handler, disabled }) => {
         const drag = useLoad3dDrag({ onModelDrop: mockOnModelDrop, disabled })
         const event = createMockDragEvent(name, {
           hasFiles: true,
-          files: [new File([], 'model.glb')]
+          files: [new File([], 'model.glb')],
         })
 
         await drag[handler](event)
 
         expect(event.defaultPrevented).toBe(true)
         expect(event.cancelBubble).toBe(true)
-      }
+      },
     )
 
     it('claims an asset drag while disabled so it never reaches the canvas', async () => {
       const { handleDrop } = useLoad3dDrag({
         onModelDrop: mockOnModelDrop,
-        disabled: true
+        disabled: true,
       })
       const event = createMockDragEvent('drop', { types: ASSET_DRAG_TYPES })
 
@@ -276,7 +276,7 @@ describe('useLoad3dDrag', () => {
       const disabled = ref(false)
       const { isDragging, handleDragOver } = useLoad3dDrag({
         onModelDrop: mockOnModelDrop,
-        disabled
+        disabled,
       })
 
       const event = createMockDragEvent('dragover', { hasFiles: true })
@@ -297,7 +297,7 @@ describe('useLoad3dDrag', () => {
     it('should work with plain boolean', () => {
       const { isDragging, handleDragOver } = useLoad3dDrag({
         onModelDrop: mockOnModelDrop,
-        disabled: false
+        disabled: false,
       })
 
       const event = createMockDragEvent('dragover', { hasFiles: true })

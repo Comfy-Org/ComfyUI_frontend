@@ -34,7 +34,7 @@ const K = 'checkout.fullPage.keepSubscription'
 const CHANGE_OF_TRANSITION = {
   upgrade: 'upgrade',
   downgrade: 'downgrade',
-  new_subscription: 'other'
+  new_subscription: 'other',
 } as const satisfies Record<
   Exclude<SubscriptionPreview['transition_type'], 'duration_change'>,
   Change
@@ -68,13 +68,13 @@ function durationChangeOf(quote: SubscriptionPreview): Change {
 export function keepSubscriptionCopy(
   quote: SubscriptionPreview,
   cancelAt: string | undefined,
-  { tierName, t, locale }: KeepSubscriptionContext
+  { tierName, t, locale }: KeepSubscriptionContext,
 ): KeepSubscriptionCopy {
   const change = changeOf(quote)
   const amount = formatQuoteMoney(
     quote.renewal_amount_cents ?? quote.cost_next_period_cents,
     quote.currency ?? 'usd',
-    locale
+    locale,
   )
   return {
     title:
@@ -84,10 +84,12 @@ export function keepSubscriptionCopy(
     body: t(`${K}.body.${change}`, {
       amount,
       plan: t('checkout.fullPage.planName', {
-        tier: tierName(quote.new_plan.tier)
+        tier: tierName(quote.new_plan.tier),
       }),
       date:
-        quote.renewal_at === undefined ? '' : longDate(quote.renewal_at, locale)
-    })
+        quote.renewal_at === undefined
+          ? ''
+          : longDate(quote.renewal_at, locale),
+    }),
   }
 }

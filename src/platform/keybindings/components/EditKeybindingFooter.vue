@@ -73,7 +73,7 @@ function saveBinding(binding: KeybindingImpl) {
     return keybindingStore.updateSpecificKeybinding(
       dialogState.existingBinding,
       binding,
-      options
+      options,
     )
   }
   return keybindingStore.updateKeybindingOnCommand(binding, options)

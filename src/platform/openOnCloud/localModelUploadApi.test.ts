@@ -14,7 +14,7 @@ import {
   cloudUploadRequest,
   readCloudUploadFolders,
   readLocalModelSizes,
-  waitForStoredModel
+  waitForStoredModel,
 } from './localModelUploadApi'
 
 vi.mock(import('@/scripts/api'))
@@ -25,7 +25,7 @@ vi.mock(import('firebase/auth'), { spy: true })
 const TASK_ID = '8c2d4e6f-1a3b-4c5d-9e7f-0a1b2c3d4e5f'
 const workspaceAuth = {
   headers: { Authorization: 'Bearer workspace-token' },
-  workspaceId: 'ws-active'
+  workspaceId: 'ws-active',
 } satisfies { headers: AuthHeader; workspaceId: string }
 
 function task(status: string, extra: Record<string, unknown> = {}) {
@@ -37,7 +37,7 @@ function task(status: string, extra: Record<string, unknown> = {}) {
     payload: {},
     create_time: '2026-11-18T00:00:00Z',
     update_time: '2026-11-18T00:00:01Z',
-    ...extra
+    ...extra,
   })
 }
 
@@ -50,17 +50,17 @@ function answers(
       const stream = new ReadableStream({
         start(controller) {
           init.signal?.addEventListener('abort', () =>
-            controller.error(init.signal?.reason)
+            controller.error(init.signal?.reason),
           )
-        }
+        },
       })
       return Promise.resolve(new Response(stream))
     }
     if (next !== 'hang') return Promise.resolve(next!.clone())
     return new Promise<Response>((_resolve, reject) =>
       init.signal?.addEventListener('abort', () =>
-        reject(new DOMException('Aborted', 'AbortError'))
-      )
+        reject(new DOMException('Aborted', 'AbortError')),
+      ),
     )
   })
 }
@@ -71,25 +71,25 @@ describe('cloudUploadRequest', () => {
 
   beforeEach(() => {
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: true
+      openOnCloudModelUploadEnabled: true,
     })
     allowsModelTransfer.mockResolvedValue(true)
     vi.mocked(bindLocalOpenOnCloudGrant).mockReturnValue({
       isCurrent: () => true,
       revalidate: async () => true,
-      allowsModelTransfer
+      allowsModelTransfer,
     })
   })
 
   it('sends uploads to the Cloud API origin with workspace authorization', async () => {
     stubFirebaseAuthHarness()
     vi.spyOn(useAuthStore(), 'getWorkspaceAuthContext').mockResolvedValue(
-      workspaceAuth
+      workspaceAuth,
     )
     vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 201 }))
 
     const response = await cloudUploadRequest('/assets/uploads', {
-      method: 'POST'
+      method: 'POST',
     })
 
     expect(response.status).toBe(201)
@@ -98,8 +98,8 @@ describe('cloudUploadRequest', () => {
       {
         method: 'POST',
         headers: new Headers({ Authorization: 'Bearer workspace-token' }),
-        redirect: 'error'
-      }
+        redirect: 'error',
+      },
     )
   })
 
@@ -118,7 +118,7 @@ describe('cloudUploadRequest', () => {
 
     await expect(start).rejects.toBeInstanceOf(ModelUploadRolloutDisabled)
     expect(allowsModelTransfer).toHaveBeenCalledExactlyOnceWith({
-      refresh: true
+      refresh: true,
     })
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -126,18 +126,18 @@ describe('cloudUploadRequest', () => {
   it('keeps completion available while uploads are disabled', async () => {
     stubFirebaseAuthHarness()
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: false
+      openOnCloudModelUploadEnabled: false,
     })
     vi.spyOn(useAuthStore(), 'getWorkspaceAuthContext').mockResolvedValue(
-      workspaceAuth
+      workspaceAuth,
     )
     vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 202 }))
 
     const response = await cloudUploadRequest(
       '/assets/uploads/staged/complete',
       {
-        method: 'POST'
-      }
+        method: 'POST',
+      },
     )
 
     expect(response.status).toBe(202)
@@ -154,7 +154,7 @@ describe('cloudUploadRequest', () => {
     const result = cloudUploadRequest(
       '/assets/uploads/staged/complete',
       { method: 'POST', signal: controller.signal },
-      workspaceAuth.workspaceId
+      workspaceAuth.workspaceId,
     )
 
     expect(credentials).toHaveBeenCalledOnce()
@@ -168,24 +168,24 @@ describe('cloudUploadRequest', () => {
     { label: 'no credential', context: { headers: null } },
     {
       label: 'an account credential',
-      context: { headers: workspaceAuth.headers }
+      context: { headers: workspaceAuth.headers },
     },
     {
       label: 'a different workspace',
-      context: { ...workspaceAuth, workspaceId: 'ws-other' }
-    }
+      context: { ...workspaceAuth, workspaceId: 'ws-other' },
+    },
   ])('refuses to complete an upload with $label', async ({ context }) => {
     stubFirebaseAuthHarness()
     vi.spyOn(useAuthStore(), 'getWorkspaceAuthContext').mockResolvedValue(
-      context
+      context,
     )
 
     await expect(
       cloudUploadRequest(
         '/assets/uploads/staged/complete',
         { method: 'POST' },
-        workspaceAuth.workspaceId
-      )
+        workspaceAuth.workspaceId,
+      ),
     ).resolves.toMatchObject({ status: 401 })
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -195,19 +195,19 @@ describe('readCloudUploadFolders', () => {
   it('reads available folders without native AbortSignal.timeout', async () => {
     const nativeTimeout = Object.getOwnPropertyDescriptor(
       AbortSignal,
-      'timeout'
+      'timeout',
     )
     stubFirebaseAuthHarness()
     vi.spyOn(useAuthStore(), 'getWorkspaceAuthContext').mockResolvedValue(
-      workspaceAuth
+      workspaceAuth,
     )
     vi.useFakeTimers()
     vi.mocked(fetch).mockResolvedValue(
-      Response.json({ model_upload_folders: ['loras'] })
+      Response.json({ model_upload_folders: ['loras'] }),
     )
     Object.defineProperty(AbortSignal, 'timeout', {
       configurable: true,
-      value: undefined
+      value: undefined,
     })
 
     try {
@@ -228,7 +228,7 @@ describe('readLocalModelSizes', () => {
       .mockReturnValue(timeout.signal)
     const answer = answers('hangBody')
     vi.mocked(api.fetchApi).mockImplementation((route, init) =>
-      answer(route, init ?? {})
+      answer(route, init ?? {}),
     )
 
     try {
@@ -244,8 +244,8 @@ describe('readLocalModelSizes', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       Response.json([
         { name: 'style.safetensors', pathIndex: 0, size: 16 },
-        { name: 'style.safetensors', pathIndex: 1, size: 32 }
-      ])
+        { name: 'style.safetensors', pathIndex: 1, size: 32 },
+      ]),
     )
 
     const sizes = await readLocalModelSizes('loras')
@@ -256,10 +256,10 @@ describe('readLocalModelSizes', () => {
   it.for([
     { label: 'a negative size', metadata: { pathIndex: 0, size: -1 } },
     { label: 'a fractional size', metadata: { pathIndex: 0, size: 1.5 } },
-    { label: 'a missing path index', metadata: { size: 16 } }
+    { label: 'a missing path index', metadata: { size: 16 } },
   ])('rejects local model metadata with $label', async ({ metadata }) => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      Response.json([{ name: 'style.safetensors', ...metadata }])
+      Response.json([{ name: 'style.safetensors', ...metadata }]),
     )
 
     await expect(readLocalModelSizes('loras')).resolves.toEqual(new Map())
@@ -273,7 +273,7 @@ describe('waitForStoredModel', () => {
     const result = waitForStoredModel(
       TASK_ID,
       new AbortController().signal,
-      request
+      request,
     )
     await vi.advanceTimersByTimeAsync(advanceMs)
     return result
@@ -283,26 +283,26 @@ describe('waitForStoredModel', () => {
     {
       label: 'the task completes after a busy answer',
       responses: [new Response(null, { status: 503 }), task('completed')],
-      expected: { ok: true }
+      expected: { ok: true },
     },
     {
       label: 'the task fails',
       responses: [task('failed', { error_message: 'bad file' })],
-      expected: { ok: false, reason: 'failed', message: 'bad file' }
+      expected: { ok: false, reason: 'failed', message: 'bad file' },
     },
     {
       label: 'the task has expired',
       responses: [new Response(null, { status: 404 })],
-      expected: { ok: false, reason: 'taskUnavailable' }
+      expected: { ok: false, reason: 'taskUnavailable' },
     },
     {
       label: 'the answer is not JSON',
       responses: [new Response('<html>', { status: 200 })],
-      expected: { ok: false, reason: 'storagePending' }
-    }
+      expected: { ok: false, reason: 'storagePending' },
+    },
   ])('settles when $label', async ({ responses, expected }) => {
     await expect(outcome(answers(...responses), 10_000)).resolves.toEqual(
-      expected
+      expected,
     )
   })
 
@@ -313,7 +313,7 @@ describe('waitForStoredModel', () => {
 
       await expect(outcome(request, 20_000)).resolves.toEqual({ ok: true })
       expect(request).toHaveBeenCalledTimes(2)
-    }
+    },
   )
 
   it('keeps the task unconfirmed past the polling deadline', async () => {
@@ -321,7 +321,7 @@ describe('waitForStoredModel', () => {
 
     await expect(outcome(request, 31 * 60_000)).resolves.toEqual({
       ok: false,
-      reason: 'storagePending'
+      reason: 'storagePending',
     })
   })
 })

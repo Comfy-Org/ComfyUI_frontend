@@ -4,7 +4,7 @@ import { effectScope } from 'vue'
 
 import type {
   AgentRestClient,
-  ThreadListing
+  ThreadListing,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import { useAgentChatHistoryRefresh } from './useAgentChatHistoryRefresh'
@@ -18,16 +18,16 @@ const arbListings = fc
   .record({
     initial: fc.array(fc.constantFrom(...workflowIds, ''), {
       minLength: 3,
-      maxLength: 3
+      maxLength: 3,
     }),
     steps: fc.array(
       fc.record({
         threadId: fc.constantFrom(...threadIds),
         movedTo: fc.option(fc.constantFrom(...workflowIds, '')),
-        query: fc.option(fc.constantFrom(...workflowIds))
+        query: fc.option(fc.constantFrom(...workflowIds)),
       }),
-      { minLength: 2, maxLength: 7 }
-    )
+      { minLength: 2, maxLength: 7 },
+    ),
   })
   .map(({ initial, steps }) => {
     const server = new Map(initial.map((wf, i) => [threadIds[i], wf]))
@@ -50,9 +50,9 @@ const arbListings = fc
               message_count: 1,
               created_at: '2026-09-01T00:00:00Z',
               updated_at: '2026-09-20T00:00:00Z',
-              last_message_at: '2026-10-01T00:00:00Z'
-            }))
-        }
+              last_message_at: '2026-10-01T00:00:00Z',
+            })),
+        },
       }
     })
   })
@@ -69,8 +69,8 @@ function setup() {
       listThreads,
       history,
       untitledChat: () => 'Untitled chat',
-      onFailure: () => {}
-    })
+      onFailure: () => {},
+    }),
   )!
   const view = () =>
     history.sessions
@@ -88,9 +88,9 @@ describe('useAgentChatHistoryRefresh properties', () => {
             fc.constant(listings),
             fc.shuffledSubarray(
               listings.map((_, i) => i),
-              { minLength: listings.length, maxLength: listings.length }
-            )
-          )
+              { minLength: listings.length, maxLength: listings.length },
+            ),
+          ),
         ),
         async ([listings, answerOrder]) => {
           const inOrder = setup()
@@ -104,7 +104,7 @@ describe('useAgentChatHistoryRefresh properties', () => {
 
           const shuffled = setup()
           const refreshes = listings.map(({ workflowId }) =>
-            shuffled.refresh.refreshHistory('none', workflowId)
+            shuffled.refresh.refreshHistory('none', workflowId),
           )
           for (const i of answerOrder) {
             shuffled.pending[i](listings[i].result)
@@ -112,9 +112,9 @@ describe('useAgentChatHistoryRefresh properties', () => {
           }
           expect(shuffled.view()).toEqual(expected)
           shuffled.scope.stop()
-        }
+        },
       ),
-      { numRuns: 1000 }
+      { numRuns: 1000 },
     )
   })
 })

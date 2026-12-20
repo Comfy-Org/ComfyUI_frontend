@@ -5,7 +5,7 @@ import type {
   BillingBalance,
   BillingFailure,
   BillingResult,
-  CreditsSnapshot
+  CreditsSnapshot,
 } from '@comfyorg/account-core/billing'
 
 import type { BillingClient } from './billingClient'
@@ -40,7 +40,7 @@ export function useCredits(options: CreditsOptions = {}): Credits {
   const { credits } = useBillingClient(options.client)
   const { immediate = true } = options
   const balance = ref<BillingBalance | undefined>(
-    credits.getSnapshot()?.balance
+    credits.getSnapshot()?.balance,
   )
   const loading = ref(false)
   const failure = ref<BillingFailure | undefined>()
@@ -72,6 +72,6 @@ export function useCredits(options: CreditsOptions = {}): Credits {
     balance: shallowReadonly(balance),
     loading: shallowReadonly(loading),
     failure: shallowReadonly(failure),
-    refresh
+    refresh,
   }
 }

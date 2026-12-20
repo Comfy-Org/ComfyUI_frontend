@@ -2,18 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   addAction: vi.fn(),
-  getInternalContext: vi.fn()
+  getInternalContext: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
-  datadogRum: hoisted
+  datadogRum: hoisted,
 }))
 
 import { trackUserManualRefresh } from './manualRefreshTracker'
 
 function mockNavigationType(type: string): void {
   vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
-    { type } as PerformanceNavigationTiming
+    { type } as PerformanceNavigationTiming,
   ])
 }
 
@@ -30,7 +30,7 @@ describe('trackUserManualRefresh', () => {
 
     expect(hoisted.addAction.mock.calls).toEqual([
       ['user_manual_refresh', { refresh_count: 1 }],
-      ['user_manual_refresh', { refresh_count: 2 }]
+      ['user_manual_refresh', { refresh_count: 2 }],
     ])
   })
 
@@ -42,7 +42,7 @@ describe('trackUserManualRefresh', () => {
     trackUserManualRefresh()
 
     expect(hoisted.addAction).toHaveBeenLastCalledWith('user_manual_refresh', {
-      refresh_count: 1
+      refresh_count: 1,
     })
   })
 

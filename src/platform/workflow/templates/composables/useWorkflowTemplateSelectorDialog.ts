@@ -15,7 +15,7 @@ function reportOpenedLibraryWriteFailure(error: unknown) {
   reportError(error, {
     surface: 'platform',
     errorType: 'failure_writing_templates_opened_library_setting',
-    level: 'warning'
+    level: 'warning',
   })
 }
 
@@ -29,7 +29,7 @@ export const useWorkflowTemplateSelectorDialog = () => {
     try {
       const outcome = await settingStore.setWithOutcome(
         'Comfy.Templates.HasOpenedLibrary',
-        true
+        true,
       )
       if (outcome.status === 'unconfirmed') {
         reportOpenedLibraryWriteFailure(outcome.cause)
@@ -39,8 +39,8 @@ export const useWorkflowTemplateSelectorDialog = () => {
       ) {
         reportOpenedLibraryWriteFailure(
           new Error(
-            `Failed to store templates opened-library setting (${outcome.statusCode})`
-          )
+            `Failed to store templates opened-library setting (${outcome.statusCode})`,
+          ),
         )
       }
     } catch (error) {
@@ -58,12 +58,12 @@ export const useWorkflowTemplateSelectorDialog = () => {
       initialCategory?: string
       initialTemplate?: string
       afterClose?: () => void
-    }
+    },
   ) {
     useTelemetry()?.trackTemplateLibraryOpened({ source })
 
     const hasOpenedLibrary = settingStore.get(
-      'Comfy.Templates.HasOpenedLibrary'
+      'Comfy.Templates.HasOpenedLibrary',
     )
     const isFirstOpenForNewUser =
       newUserService.isNewUser() === true && !hasOpenedLibrary
@@ -84,13 +84,13 @@ export const useWorkflowTemplateSelectorDialog = () => {
           options?.afterClose?.()
         },
         initialCategory,
-        initialTemplate: options?.initialTemplate
-      }
+        initialTemplate: options?.initialTemplate,
+      },
     })
   }
 
   return {
     show,
-    hide
+    hide,
   }
 }

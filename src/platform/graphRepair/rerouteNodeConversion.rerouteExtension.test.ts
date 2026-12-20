@@ -10,7 +10,7 @@ import type { WorkflowJSON04 } from '@comfyorg/graph-model/workflowSchema'
 
 import {
   convertRerouteNodes,
-  planRerouteNodeConversion
+  planRerouteNodeConversion,
 } from './rerouteNodeConversion'
 
 vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
@@ -30,7 +30,7 @@ const intThroughTwoReroutesIntoFloat: WorkflowJSON04 = {
       order: 0,
       mode: 0,
       properties: {},
-      outputs: [{ name: 'out', type: 'INT', links: [1] }]
+      outputs: [{ name: 'out', type: 'INT', links: [1] }],
     },
     {
       id: 2,
@@ -42,7 +42,7 @@ const intThroughTwoReroutesIntoFloat: WorkflowJSON04 = {
       mode: 0,
       properties: {},
       inputs: [{ name: '', type: '*', link: 1 }],
-      outputs: [{ name: '', type: 'INT', links: [2] }]
+      outputs: [{ name: '', type: 'INT', links: [2] }],
     },
     {
       id: 3,
@@ -54,7 +54,7 @@ const intThroughTwoReroutesIntoFloat: WorkflowJSON04 = {
       mode: 0,
       properties: {},
       inputs: [{ name: '', type: '*', link: 2 }],
-      outputs: [{ name: '', type: 'INT', links: [3] }]
+      outputs: [{ name: '', type: 'INT', links: [3] }],
     },
     {
       id: 4,
@@ -65,17 +65,17 @@ const intThroughTwoReroutesIntoFloat: WorkflowJSON04 = {
       order: 3,
       mode: 0,
       properties: {},
-      inputs: [{ name: 'in', type: 'FLOAT', link: 3 }]
-    }
+      inputs: [{ name: 'in', type: 'FLOAT', link: 3 }],
+    },
   ],
   links: [
     [1, 1, 0, 2, 0, 'INT'],
     [2, 2, 0, 3, 0, 'INT'],
-    [3, 3, 0, 4, 0, 'INT']
+    [3, 3, 0, 4, 0, 'INT'],
   ],
   groups: [],
   config: {},
-  extra: {}
+  extra: {},
 }
 
 describe('Reroute node conversion with the Reroute extension registered', () => {
@@ -87,8 +87,8 @@ describe('Reroute node conversion with the Reroute extension registered', () => 
       fromPartial({
         get configuringGraph() {
           return configuringGraph
-        }
-      })
+        },
+      }),
     )
     const graph = new LGraph()
     graph.configure(JSON.parse(JSON.stringify(intThroughTwoReroutesIntoFloat)))
@@ -96,7 +96,7 @@ describe('Reroute node conversion with the Reroute extension registered', () => 
 
     const plan = planRerouteNodeConversion(graph, graph.nodes)
     expect(
-      plan.skipped.map(({ node, reason }) => [String(node.id), reason])
+      plan.skipped.map(({ node, reason }) => [String(node.id), reason]),
     ).toEqual([['3', 'typeMismatch']])
 
     expect(convertRerouteNodes(graph, plan.convertible)).toBe(1)

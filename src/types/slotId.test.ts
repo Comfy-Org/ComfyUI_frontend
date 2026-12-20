@@ -17,7 +17,7 @@ describe('slotId', () => {
     const nodeId = toNodeId('node-1')
 
     expect(
-      [slotId(nodeId, 'output', 0), slotId(nodeId, 'input', 0)].sort()
+      [slotId(nodeId, 'output', 0), slotId(nodeId, 'input', 0)].sort(),
     ).toEqual([slotId(nodeId, 'input', 0), slotId(nodeId, 'output', 0)])
   })
 
@@ -26,7 +26,7 @@ describe('slotId', () => {
       key: slotId(toNodeId('node-with-hyphens'), 'output', 12),
       nodeId: toNodeId('node-with-hyphens'),
       direction: 'output',
-      index: 12
+      index: 12,
     })
   })
 

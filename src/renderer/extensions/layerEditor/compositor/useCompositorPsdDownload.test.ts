@@ -14,24 +14,24 @@ const { buildSessionPsdBlob, downloadBlob, loadCompositorSession } = vi.hoisted(
   () => ({
     buildSessionPsdBlob: vi.fn(async () => new Blob(['psd'])),
     downloadBlob: vi.fn(),
-    loadCompositorSession: vi.fn().mockResolvedValue(0)
-  })
+    loadCompositorSession: vi.fn().mockResolvedValue(0),
+  }),
 )
 
 vi.mock(
   import('@/renderer/extensions/layerEditor/compositor/compositorSession'),
   () => ({
-    loadCompositorSession
-  })
+    loadCompositorSession,
+  }),
 )
 vi.mock(import('@comfyorg/layer-editor/export/psdExport'), () => ({
-  buildSessionPsdBlob
+  buildSessionPsdBlob,
 }))
 vi.mock(
   import('@/renderer/extensions/layerEditor/composables/useLayerEditorExport'),
   () => ({
-    psdExportFilename: () => 'comfyui-layers-test.psd'
-  })
+    psdExportFilename: () => 'comfyui-layers-test.psd',
+  }),
 )
 vi.mock(import('@/base/common/downloadUtil'), () => ({ downloadBlob }))
 const i18n = createI18n({
@@ -39,12 +39,12 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 const apps: App[] = []
 
 function renderPsdDownload(
-  createSession?: () => LayerEditorSession
+  createSession?: () => LayerEditorSession,
 ): ReturnType<typeof useCompositorPsdDownload> {
   let psdDownload: ReturnType<typeof useCompositorPsdDownload> | undefined
   const app = createApp(
@@ -52,8 +52,8 @@ function renderPsdDownload(
       setup() {
         psdDownload = useCompositorPsdDownload(createSession)
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(i18n)
   app.mount(document.createElement('div'))
@@ -69,7 +69,7 @@ afterEach(() => {
 function makeSession(glOk = true) {
   return {
     glOk: ref(glOk),
-    dispose: vi.fn()
+    dispose: vi.fn(),
   }
 }
 
@@ -84,7 +84,7 @@ describe('useCompositorPsdDownload', () => {
   it('loads a throwaway session, downloads the psd, and disposes it', async () => {
     const session = makeSession()
     const { exporting, downloadPsd } = renderPsdDownload(
-      () => session as unknown as LayerEditorSession
+      () => session as unknown as LayerEditorSession,
     )
 
     await downloadPsd(node)
@@ -92,11 +92,11 @@ describe('useCompositorPsdDownload', () => {
     expect(loadCompositorSession).toHaveBeenCalledWith(
       session,
       node,
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(downloadBlob).toHaveBeenCalledWith(
       'comfyui-layers-test.psd',
-      expect.any(Blob)
+      expect.any(Blob),
     )
     expect(session.dispose).toHaveBeenCalledTimes(1)
     expect(exporting.value).toBe(false)
@@ -106,7 +106,7 @@ describe('useCompositorPsdDownload', () => {
   it('reports an error and still disposes when WebGL is unavailable', async () => {
     const session = makeSession(false)
     const { downloadPsd } = renderPsdDownload(
-      () => session as unknown as LayerEditorSession
+      () => session as unknown as LayerEditorSession,
     )
 
     await downloadPsd(node)
@@ -115,8 +115,8 @@ describe('useCompositorPsdDownload', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         description: 'layerEditor.webglUnavailable',
-        kind: 'error'
-      })
+        kind: 'error',
+      }),
     ])
     expect(session.dispose).toHaveBeenCalledTimes(1)
   })
@@ -125,7 +125,7 @@ describe('useCompositorPsdDownload', () => {
     loadCompositorSession.mockResolvedValueOnce(2)
     const session = makeSession()
     const { downloadPsd } = renderPsdDownload(
-      () => session as unknown as LayerEditorSession
+      () => session as unknown as LayerEditorSession,
     )
 
     await downloadPsd(node)
@@ -135,8 +135,8 @@ describe('useCompositorPsdDownload', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         description: 'layerEditor.exportPsdFailed',
-        kind: 'error'
-      })
+        kind: 'error',
+      }),
     ])
     expect(session.dispose).toHaveBeenCalledTimes(1)
   })
@@ -145,7 +145,7 @@ describe('useCompositorPsdDownload', () => {
     buildSessionPsdBlob.mockRejectedValueOnce(new Error('boom'))
     const session = makeSession()
     const { exporting, downloadPsd } = renderPsdDownload(
-      () => session as unknown as LayerEditorSession
+      () => session as unknown as LayerEditorSession,
     )
 
     await downloadPsd(node)
@@ -154,8 +154,8 @@ describe('useCompositorPsdDownload', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         description: 'layerEditor.exportPsdFailed',
-        kind: 'error'
-      })
+        kind: 'error',
+      }),
     ])
     expect(session.dispose).toHaveBeenCalledTimes(1)
     expect(exporting.value).toBe(false)
@@ -172,8 +172,8 @@ describe('useCompositorPsdDownload', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         description: 'layerEditor.exportPsdFailed',
-        kind: 'error'
-      })
+        kind: 'error',
+      }),
     ])
     expect(exporting.value).toBe(false)
   })
@@ -181,11 +181,11 @@ describe('useCompositorPsdDownload', () => {
   it('ignores clicks while an export is in flight', async () => {
     let resolveBlob!: (blob: Blob) => void
     buildSessionPsdBlob.mockImplementationOnce(
-      () => new Promise<Blob>((resolve) => (resolveBlob = resolve))
+      () => new Promise<Blob>((resolve) => (resolveBlob = resolve)),
     )
     const session = makeSession()
     const { downloadPsd } = renderPsdDownload(
-      () => session as unknown as LayerEditorSession
+      () => session as unknown as LayerEditorSession,
     )
 
     const first = downloadPsd(node)

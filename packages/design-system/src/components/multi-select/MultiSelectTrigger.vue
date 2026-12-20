@@ -7,9 +7,9 @@
         cn(
           selectTriggerVariants({
             size,
-            border: selectedItems.length ? 'active' : 'none'
+            border: selectedItems.length ? 'active' : 'none',
           }),
-          className
+          className,
         )
       "
     >
@@ -32,7 +32,7 @@
           :class="
             cn(
               'pointer-events-none absolute -top-1.5 -right-1.5 z-10',
-              selectCountBadgeClass
+              selectCountBadgeClass,
             )
           "
         >
@@ -53,7 +53,7 @@ import { ComboboxAnchor, ComboboxTrigger } from 'reka-ui'
 import {
   selectCountBadgeClass,
   selectDropdownClass,
-  selectTriggerVariants
+  selectTriggerVariants,
 } from '@comfyorg/design-system/select.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
@@ -65,7 +65,7 @@ const {
   label,
   accessibleLabel,
   selectedItems,
-  size
+  size,
 } = defineProps<{
   class?: ClassValue
   label?: string

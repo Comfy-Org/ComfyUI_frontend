@@ -114,7 +114,7 @@
 <script setup lang="ts">
 import {
   MODEL_SEARCH_ROW_KEYS,
-  modelSearchAgentContext
+  modelSearchAgentContext,
 } from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
@@ -162,17 +162,17 @@ const cacheKey = computed(() => {
 })
 
 const fetchedAssets = computed(
-  () => props.overrideAssets ?? assetStore.getAssets(cacheKey.value)
+  () => props.overrideAssets ?? assetStore.getAssets(cacheKey.value),
 )
 
 const loadError = computed(() =>
-  props.overrideAssets ? undefined : assetStore.getError(cacheKey.value)
+  props.overrideAssets ? undefined : assetStore.getError(cacheKey.value),
 )
 
 const isStoreLoading = computed(() => assetStore.isModelLoading(cacheKey.value))
 
 const isLoading = computed(
-  () => isStoreLoading.value && fetchedAssets.value.length === 0
+  () => isStoreLoading.value && fetchedAssets.value.length === 0,
 )
 
 async function refreshAssets(): Promise<void> {
@@ -200,14 +200,14 @@ const {
   categoryFilteredAssets,
   filteredAssets,
   isImportedSelected,
-  updateFilters
+  updateFilters,
 } = useAssetBrowser(fetchedAssets)
 
 const focusedAssetId = ref<string | null>(null)
 const focusedAsset = computed(
   () =>
     filteredAssets.value.find((asset) => asset.id === focusedAssetId.value) ??
-    null
+    null,
 )
 const isRightPanelOpen = ref(false)
 
@@ -262,7 +262,7 @@ const shouldShowLeftPanel = computed(() => {
 const showOwnershipFilter = computed(
   () =>
     !shouldShowLeftPanel.value ||
-    (selectedNavItem.value !== 'all' && selectedNavItem.value !== 'imported')
+    (selectedNavItem.value !== 'all' && selectedNavItem.value !== 'imported'),
 )
 
 const emptyMessage = computed(() => {
@@ -284,7 +284,7 @@ function handleClose() {
 
 const askAgentPort = useAskAgentPort()
 const agentQuery = computed(() =>
-  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
+  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : '',
 )
 
 function askAgentAboutSearch() {
@@ -294,8 +294,8 @@ function askAgentAboutSearch() {
   void askAgentPort.askAgentAboutIssues(
     modelSearchAgentContext(query, {
       folder: activeCategoryTag.value,
-      pick: nodeType && pickingFor ? { ...pickingFor, nodeType } : undefined
-    })
+      pick: nodeType && pickingFor ? { ...pickingFor, nodeType } : undefined,
+    }),
   )
 }
 

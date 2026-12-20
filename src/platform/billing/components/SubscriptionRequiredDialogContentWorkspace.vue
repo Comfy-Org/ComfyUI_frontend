@@ -20,7 +20,7 @@
         :class="
           cn(
             'flex size-10 items-center justify-center rounded-xl text-lg font-semibold text-white',
-            isPersonal ? 'bg-muted-foreground/30' : 'bg-primary'
+            isPersonal ? 'bg-muted-foreground/30' : 'bg-primary',
           )
         "
         aria-hidden="true"
@@ -140,7 +140,7 @@ const {
   paymentIntentSource,
   creditsLocked,
   isPersonal = false,
-  initialCheckout
+  initialCheckout,
 } = defineProps<{
   onClose: () => void
   reason?: PaymentIntentSource
@@ -176,9 +176,9 @@ const {
   handleAddCreditCard,
   handleConfirmTransition,
   handleResubscribe,
-  handleSuccessClose
+  handleSuccessClose,
 } = useSubscriptionCheckout(emit, paymentIntentSource, {
-  tierPlanType: isPersonal ? 'personal' : 'team'
+  tierPlanType: isPersonal ? 'personal' : 'team',
 })
 
 onMounted(() => {

@@ -2,7 +2,7 @@ import { installTouchPointerGuards } from '@/extensions/core/touchPointerGuards'
 import {
   getExtensionPath,
   loadCustomNodeScripts,
-  shouldLoadCustomNodeScript
+  shouldLoadCustomNodeScript,
 } from '@/platform/customNodes/customNodeScripts'
 import { isSafeExtensionBootActive } from '@/platform/customNodes/safeExtensionBoot'
 import { askCpuServer } from '@/platform/customNodes/lateLoading/cpuServerStep'
@@ -18,15 +18,15 @@ import { installErrorNodeWidgets } from '@/scripts/errorNodeWidgets'
  * Late custom nodes stop turning on when `signal` aborts.
  */
 export async function loadExtensions(
-  signal: AbortSignal = new AbortController().signal
+  signal: AbortSignal = new AbortController().signal,
 ) {
   const extensionStore = useExtensionStore()
   const settingStore = useSettingStore()
   extensionStore.loadDisabledExtensionNames(
-    settingStore.get('Comfy.Extension.Disabled')
+    settingStore.get('Comfy.Extension.Disabled'),
   )
   const disabledExtensionPaths = settingStore.get(
-    'Comfy.Extension.DisabledPacks'
+    'Comfy.Extension.DisabledPacks',
   )
   const disableAllCustomExtensions = isSafeExtensionBootActive()
 
@@ -38,14 +38,14 @@ export async function loadExtensions(
     extensions
       .filter((extension) =>
         shouldLoadCustomNodeScript(extension, {
-          isCloudBuild: __DISTRIBUTION__ === 'cloud'
-        })
+          isCloudBuild: __DISTRIBUTION__ === 'cloud',
+        }),
       )
       .flatMap((extension) => {
         const extensionPath = getExtensionPath(extension)
         return extensionPath === undefined ? [] : [extensionPath]
       }),
-    disabledExtensionPaths
+    disabledExtensionPaths,
   )
 
   installErrorNodeWidgets()
@@ -58,6 +58,6 @@ export async function loadExtensions(
   settingStore.deferExtensionSettingCallbacks(signal)
   await loadCustomNodeScripts(extensions, signal, firstCpuServerReading, {
     disabledExtensionPaths,
-    disableAllCustomExtensions
+    disableAllCustomExtensions,
   })
 }
