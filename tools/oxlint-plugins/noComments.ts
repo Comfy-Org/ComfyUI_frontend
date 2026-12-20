@@ -172,9 +172,11 @@ function isNode(value: unknown): value is AnyNode {
   )
 }
 
+const NON_CHILD_KEYS = new Set(['parent', 'tokens', 'comments'])
+
 function childNodes(node: AnyNode): AnyNode[] {
   return Object.entries(node).flatMap(([key, value]) =>
-    key === 'parent' ? [] : [value].flat().filter(isNode),
+    NON_CHILD_KEYS.has(key) ? [] : [value].flat().filter(isNode),
   )
 }
 
