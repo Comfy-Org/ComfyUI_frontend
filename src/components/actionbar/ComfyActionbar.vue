@@ -6,7 +6,7 @@
         cn(
           'pointer-events-auto m-1.5 flex w-50 items-center justify-center self-stretch rounded-md border-dashed border-blue-500 opacity-80 before:-ml-50 before:h-full before:w-50',
           isMouseOverDropZone &&
-            'scale-105 border-[3px] opacity-100 shadow-[0_0_20px] shadow-blue-500'
+            'scale-105 border-[3px] opacity-100 shadow-[0_0_20px] shadow-blue-500',
         )
       "
       @mouseenter="onMouseEnterDropZone"
@@ -22,7 +22,7 @@
         cn(
           'actionbar pointer-events-auto',
           isDragging && 'pointer-events-none select-none',
-          !isDocked && 'fixed z-1 floating-panel'
+          !isDocked && 'fixed z-1 floating-panel',
         )
       "
       data-testid="actionbar-panel"
@@ -33,7 +33,7 @@
           :class="
             cn(
               'drag-handle h-max w-3 cursor-grab',
-              isDragging && 'cursor-grabbing'
+              isDragging && 'cursor-grabbing',
             )
           "
         />
@@ -75,7 +75,7 @@ import {
   useDraggable,
   useEventListener,
   useResizeObserver,
-  watchDebounced
+  watchDebounced,
 } from '@vueuse/core'
 import { clamp } from 'es-toolkit/compat'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -133,12 +133,12 @@ const dragHandleRef = ref<HTMLElement | null>(null)
 const isDocked = useSafeLocalStorage('Comfy.MenuPosition.Docked', true)
 const storedPosition = useSafeLocalStorage('Comfy.MenuPosition.Floating', {
   x: 0,
-  y: 0
+  y: 0,
 })
 const { x, y, style, isDragging } = useDraggable(panelRef, {
   initialValue: { x: 0, y: 0 },
   handle: dragHandleRef,
-  containerElement: document.body
+  containerElement: document.body,
 })
 
 // Update storedPosition when x or y changes
@@ -147,7 +147,7 @@ watchDebounced(
   ([newX, newY]) => {
     storedPosition.value = { x: newX, y: newY }
   },
-  { debounce: 300 }
+  { debounce: 300 },
 )
 
 // Set initial position to bottom center
@@ -178,7 +178,7 @@ const setInitialPosition = () => {
       y.value = clamp(
         screenHeight - menuHeight - 10,
         0,
-        screenHeight - menuHeight
+        screenHeight - menuHeight,
       )
       captureLastDragState()
     }
@@ -199,7 +199,7 @@ watch(
       void nextTick(setInitialPosition)
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(visible, async (newVisible) => {
@@ -214,7 +214,7 @@ watch(visible, async (newVisible) => {
 useEventListener(dragHandleRef, 'mousedown', () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'actionbar_run_handle_drag_start',
-    element_group: 'actionbar'
+    element_group: 'actionbar',
   })
 })
 
@@ -222,14 +222,14 @@ const lastDragState = ref({
   x: x.value,
   y: y.value,
   windowWidth: window.innerWidth,
-  windowHeight: window.innerHeight
+  windowHeight: window.innerHeight,
 })
 const captureLastDragState = () => {
   lastDragState.value = {
     x: x.value,
     y: y.value,
     windowWidth: window.innerWidth,
-    windowHeight: window.innerHeight
+    windowHeight: window.innerHeight,
   }
 }
 watch(
@@ -240,7 +240,7 @@ watch(
       captureLastDragState()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const adjustMenuPosition = () => {
@@ -264,10 +264,10 @@ const adjustMenuPosition = () => {
       { edge: 'left', distance: distanceLeft },
       { edge: 'right', distance: distanceRight },
       { edge: 'top', distance: distanceTop },
-      { edge: 'bottom', distance: distanceBottom }
+      { edge: 'bottom', distance: distanceBottom },
     ]
     const closestEdge = distances.reduce((min, curr) =>
-      curr.distance < min.distance ? curr : min
+      curr.distance < min.distance ? curr : min,
     )
 
     // Calculate vertical position as a percentage of screen height
@@ -337,14 +337,14 @@ const inlineProgressTarget = computed(() => {
   return panelRef.value
 })
 const shouldHideInlineProgress = computed(
-  () => !isQueuePanelV2Enabled.value && queueOverlayExpanded
+  () => !isQueuePanelV2Enabled.value && queueOverlayExpanded,
 )
 watch(
   panelRef,
   (target) => {
     emit('update:progressTarget', target)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Handle drag state changes

@@ -1,6 +1,6 @@
 import type {
   CompactRect as Rect,
-  CompactRect
+  CompactRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { FillSpec } from './fill'
 import type { LayerMode } from './mode'

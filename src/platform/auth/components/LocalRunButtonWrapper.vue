@@ -43,7 +43,7 @@ watch(gate, async () => {
 
 function openPartnerSignInDialog() {
   void showApiNodesSignInDialog(
-    partnerNodes.value.map((node) => node.displayName)
+    partnerNodes.value.map((node) => node.displayName),
   )
 }
 </script>

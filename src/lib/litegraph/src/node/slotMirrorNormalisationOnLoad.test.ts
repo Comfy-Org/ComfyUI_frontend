@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   ISerialisedGraph,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -52,8 +52,8 @@ const CORRUPT_WORKFLOW = fromPartial<ISerialisedGraph>({
       // mirror lists only link 2.
       outputs: [
         { name: 'a', type: 'number', links: [2], slot_index: 0 },
-        { name: 'b', type: 'number', links: [], slot_index: 1 }
-      ]
+        { name: 'b', type: 'number', links: [], slot_index: 1 },
+      ],
     },
     {
       id: 2,
@@ -64,7 +64,7 @@ const CORRUPT_WORKFLOW = fromPartial<ISerialisedGraph>({
       order: 1,
       mode: 0,
       inputs: [{ name: 'in', type: 'number', link: 2 }],
-      outputs: []
+      outputs: [],
     },
     {
       id: 3,
@@ -77,15 +77,15 @@ const CORRUPT_WORKFLOW = fromPartial<ISerialisedGraph>({
       // Arm A: link 3 is a live record into this slot, but the saved mirror
       // was nulled.
       inputs: [{ name: 'in', type: 'number', link: null }],
-      outputs: []
-    }
+      outputs: [],
+    },
   ],
   links: [
     [2, 1, 0, 2, 0, 'number'],
     [3, 1, 0, 3, 0, 'number'],
     // Arm C: an orphan record; neither endpoint exists.
-    [99, 404, 0, 405, 0, 'number']
-  ]
+    [99, 404, 0, 405, 0, 'number'],
+  ],
 })
 
 class SourceNode extends LGraphNode {
@@ -114,7 +114,7 @@ function mirrors(graph: LGraph) {
     inputOfNode3: graph.getNodeById(toNodeId(3))?.inputs[0]?.link ?? null,
     outputsOfNode1: graph
       .getNodeById(toNodeId(1))
-      ?.outputs.map((output) => [...(output.links ?? [])])
+      ?.outputs.map((output) => [...(output.links ?? [])]),
   }
 }
 
@@ -151,7 +151,7 @@ describe('legacy slot mirrors are rebuilt from link records on load', () => {
 
     expect(mirrors(reloaded)).toEqual({
       inputOfNode3: 3,
-      outputsOfNode1: [[2, 3], []]
+      outputsOfNode1: [[2, 3], []],
     })
   })
 })

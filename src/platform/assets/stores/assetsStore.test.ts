@@ -12,7 +12,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { nextTick, ref, toValue, watch } from 'vue'
 
@@ -29,15 +29,15 @@ import { api } from '@/scripts/api'
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 beforeEach(() => {
   vi.mocked(api.internalURL).mockImplementation(
-    (path) => `http://localhost:3000${path}`
+    (path) => `http://localhost:3000${path}`,
   )
   vi.mocked(api.apiURL).mockImplementation(
-    (path) => `http://localhost:3000/api${path}`
+    (path) => `http://localhost:3000/api${path}`,
   )
   vi.mocked(api.getServerFeature).mockReturnValue(false)
   api.user = 'test-user'
@@ -50,7 +50,7 @@ const mockIsCloud = vi.hoisted(() => ({ value: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 beforeEach(() => {
@@ -60,7 +60,7 @@ beforeEach(() => {
       'ImageOnlyCheckpointLoader',
       'LoraLoader',
       'LoraLoaderModelOnly',
-      'VAELoader'
+      'VAELoader',
     ].map((name) => [
       name,
       new ComfyNodeDefImpl({
@@ -71,9 +71,9 @@ beforeEach(() => {
         output: [],
         category: 'loaders',
         python_module: 'nodes',
-        output_node: false
-      })
-    ])
+        output_node: false,
+      }),
+    ]),
   )
 })
 
@@ -87,7 +87,7 @@ vi.mock<unknown>(
       size: 0,
       created_at: new Date(Date.now() - index * 1000).toISOString(),
       tags: [type],
-      preview_url: `http://test.com/${name}`
+      preview_url: `http://test.com/${name}`,
     })),
     mapTaskOutputToAssetItem: vi.fn((task, output) => {
       const index = parseInt(task.jobId.split('_')[1]) || 0
@@ -98,11 +98,11 @@ vi.mock<unknown>(
         created_at: new Date(Date.now() - index * 1000).toISOString(),
         tags: ['output'],
         preview_url: output.url,
-        user_metadata: {}
+        user_metadata: {},
       }
     }),
-    unflattenOutputAssets: vi.fn((items: AssetItem[]) => items)
-  })
+    unflattenOutputAssets: vi.fn((items: AssetItem[]) => items),
+  }),
 )
 
 function createHistoryPage(start: number): JobListItem[] {
@@ -120,8 +120,8 @@ function createHistoryPage(start: number): JobListItem[] {
         mediaType: 'images',
         nodeId: '1',
         subfolder: '',
-        type: 'output'
-      }
+        type: 'output',
+      },
     }
   })
 }
@@ -151,7 +151,9 @@ describe('assetsStore - OSS history pagination', () => {
     await Promise.all([refresh, pagination])
 
     expect(
-      vi.mocked(api.getHistory).mock.calls.map(([, options]) => options?.offset)
+      vi
+        .mocked(api.getHistory)
+        .mock.calls.map(([, options]) => options?.offset),
     ).toEqual([0, 0, 200])
   })
 
@@ -164,19 +166,21 @@ describe('assetsStore - OSS history pagination', () => {
     await expect(store.loadOutputAsset('job_200')).resolves.toBe(true)
 
     expect(
-      vi.mocked(api.getHistory).mock.calls.map(([, options]) => options?.offset)
+      vi
+        .mocked(api.getHistory)
+        .mock.calls.map(([, options]) => options?.offset),
     ).toEqual([0, 200])
   })
 
   it('lists input files added since load after invalidating everything', async () => {
     const inputFiles = ['example.png']
     vi.mocked(fetch).mockImplementation(
-      async () => new Response(JSON.stringify(inputFiles))
+      async () => new Response(JSON.stringify(inputFiles)),
     )
     vi.mocked(api.getHistory).mockResolvedValue([])
     const store = useAssetsStore()
     await vi.waitFor(() =>
-      expect(toValue(store.inputAssets.items)).toHaveLength(1)
+      expect(toValue(store.inputAssets.items)).toHaveLength(1),
     )
 
     inputFiles.push('uploaded-elsewhere.png')
@@ -184,7 +188,7 @@ describe('assetsStore - OSS history pagination', () => {
 
     expect(toValue(store.inputAssets.items).map(({ name }) => name)).toEqual([
       'example.png',
-      'uploaded-elsewhere.png'
+      'uploaded-elsewhere.png',
     ])
   })
 
@@ -214,18 +218,20 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       size: 100,
       created_at: new Date().toISOString(),
       tags,
-      preview_url: `http://test.com/${id}`
+      preview_url: `http://test.com/${id}`,
     })
 
   /** Wraps assets in the paginated response envelope the asset API returns. */
   const makePage = (
     assets: AssetItem[],
-    page: { has_more?: boolean; next_cursor?: string } = {}
+    page: { has_more?: boolean; next_cursor?: string } = {},
   ): AssetResponse => ({
     assets,
     total: assets.length,
     has_more: page.has_more ?? false,
-    ...(page.next_cursor === undefined ? {} : { next_cursor: page.next_cursor })
+    ...(page.next_cursor === undefined
+      ? {}
+      : { next_cursor: page.next_cursor }),
   })
 
   it('bounds output lookup when pagination never reports exhaustion', async () => {
@@ -243,18 +249,18 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
                 loader_path: `output-${outputPage}.png`,
                 tags: ['output'],
                 created_at: '2026-09-22T00:00:00Z',
-                updated_at: '2026-09-22T00:00:00Z'
-              })
+                updated_at: '2026-09-22T00:00:00Z',
+              }),
             ],
-            { has_more: true, next_cursor: `page-${outputPage + 1}` }
+            { has_more: true, next_cursor: `page-${outputPage + 1}` },
           )
       return new Response(JSON.stringify(body), {
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
       })
     })
     const store = useAssetsStore()
     await vi.waitFor(() =>
-      expect(toValue(store.outputAssets.isLoading)).toBe(false)
+      expect(toValue(store.outputAssets.isLoading)).toBe(false),
     )
 
     await expect(store.loadOutputAsset('missing-output')).resolves.toBe(false)
@@ -268,10 +274,10 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const nodeType = 'CheckpointLoaderSimple'
 
       const firstBatch = Array.from({ length: 500 }, (_, i) =>
-        createMockAsset(`asset-${i}`)
+        createMockAsset(`asset-${i}`),
       )
       const secondBatch = Array.from({ length: 100 }, (_, i) =>
-        createMockAsset(`asset-${500 + i}`)
+        createMockAsset(`asset-${500 + i}`),
       )
 
       let callCount = 0
@@ -281,7 +287,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
           return callCount === 1
             ? makePage(firstBatch, { has_more: true })
             : makePage(secondBatch)
-        }
+        },
       )
 
       await store.updateModelsForNodeType(nodeType)
@@ -301,7 +307,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       // First batch must be exactly MODEL_BATCH_SIZE (500) to trigger hasMore
       const firstBatch = Array.from({ length: 500 }, (_, i) =>
-        createMockAsset(`first-${i}`)
+        createMockAsset(`first-${i}`),
       )
       const secondBatch = [createMockAsset('new-asset')]
 
@@ -312,7 +318,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
           return callCount === 1
             ? makePage(firstBatch, { has_more: true })
             : makePage(secondBatch)
-        }
+        },
       )
 
       await store.updateModelsForNodeType(nodeType)
@@ -333,7 +339,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const assets = [createMockAsset('cache-test-1')]
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
-        makePage(assets)
+        makePage(assets),
       )
       await store.updateModelsForNodeType(nodeType)
 
@@ -355,11 +361,11 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
           if (opts?.after === undefined) {
             return makePage([createMockAsset('p1')], {
               has_more: true,
-              next_cursor: ''
+              next_cursor: '',
             })
           }
           return makePage([createMockAsset('p2')])
-        }
+        },
       )
 
       await store.updateModelsForNodeType(nodeType)
@@ -376,12 +382,12 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const cached = [
         createMockAsset('keep-1'),
         createMockAsset('keep-2'),
-        createMockAsset('keep-3')
+        createMockAsset('keep-3'),
       ]
 
       // Initial load: a complete walk populates the cache.
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage(cached)
+        makePage(cached),
       )
       await store.updateModelsForNodeType(nodeType)
       expect(store.getAssets(nodeType)).toHaveLength(3)
@@ -389,14 +395,14 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       // Refresh: the server returns an empty page while still claiming more.
       // The walk must stop without pruning the still-valid cached assets.
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([], { has_more: true })
+        makePage([], { has_more: true }),
       )
       await store.updateModelsForNodeType(nodeType)
 
       expect(store.getAssets(nodeType).map((a) => a.id)).toEqual([
         'keep-1',
         'keep-2',
-        'keep-3'
+        'keep-3',
       ])
     })
 
@@ -410,22 +416,22 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
           if (after === undefined) {
             return makePage([createMockAsset('p1')], {
               has_more: true,
-              next_cursor: 'B'
+              next_cursor: 'B',
             })
           }
           if (after === 'B') {
             return makePage([createMockAsset('p2')], {
               has_more: true,
-              next_cursor: 'A'
+              next_cursor: 'A',
             })
           }
           // after === 'A' returns cursor 'B' again — a cycle the walk must
           // detect and break out of.
           return makePage([createMockAsset('p3')], {
             has_more: true,
-            next_cursor: 'B'
+            next_cursor: 'B',
           })
-        }
+        },
       )
 
       await store.updateModelsForNodeType(nodeType)
@@ -434,7 +440,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       expect(store.getAssets(nodeType).map((a) => a.id)).toEqual([
         'p1',
         'p2',
-        'p3'
+        'p3',
       ])
     })
   })
@@ -445,13 +451,13 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const nodeType = 'CheckpointLoaderSimple'
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([createMockAsset('existing')])
+        makePage([createMockAsset('existing')]),
       )
       await store.updateModelsForNodeType(nodeType)
       expect(store.getError(nodeType)).toBeUndefined()
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockRejectedValueOnce(
-        new Error('backend down')
+        new Error('backend down'),
       )
       await store.updateModelsForNodeType(nodeType)
 
@@ -465,11 +471,11 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const nodeType = 'CheckpointLoaderSimple'
       const firstBatch = Array.from({ length: 5 }, (_, i) =>
-        createMockAsset(`first-${i}`)
+        createMockAsset(`first-${i}`),
       )
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
-        makePage(firstBatch)
+        makePage(firstBatch),
       )
 
       // Start two concurrent requests for the same category
@@ -488,18 +494,18 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const firstBatch = [createMockAsset('first-1')]
       const secondBatch = [
         createMockAsset('second-1'),
-        createMockAsset('second-2')
+        createMockAsset('second-2'),
       ]
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage(firstBatch)
+        makePage(firstBatch),
       )
       await store.updateModelsForNodeType(nodeType)
       expect(store.getAssets(nodeType)).toHaveLength(1)
 
       // After first completes, a new request should work
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage(secondBatch)
+        makePage(secondBatch),
       )
       store.invalidateCategory('checkpoints')
       await store.updateModelsForNodeType(nodeType)
@@ -538,7 +544,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       useAssetDownloadStore().lastCompletedDownload = {
         taskId: 'task-lora',
         modelType: 'loras',
-        timestamp: Date.now()
+        timestamp: Date.now(),
       }
     }
 
@@ -559,7 +565,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       new Promise<AssetResponse>((resolve, reject) => {
         pages.push({ resolve, reject })
         signal?.addEventListener('abort', () =>
-          reject(new DOMException('Aborted', 'AbortError'))
+          reject(new DOMException('Aborted', 'AbortError')),
         )
       })
 
@@ -575,7 +581,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         .mockReturnValueOnce(stalePage)
         .mockResolvedValue(makePage([newLora]))
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
-        makePage([newLora])
+        makePage([newLora]),
       )
 
       const staleRequest = store.updateModelsForTag('models')
@@ -587,8 +593,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       await vi.waitFor(() =>
         expect(store.getAssets('tag:models').map((a) => a.id)).toEqual([
-          'new-lora'
-        ])
+          'new-lora',
+        ]),
       )
       expect(store.isModelLoading('tag:models')).toBe(false)
       expect(modelsTagCalls()).toHaveLength(2)
@@ -608,20 +614,20 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         .mockReturnValueOnce(canceledPage)
         .mockResolvedValue(makePage([olderLora, newLora]))
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
-        makePage([olderLora, newLora])
+        makePage([olderLora, newLora]),
       )
 
       await store.updateModelsForTag('models')
       expect(store.getAssets('tag:models').map((a) => a.id)).toEqual([
-        'older-lora'
+        'older-lora',
       ])
 
       const canceledRequest = store.updateModelsForTag('models')
       completeLoraDownload()
       await vi.waitFor(() =>
         expect(store.getAssets('tag:models').map((a) => a.id)).toContain(
-          'new-lora'
-        )
+          'new-lora',
+        ),
       )
 
       resolveCanceledPage(makePage([olderLora]))
@@ -630,7 +636,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       expect(store.getAssets('tag:models').map((a) => a.id)).toEqual([
         'older-lora',
-        'new-lora'
+        'new-lora',
       ])
       expect(store.isModelLoading('tag:models')).toBe(false)
     })
@@ -648,14 +654,14 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
           (_tag, _includePublic, options) =>
             new Promise<AssetResponse>((_resolve, reject) => {
               options?.signal?.addEventListener('abort', () =>
-                reject(new DOMException('Aborted', 'AbortError'))
+                reject(new DOMException('Aborted', 'AbortError')),
               )
-            })
+            }),
         )
         .mockResolvedValueOnce(makePage([newLora]))
         .mockReturnValueOnce(freshPage)
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
-        makePage([newLora])
+        makePage([newLora]),
       )
 
       const initialLoad = store.updateModelsForTag('models')
@@ -670,7 +676,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       await initialLoad
 
       expect(store.getAssets('tag:models').map((a) => a.id)).toEqual([
-        'new-lora'
+        'new-lora',
       ])
       expect(store.isModelLoading('tag:models')).toBe(false)
     })
@@ -680,7 +686,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         const pages: PendingPage[] = []
         vi.mocked(assetService.getAssetsPageByTag).mockImplementation(
           (_tag, _includePublic, options) =>
-            abortablePage(pages, options?.signal)
+            abortablePage(pages, options?.signal),
         )
         return pages
       }
@@ -688,7 +694,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const recordSettlement = (
         store: ReturnType<typeof useAssetsStore>,
         settlements: string[][],
-        refresh: Promise<void>
+        refresh: Promise<void>,
       ) =>
         refresh.then(() => {
           settlements.push(store.getAssets('tag:models').map((a) => a.id))
@@ -696,23 +702,23 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       const expectCallerAndJoinerToWaitForReplacement = async (
         store: ReturnType<typeof useAssetsStore>,
-        pages: PendingPage[]
+        pages: PendingPage[],
       ) => {
         const settlements: string[][] = []
         const waiters = [
           recordSettlement(
             store,
             settlements,
-            store.updateModelsForTag('models')
+            store.updateModelsForTag('models'),
           ),
           recordSettlement(
             store,
             settlements,
-            store.updateModelsForTag('models')
-          )
+            store.updateModelsForTag('models'),
+          ),
         ]
         const replacement = store.updateModelsForTag('models', {
-          restart: true
+          restart: true,
         })
         await settleMicrotasks()
 
@@ -750,16 +756,16 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         const original = recordSettlement(
           store,
           settlements,
-          store.updateModelsForTag('models')
+          store.updateModelsForTag('models'),
         )
         void store.updateModelsForTag('models', { restart: true })
         const joinerOfFirstReplacement = recordSettlement(
           store,
           settlements,
-          store.updateModelsForTag('models')
+          store.updateModelsForTag('models'),
         )
         const secondReplacement = store.updateModelsForTag('models', {
-          restart: true
+          restart: true,
         })
         await settleMicrotasks()
 
@@ -769,7 +775,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         await Promise.all([
           original,
           joinerOfFirstReplacement,
-          secondReplacement
+          secondReplacement,
         ])
 
         expect(settlements).toEqual([['new-lora'], ['new-lora']])
@@ -784,13 +790,13 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         const caller = store.updateModelsForTag('models')
         const joiner = store.updateModelsForTag('models')
         const replacement = store.updateModelsForTag('models', {
-          restart: true
+          restart: true,
         })
         await settleMicrotasks()
         pages[1].reject(failure)
 
         await expect(
-          Promise.all([caller, joiner, replacement])
+          Promise.all([caller, joiner, replacement]),
         ).resolves.toBeDefined()
         expect(store.getError('tag:models')).toBe(failure)
         expect(store.isModelLoading('tag:models')).toBe(false)
@@ -802,7 +808,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
         const caller = store.updateModelsForTag('models')
         const replacement = store.updateModelsForTag('models', {
-          restart: true
+          restart: true,
         })
         store.invalidateCategory('tag:models')
 
@@ -813,10 +819,10 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         const store = useAssetsStore()
         const pages: PendingPage[] = []
         vi.mocked(assetService.getAssetsPageForNodeType).mockImplementation(
-          (_nodeType, options) => abortablePage(pages, options?.signal)
+          (_nodeType, options) => abortablePage(pages, options?.signal),
         )
         vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-          makePage([])
+          makePage([]),
         )
         const settlements: string[][] = []
 
@@ -839,10 +845,10 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         const store = useAssetsStore()
         const pages: PendingPage[] = []
         vi.mocked(assetService.getAssetsPageForNodeType).mockImplementation(
-          (_nodeType, options) => abortablePage(pages, options?.signal)
+          (_nodeType, options) => abortablePage(pages, options?.signal),
         )
         vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-          makePage([])
+          makePage([]),
         )
 
         const refresh = store.updateModelsForNodeType('LoraLoader')
@@ -859,8 +865,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
         expect(
           ['LoraLoader', 'LoraLoaderModelOnly'].map((nodeType) =>
-            store.getAssets(nodeType).map((a) => a.id)
-          )
+            store.getAssets(nodeType).map((a) => a.id),
+          ),
         ).toEqual([['installed-lora'], ['installed-lora']])
       })
     })
@@ -881,7 +887,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       expect(assetService.getAssetsPageByTag).toHaveBeenCalledOnce()
       expect(store.getAssets('tag:models').map((a) => a.id)).toEqual([
-        'existing'
+        'existing',
       ])
     })
   })
@@ -895,11 +901,11 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       watch(
         () => store.isModelLoading(nodeType),
         (val) => loadingStates.push(val),
-        { immediate: true }
+        { immediate: true },
       )
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
-        makePage([])
+        makePage([]),
       )
       await store.updateModelsForNodeType(nodeType)
       await nextTick()
@@ -915,7 +921,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const assets = [createMockAsset('shared-1'), createMockAsset('shared-2')]
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
-        makePage(assets)
+        makePage(assets),
       )
 
       await store.updateModelsForNodeType('CheckpointLoaderSimple')
@@ -943,7 +949,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const assets = [createMockAsset('asset-1'), createMockAsset('asset-2')]
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
-        makePage(assets)
+        makePage(assets),
       )
       await store.updateModelsForNodeType('CheckpointLoaderSimple')
       expect(store.getAssets('CheckpointLoaderSimple')).toHaveLength(2)
@@ -959,11 +965,11 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const initialAssets = [createMockAsset('initial-1')]
       const refreshedAssets = [
         createMockAsset('refreshed-1'),
-        createMockAsset('refreshed-2')
+        createMockAsset('refreshed-2'),
       ]
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage(initialAssets)
+        makePage(initialAssets),
       )
       await store.updateModelsForNodeType('LoraLoader')
       expect(store.getAssets('LoraLoader')).toHaveLength(1)
@@ -971,7 +977,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       store.invalidateCategory('loras')
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage(refreshedAssets)
+        makePage(refreshedAssets),
       )
       await store.updateModelsForNodeType('LoraLoader')
 
@@ -983,7 +989,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const assets = [createMockAsset('tag-asset-1')]
 
       vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-        makePage(assets)
+        makePage(assets),
       )
       await store.updateModelsForTag('models')
       expect(store.getAssets('tag:models')).toHaveLength(1)
@@ -1000,7 +1006,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const assets = [createMockAsset('asset-1')]
 
       vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-        makePage(assets)
+        makePage(assets),
       )
       await store.updateModelsForTag('models')
 
@@ -1020,7 +1026,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const assets = [createMockAsset('asset-1')]
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
-        makePage(assets)
+        makePage(assets),
       )
       await store.updateModelsForNodeType('CheckpointLoaderSimple')
 
@@ -1038,11 +1044,11 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const initialAssets = [createMockAsset('initial-1')]
       const refreshedAssets = [
         createMockAsset('refreshed-1'),
-        createMockAsset('refreshed-2')
+        createMockAsset('refreshed-2'),
       ]
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage(initialAssets)
+        makePage(initialAssets),
       )
       await store.updateModelsForNodeType('CheckpointLoaderSimple')
       expect(store.getAssets('CheckpointLoaderSimple')).toHaveLength(1)
@@ -1055,7 +1061,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       // Next fetch should get fresh data
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage(refreshedAssets)
+        makePage(refreshedAssets),
       )
       await store.updateModelsForNodeType('CheckpointLoaderSimple')
       expect(store.getAssets('CheckpointLoaderSimple')).toHaveLength(2)
@@ -1066,7 +1072,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const tagAssets = [createMockAsset('tag-1'), createMockAsset('tag-2')]
 
       vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-        makePage(tagAssets)
+        makePage(tagAssets),
       )
       await store.updateModelsForTag('checkpoints')
       await store.updateModelsForTag('models')
@@ -1084,11 +1090,11 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const checkpoint = createMockAsset('checkpoint-1', [
         'models',
-        'checkpoints'
+        'checkpoints',
       ])
       const refreshedCheckpoint = createMockAsset('checkpoint-2', [
         'models',
-        'checkpoints'
+        'checkpoints',
       ])
       const lora = createMockAsset('lora-1', ['models', 'loras'])
 
@@ -1114,7 +1120,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       await store.updateModelsForNodeType('CheckpointLoaderSimple')
 
       expect(store.getAssets('CheckpointLoaderSimple')).toEqual([
-        refreshedCheckpoint
+        refreshedCheckpoint,
       ])
       expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2)
       expect(assetService.getAssetsPageByTag).toHaveBeenCalledTimes(2)
@@ -1124,7 +1130,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
 
       expect(() =>
-        store.invalidateModelsForCategory('unknown-category')
+        store.invalidateModelsForCategory('unknown-category'),
       ).not.toThrow()
     })
   })
@@ -1134,24 +1140,24 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const original = {
         ...createMockAsset('opt-1'),
-        user_metadata: { note: 'before' } as Record<string, unknown>
+        user_metadata: { note: 'before' } as Record<string, unknown>,
       }
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([original])
+        makePage([original]),
       )
       await store.updateModelsForNodeType('CheckpointLoaderSimple')
 
       const serverResponse = {
         ...original,
-        user_metadata: { note: 'server-confirmed' }
+        user_metadata: { note: 'server-confirmed' },
       }
       vi.mocked(assetService.updateAsset).mockResolvedValueOnce(serverResponse)
 
       await store.updateAssetMetadata(
         original,
         { note: 'optimistic' },
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
 
       const cached = store.getAssets('CheckpointLoaderSimple')[0]
@@ -1162,22 +1168,22 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const original = {
         ...createMockAsset('opt-2'),
-        user_metadata: { note: 'before' } as Record<string, unknown>
+        user_metadata: { note: 'before' } as Record<string, unknown>,
       }
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([original])
+        makePage([original]),
       )
       await store.updateModelsForNodeType('CheckpointLoaderSimple')
 
       vi.mocked(assetService.updateAsset).mockRejectedValueOnce(
-        new Error('500 Internal Error')
+        new Error('500 Internal Error'),
       )
 
       await store.updateAssetMetadata(
         original,
         { note: 'will be reverted' },
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
 
       const cached = store.getAssets('CheckpointLoaderSimple')[0]
@@ -1191,14 +1197,14 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const asset = createMockAsset('tags-noop', ['models', 'checkpoints'])
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([asset])
+        makePage([asset]),
       )
       await store.updateModelsForNodeType('CheckpointLoaderSimple')
 
       await store.updateAssetTags(
         asset,
         ['checkpoints', 'models'],
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
 
       expect(assetService.addAssetTags).not.toHaveBeenCalled()
@@ -1210,28 +1216,28 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const asset = createMockAsset('tags-add-only', ['models'])
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([asset])
+        makePage([asset]),
       )
       await store.updateModelsForNodeType('CheckpointLoaderSimple')
 
       vi.mocked(assetService.addAssetTags).mockResolvedValueOnce({
         added: ['featured'],
-        total_tags: ['models', 'featured']
+        total_tags: ['models', 'featured'],
       })
 
       await store.updateAssetTags(
         asset,
         ['models', 'featured'],
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
 
       expect(assetService.addAssetTags).toHaveBeenCalledWith('tags-add-only', [
-        'featured'
+        'featured',
       ])
       expect(assetService.removeAssetTags).not.toHaveBeenCalled()
       expect(store.getAssets('CheckpointLoaderSimple')[0].tags).toEqual([
         'models',
-        'featured'
+        'featured',
       ])
     })
   })
@@ -1242,36 +1248,36 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const asset = createMockAsset('tags-partial-fail', ['models', 'loras'])
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([asset])
+        makePage([asset]),
       )
       await store.updateModelsForNodeType('LoraLoader')
 
       vi.mocked(assetService.removeAssetTags).mockResolvedValueOnce({
         removed: ['loras'],
-        total_tags: ['models']
+        total_tags: ['models'],
       })
       vi.mocked(assetService.addAssetTags)
         .mockRejectedValueOnce(new Error('500 add failed'))
         .mockResolvedValueOnce({
           added: ['loras'],
-          total_tags: ['models', 'loras']
+          total_tags: ['models', 'loras'],
         })
 
       await store.updateAssetTags(
         asset,
         ['models', 'checkpoints'],
-        'LoraLoader'
+        'LoraLoader',
       )
 
       expect(assetService.addAssetTags).toHaveBeenNthCalledWith(
         1,
         'tags-partial-fail',
-        ['checkpoints']
+        ['checkpoints'],
       )
       expect(assetService.addAssetTags).toHaveBeenNthCalledWith(
         2,
         'tags-partial-fail',
-        ['loras']
+        ['loras'],
       )
       expect(store.getAssets('LoraLoader')[0].tags).toEqual(['models', 'loras'])
     })
@@ -1280,17 +1286,17 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const asset = createMockAsset('tags-compensation-fail', [
         'models',
-        'loras'
+        'loras',
       ])
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([asset])
+        makePage([asset]),
       )
       await store.updateModelsForNodeType('LoraLoader')
 
       vi.mocked(assetService.removeAssetTags).mockResolvedValueOnce({
         removed: ['loras'],
-        total_tags: ['models']
+        total_tags: ['models'],
       })
       vi.mocked(assetService.addAssetTags)
         .mockRejectedValueOnce(new Error('500 add failed'))
@@ -1299,7 +1305,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       await store.updateAssetTags(
         asset,
         ['models', 'checkpoints'],
-        'LoraLoader'
+        'LoraLoader',
       )
 
       expect(store.hasCategory('loras')).toBe(false)
@@ -1311,11 +1317,11 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const asset = createMockAsset('tags-overlap-fail', ['models', 'loras'])
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([asset])
+        makePage([asset]),
       )
       await store.updateModelsForNodeType('LoraLoader')
       vi.mocked(assetService.getAssetsPageByTag).mockResolvedValueOnce(
-        makePage([asset])
+        makePage([asset]),
       )
       await store.updateModelsForTag('models')
 
@@ -1324,7 +1330,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       vi.mocked(assetService.removeAssetTags).mockResolvedValueOnce({
         removed: ['loras'],
-        total_tags: ['models']
+        total_tags: ['models'],
       })
       vi.mocked(assetService.addAssetTags)
         .mockRejectedValueOnce(new Error('500 add failed'))
@@ -1333,7 +1339,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       await store.updateAssetTags(
         asset,
         ['models', 'checkpoints'],
-        'LoraLoader'
+        'LoraLoader',
       )
 
       expect(store.hasCategory('loras')).toBe(false)
@@ -1345,24 +1351,24 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const asset = createMockAsset('tags-add-only-fail', ['models'])
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([asset])
+        makePage([asset]),
       )
       await store.updateModelsForNodeType('CheckpointLoaderSimple')
 
       vi.mocked(assetService.addAssetTags).mockRejectedValueOnce(
-        new Error('500 add failed')
+        new Error('500 add failed'),
       )
 
       await store.updateAssetTags(
         asset,
         ['models', 'featured'],
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
 
       expect(assetService.addAssetTags).toHaveBeenCalledTimes(1)
       expect(assetService.removeAssetTags).not.toHaveBeenCalled()
       expect(store.getAssets('CheckpointLoaderSimple')[0].tags).toEqual([
-        'models'
+        'models',
       ])
     })
 
@@ -1371,23 +1377,23 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const asset = createMockAsset('tags-empty-removed', ['models', 'loras'])
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([asset])
+        makePage([asset]),
       )
       await store.updateModelsForNodeType('LoraLoader')
 
       vi.mocked(assetService.removeAssetTags).mockResolvedValueOnce({
         removed: [],
         not_present: ['loras'],
-        total_tags: ['models']
+        total_tags: ['models'],
       })
       vi.mocked(assetService.addAssetTags).mockRejectedValueOnce(
-        new Error('500 add failed')
+        new Error('500 add failed'),
       )
 
       await store.updateAssetTags(
         asset,
         ['models', 'checkpoints'],
-        'LoraLoader'
+        'LoraLoader',
       )
 
       expect(assetService.addAssetTags).toHaveBeenCalledTimes(1)
@@ -1399,11 +1405,11 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const asset = createMockAsset('tags-no-cachekey', ['models', 'loras'])
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([asset])
+        makePage([asset]),
       )
       await store.updateModelsForNodeType('LoraLoader')
       vi.mocked(assetService.getAssetsPageByTag).mockResolvedValueOnce(
-        makePage([asset])
+        makePage([asset]),
       )
       await store.updateModelsForTag('models')
 
@@ -1412,7 +1418,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       vi.mocked(assetService.removeAssetTags).mockResolvedValueOnce({
         removed: ['loras'],
-        total_tags: ['models']
+        total_tags: ['models'],
       })
       vi.mocked(assetService.addAssetTags)
         .mockRejectedValueOnce(new Error('500 add failed'))
@@ -1430,15 +1436,15 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const nodeType = 'CheckpointLoaderSimple'
       const firstPage = Array.from({ length: 5 }, (_, i) =>
-        createMockAsset(`first-${i}`)
+        createMockAsset(`first-${i}`),
       )
       const secondPage = Array.from({ length: 3 }, (_, i) =>
-        createMockAsset(`second-${i}`)
+        createMockAsset(`second-${i}`),
       )
 
       vi.mocked(assetService.getAssetsPageForNodeType)
         .mockResolvedValueOnce(
-          makePage(firstPage, { has_more: true, next_cursor: 'cursor-1' })
+          makePage(firstPage, { has_more: true, next_cursor: 'cursor-1' }),
         )
         .mockResolvedValueOnce(makePage(secondPage))
 
@@ -1451,8 +1457,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         {
           limit: 500,
           offset: 0,
-          signal: expect.any(AbortSignal)
-        }
+          signal: expect.any(AbortSignal),
+        },
       )
       expect(assetService.getAssetsPageForNodeType).toHaveBeenNthCalledWith(
         2,
@@ -1460,8 +1466,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         {
           limit: 500,
           after: 'cursor-1',
-          signal: expect.any(AbortSignal)
-        }
+          signal: expect.any(AbortSignal),
+        },
       )
       expect(store.getAssets(nodeType)).toHaveLength(8)
     })
@@ -1470,11 +1476,11 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const nodeType = 'CheckpointLoaderSimple'
       const fullPage = Array.from({ length: 500 }, (_, i) =>
-        createMockAsset(`asset-${i}`)
+        createMockAsset(`asset-${i}`),
       )
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
-        makePage(fullPage, { has_more: false, next_cursor: 'cursor-1' })
+        makePage(fullPage, { has_more: false, next_cursor: 'cursor-1' }),
       )
 
       await store.updateModelsForNodeType(nodeType)
@@ -1491,14 +1497,14 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         .mockResolvedValueOnce(
           makePage([createMockAsset('a')], {
             has_more: true,
-            next_cursor: 'stuck'
-          })
+            next_cursor: 'stuck',
+          }),
         )
         .mockResolvedValueOnce(
           makePage([createMockAsset('b')], {
             has_more: true,
-            next_cursor: 'stuck'
-          })
+            next_cursor: 'stuck',
+          }),
         )
 
       await store.updateModelsForNodeType(nodeType)
@@ -1512,7 +1518,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const nodeType = 'CheckpointLoaderSimple'
 
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
-        makePage([], { has_more: true, next_cursor: 'cursor-1' })
+        makePage([], { has_more: true, next_cursor: 'cursor-1' }),
       )
 
       await store.updateModelsForNodeType(nodeType)
@@ -1525,10 +1531,10 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const nodeType = 'CheckpointLoaderSimple'
       const fullPage = Array.from({ length: 500 }, (_, i) =>
-        createMockAsset(`full-${i}`)
+        createMockAsset(`full-${i}`),
       )
       const shortPage = Array.from({ length: 10 }, (_, i) =>
-        createMockAsset(`short-${i}`)
+        createMockAsset(`short-${i}`),
       )
 
       vi.mocked(assetService.getAssetsPageForNodeType)
@@ -1544,8 +1550,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         {
           limit: 500,
           offset: 500,
-          signal: expect.any(AbortSignal)
-        }
+          signal: expect.any(AbortSignal),
+        },
       )
       expect(store.getAssets(nodeType)).toHaveLength(510)
     })
@@ -1554,7 +1560,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const nodeType = 'CheckpointLoaderSimple'
       const firstPage = Array.from({ length: 5 }, (_, i) =>
-        createMockAsset(`first-${i}`)
+        createMockAsset(`first-${i}`),
       )
 
       let resolveSecondPage!: (page: AssetResponse) => void
@@ -1564,7 +1570,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       vi.mocked(assetService.getAssetsPageForNodeType)
         .mockResolvedValueOnce(
-          makePage(firstPage, { has_more: true, next_cursor: 'cursor-1' })
+          makePage(firstPage, { has_more: true, next_cursor: 'cursor-1' }),
         )
         .mockReturnValueOnce(secondPagePromise)
 
@@ -1592,8 +1598,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         .mockResolvedValueOnce(
           makePage([createMockAsset('walk-1')], {
             has_more: true,
-            next_cursor: 'cursor-1'
-          })
+            next_cursor: 'cursor-1',
+          }),
         )
         .mockResolvedValueOnce(makePage([createMockAsset('walk-2')]))
         .mockResolvedValueOnce(makePage([createMockAsset('fresh')]))
@@ -1607,8 +1613,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         {
           limit: 500,
           offset: 0,
-          signal: expect.any(AbortSignal)
-        }
+          signal: expect.any(AbortSignal),
+        },
       )
       expect(store.getAssets(nodeType).map((a) => a.id)).toEqual(['fresh'])
     })
@@ -1621,8 +1627,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
         makePage([createMockAsset('p1')], {
           has_more: true,
-          next_cursor: 'c1'
-        })
+          next_cursor: 'c1',
+        }),
       )
 
       const walk = store.updateModelsForNodeType(nodeType)
@@ -1630,7 +1636,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       // Wait for the first fetch, then invalidate during the inter-batch delay
       // so the walk aborts instead of issuing further requests.
       await vi.waitFor(() =>
-        expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(1)
+        expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(1),
       )
       store.invalidateCategory('checkpoints')
 
@@ -1646,7 +1652,10 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       // Walk A claims more work so it enters the inter-batch delay and can be
       // aborted mid-walk by invalidateCategory.
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
-        makePage([createMockAsset('a1')], { has_more: true, next_cursor: 'ca' })
+        makePage([createMockAsset('a1')], {
+          has_more: true,
+          next_cursor: 'ca',
+        }),
       )
       // Walk B stays in-flight (deferred), so its dedupe guard must remain
       // registered while walk A's aborted teardown runs.
@@ -1655,19 +1664,19 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         resolveB = resolve
       })
       vi.mocked(assetService.getAssetsPageForNodeType).mockReturnValueOnce(
-        bPage
+        bPage,
       )
 
       const walkA = store.updateModelsForNodeType(nodeType)
       await vi.waitFor(() =>
-        expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(1)
+        expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(1),
       )
 
       // Abort walk A, then start walk B before A's teardown runs.
       store.invalidateCategory('checkpoints')
       const walkB = store.updateModelsForNodeType(nodeType)
       await vi.waitFor(() =>
-        expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2)
+        expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2),
       )
 
       // Let walk A's aborted teardown settle; it must not delete walk B's guard.
@@ -1689,8 +1698,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         .mockResolvedValueOnce(
           makePage([createMockAsset('tag-a')], {
             has_more: true,
-            next_cursor: 'cursor-tag'
-          })
+            next_cursor: 'cursor-tag',
+          }),
         )
         .mockResolvedValueOnce(makePage([createMockAsset('tag-b')]))
 
@@ -1704,8 +1713,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         {
           limit: 500,
           offset: 0,
-          signal: expect.any(AbortSignal)
-        }
+          signal: expect.any(AbortSignal),
+        },
       )
       expect(assetService.getAssetsPageByTag).toHaveBeenNthCalledWith(
         2,
@@ -1714,8 +1723,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         {
           limit: 500,
           after: 'cursor-tag',
-          signal: expect.any(AbortSignal)
-        }
+          signal: expect.any(AbortSignal),
+        },
       )
       expect(store.getAssets('tag:models')).toHaveLength(2)
     })
@@ -1734,16 +1743,16 @@ describe('assetsStore - Model Assets Cache (non-cloud)', () => {
         fromPartial({
           id: 'm1',
           name: 'sd_xl_base_1.0.safetensors',
-          tags: ['checkpoints', 'models']
+          tags: ['checkpoints', 'models'],
         }),
         fromPartial({
           id: 'm2',
           name: 'lora.safetensors',
-          tags: ['loras', 'models']
-        })
+          tags: ['loras', 'models'],
+        }),
       ],
       total: 2,
-      has_more: false
+      has_more: false,
     })
 
     await store.updateModelsForTag('models')
@@ -1751,7 +1760,7 @@ describe('assetsStore - Model Assets Cache (non-cloud)', () => {
     expect(assetService.getAssetsPageByTag).toHaveBeenCalledWith(
       'models',
       true,
-      expect.anything()
+      expect.anything(),
     )
     expect(store.getAssets('tag:models')).toHaveLength(2)
   })
@@ -1783,33 +1792,33 @@ describe('assetsStore - Image Compare input copies', () => {
         ['comfy.compare.a_temp_abcde_00001_.png', 'temp'],
         ['comfy.compare.b_temp_abcde_00001_.png', 'temp'],
         ['rgthree.compare._temp_fghij_00001_.png', 'temp'],
-        ['comfy.compare.saved_00001_.png', 'output']
+        ['comfy.compare.saved_00001_.png', 'output'],
       ].map(([name, tag]) => ({
         id: name,
         name,
         tags: [tag],
         created_at: '2026-10-01T12:00:00Z',
         updated_at: '2026-10-01T12:00:00Z',
-        is_immutable: false
+        is_immutable: false,
       }))
       return new Response(
-        JSON.stringify({ assets, total: assets.length, has_more: false })
+        JSON.stringify({ assets, total: assets.length, has_more: false }),
       )
     })
     const store = useAssetsStore()
     await vi.waitFor(() =>
       expect([
         toValue(store.flatOutputAssets.isLoading),
-        toValue(store.allAssets.isLoading)
-      ]).toEqual([false, false])
+        toValue(store.allAssets.isLoading),
+      ]).toEqual([false, false]),
     )
 
     expect({
       outputs: toValue(store.flatOutputAssets.items).map(({ name }) => name),
-      all: toValue(store.allAssets.items).map(({ name }) => name)
+      all: toValue(store.allAssets.items).map(({ name }) => name),
     }).toEqual({
       outputs: ['ComfyUI_00001_.png', 'comfy.compare.saved_00001_.png'],
-      all: ['ComfyUI_00001_.png', 'comfy.compare.saved_00001_.png']
+      all: ['ComfyUI_00001_.png', 'comfy.compare.saved_00001_.png'],
     })
   })
 })
@@ -1820,7 +1829,7 @@ describe('assetsStore - assets.seed.completed', () => {
 
   it.for([
     { phase: 'full', initialAll: ['older-all'] },
-    { phase: 'fast', initialAll: [] }
+    { phase: 'fast', initialAll: [] },
   ] as const)(
     'refreshes independent All results during $phase seeding',
     async ({ phase, initialAll }) => {
@@ -1841,10 +1850,10 @@ describe('assetsStore - assets.seed.completed', () => {
           tags: ['output'],
           created_at: '2026-10-01T12:00:00Z',
           updated_at: '2026-10-01T12:00:00Z',
-          is_immutable: false
+          is_immutable: false,
         }))
         return new Response(
-          JSON.stringify({ assets, total: assets.length, has_more: false })
+          JSON.stringify({ assets, total: assets.length, has_more: false }),
         )
       })
       const store = useAssetsStore()
@@ -1852,8 +1861,8 @@ describe('assetsStore - assets.seed.completed', () => {
         expect([
           toValue(store.inputAssets.isLoading),
           toValue(store.outputAssets.isLoading),
-          toValue(store.allAssets.isLoading)
-        ]).toEqual([false, false, false])
+          toValue(store.allAssets.isLoading),
+        ]).toEqual([false, false, false]),
       )
       seeded = true
       vi.mocked(api.fetchApi).mockClear()
@@ -1864,38 +1873,38 @@ describe('assetsStore - assets.seed.completed', () => {
 
       await handler(
         new CustomEvent('assets.seed.completed', {
-          detail: { ...seed, phase, created: 1 }
-        })
+          detail: { ...seed, phase, created: 1 },
+        }),
       )
 
       expect(toValue(store.allAssets.items).map(({ id }) => id)).toEqual([
-        'seeded-output'
+        'seeded-output',
       ])
       expect(api.fetchApi).toHaveBeenCalledTimes(3)
-    }
+    },
   )
 
   it.for([
     {
       case: 'full phase invalidates',
       detail: { phase: 'full', created: 2, enriched: 2 },
-      calls: invalidated
+      calls: invalidated,
     },
     {
       case: 'enrich phase invalidates even with no enriched count',
       detail: { phase: 'enrich' },
-      calls: invalidated
+      calls: invalidated,
     },
     {
       case: 'fast phase with new assets loads new',
       detail: { phase: 'fast', created: 2 },
-      calls: { invalidate: 0, loadNew: 1 }
+      calls: { invalidate: 0, loadNew: 1 },
     },
     {
       case: 'fast phase with nothing created does nothing',
       detail: { phase: 'fast' },
-      calls: { invalidate: 0, loadNew: 0 }
-    }
+      calls: { invalidate: 0, loadNew: 0 },
+    },
   ] as const)('$case', async ({ detail, calls }) => {
     const store = useAssetsStore()
     const pagedList = () => ({
@@ -1904,26 +1913,26 @@ describe('assetsStore - assets.seed.completed', () => {
       isLoading: false,
       loadMore: vi.fn(async () => false),
       loadNew: vi.fn(async () => {}),
-      invalidate: vi.fn(async () => {})
+      invalidate: vi.fn(async () => {}),
     })
     const lists = [pagedList(), pagedList()]
     ;[store.inputAssets, store.outputAssets] = lists
     const handler = vi
       .mocked(api.addEventListener)
       .mock.calls.findLast(([type]) => type === 'assets.seed.completed')?.[1]
-    if (typeof handler !== 'function') throw new Error('no listener')
+    assert(typeof handler === 'function', 'no listener')
 
     await handler(
       new CustomEvent('assets.seed.completed', {
-        detail: { ...seed, ...detail }
-      })
+        detail: { ...seed, ...detail },
+      }),
     )
 
     expect(
       lists.map((list) => ({
         invalidate: list.invalidate.mock.calls.length,
-        loadNew: list.loadNew.mock.calls.length
-      }))
+        loadNew: list.loadNew.mock.calls.length,
+      })),
     ).toEqual([calls, calls])
   })
 })
@@ -1959,11 +1968,11 @@ describe('assetsStore - scan completed with pages loaded', () => {
           name: `${id}.png`,
           tags: ['output'],
           created_at: '2026-10-01T12:00:00Z',
-          updated_at: '2026-10-01T12:00:00Z'
+          updated_at: '2026-10-01T12:00:00Z',
         })),
         total: ids.length,
         has_more: hasMore,
-        ...(hasMore && { next_cursor: page.at(-1) })
+        ...(hasMore && { next_cursor: page.at(-1) }),
       })
     })
   }
@@ -1988,9 +1997,9 @@ describe('assetsStore - scan completed with pages loaded', () => {
           elapsed: 0,
           enriched: 0,
           skipped: 0,
-          total: 0
-        }
-      })
+          total: 0,
+        },
+      }),
     )
   }
 
@@ -2007,7 +2016,7 @@ describe('assetsStore - scan completed with pages loaded', () => {
     const stopWatching = watch(
       () => listedIds(outputs),
       (ids) => onScreen.push(ids),
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
     onTestFinished(stopWatching)
 
@@ -2033,9 +2042,9 @@ describe('assetsStore - scan completed with pages loaded', () => {
   it.for([
     {
       name: 'a rejected request',
-      failure: new Response(null, { status: 400 })
+      failure: new Response(null, { status: 400 }),
     },
-    { name: 'a malformed response', failure: new Response('{') }
+    { name: 'a malformed response', failure: new Response('{') },
   ])('keeps the list and its paging after $name', async ({ failure }) => {
     const server = { ids: numberedIds(250) }
     serveOutputs(server)
@@ -2129,7 +2138,7 @@ describe('deployment Model Library', () => {
   function asset(
     id: string,
     category = 'loras',
-    loaderPath = `${id}.safetensors`
+    loaderPath = `${id}.safetensors`,
   ): AssetItem {
     return {
       id,
@@ -2139,7 +2148,7 @@ describe('deployment Model Library', () => {
       created_at: '2026-11-06T00:00:00Z',
       updated_at: '2026-11-06T00:00:00Z',
       is_immutable: false,
-      user_metadata: { filename: 'uploaded.safetensors' }
+      user_metadata: { filename: 'uploaded.safetensors' },
     }
   }
 
@@ -2148,7 +2157,7 @@ describe('deployment Model Library', () => {
       assets,
       total: assets.length,
       has_more: next_cursor !== undefined,
-      next_cursor
+      next_cursor,
     }
   }
 
@@ -2156,14 +2165,14 @@ describe('deployment Model Library', () => {
     mockIsCloud.value = true
     vi.mocked(useFeatureFlags().flags).runtimeLibraryModelsEnabled = true
     vi.spyOn(useTeamWorkspaceStore(), 'workspaceId', 'get').mockReturnValue(
-      'workspace-1'
+      'workspace-1',
     )
     useDeploymentPickStore().bootDeployment = {
       deployment_id: 'deployment-1',
       release_id: 'release-1',
       status: 'ready',
       can_start: false,
-      created_at: '2026-11-06T00:00:00Z'
+      created_at: '2026-11-06T00:00:00Z',
     }
     return () => {
       mockIsCloud.value = false
@@ -2176,13 +2185,13 @@ describe('deployment Model Library', () => {
       vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = modelTypeMode
       const release = {
         ...asset('release', 'loras', 'shared.safetensors'),
-        is_immutable: true
+        is_immutable: true,
       }
       const collision = asset('collision', 'loras', 'shared.safetensors')
       const otherCategory = asset(
         'other-category',
         'checkpoints',
-        'shared.safetensors'
+        'shared.safetensors',
       )
       const upload = asset('upload', 'loras', 'style.safetensors')
       const releaseLast = asset('release-last')
@@ -2194,15 +2203,15 @@ describe('deployment Model Library', () => {
                 ...row.tags,
                 ...row.tags
                   .filter((tag) => tag !== 'models')
-                  .map((tag) => `model_type:${tag}`)
-              ]
+                  .map((tag) => `model_type:${tag}`),
+              ],
             }
           : row
       vi.mocked(assetService.getAssetsPageByTag).mockImplementation(
         async (_tag, _public, options) =>
           options?.after === 'release-next'
             ? page([withTypes(releaseLast)])
-            : page([withTypes(release)], 'release-next')
+            : page([withTypes(release)], 'release-next'),
       )
       vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockImplementation(
         async (options) =>
@@ -2210,8 +2219,8 @@ describe('deployment Model Library', () => {
             ? page([withTypes(upload)])
             : page(
                 [withTypes(collision), withTypes(otherCategory)],
-                'library-next'
-              )
+                'library-next',
+              ),
       )
       const store = useAssetsStore()
       await store.updateModelsForTag('models')
@@ -2219,15 +2228,15 @@ describe('deployment Model Library', () => {
         withTypes(release),
         withTypes(releaseLast),
         { ...withTypes(upload), isWorkspaceLibrary: true },
-        { ...withTypes(otherCategory), isWorkspaceLibrary: true }
+        { ...withTypes(otherCategory), isWorkspaceLibrary: true },
       ])
       expect(store.hasMore('tag:models')).toBe(false)
-    }
+    },
   )
 
   it.for([
     { transition: 'workspace', nextWorkspace: 'workspace-2', nextIdentity: 1 },
-    { transition: 'identity', nextWorkspace: 'workspace-1', nextIdentity: 2 }
+    { transition: 'identity', nextWorkspace: 'workspace-1', nextIdentity: 2 },
   ])(
     'clears private cards and rejects pending reads after a $transition change',
     async ({ nextWorkspace, nextIdentity }) => {
@@ -2235,14 +2244,14 @@ describe('deployment Model Library', () => {
       const identity = ref(1)
       const workspaceStore = useTeamWorkspaceStore()
       vi.spyOn(workspaceStore, 'workspaceId', 'get').mockImplementation(
-        () => workspace.value
+        () => workspace.value,
       )
       vi.spyOn(workspaceStore, 'identityGeneration', 'get').mockImplementation(
-        () => identity.value
+        () => identity.value,
       )
       vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(page([]))
       vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockResolvedValue(
-        page([asset('private')])
+        page([asset('private')]),
       )
       const store = useAssetsStore()
       await store.updateModelsForTag('models')
@@ -2250,7 +2259,7 @@ describe('deployment Model Library', () => {
       vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveOld = resolve
-        })
+        }),
       )
       const pending = store.updateModelsForTag('models', { restart: true })
       workspace.value = nextWorkspace
@@ -2260,7 +2269,7 @@ describe('deployment Model Library', () => {
       vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveNew = resolve
-        })
+        }),
       )
       const current = store.updateModelsForTag('models')
       resolveOld(page([asset('stale-private')]))
@@ -2271,16 +2280,16 @@ describe('deployment Model Library', () => {
       resolveNew(page([asset('current-private')]))
       await current
       expect(store.getAssets('tag:models')).toEqual([
-        { ...asset('current-private'), isWorkspaceLibrary: true }
+        { ...asset('current-private'), isWorkspaceLibrary: true },
       ])
       expect(store.isModelLoading('tag:models')).toBe(false)
-    }
+    },
   )
 
   it('keeps only the runtime winner for each folder and name across pages', async () => {
     const old = {
       ...asset('old', 'loras', 'style.safetensors'),
-      created_at: '2026-11-01T00:00:00Z'
+      created_at: '2026-11-01T00:00:00Z',
     }
     const winner = asset('winner', 'loras', 'style.safetensors')
     const tied = asset('tied', 'loras', 'style.safetensors')
@@ -2293,14 +2302,14 @@ describe('deployment Model Library', () => {
     await store.updateModelsForTag('models')
     expect(store.getAssets('tag:models').map((row) => row.id)).toEqual([
       'winner',
-      'other'
+      'other',
     ])
   })
 
   it.for([
     { modelTypeMode: false, source: 'library' },
     { modelTypeMode: true, source: 'library' },
-    { modelTypeMode: true, source: 'release' }
+    { modelTypeMode: true, source: 'release' },
   ])(
     'keeps unshadowed memberships after a $source collision in type mode $modelTypeMode',
     async ({ modelTypeMode, source }) => {
@@ -2310,19 +2319,19 @@ describe('deployment Model Library', () => {
         created_at: '2026-11-01T00:00:00Z',
         tags: modelTypeMode
           ? ['models', 'model_type:loras', 'model_type:vae']
-          : ['models', 'loras', 'vae']
+          : ['models', 'loras', 'vae'],
       }
       const newer = {
         ...asset('newer', 'loras', 'style.safetensors'),
         tags: modelTypeMode
           ? ['models', 'model_type:loras']
-          : ['models', 'loras']
+          : ['models', 'loras'],
       }
       vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-        page(source === 'release' ? [newer] : [])
+        page(source === 'release' ? [newer] : []),
       )
       vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockResolvedValue(
-        page(source === 'release' ? [older] : [older, newer])
+        page(source === 'release' ? [older] : [older, newer]),
       )
       const store = useAssetsStore()
       await store.updateModelsForTag('models')
@@ -2330,47 +2339,47 @@ describe('deployment Model Library', () => {
       expect(
         cards.map((card) => ({
           id: card.id,
-          categories: getAssetCategories(card, modelTypeMode)
-        }))
+          categories: getAssetCategories(card, modelTypeMode),
+        })),
       ).toEqual([
         { id: 'newer', categories: ['loras'] },
-        { id: 'older', categories: ['vae'] }
+        { id: 'older', categories: ['vae'] },
       ])
       expect(cards.find((card) => card.id === 'older')?.tags).toEqual(
-        older.tags
+        older.tags,
       )
-    }
+    },
   )
 
   it.for([
     { category: 'loras', name: 'legacy.ckpt' },
     { category: 'loras', name: 'nested/style.safetensors' },
-    { category: 'ipadapter', name: 'style.safetensors' }
+    { category: 'ipadapter', name: 'style.safetensors' },
   ])(
     'omits library models the deployment cannot download: $category/$name',
     async ({ category, name }) => {
       vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-        page([asset('release')])
+        page([asset('release')]),
       )
       vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockResolvedValue(
-        page([asset('unloadable', category, name), asset('valid')])
+        page([asset('unloadable', category, name), asset('valid')]),
       )
       const store = useAssetsStore()
       await store.updateModelsForTag('models')
       expect(store.getAssets('tag:models').map((row) => row.id)).toEqual([
         'release',
-        'valid'
+        'valid',
       ])
-    }
+    },
   )
 
   it('clears cached library cards and pending reads when runtime support is disabled', async () => {
     const flags = vi.mocked(useFeatureFlags().flags)
     vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-      page([asset('release')])
+      page([asset('release')]),
     )
     vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockResolvedValueOnce(
-      page([asset('private')])
+      page([asset('private')]),
     )
     const store = useAssetsStore()
     await store.updateModelsForTag('models')
@@ -2378,12 +2387,12 @@ describe('deployment Model Library', () => {
     vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockReturnValueOnce(
       new Promise((resolve) => {
         resolveOld = resolve
-      })
+      }),
     )
     const pending = store.updateModelsForTag('models', { restart: true })
     flags.runtimeLibraryModelsEnabled = false
     expect(store.getAssets('tag:models').map((row) => row.id)).toEqual([
-      'release'
+      'release',
     ])
     await store.updateModelsForTag('models')
     expect(assetService.getWorkspaceLibraryAssetsPage).toHaveBeenCalledTimes(2)
@@ -2391,15 +2400,15 @@ describe('deployment Model Library', () => {
     resolveOld(page([asset('stale-private')]))
     await pending
     expect(store.getAssets('tag:models').map((row) => row.id)).toEqual([
-      'release'
+      'release',
     ])
     vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockResolvedValueOnce(
-      page([asset('fresh')])
+      page([asset('fresh')]),
     )
     await store.updateModelsForTag('models')
     expect(store.getAssets('tag:models').map((row) => row.id)).toEqual([
       'release',
-      'fresh'
+      'fresh',
     ])
   })
 
@@ -2407,34 +2416,34 @@ describe('deployment Model Library', () => {
     const teammate = asset('teammate')
     vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(page([]))
     vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockResolvedValue(
-      page([teammate])
+      page([teammate]),
     )
     vi.mocked(assetService.updateAsset).mockRejectedValueOnce(
-      new Error('Asset not found')
+      new Error('Asset not found'),
     )
     const store = useAssetsStore()
     await store.updateModelsForTag('models')
     const result = await store.updateAssetMetadata(
       teammate,
       { name: 'changed' },
-      'tag:models'
+      'tag:models',
     )
     expect(result).toBe(false)
     expect(store.getAssets('tag:models')[0].user_metadata).toEqual(
-      teammate.user_metadata
+      teammate.user_metadata,
     )
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
-        title: expect.stringContaining('save')
-      })
+        title: expect.stringContaining('save'),
+      }),
     ])
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
         surface: 'assets',
-        errorType: 'error_updating_asset_metadata'
-      })
+        errorType: 'error_updating_asset_metadata',
+      }),
     )
   })
 
@@ -2442,10 +2451,10 @@ describe('deployment Model Library', () => {
     const release = asset('release')
     const error = new Error('library unavailable')
     vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-      page([release])
+      page([release]),
     )
     vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockRejectedValue(
-      error
+      error,
     )
     const store = useAssetsStore()
     await store.updateModelsForTag('models')
@@ -2453,7 +2462,7 @@ describe('deployment Model Library', () => {
     expect(store.getError('tag:models')).toBe(error)
     expect(reportError).toHaveBeenCalledWith(error, {
       surface: 'assets',
-      errorType: 'error_loading_workspace_library_models'
+      errorType: 'error_loading_workspace_library_models',
     })
   })
 
@@ -2463,7 +2472,7 @@ describe('deployment Model Library', () => {
       resolveOld = resolve
     })
     vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-      page([asset('release')])
+      page([asset('release')]),
     )
     vi.mocked(assetService.getWorkspaceLibraryAssetsPage)
       .mockReturnValueOnce(old)
@@ -2475,46 +2484,46 @@ describe('deployment Model Library', () => {
     await first
     expect(store.getAssets('tag:models').map((row) => row.id)).toEqual([
       'release',
-      'new-upload'
+      'new-upload',
     ])
   })
 
   it('shows a completed upload without reopening the library', async () => {
     const store = useAssetsStore()
     vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-      page([asset('release')])
+      page([asset('release')]),
     )
     vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(page([]))
     vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockResolvedValue(
-      page([])
+      page([]),
     )
     await store.updateModelsForTag('models')
     vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockResolvedValue(
-      page([asset('finished-upload')])
+      page([asset('finished-upload')]),
     )
     useAssetDownloadStore().lastCompletedDownload = {
       taskId: 'finished-upload',
       modelType: 'loras',
-      timestamp: Date.now()
+      timestamp: Date.now(),
     }
     await nextTick()
     await vi.waitFor(() =>
       expect(store.getAssets('tag:models').map((row) => row.id)).toEqual([
         'release',
-        'finished-upload'
-      ])
+        'finished-upload',
+      ]),
     )
   })
 
   it('drops a canceled library response after invalidation', async () => {
     let resolveOld!: (response: AssetResponse) => void
     vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-      page([asset('release')])
+      page([asset('release')]),
     )
     vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockReturnValue(
       new Promise((resolve) => {
         resolveOld = resolve
-      })
+      }),
     )
     const store = useAssetsStore()
     const pending = store.updateModelsForTag('models')
@@ -2528,31 +2537,31 @@ describe('deployment Model Library', () => {
     const upload = asset('upload')
     vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(page([]))
     vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockResolvedValue(
-      page([upload])
+      page([upload]),
     )
     vi.mocked(assetService.updateAsset).mockResolvedValue({
       ...upload,
-      user_metadata: { name: 'My model' }
+      user_metadata: { name: 'My model' },
     })
     vi.mocked(assetService.removeAssetTags).mockResolvedValue({
-      total_tags: ['models']
+      total_tags: ['models'],
     })
     vi.mocked(assetService.addAssetTags).mockResolvedValue({
-      total_tags: ['models', 'checkpoints']
+      total_tags: ['models', 'checkpoints'],
     })
     const store = useAssetsStore()
     await store.updateModelsForTag('models')
     await store.updateAssetMetadata(upload, { name: 'My model' }, 'tag:models')
     expect(store.getAssets('tag:models')[0].user_metadata).toEqual({
-      name: 'My model'
+      name: 'My model',
     })
     await store.updateAssetTags(upload, ['models', 'checkpoints'], 'tag:models')
     expect(store.getAssets('tag:models')[0].tags).toEqual([
       'models',
-      'checkpoints'
+      'checkpoints',
     ])
     vi.mocked(assetService.getWorkspaceLibraryAssetsPage).mockResolvedValue(
-      page([])
+      page([]),
     )
     await store.updateModelsForTag('models')
     expect(store.getAssets('tag:models')).toEqual([])
@@ -2566,12 +2575,12 @@ describe('deployment Model Library', () => {
       else mockIsCloud.value = false
       const existing = asset('existing')
       vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(
-        page([existing])
+        page([existing]),
       )
       const store = useAssetsStore()
       await store.updateModelsForTag('models')
       expect(store.getAssets('tag:models')).toEqual([existing])
       expect(assetService.getWorkspaceLibraryAssetsPage).not.toHaveBeenCalled()
-    }
+    },
   )
 })

@@ -114,14 +114,14 @@ import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { trackManageProjectClicked } from '@/platform/workspace/projects/projectsTelemetry'
 import {
   platformLink,
-  platformLinkWindowFeatures
+  platformLinkWindowFeatures,
 } from '@/platform/workspace/utils/platformLink'
 
 const {
   projects,
   activeProjectId,
   canCreate = false,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   projects: Project[]
   activeProjectId?: string
@@ -145,13 +145,13 @@ const filteredProjects = computed(() => {
     .map((project) => ({
       id: project.id,
       label: projectLabel(project),
-      isDefault: project.is_default
+      isDefault: project.is_default,
     }))
     .filter(({ label }) => label.toLowerCase().includes(query))
 })
 
 const noMatchQuery = computed(() =>
-  filteredProjects.value.length === 0 ? searchQuery.value.trim() : ''
+  filteredProjects.value.length === 0 ? searchQuery.value.trim() : '',
 )
 
 function openManageProject(projectId: string) {
@@ -159,7 +159,7 @@ function openManageProject(projectId: string) {
   window.open(
     platformLink(`/profile/projects/${encodeURIComponent(projectId)}`),
     '_blank',
-    platformLinkWindowFeatures()
+    platformLinkWindowFeatures(),
   )
 }
 </script>

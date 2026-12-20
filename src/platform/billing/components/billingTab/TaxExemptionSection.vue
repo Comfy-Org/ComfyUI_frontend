@@ -18,7 +18,7 @@
           $t(
             exemption.can_upload
               ? 'workspacePanel.billingTab.taxExemption.empty'
-              : 'workspacePanel.billingTab.taxExemption.emptyReadOnly'
+              : 'workspacePanel.billingTab.taxExemption.emptyReadOnly',
           )
         }}
       </p>
@@ -82,7 +82,7 @@ import { useMessageSupport } from '@/platform/billing/subscription/composables/u
 import { httpTaxExemptionPort } from '@/platform/billing/taxExemption/taxExemptionPort'
 import type {
   TaxExemptionPort,
-  TaxExemptionStatus
+  TaxExemptionStatus,
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
@@ -97,7 +97,7 @@ const SEVERITY: Record<
   needs_changes: 'warning',
   declined: 'danger',
   approved: 'success',
-  expired: 'muted'
+  expired: 'muted',
 }
 
 const { port = httpTaxExemptionPort } = defineProps<{
@@ -119,28 +119,28 @@ const detail = computed(() => {
   switch (current?.status) {
     case 'under_review':
       return t(`${k}.underReview`, {
-        date: d(new Date(current.submitted_at), { dateStyle: 'medium' })
+        date: d(new Date(current.submitted_at), { dateStyle: 'medium' }),
       })
     case 'needs_changes':
       return t(
         current.can_upload
           ? 'workspacePanel.billingTab.taxExemption.needsChangesResubmit'
           : 'workspacePanel.billingTab.taxExemption.needsChanges',
-        { reason: current.reason }
+        { reason: current.reason },
       )
     case 'declined':
       return t(`${k}.declined`)
     case 'approved':
       return t(`${k}.approved`, {
         from: calendarDate(current.effective_from),
-        to: calendarDate(current.effective_to)
+        to: calendarDate(current.effective_to),
       })
     case 'expired':
       return t(
         current.can_upload
           ? 'workspacePanel.billingTab.taxExemption.expiredRenew'
           : 'workspacePanel.billingTab.taxExemption.expired',
-        { date: calendarDate(current.effective_to) }
+        { date: calendarDate(current.effective_to) },
       )
     default:
       return ''
@@ -155,20 +155,20 @@ const STATUS_LABEL: Record<
   needs_changes: 'workspacePanel.billingTab.taxExemption.status.needs_changes',
   declined: 'workspacePanel.billingTab.taxExemption.status.declined',
   approved: 'workspacePanel.billingTab.taxExemption.status.approved',
-  expired: 'workspacePanel.billingTab.taxExemption.status.expired'
+  expired: 'workspacePanel.billingTab.taxExemption.status.expired',
 }
 
 const UPLOAD_LABEL: Partial<Record<TaxExemptionStatus, string>> = {
   none: 'workspacePanel.billingTab.taxExemption.uploadCertificate',
   needs_changes: 'workspacePanel.billingTab.taxExemption.uploadNewVersion',
-  expired: 'workspacePanel.billingTab.taxExemption.uploadNewCertificate'
+  expired: 'workspacePanel.billingTab.taxExemption.uploadNewCertificate',
 }
 
 const uploadLabel = computed(() =>
   t(
     (exemption.value && UPLOAD_LABEL[exemption.value.status]) ??
-      'workspacePanel.billingTab.taxExemption.uploadCertificate'
-  )
+      'workspacePanel.billingTab.taxExemption.uploadCertificate',
+  ),
 )
 
 function startUpload() {

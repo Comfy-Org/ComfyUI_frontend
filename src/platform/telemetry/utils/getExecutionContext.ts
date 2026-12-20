@@ -70,8 +70,8 @@ export function getExecutionContext(): ExecutionContext {
       has_api_nodes: false,
       api_node_names: [],
       has_toolkit_nodes: false,
-      toolkit_node_names: []
-    }
+      toolkit_node_names: [],
+    },
   )
 
   if (activeWorkflow?.filename) {
@@ -96,20 +96,20 @@ export function getExecutionContext(): ExecutionContext {
         template_models: englishMetadata?.models ?? template?.models,
         template_use_case: englishMetadata?.useCase ?? template?.useCase,
         template_license: englishMetadata?.license ?? template?.license,
-        ...nodeCounts
+        ...nodeCounts,
       }
     }
 
     return {
       is_template: false,
       workflow_name: activeWorkflow.filename,
-      ...nodeCounts
+      ...nodeCounts,
     }
   }
 
   return {
     is_template: false,
     workflow_name: undefined,
-    ...nodeCounts
+    ...nodeCounts,
   }
 }

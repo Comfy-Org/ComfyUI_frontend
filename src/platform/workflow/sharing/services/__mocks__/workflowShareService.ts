@@ -12,14 +12,14 @@ const workflowShareService = vi.mockObject<WorkflowShareService>(
       shareId: null,
       shareUrl: null,
       publishedAt: null,
-      prefill: null
+      prefill: null,
     }),
     getShareableAssets: async () => [],
     getSharedWorkflow: () =>
       Promise.reject(new Error('getSharedWorkflow is not configured')),
-    importPublishedAssets: async () => {}
+    importPublishedAssets: async () => {},
   },
-  { spy: true }
+  { spy: true },
 )
 
 export const useWorkflowShareService = vi.fn(() => workflowShareService)

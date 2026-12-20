@@ -15,14 +15,14 @@ import { projectTopupPurchaseReceipt } from '@/platform/billing/sdk/topupOperati
 import type {
   HostedCheckoutSession,
   OpenedTopupPurchase,
-  TopupQuoteFacts
+  TopupQuoteFacts,
 } from '@/platform/billing/sdk/topupOperationView'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
 
 const RETRYABLE_CHECKOUT_REFUSALS: ReadonlyArray<readonly [number, string]> = [
   [409, 'TOPUP_CHECKOUT_BUSY'],
   [409, 'TOPUP_CHECKOUT_NOT_PAYABLE'],
-  [503, 'TOPUP_CHECKOUT_UNAVAILABLE']
+  [503, 'TOPUP_CHECKOUT_UNAVAILABLE'],
 ]
 
 const CHECKOUT_RETRY_DELAYS_MS = [1000, 2000]
@@ -31,7 +31,7 @@ function isRetryableCheckoutRefusal(error: unknown): boolean {
   return (
     error instanceof WorkspaceApiError &&
     RETRYABLE_CHECKOUT_REFUSALS.some(
-      ([status, code]) => error.status === status && error.code === code
+      ([status, code]) => error.status === status && error.code === code,
     )
   )
 }
@@ -50,12 +50,12 @@ export function useTopupOperation() {
   const billingClient: BillingClient = sdkStore ? 'sdk' : 'legacy'
 
   const isAddingCredits = computed(() =>
-    sdkStore ? sdkStore.isAddingCredits : operationStore.isAddingCredits
+    sdkStore ? sdkStore.isAddingCredits : operationStore.isAddingCredits,
   )
   const topupOperation = computed(() =>
     sdkStore
       ? sdkStore.topupActionOperation
-      : operationStore.topupActionOperation
+      : operationStore.topupActionOperation,
   )
 
   function topup(amountCents: number): Promise<CreateTopupResponse | void> {
@@ -67,7 +67,7 @@ export function useTopupOperation() {
     amountCents: number,
     returnUrl: string,
     signal?: AbortSignal,
-    autoTopUp?: TopupAutoTopUpSettings
+    autoTopUp?: TopupAutoTopUpSettings,
   ): Promise<HostedCheckoutSession> {
     for (const retryDelayMs of CHECKOUT_RETRY_DELAYS_MS) {
       try {
@@ -75,7 +75,7 @@ export function useTopupOperation() {
           amountCents,
           returnUrl,
           signal,
-          autoTopUp
+          autoTopUp,
         )
       } catch (error) {
         if (!isRetryableCheckoutRefusal(error)) throw error
@@ -89,21 +89,21 @@ export function useTopupOperation() {
     amountCents: number,
     returnUrl: string,
     signal: AbortSignal | undefined,
-    autoTopUp: TopupAutoTopUpSettings | undefined
+    autoTopUp: TopupAutoTopUpSettings | undefined,
   ): Promise<HostedCheckoutSession> {
     if (sdkStore) {
       return sdkStore.createHostedTopupCheckout(
         amountCents,
         returnUrl,
         signal,
-        autoTopUp
+        autoTopUp,
       )
     }
     const { checkout_url, session_id } = await billingApi.createTopupCheckout(
       amountCents,
       returnUrl,
       signal,
-      autoTopUp
+      autoTopUp,
     )
     return session_id === undefined
       ? { url: checkout_url }
@@ -112,7 +112,7 @@ export function useTopupOperation() {
 
   async function readTopupPurchaseReceipt(
     purchaseId: string,
-    signal: AbortSignal
+    signal: AbortSignal,
   ) {
     if (sdkStore)
       return useBillingSdkStore().readTopupPurchaseReceipt(purchaseId, signal)
@@ -124,7 +124,7 @@ export function useTopupOperation() {
         autoTopUp: purchase.auto_top_up,
         effectiveMonthlyBudgetCents: purchase.effective_monthly_budget_cents,
         autoTopUpActivation: purchase.auto_top_up_activation,
-        autoTopUpActivationReason: purchase.auto_top_up_activation_reason
+        autoTopUpActivationReason: purchase.auto_top_up_activation_reason,
       })
     } catch {
       return undefined
@@ -134,23 +134,23 @@ export function useTopupOperation() {
   async function openTopupPurchase(
     amountCents: number,
     signal: AbortSignal,
-    autoTopUp: TopupAutoTopUpSettings | undefined
+    autoTopUp: TopupAutoTopUpSettings | undefined,
   ): Promise<OpenedTopupPurchase | undefined> {
     if (sdkStore)
       return useBillingSdkStore().openTopupPurchase(
         amountCents,
         signal,
-        autoTopUp
+        autoTopUp,
       )
     try {
       const opened = await billingApi.createTopupPurchase(
         amountCents,
         signal,
-        autoTopUp
+        autoTopUp,
       )
       return {
         purchaseId: opened.purchase_id,
-        offersEnrollment: Boolean(opened.auto_top_up_consent_token?.trim())
+        offersEnrollment: Boolean(opened.auto_top_up_consent_token?.trim()),
       }
     } catch {
       return undefined
@@ -159,7 +159,7 @@ export function useTopupOperation() {
 
   async function quoteTopup(
     amountCents: number,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<TopupQuoteFacts | null> {
     if (sdkStore) return sdkStore.quoteTopup(amountCents, signal)
     try {
@@ -169,7 +169,7 @@ export function useTopupOperation() {
         paymentConfigured: quoted.payment_method_configuration_id !== undefined,
         ...(quoted.hosted_checkout_required === undefined
           ? {}
-          : { hostedCheckoutRequired: quoted.hosted_checkout_required })
+          : { hostedCheckoutRequired: quoted.hosted_checkout_required }),
       }
       return quoted.balance_after_credits === undefined ||
         quoted.runs_paused_after === undefined
@@ -178,8 +178,8 @@ export function useTopupOperation() {
             ...facts,
             balanceAfter: {
               credits: quoted.balance_after_credits,
-              runsPaused: quoted.runs_paused_after
-            }
+              runsPaused: quoted.runs_paused_after,
+            },
           }
     } catch {
       return null
@@ -196,7 +196,7 @@ export function useTopupOperation() {
     metadata: {
       attemptStartedAt: number
       paymentIntentSource?: PaymentIntentSource
-    }
+    },
   ): Promise<void> {
     if (sdkStore) return
     await operationStore.startOperation(operationId, 'topup', metadata)
@@ -212,6 +212,6 @@ export function useTopupOperation() {
     adoptPendingOperation,
     openTopupPurchase,
     readTopupPurchaseReceipt,
-    quoteTopup
+    quoteTopup,
   }
 }

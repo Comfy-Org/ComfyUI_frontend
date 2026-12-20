@@ -13,7 +13,7 @@ const mockHasProfile = ref<boolean | null>(true)
 const mockIsFetchingProfile = ref(false)
 const mockProfile = ref<{ username: string; name?: string } | null>({
   username: 'testuser',
-  name: 'Test User'
+  name: 'Test User',
 })
 
 vi.mock<unknown>(
@@ -23,9 +23,9 @@ vi.mock<unknown>(
       checkProfile: mockCheckProfile,
       hasProfile: mockHasProfile,
       isFetchingProfile: mockIsFetchingProfile,
-      profile: mockProfile
-    })
-  })
+      profile: mockProfile,
+    }),
+  }),
 )
 
 vi.mock(import('@/composables/useErrorHandling'))
@@ -47,7 +47,7 @@ function createDefaultFormData(): ComfyHubPublishFormData {
     comparisonAfterUrl: null,
     exampleImages: [],
     tutorialUrl: '',
-    metadata: {}
+    metadata: {},
   }
 }
 
@@ -76,7 +76,7 @@ describe('ComfyHubPublishWizardContent', () => {
   function renderComponent(
     overrides: Partial<
       InstanceType<typeof ComfyHubPublishWizardContent>['$props']
-    > = {}
+    > = {},
   ) {
     return render(ComfyHubPublishWizardContent, {
       props: {
@@ -91,23 +91,23 @@ describe('ComfyHubPublishWizardContent', () => {
         onRequireProfile,
         onGateComplete,
         onGateClose,
-        ...overrides
+        ...overrides,
       },
       global: {
         mocks: {
-          $t: (key: string) => key
+          $t: (key: string) => key,
         },
         stubs: {
           ComfyHubCreateProfileForm: {
             template: '<div data-testid="publish-gate-flow" />',
-            props: ['onProfileCreated', 'onClose', 'showCloseButton']
+            props: ['onProfileCreated', 'onClose', 'showCloseButton'],
           },
           'comfy-hub-create-profile-form': {
             template: '<div data-testid="publish-gate-flow" />',
-            props: ['onProfileCreated', 'onClose', 'showCloseButton']
+            props: ['onProfileCreated', 'onClose', 'showCloseButton'],
           },
           ComfyHubDescribeStep: {
-            template: '<div data-testid="describe-step" />'
+            template: '<div data-testid="describe-step" />',
           },
           ComfyHubFinishStep: {
             template: '<div data-testid="finish-step" />',
@@ -115,21 +115,21 @@ describe('ComfyHubPublishWizardContent', () => {
             emits: ['update:ready', 'update:acknowledged'],
             setup(
               _: unknown,
-              { emit }: { emit: (e: string, v: boolean) => void }
+              { emit }: { emit: (e: string, v: boolean) => void },
             ) {
               emit('update:ready', true)
-            }
+            },
           },
           ComfyHubExamplesStep: {
-            template: '<div data-testid="examples-step" />'
+            template: '<div data-testid="examples-step" />',
           },
           ComfyHubThumbnailStep: {
-            template: '<div data-testid="thumbnail-step" />'
+            template: '<div data-testid="thumbnail-step" />',
           },
           ComfyHubProfilePromptPanel: {
             template:
               '<div data-testid="profile-prompt"><button data-testid="request-profile" @click="$emit(\'request-profile\')" /></div>',
-            emits: ['request-profile']
+            emits: ['request-profile'],
           },
           ComfyHubPublishFooter: {
             template:
@@ -138,12 +138,12 @@ describe('ComfyHubPublishWizardContent', () => {
               'isFirstStep',
               'isLastStep',
               'isPublishDisabled',
-              'isPublishing'
+              'isPublishing',
             ],
-            emits: ['publish', 'next', 'back']
-          }
-        }
-      }
+            emits: ['publish', 'next', 'back'],
+          },
+        },
+      },
     })
   }
 
@@ -236,7 +236,7 @@ describe('ComfyHubPublishWizardContent', () => {
 
       expect(onPublish).toHaveBeenCalledOnce()
       expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(
-        publishError
+        publishError,
       )
       expect(onGateClose).not.toHaveBeenCalled()
     })

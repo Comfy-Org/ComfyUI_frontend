@@ -49,6 +49,6 @@ const emit = defineEmits<{
 }>()
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 </script>

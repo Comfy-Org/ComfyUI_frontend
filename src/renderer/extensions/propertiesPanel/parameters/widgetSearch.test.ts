@@ -12,7 +12,7 @@ describe('searchWidgets', () => {
     name: string,
     type: string,
     value?: string,
-    label?: string
+    label?: string,
   ): { widget: IBaseWidget } {
     return {
       widget: {
@@ -21,15 +21,15 @@ describe('searchWidgets', () => {
         type,
         value,
         label,
-        y: 0
-      }
+        y: 0,
+      },
     }
   }
 
   it('should return all widgets when query is empty', () => {
     const widgets = [
       createWidget('width', 'number', '100'),
-      createWidget('height', 'number', '200')
+      createWidget('height', 'number', '200'),
     ]
     const result = searchWidgets(widgets, '')
     expect(result).toEqual(widgets)
@@ -39,7 +39,7 @@ describe('searchWidgets', () => {
     const widgets = [
       createWidget('width', 'number', '100', 'Size Control'),
       createWidget('height', 'slider', '200', 'Image Height'),
-      createWidget('quality', 'text', 'high', 'Quality')
+      createWidget('quality', 'text', 'high', 'Quality'),
     ]
 
     expect(searchWidgets(widgets, 'width')).toHaveLength(1)
@@ -49,26 +49,26 @@ describe('searchWidgets', () => {
 
   it.for([
     { query: 'high', expected: ['quality'] },
-    { query: 'hieght', expected: ['height'] }
+    { query: 'hieght', expected: ['height'] },
   ])(
     'matches "$query" literally or with a typo in a long term',
     ({ query, expected }) => {
       const widgets = [
         createWidget('width', 'number', '100', 'Size Control'),
         createWidget('height', 'slider', '200', 'Image Height'),
-        createWidget('quality', 'text', 'high', 'Quality')
+        createWidget('quality', 'text', 'high', 'Quality'),
       ]
 
       const results = searchWidgets(widgets, query)
 
       expect(results.map((r) => r.widget.name)).toEqual(expected)
-    }
+    },
   )
 
   it('should handle multiple search words', () => {
     const widgets = [
       createWidget('width', 'number', '100', 'Image Width'),
-      createWidget('height', 'number', '200', 'Image Height')
+      createWidget('height', 'number', '200', 'Image Height'),
     ]
     const result = searchWidgets(widgets, 'image width')
     expect(result).toHaveLength(1)
@@ -95,20 +95,20 @@ describe('searchWidgetsAndNodes', () => {
       name,
       options: {},
       type: 'number',
-      y: 0
+      y: 0,
     }
   }
 
   function createNodeSection(
     id: number,
     title: string,
-    widgetNames: string[]
+    widgetNames: string[],
   ): NodeWidgetsListList[number] {
     const node = new LGraphNode(title)
     node.id = toNodeId(id)
     const widgets = widgetNames.map((name) => ({
       node,
-      widget: createWidget(name)
+      widget: createWidget(name),
     }))
 
     return { node, widgets }
@@ -118,21 +118,21 @@ describe('searchWidgetsAndNodes', () => {
     const matchingNode = createNodeSection(1, 'Image Size', ['width', 'height'])
     const matchingWidget = createNodeSection(2, 'Sampler', [
       'seed',
-      'imageQuality'
+      'imageQuality',
     ])
     const hiddenNode = createNodeSection(3, 'Preview', ['scale'])
 
     const result = searchWidgetsAndNodes(
       [matchingNode, matchingWidget, hiddenNode],
-      'image'
+      'image',
     )
 
     expect(result).toEqual([
       matchingNode,
       {
         ...matchingWidget,
-        widgets: [matchingWidget.widgets[1]]
-      }
+        widgets: [matchingWidget.widgets[1]],
+      },
     ])
   })
 })

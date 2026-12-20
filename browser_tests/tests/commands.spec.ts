@@ -22,7 +22,7 @@ test.describe('Keybindings', { tag: '@keyboard' }, () => {
         setTimeout(() => {
           window.foo = true
           resolve()
-        }, 5)
+        }, 5),
       )
     })
 
@@ -46,7 +46,7 @@ test.describe('Keybindings', { tag: '@keyboard' }, () => {
       await new Promise<void>((_resolve, reject) =>
         setTimeout(() => {
           reject(new Error('Test error'))
-        }, 5)
+        }, 5),
       )
     })
 

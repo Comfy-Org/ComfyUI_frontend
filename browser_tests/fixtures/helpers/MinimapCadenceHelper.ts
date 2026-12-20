@@ -16,7 +16,7 @@ export interface CadenceOptions {
  * it, so a recorded baseline describes the cadence under test.
  */
 export function expectFramesToSpanMeasurementWindow(
-  measurement: PerfMeasurement
+  measurement: PerfMeasurement,
 ) {
   const sampledMs = measurement.allFrameDurationsMs.reduce((a, b) => a + b, 0)
   expect(sampledMs).toBeGreaterThan(measurement.durationMs / 2)
@@ -28,8 +28,8 @@ export async function measureCadence(
   applyUpdate: (update: number) => Promise<unknown>,
   {
     updates = CADENCE_UPDATES,
-    intervalMs = CADENCE_INTERVAL_MS
-  }: CadenceOptions = {}
+    intervalMs = CADENCE_INTERVAL_MS,
+  }: CadenceOptions = {},
 ) {
   await comfyPage.perf.startMeasuring()
   for (let update = 0; update < updates; update++) {
@@ -38,7 +38,7 @@ export async function measureCadence(
     await comfyPage.page.evaluate(
       (delayMs) =>
         new Promise((resolve) => window.setTimeout(resolve, delayMs)),
-      intervalMs
+      intervalMs,
     )
   }
   return await comfyPage.perf.stopMeasuring(measurementKey)

@@ -7,25 +7,25 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope, markRaw } from 'vue'
 import type { EffectScope } from 'vue'
 
 import {
   resizableSelection,
-  useSelectionResizeSession
+  useSelectionResizeSession,
 } from './useSelectionResizeSession'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type {
   LGraph,
   LGraphCanvas,
-  Positionable
+  Positionable,
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphGroup,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -42,7 +42,7 @@ vi.mock(import('@/scripts/api'))
 function canvasSelecting(
   graph: LGraph,
   items: Positionable[],
-  mode: { read_only?: boolean; selectOnly?: boolean } = {}
+  mode: { read_only?: boolean; selectOnly?: boolean } = {},
 ) {
   return fromPartial<LGraphCanvas>({
     graph,
@@ -51,7 +51,7 @@ function canvasSelecting(
     selectOnly: false,
     ...mode,
     setDirty: vi.fn(),
-    deselect: vi.fn()
+    deselect: vi.fn(),
   })
 }
 
@@ -66,22 +66,22 @@ describe('selection resize session', () => {
 
   const startBounds = [
     [0, 0, 200, 100],
-    [230, 0, 150, 100]
+    [230, 0, 150, 100],
   ]
   const bounds = () => [a, b].map((node) => [...node.pos, ...node.size])
   const expectBounds = (expected: number[][]) =>
     expect(bounds()).toEqual(
-      expected.map((box) => box.map((value) => expect.closeTo(value, 6)))
+      expected.map((box) => box.map((value) => expect.closeTo(value, 6))),
     )
   const undoSizes = () =>
     tracker.undoQueue.map((state) => state.nodes.map((node) => node.size))
 
   function mountAsVueNodes(
-    contractOf: (node: LGraphNode) => NodeResizeContract | undefined
+    contractOf: (node: LGraphNode) => NodeResizeContract | undefined,
   ) {
     LiteGraph.vueNodesMode = true
     const bindings = [a, b].map((node) =>
-      bindMountedNodeSize(graph, node.id, noop, () => contractOf(node))
+      bindMountedNodeSize(graph, node.id, noop, () => contractOf(node)),
     )
     onTestFinished(() => {
       LiteGraph.vueNodesMode = false
@@ -105,7 +105,7 @@ describe('selection resize session', () => {
       ConstructorParameters<typeof ChangeTracker>[0]
     >({ path: '/test/selection-resize.json', graph })
     tracker = markRaw(
-      new ChangeTracker(workflow, zComfyWorkflow.parse(graph.serialize()))
+      new ChangeTracker(workflow, zComfyWorkflow.parse(graph.serialize())),
     )
     useWorkflowStore().activeWorkflow = fromPartial({ changeTracker: tracker })
     tracker.captureCanvasState()
@@ -125,17 +125,17 @@ describe('selection resize session', () => {
 
     expectBounds([
       [0, 0, 240, 100],
-      [270, 0, 180, 100]
+      [270, 0, 180, 100],
     ])
     expect(undoSizes()).toEqual([
       [
         [200, 100],
-        [150, 100]
-      ]
+        [150, 100],
+      ],
     ])
     expect(tracker.activeState.nodes.map((node) => node.pos)).toEqual([
       [0, 0],
-      [270, 0]
+      [270, 0],
     ])
   })
 
@@ -146,7 +146,7 @@ describe('selection resize session', () => {
 
     expectBounds([
       [-70, 0, 240, 100],
-      [200, 0, 180, 100]
+      [200, 0, 180, 100],
     ])
   })
 
@@ -157,7 +157,7 @@ describe('selection resize session', () => {
 
     expectBounds([
       [0, 0, 200, 126],
-      [230, 0, 150, 126]
+      [230, 0, 150, 126],
     ])
   })
 
@@ -170,7 +170,7 @@ describe('selection resize session', () => {
 
     expectBounds([
       [0, 0, 150, 60],
-      [180, 0, 100, 60]
+      [180, 0, 100, 60],
     ])
   })
 
@@ -185,7 +185,7 @@ describe('selection resize session', () => {
 
     expectBounds([
       [0, 0, 244, 100],
-      [274, 0, 180, 100]
+      [274, 0, 180, 100],
     ])
   })
 
@@ -202,7 +202,7 @@ describe('selection resize session', () => {
   it('keeps the stored height of mounted Vue nodes whose drawn height does not change', () => {
     mountAsVueNodes((node) => ({
       minAt: () => ({ width: 50, height: node.boundingRect[3] }),
-      requestedSize: ({ width, height }) => ({ width, height: height - 12 })
+      requestedSize: ({ width, height }) => ({ width, height: height - 12 }),
     }))
 
     session.start({ x: 'end', y: 'end' })
@@ -211,14 +211,14 @@ describe('selection resize session', () => {
 
     expectBounds([
       [0, 0, 240, 100],
-      [270, 0, 180, 100]
+      [270, 0, 180, 100],
     ])
   })
 
   it('stores the height a mounted Vue node requests for its new drawn height', () => {
     mountAsVueNodes(() => ({
       minAt: () => ({ width: 50, height: 50 }),
-      requestedSize: ({ width, height }) => ({ width, height: height - 12 })
+      requestedSize: ({ width, height }) => ({ width, height: height - 12 }),
     }))
 
     session.start({ y: 'end' })
@@ -227,7 +227,7 @@ describe('selection resize session', () => {
 
     expectBounds([
       [0, 0, 200, 158],
-      [230, 0, 150, 158]
+      [230, 0, 150, 158],
     ])
   })
 
@@ -239,7 +239,7 @@ describe('selection resize session', () => {
 
     expectBounds([
       [0, 0, 270, 100],
-      [300, 0, 150, 100]
+      [300, 0, 150, 100],
     ])
   })
 
@@ -263,7 +263,7 @@ describe('selection resize session', () => {
 
     expectBounds([
       [0, 0, 200, 100],
-      [230, 0, 220, 100]
+      [230, 0, 220, 100],
     ])
   })
 
@@ -307,7 +307,7 @@ describe('selection resize session', () => {
 
     expectBounds([
       [0, 0, 220, 100],
-      [250, 0, 165, 100]
+      [250, 0, 165, 100],
     ])
     expect(tracker.undoQueue).toHaveLength(1)
   })
@@ -318,8 +318,8 @@ describe('selection resize session', () => {
       name: 'the canvas turns read-only',
       lock: () => {
         canvas.read_only = true
-      }
-    }
+      },
+    },
   ])('cancels the drag on the next preview after $name', ({ lock }) => {
     session.start({ x: 'end' })
     session.preview({ x: 70, y: 0 })
@@ -363,7 +363,7 @@ describe('selection resize session', () => {
     session.preview({ x: 140, y: 0 })
 
     expect([...replacement.pos, ...replacement.size]).toEqual([
-      700, 100, 90, 60
+      700, 100, 90, 60,
     ])
     expect([...a.size]).toEqual([expect.closeTo(280, 6), 100])
     session.cancel()
@@ -376,15 +376,15 @@ describe('selection resize session', () => {
       arrange: () => {
         b.pin(true)
         return canvasSelecting(graph, [a, b])
-      }
+      },
     },
     {
       name: 'the selection holds something other than nodes',
-      arrange: () => canvasSelecting(graph, [a, b, new LGraphGroup('Group')])
+      arrange: () => canvasSelecting(graph, [a, b, new LGraphGroup('Group')]),
     },
     {
       name: 'only one node is selected',
-      arrange: () => canvasSelecting(graph, [a])
+      arrange: () => canvasSelecting(graph, [a]),
     },
     {
       name: 'no selected node can be resized',
@@ -392,23 +392,23 @@ describe('selection resize session', () => {
         a.resizable = false
         b.resizable = false
         return canvasSelecting(graph, [a, b])
-      }
+      },
     },
     {
       name: 'no selected node is mounted as a resizable Vue node',
       arrange: () => {
         mountAsVueNodes(() => undefined)
         return canvasSelecting(graph, [a, b])
-      }
+      },
     },
     {
       name: 'the canvas is read-only',
-      arrange: () => canvasSelecting(graph, [a, b], { read_only: true })
+      arrange: () => canvasSelecting(graph, [a, b], { read_only: true }),
     },
     {
       name: 'the canvas only allows selecting',
-      arrange: () => canvasSelecting(graph, [a, b], { selectOnly: true })
-    }
+      arrange: () => canvasSelecting(graph, [a, b], { selectOnly: true }),
+    },
   ])('refuses to start when $name', ({ arrange }) => {
     const selecting = arrange()
     useCanvasStore().canvas = selecting

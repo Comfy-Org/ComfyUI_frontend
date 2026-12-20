@@ -18,7 +18,7 @@ const TestDialog = defineComponent({
         <button>Other control</button>
       </DialogContent>
     </Dialog>
-  `
+  `,
 })
 
 const GrowingDialog = defineComponent({
@@ -30,19 +30,19 @@ const GrowingDialog = defineComponent({
         <DialogTitle>Add credits</DialogTitle>
       </DialogContent>
     </Dialog>
-  `
+  `,
 })
 
 describe('DialogContent', () => {
   it.for([
     { height: 300, top: '250px', maxHeight: 'calc(100dvh - 266px)' },
-    { height: 900, top: '16px', maxHeight: 'calc(100dvh - 32px)' }
+    { height: 900, top: '16px', maxHeight: 'calc(100dvh - 32px)' },
   ])(
     'pins a $height px tall growsDown dialog at top $top',
     async ({ height, top, maxHeight }) => {
       vi.stubGlobal('innerHeight', 800)
       vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(
-        height
+        height,
       )
 
       render(GrowingDialog, { props: { growsDown: true } })
@@ -50,10 +50,10 @@ describe('DialogContent', () => {
       await waitFor(() =>
         expect(screen.getByRole('dialog').style).toMatchObject({
           top,
-          maxHeight
-        })
+          maxHeight,
+        }),
       )
-    }
+    },
   )
 
   it('moves a growsDown dialog back into view when the window shrinks', async () => {
@@ -69,8 +69,8 @@ describe('DialogContent', () => {
     await waitFor(() =>
       expect(dialog.style).toMatchObject({
         top: '100px',
-        maxHeight: 'calc(100dvh - 116px)'
-      })
+        maxHeight: 'calc(100dvh - 116px)',
+      }),
     )
   })
 
@@ -83,7 +83,7 @@ describe('DialogContent', () => {
 
   it.for([
     { autofocus: true, focusedRole: 'textbox' },
-    { autofocus: false, focusedRole: 'dialog' }
+    { autofocus: false, focusedRole: 'dialog' },
   ])(
     'focuses $focusedRole when focus falls back to the container with autofocus=$autofocus',
     async ({ autofocus, focusedRole }) => {
@@ -93,7 +93,7 @@ describe('DialogContent', () => {
       screen.getByRole('dialog').focus()
 
       expect(screen.getByRole(focusedRole)).toHaveFocus()
-    }
+    },
   )
 
   it('does not redirect focus from another control inside the dialog', async () => {

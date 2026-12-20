@@ -21,14 +21,14 @@ function modelFileOf(node: LGraphNode): string | undefined {
 
 export function resolveSubjectModelFile(
   node: LGraphNode,
-  renderedNodeId: NodeId
+  renderedNodeId: NodeId,
 ): string | undefined {
   const components = resolveWidgetInputSource(node, MESH_INPUT, renderedNodeId)
   if (components?.type !== COMPONENTS_NODE_TYPE) return undefined
   const loader = resolveWidgetInputSource(
     components,
     MODEL_3D_INPUT,
-    renderedNodeId
+    renderedNodeId,
   )
   return loader && modelFileOf(loader)
 }

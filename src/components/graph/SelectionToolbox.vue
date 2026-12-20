@@ -122,7 +122,7 @@
                 class="hover:bg-secondary"
                 @click="
                   commandStore.execute(
-                    'Comfy.Canvas.ToggleSelectedNodes.Bypass'
+                    'Comfy.Canvas.ToggleSelectedNodes.Bypass',
                   )
                 "
               />
@@ -145,7 +145,7 @@
                 :label="
                   st(
                     `commands.${normalizeI18nKey(command.id)}.label`,
-                    command.label ?? ''
+                    command.label ?? '',
                   )
                 "
                 :icon="command.icon"
@@ -191,11 +191,14 @@ import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
-import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import {
+  getSlotLinkOptions,
+  reportNameTakeover,
+} from '@/composables/graph/slotLinkMenu'
 import {
   areSelectedLinksHidden,
   getSelectedLinkIds,
-  getSelectedSocket
+  getSelectedSocket,
 } from '@/lib/litegraph/src/canvas/linkSelection'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -209,7 +212,7 @@ import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import {
   closeNameField,
   nameFieldValue,
-  submitNameField
+  submitNameField,
 } from '@/core/graph/namedOutputs/nameField'
 import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
@@ -249,9 +252,9 @@ const extensionToolboxCommands = computed<ComfyCommandImpl[]>(() => {
         (item) =>
           extensionService
             .invokeExtensions('getSelectionToolboxCommands', item)
-            .flat() as string[]
+            .flat() as string[],
       )
-      .flat()
+      .flat(),
   )
   return Array.from(commandIds)
     .map((commandId) => commandStore.getCommand(commandId))
@@ -269,7 +272,7 @@ const {
   hasAny3DNodeSelected,
   hasOutputNodesSelected,
   canOpenNodeInfo,
-  openNodeInfo
+  openNodeInfo,
 } = useSelectionState()
 
 const showBypass = computed(
@@ -277,14 +280,14 @@ const showBypass = computed(
     isSingleNode.value ||
     isSingleSubgraph.value ||
     hasMultipleSelection.value ||
-    hasGroupedNodesSelection.value
+    hasGroupedNodesSelection.value,
 )
 const hasAnyNodeSelected = computed(() =>
-  selectedItems.value.some(isLGraphNode)
+  selectedItems.value.some(isLGraphNode),
 )
 // Cloud only for now: the local agent ships it after its own release check.
 const canAskAgent = computed(
-  () => isCloud && agentPanelStore.enabled && hasAnyNodeSelected.value
+  () => isCloud && agentPanelStore.enabled && hasAnyNodeSelected.value,
 )
 
 watch(
@@ -293,31 +296,31 @@ watch(
       .map((item) =>
         isLGraphNode(item)
           ? `N:${workflowStore.nodeToNodeLocatorId(item)}`
-          : `O:${String(item.id ?? '')}`
+          : `O:${String(item.id ?? '')}`,
       )
       .join(','),
   () => {
     agentComposerOpen.value = false
-  }
+  },
 )
 
 function openAgentComposer(): void {
   agentComposerFromWidth.value =
     toolboxRef.value?.querySelector<HTMLElement>(
-      '.selection-toolbox'
+      '.selection-toolbox',
     )?.clientWidth
   agentComposerOpen.value = true
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'selection_toolbox_ask_agent_opened',
-    element_group: 'selection_toolbox'
+    element_group: 'selection_toolbox',
   })
 }
 const hasLinkSelection = computed(
-  () => !hasAnySelection.value && linkSelectionStore.selection !== null
+  () => !hasAnySelection.value && linkSelectionStore.selection !== null,
 )
 
 const isDeletable = computed(() =>
-  selectedItems.value.some((item) => item.removable !== false)
+  selectedItems.value.some((item) => item.removable !== false),
 )
 
 const hasSelectedLinks = computed(() => {
@@ -353,7 +356,8 @@ function submitName(value: string): void {
   const graph = canvas?.graph
   const target = nameFieldStore.target
   closeName()
-  if (canvas && graph && target) submitNameField(canvas, graph, target, value)
+  if (canvas && graph && target)
+    reportNameTakeover(submitNameField(canvas, graph, target, value))
 }
 
 watch(visible, (shown) => {
@@ -367,7 +371,7 @@ const slotLinkOptions = computed(() => {
     linkSelectionStore.selection && graph && getSelectedSocket(graph)
   if (!canvas || !graph || !socket) return []
   return getSlotLinkOptions(canvas, graph, socket, {
-    goTo: goToSocketLinkDestination
+    goTo: goToSocketLinkDestination,
   })
 })
 
@@ -382,7 +386,7 @@ function onInfoClick() {
 
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'selection_toolbox_node_info_opened',
-    element_group: 'selection_toolbox'
+    element_group: 'selection_toolbox',
   })
 }
 </script>

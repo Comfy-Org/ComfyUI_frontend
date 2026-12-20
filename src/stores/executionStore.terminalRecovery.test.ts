@@ -18,7 +18,7 @@ function workflow(path: string): LoadedComfyWorkflow {
     path,
     instanceId: `instance-${path}`,
     activeState: { id: `graph-${path}` },
-    initialState: { id: `graph-${path}` }
+    initialState: { id: `graph-${path}` },
   })
 }
 
@@ -53,20 +53,20 @@ describe('executionStore terminal-frame recovery', () => {
       id: jobId,
       promptOutput: { '1': { inputs: {}, class_type: 'TestNode' } },
       workflow: wf,
-      mode: 'graph'
+      mode: 'graph',
     })
     return jobId
   }
 
   function startedJobWithNoTerminalFrame(
     jobId: string,
-    wf: LoadedComfyWorkflow
+    wf: LoadedComfyWorkflow,
   ) {
     queueJob(jobId, wf)
     apiEvents.dispatchEvent(
       new CustomEvent('execution_start', {
-        detail: { prompt_id: jobId, timestamp: 1 }
-      })
+        detail: { prompt_id: jobId, timestamp: 1 },
+      }),
     )
     apiEvents.dispatchEvent(
       new CustomEvent('progress_state', {
@@ -78,11 +78,11 @@ describe('executionStore terminal-frame recovery', () => {
               max: 10,
               state: 'running',
               node_id: '1',
-              prompt_id: jobId
-            }
-          }
-        }
-      })
+              prompt_id: jobId,
+            },
+          },
+        },
+      }),
     )
     return jobId
   }
@@ -95,7 +95,7 @@ describe('executionStore terminal-frame recovery', () => {
 
     expect(
       store.getWorkflowStatus(workflowB),
-      'the badge must not keep claiming the tab is running'
+      'the badge must not keep claiming the tab is running',
     ).toBeUndefined()
   })
 
@@ -107,7 +107,7 @@ describe('executionStore terminal-frame recovery', () => {
 
     expect(
       store.getWorkflowStatus(workflowA),
-      'A never went terminal, so forgetting B must not release it'
+      'A never went terminal, so forgetting B must not release it',
     ).toBe('running')
   })
 
@@ -120,13 +120,13 @@ describe('executionStore terminal-frame recovery', () => {
       name: 'started',
       registerSibling: () =>
         startedJobWithNoTerminalFrame('job-b-2', workflowB),
-      expectedStatus: 'running'
+      expectedStatus: 'running',
     },
     {
       name: 'pending',
       registerSibling: () => queueJob('job-b-2', workflowB),
-      expectedStatus: undefined
-    }
+      expectedStatus: undefined,
+    },
   ]
 
   it.for(siblingCases)(
@@ -140,31 +140,31 @@ describe('executionStore terminal-frame recovery', () => {
       expect(store.getWorkflowStatus(workflowB)).toBe(expectedStatus)
       expect(store.queuedJobs[firstJob]).toBeUndefined()
       expect(store.queuedJobs['job-b-2']).toBeDefined()
-    }
+    },
   )
 
   it('keeps a newer terminal badge when an older unreadable job is forgotten', () => {
     const staleJob = startedJobWithNoTerminalFrame('job-b-stale', workflowB)
     const completedJob = startedJobWithNoTerminalFrame(
       'job-b-completed',
-      workflowB
+      workflowB,
     )
     apiEvents.dispatchEvent(
       new CustomEvent('execution_success', {
-        detail: { prompt_id: completedJob, timestamp: 2 }
-      })
+        detail: { prompt_id: completedJob, timestamp: 2 },
+      }),
     )
     expect(store.getWorkflowStatus(workflowB)).toBe('completed')
     expect(
       store.queuedJobs[completedJob],
-      'the completed job is already forgotten, so it cannot hold the badge'
+      'the completed job is already forgotten, so it cannot hold the badge',
     ).toBeUndefined()
 
     store.forgetFinishedJobs([staleJob])
 
     expect(
       store.getWorkflowStatus(workflowB),
-      'only an orphaned running badge may be released'
+      'only an orphaned running badge may be released',
     ).toBe('completed')
   })
 })

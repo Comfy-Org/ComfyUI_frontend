@@ -20,16 +20,16 @@ vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/workspace/ports/workspaceCreditsSource'))
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org',
 }))
 
 function mockCreditsSource(
-  personalSwitch: 'active' | 'reloading' | 'failed' = 'active'
+  personalSwitch: 'active' | 'reloading' | 'failed' = 'active',
 ) {
   const source = {
     teamWorkspaces: [{ id: 'ws-acme', name: 'Acme' }],
     switchWorkspace: vi.fn().mockResolvedValue(true),
-    switchToPersonalWorkspace: vi.fn().mockResolvedValue(personalSwitch)
+    switchToPersonalWorkspace: vi.fn().mockResolvedValue(personalSwitch),
   }
   vi.mocked(useWorkspaceCreditsSource).mockReturnValue(source)
   return source
@@ -37,7 +37,7 @@ function mockCreditsSource(
 
 function personalWalletDialogProps() {
   const dialog = useDialogStore().dialogStack.find(
-    (d) => d.key === 'personal-wallet-credits'
+    (d) => d.key === 'personal-wallet-credits',
   )
   return dialog?.contentProps as
     | { credential: string; onAddCredits: () => Promise<void> }
@@ -47,14 +47,14 @@ function personalWalletDialogProps() {
 describe('useAccountPreconditionDialog', () => {
   it('routes a sign-in precondition to the API sign-in dialog with the node type', async () => {
     await useAccountPreconditionDialog().open('sign_in', {
-      nodeType: 'ApiNode'
+      nodeType: 'ApiNode',
     })
 
     expect(useAuthDialogs().showApiNodesSignInDialog).toHaveBeenCalledWith([
-      'ApiNode'
+      'ApiNode',
     ])
     expect(
-      useBillingDialogs().showSubscriptionRequiredDialog
+      useBillingDialogs().showSubscriptionRequiredDialog,
     ).not.toHaveBeenCalled()
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
   })
@@ -89,13 +89,13 @@ describe('useAccountPreconditionDialog', () => {
       expect(revokeAll).toHaveBeenCalledOnce()
       expect(useAuthDialogs().showApiNodesSignInDialog).not.toHaveBeenCalled()
       expect(toastTitles()).toEqual([
-        'Your sign-in was refreshed. Run the workflow again.'
+        'Your sign-in was refreshed. Run the workflow again.',
       ])
     })
 
     it.for([
       { gapMinutes: 1, opensSignIn: true },
-      { gapMinutes: 11, opensSignIn: false }
+      { gapMinutes: 11, opensSignIn: false },
     ])(
       'a second refusal $gapMinutes minutes later opens sign-in: $opensSignIn',
       async ({ gapMinutes, opensSignIn }) => {
@@ -106,9 +106,9 @@ describe('useAccountPreconditionDialog', () => {
         await refusedSignIn()
 
         expect(
-          vi.mocked(useAuthDialogs().showApiNodesSignInDialog).mock.calls
+          vi.mocked(useAuthDialogs().showApiNodesSignInDialog).mock.calls,
         ).toEqual(opensSignIn ? [[['ApiNode']]] : [])
-      }
+      },
     )
   })
 
@@ -116,7 +116,7 @@ describe('useAccountPreconditionDialog', () => {
     await useAccountPreconditionDialog().open('subscription')
 
     expect(
-      useBillingDialogs().showSubscriptionRequiredDialog
+      useBillingDialogs().showSubscriptionRequiredDialog,
     ).toHaveBeenCalledTimes(1)
     expect(useAuthDialogs().showApiNodesSignInDialog).not.toHaveBeenCalled()
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
@@ -125,56 +125,56 @@ describe('useAccountPreconditionDialog', () => {
   it('carries the refusal facts to the subscription dialog', async () => {
     await useAccountPreconditionDialog().open('subscription', {
       creditsLocked: true,
-      refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED'
+      refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
     })
 
     expect(
-      useBillingDialogs().showSubscriptionRequiredDialog
+      useBillingDialogs().showSubscriptionRequiredDialog,
     ).toHaveBeenCalledExactlyOnceWith({
       reason: 'subscription_required',
       creditsLocked: true,
-      refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED'
+      refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
     })
   })
 
   it('carries the Google sign-in refusal to the subscription dialog', async () => {
     await useAccountPreconditionDialog().open('subscription', {
       runRefused: true,
-      googleSignInRequired: true
+      googleSignInRequired: true,
     })
 
     expect(
-      useBillingDialogs().showSubscriptionRequiredDialog
+      useBillingDialogs().showSubscriptionRequiredDialog,
     ).toHaveBeenCalledExactlyOnceWith({
       reason: 'subscription_required',
       runRefused: true,
-      googleSignInRequired: true
+      googleSignInRequired: true,
     })
   })
 
   it('marks a refused run so the subscription dialog explains it instead of opening a tab', async () => {
     await useAccountPreconditionDialog().open('subscription', {
-      runRefused: true
+      runRefused: true,
     })
 
     expect(
-      useBillingDialogs().showSubscriptionRequiredDialog
+      useBillingDialogs().showSubscriptionRequiredDialog,
     ).toHaveBeenCalledExactlyOnceWith({
       reason: 'subscription_required',
-      runRefused: true
+      runRefused: true,
     })
   })
 
   it('routes a credit precondition to the top-up dialog', async () => {
     await useAccountPreconditionDialog().open('credits', {
-      nodeType: 'PartnerNode'
+      nodeType: 'PartnerNode',
     })
 
     expect(useBillingDialogs().showTopUpCreditsDialog).toHaveBeenCalledWith({
-      isInsufficientCredits: true
+      isInsufficientCredits: true,
     })
     expect(
-      useBillingDialogs().showSubscriptionRequiredDialog
+      useBillingDialogs().showSubscriptionRequiredDialog,
     ).not.toHaveBeenCalled()
   })
 
@@ -182,7 +182,7 @@ describe('useAccountPreconditionDialog', () => {
     await useAccountPreconditionDialog().open('subscription')
 
     expect(
-      useBillingDialogs().showSubscriptionRequiredDialog
+      useBillingDialogs().showSubscriptionRequiredDialog,
     ).toHaveBeenCalledWith({ reason: 'subscription_required' })
   })
 
@@ -190,28 +190,28 @@ describe('useAccountPreconditionDialog', () => {
     await useAccountPreconditionDialog().open('credits')
 
     expect(useBillingDialogs().showTopUpCreditsDialog).toHaveBeenCalledWith({
-      isInsufficientCredits: true
+      isInsufficientCredits: true,
     })
   })
 
   it('attributes a subscription precondition to the source that triggered it', async () => {
     await useAccountPreconditionDialog().open('subscription', {
-      source: 'agent_paywall'
+      source: 'agent_paywall',
     })
 
     expect(
-      useBillingDialogs().showSubscriptionRequiredDialog
+      useBillingDialogs().showSubscriptionRequiredDialog,
     ).toHaveBeenCalledWith({ reason: 'agent_paywall' })
   })
 
   it('carries the triggering source into the top-up dialog', async () => {
     await useAccountPreconditionDialog().open('credits', {
-      source: 'agent_paywall'
+      source: 'agent_paywall',
     })
 
     expect(useBillingDialogs().showTopUpCreditsDialog).toHaveBeenCalledWith({
       isInsufficientCredits: true,
-      source: 'agent_paywall'
+      source: 'agent_paywall',
     })
   })
 
@@ -241,8 +241,8 @@ describe('useAccountPreconditionDialog', () => {
     expect(personalWalletDialogProps()?.credential).toBe('api_key')
     expect(
       useDialogStore().dialogStack.filter(
-        (d) => d.key === 'personal-wallet-credits'
-      )
+        (d) => d.key === 'personal-wallet-credits',
+      ),
     ).toHaveLength(1)
   })
 
@@ -254,7 +254,7 @@ describe('useAccountPreconditionDialog', () => {
 
     expect(source.switchToPersonalWorkspace).toHaveBeenCalledOnce()
     expect(useBillingDialogs().showTopUpCreditsDialog).toHaveBeenCalledWith({
-      isInsufficientCredits: true
+      isInsufficientCredits: true,
     })
     expect(personalWalletDialogProps()).toBeUndefined()
     expect(getPreservedQueryParam('topup', 'topup')).toBeUndefined()

@@ -126,7 +126,7 @@ import { useProgressBarPainter } from '@/platform/cloud/onboarding/composables/u
 import { useVideoCarousel } from '@/platform/cloud/onboarding/composables/useVideoCarousel'
 import {
   HERO_SLIDES,
-  PROVIDER_ICON
+  PROVIDER_ICON,
 } from '@/platform/cloud/onboarding/constants/heroSlides'
 import { wrapIndex } from '@/utils/mathUtil'
 
@@ -160,13 +160,13 @@ const {
   onEnded,
   onError,
   preloadFor,
-  progress
+  progress,
 } = useVideoCarousel({ count: slides.length, root: rootEl })
 
 useProgressBarPainter({
   target: progressFillEl,
   progress,
-  active: isCarouselActive
+  active: isCarouselActive,
 })
 
 const announcement = ref('')
@@ -177,7 +177,7 @@ const announceCurrentSlide = () => {
   announcement.value = t('cloudHero.slideStatus', {
     title: slide.title,
     current: activeIndex.value + 1,
-    total: slides.length
+    total: slides.length,
   })
 }
 

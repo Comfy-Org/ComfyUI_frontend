@@ -30,7 +30,7 @@ const PRIMITIVE_FLOAT_INPUT_SPEC: InputSpec = {
   default: 0,
   min: -Number.MAX_SAFE_INTEGER,
   max: Number.MAX_SAFE_INTEGER,
-  step: 0.1
+  step: 0.1,
 }
 
 const PRIMITIVE_INT_INPUT_SPEC: InputSpec = {
@@ -38,7 +38,7 @@ const PRIMITIVE_INT_INPUT_SPEC: InputSpec = {
   name: 'value',
   default: 0,
   min: -Number.MAX_SAFE_INTEGER,
-  max: Number.MAX_SAFE_INTEGER
+  max: Number.MAX_SAFE_INTEGER,
 }
 
 const FLOAT_TYPES = {
@@ -48,7 +48,7 @@ const FLOAT_TYPES = {
   unrounded: { ...PRIMITIVE_FLOAT_INPUT_SPEC, round: false },
   declaredRound: { ...PRIMITIVE_FLOAT_INPUT_SPEC, round: 0.05 },
   fineRound: { ...PRIMITIVE_FLOAT_INPUT_SPEC, round: 0.00001 },
-  quarterRound: { ...PRIMITIVE_FLOAT_INPUT_SPEC, step: 0.01, round: 0.25 }
+  quarterRound: { ...PRIMITIVE_FLOAT_INPUT_SPEC, step: 0.01, round: 0.25 },
 } satisfies Record<string, InputSpec>
 
 type FloatType = keyof typeof FLOAT_TYPES
@@ -83,7 +83,7 @@ class TestPrimitiveIntNode extends LGraphNode {
 
 const floatNodeClasses = Object.entries(FLOAT_TYPES).map(([name, spec]) => ({
   type: floatNodeType(name),
-  nodeClass: primitiveFloatNodeClass(spec)
+  nodeClass: primitiveFloatNodeClass(spec),
 }))
 
 function stubSettings(overrides: Partial<Settings>) {
@@ -92,7 +92,7 @@ function stubSettings(overrides: Partial<Settings>) {
     <K extends keyof Settings>(key: K): Settings[K] =>
       Object.hasOwn(overrides, key)
         ? overrides[key]!
-        : settingStore.getDefaultValue(key)!
+        : settingStore.getDefaultValue(key)!,
   )
 }
 
@@ -112,12 +112,12 @@ describe('Primitive numeric widget options', () => {
       await customWidgetsExtension.beforeRegisterNodeDef?.(
         nodeClass,
         { name: 'PrimitiveFloat' } as ComfyNodeDef,
-        app
+        app,
       )
     await customWidgetsExtension.beforeRegisterNodeDef?.(
       TestPrimitiveIntNode,
       { name: 'PrimitiveInt' } as ComfyNodeDef,
-      app
+      app,
     )
   })
 
@@ -141,7 +141,7 @@ describe('Primitive numeric widget options', () => {
       ['primitive', 0.125],
       ['declaredRound', 0.12],
       ['fineRound', 0.123456],
-      ['quarterRound', 0.8]
+      ['quarterRound', 0.8],
     ])('keeps a %s value of %s as typed', ([type, value]) => {
       const { widget } = createFloatNode(type)
 
@@ -153,7 +153,7 @@ describe('Primitive numeric widget options', () => {
     it('ignores the deprecated float rounding settings', () => {
       stubSettings({
         'Comfy.DisableFloatRounding': false,
-        'Comfy.FloatRoundingPrecision': 3
+        'Comfy.FloatRoundingPrecision': 3,
       })
       const { widget } = createFloatNode()
 
@@ -206,10 +206,10 @@ describe('Primitive numeric widget options', () => {
         const step = getWidgetStep(widget.options)
         expect(
           Number.isFinite(
-            snapSteppedValue(0.123456 + step, step, widget.options)
-          )
+            snapSteppedValue(0.123456 + step, step, widget.options),
+          ),
         ).toBe(true)
-      }
+      },
     )
 
     it.for(['3', null])(
@@ -221,7 +221,7 @@ describe('Primitive numeric widget options', () => {
 
         expect(widget.options.precision).toBe(1)
         expect(widget.options.step2).toBe(0.1)
-      }
+      },
     )
 
     it.for([0, -1, false, '', Number.NaN])(
@@ -232,7 +232,7 @@ describe('Primitive numeric widget options', () => {
         node.properties.round = round
 
         expect(widget.options.round).toBe(0.05)
-      }
+      },
     )
 
     it('keeps a declared step that is not a power of ten', () => {
@@ -257,7 +257,7 @@ describe('Primitive numeric widget options', () => {
         node.properties.step = step
 
         expect(widget.options.step2).toBe(0.1)
-      }
+      },
     )
 
     it('ignores an unusable precision rather than half-applying it', () => {
@@ -278,7 +278,7 @@ describe('Primitive numeric widget options', () => {
       { precision: 6, usedPrecision: 6, expected: 0.000001 },
       { precision: 1.5, usedPrecision: 1, expected: 0.1 },
       { precision: -1, usedPrecision: 0, expected: 1 },
-      { precision: 101, usedPrecision: 100, expected: 1e-100 }
+      { precision: 101, usedPrecision: 100, expected: 1e-100 },
     ])(
       'steps and rounds by one unit of the last decimal place at precision $precision',
       ({ precision, usedPrecision, expected }) => {
@@ -289,7 +289,7 @@ describe('Primitive numeric widget options', () => {
         expect(widget.options.precision).toBe(usedPrecision)
         expect(widget.options.step2).toBe(expected)
         expect(widget.options.round).toBe(expected)
-      }
+      },
     )
 
     it('prefers an explicitly configured step over one derived from node precision', () => {

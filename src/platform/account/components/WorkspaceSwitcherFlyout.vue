@@ -140,12 +140,12 @@ const {
   isFetchingWorkspaces,
   isSwitching,
   initState,
-  error
+  error,
 } = storeToRefs(workspaceStore)
 
 const choosing = ref(false)
 const isSelectionDisabled = computed(
-  () => choosing.value || (!isCloud && isSwitching.value)
+  () => choosing.value || (!isCloud && isSwitching.value),
 )
 
 const visibleWorkspaces = computed(() =>
@@ -156,38 +156,38 @@ const visibleWorkspaces = computed(() =>
         name: w.name,
         subscriptionTier: billingState.getSummary(w).subscriptionTier,
         planLine: profileMenuPlanLabel(w.plan_summary, t),
-        ariaCurrent: w.id === workspaceId.value ? ('true' as const) : undefined
-      }))
+        ariaCurrent: w.id === workspaceId.value ? ('true' as const) : undefined,
+      })),
 )
 
 const searchQuery = ref('')
 const showSearch = computed(
-  () => visibleWorkspaces.value.length >= SEARCH_THRESHOLD
+  () => visibleWorkspaces.value.length >= SEARCH_THRESHOLD,
 )
 const filteredWorkspaces = computed(() => {
   const query = showSearch.value ? searchQuery.value.trim().toLowerCase() : ''
   if (!query) return visibleWorkspaces.value
   return visibleWorkspaces.value.filter((w) =>
-    w.name.toLowerCase().includes(query)
+    w.name.toLowerCase().includes(query),
   )
 })
 
 const noMatchQuery = computed(() =>
-  filteredWorkspaces.value.length === 0 ? searchQuery.value.trim() : ''
+  filteredWorkspaces.value.length === 0 ? searchQuery.value.trim() : '',
 )
 
 const hasLoadError = computed(
   () =>
     initState.value === 'error' &&
-    !(error.value instanceof OpenCloudSsoChoiceRequired)
+    !(error.value instanceof OpenCloudSsoChoiceRequired),
 )
 
 function retryLoad() {
   workspaceStore.initialize().catch((error: unknown) =>
     reportError(error, {
       errorType: 'error_retrying_workspace_list',
-      surface: 'workspace'
-    })
+      surface: 'workspace',
+    }),
   )
 }
 

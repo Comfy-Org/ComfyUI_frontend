@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 
 import type {
   AgentMessage,
-  AgentThreadListResponse
+  AgentThreadListResponse,
 } from '@comfyorg/ingest-types'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -10,12 +10,12 @@ import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import type {
   AgentTurnAccepted,
-  CloudWorkflowEntry
+  CloudWorkflowEntry,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -51,7 +51,7 @@ test.describe(
   () => {
     test("a brand-new default-path tab does not inherit an abandoned tab's real content", async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }, testInfo) => {
       test.setTimeout(90_000)
 
@@ -69,14 +69,14 @@ test.describe(
           THREAD_KEY,
           staleWorkflowId,
           DEFAULT_TAB_PATH,
-          THREAD_ID
-        ] as const
+          THREAD_ID,
+        ] as const,
       )
 
       const hostSocket = new AgentFollowerHostSocket(
         page,
         staleWorkflowId,
-        host
+        host,
       )
       await hostSocket.install()
 
@@ -89,8 +89,8 @@ test.describe(
           role: 'user',
           status: 'complete',
           workflow_id: staleWorkflowId,
-          content: { text: EARLIER_REQUEST }
-        }
+          content: { text: EARLIER_REQUEST },
+        },
       ]
       const threads: AgentThreadListResponse = {
         threads: [
@@ -103,14 +103,14 @@ test.describe(
             message_count: 1,
             created_at: '2026-09-11T10:00:00Z',
             updated_at: '2026-09-11T10:00:00Z',
-            last_message_at: '2026-09-11T10:00:00Z'
-          }
+            last_message_at: '2026-09-11T10:00:00Z',
+          },
         ],
-        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false },
       }
       const posted: unknown[] = []
       await page.route('**/api/agent/threads?*', (route) =>
-        route.fulfill(jsonRoute(threads))
+        route.fulfill(jsonRoute(threads)),
       )
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() === 'GET')
@@ -123,7 +123,7 @@ test.describe(
           workflow_id:
             body.current_tab_unbound === true
               ? 'a81718a4-02ae-41e6-ae85-000000000001'
-              : staleWorkflowId
+              : staleWorkflowId,
         }
         return route.fulfill({ ...jsonRoute(accepted), status: 202 })
       })
@@ -136,18 +136,18 @@ test.describe(
               has_more: false,
               limit: 100,
               offset: 0,
-              total: cloudWorkflows.length
-            }
-          })
-        )
+              total: cloudWorkflows.length,
+            },
+          }),
+        ),
       )
 
       await bootAgentApp(page, agentFlagEnabled, {
         settings: {
           'Comfy.VueNodes.Enabled': true,
-          'Comfy.Graph.CanvasInfo': false
+          'Comfy.Graph.CanvasInfo': false,
         },
-        objectInfo: 'server'
+        objectInfo: 'server',
       })
 
       const savedFiles: UserDataFullInfo[] = []
@@ -158,26 +158,26 @@ test.describe(
           jsonRoute(
             savedFiles.map((file) => ({
               ...file,
-              path: file.path.slice('workflows/'.length)
-            }))
-          )
+              path: file.path.slice('workflows/'.length),
+            })),
+          ),
         )
       })
       await page.route('**/api/userdata/*', (route) => {
         const path = decodeURIComponent(
-          new URL(route.request().url()).pathname.split('/userdata/')[1]
+          new URL(route.request().url()).pathname.split('/userdata/')[1],
         )
         if (!path.startsWith('workflows/')) return route.fallback()
         if (route.request().method() !== 'POST')
           return route.fulfill({ status: 404 })
         cloudWorkflows.push({
           id: 'a81718a4-02ae-41e6-ae85-000000000001',
-          name: path.slice('workflows/'.length, -'.json'.length)
+          name: path.slice('workflows/'.length, -'.json'.length),
         })
         const file: UserDataFullInfo = {
           path,
           modified: Date.now(),
-          size: route.request().postDataBuffer()?.length ?? 1
+          size: route.request().postDataBuffer()?.length ?? 1,
         }
         savedFiles.push(file)
         return route.fulfill(jsonRoute(file))
@@ -196,10 +196,10 @@ test.describe(
       const panel = agentPanel.root
       await expect(panel).toBeVisible()
       await expect(panel.getByTestId('user-message-bubble')).toHaveText([
-        EARLIER_REQUEST
+        EARLIER_REQUEST,
       ])
       const unavailable = panel.getByText(
-        enMessages.agent.targetWorkflowUnavailable
+        enMessages.agent.targetWorkflowUnavailable,
       )
       await expect(unavailable).toBeVisible()
 
@@ -216,22 +216,22 @@ test.describe(
       await agentPanel.sendButton.click()
       await expect.poll(() => posted.length).toBe(1)
       expect(posted[0]).not.toMatchObject({
-        workflow_id: staleWorkflowId
+        workflow_id: staleWorkflowId,
       })
       expect(posted[0]).toMatchObject({
-        current_tab_unbound: true
+        current_tab_unbound: true,
       })
 
       await testInfo.attach('stale-workflow-canvas', {
         body: await page.screenshot({
-          path: testInfo.outputPath('stale-workflow-canvas.png')
+          path: testInfo.outputPath('stale-workflow-canvas.png'),
         }),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await expect(tabs).toHaveCount(1)
       await expect(topbar.getActiveTab()).toContainText(DEFAULT_TAB_NAME)
       await expect(page.getByTestId('node-title')).toHaveText(initialNodeTitles)
     })
-  }
+  },
 )

@@ -17,15 +17,15 @@ export const tsExpectErrorAssertsCompilerError: Rule = {
     type: 'problem',
     docs: {
       description:
-        'Allow @ts-expect-error only in tests, where it asserts a compiler error'
+        'Allow @ts-expect-error only in tests, where it asserts a compiler error',
     },
     schema: [],
     messages: {
       outsideTest:
         'Do not suppress a compiler error. @ts-expect-error is allowed only in a *.test.ts(x) file that asserts the compiler rejects a line. Fix the type instead: narrow it, parse unknown input at the boundary, or correct the source type (docs/guidance/typescript.md).',
       undescribed:
-        'Name the compiler error this @ts-expect-error asserts. Test files may use the directive on purpose, to prove the compiler rejects a line, but lint cannot tell that from a suppression; to pass invalid runtime input, type it as unknown instead.'
-    }
+        'Name the compiler error this @ts-expect-error asserts. Test files may use the directive on purpose, to prove the compiler rejects a line, but lint cannot tell that from a suppression; to pass invalid runtime input, type it as unknown instead.',
+    },
   },
   create(context) {
     const inTest = TEST_FILE.test(context.filename)
@@ -44,7 +44,7 @@ export const tsExpectErrorAssertsCompilerError: Rule = {
             context.report({ node: comment, messageId: 'undescribed' })
           }
         }
-      }
+      },
     }
-  }
+  },
 }

@@ -17,7 +17,7 @@ export function useBillingPlanRow() {
     subscriptionStatus,
     subscriptionState,
     billingStatus,
-    isTeamPlan
+    isTeamPlan,
   } = useBillingContext()
   const { quotaEnabled, available, maxAvailable } = useFreeTierQuota()
   const scheduled = useScheduledPlanChange()
@@ -40,7 +40,7 @@ export function useBillingPlanRow() {
   const freeRuns = computed(() =>
     quotaEnabled.value
       ? { remaining: available.value, total: maxAvailable.value }
-      : null
+      : null,
   )
 
   const subscriptionFacts = computed(() => {
@@ -50,7 +50,7 @@ export function useBillingPlanRow() {
         duration: null,
         planName: null,
         renewalDate: null,
-        endDate: null
+        endDate: null,
       }
     }
     return {
@@ -58,7 +58,7 @@ export function useBillingPlanRow() {
       planName: planNameFor(current.tier),
       renewalDate: current.renewalDate,
       endDate: current.endDate,
-      endedAt: current.endedAt
+      endedAt: current.endedAt,
     }
   })
 
@@ -70,8 +70,8 @@ export function useBillingPlanRow() {
       billingStatus: billingStatus.value,
       scheduledChange: scheduledChange.value,
       freeRuns: freeRuns.value,
-      planKind: planKind.value
-    })
+      planKind: planKind.value,
+    }),
   )
 
   return { state }

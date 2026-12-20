@@ -2,13 +2,13 @@ import { expect } from '@playwright/test'
 
 import {
   expectSharedQueryContract,
-  test
+  test,
 } from '@e2e/fixtures/assetsApiParityFixture'
 
 test.describe('Assets sidebar Asset API contract', { tag: '@oss' }, () => {
   test('uses the shared query contract when enabled on OSS', async ({
     assetApiRequests,
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.featureFlags.setServerFlagsPersistent({ assets: true })
     const tab = comfyPage.menu.assetsTab
@@ -27,7 +27,7 @@ test.describe(
   () => {
     test('uses the shared query contract', async ({
       assetApiRequests,
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.assetsTab
       await tab.open()
@@ -37,5 +37,5 @@ test.describe(
 
       expectSharedQueryContract(assetApiRequests)
     })
-  }
+  },
 )

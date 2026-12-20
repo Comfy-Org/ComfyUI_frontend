@@ -4,14 +4,14 @@ import type {
   AgentMessage,
   AgentPostMessageRequest,
   AgentThreadListResponse,
-  AgentTurnAccepted
+  AgentTurnAccepted,
 } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 
 import type {
   AgentWsEvent,
   PersistedThinkingEntry,
-  PersistedToolCallSummary
+  PersistedToolCallSummary,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import { agentTest } from '@e2e/fixtures/agentPanelFixture'
@@ -47,7 +47,7 @@ export const promptHistoryTest = base.extend<{
     streamLatestTurn: (reply: string) => Promise<void>
     persistAndFinishLatestTurn: (
       reply: string,
-      chargeMicroUsd: number
+      chargeMicroUsd: number,
     ) => Promise<void>
     finishLatestTurn: (reply: string, chargeMicroUsd: number) => Promise<void>
   }
@@ -58,7 +58,7 @@ export const promptHistoryTest = base.extend<{
   },
   promptHistory: async (
     { page, workflowSelection, getAgentSocket, serverTurnIds },
-    use
+    use,
   ) => {
     void workflowSelection
     const requests: AgentPostMessageRequest[] = []
@@ -79,16 +79,16 @@ export const promptHistoryTest = base.extend<{
                 message_count: messages.length,
                 created_at: '2026-09-11T10:00:00Z',
                 updated_at: '2026-09-11T10:00:00Z',
-                last_message_at: '2026-09-11T10:00:00Z'
-              }
+                last_message_at: '2026-09-11T10:00:00Z',
+              },
             ]
           : [],
         pagination: {
           offset: 0,
           limit: 100,
           total: threadId ? 1 : 0,
-          has_more: false
-        }
+          has_more: false,
+        },
       }
       return route.fulfill(jsonRoute(threads))
     })
@@ -96,12 +96,12 @@ export const promptHistoryTest = base.extend<{
       if (route.request().method() === 'GET') {
         historyReads++
         historyRequestThreadIds.push(
-          new URL(route.request().url()).pathname.split('/').at(-2)!
+          new URL(route.request().url()).pathname.split('/').at(-2)!,
         )
         return route.fulfill(jsonRoute(messages))
       }
       const request = zAgentPostMessageRequest.parse(
-        route.request().postDataJSON()
+        route.request().postDataJSON(),
       )
       requests.push(request)
       threadId = new URL(route.request().url()).pathname.split('/').at(-2)!
@@ -121,8 +121,8 @@ export const promptHistoryTest = base.extend<{
           workflow_id: request.workflow_id,
           content: {
             text: request.content,
-            workflow_references: request.workflow_references
-          }
+            workflow_references: request.workflow_references,
+          },
         },
         {
           id: messageId,
@@ -130,12 +130,12 @@ export const promptHistoryTest = base.extend<{
           turn_id: turnId,
           seq: messages.length + 2,
           role: 'assistant',
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       )
       const accepted: AgentTurnAccepted = {
         thread_id: threadId,
-        message_id: messageId
+        message_id: messageId,
       }
       return route.fulfill({ ...jsonRoute(accepted), status: 202 })
     })
@@ -151,11 +151,11 @@ export const promptHistoryTest = base.extend<{
         await route.fulfill(jsonRoute(accepted))
         const done: AgentWsEvent = {
           type: 'agent_message_done',
-          data: { message_id: messageId, thread_id: threadId }
+          data: { message_id: messageId, thread_id: threadId },
         }
         const socket = await getAgentSocket()
         socket.send(JSON.stringify(done))
-      }
+      },
     )
     const latestAssistantTurn = () => {
       const turn = messages.findLast(({ role }) => role === 'assistant')
@@ -171,14 +171,14 @@ export const promptHistoryTest = base.extend<{
           data: {
             message_id: turn.id,
             thread_id: threadId,
-            delta: reply
-          }
-        } satisfies AgentWsEvent)
+            delta: reply,
+          },
+        } satisfies AgentWsEvent),
       )
     }
     const persistAndFinishLatestTurn = async (
       reply: string,
-      chargeMicroUsd: number
+      chargeMicroUsd: number,
     ) => {
       const turn = latestAssistantTurn()
       turn.status = 'complete'
@@ -189,7 +189,7 @@ export const promptHistoryTest = base.extend<{
         total_tokens: 15,
         cache_creation_input_tokens: 0,
         cache_read_input_tokens: 0,
-        charge_micro_usd: chargeMicroUsd
+        charge_micro_usd: chargeMicroUsd,
       }
       const socket = await getAgentSocket()
       socket.send(
@@ -198,9 +198,9 @@ export const promptHistoryTest = base.extend<{
           data: {
             message_id: turn.id,
             thread_id: threadId,
-            usage
-          }
-        } satisfies AgentWsEvent)
+            usage,
+          },
+        } satisfies AgentWsEvent),
       )
     }
     await use({
@@ -217,7 +217,7 @@ export const promptHistoryTest = base.extend<{
       finishLatestTurn: async (reply, chargeMicroUsd) => {
         await streamLatestTurn(reply)
         await persistAndFinishLatestTurn(reply, chargeMicroUsd)
-      }
+      },
     })
-  }
+  },
 })

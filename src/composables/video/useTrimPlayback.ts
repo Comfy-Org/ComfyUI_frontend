@@ -23,7 +23,7 @@ export function useTrimPlayback(options: UseTrimPlaybackOptions) {
     endFrame,
     playheadFrame,
     frameToTime,
-    timeToFrame
+    timeToFrame,
   } = options
 
   const isPlaying = ref(false)

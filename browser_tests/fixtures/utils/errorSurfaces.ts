@@ -19,17 +19,17 @@ const trackedPages = new WeakSet<Page>()
 const visibleErrorSurfaceSelectors = [
   {
     surface: 'errorOverlay',
-    selector: `[data-testid="${TestIds.dialogs.errorOverlay}"]`
+    selector: `[data-testid="${TestIds.dialogs.errorOverlay}"]`,
   },
   {
     surface: 'errorDialog',
-    selector: `[data-testid="${TestIds.dialogs.errorDialog}"]`
+    selector: `[data-testid="${TestIds.dialogs.errorDialog}"]`,
   },
   { surface: 'nodeRenderErrors', selector: '.node-error' },
   {
     surface: 'errorToasts',
-    selector: toastSelector('error')
-  }
+    selector: toastSelector('error'),
+  },
 ]
 
 const visibleErrorSampleIntervalMs = 100
@@ -51,7 +51,7 @@ function installVisibleErrorRecorder(config: {
         !(element instanceof HTMLElement) ||
         !element.checkVisibility({
           checkOpacity: true,
-          checkVisibilityCSS: true
+          checkVisibilityCSS: true,
         })
       )
         continue
@@ -80,7 +80,7 @@ export async function trackVisibleErrors(page: Page): Promise<void> {
   if (trackedPages.has(page)) return
   const config = {
     selectors: visibleErrorSurfaceSelectors,
-    sampleIntervalMs: visibleErrorSampleIntervalMs
+    sampleIntervalMs: visibleErrorSampleIntervalMs,
   }
   await page.addInitScript(installVisibleErrorRecorder, config)
   await page.evaluate(installVisibleErrorRecorder, config)
@@ -96,18 +96,18 @@ export function errorSurfaces(page: Page): Record<string, Locator> {
     errorOverlay: page.getByTestId(TestIds.dialogs.errorOverlay),
     errorDialog: page.getByTestId(TestIds.dialogs.errorDialog),
     nodeRenderErrors: page.locator('.node-error'),
-    errorToasts: new ToastHelper(page).toastErrors
+    errorToasts: new ToastHelper(page).toastErrors,
   }
 }
 
 async function surfaceTexts(
   page: Page,
   surface: string,
-  locator: Locator
+  locator: Locator,
 ): Promise<string[]> {
   try {
     return (await locator.allInnerTexts()).map((text) =>
-      text.replace(/\s+/g, ' ').trim().slice(0, 300)
+      text.replace(/\s+/g, ' ').trim().slice(0, 300),
     )
   } catch (error) {
     if (page.isClosed() || /has been closed/.test(String(error))) throw error
@@ -119,23 +119,23 @@ async function surfaceTexts(
 // user-visible error surface is empty at the caller's readiness boundary.
 export async function expectNoVisibleErrors(
   page: Page,
-  context: string
+  context: string,
 ): Promise<void> {
   expect(
     trackedPages.has(page),
-    `${context}: visible-error recorder was not installed before navigation`
+    `${context}: visible-error recorder was not installed before navigation`,
   ).toBe(true)
   const history = await page.evaluate(
-    () => (window as VisibleErrorWindow).__cnVisibleErrors
+    () => (window as VisibleErrorWindow).__cnVisibleErrors,
   )
   expect(
     history,
-    `${context}: visible-error recorder sentinel is missing`
+    `${context}: visible-error recorder sentinel is missing`,
   ).toBeDefined()
   expect(history, `${context}: transient visible errors`).toEqual([])
   for (const [surface, locator] of Object.entries(errorSurfaces(page)))
     expect(
       await surfaceTexts(page, surface, locator),
-      `${context}: ${surface}`
+      `${context}: ${surface}`,
     ).toEqual([])
 }

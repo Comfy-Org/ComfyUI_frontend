@@ -17,7 +17,7 @@ interface Candidate {
 function candidate(
   nodeId: string | undefined,
   name = `${nodeId}.bin`,
-  widgetName = 'file'
+  widgetName = 'file',
 ): Candidate {
   return { nodeId, widgetName, name }
 }
@@ -25,7 +25,7 @@ function candidate(
 function createCandidates(onRemoved?: (removed: Candidate[]) => void) {
   const scope = effectScope()
   const candidates = scope.run(() =>
-    useRootGraphCandidates<Candidate>({ onRemoved })
+    useRootGraphCandidates<Candidate>({ onRemoved }),
   )
   if (!candidates) throw new Error('Expected root graph candidates')
   onTestFinished(() => scope.stop())
@@ -44,7 +44,7 @@ describe(useRootGraphCandidates, () => {
       remove: (c: ReturnType<typeof createCandidates>) =>
         c.removeCandidatesByNodeId(ROOT, '1'),
       seeded: ['1', '2', '1:3'],
-      remaining: ['2', '1:3']
+      remaining: ['2', '1:3'],
     },
     {
       remover: 'removeCandidatesByNodeId',
@@ -52,7 +52,7 @@ describe(useRootGraphCandidates, () => {
       remove: (c: ReturnType<typeof createCandidates>) =>
         c.removeCandidatesByNodeId(ROOT, '1'),
       seeded: ['1'],
-      remaining: null
+      remaining: null,
     },
     {
       remover: 'removeCandidatesByWidget',
@@ -60,7 +60,7 @@ describe(useRootGraphCandidates, () => {
       remove: (c: ReturnType<typeof createCandidates>) =>
         c.removeCandidatesByWidget(ROOT, '1', 'file'),
       seeded: ['1', '2'],
-      remaining: ['2']
+      remaining: ['2'],
     },
     {
       remover: 'removeCandidatesInContainer',
@@ -68,7 +68,7 @@ describe(useRootGraphCandidates, () => {
       remove: (c: ReturnType<typeof createCandidates>) =>
         c.removeCandidatesInContainer(ROOT, '65:70'),
       seeded: ['65:70:63', '65:70:80:5', '65:705:1', '65:70', '65:80:5'],
-      remaining: ['65:705:1', '65:70', '65:80:5']
+      remaining: ['65:705:1', '65:70', '65:80:5'],
     },
     {
       remover: 'removeCandidatesInContainer',
@@ -76,28 +76,28 @@ describe(useRootGraphCandidates, () => {
       remove: (c: ReturnType<typeof createCandidates>) =>
         c.removeCandidatesInContainer(ROOT, '65:70'),
       seeded: ['65:70:63', '65:70:64'],
-      remaining: null
-    }
+      remaining: null,
+    },
   ])(
     '$remover removes $scenario the matching candidates',
     ({ remove, seeded, remaining }) => {
       const candidates = createCandidates()
       candidates.setCandidates(
         ROOT,
-        seeded.map((id) => candidate(id))
+        seeded.map((id) => candidate(id)),
       )
 
       remove(candidates)
 
       expect(nodeIdsOf(candidates.candidatesFor(ROOT))).toEqual(remaining)
-    }
+    },
   )
 
   it('removeCandidatesInContainer keeps candidates without a node id', () => {
     const candidates = createCandidates()
     candidates.setCandidates(ROOT, [
       candidate(undefined, 'workflow.bin'),
-      candidate('65:70:1')
+      candidate('65:70:1'),
     ])
 
     candidates.removeCandidatesInContainer(ROOT, '65:70')
@@ -111,7 +111,7 @@ describe(useRootGraphCandidates, () => {
     candidates.setCandidates(ROOT, [candidate('5')])
     const onChange = vi.fn()
     const stop = watch(() => candidates.candidatesFor(ROOT), onChange, {
-      flush: 'sync'
+      flush: 'sync',
     })
 
     candidates.removeCandidatesByNodeId(ROOT, '99')
@@ -138,22 +138,22 @@ describe(useRootGraphCandidates, () => {
     { scenario: 'appends new candidates', existing: ['1'], added: ['2'] },
     { scenario: 'starts an empty root', existing: [], added: ['2'] },
     { scenario: 'skips duplicates', existing: ['1'], added: ['1'] },
-    { scenario: 'ignores an empty list', existing: [], added: [] }
+    { scenario: 'ignores an empty list', existing: [], added: [] },
   ])('addCandidates $scenario', ({ existing, added }) => {
     const candidates = createCandidates()
     candidates.setCandidates(
       ROOT,
-      existing.map((id) => candidate(id))
+      existing.map((id) => candidate(id)),
     )
 
     candidates.addCandidates(
       ROOT,
-      added.map((id) => candidate(id))
+      added.map((id) => candidate(id)),
     )
 
     const expected = [...new Set([...existing, ...added])]
     expect(nodeIdsOf(candidates.candidatesFor(ROOT))).toEqual(
-      expected.length ? expected : null
+      expected.length ? expected : null,
     )
   })
 
@@ -161,11 +161,11 @@ describe(useRootGraphCandidates, () => {
     const candidates = createCandidates()
     candidates.setCandidates(ROOT, [
       candidate('1', 'a.bin'),
-      candidate('1', 'b.bin', 'other')
+      candidate('1', 'b.bin', 'other'),
     ])
 
     expect(candidates.candidatesOnWidget(ROOT, '1', 'file')).toEqual([
-      candidate('1', 'a.bin')
+      candidate('1', 'a.bin'),
     ])
 
     candidates.removeCandidatesByWidget(ROOT, '1', 'file')
@@ -188,9 +188,9 @@ describe(useRootGraphCandidates, () => {
   it.for([
     {
       ending: 'cleared',
-      end: (c: ReturnType<typeof createCandidates>) => c.clear(ROOT)
+      end: (c: ReturnType<typeof createCandidates>) => c.clear(ROOT),
     },
-    { ending: 'released', end: () => releaseRootGraph(ROOT) }
+    { ending: 'released', end: () => releaseRootGraph(ROOT) },
   ])(
     'drops only the $ending root graph candidates and verification',
     ({ end }) => {
@@ -208,7 +208,7 @@ describe(useRootGraphCandidates, () => {
       expect(nodeIdsOf(candidates.candidatesFor(OTHER_ROOT))).toEqual(['2'])
       expect(kept.signal.aborted).toBe(false)
       expect(candidates.isVerifying(OTHER_ROOT)).toBe(true)
-    }
+    },
   )
 
   it('keeps a superseded verification from ending the current one', () => {

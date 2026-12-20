@@ -14,33 +14,33 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 vi.mock(import('@/composables/useCopyToClipboard'), () => {
   const copyToClipboard = vi.fn(
     (_text: string, _options?: { toastOnSuccess?: boolean }) =>
-      Promise.resolve(true)
+      Promise.resolve(true),
   )
   return { useCopyToClipboard: () => ({ copyToClipboard }) }
 })
 
 vi.mock(import('@/base/common/downloadUtil'), () => ({
-  downloadBlob: vi.fn()
+  downloadBlob: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 vi.mock(import('@/platform/workflow/deploy/utils/agentApps'), () => ({
-  openAgentApp: vi.fn()
+  openAgentApp: vi.fn(),
 }))
 
 const GRAPH = { nodes: [{ id: 1, type: 'KSampler' }], links: [] }
 
 function setActiveWorkflow(
   filename = 'portrait-upscale.json',
-  activeState: Record<string, unknown> = GRAPH
+  activeState: Record<string, unknown> = GRAPH,
 ) {
   useWorkflowStore().activeWorkflow = fromPartial({
     filename,
     activeState,
-    changeTracker: { prepareForSave: vi.fn() }
+    changeTracker: { prepareForSave: vi.fn() },
   })
 }
 
@@ -54,19 +54,19 @@ describe('useAgentHandoff', () => {
 
     expect(useCopyToClipboard().copyToClipboard).toHaveBeenCalledWith(
       expect.stringContaining(
-        '# Turn `portrait-upscale` into a Comfy API Build'
+        '# Turn `portrait-upscale` into a Comfy API Build',
       ),
-      { toastOnSuccess: false }
+      { toastOnSuccess: false },
     )
     expect(useCopyToClipboard().copyToClipboard).toHaveBeenCalledWith(
       expect.stringContaining(
-        'downloaded the workflow as `portrait-upscale.json`'
+        'downloaded the workflow as `portrait-upscale.json`',
       ),
-      expect.anything()
+      expect.anything(),
     )
     expect(useCopyToClipboard().copyToClipboard).toHaveBeenCalledWith(
       expect.stringContaining('- `KSampler`'),
-      expect.anything()
+      expect.anything(),
     )
     expect(downloadBlob).toHaveBeenCalledOnce()
     const [filename, blob] = vi.mocked(downloadBlob).mock.calls[0]
@@ -81,7 +81,7 @@ describe('useAgentHandoff', () => {
       async () => {
         order.push('copy')
         return true
-      }
+      },
     )
     vi.mocked(downloadBlob).mockImplementationOnce(() => {
       order.push('download')
@@ -96,36 +96,36 @@ describe('useAgentHandoff', () => {
     {
       distribution: 'localhost',
       path: '## Your path: create from the install, or from the workflow file',
-      downloads: 0
+      downloads: 0,
     },
     {
       distribution: 'desktop',
       path: '## Your path: create from the Desktop snapshot',
-      downloads: 0
-    }
+      downloads: 0,
+    },
   ] as const)(
     'sends $distribution its own path, downloading the workflow $downloads times',
     async ({ distribution, path, downloads }) => {
       setActiveWorkflow()
 
       await expect(useAgentHandoff(distribution).copyBrief()).resolves.toBe(
-        true
+        true,
       )
 
       expect(
         String(
-          vi.mocked(useCopyToClipboard().copyToClipboard).mock.lastCall?.[0]
-        )
+          vi.mocked(useCopyToClipboard().copyToClipboard).mock.lastCall?.[0],
+        ),
       ).toContain(path)
       expect(downloadBlob).toHaveBeenCalledTimes(downloads)
-    }
+    },
   )
 
   it.for([
     { app: 'claude', distribution: 'localhost', downloads: 0 },
     { app: 'codex', distribution: 'localhost', downloads: 0 },
     { app: 'claude', distribution: 'cloud', downloads: 1 },
-    { app: 'codex', distribution: 'desktop', downloads: 0 }
+    { app: 'codex', distribution: 'desktop', downloads: 0 },
   ] as const)(
     'opens the brief in the $app desktop app, downloading the workflow $downloads times on $distribution',
     ({ app, distribution, downloads }) => {
@@ -136,11 +136,11 @@ describe('useAgentHandoff', () => {
       expect(openAgentApp).toHaveBeenCalledExactlyOnceWith(
         app,
         expect.stringContaining(
-          '# Turn `portrait-upscale` into a Comfy API Build'
-        )
+          '# Turn `portrait-upscale` into a Comfy API Build',
+        ),
       )
       expect(downloadBlob).toHaveBeenCalledTimes(downloads)
-    }
+    },
   )
 
   it('downloads the workflow before opening the agent app', () => {
@@ -170,43 +170,43 @@ describe('useAgentHandoff', () => {
     expect(openAgentApp).not.toHaveBeenCalled()
     expect(reportError).toHaveBeenCalledExactlyOnceWith(downloadError, {
       errorType: 'error_opening_deploy_agent_brief',
-      surface: 'platform'
+      surface: 'platform',
     })
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         description:
           'The brief for your agent could not be prepared. Try again.',
-        kind: 'error'
-      })
+        kind: 'error',
+      }),
     ])
   })
 
   it('lists the model a known loader loads, and not prompt text ending in .pt', async () => {
     useNodeDefStore().nodeDefsByName = {
       CheckpointLoaderSimple: fromPartial<ComfyNodeDefImpl>({
-        name: 'CheckpointLoaderSimple'
+        name: 'CheckpointLoaderSimple',
       }),
-      CLIPTextEncode: fromPartial<ComfyNodeDefImpl>({ name: 'CLIPTextEncode' })
+      CLIPTextEncode: fromPartial<ComfyNodeDefImpl>({ name: 'CLIPTextEncode' }),
     }
     setActiveWorkflow('portrait-upscale.json', {
       nodes: [
         {
           id: 1,
           type: 'CheckpointLoaderSimple',
-          widgets_values: ['sd_xl.safetensors']
+          widgets_values: ['sd_xl.safetensors'],
         },
         {
           id: 2,
           type: 'CLIPTextEncode',
-          widgets_values: ['a photo of my cat.pt']
-        }
-      ]
+          widgets_values: ['a photo of my cat.pt'],
+        },
+      ],
     })
 
     await useAgentHandoff('cloud').copyBrief()
 
     const brief = String(
-      vi.mocked(useCopyToClipboard().copyToClipboard).mock.lastCall?.[0]
+      vi.mocked(useCopyToClipboard().copyToClipboard).mock.lastCall?.[0],
     )
     expect(brief).toContain('- `sd_xl.safetensors`')
     expect(brief).not.toContain('cat.pt')
@@ -215,8 +215,8 @@ describe('useAgentHandoff', () => {
   it('lists every model input of a loader that has several', async () => {
     useNodeDefStore().nodeDefsByName = {
       INPAINT_LoadFooocusInpaint: fromPartial<ComfyNodeDefImpl>({
-        name: 'INPAINT_LoadFooocusInpaint'
-      })
+        name: 'INPAINT_LoadFooocusInpaint',
+      }),
     }
     setActiveWorkflow('portrait-upscale.json', {
       nodes: [
@@ -225,16 +225,16 @@ describe('useAgentHandoff', () => {
           type: 'INPAINT_LoadFooocusInpaint',
           widgets_values: {
             head: 'fooocus_inpaint_head.pth',
-            patch: 'inpaint_v26.fooocus.patch'
-          }
-        }
-      ]
+            patch: 'inpaint_v26.fooocus.patch',
+          },
+        },
+      ],
     })
 
     await useAgentHandoff('cloud').copyBrief()
 
     const brief = String(
-      vi.mocked(useCopyToClipboard().copyToClipboard).mock.lastCall?.[0]
+      vi.mocked(useCopyToClipboard().copyToClipboard).mock.lastCall?.[0],
     )
     expect(brief).toContain('- `fooocus_inpaint_head.pth`')
     expect(brief).toContain('- `inpaint_v26.fooocus.patch`')
@@ -247,29 +247,29 @@ describe('useAgentHandoff', () => {
       values: {
         'loras.0.lora_name': 'A.safetensors',
         'loras.2.lora_name': 'B.safetensors',
-        prompt: 'C.safetensors'
-      }
+        prompt: 'C.safetensors',
+      },
     },
     {
       format: 'positional',
       nodeType: 'LoadLoraTextEncoder',
-      values: ['B.safetensors', 0.5, true, 'A.safetensors', 1, false]
-    }
+      values: ['B.safetensors', 0.5, true, 'A.safetensors', 1, false],
+    },
   ])(
     'lists repeated LoRA model fields in a $format workflow',
     ({ nodeType, values }) => {
       useNodeDefStore().nodeDefsByName = {
-        [nodeType]: fromPartial<ComfyNodeDefImpl>({ name: nodeType })
+        [nodeType]: fromPartial<ComfyNodeDefImpl>({ name: nodeType }),
       }
       setActiveWorkflow('loras.json', {
-        nodes: [{ id: 1, type: nodeType, widgets_values: values }]
+        nodes: [{ id: 1, type: nodeType, widgets_values: values }],
       })
 
       expect(useAgentHandoff('cloud').captureInputs().models).toEqual([
         'A.safetensors',
-        'B.safetensors'
+        'B.safetensors',
       ])
-    }
+    },
   )
 
   it('keeps the file when the brief did not reach the clipboard', async () => {
@@ -281,7 +281,7 @@ describe('useAgentHandoff', () => {
     expect(downloadBlob).not.toHaveBeenCalled()
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       errorType: 'error_copying_deploy_agent_brief',
-      surface: 'platform'
+      surface: 'platform',
     })
   })
 
@@ -292,7 +292,7 @@ describe('useAgentHandoff', () => {
 
     expect(useCopyToClipboard().copyToClipboard).toHaveBeenCalledWith(
       expect.stringContaining('No node classes were read from the graph.'),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -303,8 +303,8 @@ describe('useAgentHandoff', () => {
       changeTracker: {
         prepareForSave: () => {
           throw new TypeError('canvas is gone')
-        }
-      }
+        },
+      },
     })
 
     await expect(useAgentHandoff('cloud').copyBrief()).resolves.toBe(false)
@@ -312,14 +312,14 @@ describe('useAgentHandoff', () => {
     expect(useCopyToClipboard().copyToClipboard).not.toHaveBeenCalled()
     expect(reportError).toHaveBeenCalledWith(expect.any(TypeError), {
       errorType: 'error_copying_deploy_agent_brief',
-      surface: 'platform'
+      surface: 'platform',
     })
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         description:
           'The brief for your agent could not be prepared. Try again.',
-        kind: 'error'
-      })
+        kind: 'error',
+      }),
     ])
     expect(downloadBlob).not.toHaveBeenCalled()
   })
@@ -335,14 +335,14 @@ describe('useAgentHandoff', () => {
     expect(useCopyToClipboard().copyToClipboard).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       errorType: 'error_copying_deploy_agent_brief',
-      surface: 'platform'
+      surface: 'platform',
     })
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         description:
           'The brief for your agent could not be prepared. Try again.',
-        kind: 'error'
-      })
+        kind: 'error',
+      }),
     ])
   })
 
@@ -353,15 +353,15 @@ describe('useAgentHandoff', () => {
       changeTracker: {
         prepareForSave: () => {
           workflow.activeState = { nodes: [{ id: 1, type: 'FreshClass' }] }
-        }
-      }
+        },
+      },
     }
     useWorkflowStore().activeWorkflow = fromPartial(workflow)
 
     await useAgentHandoff('cloud').copyBrief()
 
     const brief = String(
-      vi.mocked(useCopyToClipboard().copyToClipboard).mock.lastCall?.[0]
+      vi.mocked(useCopyToClipboard().copyToClipboard).mock.lastCall?.[0],
     )
     expect(brief).toContain('- `FreshClass`')
     expect(brief).not.toContain('StaleClass')
@@ -376,7 +376,7 @@ describe('useAgentHandoff', () => {
 
     expect(useCopyToClipboard().copyToClipboard).toHaveBeenCalledWith(
       expect.stringContaining('downloaded the workflow as `releasev2.json`'),
-      expect.anything()
+      expect.anything(),
     )
     expect(vi.mocked(downloadBlob).mock.calls[0][0]).toBe('releasev2.json')
   })
@@ -389,7 +389,7 @@ describe('useAgentHandoff', () => {
       workflowFileName: 'workflow.json',
       nodeClasses: [],
       nodePacks: [],
-      models: []
+      models: [],
     })
   })
 })

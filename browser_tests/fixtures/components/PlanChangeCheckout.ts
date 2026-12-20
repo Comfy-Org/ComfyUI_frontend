@@ -11,7 +11,7 @@ export class PlanChangeCheckout {
   constructor(private readonly page: Page) {
     this.pricingHeading = page.getByRole('heading', { name: 'Choose a Plan' })
     this.confirmHeading = page.getByRole('heading', {
-      name: 'Confirm your upgrade'
+      name: 'Confirm your upgrade',
     })
     this.confirmButton = page.getByRole('button', { name: 'Confirm upgrade' })
     this.successHeading = page.getByRole('heading', { name: "You're all set" })

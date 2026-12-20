@@ -16,24 +16,24 @@ const samples = {
   widgetFolderLock: {
     wireKey: 'widget_folder_locks',
     wire: ['MOSS', 'image'],
-    component: { directory: ['MOSS', 'image'] }
+    component: { directory: ['MOSS', 'image'] },
   },
   widgetHeight: {
     wireKey: 'widgetHeights',
     wire: 137,
-    component: { height: 137 }
+    component: { height: 137 },
   },
   outputName: {
     wireKey: 'outputNames',
     wire: [
       { name: 'backbone#1', label: 'backbone' },
-      { name: 'refiner', label: 'refiner' }
+      { name: 'refiner', label: 'refiner' },
     ],
     component: [
       { name: 'backbone#1', label: 'backbone' },
-      { name: 'refiner', label: 'refiner' }
-    ]
-  }
+      { name: 'refiner', label: 'refiner' },
+    ],
+  },
 } satisfies Record<
   ReturnType<(typeof nodeComponentStores)[number]>['$id'],
   { wireKey: string; wire: NodeProperty; component: object }
@@ -43,12 +43,12 @@ function configureWith(sample: (typeof samples)[keyof typeof samples]) {
   return (node: LGraphNode) =>
     node.configure({
       ...node.serialize(),
-      properties: { [sample.wireKey]: { model: sample.wire, broken: false } }
+      properties: { [sample.wireKey]: { model: sample.wire, broken: false } },
     })
 }
 
 describe.for(
-  nodeComponentStores.map((useStore) => ({ name: useStore.$id, useStore }))
+  nodeComponentStores.map((useStore) => ({ name: useStore.$id, useStore })),
 )('$name node component contract', ({ name, useStore }) => {
   const sample = samples[name]
   const configure = configureWith(sample)
@@ -64,7 +64,7 @@ describe.for(
     expect(store.get(id)).toEqual(sample.component)
     expect(node.properties).not.toHaveProperty(sample.wireKey)
     expect(node.serialize().properties?.[sample.wireKey]).toEqual({
-      model: sample.wire
+      model: sample.wire,
     })
 
     node.configure({ ...node.serialize(), properties: {} })
@@ -82,15 +82,15 @@ describe.for(
         [sample.wireKey]: {
           '': sample.wire,
           '\ud800': sample.wire,
-          'model:日本語': sample.wire
-        }
-      }
+          'model:日本語': sample.wire,
+        },
+      },
     })
     graph.add(node)
 
     expect(graph.nodes).toContain(node)
     expect(node.serialize().properties?.[sample.wireKey]).toEqual({
-      'model:日本語': sample.wire
+      'model:日本語': sample.wire,
     })
 
     const other = new LGraph()
@@ -98,11 +98,11 @@ describe.for(
     other.add(sibling)
     configure(sibling)
     expect(sibling.serialize().properties?.[sample.wireKey]).toEqual({
-      model: sample.wire
+      model: sample.wire,
     })
     graph.clear()
     expect(useStore().get(widgetId(other.id, sibling.id, 'model'))).toEqual(
-      sample.component
+      sample.component,
     )
   })
 
@@ -110,21 +110,21 @@ describe.for(
     const graph = new LGraph()
     const node = new LGraphNode(
       'missing component owner',
-      'MissingComponentOwner'
+      'MissingComponentOwner',
     )
     graph.add(node)
     const cached = {
       ...node.serialize(),
       properties: {
         extensionData: 'keep',
-        [sample.wireKey]: { model: sample.wire }
-      }
+        [sample.wireKey]: { model: sample.wire },
+      },
     }
     node.last_serialization = cached
     node.configure(cached)
     node.configure({
       ...node.serialize(),
-      properties: { extensionData: 'keep' }
+      properties: { extensionData: 'keep' },
     })
     node.pos = [31, 79]
     node.mode = LGraphEventMode.BYPASS
@@ -144,7 +144,7 @@ describe.for(
     assert(reloaded)
     expect(reloaded.serialize().properties).toEqual({ extensionData: 'keep' })
     expect(
-      useStore().get(widgetId(restored.id, reloaded.id, 'model'))
+      useStore().get(widgetId(restored.id, reloaded.id, 'model')),
     ).toBeUndefined()
   })
 
@@ -159,7 +159,7 @@ describe.for(
     node.configure(withoutProperties)
 
     expect(useStore().get(widgetId(graph.id, node.id, 'model'))).toEqual(
-      sample.component
+      sample.component,
     )
   })
 
@@ -174,14 +174,14 @@ describe.for(
 
     expect(useStore().get(original)).toBeUndefined()
     expect(node.serialize().properties?.[sample.wireKey]).toEqual({
-      model: sample.wire
+      model: sample.wire,
     })
 
     const destination = new LGraph()
     destination.add(node)
 
     expect(useStore().get(widgetId(destination.id, node.id, 'model'))).toEqual(
-      sample.component
+      sample.component,
     )
     expect(useStore().get(original)).toBeUndefined()
     expect(node.properties).not.toHaveProperty(sample.wireKey)
@@ -214,10 +214,10 @@ describe.for(
 
     expect(copy.id).not.toBe(original.id)
     expect(useStore().get(widgetId(graph.id, original.id, 'model'))).toEqual(
-      sample.component
+      sample.component,
     )
     expect(useStore().get(widgetId(graph.id, copy.id, 'model'))).toEqual(
-      sample.component
+      sample.component,
     )
   })
 
@@ -256,12 +256,12 @@ describe.for(
     configure(sibling)
 
     useWidgetValueStore().releaseNodeWidgets(graph.id, node.id, {
-      discardValues: true
+      discardValues: true,
     })
 
     expect(node.serialize().properties).not.toHaveProperty(sample.wireKey)
     expect(sibling.serialize().properties?.[sample.wireKey]).toEqual({
-      model: sample.wire
+      model: sample.wire,
     })
   })
 
@@ -289,7 +289,7 @@ describe.for(
 
     expect(copy.serialize().properties).toEqual({ extensionData: 'keep' })
     expect(original.serialize().properties?.[sample.wireKey]).toEqual({
-      model: sample.wire
+      model: sample.wire,
     })
   })
 
@@ -305,7 +305,7 @@ describe.for(
     const orphanId = toNodeId(791)
     const graphId = graph.id
     useStore().adoptNode(graphId, orphanId, {
-      [sample.wireKey]: { model: sample.wire }
+      [sample.wireKey]: { model: sample.wire },
     })
 
     graph.clear()
@@ -313,13 +313,13 @@ describe.for(
     expect(useStore().get(widgetId(graphId, orphanId, 'model'))).toBeUndefined()
     expect(useStore().get(widgetId(graphId, node.id, 'model'))).toBeUndefined()
     expect(
-      useStore().get(widgetId(otherGraph.id, otherNode.id, 'model'))
+      useStore().get(widgetId(otherGraph.id, otherNode.id, 'model')),
     ).toEqual(sample.component)
   })
 })
 
 describe.for(
-  widgetComponentStores.map((useStore) => ({ name: useStore.$id, useStore }))
+  widgetComponentStores.map((useStore) => ({ name: useStore.$id, useStore })),
 )('$name widget component contract', ({ name, useStore }) => {
   const sample = samples[name]
   const configure = configureWith(sample)
@@ -335,7 +335,7 @@ describe.for(
     assert(child)
     node.configure({
       ...node.serialize(),
-      properties: { [sample.wireKey]: { [child.name]: sample.wire } }
+      properties: { [sample.wireKey]: { [child.name]: sample.wire } },
     })
 
     selector.value = '1'
@@ -343,10 +343,10 @@ describe.for(
 
     expect(node.widgets?.[1]?.name).toBe(child.name)
     expect(useStore().get(widgetId(graph.id, node.id, child.name))).toEqual(
-      sample.component
+      sample.component,
     )
     expect(node.serialize().properties?.[sample.wireKey]).toEqual({
-      [child.name]: sample.wire
+      [child.name]: sample.wire,
     })
   })
 
@@ -364,7 +364,7 @@ describe.for(
     expect(useStore().get(original)).toBeUndefined()
     expect(useStore().get(renamed)).toEqual(sample.component)
     expect(node.serialize().properties?.[sample.wireKey]).toEqual({
-      renamed: sample.wire
+      renamed: sample.wire,
     })
 
     node.removeWidget(widget)

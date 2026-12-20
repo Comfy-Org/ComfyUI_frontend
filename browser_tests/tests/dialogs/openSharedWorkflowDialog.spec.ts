@@ -26,9 +26,9 @@ const longNameWorkflowResponse: SharedWorkflowResponse = {
     last_node_id: 0,
     last_link_id: 0,
     nodes: [],
-    links: []
+    links: [],
   },
-  assets: []
+  assets: [],
 }
 
 async function mockLongNameSharedWorkflow(page: Page): Promise<void> {
@@ -36,7 +36,7 @@ async function mockLongNameSharedWorkflow(page: Page): Promise<void> {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(longNameWorkflowResponse)
+      body: JSON.stringify(longNameWorkflowResponse),
     })
   })
 }
@@ -51,13 +51,13 @@ test.describe('Open shared workflow dialog', { tag: '@ui' }, () => {
   })
 
   test('wraps a long workflow name instead of scrolling horizontally', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
 
     const dialog = page.getByTestId(TestIds.dialogs.openSharedWorkflow)
     await expect(
-      dialog.getByTestId(TestIds.dialogs.openSharedWorkflowTitle)
+      dialog.getByTestId(TestIds.dialogs.openSharedWorkflowTitle),
     ).toBeVisible()
 
     const heading = dialog.locator('main h2')
@@ -65,7 +65,7 @@ test.describe('Open shared workflow dialog', { tag: '@ui' }, () => {
 
     const { scrollWidth, clientWidth } = await dialog.evaluate((el) => ({
       scrollWidth: el.scrollWidth,
-      clientWidth: el.clientWidth
+      clientWidth: el.clientWidth,
     }))
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1)
   })
@@ -84,7 +84,7 @@ const assetsWorkflowResponse: SharedWorkflowResponse = {
     last_node_id: 0,
     last_link_id: 0,
     nodes: [],
-    links: []
+    links: [],
   },
   assets: ['2.png', 'hero.png', 'ball.png'].map((name) => ({
     id: `front5237-${name}`,
@@ -93,14 +93,14 @@ const assetsWorkflowResponse: SharedWorkflowResponse = {
     model: false,
     public: false,
     preview_url: '',
-    storage_url: ''
-  }))
+    storage_url: '',
+  })),
 }
 
 const viewports = {
   mobile: { width: 393, height: 851 },
   'short mobile': { width: 375, height: 667 },
-  desktop: { width: 1280, height: 800 }
+  desktop: { width: 1280, height: 800 },
 } as const
 
 for (const [label, viewport] of Object.entries(viewports)) {
@@ -117,21 +117,21 @@ for (const [label, viewport] of Object.entries(viewports)) {
             await route.fulfill({
               status: 200,
               contentType: 'application/json',
-              body: JSON.stringify(assetsWorkflowResponse)
+              body: JSON.stringify(assetsWorkflowResponse),
             })
-          }
+          },
         )
       })
 
       test('keeps the workflow name readable and the asset panel inside the dialog', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const { page } = comfyPage
 
         const dialog = page.getByTestId(TestIds.dialogs.openSharedWorkflow)
         const heading = dialog.locator('main h2')
         const assets = dialog.getByTestId(
-          TestIds.dialogs.openSharedWorkflowAssets
+          TestIds.dialogs.openSharedWorkflowAssets,
         )
         await expect(heading).toHaveText(assetsWorkflowResponse.name)
         await expect(assets).toBeVisible()
@@ -142,59 +142,59 @@ for (const [label, viewport] of Object.entries(viewports)) {
           const assetsBox = await assets.boundingBox()
           if (!dialogBox || !headingBox || !assetsBox)
             throw new Error(
-              'Expected dialog, heading and assets to be laid out'
+              'Expected dialog, heading and assets to be laid out',
             )
 
           expect(
             headingBox.width,
-            'workflow name column width'
+            'workflow name column width',
           ).toBeGreaterThan(200)
           expect(
             assetsBox.x + assetsBox.width,
-            'asset panel right edge'
+            'asset panel right edge',
           ).toBeLessThanOrEqual(dialogBox.x + dialogBox.width + 1)
 
           if (label !== 'desktop') {
             expect(
               assetsBox.y,
-              'asset panel below the name'
+              'asset panel below the name',
             ).toBeGreaterThanOrEqual(headingBox.y + headingBox.height)
           } else {
             expect(
               assetsBox.x,
-              'asset panel beside the name'
+              'asset panel beside the name',
             ).toBeGreaterThanOrEqual(headingBox.x + headingBox.width)
           }
 
           const { scrollWidth, clientWidth } = await dialog.evaluate((el) => ({
             scrollWidth: el.scrollWidth,
-            clientWidth: el.clientWidth
+            clientWidth: el.clientWidth,
           }))
           expect(scrollWidth, 'dialog horizontal overflow').toBeLessThanOrEqual(
-            clientWidth + 1
+            clientWidth + 1,
           )
 
           for (const testId of [
             TestIds.dialogs.openSharedWorkflowCancel,
             TestIds.dialogs.openSharedWorkflowOpenWithoutImporting,
-            TestIds.dialogs.openSharedWorkflowConfirm
+            TestIds.dialogs.openSharedWorkflowConfirm,
           ]) {
             const buttonBox = await dialog.getByTestId(testId).boundingBox()
             if (!buttonBox) throw new Error(`Expected ${testId} to be laid out`)
             expect(buttonBox.x, `${testId} left edge`).toBeGreaterThanOrEqual(
-              dialogBox.x - 1
+              dialogBox.x - 1,
             )
             expect(
               buttonBox.x + buttonBox.width,
-              `${testId} right edge`
+              `${testId} right edge`,
             ).toBeLessThanOrEqual(dialogBox.x + dialogBox.width + 1)
             expect(
               buttonBox.y + buttonBox.height,
-              `${testId} bottom edge`
+              `${testId} bottom edge`,
             ).toBeLessThanOrEqual(dialogBox.y + dialogBox.height + 1)
           }
         }).toPass({ timeout: 5000 })
       })
-    }
+    },
   )
 }

@@ -61,8 +61,8 @@ const statusByPath = computed(() => {
         editWaiting: tabActivity.waitingEditPaths.has(workflow.path),
         workflowStatus: isActive
           ? undefined
-          : executionStore.getWorkflowStatus(workflow)
-      })
+          : executionStore.getWorkflowStatus(workflow),
+      }),
     )
   }
   return statuses
@@ -83,8 +83,8 @@ const menuItems = computed(() =>
           : undefined,
       command: () => {
         void workflowService.openWorkflow(workflow, { initiator: 'user' })
-      }
+      },
     }
-  })
+  }),
 )
 </script>

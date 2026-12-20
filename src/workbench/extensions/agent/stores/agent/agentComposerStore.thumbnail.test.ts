@@ -9,7 +9,7 @@ const video: ComposerAttachment = {
   name: 'My video',
   ref: '/clip.mp4',
   mediaKind: 'video',
-  mediaUrl: '/clip.mp4'
+  mediaUrl: '/clip.mp4',
 }
 
 type ComposerStore = ReturnType<typeof useAgentComposerStore>
@@ -21,7 +21,7 @@ function pendingThumbnail() {
   })
   const result = { promise, resolve }
   vi.mocked(videoThumbnail.createVideoThumbnail).mockReturnValueOnce(
-    result.promise
+    result.promise,
   )
   return result
 }
@@ -34,11 +34,11 @@ beforeEach(() => {
 describe('composer shared video thumbnail lifetime', () => {
   function retainPendingVideo(
     clientMessageId: string,
-    composer: ComposerStore
+    composer: ComposerStore,
   ): void {
     composer.retainAssets(
       `pending:${clientMessageId}`,
-      composer.attachments.map(({ id }) => id)
+      composer.attachments.map(({ id }) => id),
     )
   }
 
@@ -54,7 +54,7 @@ describe('composer shared video thumbnail lifetime', () => {
     store.addAttachment({
       ...video,
       id: 'new-video',
-      mediaUrl: 'blob:new-video'
+      mediaUrl: 'blob:new-video',
     })
     const currentSignal = vi.mocked(videoThumbnail.createVideoThumbnail).mock
       .calls[1][1]
@@ -64,14 +64,14 @@ describe('composer shared video thumbnail lifetime', () => {
     expect(obsoleteSignal.aborted).toBe(true)
     expect(currentSignal.aborted).toBe(false)
     expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith(
-      'blob:old-video'
+      'blob:old-video',
     )
     obsolete.resolve('blob:late-poster')
     current.resolve('blob:current-poster')
     await Promise.all([obsolete.promise, current.promise])
     expect(store.draft).toBe('New chat draft')
     expect(store.attachments).toMatchObject([
-      { id: 'new-video', previewUrl: 'blob:current-poster' }
+      { id: 'new-video', previewUrl: 'blob:current-poster' },
     ])
     expect(store.referenceAttachment(video.id)).toBe(false)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:late-poster')
@@ -106,7 +106,7 @@ describe('composer shared video thumbnail lifetime', () => {
       nodes: [],
       targetInstanceId: null,
       promptOrigin: store.promptOrigin,
-      starterPrompt: store.starterPrompt
+      starterPrompt: store.starterPrompt,
     }
     retainPendingVideo('cm-1', store)
     const gateId = store.startGateHold('cm-1', snapshot)
@@ -115,14 +115,14 @@ describe('composer shared video thumbnail lifetime', () => {
     store.restorePrompt(snapshot.prompt, canceled?.snapshot.attachments ?? [])
     store.releaseRetainedAssets('pending:cm-1')
     expect(
-      vi.mocked(videoThumbnail.createVideoThumbnail).mock.calls[0][1].aborted
+      vi.mocked(videoThumbnail.createVideoThumbnail).mock.calls[0][1].aborted,
     ).toBe(false)
     retainPendingVideo('cm-2', store)
     const secondGate = store.startGateHold('cm-2')
     const previews: string[] = []
     store.onAssetPreviewUpdated(({ previewUrl }) => previews.push(previewUrl))
     expect(
-      vi.mocked(videoThumbnail.createVideoThumbnail).mock.calls[0][1].aborted
+      vi.mocked(videoThumbnail.createVideoThumbnail).mock.calls[0][1].aborted,
     ).toBe(false)
     expect(videoThumbnail.createVideoThumbnail).toHaveBeenCalledTimes(1)
     result.resolve('blob:retained-poster')
@@ -147,17 +147,17 @@ describe('composer shared video thumbnail lifetime', () => {
     expect(store.attachments[0].previewUrl).toBe('blob:poster')
     expect(store.prompt.references.map((reference) => reference.kind)).toEqual([
       'asset',
-      'asset'
+      'asset',
     ])
     expect(
       store.prompt.references
         .filter((reference) => reference.kind === 'asset')
-        .map((reference) => reference.attachment.previewUrl)
+        .map((reference) => reference.attachment.previewUrl),
     ).toEqual(['blob:poster', 'blob:poster'])
     store.referenceAttachment(video.id)
     store.updateAttachment(video.id, {
       mediaUrl: '/uploaded.mp4',
-      uploading: false
+      uploading: false,
     })
     expect(store.attachments[0].previewUrl).toBe('blob:poster')
     expect(videoThumbnail.createVideoThumbnail).toHaveBeenCalledTimes(1)
@@ -175,14 +175,14 @@ describe('composer shared video thumbnail lifetime', () => {
           id: video.id,
           name: 'clip.mp4',
           ref: '',
-          uploading: true
+          uploading: true,
         })
         expect(videoThumbnail.createVideoThumbnail).not.toHaveBeenCalled()
         store.updateAttachment(video.id, {
           mediaKind: 'video',
-          mediaUrl: 'blob:clip'
+          mediaUrl: 'blob:clip',
         })
-      }
+      },
     },
     {
       event: 'a restored draft',
@@ -190,9 +190,9 @@ describe('composer shared video thumbnail lifetime', () => {
         store.replaceDraft({
           text: '',
           workflowReferences: [],
-          attachments: [video]
-        })
-    }
+          attachments: [video],
+        }),
+    },
   ])(
     'starts shared capture when the video source arrives through $event',
     async ({ act }) => {
@@ -203,7 +203,7 @@ describe('composer shared video thumbnail lifetime', () => {
       await result.promise
       expect(store.attachments[0].previewUrl).toBe('blob:poster')
       expect(videoThumbnail.createVideoThumbnail).toHaveBeenCalledTimes(1)
-    }
+    },
   )
 
   it('uses a trusted poster immediately without decoding video', () => {
@@ -211,7 +211,7 @@ describe('composer shared video thumbnail lifetime', () => {
     store.replaceDraft({
       text: '',
       workflowReferences: [],
-      attachments: [{ ...video, previewUrl: '/server-poster.png' }]
+      attachments: [{ ...video, previewUrl: '/server-poster.png' }],
     })
     store.referenceAttachment(video.id)
     expect(store.attachments[0].previewUrl).toBe('/server-poster.png')
@@ -221,22 +221,22 @@ describe('composer shared video thumbnail lifetime', () => {
   it.for([
     {
       event: 'removing the asset',
-      act: (store: ComposerStore) => store.removeAttachment(video.id)
+      act: (store: ComposerStore) => store.removeAttachment(video.id),
     },
     {
       event: 'replacing the video source',
       act: (store: ComposerStore) =>
-        store.updateAttachment(video.id, { mediaUrl: '/new.mp4' })
+        store.updateAttachment(video.id, { mediaUrl: '/new.mp4' }),
     },
     {
       event: 'receiving a trusted poster',
       act: (store: ComposerStore) =>
-        store.updateAttachment(video.id, { previewUrl: '/server.png' })
+        store.updateAttachment(video.id, { previewUrl: '/server.png' }),
     },
     {
       event: 'disposing the composer',
-      act: (store: ComposerStore) => store.$dispose()
-    }
+      act: (store: ComposerStore) => store.$dispose(),
+    },
   ])(
     'discards and releases an obsolete capture after $event',
     async ({ act }) => {
@@ -250,10 +250,10 @@ describe('composer shared video thumbnail lifetime', () => {
       expect(signal.aborted).toBe(true)
       await result.promise
       expect(
-        store.attachments.every((asset) => asset.previewUrl !== 'blob:stale')
+        store.attachments.every((asset) => asset.previewUrl !== 'blob:stale'),
       ).toBe(true)
       expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:stale')
-    }
+    },
   )
 
   it('does not repeatedly retry failed decoding when referencing or updating the same asset', async () => {
@@ -276,7 +276,7 @@ describe('composer shared video thumbnail lifetime', () => {
       assertOutcome: (store: ComposerStore) => {
         expect(store.attachments).toEqual([])
         expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:poster')
-      }
+      },
     },
     {
       outcome: 'retains the poster while retained by a failed send owner',
@@ -285,8 +285,8 @@ describe('composer shared video thumbnail lifetime', () => {
         expect(previews).toEqual(['blob:poster'])
         expect(URL.revokeObjectURL).not.toHaveBeenCalled()
         expect(videoThumbnail.createVideoThumbnail).toHaveBeenCalledTimes(1)
-      }
-    }
+      },
+    },
   ])(
     '$outcome when capture completes during submission',
     async ({ sent, assertOutcome }) => {
@@ -303,6 +303,6 @@ describe('composer shared video thumbnail lifetime', () => {
       if (sent) store.releaseRetainedAssets('pending:cm-1')
       store.releaseGateHold(gateId)
       assertOutcome(store, previews)
-    }
+    },
   )
 })

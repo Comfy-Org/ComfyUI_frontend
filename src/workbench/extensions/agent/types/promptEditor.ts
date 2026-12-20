@@ -12,11 +12,11 @@ export interface PromptEditor {
   selectSkill: (
     reference: SkillReferenceMetadata,
     from?: number,
-    to?: number
+    to?: number,
   ) => boolean
   captureInsertion: (
     from?: number,
-    to?: number
+    to?: number,
   ) => {
     insert: (reference: WorkflowReferenceMetadata) => void
     cancel: () => void

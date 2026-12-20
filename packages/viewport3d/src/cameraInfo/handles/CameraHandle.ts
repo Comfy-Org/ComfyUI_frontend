@@ -13,7 +13,7 @@ export interface CameraHandleTransform {
 
 type ChangeListener = (
   transform: CameraHandleTransform,
-  mode: CameraHandleMode
+  mode: CameraHandleMode,
 ) => void
 
 export class CameraHandle {
@@ -29,7 +29,7 @@ export class CameraHandle {
     camera: THREE.Camera,
     domElement: HTMLElement,
     private readonly onDraggingChange: DraggingChangeListener,
-    private readonly onChange: ChangeListener
+    private readonly onChange: ChangeListener,
   ) {
     this.proxy = new THREE.Object3D()
     this.proxy.name = 'CameraInfoCameraProxy'
@@ -99,7 +99,7 @@ export class CameraHandle {
         quaternion.x,
         quaternion.y,
         quaternion.z,
-        quaternion.w
+        quaternion.w,
       )
       this.proxy.updateMatrixWorld(true)
     } finally {
@@ -128,16 +128,16 @@ export class CameraHandle {
         position: {
           x: this.proxy.position.x,
           y: this.proxy.position.y,
-          z: this.proxy.position.z
+          z: this.proxy.position.z,
         },
         quaternion: {
           x: this.proxy.quaternion.x,
           y: this.proxy.quaternion.y,
           z: this.proxy.quaternion.z,
-          w: this.proxy.quaternion.w
-        }
+          w: this.proxy.quaternion.w,
+        },
       },
-      this.mode
+      this.mode,
     )
   }
 }

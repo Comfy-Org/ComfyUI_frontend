@@ -28,7 +28,7 @@ export type DocumentInputSlot =
 export function documentInputIndex(
   documentNames: DocumentSlotNames | null,
   input: Pick<INodeInputSlot, 'name'> | undefined,
-  liveSlot: number
+  liveSlot: number,
 ): number | undefined {
   if (documentNames === null || input === undefined) return liveSlot
   const slot = documentNames.indexOf(input.name)
@@ -44,7 +44,7 @@ export function documentInputSlot(
   node: LGraphNode | null | undefined,
   input: INodeInputSlot | undefined,
   liveSlot: number,
-  isDocumentDeclared: (name: string) => boolean
+  isDocumentDeclared: (name: string) => boolean,
 ): DocumentInputSlot {
   const slot = documentInputIndex(documentNames, input, liveSlot)
   if (slot !== undefined) return { kind: 'slot', slot }
@@ -55,7 +55,7 @@ export function documentInputSlot(
 function inputGrowth(
   node: LGraphNode,
   input: INodeInputSlot,
-  isDocumentDeclared: (name: string) => boolean
+  isDocumentDeclared: (name: string) => boolean,
 ): DocumentInputSlot {
   if (
     node.isSubgraphNode() &&
@@ -68,13 +68,13 @@ function inputGrowth(
         name: input.name,
         type: String(input.type),
         ...(input.widget ? { widget: input.widget.name } : {}),
-        promoted: true
-      }
+        promoted: true,
+      },
     }
   const widgetBacked = !!input.widget && !node.isSubgraphNode()
   const selection = useNodeDefStore().getDynamicComboSelectionForInput(
     node,
-    input.name
+    input.name,
   )
   if (!widgetBacked && !liveAutogrowGroupOf(node, input.name) && !selection)
     return { kind: 'absent' }
@@ -83,9 +83,9 @@ function inputGrowth(
     grow: {
       name: input.name,
       type: String(input.type),
-      ...(input.widget ? { widget: input.widget.name } : {})
+      ...(input.widget ? { widget: input.widget.name } : {}),
     },
-    ...(selection ? { selection } : {})
+    ...(selection ? { selection } : {}),
   }
 }
 
@@ -96,14 +96,14 @@ function inputGrowth(
 export function resolveLiveInputSlot(
   node: LGraphNode,
   documentNames: DocumentSlotNames | null | undefined,
-  documentSlot: number
+  documentSlot: number,
 ): number {
   const documentName = documentNames?.[documentSlot]
   const slot = liveSlot(
     node.inputs.map((input) => input.name),
     documentNames,
     documentSlot,
-    'none'
+    'none',
   )
   if (slot >= 0 || documentName === undefined) return slot
   return growAutogrowInput(node, documentName) ?? slot
@@ -116,13 +116,13 @@ export function resolveLiveInputSlot(
 export function liveOutputSlot(
   node: LGraphNode,
   documentNames: DocumentSlotNames | null | undefined,
-  documentSlot: number
+  documentSlot: number,
 ): number {
   return liveSlot(
     node.outputs.map((output) => output.name),
     documentNames,
     documentSlot,
-    'positional'
+    'positional',
   )
 }
 
@@ -134,7 +134,7 @@ function liveSlot(
   liveNames: readonly string[],
   documentNames: DocumentSlotNames | null | undefined,
   documentSlot: number,
-  fallback: 'positional' | 'none'
+  fallback: 'positional' | 'none',
 ): number {
   const documentName = documentNames?.[documentSlot]
   const byName =
@@ -145,7 +145,7 @@ function liveSlot(
           documentName,
           documentNames!
             .slice(0, documentSlot)
-            .filter((name) => name === documentName).length
+            .filter((name) => name === documentName).length,
         )
   if (byName >= 0 || (documentName !== undefined && fallback === 'none'))
     return byName
@@ -155,7 +155,7 @@ function liveSlot(
 function nthIndexOf(
   names: readonly string[],
   name: string,
-  occurrence: number
+  occurrence: number,
 ): number {
   let seen = 0
   for (let i = 0; i < names.length; i++) {

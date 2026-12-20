@@ -95,7 +95,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import {
   menuContentClass,
-  menuButtonClass
+  menuButtonClass,
 } from '@comfyorg/design-system/lib/menu/menuStyles'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
@@ -118,7 +118,7 @@ const zoomItems = [
   { label: '25%', ratio: 0.25 },
   { label: '50%', ratio: 0.5 },
   { label: '100%', ratio: 1 },
-  { label: '200%', ratio: 2 }
+  { label: '200%', ratio: 2 },
 ]
 
 function onPointerModeChange(value: AcceptableValue | AcceptableValue[]): void {
@@ -137,7 +137,7 @@ function toolButtonClass(active: boolean): string {
   return cn(
     'flex size-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-foreground transition-colors',
     'hover:bg-accent disabled:cursor-default disabled:opacity-40',
-    active && 'bg-muted'
+    active && 'bg-muted',
   )
 }
 </script>

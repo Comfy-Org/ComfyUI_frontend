@@ -38,7 +38,7 @@ function ensureStarted(): void {
   started = true
   resolution = resolveStripePublishableKey({
     cloudBaseUrl: CLOUD_BASE_URL,
-    timeoutMs: CONFIG_FETCH_TIMEOUT_MS
+    timeoutMs: CONFIG_FETCH_TIMEOUT_MS,
   }).then((serverKey) => {
     // account-core keeps its memo once the document has either field, so a
     // retry here reuses that resolved fetch rather than firing a new one; it

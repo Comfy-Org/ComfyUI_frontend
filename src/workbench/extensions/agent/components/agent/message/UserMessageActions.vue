@@ -13,7 +13,7 @@ import type { UserAttachment } from '@/workbench/extensions/agent/stores/agent/a
 import type { SkillReference as SkillReferenceData } from '@/workbench/extensions/agent/types/skillReference'
 import type {
   PromptSnapshot,
-  WorkflowReference
+  WorkflowReference,
 } from '@/workbench/extensions/agent/types/workflowReference'
 
 import { userMessageClipboard } from './userMessageClipboard'
@@ -25,7 +25,7 @@ const {
   tags = [],
   workflowReferences = [],
   skillReference,
-  canEdit = false
+  canEdit = false,
 } = defineProps<{
   text: string
   readableText: string
@@ -44,14 +44,14 @@ const { t } = useI18n()
 const plainClipboard = useClipboard({ copiedDuring: 2000, legacy: true })
 const richClipboard = useClipboardItems({ copiedDuring: 2000 })
 const copied = computed(
-  () => plainClipboard.copied.value || richClipboard.copied.value
+  () => plainClipboard.copied.value || richClipboard.copied.value,
 )
 
 function onEdit(): void {
   emit('edit', {
     text,
     workflowReferences,
-    ...(skillReference ? { skillReference } : {})
+    ...(skillReference ? { skillReference } : {}),
   })
 }
 
@@ -66,14 +66,14 @@ async function copyMessage(): Promise<void> {
       workflowReferences,
       skillReference,
       tags,
-      attachments
+      attachments,
     })
     try {
       await richClipboard.copy([
         new ClipboardItem({
           'text/plain': new Blob([content.text], { type: 'text/plain' }),
-          'text/html': new Blob([content.html], { type: 'text/html' })
-        })
+          'text/html': new Blob([content.html], { type: 'text/html' }),
+        }),
       ])
       return
     } catch {
@@ -116,7 +116,7 @@ async function copyMessage(): Promise<void> {
             :class="
               cn(
                 'size-3',
-                copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+                copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
               )
             "
           />

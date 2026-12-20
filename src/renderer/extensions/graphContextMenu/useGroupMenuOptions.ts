@@ -38,12 +38,12 @@ export function useGroupMenuOptions() {
       groupContext.graph?.change()
       canvasStore.canvas?.setDirty(true, true)
       workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
-    }
+    },
   })
 
   const getGroupShapeOptions = (
     groupContext: LGraphGroup,
-    bump: () => void
+    bump: () => void,
   ): MenuOption => ({
     id: 'shape',
     label: t('contextMenu.Shape'),
@@ -56,13 +56,13 @@ export function useGroupMenuOptions() {
         nodes.forEach((node) => (node.shape = shape.value))
         canvasRefresh.refreshCanvas()
         bump()
-      }
-    }))
+      },
+    })),
   })
 
   const getGroupColorOptions = (
     _groupContext: LGraphGroup,
-    bump: () => void
+    bump: () => void,
   ): MenuOption => ({
     id: 'color',
     label: t('contextMenu.Color'),
@@ -75,13 +75,13 @@ export function useGroupMenuOptions() {
       action: () => {
         applyColor(colorOption)
         bump()
-      }
-    }))
+      },
+    })),
   })
 
   const getGroupModeOptions = (
     groupContext: LGraphGroup,
-    bump: () => void
+    bump: () => void,
   ): MenuOption[] => {
     const options: MenuOption[] = []
 
@@ -105,7 +105,7 @@ export function useGroupMenuOptions() {
 
     const createModeAction = (
       label: string,
-      mode: LGraphEventMode
+      mode: LGraphEventMode,
     ): MenuOption => ({
       id:
         mode === LGraphEventMode.ALWAYS
@@ -128,7 +128,7 @@ export function useGroupMenuOptions() {
         groupContext.graph?.change()
         workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
         bump()
-      }
+      },
     })
 
     if (allSame) {
@@ -136,58 +136,58 @@ export function useGroupMenuOptions() {
       switch (current) {
         case LGraphEventMode.ALWAYS:
           options.push(
-            createModeAction('Set Group Nodes to Never', LGraphEventMode.NEVER)
+            createModeAction('Set Group Nodes to Never', LGraphEventMode.NEVER),
           )
           options.push(
-            createModeAction('Bypass Group Nodes', LGraphEventMode.BYPASS)
+            createModeAction('Bypass Group Nodes', LGraphEventMode.BYPASS),
           )
           break
         case LGraphEventMode.NEVER:
           options.push(
             createModeAction(
               'Set Group Nodes to Always',
-              LGraphEventMode.ALWAYS
-            )
+              LGraphEventMode.ALWAYS,
+            ),
           )
           options.push(
-            createModeAction('Bypass Group Nodes', LGraphEventMode.BYPASS)
+            createModeAction('Bypass Group Nodes', LGraphEventMode.BYPASS),
           )
           break
         case LGraphEventMode.BYPASS:
           options.push(
             createModeAction(
               'Set Group Nodes to Always',
-              LGraphEventMode.ALWAYS
-            )
+              LGraphEventMode.ALWAYS,
+            ),
           )
           options.push(
-            createModeAction('Set Group Nodes to Never', LGraphEventMode.NEVER)
+            createModeAction('Set Group Nodes to Never', LGraphEventMode.NEVER),
           )
           break
         default:
           options.push(
             createModeAction(
               'Set Group Nodes to Always',
-              LGraphEventMode.ALWAYS
-            )
+              LGraphEventMode.ALWAYS,
+            ),
           )
           options.push(
-            createModeAction('Set Group Nodes to Never', LGraphEventMode.NEVER)
+            createModeAction('Set Group Nodes to Never', LGraphEventMode.NEVER),
           )
           options.push(
-            createModeAction('Bypass Group Nodes', LGraphEventMode.BYPASS)
+            createModeAction('Bypass Group Nodes', LGraphEventMode.BYPASS),
           )
           break
       }
     } else {
       options.push(
-        createModeAction('Set Group Nodes to Always', LGraphEventMode.ALWAYS)
+        createModeAction('Set Group Nodes to Always', LGraphEventMode.ALWAYS),
       )
       options.push(
-        createModeAction('Set Group Nodes to Never', LGraphEventMode.NEVER)
+        createModeAction('Set Group Nodes to Never', LGraphEventMode.NEVER),
       )
       options.push(
-        createModeAction('Bypass Group Nodes', LGraphEventMode.BYPASS)
+        createModeAction('Bypass Group Nodes', LGraphEventMode.BYPASS),
       )
     }
 
@@ -198,6 +198,6 @@ export function useGroupMenuOptions() {
     getFitGroupToNodesOption,
     getGroupShapeOptions,
     getGroupColorOptions,
-    getGroupModeOptions
+    getGroupModeOptions,
   }
 }

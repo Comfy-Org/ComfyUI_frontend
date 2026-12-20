@@ -1,4 +1,4 @@
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { computed, reactive, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { isString } from 'es-toolkit'
@@ -13,14 +13,14 @@ import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import { isCloud } from '@/platform/distribution/types'
 import {
   useBootBuildName,
-  useBootDeploymentLabel
+  useBootDeploymentLabel,
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import {
   getNodeByExecutionId,
-  getExecutionIdByNode
+  getExecutionIdByNode,
 } from '@/utils/graphTraversalUtil'
 import { createCancelToken } from '@/utils/createCancelToken'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
@@ -36,17 +36,17 @@ import type { ResolvedCatalogErrorMessage } from '@/platform/workflowErrors/erro
 import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
 import {
   countMissingModels,
-  groupMissingModelCandidates
+  groupMissingModelCandidates,
 } from '@/platform/workflowErrors/missingModel/missingModelGrouping'
 import { groupCandidatesByMediaType } from '@/platform/workflowErrors/missingMedia/missingMediaScan'
 import { countMissingMediaReferences } from '@/platform/workflowErrors/missingMedia/missingMediaGrouping'
 import {
   resolveMissingErrorMessage,
-  resolveRunErrorMessage
+  resolveRunErrorMessage,
 } from '@/platform/workflowErrors/errorCatalog/errorMessageResolver'
 import {
   compareExecutionId,
-  tryNormalizeNodeExecutionId
+  tryNormalizeNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
 
 import type { MissingResourceAbsorption } from '@/utils/missingResourceAbsorption'
@@ -59,17 +59,17 @@ const AGENT_PROMPT_ERROR_TYPE_LIST = [
   'op_rejected',
   'prefix_abort',
   'guard_trip',
-  'apply_failed'
+  'apply_failed',
 ] as const
 
 type AgentPromptErrorType = (typeof AGENT_PROMPT_ERROR_TYPE_LIST)[number]
 
 const AGENT_PROMPT_ERROR_TYPES: ReadonlySet<string> = new Set(
-  AGENT_PROMPT_ERROR_TYPE_LIST
+  AGENT_PROMPT_ERROR_TYPE_LIST,
 )
 
 function isAgentPromptErrorType(
-  errorType: string
+  errorType: string,
 ): errorType is AgentPromptErrorType {
   return AGENT_PROMPT_ERROR_TYPES.has(errorType)
 }
@@ -105,15 +105,15 @@ function resolveNodeInfo(rootGraph: LGraph | null, nodeId: NodeExecutionId) {
   return {
     title: resolveNodeDisplayName(graphNode, {
       emptyLabel: '',
-      untitledLabel: ''
+      untitledLabel: '',
     }),
-    graphNodeId: graphNode ? String(graphNode.id) : undefined
+    graphNodeId: graphNode ? String(graphNode.id) : undefined,
   }
 }
 
 function resolveNodeType(
   rootGraph: LGraph | null,
-  nodeId: NodeExecutionId
+  nodeId: NodeExecutionId,
 ): string | undefined {
   return rootGraph ? getNodeByExecutionId(rootGraph, nodeId)?.type : undefined
 }
@@ -122,12 +122,12 @@ function nodeIdsOf(nodeTypes: readonly MissingNodeType[]): string[] {
   return nodeTypes.flatMap((nodeType) =>
     typeof nodeType === 'string' || nodeType.nodeId == null
       ? []
-      : [String(nodeType.nodeId)]
+      : [String(nodeType.nodeId)],
   )
 }
 
 function groupSwapNodes(
-  nodeTypes: readonly MissingNodeType[]
+  nodeTypes: readonly MissingNodeType[],
 ): SwapNodeGroup[] {
   const map = new Map<string, SwapNodeGroup>()
 
@@ -142,7 +142,7 @@ function groupSwapNodes(
       map.set(typeName, {
         type: typeName,
         newNodeId: nodeType.replacement?.new_node_id,
-        nodeTypes: [nodeType]
+        nodeTypes: [nodeType],
       })
     }
   }
@@ -155,7 +155,7 @@ function getOrCreateGroup(
   groupKey: string,
   displayTitle = groupKey,
   priority = 1,
-  displayMessage?: string
+  displayMessage?: string,
 ): Map<string, ErrorCardData> {
   let entry = groupsMap.get(groupKey)
   if (!entry) {
@@ -164,7 +164,7 @@ function getOrCreateGroup(
       displayTitle,
       displayMessage,
       priority,
-      cards: new Map()
+      cards: new Map(),
     }
     groupsMap.set(groupKey, entry)
   } else if (!entry.displayMessage && displayMessage) {
@@ -184,7 +184,7 @@ function createErrorCard({
   rootGraph,
   nodeId,
   classType,
-  idPrefix
+  idPrefix,
 }: ErrorCardSource): ErrorCardData {
   const nodeInfo = resolveNodeInfo(rootGraph, nodeId)
   return {
@@ -193,7 +193,7 @@ function createErrorCard({
     nodeId,
     nodeTitle: nodeInfo.title,
     graphNodeId: nodeInfo.graphNodeId,
-    errors: []
+    errors: [],
   }
 }
 
@@ -223,7 +223,7 @@ function toSortedGroups(groupsMap: Map<string, GroupEntry>): ErrorGroup[] {
         count: countExecutionCards(cards),
         cards,
         priority: groupData.priority,
-        blockedLastRun: false
+        blockedLastRun: false,
       }
     })
     .sort((a, b) => {
@@ -242,9 +242,9 @@ function cardSearchFields(card: ErrorCardData): string[] {
         error.details,
         error.displayTitle,
         error.displayMessage,
-        error.displayDetails
-      ].filter(isString)
-    )
+        error.displayDetails,
+      ].filter(isString),
+    ),
   ]
 }
 
@@ -256,12 +256,12 @@ function searchErrorGroups(groups: ErrorGroup[], query: string) {
     .map((group) => {
       if (group.type !== 'execution') return group
       const cards = group.cards.filter((card) =>
-        matches(cardSearchFields(card))
+        matches(cardSearchFields(card)),
       )
       return {
         ...group,
         cards,
-        count: countExecutionCards(cards)
+        count: countExecutionCards(cards),
       }
     })
     .filter((group) => group.type !== 'execution' || group.cards.length > 0)
@@ -271,12 +271,12 @@ const NO_VIEWED_RESOURCES = {
   missingNodesError: null,
   visibleMissingNodesError: null,
   visibleMissingModelCandidates: null,
-  visibleMissingMediaCandidates: null
+  visibleMissingMediaCandidates: null,
 }
 
 export function useErrorGroups(
   searchQuery: MaybeRefOrGetter<string>,
-  selectedItems: MaybeRefOrGetter<readonly Positionable[]> = []
+  selectedItems: MaybeRefOrGetter<readonly Positionable[]> = [],
 ) {
   const executionErrorStore = useExecutionErrorStore()
   const missingNodesStore = useMissingNodesErrorStore()
@@ -301,11 +301,11 @@ export function useErrorGroups(
       visibleMissingModelCandidates:
         missingModelStore.visibleMissingModelCandidatesFor(rootGraphId),
       visibleMissingMediaCandidates:
-        missingMediaStore.visibleMissingMediaCandidatesFor(rootGraphId)
+        missingMediaStore.visibleMissingMediaCandidatesFor(rootGraphId),
     }
   })
   const visibleMissingNodeTypes = computed(
-    () => viewedResources.value.visibleMissingNodesError?.nodeTypes ?? []
+    () => viewedResources.value.visibleMissingNodesError?.nodeTypes ?? [],
   )
 
   const deploymentLabel = isCloud ? useBootDeploymentLabel() : undefined
@@ -328,14 +328,14 @@ export function useErrorGroups(
 
     return {
       nodeIds: nodeIds.size > 0 ? nodeIds : null,
-      containerExecutionIds
+      containerExecutionIds,
     }
   })
 
   const hasSelection = computed(() => selectedNodeInfo.value.nodeIds !== null)
 
   const selectedNodeCount = computed(
-    () => selectedNodeInfo.value.nodeIds?.size ?? 0
+    () => selectedNodeInfo.value.nodeIds?.size ?? 0,
   )
 
   const selectedNodeTitle = computed(() => {
@@ -345,7 +345,7 @@ export function useErrorGroups(
     return (
       resolveNodeDisplayName(node, {
         emptyLabel: '',
-        untitledLabel: ''
+        untitledLabel: '',
       }) || null
     )
   })
@@ -357,7 +357,7 @@ export function useErrorGroups(
     if (!rootGraph || !diagnostics) return map
     for (const execId of [
       ...diagnostics.allErrorExecutionIds,
-      ...Object.keys(diagnostics.nodeWarnings ?? {})
+      ...Object.keys(diagnostics.nodeWarnings ?? {}),
     ]) {
       const node = getNodeByExecutionId(rootGraph, execId)
       if (node) map.set(execId, node)
@@ -401,7 +401,7 @@ export function useErrorGroups(
     classType: string,
     idPrefix: string,
     error: CataloguedErrorItem,
-    filterBySelection = false
+    filterBySelection = false,
   ) {
     if (filterBySelection && !isErrorInSelection(nodeId)) return
     const cards = getOrCreateGroup(
@@ -409,7 +409,7 @@ export function useErrorGroups(
       error.catalogId,
       error.displayTitle ?? classType,
       1,
-      error.displayMessage
+      error.displayMessage,
     )
     if (!cards.has(nodeId)) {
       cards.set(
@@ -418,8 +418,8 @@ export function useErrorGroups(
           rootGraph: viewedRootGraph(),
           nodeId,
           classType,
-          idPrefix
-        })
+          idPrefix,
+        }),
       )
     }
     const card = cards.get(nodeId)
@@ -432,21 +432,21 @@ export function useErrorGroups(
     cardId: string,
     classType: string,
     error: CataloguedErrorItem,
-    rawNodeId?: string
+    rawNodeId?: string,
   ) {
     const cards = getOrCreateGroup(
       groupsMap,
       error.catalogId,
       error.displayTitle ?? classType,
       1,
-      error.displayMessage
+      error.displayMessage,
     )
     if (!cards.has(cardId)) {
       cards.set(cardId, {
         id: cardId,
         rawNodeId,
         title: classType,
-        errors: []
+        errors: [],
       })
     }
     cards.get(cardId)?.errors.push(error)
@@ -454,7 +454,7 @@ export function useErrorGroups(
 
   function processPromptError(
     groupsMap: Map<string, GroupEntry>,
-    filterBySelection = false
+    filterBySelection = false,
   ): boolean {
     const classifiedPromptError = errorClassification.value.promptError
     if (
@@ -469,7 +469,7 @@ export function useErrorGroups(
     const resolvedDisplay = resolveRunErrorMessage({
       kind: 'prompt',
       error,
-      isCloud
+      isCloud,
     })
     const groupDisplayTitle = resolvedDisplay.displayTitle ?? error.message
     const cards = getOrCreateGroup(
@@ -477,7 +477,7 @@ export function useErrorGroups(
       `prompt:${error.type}`,
       groupDisplayTitle,
       0,
-      resolvedDisplay.displayMessage
+      resolvedDisplay.displayMessage,
     )
 
     cards.set(PROMPT_CARD_ID, {
@@ -489,16 +489,16 @@ export function useErrorGroups(
           ...(isAgentPromptErrorType(error.type)
             ? { details: error.details }
             : {}),
-          ...resolvedDisplay
-        }
-      ]
+          ...resolvedDisplay,
+        },
+      ],
     })
     return false
   }
 
   function processNodeErrors(
     groupsMap: Map<string, GroupEntry>,
-    filterBySelection = false
+    filterBySelection = false,
   ): Set<MissingResourceAbsorption> {
     const blockedMissingGroups = new Set<MissingResourceAbsorption>()
 
@@ -522,8 +522,8 @@ export function useErrorGroups(
           ...resolveRunErrorMessage({
             kind: 'node_validation',
             error,
-            nodeDisplayName
-          })
+            nodeDisplayName,
+          }),
         }
         if (!nodeId) {
           addUnlocatedErrorToGroup(
@@ -531,7 +531,7 @@ export function useErrorGroups(
             `node-${rawNodeId}`,
             nodeError.class_type,
             cataloguedError,
-            rawNodeId
+            rawNodeId,
           )
           continue
         }
@@ -541,7 +541,7 @@ export function useErrorGroups(
           nodeError.class_type,
           'node',
           cataloguedError,
-          filterBySelection
+          filterBySelection,
         )
       }
     }
@@ -551,7 +551,7 @@ export function useErrorGroups(
 
   function processExecutionError(
     groupsMap: Map<string, GroupEntry>,
-    filterBySelection = false
+    filterBySelection = false,
   ) {
     const classifiedExecutionError = errorClassification.value.executionError
     if (!classifiedExecutionError) return
@@ -569,8 +569,8 @@ export function useErrorGroups(
         error,
         nodeDisplayName: nodeId
           ? resolveNodeInfo(viewedRootGraph(), nodeId).title || error.node_type
-          : error.node_type
-      })
+          : error.node_type,
+      }),
     }
     if (nodeId) {
       addNodeErrorToGroup(
@@ -579,7 +579,7 @@ export function useErrorGroups(
         error.node_type,
         'exec',
         cataloguedError,
-        filterBySelection
+        filterBySelection,
       )
     } else {
       addUnlocatedErrorToGroup(
@@ -587,7 +587,7 @@ export function useErrorGroups(
         `exec-${error.node_id}`,
         error.node_type,
         cataloguedError,
-        rawNodeId
+        rawNodeId,
       )
     }
   }
@@ -597,15 +597,15 @@ export function useErrorGroups(
   const pendingTypes = computed(() =>
     (viewedResources.value.missingNodesError?.nodeTypes ?? []).filter(
       (n): n is Exclude<MissingNodeType, string> =>
-        typeof n !== 'string' && !n.cnrId
-    )
+        typeof n !== 'string' && !n.cnrId,
+    ),
   )
 
   watch(
     pendingTypes,
     async (pending, _, onCleanup) => {
       const toResolve = pending.filter(
-        (n) => asyncResolvedIds.value.get(n.type) === undefined
+        (n) => asyncResolvedIds.value.get(n.type) === undefined,
       )
       if (!toResolve.length) return
 
@@ -627,8 +627,8 @@ export function useErrorGroups(
       const results = await Promise.allSettled(
         toResolve.map(async (n) => ({
           type: n.type,
-          packId: (await inferPackFromNodeName.call(n.type))?.id ?? null
-        }))
+          packId: (await inferPackFromNodeName.call(n.type))?.id ?? null,
+        })),
       )
       if (isCanceled()) return
 
@@ -645,7 +645,7 @@ export function useErrorGroups(
       }
       asyncResolvedIds.value = final
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   watch(
@@ -654,7 +654,7 @@ export function useErrorGroups(
       if (!error && asyncResolvedIds.value.size > 0) {
         asyncResolvedIds.value = new Map()
       }
-    }
+    },
   )
 
   const missingPackGroups = computed<MissingPackGroup[]>(() => {
@@ -714,34 +714,34 @@ export function useErrorGroups(
           const idB = typeof b === 'string' ? '' : String(b.nodeId ?? '')
           return idA.localeCompare(idB, undefined, { numeric: true })
         }),
-        isResolving
+        isResolving,
       }))
   })
 
   const swapNodeGroups = computed(() =>
-    groupSwapNodes(visibleMissingNodeTypes.value)
+    groupSwapNodes(visibleMissingNodeTypes.value),
   )
 
   const deprecatedNodeGroups = computed(() => {
     const matches = createTermMatcher(toValue(searchQuery)) ?? (() => true)
     return groupSwapNodes(deprecatedNodesStore.nodeTypes).filter((group) =>
-      matches([group.type, group.newNodeId ?? ''])
+      matches([group.type, group.newNodeId ?? '']),
     )
   })
 
   function buildMissingNodeGroups(
     blockedLastRun: boolean,
-    includeGroup: (nodeTypes: MissingNodeType[]) => boolean = () => true
+    includeGroup: (nodeTypes: MissingNodeType[]) => boolean = () => true,
   ): ErrorGroup[] {
     const error = viewedResources.value.visibleMissingNodesError
     if (!error) return []
 
     const groups: ErrorGroup[] = []
     const swapCount = swapNodeGroups.value.filter((group) =>
-      includeGroup(group.nodeTypes)
+      includeGroup(group.nodeTypes),
     ).length
     const packCount = missingPackGroups.value.filter((group) =>
-      includeGroup(group.nodeTypes)
+      includeGroup(group.nodeTypes),
     ).length
 
     if (swapCount > 0) {
@@ -756,8 +756,8 @@ export function useErrorGroups(
           kind: 'swap_nodes',
           nodeTypes: error.nodeTypes,
           count: swapCount,
-          isCloud
-        })
+          isCloud,
+        }),
       })
     }
 
@@ -775,8 +775,8 @@ export function useErrorGroups(
           count: packCount,
           isCloud,
           deploymentLabel: deploymentLabel?.value,
-          buildLabel: buildLabel?.value
-        })
+          buildLabel: buildLabel?.value,
+        }),
       })
     }
 
@@ -786,13 +786,13 @@ export function useErrorGroups(
   const missingModelGroups = computed<MissingModelGroup[]>(() => {
     return groupMissingModelCandidates(
       viewedResources.value.visibleMissingModelCandidates,
-      isCloud
+      isCloud,
     )
   })
 
   function buildNodeWarningGroups(filterBySelection = false): ErrorGroup[] {
     const cards = Object.entries(
-      executionErrorStore.viewedDiagnostics?.nodeWarnings ?? {}
+      executionErrorStore.viewedDiagnostics?.nodeWarnings ?? {},
     )
       .flatMap(([rawNodeId, messages]) => {
         const nodeId = tryNormalizeNodeExecutionId(rawNodeId)
@@ -804,7 +804,7 @@ export function useErrorGroups(
           rootGraph,
           nodeId,
           classType,
-          idPrefix: 'warning'
+          idPrefix: 'warning',
         })
         return [{ ...card, errors: messages.map((message) => ({ message })) }]
       })
@@ -820,8 +820,8 @@ export function useErrorGroups(
         count: cards.length,
         cards,
         priority: 4,
-        blockedLastRun: false
-      }
+        blockedLastRun: false,
+      },
     ]
   }
 
@@ -842,9 +842,9 @@ export function useErrorGroups(
           count,
           isCloud,
           deploymentLabel: deploymentLabel?.value,
-          buildLabel: buildLabel?.value
-        })
-      }
+          buildLabel: buildLabel?.value,
+        }),
+      },
     ]
   }
 
@@ -869,9 +869,9 @@ export function useErrorGroups(
           kind: 'missing_media',
           groups: missingMediaGroups.value,
           count: totalRows,
-          isCloud
-        })
-      }
+          isCloud,
+        }),
+      },
     ]
   }
 
@@ -911,16 +911,16 @@ export function useErrorGroups(
         (c.sourceExecutionId != null &&
           isAssetCandidateInSelection(c.sourceExecutionId)) ||
         c.promotedSources?.some((source) =>
-          isAssetCandidateInSelection(source.executionId)
-        )
+          isAssetCandidateInSelection(source.executionId),
+        ),
     )
   })
 
   const missingModelGroupsForSelection = computed(() =>
     groupMissingModelCandidates(
       missingModelCandidatesForSelection.value,
-      isCloud
-    )
+      isCloud,
+    ),
   )
 
   const missingMediaGroupsForSelection = computed(() => {
@@ -928,14 +928,14 @@ export function useErrorGroups(
     const candidates = viewedResources.value.visibleMissingMediaCandidates
     if (!candidates?.length) return []
     const matched = candidates.filter((c) =>
-      isAssetCandidateInSelection(c.nodeId)
+      isAssetCandidateInSelection(c.nodeId),
     )
     if (!matched.length) return []
     return groupCandidatesByMediaType(matched)
   })
 
   function buildMissingModelGroupsForSelection(
-    blockedLastRun: boolean
+    blockedLastRun: boolean,
   ): ErrorGroup[] {
     if (!missingModelGroupsForSelection.value.length) return []
     const count = countMissingModels(missingModelGroupsForSelection.value)
@@ -953,18 +953,18 @@ export function useErrorGroups(
           count,
           isCloud,
           deploymentLabel: deploymentLabel?.value,
-          buildLabel: buildLabel?.value
-        })
-      }
+          buildLabel: buildLabel?.value,
+        }),
+      },
     ]
   }
 
   function buildMissingMediaGroupsForSelection(
-    blockedLastRun: boolean
+    blockedLastRun: boolean,
   ): ErrorGroup[] {
     if (!missingMediaGroupsForSelection.value.length) return []
     const totalRows = countMissingMediaReferences(
-      missingMediaGroupsForSelection.value
+      missingMediaGroupsForSelection.value,
     )
     return [
       {
@@ -978,9 +978,9 @@ export function useErrorGroups(
           kind: 'missing_media',
           groups: missingMediaGroupsForSelection.value,
           count: totalRows,
-          isCloud
-        })
-      }
+          isCloud,
+        }),
+      },
     ]
   }
 
@@ -996,7 +996,7 @@ export function useErrorGroups(
       ...buildMissingNodeGroups(promptErrorAbsorbed),
       ...buildMissingModelGroups(blockedMissingGroups.has('missing_model')),
       ...buildMissingMediaGroups(blockedMissingGroups.has('missing_media')),
-      ...buildNodeWarningGroups()
+      ...buildNodeWarningGroups(),
     ]
   })
 
@@ -1011,22 +1011,22 @@ export function useErrorGroups(
     return [
       ...toSortedGroups(groupsMap),
       ...buildMissingNodeGroups(false, (nodeTypes) =>
-        someNodeTypeInSelection(nodeTypes, selectionMatchedAssetNodeIds.value)
+        someNodeTypeInSelection(nodeTypes, selectionMatchedAssetNodeIds.value),
       ),
       ...buildMissingModelGroupsForSelection(false),
       ...buildMissingMediaGroupsForSelection(false),
-      ...buildNodeWarningGroups(true)
+      ...buildNodeWarningGroups(true),
     ]
   })
 
   const assetNodeIdsWithError = computed<string[]>(() => {
     const candidateIds = [
       ...(viewedResources.value.visibleMissingModelCandidates ?? []),
-      ...(viewedResources.value.visibleMissingMediaCandidates ?? [])
+      ...(viewedResources.value.visibleMissingMediaCandidates ?? []),
     ].map((candidate) => candidate.nodeId)
     return [
       ...candidateIds.filter((nodeId) => nodeId != null).map(String),
-      ...nodeIdsOf(visibleMissingNodeTypes.value)
+      ...nodeIdsOf(visibleMissingNodeTypes.value),
     ]
   })
 
@@ -1035,8 +1035,8 @@ export function useErrorGroups(
     const matched = new Set(
       [
         ...assetNodeIdsWithError.value,
-        ...nodeIdsOf(deprecatedNodesStore.nodeTypes)
-      ].filter(isAssetCandidateInSelection)
+        ...nodeIdsOf(deprecatedNodesStore.nodeTypes),
+      ].filter(isAssetCandidateInSelection),
     )
     for (const candidate of missingModelCandidatesForSelection.value) {
       if (candidate.nodeId != null) matched.add(String(candidate.nodeId))
@@ -1054,7 +1054,7 @@ export function useErrorGroups(
     return new Set(
       selectionScopedGroups.value
         .flatMap((group) => (group.type === 'execution' ? group.cards : []))
-        .map((card) => card.id)
+        .map((card) => card.id),
     )
   })
 
@@ -1062,7 +1062,7 @@ export function useErrorGroups(
     if (!hasSelection.value) return 0
     return selectionScopedGroups.value.reduce(
       (sum, group) => sum + group.count,
-      0
+      0,
     )
   })
 
@@ -1097,6 +1097,6 @@ export function useErrorGroups(
     selectionMatchedCardIds,
     selectionMatchedAssetNodeIds,
     selectionErrorCount,
-    errorNodeCount
+    errorNodeCount,
   }
 }

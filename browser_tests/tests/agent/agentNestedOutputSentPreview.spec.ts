@@ -5,7 +5,7 @@ import { AssetsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import {
   MULTI_OUTPUT_FIRST,
   MULTI_OUTPUT_JOB_ID,
-  MULTI_OUTPUT_SECOND
+  MULTI_OUTPUT_SECOND,
 } from '@e2e/fixtures/data/assetFixtures'
 import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -24,12 +24,12 @@ test.use({ connectWebSocketToServer: false })
 const NESTED_VIDEO = {
   ...MULTI_OUTPUT_FIRST,
   name: 'out_one.mp4',
-  mime_type: 'video/mp4'
+  mime_type: 'video/mp4',
 }
 const REPRESENTATIVE_VIDEO = {
   ...MULTI_OUTPUT_SECOND,
   name: 'out_two.mp4',
-  mime_type: 'video/mp4'
+  mime_type: 'video/mp4',
 }
 
 test(
@@ -46,9 +46,9 @@ test(
         body: JSON.stringify({
           assets: [NESTED_VIDEO, REPRESENTATIVE_VIDEO],
           total: 2,
-          has_more: false
-        })
-      })
+          has_more: false,
+        }),
+      }),
     )
     await page.route(
       new RegExp(`/api/jobs/${MULTI_OUTPUT_JOB_ID}/assets(\\?.*)?$`),
@@ -56,14 +56,14 @@ test(
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ assets: [], total: 0, has_more: false })
-        })
+          body: JSON.stringify({ assets: [], total: 0, has_more: false }),
+        }),
     )
 
     const serveVideo = (route: Route) =>
       route.fulfill({
         path: assetPath('workflowInMedia/workflow.mp4'),
-        contentType: 'video/mp4'
+        contentType: 'video/mp4',
       })
     await page.route(/\/api\/assets\/[^/]+\/content(\?.*)?$/, serveVideo)
     await page.route(/\/api\/view\?.*/, serveVideo)
@@ -88,7 +88,7 @@ test(
 
     await expect(panel.getByTestId('reply-video-preview')).toHaveAttribute(
       'src',
-      new RegExp(`/assets/${NESTED_VIDEO.id}/content`)
+      new RegExp(`/assets/${NESTED_VIDEO.id}/content`),
     )
-  }
+  },
 )

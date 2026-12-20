@@ -48,14 +48,14 @@ describe('useSettingStore', () => {
         name: 'Locale',
         type: 'text',
         defaultValue: 'en',
-        onChange: coreCallback
+        onChange: coreCallback,
       })
       store.addExtensionSetting({
         id: 'Comfy.Validation.Workflows',
         name: 'Validation',
         type: 'boolean',
         defaultValue: false,
-        onChange: extensionCallback
+        onChange: extensionCallback,
       })
 
       await store.applySettingLocally('Comfy.Validation.Workflows', true)
@@ -84,7 +84,7 @@ describe('useSettingStore', () => {
         name: 'Validation',
         type: 'boolean',
         defaultValue: false,
-        onChange
+        onChange,
       })
 
       store.deferExtensionSettingCallbacks(staleEditor.signal)
@@ -107,7 +107,7 @@ describe('useSettingStore', () => {
         name: 'Validation',
         type: 'boolean',
         defaultValue: true,
-        onChange
+        onChange,
       })
 
       expect(onChange).toHaveBeenCalledExactlyOnceWith(true, undefined)
@@ -124,7 +124,7 @@ describe('useSettingStore', () => {
         name: 'Validation',
         type: 'boolean',
         defaultValue: false,
-        onChange: () => callback
+        onChange: () => callback,
       })
       const activated = vi.fn()
 
@@ -148,7 +148,7 @@ describe('useSettingStore', () => {
         name: 'Validation',
         type: 'boolean',
         defaultValue: false,
-        onChange
+        onChange,
       })
 
       editor.abort()
@@ -163,12 +163,12 @@ describe('useSettingStore', () => {
         failure: 'synchronous',
         fail: () => {
           throw new Error('broken')
-        }
+        },
       },
       {
         failure: 'asynchronous',
-        fail: () => Promise.reject(new Error('broken'))
-      }
+        fail: () => Promise.reject(new Error('broken')),
+      },
     ])('isolates a $failure callback failure', async ({ fail }) => {
       store.deferExtensionSettingCallbacks(new AbortController().signal)
       const healthyCallback = vi.fn()
@@ -177,14 +177,14 @@ describe('useSettingStore', () => {
         name: 'Locale',
         type: 'text',
         defaultValue: 'en',
-        onChange: fail
+        onChange: fail,
       })
       store.addExtensionSetting({
         id: 'Comfy.Validation.Workflows',
         name: 'Validation',
         type: 'boolean',
         defaultValue: true,
-        onChange: healthyCallback
+        onChange: healthyCallback,
       })
 
       await store.activateExtensionSettingCallbacks()
@@ -194,7 +194,7 @@ describe('useSettingStore', () => {
         errorType: 'failure_running_extension_setting_callback',
         surface: 'platform',
         level: 'warning',
-        tags: { setting: 'Comfy.Locale' }
+        tags: { setting: 'Comfy.Locale' },
       })
     })
   })
@@ -203,7 +203,7 @@ describe('useSettingStore', () => {
     it('should load settings from API', async () => {
       const mockSettings = { 'Comfy.Locale': 'value' }
       vi.mocked(api.getSettings).mockResolvedValue(
-        mockSettings as Partial<Settings> as Settings
+        mockSettings as Partial<Settings> as Settings,
       )
 
       await store.load()
@@ -235,12 +235,12 @@ describe('useSettingStore', () => {
 
         expect(api.storeSettings).toHaveBeenCalledWith({
           [LEFT]: 'select',
-          [WHEEL]: 'panning'
+          [WHEEL]: 'panning',
         })
         expect(store.settingValues).toMatchObject({
           [NAV]: 'standard',
           [LEFT]: 'select',
-          [WHEEL]: 'panning'
+          [WHEEL]: 'panning',
         })
       })
 
@@ -262,7 +262,7 @@ describe('useSettingStore', () => {
         await loadWith({
           [NAV]: 'legacy',
           [LEFT]: 'select',
-          [WHEEL]: 'panning'
+          [WHEEL]: 'panning',
         })
 
         expect(api.storeSettings).not.toHaveBeenCalled()
@@ -290,7 +290,7 @@ describe('useSettingStore', () => {
     it('leaves the store loadable when the zoom threshold write fails', async () => {
       vi.mocked(api.storeSetting).mockRejectedValue(new Error('offline'))
       vi.mocked(api.getSettings).mockResolvedValue({
-        'LiteGraph.Canvas.LowQualityRenderingZoomThreshold': 0.6
+        'LiteGraph.Canvas.LowQualityRenderingZoomThreshold': 0.6,
       } as Partial<Settings> as Settings)
 
       await store.load()
@@ -302,7 +302,7 @@ describe('useSettingStore', () => {
 
     it('keeps a 401 as the error without retrying or reporting it', async () => {
       const unauthorized = new UnauthorizedError(
-        'Failed to load settings: 401 Unauthorized'
+        'Failed to load settings: 401 Unauthorized',
       )
       vi.mocked(api.getSettings).mockRejectedValue(unauthorized)
 
@@ -318,14 +318,14 @@ describe('useSettingStore', () => {
         id: 'Comfy.Locale',
         name: 'Comfy.Locale',
         type: 'text',
-        defaultValue: 'default'
+        defaultValue: 'default',
       })
 
       await store.load()
 
       expect(reportError).toHaveBeenCalledExactlyOnceWith(store.error, {
         surface: 'platform',
-        errorType: 'error_loading_settings'
+        errorType: 'error_loading_settings',
       })
     })
 
@@ -334,7 +334,7 @@ describe('useSettingStore', () => {
         id: 'Comfy.Locale',
         name: 'Comfy.Locale',
         type: 'text',
-        defaultValue: 'default'
+        defaultValue: 'default',
       }
       store.addSetting(setting)
 
@@ -343,7 +343,7 @@ describe('useSettingStore', () => {
       expect(store.error).toBeInstanceOf(Error)
       if (store.error instanceof Error) {
         expect(store.error.message).toBe(
-          'Setting values must be loaded before any setting is registered.'
+          'Setting values must be loaded before any setting is registered.',
         )
       }
     })
@@ -355,7 +355,7 @@ describe('useSettingStore', () => {
         id: 'Comfy.Locale',
         name: 'Comfy.Locale',
         type: 'text',
-        defaultValue: 'default'
+        defaultValue: 'default',
       }
 
       store.addSetting(setting)
@@ -368,14 +368,14 @@ describe('useSettingStore', () => {
         id: 'Comfy.Locale',
         name: 'Comfy.Locale',
         type: 'text',
-        defaultValue: 'default'
+        defaultValue: 'default',
       }
 
       store.addSetting(setting)
       store.addSetting(setting)
 
       expect(console.warn).toHaveBeenCalledWith(
-        'Setting already registered: Comfy.Locale'
+        'Setting already registered: Comfy.Locale',
       )
     })
 
@@ -385,7 +385,7 @@ describe('useSettingStore', () => {
         name: 'Comfy.Locale',
         type: 'text',
         defaultValue: 'default',
-        migrateDeprecatedValue: (val: unknown) => (val as string).toUpperCase()
+        migrateDeprecatedValue: (val: unknown) => (val as string).toUpperCase(),
       }
 
       store.settingValues['Comfy.Locale'] = 'oldvalue'
@@ -406,7 +406,7 @@ describe('useSettingStore', () => {
         id: 'Comfy.Locale',
         name: 'Test Setting',
         type: 'text',
-        defaultValue: 'regular-default'
+        defaultValue: 'regular-default',
       }
       store.addSetting(setting)
 
@@ -422,8 +422,8 @@ describe('useSettingStore', () => {
         defaultValue: 'regular-default',
         defaultsByInstallVersion: {
           '1.21.3': 'version-1.21.3-default',
-          '1.40.3': 'version-1.40.3-default'
-        }
+          '1.40.3': 'version-1.40.3-default',
+        },
       }
       store.addSetting(setting)
 
@@ -442,8 +442,8 @@ describe('useSettingStore', () => {
         defaultValue: 'regular-default',
         defaultsByInstallVersion: {
           '1.21.3': 'version-1.21.3-default',
-          '1.40.3': 'version-1.40.3-default'
-        }
+          '1.40.3': 'version-1.40.3-default',
+        },
       }
       store.addSetting(setting)
 
@@ -463,8 +463,8 @@ describe('useSettingStore', () => {
         defaultValue: 'regular-default',
         defaultsByInstallVersion: {
           '1.21.3': 'version-1.21.3-default',
-          '1.40.3': 'version-1.40.3-default'
-        }
+          '1.40.3': 'version-1.40.3-default',
+        },
       }
       store.addSetting(setting)
 
@@ -480,9 +480,9 @@ describe('useSettingStore', () => {
           name: 'Tooltips',
           type: 'boolean',
           defaultValue: true,
-          defaultsByInstallVersion: { '1.21.3': false }
+          defaultsByInstallVersion: { '1.21.3': false },
         } satisfies SettingParams<boolean>,
-        expected: false
+        expected: false,
       },
       {
         setting: {
@@ -490,9 +490,9 @@ describe('useSettingStore', () => {
           name: 'Zoom speed',
           type: 'number',
           defaultValue: 1,
-          defaultsByInstallVersion: { '1.21.3': 0 }
+          defaultsByInstallVersion: { '1.21.3': 0 },
         } satisfies SettingParams<number>,
-        expected: 0
+        expected: 0,
       },
       {
         setting: {
@@ -500,17 +500,17 @@ describe('useSettingStore', () => {
           name: 'Locale',
           type: 'text',
           defaultValue: 'en',
-          defaultsByInstallVersion: { '1.21.3': '' }
+          defaultsByInstallVersion: { '1.21.3': '' },
         } satisfies SettingParams<string>,
-        expected: ''
-      }
+        expected: '',
+      },
     ])(
       'should return a falsy versioned default ($expected)',
       ({ setting, expected }) => {
         store.addSetting(setting)
 
         expect(store.getDefaultValue(setting.id)).toBe(expected)
-      }
+      },
     )
 
     it('should handle function-based regular defaults with versioned defaults', () => {
@@ -523,8 +523,8 @@ describe('useSettingStore', () => {
         defaultValue: () => 'dynamic-regular-default',
         defaultsByInstallVersion: {
           '1.21.3': 'version-1.21.3-default',
-          '1.40.3': 'version-1.40.3-default'
-        }
+          '1.40.3': 'version-1.40.3-default',
+        },
       }
       store.addSetting(setting)
 
@@ -542,27 +542,27 @@ describe('useSettingStore', () => {
         defaultsByInstallVersion: {
           '1.21.3': 'version-1.21.3-default',
           '1.21.10': 'version-1.21.10-default',
-          '1.40.3': 'version-1.40.3-default'
-        }
+          '1.40.3': 'version-1.40.3-default',
+        },
       }
       store.addSetting(setting)
 
       // Test with 1.21.5 - should get 1.21.3 default
       store.settingValues['Comfy.InstalledVersion'] = '1.21.5'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
-        'version-1.21.3-default'
+        'version-1.21.3-default',
       )
 
       // Test with 1.21.15 - should get 1.21.10 default
       store.settingValues['Comfy.InstalledVersion'] = '1.21.15'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
-        'version-1.21.10-default'
+        'version-1.21.10-default',
       )
 
       // Test with 1.21.3 exactly - should get 1.21.3 default
       store.settingValues['Comfy.InstalledVersion'] = '1.21.3'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
-        'version-1.21.3-default'
+        'version-1.21.3-default',
       )
     })
 
@@ -574,8 +574,8 @@ describe('useSettingStore', () => {
         defaultValue: 'regular-default',
         defaultsByInstallVersion: {
           '1.21.3': 'version-1.21.3-default',
-          '1.40.3': 'version-1.40.3-default'
-        }
+          '1.40.3': 'version-1.40.3-default',
+        },
       }
       store.addSetting(setting)
 
@@ -592,21 +592,21 @@ describe('useSettingStore', () => {
         defaultValue: 'regular-default',
         defaultsByInstallVersion: {
           '1.21.3': () => 'dynamic-1.21.3-default',
-          '1.40.3': 'static-1.40.3-default'
-        }
+          '1.40.3': 'static-1.40.3-default',
+        },
       }
       store.addSetting(setting)
 
       // Test with 1.30.0 - should get dynamic 1.21.3 default
       store.settingValues['Comfy.InstalledVersion'] = '1.30.0'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
-        'dynamic-1.21.3-default'
+        'dynamic-1.21.3-default',
       )
 
       // Test with 1.50.0 - should get static 1.40.3 default
       store.settingValues['Comfy.InstalledVersion'] = '1.50.0'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
-        'static-1.40.3-default'
+        'static-1.40.3-default',
       )
     })
 
@@ -619,15 +619,15 @@ describe('useSettingStore', () => {
         defaultsByInstallVersion: {
           '1.40.3': 'version-1.40.3-default',
           '1.21.3': 'version-1.21.3-default', // Unsorted order
-          '1.35.0': 'version-1.35.0-default'
-        }
+          '1.35.0': 'version-1.35.0-default',
+        },
       }
       store.addSetting(setting)
 
       // Test with 1.37.0 - should get 1.35.0 default (highest version <= 1.37.0)
       store.settingValues['Comfy.InstalledVersion'] = '1.37.0'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
-        'version-1.35.0-default'
+        'version-1.35.0-default',
       )
     })
   })
@@ -638,7 +638,7 @@ describe('useSettingStore', () => {
         id: 'Comfy.Locale',
         name: 'Comfy.Locale',
         type: 'text',
-        defaultValue: 'default'
+        defaultValue: 'default',
       }
       store.addSetting(setting)
 
@@ -654,7 +654,7 @@ describe('useSettingStore', () => {
         name: 'Comfy.Locale',
         type: 'text',
         defaultValue: 'default',
-        onChange: onChangeMock
+        onChange: onChangeMock,
       }
       store.addSetting(setting)
       // Adding the new setting should trigger onChange
@@ -662,7 +662,7 @@ describe('useSettingStore', () => {
       expect(settingChangedMock).toHaveBeenCalledWith({
         id: 'Comfy.Locale',
         value: 'default',
-        oldValue: undefined
+        oldValue: undefined,
       })
 
       await store.set('Comfy.Locale', 'newvalue')
@@ -673,7 +673,7 @@ describe('useSettingStore', () => {
       expect(settingChangedMock).toHaveBeenLastCalledWith({
         id: 'Comfy.Locale',
         value: 'newvalue',
-        oldValue: 'default'
+        oldValue: 'default',
       })
       expect(api.storeSetting).toHaveBeenCalledWith('Comfy.Locale', 'newvalue')
 
@@ -684,7 +684,7 @@ describe('useSettingStore', () => {
       expect(settingChangedMock).toHaveBeenCalledTimes(3)
       expect(api.storeSetting).toHaveBeenCalledWith(
         'Comfy.Locale',
-        'differentvalue'
+        'differentvalue',
       )
     })
 
@@ -695,29 +695,29 @@ describe('useSettingStore', () => {
         id: key,
         name: key,
         type: 'hidden',
-        defaultValue: []
+        defaultValue: [],
       })
       const changes: unknown[] = []
       store.onSettingChanged(({ value }) => changes.push(value))
       vi.mocked(api.storeSetting).mockResolvedValue(
-        new Response(null, { status: 400, statusText: 'Bad Request' })
+        new Response(null, { status: 400, statusText: 'Bad Request' }),
       )
 
       expect(
-        await store.setWithOutcome(key, ['/extensions/rejected/'])
+        await store.setWithOutcome(key, ['/extensions/rejected/']),
       ).toEqual({
         status: 'refused',
         statusCode: 400,
-        statusText: 'Bad Request'
+        statusText: 'Bad Request',
       })
 
       expect(api.storeSetting).toHaveBeenCalledWith(key, [
-        '/extensions/rejected/'
+        '/extensions/rejected/',
       ])
       expect(store.get(key)).toEqual(['/extensions/saved/'])
       expect(changes).toEqual([
         ['/extensions/rejected/'],
-        ['/extensions/saved/']
+        ['/extensions/saved/'],
       ])
     })
 
@@ -725,15 +725,15 @@ describe('useSettingStore', () => {
       const key = 'Comfy.Extension.DisabledPacks'
       store.settingValues[key] = ['/extensions/saved/']
       vi.mocked(api.storeSetting).mockResolvedValue(
-        new Response(null, { status: 500, statusText: 'Server Error' })
+        new Response(null, { status: 500, statusText: 'Server Error' }),
       )
 
       expect(await store.setWithOutcome(key, ['/extensions/pending/'])).toEqual(
         {
           status: 'indeterminate',
           statusCode: 500,
-          statusText: 'Server Error'
-        }
+          statusText: 'Server Error',
+        },
       )
       expect(store.get(key)).toEqual(['/extensions/pending/'])
     })
@@ -753,7 +753,7 @@ describe('useSettingStore', () => {
           if (!old) return
           await Promise.resolve()
           order.push('onChange')
-        }
+        },
       })
 
       await store.set('Comfy.Locale', 'newvalue')
@@ -768,25 +768,25 @@ describe('useSettingStore', () => {
         label: 'rejects',
         onChange: async () => {
           throw new Error('extension blew up')
-        }
+        },
       },
       {
         label: 'throws synchronously',
         onChange: () => {
           throw new Error('extension blew up')
-        }
-      }
+        },
+      },
     ])('persists the value when a handler $label', async ({ onChange }) => {
       store.addSetting({
         id: 'Comfy.Locale',
         name: 'Comfy.Locale',
         type: 'text',
         defaultValue: 'default',
-        onChange
+        onChange,
       })
 
       expect(await store.set('Comfy.Locale', 'newvalue')).toEqual({
-        status: 'saved'
+        status: 'saved',
       })
 
       expect(api.storeSetting).toHaveBeenCalledWith('Comfy.Locale', 'newvalue')
@@ -808,7 +808,7 @@ describe('useSettingStore', () => {
           if (!old || !isFirstChange) return
           isFirstChange = false
           await firstHandlerGate
-        }
+        },
       })
 
       const stalled = store.set('Comfy.Locale', 'first')
@@ -819,7 +819,7 @@ describe('useSettingStore', () => {
       expect(store.get('Comfy.Locale')).toBe('second')
       expect(api.storeSetting).toHaveBeenLastCalledWith(
         'Comfy.Locale',
-        'second'
+        'second',
       )
     })
 
@@ -832,7 +832,7 @@ describe('useSettingStore', () => {
         defaultValue: 'default',
         onChange: () => {
           observed.push(store.get('Comfy.Locale'))
-        }
+        },
       })
 
       await store.set('Comfy.Locale', 'newvalue')
@@ -845,7 +845,7 @@ describe('useSettingStore', () => {
         id: 'Comfy.Locale',
         name: 'Comfy.Locale',
         type: 'text',
-        defaultValue: 'default'
+        defaultValue: 'default',
       })
 
       await store.set('Comfy.Locale', 'newvalue')
@@ -853,7 +853,7 @@ describe('useSettingStore', () => {
       expect(useTelemetry()?.trackSettingChanged).toHaveBeenCalledWith({
         setting_id: 'Comfy.Locale',
         previous_value: 'default',
-        new_value: 'newvalue'
+        new_value: 'newvalue',
       })
     })
 
@@ -862,7 +862,7 @@ describe('useSettingStore', () => {
         id: 'Comfy.Locale',
         name: 'Comfy.Locale',
         type: 'hidden',
-        defaultValue: 'default'
+        defaultValue: 'default',
       })
 
       await store.set('Comfy.Locale', 'newvalue')
@@ -876,7 +876,7 @@ describe('useSettingStore', () => {
         name: 'Comfy.Locale',
         type: 'text',
         defaultValue: 'default',
-        telemetry: { trackChanges: false }
+        telemetry: { trackChanges: false },
       })
 
       await store.set('Comfy.Locale', 'newvalue')
@@ -890,13 +890,13 @@ describe('useSettingStore', () => {
         name: 'Comfy.Locale',
         type: 'text',
         defaultValue: 'default',
-        telemetry: { includeValues: false }
+        telemetry: { includeValues: false },
       })
 
       await store.set('Comfy.Locale', 'newvalue')
 
       expect(useTelemetry()?.trackSettingChanged).toHaveBeenCalledWith({
-        setting_id: 'Comfy.Locale'
+        setting_id: 'Comfy.Locale',
       })
     })
 
@@ -906,12 +906,12 @@ describe('useSettingStore', () => {
         name: 'Comfy.Locale',
         type: 'hidden',
         defaultValue: 'default',
-        telemetry: { trackChanges: true }
+        telemetry: { trackChanges: true },
       })
 
       await store.set('Comfy.Locale', 'newvalue')
       expect(useTelemetry()?.trackSettingChanged).toHaveBeenCalledWith({
-        setting_id: 'Comfy.Locale'
+        setting_id: 'Comfy.Locale',
       })
 
       // Setting the same value again is a no-op and should not re-emit
@@ -925,7 +925,7 @@ describe('useSettingStore', () => {
         name: 'The active color palette id',
         type: 'hidden',
         defaultValue: 'dark',
-        telemetry: { trackChanges: true, includeValues: true }
+        telemetry: { trackChanges: true, includeValues: true },
       })
 
       await store.set('Comfy.ColorPalette', 'light')
@@ -933,7 +933,7 @@ describe('useSettingStore', () => {
       expect(useTelemetry()?.trackSettingChanged).toHaveBeenCalledWith({
         setting_id: 'Comfy.ColorPalette',
         previous_value: 'dark',
-        new_value: 'light'
+        new_value: 'light',
       })
     })
 
@@ -942,29 +942,29 @@ describe('useSettingStore', () => {
         status: 400,
         statusText: 'Bad Request',
         outcome: 'refused',
-        kept: 'saved'
+        kept: 'saved',
       },
       {
         status: 500,
         statusText: 'Server Error',
         outcome: 'indeterminate',
-        kept: 'unsaved'
-      }
+        kept: 'unsaved',
+      },
     ])(
       'reports a set the server answers with $status as $outcome and keeps the $kept value',
       async ({ status, statusText, outcome, kept }) => {
         store.settingValues['Comfy.Locale'] = 'saved'
         vi.mocked(api.storeSetting).mockResolvedValue(
-          new Response(null, { status, statusText })
+          new Response(null, { status, statusText }),
         )
 
         expect(await store.set('Comfy.Locale', 'unsaved')).toEqual({
           status: outcome,
           statusCode: status,
-          statusText
+          statusText,
         })
         expect(store.get('Comfy.Locale')).toBe(kept)
-      }
+      },
     )
 
     it('does not track telemetry when persistence fails', async () => {
@@ -973,12 +973,12 @@ describe('useSettingStore', () => {
         name: 'Comfy.Locale',
         type: 'text',
         defaultValue: 'default',
-        telemetry: { trackChanges: true }
+        telemetry: { trackChanges: true },
       })
       vi.mocked(api.storeSetting).mockRejectedValueOnce(new Error('failed'))
 
       await expect(store.set('Comfy.Locale', 'newvalue')).rejects.toThrow(
-        'failed'
+        'failed',
       )
 
       expect(useTelemetry()?.trackSettingChanged).not.toHaveBeenCalled()
@@ -990,62 +990,62 @@ describe('useSettingStore', () => {
           id: 'Comfy.NodeLibrary.BookmarksCustomization',
           name: 'Test setting',
           type: 'hidden',
-          defaultValue: {}
+          defaultValue: {},
         }
         store.addSetting(setting)
       })
 
       it('should prevent mutations of objects after set', async () => {
         const originalObject = {
-          folder: { icon: 'bookmark', color: 'blue' }
+          folder: { icon: 'bookmark', color: 'blue' },
         }
 
         await store.set(
           'Comfy.NodeLibrary.BookmarksCustomization',
-          originalObject
+          originalObject,
         )
 
         originalObject.folder.icon = 'changed'
         originalObject.folder.color = 'red'
 
         const storedValue = store.get(
-          'Comfy.NodeLibrary.BookmarksCustomization'
+          'Comfy.NodeLibrary.BookmarksCustomization',
         )
 
         expect(storedValue).toEqual({
-          folder: { icon: 'bookmark', color: 'blue' }
+          folder: { icon: 'bookmark', color: 'blue' },
         })
       })
 
       it('should prevent mutations of retrieved objects', async () => {
         const initialValue = {
-          folder: { icon: 'bookmark', color: 'blue' }
+          folder: { icon: 'bookmark', color: 'blue' },
         }
 
         await store.set(
           'Comfy.NodeLibrary.BookmarksCustomization',
-          initialValue
+          initialValue,
         )
 
         const retrievedValue = store.get(
-          'Comfy.NodeLibrary.BookmarksCustomization'
+          'Comfy.NodeLibrary.BookmarksCustomization',
         )
         retrievedValue.folder.icon = 'changed'
         retrievedValue.folder.color = 'red'
 
         const newRetrievedValue = store.get(
-          'Comfy.NodeLibrary.BookmarksCustomization'
+          'Comfy.NodeLibrary.BookmarksCustomization',
         )
 
         expect(newRetrievedValue).toEqual({
-          folder: { icon: 'bookmark', color: 'blue' }
+          folder: { icon: 'bookmark', color: 'blue' },
         })
       })
 
       it('should prevent mutations of arrays after set', async () => {
         const binding: Keybinding = {
           commandId: 'Comfy.Test',
-          combo: { key: 'a' }
+          combo: { key: 'a' },
         }
         const originalArray: Keybinding[] = [binding]
 
@@ -1057,13 +1057,13 @@ describe('useSettingStore', () => {
         const storedValue = store.get('Comfy.Keybinding.NewBindings')
 
         expect(storedValue).toEqual([
-          { commandId: 'Comfy.Test', combo: { key: 'a' } }
+          { commandId: 'Comfy.Test', combo: { key: 'a' } },
         ])
       })
 
       it('should prevent mutations of retrieved arrays', async () => {
         const initialArray: Keybinding[] = [
-          { commandId: 'Comfy.Test', combo: { key: 'a' } }
+          { commandId: 'Comfy.Test', combo: { key: 'a' } },
         ]
 
         await store.set('Comfy.Keybinding.NewBindings', initialArray)
@@ -1071,14 +1071,14 @@ describe('useSettingStore', () => {
         const retrievedArray = store.get('Comfy.Keybinding.NewBindings')
         retrievedArray.push({
           commandId: 'Comfy.Other',
-          combo: { key: 'b' }
+          combo: { key: 'b' },
         })
         retrievedArray[0].combo.key = 'changed'
 
         const newRetrievedValue = store.get('Comfy.Keybinding.NewBindings')
 
         expect(newRetrievedValue).toEqual([
-          { commandId: 'Comfy.Test', combo: { key: 'a' } }
+          { commandId: 'Comfy.Test', combo: { key: 'a' } },
         ])
       })
     })
@@ -1090,7 +1090,7 @@ describe('useSettingStore', () => {
         id: 'Comfy.Queue.History.Expanded',
         name: 'Queue history expanded',
         type: 'hidden',
-        defaultValue: false
+        defaultValue: false,
       })
     })
 
@@ -1106,7 +1106,7 @@ describe('useSettingStore', () => {
         errorType: 'failure_writing_setting',
         level: 'warning',
         sentryMode: 'once_per_page',
-        tags: { setting: 'Comfy.Queue.History.Expanded' }
+        tags: { setting: 'Comfy.Queue.History.Expanded' },
       })
       expect(store.get('Comfy.Queue.History.Expanded')).toBe(true)
     })
@@ -1114,10 +1114,10 @@ describe('useSettingStore', () => {
     it('reports only the first failed save on a page', async () => {
       vi.mocked(api.storeSetting)
         .mockRejectedValueOnce(
-          new DOMException('Fetch timeout', 'TimeoutError')
+          new DOMException('Fetch timeout', 'TimeoutError'),
         )
         .mockRejectedValueOnce(
-          new DOMException('Fetch timeout', 'TimeoutError')
+          new DOMException('Fetch timeout', 'TimeoutError'),
         )
 
       store.setInBackground('Comfy.Queue.History.Expanded', true)
@@ -1132,7 +1132,7 @@ describe('useSettingStore', () => {
 
     it('does not report a save the session ended for', async () => {
       vi.mocked(api.storeSetting).mockRejectedValueOnce(
-        new UnauthorizedError('Session ended')
+        new UnauthorizedError('Session ended'),
       )
 
       store.setInBackground('Comfy.Queue.History.Expanded', true)
@@ -1144,7 +1144,7 @@ describe('useSettingStore', () => {
 
     it('reports a save the server could not confirm (5xx) and keeps the new value', async () => {
       vi.mocked(api.storeSetting).mockResolvedValueOnce(
-        new Response(null, { status: 503, statusText: 'Service Unavailable' })
+        new Response(null, { status: 503, statusText: 'Service Unavailable' }),
       )
 
       store.setInBackground('Comfy.Queue.History.Expanded', true)
@@ -1158,7 +1158,7 @@ describe('useSettingStore', () => {
         errorType: 'failure_writing_setting',
         level: 'warning',
         sentryMode: 'once_per_page',
-        tags: { setting: 'Comfy.Queue.History.Expanded', status_code: 503 }
+        tags: { setting: 'Comfy.Queue.History.Expanded', status_code: 503 },
       })
       expect(store.get('Comfy.Queue.History.Expanded')).toBe(true)
     })
@@ -1166,7 +1166,7 @@ describe('useSettingStore', () => {
     it('shares the once-per-page limit between thrown and 5xx failures', async () => {
       vi.mocked(api.storeSetting)
         .mockRejectedValueOnce(
-          new DOMException('Fetch timeout', 'TimeoutError')
+          new DOMException('Fetch timeout', 'TimeoutError'),
         )
         .mockResolvedValueOnce(new Response(null, { status: 500 }))
 
@@ -1204,20 +1204,20 @@ describe('useSettingStore', () => {
         name: 'Release Version',
         type: 'hidden',
         defaultValue: '',
-        onChange: onChange1
+        onChange: onChange1,
       })
       store.addSetting({
         id: 'Comfy.Release.Status',
         name: 'Release Status',
         type: 'hidden',
         defaultValue: 'skipped',
-        onChange: onChange2
+        onChange: onChange2,
       })
       vi.clearAllMocks()
 
       await store.setMany({
         'Comfy.Release.Version': '1.0.0',
-        'Comfy.Release.Status': 'changelog seen'
+        'Comfy.Release.Status': 'changelog seen',
       })
 
       expect(store.get('Comfy.Release.Version')).toBe('1.0.0')
@@ -1227,7 +1227,7 @@ describe('useSettingStore', () => {
       expect(api.storeSettings).toHaveBeenCalledTimes(1)
       expect(api.storeSettings).toHaveBeenCalledWith({
         'Comfy.Release.Version': '1.0.0',
-        'Comfy.Release.Status': 'changelog seen'
+        'Comfy.Release.Status': 'changelog seen',
       })
       expect(api.storeSetting).not.toHaveBeenCalled()
     })
@@ -1238,25 +1238,25 @@ describe('useSettingStore', () => {
         name: 'The active color palette id',
         type: 'hidden',
         defaultValue: 'dark',
-        telemetry: { trackChanges: true, includeValues: true }
+        telemetry: { trackChanges: true, includeValues: true },
       })
       store.addSetting({
         id: 'Comfy.Release.Version',
         name: 'Release Version',
         type: 'hidden',
-        defaultValue: ''
+        defaultValue: '',
       })
 
       await store.setMany({
         'Comfy.ColorPalette': 'light',
-        'Comfy.Release.Version': '1.0.0'
+        'Comfy.Release.Version': '1.0.0',
       })
 
       expect(useTelemetry()?.trackSettingChanged).toHaveBeenCalledTimes(1)
       expect(useTelemetry()?.trackSettingChanged).toHaveBeenCalledWith({
         setting_id: 'Comfy.ColorPalette',
         previous_value: 'dark',
-        new_value: 'light'
+        new_value: 'light',
       })
     })
 
@@ -1265,24 +1265,24 @@ describe('useSettingStore', () => {
         id: 'Comfy.Release.Version',
         name: 'Release Version',
         type: 'hidden',
-        defaultValue: ''
+        defaultValue: '',
       })
       store.addSetting({
         id: 'Comfy.Release.Status',
         name: 'Release Status',
         type: 'hidden',
-        defaultValue: 'skipped'
+        defaultValue: 'skipped',
       })
       await store.set('Comfy.Release.Version', 'existing')
       vi.clearAllMocks()
 
       await store.setMany({
         'Comfy.Release.Version': 'existing',
-        'Comfy.Release.Status': 'changelog seen'
+        'Comfy.Release.Status': 'changelog seen',
       })
 
       expect(api.storeSettings).toHaveBeenCalledWith({
-        'Comfy.Release.Status': 'changelog seen'
+        'Comfy.Release.Status': 'changelog seen',
       })
     })
 
@@ -1291,7 +1291,7 @@ describe('useSettingStore', () => {
         id: 'Comfy.Release.Version',
         name: 'Release Version',
         type: 'hidden',
-        defaultValue: ''
+        defaultValue: '',
       })
       await store.set('Comfy.Release.Version', 'existing')
       vi.clearAllMocks()
@@ -1309,63 +1309,63 @@ describe('getSettingInfo', () => {
     id: 'Comfy.Locale',
     name: 'Comfy.Locale',
     type: 'text',
-    defaultValue: 'default'
+    defaultValue: 'default',
   }
 
   it('should handle settings with explicit category array', () => {
     const setting: SettingParams = {
       ...baseSetting,
       id: 'Comfy.Locale',
-      category: ['Main', 'Sub', 'Detail']
+      category: ['Main', 'Sub', 'Detail'],
     }
 
     const result = getSettingInfo(setting)
 
     expect(result).toEqual({
       category: 'Main',
-      subCategory: 'Sub'
+      subCategory: 'Sub',
     })
   })
 
   it('should handle settings with id-based categorization', () => {
     const setting: SettingParams = {
       ...baseSetting,
-      id: 'Comfy.NodeLibrary.Bookmarks.V2'
+      id: 'Comfy.NodeLibrary.Bookmarks.V2',
     }
 
     const result = getSettingInfo(setting)
 
     expect(result).toEqual({
       category: 'Comfy',
-      subCategory: 'NodeLibrary'
+      subCategory: 'NodeLibrary',
     })
   })
 
   it('should use "Other" as default subCategory when missing', () => {
     const setting: SettingParams = {
       ...baseSetting,
-      category: ['single']
+      category: ['single'],
     }
 
     const result = getSettingInfo(setting)
 
     expect(result).toEqual({
       category: 'single',
-      subCategory: 'Other'
+      subCategory: 'Other',
     })
   })
 
   it('should use "Other" as default category when missing', () => {
     const setting: SettingParams = {
       ...baseSetting,
-      category: []
+      category: [],
     }
 
     const result = getSettingInfo(setting)
 
     expect(result).toEqual({
       category: 'Other',
-      subCategory: 'Other'
+      subCategory: 'Other',
     })
   })
 })

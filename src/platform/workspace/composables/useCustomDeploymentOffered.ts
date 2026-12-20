@@ -17,6 +17,6 @@ export function useWorkflowNeedsDeployment() {
       switcherOffered.value &&
       pickStore.isVisible &&
       pickStore.bootDeployment === null &&
-      nodesNeedingDeployment(viewedMissingNodeTypes()).length > 0
+      nodesNeedingDeployment(viewedMissingNodeTypes()).length > 0,
   )
 }

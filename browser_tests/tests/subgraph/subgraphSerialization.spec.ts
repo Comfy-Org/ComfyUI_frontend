@@ -12,7 +12,7 @@ import type { PromotedWidgetEntry } from '@e2e/fixtures/utils/promotedWidgets'
 import {
   getPromotedWidgetCount,
   getPromotedWidgetNames,
-  getPromotedWidgets
+  getPromotedWidgets,
 } from '@e2e/fixtures/utils/promotedWidgets'
 
 const DUPLICATE_IDS_WORKFLOW = 'subgraphs/subgraph-nested-duplicate-ids'
@@ -23,7 +23,7 @@ const UNRESOLVABLE_PROXY_WORKFLOW =
 
 const renderModes = [
   { name: 'litegraph', vueNodesEnabled: false },
-  { name: 'vue nodes', vueNodesEnabled: true }
+  { name: 'vue nodes', vueNodesEnabled: true },
 ] as const
 
 interface HostWidgetSnapshot {
@@ -44,7 +44,7 @@ interface PrimitiveFanoutSnapshot {
 
 async function getPrimitiveFanoutSnapshot(
   comfyPage: ComfyPage,
-  hostNodeId: string
+  hostNodeId: string,
 ): Promise<PrimitiveFanoutSnapshot> {
   const localHostNodeId = toNodeId(hostNodeId)
   return comfyPage.page.evaluate((id) => {
@@ -58,11 +58,11 @@ async function getPrimitiveFanoutSnapshot(
       .findNodesByType('PrimitiveNode', [])
       .at(0)
     const primitiveOriginLinkCount = [
-      ...hostNode.subgraph.links.values()
+      ...hostNode.subgraph.links.values(),
     ].filter((link) => link.origin_id === primitiveNode?.id).length
     const serialized = window.app!.graph.serialize()
     const serializedNode = serialized.nodes.find(
-      (candidate) => String(candidate.id) === String(id)
+      (candidate) => String(candidate.id) === String(id),
     )
 
     return {
@@ -78,26 +78,26 @@ async function getPrimitiveFanoutSnapshot(
           typeof widget.sourceWidgetName === 'string'
             ? widget.sourceWidgetName
             : null,
-        value: widget.value
+        value: widget.value,
       })),
       interiorWidgetValues: hostNode.subgraph._nodes.flatMap((node) =>
-        (node.widgets ?? []).map((widget) => widget.value)
+        (node.widgets ?? []).map((widget) => widget.value),
       ),
       primitiveOutputLinks: primitiveNode?.outputs.at(0)?.links ?? null,
       primitiveOriginLinkCount,
-      serializedProperties: serializedNode?.properties ?? {}
+      serializedProperties: serializedNode?.properties ?? {},
     }
   }, localHostNodeId)
 }
 
 async function getSerializedSubgraphNodeProperties(
   comfyPage: ComfyPage,
-  hostNodeId: string
+  hostNodeId: string,
 ): Promise<Record<string, unknown>> {
   return comfyPage.page.evaluate((id) => {
     const serialized = window.app!.graph.serialize()
     const node = serialized.nodes.find(
-      (candidate) => String(candidate.id) === id
+      (candidate) => String(candidate.id) === id,
     )
     return node?.properties ?? {}
   }, hostNodeId)
@@ -106,7 +106,7 @@ async function getSerializedSubgraphNodeProperties(
 async function expectPromotedWidgetsToResolveToInteriorNodes(
   comfyPage: ComfyPage,
   hostSubgraphNodeId: string,
-  widgets: PromotedWidgetEntry[]
+  widgets: PromotedWidgetEntry[],
 ) {
   expect(widgets.length).toBeGreaterThan(0)
 
@@ -123,7 +123,7 @@ async function expectPromotedWidgetsToResolveToInteriorNodes(
         return interiorNode != null
       })
     },
-    [hostNodeId, interiorNodeIds] as const
+    [hostNodeId, interiorNodeIds] as const,
   )
 
   expect(results).toEqual(widgets.map(() => true))
@@ -136,12 +136,12 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
       { tag: mode.vueNodesEnabled ? ['@vue-nodes'] : [] },
       () => {
         test('Empty promoted text survives save and reload', async ({
-          comfyPage
+          comfyPage,
         }) => {
           const userData = new UserDataHelper(
             comfyPage.request,
             comfyPage.id,
-            comfyPage.url
+            comfyPage.url,
           )
           const savedWorkflow = `empty-promoted-text-${mode.vueNodesEnabled ? 'vue' : 'legacy'}`
           const savedArtifact = () =>
@@ -153,7 +153,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
           await test.step('load the promoted-text subgraph', async () => {
             await comfyPage.workflow.setupWorkflowsDirectory({})
             await comfyPage.workflow.loadWorkflow(
-              'subgraphs/subgraph-with-promoted-text-widget'
+              'subgraphs/subgraph-with-promoted-text-widget',
             )
             await expect(promotedText()).toBeVisible()
           })
@@ -186,7 +186,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
               .toBe('')
           })
         })
-      }
+      },
     )
   }
 
@@ -195,7 +195,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     { tag: ['@vue-nodes'] },
     async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-link-and-proxied-primitive'
+        'subgraphs/subgraph-with-link-and-proxied-primitive',
       )
 
       await expect
@@ -210,10 +210,10 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
       expect(beforeReload.primitiveOriginLinkCount).toBe(0)
       expect(beforeReload.primitiveOutputLinks ?? []).toEqual([])
       expect(beforeReload.serializedProperties).not.toHaveProperty(
-        'proxyWidgets'
+        'proxyWidgets',
       )
       expect(beforeReload.serializedProperties).not.toHaveProperty(
-        'proxyWidgetErrorQuarantine'
+        'proxyWidgetErrorQuarantine',
       )
 
       await comfyPage.subgraph.serializeAndReload()
@@ -222,22 +222,22 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
 
       const afterReload = await getPrimitiveFanoutSnapshot(comfyPage, '2')
       expect(afterReload.interiorWidgetValues).toEqual(
-        beforeReload.interiorWidgetValues
+        beforeReload.interiorWidgetValues,
       )
       expect(
         afterReload.hostWidgetValues.find(
-          (widget) => widget.sourceNodeId === '1'
-        )?.value
+          (widget) => widget.sourceNodeId === '1',
+        )?.value,
       ).toBe(
         beforeReload.hostWidgetValues.find(
-          (widget) => widget.sourceNodeId === '1'
-        )?.value
+          (widget) => widget.sourceNodeId === '1',
+        )?.value,
       )
       expect(afterReload.primitiveOriginLinkCount).toBe(0)
       expect(afterReload.serializedProperties).not.toHaveProperty(
-        'proxyWidgets'
+        'proxyWidgets',
       )
-    }
+    },
   )
 
   test(
@@ -245,22 +245,22 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     { tag: ['@vue-nodes'] },
     async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(
-        PRIMITIVE_FANOUT_MULTI_HOST_WORKFLOW
+        PRIMITIVE_FANOUT_MULTI_HOST_WORKFLOW,
       )
 
       const expectHostHasIndependentValues = async (
         hostId: string,
         stringValue: string,
-        intValue: string
+        intValue: string,
       ) => {
         const host = comfyPage.vueNodes.getNodeLocator(hostId)
         const widgets = host.getByTestId(TestIds.widgets.widget)
         await expect(widgets).toHaveCount(2)
         await expect(widgets.nth(0).locator('input').first()).toHaveValue(
-          stringValue
+          stringValue,
         )
         await expect(widgets.nth(1).locator('input').first()).toHaveValue(
-          intValue
+          intValue,
         )
       }
 
@@ -271,7 +271,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
 
       await expectHostHasIndependentValues('2', 'first-host', '11')
       await expectHostHasIndependentValues('12', 'second-host', '22')
-    }
+    },
   )
 
   test(
@@ -280,31 +280,31 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     async ({ comfyPage }) => {
       test.setTimeout(45_000)
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-multiple-promoted-previews'
+        'subgraphs/subgraph-with-multiple-promoted-previews',
       )
 
       const nestedHostProperties = await getSerializedSubgraphNodeProperties(
         comfyPage,
-        '8'
+        '8',
       )
       expect(nestedHostProperties).not.toHaveProperty('proxyWidgets')
       expect(nestedHostProperties.previewExposures).toEqual([
         expect.objectContaining({
           sourceNodeId: '6',
-          sourcePreviewName: '$$canvas-image-preview'
-        })
+          sourcePreviewName: '$$canvas-image-preview',
+        }),
       ])
 
       const nestedSubgraphNode = comfyPage.vueNodes.getNodeLocator('8')
       await expect(nestedSubgraphNode).toBeVisible()
       await expect(nestedSubgraphNode.locator('.lg-node-widgets')).toHaveCount(
-        0
+        0,
       )
 
       await expect
         .poll(() => getPromotedWidgetNames(comfyPage, '8'))
         .toContain('$$canvas-image-preview')
-    }
+    },
   )
 
   test(
@@ -323,17 +323,17 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
 
       const serializedProperties = await getSerializedSubgraphNodeProperties(
         comfyPage,
-        '2'
+        '2',
       )
       expect(serializedProperties).not.toHaveProperty('proxyWidgets')
       expect(serializedProperties.proxyWidgetErrorQuarantine).toEqual([
         expect.objectContaining({
           originalEntry: ['9999', 'missing_widget'],
           reason: 'missingSourceNode',
-          hostValue: 'quarantined-host-value'
-        })
+          hostValue: 'quarantined-host-value',
+        }),
       ])
-    }
+    },
   )
 
   test(
@@ -341,7 +341,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     { tag: '@vue-nodes' },
     async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
+        'subgraphs/subgraph-with-promoted-text-widget',
       )
 
       const beforeReload = comfyPage.vueNodes
@@ -355,14 +355,14 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
         .getNodeLocator('11')
         .getByRole('textbox', { name: 'text' })
       await expect(afterReload).toBeVisible()
-    }
+    },
   )
 
   test('Compressed target_slot workflow boots into a usable promoted widget state', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow(
-      'subgraphs/subgraph-compressed-target-slot'
+      'subgraphs/subgraph-compressed-target-slot',
     )
 
     await expect
@@ -374,7 +374,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
   })
 
   test('Duplicate ID remap workflow remains navigable after a full reload boot path', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow(DUPLICATE_IDS_WORKFLOW)
 
@@ -394,10 +394,10 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
 
   test.describe('Deterministic proxyWidgets Hydrate', () => {
     test('proxyWidgets entries map to real interior node IDs after load', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
+        'subgraphs/subgraph-with-promoted-text-widget',
       )
 
       const widgets = await getPromotedWidgets(comfyPage, '11')
@@ -410,15 +410,15 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
       await expectPromotedWidgetsToResolveToInteriorNodes(
         comfyPage,
         '11',
-        widgets
+        widgets,
       )
     })
 
     test('proxyWidgets entries survive double round-trip without drift', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-three-promoted-widgets'
+        'subgraphs/subgraph-three-promoted-widgets',
       )
 
       const initialWidgets = await getPromotedWidgets(comfyPage, '11')
@@ -426,7 +426,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
       await expectPromotedWidgetsToResolveToInteriorNodes(
         comfyPage,
         '11',
-        initialWidgets
+        initialWidgets,
       )
 
       await comfyPage.subgraph.serializeAndReload()
@@ -435,7 +435,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
       await expectPromotedWidgetsToResolveToInteriorNodes(
         comfyPage,
         '11',
-        afterFirst
+        afterFirst,
       )
 
       await comfyPage.subgraph.serializeAndReload()
@@ -444,7 +444,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
       await expectPromotedWidgetsToResolveToInteriorNodes(
         comfyPage,
         '11',
-        afterSecond
+        afterSecond,
       )
 
       expect(afterFirst).toEqual(initialWidgets)
@@ -452,10 +452,10 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     })
 
     test('Compressed target_slot (-1) entries are hydrated to real IDs', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-compressed-target-slot'
+        'subgraphs/subgraph-compressed-target-slot',
       )
 
       const widgets = await getPromotedWidgets(comfyPage, '2')
@@ -469,7 +469,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
       await expectPromotedWidgetsToResolveToInteriorNodes(
         comfyPage,
         '2',
-        widgets
+        widgets,
       )
     })
   })
@@ -478,22 +478,22 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
     test('Legacy -1 proxyWidgets entries are hydrated to concrete interior node IDs', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-compressed-target-slot'
+        'subgraphs/subgraph-compressed-target-slot',
       )
 
       const promotedWidgets = await getPromotedWidgets(comfyPage, '2')
       expect(promotedWidgets.length).toBeGreaterThan(0)
       expect(
-        promotedWidgets.some(([interiorNodeId]) => interiorNodeId === '-1')
+        promotedWidgets.some(([interiorNodeId]) => interiorNodeId === '-1'),
       ).toBe(false)
       expect(
         promotedWidgets.some(
           ([interiorNodeId, widgetName]) =>
-            interiorNodeId !== '-1' && widgetName === 'batch_size'
-        )
+            interiorNodeId !== '-1' && widgetName === 'batch_size',
+        ),
       ).toBe(true)
     })
 
@@ -502,27 +502,27 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
       { tag: '@vue-nodes' },
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-with-legacy-reordered-links'
+          'subgraphs/subgraph-with-legacy-reordered-links',
         )
         const widthInput = comfyPage.vueNodes.getWidgetByName(
           'New Subgraph',
-          'width'
+          'width',
         )
         await expect(widthInput).toBeVisible()
         await expect(widthInput).toHaveValue('512')
         const batchInput = comfyPage.vueNodes.getWidgetByName(
           'New Subgraph',
-          'batch_size'
+          'batch_size',
         )
         await expect(batchInput).toHaveValue('1')
-      }
+      },
     )
 
     test('Promoted widgets survive serialize -> loadGraphData round-trip', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
+        'subgraphs/subgraph-with-promoted-text-widget',
       )
 
       const beforePromoted = await getPromotedWidgetNames(comfyPage, '11')
@@ -538,10 +538,10 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     })
 
     test('Multi-link input representative stays stable through save/reload', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-three-promoted-widgets'
+        'subgraphs/subgraph-three-promoted-widgets',
       )
 
       const beforeSnapshot = await getPromotedWidgets(comfyPage, '11')
@@ -554,17 +554,17 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     })
 
     test('Cloning a subgraph node keeps promoted widget entries on original and clone', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
+        'subgraphs/subgraph-with-promoted-text-widget',
       )
 
       // Assert against the visible textbox the user sees, not the internal
       // graph/widget projection.
       const promotedTextWidgets = comfyPage.page.getByRole('textbox', {
         name: 'text',
-        exact: true
+        exact: true,
       })
       await comfyExpect(promotedTextWidgets).toHaveCount(1)
 
@@ -589,7 +589,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
       { tag: ['@vue-nodes'] },
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-with-promoted-text-widget'
+          'subgraphs/subgraph-with-promoted-text-widget',
         )
 
         const editedValue = 'Edited prompt that must survive cloning'
@@ -611,7 +611,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
             return graph.nodes
               .filter(
                 (n) =>
-                  typeof n.isSubgraphNode === 'function' && n.isSubgraphNode()
+                  typeof n.isSubgraphNode === 'function' && n.isSubgraphNode(),
               )
               .map((n) => String(n.id))
           })
@@ -628,16 +628,16 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
             .getByRole('textbox', { name: 'text' })
           await expect(
             textbox,
-            `node ${nodeId} promoted text widget reset to default after clone`
+            `node ${nodeId} promoted text widget reset to default after clone`,
           ).toHaveValue(editedValue)
         }
-      }
+      },
     )
   })
 
   test.describe('Duplicate ID Remapping', () => {
     test('All node IDs are globally unique after loading', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(DUPLICATE_IDS_WORKFLOW)
 
@@ -656,7 +656,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     })
 
     test('Root graph node IDs are preserved as canonical', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(DUPLICATE_IDS_WORKFLOW)
 
@@ -669,7 +669,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     })
 
     test('Promoted widget tuples are stable after full page reload boot path', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(DUPLICATE_IDS_WORKFLOW)
 
@@ -677,7 +677,9 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
         await comfyPage.subgraph.getHostPromotedTupleSnapshot()
       expect(beforeSnapshot.length).toBeGreaterThan(0)
       expect(
-        beforeSnapshot.some(({ promotedWidgets }) => promotedWidgets.length > 0)
+        beforeSnapshot.some(
+          ({ promotedWidgets }) => promotedWidgets.length > 0,
+        ),
       ).toBe(true)
 
       await comfyPage.page.reload()
@@ -686,13 +688,13 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
 
       await expect
         .poll(() => comfyPage.subgraph.getHostPromotedTupleSnapshot(), {
-          timeout: 5_000
+          timeout: 5_000,
         })
         .toEqual(beforeSnapshot)
     })
 
     test('All links reference valid nodes in their graph', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(DUPLICATE_IDS_WORKFLOW)
 
@@ -701,8 +703,8 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
         const labeledGraphs: [string, typeof graph][] = [
           ['root', graph],
           ...[...graph.subgraphs.entries()].map(
-            ([id, sg]) => [`subgraph:${id}`, sg] as [string, typeof graph]
-          )
+            ([id, sg]) => [`subgraph:${id}`, sg] as [string, typeof graph],
+          ),
         ]
 
         const SENTINEL_IDS = new Set(['-1', '-10', '-20'])
@@ -713,7 +715,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
           label: string,
           kind: 'origin_id' | 'target_id',
           id: NodeId,
-          g: typeof graph
+          g: typeof graph,
         ): string | null => {
           if (isSentinelNodeId(id)) return null
           if (!g.getNodeById(id)) {
@@ -726,9 +728,9 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
           [...g.links.values()].flatMap((link) =>
             [
               checkEndpoint(label, 'origin_id', link.origin_id, g),
-              checkEndpoint(label, 'target_id', link.target_id, g)
-            ].filter((e): e is string => e !== null)
-          )
+              checkEndpoint(label, 'target_id', link.target_id, g),
+            ].filter((e): e is string => e !== null),
+          ),
         )
       })
 
@@ -736,7 +738,7 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     })
 
     test('Subgraph navigation works after ID remapping', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(DUPLICATE_IDS_WORKFLOW)
 
@@ -756,17 +758,17 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
     { tag: ['@subgraph', '@widget', '@vue-nodes'] },
     () => {
       test('Loads without console warnings about failed widget resolution', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const { warnings, dispose } = SubgraphHelper.collectConsoleWarnings(
-          comfyPage.page
+          comfyPage.page,
         )
 
         try {
           await comfyPage.workflow.loadWorkflow(DUPLICATE_IDS_WORKFLOW, {
             nodes: {
-              5: { properties: { proxyWidgets: [['6', '6: 3: string_a']] } }
-            }
+              5: { properties: { proxyWidgets: [['6', '6: 3: string_a']] } },
+            },
           })
 
           comfyExpect(warnings).toEqual([])
@@ -776,12 +778,12 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
       })
 
       test('Legacy-prefixed promoted widget renders with the normalized label after load', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(DUPLICATE_IDS_WORKFLOW, {
           nodes: {
-            5: { properties: { proxyWidgets: [['6', '6: 3: string_a']] } }
-          }
+            5: { properties: { proxyWidgets: [['6', '6: 3: string_a']] } },
+          },
         })
 
         const outerNode = comfyPage.vueNodes.getNodeLocator('5')
@@ -795,12 +797,12 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
       })
 
       test('No legacy-prefixed or disconnected widgets remain on the node', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(DUPLICATE_IDS_WORKFLOW, {
           nodes: {
-            5: { properties: { proxyWidgets: [['6', '6: 3: string_a']] } }
-          }
+            5: { properties: { proxyWidgets: [['6', '6: 3: string_a']] } },
+          },
         })
 
         const outerNode = comfyPage.vueNodes.getNodeLocator('5')
@@ -811,6 +813,6 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
         await expect(widgetRows.first()).not.toContainText('6: 3:')
         await expect(widgetRows.nth(1)).not.toContainText('6: 3:')
       })
-    }
+    },
   )
 })

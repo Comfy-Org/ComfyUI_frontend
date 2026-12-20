@@ -10,7 +10,7 @@
         'group gap-2 select-none',
         selected
           ? 'ring-3 ring-muted-foreground ring-inset'
-          : 'hover:bg-accent/20'
+          : 'hover:bg-accent/20',
       )
     "
     :data-selected="selected"
@@ -60,13 +60,13 @@
             'group-hover:pointer-events-auto group-hover:opacity-100',
             'focus-visible:pointer-events-auto focus-visible:opacity-100',
             !selected &&
-              'bg-transparent text-white shadow-sm ring-2 ring-white ring-inset hover:bg-white/20'
+              'bg-transparent text-white shadow-sm ring-2 ring-white ring-inset hover:bg-white/20',
           )
         "
         :aria-label="
           $t('assetBrowser.ariaLabel.assetCard', {
             name: getAssetDisplayName(asset),
-            type: fileKind
+            type: fileKind,
           })
         "
         :aria-pressed="selected ?? false"
@@ -87,7 +87,7 @@
             'pointer-events-none opacity-0 transition-opacity',
             'group-hover:pointer-events-auto group-hover:opacity-100',
             '[.group:has(:focus-visible)_&]:pointer-events-auto [.group:has(:focus-visible)_&]:opacity-100',
-            'touch:pointer-events-auto touch:opacity-100'
+            'touch:pointer-events-auto touch:opacity-100',
           )
         "
       >
@@ -167,7 +167,7 @@ import {
   formatSize,
   getFilenameDetails,
   getMediaTypeFromFilename,
-  isPreviewableMediaType
+  isPreviewableMediaType,
 } from '@/utils/formatUtil'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 
@@ -176,13 +176,13 @@ import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import {
   getAssetInlineMediaUrl,
   getAssetUrl,
-  resolveMediaSrc
+  resolveMediaSrc,
 } from '@/platform/assets/utils/assetUrlUtil'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   getAssetDisplayName,
-  resolveDisplayImageDimensions
+  resolveDisplayImageDimensions,
 } from '@comfyorg/assets-core/metadata'
 import type { MediaKind } from '@comfyorg/assets-core/media'
 import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
@@ -197,8 +197,8 @@ const mediaComponents = {
     image: defineAsyncComponent(() => import('./MediaImageTop.vue')),
     '3D': defineAsyncComponent(() => import('./Media3DTop.vue')),
     text: defineAsyncComponent(() => import('./MediaTextTop.vue')),
-    other: defineAsyncComponent(() => import('./MediaOtherTop.vue'))
-  }
+    other: defineAsyncComponent(() => import('./MediaOtherTop.vue')),
+  },
 }
 
 function getTopComponent(kind: PreviewKind) {
@@ -211,7 +211,7 @@ const {
   selected,
   showOutputCount,
   outputCount,
-  showNativeVideoControls = true
+  showNativeVideoControls = true,
 } = defineProps<{
   asset?: AssetItem
   loading?: boolean
@@ -225,7 +225,7 @@ const assetsStore = useAssetsStore()
 
 // Get deletion state from store
 const isDeleting = computed(() =>
-  asset ? assetsStore.isAssetDeleting(asset.id) : false
+  asset ? assetsStore.isAssetDeleting(asset.id) : false,
 )
 
 const emit = defineEmits<{
@@ -261,7 +261,7 @@ const previewKind = computed((): PreviewKind => {
 })
 
 const canInspect = computed(
-  () => isPreviewableMediaType(fileKind.value) || isHdr.value
+  () => isPreviewableMediaType(fileKind.value) || isHdr.value,
 )
 
 // Get filename without extension
@@ -293,13 +293,13 @@ const adaptedAsset = computed(() => {
     duration: asset.user_metadata?.duration
       ? Number(asset.user_metadata.duration)
       : undefined,
-    dimensions: imageDimensions.value
+    dimensions: imageDimensions.value,
   }
 })
 
 provide(MediaAssetKey, {
   asset: toRef(() => adaptedAsset.value),
-  context: toRef(() => ({ type: assetType.value }))
+  context: toRef(() => ({ type: assetType.value })),
 })
 
 const formattedDuration = computed(() => {
@@ -316,7 +316,7 @@ const formattedDuration = computed(() => {
 })
 
 const displayImageDimensions = computed(() =>
-  resolveDisplayImageDimensions(asset, imageDimensions.value)
+  resolveDisplayImageDimensions(asset, imageDimensions.value),
 )
 
 const format = computed(() => {
@@ -331,7 +331,7 @@ const metaInfo = computed(() => {
 
   if (fileKind.value === 'image' && displayImageDimensions.value) {
     parts.push(
-      `${displayImageDimensions.value.width}x${displayImageDimensions.value.height}`
+      `${displayImageDimensions.value.width}x${displayImageDimensions.value.height}`,
     )
   } else if (asset.size && ['video', 'audio', '3D'].includes(fileKind.value)) {
     parts.push(formatSize(asset.size))

@@ -29,7 +29,7 @@ describe('LGraphNode mode guard', () => {
 
       expect(() => Reflect.set(node, 'mode', value)).not.toThrow()
       expect(node.mode).toBe(LGraphEventMode.BYPASS)
-    }
+    },
   )
 
   it('still accepts numeric modes', () => {

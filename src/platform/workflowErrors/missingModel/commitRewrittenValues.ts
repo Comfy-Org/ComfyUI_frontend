@@ -17,7 +17,7 @@ function captureRewrittenValues(wf: RewrittenWorkflow) {
     reportError(error, {
       surface: 'graph',
       errorType: 'failure_capturing_rewritten_model_values',
-      level: 'warning'
+      level: 'warning',
     })
   }
 }
@@ -32,7 +32,7 @@ function flushWhenShown(wf: ComfyWorkflow) {
       requestAnimationFrame(() => {
         if (isClosed()) pendingRewrites.delete(wf)
         else flushRewrites(wf)
-      })
+      }),
     )
 }
 
@@ -53,7 +53,7 @@ function flushRewrites(wf: RewrittenWorkflow) {
  */
 export function commitRewrittenValues(
   wf: ComfyWorkflow | null | undefined,
-  candidates: readonly MissingModelCandidate[]
+  candidates: readonly MissingModelCandidate[],
 ) {
   const rewritten = candidates.filter((c) => c.rewrittenFrom !== undefined)
   if (!rewritten.length) return

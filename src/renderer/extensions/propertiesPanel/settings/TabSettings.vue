@@ -45,11 +45,11 @@ const props = defineProps<{
 }>()
 
 const theNodes = computed<LGraphNode[]>(() =>
-  props.nodes.filter((node) => isLGraphNode(node))
+  props.nodes.filter((node) => isLGraphNode(node)),
 )
 
 const theGroups = computed<LGraphGroup[]>(() =>
-  props.nodes.filter((node) => isLGraphGroup(node))
+  props.nodes.filter((node) => isLGraphGroup(node)),
 )
 
 const hasGroups = computed(() => theGroups.value.length > 0)

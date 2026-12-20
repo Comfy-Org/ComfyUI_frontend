@@ -6,7 +6,7 @@ import type {
   Bounds,
   CompassCorners,
   Point2D as Point,
-  Size2D as Size
+  Size2D as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -15,7 +15,7 @@ import type { ResizeBoxOptions } from '@comfyorg/graph-model/arrange/cornerResiz
 import { startResizeSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
 import {
   idleGesture,
-  reduceGesture
+  reduceGesture,
 } from '@/lib/litegraph/src/canvas/reduceGesture'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
@@ -39,7 +39,10 @@ export interface ResizeCallbackPayload {
 }
 
 export function useNodeResize(
-  resizeCallback: (payload: ResizeCallbackPayload, element: HTMLElement) => void
+  resizeCallback: (
+    payload: ResizeCallbackPayload,
+    element: HTMLElement,
+  ) => void,
 ) {
   const transformState = useTransformState()
 
@@ -67,12 +70,12 @@ export function useNodeResize(
       minAt = (width) =>
         measureNodeMinimum(nodeElement, width, {
           scale: transformState.camera.z,
-          rowSlack: 0
+          rowSlack: 0,
         }),
       snapItem,
       onDrag,
-      clickTolerance = 0
-    }: ResizeOrigin
+      clickTolerance = 0,
+    }: ResizeOrigin,
   ) => {
     event.stopPropagation()
 
@@ -86,7 +89,7 @@ export function useNodeResize(
 
     const startSize: Size = {
       width: rect.width / scale,
-      height: rect.height / scale
+      height: rect.height / scale,
     }
 
     const { canvas } = canvasStore
@@ -108,14 +111,14 @@ export function useNodeResize(
       position: { x: event.clientX, y: event.clientY },
       timeStamp: event.timeStamp,
       button: event.button,
-      policy: { maxClickDrift: clickTolerance, doubleClickTime: 0 }
+      policy: { maxClickDrift: clickTolerance, doubleClickTime: 0 },
     }).state
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
       if (moveEvent.pointerId !== event.pointerId) return
       const result = reduceGesture(gesture, {
         type: 'move',
-        position: { x: moveEvent.clientX, y: moveEvent.clientY }
+        position: { x: moveEvent.clientX, y: moveEvent.clientY },
       })
       gesture = result.state
       if (gesture.phase !== 'dragging') return
@@ -146,7 +149,7 @@ export function useNodeResize(
         const snapped = resizeSnap.resize(
           { ...box, height: box.height - titleBand },
           activeCorner,
-          { snapToGrid, min: { ...min, height: min.height - titleBand } }
+          { snapToGrid, min: { ...min, height: min.height - titleBand } },
         )
         return { ...snapped, height: snapped.height + titleBand }
       }
@@ -154,7 +157,7 @@ export function useNodeResize(
         x: newX,
         y: newY,
         width: newWidth,
-        height: newHeight
+        height: newHeight,
       } = resizeBox(
         { ...resizeStartPosition.value, ...resizeStartSize.value },
         activeCorner,
@@ -163,12 +166,12 @@ export function useNodeResize(
           grid: snapToGrid ? gridSize.value : 0,
           sizeRounding: 'ceil',
           minAt,
-          snap: snapBody
-        }
+          snap: snapBody,
+        },
       )
 
       const payload: ResizeCallbackPayload = {
-        size: { width: newWidth, height: newHeight }
+        size: { width: newWidth, height: newHeight },
       }
 
       if (activeCorner !== 'SE') {
@@ -206,13 +209,13 @@ export function useNodeResize(
     const stopLostCaptureListen = useEventListener(
       target,
       'lostpointercapture',
-      finish
+      finish,
     )
     endActiveResize = cleanup
   }
 
   return {
     startResize,
-    isResizing
+    isResizing,
   }
 }

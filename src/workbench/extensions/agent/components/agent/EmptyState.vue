@@ -16,7 +16,7 @@ const {
   userName,
   hasSelection = false,
   greeting,
-  issueCount = 0
+  issueCount = 0,
 } = defineProps<{
   userName?: string
   hasSelection?: boolean
@@ -37,10 +37,10 @@ const promptKey = isCloud
   : 'agent.suggestedPrompts.local'
 const treatmentPromptKey = 'agent.suggestedPrompts.treatment.cloud'
 const hasTreatmentCopy = computed(
-  () => isCloud && te(`${treatmentPromptKey}.0`, locale.value)
+  () => isCloud && te(`${treatmentPromptKey}.0`, locale.value),
 )
 const selectedPromptKey = computed(() =>
-  hasTreatmentCopy.value ? treatmentPromptKey : promptKey
+  hasTreatmentCopy.value ? treatmentPromptKey : promptKey,
 )
 const SELECTED_NODE_PROMPT_INDEX = 2
 const COMPACT_PROMPT_COUNT = 3
@@ -49,7 +49,7 @@ const promptIcons = [
   'icon-[lucide--video]',
   'icon-[lucide--message-circle-question-mark]',
   isCloud ? 'icon-[lucide--scan-search]' : 'icon-[lucide--puzzle]',
-  'icon-[lucide--message-circle-warning]'
+  'icon-[lucide--message-circle-warning]',
 ]
 const FIX_ERRORS_PROMPT_INDEX = 4
 
@@ -78,7 +78,7 @@ const starterSuggestions = computed<Extract<Suggestion, { kind: 'starter' }>[]>(
           text: item.label,
           prompt: item.prompt,
           index,
-          icon: promptIcons[index] ?? 'icon-[lucide--sparkles]'
+          icon: promptIcons[index] ?? 'icon-[lucide--sparkles]',
         }))
       : prompts.value
           .map((text, index) => ({
@@ -89,14 +89,14 @@ const starterSuggestions = computed<Extract<Suggestion, { kind: 'starter' }>[]>(
             icon: promptIcons[index] ?? 'icon-[lucide--sparkles]',
             requiresSelection:
               selectedPromptKey.value !== treatmentPromptKey &&
-              index === SELECTED_NODE_PROMPT_INDEX
+              index === SELECTED_NODE_PROMPT_INDEX,
           }))
           .filter(({ requiresSelection }) => !requiresSelection || hasSelection)
           .filter(
             ({ index }) =>
-              !showsFixIssues.value || index !== FIX_ERRORS_PROMPT_INDEX
+              !showsFixIssues.value || index !== FIX_ERRORS_PROMPT_INDEX,
           )
-          .map(({ requiresSelection: _, ...suggestion }) => suggestion)
+          .map(({ requiresSelection: _, ...suggestion }) => suggestion),
 )
 const suggestions = computed<Suggestion[]>(() =>
   showsFixIssues.value
@@ -104,11 +104,11 @@ const suggestions = computed<Suggestion[]>(() =>
         {
           kind: 'fixIssues',
           text: t('agent.fixIssuesPrompt', { count: issueCount }, issueCount),
-          icon: 'icon-[lucide--message-circle-warning]'
+          icon: 'icon-[lucide--message-circle-warning]',
         },
-        ...starterSuggestions.value
+        ...starterSuggestions.value,
       ]
-    : starterSuggestions.value
+    : starterSuggestions.value,
 )
 const promptLocale = computed(() => {
   if (greeting?.variant === 'A')
@@ -126,20 +126,20 @@ function visiblePromptCount(): number {
   const buttons = promptList.value?.querySelectorAll('button')
   if (!buttons) return suggestions.value.length
   return Array.from(buttons).filter(
-    (button) => getComputedStyle(button).display !== 'none'
+    (button) => getComputedStyle(button).display !== 'none',
   ).length
 }
 
 function attributionFor(
   suggestion: Suggestion,
-  displayIndex: number
+  displayIndex: number,
 ): AgentStarterPromptAttribution {
   const attribution = starterPromptAttribution(
     suggestion.text,
     suggestion.kind === 'starter' ? suggestion.index : displayIndex,
     suggestions.value.length,
     promptLocale.value,
-    visiblePromptCount()
+    visiblePromptCount(),
   )
   return suggestion.kind === 'starter'
     ? attribution
@@ -184,7 +184,7 @@ function onSuggestionClick(suggestion: Suggestion, displayIndex: number): void {
           :class="
             cn(
               'w-full max-w-full min-w-0 justify-start rounded-full px-3 text-sm @min-[460px]:w-auto',
-              displayIndex >= COMPACT_PROMPT_COUNT && '@max-[460px]:hidden'
+              displayIndex >= COMPACT_PROMPT_COUNT && '@max-[460px]:hidden',
             )
           "
           @click="onSuggestionClick(suggestion, displayIndex)"

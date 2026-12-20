@@ -16,9 +16,9 @@ describe('nodeOrganizationService', () => {
         type: NodeSourceType.CustomNodes,
         className: 'comfy-custom',
         displayText: 'Custom',
-        badgeText: 'C'
+        badgeText: 'C',
       },
-      ...overrides
+      ...overrides,
     }
 
     Object.setPrototypeOf(mockNodeDef, ComfyNodeDefImpl.prototype)
@@ -32,7 +32,7 @@ describe('nodeOrganizationService', () => {
       expect(strategies.map((s) => s.id)).toEqual([
         'category',
         'module',
-        'source'
+        'source',
       ])
     })
 
@@ -82,7 +82,7 @@ describe('nodeOrganizationService', () => {
   describe('organizeNodes', () => {
     const mockNodes = [
       createMockNodeDef({ name: 'NodeA', display_name: 'Zebra Node' }),
-      createMockNodeDef({ name: 'NodeB', display_name: 'Apple Node' })
+      createMockNodeDef({ name: 'NodeB', display_name: 'Apple Node' }),
     ]
 
     it('should organize nodes with default options', () => {
@@ -93,7 +93,7 @@ describe('nodeOrganizationService', () => {
 
     it('should organize nodes with custom grouping', () => {
       const tree = nodeOrganizationService.organizeNodes(mockNodes, {
-        groupBy: 'module'
+        groupBy: 'module',
       })
       expect(tree).toBeDefined()
       expect(tree.children).toBeDefined()
@@ -101,7 +101,7 @@ describe('nodeOrganizationService', () => {
 
     it('should organize nodes with custom sorting', () => {
       const tree = nodeOrganizationService.organizeNodes(mockNodes, {
-        sortBy: 'alphabetical'
+        sortBy: 'alphabetical',
       })
       expect(tree).toBeDefined()
       expect(tree.children).toBeDefined()
@@ -110,7 +110,7 @@ describe('nodeOrganizationService', () => {
     it('should throw error for unknown grouping strategy', () => {
       expect(() => {
         nodeOrganizationService.organizeNodes(mockNodes, {
-          groupBy: 'unknown'
+          groupBy: 'unknown',
         })
       }).toThrow('Unknown grouping strategy: unknown')
     })
@@ -118,7 +118,7 @@ describe('nodeOrganizationService', () => {
     it('should throw error for unknown sorting strategy', () => {
       expect(() => {
         nodeOrganizationService.organizeNodes(mockNodes, {
-          sortBy: 'unknown'
+          sortBy: 'unknown',
         })
       }).toThrow('Unknown sorting strategy: unknown')
     })
@@ -188,7 +188,7 @@ describe('nodeOrganizationService', () => {
 
       it('should handle modules with spaces in the name', () => {
         const nodeDef = createMockNodeDef({
-          python_module: 'custom_nodes.My Package With Spaces.nodes'
+          python_module: 'custom_nodes.My Package With Spaces.nodes',
         })
         const path = strategy?.getNodePath(nodeDef)
         expect(path).toEqual(['My Package With Spaces', 'TestNode'])
@@ -196,7 +196,7 @@ describe('nodeOrganizationService', () => {
 
       it('should handle modules with special characters', () => {
         const nodeDef = createMockNodeDef({
-          python_module: 'custom_nodes.my-package_v2.0.nodes'
+          python_module: 'custom_nodes.my-package_v2.0.nodes',
         })
         const path = strategy?.getNodePath(nodeDef)
         expect(path).toEqual(['my-package_v2', 'TestNode'])
@@ -204,7 +204,7 @@ describe('nodeOrganizationService', () => {
 
       it('should handle deeply nested modules', () => {
         const nodeDef = createMockNodeDef({
-          python_module: 'custom_nodes.package.subpackage.module.nodes'
+          python_module: 'custom_nodes.package.subpackage.module.nodes',
         })
         const path = strategy?.getNodePath(nodeDef)
         expect(path).toEqual(['package', 'TestNode'])
@@ -218,7 +218,7 @@ describe('nodeOrganizationService', () => {
 
       it('should handle non-standard module paths', () => {
         const nodeDef = createMockNodeDef({
-          python_module: 'some.other.module.path'
+          python_module: 'some.other.module.path',
         })
         const path = strategy?.getNodePath(nodeDef)
         expect(path).toEqual(['some', 'other', 'module', 'path', 'TestNode'])
@@ -263,8 +263,8 @@ describe('nodeOrganizationService', () => {
             type: NodeSourceType.Core,
             className: 'comfy-core',
             displayText: 'Core',
-            badgeText: 'C'
-          }
+            badgeText: 'C',
+          },
         })
         const path = strategy?.getNodePath(nodeDef)
         expect(path).toEqual(['API nodes', 'TestNode'])
@@ -276,8 +276,8 @@ describe('nodeOrganizationService', () => {
             type: 'unknown' as NodeSourceType,
             className: 'unknown',
             displayText: 'Unknown',
-            badgeText: '?'
-          }
+            badgeText: '?',
+          },
         })
         const path = strategy?.getNodePath(nodeDef)
         expect(path).toEqual(['Unknown', 'TestNode'])
@@ -287,14 +287,14 @@ describe('nodeOrganizationService', () => {
     describe('node name edge cases', () => {
       it('should handle nodes with special characters in name', () => {
         const nodeDef = createMockNodeDef({
-          name: 'Test/Node:With*Special<Chars>'
+          name: 'Test/Node:With*Special<Chars>',
         })
         const strategy = nodeOrganizationService.getGroupingStrategy('category')
         const path = strategy?.getNodePath(nodeDef)
         expect(path).toEqual([
           'test',
           'subcategory',
-          'Test/Node:With*Special<Chars>'
+          'Test/Node:With*Special<Chars>',
         ])
       })
 

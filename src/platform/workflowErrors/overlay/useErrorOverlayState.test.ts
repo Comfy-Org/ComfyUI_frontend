@@ -15,7 +15,7 @@ import type { NodeError } from '@comfyorg/api-client/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type {
   MissingPackGroup,
-  SwapNodeGroup
+  SwapNodeGroup,
 } from '@/platform/workflowErrors/panel/useErrorGroups'
 import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
 import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
@@ -30,7 +30,7 @@ const mockErrorGroups = vi.hoisted(() => ({
   missingPackGroups: { value: [] as MissingPackGroup[] },
   missingModelGroups: { value: [] as MissingModelGroup[] },
   missingMediaGroups: { value: [] as MissingMediaGroup[] },
-  swapNodeGroups: { value: [] as SwapNodeGroup[] }
+  swapNodeGroups: { value: [] as SwapNodeGroup[] },
 }))
 
 const mockAllErrorGroups = mockErrorGroups.allErrorGroups
@@ -38,12 +38,12 @@ const mockAllErrorGroups = mockErrorGroups.allErrorGroups
 vi.mock<unknown>(
   import('@/platform/workflowErrors/panel/useErrorGroups'),
   () => ({
-    useErrorGroups: () => mockErrorGroups
-  })
+    useErrorGroups: () => mockErrorGroups,
+  }),
 )
 
 vi.mock(import('@/composables/graph/useNodeErrorFlagSync'), () => ({
-  useNodeErrorFlagSync: vi.fn()
+  useNodeErrorFlagSync: vi.fn(),
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -51,7 +51,7 @@ vi.mock(import('@/scripts/app'))
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
   executionIdToNodeLocatorId: vi.fn((id: string) => id),
   getExecutionIdByNode: vi.fn(),
-  getNodeByExecutionId: vi.fn()
+  getNodeByExecutionId: vi.fn(),
 }))
 
 function createTestI18n() {
@@ -63,10 +63,10 @@ function createTestI18n() {
         errorOverlay: {
           multipleIssueCount: '{count} issue found | {count} issues found',
           multipleIssuesMessage:
-            'Resolve these issues before running the workflow.'
-        }
-      }
-    }
+            'Resolve these issues before running the workflow.',
+        },
+      },
+    },
   })
 }
 
@@ -77,8 +77,8 @@ function makeNodeError(messages: string[]): NodeError {
     errors: messages.map((message) => ({
       type: 'execution_error',
       message,
-      details: 'details'
-    }))
+      details: 'details',
+    })),
   }
 }
 
@@ -97,13 +97,13 @@ function mountOverlayState() {
         <span data-testid="message">{{ overlayMessage }}</span>
         <span data-testid="downloads">{{ downloadableMissingModelGroups.length }}</span>
       </section>
-    `
+    `,
   })
 
   return render(Harness, {
     global: {
-      plugins: [pinia, createTestI18n()]
-    }
+      plugins: [pinia, createTestI18n()],
+    },
   })
 }
 
@@ -123,7 +123,7 @@ describe('useErrorOverlayState', () => {
     'missing_node',
     'swap_nodes',
     'missing_model',
-    'missing_media'
+    'missing_media',
   ] as const)(
     'treats %s as a warning even if it blocked the last run',
     (type) => {
@@ -135,13 +135,13 @@ describe('useErrorOverlayState', () => {
           displayTitle: 'Setup required',
           count: 1,
           priority: 0,
-          blockedLastRun: true
-        }
+          blockedLastRun: true,
+        },
       ]
       mountOverlayState()
 
       expect(screen.getByTestId('has-error')).toHaveTextContent('false')
-    }
+    },
   )
 
   it('keeps error severity when missing resources and an execution error coexist', () => {
@@ -153,7 +153,7 @@ describe('useErrorOverlayState', () => {
         displayTitle: 'Missing Models',
         count: 2,
         priority: 2,
-        blockedLastRun: false
+        blockedLastRun: false,
       },
       {
         type: 'execution',
@@ -163,8 +163,10 @@ describe('useErrorOverlayState', () => {
         count: 1,
         priority: 0,
         blockedLastRun: false,
-        cards: [{ id: '1', title: 'KSampler', errors: [{ message: 'Failed' }] }]
-      }
+        cards: [
+          { id: '1', title: 'KSampler', errors: [{ message: 'Failed' }] },
+        ],
+      },
     ]
     mountOverlayState()
 
@@ -186,16 +188,16 @@ describe('useErrorOverlayState', () => {
           {
             id: '1',
             title: 'KSampler',
-            errors: [{ message: 'Only error' }]
-          }
-        ]
-      }
+            errors: [{ message: 'Only error' }],
+          },
+        ],
+      },
     ]
     mountOverlayState()
 
     const executionErrorStore = useExecutionErrorStore()
     executionErrorStore.recordNodeErrors(ROOT, {
-      '1': makeNodeError(['Only error'])
+      '1': makeNodeError(['Only error']),
     })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
@@ -224,27 +226,27 @@ describe('useErrorOverlayState', () => {
               {
                 message: 'Required input is missing',
                 toastTitle: 'Required input missing',
-                toastMessage: 'KSampler is missing a required input: model'
-              }
-            ]
-          }
-        ]
-      }
+                toastMessage: 'KSampler is missing a required input: model',
+              },
+            ],
+          },
+        ],
+      },
     ]
     mountOverlayState()
 
     const executionErrorStore = useExecutionErrorStore()
     executionErrorStore.recordNodeErrors(ROOT, {
-      '1': makeNodeError(['Required input is missing'])
+      '1': makeNodeError(['Required input is missing']),
     })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('title')).toHaveTextContent(
-      'Required input missing'
+      'Required input missing',
     )
     expect(screen.getByTestId('message')).toHaveTextContent(
-      'KSampler is missing a required input: model'
+      'KSampler is missing a required input: model',
     )
   })
 
@@ -265,27 +267,27 @@ describe('useErrorOverlayState', () => {
             errors: [
               {
                 message: 'Raw validation error',
-                displayMessage: 'Friendly validation message'
-              }
-            ]
-          }
-        ]
-      }
+                displayMessage: 'Friendly validation message',
+              },
+            ],
+          },
+        ],
+      },
     ]
     mountOverlayState()
 
     const executionErrorStore = useExecutionErrorStore()
     executionErrorStore.recordNodeErrors(ROOT, {
-      '1': makeNodeError(['Raw validation error'])
+      '1': makeNodeError(['Raw validation error']),
     })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('title')).toHaveTextContent(
-      'Friendly validation title'
+      'Friendly validation title',
     )
     expect(screen.getByTestId('message')).toHaveTextContent(
-      'Friendly validation message'
+      'Friendly validation message',
     )
   })
 
@@ -308,12 +310,12 @@ describe('useErrorOverlayState', () => {
                 message: 'torch.OutOfMemoryError: CUDA out of memory',
                 toastTitle: 'Generation failed',
                 toastMessage:
-                  'Not enough GPU memory. Try reducing image resolution or batch size and run again.'
-              }
-            ]
-          }
-        ]
-      }
+                  'Not enough GPU memory. Try reducing image resolution or batch size and run again.',
+              },
+            ],
+          },
+        ],
+      },
     ]
     mountOverlayState()
 
@@ -326,14 +328,14 @@ describe('useErrorOverlayState', () => {
       exception_message: 'CUDA out of memory',
       exception_type: 'torch.OutOfMemoryError',
       traceback: [],
-      timestamp: Date.now()
+      timestamp: Date.now(),
     })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('title')).toHaveTextContent('Generation failed')
     expect(screen.getByTestId('message')).toHaveTextContent(
-      'Not enough GPU memory. Try reducing image resolution or batch size and run again.'
+      'Not enough GPU memory. Try reducing image resolution or batch size and run again.',
     )
   })
 
@@ -351,18 +353,18 @@ describe('useErrorOverlayState', () => {
               widgetName: 'image',
               mediaType: 'image',
               name: 'image.png',
-              isMissing: true
+              isMissing: true,
             },
             referencingNodes: [
               {
                 nodeId: '1',
                 nodeType: 'LoadImage',
-                widgetName: 'image'
-              }
-            ]
-          }
-        ]
-      }
+                widgetName: 'image',
+              },
+            ],
+          },
+        ],
+      },
     ]
     mockAllErrorGroups.value = [
       {
@@ -375,8 +377,8 @@ describe('useErrorOverlayState', () => {
         toastMessage: 'Load Image is missing a required media file.',
         count: 1,
         priority: 3,
-        blockedLastRun: false
-      }
+        blockedLastRun: false,
+      },
     ]
     mountOverlayState()
 
@@ -389,15 +391,15 @@ describe('useErrorOverlayState', () => {
         widgetName: 'image',
         mediaType: 'image',
         name: 'image.png',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('title')).toHaveTextContent('Media input missing')
     expect(screen.getByTestId('message')).toHaveTextContent(
-      'Load Image is missing a required media file.'
+      'Load Image is missing a required media file.',
     )
   })
 
@@ -416,15 +418,15 @@ describe('useErrorOverlayState', () => {
               name: 'missing.safetensors',
               directory: 'checkpoints',
               isAssetSupported: true,
-              isMissing: true
+              isMissing: true,
             },
             referencingNodes: [
               { nodeId: '1', widgetName: 'ckpt_name' },
-              { nodeId: '2', widgetName: 'ckpt_name' }
-            ]
-          }
-        ]
-      }
+              { nodeId: '2', widgetName: 'ckpt_name' },
+            ],
+          },
+        ],
+      },
     ]
     mockAllErrorGroups.value = [
       {
@@ -437,8 +439,8 @@ describe('useErrorOverlayState', () => {
         toastMessage: 'CheckpointLoaderSimple is missing missing.safetensors.',
         count: 1,
         priority: 2,
-        blockedLastRun: false
-      }
+        blockedLastRun: false,
+      },
     ]
     const groups = mockAllErrorGroups.value
     groups.push({ ...groups[0], type: 'missing_media', severity: 'warning' })
@@ -450,7 +452,7 @@ describe('useErrorOverlayState', () => {
 
     expect(screen.getByTestId('title')).toHaveTextContent('Missing Models')
     expect(screen.getByTestId('message')).toHaveTextContent(
-      'Import a model, or open the node to replace it.'
+      'Import a model, or open the node to replace it.',
     )
     expect(screen.getByTestId('downloads')).toHaveTextContent('1')
   })
@@ -472,11 +474,11 @@ describe('useErrorOverlayState', () => {
             title: 'KSampler',
             errors: [
               { message: 'KSampler is missing model' },
-              { message: 'KSampler is missing positive' }
-            ]
-          }
-        ]
-      }
+              { message: 'KSampler is missing positive' },
+            ],
+          },
+        ],
+      },
     ]
     mountOverlayState()
 
@@ -486,7 +488,7 @@ describe('useErrorOverlayState', () => {
 
     expect(screen.getByTestId('title')).toHaveTextContent('Missing connection')
     expect(screen.getByTestId('message')).toHaveTextContent(
-      'Required input slots have no connection feeding them.'
+      'Required input slots have no connection feeding them.',
     )
   })
 
@@ -505,9 +507,9 @@ describe('useErrorOverlayState', () => {
               name: 'first.safetensors',
               directory: 'checkpoints',
               isAssetSupported: true,
-              isMissing: true
+              isMissing: true,
             },
-            referencingNodes: [{ nodeId: '1', widgetName: 'ckpt_name' }]
+            referencingNodes: [{ nodeId: '1', widgetName: 'ckpt_name' }],
           },
           {
             name: 'second.safetensors',
@@ -518,12 +520,12 @@ describe('useErrorOverlayState', () => {
               name: 'second.safetensors',
               directory: 'checkpoints',
               isAssetSupported: true,
-              isMissing: true
+              isMissing: true,
             },
-            referencingNodes: [{ nodeId: '2', widgetName: 'ckpt_name' }]
-          }
-        ]
-      }
+            referencingNodes: [{ nodeId: '2', widgetName: 'ckpt_name' }],
+          },
+        ],
+      },
     ]
     mockAllErrorGroups.value = [
       {
@@ -536,8 +538,8 @@ describe('useErrorOverlayState', () => {
         toastMessage: '2 model files are missing.',
         count: 2,
         priority: 2,
-        blockedLastRun: false
-      }
+        blockedLastRun: false,
+      },
     ]
     mountOverlayState()
 
@@ -547,7 +549,7 @@ describe('useErrorOverlayState', () => {
 
     expect(screen.getByTestId('title')).toHaveTextContent('2 issues found')
     expect(screen.getByTestId('message')).toHaveTextContent(
-      'Resolve these issues before running the workflow.'
+      'Resolve these issues before running the workflow.',
     )
   })
 
@@ -561,13 +563,15 @@ describe('useErrorOverlayState', () => {
         count: 1,
         priority: 0,
         blockedLastRun: false,
-        cards: [{ id: '1', title: 'KSampler', errors: [{ message: 'Failed' }] }]
-      }
+        cards: [
+          { id: '1', title: 'KSampler', errors: [{ message: 'Failed' }] },
+        ],
+      },
     ]
     mountOverlayState()
 
     useExecutionErrorStore().recordNodeErrors(ROOT, {
-      '1': makeNodeError(['Failed'])
+      '1': makeNodeError(['Failed']),
     })
     useErrorOverlayStore().showErrorOverlay(OTHER_ROOT)
     await nextTick()
@@ -596,18 +600,18 @@ describe('useErrorOverlayState', () => {
               {
                 message: 'Required input is missing',
                 toastTitle: 'Required input missing',
-                toastMessage: 'KSampler is missing a required input: model'
-              }
-            ]
-          }
-        ]
-      }
+                toastMessage: 'KSampler is missing a required input: model',
+              },
+            ],
+          },
+        ],
+      },
     ]
     mountOverlayState()
 
     const executionErrorStore = useExecutionErrorStore()
     executionErrorStore.recordNodeErrors(ROOT, {
-      '1': makeNodeError(['Required input is missing'])
+      '1': makeNodeError(['Required input is missing']),
     })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
@@ -630,7 +634,7 @@ describe('useErrorOverlayState', () => {
 
     const executionErrorStore = useExecutionErrorStore()
     executionErrorStore.recordNodeErrors(ROOT, {
-      '1': makeNodeError(['Only error'])
+      '1': makeNodeError(['Only error']),
     })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
@@ -654,9 +658,9 @@ describe('useErrorOverlayState', () => {
           {
             id: '1',
             title: 'KSampler',
-            errors: [{ message: 'First error' }]
-          }
-        ]
+            errors: [{ message: 'First error' }],
+          },
+        ],
       },
       {
         type: 'execution',
@@ -671,16 +675,16 @@ describe('useErrorOverlayState', () => {
           {
             id: '2',
             title: 'CLIPTextEncode',
-            errors: [{ message: 'Second error' }]
-          }
-        ]
-      }
+            errors: [{ message: 'Second error' }],
+          },
+        ],
+      },
     ]
     mountOverlayState()
 
     useExecutionErrorStore().recordNodeErrors(ROOT, {
       '1': makeNodeError(['First error']),
-      '2': makeNodeError(['Second error'])
+      '2': makeNodeError(['Second error']),
     })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
@@ -688,7 +692,7 @@ describe('useErrorOverlayState', () => {
     expect(screen.getByTestId('visible')).toHaveTextContent('true')
     expect(screen.getByTestId('title')).toHaveTextContent('5 issues found')
     expect(screen.getByTestId('message')).toHaveTextContent(
-      'Resolve these issues before running the workflow.'
+      'Resolve these issues before running the workflow.',
     )
   })
 })

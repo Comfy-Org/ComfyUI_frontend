@@ -39,9 +39,9 @@ const sampleSystemStats = {
     embedded_python: false,
     pytorch_version: '2.3.0',
     ram_total: 16000000000,
-    ram_free: 8000000000
+    ram_free: 8000000000,
   },
-  devices: []
+  devices: [],
 }
 
 function makeCard(overrides: Partial<ErrorCardData> = {}): ErrorCardData {
@@ -50,7 +50,7 @@ function makeCard(overrides: Partial<ErrorCardData> = {}): ErrorCardData {
     title: 'KSampler',
     nodeId: createNodeExecutionId([toNodeId(42)]),
     errors: [],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -65,7 +65,7 @@ describe('useErrorReport', () => {
 
   it('returns early without enrichment when the card has no runtime errors', async () => {
     const card = makeCard({
-      errors: [{ message: 'static', details: 'details' }]
+      errors: [{ message: 'static', details: 'details' }],
     })
 
     const { displayedDetailsMap } = useErrorReport(card)
@@ -83,7 +83,7 @@ describe('useErrorReport', () => {
     serialize.mockReturnValue({ nodes: [] })
     vi.mocked(generateErrorReport).mockImplementation(
       ({ exceptionType }: { exceptionType: string }) =>
-        `report:${exceptionType}`
+        `report:${exceptionType}`,
     )
 
     const card = makeCard({
@@ -93,18 +93,18 @@ describe('useErrorReport', () => {
           displayMessage: 'The server ran out of memory.',
           details: 'trace-0',
           isRuntimeError: true,
-          exceptionType: 'RuntimeError'
+          exceptionType: 'RuntimeError',
         },
         {
           message: 'static',
-          details: 'skip-me'
+          details: 'skip-me',
         },
         {
           message: 'Other runtime error',
           details: 'trace-2',
-          isRuntimeError: true
-        }
-      ]
+          isRuntimeError: true,
+        },
+      ],
     })
 
     const { displayedDetailsMap } = useErrorReport(card)
@@ -121,21 +121,21 @@ describe('useErrorReport', () => {
       nodeType: 'KSampler',
       systemStats: sampleSystemStats,
       serverLogs: 'server logs',
-      workflow: { nodes: [] }
+      workflow: { nodes: [] },
     })
     expect(generateErrorReport).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
         exceptionType: 'Runtime Error',
         exceptionMessage: 'Other runtime error',
-        traceback: 'trace-2'
-      })
+        traceback: 'trace-2',
+      }),
     )
 
     expect(displayedDetailsMap.value).toEqual({
       0: 'report:RuntimeError',
       1: 'skip-me',
-      2: 'report:Runtime Error'
+      2: 'report:Runtime Error',
     })
   })
 
@@ -147,7 +147,7 @@ describe('useErrorReport', () => {
     vi.mocked(generateErrorReport).mockReturnValue('report')
 
     const card = makeCard({
-      errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
+      errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }],
     })
 
     const { displayedDetailsMap } = useErrorReport(card)
@@ -170,14 +170,14 @@ describe('useErrorReport', () => {
       async () => {
         store.systemStats = sampleSystemStats
         return sampleSystemStats
-      }
+      },
     )
     vi.mocked(api.getLogs).mockResolvedValue('logs')
     serialize.mockReturnValue({ nodes: [] })
     vi.mocked(generateErrorReport).mockReturnValue('report')
 
     const card = makeCard({
-      errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
+      errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }],
     })
 
     useErrorReport(card)
@@ -193,7 +193,7 @@ describe('useErrorReport', () => {
     vi.mocked(api.getLogs).mockResolvedValue('logs')
 
     const card = makeCard({
-      errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
+      errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }],
     })
 
     serialize.mockReturnValue({ nodes: [] })
@@ -202,7 +202,7 @@ describe('useErrorReport', () => {
     await flushPromises()
 
     expect(generateErrorReport).toHaveBeenCalledWith(
-      expect.objectContaining({ systemStats: null, serverLogs: 'logs' })
+      expect.objectContaining({ systemStats: null, serverLogs: 'logs' }),
     )
     expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
     expect(reportError).toHaveBeenCalledOnce()
@@ -210,8 +210,8 @@ describe('useErrorReport', () => {
       new Error('Error report input unavailable: system_stats'),
       expect.objectContaining({
         errorType: 'error_report_system_stats_unavailable',
-        level: 'warning'
-      })
+        level: 'warning',
+      }),
     )
   })
 
@@ -224,7 +224,7 @@ describe('useErrorReport', () => {
     })
 
     const card = makeCard({
-      errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
+      errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }],
     })
 
     vi.mocked(generateErrorReport).mockReturnValue('partial report')
@@ -232,14 +232,14 @@ describe('useErrorReport', () => {
     await flushPromises()
 
     expect(generateErrorReport).toHaveBeenCalledWith(
-      expect.objectContaining({ workflow: null, serverLogs: 'logs' })
+      expect.objectContaining({ workflow: null, serverLogs: 'logs' }),
     )
     expect(reportError).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledWith(
       new Error('Error report input unavailable: workflow'),
       expect.objectContaining({
-        errorType: 'error_report_workflow_unavailable'
-      })
+        errorType: 'error_report_workflow_unavailable',
+      }),
     )
     expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
   })
@@ -248,20 +248,22 @@ describe('useErrorReport', () => {
     const store = useSystemStatsStore()
     store.systemStats = sampleSystemStats
     vi.mocked(api.getLogs).mockRejectedValue(
-      new Error('GET /logs failed: synthetic-log-secret')
+      new Error('GET /logs failed: synthetic-log-secret'),
     )
     serialize.mockReturnValue({ nodes: [] })
     vi.mocked(generateErrorReport).mockReturnValue('partial report')
 
     const { displayedDetailsMap } = useErrorReport(
       makeCard({
-        errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
-      })
+        errors: [
+          { message: 'runtime', details: 'trace', isRuntimeError: true },
+        ],
+      }),
     )
     await flushPromises()
 
     expect(generateErrorReport).toHaveBeenCalledWith(
-      expect.objectContaining({ serverLogs: 'Failed to retrieve server logs' })
+      expect.objectContaining({ serverLogs: 'Failed to retrieve server logs' }),
     )
     expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
     expect(reportError).toHaveBeenCalledOnce()
@@ -272,9 +274,9 @@ describe('useErrorReport', () => {
           surface: 'platform',
           errorType: 'error_report_server_logs_unavailable',
           level: 'warning',
-          sentryMode: 'once_per_page'
-        }
-      ]
+          sentryMode: 'once_per_page',
+        },
+      ],
     ])
   })
 
@@ -288,8 +290,10 @@ describe('useErrorReport', () => {
 
     useErrorReport(
       makeCard({
-        errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
-      })
+        errors: [
+          { message: 'runtime', details: 'trace', isRuntimeError: true },
+        ],
+      }),
     )
     await flushPromises()
     activeGraph = { nodes: ['another workflow'] }
@@ -298,7 +302,7 @@ describe('useErrorReport', () => {
     await flushPromises()
 
     expect(generateErrorReport).toHaveBeenCalledWith(
-      expect.objectContaining({ workflow: { nodes: ['errored workflow'] } })
+      expect.objectContaining({ workflow: { nodes: ['errored workflow'] } }),
     )
   })
 
@@ -313,8 +317,8 @@ describe('useErrorReport', () => {
 
     const card = makeCard({
       errors: [
-        { message: 'runtime', details: 'fallback', isRuntimeError: true }
-      ]
+        { message: 'runtime', details: 'fallback', isRuntimeError: true },
+      ],
     })
 
     const { displayedDetailsMap } = useErrorReport(card)
@@ -331,16 +335,16 @@ describe('useErrorReport', () => {
     serialize.mockReturnValue({ nodes: [] })
     vi.mocked(generateErrorReport).mockImplementation(
       ({ exceptionMessage }: { exceptionMessage: string }) =>
-        `report:${exceptionMessage}`
+        `report:${exceptionMessage}`,
     )
 
     const cardRef = ref<ErrorCardData>(
       makeCard({
         id: 'first',
         errors: [
-          { message: 'first-err', details: 'first', isRuntimeError: true }
-        ]
-      })
+          { message: 'first-err', details: 'first', isRuntimeError: true },
+        ],
+      }),
     )
 
     const { displayedDetailsMap } = useErrorReport(cardRef)
@@ -350,7 +354,7 @@ describe('useErrorReport', () => {
 
     cardRef.value = makeCard({
       id: 'second',
-      errors: [{ message: 'plain', details: 'plain-details' }]
+      errors: [{ message: 'plain', details: 'plain-details' }],
     })
     await nextTick()
     await flushPromises()
@@ -366,7 +370,7 @@ describe('useErrorReport', () => {
     const runtimeCard = (id: string) =>
       makeCard({
         id,
-        errors: [{ message: id, details: id, isRuntimeError: true }]
+        errors: [{ message: id, details: id, isRuntimeError: true }],
       })
     const cardRef = ref(runtimeCard('first'))
 
@@ -387,7 +391,7 @@ describe('useErrorReport', () => {
     serialize.mockReturnValue({ nodes: [] })
     vi.mocked(generateErrorReport).mockImplementation(
       ({ exceptionMessage }: { exceptionMessage: string }) =>
-        `report:${exceptionMessage}`
+        `report:${exceptionMessage}`,
     )
 
     const firstLogsDeferred: {
@@ -401,7 +405,7 @@ describe('useErrorReport', () => {
       return { resolve, promise }
     })()
     vi.mocked(api.getLogs).mockImplementationOnce(
-      () => firstLogsDeferred.promise
+      () => firstLogsDeferred.promise,
     )
     vi.mocked(api.getLogs).mockImplementationOnce(async () => 'second-logs')
 
@@ -409,9 +413,9 @@ describe('useErrorReport', () => {
       makeCard({
         id: 'first',
         errors: [
-          { message: 'first-err', details: 'first', isRuntimeError: true }
-        ]
-      })
+          { message: 'first-err', details: 'first', isRuntimeError: true },
+        ],
+      }),
     )
 
     const { displayedDetailsMap } = useErrorReport(cardRef)
@@ -420,8 +424,8 @@ describe('useErrorReport', () => {
     cardRef.value = makeCard({
       id: 'second',
       errors: [
-        { message: 'second-err', details: 'second', isRuntimeError: true }
-      ]
+        { message: 'second-err', details: 'second', isRuntimeError: true },
+      ],
     })
     await nextTick()
     await flushPromises()

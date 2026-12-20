@@ -31,11 +31,11 @@ test.describe(
                   BrowserProofNode: {
                     ...agentReplayNodeDefs.KSampler,
                     name: 'BrowserProofNode',
-                    display_name: 'Browser Proof Node'
-                  }
+                    display_name: 'Browser Proof Node',
+                  },
                 }
-              : agentReplayNodeDefs
-          )
+              : agentReplayNodeDefs,
+          ),
         )
       })
 
@@ -48,15 +48,15 @@ test.describe(
               type: node?.type,
               hasErrors: node?.has_errors === true,
               hasStepsWidget: node?.widgets?.some(
-                (widget) => widget.name === 'steps'
-              )
+                (widget) => widget.name === 'steps',
+              ),
             }
-          }, browserProofNodeId)
+          }, browserProofNodeId),
         )
         .toEqual({
           type: 'BrowserProofNode',
           hasErrors: true,
-          hasStepsWidget: false
+          hasStepsWidget: false,
         })
     })
 
@@ -70,7 +70,7 @@ test.describe(
         comfyPage,
         getAgentSocket,
         getWebSocket,
-        nextWebSocket
+        nextWebSocket,
       }) => {
         test.setTimeout(60_000)
         const page = comfyPage.page
@@ -87,8 +87,8 @@ test.describe(
                 tool_name: 'restart_comfyui',
                 status: 'success',
                 message_id: 'message-restart-browser-proof',
-                thread_id: 'thread-restart-browser-proof'
-              }
+                thread_id: 'thread-restart-browser-proof',
+              },
             }
             pushAgentEvent(ws, restart)
           })
@@ -101,9 +101,9 @@ test.describe(
                 window.app!.api.addEventListener(
                   'reconnected',
                   () => resolve(),
-                  { once: true }
-                )
-              )
+                  { once: true },
+                ),
+              ),
             }))
             const reconnected = nextWebSocket()
             restarted = true
@@ -129,21 +129,21 @@ test.describe(
                   type: node?.type,
                   hasErrors: node?.has_errors === true,
                   hasStepsWidget: node?.widgets?.some(
-                    (widget) => widget.name === 'steps'
+                    (widget) => widget.name === 'steps',
                   ),
                   seed: node?.widgets?.find((widget) => widget.name === 'seed')
-                    ?.value
+                    ?.value,
                 }
-              }, browserProofNodeId)
+              }, browserProofNodeId),
             )
             .toEqual({
               type: 'BrowserProofNode',
               hasErrors: false,
               hasStepsWidget: true,
-              seed: 156680208700286
+              seed: 156680208700286,
             })
         })
       })
     }
-  }
+  },
 )

@@ -11,7 +11,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   isLoopbackOnlyRefusal,
   listSkillPacks,
-  SkillPacksApiError
+  SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import type { SkillPack } from '@/platform/skills/types'
 import { skillFetchReporting } from '@/platform/skills/api/skillPacksReporting'
@@ -53,7 +53,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
       location.origin,
       api.apiURL('/agent/skills'),
       resolvedUserInfo.value?.id ?? null,
-      workspace.workspaceId ?? null
+      workspace.workspaceId ?? null,
     ])
   }
   const scope = ref(currentScope())
@@ -80,7 +80,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
       if (catalogRequested && surfaceEnabled.value && resolvedUserInfo.value)
         void ensurePacks()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   watch(
@@ -91,11 +91,11 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
         void fetchPacks().catch(reportFetchFailure)
       }
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   async function startFlagGate({
-    fetch = true
+    fetch = true,
   }: { fetch?: boolean } = {}): Promise<void> {
     catalogRequested ||= fetch
     if (flagGateStarted) {
@@ -125,7 +125,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
       flagGateStarted = false
       reportError(error, {
         errorType: 'agent_skill_packs_flag_gate_failure',
-        surface: 'agent'
+        surface: 'agent',
       })
     }
   }
@@ -134,7 +134,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     reportError(error, {
       errorType: 'error_fetching_agent_skill_packs',
       surface: 'agent',
-      ...skillFetchReporting(error)
+      ...skillFetchReporting(error),
     })
   }
 
@@ -158,7 +158,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
 
   function isCurrentScope(
     requestScope: string,
-    requestGeneration?: number
+    requestGeneration?: number,
   ): boolean {
     syncScope()
     if (requestScope !== scope.value) return false
@@ -298,6 +298,6 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     isCurrentScope,
     upsertPack,
     removePack,
-    markUnavailable
+    markUnavailable,
   }
 })

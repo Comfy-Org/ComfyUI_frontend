@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type {
   ComfyNode,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
 
 import { useWorkflowValidation } from './useWorkflowValidation'
 
 function serializedNode(
-  slots: Pick<ComfyNode, 'id' | 'inputs' | 'outputs'>
+  slots: Pick<ComfyNode, 'id' | 'inputs' | 'outputs'>,
 ): ComfyNode {
   return {
     flags: {},
@@ -19,7 +19,7 @@ function serializedNode(
     properties: {},
     size: [100, 100],
     type: 'TestNode',
-    ...slots
+    ...slots,
   }
 }
 
@@ -32,37 +32,37 @@ function workflowWithMissingOriginLink(): ComfyWorkflowJSON {
     nodes: [
       serializedNode({
         id: 1,
-        outputs: [{ links: [], name: 'out', type: '*' }]
+        outputs: [{ links: [], name: 'out', type: '*' }],
       }),
-      serializedNode({ id: 2, inputs: [{ link: 1, name: 'in', type: '*' }] })
+      serializedNode({ id: 2, inputs: [{ link: 1, name: 'in', type: '*' }] }),
     ],
-    version: 0.4
+    version: 0.4,
   }
 }
 
 describe('useWorkflowValidation', () => {
   it('reports repaired links with translated toasts', async () => {
     await useWorkflowValidation().validateWorkflow(
-      workflowWithMissingOriginLink()
+      workflowWithMissingOriginLink(),
     )
 
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'Workflow Validation'
+        title: 'Workflow Validation',
       }),
       expect.objectContaining({
         description: 'Fixed 1 node connections and removed 0 invalid links.',
         kind: 'success',
-        title: 'Workflow Links Fixed'
-      })
+        title: 'Workflow Links Fixed',
+      }),
     ])
   })
 
   it('shows no toast when silent', async () => {
     await useWorkflowValidation().validateWorkflow(
       workflowWithMissingOriginLink(),
-      { silent: true }
+      { silent: true },
     )
 
     expect(useToast().toasts).toEqual([])

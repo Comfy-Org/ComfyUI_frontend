@@ -20,7 +20,7 @@ function parseIds(raw: string | null): string[] {
 function withStorage<T>(
   storage: () => Storage,
   use: (store: Storage) => T,
-  fallback: T
+  fallback: T,
 ): T {
   try {
     return use(storage())
@@ -47,7 +47,7 @@ function dropOperationFromAddress(page: Address) {
  */
 export function createNamedSignup(
   storage: () => Storage = () => globalThis.sessionStorage,
-  page: Address = globalThis.window
+  page: Address = globalThis.window,
 ) {
   const replacedHere = new Set<string>()
 
@@ -57,7 +57,7 @@ export function createNamedSignup(
       withStorage(
         storage,
         (store) => parseIds(store.getItem(STORAGE_KEY)).includes(id),
-        true
+        true,
       )
     )
   }
@@ -80,8 +80,8 @@ export function createNamedSignup(
           const ids = new Set(parseIds(store.getItem(STORAGE_KEY))).add(id)
           store.setItem(STORAGE_KEY, JSON.stringify([...ids]))
         },
-        undefined
+        undefined,
       )
-    }
+    },
   }
 }

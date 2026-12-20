@@ -37,7 +37,7 @@ export function createJobsAuthBackoff(): JobsAuthBackoff {
       failureStreak++
       return startsEpisode
     },
-    reset
+    reset,
   }
 }
 

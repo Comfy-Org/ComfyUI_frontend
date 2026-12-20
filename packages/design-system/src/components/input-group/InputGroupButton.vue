@@ -12,7 +12,7 @@ import { inputGroupButtonVariants } from './inputGroup.variants'
 const {
   variant = 'muted-textonly',
   size = 'xs',
-  class: className
+  class: className,
 } = defineProps<{
   variant?: ButtonVariants['variant']
   size?: InputGroupButtonVariants['size']

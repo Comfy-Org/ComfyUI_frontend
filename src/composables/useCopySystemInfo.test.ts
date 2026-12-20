@@ -9,7 +9,7 @@ const mockCopyToClipboard = vi.fn<(text: string) => void>()
 const distributionFlags = vi.hoisted(() => ({ isCloud: false }))
 
 vi.mock<unknown>(import('@/composables/useCopyToClipboard'), () => ({
-  useCopyToClipboard: () => ({ copyToClipboard: mockCopyToClipboard })
+  useCopyToClipboard: () => ({ copyToClipboard: mockCopyToClipboard }),
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => distributionFlags)
@@ -30,7 +30,7 @@ const localStats: SystemStats = {
     argv: ['main.py', '--cpu'],
     ram_total: 16_000_000_000,
     ram_free: 8_000_000_000,
-    installed_templates_version: '1.0.0'
+    installed_templates_version: '1.0.0',
   },
   devices: [
     {
@@ -40,9 +40,9 @@ const localStats: SystemStats = {
       vram_total: 0,
       vram_free: 0,
       torch_vram_total: 0,
-      torch_vram_free: 0
-    }
-  ]
+      torch_vram_free: 0,
+    },
+  ],
 }
 
 const fullCommitHash = 'a'.repeat(40)
@@ -59,9 +59,9 @@ const cloudStats: SystemStats = {
     ram_free: 0,
     cloud_version: '1.2.3',
     comfyui_frontend_version: fullCommitHash,
-    workflow_templates_version: '5.0.0'
+    workflow_templates_version: '5.0.0',
   },
-  devices: []
+  devices: [],
 }
 
 describe('useCopySystemInfo', () => {
@@ -102,7 +102,7 @@ describe('useCopySystemInfo', () => {
 
       statsRef.value = {
         ...localStats,
-        system: { ...localStats.system, os: 'Windows' }
+        system: { ...localStats.system, os: 'Windows' },
       }
       await copySystemInfo()
       expect(mockCopyToClipboard.mock.calls[1][0]).toContain('OS: Windows')

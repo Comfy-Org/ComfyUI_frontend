@@ -77,7 +77,7 @@ const getSubcategoryTitle = (subcategory: string): string => {
     node: t('shortcuts.subcategories.node'),
     queue: t('shortcuts.subcategories.queue'),
     view: t('shortcuts.subcategories.view'),
-    'panel-controls': t('shortcuts.subcategories.panelControls')
+    'panel-controls': t('shortcuts.subcategories.panelControls'),
   }
 
   return titleMap[subcategory] || subcategory
@@ -96,7 +96,7 @@ const formatKey = (key: string): string => {
     Enter: '↵',
     Escape: 'Esc',
     Tab: '⇥',
-    ' ': 'Space'
+    ' ': 'Space',
   }
 
   return keyMap[key] || key

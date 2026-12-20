@@ -26,11 +26,11 @@ function renderSelect(contentStyle?: StyleValue) {
     components: { Select, SelectContent, SelectItem, SelectTrigger },
     setup() {
       return { sel: ref<string>(), contentStyle }
-    }
+    },
   }
 
   return render(Parent, {
-    container: document.body.appendChild(document.createElement('div'))
+    container: document.body.appendChild(document.createElement('div')),
   })
 }
 
@@ -43,8 +43,8 @@ async function openSelect(triggerEl: HTMLElement) {
     new PointerEvent('pointerdown', {
       button: 0,
       pointerType: 'mouse',
-      bubbles: true
-    })
+      bubbles: true,
+    }),
   )
   await nextTick()
 }
@@ -53,7 +53,7 @@ describe('SelectContent z-index', () => {
   it('opens above a dialog already in the document', async () => {
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const dialog = screen.getByTestId('existing-overlay')
     const { unmount } = renderSelect()
@@ -63,7 +63,7 @@ describe('SelectContent z-index', () => {
     const content = findContentElement()
     expect(content).not.toBeNull()
     expect(dialog.compareDocumentPosition(content!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
 
     unmount()
@@ -85,7 +85,7 @@ describe('SelectContent z-index', () => {
   it('preserves caller styles above a dialog', async () => {
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const dialog = screen.getByTestId('existing-overlay')
     const { unmount } = renderSelect({ maxWidth: '100px' })
@@ -96,7 +96,7 @@ describe('SelectContent z-index', () => {
     expect(content).not.toBeNull()
     expect(content!.style.maxWidth).toBe('100px')
     expect(dialog.compareDocumentPosition(content!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
 
     unmount()

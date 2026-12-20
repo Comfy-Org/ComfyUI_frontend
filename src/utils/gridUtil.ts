@@ -26,7 +26,7 @@ export function createGridStyle(options: GridOptions = {}): CSSProperties {
     maxWidth = '1fr',
     padding = '0',
     gap = '1rem',
-    columns
+    columns,
   } = options
 
   // Runtime validation for columns
@@ -42,6 +42,6 @@ export function createGridStyle(options: GridOptions = {}): CSSProperties {
     display: 'grid',
     gridTemplateColumns,
     padding,
-    gap
+    gap,
   }
 }

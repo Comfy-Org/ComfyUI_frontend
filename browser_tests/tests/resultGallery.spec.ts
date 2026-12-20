@@ -6,14 +6,14 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 test.describe('MediaLightbox', { tag: ['@slow', '@vue-nodes'] }, () => {
   async function runAndOpenGallery(comfyPage: ComfyPage) {
     await comfyPage.workflow.loadWorkflow(
-      'widgets/save_image_and_animated_webp'
+      'widgets/save_image_and_animated_webp',
     )
     await comfyPage.runButton.click()
 
     // Wait for SaveImage node to produce output
     const saveImageNode = comfyPage.vueNodes.getNodeByTitle('Save Image')
     await expect(saveImageNode.locator('.image-preview img')).toBeVisible({
-      timeout: 30_000
+      timeout: 30_000,
     })
 
     // Open Assets sidebar tab and wait for it to load
@@ -38,7 +38,7 @@ test.describe('MediaLightbox', { tag: ['@slow', '@vue-nodes'] }, () => {
   }
 
   test('opens gallery and shows dialog with close button', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await runAndOpenGallery(comfyPage)
     await expect(comfyPage.mediaLightbox.closeButton).toBeVisible()

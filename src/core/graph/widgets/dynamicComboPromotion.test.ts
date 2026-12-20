@@ -4,21 +4,21 @@ import {
   describe,
   expect,
   onTestFinished,
-  test
+  test,
 } from 'vitest'
 
 import { promoteWidget } from '@/core/graph/subgraph/promotionUtils'
 import {
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, Positionable } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import {
   bindPromotedDynamicInput,
-  unbindPromotedDynamicInput
+  unbindPromotedDynamicInput,
 } from '@/core/graph/widgets/dynamicWidgets'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { useLitegraphService } from '@/services/litegraphService'
@@ -49,27 +49,27 @@ const comboNodeDef: ComfyNodeDefV1 = {
               inputs: {
                 required: {
                   factor: ['INT', { default: 2 }],
-                  image: ['IMAGE', {}]
-                }
-              }
+                  image: ['IMAGE', {}],
+                },
+              },
             },
             {
               key: 'caption',
-              inputs: { required: { text: ['STRING', { default: 'hi' }] } }
-            }
-          ]
-        }
-      ]
-    }
+              inputs: { required: { text: ['STRING', { default: 'hi' }] } },
+            },
+          ],
+        },
+      ],
+    },
   },
   output: ['IMAGE'],
   output_name: ['IMAGE'],
-  output_node: false
+  output_node: false,
 }
 
 function nodeDef(
   name: string,
-  mode: NonNullable<NonNullable<ComfyNodeDefV1['input']>['required']>[string]
+  mode: NonNullable<NonNullable<ComfyNodeDefV1['input']>['required']>[string],
 ): ComfyNodeDefV1 {
   return { ...comboNodeDef, name, input: { required: { mode } } }
 }
@@ -91,28 +91,28 @@ const nodeDefs = [
                   options: [
                     {
                       key: 'a',
-                      inputs: { required: { x: ['INT', { default: 1 }] } }
+                      inputs: { required: { x: ['INT', { default: 1 }] } },
                     },
                     {
                       key: 'b',
-                      inputs: { required: { y: ['INT', { default: 3 }] } }
-                    }
-                  ]
-                }
-              ]
-            }
-          }
-        }
-      ]
-    }
+                      inputs: { required: { y: ['INT', { default: 3 }] } },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ],
+    },
   ]),
   nodeDef(OTHER_COMBO_NODE_TYPE, [
     'COMFY_DYNAMICCOMBO_V3',
     {
       options: [
-        { key: 'zeta', inputs: { required: { q: ['INT', { default: 9 }] } } }
-      ]
-    }
+        { key: 'zeta', inputs: { required: { q: ['INT', { default: 9 }] } } },
+      ],
+    },
   ]),
   nodeDef(INT_NODE_TYPE, ['INT', { default: 4 }]),
   nodeDef(AUTOGROW_NODE_TYPE, [
@@ -121,10 +121,10 @@ const nodeDefs = [
       template: {
         input: { required: { item: ['INT', { forceInput: true }] } },
         prefix: 'item',
-        min: 1
-      }
-    }
-  ])
+        min: 1,
+      },
+    },
+  ]),
 ]
 
 class SourceNode extends LGraphNode {
@@ -137,7 +137,7 @@ class SourceNode extends LGraphNode {
 function names(node: LGraphNode) {
   return {
     inputs: node.inputs.map((input) => input.name),
-    widgets: node.widgets?.map((widget) => widget.name) ?? []
+    widgets: node.widgets?.map((widget) => widget.name) ?? [],
   }
 }
 
@@ -166,19 +166,19 @@ function newGraph(): LGraph {
           outputs: [],
           flags: {},
           mode: 0,
-          order: 0
+          order: 0,
         })
       }
       protected override bindDynamicInput(
         input: INodeInputSlot,
         interiorNode: LGraphNode,
-        interiorInput: INodeInputSlot
+        interiorInput: INodeInputSlot,
       ) {
         return bindPromotedDynamicInput(
           this,
           input,
           interiorNode,
-          interiorInput
+          interiorInput,
         )
       }
       protected override unbindDynamicInput(input: INodeInputSlot) {
@@ -192,7 +192,7 @@ function newGraph(): LGraph {
   }
   graph.events.addEventListener('subgraph-created', listener)
   onTestFinished(() =>
-    graph.events.removeEventListener('subgraph-created', listener)
+    graph.events.removeEventListener('subgraph-created', listener),
   )
   return graph
 }
@@ -217,13 +217,13 @@ function setValues(node: LGraphNode, edits: Record<string, string | number>) {
 
 function buildPromoted(
   type = COMBO_NODE_TYPE,
-  interiorValues: Record<string, string | number> = { 'mode.factor': 7 }
+  interiorValues: Record<string, string | number> = { 'mode.factor': 7 },
 ) {
   const graph = newGraph()
   const node = addNode(graph, type)
   setValues(node, interiorValues)
   const { subgraph, node: host } = graph.convertToSubgraph(
-    new Set<Positionable>([node])
+    new Set<Positionable>([node]),
   )
   const inner = subgraph.nodes.find((n) => n.type === type)
   assert(inner, 'combo node inside the subgraph')
@@ -244,7 +244,7 @@ describe('Promoting a dynamic combo onto a subgraph node', () => {
     expect(names(inner)).toEqual({ inputs: ['mode'], widgets: ['mode'] })
     expect(names(host)).toEqual({
       inputs: ['mode', 'mode.factor', 'mode.image'],
-      widgets: ['mode', 'mode.factor']
+      widgets: ['mode', 'mode.factor'],
     })
     expect(widget(host, 'mode.factor').value).toBe(7)
   })
@@ -282,20 +282,20 @@ describe('Promoting a dynamic combo onto a subgraph node', () => {
     const { output } = await graphToPrompt(graph)
     expect(output[`${host.id}:${inner.id}`].inputs).toMatchObject({
       mode: 'caption',
-      'mode.text': 'promoted'
+      'mode.text': 'promoted',
     })
 
     widget(host, 'mode').value = 'scale'
     source.connect(
       0,
       host,
-      host.inputs.findIndex((i) => i.name === 'mode.image')
+      host.inputs.findIndex((i) => i.name === 'mode.image'),
     )
     const { output: scaled } = await graphToPrompt(graph)
     expect(scaled[`${host.id}:${inner.id}`].inputs).toMatchObject({
       mode: 'scale',
       'mode.factor': 7,
-      'mode.image': [String(source.id), 0]
+      'mode.image': [String(source.id), 0],
     })
   })
 
@@ -305,20 +305,20 @@ describe('Promoting a dynamic combo onto a subgraph node', () => {
 
     const { output } = await graphToPrompt(graph)
     expect(output[`${host.id}:${inner.id}`].inputs).toMatchObject({
-      'mode.factor': 7
+      'mode.factor': 7,
     })
   })
 
   test('copies nested option values from the interior node', () => {
     const { host } = buildPromoted(NESTED_NODE_TYPE, {
       'mode.sub': 'b',
-      'mode.sub.y': 55
+      'mode.sub.y': 55,
     })
     expect(values(host)).toEqual({
       mode: 'scale',
       'mode.factor': 2,
       'mode.sub': 'b',
-      'mode.sub.y': 55
+      'mode.sub.y': 55,
     })
   })
 
@@ -326,9 +326,9 @@ describe('Promoting a dynamic combo onto a subgraph node', () => {
     {
       type: OTHER_COMBO_NODE_TYPE,
       inputs: ['mode', 'mode.q'],
-      widgets: { mode: 'zeta', 'mode.q': 9 }
+      widgets: { mode: 'zeta', 'mode.q': 9 },
     },
-    { type: INT_NODE_TYPE, inputs: ['mode'], widgets: { mode: 4 } }
+    { type: INT_NODE_TYPE, inputs: ['mode'], widgets: { mode: 4 } },
   ])(
     'rewiring to a $type input in the same tick replaces the option inputs',
     async ({ type, inputs, widgets }) => {
@@ -342,7 +342,7 @@ describe('Promoting a dynamic combo onto a subgraph node', () => {
 
       expect(names(host).inputs).toEqual(inputs)
       expect(values(host)).toEqual(widgets)
-    }
+    },
   )
 
   test('reconnecting the same interior input in the same tick keeps the subgraph node values', async () => {
@@ -360,10 +360,10 @@ describe('Promoting a dynamic combo onto a subgraph node', () => {
   test('drops a promoted widget when its input stays linked to an autogrow group', async () => {
     const graph = newGraph()
     const nodes = [INT_NODE_TYPE, AUTOGROW_NODE_TYPE].map((type) =>
-      addNode(graph, type)
+      addNode(graph, type),
     )
     const { subgraph, node: host } = graph.convertToSubgraph(
-      new Set<Positionable>(nodes)
+      new Set<Positionable>(nodes),
     )
     const [intNode, autogrowNode] = subgraph.nodes
     assert(host.isSubgraphNode())
@@ -383,7 +383,7 @@ describe('Promoting a dynamic combo onto a subgraph node', () => {
     const combo = addNode(graph, COMBO_NODE_TYPE)
     source.connect(0, combo, 'mode.image')
     const { subgraph, node: host } = graph.convertToSubgraph(
-      new Set<Positionable>([source, combo])
+      new Set<Positionable>([source, combo]),
     )
     const inner = subgraph.nodes.find((n) => n.type === COMBO_NODE_TYPE)
     assert(inner, 'combo node inside the subgraph')
@@ -398,16 +398,16 @@ describe('Promoting a dynamic combo onto a subgraph node', () => {
     triggerCallbackOnAllNodes(reloaded, 'onAfterGraphConfigured')
 
     const reloadedInner = reloadedHost.subgraph.nodes.find(
-      (n) => n.type === COMBO_NODE_TYPE
+      (n) => n.type === COMBO_NODE_TYPE,
     )
     assert(reloadedInner, 'combo node inside the reloaded subgraph')
     expect(names(reloadedInner).inputs).toEqual([
       'mode',
       'mode.factor',
-      'mode.image'
+      'mode.image',
     ])
     expect(
-      reloadedInner.isInputConnected(reloadedInner.findInputSlot('mode.image'))
+      reloadedInner.isInputConnected(reloadedInner.findInputSlot('mode.image')),
     ).toBe(true)
     expect(reloadedHost.inputs.every((i) => i._subgraphSlot)).toBe(true)
   })
@@ -415,12 +415,12 @@ describe('Promoting a dynamic combo onto a subgraph node', () => {
   test.for<{ type: string; edits: Record<string, string | number> }>([
     {
       type: COMBO_NODE_TYPE,
-      edits: { mode: 'caption', 'mode.text': 'saved' }
+      edits: { mode: 'caption', 'mode.text': 'saved' },
     },
     {
       type: NESTED_NODE_TYPE,
-      edits: { 'mode.factor': 7, 'mode.sub': 'b', 'mode.sub.y': 55 }
-    }
+      edits: { 'mode.factor': 7, 'mode.sub': 'b', 'mode.sub.y': 55 },
+    },
   ])(
     'keeps the $type option and child values across save and load',
     ({ type, edits }) => {
@@ -435,6 +435,6 @@ describe('Promoting a dynamic combo onto a subgraph node', () => {
 
       expect(values(reloadedHost)).toMatchObject(edits)
       expect(names(reloadedHost.subgraph.nodes[0]).inputs).toEqual(['mode'])
-    }
+    },
   )
 })

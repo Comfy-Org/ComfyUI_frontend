@@ -7,7 +7,7 @@
         'group no-drag shrink-0 gap-1 rounded-lg',
         active && 'bg-accent',
         inviting && !active && !comfyAgent && 'agent-shimmer-outline',
-        comfyAgent && 'cursor-default opacity-50'
+        comfyAgent && 'cursor-default opacity-50',
       )
     "
     :aria-pressed="active"
@@ -15,7 +15,7 @@
     :title="
       comfyAgent?.state === 'failed'
         ? $t('agent.entryFailedReason', {
-            reason: comfyAgent.reason ?? 'unknown'
+            reason: comfyAgent.reason ?? 'unknown',
           })
         : comfyAgent?.reason
           ? $t('agent.entryStartingReason', { reason: comfyAgent.reason })
@@ -26,7 +26,7 @@
       :class="
         cn(
           'size-3 transition-transform duration-300 ease-out group-hover:rotate-360 group-hover:duration-500 motion-reduce:transition-none',
-          active ? 'icon-[comfy--astroid-filled]' : 'icon-[lucide--astroid]'
+          active ? 'icon-[comfy--astroid-filled]' : 'icon-[lucide--astroid]',
         )
       "
     />
@@ -49,7 +49,7 @@ import type { ComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeatur
 const {
   active = false,
   inviting = false,
-  comfyAgent
+  comfyAgent,
 } = defineProps<{
   active?: boolean
   /** Draw attention to the button for a user who has never opened the panel. */

@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
@@ -8,7 +8,7 @@ test.describe(
   { tag: ['@settings', '@keyboard'] },
   () => {
     test('An overwritten shortcut runs the chosen command when both extensions register after reload', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { canvas, command, settings, settingDialog, toast, workflow } =
         comfyPage
@@ -37,14 +37,14 @@ test.describe(
           .click()
         await expect
           .poll(() =>
-            settings.getPersistedSetting('Comfy.Keybinding.NewBindings')
+            settings.getPersistedSetting('Comfy.Keybinding.NewBindings'),
           )
           .toMatchObject([
-            { commandId: second, combo: { key: 'I', ctrl: true, shift: true } }
+            { commandId: second, combo: { key: 'I', ctrl: true, shift: true } },
           ])
         await expect
           .poll(() =>
-            settings.getPersistedSetting('Comfy.Keybinding.UnsetBindings')
+            settings.getPersistedSetting('Comfy.Keybinding.UnsetBindings'),
           )
           .toMatchObject([{ commandId: first, combo }])
       })
@@ -62,5 +62,5 @@ test.describe(
         await expect(toast.toastErrors).toHaveCount(0)
       })
     })
-  }
+  },
 )

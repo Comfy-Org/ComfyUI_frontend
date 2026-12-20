@@ -25,7 +25,7 @@
         t(
           recovery.isCanceling.value
             ? 'subscription.signupPaymentRecovery.cancelingPayment'
-            : 'subscription.signupPaymentRecovery.cancelPayment'
+            : 'subscription.signupPaymentRecovery.cancelPayment',
         )
       }}
     </Button>

@@ -10,14 +10,14 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import {
   nodesWithoutGeometry,
-  overlappingNodePairs
+  overlappingNodePairs,
 } from '@e2e/fixtures/utils/nodeLayoutGeometry'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
@@ -44,7 +44,7 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
     input: { required: {} },
     output: ['CLIP'],
     output_is_list: [false],
-    output_name: ['CLIP']
+    output_name: ['CLIP'],
   },
   CLIPTextEncode: {
     name: 'CLIPTextEncode',
@@ -56,12 +56,12 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
     input: {
       required: {
         clip: ['CLIP', { forceInput: true }],
-        text: ['STRING', { default: '', multiline: true }]
-      }
+        text: ['STRING', { default: '', multiline: true }],
+      },
     },
     output: ['CONDITIONING'],
     output_is_list: [false],
-    output_name: ['CONDITIONING']
+    output_name: ['CONDITIONING'],
   },
   KSampler: {
     name: 'KSampler',
@@ -79,19 +79,19 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
         seed: ['INT', { default: 0, min: 0, max: 2147483647 }],
         control_after_generate: [
           ['fixed', 'increment', 'decrement', 'randomize'],
-          { default: 'fixed' }
+          { default: 'fixed' },
         ],
         steps: ['INT', { default: 20, min: 1, max: 10000 }],
         cfg: ['FLOAT', { default: 8, min: 0, max: 100 }],
         sampler_name: [['euler'], { default: 'euler' }],
         scheduler: [['simple'], { default: 'simple' }],
-        denoise: ['FLOAT', { default: 1, min: 0, max: 1 }]
-      }
+        denoise: ['FLOAT', { default: 1, min: 0, max: 1 }],
+      },
     },
     output: ['LATENT'],
     output_is_list: [false],
-    output_name: ['LATENT']
-  }
+    output_name: ['LATENT'],
+  },
 }
 
 const catalog: WidgetCatalog = {
@@ -106,10 +106,10 @@ const catalog: WidgetCatalog = {
         'cfg',
         'sampler_name',
         'scheduler',
-        'denoise'
-      ]
-    }
-  }
+        'denoise',
+      ],
+    },
+  },
 }
 
 // The z-image-turbo-shaped template: a CLIP source, a text-encode node
@@ -128,7 +128,7 @@ function templateWorkflow(): Extract<
         pos: [40, 300],
         size: [180, 80],
         inputs: [],
-        outputs: [{ name: 'CLIP', type: 'CLIP', links: [10] }]
+        outputs: [{ name: 'CLIP', type: 'CLIP', links: [10] }],
       },
       {
         id: 2,
@@ -137,7 +137,7 @@ function templateWorkflow(): Extract<
         size: [240, 120],
         inputs: [{ name: 'clip', type: 'CLIP', link: 10 }],
         outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: [20] }],
-        widgets_values: [PROMPT_TEXT]
+        widgets_values: [PROMPT_TEXT],
       },
       {
         id: 3,
@@ -148,21 +148,21 @@ function templateWorkflow(): Extract<
           { name: 'model', type: 'MODEL', link: null },
           { name: 'positive', type: 'CONDITIONING', link: 20 },
           { name: 'negative', type: 'CONDITIONING', link: null },
-          { name: 'latent_image', type: 'LATENT', link: null }
+          { name: 'latent_image', type: 'LATENT', link: null },
         ],
         outputs: [],
-        widgets_values: [SEED_VALUE, 'fixed', 20, 8, 'euler', 'simple', 1]
-      }
+        widgets_values: [SEED_VALUE, 'fixed', 20, 8, 'euler', 'simple', 1],
+      },
     ],
     links: [
       [10, 1, 0, 2, 0, 'CLIP'],
-      [20, 2, 0, 3, 1, 'CONDITIONING']
-    ]
+      [20, 2, 0, 3, 1, 'CONDITIONING'],
+    ],
   }
 }
 
 function insertWorkflowOp(
-  opId: string
+  opId: string,
 ): Extract<Op, { op: 'insert_workflow' }> {
   return {
     op_id: opId.padEnd(32, '0'),
@@ -170,7 +170,7 @@ function insertWorkflowOp(
     base_version: 1,
     stamp: [1, 'agent:e2e:turn-1'],
     op: 'insert_workflow',
-    workflow: templateWorkflow()
+    workflow: templateWorkflow(),
   }
 }
 
@@ -204,13 +204,13 @@ async function ksamplerNodeIds(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     window
       .app!.graph.nodes.filter((node) => node.type === 'KSampler')
-      .map((node) => String(node.id))
+      .map((node) => String(node.id)),
   )
 }
 
 async function driveThroughDuplicateInsert(
   page: Page,
-  getAgentSocket: () => Promise<WebSocketRoute>
+  getAgentSocket: () => Promise<WebSocketRoute>,
 ): Promise<DuplicateInsertHandles> {
   await page.setViewportSize({ width: 1920, height: 1280 })
   await page.addInitScript(() => {
@@ -222,10 +222,10 @@ async function driveThroughDuplicateInsert(
       await mockAgentTurnApi(page, {
         message_id: MESSAGE_ID,
         thread_id: THREAD_ID,
-        workflow_id: WORKFLOW_ID
+        workflow_id: WORKFLOW_ID,
       })
       await mockWorkflowPersistence(page, WORKFLOW_ID)
-    }
+    },
   })
   await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
 
@@ -236,7 +236,7 @@ async function driveThroughDuplicateInsert(
     agentPanel,
     socket,
     workflowId: WORKFLOW_ID,
-    prompt: 'Create a z-turbo image workflow'
+    prompt: 'Create a z-turbo image workflow',
   })
 
   const host = new HostDoc(WORKFLOW_ID, { nodes: [], links: [] }, catalog)
@@ -253,7 +253,7 @@ async function driveThroughDuplicateInsert(
   socket.send(JSON.stringify(applyInsertWorkflow(host, 'insert-zturbo-op-b')))
   await expect.poll(() => ksamplerNodeIds(page)).toHaveLength(2)
   const copyBNodeId = (await ksamplerNodeIds(page)).find(
-    (id) => id !== copyANodeId
+    (id) => id !== copyANodeId,
   )!
 
   return {
@@ -262,7 +262,7 @@ async function driveThroughDuplicateInsert(
     socket,
     outboundFrames,
     copyANodeId,
-    copyBNodeId
+    copyBNodeId,
   }
 }
 
@@ -272,7 +272,7 @@ interface RejectedWidgetEditHandles extends DuplicateInsertHandles {
 
 async function driveThroughRejectedWidgetEdit(
   page: Page,
-  getAgentSocket: () => Promise<WebSocketRoute>
+  getAgentSocket: () => Promise<WebSocketRoute>,
 ): Promise<RejectedWidgetEditHandles> {
   const handles = await driveThroughDuplicateInsert(page, getAgentSocket)
   const { vueNodes, socket, outboundFrames, copyBNodeId } = handles
@@ -296,7 +296,7 @@ async function driveThroughRejectedWidgetEdit(
         JSON.parse(frame) as {
           type: string
           data: { ops: Array<{ op_id: string }> }
-        }
+        },
     )
     .find((frame) => frame.type === 'doc_ops')
   if (!opsFrame) throw new Error('expected a doc_ops frame for the widget edit')
@@ -315,10 +315,10 @@ async function driveThroughRejectedWidgetEdit(
           index: 0,
           op_id: rejectedOpId,
           code: 'opaque_widgets',
-          message: `${copyBNodeId} is absent from the pinned catalog, so its widgets_values is stored opaquely (schema §1.2) and is not name-addressable`
-        }
-      }
-    })
+          message: `${copyBNodeId} is absent from the pinned catalog, so its widgets_values is stored opaquely (schema §1.2) and is not name-addressable`,
+        },
+      },
+    }),
   )
 
   await nextFrame(page)
@@ -330,7 +330,7 @@ async function driveThroughRejectedWidgetEdit(
 test.describe(
   'Agent duplicate insert_workflow + opaque widget-write rejection',
   {
-    tag: ['@cloud', '@agent', '@canvas', '@node', '@widget', '@vue-nodes']
+    tag: ['@cloud', '@agent', '@canvas', '@node', '@widget', '@vue-nodes'],
   },
   () => {
     test.use({ connectWebSocketToServer: false })
@@ -338,7 +338,7 @@ test.describe(
 
     test('two insert_workflow calls with different op ids leave two copies of the template clear of each other', async ({
       page,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       const { vueNodes, copyANodeId, copyBNodeId } =
         await driveThroughDuplicateInsert(page, getAgentSocket)
@@ -347,15 +347,15 @@ test.describe(
         await page.evaluate(
           () =>
             window.app!.graph.nodes.filter((n) => n.type === 'AgentClipSource')
-              .length
-        )
+              .length,
+        ),
       ).toBe(2)
       expect(
         await page.evaluate(
           () =>
             window.app!.graph.nodes.filter((n) => n.type === 'CLIPTextEncode')
-              .length
-        )
+              .length,
+        ),
       ).toBe(2)
 
       await page
@@ -388,7 +388,7 @@ test.describe(
     test('a rejected widget edit is reported and rolled back to the value the shared document kept', async ({
       page,
       toast,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       const { host, seedInput, copyBNodeId } =
         await driveThroughRejectedWidgetEdit(page, getAgentSocket)
@@ -400,10 +400,10 @@ test.describe(
 
       const projected = host.projection()
       const sampler = projected.nodes.find(
-        (node) => String(node.id) === copyBNodeId
+        (node) => String(node.id) === copyBNodeId,
       )
       expect(sampler?.widgets_values).toEqual(
-        expect.arrayContaining([SEED_VALUE])
+        expect.arrayContaining([SEED_VALUE]),
       )
 
       // `toastErrors` is not filtered on `:visible` (only `visibleToasts` is)
@@ -411,9 +411,9 @@ test.describe(
       // alone would accept a message the user never sees. Filter to the text
       // and require it on screen.
       const rejectionToast = toast.toastErrors.filter({
-        hasText: 'Widget edit was rejected and was not saved'
+        hasText: 'Widget edit was rejected and was not saved',
       })
       await expect(rejectionToast).toBeVisible({ timeout: 3_000 })
     })
-  }
+  },
 )

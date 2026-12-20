@@ -10,7 +10,7 @@ export const STARTER_PROMPT_IDS = [
   'slot_2',
   'slot_3',
   'slot_4',
-  'slot_5'
+  'slot_5',
 ] as const satisfies readonly AgentStarterPromptId[]
 
 /** What the empty state knows about the chip that was clicked. */
@@ -46,7 +46,7 @@ export function starterPromptAttribution(
   index: number,
   count: number,
   locale: string,
-  visibleCount: number = count
+  visibleCount: number = count,
 ): AgentStarterPromptAttribution {
   return {
     promptId: starterPromptIdAt(index),
@@ -54,6 +54,6 @@ export function starterPromptAttribution(
     promptCount: count,
     visiblePromptCount: visibleCount,
     promptTextHash: hashPath(text),
-    locale
+    locale,
   }
 }

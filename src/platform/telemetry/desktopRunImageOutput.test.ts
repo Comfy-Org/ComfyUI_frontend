@@ -19,7 +19,7 @@ it('reports a persistent Desktop Run relay failure once', () => {
     execution_mode: 'local',
     surface: 'vue_graph',
     output_kind: 'persisted_image',
-    started_at_unix_ms: 1
+    started_at_unix_ms: 1,
   } as const
 
   forwardDesktopRunImageOutput({ ...run, phase: 'started', duration_ms: 1 })
@@ -27,13 +27,13 @@ it('reports a persistent Desktop Run relay failure once', () => {
     ...run,
     phase: 'resolved',
     duration_ms: 5,
-    outcome: 'cache_only'
+    outcome: 'cache_only',
   })
 
   expect(captureRunImageOutput).toHaveBeenCalledTimes(2)
   expect(reportError).toHaveBeenCalledExactlyOnceWith(firstFailure, {
     errorType: 'failure_dispatching_desktop_run_image_output',
     surface: 'platform',
-    level: 'warning'
+    level: 'warning',
   })
 })

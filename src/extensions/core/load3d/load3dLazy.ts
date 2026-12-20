@@ -37,7 +37,7 @@ function loadLoad3dExtensions(): Promise<ComfyExtension[] | undefined> {
 
 async function importLoad3dExtensions(
   extensionStore: ReturnType<typeof useExtensionStore>,
-  state: Load3dLoadState
+  state: Load3dLoadState,
 ): Promise<ComfyExtension[] | undefined> {
   const disposers: (() => void)[] = []
   let extensions: ComfyExtension[]
@@ -49,7 +49,7 @@ async function importLoad3dExtensions(
       saveMesh,
       cameraInfo,
       cameraAngle,
-      lightInfo
+      lightInfo,
     ] = await Promise.all([
       import('./load3d'),
       import('./load3dAdvanced'),
@@ -57,7 +57,7 @@ async function importLoad3dExtensions(
       import('./saveMesh'),
       import('./cameraInfo'),
       import('./cameraAngle'),
-      import('./lightInfo')
+      import('./lightInfo'),
     ])
     extensions = [
       load3d.load3dExtension,
@@ -72,7 +72,7 @@ async function importLoad3dExtensions(
       saveMesh.saveMeshExtension,
       cameraInfo.cameraInfoExtension,
       cameraAngle.cameraAngleExtension,
-      lightInfo.lightInfoExtension
+      lightInfo.lightInfoExtension,
     ]
     extensionStore.markCoreExtensions(extensions)
     const { registerExtension } = useExtensionService()
@@ -83,13 +83,13 @@ async function importLoad3dExtensions(
     disposers.forEach((dispose) => dispose())
     reportError(cause, {
       errorType: 'error_loading_3d_extensions',
-      surface: 'graph'
+      surface: 'graph',
     })
     return undefined
   }
   state.loaded = true
   return extensions.filter((extension) =>
-    extensionStore.isExtensionEnabled(extension.name)
+    extensionStore.isExtensionEnabled(extension.name),
   )
 }
 
@@ -115,13 +115,13 @@ const nodeDefPatches: Record<string, (nodeData: ComfyNodeDef) => void> = {
   Load3D: enableMeshUpload,
   Load3DAdvanced: addLoad3dAdvancedViewport,
   Preview3D: addPreview3dInput,
-  SaveGLB: addPreview3dInput
+  SaveGLB: addPreview3dInput,
 }
 
 function containsThreeJsNode(graph: GraphNodeTypes): boolean {
   return (
     (graph.nodes ?? []).some(
-      ({ type }) => typeof type === 'string' && isThreeJsNode(type)
+      ({ type }) => typeof type === 'string' && isThreeJsNode(type),
     ) || (graph.definitions?.subgraphs ?? []).some(containsThreeJsNode)
   )
 }
@@ -133,7 +133,7 @@ async function replayNodeCreated(extension: ComfyExtension, node: LGraphNode) {
     reportError(cause, {
       errorType: 'error_replaying_3d_node_created',
       surface: 'graph',
-      context: { extension: extension.name }
+      context: { extension: extension.name },
     })
   }
 }
@@ -158,8 +158,8 @@ export const load3dLazyExtension: ComfyExtension = {
     const newExtensions = await loadLoad3dExtensions()
     await Promise.all(
       (newExtensions ?? []).map((extension) =>
-        replayNodeCreated(extension, node)
-      )
+        replayNodeCreated(extension, node),
+      ),
     )
-  }
+  },
 }

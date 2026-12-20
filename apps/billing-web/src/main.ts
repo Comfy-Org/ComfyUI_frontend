@@ -12,7 +12,7 @@ import { createBillingRouter } from '@/router'
 import { billedScope, billingWebLivePhase } from '@/session/billingWebAuth'
 import {
   billingWebTelemetry,
-  toSessionIdentity
+  toSessionIdentity,
 } from '@/telemetry/billingWebTelemetry'
 import { initBillingWebRum } from '@/telemetry/rum'
 
@@ -22,12 +22,12 @@ const sessionIdentity = () =>
 if (handoffTab.value === undefined) {
   initBillingWebRum({
     hostname: currentHostname(),
-    version: __BILLING_WEB_COMMIT__
+    version: __BILLING_WEB_COMMIT__,
   })
   billingWebTelemetry.startRumUser(sessionIdentity)
   void billingWebTelemetry.startPostHog({
     config: resolveBillingWebTelemetryConfig(),
-    identity: sessionIdentity
+    identity: sessionIdentity,
   })
 }
 

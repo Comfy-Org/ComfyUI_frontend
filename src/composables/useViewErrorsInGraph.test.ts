@@ -28,7 +28,7 @@ function createSelectedCanvas() {
 
   const canvas = new LGraphCanvas(canvasElement, graph, {
     skip_events: true,
-    skip_render: true
+    skip_render: true,
   })
   const node = new LGraphNode('Selected Node')
   graph.add(node)
@@ -44,7 +44,7 @@ describe('useViewErrorsInGraph', () => {
     const workflowStore = useWorkflowStore()
     const { canvas, node, rootGraphId } = createSelectedCanvas()
     workflowStore.activeWorkflow = {
-      activeMode: 'app'
+      activeMode: 'app',
     } as typeof workflowStore.activeWorkflow
     canvasStore.canvas = canvas
     await nextTick()
@@ -59,10 +59,10 @@ describe('useViewErrorsInGraph', () => {
     expect(propertiesPanelStore.activeTab).toBe('errors')
     expect(propertiesPanelStore.isOpen).toBe(true)
     expect(useErrorsTabRequestStore().detailsRequest).toEqual([
-      'execution:out_of_memory'
+      'execution:out_of_memory',
     ])
     expect(useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId)).toBe(
-      false
+      false,
     )
   })
 
@@ -81,7 +81,7 @@ describe('useViewErrorsInGraph', () => {
     expect(propertiesPanelStore.isOpen).toBe(true)
     expect(useErrorsTabRequestStore().detailsRequest).toEqual([])
     expect(useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId)).toBe(
-      false
+      false,
     )
   })
 
@@ -97,7 +97,7 @@ describe('useViewErrorsInGraph', () => {
 
   it('requests no details while the legacy menu keeps the panel closed', () => {
     useSettingStore().$patch({
-      settingValues: { 'Comfy.UseNewMenu': 'Disabled' }
+      settingValues: { 'Comfy.UseNewMenu': 'Disabled' },
     })
 
     useViewErrorsInGraph().viewErrorsInGraph(['missing_node'])

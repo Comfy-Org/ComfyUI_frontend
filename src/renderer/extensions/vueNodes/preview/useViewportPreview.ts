@@ -4,7 +4,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import {
   useCanvasViewportObserver,
-  visibleCanvasViewport
+  visibleCanvasViewport,
 } from '@/composables/canvas/visibleCanvasViewport'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -12,7 +12,7 @@ import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForL
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import {
   mountedNodeSizeRevision,
-  readMountedNodeSize
+  readMountedNodeSize,
 } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 
@@ -21,7 +21,7 @@ import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imag
 export function useViewportPreview({
   canvasElement,
   enabled,
-  nodes
+  nodes,
 }: {
   canvasElement: () => HTMLCanvasElement | null
   enabled: () => boolean
@@ -33,12 +33,12 @@ export function useViewportPreview({
   const viewportRevision = ref(0)
   const layoutRevision = layoutStore.getVersion()
   const nodeFlags = computed(() =>
-    nodes().map(({ id, flags }) => [id, flags.collapsed, flags.ghost])
+    nodes().map(({ id, flags }) => [id, flags.collapsed, flags.ghost]),
   )
 
   useCanvasViewportObserver(
     () => (enabled() ? canvasElement() : null),
-    () => viewportRevision.value++
+    () => viewportRevision.value++,
   )
 
   watchDebounced(
@@ -53,7 +53,7 @@ export function useViewportPreview({
         camera.x,
         camera.y,
         camera.z,
-        imagePreviewStore.budgetImages
+        imagePreviewStore.budgetImages,
       ],
     () => {
       const { rootGraphId, currentGraph: graph, canvas } = canvasStore
@@ -83,26 +83,26 @@ export function useViewportPreview({
                 left: x,
                 top: y - LiteGraph.NODE_TITLE_HEIGHT,
                 right: x + width,
-                bottom: y + height
-              }
-            }
+                bottom: y + height,
+              },
+            },
           ]
-        })
+        }),
       ).reverse()
       imagePreviewStore.evaluateBudget(frontToBack, {
         left: topLeft.x,
         top: topLeft.y,
         right: bottomRight.x,
-        bottom: bottomRight.y
+        bottom: bottomRight.y,
       })
     },
-    { debounce: 150, maxWait: 300, immediate: true }
+    { debounce: 150, maxWait: 300, immediate: true },
   )
 
   watch(
     () => canvasStore.currentGraph,
     () => imagePreviewStore.clearBudget(),
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   onScopeDispose(() => imagePreviewStore.clearBudget())
 }

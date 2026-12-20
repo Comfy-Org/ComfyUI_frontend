@@ -29,7 +29,7 @@ export class GizmoManager {
     interactionElement: HTMLElement,
     orbitControls: OrbitControls,
     getActiveCamera: () => THREE.Camera,
-    onTransformChange?: () => void
+    onTransformChange?: () => void,
   ) {
     this.scene = scene
     this.interactionElement = interactionElement
@@ -41,7 +41,7 @@ export class GizmoManager {
   init(): void {
     this.transformControls = new TransformControls(
       this.activeCamera,
-      this.interactionElement
+      this.interactionElement,
     )
 
     this.transformControls.addEventListener('dragging-changed', (event) => {
@@ -74,7 +74,7 @@ export class GizmoManager {
     const original = controls._getPointer
     if (typeof original !== 'function') {
       console.warn(
-        'TransformControls no longer exposes _getPointer; letterbox-aware gizmo pointer mapping is disabled.'
+        'TransformControls no longer exposes _getPointer; letterbox-aware gizmo pointer mapping is disabled.',
       )
       return
     }
@@ -196,18 +196,18 @@ export class GizmoManager {
     this.targetObject.position.set(
       transform.position.x,
       transform.position.y,
-      transform.position.z
+      transform.position.z,
     )
     this.targetObject.quaternion.set(
       transform.quaternion.x,
       transform.quaternion.y,
       transform.quaternion.z,
-      transform.quaternion.w
+      transform.quaternion.w,
     )
     this.targetObject.scale.set(
       transform.scale.x,
       transform.scale.y,
-      transform.scale.z
+      transform.scale.z,
     )
     this.onTransformChange?.()
   }
@@ -221,18 +221,18 @@ export class GizmoManager {
       position: {
         x: this.initialPosition.x,
         y: this.initialPosition.y,
-        z: this.initialPosition.z
+        z: this.initialPosition.z,
       },
       rotation: {
         x: this.initialRotation.x,
         y: this.initialRotation.y,
-        z: this.initialRotation.z
+        z: this.initialRotation.z,
       },
       scale: {
         x: this.initialScale.x,
         y: this.initialScale.y,
-        z: this.initialScale.z
-      }
+        z: this.initialScale.z,
+      },
     }
   }
 
@@ -245,7 +245,7 @@ export class GizmoManager {
       return {
         position: { x: 0, y: 0, z: 0 },
         rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 }
+        scale: { x: 1, y: 1, z: 1 },
       }
     }
 
@@ -253,18 +253,18 @@ export class GizmoManager {
       position: {
         x: this.targetObject.position.x,
         y: this.targetObject.position.y,
-        z: this.targetObject.position.z
+        z: this.targetObject.position.z,
       },
       rotation: {
         x: this.targetObject.rotation.x,
         y: this.targetObject.rotation.y,
-        z: this.targetObject.rotation.z
+        z: this.targetObject.rotation.z,
       },
       scale: {
         x: this.targetObject.scale.x,
         y: this.targetObject.scale.y,
-        z: this.targetObject.scale.z
-      }
+        z: this.targetObject.scale.z,
+      },
     }
   }
 
@@ -276,19 +276,19 @@ export class GizmoManager {
       position: {
         x: object.position.x,
         y: object.position.y,
-        z: object.position.z
+        z: object.position.z,
       },
       quaternion: {
         x: object.quaternion.x,
         y: object.quaternion.y,
         z: object.quaternion.z,
-        w: object.quaternion.w
+        w: object.quaternion.w,
       },
       scale: {
         x: object.scale.x,
         y: object.scale.y,
-        z: object.scale.z
-      }
+        z: object.scale.z,
+      },
     }
   }
 

@@ -5,7 +5,7 @@ import { t } from '@/i18n'
 import { zJobExecutionMetaEntry } from '@comfyorg/api-client/jobs/jobTypes'
 import type {
   ExecutionError,
-  JobDetail
+  JobDetail,
 } from '@comfyorg/api-client/jobs/jobTypes'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -43,7 +43,7 @@ function unknownExecutionError(): ExecutionError {
     node_type: '',
     exception_message: t('errorDialog.executionFailedWhileDisconnected'),
     exception_type: '',
-    traceback: []
+    traceback: [],
   }
 }
 
@@ -71,7 +71,7 @@ export function useReconnectQueueRefresh() {
     try {
       return await withTimeout(
         () => api.getJobDetail(jobId, request.signal),
-        DETAIL_TIMEOUT_MS
+        DETAIL_TIMEOUT_MS,
       )
     } catch {
       request.abort()
@@ -83,7 +83,7 @@ export function useReconnectQueueRefresh() {
 
   function outcomeTimestamp(
     detail: JobDetail | undefined,
-    historyTask: TaskItemImpl | undefined
+    historyTask: TaskItemImpl | undefined,
   ) {
     const detailTimestamp = detail?.execution_end_time
     if (detailTimestamp != null) return detailTimestamp
@@ -111,7 +111,7 @@ export function useReconnectQueueRefresh() {
 
   function completedOutcome(
     detail: JobDetail | undefined,
-    historyTask: TaskItemImpl | undefined
+    historyTask: TaskItemImpl | undefined,
   ): JobOutcome {
     const outputs = detail?.outputs ?? historyPreviewOutputs(historyTask)
     if (!detail && !outputs) return { state: 'unknown' }
@@ -120,27 +120,27 @@ export function useReconnectQueueRefresh() {
       status: 'completed',
       outputs,
       displayNodes: displayNodesOf(detail),
-      timestamp: outcomeTimestamp(detail, historyTask)
+      timestamp: outcomeTimestamp(detail, historyTask),
     }
   }
 
   function nonCompletedOutcome(
     status: Exclude<EndedStatus, 'completed'>,
     detail: JobDetail | undefined,
-    historyTask: TaskItemImpl | undefined
+    historyTask: TaskItemImpl | undefined,
   ): JobOutcome {
     return {
       state: 'ended',
       status,
       executionError:
         detail?.execution_error ?? historyTask?.executionError ?? undefined,
-      timestamp: outcomeTimestamp(detail, historyTask)
+      timestamp: outcomeTimestamp(detail, historyTask),
     }
   }
 
   async function readOutcome(
     jobId: JobId,
-    historyTask: TaskItemImpl | undefined
+    historyTask: TaskItemImpl | undefined,
   ): Promise<JobOutcome> {
     const detail = await fetchDetail(jobId)
     const status = detail?.status ?? historyTask?.status
@@ -156,7 +156,7 @@ export function useReconnectQueueRefresh() {
 
   async function jobOutcome(
     jobId: JobId,
-    historyTask: TaskItemImpl | undefined
+    historyTask: TaskItemImpl | undefined,
   ): Promise<JobOutcome> {
     const outcome = await readOutcome(jobId, historyTask)
     if (outcome.state !== 'unknown') return outcome
@@ -167,23 +167,23 @@ export function useReconnectQueueRefresh() {
   function replayOutputs(
     jobId: JobId,
     outputs: TaskOutput,
-    displayNodes: Map<string, string> | undefined
+    displayNodes: Map<string, string> | undefined,
   ) {
     const frames = Object.entries(outputs).map(([node, output]) => ({
       node,
       output,
-      displayNode: displayNodes?.get(node) ?? node
+      displayNode: displayNodes?.get(node) ?? node,
     }))
     const [own, expanded] = partition(
       frames,
-      ({ node, displayNode }) => node === displayNode
+      ({ node, displayNode }) => node === displayNode,
     )
     for (const { node, output, displayNode } of [...own, ...expanded]) {
       api.dispatchCustomEvent('executed', {
         node,
         display_node: displayNode,
         output,
-        prompt_id: jobId
+        prompt_id: jobId,
       })
     }
   }
@@ -191,28 +191,28 @@ export function useReconnectQueueRefresh() {
   function dispatchSuccess(jobId: JobId, timestamp: number) {
     api.dispatchCustomEvent('execution_success', {
       prompt_id: jobId,
-      timestamp
+      timestamp,
     })
   }
 
   function dispatchInterrupted(
     jobId: JobId,
     timestamp: number,
-    error: ExecutionError | undefined
+    error: ExecutionError | undefined,
   ) {
     api.dispatchCustomEvent('execution_interrupted', {
       prompt_id: jobId,
       timestamp,
       node_id: error?.node_id ?? '',
       node_type: error?.node_type ?? '',
-      executed: error?.executed ?? []
+      executed: error?.executed ?? [],
     })
   }
 
   function dispatchError(
     jobId: JobId,
     timestamp: number,
-    error: ExecutionError | undefined
+    error: ExecutionError | undefined,
   ) {
     const normalizedError = error ?? unknownExecutionError()
     api.dispatchCustomEvent('execution_error', {
@@ -226,7 +226,7 @@ export function useReconnectQueueRefresh() {
       traceback: normalizedError.traceback,
       current_inputs: normalizedError.current_inputs,
       current_outputs: normalizedError.current_outputs,
-      node_errors: normalizedError.node_errors
+      node_errors: normalizedError.node_errors,
     })
   }
 
@@ -281,14 +281,14 @@ export function useReconnectQueueRefresh() {
     await queueStore.updateFresh()
     const activeJobIds = new Set([
       ...queueStore.runningTasks.map((t) => t.jobId),
-      ...queueStore.pendingTasks.map((t) => t.jobId)
+      ...queueStore.pendingTasks.map((t) => t.jobId),
     ])
     const leftQueue = followed.filter((jobId) => !activeJobIds.has(jobId))
     const historyByJobId = new Map(
-      queueStore.historyTasks.map((task) => [task.jobId, task])
+      queueStore.historyTasks.map((task) => [task.jobId, task]),
     )
     const outcomes = await Promise.all(
-      leftQueue.map((jobId) => jobOutcome(jobId, historyByJobId.get(jobId)))
+      leftQueue.map((jobId) => jobOutcome(jobId, historyByJobId.get(jobId))),
     )
 
     const unreadable: JobId[] = []

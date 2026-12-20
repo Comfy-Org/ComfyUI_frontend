@@ -30,7 +30,7 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
 import {
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 

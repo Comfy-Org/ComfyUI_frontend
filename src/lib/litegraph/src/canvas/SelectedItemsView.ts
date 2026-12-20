@@ -2,7 +2,7 @@ import type { LGraph } from '@comfyorg/graph-model/entityRegistry'
 
 import {
   clearGraphSelection,
-  updateGraphSelection
+  updateGraphSelection,
 } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
@@ -17,7 +17,7 @@ import type { Positionable } from '@comfyorg/graph-model/interfaces'
 export class SelectedItemsView extends Set<Positionable> {
   constructor(
     items: Iterable<Positionable>,
-    private readonly graph: LGraph | null
+    private readonly graph: LGraph | null,
   ) {
     super()
     for (const item of items) super.add(item)

@@ -4,7 +4,7 @@ vi.mock(import('@/scripts/utils'), () => ({
   getStorageValue: vi.fn((key: string) => localStorage.getItem(key)),
   setStorageValue: vi.fn((key: string, value: string) => {
     localStorage.setItem(key, value)
-  })
+  }),
 }))
 
 import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
@@ -29,8 +29,8 @@ describe('loadAndApply', () => {
         opacity: 0.7,
         hardness: 0.3,
         type: 'arc',
-        stepSize: 10
-      })
+        stepSize: 10,
+      }),
     )
     const store = useMaskEditorStore()
     const { loadAndApply } = useBrushPersistence()
@@ -44,7 +44,7 @@ describe('loadAndApply', () => {
   it('falls back to stepSize=5 when the field is missing from stored data', () => {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ size: 20, opacity: 0.8, hardness: 0.5, type: 'arc' })
+      JSON.stringify({ size: 20, opacity: 0.8, hardness: 0.5, type: 'arc' }),
     )
     const store = useMaskEditorStore()
     const { loadAndApply } = useBrushPersistence()

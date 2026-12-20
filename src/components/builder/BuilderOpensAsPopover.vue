@@ -69,6 +69,6 @@ defineEmits<{
 const { t } = useI18n()
 
 const currentModeIcon = computed(() =>
-  isAppMode ? 'icon-[lucide--app-window]' : 'icon-[comfy--workflow]'
+  isAppMode ? 'icon-[lucide--app-window]' : 'icon-[comfy--workflow]',
 )
 </script>
