@@ -2356,7 +2356,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       e.buttons
     ) {
       const canvasWindow = this.getCanvasWindow()
-      canvasWindow.addEventListener('blur', this._finishDragZoom)
+      canvasWindow.addEventListener('blur', this._onZoomBlur)
       canvasWindow.addEventListener('pointerup', this._onZoomPointerEnd, true)
       this._dragZoomStart = {
         pointerId:
@@ -3232,11 +3232,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this._finishDragZoom()
   }
 
-  private readonly _finishDragZoom = (): void => {
+  private readonly _onZoomBlur = () => {
+    this._interruptSpacePan()
+    this._finishDragZoom()
+  }
+
+  private _finishDragZoom(): void {
     const start = this._dragZoomStart
     if (!start) return
     const canvasWindow = this.getCanvasWindow()
-    canvasWindow.removeEventListener('blur', this._finishDragZoom)
+    canvasWindow.removeEventListener('blur', this._onZoomBlur)
     canvasWindow.removeEventListener('pointerup', this._onZoomPointerEnd, true)
     this._dragZoomStart = null
     start.release()

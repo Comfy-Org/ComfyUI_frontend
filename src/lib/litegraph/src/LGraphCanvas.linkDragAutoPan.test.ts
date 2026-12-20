@@ -207,6 +207,21 @@ describe('LGraphCanvas link drag auto-pan', () => {
     )
   }
 
+  it.for([false, true])(
+    'restores read_only=%s after losing focus with Space during zoom and no link drag',
+    (locked) => {
+      canvas.read_only = locked
+      startZoom()
+      space('keydown')
+      expect(canvas.read_only).toBe(true)
+
+      window.dispatchEvent(new Event('blur'))
+
+      expect(canvas.read_only).toBe(locked)
+      expect(canvas.dragging_canvas).toBe(false)
+    },
+  )
+
   it('restores editing when zoom starts before Space during a link drag', () => {
     dragLinkTo(300, 300)
     startZoom()
