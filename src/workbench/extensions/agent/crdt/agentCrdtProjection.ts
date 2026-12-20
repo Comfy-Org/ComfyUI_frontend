@@ -122,6 +122,8 @@ function hasFrameChanges(changes: FrameChanges): boolean {
     changes.interiorDeletes,
     changes.interiorAdds,
     changes.interiorLinkAdds,
+    changes.interiorLinkDeletes,
+    changes.interiorUnpairedDeletes,
     changes.groups,
   ]
   return collections.some((collection) => collection && collection.size > 0)
