@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
 
 interface WorkflowStep {
@@ -67,9 +67,7 @@ describe('release-version-bump stale PR closer', () => {
       (step) => step.name === 'Close stale nightly version bump PRs',
     )
     const script = closeStep?.with?.script
-    if (typeof script !== 'string') {
-      throw new Error('Missing Close stale nightly version bump PRs script')
-    }
+    assert.isString(script)
 
     const pulls = [
       {
