@@ -105,13 +105,29 @@ export function useTaxExemption(port: TaxExemptionPort) {
     const attempt = ++uploadAttempt
     const result = await port.upload(workspaceId, file)
     if (result.kind === 'failed') {
-      useTelemetry()?.trackTaxExemptionUploadFailed({
-        workspace_id: workspaceId,
-        reason: result.reason,
-      })
-      if (!isCurrent(workspaceId, attempt)) return 'refreshed'
-      if (LOST_RESPONSE.has(result.reason))
-        return reconcileLostResponse(workspaceId, attempt, result.reason)
+      const reportFailed = () =>
+        useTelemetry()?.trackTaxExemptionUploadFailed({
+          workspace_id: workspaceId,
+          reason: result.reason,
+        })
+      if (!isCurrent(workspaceId, attempt)) {
+        reportFailed()
+        return 'refreshed'
+      }
+      if (LOST_RESPONSE.has(result.reason)) {
+        const outcome = await reconcileLostResponse(
+          workspaceId,
+          attempt,
+          result.reason,
+        )
+        if (outcome === 'submitted')
+          useTelemetry()?.trackTaxExemptionSubmitted({
+            workspace_id: workspaceId,
+          })
+        else reportFailed()
+        return outcome
+      }
+      reportFailed()
       const refusal = REFUSAL_MESSAGE[result.reason]
       if (!refusal) return result.reason
       toast.error(t('g.error'), { description: t(refusal) })
