@@ -38,6 +38,7 @@ describe('router page views', () => {
     { first: '/#a', second: '/?__proto__=x#b', expected: 2 },
     { first: '/?flag#a', second: '/?flag=#b', expected: 2 },
     { first: '/?a=1%26b%3D2#a', second: '/?a=1&b=2#b', expected: 2 },
+    { first: '/?a=x&a=y#a', second: '/?a=y&a=x#b', expected: 2 },
   ])(
     'counts $expected views for $first to $second',
     async ({ first, second, expected }) => {
