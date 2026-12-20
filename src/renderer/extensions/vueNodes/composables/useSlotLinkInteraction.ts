@@ -773,9 +773,7 @@ export function useSlotLinkInteraction({
       event.altKey &&
       !event.shiftKey
 
-    const { linkConnector } = adapter
     if (shouldBatchDisconnectOutputLinks && resolvedNode) {
-      if (!canDisconnectSlot(linkConnector)) return
       resolvedNode.disconnectOutput(index)
       canvas.setDirty(true, true)
       event.preventDefault()
@@ -783,6 +781,7 @@ export function useSlotLinkInteraction({
       return
     }
 
+    const { linkConnector } = adapter
     if (shouldBreakExistingInputLink) {
       if (!canDisconnectSlot(linkConnector)) return
       resolvedNode?.disconnectInput(index, true)

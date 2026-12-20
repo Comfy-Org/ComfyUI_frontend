@@ -96,13 +96,7 @@ function createFixture() {
     }
     function drag(pointerId = 1, modifiers: PointerEventInit = {}) {
       down(pointerId, modifiers)
-      window.dispatchEvent(
-        new PointerEvent('pointermove', {
-          pointerId,
-          clientX: 400 + CanvasPointer.maxClickDrift + 1,
-          clientY: 300,
-        }),
-      )
+      movePointer(pointerId)
     }
     return { ...handlers, down, drag, stop: () => slotScope.stop() }
   }
@@ -118,6 +112,16 @@ function createFixture() {
     graphScope,
     slot,
   }
+}
+
+function movePointer(pointerId: number) {
+  window.dispatchEvent(
+    new PointerEvent('pointermove', {
+      pointerId,
+      clientX: 400 + CanvasPointer.maxClickDrift + 1,
+      clientY: 300,
+    }),
+  )
 }
 
 function finish(type: 'pointerup' | 'pointercancel') {
@@ -240,19 +244,27 @@ describe('hidden link visibility during slot drags', () => {
     },
   )
 
-  it.for(['input', 'output'] as const)(
-    'keeps the %s connected when another press is waiting for movement',
-    (type) => {
-      const f = createFixture()
-      f.slot(f.source).down(1)
-      f.slot({ input: f.otherTarget, output: f.otherSource }[type], type).drag(
-        2,
-        { ctrlKey: true, altKey: true },
-      )
-      window.dispatchEvent(new Event('blur'))
-      expect(f.graph.getLink(f.otherLink.id)).toBe(f.otherLink)
-    },
-  )
+  it('keeps the input connected when another press is waiting for movement', () => {
+    const f = createFixture()
+    f.slot(f.source).down(1)
+    f.slot(f.otherTarget, 'input').drag(2, { ctrlKey: true, altKey: true })
+    window.dispatchEvent(new Event('blur'))
+    expect(f.graph.getLink(f.otherLink.id)).toBe(f.otherLink)
+  })
+
+  it('disconnects a different output without taking over a pending press', () => {
+    const f = createFixture()
+    f.slot(f.source).down(1)
+    f.slot(f.otherSource).down(2, { ctrlKey: true, altKey: true })
+    expect(f.graph.getLink(f.otherLink.id)).toBeUndefined()
+    expect(f.canvas.linkConnector.isConnecting).toBe(false)
+
+    movePointer(1)
+    expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
+    window.dispatchEvent(new Event('blur'))
+    expect(f.canvas.linkConnector.isConnecting).toBe(false)
+    expect(f.graph.getLink(f.link.id)).toBe(f.link)
+  })
 
   it('does not retain a reveal when an extension cancels the drag start', () => {
     const f = createFixture()
