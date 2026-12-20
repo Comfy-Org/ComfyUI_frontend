@@ -280,11 +280,12 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-descriptive-title.md`: as many up
     `@comfyorg/comfyui-frontend-types` entry reaches. Extension authors read
     that JSDoc, so `comfy/no-comments` exempts it; keep it only for a contract
     the name and type cannot show, and keep `@deprecated` replacement pointers
-    and `@internal` there (see ADR DEVEX-LINT-0132).
+    and `@internal` there (see ADR-DEVEX-LINT-lint-and-pre-commit-configuration-constraints).
   - The other exception is a machine instruction with no prose after it:
     `oxlint-disable-next-line`, `@ts-expect-error`, `fallow-ignore`,
     `@vitest-environment`, `@deprecated`, `// falls through`, and the others
     `comfy/no-comments` accepts. The suppression rules above govern them.
+    A `@ts-expect-error` in a test names the compiler error it asserts.
     A licence that must ship with copied code stays as a `/*!` comment;
     attribution goes in `THIRD_PARTY_NOTICES.md`.
   - `comfy/no-comments` (oxlint) and `template-comments/no-template-comments`

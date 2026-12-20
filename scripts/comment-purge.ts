@@ -150,9 +150,9 @@ function innerText(comment: string): string {
 
 function directivesIn(text: string): string[] {
   if (text === '') return []
-  const match = MACHINE_INSTRUCTIONS.map(({ pattern }) =>
-    pattern.exec(text),
-  ).find((found) => found !== null)
+  const match = MACHINE_INSTRUCTIONS.filter(({ testOnly }) => !testOnly)
+    .map(({ pattern }) => pattern.exec(text))
+    .find((found) => found !== null)
   const lineEnd = text.indexOf('\n', match?.[0].length ?? 0)
   const rest = lineEnd === -1 ? '' : text.slice(lineEnd + 1).trimStart()
   const directive = match?.[0].replace(/\s*-+$/, '').trim()
