@@ -26,6 +26,7 @@ export function legacy(node: Node, options?: unknown) {}
       code: `
 watch(source, (value: string, immediate: boolean) => {})
 items.forEach(function (item: Item, last: boolean) {})
+const onToggle = debounce((id: string, on: boolean) => {}) as Handler
 export const helpers = { toggle(id: string, on: boolean) {} }
 class Canvas {
   set flag(value: boolean) {}
@@ -56,8 +57,14 @@ const toggle = function (id: string, on: boolean) {}
 function outer() {
   const inner = (node: Node, append = true) => {}
 }
+const cast = ((id: string, on: boolean) => {}) as Toggle
+const checked = ((id: string, on: boolean) => {}) satisfies Toggle
+const asserted = (((id: string, on: boolean) => {}) as Toggle | null)!
 `,
       errors: [
+        { messageId: 'positionalBoolean' },
+        { messageId: 'positionalBoolean' },
+        { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },

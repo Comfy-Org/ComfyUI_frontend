@@ -46,12 +46,19 @@ function isThisParameter(parameter: Parameter): boolean {
   return parameter.type === 'Identifier' && parameter.name === 'this'
 }
 
+const TYPE_WRAPPERS = new Set([
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+  'TSNonNullExpression',
+])
+
 function isNamedFunction(fn: FunctionNode): boolean {
-  const { parent } = fn
+  let parent: FunctionNode['parent'] | null = fn.parent
+  while (parent && TYPE_WRAPPERS.has(parent.type)) parent = parent.parent
   return (
     fn.type === 'FunctionDeclaration' ||
-    parent.type === 'ExportDefaultDeclaration' ||
-    parent.type === 'VariableDeclarator'
+    parent?.type === 'ExportDefaultDeclaration' ||
+    parent?.type === 'VariableDeclarator'
   )
 }
 
