@@ -642,16 +642,17 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
+function recordFolderDeletions(deletedIds: ReadonlySet<string>) {
+  if (!isInFolderView.value) return
+  if (!flags.assetsEnabled) {
+    if (folderJobId.value && deletedIds.has(folderJobId.value)) exitFolderView()
+    return
+  }
+  for (const id of deletedIds) deletedFolderIds.value.add(id)
+}
+
 async function deleteShownAssets(assets: AssetItem[]) {
-  const outcome = await deleteAssetsWithOutcome(assets, (deletedIds) => {
-    if (!isInFolderView.value) return
-    if (!flags.assetsEnabled) {
-      if (folderJobId.value && deletedIds.has(folderJobId.value))
-        exitFolderView()
-      return
-    }
-    for (const id of deletedIds) deletedFolderIds.value.add(id)
-  })
+  const outcome = await deleteAssetsWithOutcome(assets, recordFolderDeletions)
   return outcome !== 'cancelled'
 }
 
@@ -661,17 +662,12 @@ async function deleteFromDetails(asset: AssetItem) {
   if (deletingFromDetails.has(asset.id)) return
   deletingFromDetails.add(asset.id)
   try {
-    const outcome = await deleteAssetsWithOutcome(asset)
+    const outcome = await deleteAssetsWithOutcome(asset, recordFolderDeletions)
     if (outcome === 'warning') await refreshAssets()
     if (outcome !== 'success') return
     assetDetails.leave(asset)
     await currentAssets.value.invalidate([])
-    if (isInFolderView.value) {
-      loadedFolderAssets.value = loadedFolderAssets.value.filter(
-        (item) => item.id !== asset.id,
-      )
-      return
-    }
+    if (isInFolderView.value) return
     const stillListed = detailsAssets.value.some((item) => item.id === asset.id)
     if (stillListed) await refreshAssets()
   } finally {

@@ -2456,11 +2456,6 @@
       "count": 1
     }
   },
-  "src/platform/assets/components/sidebar/AssetsSidebarTab.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/platform/assets/composables/useAssetBrowser.perf.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1

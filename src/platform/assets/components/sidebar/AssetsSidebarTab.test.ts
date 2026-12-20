@@ -165,10 +165,11 @@ const mediaLightboxStub = {
 
 const assetDetailsModalStub = {
   props: ['asset'],
-  emits: ['openControls', 'delete'],
+  emits: ['openControls', 'delete', 'close'],
   template: `<div data-testid="details-modal-asset">{{ asset?.name }}</div>
     <button v-if="asset" @click="$emit('openControls', asset)">Controls</button>
-    <button v-if="asset" @click="$emit('delete', asset)">Delete</button>`,
+    <button v-if="asset" @click="$emit('delete', asset)">Delete</button>
+    <button v-if="asset" @click="$emit('close')">Close details</button>`,
 }
 
 function renderTab({
@@ -353,49 +354,107 @@ describe('AssetsSidebarTab folder navigation', () => {
     )
   })
 
-  it.for(['before', 'after'] as const)(
-    'removes completed children when the folder loads %s group deletion finishes',
-    async (order) => {
-      localStorage.setItem('ff:assets', 'true')
-      onTestFinished(() => localStorage.removeItem('ff:assets'))
-      let finishLoad!: (items: AssetItem[]) => void
-      vi.mocked(resolveOutputAssetItems).mockReturnValueOnce(
+  async function startGroupDeleteAndFolderLoad() {
+    localStorage.setItem('ff:assets', 'true')
+    onTestFinished(() => localStorage.removeItem('ff:assets'))
+    let finishLoad!: (items: AssetItem[]) => void
+    vi.mocked(resolveOutputAssetItems).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishLoad = resolve
+      }),
+    )
+    let finishDelete!: () => void
+    const pending = new Promise<void>((resolve) => {
+      finishDelete = resolve
+    })
+    const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
+    remove.mockImplementationOnce(async (_, onDeleted) => {
+      await pending
+      onDeleted?.(new Set([siblingOutput.id]))
+      return 'success'
+    })
+    renderTab()
+    const folder = screen.getByRole('button', { name: 'Enter output folder' })
+    await fireEvent.contextMenu(folder)
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.delete',
+      }),
+    )
+    expect(remove).toHaveBeenCalledOnce()
+    await userEvent.click(folder)
+    expect(resolveOutputAssetItems).toHaveBeenCalled()
+    return {
+      load: () => finishLoad([folderAsset, siblingOutput]),
+      remove: async () => {
+        finishDelete()
+        await pending
+      },
+    }
+  }
+
+  it('removes completed children when the folder loads before group deletion finishes', async () => {
+    const { load, remove } = await startGroupDeleteAndFolderLoad()
+    load()
+    await waitFor(() => expect(shownAssetNames()).toHaveLength(2))
+    await remove()
+    await waitFor(() => expect(shownAssetNames()).toEqual([folderAsset.name]))
+  })
+
+  it('removes completed children when the folder loads after group deletion finishes', async () => {
+    const { load, remove } = await startGroupDeleteAndFolderLoad()
+    await remove()
+    load()
+    await waitFor(() => expect(shownAssetNames()).toEqual([folderAsset.name]))
+  })
+
+  it('keeps a details deletion out of a late folder reload', async () => {
+    localStorage.setItem('ff:assets', 'true')
+    localStorage.setItem('ff:asset_management', 'true')
+    onTestFinished(() => {
+      localStorage.removeItem('ff:assets')
+      localStorage.removeItem('ff:asset_management')
+    })
+    const children = [folderAsset, siblingOutput]
+    let finishLoad!: (items: AssetItem[]) => void
+    vi.mocked(resolveOutputAssetItems)
+      .mockResolvedValueOnce(children)
+      .mockReturnValueOnce(
         new Promise((resolve) => {
           finishLoad = resolve
         }),
       )
-      let finishDelete!: () => void
-      const pending = new Promise<void>((resolve) => {
-        finishDelete = resolve
-      })
-      const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
-      remove.mockImplementationOnce(async (_, onDeleted) => {
-        await pending
-        onDeleted?.(new Set([siblingOutput.id]))
-        return 'success'
-      })
-      renderTab()
-      const folder = screen.getByRole('button', { name: 'Enter output folder' })
-      await fireEvent.contextMenu(folder)
-      await userEvent.click(
-        await screen.findByRole('menuitem', {
-          name: 'mediaAsset.actions.delete',
-        }),
-      )
-      expect(remove).toHaveBeenCalledOnce()
-      await userEvent.click(folder)
-      expect(resolveOutputAssetItems).toHaveBeenCalled()
-      const children = [folderAsset, siblingOutput]
-      if (order === 'before') {
-        finishLoad(children)
-        await waitFor(() => expect(shownAssetNames()).toHaveLength(2))
-      }
-      finishDelete()
+    let finishDelete!: () => void
+    const pending = new Promise<void>((resolve) => {
+      finishDelete = resolve
+    })
+    const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
+    remove.mockImplementationOnce(async (_, onDeleted) => {
       await pending
-      if (order === 'after') finishLoad(children)
-      await waitFor(() => expect(shownAssetNames()).toEqual([folderAsset.name]))
-    },
-  )
+      onDeleted?.(new Set([folderAsset.id]))
+      return 'success'
+    })
+    renderTab()
+    const enter = () =>
+      userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+    await enter()
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(remove).toHaveBeenCalledOnce()
+    await userEvent.click(screen.getByRole('button', { name: 'Close details' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to all assets' }),
+    )
+    await enter()
+    expect(resolveOutputAssetItems).toHaveBeenCalledTimes(2)
+    finishDelete()
+    await pending
+    await nextTick()
+    finishLoad(children)
+    await waitFor(() => expect(shownAssetNames()).toEqual([siblingOutput.name]))
+  })
 
   it('keeps only the failed output after a partial bulk deletion', async () => {
     localStorage.setItem('ff:assets', 'true')
@@ -962,7 +1021,10 @@ describe('AssetsSidebarTab asset details modal', () => {
       ])
       vi.mocked(
         useMediaAssetActions().deleteAssetsWithOutcome,
-      ).mockResolvedValue(outcome)
+      ).mockImplementation(async (_, onDeleted) => {
+        if (outcome === 'success') onDeleted?.(new Set(['a']))
+        return outcome
+      })
       renderTab()
       await userEvent.click(
         screen.getByRole('button', { name: 'Enter output folder' }),
@@ -1389,8 +1451,8 @@ describe('AssetsSidebarTab project assets', () => {
   )
 
   it.for([
-    ['keeps', 'the parent drops off the page', undefined, true],
-    ['hides', 'the refreshed parent denies it', false, false],
+    ['keeps', 'the parent drops off the page', [], true],
+    ['hides', 'the refreshed parent denies it', [false], false],
   ] as const)(
     '%s Delete on a history folder child when %s',
     async ([, , refreshed, expected]) => {
@@ -1424,18 +1486,10 @@ describe('AssetsSidebarTab project assets', () => {
       )
       await waitFor(() => expect(resolveOutputAssetItems).toHaveBeenCalled())
 
-      assetsStore.outputAssets.items =
-        refreshed === undefined
-          ? []
-          : [
-              {
-                ...parent,
-                user_metadata: {
-                  ...parent.user_metadata,
-                  can_delete: refreshed,
-                },
-              },
-            ]
+      assetsStore.outputAssets.items = refreshed.map((canDelete) => ({
+        ...parent,
+        user_metadata: { ...parent.user_metadata, can_delete: canDelete },
+      }))
       await nextTick()
 
       await fireEvent.contextMenu(
@@ -1544,6 +1598,17 @@ describe('AssetsSidebarTab project assets', () => {
     ).toBeNull()
   })
 
+  async function selectTestProject(
+    response: Awaited<ReturnType<typeof projectsApi.list>> | null,
+    projectId: string | null,
+  ) {
+    if (!response || !projectId) return
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select(projectId)
+  }
+
   it.for([
     [
       'editor on own asset',
@@ -1591,12 +1656,7 @@ describe('AssetsSidebarTab project assets', () => {
   ] as const)(
     'gates single-asset context menu Delete by can_modify for %s',
     async ([, response, projectId, canModify, expected]) => {
-      if (response) {
-        vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
-        const projectsStore = useProjectsStore()
-        await projectsStore.load()
-        projectsStore.select(projectId)
-      }
+      await selectTestProject(response, projectId)
       useAssetsStore().outputAssets.items = [
         { ...folderAsset, can_modify: canModify },
       ]
