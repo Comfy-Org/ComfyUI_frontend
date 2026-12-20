@@ -6,10 +6,7 @@ import path from 'node:path'
 import { groupBy, partition } from 'es-toolkit'
 import { z } from 'zod'
 
-import {
-  MACHINE_INSTRUCTIONS,
-  laterLines,
-} from '../tools/oxlint-plugins/noComments'
+import { MACHINE_INSTRUCTIONS } from '../tools/oxlint-plugins/noComments'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 const oxlintEntry = path.join(repoRoot, 'node_modules/oxlint/bin/oxlint')
@@ -151,28 +148,23 @@ function innerText(comment: string): string {
     .trim()
 }
 
-function directivesIn(pattern: RegExp, text: string): string[] {
+function directivesIn(text: string): string[] {
   if (text === '') return []
-  const match = pattern.exec(text)
+  const match = MACHINE_INSTRUCTIONS.map(({ pattern }) =>
+    pattern.exec(text),
+  ).find((found) => found !== null)
   const lineEnd = text.indexOf('\n', match?.[0].length ?? 0)
   const rest = lineEnd === -1 ? '' : text.slice(lineEnd + 1).trimStart()
   const directive = match?.[0].replace(/\s*-+$/, '').trim()
-  return [...(directive ? [directive] : []), ...directivesIn(pattern, rest)]
+  return [...(directive ? [directive] : []), ...directivesIn(rest)]
 }
 
 const LINE_TERMINATOR = /[\n\r\u2028\u2029]/
 
 function withoutProse(comment: string, indent: string): string {
   const text = innerText(comment)
-  const instruction =
-    MACHINE_INSTRUCTIONS.find(({ pattern }) => pattern.test(text)) ??
-    MACHINE_INSTRUCTIONS.find(({ pattern }) =>
-      laterLines(text).some((line) => pattern.test(line)),
-    )
-  if (!instruction) return comment
-  const lines = directivesIn(instruction.pattern, text).flatMap((found) =>
-    found.split(/\s*\n\s*/),
-  )
+  const lines = directivesIn(text).flatMap((found) => found.split(/\s*\n\s*/))
+  if (lines.length === 0) return comment
   if (comment.startsWith('///')) return `//${lines[0]}`
   if (comment.startsWith('//')) return `// ${lines[0]}`
   const open = comment.startsWith('/**') ? '/**' : '/*'

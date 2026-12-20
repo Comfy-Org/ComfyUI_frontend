@@ -124,7 +124,7 @@ function commentText(comment: ScriptComment): string {
     .trim()
 }
 
-export function laterLines(text: string): string[] {
+function laterLines(text: string): string[] {
   return text
     .split('\n')
     .slice(1)
