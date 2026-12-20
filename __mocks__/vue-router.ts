@@ -8,7 +8,7 @@ type VueRouterMock = {
 
 const query: LocationQuery = {}
 const router: Pick<Router, 'replace'> = {
-  replace: vi.fn(async () => {})
+  replace: vi.fn(async () => {}),
 }
 
 const vueRouter: VueRouterMock = {
@@ -18,7 +18,7 @@ const vueRouter: VueRouterMock = {
     })
     return { query }
   }),
-  useRouter: vi.fn(() => router)
+  useRouter: vi.fn(() => router),
 }
 
 export const { useRoute, useRouter } = vueRouter

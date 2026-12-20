@@ -6,7 +6,7 @@ import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
@@ -16,7 +16,7 @@ import {
   HOST_OWNED_COMBO_SAVED_VALUES,
   hostOwnedDynamicComboCatalog,
   hostOwnedDynamicComboDefs,
-  hostOwnedDynamicComboSeed
+  hostOwnedDynamicComboSeed,
 } from '@e2e/fixtures/data/agent/hostOwnedDynamicCombo'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
@@ -31,7 +31,7 @@ test.describe(
   () => {
     test('a canvas edit to the combo option widget and to a sibling both save', async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }) => {
       test.setTimeout(90_000)
       const seed = hostOwnedDynamicComboSeed()
@@ -40,27 +40,27 @@ test.describe(
         page,
         WORKFLOW_ID,
         host,
-        'apply'
+        'apply',
       )
       await hostSocket.install()
       await page.route('**/api/object_info', (route) =>
-        route.fulfill(jsonRoute(hostOwnedDynamicComboDefs))
+        route.fulfill(jsonRoute(hostOwnedDynamicComboDefs)),
       )
 
       await bootAgentApp(page, agentFlagEnabled, {
         objectInfo: 'server',
         settings: {
           'Comfy.VueNodes.Enabled': true,
-          'Comfy.Graph.CanvasInfo': false
+          'Comfy.Graph.CanvasInfo': false,
         },
         beforeNavigate: async (page) => {
           await mockAgentTurnApi(page, {
             message_id: MESSAGE_ID,
             thread_id: THREAD_ID,
-            workflow_id: WORKFLOW_ID
+            workflow_id: WORKFLOW_ID,
           })
           await mockWorkflowPersistence(page, WORKFLOW_ID)
-        }
+        },
       })
       await loadSeedIntoActiveTab(page, seed)
 
@@ -79,7 +79,7 @@ test.describe(
         const node = host
           .projection()
           .nodes.find(
-            (candidate) => String(candidate.id) === HOST_OWNED_COMBO_HOST_ID
+            (candidate) => String(candidate.id) === HOST_OWNED_COMBO_HOST_ID,
           )
         return node?.widgets_values
       }
@@ -89,7 +89,7 @@ test.describe(
       await test.step('editing the combo option widget saves at its own slot', async () => {
         await vueNodes.setInputNumberValue(
           vueNodes.getWidgetRowByLabel(hostNode, 'normalization'),
-          '7'
+          '7',
         )
         await expect.poll(savedHostValues).toEqual(['depth', 7, 4])
       })
@@ -97,10 +97,10 @@ test.describe(
       await test.step('editing the sibling afterwards saves at its own slot', async () => {
         await vueNodes.setInputNumberValue(
           vueNodes.getWidgetRowByLabel(hostNode, 'value'),
-          '9'
+          '9',
         )
         await expect.poll(savedHostValues).toEqual(['depth', 7, 9])
       })
     })
-  }
+  },
 )

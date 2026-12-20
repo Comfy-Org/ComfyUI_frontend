@@ -28,8 +28,8 @@ export async function oauthConsentRedirect(query: LocationQuery = {}) {
     return {
       name: 'cloud-user-check',
       ...(destination && {
-        query: { previousFullPath: encodeURIComponent(destination) }
-      })
+        query: { previousFullPath: encodeURIComponent(destination) },
+      }),
     }
   }
 
@@ -40,13 +40,13 @@ export async function oauthConsentRedirect(query: LocationQuery = {}) {
   } catch (error) {
     console.warn(
       'Failed to establish Cloud session cookie before OAuth consent:',
-      error
+      error,
     )
   }
 
   return {
     name: 'cloud-oauth-consent',
-    query: { oauth_request_id: oauthRequestId }
+    query: { oauth_request_id: oauthRequestId },
   }
 }
 
@@ -63,7 +63,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         path: 'workspace-account',
         name: 'cloud-workspace-account',
         component: () =>
-          import('@/platform/cloud/onboarding/CloudWorkspaceAccountView.vue')
+          import('@/platform/cloud/onboarding/CloudWorkspaceAccountView.vue'),
       },
       {
         path: 'login',
@@ -81,7 +81,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
               return oauthConsentRedirect(to.query)
             }
           }
-        }
+        },
       },
       {
         path: 'signup',
@@ -99,27 +99,27 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
               return oauthConsentRedirect(to.query)
             }
           }
-        }
+        },
       },
       {
         path: 'forgot-password',
         name: 'cloud-forgot-password',
         component: () =>
-          import('@/platform/cloud/onboarding/CloudForgotPasswordView.vue')
+          import('@/platform/cloud/onboarding/CloudForgotPasswordView.vue'),
       },
       {
         path: 'survey',
         name: 'cloud-survey',
         component: () =>
           import('@/platform/cloud/onboarding/CloudSurveyView.vue'),
-        meta: { requiresAuth: true, hideHero: true }
+        meta: { requiresAuth: true, hideHero: true },
       },
       {
         path: 'user-check',
         name: 'cloud-user-check',
         component: () =>
           import('@/platform/cloud/onboarding/UserCheckView.vue'),
-        meta: { requiresAuth: true, hideHero: true }
+        meta: { requiresAuth: true, hideHero: true },
       },
       {
         path: 'desktop-login',
@@ -129,29 +129,29 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         meta: {
           requiresAuth: true,
           hideHero: true,
-          defersDesktopLoginRedemption: false
-        }
+          defersDesktopLoginRedemption: false,
+        },
       },
       {
         path: 'sorry-contact-support',
         name: 'cloud-sorry-contact-support',
         component: () =>
-          import('@/platform/cloud/onboarding/CloudSorryContactSupportView.vue')
+          import('@/platform/cloud/onboarding/CloudSorryContactSupportView.vue'),
       },
       {
         path: 'account-deleted',
         name: 'cloud-account-deleted',
         component: () =>
-          import('@/platform/account/deletion/CloudAccountDeletedView.vue')
+          import('@/platform/account/deletion/CloudAccountDeletedView.vue'),
       },
       {
         path: 'auth-timeout',
         name: 'cloud-auth-timeout',
         component: () =>
           import('@/platform/cloud/onboarding/CloudAuthTimeoutView.vue'),
-        props: true
-      }
-    ]
+        props: true,
+      },
+    ],
   },
   {
     path: '/cloud/subscribe',
@@ -162,9 +162,9 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         path: '',
         name: 'cloud-subscribe',
         component: () =>
-          import('@/platform/cloud/onboarding/CloudSubscriptionRedirectView.vue')
-      }
-    ]
+          import('@/platform/cloud/onboarding/CloudSubscriptionRedirectView.vue'),
+      },
+    ],
   },
   {
     path: '/oauth',
@@ -174,9 +174,9 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
       {
         path: 'consent',
         name: 'cloud-oauth-consent',
-        component: () => import('@/platform/cloud/oauth/OAuthConsentView.vue')
-      }
-    ]
+        component: () => import('@/platform/cloud/oauth/OAuthConsentView.vue'),
+      },
+    ],
   },
   {
     // Back-compat (FE-1133 / BE-4146): the cloud OAuth backend still 302s to
@@ -186,12 +186,12 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
     // SSO's returnTo lands here too, since the server only serves this path as
     // a page. Remove once BE-4146 serves `/oauth/consent`.
     path: '/cloud/oauth/consent',
-    redirect: (to) => ({ path: '/oauth/consent', query: to.query })
+    redirect: (to) => ({ path: '/oauth/consent', query: to.query }),
   },
   {
     // Legacy sign-in URL still reached by bookmarks and external links. It was
     // unregistered, so the SPA matched nothing and sat on the splash screen.
     path: '/login',
-    redirect: (to) => ({ name: 'cloud-login', query: to.query, hash: to.hash })
-  }
+    redirect: (to) => ({ name: 'cloud-login', query: to.query, hash: to.hash }),
+  },
 ]

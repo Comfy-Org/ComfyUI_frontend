@@ -58,7 +58,7 @@ const labelId = useId()
 
 const options = computed<{ value: UploadDestination; label: string }[]>(() => [
   { value: 'library', label: t('assetBrowser.fileUpload.toLibrary') },
-  { value: 'deployment', label: t('assetBrowser.fileUpload.toDeployment') }
+  { value: 'deployment', label: t('assetBrowser.fileUpload.toDeployment') },
 ])
 
 function choose(value: unknown) {

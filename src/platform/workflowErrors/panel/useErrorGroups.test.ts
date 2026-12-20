@@ -12,7 +12,7 @@ import { LGraph, LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createBoundaryLinkedSubgraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
@@ -34,11 +34,11 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   nodeError,
   runtimeError,
-  validationError
+  validationError,
 } from '@/utils/__tests__/nodeErrorHelpers'
 import {
   getExecutionIdByNode,
-  getNodeByExecutionId
+  getNodeByExecutionId,
 } from '@/utils/graphTraversalUtil'
 
 import { useErrorGroups } from './useErrorGroups'
@@ -50,8 +50,8 @@ vi.mock(import('@/services/comfyRegistryService'), () => ({
     fromAny<ReturnType<typeof useComfyRegistryService>, unknown>({
       inferPackFromNodeName: vi.fn(async () => null),
       listAllPacks: vi.fn(async () => ({ nodes: [] })),
-      getPackById: vi.fn()
-    })
+      getPackById: vi.fn(),
+    }),
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -60,12 +60,12 @@ vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
 
 const mockIsCloud = vi.hoisted(() => ({ value: false }))
 const unknownValidationMessage = vi.hoisted(
-  () => 'A node returned a validation error ComfyUI does not recognize.'
+  () => 'A node returned a validation error ComfyUI does not recognize.',
 )
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 vi.mock<unknown>(import('@/i18n'), () => {
@@ -119,15 +119,15 @@ vi.mock<unknown>(import('@/i18n'), () => {
     'errorCatalog.runtimeErrors.out_of_memory.itemLabel': '{nodeName}',
     'errorCatalog.runtimeErrors.out_of_memory.toastTitle': 'Generation failed',
     'errorCatalog.runtimeErrors.out_of_memory.toastMessage':
-      'Not enough GPU memory. Try reducing image resolution or batch size and run again.'
+      'Not enough GPU memory. Try reducing image resolution or batch size and run again.',
   }
 
   const interpolate = (
     message: string,
-    params?: Record<string, string | number>
+    params?: Record<string, string | number>,
   ) =>
     message.replace(/\{(\w+)\}/g, (match, paramName) =>
-      params?.[paramName] === undefined ? match : String(params[paramName])
+      params?.[paramName] === undefined ? match : String(params[paramName]),
     )
 
   return {
@@ -140,19 +140,19 @@ vi.mock<unknown>(import('@/i18n'), () => {
       }
 
       return interpolate(messages[key] ?? key, params)
-    })
+    }),
   }
 })
 
 vi.mock(import('@/utils/nodeTitleUtil'), () => ({
-  resolveNodeDisplayName: vi.fn(() => '')
+  resolveNodeDisplayName: vi.fn(() => ''),
 }))
 
 vi.mock<unknown>(
   import('@/platform/workflowErrors/missingModel/composables/useMissingModelInteractions'),
   () => ({
-    clearMissingModelState: vi.fn()
-  })
+    clearMissingModelState: vi.fn(),
+  }),
 )
 
 function makeMissingNodeType(
@@ -162,7 +162,7 @@ function makeMissingNodeType(
     isReplaceable?: boolean
     cnrId?: string
     replacement?: { new_node_id: string }
-  } = {}
+  } = {},
 ): MissingNodeType {
   return {
     type,
@@ -175,9 +175,9 @@ function makeMissingNodeType(
           new_node_id: opts.replacement.new_node_id,
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
+          output_mapping: null,
         }
-      : undefined
+      : undefined,
   }
 }
 
@@ -188,7 +188,7 @@ function makeModel(
     widgetName?: string
     directory?: string
     isAssetSupported?: boolean
-  } = {}
+  } = {},
 ) {
   return {
     name,
@@ -197,7 +197,7 @@ function makeModel(
     widgetName: opts.widgetName ?? 'ckpt_name',
     isAssetSupported: opts.isAssetSupported ?? false,
     isMissing: true as const,
-    directory: opts.directory
+    directory: opts.directory,
   }
 }
 
@@ -207,7 +207,7 @@ function makeMedia(
     nodeId: string | number
     nodeType?: string
     widgetName?: string
-  }
+  },
 ): MissingMediaCandidate {
   return {
     name,
@@ -215,7 +215,7 @@ function makeMedia(
     nodeType: opts.nodeType ?? 'LoadImage',
     widgetName: opts.widgetName ?? 'image',
     mediaType: 'image',
-    isMissing: true
+    isMissing: true,
   }
 }
 
@@ -266,17 +266,17 @@ describe('useErrorGroups', () => {
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeA', { cnrId: 'pack-1' }),
         makeMissingNodeType('NodeB', { cnrId: 'pack-1', nodeId: '2' }),
-        makeMissingNodeType('NodeC', { cnrId: 'pack-2', nodeId: '3' })
+        makeMissingNodeType('NodeC', { cnrId: 'pack-2', nodeId: '3' }),
       ])
       await nextTick()
 
       expect(groups.missingPackGroups.value).toHaveLength(2)
       const pack1 = groups.missingPackGroups.value.find(
-        (g) => g.packId === 'pack-1'
+        (g) => g.packId === 'pack-1',
       )
       expect(pack1?.nodeTypes).toHaveLength(2)
       const pack2 = groups.missingPackGroups.value.find(
-        (g) => g.packId === 'pack-2'
+        (g) => g.packId === 'pack-2',
       )
       expect(pack2?.nodeTypes).toHaveLength(1)
     })
@@ -287,12 +287,12 @@ describe('useErrorGroups', () => {
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
-          replacement: { new_node_id: 'NewNode' }
+          replacement: { new_node_id: 'NewNode' },
         }),
         makeMissingNodeType('MissingNode', {
           nodeId: '2',
-          cnrId: 'some-pack'
-        })
+          cnrId: 'some-pack',
+        }),
       ])
       await nextTick()
 
@@ -305,7 +305,7 @@ describe('useErrorGroups', () => {
       const missingNodesStore = useMissingNodesErrorStore()
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('UnknownNode', { nodeId: '1' }),
-        makeMissingNodeType('AnotherUnknown', { nodeId: '2' })
+        makeMissingNodeType('AnotherUnknown', { nodeId: '2' }),
       ])
       await nextTick()
 
@@ -320,7 +320,7 @@ describe('useErrorGroups', () => {
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeA', { cnrId: 'zebra-pack' }),
         makeMissingNodeType('NodeB', { nodeId: '2' }),
-        makeMissingNodeType('NodeC', { cnrId: 'alpha-pack', nodeId: '3' })
+        makeMissingNodeType('NodeC', { cnrId: 'alpha-pack', nodeId: '3' }),
       ])
       await nextTick()
 
@@ -334,13 +334,13 @@ describe('useErrorGroups', () => {
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeB', { cnrId: 'pack-1', nodeId: '2' }),
         makeMissingNodeType('NodeA', { cnrId: 'pack-1', nodeId: '3' }),
-        makeMissingNodeType('NodeA', { cnrId: 'pack-1', nodeId: '1' })
+        makeMissingNodeType('NodeA', { cnrId: 'pack-1', nodeId: '1' }),
       ])
       await nextTick()
 
       const group = groups.missingPackGroups.value[0]
       const types = group.nodeTypes.map((n) =>
-        typeof n === 'string' ? n : `${n.type}:${n.nodeId}`
+        typeof n === 'string' ? n : `${n.type}:${n.nodeId}`,
       )
       expect(types).toEqual(['NodeA:1', 'NodeA:3', 'NodeB:2'])
     })
@@ -349,7 +349,7 @@ describe('useErrorGroups', () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
       missingNodesStore.setMissingNodeTypes(ROOT, [
-        fromAny<MissingNodeType, unknown>('StringGroupNode')
+        fromAny<MissingNodeType, unknown>('StringGroupNode'),
       ])
       await nextTick()
 
@@ -368,18 +368,18 @@ describe('useErrorGroups', () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
       missingNodesStore.setMissingNodeTypes(ROOT, [
-        makeMissingNodeType('NodeA', { cnrId: 'pack-1' })
+        makeMissingNodeType('NodeA', { cnrId: 'pack-1' }),
       ])
       await nextTick()
 
       const missingGroup = groups.allErrorGroups.value.find(
-        (g) => g.type === 'missing_node'
+        (g) => g.type === 'missing_node',
       )
       expect(missingGroup).toBeDefined()
       expect(missingGroup?.groupKey).toBe('missing_node')
       expect(missingGroup?.displayTitle).toBe('Missing Node Packs')
       expect(missingGroup?.displayMessage).toBe(
-        'Install missing packs to use this workflow.'
+        'Install missing packs to use this workflow.',
       )
     })
 
@@ -388,15 +388,15 @@ describe('useErrorGroups', () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
       missingNodesStore.setMissingNodeTypes(ROOT, [
-        makeMissingNodeType('NodeA', { cnrId: 'pack-1' })
+        makeMissingNodeType('NodeA', { cnrId: 'pack-1' }),
       ])
       await nextTick()
 
       const missingGroup = groups.allErrorGroups.value.find(
-        (g) => g.type === 'missing_node'
+        (g) => g.type === 'missing_node',
       )
       expect(missingGroup?.displayMessage).toBe(
-        "Required custom nodes aren't supported on Cloud. Replace them with supported nodes."
+        "Required custom nodes aren't supported on Cloud. Replace them with supported nodes.",
       )
     })
 
@@ -409,21 +409,21 @@ describe('useErrorGroups', () => {
           build_name: 'Studio Build',
           release_version: 2,
           status: 'ready',
-          created_at: '2026-10-01T00:00:00Z'
-        }
+          created_at: '2026-10-01T00:00:00Z',
+        },
       })
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
       missingNodesStore.setMissingNodeTypes(ROOT, [
-        makeMissingNodeType('NodeA', { cnrId: 'pack-1' })
+        makeMissingNodeType('NodeA', { cnrId: 'pack-1' }),
       ])
       await nextTick()
 
       const missingGroup = groups.allErrorGroups.value.find(
-        (g) => g.type === 'missing_node'
+        (g) => g.type === 'missing_node',
       )
       expect(missingGroup?.displayMessage).toBe(
-        "These nodes aren't on Studio Build. Add their packs to it, or replace them."
+        "These nodes aren't on Studio Build. Add their packs to it, or replace them.",
       )
     })
 
@@ -433,13 +433,13 @@ describe('useErrorGroups', () => {
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
-          replacement: { new_node_id: 'NewNode' }
-        })
+          replacement: { new_node_id: 'NewNode' },
+        }),
       ])
       await nextTick()
 
       const swapGroup = groups.allErrorGroups.value.find(
-        (g) => g.type === 'swap_nodes'
+        (g) => g.type === 'swap_nodes',
       )
       expect(swapGroup).toBeDefined()
     })
@@ -450,12 +450,12 @@ describe('useErrorGroups', () => {
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
-          replacement: { new_node_id: 'NewNode' }
+          replacement: { new_node_id: 'NewNode' },
         }),
         makeMissingNodeType('MissingNode', {
           nodeId: '2',
-          cnrId: 'some-pack'
-        })
+          cnrId: 'some-pack',
+        }),
       ])
       await nextTick()
 
@@ -470,20 +470,20 @@ describe('useErrorGroups', () => {
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
-          replacement: { new_node_id: 'NewNode' }
+          replacement: { new_node_id: 'NewNode' },
         }),
         makeMissingNodeType('MissingNode', {
           nodeId: '2',
-          cnrId: 'some-pack'
-        })
+          cnrId: 'some-pack',
+        }),
       ])
       await nextTick()
 
       const swapIdx = groups.allErrorGroups.value.findIndex(
-        (g) => g.type === 'swap_nodes'
+        (g) => g.type === 'swap_nodes',
       )
       const missingIdx = groups.allErrorGroups.value.findIndex(
-        (g) => g.type === 'missing_node'
+        (g) => g.type === 'missing_node',
       )
       expect(swapIdx).toBeLessThan(missingIdx)
     })
@@ -494,36 +494,36 @@ describe('useErrorGroups', () => {
       store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
-        details: ''
+        details: '',
       })
       store.recordNodeErrors(ROOT, {
-        '1': nodeError([validationError('required_input_missing', 'model')])
+        '1': nodeError([validationError('required_input_missing', 'model')]),
       })
       store.surfaceMissingModels(ROOT, [
-        makeModel('model.safetensors', { nodeId: '2' })
+        makeModel('model.safetensors', { nodeId: '2' }),
       ])
       store.surfaceMissingMedia(ROOT, [
-        makeMedia('portrait.png', { nodeId: '3' })
+        makeMedia('portrait.png', { nodeId: '3' }),
       ])
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('MissingNode', {
           nodeId: '4',
-          cnrId: 'missing-pack'
-        })
+          cnrId: 'missing-pack',
+        }),
       ])
       await nextTick()
 
       const errorIndices = groups.allErrorGroups.value.flatMap((group, index) =>
-        group.severity === 'error' ? [index] : []
+        group.severity === 'error' ? [index] : [],
       )
       const missingIndices = groups.allErrorGroups.value.flatMap(
-        (group, index) => (group.severity === 'missing' ? [index] : [])
+        (group, index) => (group.severity === 'missing' ? [index] : []),
       )
 
       expect(errorIndices.length).toBeGreaterThan(0)
       expect(missingIndices.length).toBeGreaterThan(0)
       expect(Math.max(...errorIndices)).toBeLessThan(
-        Math.min(...missingIndices)
+        Math.min(...missingIndices),
       )
     })
 
@@ -537,15 +537,15 @@ describe('useErrorGroups', () => {
             {
               type: 'value_not_valid',
               message: 'Value not valid',
-              details: 'some detail'
-            }
-          ]
-        }
+              details: 'some detail',
+            },
+          ],
+        },
       })
       await nextTick()
 
       const execGroups = groups.allErrorGroups.value.filter(
-        (g) => g.type === 'execution'
+        (g) => g.type === 'execution',
       )
       expect(execGroups.length).toBeGreaterThan(0)
       expect(execGroups[0].groupKey).toBe('execution:unknown_validation_error')
@@ -564,16 +564,16 @@ describe('useErrorGroups', () => {
               message: 'Required input is missing',
               details: 'model',
               extra_info: {
-                input_name: 'model'
-              }
-            }
-          ]
-        }
+                input_name: 'model',
+              },
+            },
+          ],
+        },
       })
       await nextTick()
 
       const execGroup = groups.allErrorGroups.value.find(
-        (g) => g.type === 'execution'
+        (g) => g.type === 'execution',
       )
       expect(execGroup?.type).toBe('execution')
       if (execGroup?.type !== 'execution') return
@@ -586,22 +586,22 @@ describe('useErrorGroups', () => {
       expect(error.catalogId).toBe('missing_connection')
       expect(error.displayTitle).toBe('Missing connection')
       expect(error.displayMessage).toBe(
-        'Required input slots have no connection feeding them.'
+        'Required input slots have no connection feeding them.',
       )
       expect(error.displayDetails).toBe(
-        'KSampler is missing a required input: model'
+        'KSampler is missing a required input: model',
       )
       expect(error.displayItemLabel).toBe('KSampler - model')
       expect(error.toastTitle).toBe('Required input missing')
       expect(error.toastMessage).toBe(
-        'KSampler is missing a required input: model'
+        'KSampler is missing a required input: model',
       )
     })
 
     it('groups lifted boundary errors under the host node card', async () => {
       const { store, groups } = createErrorGroups()
       const { rootGraph, host } = createBoundaryLinkedSubgraph({
-        interiorType: 'InteriorClass'
+        interiorType: 'InteriorClass',
       })
       vi.mocked(getNodeByExecutionId).mockImplementation((_, nodeId) => {
         const [hostId, interiorId] = nodeId.split(':').map(Number)
@@ -617,16 +617,16 @@ describe('useErrorGroups', () => {
               'required_input_missing',
               'seed_input',
               {},
-              'Required input is missing'
-            )
+              'Required input is missing',
+            ),
           ],
-          'InteriorClass'
-        )
+          'InteriorClass',
+        ),
       })
       await nextTick()
 
       const execGroup = groups.allErrorGroups.value.find(
-        (g) => g.type === 'execution'
+        (g) => g.type === 'execution',
       )
       expect(execGroup?.type).toBe('execution')
       if (execGroup?.type !== 'execution') return
@@ -635,7 +635,7 @@ describe('useErrorGroups', () => {
       expect(card.nodeId).toBe('12')
       expect(card.title).toBe(host.title)
       expect(card.errors[0].displayDetails).toBe(
-        `${host.title} is missing a required input: seed`
+        `${host.title} is missing a required input: seed`,
       )
     })
 
@@ -651,10 +651,10 @@ describe('useErrorGroups', () => {
               message: 'Required input is missing',
               details: 'model',
               extra_info: {
-                input_name: 'model'
-              }
-            }
-          ]
+                input_name: 'model',
+              },
+            },
+          ],
         },
         '2': {
           class_type: 'CLIPLoader',
@@ -665,16 +665,16 @@ describe('useErrorGroups', () => {
               message: 'Required input is missing',
               details: 'clip',
               extra_info: {
-                input_name: 'clip'
-              }
-            }
-          ]
-        }
+                input_name: 'clip',
+              },
+            },
+          ],
+        },
       })
       await nextTick()
 
       const execGroups = groups.allErrorGroups.value.filter(
-        (g) => g.type === 'execution'
+        (g) => g.type === 'execution',
       )
       expect(execGroups).toHaveLength(1)
 
@@ -683,7 +683,7 @@ describe('useErrorGroups', () => {
       expect(group.displayTitle).toBe('Missing connection')
       expect(group.cards.map((card) => card.title)).toEqual([
         'KSampler',
-        'CLIPLoader'
+        'CLIPLoader',
       ])
       expect(group.cards.flatMap((card) => card.errors)).toHaveLength(2)
     })
@@ -701,12 +701,12 @@ describe('useErrorGroups', () => {
         exception_message: 'Seed must be odd',
         traceback: ['line 1', 'line 2'],
         current_inputs: {},
-        current_outputs: {}
+        current_outputs: {},
       })
       await nextTick()
 
       const execGroups = groups.allErrorGroups.value.filter(
-        (g) => g.type === 'execution'
+        (g) => g.type === 'execution',
       )
       expect(execGroups.length).toBeGreaterThan(0)
       expect(execGroups[0].cards[0].errors[0]).toMatchObject({
@@ -721,7 +721,7 @@ describe('useErrorGroups', () => {
         displayItemLabel: 'KSampler',
         toastTitle: 'KSampler failed',
         toastMessage:
-          'This node threw an error during execution. Check its inputs or try a different configuration.'
+          'This node threw an error during execution. Check its inputs or try a different configuration.',
       })
     })
 
@@ -734,21 +734,21 @@ describe('useErrorGroups', () => {
           node_type: 'KSampler',
           exception_type: 'RuntimeError',
           exception_message: 'boom',
-          traceback
+          traceback,
         })
         await nextTick()
 
         const execGroup = groups.allErrorGroups.value.find(
-          (g) => g.type === 'execution'
+          (g) => g.type === 'execution',
         )
         expect(execGroup?.type).toBe('execution')
         if (execGroup?.type !== 'execution') return
         expect(execGroup.cards[0].errors[0]).toMatchObject({
           message: 'RuntimeError: boom',
-          isRuntimeError: true
+          isRuntimeError: true,
         })
         expect(execGroup.cards[0].errors[0].details).toBeUndefined()
-      }
+      },
     )
 
     it('renders an unnormalisable execution error as a blocking unlocated card', async () => {
@@ -757,16 +757,16 @@ describe('useErrorGroups', () => {
       await nextTick()
 
       const executionGroup = groups.allErrorGroups.value.find(
-        (group) => group.type === 'execution'
+        (group) => group.type === 'execution',
       )
       expect(executionGroup).toMatchObject({
         severity: 'error',
-        count: 1
+        count: 1,
       })
       if (executionGroup?.type !== 'execution') return
       expect(executionGroup.cards[0]).toMatchObject({
         id: 'exec-not::a-node',
-        title: 'KSampler'
+        title: 'KSampler',
       })
       expect(executionGroup.cards[0].nodeId).toBeUndefined()
       expect(groups.errorNodeCount.value).toBe(1)
@@ -776,8 +776,8 @@ describe('useErrorGroups', () => {
       const { store, groups } = createErrorGroups()
       store.recordNodeErrors(ROOT, {
         'not::a-node': nodeError([
-          validationError('required_input_missing', 'clip')
-        ])
+          validationError('required_input_missing', 'clip'),
+        ]),
       })
       await nextTick()
       expect(groups.errorNodeCount.value).toBe(1)
@@ -795,19 +795,19 @@ describe('useErrorGroups', () => {
         store.recordPromptError(ROOT, {
           type: 'prompt_no_outputs',
           message: 'No outputs',
-          details: ''
+          details: '',
         })
         store.recordExecutionError(ROOT, runtimeError(nodeId))
         await nextTick()
 
         expect(groups.allErrorGroups.value).toHaveLength(2)
         expect(groups.errorNodeCount.value).toBe(0)
-      }
+      },
     )
 
     it('renders an unnormalisable matching model error as an unlocated card', async () => {
       vi.mocked(getExecutionIdByNode).mockReturnValue(
-        fromAny<NodeExecutionId, string>('not::a-node')
+        fromAny<NodeExecutionId, string>('not::a-node'),
       )
       const fixture = createUnnormalisableModelErrorFixture()
       const { store, groups } = createErrorGroups()
@@ -816,16 +816,16 @@ describe('useErrorGroups', () => {
       await nextTick()
 
       const executionGroup = groups.allErrorGroups.value.find(
-        (group) => group.type === 'execution'
+        (group) => group.type === 'execution',
       )
       expect(executionGroup).toMatchObject({
         severity: 'error',
-        count: 1
+        count: 1,
       })
       if (executionGroup?.type !== 'execution') return
       expect(executionGroup.cards[0]).toMatchObject({
         id: 'node-not::a-node',
-        title: 'CheckpointLoaderSimple'
+        title: 'CheckpointLoaderSimple',
       })
       expect(executionGroup.cards[0].nodeId).toBeUndefined()
     })
@@ -844,12 +844,12 @@ describe('useErrorGroups', () => {
           'Allocation on device 0 failed.\nThis error means you ran out of memory on your GPU.',
         traceback: ['line 1', 'line 2'],
         current_inputs: {},
-        current_outputs: {}
+        current_outputs: {},
       })
       await nextTick()
 
       const execGroup = groups.allErrorGroups.value.find(
-        (g) => g.type === 'execution'
+        (g) => g.type === 'execution',
       )
       expect(execGroup?.type).toBe('execution')
       if (execGroup?.type !== 'execution') return
@@ -858,7 +858,7 @@ describe('useErrorGroups', () => {
       expect(error.message).toContain('torch.OutOfMemoryError:')
       expect(error.catalogId).toBe('out_of_memory')
       expect(error.displayMessage).toBe(
-        'Not enough GPU memory. Try reducing image resolution or batch size and run again.'
+        'Not enough GPU memory. Try reducing image resolution or batch size and run again.',
       )
       expect(error.displayItemLabel).toBe('KSampler')
       expect(error.toastTitle).toBe('Generation failed')
@@ -869,13 +869,13 @@ describe('useErrorGroups', () => {
       store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
-        details: ''
+        details: '',
       })
       await nextTick()
 
       const promptGroup = groups.allErrorGroups.value.find(
         (g) =>
-          g.type === 'execution' && g.displayTitle === 'Prompt has no outputs'
+          g.type === 'execution' && g.displayTitle === 'Prompt has no outputs',
       )
       expect(promptGroup).toBeDefined()
     })
@@ -885,10 +885,10 @@ describe('useErrorGroups', () => {
       store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
-        details: ''
+        details: '',
       })
       useMissingNodesErrorStore().setMissingNodeTypes(ROOT, [
-        makeMissingNodeType('NodeA', { cnrId: 'pack-1' })
+        makeMissingNodeType('NodeA', { cnrId: 'pack-1' }),
       ])
 
       showGraphOnCanvas(new LGraph())
@@ -899,10 +899,10 @@ describe('useErrorGroups', () => {
 
       expect({
         onOtherGraph,
-        backOnErroredGraph: groups.allErrorGroups.value.map((g) => g.type)
+        backOnErroredGraph: groups.allErrorGroups.value.map((g) => g.type),
       }).toEqual({
         onOtherGraph: [],
-        backOnErroredGraph: ['execution', 'missing_node']
+        backOnErroredGraph: ['execution', 'missing_node'],
       })
     })
 
@@ -913,7 +913,7 @@ describe('useErrorGroups', () => {
       const promptError = normalizePromptError({
         type: 'model_not_ready',
         message,
-        details: ''
+        details: '',
       })
       assert(promptError)
       useExecutionErrorStore().recordPromptError(ROOT, promptError)
@@ -925,16 +925,16 @@ describe('useErrorGroups', () => {
           template: `
             <span data-testid="title">{{ overlayTitle }}</span>
             <span data-testid="message">{{ overlayMessage }}</span>
-          `
+          `,
         }),
         {
           global: {
             plugins: [
               pinia,
-              createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
-            ]
-          }
-        }
+              createI18n({ legacy: false, locale: 'en', messages: { en: {} } }),
+            ],
+          },
+        },
       )
       await nextTick()
 
@@ -947,12 +947,12 @@ describe('useErrorGroups', () => {
       store.recordPromptError(ROOT, {
         type: 'apply_failed',
         message: 'An agent edit could not be applied to the workflow document.',
-        details: 'op_rejected: unknown_widget at seed'
+        details: 'op_rejected: unknown_widget at seed',
       })
       await nextTick()
 
       const promptGroup = groups.allErrorGroups.value.find(
-        (g) => g.groupKey === 'execution:prompt:apply_failed'
+        (g) => g.groupKey === 'execution:prompt:apply_failed',
       )
       expect(promptGroup).toBeDefined()
       const details =
@@ -968,13 +968,13 @@ describe('useErrorGroups', () => {
       store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
-        details: ''
+        details: '',
       })
       await nextTick()
 
       const promptGroup = groups.allErrorGroups.value.find(
         (g) =>
-          g.type === 'execution' && g.displayTitle === 'Prompt has no outputs'
+          g.type === 'execution' && g.displayTitle === 'Prompt has no outputs',
       )
       expect(promptGroup).toBeDefined()
     })
@@ -985,23 +985,23 @@ describe('useErrorGroups', () => {
         '10': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'err', message: 'Error', details: '' }]
+          errors: [{ type: 'err', message: 'Error', details: '' }],
         },
         '2': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'err', message: 'Error', details: '' }]
+          errors: [{ type: 'err', message: 'Error', details: '' }],
         },
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'err', message: 'Error', details: '' }]
-        }
+          errors: [{ type: 'err', message: 'Error', details: '' }],
+        },
       })
       await nextTick()
 
       const execGroup = groups.allErrorGroups.value.find(
-        (g) => g.type === 'execution'
+        (g) => g.type === 'execution',
       )
       const nodeIds = execGroup?.cards.map((c) => c.nodeId)
       expect(nodeIds).toEqual(['1', '2', '10'])
@@ -1013,23 +1013,23 @@ describe('useErrorGroups', () => {
         '2': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'err', message: 'Error', details: '' }]
+          errors: [{ type: 'err', message: 'Error', details: '' }],
         },
         '1:20': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'err', message: 'Error', details: '' }]
+          errors: [{ type: 'err', message: 'Error', details: '' }],
         },
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'err', message: 'Error', details: '' }]
-        }
+          errors: [{ type: 'err', message: 'Error', details: '' }],
+        },
       })
       await nextTick()
 
       const execGroup = groups.allErrorGroups.value.find(
-        (g) => g.type === 'execution'
+        (g) => g.type === 'execution',
       )
       const nodeIds = execGroup?.cards.map((c) => c.nodeId)
       expect(nodeIds).toEqual(['1', '1:20', '2'])
@@ -1041,23 +1041,23 @@ describe('useErrorGroups', () => {
         '10:11:99': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'err', message: 'Error', details: '' }]
+          errors: [{ type: 'err', message: 'Error', details: '' }],
         },
         '10:11:12': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'err', message: 'Error', details: '' }]
+          errors: [{ type: 'err', message: 'Error', details: '' }],
         },
         '10:2': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'err', message: 'Error', details: '' }]
-        }
+          errors: [{ type: 'err', message: 'Error', details: '' }],
+        },
       })
       await nextTick()
 
       const execGroup = groups.allErrorGroups.value.find(
-        (g) => g.type === 'execution'
+        (g) => g.type === 'execution',
       )
       const nodeIds = execGroup?.cards.map((c) => c.nodeId)
       expect(nodeIds).toEqual(['10:2', '10:11:12', '10:11:99'])
@@ -1071,8 +1071,8 @@ describe('useErrorGroups', () => {
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'value_error', message: 'Bad value', details: '' }]
-        }
+          errors: [{ type: 'value_error', message: 'Bad value', details: '' }],
+        },
       })
       await nextTick()
 
@@ -1088,12 +1088,12 @@ describe('useErrorGroups', () => {
       { query: 'mixer', nodeIds: ['1'] },
       { query: 'mixer range', nodeIds: ['1'] },
       { query: 'mixer file', nodeIds: [] },
-      { query: 'vae', nodeIds: [] }
+      { query: 'vae', nodeIds: [] },
     ])(
       'shows the error cards that match "$query"',
       async ({ query, nodeIds }) => {
         vi.mocked(resolveNodeDisplayName).mockImplementation((node) =>
-          String(node?.title ?? '')
+          String(node?.title ?? ''),
         )
         addNode(1).title = 'Seed Mixer'
         const { store, groups, searchQuery } = createErrorGroups()
@@ -1105,17 +1105,21 @@ describe('useErrorGroups', () => {
               {
                 type: 'value_error',
                 message: 'Value error in sampler',
-                details: 'seed out of range'
-              }
-            ]
+                details: 'seed out of range',
+              },
+            ],
           },
           '2': {
             class_type: 'CLIPLoader',
             dependent_outputs: [],
             errors: [
-              { type: 'file_not_found', message: 'File not found', details: '' }
-            ]
-          }
+              {
+                type: 'file_not_found',
+                message: 'File not found',
+                details: '',
+              },
+            ],
+          },
         })
         searchQuery.value = query
         await nextTick()
@@ -1124,10 +1128,10 @@ describe('useErrorGroups', () => {
           groups.filteredGroups.value.flatMap((group) =>
             group.type === 'execution'
               ? group.cards.map((card) => card.nodeId)
-              : []
-          )
+              : [],
+          ),
         ).toEqual(nodeIds)
-      }
+      },
     )
   })
 
@@ -1142,24 +1146,24 @@ describe('useErrorGroups', () => {
       store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
-          isAssetSupported: true
+          isAssetSupported: true,
         }),
         makeModel('model_b.safetensors', {
           nodeId: '2',
           directory: 'checkpoints',
-          isAssetSupported: true
+          isAssetSupported: true,
         }),
         makeModel('lora_a.safetensors', {
           nodeId: '3',
           directory: 'loras',
-          isAssetSupported: true
-        })
+          isAssetSupported: true,
+        }),
       ])
       await nextTick()
 
       expect(groups.missingModelGroups.value).toHaveLength(2)
       const ckptGroup = groups.missingModelGroups.value.find(
-        (g) => g.directory === 'checkpoints'
+        (g) => g.directory === 'checkpoints',
       )
       expect(ckptGroup?.models).toHaveLength(2)
       expect(ckptGroup?.isAssetSupported).toBe(true)
@@ -1170,18 +1174,18 @@ describe('useErrorGroups', () => {
       store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
-          isAssetSupported: true
+          isAssetSupported: true,
         }),
         makeModel('custom_model.safetensors', {
           nodeId: '2',
-          isAssetSupported: false
-        })
+          isAssetSupported: false,
+        }),
       ])
       await nextTick()
 
       expect(groups.missingModelGroups.value).toHaveLength(2)
       const unsupported = groups.missingModelGroups.value.find(
-        (g) => !g.isAssetSupported
+        (g) => !g.isAssetSupported,
       )
       expect(unsupported?.models).toHaveLength(1)
     })
@@ -1193,14 +1197,14 @@ describe('useErrorGroups', () => {
           nodeId: '1',
           widgetName: 'ckpt_name',
           directory: 'checkpoints',
-          isAssetSupported: true
+          isAssetSupported: true,
         }),
         makeModel('shared_model.safetensors', {
           nodeId: '2',
           widgetName: 'ckpt_name',
           directory: 'checkpoints',
-          isAssetSupported: true
-        })
+          isAssetSupported: true,
+        }),
       ])
       await nextTick()
 
@@ -1215,29 +1219,29 @@ describe('useErrorGroups', () => {
       store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
-          isAssetSupported: false
+          isAssetSupported: false,
         }),
         makeModel('model_b.safetensors', {
           nodeId: '2',
           directory: 'checkpoints',
-          isAssetSupported: false
+          isAssetSupported: false,
         }),
         makeModel('lora_a.safetensors', {
           nodeId: '3',
           directory: 'loras',
-          isAssetSupported: false
-        })
+          isAssetSupported: false,
+        }),
       ])
       await nextTick()
 
       expect(groups.missingModelGroups.value).toHaveLength(2)
       const ckptGroup = groups.missingModelGroups.value.find(
-        (g) => g.directory === 'checkpoints'
+        (g) => g.directory === 'checkpoints',
       )
       expect(ckptGroup?.models).toHaveLength(2)
       expect(ckptGroup?.isAssetSupported).toBe(false)
       const loraGroup = groups.missingModelGroups.value.find(
-        (g) => g.directory === 'loras'
+        (g) => g.directory === 'loras',
       )
       expect(loraGroup?.models).toHaveLength(1)
     })
@@ -1247,18 +1251,18 @@ describe('useErrorGroups', () => {
       store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
-          isAssetSupported: false
+          isAssetSupported: false,
         }),
         makeModel('lora_a.safetensors', {
           nodeId: '2',
           directory: 'loras',
-          isAssetSupported: false
-        })
+          isAssetSupported: false,
+        }),
       ])
       await nextTick()
 
       const unsupported = groups.missingModelGroups.value.find(
-        (g) => g.directory === null && !g.isAssetSupported
+        (g) => g.directory === null && !g.isAssetSupported,
       )
       expect(unsupported).toBeUndefined()
     })
@@ -1275,7 +1279,7 @@ describe('useErrorGroups', () => {
 
       expect(groups.missingModelGroups.value).toEqual([])
       expect(
-        groups.allErrorGroups.value.some((g) => g.type === 'missing_model')
+        groups.allErrorGroups.value.some((g) => g.type === 'missing_model'),
       ).toBe(false)
 
       settingStore.settingValues['Comfy.ErrorSystem.ShowMissingModels'] = true
@@ -1290,7 +1294,7 @@ describe('useErrorGroups', () => {
       await nextTick()
 
       const modelGroup = groups.allErrorGroups.value.find(
-        (g) => g.type === 'missing_model'
+        (g) => g.type === 'missing_model',
       )
       expect(modelGroup).toBeDefined()
       expect(modelGroup?.groupKey).toBe('missing_model')
@@ -1312,13 +1316,13 @@ describe('useErrorGroups', () => {
       store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
-          isAssetSupported: false
+          isAssetSupported: false,
         }),
         makeModel('model_b.safetensors', {
           nodeId: '2',
           directory: 'loras',
-          isAssetSupported: false
-        })
+          isAssetSupported: false,
+        }),
       ])
       await nextTick()
 
@@ -1332,19 +1336,19 @@ describe('useErrorGroups', () => {
       store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
-          isAssetSupported: true
+          isAssetSupported: true,
         }),
         makeModel('model_b.safetensors', {
           nodeId: '2',
           directory: 'loras',
-          isAssetSupported: true
-        })
+          isAssetSupported: true,
+        }),
       ])
       await nextTick()
 
       expect(groups.missingModelGroups.value).toHaveLength(2)
       expect(
-        groups.missingModelGroups.value.every((g) => g.isAssetSupported)
+        groups.missingModelGroups.value.every((g) => g.isAssetSupported),
       ).toBe(true)
     })
   })
@@ -1354,7 +1358,7 @@ describe('useErrorGroups', () => {
       const { store, groups } = createErrorGroups()
       store.surfaceMissingModels(ROOT, [
         makeModel('a.safetensors', { nodeId: '1', directory: 'checkpoints' }),
-        makeModel('b.safetensors', { nodeId: '2', directory: 'checkpoints' })
+        makeModel('b.safetensors', { nodeId: '2', directory: 'checkpoints' }),
       ])
       const selectedNode = addNode(1)
       addNode(2)
@@ -1365,7 +1369,7 @@ describe('useErrorGroups', () => {
       expect(groups.missingModelGroups.value[0].models).toHaveLength(2)
       expect(
         groups.filteredGroups.value.find((g) => g.type === 'missing_model')
-          ?.count
+          ?.count,
       ).toBe(2)
     })
   })
@@ -1375,17 +1379,17 @@ describe('useErrorGroups', () => {
       const { store, groups } = createErrorGroups()
       store.surfaceMissingMedia(ROOT, [
         makeMedia('shared.png', { nodeId: '1', nodeType: 'LoadImage' }),
-        makeMedia('shared.png', { nodeId: '2', nodeType: 'PreviewImage' })
+        makeMedia('shared.png', { nodeId: '2', nodeType: 'PreviewImage' }),
       ])
       await nextTick()
       expect(groups.missingMediaGroups.value).toHaveLength(1)
       expect(groups.missingMediaGroups.value[0].items).toHaveLength(1)
       expect(
-        groups.missingMediaGroups.value[0].items[0].referencingNodes
+        groups.missingMediaGroups.value[0].items[0].referencingNodes,
       ).toHaveLength(2)
 
       const missingMediaGroup = groups.allErrorGroups.value.find(
-        (group) => group.type === 'missing_media'
+        (group) => group.type === 'missing_media',
       )
       expect(missingMediaGroup?.displayTitle).toBe('Missing Inputs')
     })
@@ -1394,7 +1398,7 @@ describe('useErrorGroups', () => {
   describe('missing resource absorption', () => {
     it.for([
       { kind: 'models', settingId: 'Comfy.ErrorSystem.ShowMissingModels' },
-      { kind: 'media', settingId: 'Comfy.Workflow.ShowMissingMediaWarning' }
+      { kind: 'media', settingId: 'Comfy.Workflow.ShowMissingMediaWarning' },
     ] as const)(
       'keeps execution errors visible when $kind warnings are disabled',
       async ({ kind, settingId }) => {
@@ -1405,11 +1409,11 @@ describe('useErrorGroups', () => {
           store.surfaceMissingModels(ROOT, [makeModel('missing.safetensors')])
         } else {
           store.surfaceMissingMedia(ROOT, [
-            makeMedia('missing.png', { nodeId: '1' })
+            makeMedia('missing.png', { nodeId: '1' }),
           ])
         }
         store.recordNodeErrors(ROOT, {
-          '1': nodeError([validationError('value_not_in_list', inputName)])
+          '1': nodeError([validationError('value_not_in_list', inputName)]),
         })
         await nextTick()
         expect(errorClassification.value.hasBlockingError).toBe(false)
@@ -1419,7 +1423,7 @@ describe('useErrorGroups', () => {
 
         expect(errorClassification.value.hasBlockingError).toBe(true)
         expect(groups.allErrorGroups.value).toEqual([
-          expect.objectContaining({ type: 'execution', severity: 'error' })
+          expect.objectContaining({ type: 'execution', severity: 'error' }),
         ])
         expect(store.nodeErrorsFor(ROOT)).not.toBeNull()
 
@@ -1427,9 +1431,12 @@ describe('useErrorGroups', () => {
         await nextTick()
         expect(errorClassification.value.hasBlockingError).toBe(false)
         expect(groups.allErrorGroups.value).toEqual([
-          expect.objectContaining({ severity: 'missing', blockedLastRun: true })
+          expect.objectContaining({
+            severity: 'missing',
+            blockedLastRun: true,
+          }),
         ])
-      }
+      },
     )
 
     it('keeps unresolved prompt errors when the missing-node warning is disabled', async () => {
@@ -1437,12 +1444,12 @@ describe('useErrorGroups', () => {
       const missingNodesStore = useMissingNodesErrorStore()
       const errorClassification = useErrorClassification()
       missingNodesStore.setMissingNodeTypes(ROOT, [
-        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
+        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' }),
       ])
       const promptError = {
         type: 'missing_node_type',
         message: 'MissingNode is unavailable',
-        details: ''
+        details: '',
       }
       store.recordPromptError(ROOT, promptError)
       await nextTick()
@@ -1455,7 +1462,7 @@ describe('useErrorGroups', () => {
       expect(store.promptErrorFor(ROOT)).toEqual(promptError)
       expect(errorClassification.value.hasBlockingError).toBe(true)
       expect(groups.allErrorGroups.value).toEqual([
-        expect.objectContaining({ type: 'execution', severity: 'error' })
+        expect.objectContaining({ type: 'execution', severity: 'error' }),
       ])
 
       missingNodesStore.removeMissingNodesByType(ROOT, ['MissingNode'])
@@ -1469,25 +1476,25 @@ describe('useErrorGroups', () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
       missingNodesStore.setMissingNodeTypes(ROOT, [
-        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
+        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' }),
       ])
       store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'MissingNode is unavailable',
-        details: ''
+        details: '',
       })
       await nextTick()
 
       expect(
-        groups.allErrorGroups.value.map((group) => group.groupKey)
+        groups.allErrorGroups.value.map((group) => group.groupKey),
       ).not.toContain('execution:prompt:missing_node_type')
       expect(
         groups.allErrorGroups.value.find(
-          (group) => group.type === 'missing_node'
-        )
+          (group) => group.type === 'missing_node',
+        ),
       ).toMatchObject({
         severity: 'missing',
-        blockedLastRun: true
+        blockedLastRun: true,
       })
     })
 
@@ -1497,24 +1504,26 @@ describe('useErrorGroups', () => {
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
-          replacement: { new_node_id: 'NewNode' }
-        })
+          replacement: { new_node_id: 'NewNode' },
+        }),
       ])
       store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'OldNode is unavailable',
-        details: ''
+        details: '',
       })
       await nextTick()
 
       expect(
-        groups.allErrorGroups.value.find((group) => group.type === 'swap_nodes')
+        groups.allErrorGroups.value.find(
+          (group) => group.type === 'swap_nodes',
+        ),
       ).toMatchObject({
         severity: 'missing',
-        blockedLastRun: true
+        blockedLastRun: true,
       })
       expect(
-        groups.allErrorGroups.value.some((group) => group.type === 'execution')
+        groups.allErrorGroups.value.some((group) => group.type === 'execution'),
       ).toBe(false)
     })
 
@@ -1524,27 +1533,29 @@ describe('useErrorGroups', () => {
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
-          replacement: { new_node_id: 'NewNode' }
+          replacement: { new_node_id: 'NewNode' },
         }),
         makeMissingNodeType('MissingNode', {
           nodeId: '2',
-          cnrId: 'missing-pack'
-        })
+          cnrId: 'missing-pack',
+        }),
       ])
       store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'Node types are unavailable',
-        details: ''
+        details: '',
       })
       await nextTick()
 
       expect(
-        groups.allErrorGroups.value.find((group) => group.type === 'swap_nodes')
+        groups.allErrorGroups.value.find(
+          (group) => group.type === 'swap_nodes',
+        ),
       ).toMatchObject({ blockedLastRun: true })
       expect(
         groups.allErrorGroups.value.find(
-          (group) => group.type === 'missing_node'
-        )
+          (group) => group.type === 'missing_node',
+        ),
       ).toMatchObject({ blockedLastRun: true })
     })
 
@@ -1553,18 +1564,18 @@ describe('useErrorGroups', () => {
       store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'MissingNode is unavailable',
-        details: ''
+        details: '',
       })
       await nextTick()
 
       expect(
         groups.allErrorGroups.value.find(
-          (group) => group.groupKey === 'execution:prompt:missing_node_type'
-        )
+          (group) => group.groupKey === 'execution:prompt:missing_node_type',
+        ),
       ).toMatchObject({
         type: 'execution',
         severity: 'error',
-        displayTitle: 'Missing node type'
+        displayTitle: 'Missing node type',
       })
     })
 
@@ -1572,27 +1583,27 @@ describe('useErrorGroups', () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
       missingNodesStore.setMissingNodeTypes(ROOT, [
-        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
+        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' }),
       ])
       store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
-        details: ''
+        details: '',
       })
       await nextTick()
 
       expect(
         groups.allErrorGroups.value.find(
-          (group) => group.groupKey === 'execution:prompt:prompt_no_outputs'
-        )
+          (group) => group.groupKey === 'execution:prompt:prompt_no_outputs',
+        ),
       ).toMatchObject({
         type: 'execution',
-        severity: 'error'
+        severity: 'error',
       })
       expect(
         groups.allErrorGroups.value.find(
-          (group) => group.type === 'missing_node'
-        )
+          (group) => group.type === 'missing_node',
+        ),
       ).toMatchObject({ blockedLastRun: false })
     })
 
@@ -1601,12 +1612,12 @@ describe('useErrorGroups', () => {
       const missingNodesStore = useMissingNodesErrorStore()
       const errorClassification = useErrorClassification()
       missingNodesStore.setMissingNodeTypes(ROOT, [
-        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
+        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' }),
       ])
       store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'MissingNode is unavailable',
-        details: ''
+        details: '',
       })
       await nextTick()
 
@@ -1615,7 +1626,7 @@ describe('useErrorGroups', () => {
       store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
-        details: ''
+        details: '',
       })
       await nextTick()
 
@@ -1627,12 +1638,12 @@ describe('useErrorGroups', () => {
       const missingNodesStore = useMissingNodesErrorStore()
       const errorClassification = useErrorClassification()
       missingNodesStore.setMissingNodeTypes(ROOT, [
-        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
+        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' }),
       ])
       store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'MissingNode is unavailable',
-        details: ''
+        details: '',
       })
 
       missingNodesStore.removeMissingNodesByType(ROOT, ['MissingNode'])
@@ -1641,7 +1652,7 @@ describe('useErrorGroups', () => {
 
       expect(store.promptErrorFor(ROOT)).toBeNull()
       expect(
-        groups.allErrorGroups.value.some((group) => group.type === 'execution')
+        groups.allErrorGroups.value.some((group) => group.type === 'execution'),
       ).toBe(false)
       expect(errorClassification.value.hasBlockingError).toBe(false)
     })
@@ -1650,12 +1661,12 @@ describe('useErrorGroups', () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
       missingNodesStore.setMissingNodeTypes(ROOT, [
-        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
+        makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' }),
       ])
       store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
-        details: ''
+        details: '',
       })
 
       missingNodesStore.removeMissingNodesByType(ROOT, ['MissingNode'])
@@ -1664,8 +1675,8 @@ describe('useErrorGroups', () => {
       expect(store.promptErrorFor(ROOT)?.type).toBe('prompt_no_outputs')
       expect(
         groups.allErrorGroups.value.find(
-          (group) => group.groupKey === 'execution:prompt:prompt_no_outputs'
-        )
+          (group) => group.groupKey === 'execution:prompt:prompt_no_outputs',
+        ),
       ).toMatchObject({ severity: 'error' })
     })
 
@@ -1675,17 +1686,17 @@ describe('useErrorGroups', () => {
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('ReplaceableNode', {
           isReplaceable: true,
-          replacement: { new_node_id: 'ReplacementNode' }
+          replacement: { new_node_id: 'ReplacementNode' },
         }),
         makeMissingNodeType('MissingNode', {
           cnrId: 'missing-pack',
-          nodeId: '2'
-        })
+          nodeId: '2',
+        }),
       ])
       store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'Node types are unavailable',
-        details: ''
+        details: '',
       })
 
       missingNodesStore.removeMissingNodesByType(ROOT, ['ReplaceableNode'])
@@ -1693,12 +1704,12 @@ describe('useErrorGroups', () => {
 
       expect(store.promptErrorFor(ROOT)?.type).toBe('missing_node_type')
       expect(
-        groups.allErrorGroups.value.some((group) => group.type === 'execution')
+        groups.allErrorGroups.value.some((group) => group.type === 'execution'),
       ).toBe(false)
       expect(
         groups.allErrorGroups.value.find(
-          (group) => group.type === 'missing_node'
-        )
+          (group) => group.type === 'missing_node',
+        ),
       ).toMatchObject({ blockedLastRun: true })
     })
 
@@ -1708,33 +1719,33 @@ describe('useErrorGroups', () => {
         makeModel('model.safetensors', {
           nodeId: '1',
           widgetName: 'ckpt_name',
-          directory: 'checkpoints'
-        })
+          directory: 'checkpoints',
+        }),
       ])
       store.recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError('value_not_in_list', 'ckpt_name', {
-              received_value: 'model.safetensors'
-            })
+              received_value: 'model.safetensors',
+            }),
           ],
-          'CheckpointLoaderSimple'
-        )
+          'CheckpointLoaderSimple',
+        ),
       })
       await nextTick()
 
       expect(
         groups.allErrorGroups.value.filter(
-          (group) => group.type === 'execution'
-        )
+          (group) => group.type === 'execution',
+        ),
       ).toHaveLength(0)
       expect(
         groups.allErrorGroups.value.find(
-          (group) => group.type === 'missing_model'
-        )
+          (group) => group.type === 'missing_model',
+        ),
       ).toMatchObject({
         severity: 'missing',
-        blockedLastRun: true
+        blockedLastRun: true,
       })
     })
 
@@ -1743,26 +1754,26 @@ describe('useErrorGroups', () => {
       store.surfaceMissingModels(ROOT, [
         makeModel('model.safetensors', {
           nodeId: '1',
-          widgetName: 'ckpt_name'
-        })
+          widgetName: 'ckpt_name',
+        }),
       ])
       store.recordNodeErrors(ROOT, {
         '1': nodeError(
           [validationError('value_bigger_than_max', 'ckpt_name')],
-          'CheckpointLoaderSimple'
-        )
+          'CheckpointLoaderSimple',
+        ),
       })
       await nextTick()
 
       expect(
         groups.allErrorGroups.value.filter(
-          (group) => group.type === 'execution'
-        )
+          (group) => group.type === 'execution',
+        ),
       ).toHaveLength(1)
       expect(
         groups.allErrorGroups.value.find(
-          (group) => group.type === 'missing_model'
-        )
+          (group) => group.type === 'missing_model',
+        ),
       ).toMatchObject({ blockedLastRun: false })
     })
 
@@ -1772,18 +1783,18 @@ describe('useErrorGroups', () => {
         '1': nodeError(
           [
             validationError('value_not_in_list', 'ckpt_name', {
-              received_value: 'untracked.safetensors'
-            })
+              received_value: 'untracked.safetensors',
+            }),
           ],
-          'CheckpointLoaderSimple'
-        )
+          'CheckpointLoaderSimple',
+        ),
       })
       await nextTick()
 
       expect(
         groups.allErrorGroups.value.filter(
-          (group) => group.type === 'execution'
-        )
+          (group) => group.type === 'execution',
+        ),
       ).toHaveLength(1)
     })
 
@@ -1791,7 +1802,7 @@ describe('useErrorGroups', () => {
       const { store, groups } = createErrorGroups()
       const candidate: MissingMediaCandidate = {
         ...makeMedia('portrait.png', { nodeId: '1', widgetName: 'image' }),
-        isMissing: undefined
+        isMissing: undefined,
       }
       store.surfaceMissingMedia(ROOT, [candidate])
       store.recordNodeErrors(ROOT, {
@@ -1801,10 +1812,10 @@ describe('useErrorGroups', () => {
               'custom_validation_failed',
               'image',
               { received_value: 'portrait.png' },
-              'Invalid image file'
-            )
+              'Invalid image file',
+            ),
           ],
-          'LoadImage'
+          'LoadImage',
         ),
         '2': nodeError(
           [
@@ -1812,17 +1823,17 @@ describe('useErrorGroups', () => {
               'custom_validation_failed',
               'image',
               { received_value: 'portrait.png' },
-              'Invalid image file'
-            )
+              'Invalid image file',
+            ),
           ],
-          'LoadImage'
-        )
+          'LoadImage',
+        ),
       })
       await nextTick()
       expect(
         groups.allErrorGroups.value.filter(
-          (group) => group.type === 'execution'
-        )
+          (group) => group.type === 'execution',
+        ),
       ).toMatchObject([{ count: 2 }])
 
       candidate.isMissing = true
@@ -1831,13 +1842,13 @@ describe('useErrorGroups', () => {
 
       expect(
         groups.allErrorGroups.value.filter(
-          (group) => group.type === 'execution'
-        )
+          (group) => group.type === 'execution',
+        ),
       ).toMatchObject([{ count: 1, cards: [{ id: 'node-2' }] }])
       expect(
         groups.allErrorGroups.value.find(
-          (group) => group.type === 'missing_media'
-        )
+          (group) => group.type === 'missing_media',
+        ),
       ).toMatchObject({ blockedLastRun: true })
     })
 
@@ -1846,8 +1857,8 @@ describe('useErrorGroups', () => {
       store.surfaceMissingMedia(ROOT, [
         makeMedia('portrait.png', {
           nodeId: '1',
-          widgetName: 'image'
-        })
+          widgetName: 'image',
+        }),
       ])
       store.recordNodeErrors(ROOT, {
         '1': nodeError(
@@ -1856,23 +1867,23 @@ describe('useErrorGroups', () => {
               'custom_validation_failed',
               'image',
               { received_value: 'portrait.png' },
-              'Invalid image file'
-            )
+              'Invalid image file',
+            ),
           ],
-          'LoadImage'
-        )
+          'LoadImage',
+        ),
       })
       await nextTick()
 
       expect(
         groups.allErrorGroups.value.filter(
-          (group) => group.type === 'execution'
-        )
+          (group) => group.type === 'execution',
+        ),
       ).toHaveLength(0)
       expect(
         groups.allErrorGroups.value.find(
-          (group) => group.type === 'missing_media'
-        )
+          (group) => group.type === 'missing_media',
+        ),
       ).toMatchObject({ blockedLastRun: true })
     })
   })
@@ -1889,8 +1900,8 @@ describe('useErrorGroups', () => {
             old_node_id: 'ImageBatch',
             old_widget_ids: null,
             input_mapping: null,
-            output_mapping: null
-          }
+            output_mapping: null,
+          },
         },
         {
           type: 'TextGenerate',
@@ -1901,9 +1912,9 @@ describe('useErrorGroups', () => {
             old_node_id: 'TextGenerate',
             old_widget_ids: null,
             input_mapping: null,
-            output_mapping: null
-          }
-        }
+            output_mapping: null,
+          },
+        },
       ]
     }
 
@@ -1911,7 +1922,7 @@ describe('useErrorGroups', () => {
       { query: '', expected: ['ImageBatch', 'TextGenerate'] },
       { query: 'textgen', expected: ['TextGenerate'] },
       { query: 'BatchImages', expected: ['ImageBatch'] },
-      { query: 'zzzz', expected: [] }
+      { query: 'zzzz', expected: [] },
     ])(
       'matches "$query" against the deprecated and replacement names',
       async ({ query, expected }) => {
@@ -1921,9 +1932,9 @@ describe('useErrorGroups', () => {
         await nextTick()
 
         expect(
-          groups.deprecatedNodeGroups.value.map((group) => group.type)
+          groups.deprecatedNodeGroups.value.map((group) => group.type),
         ).toEqual(expected)
-      }
+      },
     )
 
     it('highlights a selected deprecated node without counting it as an error', async () => {
@@ -1944,7 +1955,7 @@ describe('useErrorGroups', () => {
       { selectedId: '65', matched: true },
       { selectedId: '42', matched: true },
       { selectedId: '43', matched: true },
-      { selectedId: '99', matched: false }
+      { selectedId: '99', matched: false },
     ])(
       'tracks model selection emphasis for node $selectedId: $matched',
       async ({ selectedId, matched }) => {
@@ -1954,7 +1965,7 @@ describe('useErrorGroups', () => {
           '65': host,
           '42': addNode(42, subgraph),
           '43': addNode(43, subgraph),
-          '99': addNode(99)
+          '99': addNode(99),
         }
         selectedItems.value = [nodesById[selectedId]]
         store.surfaceMissingModels(ROOT, [
@@ -1964,26 +1975,26 @@ describe('useErrorGroups', () => {
             promotedSources: [
               {
                 executionId: createNodeExecutionId([65, 43]),
-                widgetName: 'ckpt_name'
-              }
-            ]
-          }
+                widgetName: 'ckpt_name',
+              },
+            ],
+          },
         ])
         await nextTick()
 
         expect(
-          groups.selectionMatchedGroupKeys.value.has('missing_model')
+          groups.selectionMatchedGroupKeys.value.has('missing_model'),
         ).toBe(matched)
         expect(groups.selectionMatchedAssetNodeIds.value).toEqual(
-          new Set(matched ? ['65'] : [])
+          new Set(matched ? ['65'] : []),
         )
         expect(groups.selectionErrorCount.value).toBe(matched ? 1 : 0)
         expect(
           groups.filteredGroups.value.find(
-            (group) => group.type === 'missing_model'
-          )?.count
+            (group) => group.type === 'missing_model',
+          )?.count,
         ).toBe(1)
-      }
+      },
     )
 
     it('never marks workflow-level prompt errors as matched by a selection', async () => {
@@ -1992,17 +2003,17 @@ describe('useErrorGroups', () => {
       store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
-        details: ''
+        details: '',
       })
       await nextTick()
 
       const promptGroup = groups.allErrorGroups.value.find(
         (g) =>
-          g.type === 'execution' && g.displayTitle === 'Prompt has no outputs'
+          g.type === 'execution' && g.displayTitle === 'Prompt has no outputs',
       )
       expect(promptGroup).toBeDefined()
       expect(
-        groups.selectionMatchedGroupKeys.value.has(promptGroup!.groupKey)
+        groups.selectionMatchedGroupKeys.value.has(promptGroup!.groupKey),
       ).toBe(false)
     })
 
@@ -2012,8 +2023,8 @@ describe('useErrorGroups', () => {
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'value_error', message: 'Bad value', details: '' }]
-        }
+          errors: [{ type: 'value_error', message: 'Bad value', details: '' }],
+        },
       })
       await nextTick()
 
@@ -2032,15 +2043,15 @@ describe('useErrorGroups', () => {
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'value_error', message: 'Bad value', details: '' }]
+          errors: [{ type: 'value_error', message: 'Bad value', details: '' }],
         },
         '2': {
           class_type: 'CLIPLoader',
           dependent_outputs: [],
           errors: [
-            { type: 'file_not_found', message: 'File not found', details: '' }
-          ]
-        }
+            { type: 'file_not_found', message: 'File not found', details: '' },
+          ],
+        },
       })
       await nextTick()
 
@@ -2050,10 +2061,10 @@ describe('useErrorGroups', () => {
       expect(groups.selectionMatchedCardIds.value.has('node-2')).toBe(false)
       expect(groups.selectionMatchedAssetNodeIds.value.size).toBe(0)
       const executionGroups = groups.filteredGroups.value.filter(
-        (g) => g.type === 'execution'
+        (g) => g.type === 'execution',
       )
       const displayedCardIds = executionGroups.flatMap((g) =>
-        g.cards.map((c) => c.id)
+        g.cards.map((c) => c.id),
       )
       expect(displayedCardIds).toContain('node-1')
       expect(displayedCardIds).toContain('node-2')
@@ -2067,18 +2078,18 @@ describe('useErrorGroups', () => {
       selectedItems.value = [selectedNode]
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeB', { cnrId: 'pack-1', nodeId: '2' }),
-        makeMissingNodeType('NodeC', { cnrId: 'pack-2', nodeId: '3' })
+        makeMissingNodeType('NodeC', { cnrId: 'pack-2', nodeId: '3' }),
       ])
       await nextTick()
 
       expect(groups.selectionMatchedGroupKeys.value.has('missing_node')).toBe(
-        true
+        true,
       )
       expect(groups.selectionErrorCount.value).toBe(1)
       expect(groups.selectionMatchedAssetNodeIds.value.has('2')).toBe(true)
       expect(groups.selectionMatchedAssetNodeIds.value.has('3')).toBe(false)
       const missingNodeGroup = groups.filteredGroups.value.find(
-        (g) => g.type === 'missing_node'
+        (g) => g.type === 'missing_node',
       )
       expect(missingNodeGroup?.count).toBe(2)
     })
@@ -2089,17 +2100,17 @@ describe('useErrorGroups', () => {
       addNode(2)
       selectedItems.value = [addNode(99)]
       missingNodesStore.setMissingNodeTypes(ROOT, [
-        makeMissingNodeType('NodeB', { cnrId: 'pack-1', nodeId: '2' })
+        makeMissingNodeType('NodeB', { cnrId: 'pack-1', nodeId: '2' }),
       ])
       await nextTick()
 
       expect(groups.selectionMatchedGroupKeys.value.has('missing_node')).toBe(
-        false
+        false,
       )
       expect(groups.selectionErrorCount.value).toBe(0)
       expect(
         groups.filteredGroups.value.find((g) => g.type === 'missing_node')
-          ?.count
+          ?.count,
       ).toBe(1)
     })
 
@@ -2111,8 +2122,8 @@ describe('useErrorGroups', () => {
         '2:5': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'value_error', message: 'Bad value', details: '' }]
-        }
+          errors: [{ type: 'value_error', message: 'Bad value', details: '' }],
+        },
       })
       await nextTick()
 
@@ -2128,8 +2139,8 @@ describe('useErrorGroups', () => {
         '2:5': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'value_error', message: 'Bad value', details: '' }]
-        }
+          errors: [{ type: 'value_error', message: 'Bad value', details: '' }],
+        },
       })
       await nextTick()
 
@@ -2147,15 +2158,15 @@ describe('useErrorGroups', () => {
         '2:5': {
           class_type: 'KSampler',
           dependent_outputs: [],
-          errors: [{ type: 'value_error', message: 'Bad value', details: '' }]
+          errors: [{ type: 'value_error', message: 'Bad value', details: '' }],
         },
         '9': {
           class_type: 'CLIPLoader',
           dependent_outputs: [],
           errors: [
-            { type: 'file_not_found', message: 'File not found', details: '' }
-          ]
-        }
+            { type: 'file_not_found', message: 'File not found', details: '' },
+          ],
+        },
       })
       await nextTick()
 

@@ -8,13 +8,13 @@ import type { BodyItem } from './vueNodeBodyLayout'
 const DEFAULT_TOKENS: ThemeTokens = {
   'node-slot-inset': '0px',
   'node-slot-block-margin-bottom': '0px',
-  'node-socket-row-overlap': '2px'
+  'node-socket-row-overlap': '2px',
 }
 
 const GROWABLE_40 = {
   kind: 'growable',
   minHeight: 40,
-  minWidth: 0
+  minWidth: 0,
 } as const
 
 function growable(extra: Partial<BodyItem & { kind: 'control' }> = {}) {
@@ -23,7 +23,7 @@ function growable(extra: Partial<BodyItem & { kind: 'control' }> = {}) {
     key: 'g',
     growable: true,
     sizing: GROWABLE_40,
-    ...extra
+    ...extra,
   } satisfies BodyItem
 }
 
@@ -35,9 +35,9 @@ describe('layoutVueNodeBody', () => {
       [
         { kind: 'slots', inputs: [0], outputs: [0] },
         { kind: 'socket', key: 's', input: 1 },
-        { kind: 'control', key: 'c', growable: false }
+        { kind: 'control', key: 'c', growable: false },
       ],
-      DEFAULT_TOKENS
+      DEFAULT_TOKENS,
     )
 
     expect(layout.rows.get('s')).toEqual({ y: 28, height: 20 })
@@ -45,8 +45,8 @@ describe('layoutVueNodeBody', () => {
     expect(layout.inputs).toEqual(
       new Map([
         [0, { x: 0, y: 14 }],
-        [1, { x: 0, y: 38 }]
-      ])
+        [1, { x: 0, y: 38 }],
+      ]),
     )
     expect(layout.outputs).toEqual(new Map([[0, { x: 200, y: 14 }]]))
     expect(layout.minBodyHeight).toBe(86)
@@ -60,13 +60,13 @@ describe('layoutVueNodeBody', () => {
       [
         { kind: 'slots', inputs: [0], outputs: [0] },
         { kind: 'socket', key: 's', input: 1 },
-        { kind: 'control', key: 'c', growable: false }
+        { kind: 'control', key: 'c', growable: false },
       ],
       {
         'node-slot-inset': '10px',
         'node-slot-block-margin-bottom': '-2px',
-        'node-socket-row-overlap': '0px'
-      }
+        'node-socket-row-overlap': '0px',
+      },
     )
 
     expect(layout.rows.get('s')).toEqual({ y: 26, height: 20 })
@@ -74,8 +74,8 @@ describe('layoutVueNodeBody', () => {
     expect(layout.inputs).toEqual(
       new Map([
         [0, { x: 10, y: 14 }],
-        [1, { x: 10, y: 36 }]
-      ])
+        [1, { x: 10, y: 36 }],
+      ]),
     )
     expect(layout.outputs).toEqual(new Map([[0, { x: 190, y: 14 }]]))
   })
@@ -85,7 +85,7 @@ describe('layoutVueNodeBody', () => {
       200,
       0,
       [{ kind: 'slots', inputs: [0], outputs: [] }],
-      { ...DEFAULT_TOKENS, 'node-slot-block-margin-bottom': '20px' }
+      { ...DEFAULT_TOKENS, 'node-slot-block-margin-bottom': '20px' },
     )
 
     expect(layout.minBodyHeight).toBe(56)
@@ -98,22 +98,22 @@ describe('layoutVueNodeBody', () => {
       row: growable(),
       height: 184,
       minBodyHeight: 56,
-      slack: 144
+      slack: 144,
     },
     {
       name: 'a user height overrides growable',
       row: growable({ userHeight: 60 }),
       height: 60,
       minBodyHeight: 76,
-      slack: 0
+      slack: 0,
     },
     {
       name: 'a content height raises the growable minimum',
       row: growable({ contentHeight: 90 }),
       height: 184,
       minBodyHeight: 106,
-      slack: 94
-    }
+      slack: 94,
+    },
   ])('$name', ({ row, height, minBodyHeight, slack }) => {
     const layout = layoutVueNodeBody(200, 200, [row], DEFAULT_TOKENS)
 
@@ -128,9 +128,9 @@ describe('layoutVueNodeBody', () => {
       200,
       [
         { kind: 'slots', inputs: [], outputs: [] },
-        { kind: 'control', key: 'c', input: 0, growable: false }
+        { kind: 'control', key: 'c', input: 0, growable: false },
       ],
-      DEFAULT_TOKENS
+      DEFAULT_TOKENS,
     )
 
     expect(layout.inputs).toEqual(new Map([[0, { x: 0, y: 20 }]]))
@@ -142,7 +142,7 @@ describe('layoutVueNodeBody', () => {
       200,
       200,
       [growable(), { kind: 'media', key: 'm' }],
-      DEFAULT_TOKENS
+      DEFAULT_TOKENS,
     )
 
     expect(layout.rows.get('g')).toEqual({ y: 4, height: 110 })

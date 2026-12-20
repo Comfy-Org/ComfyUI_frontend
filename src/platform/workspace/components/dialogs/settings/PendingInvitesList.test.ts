@@ -18,39 +18,39 @@ const i18n = createI18n({
         members: {
           noInvites: 'No pending invites',
           noInvitesMatch: 'No invites match "{query}"',
-          expiredOn: 'Expired {date}'
-        }
-      }
-    }
+          expiredOn: 'Expired {date}',
+        },
+      },
+    },
   },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function createInvite(
-  overrides: Partial<WorkspacePendingInvite> = {}
+  overrides: Partial<WorkspacePendingInvite> = {},
 ): WorkspacePendingInvite {
   return {
     id: 'invite-1',
     email: 'invitee@example.com',
     inviteDate: new Date('2025-03-01'),
     expiryDate: new Date('2025-04-01'),
-    ...overrides
+    ...overrides,
   }
 }
 
 function renderComponent(
   invites: WorkspacePendingInvite[],
-  props: { searchQuery?: string; loaded?: boolean } = {}
+  props: { searchQuery?: string; loaded?: boolean } = {},
 ) {
   return render(PendingInvitesList, {
     props: {
       invites,
       gridCols: 'grid-cols-[50%_20%_20%_10%]',
       loaded: true,
-      ...props
+      ...props,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -78,7 +78,7 @@ describe('PendingInvitesList', () => {
 
     expect(screen.queryByText('No pending invites')).not.toBeInTheDocument()
     expect(
-      screen.queryByText('No invites match "nobody"')
+      screen.queryByText('No invites match "nobody"'),
     ).not.toBeInTheDocument()
   })
 
@@ -89,13 +89,13 @@ describe('PendingInvitesList', () => {
     await userEvent.click(screen.getByRole('button', { name: 'g.moreOptions' }))
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: 'workspacePanel.members.actions.resendInvite'
-      })
+        name: 'workspacePanel.members.actions.resendInvite',
+      }),
     )
 
     expect(emitted('resend')).toEqual([[invite]])
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
   })
 
@@ -106,8 +106,8 @@ describe('PendingInvitesList', () => {
     await userEvent.click(screen.getByRole('button', { name: 'g.moreOptions' }))
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: 'workspacePanel.members.actions.cancelInvite'
-      })
+        name: 'workspacePanel.members.actions.cancelInvite',
+      }),
     )
 
     expect(emitted('revoke')).toEqual([[invite]])
@@ -122,19 +122,19 @@ describe('PendingInvitesList', () => {
     await userEvent.click(screen.getByRole('button', { name: 'g.moreOptions' }))
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: 'workspacePanel.members.actions.copyInviteLink'
-      })
+        name: 'workspacePanel.members.actions.copyInviteLink',
+      }),
     )
 
     expect(writeText).toHaveBeenCalledWith(
-      `${window.location.origin}/?invite=tok-9`
+      `${window.location.origin}/?invite=tok-9`,
     )
     expect(useToast().success).toHaveBeenCalledWith(
       'workspacePanel.inviteLinks.copiedToast',
-      { duration: 3000 }
+      { duration: 3000 },
     )
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
   })
 
@@ -145,8 +145,8 @@ describe('PendingInvitesList', () => {
     await screen.findByRole('menu')
     expect(
       screen.queryByRole('menuitem', {
-        name: 'workspacePanel.members.actions.copyInviteLink'
-      })
+        name: 'workspacePanel.members.actions.copyInviteLink',
+      }),
     ).not.toBeInTheDocument()
   })
 
@@ -155,14 +155,14 @@ describe('PendingInvitesList', () => {
       createInvite({
         id: 'inv-expired',
         email: 'stale@example.com',
-        expiryDate: new Date('2025-04-01T12:00:00Z')
+        expiryDate: new Date('2025-04-01T12:00:00Z'),
       }),
       createInvite({
         id: 'inv-live',
         email: 'fresh@example.com',
         token: 'tok-live',
-        expiryDate: new Date('2025-06-15T12:00:00Z')
-      })
+        expiryDate: new Date('2025-06-15T12:00:00Z'),
+      }),
     ])
 
     expect(screen.getByText(/^Expired Apr 1, 2025$/)).toBeInTheDocument()
@@ -177,7 +177,7 @@ describe('PendingInvitesList', () => {
       .mockRejectedValue(new Error('denied'))
     Object.defineProperty(document, 'execCommand', {
       value: vi.fn().mockReturnValue(false),
-      configurable: true
+      configurable: true,
     })
     renderComponent([createInvite({ token: 'tok-9' })])
 
@@ -185,22 +185,22 @@ describe('PendingInvitesList', () => {
     await userEvent.click(trigger)
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: 'workspacePanel.members.actions.copyInviteLink'
-      })
+        name: 'workspacePanel.members.actions.copyInviteLink',
+      }),
     )
 
     expect(writeText).toHaveBeenCalledWith(
-      `${window.location.origin}/?invite=tok-9`
+      `${window.location.origin}/?invite=tok-9`,
     )
     expect(useToast().error).toHaveBeenCalledWith(
-      'workspacePanel.inviteLinks.copyFailedToast'
+      'workspacePanel.inviteLinks.copyFailedToast',
     )
 
     await userEvent.click(trigger)
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: 'workspacePanel.members.actions.copyInviteLink'
-      })
+        name: 'workspacePanel.members.actions.copyInviteLink',
+      }),
     )
     expect(writeText).toHaveBeenCalledTimes(2)
   })

@@ -83,13 +83,13 @@
                 ? '[--sidebar-width:var(--sidebar-small-connected-width)]'
                 : '[--sidebar-width:var(--sidebar-default-connected-width)]',
               canvasStore.isPickingNodes &&
-                'pointer-events-none overflow-hidden border-r-0 opacity-0'
+                'pointer-events-none overflow-hidden border-r-0 opacity-0',
             )
           "
           :style="{
             maxWidth: canvasStore.isPickingNodes
               ? '0px'
-              : 'var(--sidebar-width)'
+              : 'var(--sidebar-width)',
           }"
         >
           <ComfyMenuButton tooltip-side="bottom" />
@@ -176,7 +176,7 @@ import {
   shallowRef,
   useTemplateRef,
   watch,
-  watchEffect
+  watchEffect,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -184,7 +184,7 @@ import { useRoute } from 'vue-router'
 import {
   isMiddleButtonEvent,
   isMiddleButtonHeld,
-  isMiddlePointerInput
+  isMiddlePointerInput,
 } from '@/base/pointerUtils'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
@@ -235,16 +235,18 @@ import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { isCloud } from '@/platform/distribution/types'
+import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
+import { api } from '@/scripts/api'
 import {
   waitForDeploymentListing,
-  waitForDeploymentPick
+  waitForDeploymentPick,
 } from '@/platform/workspace/composables/waitForDeploymentPick'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import {
   isWorkspaceTemplateEntryAbandoned,
   markWorkspaceRunEntryConsumed,
   trackWorkspaceTemplateEntry,
-  workspaceRunEntry
+  workspaceRunEntry,
 } from '@/platform/telemetry/workspaceRunEntry'
 import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -323,7 +325,7 @@ const comfyApp = useApp()
 const settingStore = useSettingStore()
 // Extensions still listen for `<id>.change` events on the legacy dialog.
 settingStore.onSettingChanged(({ id, value, oldValue }) =>
-  comfyApp.ui.settings.dispatchChange(id, value, oldValue)
+  comfyApp.ui.settings.dispatchChange(id, value, oldValue),
 )
 const nodeDefStore = useNodeDefStore()
 const workspaceStore = useWorkspaceStore()
@@ -340,7 +342,7 @@ if (isCloud) {
       if (workspaceRunEntry.leaveWorkflow(id) && isOnStartupHistoryEntry())
         markWorkspaceRunEntryConsumed(window.history)
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   watch(
     () =>
@@ -349,7 +351,7 @@ if (isCloud) {
     (abandoned) => {
       if (abandoned) discardRetainedTemplateRetry()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   const route = useRoute()
   watch(
@@ -365,23 +367,23 @@ if (isCloud) {
       if (destination !== source && !subgraphNavigation)
         workspaceRunEntry.leaveRoute()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 }
 const nodeProgressCanvasSync = createNodeProgressCanvasSync(
-  workflowStore.nodeToNodeLocatorId
+  workflowStore.nodeToNodeLocatorId,
 )
 const { linearMode } = storeToRefs(canvasStore)
 const openSubgraph = computed(() =>
-  isSubgraph(canvasStore.currentGraph) ? canvasStore.currentGraph : undefined
+  isSubgraph(canvasStore.currentGraph) ? canvasStore.currentGraph : undefined,
 )
 const { docked: agentDocked, DockedAgentPanel } = useAgentDockMount()
 const {
   hidden: isChromeHiddenByStartScreen,
-  chromeClass: startScreenChromeClass
+  chromeClass: startScreenChromeClass,
 } = useStartScreenChrome('bottom')
 const NewTabStartScreen = defineAsyncComponent(
-  () => import('@/renderer/extensions/newTabStart/NewTabStartScreen.vue')
+  () => import('@/renderer/extensions/newTabStart/NewTabStartScreen.vue'),
 )
 const executionStore = useExecutionStore()
 const executionErrorStore = useExecutionErrorStore()
@@ -395,33 +397,33 @@ const { isReady: isSettingsReady, error: settingsError } =
   storeToRefs(settingStore)
 
 const betaMenuEnabled = computed(
-  () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
+  () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled',
 )
 const projectsStore = useProjectsStore()
 const projectSwitch = useProjectSwitchStore()
 const workflowTabsPosition = computed(() =>
-  settingStore.get('Comfy.Workflow.WorkflowTabsPosition')
+  settingStore.get('Comfy.Workflow.WorkflowTabsPosition'),
 )
 const showTopbarRow = computed(
   () =>
     workflowTabsPosition.value === 'Topbar' ||
-    (projectsStore.available && Boolean(projectsStore.selectedProject))
+    (projectsStore.available && Boolean(projectsStore.selectedProject)),
 )
 const showSideToolbar = computed(
-  () => showUI.value && !isBuilderMode.value && !linearMode.value
+  () => showUI.value && !isBuilderMode.value && !linearMode.value,
 )
 const isSmallSidebar = computed(
-  () => settingStore.get('Comfy.Sidebar.Size') === 'small'
+  () => settingStore.get('Comfy.Sidebar.Size') === 'small',
 )
 const menuInTopbarCorner = computed(
   () =>
     showSideToolbar.value &&
     showTopbarRow.value &&
     settingStore.get('Comfy.Sidebar.Location') === 'left' &&
-    settingStore.get('Comfy.Sidebar.Style') === 'connected'
+    settingStore.get('Comfy.Sidebar.Style') === 'connected',
 )
 const canvasMenuEnabled = computed(() =>
-  settingStore.get('Comfy.Graph.CanvasMenu')
+  settingStore.get('Comfy.Graph.CanvasMenu'),
 )
 const tooltipEnabled = computed(() => settingStore.get('Comfy.EnableTooltips'))
 const nameFieldStore = useNameFieldStore()
@@ -429,13 +431,13 @@ const selectionToolboxEnabled = computed(
   () =>
     (settingStore.get('Comfy.Canvas.SelectionToolbox') ||
       !!nameFieldStore.target) &&
-    !canvasStore.isPickingNodes
+    !canvasStore.isPickingNodes,
 )
 const activeSidebarTab = computed(() => {
   return workspaceStore.sidebarTab.activeSidebarTab
 })
 const showUI = computed(
-  () => !workspaceStore.focusMode && betaMenuEnabled.value
+  () => !workspaceStore.focusMode && betaMenuEnabled.value,
 )
 
 const minimapEnabled = computed(() => settingStore.get('Comfy.Minimap.Visible'))
@@ -450,7 +452,7 @@ watch(
   (graph) => {
     cleanupErrorHooks?.()
     cleanupErrorHooks = graph ? installErrorClearingHooks(graph) : null
-  }
+  },
 )
 
 function exitToLegacyRendering(graph: LGraph | null) {
@@ -465,7 +467,7 @@ watch(
     if (previous && previous[0] !== enabled) {
       LiteGraph.vueNodesMode = enabled
       const rootGraphs = new Set(
-        workflowStore.openWorkflows.map((workflow) => workflow.graph)
+        workflowStore.openWorkflows.map((workflow) => workflow.graph),
       )
       if (graph) rootGraphs.add(graph.rootGraph)
       for (const rootGraph of rootGraphs) {
@@ -486,7 +488,7 @@ watch(
       exitToLegacyRendering(graph)
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watchEffect((onCleanup) => {
@@ -500,7 +502,7 @@ watch(
     if (oldValue && !newValue) {
       useWorkflowStore().updateActiveGraph()
     }
-  }
+  },
 )
 
 const nodeDataStore = useNodeDataStore()
@@ -516,7 +518,7 @@ useViewportPreview({
   enabled: () =>
     shouldRenderVueNodes.value &&
     settingStore.get('Comfy.Node.DownscaleImagePreviews'),
-  nodes: () => allNodes.value
+  nodes: () => allNodes.value,
 })
 
 function onLinkOverlayReady(el: HTMLCanvasElement) {
@@ -541,14 +543,14 @@ watchEffect(() => {
 
 watchEffect(() => {
   nodeDefStore.showExperimental = settingStore.get(
-    'Comfy.Node.ShowExperimental'
+    'Comfy.Node.ShowExperimental',
   )
 })
 
 watchEffect(() => {
   const spellcheckEnabled = settingStore.get('Comfy.TextareaWidget.Spellcheck')
   const textareas = document.querySelectorAll<HTMLTextAreaElement>(
-    'textarea.comfy-multiline-input'
+    'textarea.comfy-multiline-input',
   )
 
   textareas.forEach((textarea: HTMLTextAreaElement) => {
@@ -562,7 +564,7 @@ watchEffect(() => {
 watch(
   [
     () => settingStore.get('Comfy.WidgetControlMode'),
-    () => comfyApp.rootGraphOrUndefined
+    () => comfyApp.rootGraphOrUndefined,
   ],
   () => {
     if (!canvasStore.canvas) return
@@ -582,7 +584,7 @@ watch(
       }
     })
     canvasStore.canvas.setDirty(true)
-  }
+  },
 )
 
 watch(
@@ -591,7 +593,7 @@ watch(
     if (!canvas) return
 
     await themeService.setActiveTheme(currentPaletteId)
-  }
+  },
 )
 
 watch(
@@ -605,13 +607,13 @@ watch(
     await themeService.setActiveTheme(currentPaletteId)
     // Mark background canvas as dirty
     canvasStore.canvas.setDirty(false, true)
-  }
+  },
 )
 watch(
   () => themeStore.activePresetId,
   async (newValue) => {
     await settingStore.set('Comfy.ColorPalette', newValue)
-  }
+  },
 )
 
 /**
@@ -630,15 +632,15 @@ watch(
     [
       executionStore.nodeLocationProgressStates,
       canvasStore.canvas,
-      canvasStore.currentGraph
+      canvasStore.currentGraph,
     ] as const,
   ([nodeLocationProgressStates, canvas]) => {
     nodeProgressCanvasSync.sync(
       nodeLocationProgressStates,
       canvas,
-      canvas?.graph ?? canvasStore.currentGraph
+      canvas?.graph ?? canvasStore.currentGraph,
     )
-  }
+  },
 )
 
 onUnmounted(nodeProgressCanvasSync.dispose)
@@ -647,7 +649,7 @@ watch(
   () => executionErrorStore.viewedDiagnostics?.nodeErrors ?? null,
   () => {
     comfyApp.canvas?.setDirty(true, true)
-  }
+  },
 )
 
 watch(
@@ -655,19 +657,19 @@ watch(
   (root) => {
     if (root) executionErrorStore.syncLegacyErrorFlags(root)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
   () => canvasStore.rootGraphId,
   (_, previousRootGraphId) => {
     useErrorOverlayStore().dismissErrorOverlay(previousRootGraphId)
-  }
+  },
 )
 
 watch(
   () => canvasStore.selectedNodeIds,
-  () => canvasStore.canvas?.setDirty(true, true)
+  () => canvasStore.canvas?.setDirty(true, true),
 )
 
 useEventListener(
@@ -676,7 +678,7 @@ useEventListener(
   () => {
     toast.warning(t('toastMessages.nothingSelected'), { duration: 2000 })
   },
-  { passive: true }
+  { passive: true },
 )
 
 const comfyAppReady = ref(false)
@@ -692,7 +694,7 @@ const {
   hasRetryableDeploymentLink,
   isLinkedTemplateRouteCurrent,
   isOnStartupHistoryEntry,
-  clearLinkedTemplateRetry
+  clearLinkedTemplateRetry,
 } = useUrlActionLoaders()
 const restoringAbandonedTemplate =
   isCloud &&
@@ -715,7 +717,7 @@ const abandonOriginalTemplateEntry =
     : undefined
 if (isCloud) {
   watch(() => startupRoute.fullPath, updateStartupTemplateNavigation, {
-    flush: 'sync'
+    flush: 'sync',
   })
 }
 useCanvasDrop(canvasRef)
@@ -739,33 +741,33 @@ watch(
     if (!oldLocale) return
     await Promise.all([
       until(() => isSettingsReady.value || !!settingsError.value).toBe(true),
-      until(() => isI18nReady.value || !!i18nError.value).toBe(true)
+      until(() => isI18nReady.value || !!i18nError.value).toBe(true),
     ])
     if (settingsError.value || i18nError.value) {
       console.warn(
-        'Somehow the Locale setting was changed while the settings or i18n had a setup error'
+        'Somehow the Locale setting was changed while the settings or i18n had a setup error',
       )
     }
     await useCommandStore().execute('Comfy.RefreshNodeDefinitions')
     await useWorkflowService().reloadCurrentWorkflow()
-  }
+  },
 )
 const { goToSocketLinkDestination } = useLinkDestinationNavigation()
 whenever(
   () => canvasStore.canvas,
   (canvas) => {
     setSlotMenuSource(canvas, (graph, target) =>
-      getSlotLinkCanvasMenu(canvas, graph, target, goToSocketLinkDestination)
+      getSlotLinkCanvasMenu(canvas, graph, target, goToSocketLinkDestination),
     )
   },
-  { immediate: true }
+  { immediate: true },
 )
 useEventListener(
   () => canvasStore.canvas?.canvas,
   'litegraph:set-graph',
   () => {
     workflowStore.updateActiveGraph()
-  }
+  },
 )
 
 let disposed = false
@@ -774,7 +776,7 @@ const startupOwner = Symbol()
 
 function finishStartup(
   outcome: 'completed' | 'failed',
-  terminal?: { error: unknown }
+  terminal?: { error: unknown },
 ) {
   if (disposed) return
   workflowStore.markTabsRestored()
@@ -800,8 +802,8 @@ function showDeploymentLookupToast(isCurrent: () => boolean) {
       onClick: () => {
         if (deploymentLookupRetry?.toastId === toastId && isCurrent())
           window.location.reload()
-      }
-    }
+      },
+    },
   })
   deploymentLookupRetry = { toastId, isCurrent }
 }
@@ -812,19 +814,19 @@ function ownsWorkspaceRunEntry() {
 
 function captureStartupWorkflow(
   workflowId = workflowStore.activeWorkflow?.instanceId,
-  graph = comfyApp.rootGraph
+  graph = comfyApp.rootGraph,
 ) {
   workspaceRunEntry.trackStartupWorkflow(workflowId)
   return {
     workflowId,
     graph,
     graphGeneration: getGraphLoadGeneration(graph),
-    workspaceId: isCloud ? useTeamWorkspaceStore().workspaceId : undefined
+    workspaceId: isCloud ? useTeamWorkspaceStore().workspaceId : undefined,
   }
 }
 
 function isStartupGraphCurrent(
-  startup: ReturnType<typeof captureStartupWorkflow>
+  startup: ReturnType<typeof captureStartupWorkflow>,
 ) {
   return (
     startup.workflowId === workflowStore.activeWorkflow?.instanceId &&
@@ -846,11 +848,11 @@ function readListedDeploymentId() {
 }
 
 function matchesLinkedTemplateDestination(
-  activeDeploymentId: string | null | undefined
+  activeDeploymentId: string | null | undefined,
 ) {
   return workspaceRunEntry.canLoadLinkedTemplate({
     activeWorkspaceId: useTeamWorkspaceStore().workspaceId,
-    activeDeploymentId
+    activeDeploymentId,
   })
 }
 
@@ -873,7 +875,7 @@ async function prepareStartupDeployment(hasLinkedTemplateNavigation: boolean) {
   const offerLookupRetry = () => showDeploymentLookupToast(isCurrent)
   const bootWaitCompleted = await bootstrapTracer.settle(
     'bootstrap/deployment-pick',
-    () => waitForDeploymentPick(offerLookupRetry)
+    () => waitForDeploymentPick(offerLookupRetry),
   )
   if (!bootWaitCompleted) offerLookupRetry()
   if (!hasLinkedTemplateNavigation) return bootWaitCompleted
@@ -901,7 +903,7 @@ async function settleLinkedTemplateDestination(isCurrent: () => boolean) {
     retryOnReload:
       listed === undefined ||
       (!matchesBoot && matchesLinkedTemplateDestination(listed)),
-    deploymentConfirmed: matchesBoot && !hasRetryableDeploymentLink()
+    deploymentConfirmed: matchesBoot && !hasRetryableDeploymentLink(),
   }
 }
 
@@ -917,7 +919,7 @@ function matchesStartupTemplateRoute() {
     !hasNewerWorkflowLink() &&
     isLinkedTemplateRouteCurrent() &&
     ['workflowId', 'template', 'source', 'mode'].every(
-      (param) => startupRoute.query[param] === startupTemplateQuery[param]
+      (param) => startupRoute.query[param] === startupTemplateQuery[param],
     )
   )
 }
@@ -973,7 +975,7 @@ function updateStartupTemplateNavigation() {
 async function loadStartupTemplate(
   hasLinkedTemplateNavigation: boolean,
   deploymentConfirmed: boolean,
-  activation?: TemplateActivationOptions
+  activation?: TemplateActivationOptions,
 ) {
   let activatedWorkflow: ReturnType<typeof captureStartupWorkflow> | undefined
   if (startupTemplateNavigation === 'abandoned')
@@ -981,7 +983,7 @@ async function loadStartupTemplate(
   if (!hasLinkedTemplateNavigation && !hasTemplateOnlyWorkspaceLaunch) {
     const template = await workflowPersistence.loadTemplateFromUrlIfPresent(
       false,
-      activation
+      activation,
     )
     return { template, activatedWorkflow }
   }
@@ -1004,21 +1006,21 @@ async function loadStartupTemplate(
       onActivated(workflow) {
         activatedWorkflow = captureStartupWorkflow(
           workflow.instanceId,
-          workflow.graph ?? undefined
+          workflow.graph ?? undefined,
         )
-      }
-    }
+      },
+    },
   )
   return {
     template: activatedWorkflow ? template : undefined,
-    activatedWorkflow
+    activatedWorkflow,
   }
 }
 
 async function finishWorkspaceRunEntry(
   startup: ReturnType<typeof captureStartupWorkflow>,
   deploymentConfirmed: boolean,
-  loadedTemplateId?: string
+  loadedTemplateId?: string,
 ) {
   if (!ownsWorkspaceRunEntry() || !isOnStartupHistoryEntry()) return
   const canConfirmDeployment =
@@ -1042,13 +1044,13 @@ async function finishWorkspaceRunEntry(
     graph: startup.graph,
     graphGeneration: startup.graphGeneration,
     loadedTemplateId,
-    activeDeploymentId: readBootDeploymentId()
+    activeDeploymentId: readBootDeploymentId(),
   })
   if (settledWorkspaceEntry) markWorkspaceRunEntryConsumed(window.history)
 }
 
 function needsTemplateCatalogReload(
-  startup: ReturnType<typeof captureStartupWorkflow>
+  startup: ReturnType<typeof captureStartupWorkflow>,
 ) {
   const listed = readListedDeploymentId()
   return (
@@ -1060,7 +1062,7 @@ function needsTemplateCatalogReload(
 }
 
 function retainLinkedTemplateRetry(
-  startup: ReturnType<typeof captureStartupWorkflow>
+  startup: ReturnType<typeof captureStartupWorkflow>,
 ) {
   if (
     !workspaceRunEntry.hasLinkedTemplateNavigation ||
@@ -1084,7 +1086,7 @@ function discardRetainedTemplateRetry() {
 
 async function preserveLinkedTemplateRetry(
   startup: ReturnType<typeof captureStartupWorkflow>,
-  reloading: boolean
+  reloading: boolean,
 ) {
   if (!retainLinkedTemplateRetry(startup) && !reloading)
     await clearLinkedTemplateRetry()
@@ -1104,7 +1106,7 @@ async function loadStartupLinks(
   deploymentConfirmed: boolean,
   loadedTemplateId: string | undefined,
   deferTemplateCleanup: boolean,
-  retryOnReload: boolean
+  retryOnReload: boolean,
 ) {
   let attributionStarted = false
   try {
@@ -1150,7 +1152,7 @@ async function showReadyEditor() {
 }
 
 async function loadDeferredLinkedTemplate(
-  startupWorkflow: ReturnType<typeof captureStartupWorkflow>
+  startupWorkflow: ReturnType<typeof captureStartupWorkflow>,
 ) {
   await showReadyEditor()
   if (disposed) return
@@ -1172,7 +1174,7 @@ async function loadDeferredLinkedTemplate(
       ...destination,
       retryOnReload: false,
       template: undefined,
-      activatedWorkflow: undefined
+      activatedWorkflow: undefined,
     }
   }
 
@@ -1181,8 +1183,8 @@ async function loadDeferredLinkedTemplate(
     destination.deploymentConfirmed,
     {
       isReady,
-      isCurrent
-    }
+      isCurrent,
+    },
   )
   if (isLinkedTemplateRouteCurrent()) return { ...destination, ...loaded }
 }
@@ -1192,7 +1194,7 @@ async function completeStartupLinks(
   deploymentConfirmed: boolean,
   urlTemplate: Awaited<ReturnType<typeof loadStartupTemplate>>['template'],
   hasLinkedTemplateNavigation: boolean,
-  startupOutcome: StartupOutcome | undefined
+  startupOutcome: StartupOutcome | undefined,
 ) {
   const showFallbackFirst = hasLinkedTemplateNavigation && !deploymentConfirmed
   let retryOnReload = false
@@ -1209,7 +1211,7 @@ async function completeStartupLinks(
     deploymentConfirmed,
     urlTemplate?.id,
     hasLinkedTemplateNavigation || hasTemplateOnlyWorkspaceLaunch,
-    retryOnReload
+    retryOnReload,
   )
 
   if (!showFallbackFirst) await showReadyEditor()
@@ -1219,7 +1221,7 @@ async function completeStartupLinks(
     await useFirstRunEntry().handleUrlWorkflow(
       startupOutcome,
       urlTemplate?.source === 'default' ? urlTemplate.id : undefined,
-      sharedStatus
+      sharedStatus,
     )
   } catch (error) {
     console.error('[GraphCanvas] Failed to offer the first-run tour:', error)
@@ -1227,6 +1229,7 @@ async function completeStartupLinks(
 }
 
 onMounted(async () => {
+  if (isCloud && !hasPendingDeploymentSwitchProject()) api.prefetchNodeDefs()
   activeStartup = startupOwner
   bootstrapTracer.resumeWatchdog()
   comfyApp.vueAppReady = true
@@ -1267,24 +1270,24 @@ onMounted(async () => {
     await Promise.all([
       until(() => isI18nReady.value || !!i18nError.value).toBe(true),
       bootstrapTracer.settle('bootstrap/new-user', () =>
-        useNewUserService().initializeIfNewUser()
-      )
+        useNewUserService().initializeIfNewUser(),
+      ),
     ])
     if (i18nError.value) {
       console.warn(
         '[GraphCanvas] Failed to load custom nodes i18n:',
-        i18nError.value
+        i18nError.value,
       )
     }
 
     await bootstrapTracer.settle('bootstrap/extensions-load', () =>
-      loadExtensions(lateCustomNodeWork.signal)
+      loadExtensions(lateCustomNodeWork.signal),
     )
 
     const canvas = canvasRef.value
     if (!canvas) throw new TypeError('GraphCanvas mounted without a canvas')
     deploymentConfirmed = await prepareStartupDeployment(
-      hasLinkedTemplateNavigation
+      hasLinkedTemplateNavigation,
     )
     if (disposed) return
     await comfyApp.setup(canvas)
@@ -1297,7 +1300,7 @@ onMounted(async () => {
     window.app = comfyApp
     Object.defineProperty(window, 'graph', {
       configurable: true,
-      get: () => comfyApp.rootGraph
+      get: () => comfyApp.rootGraph,
     })
 
     comfyAppReady.value = true
@@ -1313,13 +1316,13 @@ onMounted(async () => {
         await workflowPersistence.restoreWorkflowTabsState()
         const result = await loadStartupTemplate(
           hasLinkedTemplateNavigation,
-          deploymentConfirmed
+          deploymentConfirmed,
         )
         if (!workflowStore.activeWorkflow)
           await useWorkflowService().loadDefaultWorkflow()
         await useFirstRunEntry().handleStartupOutcome(startupOutcome)
         return result
-      }
+      },
     )
     urlTemplate = loaded.template
     startupWorkflow = loaded.activatedWorkflow ?? captureStartupWorkflow()
@@ -1335,7 +1338,7 @@ onMounted(async () => {
     deploymentConfirmed,
     urlTemplate,
     hasLinkedTemplateNavigation,
-    startupOutcome
+    startupOutcome,
   )
   startupLinksComplete = true
   await runAbandonedLaunchActions()
@@ -1364,7 +1367,7 @@ useEventListener(
   canvasRef,
   'pointerdown',
   collapseOutsideSelectionOnPrimaryPointerDown,
-  { capture: true }
+  { capture: true },
 )
 
 function forwardPointerDownPanEvent(e: PointerEvent) {
@@ -1395,7 +1398,7 @@ function forwardKeyDownToCanvas(e: KeyboardEvent) {
 
 function forwardPanEvent(
   e: PointerEvent,
-  isMiddleInput: (event: PointerEvent) => boolean
+  isMiddleInput: (event: PointerEvent) => boolean,
 ) {
   if (!isMiddleInput(e)) return
   if (shouldIgnoreCopyPaste(e.target) && document.activeElement === e.target)

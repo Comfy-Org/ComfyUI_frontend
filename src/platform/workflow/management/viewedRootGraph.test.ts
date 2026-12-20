@@ -4,7 +4,7 @@ import { computed, shallowRef } from 'vue'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   provideViewedRootGraph,
-  viewedRootGraph
+  viewedRootGraph,
 } from '@/platform/workflow/management/viewedRootGraph'
 
 describe('viewedRootGraph', () => {

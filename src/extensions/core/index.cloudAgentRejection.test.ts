@@ -9,16 +9,16 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: true
+  isNightly: true,
 }))
 vi.mock(import('./agentPanel'), () =>
-  Promise.reject(new Error('chunk fetch failed'))
+  Promise.reject(new Error('chunk fetch failed')),
 )
 
 await Promise.all(
   Object.values(import.meta.glob(['./cloud*.ts', '!./*.test.ts'])).map((load) =>
-    load()
-  )
+    load(),
+  ),
 )
 const { registerCoreExtensions } = await import('./index')
 
@@ -34,12 +34,12 @@ describe('cloud core extensions when the Agent panel chunk import rejects', () =
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         message: 'Failed to load the Agent panel extension module',
-        cause: expect.any(Error)
+        cause: expect.any(Error),
       }),
       {
         surface: 'agent',
-        errorType: 'error_loading_agent_panel_extension'
-      }
+        errorType: 'error_loading_agent_panel_extension',
+      },
     )
   })
 })

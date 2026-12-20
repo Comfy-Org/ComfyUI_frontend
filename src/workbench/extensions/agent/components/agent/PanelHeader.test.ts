@@ -10,8 +10,8 @@ function mount(isMaximized = false) {
   return render(PanelHeader, {
     props: { isMaximized },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -29,7 +29,7 @@ describe('PanelHeader', () => {
     [false, 'New chat'],
     [false, 'Maximize panel'],
     [true, 'Minimize panel'],
-    [false, 'Close']
+    [false, 'Close'],
   ] as const)(
     'shows the %s panel tooltip for %s',
     async ([isMaximized, label]) => {
@@ -37,9 +37,9 @@ describe('PanelHeader', () => {
 
       await userEvent.hover(screen.getByRole('button', { name: label }))
       expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-        label
+        label,
       )
-    }
+    },
   )
 
   it('asks to restart the onboarding tour from the info button', async () => {

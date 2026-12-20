@@ -19,13 +19,13 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import {
   ancestorsOf,
-  createGraphDiagnostics
+  createGraphDiagnostics,
 } from '@/platform/execution/diagnostics/graphDiagnostics'
 import type { GraphDiagnostics } from '@/platform/execution/diagnostics/graphDiagnostics'
 import {
   slotClearTargets,
   targetsBackInRange,
-  withoutSimpleErrors
+  withoutSimpleErrors,
 } from '@/platform/execution/diagnostics/nodeErrorClearing'
 import { findLiveRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -76,13 +76,13 @@ interface WidgetRelatedErrorsClear {
 }
 
 function withUnverifiedAsMissing<T extends { isMissing?: boolean }>(
-  candidates: T[] | null | undefined
+  candidates: T[] | null | undefined,
 ): T[] | null {
   return (
     candidates?.map((candidate) =>
       candidate.isMissing === undefined
         ? { ...candidate, isMissing: true }
-        : candidate
+        : candidate,
     ) ?? null
   )
 }
@@ -103,13 +103,13 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   }
 
   function nodeErrorsFor(
-    rootGraphId: RootGraphId
+    rootGraphId: RootGraphId,
   ): Record<string, NodeError> | null {
     return runErrorsFor(rootGraphId)?.nodeErrors ?? null
   }
 
   function executionErrorFor(
-    rootGraphId: RootGraphId
+    rootGraphId: RootGraphId,
   ): ExecutionErrorWsMessage | null {
     return runErrorsFor(rootGraphId)?.executionError ?? null
   }
@@ -119,7 +119,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   }
 
   function nodeWarningsFor(
-    rootGraphId: RootGraphId
+    rootGraphId: RootGraphId,
   ): Record<string, string[]> | null {
     const jobId = runErrorsFor(rootGraphId)?.nodeWarningsJobId
     return (jobId && nodeWarningsByJob.value.get(jobId)) || null
@@ -127,7 +127,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   function updateRunErrors(
     rootGraphId: RootGraphId,
-    patch: Partial<RunErrorState>
+    patch: Partial<RunErrorState>,
   ) {
     const next: RunErrorState = {
       absorbedValidationErrors: new WeakMap(),
@@ -138,7 +138,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       nodeWarningsJobId: null,
       promptErrorRecordedAt: null,
       ...runErrorsByRoot.value.get(rootGraphId),
-      ...patch
+      ...patch,
     }
 
     if (
@@ -185,10 +185,10 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     rootGraph: LGraph | undefined,
     rawNodeId: NodeExecutionId,
     nodeError: NodeError,
-    error: NodeValidationError
+    error: NodeValidationError,
   ): ValidationErrorSurface[] {
     const rawErrorRecord = {
-      [rawNodeId]: { ...nodeError, errors: [error] }
+      [rawNodeId]: { ...nodeError, errors: [error] },
     }
     const surfacedErrorRecord = rootGraph
       ? liftNodeErrorsToBoundary(rootGraph, rawErrorRecord)
@@ -199,13 +199,13 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
         const executionId = tryNormalizeNodeExecutionId(surfaceNodeId)
         if (!executionId) return []
         return surfaceNodeError.errors.map((error) => ({ executionId, error }))
-      }
+      },
     )
   }
 
   function captureValidationErrorSurfaces(
     rootGraph: LGraph,
-    nodeErrors: Record<string, NodeError>
+    nodeErrors: Record<string, NodeError>,
   ): void {
     for (const [rawNodeId, nodeError] of Object.entries(nodeErrors)) {
       const executionId = tryNormalizeNodeExecutionId(rawNodeId)
@@ -213,7 +213,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       for (const error of nodeError.errors) {
         validationErrorSurfaces.set(
           toRaw(error),
-          getValidationErrorSurfaces(rootGraph, executionId, nodeError, error)
+          getValidationErrorSurfaces(rootGraph, executionId, nodeError, error),
         )
       }
     }
@@ -223,7 +223,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     rootGraph: LGraph | undefined,
     executionId: NodeExecutionId,
     nodeError: NodeError,
-    error: NodeValidationError
+    error: NodeValidationError,
   ): ValidationErrorSurface[] {
     const rawError = toRaw(error)
     const cached = validationErrorSurfaces.get(rawError)
@@ -233,7 +233,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       rootGraph,
       executionId,
       nodeError,
-      error
+      error,
     )
     if (rootGraph) validationErrorSurfaces.set(rawError, surfaces)
     return surfaces
@@ -241,7 +241,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   function beginAddedNodeErrorScan(
     rootGraph: LGraph,
-    executionId: NodeExecutionId
+    executionId: NodeExecutionId,
   ): () => void {
     const scansForGraph = pendingAddedNodeScans.get(rootGraph) ?? new Map()
     scansForGraph.set(executionId, (scansForGraph.get(executionId) ?? 0) + 1)
@@ -262,7 +262,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   function hasPendingAddedNodeErrorScan(
     rootGraph: LGraph,
-    executionId: NodeExecutionId
+    executionId: NodeExecutionId,
   ): boolean {
     void pendingAddedNodeScanRevision.value
     return (pendingAddedNodeScans.get(rootGraph)?.get(executionId) ?? 0) > 0
@@ -278,14 +278,14 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   function classifyMissingResource(
     surfaces: ValidationErrorSurface[],
-    { models, media }: MissingResourceCandidates
+    { models, media }: MissingResourceCandidates,
   ): MissingResourceAbsorption | null {
     for (const { executionId, error } of surfaces) {
       const kind = classifyValidationErrorAbsorption(
         models ?? null,
         media ?? null,
         error,
-        executionId
+        executionId,
       )
       if (kind) return kind
     }
@@ -295,7 +295,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   function reconcileAbsorbedErrors(
     rootGraphId: RootGraphId,
     { models, media }: MissingResourceCandidates,
-    previous?: MissingResourceCandidates
+    previous?: MissingResourceCandidates,
   ) {
     const rootGraph = findLiveRootGraph(rootGraphId)
     if (isGraphLoading(rootGraph)) return
@@ -306,7 +306,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     const current = { models, media }
     const possiblyMissing = {
       models: withUnverifiedAsMissing(models),
-      media: withUnverifiedAsMissing(media)
+      media: withUnverifiedAsMissing(media),
     }
     const updated = filterNodeErrors(rootGraph, record, (surfaces, error) => {
       const rawError = toRaw(error)
@@ -337,8 +337,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     record: Record<string, NodeError>,
     keepAndRecord: (
       surfaces: ValidationErrorSurface[],
-      error: NodeValidationError
-    ) => boolean
+      error: NodeValidationError,
+    ) => boolean,
   ): Record<string, NodeError> | null {
     let changed = false
     const updated: Record<string, NodeError> = {}
@@ -354,10 +354,10 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
             rootGraph,
             executionId,
             nodeError,
-            error
+            error,
           ),
-          error
-        )
+          error,
+        ),
       )
       if (remaining.length === nodeError.errors.length) {
         updated[rawNodeId] = nodeError
@@ -373,17 +373,17 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   function retireResolvedMissingResourceErrors(
     rootGraphId: RootGraphId,
-    candidates: MissingResourceCandidates
+    candidates: MissingResourceCandidates,
   ) {
     reconcileAbsorbedErrors(rootGraphId, candidates)
   }
 
   function currentResourceCandidates(
-    rootGraphId: RootGraphId
+    rootGraphId: RootGraphId,
   ): MissingResourceCandidates {
     return {
       models: missingModelStore.missingModelCandidatesFor(rootGraphId),
-      media: missingMediaStore.missingMediaCandidatesFor(rootGraphId)
+      media: missingMediaStore.missingMediaCandidatesFor(rootGraphId),
     }
   }
 
@@ -394,8 +394,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
           .filter(([, state]) => state.nodeErrors)
           .map(([rootGraphId]) => [
             rootGraphId,
-            currentResourceCandidates(rootGraphId)
-          ])
+            currentResourceCandidates(rootGraphId),
+          ]),
       ),
     (next, previous) => {
       for (const [rootGraphId, candidates] of next) {
@@ -407,21 +407,21 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
           continue
         reconcileAbsorbedErrors(rootGraphId, candidates, before)
       }
-    }
+    },
   )
 
   /** Replaces the root graph's node errors; empty or null means the run produced none. */
   function recordNodeErrors(
     rootGraphId: RootGraphId,
     nodeErrors: Record<string, NodeError> | null,
-    jobId: string | null = null
+    jobId: string | null = null,
   ) {
     const record =
       nodeErrors && Object.keys(nodeErrors).length > 0 ? nodeErrors : null
     updateRunErrors(rootGraphId, {
       nodeErrors: record,
       nodeErrorsJobId: record ? jobId : null,
-      absorbedValidationErrors: new WeakMap()
+      absorbedValidationErrors: new WeakMap(),
     })
     if (!record) return
     const rootGraph = findLiveRootGraph(rootGraphId)
@@ -436,7 +436,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   function recordSubmissionNodeErrors(
     rootGraphId: RootGraphId,
     nodeErrors: Record<string, NodeError> | null | undefined,
-    jobId: string | undefined
+    jobId: string | undefined,
   ) {
     if (nodeErrors && Object.keys(nodeErrors).length > 0) {
       recordNodeErrors(rootGraphId, nodeErrors, jobId ?? null)
@@ -476,7 +476,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   function surfaceNodeErrors(
     rootGraphId: RootGraphId,
     nodeErrors: Record<string, NodeError>,
-    jobId: string
+    jobId: string,
   ) {
     recordNodeErrors(rootGraphId, nodeErrors, jobId)
     if (nodeErrorsFor(rootGraphId)) showErrorOverlayIfViewed(rootGraphId)
@@ -484,14 +484,14 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   function recordExecutionError(
     rootGraphId: RootGraphId,
-    detail: ExecutionErrorWsMessage
+    detail: ExecutionErrorWsMessage,
   ) {
     updateRunErrors(rootGraphId, { executionError: detail })
   }
 
   function recordPromptError(
     rootGraphId: RootGraphId,
-    promptError: PromptError
+    promptError: PromptError,
   ) {
     updateRunErrors(rootGraphId, { promptError, promptErrorRecordedAt: null })
   }
@@ -499,18 +499,18 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   /** Records a run the server refused at submission; runs queued before it don't clear it. */
   function recordSubmissionRefusal(
     rootGraphId: RootGraphId,
-    promptError: PromptError
+    promptError: PromptError,
   ) {
     updateRunErrors(rootGraphId, {
       promptError,
-      promptErrorRecordedAt: performance.now()
+      promptErrorRecordedAt: performance.now(),
     })
   }
 
   /** Clears `rootGraphId`'s run errors; `keepNodeWarnings` leaves its last job's warnings shown. */
   function clearRunErrors(
     rootGraphId: RootGraphId,
-    { keepNodeWarnings = false }: { keepNodeWarnings?: boolean } = {}
+    { keepNodeWarnings = false }: { keepNodeWarnings?: boolean } = {},
   ) {
     if (keepNodeWarnings)
       updateRunErrors(rootGraphId, {
@@ -518,7 +518,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
         nodeErrors: null,
         executionError: null,
         promptError: null,
-        promptErrorRecordedAt: null
+        promptErrorRecordedAt: null,
       })
     else runErrorsByRoot.value.delete(rootGraphId)
     errorOverlayStore.dismissErrorOverlay(rootGraphId)
@@ -527,12 +527,12 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   function recordNodeWarning(
     jobId: string,
     executionId: string,
-    message: string
+    message: string,
   ) {
     const warnings = nodeWarningsByJob.value.get(jobId)
     nodeWarningsByJob.value.set(jobId, {
       ...warnings,
-      [executionId]: [...(warnings?.[executionId] ?? []), message]
+      [executionId]: [...(warnings?.[executionId] ?? []), message],
     })
   }
 
@@ -545,7 +545,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     const warnings = jobId && nodeWarningsByJob.value.get(jobId)
     if (!warnings) return
     const removed = Object.keys(warnings).filter(
-      (id) => id === executionId || id.startsWith(`${executionId}:`)
+      (id) => id === executionId || id.startsWith(`${executionId}:`),
     )
     if (!removed.length) return
     const remaining = omit(warnings, removed)
@@ -557,8 +557,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   function pruneNodeWarnings(isLiveJob: (jobId: string) => boolean) {
     const shown = new Set(
       [...runErrorsByRoot.value.values()].map(
-        (state) => state.nodeWarningsJobId
-      )
+        (state) => state.nodeWarningsJobId,
+      ),
     )
     for (const jobId of nodeWarningsByJob.value.keys()) {
       if (!shown.has(jobId) && !isLiveJob(jobId))
@@ -568,7 +568,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   function promptErrorOutlivesJob(
     rootGraphId: RootGraphId,
-    jobSubmittedAt: number | undefined
+    jobSubmittedAt: number | undefined,
   ) {
     const recordedAt = runErrorsFor(rootGraphId)?.promptErrorRecordedAt
     return (
@@ -581,13 +581,13 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   /** Clears the errors a job's start makes obsolete; a prompt error recorded after the job was submitted outlives it. */
   function clearExecutionStartErrors(
     rootGraphId: RootGraphId,
-    jobSubmittedAt?: number
+    jobSubmittedAt?: number,
   ) {
     updateRunErrors(
       rootGraphId,
       promptErrorOutlivesJob(rootGraphId, jobSubmittedAt)
         ? { executionError: null }
-        : { executionError: null, promptError: null }
+        : { executionError: null, promptError: null },
     )
     if (!nodeErrorsFor(rootGraphId) && !promptErrorFor(rootGraphId))
       errorOverlayStore.dismissErrorOverlay(rootGraphId)
@@ -601,7 +601,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   function clearTargets(
     rootGraphId: RootGraphId,
-    targets: { executionId: NodeExecutionId; slotName?: string }[]
+    targets: { executionId: NodeExecutionId; slotName?: string }[],
   ): void {
     const nodeErrors = nodeErrorsFor(rootGraphId)
     if (!nodeErrors) return
@@ -618,7 +618,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   function clearSimpleNodeErrors(
     rootGraph: LGraph,
     executionId: NodeExecutionId,
-    slotName?: string
+    slotName?: string,
   ): void {
     clearTargets(
       toRootGraphId(rootGraph.id),
@@ -628,8 +628,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
             rootGraph,
             diagnosticsFor(rootGraph).surfacedNodeErrors,
             executionId,
-            slotName
-          )
+            slotName,
+          ),
     )
   }
 
@@ -638,7 +638,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     executionId: NodeExecutionId,
     widgetName: string,
     newValue: unknown,
-    options?: { min?: number; max?: number }
+    options?: { min?: number; max?: number },
   ): void {
     const rootGraphId = toRootGraphId(rootGraph.id)
     const nodeErrors = nodeErrorsFor(rootGraphId)
@@ -648,11 +648,11 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       rootGraph,
       diagnosticsFor(rootGraph).surfacedNodeErrors,
       executionId,
-      widgetName
+      widgetName,
     )
     clearTargets(
       rootGraphId,
-      targetsBackInRange(nodeErrors, targets, newValue, options)
+      targetsBackInRange(nodeErrors, targets, newValue, options),
     )
   }
 
@@ -662,7 +662,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     errorInputName,
     widgetName,
     newValue,
-    bounds
+    bounds,
   }: WidgetRelatedErrorsClear): void {
     const rootGraphId = toRootGraphId(rootGraph.id)
     clearSlotErrorsWithRangeCheck(
@@ -670,24 +670,24 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       executionId,
       errorInputName,
       newValue,
-      bounds
+      bounds,
     )
     missingModelStore.removeMissingModelByWidget(
       rootGraphId,
       executionId,
-      widgetName
+      widgetName,
     )
     missingMediaStore.removeMissingMediaByWidget(
       rootGraphId,
       executionId,
-      widgetName
+      widgetName,
     )
   }
 
   function surfaceMissingModels(
     rootGraphId: RootGraphId,
     models: MissingModelCandidate[],
-    options?: { silent?: boolean }
+    options?: { silent?: boolean },
   ) {
     if (options?.silent && !isErrorOverlayOpenFor(rootGraphId))
       errorOverlayStore.dismissErrorOverlay(rootGraphId)
@@ -699,7 +699,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   function surfaceMissingMedia(
     rootGraphId: RootGraphId,
     media: MissingMediaCandidate[],
-    options?: { silent?: boolean }
+    options?: { silent?: boolean },
   ) {
     if (options?.silent && !isErrorOverlayOpenFor(rootGraphId))
       errorOverlayStore.dismissErrorOverlay(rootGraphId)
@@ -717,7 +717,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
         nodeErrorsFor,
         executionErrorFor,
         promptErrorFor,
-        nodeWarningsFor
+        nodeWarningsFor,
       })
       return projected
     })!
@@ -743,16 +743,16 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
         return {
           nodeErrors: diagnostics.surfacedNodeErrors,
           missingModelExecutionIds: ancestorsOf(
-            missingModelStore.missingModelNodeIds(rootGraphId)
+            missingModelStore.missingModelNodeIds(rootGraphId),
           ),
           missingMediaExecutionIds: ancestorsOf(
-            missingMediaStore.missingMediaNodeIds(rootGraphId)
+            missingMediaStore.missingMediaNodeIds(rootGraphId),
           ),
           missingNodeExecutionIds: ancestorsOf(
-            missingNodesStore.missingNodeExecutionIds(rootGraphId)
-          )
+            missingNodesStore.missingNodeExecutionIds(rootGraphId),
+          ),
         }
-      })
+      }),
     )
   }
 
@@ -791,6 +791,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     clearWidgetRelatedErrors,
 
     surfaceMissingModels,
-    surfaceMissingMedia
+    surfaceMissingMedia,
   }
 })

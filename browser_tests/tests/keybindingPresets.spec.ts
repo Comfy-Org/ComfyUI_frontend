@@ -13,16 +13,16 @@ const TEST_PRESET = {
     {
       commandId: 'Comfy.Canvas.SelectAll',
       combo: { key: 'a', ctrl: true, shift: true },
-      targetElementId: 'graph-canvas-container'
-    }
+      targetElementId: 'graph-canvas-container',
+    },
   ],
   unsetBindings: [
     {
       commandId: 'Comfy.Canvas.SelectAll',
       combo: { key: 'a', ctrl: true },
-      targetElementId: 'graph-canvas-container'
-    }
-  ]
+      targetElementId: 'graph-canvas-container',
+    },
+  ],
 }
 
 async function importPreset(page: Page, preset: typeof TEST_PRESET) {
@@ -43,13 +43,13 @@ test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 test.afterEach(async ({ comfyPage }) => {
   await comfyPage.request.fetch(
     `${comfyPage.url}/api/userdata/keybindings%2Ftest-preset.json`,
-    { method: 'DELETE' }
+    { method: 'DELETE' },
   )
 })
 
 test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
   test('Can import a preset, use remapped keybinding, and switch back to default', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(30000)
     const { page } = comfyPage
@@ -94,7 +94,7 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
 
     // Handle unsaved changes dialog if the preset was marked as modified
     const discardButton = page.getByRole('button', {
-      name: /Discard and Switch/i
+      name: /Discard and Switch/i,
     })
     if (await discardButton.isVisible({ timeout: 2000 }).catch(() => false)) {
       await discardButton.click()
@@ -178,7 +178,7 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
 
     // Confirm deletion in the dialog
     const confirmDialog = page.getByRole('dialog', {
-      name: /Delete the current preset/i
+      name: /Delete the current preset/i,
     })
     await confirmDialog.getByRole('button', { name: /Delete/i }).click()
 
@@ -230,7 +230,7 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
     // Cleanup: delete the my-custom-preset file
     await comfyPage.request.fetch(
       `${comfyPage.url}/api/userdata/keybindings%2Fmy-custom-preset.json`,
-      { method: 'DELETE' }
+      { method: 'DELETE' },
     )
   })
 })

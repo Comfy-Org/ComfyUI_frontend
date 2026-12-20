@@ -5,7 +5,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createPromotedMediaRuntime,
-  seedMediaNodeDefs
+  seedMediaNodeDefs,
 } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import { scanNodeMediaCandidates } from '@/platform/workflowErrors/missingMedia/missingMediaScan'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
@@ -14,7 +14,7 @@ import { markDeletedAssetsAsMissingMedia } from '@/platform/assets/integration/m
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/platform/workflowErrors/missingMedia/missingMediaScan'), {
-  spy: true
+  spy: true,
 })
 const mockScanNodeMediaCandidates = vi.mocked(scanNodeMediaCandidates)
 
@@ -36,8 +36,8 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
       type: 'LoadImage',
       widgets: [
         { name: 'image', value: 'sub/foo.png [output]' },
-        { name: 'mask', value: 'unrelated.png' }
-      ]
+        { name: 'mask', value: 'unrelated.png' },
+      ],
     }
     mockScanNodeMediaCandidates.mockReturnValue([
       {
@@ -46,7 +46,7 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
         widgetName: 'image',
         mediaType: 'image',
         name: 'sub/foo.png [output]',
-        isMissing: undefined
+        isMissing: undefined,
       },
       {
         nodeId: '1',
@@ -54,13 +54,13 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
         widgetName: 'mask',
         mediaType: 'image',
         name: 'unrelated.png',
-        isMissing: undefined
-      }
+        isMissing: undefined,
+      },
     ])
 
     markDeletedAssetsAsMissingMedia(
       makeGraph([node]),
-      new Set(['sub/foo.png [output]'])
+      new Set(['sub/foo.png [output]']),
     )
 
     const store = useMissingMediaStore()
@@ -71,8 +71,8 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
         widgetName: 'image',
         mediaType: 'image',
         name: 'sub/foo.png [output]',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
   })
 
@@ -80,24 +80,24 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
     const inputNode = {
       id: 2,
       type: 'LoadImage',
-      widgets: [{ name: 'image', value: 'foo.png' }]
+      widgets: [{ name: 'image', value: 'foo.png' }],
     }
     const outputNode = {
       id: 3,
       type: 'LoadImage',
-      widgets: [{ name: 'image', value: 'foo.png [output]' }]
+      widgets: [{ name: 'image', value: 'foo.png [output]' }],
     }
 
     markDeletedAssetsAsMissingMedia(
       makeGraph([inputNode, outputNode]),
-      new Set(['foo.png'])
+      new Set(['foo.png']),
     )
 
     expect(mockScanNodeMediaCandidates).toHaveBeenCalledTimes(1)
     expect(mockScanNodeMediaCandidates).toHaveBeenCalledWith(
       expect.anything(),
       inputNode,
-      { includeTemp: true }
+      { includeTemp: true },
     )
   })
 
@@ -106,18 +106,18 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
       id: 4,
       type: 'LoadImage',
       mode: 4,
-      widgets: [{ name: 'image', value: 'foo.png [output]' }]
+      widgets: [{ name: 'image', value: 'foo.png [output]' }],
     }
     const never = {
       id: 5,
       type: 'LoadImage',
       mode: 2,
-      widgets: [{ name: 'image', value: 'foo.png [output]' }]
+      widgets: [{ name: 'image', value: 'foo.png [output]' }],
     }
 
     markDeletedAssetsAsMissingMedia(
       makeGraph([bypassed, never]),
-      new Set(['foo.png [output]'])
+      new Set(['foo.png [output]']),
     )
 
     expect(mockScanNodeMediaCandidates).not.toHaveBeenCalled()
@@ -129,13 +129,13 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
     const inner = {
       id: 100,
       type: 'LoadImage',
-      widgets: [{ name: 'image', value: 'nested.png [output]' }]
+      widgets: [{ name: 'image', value: 'nested.png [output]' }],
     }
     const wrapper = {
       id: 50,
       widgets: [],
       isSubgraphNode: () => true,
-      subgraph: { nodes: [inner] }
+      subgraph: { nodes: [inner] },
     }
     mockScanNodeMediaCandidates.mockReturnValue([
       {
@@ -144,13 +144,13 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
         widgetName: 'image',
         mediaType: 'image',
         name: 'nested.png [output]',
-        isMissing: undefined
-      }
+        isMissing: undefined,
+      },
     ])
 
     markDeletedAssetsAsMissingMedia(
       makeGraph([wrapper]),
-      new Set(['nested.png [output]'])
+      new Set(['nested.png [output]']),
     )
 
     const store = useMissingMediaStore()
@@ -161,15 +161,15 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
         widgetName: 'image',
         mediaType: 'image',
         name: 'nested.png [output]',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
   })
 
   it.for([
     'deleted-host-only.png',
     'deleted-host-only.png [temp]',
-    'deleted-host-only.png[temp]'
+    'deleted-host-only.png[temp]',
   ])(
     'marks a deleted asset referenced only by a promoted host widget: %s',
     (deletedValue) => {
@@ -178,7 +178,7 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
         hostIds: [50],
         hostValue: deletedValue,
         sourceValue: 'stale-interior.png',
-        sourceOptions: []
+        sourceOptions: [],
       })
       mockScanNodeMediaCandidates.mockRestore()
 
@@ -186,8 +186,8 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
 
       expect(
         useMissingMediaStore().missingMediaCandidatesFor(
-          toRootGraphId(rootGraph.id)
-        )
+          toRootGraphId(rootGraph.id),
+        ),
       ).toEqual([
         {
           nodeId: '50',
@@ -196,22 +196,22 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
           promotedSources: [
             {
               executionId: '50:100',
-              widgetName: 'image'
-            }
+              widgetName: 'image',
+            },
           ],
           mediaType: 'image',
           name: deletedValue,
-          isMissing: true
-        }
+          isMissing: true,
+        },
       ])
-    }
+    },
   )
 
   it('is a no-op when no nodes reference any deleted value', () => {
     const node = {
       id: 2,
       type: 'LoadImage',
-      widgets: [{ name: 'image', value: 'kept.png' }]
+      widgets: [{ name: 'image', value: 'kept.png' }],
     }
 
     markDeletedAssetsAsMissingMedia(makeGraph([node]), new Set(['gone.png']))

@@ -2,7 +2,7 @@ import type { FirebaseOptions } from 'firebase/app'
 import {
   browserLocalPersistence,
   browserSessionPersistence,
-  indexedDBLocalPersistence
+  indexedDBLocalPersistence,
 } from 'firebase/auth'
 
 import { createFirebaseIdentity } from '@comfyorg/account-core/firebase'
@@ -14,7 +14,7 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 class FirebaseBeforeRemoteConfigError extends Error {
   constructor() {
     super(
-      'Firebase resolved before remote config loaded: initialize() belongs after the startup/remote-config phase'
+      'Firebase resolved before remote config loaded: initialize() belongs after the startup/remote-config phase',
     )
     this.name = 'FirebaseBeforeRemoteConfigError'
   }
@@ -34,12 +34,12 @@ const APP_NAME = '[DEFAULT]'
 const localStorageFirst = [
   browserLocalPersistence,
   indexedDBLocalPersistence,
-  browserSessionPersistence
+  browserSessionPersistence,
 ]
 const indexedDBFirst = [
   indexedDBLocalPersistence,
   browserLocalPersistence,
-  browserSessionPersistence
+  browserSessionPersistence,
 ]
 
 function localStorageHasRoomForAuth(storage: SafeStorage): boolean {
@@ -66,5 +66,5 @@ export const firebaseIdentity = createFirebaseIdentity({
   options: loadedFirebaseConfig,
   appName: APP_NAME,
   persistenceFor: authPersistenceFor,
-  watchPopupSignIn: true
+  watchPopupSignIn: true,
 })

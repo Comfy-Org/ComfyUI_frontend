@@ -4,7 +4,7 @@ import { nextTick } from 'vue'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -21,12 +21,12 @@ function stepsTooBig(nodeId: string | number) {
           type: 'value_bigger_than_max',
           message: 'Too big',
           details: '',
-          extra_info: { input_name: 'steps' }
-        }
+          extra_info: { input_name: 'steps' },
+        },
       ],
       dependent_outputs: [],
-      class_type: 'KSampler'
-    }
+      class_type: 'KSampler',
+    },
   }
 }
 
@@ -47,7 +47,7 @@ function syncedSubgraphGraph() {
     id: toRootGraphId(graph.id),
     interiorNode,
     subgraphNode,
-    store
+    store,
   }
 }
 
@@ -71,7 +71,7 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
       id: toRootGraphId(graph.id),
       nodeA,
       nodeB,
-      store: useExecutionErrorStore()
+      store: useExecutionErrorStore(),
     }
   }
 
@@ -96,7 +96,7 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
     const { id, nodeA, nodeB } = setupGraphWithStore()
     const settingStore = useSettingStore()
     useMissingNodesErrorStore().setMissingNodeTypes(id, [
-      { type: 'GoneNode', nodeId: String(nodeA.id), isReplaceable: false }
+      { type: 'GoneNode', nodeId: String(nodeA.id), isReplaceable: false },
     ])
     await nextTick()
     expect(nodeA.has_errors).toBe(true)
@@ -135,12 +135,12 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
             type: 'required_input_missing',
             message: 'Missing',
             details: '',
-            extra_info: { input_name: 'model' }
-          }
+            extra_info: { input_name: 'model' },
+          },
         ],
         dependent_outputs: [],
-        class_type: 'KSampler'
-      }
+        class_type: 'KSampler',
+      },
     })
     await nextTick()
 
@@ -174,7 +174,7 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
 
     store.recordNodeErrors(
       toRootGraphId(otherGraph.id),
-      stepsTooBig(otherNode.id)
+      stepsTooBig(otherNode.id),
     )
     await nextTick()
 
@@ -194,12 +194,12 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
             type: 'required_input_missing',
             message: 'Missing',
             details: '',
-            extra_info: { input_name: 'value' }
-          }
+            extra_info: { input_name: 'value' },
+          },
         ],
         dependent_outputs: [],
-        class_type: 'InnerNode'
-      }
+        class_type: 'InnerNode',
+      },
     })
     await nextTick()
 
@@ -212,7 +212,7 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
     { kind: 'model', showsErrorsTab: true, flagged: true },
     { kind: 'model', showsErrorsTab: false, flagged: false },
     { kind: 'media', showsErrorsTab: true, flagged: true },
-    { kind: 'media', showsErrorsTab: false, flagged: false }
+    { kind: 'media', showsErrorsTab: false, flagged: false },
   ] as const)(
     'flags nodes with missing $kind: $flagged when the Errors tab shown is $showsErrorsTab',
     async ({ kind, showsErrorsTab, flagged }) => {
@@ -229,8 +229,8 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
             widgetName: 'ckpt_name',
             isAssetSupported: false,
             name: 'missing.safetensors',
-            isMissing: true
-          }
+            isMissing: true,
+          },
         ])
       } else {
         useMissingMediaStore().setMissingMedia(id, [
@@ -240,15 +240,15 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
             widgetName: 'image',
             mediaType: 'image',
             name: 'photo.png',
-            isMissing: true
-          }
+            isMissing: true,
+          },
         ])
       }
       await nextTick()
 
       expect(!!nodeA.has_errors).toBe(flagged)
       expect(nodeB.has_errors).toBeFalsy()
-    }
+    },
   )
 
   it('clears has_errors when missing models are removed', async () => {
@@ -262,8 +262,8 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
         widgetName: 'ckpt_name',
         isAssetSupported: false,
         name: 'missing.safetensors',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
     await nextTick()
     expect(nodeA.has_errors).toBe(true)
@@ -284,8 +284,8 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
         widgetName: 'ckpt_name',
         isAssetSupported: false,
         name: 'missing.safetensors',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
     await nextTick()
 

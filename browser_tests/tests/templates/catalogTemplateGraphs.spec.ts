@@ -22,9 +22,9 @@ test.describe('Template graphs from the catalog', { tag: '@workflow' }, () => {
         makeTemplate({
           name: TEMPLATE,
           title: 'Catalog Graph',
-          workflowUrl: CATALOG_GRAPH
-        })
-      ])
+          workflowUrl: CATALOG_GRAPH,
+        }),
+      ]),
     )
     await templateApi.mock()
     await templateApi.mockWorkflow(TEMPLATE, WORKFLOW)
@@ -41,9 +41,9 @@ test.describe('Template graphs from the catalog', { tag: '@workflow' }, () => {
         ? route.fulfill({
             status,
             path: WORKFLOW,
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
           })
-        : route.fulfill({ status, body: '' })
+        : route.fulfill({ status, body: '' }),
     )
   }
 
@@ -59,7 +59,7 @@ test.describe('Template graphs from the catalog', { tag: '@workflow' }, () => {
 
   for (const status of [503, 404, 429]) {
     test(`tries the static graph once when catalog media answers ${status}`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await serveCatalogGraph(comfyPage.page, status)
       await comfyPage.command.executeCommand('Comfy.BrowseTemplates')

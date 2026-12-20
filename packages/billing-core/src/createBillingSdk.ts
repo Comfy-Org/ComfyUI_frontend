@@ -12,7 +12,7 @@ import type {
   HostedBillingDestination,
   PaymentMethodsReader,
   PlansReader,
-  TopupCommand
+  TopupCommand,
 } from '@comfyorg/account-core/billing'
 import {
   createBillingCommands,
@@ -25,7 +25,7 @@ import {
   createPlansReader,
   createSessionBillingTransport,
   createTopupCommand,
-  sessionBillingScopeSource
+  sessionBillingScopeSource,
 } from '@comfyorg/account-core/billing'
 
 export interface BillingSdkOptions {
@@ -60,14 +60,14 @@ export function createBillingSdk(options: BillingSdkOptions): BillingSdk {
     pointerStorage,
     hostedDestination,
     onTelemetry,
-    fetchImpl
+    fetchImpl,
   } = options
 
   const transport = createSessionBillingTransport({
     session,
     resolveUrl,
     workspaceId,
-    ...(fetchImpl === undefined ? {} : { fetchImpl })
+    ...(fetchImpl === undefined ? {} : { fetchImpl }),
   })
   const scopeSource = options.scopeSource ?? sessionBillingScopeSource(session)
   const status = createBillingStatusReader({ transport, scopeSource })
@@ -82,20 +82,20 @@ export function createBillingSdk(options: BillingSdkOptions): BillingSdk {
     statusReader: status,
     ...(pointerStorage === undefined ? {} : { pointerStorage }),
     hostedDestination,
-    onTelemetry
+    onTelemetry,
   })
   const topup = createTopupCommand({
     transport,
     lifecycle,
     capabilities,
-    credits
+    credits,
   })
   const commands = createBillingCommands({
     transport,
     lifecycle,
     statusReader: status,
     capabilities,
-    credits
+    credits,
   })
 
   return {
@@ -116,6 +116,6 @@ export function createBillingSdk(options: BillingSdkOptions): BillingSdk {
       plans.dispose()
       paymentMethods.dispose()
       events.dispose()
-    }
+    },
   }
 }

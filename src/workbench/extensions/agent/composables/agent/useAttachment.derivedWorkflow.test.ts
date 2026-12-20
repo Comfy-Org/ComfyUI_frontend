@@ -7,7 +7,7 @@ import { MAX_TURN_ATTACHMENTS, useAttachment } from './useAttachment'
 
 vi.mock(
   import('@/workbench/extensions/agent/utils/derivedWorkflowAttachment'),
-  { spy: true }
+  { spy: true },
 )
 
 function deferred<T>() {
@@ -20,7 +20,7 @@ function deferred<T>() {
 
 function workflowFile(name: string) {
   return new File(['{"nodes":[{"id":1,"type":"KSampler"}]}'], name, {
-    type: 'application/json'
+    type: 'application/json',
   })
 }
 
@@ -36,7 +36,7 @@ function harness() {
     staged: () => store.attachments,
     stage: store.addAttachment,
     update: store.updateAttachment,
-    remove: store.removeAttachment
+    remove: store.removeAttachment,
   })
   return { store, upload, ...attachment }
 }
@@ -48,7 +48,7 @@ describe('useAttachment derived workflows', () => {
 
   it('attaches the workflow as its own chip', async () => {
     vi.mocked(deriveWorkflowFile).mockResolvedValue(
-      workflowFile('photo.workflow.json')
+      workflowFile('photo.workflow.json'),
     )
     const { store, upload, addFiles } = harness()
 
@@ -56,12 +56,12 @@ describe('useAttachment derived workflows', () => {
     await vi.waitUntil(
       () =>
         store.attachments.length === 2 &&
-        store.attachments.every((chip) => !chip.uploading)
+        store.attachments.every((chip) => !chip.uploading),
     )
 
     expect(store.attachments.map((chip) => chip.name)).toEqual([
       'photo.png',
-      'photo.workflow.json'
+      'photo.workflow.json',
     ])
     expect(upload).toHaveBeenCalledTimes(2)
     const workflowChip = store.attachments[1]
@@ -79,7 +79,7 @@ describe('useAttachment derived workflows', () => {
 
   it('does not lift a second copy when the same image is attached again', async () => {
     vi.mocked(deriveWorkflowFile).mockResolvedValue(
-      workflowFile('photo.workflow.json')
+      workflowFile('photo.workflow.json'),
     )
     const { store, addFiles, derivingWorkflow } = harness()
 
@@ -89,13 +89,13 @@ describe('useAttachment derived workflows', () => {
     await vi.waitUntil(() => store.attachments.every((chip) => !chip.uploading))
 
     expect(
-      store.attachments.filter((chip) => chip.name === 'photo.workflow.json')
+      store.attachments.filter((chip) => chip.name === 'photo.workflow.json'),
     ).toHaveLength(1)
   })
 
   it('never lets a derivation failure disturb the image', async () => {
     vi.mocked(deriveWorkflowFile).mockRejectedValue(
-      new Error('parser exploded')
+      new Error('parser exploded'),
     )
     const { store, addFiles } = harness()
 
@@ -112,31 +112,31 @@ describe('useAttachment derived workflows', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
 
     vi.mocked(deriveWorkflowFile).mockResolvedValue(undefined)
     await full.addFiles(
       Array.from({ length: MAX_TURN_ATTACHMENTS - 1 }, (_, index) =>
-        imageFile(`plain-${index}.png`, index)
-      )
+        imageFile(`plain-${index}.png`, index),
+      ),
     )
     vi.mocked(deriveWorkflowFile).mockResolvedValue(
-      workflowFile('photo.workflow.json')
+      workflowFile('photo.workflow.json'),
     )
     await full.addFiles([imageFile('photo.png', 999)])
     await vi.waitUntil(() => !full.derivingWorkflow.value)
 
     expect(store.attachments).toHaveLength(MAX_TURN_ATTACHMENTS)
     expect(
-      store.attachments.some((chip) => chip.name === 'photo.workflow.json')
+      store.attachments.some((chip) => chip.name === 'photo.workflow.json'),
     ).toBe(false)
     expect(onError).not.toHaveBeenCalled()
   })
 
   it('keeps the lifted workflow uploading until it lands, so a send cannot drop it', async () => {
     vi.mocked(deriveWorkflowFile).mockResolvedValue(
-      workflowFile('photo.workflow.json')
+      workflowFile('photo.workflow.json'),
     )
     const store = useAgentComposerStore()
     let releaseDerived: (() => void) | undefined
@@ -150,14 +150,14 @@ describe('useAttachment derived workflows', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
 
     await addFiles([imageFile('photo.png')])
     await vi.waitUntil(() => releaseDerived !== undefined)
 
     const derivedChip = store.attachments.find(
-      (chip) => chip.name === 'photo.workflow.json'
+      (chip) => chip.name === 'photo.workflow.json',
     )
     expect(derivedChip?.uploading).toBe(true)
 
@@ -167,7 +167,7 @@ describe('useAttachment derived workflows', () => {
 
   it('removes the lifted workflow when its image is removed', async () => {
     vi.mocked(deriveWorkflowFile).mockResolvedValue(
-      workflowFile('photo.workflow.json')
+      workflowFile('photo.workflow.json'),
     )
     const { store, addFiles, cancelUpload } = harness()
 
@@ -175,7 +175,7 @@ describe('useAttachment derived workflows', () => {
     await vi.waitUntil(
       () =>
         store.attachments.length === 2 &&
-        store.attachments.every((chip) => !chip.uploading)
+        store.attachments.every((chip) => !chip.uploading),
     )
     const imageId = store.attachments[0].id
 
@@ -187,7 +187,7 @@ describe('useAttachment derived workflows', () => {
 
   it('cancels a lifted workflow that has not finished uploading', async () => {
     vi.mocked(deriveWorkflowFile).mockResolvedValue(
-      workflowFile('photo.workflow.json')
+      workflowFile('photo.workflow.json'),
     )
     const store = useAgentComposerStore()
     const derivedStarted = deferred<void>()
@@ -198,7 +198,7 @@ describe('useAttachment derived workflows', () => {
         try {
           return await new Promise<{ ref: string }>((_resolve, reject) => {
             signal.addEventListener('abort', () => reject(signal.reason), {
-              once: true
+              once: true,
             })
             derivedStarted.resolve()
           })
@@ -209,7 +209,7 @@ describe('useAttachment derived workflows', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
 
     await addFiles([imageFile('photo.png')])
@@ -220,13 +220,13 @@ describe('useAttachment derived workflows', () => {
     await setImmediate()
 
     expect(
-      store.attachments.some((chip) => chip.name === 'photo.workflow.json')
+      store.attachments.some((chip) => chip.name === 'photo.workflow.json'),
     ).toBe(false)
   })
 
   it('retires derivation state when the draft is replaced before a batch settles', async () => {
     vi.mocked(deriveWorkflowFile).mockResolvedValue(
-      workflowFile('fast.workflow.json')
+      workflowFile('fast.workflow.json'),
     )
     const sibling = deferred<{ ref: string }>()
     const store = useAgentComposerStore()
@@ -236,15 +236,15 @@ describe('useAttachment derived workflows', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
 
     const batch = attachment.addFiles([
       imageFile('fast.png'),
-      imageFile('slow.png')
+      imageFile('slow.png'),
     ])
     await vi.waitUntil(() =>
-      store.attachments.some((chip) => chip.ref === 'fast.png')
+      store.attachments.some((chip) => chip.ref === 'fast.png'),
     )
     const source = store.attachments.find((chip) => chip.ref === 'fast.png')
     assert.exists(source)
@@ -271,7 +271,7 @@ describe('useAttachment derived workflows', () => {
 
     const batch = addFiles([imageFile('fast.png'), imageFile('slow.png')])
     await vi.waitUntil(
-      () => vi.mocked(deriveWorkflowFile).mock.calls.length > 1
+      () => vi.mocked(deriveWorkflowFile).mock.calls.length > 1,
     )
 
     const fastId = store.attachments.find((chip) => chip.ref === 'fast.png')?.id
@@ -284,7 +284,7 @@ describe('useAttachment derived workflows', () => {
     await setImmediate()
 
     expect(
-      store.attachments.some((chip) => chip.name === 'fast.workflow.json')
+      store.attachments.some((chip) => chip.name === 'fast.workflow.json'),
     ).toBe(false)
   })
 
@@ -348,7 +348,7 @@ describe('useAttachment derived workflows', () => {
 
   it('keeps a failed generated upload silent without losing the image', async () => {
     vi.mocked(deriveWorkflowFile).mockResolvedValue(
-      workflowFile('photo.workflow.json')
+      workflowFile('photo.workflow.json'),
     )
     const store = useAgentComposerStore()
     const onError = vi.fn()
@@ -363,11 +363,11 @@ describe('useAttachment derived workflows', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
 
     await expect(attachment.addFiles([imageFile('photo.png')])).resolves.toBe(
-      true
+      true,
     )
     await vi.waitUntil(() => !attachment.derivingWorkflow.value)
     await vi.waitUntil(() => store.attachments.every((chip) => !chip.uploading))
@@ -379,7 +379,7 @@ describe('useAttachment derived workflows', () => {
 
   it('silently drops an oversized workflow while retaining its smaller source', async () => {
     vi.mocked(deriveWorkflowFile).mockResolvedValue(
-      workflowFile('photo.workflow.json')
+      workflowFile('photo.workflow.json'),
     )
     const store = useAgentComposerStore()
     const onError = vi.fn()
@@ -390,11 +390,11 @@ describe('useAttachment derived workflows', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
 
     await expect(attachment.addFiles([imageFile('photo.png')])).resolves.toBe(
-      true
+      true,
     )
     await vi.waitUntil(() => !attachment.derivingWorkflow.value)
 
@@ -404,22 +404,22 @@ describe('useAttachment derived workflows', () => {
 
   it('lifts a workflow from every image in a batch larger than the upload concurrency', async () => {
     vi.mocked(deriveWorkflowFile).mockImplementation(async (file) =>
-      workflowFile(`${file.name}.workflow.json`)
+      workflowFile(`${file.name}.workflow.json`),
     )
     const { store, addFiles } = harness()
 
     const batch = Array.from({ length: 5 }, (_, index) =>
-      imageFile(`shot-${index}.png`, index)
+      imageFile(`shot-${index}.png`, index),
     )
     await expect(addFiles(batch)).resolves.toBe(true)
     await vi.waitUntil(
       () =>
         store.attachments.length === 10 &&
-        store.attachments.every((chip) => !chip.uploading)
+        store.attachments.every((chip) => !chip.uploading),
     )
 
     expect(
-      store.attachments.filter((chip) => chip.name.endsWith('.workflow.json'))
+      store.attachments.filter((chip) => chip.name.endsWith('.workflow.json')),
     ).toHaveLength(5)
   })
 
@@ -432,7 +432,7 @@ describe('useAttachment derived workflows', () => {
 
     await addFiles([imageFile('first.png')])
     await vi.waitUntil(
-      () => vi.mocked(deriveWorkflowFile).mock.calls.length > 0
+      () => vi.mocked(deriveWorkflowFile).mock.calls.length > 0,
     )
     await addFiles([imageFile('second.png')])
     const readsBeforeFirstSettled =
@@ -442,7 +442,7 @@ describe('useAttachment derived workflows', () => {
     await vi.waitUntil(
       () =>
         store.attachments.length === 4 &&
-        store.attachments.every((chip) => !chip.uploading)
+        store.attachments.every((chip) => !chip.uploading),
     )
 
     expect(readsBeforeFirstSettled).toBe(1)
@@ -451,8 +451,8 @@ describe('useAttachment derived workflows', () => {
         'first.png',
         'first.workflow.json',
         'second.png',
-        'second.workflow.json'
-      ])
+        'second.workflow.json',
+      ]),
     )
   })
 
@@ -465,11 +465,11 @@ describe('useAttachment derived workflows', () => {
 
     await addFiles([imageFile('first.png')])
     await vi.waitUntil(
-      () => vi.mocked(deriveWorkflowFile).mock.calls.length > 0
+      () => vi.mocked(deriveWorkflowFile).mock.calls.length > 0,
     )
     await addFiles([imageFile('removed.png')])
     const removedId = store.attachments.find(
-      (chip) => chip.name === 'removed.png'
+      (chip) => chip.name === 'removed.png',
     )?.id
     assert.exists(removedId)
     store.removeAttachment(removedId)
@@ -481,7 +481,7 @@ describe('useAttachment derived workflows', () => {
 
     expect(store.attachments.map(({ name }) => name)).toEqual(['first.png'])
     expect(
-      vi.mocked(deriveWorkflowFile).mock.calls.map(([file]) => file.name)
+      vi.mocked(deriveWorkflowFile).mock.calls.map(([file]) => file.name),
     ).toEqual(['first.png'])
   })
 
@@ -504,18 +504,18 @@ describe('useAttachment derived workflows', () => {
     firstUpload.resolve({ ref: 'first.png' })
     await adding
     await vi.waitUntil(
-      () => vi.mocked(deriveWorkflowFile).mock.calls.length > 0
+      () => vi.mocked(deriveWorkflowFile).mock.calls.length > 0,
     )
     expect(
-      vi.mocked(deriveWorkflowFile).mock.calls.map(([file]) => file.name)
+      vi.mocked(deriveWorkflowFile).mock.calls.map(([file]) => file.name),
     ).toEqual(['first.png'])
 
     first.resolve(workflowFile('first.workflow.json'))
     await vi.waitUntil(
-      () => vi.mocked(deriveWorkflowFile).mock.calls.length > 1
+      () => vi.mocked(deriveWorkflowFile).mock.calls.length > 1,
     )
     expect(
-      vi.mocked(deriveWorkflowFile).mock.calls.map(([file]) => file.name)
+      vi.mocked(deriveWorkflowFile).mock.calls.map(([file]) => file.name),
     ).toEqual(['first.png', 'second.png'])
 
     second.resolve(workflowFile('second.workflow.json'))
@@ -524,7 +524,7 @@ describe('useAttachment derived workflows', () => {
       'first.png',
       'second.png',
       'first.workflow.json',
-      'second.workflow.json'
+      'second.workflow.json',
     ])
   })
 
@@ -537,7 +537,7 @@ describe('useAttachment derived workflows', () => {
       return { ref: `uploaded-${file.name}` }
     })
     vi.mocked(deriveWorkflowFile).mockResolvedValue(
-      workflowFile('source.workflow.json')
+      workflowFile('source.workflow.json'),
     )
     const { addFiles, derivingWorkflow } = useAttachment({
       upload,
@@ -547,7 +547,7 @@ describe('useAttachment derived workflows', () => {
       stagedForSource: store.attachmentsOwning,
       stageForSource: store.addAttachmentForSource,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
 
     store.activateDraft('thread:a')
@@ -562,8 +562,10 @@ describe('useAttachment derived workflows', () => {
 
     await vi.waitFor(() =>
       expect(
-        upload.mock.calls.some(([file]) => file.name === 'source.workflow.json')
-      ).toBe(true)
+        upload.mock.calls.some(
+          ([file]) => file.name === 'source.workflow.json',
+        ),
+      ).toBe(true),
     )
     expect(store.attachments).toEqual([])
 
@@ -571,8 +573,8 @@ describe('useAttachment derived workflows', () => {
     await vi.waitFor(() =>
       expect(store.attachments.map(({ name }) => name)).toEqual([
         'source.png',
-        'source.workflow.json'
-      ])
+        'source.workflow.json',
+      ]),
     )
   })
 })

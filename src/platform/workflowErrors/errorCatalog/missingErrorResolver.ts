@@ -1,6 +1,6 @@
 import type {
   MissingErrorMessageSource,
-  ResolvedMissingErrorMessage
+  ResolvedMissingErrorMessage,
 } from './types'
 import type { CatalogParams } from './catalogI18n'
 import { normalizeNodeName, translateCatalogMessage } from './catalogI18n'
@@ -49,19 +49,19 @@ function deploymentMessage(
   source: { deploymentLabel?: string; buildLabel?: string },
   key: string,
   fallback: string,
-  params: CatalogParams = {}
+  params: CatalogParams = {},
 ): string | null {
   if (!source.deploymentLabel) return null
   return translateCatalogMessage(key, fallback, {
     ...params,
-    deployment: source.buildLabel || source.deploymentLabel
+    deployment: source.buildLabel || source.deploymentLabel,
   })
 }
 
 function buildMessage(
   source: { deploymentLabel?: string; buildLabel?: string },
   key: string,
-  fallback: string
+  fallback: string,
 ): string | null {
   if (!source.deploymentLabel || !source.buildLabel) return null
   return translateCatalogMessage(key, fallback, { build: source.buildLabel })
@@ -71,13 +71,13 @@ function resolveMissingNodeDisplayMessage(source: MissingNodeSource): string {
   const onBuild = buildMessage(
     source,
     'errorCatalog.missingErrors.missing_node.displayMessageBuild',
-    "These nodes aren't on {build}. Add their packs to it, or replace them."
+    "These nodes aren't on {build}. Add their packs to it, or replace them.",
   )
   if (onBuild) return onBuild
   const onDeployment = deploymentMessage(
     source,
     'errorCatalog.missingErrors.missing_node.displayMessageDeployment',
-    "These nodes aren't on {deployment}. Add their packs to its build, or replace them."
+    "These nodes aren't on {deployment}. Add their packs to its build, or replace them.",
   )
   if (onDeployment) return onDeployment
   const key = source.isCloud
@@ -91,7 +91,7 @@ function resolveMissingNodeDisplayMessage(source: MissingNodeSource): string {
 
 function resolveMissingNodeToastTitle(source: MissingNodeSource): string {
   const labels = getDistinctNodeTypeLabels(
-    source.nodeTypes.filter(isMissingNodeType)
+    source.nodeTypes.filter(isMissingNodeType),
   )
   const [firstLabel] = labels
   if (labels.length === 1 && firstLabel) {
@@ -99,7 +99,7 @@ function resolveMissingNodeToastTitle(source: MissingNodeSource): string {
       source,
       'errorCatalog.missingErrors.missing_node.toastTitleOneDeployment',
       "{nodeType} isn't on {deployment}",
-      { nodeType: firstLabel }
+      { nodeType: firstLabel },
     )
     if (onDeployment) return onDeployment
     const key = source.isCloud
@@ -114,7 +114,7 @@ function resolveMissingNodeToastTitle(source: MissingNodeSource): string {
   const onDeployment = deploymentMessage(
     source,
     'errorCatalog.missingErrors.missing_node.toastTitleManyDeployment',
-    "Nodes aren't on {deployment}"
+    "Nodes aren't on {deployment}",
   )
   if (onDeployment) return onDeployment
   const key = source.isCloud
@@ -128,7 +128,7 @@ function resolveMissingNodeToastTitle(source: MissingNodeSource): string {
 
 function resolveMissingNodeToastMessage(source: MissingNodeSource): string {
   const labels = getDistinctNodeTypeLabels(
-    source.nodeTypes.filter(isMissingNodeType)
+    source.nodeTypes.filter(isMissingNodeType),
   )
   const count = labels.length || source.count
 
@@ -136,7 +136,7 @@ function resolveMissingNodeToastMessage(source: MissingNodeSource): string {
     const onDeployment = deploymentMessage(
       source,
       'errorCatalog.missingErrors.missing_node.toastMessageOneDeployment',
-      'Replace this node, or pick a deployment that has it.'
+      'Replace this node, or pick a deployment that has it.',
     )
     if (onDeployment) return onDeployment
     const key = source.isCloud
@@ -151,7 +151,7 @@ function resolveMissingNodeToastMessage(source: MissingNodeSource): string {
   const onDeployment = deploymentMessage(
     source,
     'errorCatalog.missingErrors.missing_node.toastMessageManyDeployment',
-    'Replace these nodes, or pick a deployment that has them.'
+    'Replace these nodes, or pick a deployment that has them.',
   )
   if (onDeployment) return onDeployment
   const key = source.isCloud
@@ -186,13 +186,13 @@ function resolveSwapNodeToastTitle(source: SwapNodeSource): string {
     return translateCatalogMessage(
       'errorCatalog.missingErrors.swap_nodes.toastTitleOne',
       '{nodeType} can be replaced',
-      { nodeType: firstLabel }
+      { nodeType: firstLabel },
     )
   }
 
   return translateCatalogMessage(
     'errorCatalog.missingErrors.swap_nodes.toastTitleMany',
-    'Nodes can be replaced'
+    'Nodes can be replaced',
   )
 }
 
@@ -204,21 +204,21 @@ function resolveSwapNodeToastMessage(source: SwapNodeSource): string {
     return translateCatalogMessage(
       'errorCatalog.missingErrors.swap_nodes.toastMessageOne',
       'Replace it with {replacementNodeType} from the error panel.',
-      { replacementNodeType: firstNodeType.replacement.new_node_id }
+      { replacementNodeType: firstNodeType.replacement.new_node_id },
     )
   }
 
   return translateCatalogMessage(
     'errorCatalog.missingErrors.swap_nodes.toastMessageMany',
     '{count} node types can be replaced with compatible alternatives.',
-    { count: labels.length || source.count }
+    { count: labels.length || source.count },
   )
 }
 
 function resolveSwapNodeDisplayMessage(): string {
   return translateCatalogMessage(
     'errorCatalog.missingErrors.swap_nodes.displayMessage',
-    'Some nodes can be replaced with alternatives'
+    'Some nodes can be replaced with alternatives',
   )
 }
 
@@ -235,13 +235,13 @@ function resolveMissingModelDisplayMessage(source: MissingModelSource): string {
   const onBuild = buildMessage(
     source,
     'errorCatalog.missingErrors.missing_model.displayMessageBuild',
-    "These models aren't on {build}. Add them to it, or open the node to choose one it has."
+    "These models aren't on {build}. Add them to it, or open the node to choose one it has.",
   )
   if (onBuild) return onBuild
   const onDeployment = deploymentMessage(
     source,
     'errorCatalog.missingErrors.missing_model.displayMessageDeployment',
-    "These models aren't on {deployment}. Add them to its build, or open the node to choose one it has."
+    "These models aren't on {deployment}. Add them to its build, or open the node to choose one it has.",
   )
   if (onDeployment) return onDeployment
   const key = source.isCloud
@@ -265,13 +265,13 @@ function resolveMissingModelToastTitle(source: MissingModelSource): string {
 
 function resolveOneMissingModelToastTitle(
   source: MissingModelSource,
-  modelName: string
+  modelName: string,
 ): string {
   const onDeployment = deploymentMessage(
     source,
     'errorCatalog.missingErrors.missing_model.toastTitleOneDeployment',
     "{modelName} isn't on {deployment}",
-    { modelName }
+    { modelName },
   )
   if (onDeployment) return onDeployment
   const key = source.isCloud
@@ -285,13 +285,13 @@ function resolveOneMissingModelToastTitle(
 
 function resolveManyMissingModelsToastTitle(
   source: MissingModelSource,
-  count: number
+  count: number,
 ): string {
   if (count > 1) {
     const onDeployment = deploymentMessage(
       source,
       'errorCatalog.missingErrors.missing_model.toastTitleManyDeployment',
-      "Models aren't on {deployment}"
+      "Models aren't on {deployment}",
     )
     if (onDeployment) return onDeployment
   }
@@ -306,7 +306,7 @@ function resolveManyMissingModelsToastTitle(
 }
 
 function getMissingModelNodeName(
-  model: MissingModelSource['groups'][number]['models'][number]
+  model: MissingModelSource['groups'][number]['models'][number],
 ): string {
   return (
     formatNodeTypeName(model.representative.nodeType) ??
@@ -322,7 +322,7 @@ function resolveMissingModelToastMessage(source: MissingModelSource): string {
     const onDeployment = deploymentMessage(
       source,
       'errorCatalog.missingErrors.missing_model.toastMessageManyDeployment',
-      'Choose different models, or pick a deployment that has them.'
+      'Choose different models, or pick a deployment that has them.',
     )
     if (onDeployment) return onDeployment
     const key = source.isCloud
@@ -337,20 +337,20 @@ function resolveMissingModelToastMessage(source: MissingModelSource): string {
   const onDeployment = deploymentMessage(
     source,
     'errorCatalog.missingErrors.missing_model.toastMessageOneDeployment',
-    'Choose a different model, or pick a deployment that has it.'
+    'Choose a different model, or pick a deployment that has it.',
   )
   if (onDeployment) return onDeployment
   if (source.isCloud) {
     return translateCatalogMessage(
       'errorCatalog.missingErrors.missing_model.toastMessageOneCloud',
-      "This model isn't supported. Choose a different one."
+      "This model isn't supported. Choose a different one.",
     )
   }
 
   return translateCatalogMessage(
     'errorCatalog.missingErrors.missing_model.toastMessageOneOss',
     '{nodeName} is missing a required model file.',
-    { nodeName: getMissingModelNodeName(firstModel) }
+    { nodeName: getMissingModelNodeName(firstModel) },
   )
 }
 
@@ -370,7 +370,7 @@ function getMissingMediaItems(source: MissingMediaSource) {
 }
 
 function getMissingMediaNodeName(
-  item: ReturnType<typeof getMissingMediaItems>[number]
+  item: ReturnType<typeof getMissingMediaItems>[number],
 ): string | null {
   return formatNodeTypeName(item.representative.nodeType)
 }
@@ -378,17 +378,17 @@ function getMissingMediaNodeName(
 function resolveMissingMediaDisplayMessage(): string {
   return translateCatalogMessage(
     'errorCatalog.missingErrors.missing_media.displayMessage',
-    'A required media input has no file selected.'
+    'A required media input has no file selected.',
   )
 }
 
 export function resolveMissingMediaItemLabel(
-  source: MissingMediaItemLabelSource
+  source: MissingMediaItemLabelSource,
 ): { displayItemLabel: string } {
   const nodeName = normalizeNodeName(
     source.nodeDisplayName ||
       formatNodeTypeName(source.nodeType ?? '') ||
-      undefined
+      undefined,
   )
   const inputName =
     source.widgetName?.trim() ||
@@ -398,8 +398,8 @@ export function resolveMissingMediaItemLabel(
     displayItemLabel: translateCatalogMessage(
       'errorCatalog.missingErrors.missing_media.itemLabel',
       '{nodeName} - {inputName}',
-      { nodeName, inputName }
-    )
+      { nodeName, inputName },
+    ),
   }
 }
 
@@ -407,13 +407,13 @@ function resolveMissingMediaToastTitle(source: MissingMediaSource): string {
   if (countMissingMediaReferences(source.groups) !== 1) {
     return translateCatalogMessage(
       'errorCatalog.missingErrors.missing_media.toastTitleMany',
-      'Missing media inputs'
+      'Missing media inputs',
     )
   }
 
   return translateCatalogMessage(
     'errorCatalog.missingErrors.missing_media.toastTitleOne',
-    'Media input missing'
+    'Media input missing',
   )
 }
 
@@ -423,7 +423,7 @@ function resolveMissingMediaToastMessage(source: MissingMediaSource): string {
   if (!firstItem || countMissingMediaReferences(source.groups) !== 1) {
     return translateCatalogMessage(
       'errorCatalog.missingErrors.missing_media.toastMessageMany',
-      'Please select the missing media inputs before running this workflow.'
+      'Please select the missing media inputs before running this workflow.',
     )
   }
 
@@ -435,13 +435,13 @@ function resolveMissingMediaToastMessage(source: MissingMediaSource): string {
     'errorCatalog.missingErrors.missing_media.toastMessageWithNode',
     '{nodeName} is missing a required media file.',
     {
-      nodeName: displayNodeName
-    }
+      nodeName: displayNodeName,
+    },
   )
 }
 
 export function resolveMissingErrorMessage(
-  source: MissingErrorMessageSource
+  source: MissingErrorMessageSource,
 ): ResolvedMissingErrorMessage {
   switch (source.kind) {
     case 'missing_node':
@@ -451,12 +451,12 @@ export function resolveMissingErrorMessage(
           source.isCloud && !source.deploymentLabel
             ? st(
                 'rightSidePanel.missingNodePacks.unsupportedTitle',
-                'Missing node packs'
+                'Missing node packs',
               )
             : st('rightSidePanel.missingNodePacks.title', 'Missing Node Packs'),
         displayMessage: resolveMissingNodeDisplayMessage(source),
         toastTitle: resolveMissingNodeToastTitle(source),
-        toastMessage: resolveMissingNodeToastMessage(source)
+        toastMessage: resolveMissingNodeToastMessage(source),
       }
     case 'swap_nodes':
       return {
@@ -464,29 +464,29 @@ export function resolveMissingErrorMessage(
         displayTitle: st('nodeReplacement.swapNodesTitle', 'Swap Nodes'),
         displayMessage: resolveSwapNodeDisplayMessage(),
         toastTitle: resolveSwapNodeToastTitle(source),
-        toastMessage: resolveSwapNodeToastMessage(source)
+        toastMessage: resolveSwapNodeToastMessage(source),
       }
     case 'missing_model':
       return {
         catalogId: 'missing_model',
         displayTitle: st(
           'rightSidePanel.missingModels.missingModelsTitle',
-          'Missing Models'
+          'Missing Models',
         ),
         displayMessage: resolveMissingModelDisplayMessage(source),
         toastTitle: resolveMissingModelToastTitle(source),
-        toastMessage: resolveMissingModelToastMessage(source)
+        toastMessage: resolveMissingModelToastMessage(source),
       }
     case 'missing_media':
       return {
         catalogId: 'missing_media',
         displayTitle: st(
           'rightSidePanel.missingMedia.missingMediaTitle',
-          'Missing Inputs'
+          'Missing Inputs',
         ),
         displayMessage: resolveMissingMediaDisplayMessage(),
         toastTitle: resolveMissingMediaToastTitle(source),
-        toastMessage: resolveMissingMediaToastMessage(source)
+        toastMessage: resolveMissingMediaToastMessage(source),
       }
   }
 }

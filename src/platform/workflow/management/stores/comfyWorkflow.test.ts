@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   classifyWorkflowContent,
   reportWorkflowStateAnomaly,
-  resetReportedWorkflowStateAnomaliesForTests
+  resetReportedWorkflowStateAnomaliesForTests,
 } from './comfyWorkflow'
 
 const mockAssert = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/base/assert'), () => ({
-  assert: mockAssert
+  assert: mockAssert,
 }))
 
 const workflow = {
@@ -20,7 +20,7 @@ const workflow = {
   changeTracker: null,
   initialState: null,
   activeState: null,
-  originalContent: 'null'
+  originalContent: 'null',
 }
 
 describe('classifyWorkflowContent', () => {
@@ -34,7 +34,7 @@ describe('classifyWorkflowContent', () => {
     ['[]', 'other'],
     ['42', 'other'],
     ['"text"', 'other'],
-    ['{not json', 'unparseable']
+    ['{not json', 'unparseable'],
   ] as const)('classifies %j as %s', ([content, kind]) => {
     expect(classifyWorkflowContent(content)).toBe(kind)
   })
@@ -47,7 +47,7 @@ describe('reportWorkflowStateAnomaly', () => {
 
   it('reports a static message with a structural context', () => {
     reportWorkflowStateAnomaly('Something is missing', 'site.one', workflow, {
-      isActive: true
+      isActive: true,
     })
 
     expect(mockAssert).toHaveBeenCalledExactlyOnceWith(
@@ -62,8 +62,8 @@ describe('reportWorkflowStateAnomaly', () => {
         isPersisted: true,
         isTemporary: false,
         originalContentKind: 'null',
-        isActive: true
-      }
+        isActive: true,
+      },
     )
   })
 
@@ -75,12 +75,12 @@ describe('reportWorkflowStateAnomaly', () => {
 
   it('reports only the method when there is no workflow', () => {
     reportWorkflowStateAnomaly('Something is missing', 'site.two', undefined, {
-      hasFirst: false
+      hasFirst: false,
     })
 
     expect(mockAssert).toHaveBeenCalledWith(false, 'Something is missing', {
       method: 'site.two',
-      hasFirst: false
+      hasFirst: false,
     })
   })
 
@@ -90,7 +90,7 @@ describe('reportWorkflowStateAnomaly', () => {
     reportWorkflowStateAnomaly('Something is missing', 'site.two', workflow)
     reportWorkflowStateAnomaly('Something is missing', 'site.one', {
       ...workflow,
-      path: 'workflows/other.json'
+      path: 'workflows/other.json',
     })
 
     expect(mockAssert).toHaveBeenCalledTimes(3)

@@ -23,10 +23,10 @@ import DeploymentBuildActions from './DeploymentBuildActions.vue'
 
 const mockWorkspaceApi = vi.hoisted(() => ({
   listDeployments: vi.fn(),
-  getReleaseUnsupportedPacks: vi.fn()
+  getReleaseUnsupportedPacks: vi.fn(),
 }))
 vi.mock<unknown>(import('@/platform/workspace/api/workspaceApi'), () => ({
-  workspaceApi: mockWorkspaceApi
+  workspaceApi: mockWorkspaceApi,
 }))
 vi.mock(import('@/platform/workspace/deploymentSwitchReload'))
 
@@ -38,15 +38,15 @@ const deployment: WorkspaceDeployment = {
   release_id: 'rel-3',
   status: 'ready',
   created_at: '2026-10-01T00:00:00Z',
-  can_start: false
+  can_start: false,
 }
 
 const missingPackGroups: MissingPackGroup[] = [
   {
     packId: null,
     nodeTypes: ['QwenImage21Cache', { type: 'TextEncodeQwenImage21' }],
-    isResolving: false
-  }
+    isResolving: false,
+  },
 ]
 
 const missingModelGroups: MissingModelGroup[] = [
@@ -62,20 +62,20 @@ const missingModelGroups: MissingModelGroup[] = [
           widgetName: 'vae_name',
           isAssetSupported: true,
           isMissing: true,
-          url: 'https://huggingface.co/comfy/qwen/resolve/main/vae.safetensors'
+          url: 'https://huggingface.co/comfy/qwen/resolve/main/vae.safetensors',
         },
-        referencingNodes: []
-      }
-    ]
-  }
+        referencingNodes: [],
+      },
+    ],
+  },
 ]
 
 function renderActions(
-  props: Partial<ComponentProps<typeof DeploymentBuildActions>> = {}
+  props: Partial<ComponentProps<typeof DeploymentBuildActions>> = {},
 ) {
   render(DeploymentBuildActions, {
     props: { deployment, missingPackGroups, missingModelGroups, ...props },
-    global: { plugins: [testI18n] }
+    global: { plugins: [testI18n] },
   })
   return userEvent.setup()
 }
@@ -86,14 +86,14 @@ describe('DeploymentBuildActions', () => {
       build: 'is known',
       buildId: 'build-7',
       label: 'Edit build on Platform',
-      path: '/profile/builds/build-7'
+      path: '/profile/builds/build-7',
     },
     {
       build: 'is not in the listing',
       buildId: undefined,
       label: 'Open Builds on Platform',
-      path: '/profile/builds'
-    }
+      path: '/profile/builds',
+    },
   ])(
     'links to "$label" on Platform when the Build id $build',
     ({ buildId, label, path }) => {
@@ -102,14 +102,14 @@ describe('DeploymentBuildActions', () => {
       const link = screen.getByRole('link', { name: label })
       expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(path)
       expect(link).toHaveAttribute('target', '_blank')
-    }
+    },
   )
 
   it('offers no agent button', () => {
     renderActions()
 
     expect(
-      screen.queryByRole('button', { name: /Build with your agent/ })
+      screen.queryByRole('button', { name: /Build with your agent/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -124,17 +124,17 @@ describe('DeploymentBuildActions', () => {
 
       await user.click(
         screen.getByRole('button', {
-          name: 'Add the missing models to the build'
-        })
+          name: 'Add the missing models to the build',
+        }),
       )
 
       expect(usePlatformFrameStore().open).toHaveBeenCalledExactlyOnceWith(
         {
           step: 'preinstall',
           deploymentId: 'dep-1',
-          handsOverWorkflow: true
+          handsOverWorkflow: true,
         },
-        'errors_panel'
+        'errors_panel',
       )
     })
 
@@ -143,13 +143,13 @@ describe('DeploymentBuildActions', () => {
 
       await user.click(
         screen.getByRole('button', {
-          name: 'Add the missing items to the build'
-        })
+          name: 'Add the missing items to the build',
+        }),
       )
 
       expect(usePlatformFrameStore().open).toHaveBeenCalledExactlyOnceWith(
         { step: 'update', deploymentId: 'dep-1', handsOverWorkflow: true },
-        'errors_panel'
+        'errors_panel',
       )
     })
 
@@ -158,19 +158,19 @@ describe('DeploymentBuildActions', () => {
       root.id = toRootGraphId('3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b')
       showGraphOnCanvas(root)
       useMissingNodesErrorStore().setMissingNodeTypes(toRootGraphId(root.id), [
-        'QwenImage21Cache'
+        'QwenImage21Cache',
       ])
       const user = renderActions({ missingPackGroups: [] })
 
       await user.click(
         screen.getByRole('button', {
-          name: 'Add the missing items to the build'
-        })
+          name: 'Add the missing items to the build',
+        }),
       )
 
       expect(usePlatformFrameStore().open).toHaveBeenCalledExactlyOnceWith(
         { step: 'update', deploymentId: 'dep-1', handsOverWorkflow: true },
-        'errors_panel'
+        'errors_panel',
       )
     })
 
@@ -178,12 +178,12 @@ describe('DeploymentBuildActions', () => {
       renderActions({ missingPackGroups: [], missingModelGroups: [] })
 
       expect(
-        screen.getByRole('link', { name: 'Edit build on Platform' })
+        screen.getByRole('link', { name: 'Edit build on Platform' }),
       ).toHaveAttribute('target', '_blank')
       expect(
         screen.queryByRole('button', {
-          name: 'Add the missing items to the build'
-        })
+          name: 'Add the missing items to the build',
+        }),
       ).toBeNull()
     })
 
@@ -192,8 +192,8 @@ describe('DeploymentBuildActions', () => {
 
       expect(
         screen.getByRole('button', {
-          name: 'Add the missing items to the build'
-        })
+          name: 'Add the missing items to the build',
+        }),
       ).not.toContainHTML('square-arrow-out-up-right')
     })
 
@@ -204,8 +204,8 @@ describe('DeploymentBuildActions', () => {
 
       await user.click(
         screen.getByRole('button', {
-          name: 'Add the missing items to the build'
-        })
+          name: 'Add the missing items to the build',
+        }),
       )
 
       expect(open).toHaveBeenCalledOnce()
@@ -229,7 +229,7 @@ describe('DeploymentBuildActions', () => {
       previousVersion: 3,
       stage: 'building',
       progress: null,
-      startedAt: Date.now()
+      startedAt: Date.now(),
     }
 
     beforeEach(() => {
@@ -243,14 +243,14 @@ describe('DeploymentBuildActions', () => {
 
       const link = screen.getByRole('link', { name: /^Building v4/ })
       expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
-        '/profile/builds/build-7/releases/rel-4'
+        '/profile/builds/build-7/releases/rel-4',
       )
       expect(link).toHaveAttribute('target', '_blank')
       expect(screen.getByTestId('deployment-row-progress')).toBeInTheDocument()
       expect(
         screen.queryByRole('button', {
-          name: 'Add the missing items to the build'
-        })
+          name: 'Add the missing items to the build',
+        }),
       ).toBeNull()
 
       await user.click(link)
@@ -264,7 +264,7 @@ describe('DeploymentBuildActions', () => {
 
       const link = screen.getByRole('link', { name: 'Deploying v4' })
       expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
-        '/profile/deployments/dep-1'
+        '/profile/deployments/dep-1',
       )
     })
 
@@ -276,15 +276,15 @@ describe('DeploymentBuildActions', () => {
             ...building,
             stage: 'deploying',
             startedAt: Date.now() - 10 * 60_000,
-            progress: { step: 3, of: 6 }
-          }
-        ]
+            progress: { step: 3, of: 6 },
+          },
+        ],
       })
       renderActions()
 
       const link = screen.getByRole('link', { name: 'Deploying v4' })
       expect(new URL(link.getAttribute('href') ?? '').pathname).toMatch(
-        /\/releases\//
+        /\/releases\//,
       )
       expect(screen.queryByText(/min left/)).not.toBeInTheDocument()
     })
@@ -294,12 +294,12 @@ describe('DeploymentBuildActions', () => {
       usePlatformFrameStore().build = {
         ...building,
         startedAt: 0,
-        progress: { step: 3, of: 6 }
+        progress: { step: 3, of: 6 },
       }
       renderActions()
 
       expect(screen.getByTestId('deployment-row-progress')).toHaveStyle({
-        width: '33%'
+        width: '33%',
       })
       expect(screen.getByText('~10 min left')).toBeInTheDocument()
       vi.useRealTimers()
@@ -308,12 +308,12 @@ describe('DeploymentBuildActions', () => {
     it('counts the time left down as the build runs', async () => {
       vi.useFakeTimers({
         now: 2 * 60_000,
-        toFake: ['Date', 'setInterval', 'clearInterval']
+        toFake: ['Date', 'setInterval', 'clearInterval'],
       })
       usePlatformFrameStore().build = {
         ...building,
         startedAt: 0,
-        progress: { step: 3, of: 6 }
+        progress: { step: 3, of: 6 },
       }
       renderActions()
       expect(screen.getByText('~10 min left')).toBeInTheDocument()
@@ -327,14 +327,14 @@ describe('DeploymentBuildActions', () => {
     it('offers the change again once a build has gone quiet past the age limit', () => {
       usePlatformFrameStore().build = {
         ...building,
-        startedAt: Date.now() - 3 * 60 * 60_000
+        startedAt: Date.now() - 3 * 60 * 60_000,
       }
       renderActions()
 
       expect(
         screen.getByRole('button', {
-          name: 'Add the missing items to the build'
-        })
+          name: 'Add the missing items to the build',
+        }),
       ).toBeInTheDocument()
     })
 
@@ -344,8 +344,8 @@ describe('DeploymentBuildActions', () => {
 
       expect(
         screen.getByRole('button', {
-          name: 'Add the missing items to the build'
-        })
+          name: 'Add the missing items to the build',
+        }),
       ).toBeInTheDocument()
     })
   })
@@ -357,7 +357,7 @@ describe('DeploymentBuildActions', () => {
         pick_required: false,
         picked_deployment_id: running.deployment_id,
         pick_source: 'browser',
-        items: [running]
+        items: [running],
       }
     }
 
@@ -373,7 +373,7 @@ describe('DeploymentBuildActions', () => {
     beforeEach(() => {
       mockWorkspaceApi.getReleaseUnsupportedPacks.mockResolvedValue({
         release_id: null,
-        packs: []
+        packs: [],
       })
       Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     })
@@ -383,7 +383,7 @@ describe('DeploymentBuildActions', () => {
         change: 'a new release',
         now: { ...deployment, release_id: 'rel-4' },
         message:
-          'This deployment now runs a different Release. Reload to get its nodes.'
+          'This deployment now runs a different Release. Reload to get its nodes.',
       },
       {
         change: 'on another deployment',
@@ -391,10 +391,11 @@ describe('DeploymentBuildActions', () => {
           ...deployment,
           deployment_id: 'dep-2',
           deployment_name: 'staging',
-          release_id: 'rel-9'
+          release_id: 'rel-9',
         },
-        message: /This browser now runs on .*staging.*Reload to get its nodes\./
-      }
+        message:
+          /This browser now runs on .*staging.*Reload to get its nodes\./,
+      },
     ])(
       'offers a reload instead of the Build when it runs $change',
       async ({ now, message }) => {
@@ -406,13 +407,13 @@ describe('DeploymentBuildActions', () => {
 
         expect(await screen.findByText(message)).toBeInTheDocument()
         expect(
-          screen.queryByRole('link', { name: /on Platform/ })
+          screen.queryByRole('link', { name: /on Platform/ }),
         ).not.toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Reload' }))
         await waitFor(() =>
-          expect(reloadForDeploymentSwitch).toHaveBeenCalledOnce()
+          expect(reloadForDeploymentSwitch).toHaveBeenCalledOnce(),
         )
-      }
+      },
     )
 
     it('checks for a change at most once a minute as the user returns', async () => {

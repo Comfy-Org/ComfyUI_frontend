@@ -8,7 +8,7 @@ import { refusedWidgetCause } from './refusedWidgetCause'
 
 function nodeDef(
   name: string,
-  required: NonNullable<ComfyNodeDefV1['input']>['required']
+  required: NonNullable<ComfyNodeDefV1['input']>['required'],
 ): ComfyNodeDefV1 {
   return {
     name,
@@ -20,7 +20,7 @@ function nodeDef(
     output: [],
     output_name: [],
     output_is_list: [],
-    output_node: false
+    output_node: false,
   }
 }
 
@@ -47,19 +47,19 @@ describe('the cause reported for a refused widget write', () => {
     useNodeDefStore().addNodeDef(nodeDef('Sampler', { seed: ['INT', {}] }))
 
     expect(refusedWidgetCause(sampler(), 'extension_preview')).toBe(
-      'undeclared_widget'
+      'undeclared_widget',
     )
   })
 
   it('names a duplicate-suffixed widget name before looking at the node', () => {
     expect(refusedWidgetCause(undefined, 'control_after_generate#1')).toBe(
-      'suffixed_name'
+      'suffixed_name',
     )
   })
 
   it('names a frontend control widget before looking at the node', () => {
     expect(refusedWidgetCause(undefined, 'control_after_generate')).toBe(
-      'control_widget'
+      'control_widget',
     )
   })
 

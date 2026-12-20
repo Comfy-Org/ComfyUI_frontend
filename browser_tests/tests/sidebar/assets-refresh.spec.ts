@@ -4,7 +4,7 @@ import type { AssetSeedCompletedWsMessage } from '@comfyorg/api-client/execution
 
 import {
   pagedAssetPosition,
-  pagedAssetsFixture
+  pagedAssetsFixture,
 } from '@e2e/fixtures/pagedAssetsFixture'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
@@ -16,14 +16,14 @@ const SCAN_AFTER_JOB = {
   enriched: 0,
   skipped: 400,
   total: 400,
-  elapsed: 0.01
+  elapsed: 0.01,
 } satisfies AssetSeedCompletedWsMessage
 
 test.describe('Assets sidebar - refresh after a scan', { tag: '@oss' }, () => {
   test('Keeps the scroll position and the loaded pages', async ({
     comfyPage,
     getWebSocket,
-    pagedAssets
+    pagedAssets,
   }) => {
     await comfyPage.featureFlags.setServerFlagsPersistent({ assets: true })
     const tab = comfyPage.menu.assetsTab
@@ -56,7 +56,7 @@ test.describe('Assets sidebar - refresh after a scan', { tag: '@oss' }, () => {
       pagedAssets.addNewest()
       const socket = await getWebSocket()
       socket.send(
-        JSON.stringify({ type: 'assets.seed.completed', data: SCAN_AFTER_JOB })
+        JSON.stringify({ type: 'assets.seed.completed', data: SCAN_AFTER_JOB }),
       )
     })
 

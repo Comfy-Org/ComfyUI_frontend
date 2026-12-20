@@ -11,8 +11,8 @@ export function isFileTooLarge(file: File, maxSizeMB: number): boolean {
   useToast().error(t('g.error'), {
     description: t('toastMessages.fileTooLarge', {
       size: fileSizeMB.toFixed(1),
-      maxSize: maxSizeMB
-    })
+      maxSize: maxSizeMB,
+    }),
   })
   return true
 }

@@ -6,14 +6,14 @@ import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { AgentExecutionHelper } from '@e2e/fixtures/helpers/AgentExecutionHelper'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import {
   AGENT_SUBGRAPH_WORKFLOW_ID as workflowId,
-  agentSubgraphNodeDefs
+  agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
@@ -25,16 +25,16 @@ const rejection = 'Widget edit was rejected and was not saved'
 const details = {
   annotation: {
     type: 'source',
-    description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25694'
+    description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25694',
   },
-  tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes']
+  tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'],
 }
 async function openSharedSeed(page: Page, agentFlagEnabled: boolean) {
   test.setTimeout(60000)
   const host = new HostDoc(workflowId, workflow, {
     types: {
-      KSampler: { widget_order: ['seed', 'control_after_generate'] }
-    }
+      KSampler: { widget_order: ['seed', 'control_after_generate'] },
+    },
   })
   const socket = new AgentFollowerHostSocket(page, workflowId, host)
   await socket.install()
@@ -57,21 +57,21 @@ async function openSharedSeed(page: Page, agentFlagEnabled: boolean) {
                 default: 0,
                 min: 0,
                 max: 1000,
-                control_after_generate: true
-              }
-            ]
-          }
-        }
-      }
+                control_after_generate: true,
+              },
+            ],
+          },
+        },
+      },
     },
     beforeNavigate: async (page) => {
       await mockAgentTurnApi(page, {
         message_id: '25187000-0000-4000-8000-000000000002',
         thread_id: '25187000-0000-4000-8000-000000000003',
-        workflow_id: workflowId
+        workflow_id: workflowId,
       })
       await mockWorkflowPersistence(page, workflowId)
-    }
+    },
   })
   const execution = new AgentExecutionHelper(page, socket)
   await execution.install()
@@ -92,17 +92,17 @@ async function openSharedSeed(page: Page, agentFlagEnabled: boolean) {
 async function expectSavedSeedUnchanged(
   page: Page,
   host: HostDoc,
-  socket: AgentFollowerHostSocket
+  socket: AgentFollowerHostSocket,
 ) {
   await socket.waitForDelivery()
   await nextFrame(page)
   expect(
-    socket.heldClientOps().filter(({ op }) => op === 'set_widget')
+    socket.heldClientOps().filter(({ op }) => op === 'set_widget'),
   ).toEqual([])
   expect(host.projection()).toMatchObject({
     definitions: {
-      subgraphs: [{ nodes: [{ id: 7, widgets_values: [5, 'increment'] }] }]
-    }
+      subgraphs: [{ nodes: [{ id: 7, widgets_values: [5, 'increment'] }] }],
+    },
   })
 }
 
@@ -114,20 +114,20 @@ test(
       details.annotation,
       {
         type: 'issue',
-        description: 'https://linear.app/comfyorg/issue/FRONT-5355'
-      }
-    ]
+        description: 'https://linear.app/comfyorg/issue/FRONT-5355',
+      },
+    ],
   },
   async ({ page, agentFlagEnabled, toast }) => {
     const { seed, execution, host, socket } = await openSharedSeed(
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     )
     const warning = toast.withText(rejection)
     await expect(warning).toHaveCount(0)
     const warned = warning.waitFor({ state: 'visible', timeout: 0 }).then(
       () => true,
-      () => true
+      () => true,
     )
     await page
       .getByRole('button', { name: messages.menu.run, exact: true })
@@ -141,17 +141,17 @@ test(
     await execution.startJob(jobId)
     await execution.completeJob(jobId, {
       nodeId: '12:7',
-      filename: 'seed.png'
+      filename: 'seed.png',
     })
     await expect(
-      page.locator('img[src*="/api/view"][src*="seed.png"]')
+      page.locator('img[src*="/api/view"][src*="seed.png"]'),
     ).toBeVisible()
     expect(await Promise.race([warned, warning.isVisible()]), rejection).toBe(
-      false
+      false,
     )
 
     await expectSavedSeedUnchanged(page, host, socket)
-  }
+  },
 )
 
 test(
@@ -165,5 +165,5 @@ test(
     await seed.blur()
     await expect(warning).toBeVisible()
     await expectSavedSeedUnchanged(page, host, socket)
-  }
+  },
 )

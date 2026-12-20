@@ -19,12 +19,12 @@ export function registerTestWidget(
     disabled?: boolean
     options?: IWidgetOptions
   },
-  renderState?: WidgetRenderState
+  renderState?: WidgetRenderState,
 ): WidgetId {
   const id = widgetId(
     TEST_WIDGET_GRAPH_ID,
     init.nodeId ?? toNodeId(1),
-    init.name
+    init.name,
   )
   useWidgetValueStore().registerWidget(
     id,
@@ -33,9 +33,9 @@ export function registerTestWidget(
       value: init.value,
       label: init.label,
       disabled: init.disabled,
-      options: init.options ?? {}
+      options: init.options ?? {},
     },
-    renderState
+    renderState,
   )
   return id
 }

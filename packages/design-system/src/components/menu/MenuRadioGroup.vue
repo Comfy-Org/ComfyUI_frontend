@@ -18,7 +18,7 @@ const emit = defineEmits<{ select: [event: Event] }>()
 const [DefineItem, ReuseItem] = createReusableTemplate<{
   option: MenuRadioOption<T>
 }>({
-  props: { option: { type: Object, required: true } }
+  props: { option: { type: Object, required: true } },
 })
 
 function select(option: MenuRadioOption<T>, event: Event) {
@@ -35,7 +35,7 @@ function select(option: MenuRadioOption<T>, event: Event) {
         :item="{
           label: option.label,
           icon: option.icon,
-          checked: selected === option.value
+          checked: selected === option.value,
         }"
         :has-submenu="false"
       />

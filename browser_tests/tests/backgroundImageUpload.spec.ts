@@ -6,19 +6,19 @@ import { assetPath } from '@e2e/fixtures/utils/paths'
 
 test.use({
   initialSettings: {
-    'Comfy.UseNewMenu': 'Disabled'
-  }
+    'Comfy.UseNewMenu': 'Disabled',
+  },
 })
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://example.com/*.png', (route) =>
-    route.fulfill({ path: assetPath('image32x32.webp') })
+    route.fulfill({ path: assetPath('image32x32.webp') }),
   )
 })
 
 test.describe('Background Image Upload', () => {
   test('should show background image upload component in settings', async ({
-    comfyPage
+    comfyPage,
   }) => {
     // Open settings dialog
     await comfyPage.page.keyboard.press('Control+,')
@@ -29,7 +29,7 @@ test.describe('Background Image Upload', () => {
 
     // Find the background image setting
     const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
+      '#Comfy\\.Canvas\\.BackgroundImage',
     )
     await expect(backgroundImageSetting).toBeVisible()
 
@@ -39,19 +39,19 @@ test.describe('Background Image Upload', () => {
     await expect(urlInput).toHaveAttribute('placeholder')
 
     const uploadButton = backgroundImageSetting.getByRole('button', {
-      name: /upload/i
+      name: /upload/i,
     })
     await expect(uploadButton).toBeVisible()
 
     const clearButton = backgroundImageSetting.getByRole('button', {
-      name: /clear/i
+      name: /clear/i,
     })
     await expect(clearButton).toBeVisible()
     await expect(clearButton).toBeDisabled() // Should be disabled when no image
   })
 
   test('should upload image file and set as background', async ({
-    comfyPage
+    comfyPage,
   }) => {
     // Open settings dialog
     await comfyPage.page.keyboard.press('Control+,')
@@ -62,11 +62,11 @@ test.describe('Background Image Upload', () => {
 
     // Find the background image setting
     const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
+      '#Comfy\\.Canvas\\.BackgroundImage',
     )
     // Click the upload button to trigger file input
     const uploadButton = backgroundImageSetting.getByRole('button', {
-      name: /upload/i
+      name: /upload/i,
     })
 
     // Set up file upload handler
@@ -83,19 +83,19 @@ test.describe('Background Image Upload', () => {
 
     // Verify clear button is now enabled
     const clearButton = backgroundImageSetting.getByRole('button', {
-      name: /clear/i
+      name: /clear/i,
     })
     await expect(clearButton).toBeEnabled()
 
     // Verify the setting value was actually set
     const settingValue = await comfyPage.settings.getSetting(
-      'Comfy.Canvas.BackgroundImage'
+      'Comfy.Canvas.BackgroundImage',
     )
     expect(settingValue).toMatch(/^\/api\/view\?.*subfolder=backgrounds/)
   })
 
   test('should accept URL input for background image', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const testImageUrl = 'https://example.com/test-image.png'
 
@@ -108,7 +108,7 @@ test.describe('Background Image Upload', () => {
 
     // Find the background image setting
     const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
+      '#Comfy\\.Canvas\\.BackgroundImage',
     )
     // Enter URL in the input field
     const urlInput = backgroundImageSetting.getByRole('textbox')
@@ -119,26 +119,26 @@ test.describe('Background Image Upload', () => {
 
     // Verify clear button is now enabled
     const clearButton = backgroundImageSetting.getByRole('button', {
-      name: /clear/i
+      name: /clear/i,
     })
     await expect(clearButton).toBeEnabled()
 
     // Verify the setting value was updated
     const settingValue = await comfyPage.settings.getSetting(
-      'Comfy.Canvas.BackgroundImage'
+      'Comfy.Canvas.BackgroundImage',
     )
     expect(settingValue).toBe(testImageUrl)
   })
 
   test('should clear background image when clear button is clicked', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const testImageUrl = 'https://example.com/test-image.png'
 
     // First set a background image
     await comfyPage.settings.setSetting(
       'Comfy.Canvas.BackgroundImage',
-      testImageUrl
+      testImageUrl,
     )
 
     // Open settings dialog
@@ -150,7 +150,7 @@ test.describe('Background Image Upload', () => {
 
     // Find the background image setting
     const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
+      '#Comfy\\.Canvas\\.BackgroundImage',
     )
     // Verify the input has the test URL
     const urlInput = backgroundImageSetting.getByRole('textbox')
@@ -158,7 +158,7 @@ test.describe('Background Image Upload', () => {
 
     // Verify clear button is enabled
     const clearButton = backgroundImageSetting.getByRole('button', {
-      name: /clear/i
+      name: /clear/i,
     })
     await expect(clearButton).toBeEnabled()
 
@@ -173,13 +173,13 @@ test.describe('Background Image Upload', () => {
 
     // Verify the setting value was cleared
     const settingValue = await comfyPage.settings.getSetting(
-      'Comfy.Canvas.BackgroundImage'
+      'Comfy.Canvas.BackgroundImage',
     )
     expect(settingValue).toBe('')
   })
 
   test('should show tooltip on upload and clear buttons', async ({
-    comfyPage
+    comfyPage,
   }) => {
     // Open settings dialog
     await comfyPage.page.keyboard.press('Control+,')
@@ -190,11 +190,11 @@ test.describe('Background Image Upload', () => {
 
     // Find the background image setting
     const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
+      '#Comfy\\.Canvas\\.BackgroundImage',
     )
     // Hover over upload button and verify tooltip appears
     const uploadButton = backgroundImageSetting.getByRole('button', {
-      name: /upload/i
+      name: /upload/i,
     })
     await uploadButton.hover()
 
@@ -212,7 +212,7 @@ test.describe('Background Image Upload', () => {
 
     // Hover over clear button and verify tooltip appears
     const clearButton = backgroundImageSetting.getByRole('button', {
-      name: /clear/i
+      name: /clear/i,
     })
     await clearButton.hover()
 
@@ -220,7 +220,7 @@ test.describe('Background Image Upload', () => {
   })
 
   test('should maintain reactive updates between URL input and clear button state', async ({
-    comfyPage
+    comfyPage,
   }) => {
     // Open settings dialog
     await comfyPage.page.keyboard.press('Control+,')
@@ -231,11 +231,11 @@ test.describe('Background Image Upload', () => {
 
     // Find the background image setting
     const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
+      '#Comfy\\.Canvas\\.BackgroundImage',
     )
     const urlInput = backgroundImageSetting.getByRole('textbox')
     const clearButton = backgroundImageSetting.getByRole('button', {
-      name: /clear/i
+      name: /clear/i,
     })
 
     // Initially clear button should be disabled

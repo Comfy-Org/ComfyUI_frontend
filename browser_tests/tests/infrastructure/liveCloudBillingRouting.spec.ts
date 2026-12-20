@@ -24,7 +24,7 @@ const test = liveCloudBillingFixture.extend<{
   sandboxProxy: async ({ liveCloudBillingConfig }, use) => {
     if (!liveCloudBillingConfig) throw new Error('Live routing config required')
     await using directory = await mkdtempDisposable(
-      join(tmpdir(), 'comfy-sandbox-')
+      join(tmpdir(), 'comfy-sandbox-'),
     )
     const key = join(directory.path, 'localhost-key.pem')
     const cert = join(directory.path, 'localhost-cert.pem')
@@ -45,9 +45,9 @@ const test = liveCloudBillingFixture.extend<{
         '-days',
         '1',
         '-subj',
-        '/CN=localhost'
+        '/CN=localhost',
       ],
-      { timeout: 10_000 }
+      { timeout: 10_000 },
     )
     const requests: string[] = []
     const pendingPath = '/api/pending'
@@ -56,7 +56,7 @@ const test = liveCloudBillingFixture.extend<{
     const sandbox = createHttpsServer(
       {
         key: readFileSync(key),
-        cert: readFileSync(cert)
+        cert: readFileSync(cert),
       },
       (request, response) => {
         const destination = `${request.method} https://${request.headers.host}${request.url}`
@@ -68,14 +68,14 @@ const test = liveCloudBillingFixture.extend<{
         }
         response.setHeader(
           'Access-Control-Allow-Origin',
-          liveCloudBillingConfig.PLAYWRIGHT_TEST_URL
+          liveCloudBillingConfig.PLAYWRIGHT_TEST_URL,
         )
         response.setHeader(
           'X-Sandbox-Fetch-Site',
-          request.headers['sec-fetch-site'] ?? 'none'
+          request.headers['sec-fetch-site'] ?? 'none',
         )
         response.end(destination)
-      }
+      },
     )
     const proxy = createServer()
     proxy.on('connect', (_request, socket) => {
@@ -95,7 +95,7 @@ const test = liveCloudBillingFixture.extend<{
         server: `http://127.0.0.1:${address.port}`,
         requests,
         pendingPath,
-        failingPath
+        failingPath,
       })
     } finally {
       sockets.forEach((socket) => socket.destroy())
@@ -110,54 +110,54 @@ const test = liveCloudBillingFixture.extend<{
     PLAYWRIGHT_TEST_URL: 'http://localhost:5173',
     PLAYWRIGHT_SETUP_API_URL: 'https://testcloud.comfy.org',
     CLOUD_ACCOUNT_EMAIL: 'routing@example.com',
-    CLOUD_ACCOUNT_PASSWORD: 'unused'
-  })
+    CLOUD_ACCOUNT_PASSWORD: 'unused',
+  }),
 })
 
 test.describe('Live Cloud network boundary', { tag: '@smoke' }, () => {
   test('rewrites browser auth to Cloud and provisions customers at the Comfy API', async ({
     page,
-    sandboxProxy
+    sandboxProxy,
   }) => {
     await page.route('http://localhost:5173/', (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+      route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
     )
     await page.goto('http://localhost:5173/')
     expect(
       await page.evaluate(() =>
         fetch('/api/auth/token', { method: 'POST' }).then((response) =>
-          response.text()
-        )
-      )
+          response.text(),
+        ),
+      ),
     ).toBe('POST https://testcloud.comfy.org/api/auth/token')
     expect(
       await page.evaluate(() =>
         fetch('/api/auth/sso/discover', { method: 'POST' }).then((response) =>
-          response.text()
-        )
-      )
+          response.text(),
+        ),
+      ),
     ).toBe('POST https://testcloud.comfy.org/api/auth/sso/discover')
     expect(
       await page.evaluate(() =>
         fetch('https://testapi.comfy.org/customers', { method: 'POST' }).then(
-          (response) => response.text()
-        )
-      )
+          (response) => response.text(),
+        ),
+      ),
     ).toBe('POST https://testapi.comfy.org/customers')
     expect(sandboxProxy.requests).toEqual([
       'POST https://testcloud.comfy.org/api/auth/token',
       'POST https://testcloud.comfy.org/api/auth/sso/discover',
-      'POST https://testapi.comfy.org/customers'
+      'POST https://testapi.comfy.org/customers',
     ])
   })
 
   for (const path of ['/api/billing/subscribe', '/customers']) {
     test(`blocks POST ${path} and fails even when the app catches it`, async ({
       page,
-      networkPolicy
+      networkPolicy,
     }) => {
       await page.route('http://localhost:5173/', (route) =>
-        route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+        route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
       )
       await page.goto('http://localhost:5173/')
       expect(
@@ -165,13 +165,13 @@ test.describe('Live Cloud network boundary', { tag: '@smoke' }, () => {
           (path) =>
             fetch(path, { method: 'POST' }).then(
               () => 'sent',
-              () => 'blocked'
+              () => 'blocked',
             ),
-          path
-        )
+          path,
+        ),
       ).toBe('blocked')
       expect([...networkPolicy.unexpected]).toEqual([
-        `Mutation POST http://localhost:5173${path}`
+        `Mutation POST http://localhost:5173${path}`,
       ])
       test.fail(true, 'The recorded mutation must fail fixture teardown')
     })
@@ -180,7 +180,7 @@ test.describe('Live Cloud network boundary', { tag: '@smoke' }, () => {
   test.describe('from a loaded local page', () => {
     test.beforeEach(async ({ page }) => {
       await page.route('http://localhost:5173/', (route) =>
-        route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+        route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
       )
       await page.goto('http://localhost:5173/')
     })
@@ -188,27 +188,27 @@ test.describe('Live Cloud network boundary', { tag: '@smoke' }, () => {
     for (const { url, violation } of [
       {
         url: '/reslyf/settings',
-        violation: 'Background POST http://localhost:5173/reslyf/settings'
+        violation: 'Background POST http://localhost:5173/reslyf/settings',
       },
       {
         url: 'https://mp.comfy.org/track/',
-        violation: 'Background POST https://mp.comfy.org/track/'
-      }
+        violation: 'Background POST https://mp.comfy.org/track/',
+      },
     ]) {
       test(`blocks background POST ${url} without failing the run`, async ({
         page,
         networkPolicy,
-        sandboxProxy
+        sandboxProxy,
       }) => {
         expect(
           await page.evaluate(
             (url) =>
               fetch(url, { method: 'POST' }).then(
                 () => 'sent',
-                () => 'blocked'
+                () => 'blocked',
               ),
-            url
-          )
+            url,
+          ),
         ).toBe('blocked')
         expect([...networkPolicy.unexpected]).toEqual([violation])
         expect(sandboxProxy.requests).toEqual([])
@@ -217,7 +217,7 @@ test.describe('Live Cloud network boundary', { tag: '@smoke' }, () => {
 
     test('fails when a proxied request fails during the test', async ({
       page,
-      sandboxProxy
+      sandboxProxy,
     }) => {
       test.fail(true, 'A Cloud proxy failure during the test must fail it')
       await page.evaluate((path) => {
@@ -231,7 +231,7 @@ test.describe('Live Cloud network boundary', { tag: '@smoke' }, () => {
 
     test('ignores a proxied request still in flight when the test ends', async ({
       page,
-      sandboxProxy
+      sandboxProxy,
     }) => {
       await page.evaluate((path) => {
         void fetch(path)
@@ -247,44 +247,44 @@ test.describe('Live Cloud network boundary', { tag: '@smoke' }, () => {
       request,
       context,
       networkPolicy,
-      sandboxProxy
+      sandboxProxy,
     }) => {
       const api = client === 'request' ? request : context.request
       const customer = await api.post('https://testapi.comfy.org/customers')
       expect(await customer.text()).toBe(
-        'POST https://testapi.comfy.org/customers'
+        'POST https://testapi.comfy.org/customers',
       )
       const auth = await api.post(
-        'https://testcloud.comfy.org/api/auth/session'
+        'https://testcloud.comfy.org/api/auth/session',
       )
       expect(await auth.text()).toBe(
-        'POST https://testcloud.comfy.org/api/auth/session'
+        'POST https://testcloud.comfy.org/api/auth/session',
       )
       await expect(
-        api.post('https://testcloud.comfy.org/customers')
+        api.post('https://testcloud.comfy.org/customers'),
       ).rejects.toThrow('Forbidden live Cloud request')
       await expect(
-        api.post('https://testapi.comfy.org/api/auth/token')
+        api.post('https://testapi.comfy.org/api/auth/token'),
       ).rejects.toThrow('Forbidden live Cloud request')
       await expect(api.get('https://external.invalid/api')).rejects.toThrow(
-        'Unexpected external request'
+        'Unexpected external request',
       )
       await expect(
-        api.post('https://testcloud.comfy.org/internal/reset')
+        api.post('https://testcloud.comfy.org/internal/reset'),
       ).rejects.toThrow('Forbidden live Cloud request')
       await expect(
-        api.post('http://localhost:5173/api/auth/token')
+        api.post('http://localhost:5173/api/auth/token'),
       ).rejects.toThrow('Forbidden live Cloud request')
       expect(sandboxProxy.requests).toEqual([
         'POST https://testapi.comfy.org/customers',
-        'POST https://testcloud.comfy.org/api/auth/session'
+        'POST https://testcloud.comfy.org/api/auth/session',
       ])
       expect([...networkPolicy.unexpected]).toEqual([
         'Mutation POST https://testcloud.comfy.org/customers',
         'Mutation POST https://testapi.comfy.org/api/auth/token',
         'API https://external.invalid/api',
         'Mutation POST https://testcloud.comfy.org/internal/reset',
-        'Mutation POST http://localhost:5173/api/auth/token'
+        'Mutation POST http://localhost:5173/api/auth/token',
       ])
       test.fail(true, 'The recorded API violations must fail fixture teardown')
     })
@@ -292,17 +292,17 @@ test.describe('Live Cloud network boundary', { tag: '@smoke' }, () => {
 
   test('retains the external WebSocket guard', async ({
     page,
-    networkPolicy
+    networkPolicy,
   }) => {
     await page.evaluate(
       () =>
         new Promise<void>((resolve) => {
           const socket = new WebSocket('wss://external.invalid/socket')
           socket.onclose = () => resolve()
-        })
+        }),
     )
     expect([...networkPolicy.unexpected]).toEqual([
-      'WebSocket wss://external.invalid/socket'
+      'WebSocket wss://external.invalid/socket',
     ])
     test.fail(true, 'The recorded WebSocket must fail fixture teardown')
   })
@@ -317,51 +317,51 @@ test.describe(
         PLAYWRIGHT_TEST_URL: 'https://testcloud.comfy.org',
         PLAYWRIGHT_SETUP_API_URL: 'https://testcloud.comfy.org',
         CLOUD_ACCOUNT_EMAIL: 'routing@example.com',
-        CLOUD_ACCOUNT_PASSWORD: 'unused'
-      })
+        CLOUD_ACCOUNT_PASSWORD: 'unused',
+      }),
     })
 
     test.beforeEach(async ({ page }) => {
       await page.route('https://testcloud.comfy.org/', (route) =>
-        route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+        route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
       )
       await page.goto('https://testcloud.comfy.org/')
     })
 
     test('sends API requests from the browser itself', async ({
       page,
-      sandboxProxy
+      sandboxProxy,
     }) => {
       expect(
         await page.evaluate(() =>
           fetch('/api/auth/session').then((response) =>
-            response.headers.get('X-Sandbox-Fetch-Site')
-          )
-        )
+            response.headers.get('X-Sandbox-Fetch-Site'),
+          ),
+        ),
       ).toBe('same-origin')
       expect(sandboxProxy.requests).toEqual([
-        'GET https://testcloud.comfy.org/api/auth/session'
+        'GET https://testcloud.comfy.org/api/auth/session',
       ])
     })
 
     test('blocks POST /api/billing/subscribe and fails even when the app catches it', async ({
       page,
       networkPolicy,
-      sandboxProxy
+      sandboxProxy,
     }) => {
       expect(
         await page.evaluate(() =>
           fetch('/api/billing/subscribe', { method: 'POST' }).then(
             () => 'sent',
-            () => 'blocked'
-          )
-        )
+            () => 'blocked',
+          ),
+        ),
       ).toBe('blocked')
       expect([...networkPolicy.unexpected]).toEqual([
-        'Mutation POST https://testcloud.comfy.org/api/billing/subscribe'
+        'Mutation POST https://testcloud.comfy.org/api/billing/subscribe',
       ])
       expect(sandboxProxy.requests).toEqual([])
       test.fail(true, 'The recorded mutation must fail fixture teardown')
     })
-  }
+  },
 )

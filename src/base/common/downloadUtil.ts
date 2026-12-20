@@ -39,7 +39,7 @@ function triggerLinkDownload(href: string, filename: string): void {
 export function downloadFile(
   url: string,
   filename?: string,
-  surface = 'unknown'
+  surface = 'unknown',
 ): void {
   if (!url || typeof url !== 'string' || url.trim().length === 0) {
     throw new Error('Invalid URL provided for download')
@@ -53,7 +53,7 @@ export function downloadFile(
     void downloadFileAsBlob(url, { filename: inferredFilename, surface }).catch(
       (error) => {
         console.error('Failed to download file', error)
-      }
+      },
     )
     return
   }
@@ -97,7 +97,7 @@ const extractFilenameFromUrl = (url: string): string | null => {
  * @returns The extracted filename or null if not found
  */
 export function extractFilenameFromContentDisposition(
-  header: string | null
+  header: string | null,
 ): string | null {
   if (!header) return null
 
@@ -129,7 +129,7 @@ export function extractFilenameFromContentDisposition(
 class FetchStatusError extends Error {
   constructor(
     url: string,
-    readonly status: number
+    readonly status: number,
   ) {
     super(`Failed to fetch ${url}: ${status}`)
   }
@@ -141,7 +141,7 @@ class FetchStatusError extends Error {
  */
 async function fetchAsBlob(
   url: string,
-  fetchFile: (url: string) => Promise<Response> = fetch
+  fetchFile: (url: string) => Promise<Response> = fetch,
 ): Promise<Response> {
   const response = await fetchFile(url)
   if (!response.ok) {
@@ -182,7 +182,7 @@ function downloadRoute(url: string): AssetDownloadMetadata['route'] {
 }
 
 function mediaKindOf(
-  filename: string | null | undefined
+  filename: string | null | undefined,
 ): AssetDownloadMetadata['media_kind'] {
   const mediaType = getMediaTypeFromFilename(filename)
   return mediaType === '3D' ? '3d' : mediaType
@@ -198,16 +198,16 @@ export async function downloadFileAsBlob(
     filename,
     fetch: fetchFile,
     preferResponseFilename = true,
-    surface = 'unknown'
+    surface = 'unknown',
   }: {
     filename?: string
     fetch?: (
       url: string,
-      onAuthCredential: (credential: AuthCredential) => void
+      onAuthCredential: (credential: AuthCredential) => void,
     ) => Promise<Response>
     preferResponseFilename?: boolean
     surface?: string
-  } = {}
+  } = {},
 ): Promise<void> {
   const knownFilename = filename || extractFilenameFromUrl(url)
   const fallbackFilename = knownFilename || DEFAULT_DOWNLOAD_FILENAME
@@ -223,7 +223,7 @@ export async function downloadFileAsBlob(
       AssetDownloadMetadata,
       'outcome' | 'failure_kind' | 'status' | 'phase' | 'size_bytes'
     >,
-    reportedFilename: string | null
+    reportedFilename: string | null,
   ) {
     const now = performance.now()
     useTelemetry()?.trackAssetDownload({
@@ -234,7 +234,7 @@ export async function downloadFileAsBlob(
       surface,
       duration_ms: Math.round(now - startedAt),
       page_age_ms: Math.round(now),
-      online: navigator.onLine
+      online: navigator.onLine,
     })
   }
 
@@ -244,16 +244,16 @@ export async function downloadFileAsBlob(
       url,
       fetchFile &&
         ((route) =>
-          fetchFile(route, (credential) => (authCredential = credential)))
+          fetchFile(route, (credential) => (authCredential = credential))),
     )
   } catch (error) {
     report(
       {
         outcome: 'failed',
         phase: 'headers',
-        ...classifyDownloadFailure(error)
+        ...classifyDownloadFailure(error),
       },
-      knownFilename
+      knownFilename,
     )
     throw error
   }
@@ -269,19 +269,19 @@ export async function downloadFileAsBlob(
   } catch (error) {
     report(
       { outcome: 'failed', phase: 'body', failure_kind: 'body_read' },
-      headerFilename ?? knownFilename
+      headerFilename ?? knownFilename,
     )
     throw error
   }
   report(
     { outcome: 'completed', phase: 'body', size_bytes: blob.size },
-    headerFilename ?? knownFilename
+    headerFilename ?? knownFilename,
   )
   downloadBlob(
     preferResponseFilename
       ? (headerFilename ?? fallbackFilename)
       : fallbackFilename,
-    blob
+    blob,
   )
 }
 
@@ -308,7 +308,7 @@ const RENDERABLE_MEDIA_TYPES = new Set([
   'audio/webm',
   'video/mp4',
   'video/ogg',
-  'video/webm'
+  'video/webm',
 ])
 
 function isRenderableMediaType(blobType: string): boolean {
@@ -344,8 +344,8 @@ export async function openFileInNewTab(url: string): Promise<void> {
     console.error('Failed to open image:', error)
     useToast().warning(
       t('toastMessages.errorOpenImage', {
-        error: getErrorMessage(error) ?? t('g.unknownError')
-      })
+        error: getErrorMessage(error) ?? t('g.unknownError'),
+      }),
     )
   }
 }

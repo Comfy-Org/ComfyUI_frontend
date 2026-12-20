@@ -1,7 +1,7 @@
 import type {
   AgentMessage,
   AgentRunMode,
-  AgentTurnAccepted
+  AgentTurnAccepted,
 } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { expect } from '@playwright/test'
@@ -12,18 +12,18 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import {
   agentTest,
   BLANK_WORKFLOW,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   agentThreadSummary,
-  agentUserTranscript
+  agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import {
   AgentWorkflowChatsMock,
-  CLOUD_WORKFLOW_PAGE_SIZE
+  CLOUD_WORKFLOW_PAGE_SIZE,
 } from '@e2e/fixtures/helpers/agentWorkflowChats'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
@@ -40,16 +40,16 @@ function referencingTranscript(): AgentMessage[] {
   const [row] = agentUserTranscript(
     OTHER_THREAD,
     OTHER_WORKFLOW,
-    `${OTHER_REQUEST} [${NAME}](workflow://${OTHER_WORKFLOW})`
+    `${OTHER_REQUEST} [${NAME}](workflow://${OTHER_WORKFLOW})`,
   )
   return [
     {
       ...row,
       content: {
         ...row.content,
-        workflow_references: [{ workflow_id: OTHER_WORKFLOW, name: NAME }]
-      }
-    }
+        workflow_references: [{ workflow_id: OTHER_WORKFLOW, name: NAME }],
+      },
+    },
   ]
 }
 
@@ -74,7 +74,7 @@ class SameNamedWorkflows {
 
   constructor(
     private readonly page: Page,
-    library: SameNamedLibrary
+    library: SameNamedLibrary,
   ) {
     this.panel = new AgentPanel(page)
     this.topbar = new Topbar(page)
@@ -83,28 +83,28 @@ class SameNamedWorkflows {
       { length: CLOUD_WORKFLOW_PAGE_SIZE - (other ? 1 : 0) },
       (_, index) => ({
         name: `Archive ${index + 1}`,
-        id: `3d6f9a2c-0000-4000-8000-${String(index + 1).padStart(12, '0')}`
-      })
+        id: `3d6f9a2c-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+      }),
     )
     this.chats = new AgentWorkflowChatsMock({
       workflows: [
         ...filler,
         ...(other ? [{ id: OTHER_WORKFLOW, name: NAME }] : []),
-        { id: TAB_WORKFLOW, name: NAME, content: BLANK_WORKFLOW }
+        { id: TAB_WORKFLOW, name: NAME, content: BLANK_WORKFLOW },
       ],
       threads: other
         ? [
             agentThreadSummary(OTHER_THREAD, OTHER_CHAT, {
               workflow_id: OTHER_WORKFLOW,
-              preview: OTHER_REQUEST
-            })
+              preview: OTHER_REQUEST,
+            }),
           ]
         : [],
       transcripts: other
         ? {
-            [OTHER_THREAD]: referencingTranscript()
+            [OTHER_THREAD]: referencingTranscript(),
           }
-        : {}
+        : {},
     })
   }
 
@@ -125,22 +125,22 @@ class SameNamedWorkflows {
     })
     const runMode: AgentRunMode = { mode: 'ask_approval', credit_limit: null }
     await this.page.route('**/api/agent/run-mode', (route) =>
-      route.fulfill(jsonRoute(runMode))
+      route.fulfill(jsonRoute(runMode)),
     )
     await this.page.route('**/api/experiment/models', (route) =>
-      route.fulfill(jsonRoute([]))
+      route.fulfill(jsonRoute([])),
     )
     await this.page.route('**/api/agent/threads/*/messages', (route) => {
       const request = route.request()
       if (request.method() !== 'POST') return route.fallback()
       const { workflow_id } = zAgentPostMessageRequest.parse(
-        request.postDataJSON()
+        request.postDataJSON(),
       )
       this.postedWorkflowIds.push(workflow_id)
       const accepted: AgentTurnAccepted & { workflow_id: string } = {
         thread_id: NEW_THREAD,
         message_id: NEW_MESSAGE,
-        workflow_id: workflow_id ?? OTHER_WORKFLOW
+        workflow_id: workflow_id ?? OTHER_WORKFLOW,
       }
       return route.fulfill({ ...jsonRoute(accepted), status: 202 })
     })
@@ -168,7 +168,7 @@ class SameNamedWorkflows {
   otherWorkflowChip() {
     return this.panel.root.getByRole('button', {
       name: enMessages.agent.openWorkflowTab.replace('{name}', NAME),
-      exact: true
+      exact: true,
     })
   }
 
@@ -176,8 +176,8 @@ class SameNamedWorkflows {
     return this.panel.root.getByRole('alert').filter({
       hasText: enMessages.agent.followedChatOpenFailed.replace(
         '{workflowName}',
-        NAME
-      )
+        NAME,
+      ),
     })
   }
 
@@ -195,12 +195,12 @@ export const sameNamedWorkflowTest = agentTest.extend<{
     const library = new SameNamedWorkflows(page, sameNamedLibrary)
     library.secondPageFails = sameNamedLibrary !== 'one named'
     await bootAgentApp(page, agentFlagEnabled, {
-      beforeNavigate: () => library.route()
+      beforeNavigate: () => library.route(),
     })
     const firstWalk = library.secondPageRead()
     await library.panel.open()
     await firstWalk
     await library.openTab()
     await use(library)
-  }
+  },
 })

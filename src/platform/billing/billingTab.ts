@@ -58,7 +58,7 @@ export function reserveBillingTab(opening?: OpeningPage): BillingTab | null {
       navigate: (url) => {
         window.open(url, '_blank')
       },
-      close: () => {}
+      close: () => {},
     }
   }
   const tab = window.open('', '_blank')
@@ -69,6 +69,6 @@ export function reserveBillingTab(opening?: OpeningPage): BillingTab | null {
     navigate: (url) => {
       tab.location.href = url
     },
-    close: () => tab.close()
+    close: () => tab.close(),
   }
 }

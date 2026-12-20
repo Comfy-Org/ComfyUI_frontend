@@ -19,7 +19,7 @@ const {
 >()
 
 const selectedItem = defineModel<string | number | undefined>({
-  required: true
+  required: true,
 })
 const { t } = useI18n()
 </script>

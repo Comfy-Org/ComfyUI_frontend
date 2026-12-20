@@ -3,16 +3,16 @@ import { groupBy, uniqBy } from 'es-toolkit/compat'
 import { normalizePackId } from '@/platform/customNodes/manager/utils/packUtils'
 import type {
   RegistryAccelerator,
-  RegistryOS
+  RegistryOS,
 } from '@/platform/customNodes/manager/types/compatibility.types'
 import type {
   ConflictDetail,
   ConflictDetectionResult,
-  SystemEnvironment
+  SystemEnvironment,
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 import {
   checkAcceleratorCompatibility,
-  checkOSCompatibility
+  checkOSCompatibility,
 } from '@/platform/customNodes/manager/utils/systemCompatibility'
 import { checkVersionCompatibility } from '@/platform/customNodes/manager/utils/versionUtil'
 
@@ -20,13 +20,13 @@ import { checkVersionCompatibility } from '@/platform/customNodes/manager/utils/
  * Checks for banned package status conflicts.
  */
 export function createBannedConflict(
-  isBanned?: boolean
+  isBanned?: boolean,
 ): ConflictDetail | null {
   if (isBanned === true) {
     return {
       type: 'banned',
       current_value: 'installed',
-      required_value: 'not_banned'
+      required_value: 'not_banned',
     }
   }
   return null
@@ -36,13 +36,13 @@ export function createBannedConflict(
  * Checks for pending package status conflicts.
  */
 export function createPendingConflict(
-  isPending?: boolean
+  isPending?: boolean,
 ): ConflictDetail | null {
   if (isPending === true) {
     return {
       type: 'pending',
       current_value: 'installed',
-      required_value: 'not_pending'
+      required_value: 'not_pending',
     }
   }
   return null
@@ -61,7 +61,7 @@ export function deriveStatusFlags(status?: string): {
   return {
     isBanned:
       status === 'NodeStatusBanned' || status === 'NodeVersionStatusBanned',
-    isPending: status === 'NodeVersionStatusPending'
+    isPending: status === 'NodeVersionStatusPending',
   }
 }
 
@@ -89,21 +89,21 @@ export interface CompatibilityInput {
  */
 export function evaluateCompatibility(
   input: CompatibilityInput,
-  env: SystemEnvironment
+  env: SystemEnvironment,
 ): ConflictDetail[] {
   const conflicts: ConflictDetail[] = []
 
   const versionConflict = checkVersionCompatibility(
     'comfyui_version',
     env.comfyui_version,
-    input.supported_comfyui_version
+    input.supported_comfyui_version,
   )
   if (versionConflict) conflicts.push(versionConflict)
 
   const frontendConflict = checkVersionCompatibility(
     'frontend_version',
     env.frontend_version,
-    input.supported_comfyui_frontend_version
+    input.supported_comfyui_frontend_version,
   )
   if (frontendConflict) conflicts.push(frontendConflict)
 
@@ -112,7 +112,7 @@ export function evaluateCompatibility(
 
   const acceleratorConflict = checkAcceleratorCompatibility(
     input.supported_accelerators,
-    env.accelerator
+    env.accelerator,
   )
   if (acceleratorConflict) conflicts.push(acceleratorConflict)
 
@@ -138,11 +138,11 @@ export function evaluateCompatibility(
  * @returns Array of deduplicated conflict results grouped by normalized package name
  */
 export function consolidateConflictsByPackage(
-  conflicts: ConflictDetectionResult[]
+  conflicts: ConflictDetectionResult[],
 ): ConflictDetectionResult[] {
   // Group conflicts by normalized package name using es-toolkit
   const grouped = groupBy(conflicts, (conflict) =>
-    normalizePackId(conflict.package_name)
+    normalizePackId(conflict.package_name),
   )
 
   // Merge conflicts for each group
@@ -154,7 +154,7 @@ export function consolidateConflictsByPackage(
     const uniqueConflicts = uniqBy(
       allConflicts,
       (conflict) =>
-        `${conflict.type}|${conflict.current_value}|${conflict.required_value}`
+        `${conflict.type}|${conflict.current_value}|${conflict.required_value}`,
     )
 
     // Use the first item as base and update with merged data
@@ -164,7 +164,7 @@ export function consolidateConflictsByPackage(
       package_name: packageName, // Use normalized name
       conflicts: uniqueConflicts,
       has_conflict: uniqueConflicts.length > 0,
-      is_compatible: uniqueConflicts.length === 0
+      is_compatible: uniqueConflicts.length === 0,
     }
   })
 }

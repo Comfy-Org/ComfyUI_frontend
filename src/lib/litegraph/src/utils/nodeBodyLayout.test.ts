@@ -9,7 +9,7 @@ const growable = (minHeight: number, maxHeight?: number): WidgetSizing => ({
   kind: 'growable',
   minHeight,
   maxHeight,
-  minWidth: 0
+  minWidth: 0,
 })
 
 describe('layoutNodeBody', () => {
@@ -22,7 +22,7 @@ describe('layoutNodeBody', () => {
       tops: [10, 34],
       heights: [24, 32],
       contentHeight: 66,
-      freeSpace: 34
+      freeSpace: 34,
     },
     {
       case: 'one growable row takes everything the fixed rows leave',
@@ -32,7 +32,7 @@ describe('layoutNodeBody', () => {
       tops: [0, 24, 76],
       heights: [24, 52, 24],
       contentHeight: 100,
-      freeSpace: 52
+      freeSpace: 52,
     },
     {
       case: 'a capped growable row hands its surplus to the uncapped one',
@@ -42,7 +42,7 @@ describe('layoutNodeBody', () => {
       tops: [0, 30],
       heights: [30, 70],
       contentHeight: 100,
-      freeSpace: 100
+      freeSpace: 100,
     },
     {
       case: 'rows keep their minimums when the body is too short',
@@ -52,7 +52,7 @@ describe('layoutNodeBody', () => {
       tops: [4, 28],
       heights: [24, 30],
       contentHeight: 58,
-      freeSpace: 12
+      freeSpace: 12,
     },
     {
       case: 'no rows means the content ends where it starts',
@@ -62,17 +62,17 @@ describe('layoutNodeBody', () => {
       tops: [],
       heights: [],
       contentHeight: 6,
-      freeSpace: 44
-    }
+      freeSpace: 44,
+    },
   ])(
     '$case',
     ({ bodyHeight, startY, rows, tops, heights, contentHeight, freeSpace }) => {
       const layout = layoutNodeBody(bodyHeight, startY, rows)
       expect(layout.rows).toEqual(
-        tops.map((y, index) => ({ y, height: heights[index] }))
+        tops.map((y, index) => ({ y, height: heights[index] })),
       )
       expect(layout.contentHeight).toBe(contentHeight)
       expect(layout.freeSpace).toBe(freeSpace)
-    }
+    },
   )
 })

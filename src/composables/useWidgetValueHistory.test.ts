@@ -10,12 +10,12 @@ import { useWidgetValueHistory } from './useWidgetValueHistory'
 
 const defaultScope: WidgetHistoryScope = {
   rootGraphId: 'root',
-  widgetId: widgetId('root', toNodeId(1), 'bboxes')
+  widgetId: widgetId('root', toNodeId(1), 'bboxes'),
 }
 
 function setup(
   initial: unknown,
-  scope: WidgetHistoryScope | null = defaultScope
+  scope: WidgetHistoryScope | null = defaultScope,
 ) {
   const value = ref(initial)
   const history = useWidgetValueHistory({
@@ -23,7 +23,7 @@ function setup(
     read: () => value.value,
     apply: (next) => {
       value.value = next
-    }
+    },
   })
   const edit = (next: unknown, mergeKey?: string) => {
     value.value = next
@@ -40,7 +40,7 @@ function setupWithDelayedApply(initial: unknown) {
     read: () => value.value,
     apply: (next) => {
       pending.push(next)
-    }
+    },
   })
   const propagate = () => {
     value.value = pending.at(-1)
@@ -154,7 +154,7 @@ describe(useWidgetValueHistory, () => {
       read: () => value.value,
       apply: (next) => {
         value.value = Math.round(Number(next))
-      }
+      },
     })
     value.value = 3
     history.commit()
@@ -174,7 +174,7 @@ describe(useWidgetValueHistory, () => {
       read: () => value.value,
       apply: (next: unknown) => {
         value.value = Number(next)
-      }
+      },
     }
     const canvas = useWidgetValueHistory(options)
     const appMode = useWidgetValueHistory(options)

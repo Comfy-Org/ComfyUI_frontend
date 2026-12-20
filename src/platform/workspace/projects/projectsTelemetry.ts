@@ -10,7 +10,7 @@ import type {
   ProjectRunTargetUnavailableReason,
   ProjectSwitchOutcome,
   ProjectUnsavedDialogChoice,
-  ProjectsTelemetryEvent
+  ProjectsTelemetryEvent,
 } from '@comfyorg/telemetry/types'
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
@@ -19,11 +19,11 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 const REFUSED_CODES: ReadonlySet<string> = new Set<ProjectActionRefusedCode>([
   'permission_denied',
   'project_frozen',
-  'deployment_not_permitted'
+  'deployment_not_permitted',
 ])
 
 function isProjectActionRefusedCode(
-  code: string | undefined
+  code: string | undefined,
 ): code is ProjectActionRefusedCode {
   return code !== undefined && REFUSED_CODES.has(code)
 }
@@ -45,8 +45,8 @@ export function trackProjectSwitcherOpened(projectCount: number): void {
   send({
     name: 'projects:switcher_opened',
     properties: {
-      project_count_bucket: countBucket(projectCount)
-    }
+      project_count_bucket: countBucket(projectCount),
+    },
   })
 }
 
@@ -58,27 +58,27 @@ export function trackProjectSwitched(properties: {
 }): void {
   send({
     name: 'projects:project_switched',
-    properties
+    properties,
   })
 }
 
 export function trackUnsavedDialogResolved(
   choice: ProjectUnsavedDialogChoice,
-  unsavedCount: number
+  unsavedCount: number,
 ): void {
   send({
     name: 'projects:unsaved_dialog_resolved',
     properties: {
       choice,
-      unsaved_count_bucket: countBucket(unsavedCount)
-    }
+      unsaved_count_bucket: countBucket(unsavedCount),
+    },
   })
 }
 
 export function trackProjectCreated({
   outcome,
   nameLeftDefault,
-  memberCount
+  memberCount,
 }: {
   outcome: ProjectMutationOutcome
   nameLeftDefault: boolean
@@ -89,20 +89,20 @@ export function trackProjectCreated({
     properties: {
       outcome,
       name_left_default: nameLeftDefault,
-      member_count_bucket: countBucket(memberCount)
-    }
+      member_count_bucket: countBucket(memberCount),
+    },
   })
 }
 
 export function trackManageProjectClicked(): void {
   send({
-    name: 'projects:manage_project_clicked'
+    name: 'projects:manage_project_clicked',
   })
 }
 
 export function trackWorkflowCopied({
   outcome,
-  destinationIsDefault
+  destinationIsDefault,
 }: {
   outcome: ProjectMutationOutcome
   destinationIsDefault: boolean
@@ -111,8 +111,8 @@ export function trackWorkflowCopied({
     name: 'projects:workflow_copied',
     properties: {
       outcome,
-      destination_is_default: destinationIsDefault
-    }
+      destination_is_default: destinationIsDefault,
+    },
   })
 }
 
@@ -120,8 +120,8 @@ export function trackCopyOpened(outcome: ProjectCopyOpenOutcome): void {
   send({
     name: 'projects:copy_opened',
     properties: {
-      outcome
-    }
+      outcome,
+    },
   })
 }
 
@@ -129,33 +129,33 @@ export function trackWorkflowDeleted(restorable: boolean): void {
   send({
     name: 'projects:workflow_deleted',
     properties: {
-      restorable
-    }
+      restorable,
+    },
   })
 }
 
 export function trackOwnerNoticeViewed(): void {
   useTelemetry()?.trackProjectsEvent({
-    name: 'projects:owner_notice_viewed'
+    name: 'projects:owner_notice_viewed',
   })
 }
 
 export function trackProjectActionRefused(
   code: ProjectActionRefusedCode,
-  surface: ProjectActionRefusedSurface
+  surface: ProjectActionRefusedSurface,
 ): void {
   send({
     name: 'projects:action_refused',
     properties: {
       code,
-      surface
-    }
+      surface,
+    },
   })
 }
 
 export function trackProjectActionRefusedFromError(
   error: unknown,
-  surface: ProjectActionRefusedSurface
+  surface: ProjectActionRefusedSurface,
 ): void {
   if (!(error instanceof WorkspaceApiError)) return
   if (!isProjectActionRefusedCode(error.code)) return
@@ -165,7 +165,7 @@ export function trackProjectActionRefusedFromError(
 export function trackRunTargetRepicked({
   source,
   optionCount,
-  outcome
+  outcome,
 }: {
   source: ProjectRunTargetRepickSource
   optionCount: number
@@ -176,24 +176,24 @@ export function trackRunTargetRepicked({
     properties: {
       source,
       option_count_bucket: countBucket(optionCount),
-      outcome
-    }
+      outcome,
+    },
   })
 }
 
 export function trackRunTargetFallbackApplied(): void {
   send({
-    name: 'projects:run_target_fallback_applied'
+    name: 'projects:run_target_fallback_applied',
   })
 }
 
 export function trackRunTargetUnavailable(
-  reason: ProjectRunTargetUnavailableReason
+  reason: ProjectRunTargetUnavailableReason,
 ): void {
   send({
     name: 'projects:run_target_unavailable_shown',
     properties: {
-      reason
-    }
+      reason,
+    },
   })
 }

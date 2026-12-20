@@ -4,7 +4,7 @@ import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixtu
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import {
   cutRound,
-  wholeRound
+  wholeRound,
 } from '@e2e/fixtures/data/agent/agentThinkingShortened'
 
 test.describe.configure({ timeout: 120_000 })
@@ -21,7 +21,7 @@ test(
 
       promptHistory.completeLatestTurn({
         text: 'Done.',
-        thinking: [wholeRound, cutRound]
+        thinking: [wholeRound, cutRound],
       })
       await agentPanel.stopButton.click()
     })
@@ -34,13 +34,13 @@ test(
       await agentPanel.openWorkSummary()
       await expect(agentPanel.thinkingShortenedNotices).toHaveCount(1)
       await expect(
-        agentPanel.thinkingShortenedNoticeIn(cutRound.text)
+        agentPanel.thinkingShortenedNoticeIn(cutRound.text),
       ).toHaveText(enMessages.agent.thinkingShortened)
       await expect(
-        agentPanel.thinkingShortenedNoticeIn(wholeRound.text)
+        agentPanel.thinkingShortenedNoticeIn(wholeRound.text),
       ).toHaveCount(0)
     })
-  }
+  },
 )
 
 test(
@@ -54,7 +54,7 @@ test(
 
       promptHistory.completeLatestTurn({
         text: 'Done.',
-        thinking: [wholeRound]
+        thinking: [wholeRound],
       })
       await agentPanel.stopButton.click()
     })
@@ -66,9 +66,9 @@ test(
     await test.step('shows the round with no shortening notice', async () => {
       await agentPanel.openWorkSummary()
       await expect(agentPanel.activityRows.last()).toContainText(
-        wholeRound.text
+        wholeRound.text,
       )
       await expect(agentPanel.thinkingShortenedNotices).toHaveCount(0)
     })
-  }
+  },
 )

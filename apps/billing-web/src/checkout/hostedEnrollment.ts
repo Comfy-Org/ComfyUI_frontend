@@ -12,7 +12,7 @@ export type HostedEnrollment =
 
 function matchesLink(
   entry: BillingEntry,
-  purchase: TopupPurchaseState
+  purchase: TopupPurchaseState,
 ): boolean {
   const choice = entry.autoTopUp
   const settings = purchase.autoTopUp
@@ -30,7 +30,7 @@ function matchesLink(
 
 export function hostedEnrollmentOf(
   entry: BillingEntry | undefined,
-  purchase: TopupPurchaseState | undefined
+  purchase: TopupPurchaseState | undefined,
 ): HostedEnrollment {
   if (!entry?.purchaseId || !purchase) return { kind: 'plain' }
   if (purchase.autoTopUp === undefined)
@@ -63,7 +63,7 @@ function offeredTerms(purchase: TopupPurchaseState): HostedEnrollment {
 
 export function sameHostedEnrollment(
   previous: HostedEnrollment,
-  current: HostedEnrollment
+  current: HostedEnrollment,
 ): boolean {
   if (previous.kind !== 'offered')
     return current.kind === 'plain' && previous.kind === 'plain'

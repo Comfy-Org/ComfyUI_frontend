@@ -6,7 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -18,7 +18,7 @@ import {
   isReleaseMerge,
   planRelease,
   referencedSchemas,
-  releaseVersion
+  releaseVersion,
 } from './sdk-release-plan'
 
 const RELEASED = `
@@ -37,11 +37,11 @@ describe('referencedSchemas', () => {
     const names = referencedSchemas([
       "import { zPlan, zStatus as Status } from '@comfyorg/ingest-types/zod'",
       "import type { BillingBalance } from '@comfyorg/ingest-types'",
-      "import { z } from 'zod'"
+      "import { z } from 'zod'",
     ])
 
     expect([...names]).toEqual(
-      expect.arrayContaining(['zBillingBalance', 'zPlan', 'zStatus'])
+      expect.arrayContaining(['zBillingBalance', 'zPlan', 'zStatus']),
     )
     expect(names.size).toBe(3)
   })
@@ -52,31 +52,31 @@ describe('changedSchemas', () => {
     {
       case: 'a referenced schema changed',
       current: RELEASED.replace('slug: z.string()', 'slug: z.string().min(1)'),
-      expected: ['zPlan']
+      expected: ['zPlan'],
     },
     {
       case: 'a schema the referenced one is built from changed',
       current: RELEASED.replace('amount: z.number()', 'amount: z.int()'),
-      expected: ['zCredits']
+      expected: ['zCredits'],
     },
     {
       case: 'only an unreferenced schema changed',
       current: RELEASED.replace('id: z.string()', 'id: z.uuid()'),
-      expected: []
+      expected: [],
     },
     {
       case: 'only a doc comment changed',
       current: RELEASED.replace('A plan.', 'A plan Cloud offers.'),
-      expected: []
+      expected: [],
     },
     {
       case: 'a referenced schema was added',
       current: `${RELEASED}\nexport const zStatus = z.object({})\n`,
-      expected: ['zStatus']
-    }
+      expected: ['zStatus'],
+    },
   ])('reports $expected when $case', ({ current, expected }) => {
     expect(changedSchemas(RELEASED, current, ['zPlan', 'zStatus'])).toEqual(
-      expected
+      expected,
     )
   })
 
@@ -89,7 +89,7 @@ describe('changedSchemas', () => {
     expect(changed(released.replace("'a b'", "'a  b'"))).toEqual(['zPlan'])
     expect(changed(released.replace('/^a b$/', '/^a  b$/'))).toEqual(['zPlan'])
     expect(
-      changed(released.replace('({ ', '({\n  ').replace(' })', '\n})'))
+      changed(released.replace('({ ', '({\n  ').replace(' })', '\n})')),
     ).toEqual([])
   })
 })
@@ -102,7 +102,7 @@ const RELEASED_MANIFEST = {
   scripts: { build: 'vite build' },
   dependencies: { '@comfyorg/account-core': 'workspace:^' },
   devDependencies: { vitest: '^4.0.0' },
-  peerDependencies: { '@vueuse/core': '^14.0.0' }
+  peerDependencies: { '@vueuse/core': '^14.0.0' },
 }
 
 describe('changedManifestFields', () => {
@@ -111,45 +111,45 @@ describe('changedManifestFields', () => {
       case: 'a peer range was raised',
       current: {
         ...RELEASED_MANIFEST,
-        peerDependencies: { '@vueuse/core': '^15.0.0' }
+        peerDependencies: { '@vueuse/core': '^15.0.0' },
       },
-      expected: ['peerDependencies']
+      expected: ['peerDependencies'],
     },
     {
       case: 'a published subpath export was added',
       current: {
         ...RELEASED_MANIFEST,
         publishConfig: {
-          exports: { '.': './dist/index.js', './checkout': './dist/c.js' }
-        }
+          exports: { '.': './dist/index.js', './checkout': './dist/c.js' },
+        },
       },
-      expected: ['publishConfig']
+      expected: ['publishConfig'],
     },
     {
       case: 'a dependency was added',
       current: {
         ...RELEASED_MANIFEST,
-        dependencies: { ...RELEASED_MANIFEST.dependencies, zod: '^4.0.0' }
+        dependencies: { ...RELEASED_MANIFEST.dependencies, zod: '^4.0.0' },
       },
-      expected: ['dependencies']
+      expected: ['dependencies'],
     },
     {
       case: 'an optional-peer flag changed',
       current: {
         ...RELEASED_MANIFEST,
-        peerDependenciesMeta: { '@vueuse/core': { optional: true } }
+        peerDependenciesMeta: { '@vueuse/core': { optional: true } },
       },
-      expected: ['peerDependenciesMeta']
+      expected: ['peerDependenciesMeta'],
     },
     {
       case: 'a source entry behind a published export moved',
       current: { ...RELEASED_MANIFEST, exports: { '.': './src/main.ts' } },
-      expected: ['exports']
+      expected: ['exports'],
     },
     {
       case: 'a published field was removed',
       current: { ...RELEASED_MANIFEST, peerDependencies: undefined },
-      expected: ['peerDependencies']
+      expected: ['peerDependencies'],
     },
     {
       case: 'only version, scripts and devDependencies changed',
@@ -157,22 +157,22 @@ describe('changedManifestFields', () => {
         ...RELEASED_MANIFEST,
         version: '1.0.0-alpha.1',
         scripts: { build: 'vite build --mode lib' },
-        devDependencies: { vitest: '^5.0.0' }
+        devDependencies: { vitest: '^5.0.0' },
       },
-      expected: []
-    }
+      expected: [],
+    },
   ])('reports $expected when $case', ({ current, expected }) => {
     expect(
       changedManifestFields(
         JSON.stringify(RELEASED_MANIFEST),
-        JSON.stringify(current)
-      )
+        JSON.stringify(current),
+      ),
     ).toEqual(expected)
   })
 
   const catalogManifest = JSON.stringify({
     peerDependencies: { zod: 'catalog:' },
-    devDependencies: { vitest: 'catalog:' }
+    devDependencies: { vitest: 'catalog:' },
   })
   const workspace = (zod: string, vitest: string) =>
     `packages:\n  - packages/**\n\ncatalog:\n  zod: ${zod}\n  'vitest': '${vitest}'\n\noverrides:\n  zod: 1.0.0\n`
@@ -181,21 +181,21 @@ describe('changedManifestFields', () => {
     {
       case: 'the catalog range behind a peer changed',
       current: workspace('^4.1.0', '^4.0.0'),
-      expected: ['peerDependencies']
+      expected: ['peerDependencies'],
     },
     {
       case: 'only a dev-only catalog range changed',
       current: workspace('^4.0.0', '^5.0.0'),
-      expected: []
-    }
+      expected: [],
+    },
   ])('reports $expected when $case', ({ current, expected }) => {
     expect(
       changedManifestFields(
         catalogManifest,
         catalogManifest,
         workspace('^4.0.0', '^4.0.0'),
-        current
-      )
+        current,
+      ),
     ).toEqual(expected)
   })
 })
@@ -223,7 +223,7 @@ describe('planRelease', () => {
   const manifest = (name: string, version: string) =>
     write(
       `packages/${name}/package.json`,
-      JSON.stringify({ name: `@comfyorg/${name}`, version }, null, 2)
+      JSON.stringify({ name: `@comfyorg/${name}`, version }, null, 2),
     )
   const commit = (message: string) => {
     git('add', '-A')
@@ -239,11 +239,11 @@ describe('planRelease', () => {
     write('pnpm-workspace.yaml', 'packages:\n  - packages/*\n')
     write(
       'packages/ingest-types/src/zod.gen.ts',
-      'export const zFoo = z.object({ a: z.string() })\n'
+      'export const zFoo = z.object({ a: z.string() })\n',
     )
     write(
       'packages/account-core/src/index.ts',
-      "import { zFoo } from '@comfyorg/ingest-types/zod'\n"
+      "import { zFoo } from '@comfyorg/ingest-types/zod'\n",
     )
     write('packages/account-ui/src/index.ts', 'export {}\n')
     write('packages/billing-contract/src/index.ts', 'export {}\n')
@@ -260,14 +260,14 @@ describe('planRelease', () => {
     initRepository()
     write(
       'packages/ingest-types/src/zod.gen.ts',
-      'export const zFoo = z.object({ a: z.number() })\n'
+      'export const zFoo = z.object({ a: z.number() })\n',
     )
     commit('schema change')
     manifest('ingest-types', '1.0.1')
     commit('bump without a publish')
     write(
       'packages/ingest-types/src/zod.gen.ts',
-      'export const zFoo = z.object({ a: z.number() })\nexport const zBar = z.string()\n'
+      'export const zFoo = z.object({ a: z.number() })\nexport const zBar = z.string()\n',
     )
     commit('a later push')
 
@@ -275,7 +275,7 @@ describe('planRelease', () => {
       planRelease({ root, publishedVersions: () => published })
 
     expect(plan(firstReleases)).toEqual([
-      { package: 'ingest-types', version: '1.0.2', reasons: ['zFoo'] }
+      { package: 'ingest-types', version: '1.0.2', reasons: ['zFoo'] },
     ])
     expect(plan(new Set([...firstReleases, '1.0.1']))).toEqual([])
   })
@@ -289,7 +289,7 @@ describe('planRelease', () => {
 
     expect(isReleaseMerge(root)).toBe(true)
     expect(
-      planRelease({ root, publishedVersions: () => firstReleases })
+      planRelease({ root, publishedVersions: () => firstReleases }),
     ).toEqual([])
   })
 
@@ -308,14 +308,14 @@ describe('planRelease', () => {
       planRelease({
         root,
         publishedVersions: (name) =>
-          name === 'billing-contract' ? new Set() : firstReleases
-      })
+          name === 'billing-contract' ? new Set() : firstReleases,
+      }),
     ).toEqual([
       {
         package: 'billing-contract',
         version: '1.0.0-alpha.1',
-        reasons: ['first release']
-      }
+        reasons: ['first release'],
+      },
     ])
   })
 
@@ -323,7 +323,7 @@ describe('planRelease', () => {
     initRepository()
     write(
       'packages/ingest-types/src/zod.gen.ts',
-      'export const zFoo = z.object({ a: z.number() })\n'
+      'export const zFoo = z.object({ a: z.number() })\n',
     )
     commit('schema change')
     git('checkout', '-q', '-b', 'sdk-release/auto')
@@ -335,10 +335,10 @@ describe('planRelease', () => {
       planRelease({
         root,
         publishedVersions: () => firstReleases,
-        releaseRef: 'sdk-release/auto'
-      })
+        releaseRef: 'sdk-release/auto',
+      }),
     ).toEqual([
-      { package: 'ingest-types', version: '2.0.0', reasons: ['zFoo'] }
+      { package: 'ingest-types', version: '2.0.0', reasons: ['zFoo'] },
     ])
   })
 
@@ -352,7 +352,7 @@ describe('planRelease', () => {
     const manifest = (name: string, version: string) =>
       write(
         `packages/${name}/package.json`,
-        JSON.stringify({ name: `@comfyorg/${name}`, version }, null, 2) + '\n'
+        JSON.stringify({ name: `@comfyorg/${name}`, version }, null, 2) + '\n',
       )
 
     git('init', '-q')
@@ -361,14 +361,14 @@ describe('planRelease', () => {
     write('pnpm-workspace.yaml', 'catalog:\n  zod: ^3\n')
     write(
       'packages/ingest-types/src/zod.gen.ts',
-      'export const zFoo = z.string()\n'
+      'export const zFoo = z.string()\n',
     )
     manifest('ingest-types', '1.0.0')
     for (const name of ['account-core', 'account-ui', 'billing-contract']) {
       manifest(name, '1.0.0-alpha.1')
       write(
         `packages/${name}/src/index.ts`,
-        "import { Foo } from '@comfyorg/ingest-types'\n"
+        "import { Foo } from '@comfyorg/ingest-types'\n",
       )
     }
     git('add', '-A')
@@ -376,7 +376,7 @@ describe('planRelease', () => {
 
     write(
       'packages/account-core/src/index.ts',
-      "import { Foo } from '@comfyorg/ingest-types'\nexport const x = 1\n"
+      "import { Foo } from '@comfyorg/ingest-types'\nexport const x = 1\n",
     )
     git('commit', '-qam', 'change')
     manifest('account-core', '1.0.0-alpha.2')
@@ -394,40 +394,40 @@ describe('releaseVersion', () => {
       name: 'ingest-types',
       current: '1.5.0',
       open: undefined,
-      expected: '1.5.1'
+      expected: '1.5.1',
     },
     {
       case: 'the open PR carries a reviewer’s minor',
       name: 'ingest-types',
       current: '1.5.0',
       open: '1.6.0',
-      expected: '1.6.0'
+      expected: '1.6.0',
     },
     {
       case: 'the open PR carries only the bot’s patch',
       name: 'ingest-types',
       current: '1.5.0',
       open: '1.5.1',
-      expected: '1.5.1'
+      expected: '1.5.1',
     },
     {
       case: 'the open PR predates a release that already merged',
       name: 'ingest-types',
       current: '1.6.0',
       open: '1.6.0',
-      expected: '1.6.1'
+      expected: '1.6.1',
     },
     {
       case: 'a hand-written package is still on alpha',
       name: 'account-core',
       current: '1.0.0-alpha.6',
       open: '1.0.0-alpha.7',
-      expected: '1.0.0-alpha.7'
-    }
+      expected: '1.0.0-alpha.7',
+    },
   ] as const)(
     'is $expected when $case',
     ({ name, current, open, expected }) => {
       expect(releaseVersion(name, current, open)).toBe(expected)
-    }
+    },
   )
 })

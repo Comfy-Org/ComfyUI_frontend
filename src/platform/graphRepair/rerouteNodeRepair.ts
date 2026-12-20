@@ -5,11 +5,11 @@ import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   convertRerouteNodes,
   isRerouteNode,
-  planRerouteNodeConversion
+  planRerouteNodeConversion,
 } from '@/platform/graphRepair/rerouteNodeConversion'
 import type {
   RerouteNodeConversionPlan,
-  RerouteNodeSkipReason
+  RerouteNodeSkipReason,
 } from '@/platform/graphRepair/rerouteNodeConversion'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
@@ -22,7 +22,7 @@ interface ConversionOutcome {
 
 function convertPlanned(
   graph: LGraph,
-  plan: RerouteNodeConversionPlan
+  plan: RerouteNodeConversionPlan,
 ): ConversionOutcome {
   const converted = convertRerouteNodes(graph, plan.convertible)
   const failed = plan.convertible.filter((node) => node.graph === graph)
@@ -30,8 +30,8 @@ function convertPlanned(
     converted,
     unchanged: [
       ...plan.skipped.map(({ reason }) => reason),
-      ...failed.map(() => 'failed' as const)
-    ]
+      ...failed.map(() => 'failed' as const),
+    ],
   }
 }
 
@@ -43,13 +43,13 @@ function unchangedSummary(skipped: UnchangedReason[]): string | undefined {
   const reasons = [...counts]
     .map(
       ([reason, count]) =>
-        `${t(`rerouteConversion.reasons.${reason}`)} (${count})`
+        `${t(`rerouteConversion.reasons.${reason}`)} (${count})`,
     )
     .join(', ')
   return t(
     'rerouteConversion.leftUnchanged',
     { count: skipped.length, reasons },
-    skipped.length
+    skipped.length,
   )
 }
 
@@ -61,12 +61,12 @@ function reportConversion({ converted, unchanged }: ConversionOutcome) {
   const options = {
     id: conversionToast,
     description,
-    duration: description ? 5000 : 3000
+    duration: description ? 5000 : 3000,
   }
   if (converted)
     toast.success(
       t('rerouteConversion.converted', { count: converted }, converted),
-      options
+      options,
     )
   else if (description) toast.warning(t('rerouteConversion.title'), options)
   else toast.dismiss(conversionToast)
@@ -86,7 +86,7 @@ function repairItem(
   id: string,
   graph: LGraph,
   nodes: Iterable<LGraphNode>,
-  label: (count: number) => string
+  label: (count: number) => string,
 ) {
   const plan = planRerouteNodeConversion(graph, nodes)
   if (!plan.convertible.length) return undefined
@@ -94,13 +94,13 @@ function repairItem(
     id,
     label: label(plan.convertible.length),
     action: () =>
-      convertInOneUndoStep(graph, planRerouteNodeConversion(graph, nodes))
+      convertInOneUndoStep(graph, planRerouteNodeConversion(graph, nodes)),
   }
 }
 
 export function nodeRerouteRepair(graph: LGraph, nodes: readonly LGraphNode[]) {
   return repairItem('convertRerouteNodes', graph, nodes, (count) =>
-    t('rerouteConversion.convertSelected', { count }, count)
+    t('rerouteConversion.convertSelected', { count }, count),
   )
 }
 
@@ -109,18 +109,18 @@ export function canvasRerouteRepair(graph: LGraph) {
     'convertAllRerouteNodes',
     graph,
     graph.nodes.filter(isRerouteNode),
-    () => t('rerouteConversion.convertAll')
+    () => t('rerouteConversion.convertAll'),
   )
 }
 
 /** Converts every eligible Reroute node in the workflow while it loads and reports what changed. */
 export function convertRerouteNodesOnLoad(rootGraph: LGraph): void {
   const outcomes = [rootGraph, ...rootGraph.subgraphs.values()].map((graph) =>
-    convertPlanned(graph, planRerouteNodeConversion(graph, graph.nodes))
+    convertPlanned(graph, planRerouteNodeConversion(graph, graph.nodes)),
   )
   const outcome = {
     converted: outcomes.reduce((sum, { converted }) => sum + converted, 0),
-    unchanged: outcomes.flatMap(({ unchanged }) => unchanged)
+    unchanged: outcomes.flatMap(({ unchanged }) => unchanged),
   }
   reportConversion(outcome)
 }

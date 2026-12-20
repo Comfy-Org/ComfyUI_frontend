@@ -25,11 +25,11 @@ export class Topbar {
     this.workflowTabs = page.getByTestId(TestIds.topbar.workflowTabs)
     this.tabBarDivider = page.getByTestId(TestIds.topbar.tabBarDivider)
     this.tabStrip = this.workflowTabs.getByTestId(
-      TestIds.topbar.workflowTabStrip
+      TestIds.topbar.workflowTabStrip,
     )
     this.tabs = this.workflowTabs.getByTestId(TestIds.topbar.workflowTab)
     this.integratedTabBarActions = this.workflowTabs.getByTestId(
-      TestIds.topbar.integratedTabBarActions
+      TestIds.topbar.integratedTabBarActions,
     )
     this.workflowPopover = page
       .locator('.workflow-popover-fade')
@@ -37,7 +37,7 @@ export class Topbar {
     this.workflowOverflowButton = this.workflowTabs.getByRole('button', {
       name: 'More workflows',
       exact: true,
-      includeHidden: true
+      includeHidden: true,
     })
     this.overwriteDialog = page
       .getByRole('dialog')
@@ -105,7 +105,7 @@ export class Topbar {
 
   getWorkflowTab(tabName: string): Locator {
     return this.tabs.filter({
-      has: this.page.getByText(tabName, { exact: true })
+      has: this.page.getByText(tabName, { exact: true }),
     })
   }
 
@@ -131,7 +131,7 @@ export class Topbar {
 
   getActiveTab(): Locator {
     return this.tabs.filter({
-      has: this.page.getByRole('tab', { selected: true })
+      has: this.page.getByRole('tab', { selected: true }),
     })
   }
 
@@ -172,7 +172,7 @@ export class Topbar {
       | 'Save As'
       | 'Export'
       | 'Export (API)'
-      | 'Export (Workflow Image)'
+      | 'Export (Workflow Image)',
   ) {
     await this.triggerTopbarCommand(['File', command])
     await this.getSaveDialog().fill(workflowName)
@@ -191,7 +191,7 @@ export class Topbar {
       .poll(
         async () =>
           (await this.overwriteDialog.isVisible()) ||
-          this.isSavedAs(workflowName)
+          this.isSavedAs(workflowName),
       )
       .toBe(true)
   }
@@ -218,7 +218,7 @@ export class Topbar {
           !store.isBusy
         )
       },
-      workflowName.replace(/\.json$/, '')
+      workflowName.replace(/\.json$/, ''),
     )
   }
 
@@ -241,7 +241,7 @@ export class Topbar {
   async getWorkflowOverflowMenuVerticalGap() {
     const [triggerBox, menuBox] = await Promise.all([
       this.workflowOverflowButton.boundingBox(),
-      this.page.getByRole('menu').boundingBox()
+      this.page.getByRole('menu').boundingBox(),
     ])
     if (!triggerBox || !menuBox) throw new Error('Workflow menu is not visible')
     return menuBox.y - (triggerBox.y + triggerBox.height)
@@ -268,7 +268,7 @@ export class Topbar {
   async setVueNodesEnabled(enabled: boolean) {
     await this.openTopbarMenu()
     const nodes2Toggle = this.page.getByRole('menuitemcheckbox', {
-      name: 'Nodes 2.0'
+      name: 'Nodes 2.0',
     })
     await nodes2Toggle.waitFor({ state: 'visible' })
     if ((await nodes2Toggle.isChecked()) !== enabled) {
@@ -278,7 +278,7 @@ export class Topbar {
           window.app!.ui.settings.getSettingValue('Comfy.VueNodes.Enabled') ===
           wantEnabled,
         enabled,
-        { timeout: 5000 }
+        { timeout: 5000 },
       )
     }
     await this.closeTopbarMenu()
@@ -295,7 +295,7 @@ export class Topbar {
     }
 
     throw new Error(
-      `Could not reach the "${itemLabel}" menu item with the keyboard`
+      `Could not reach the "${itemLabel}" menu item with the keyboard`,
     )
   }
 
@@ -332,7 +332,7 @@ export class Topbar {
     return {
       submenu: themeSubmenu,
       darkTheme: this.getMenuItem('Dark (Default)', themeSubmenu),
-      lightTheme: this.getMenuItem('Light', themeSubmenu)
+      lightTheme: this.getMenuItem('Light', themeSubmenu),
     }
   }
 

@@ -6,7 +6,7 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import {
   cloneWorkflowState,
   resetWorkflowStateSerializationReports,
-  stringifyWorkflowState
+  stringifyWorkflowState,
 } from './stringifyWorkflowState'
 
 const reportError = vi.hoisted(() => vi.fn())
@@ -26,13 +26,13 @@ describe('stringifyWorkflowState', () => {
 
   it('encodes ordinary state', () => {
     expect(stringifyWorkflowState({ nodes: [{ id: 1, mode: 0 }] }, 'a')).toBe(
-      '{"nodes":[{"id":1,"mode":0}]}'
+      '{"nodes":[{"id":1,"mode":0}]}',
     )
   })
 
   it('returns undefined for a cyclic graph instead of throwing', () => {
     expect(() =>
-      stringifyWorkflowState(cyclicWorkflow(), 'persist')
+      stringifyWorkflowState(cyclicWorkflow(), 'persist'),
     ).not.toThrow()
     expect(stringifyWorkflowState(cyclicWorkflow(), 'persist')).toBeUndefined()
   })
@@ -48,8 +48,8 @@ describe('stringifyWorkflowState', () => {
       expect.objectContaining({
         surface: 'graph',
         errorType: 'failure_serializing_workflow_state',
-        tags: { site: 'persist', outcome: 'skipped' }
-      })
+        tags: { site: 'persist', outcome: 'skipped' },
+      }),
     )
     for (const [, options] of reportError.mock.calls) {
       expect(options.sentryMode ?? 'always').toBe('always')
@@ -60,7 +60,7 @@ describe('stringifyWorkflowState', () => {
     const state = {
       toJSON() {
         throw Object.create(null)
-      }
+      },
     }
     expect(stringifyWorkflowState(state, 'odd')).toBeUndefined()
   })
@@ -70,17 +70,19 @@ describe('stringifyWorkflowState', () => {
     Object.defineProperty(hostile, 'message', {
       get() {
         throw new Error('no')
-      }
+      },
     })
     const state = {
       toJSON() {
         throw hostile
-      }
+      },
     }
     expect(stringifyWorkflowState(state, 'hostile')).toBeUndefined()
     expect(reportError).toHaveBeenCalledWith(
       hostile,
-      expect.objectContaining({ tags: { site: 'hostile', outcome: 'skipped' } })
+      expect.objectContaining({
+        tags: { site: 'hostile', outcome: 'skipped' },
+      }),
     )
   })
 
@@ -90,7 +92,7 @@ describe('stringifyWorkflowState', () => {
     expect(copy).toEqual(state)
     expect(copy).not.toBe(state)
     expect(
-      cloneWorkflowState(fromAny(cyclicWorkflow()), 'clone')
+      cloneWorkflowState(fromAny(cyclicWorkflow()), 'clone'),
     ).toBeUndefined()
   })
 })

@@ -103,7 +103,7 @@ import {
   ListboxContent,
   ListboxItem,
   ListboxItemIndicator,
-  ListboxRoot
+  ListboxRoot,
 } from 'reka-ui'
 import { valid as validSemver } from 'semver'
 import { computed, onMounted, ref } from 'vue'
@@ -126,7 +126,7 @@ import { getJoinedConflictMessages } from '@/platform/customNodes/manager/utils/
 import { isVerifiedVersion } from '@/platform/customNodes/manager/utils/packStatusPresentation'
 import {
   getLatestVersion,
-  versionStatusFilters
+  versionStatusFilters,
 } from '@/platform/customNodes/manager/utils/nodePackVersionUtil'
 
 type ManagerChannel = ManagerComponents['schemas']['ManagerChannel']
@@ -141,18 +141,18 @@ type VersionOption = {
 // Enum values for runtime use
 const SelectedVersionValues = {
   LATEST: 'latest' as SelectedVersion,
-  NIGHTLY: 'nightly' as SelectedVersion
+  NIGHTLY: 'nightly' as SelectedVersion,
 }
 
 const ManagerChannelValues: Record<string, ManagerChannel> = {
   DEFAULT: 'default',
-  DEV: 'dev'
+  DEV: 'dev',
 }
 
 const ManagerDatabaseSourceValues: Record<string, ManagerDatabaseSource> = {
   CACHE: 'cache',
   REMOTE: 'remote',
-  LOCAL: 'local'
+  LOCAL: 'local',
 }
 
 const { nodePack } = defineProps<{
@@ -182,7 +182,7 @@ const isInstallDisabled = computed(
     (selectedVersion.value === SelectedVersionValues.LATEST &&
       !latestActiveVersion.value) ||
     managerStore.isPackInstalling(nodePack.id) ||
-    isVersionInstalled(selectedVersion.value)
+    isVersionInstalled(selectedVersion.value),
 )
 onMounted(() => {
   void collectSystemEnvironment()
@@ -214,10 +214,10 @@ const getInitialSelectedVersion = () => {
 
 const fetchedVersions = ref<components['schemas']['NodeVersion'][]>([])
 const latestActiveVersion = computed(() =>
-  getLatestVersion(fetchedVersions.value, versionStatusFilters.active)
+  getLatestVersion(fetchedVersions.value, versionStatusFilters.active),
 )
 const latestInstallableVersion = computed(() =>
-  getLatestVersion(fetchedVersions.value, versionStatusFilters.installable)
+  getLatestVersion(fetchedVersions.value, versionStatusFilters.installable),
 )
 
 const latestUnavailableMessage = computed(() => {
@@ -225,7 +225,7 @@ const latestUnavailableMessage = computed(() => {
   if (registryService.error.value) return t('manager.versionLoadFailed')
   return fetchedVersions.value.some(
     (version) =>
-      version.version && version.status === 'NodeVersionStatusFlagged'
+      version.version && version.status === 'NodeVersionStatusFlagged',
   )
     ? t('manager.noActiveVersionsFlagged')
     : t('manager.noActiveVersions')
@@ -258,13 +258,13 @@ const versionOptions = computed(() => {
   const availableVersionOptions = fetchedVersions.value
     .map((version) => ({
       value: version.version ?? '',
-      label: version.version ?? ''
+      label: version.version ?? '',
     }))
     .filter(
       (option) =>
         option.value &&
         option.value !== latestVersionNumber &&
-        option.value !== latestInstallableNumber
+        option.value !== latestInstallableNumber,
     )
 
   const activeLabel = hasSeparateLatest
@@ -277,21 +277,21 @@ const versionOptions = computed(() => {
   const defaultVersions: VersionOption[] = [
     {
       value: SelectedVersionValues.LATEST,
-      label: latestLabel
-    }
+      label: latestLabel,
+    },
   ]
 
   if (hasSeparateLatest) {
     defaultVersions.unshift({
       value: latestInstallableNumber,
-      label: `${t('manager.latestVersion')} (${latestInstallableNumber})`
+      label: `${t('manager.latestVersion')} (${latestInstallableNumber})`,
     })
   }
 
   if (nodePack.repository) {
     defaultVersions.push({
       value: SelectedVersionValues.NIGHTLY,
-      label: t('manager.nightlyVersion')
+      label: t('manager.nightlyVersion'),
     })
   }
 
@@ -305,7 +305,7 @@ whenever(
       void onNodePackChange()
     }
   },
-  { deep: true, immediate: true }
+  { deep: true, immediate: true },
 )
 
 const handleSubmit = async () => {
@@ -324,7 +324,7 @@ const handleSubmit = async () => {
     channel: ManagerChannelValues.DEFAULT,
     mode: ManagerDatabaseSourceValues.CACHE,
     version: actualVersion,
-    selected_version: actualVersion
+    selected_version: actualVersion,
   })
 
   isQueueing.value = false
@@ -360,7 +360,7 @@ const processedVersionOptions = computed(() => {
         isVerifiedVersion({
           packStatus: nodePack.status,
           versionStatus: versionData.status,
-          hasConflict: compatibility.hasConflict
+          hasConflict: compatibility.hasConflict,
         }),
       hasConflict: compatibility.hasConflict,
       conflictMessage: compatibility.hasConflict
@@ -369,7 +369,7 @@ const processedVersionOptions = computed(() => {
       isDisabled:
         isVersionInstalled(option.value) ||
         (option.value === SelectedVersionValues.LATEST &&
-          !latestActiveVersion.value)
+          !latestActiveVersion.value),
     }
   })
 })

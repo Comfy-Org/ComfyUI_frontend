@@ -12,9 +12,9 @@ describe('Checkbox', () => {
     render(Checkbox, {
       props: {
         modelValue: false,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { 'aria-label': 'Show links' }
+      attrs: { 'aria-label': 'Show links' },
     })
 
     const control = screen.getByRole('checkbox', { name: 'Show links' })
@@ -34,9 +34,9 @@ describe('Checkbox', () => {
       props: {
         disabled: true,
         modelValue: true,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { 'aria-label': 'Show links' }
+      attrs: { 'aria-label': 'Show links' },
     })
 
     const control = screen.getByRole('checkbox', { name: 'Show links' })

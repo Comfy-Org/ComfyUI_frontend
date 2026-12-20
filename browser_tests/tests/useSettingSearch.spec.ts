@@ -24,7 +24,7 @@ test.describe('Settings Search functionality', { tag: '@settings' }, () => {
             name: 'Test Hidden Setting',
             type: 'hidden',
             defaultValue: 'hidden_value',
-            category: ['Test', 'Hidden']
+            category: ['Test', 'Hidden'],
           },
           {
             id: 'TestDeprecatedSetting' as TestSettingId,
@@ -32,16 +32,16 @@ test.describe('Settings Search functionality', { tag: '@settings' }, () => {
             type: 'text',
             defaultValue: 'deprecated_value',
             deprecated: true,
-            category: ['Test', 'Deprecated']
+            category: ['Test', 'Deprecated'],
           },
           {
             id: 'TestVisibleSetting' as TestSettingId,
             name: 'Test Visible Setting',
             type: 'text',
             defaultValue: 'visible_value',
-            category: ['Test', 'Visible']
-          }
-        ]
+            category: ['Test', 'Visible'],
+          },
+        ],
       })
     })
   })
@@ -52,7 +52,7 @@ test.describe('Settings Search functionality', { tag: '@settings' }, () => {
 
     await expect(dialog.searchBox).toHaveAttribute(
       'placeholder',
-      expect.stringContaining('Search')
+      expect.stringContaining('Search'),
     )
   })
 
@@ -124,7 +124,7 @@ test.describe('Settings Search functionality', { tag: '@settings' }, () => {
   })
 
   test('search excludes hidden settings from results', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = comfyPage.settingDialog
     await dialog.open()
@@ -136,7 +136,7 @@ test.describe('Settings Search functionality', { tag: '@settings' }, () => {
   })
 
   test('search excludes deprecated settings from results', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = comfyPage.settingDialog
     await dialog.open()
@@ -145,12 +145,12 @@ test.describe('Settings Search functionality', { tag: '@settings' }, () => {
 
     await expect(dialog.contentArea).toContainText('Test Visible Setting')
     await expect(dialog.contentArea).not.toContainText(
-      'Test Deprecated Setting'
+      'Test Deprecated Setting',
     )
   })
 
   test('search shows visible settings but excludes hidden and deprecated', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = comfyPage.settingDialog
     await dialog.open()
@@ -160,12 +160,12 @@ test.describe('Settings Search functionality', { tag: '@settings' }, () => {
     await expect(dialog.contentArea).toContainText('Test Visible Setting')
     await expect(dialog.contentArea).not.toContainText('Test Hidden Setting')
     await expect(dialog.contentArea).not.toContainText(
-      'Test Deprecated Setting'
+      'Test Deprecated Setting',
     )
   })
 
   test('search by setting name excludes hidden and deprecated', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = comfyPage.settingDialog
     await dialog.open()
@@ -177,7 +177,7 @@ test.describe('Settings Search functionality', { tag: '@settings' }, () => {
     await dialog.searchBox.clear()
     await dialog.searchBox.fill('Deprecated')
     await expect(dialog.contentArea).not.toContainText(
-      'Test Deprecated Setting'
+      'Test Deprecated Setting',
     )
 
     await dialog.searchBox.clear()

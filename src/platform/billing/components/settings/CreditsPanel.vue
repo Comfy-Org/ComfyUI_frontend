@@ -3,7 +3,7 @@
     :class="
       cn(
         'credits-container flex flex-col gap-4',
-        embedded ? 'shrink-0' : 'h-full'
+        embedded ? 'shrink-0' : 'h-full',
       )
     "
   >
@@ -74,7 +74,7 @@ import { openSupportForm } from '@/platform/support/openSupportForm'
 
 const { flags } = useFeatureFlags()
 const creditsTile = computed(() =>
-  flags.billingNewUxEnabled ? CreditsTile : CreditsTileLegacy
+  flags.billingNewUxEnabled ? CreditsTile : CreditsTileLegacy,
 )
 
 const { embedded = false } = defineProps<{
@@ -100,7 +100,7 @@ const handleMessageSupport = () => {
   telemetry?.trackHelpResourceClicked({
     resource_type: 'help_feedback',
     is_external: true,
-    source: 'credits_panel'
+    source: 'credits_panel',
   })
   openSupportForm('billing')
 }
@@ -109,10 +109,10 @@ const handleFaqClick = () => {
   window.open(
     buildDocsUrl('/tutorials/api-nodes/faq', {
       campaign: 'credits_settings',
-      includeLocale: true
+      includeLocale: true,
     }),
     '_blank',
-    'noopener,noreferrer'
+    'noopener,noreferrer',
   )
 }
 
@@ -120,10 +120,10 @@ const handleOpenPartnerNodesInfo = () => {
   window.open(
     buildDocsUrl(docsPaths.partnerNodesPricing, {
       campaign: 'credits_settings',
-      includeLocale: true
+      includeLocale: true,
     }),
     '_blank',
-    'noopener,noreferrer'
+    'noopener,noreferrer',
   )
 }
 </script>

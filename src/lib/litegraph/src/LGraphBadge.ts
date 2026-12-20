@@ -50,7 +50,7 @@ export class LGraphBadge {
     onClick,
     xOffset = 0,
     yOffset = 0,
-    centerOnCapHeight = false
+    centerOnCapHeight = false,
   }: LGraphBadgeOptions) {
     this.text = text
     this.fgColor = fgColor

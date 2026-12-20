@@ -12,8 +12,8 @@ const trackFeatureUsed = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('./useSurveyFeatureTracking'), () => ({
   useSurveyFeatureTracking: () => ({
     trackFeatureUsed,
-    useCount: ref(0)
-  })
+    useCount: ref(0),
+  }),
 }))
 
 import { useErrorSurveyTracking } from './useErrorSurveyTracking'
@@ -21,7 +21,7 @@ import { useErrorSurveyTracking } from './useErrorSurveyTracking'
 const promptFailure = {
   type: 'prompt_outputs_failed_validation',
   message: 'Prompt outputs failed validation',
-  details: ''
+  details: '',
 }
 
 describe('useErrorSurveyTracking', () => {

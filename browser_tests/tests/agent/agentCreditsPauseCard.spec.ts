@@ -6,17 +6,17 @@ import { agentAskTest as test } from '@e2e/fixtures/agentAskTurnFixture'
 import {
   answerPath,
   askIdFor,
-  pausedAskFrame
+  pausedAskFrame,
 } from '@e2e/fixtures/data/agent/agentAskFrames'
 
 test.describe('Agent credits pause card', { tag: ['@cloud', '@agent'] }, () => {
   test('names a mid-task credits stop and offers a way out', async ({
-    startAskTurn
+    startAskTurn,
   }) => {
     const askId = askIdFor('call-paused')
     const { panel, send, answers } = await startAskTurn(
       'Build me a sketch-to-image workflow.',
-      'auto'
+      'auto',
     )
     const pauseCard = panel
       .getByRole('alert')
@@ -27,19 +27,19 @@ test.describe('Agent credits pause card', { tag: ['@cloud', '@agent'] }, () => {
       await expect(pauseCard).toBeVisible()
       await expect(pauseCard).toContainText('Paused until credits are added.')
       await expect(
-        panel.getByText(enMessages.agent.askUnavailable)
+        panel.getByText(enMessages.agent.askUnavailable),
       ).toHaveCount(0)
     })
 
     await test.step('the turn it was partway through is still on screen', async () => {
       await expect(
-        panel.getByText('Build me a sketch-to-image workflow.').first()
+        panel.getByText('Build me a sketch-to-image workflow.').first(),
       ).toBeVisible()
     })
 
     await test.step('it says the agent retries on its own', async () => {
       await expect(pauseCard).toContainText(
-        'It will try again on its own in about 60 seconds.'
+        'It will try again on its own in about 60 seconds.',
       )
     })
 
@@ -50,24 +50,24 @@ test.describe('Agent credits pause card', { tag: ['@cloud', '@agent'] }, () => {
       await expect.poll(() => answers().length).toBe(1)
       expect(answers()[0]).toEqual({
         path: answerPath(askId),
-        body: { selected: ['resume'] }
+        body: { selected: ['resume'] },
       })
     })
   })
 
   test('keeps the credits stop on screen when Resume cannot be confirmed', async ({
-    startAskTurn
+    startAskTurn,
   }) => {
     const askId = askIdFor('call-paused')
     const { panel, send, refuseAnswer } = await startAskTurn(
       'Build me a sketch-to-image workflow.',
-      'auto'
+      'auto',
     )
     const pauseCard = panel
       .getByRole('alert')
       .filter({ hasText: enMessages.agent.paused.titleNoFunds })
     const resume = pauseCard.getByRole('button', {
-      name: enMessages.agent.paused.resume
+      name: enMessages.agent.paused.resume,
     })
 
     send(pausedAskFrame(askId))
@@ -81,7 +81,7 @@ test.describe('Agent credits pause card', { tag: ['@cloud', '@agent'] }, () => {
     await expect(pauseCard).toBeVisible()
     await expect(pauseCard).toContainText('Paused until credits are added.')
     await expect(panel.getByText(enMessages.agent.askUnavailable)).toHaveCount(
-      0
+      0,
     )
   })
 })

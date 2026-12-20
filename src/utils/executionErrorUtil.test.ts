@@ -7,7 +7,7 @@ import {
   tryExtractValidationError,
   classifyCloudValidationError,
   isValueStillOutOfRange,
-  normalizeRelayedNodeErrors
+  normalizeRelayedNodeErrors,
 } from '@/utils/executionErrorUtil'
 
 describe('executionErrorUtil', () => {
@@ -22,7 +22,7 @@ describe('executionErrorUtil', () => {
 
     it('should return true when object has both fields', () => {
       expect(isCloudValidationError({ error: 'err', node_errors: {} })).toBe(
-        true
+        true,
       )
     })
 
@@ -45,9 +45,9 @@ describe('executionErrorUtil', () => {
         error: {
           type: 'prompt_no_outputs',
           message: 'No outputs',
-          details: ''
+          details: '',
         },
-        node_errors: {}
+        node_errors: {},
       })
       const message = `Failed to send prompt request: status 400: ${embedded}`
 
@@ -57,7 +57,7 @@ describe('executionErrorUtil', () => {
       expect(result?.error).toEqual({
         type: 'prompt_no_outputs',
         message: 'No outputs',
-        details: ''
+        details: '',
       })
     })
 
@@ -88,11 +88,11 @@ describe('executionErrorUtil', () => {
             details: "ckpt_name: 'missing.safetensors' is not a valid value",
             extra_info: {
               input_name: 'ckpt_name',
-              received_value: 'missing.safetensors'
-            }
-          }
-        ]
-      }
+              received_value: 'missing.safetensors',
+            },
+          },
+        ],
+      },
     }
     const summaryOnlyMessage =
       "Prompt outputs failed validation. node 72 (CheckpointLoaderSimple): ckpt_name — value_not_in_list: Value not in list (ckpt_name: 'missing.safetensors' is not a valid value)."
@@ -105,10 +105,10 @@ describe('executionErrorUtil', () => {
             type: 'required_input_missing',
             message: 'Required input is missing',
             details: 'images',
-            extra_info: { input_name: 'images' }
-          }
-        ]
-      }
+            extra_info: { input_name: 'images' },
+          },
+        ],
+      },
     }
 
     const rejection = (message: string) => ({
@@ -116,8 +116,8 @@ describe('executionErrorUtil', () => {
       promptError: {
         type: 'prompt_outputs_failed_validation',
         message,
-        details: message
-      }
+        details: message,
+      },
     })
     const embeddedMessage = `400: ${JSON.stringify({ node_errors: embeddedNodeErrors })}`
 
@@ -131,9 +131,9 @@ describe('executionErrorUtil', () => {
             '72': {
               class_type: 'CheckpointLoaderSimple',
               dependent_outputs: ['75'],
-              errors: ['Custom validator rejected the checkpoint']
-            }
-          }
+              errors: ['Custom validator rejected the checkpoint'],
+            },
+          },
         },
         expected: {
           kind: 'nodeErrors',
@@ -145,30 +145,30 @@ describe('executionErrorUtil', () => {
                 {
                   type: 'error',
                   message: 'Custom validator rejected the checkpoint',
-                  details: ''
-                }
-              ]
-            }
-          }
-        }
+                  details: '',
+                },
+              ],
+            },
+          },
+        },
       },
       {
         name: 'the relayed node_errors of a validation error',
         detail: {
           exception_type: 'ValidationError',
           exception_message: summaryOnlyMessage,
-          node_errors: relayedNodeErrors
+          node_errors: relayedNodeErrors,
         },
-        expected: { kind: 'nodeErrors', nodeErrors: relayedNodeErrors }
+        expected: { kind: 'nodeErrors', nodeErrors: relayedNodeErrors },
       },
       {
         name: 'the relayed node_errors, ignoring JSON embedded in the message',
         detail: {
           exception_type: 'ValidationError',
           exception_message: `${summaryOnlyMessage} ${JSON.stringify({ node_errors: embeddedNodeErrors })}`,
-          node_errors: relayedNodeErrors
+          node_errors: relayedNodeErrors,
         },
-        expected: { kind: 'nodeErrors', nodeErrors: relayedNodeErrors }
+        expected: { kind: 'nodeErrors', nodeErrors: relayedNodeErrors },
       },
       {
         name: 'the valid relayed nodes when a sibling node is malformed',
@@ -177,10 +177,10 @@ describe('executionErrorUtil', () => {
           exception_message: summaryOnlyMessage,
           node_errors: {
             ...relayedNodeErrors,
-            '80': { class_type: 'LoadImage' }
-          }
+            '80': { class_type: 'LoadImage' },
+          },
         },
-        expected: { kind: 'nodeErrors', nodeErrors: relayedNodeErrors }
+        expected: { kind: 'nodeErrors', nodeErrors: relayedNodeErrors },
       },
       {
         name: 'the valid errors of a relayed node when one of its errors is malformed',
@@ -190,45 +190,45 @@ describe('executionErrorUtil', () => {
           node_errors: {
             '72': {
               ...relayedNodeErrors['72'],
-              errors: [...relayedNodeErrors['72'].errors, { type: 5 }]
-            }
-          }
+              errors: [...relayedNodeErrors['72'].errors, { type: 5 }],
+            },
+          },
         },
-        expected: { kind: 'nodeErrors', nodeErrors: relayedNodeErrors }
+        expected: { kind: 'nodeErrors', nodeErrors: relayedNodeErrors },
       },
       {
         name: 'a rejection with the summary when no relayed error is usable',
         detail: {
           exception_type: 'ValidationError',
           exception_message: embeddedMessage,
-          node_errors: { '72': { class_type: 'CheckpointLoaderSimple' } }
+          node_errors: { '72': { class_type: 'CheckpointLoaderSimple' } },
         },
-        expected: rejection(embeddedMessage)
+        expected: rejection(embeddedMessage),
       },
       {
         name: 'the embedded JSON when a non-validation error carries node_errors',
         detail: {
           exception_type: 'RuntimeError',
           exception_message: embeddedMessage,
-          node_errors: relayedNodeErrors
+          node_errors: relayedNodeErrors,
         },
-        expected: { kind: 'nodeErrors', nodeErrors: embeddedNodeErrors }
+        expected: { kind: 'nodeErrors', nodeErrors: embeddedNodeErrors },
       },
       {
         name: 'the embedded JSON when no node_errors are relayed',
         detail: {
           exception_type: 'ValidationError',
-          exception_message: embeddedMessage
+          exception_message: embeddedMessage,
         },
-        expected: { kind: 'nodeErrors', nodeErrors: embeddedNodeErrors }
+        expected: { kind: 'nodeErrors', nodeErrors: embeddedNodeErrors },
       },
       {
         name: 'only the usable embedded entries when a sibling is null',
         detail: {
           exception_type: 'ValidationError',
-          exception_message: `400: ${JSON.stringify({ node_errors: { ...embeddedNodeErrors, '10': null } })}`
+          exception_message: `400: ${JSON.stringify({ node_errors: { ...embeddedNodeErrors, '10': null } })}`,
         },
-        expected: { kind: 'nodeErrors', nodeErrors: embeddedNodeErrors }
+        expected: { kind: 'nodeErrors', nodeErrors: embeddedNodeErrors },
       },
       {
         name: 'only the object errors of an embedded node',
@@ -238,30 +238,30 @@ describe('executionErrorUtil', () => {
             node_errors: {
               '9': {
                 ...embeddedNodeErrors['9'],
-                errors: [...embeddedNodeErrors['9'].errors, null]
-              }
-            }
-          })}`
+                errors: [...embeddedNodeErrors['9'].errors, null],
+              },
+            },
+          })}`,
         },
-        expected: { kind: 'nodeErrors', nodeErrors: embeddedNodeErrors }
+        expected: { kind: 'nodeErrors', nodeErrors: embeddedNodeErrors },
       },
       {
         name: 'nothing for a summary-only message without node_errors',
         detail: {
           exception_type: 'ValidationError',
-          exception_message: summaryOnlyMessage
+          exception_message: summaryOnlyMessage,
         },
-        expected: null
+        expected: null,
       },
       {
         name: 'nothing for an empty node_errors map',
         detail: {
           exception_type: 'ValidationError',
           exception_message: summaryOnlyMessage,
-          node_errors: {}
+          node_errors: {},
         },
-        expected: null
-      }
+        expected: null,
+      },
     ])('classifies from $name', ({ detail, expected }) => {
       expect(classifyCloudValidationError(detail)).toEqual(expected)
     })
@@ -272,28 +272,28 @@ describe('executionErrorUtil', () => {
         errors: [
           {
             ...relayedNodeErrors['72'].errors[0],
-            extra_info: { input_name: 'image', received_value: ['a.png'] }
-          }
-        ]
-      }
+            extra_info: { input_name: 'image', received_value: ['a.png'] },
+          },
+        ],
+      },
     }
 
     it.for([
       {
         name: 'raw ComfyUI errors to the summary rejection',
         nodeErrors: rawComfyNodeErrors,
-        expected: rejection(summaryOnlyMessage)
+        expected: rejection(summaryOnlyMessage),
       },
       {
         name: 'malformed node metadata to the summary rejection',
         nodeErrors: { '72': { class_type: 'CheckpointLoaderSimple' } },
-        expected: rejection(summaryOnlyMessage)
+        expected: rejection(summaryOnlyMessage),
       },
       {
         name: 'contract nodes beside a raw node to those nodes',
         nodeErrors: { ...relayedNodeErrors, '80': rawComfyNodeErrors['72'] },
-        expected: { kind: 'nodeErrors', nodeErrors: relayedNodeErrors }
-      }
+        expected: { kind: 'nodeErrors', nodeErrors: relayedNodeErrors },
+      },
     ])(
       'classifies a job read back from the Jobs API from $name',
       ({ nodeErrors, expected }) => {
@@ -306,14 +306,14 @@ describe('executionErrorUtil', () => {
             node_type: 'CheckpointLoaderSimple',
             exception_type: 'ValidationError',
             exception_message: summaryOnlyMessage,
-            node_errors: nodeErrors
-          }
+            node_errors: nodeErrors,
+          },
         })
 
         expect(
-          execution_error && classifyCloudValidationError(execution_error)
+          execution_error && classifyCloudValidationError(execution_error),
         ).toEqual(expected)
-      }
+      },
     )
 
     it('retains node validation when a sibling entry lacks unused metadata', () => {
@@ -325,9 +325,9 @@ describe('executionErrorUtil', () => {
             {
               type: 'required_input_missing',
               message: 'Missing',
-              details: 'model'
-            }
-          ]
+              details: 'model',
+            },
+          ],
         },
         '6': {
           class_type: 'SAM3_Detect',
@@ -335,17 +335,17 @@ describe('executionErrorUtil', () => {
             {
               type: 'required_input_missing',
               message: 'Missing',
-              details: 'image'
-            }
-          ]
-        }
+              details: 'image',
+            },
+          ],
+        },
       }
 
       expect(
         classifyCloudValidationError({
           exception_type: 'ValidationError',
-          exception_message: `Failed: ${JSON.stringify({ node_errors: nodeErrors })}`
-        })
+          exception_message: `Failed: ${JSON.stringify({ node_errors: nodeErrors })}`,
+        }),
       ).toEqual({ kind: 'nodeErrors', nodeErrors })
     })
 
@@ -357,26 +357,26 @@ describe('executionErrorUtil', () => {
               type: 'required_input_missing',
               message: 'Required input is missing',
               details: 'clip',
-              extra_info: { input_name: 'clip' }
-            }
+              extra_info: { input_name: 'clip' },
+            },
           ],
           dependent_outputs: ['9'],
-          class_type: 'CLIPTextEncode'
-        }
+          class_type: 'CLIPTextEncode',
+        },
       }
       const embedded = JSON.stringify({
         error: {
           type: 'prompt_outputs_failed_validation',
           message: 'Prompt outputs failed validation',
-          details: ''
+          details: '',
         },
-        node_errors: nodeErrors
+        node_errors: nodeErrors,
       })
       const message = `Failed to send prompt request: status 400: ${embedded}`
 
       const result = classifyCloudValidationError({
         exception_type: 'ValidationError',
-        exception_message: message
+        exception_message: message,
       })
 
       expect(result).toEqual({ kind: 'nodeErrors', nodeErrors })
@@ -387,22 +387,22 @@ describe('executionErrorUtil', () => {
         error: {
           type: 'prompt_no_outputs',
           message: 'Prompt has no outputs',
-          details: ''
-        }
+          details: '',
+        },
       })
       const message = `Failed: ${embedded}`
 
       const result = classifyCloudValidationError({
         exception_type: 'ValidationError',
-        exception_message: message
+        exception_message: message,
       })
 
       expect(result).toMatchObject({
         kind: 'promptError',
         promptError: {
           type: 'prompt_no_outputs',
-          message: 'Prompt has no outputs'
-        }
+          message: 'Prompt has no outputs',
+        },
       })
     })
 
@@ -412,12 +412,12 @@ describe('executionErrorUtil', () => {
 
       const result = classifyCloudValidationError({
         exception_type: 'ValidationError',
-        exception_message: message
+        exception_message: message,
       })
 
       expect(result).toMatchObject({
         kind: 'promptError',
-        promptError: { type: 'error', message: 'Something went wrong' }
+        promptError: { type: 'error', message: 'Something went wrong' },
       })
     })
 
@@ -425,8 +425,8 @@ describe('executionErrorUtil', () => {
       expect(
         classifyCloudValidationError({
           exception_type: 'ValidationError',
-          exception_message: 'plain error'
-        })
+          exception_message: 'plain error',
+        }),
       ).toBeNull()
     })
 
@@ -435,8 +435,8 @@ describe('executionErrorUtil', () => {
       expect(
         classifyCloudValidationError({
           exception_type: 'ValidationError',
-          exception_message: message
-        })
+          exception_message: message,
+        }),
       ).toBeNull()
     })
 
@@ -447,8 +447,8 @@ describe('executionErrorUtil', () => {
       expect(
         classifyCloudValidationError({
           exception_type: 'ValidationError',
-          exception_message: message
-        })
+          exception_message: message,
+        }),
       ).toBeNull()
     })
 
@@ -459,15 +459,15 @@ describe('executionErrorUtil', () => {
           '5': {
             errors: [{ type: 'err', message: 'bad', details: '' }],
             dependent_outputs: [],
-            class_type: 'KSampler'
-          }
-        }
+            class_type: 'KSampler',
+          },
+        },
       })
       const message = `Failed: ${embedded}`
 
       const result = classifyCloudValidationError({
         exception_type: 'ValidationError',
-        exception_message: message
+        exception_message: message,
       })
 
       expect(result?.kind).toBe('nodeErrors')
@@ -476,13 +476,13 @@ describe('executionErrorUtil', () => {
     it('should treat empty node_errors as prompt error', () => {
       const embedded = JSON.stringify({
         error: { type: 'no_prompt', message: 'No prompt', details: '' },
-        node_errors: {}
+        node_errors: {},
       })
       const message = `Failed: ${embedded}`
 
       const result = classifyCloudValidationError({
         exception_type: 'ValidationError',
-        exception_message: message
+        exception_message: message,
       })
 
       expect(result?.kind).toBe('promptError')
@@ -500,8 +500,8 @@ describe('executionErrorUtil', () => {
           type: 'value_bigger_than_max',
           message: 'too big',
           details: '',
-          extra_info: {}
-        }
+          extra_info: {},
+        },
       ]
       expect(isValueStillOutOfRange(15, errors, { max: 10 })).toBe(true)
     })
@@ -512,8 +512,8 @@ describe('executionErrorUtil', () => {
           type: 'value_bigger_than_max',
           message: 'too big',
           details: '',
-          extra_info: {}
-        }
+          extra_info: {},
+        },
       ]
       expect(isValueStillOutOfRange(10, errors, { max: 10 })).toBe(false)
     })
@@ -524,8 +524,8 @@ describe('executionErrorUtil', () => {
           type: 'value_bigger_than_max',
           message: 'too big',
           details: '',
-          extra_info: {}
-        }
+          extra_info: {},
+        },
       ]
       expect(isValueStillOutOfRange(5, errors, { max: 10 })).toBe(false)
     })
@@ -536,8 +536,8 @@ describe('executionErrorUtil', () => {
           type: 'value_smaller_than_min',
           message: 'too small',
           details: '',
-          extra_info: {}
-        }
+          extra_info: {},
+        },
       ]
       expect(isValueStillOutOfRange(1, errors, { min: 5 })).toBe(true)
     })
@@ -548,8 +548,8 @@ describe('executionErrorUtil', () => {
           type: 'value_smaller_than_min',
           message: 'too small',
           details: '',
-          extra_info: {}
-        }
+          extra_info: {},
+        },
       ]
       expect(isValueStillOutOfRange(5, errors, { min: 5 })).toBe(false)
     })
@@ -560,8 +560,8 @@ describe('executionErrorUtil', () => {
           type: 'value_smaller_than_min',
           message: 'too small',
           details: '',
-          extra_info: {}
-        }
+          extra_info: {},
+        },
       ]
       expect(isValueStillOutOfRange(10, errors, { min: 5 })).toBe(false)
     })
@@ -572,14 +572,14 @@ describe('executionErrorUtil', () => {
           type: 'value_bigger_than_max',
           message: 'too big',
           details: '',
-          extra_info: {}
+          extra_info: {},
         },
         {
           type: 'value_smaller_than_min',
           message: 'too small',
           details: '',
-          extra_info: {}
-        }
+          extra_info: {},
+        },
       ]
       // Value above max — still out of range for the max error
       expect(isValueStillOutOfRange(15, errors, { min: 1, max: 10 })).toBe(true)
@@ -591,14 +591,14 @@ describe('executionErrorUtil', () => {
           type: 'value_bigger_than_max',
           message: 'too big',
           details: '',
-          extra_info: {}
+          extra_info: {},
         },
         {
           type: 'value_smaller_than_min',
           message: 'too small',
           details: '',
-          extra_info: {}
-        }
+          extra_info: {},
+        },
       ]
       expect(isValueStillOutOfRange(5, errors, { min: 1, max: 10 })).toBe(false)
     })
@@ -609,8 +609,8 @@ describe('executionErrorUtil', () => {
           type: 'value_bigger_than_max',
           message: 'too big',
           details: '',
-          extra_info: {}
-        }
+          extra_info: {},
+        },
       ]
       expect(isValueStillOutOfRange(15, errors, {})).toBe(true)
     })
@@ -621,8 +621,8 @@ describe('executionErrorUtil', () => {
           type: 'value_smaller_than_min',
           message: 'too small',
           details: '',
-          extra_info: {}
-        }
+          extra_info: {},
+        },
       ]
       expect(isValueStillOutOfRange(0, errors, {})).toBe(true)
     })
@@ -633,8 +633,8 @@ describe('executionErrorUtil', () => {
           type: 'value_not_in_list',
           message: 'not in list',
           details: '',
-          extra_info: {}
-        }
+          extra_info: {},
+        },
       ]
       expect(isValueStillOutOfRange(5, errors, { min: 1, max: 10 })).toBe(false)
     })
@@ -645,7 +645,7 @@ describe('executionErrorUtil', () => {
       const inputError = {
         type: 'required_input_missing',
         message: 'Required input is missing',
-        details: 'images'
+        details: 'images',
       }
 
       expect(
@@ -653,20 +653,20 @@ describe('executionErrorUtil', () => {
           '9': {
             class_type: 'SaveImage',
             dependent_outputs: ['9'],
-            errors: [inputError]
+            errors: [inputError],
           },
           '10': {
             class_type: 'SaveImage',
             dependent_outputs: ['10'],
-            errors: []
-          }
-        })
+            errors: [],
+          },
+        }),
       ).toEqual({
         '9': {
           class_type: 'SaveImage',
           dependent_outputs: ['9'],
-          errors: [inputError]
-        }
+          errors: [inputError],
+        },
       })
     })
   })

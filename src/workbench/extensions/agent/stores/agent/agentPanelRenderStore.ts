@@ -20,7 +20,7 @@ export const useAgentPanelRenderStore = defineStore('agentPanelRender', () => {
         useTelemetry()?.trackAgentPanelRenderStalled({ stage })
     },
     AGENT_PANEL_RENDER_STALL_MS,
-    { immediate: false }
+    { immediate: false },
   )
 
   watch(
@@ -30,11 +30,11 @@ export const useAgentPanelRenderStore = defineStore('agentPanelRender', () => {
       if (visible) stallTimer.start()
       else stallTimer.stop()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   function reach(
-    stage: 'root_unresolved' | 'root_resolved_not_mounted' | 'drawn'
+    stage: 'root_unresolved' | 'root_resolved_not_mounted' | 'drawn',
   ) {
     progress.value = stage
   }

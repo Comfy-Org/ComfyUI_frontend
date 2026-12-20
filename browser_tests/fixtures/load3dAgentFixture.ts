@@ -6,7 +6,7 @@ import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import {
   zComfyApiWorkflow,
-  zComfyWorkflow
+  zComfyWorkflow,
 } from '@comfyorg/graph-model/workflowSchema'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -31,8 +31,8 @@ const PANEL_MOUNT_TIMEOUT = 30_000
 const LOAD3D_CATALOG: WidgetCatalog = {
   types: {
     Load3D: { widget_order: ['model_file', 'image', 'width', 'height'] },
-    PreviewImage: { widget_order: [] }
-  }
+    PreviewImage: { widget_order: [] },
+  },
 }
 
 // The prompt names a capture as `threed/<upload name> [temp]`.
@@ -43,7 +43,7 @@ type AgentModelFile = 'cube.obj' | 'workflow.glb'
 
 const MODEL_ASSETS: Record<AgentModelFile, string> = {
   'cube.obj': 'cube.obj',
-  'workflow.glb': 'animated_triangle.glb'
+  'workflow.glb': 'animated_triangle.glb',
 }
 
 interface Load3dCapture {
@@ -61,9 +61,9 @@ function seedWorkflow(): WorkflowJSON {
     ...node,
     outputs: node.outputs?.map((output, index) => ({
       ...output,
-      links: index === 0 ? [9] : output.links
+      links: index === 0 ? [9] : output.links,
     })),
-    widgets_values: { model_file: '', width: 1024, height: 1024 }
+    widgets_values: { model_file: '', width: 1024, height: 1024 },
   }))
   const nodes: WorkflowJSON['nodes'] = [
     ...load3dNodes,
@@ -74,7 +74,7 @@ function seedWorkflow(): WorkflowJSON {
       size: [260, 220],
       inputs: [{ name: 'images', type: 'IMAGE', link: 9 }],
       outputs: [],
-      widgets_values: {}
+      widgets_values: {},
     },
     {
       id: 3,
@@ -83,15 +83,15 @@ function seedWorkflow(): WorkflowJSON {
       size: [260, 220],
       inputs: [{ name: 'prompt', type: 'STRING', link: null }],
       outputs: [],
-      widgets_values: {}
-    }
+      widgets_values: {},
+    },
   ]
   // The workflow schema allows `extra: null`; the multi-player seed does not.
   return {
     ...parsed,
     extra: extra ?? undefined,
     nodes,
-    links: [[9, 1, 0, 2, 0, 'IMAGE']]
+    links: [[9, 1, 0, 2, 0, 'IMAGE']],
   }
 }
 
@@ -103,7 +103,7 @@ function getQueuedPrompt(body: unknown): ComfyApiWorkflow {
 
 function promptImageRef(body: unknown): string {
   const image: unknown = Object.values(getQueuedPrompt(body)).find(
-    (node) => node.inputs.image !== undefined
+    (node) => node.inputs.image !== undefined,
   )?.inputs.image
   const ref =
     typeof image === 'object' && image !== null && 'image' in image
@@ -118,7 +118,7 @@ async function uploadedImageBytes(request: Request): Promise<Uint8Array> {
   const body = request.postDataBuffer()
   if (!body) throw new Error('upload request has no body')
   const form = await new Response(new Uint8Array(body), {
-    headers: { 'content-type': request.headers()['content-type'] ?? '' }
+    headers: { 'content-type': request.headers()['content-type'] ?? '' },
   }).formData()
   const image = form.get('image')
   if (!(image instanceof File)) throw new Error('upload has no image file')
@@ -137,7 +137,7 @@ class Load3dAgentHarness {
   private readonly host = new HostDoc(
     WORKFLOW_ID,
     seedWorkflow(),
-    LOAD3D_CATALOG
+    LOAD3D_CATALOG,
   )
   private readonly hostSocket: AgentFollowerHostSocket
   private uploads = 0
@@ -157,19 +157,19 @@ class Load3dAgentHarness {
       settings: {
         'Comfy.VueNodes.Enabled': true,
         'Comfy.Graph.CanvasInfo': false,
-        'Comfy.Canvas.SelectionToolbox': true
+        'Comfy.Canvas.SelectionToolbox': true,
       },
       // The node materializes from the black-box backend's Load3D definition.
-      objectInfo: 'server'
+      objectInfo: 'server',
     })
     await new AgentPanel(this.page).open()
     await expect(this.page.locator('#agent-panel-root')).toBeVisible({
-      timeout: PANEL_MOUNT_TIMEOUT
+      timeout: PANEL_MOUNT_TIMEOUT,
     })
     // The agent announces its tab; the panel opens it and binds the follower.
     this.hostSocket.send({
       type: 'agent_active_tab',
-      data: { workflow_id: WORKFLOW_ID, name: 'Load3D preview' }
+      data: { workflow_id: WORKFLOW_ID, name: 'Load3D preview' },
     })
     await this.hostSocket.waitForSubscribe()
     await expect(this.viewer.node).toBeVisible()
@@ -191,7 +191,7 @@ class Load3dAgentHarness {
       node_id: NODE_ID,
       widget: 'model_file',
       old,
-      value: model
+      value: model,
     }
     this.hostSocket.send(this.host.apply([op]))
   }
@@ -205,8 +205,8 @@ class Load3dAgentHarness {
             window
               .app!.graph.getNodeById(nodeId)
               ?.widgets?.find((widget) => widget.name === 'model_file')?.value,
-          toNodeId(NODE_ID)
-        )
+          toNodeId(NODE_ID),
+        ),
       )
       .toBe(model)
   }
@@ -225,9 +225,9 @@ class Load3dAgentHarness {
             link.origin_slot,
             link.target_id,
             link.target_slot,
-            link.type
-          ])
-        )
+            link.type,
+          ]),
+        ),
       )
       .toEqual(expected)
   }
@@ -247,7 +247,7 @@ class Load3dAgentHarness {
     const request = await this.page.waitForRequest(
       (candidate) =>
         candidate.method() === 'POST' &&
-        new URL(candidate.url()).pathname === '/api/prompt'
+        new URL(candidate.url()).pathname === '/api/prompt',
     )
     return request.postDataJSON()
   }
@@ -259,7 +259,7 @@ class Load3dAgentHarness {
     const upload = name === undefined ? undefined : this.uploadsByName.get(name)
     if (!upload)
       throw new Error(
-        `the prompt references ${promptImage}, which was never uploaded`
+        `the prompt references ${promptImage}, which was never uploaded`,
       )
     return { promptImage, imageBytes: await uploadedImageBytes(upload) }
   }
@@ -273,15 +273,15 @@ class Load3dAgentHarness {
     const { page } = this
     await mockEmptyAgentThreadList(page)
     await page.route('**/api/agent/threads/*/messages', (route) =>
-      route.fulfill(jsonRoute([]))
+      route.fulfill(jsonRoute([])),
     )
     await page.route('**/api/workflows**', (route) =>
       route.fulfill(
         jsonRoute({
           data: [],
-          pagination: { has_more: false, limit: 100, offset: 0, total: 0 }
-        })
-      )
+          pagination: { has_more: false, limit: 100, offset: 0, total: 0 },
+        }),
+      ),
     )
   }
 
@@ -294,13 +294,13 @@ class Load3dAgentHarness {
     })
     for (const [model, asset] of Object.entries(MODEL_ASSETS)) {
       await page.route(`**/api/view?*filename=${model}*`, (route) =>
-        route.fulfill({ path: assetPath(asset) })
+        route.fulfill({ path: assetPath(asset) }),
       )
     }
     await page.route(/\/api\/prompt$/, (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       return route.fulfill(
-        jsonRoute({ prompt_id: crypto.randomUUID(), node_errors: {} })
+        jsonRoute({ prompt_id: crypto.randomUUID(), node_errors: {} }),
       )
     })
   }
@@ -315,5 +315,5 @@ export const load3dAgentTest = agentTest.extend<Load3dAgentFixtures>({
     const harness = new Load3dAgentHarness(page)
     await harness.boot(agentFlagEnabled)
     await use(harness)
-  }
+  },
 })

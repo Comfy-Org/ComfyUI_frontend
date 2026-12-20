@@ -36,7 +36,7 @@ export function usePendingTopup() {
 
   // The top-up a later credit_added completed, if any; clears the marker on hit.
   function consumeCompletedTopup(
-    events: AuditLog[] | undefined | null
+    events: AuditLog[] | undefined | null,
   ): CompletedTopup | null {
     const timestamp = getPendingTopupTimestamp()
     if (timestamp === null) return null
@@ -47,7 +47,7 @@ export function usePendingTopup() {
         (e.event_type === 'credit_added' ||
           e.event_type === 'topup_completed') &&
         e.createdAt &&
-        new Date(e.createdAt).getTime() > timestamp
+        new Date(e.createdAt).getTime() > timestamp,
     )
 
     if (!completedTopup) return null
@@ -69,6 +69,6 @@ export function usePendingTopup() {
     startPendingTopup,
     consumeCompletedTopup,
     pendingTopupNeedsRefresh,
-    clearPendingTopup
+    clearPendingTopup,
   }
 }

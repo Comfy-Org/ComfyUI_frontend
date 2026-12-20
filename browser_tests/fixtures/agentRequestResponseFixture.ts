@@ -4,14 +4,14 @@ import type { PostMessageInput } from '@/workbench/extensions/agent/services/age
 
 import type {
   AgentRequestResponseScenario,
-  AgentResponseStep
+  AgentResponseStep,
 } from '@e2e/fixtures/data/agentRequestResponse'
 
 export class AgentRequestResponseQueue {
   private nextScenarioIndex = 0
 
   constructor(
-    private readonly scenarios: readonly AgentRequestResponseScenario[]
+    private readonly scenarios: readonly AgentRequestResponseScenario[],
   ) {
     if (scenarios.length === 0) {
       throw new Error('Agent request queue requires at least one scenario')
@@ -22,7 +22,7 @@ export class AgentRequestResponseQueue {
     const requestNumber = this.nextScenarioIndex + 1
     if (this.nextScenarioIndex >= this.scenarios.length) {
       throw new Error(
-        `Unexpected agent request ${requestNumber}: no scenarios remain`
+        `Unexpected agent request ${requestNumber}: no scenarios remain`,
       )
     }
     const scenario = this.scenarios[this.nextScenarioIndex]
@@ -32,7 +32,7 @@ export class AgentRequestResponseQueue {
     } catch (cause) {
       throw new Error(
         `Agent request ${requestNumber} did not match the declared scenario`,
-        { cause }
+        { cause },
       )
     }
 
@@ -44,7 +44,7 @@ export class AgentRequestResponseQueue {
     const remaining = this.scenarios.length - this.nextScenarioIndex
     if (remaining > 0) {
       throw new Error(
-        `Agent request queue has ${remaining} unconsumed scenarios`
+        `Agent request queue has ${remaining} unconsumed scenarios`,
       )
     }
   }

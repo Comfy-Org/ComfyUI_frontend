@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   usePreviewImageUrls,
-  useRenderedImageUrls
+  useRenderedImageUrls,
 } from '@/core/graph/preview/previewImageUrls'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
@@ -44,7 +44,7 @@ beforeEach(() => {
   })
   stubCanvasGetContext()
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(
-    (callback) => callback(new Blob(['png']))
+    (callback) => callback(new Blob(['png'])),
   )
 })
 
@@ -65,8 +65,8 @@ describe('useRenderedImageUrls', () => {
       { length: 80 },
       (_, index) =>
         mount(() =>
-          useRenderedImageUrls(composite(`/base-${index}.png`, '/paint.png'))
-        ).result
+          useRenderedImageUrls(composite(`/base-${index}.png`, '/paint.png')),
+        ).result,
     )
     await settle()
 
@@ -88,7 +88,7 @@ describe('useRenderedImageUrls', () => {
     const second = urls.value?.[0]
     expect([live.has(first!), second && live.has(second)]).toEqual([
       false,
-      true
+      true,
     ])
 
     scope.stop()
@@ -128,8 +128,8 @@ describe('useRenderedImageUrls', () => {
         kind: 'filter',
         filter: 'quantize',
         params: { colors: 16, dither: 'none' },
-        source: image('/cat.png')
-      })
+        source: image('/cat.png'),
+      }),
     )
     await settle()
 
@@ -142,8 +142,8 @@ describe('useRenderedImageUrls', () => {
         kind: 'filter',
         filter: 'unknown',
         params: {},
-        source: image('/cat.png')
-      })
+        source: image('/cat.png'),
+      }),
     )
     await settle()
 
@@ -155,7 +155,7 @@ describe('useRenderedImageUrls', () => {
 describe('usePreviewImageUrls', () => {
   it('shows the image a recipe starts from until its render lands', async () => {
     const { result: urls } = mount(() =>
-      usePreviewImageUrls(composite('/cat.png', '/stroke.png'))
+      usePreviewImageUrls(composite('/cat.png', '/stroke.png')),
     )
     expect(urls.value).toEqual(['/cat.png'])
 

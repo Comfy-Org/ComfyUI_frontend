@@ -18,11 +18,11 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 vi.mock(import('@/platform/auth/session/cloudIdentityBoot'), () => ({
-  cloudSignIn: vi.fn()
+  cloudSignIn: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -52,7 +52,7 @@ describe('a requiresAuth route whose account leaves the tab', () => {
     vi.mocked(cloudSignIn).mockImplementation(async () =>
       useAuthStore().isAuthenticated || useApiKeyAuthStore().isAuthenticated
         ? 'signed_in'
-        : 'signed_out'
+        : 'signed_out',
     )
   })
 
@@ -77,7 +77,7 @@ describe('a requiresAuth route whose account leaves the tab', () => {
     useAuthStore().currentUser = null
 
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.name).toBe('cloud-login')
+      expect(router.currentRoute.value.name).toBe('cloud-login'),
     )
   })
 
@@ -86,7 +86,7 @@ describe('a requiresAuth route whose account leaves the tab', () => {
     const signedOutConfig = remoteConfigStore.config
     remoteConfigStore.acceptConfig(
       { ...signedOutConfig, signed_out_reroute_enabled: true },
-      false
+      false,
     )
     const router = await openSurveySignedIn()
 
@@ -94,7 +94,7 @@ describe('a requiresAuth route whose account leaves the tab', () => {
     useAuthStore().currentUser = null
 
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.name).toBe('cloud-login')
+      expect(router.currentRoute.value.name).toBe('cloud-login'),
     )
   })
 
@@ -118,16 +118,16 @@ describe('a requiresAuth route whose account leaves the tab', () => {
 
       webSession.state = { phase: 'signed_out', outcome: 'signed_out' }
       await vi.waitFor(() =>
-        expect(router.currentRoute.value.name).toBe('cloud-login')
+        expect(router.currentRoute.value.name).toBe('cloud-login'),
       )
-    }
+    },
   )
 
   it('lands on sign-in when Firebase signs out before the web session does', async () => {
     const remoteConfigStore = useRemoteConfigStore()
     remoteConfigStore.acceptConfig(
       { ...remoteConfigStore.config, signed_out_reroute_enabled: true },
-      true
+      true,
     )
     const webSession = useCloudWebSessionStore()
     webSession.state = { phase: 'signed_in', session: sessionFor('user-a') }
@@ -140,7 +140,7 @@ describe('a requiresAuth route whose account leaves the tab', () => {
 
     webSession.state = { phase: 'signed_out', outcome: 'signed_out' }
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.name).toBe('cloud-login')
+      expect(router.currentRoute.value.name).toBe('cloud-login'),
     )
   })
 
@@ -157,7 +157,7 @@ describe('a requiresAuth route whose account leaves the tab', () => {
     apiKeyAuthStore.currentUser = null
 
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.name).toBe('cloud-login')
+      expect(router.currentRoute.value.name).toBe('cloud-login'),
     )
   })
 
@@ -165,7 +165,7 @@ describe('a requiresAuth route whose account leaves the tab', () => {
     const remoteConfigStore = useRemoteConfigStore()
     remoteConfigStore.acceptConfig(
       { ...remoteConfigStore.config, signed_out_reroute_enabled: true },
-      true
+      true,
     )
     const router = await openSurveySignedIn()
 
@@ -184,7 +184,7 @@ describe('a requiresAuth route whose account leaves the tab', () => {
     const remoteConfigStore = useRemoteConfigStore()
     remoteConfigStore.acceptConfig(
       { ...remoteConfigStore.config, signed_out_reroute_enabled: true },
-      true
+      true,
     )
     const webSession = useCloudWebSessionStore()
     webSession.state = { phase: 'signed_in', session: sessionFor('user-a') }
@@ -208,7 +208,7 @@ describe('a requiresAuth route whose account leaves the tab', () => {
     const remoteConfigStore = useRemoteConfigStore()
     remoteConfigStore.acceptConfig(
       { ...remoteConfigStore.config, signed_out_reroute_enabled: true },
-      true
+      true,
     )
     const router = await openSurveySignedIn()
 
@@ -217,7 +217,7 @@ describe('a requiresAuth route whose account leaves the tab', () => {
     useAuthStore().currentUser = null
 
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.name).toBe('cloud-login')
+      expect(router.currentRoute.value.name).toBe('cloud-login'),
     )
   })
 })
@@ -225,12 +225,12 @@ describe('a requiresAuth route whose account leaves the tab', () => {
 describe('a signed-out preview guest', () => {
   it('reloads into the signed-in share when an account signs in from another tab', async () => {
     vi.mocked(cloudSignIn).mockImplementation(async () =>
-      useAuthStore().isAuthenticated ? 'signed_in' : 'signed_out'
+      useAuthStore().isAuthenticated ? 'signed_in' : 'signed_out',
     )
     vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 200 }))
     useAuthStore().isInitialized = true
     expect(await admitSignedOutPreview({ share: 'abc', preview: '1' })).toBe(
-      true
+      true,
     )
     const router = await createAppRouter()
     await router.push('/cloud/login')
@@ -244,7 +244,7 @@ describe('a signed-out preview guest', () => {
 
   it('reloads into the signed-in share when the sign-in lands before the share is admitted', async () => {
     vi.mocked(cloudSignIn).mockImplementation(async () =>
-      useAuthStore().isAuthenticated ? 'signed_in' : 'signed_out'
+      useAuthStore().isAuthenticated ? 'signed_in' : 'signed_out',
     )
     vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 200 }))
     useAuthStore().isInitialized = true
@@ -256,11 +256,11 @@ describe('a signed-out preview guest', () => {
     await nextTick()
 
     expect(await admitSignedOutPreview({ share: 'def', preview: '1' })).toBe(
-      true
+      true,
     )
 
     await vi.waitFor(() =>
-      expect(assign).toHaveBeenLastCalledWith('/?share=def')
+      expect(assign).toHaveBeenLastCalledWith('/?share=def'),
     )
   })
 })

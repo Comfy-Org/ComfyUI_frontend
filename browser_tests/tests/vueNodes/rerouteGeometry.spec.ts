@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -9,10 +9,10 @@ import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 test.describe('Native reroute geometry', { tag: '@vue-nodes' }, () => {
   test('survives subgraph navigation', async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow(
-      'reroute/single-native-reroute-default-workflow'
+      'reroute/single-native-reroute-default-workflow',
     )
     await comfyPage.canvasOps.expectRootReroutePositions({
-      [toRerouteId(1)]: { x: 372.67, y: 415.33 }
+      [toRerouteId(1)]: { x: 372.67, y: 415.33 },
     })
 
     const ksampler = await comfyPage.nodeOps.getNodeRefById('3')
@@ -27,7 +27,7 @@ test.describe('Native reroute geometry', { tag: '@vue-nodes' }, () => {
     await comfyPage.subgraph.exitViaBreadcrumb()
 
     await comfyPage.canvasOps.expectRootReroutePositions({
-      [toRerouteId(1)]: { x: 372.67, y: 415.33 }
+      [toRerouteId(1)]: { x: 372.67, y: 415.33 },
     })
   })
 })
@@ -39,7 +39,7 @@ test.describe('Connected reroute persistence', { tag: '@canvas' }, () => {
       { tag: vueNodes ? '@vue-nodes' : [] },
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'reroute/single-native-reroute-default-workflow'
+          'reroute/single-native-reroute-default-workflow',
         )
 
         const linkId = toLinkId(3)
@@ -47,17 +47,17 @@ test.describe('Connected reroute persistence', { tag: '@canvas' }, () => {
         const readLinkReroute = () =>
           comfyPage.page.evaluate(
             (id) => window.app!.graph.links.get(id)?.parentId,
-            linkId
+            linkId,
           )
 
         await expect.poll(readLinkReroute).toBe(rerouteId)
         await comfyPage.workflow.reloadAndWaitForApp()
 
         await comfyPage.canvasOps.expectRootReroutePositions({
-          [rerouteId]: { x: 372.67, y: 415.33 }
+          [rerouteId]: { x: 372.67, y: 415.33 },
         })
         await expect.poll(readLinkReroute).toBe(rerouteId)
-      }
+      },
     )
   }
 })

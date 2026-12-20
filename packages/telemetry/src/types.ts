@@ -15,7 +15,7 @@
 import {
   AUTH_TELEMETRY_EVENT,
   SESSION_TELEMETRY_EVENT,
-  SSO_TELEMETRY_EVENT
+  SSO_TELEMETRY_EVENT,
 } from '@comfyorg/account-core/telemetry'
 import type {
   BillingCycle,
@@ -27,21 +27,21 @@ import type {
   ResubscribeSource,
   BillingTierKey as TierKey,
   SubscriptionCheckoutTier,
-  SubscriptionCheckoutType
+  SubscriptionCheckoutType,
 } from '@comfyorg/account-core/billing'
 import { BILLING_TELEMETRY_EVENTS } from '@comfyorg/account-core/billing'
 import type { BillingSource } from '@comfyorg/billing-contract'
 import type {
   AgentRunMode,
   SubscriptionTier,
-  WorkspaceWithRole
+  WorkspaceWithRole,
 } from '@comfyorg/ingest-types'
 import type {
   AuthErrorMetadata,
   AuthFlowAction,
   AuthMethod,
   SsoTelemetryEvent,
-  WebSessionTelemetryEvent
+  WebSessionTelemetryEvent,
 } from '@comfyorg/account-core/telemetry'
 import type { SessionRefreshOutcome } from '@comfyorg/account-core/session'
 
@@ -1557,7 +1557,7 @@ export const AGENT_FREE_USE_PLACEMENTS = [
   'top-banner',
   'near-composer',
   'above-input',
-  'inside-input'
+  'inside-input',
 ] as const
 export type AgentFreeUsePlacement = (typeof AGENT_FREE_USE_PLACEMENTS)[number]
 export type AgentFreeUseVariant = 'control' | AgentFreeUsePlacement
@@ -1786,6 +1786,7 @@ export interface AgentGraphProjectionMetadata extends Record<string, unknown> {
    * (an unresolved link, a subgraph definition that failed to register).
    */
   apply_failure_count: number
+  apply_failure_kinds?: string
 }
 export type AgentStopMethod = 'button' | 'escape'
 export interface AgentStopClickedMetadata extends Record<string, unknown> {
@@ -2484,7 +2485,7 @@ export interface TelemetryProvider {
   trackSsoEvent?(event: SsoTelemetryEvent): void
   trackImageLoadFailed?(metadata: ImageLoadFailureMetadata): void
   trackAgentReplyMediaLoadFailed?(
-    metadata: AgentReplyMediaLoadFailureMetadata
+    metadata: AgentReplyMediaLoadFailureMetadata,
   ): void
   trackAssetDownload?(metadata: AssetDownloadMetadata): void
   trackUserLoggedIn?(): void
@@ -2495,41 +2496,41 @@ export interface TelemetryProvider {
   // Subscription flow events
   trackSubscription?(
     event: 'modal_opened' | 'subscribe_clicked',
-    metadata?: SubscriptionMetadata
+    metadata?: SubscriptionMetadata,
   ): void
   trackBeginCheckout?(metadata: BeginCheckoutMetadata): void
   trackMonthlySubscriptionSucceeded?(
-    metadata?: SubscriptionSuccessMetadata
+    metadata?: SubscriptionSuccessMetadata,
   ): void
   trackMonthlySubscriptionCancelled?(): void
   trackSubscriptionCancellation?(
     event: 'flow_opened' | 'confirmed' | 'abandoned' | 'failed',
-    metadata?: SubscriptionCancellationMetadata
+    metadata?: SubscriptionCancellationMetadata,
   ): void
   trackResubscribeClicked?(metadata: ResubscribeClickMetadata): void
   trackPaymentRecoveryShown?(metadata: PaymentRecoveryShownMetadata): void
   trackPaymentRecoveryClicked?(metadata: PaymentRecoveryClickedMetadata): void
   trackBillingAddressCorrectionShown?(
-    metadata: BillingAddressCorrectionMetadata
+    metadata: BillingAddressCorrectionMetadata,
   ): void
   trackBillingAddressCorrectionClicked?(
-    metadata: BillingAddressCorrectionMetadata
+    metadata: BillingAddressCorrectionMetadata,
   ): void
   trackBillingAddressCorrectionSessionFailed?(
-    metadata: BillingAddressSessionFailedMetadata
+    metadata: BillingAddressSessionFailedMetadata,
   ): void
   trackBillingAddressCorrectionReturned?(
-    metadata: BillingAddressReturnedMetadata
+    metadata: BillingAddressReturnedMetadata,
   ): void
   trackTaxExemptionViewed?(metadata: TaxExemptionStatusMetadata): void
   trackTaxExemptionUploadOpened?(metadata: TaxExemptionStatusMetadata): void
   trackTaxExemptionSubmitted?(metadata: TaxExemptionSubmittedMetadata): void
   trackTaxExemptionUploadFailed?(
-    metadata: TaxExemptionUploadFailedMetadata
+    metadata: TaxExemptionUploadFailedMetadata,
   ): void
   trackAutoTopUpSkipShown?(metadata: AutoTopUpSkipShownMetadata): void
   trackAutoTopUpSkipRecoveryClicked?(
-    metadata: AutoTopUpSkipRecoveryClickedMetadata
+    metadata: AutoTopUpSkipRecoveryClickedMetadata,
   ): void
   trackAddApiCreditButtonClicked?(metadata?: AddCreditsClickMetadata): void
   trackApiCreditTopupButtonPurchaseClicked?(amount: number): void
@@ -2549,7 +2550,7 @@ export interface TelemetryProvider {
   trackAgentPaywallShown?(metadata: AgentPaywallShownMetadata): void
   trackAgentPaywallCtaClicked?(metadata: AgentPaywallCtaMetadata): void
   trackAgentCreditTransitionNotice?(
-    metadata: AgentCreditTransitionNoticeMetadata
+    metadata: AgentCreditTransitionNoticeMetadata,
   ): void
 
   // Survey flow events
@@ -2559,11 +2560,11 @@ export interface TelemetryProvider {
   // Onboarding coachmark tour events
   trackOnboardingTour?(
     stage: OnboardingTourStepStage,
-    metadata: OnboardingTourStepMetadata
+    metadata: OnboardingTourStepMetadata,
   ): void
   trackOnboardingTour?(
     stage: OnboardingTourNudgeStage,
-    metadata: OnboardingTourNudgeMetadata
+    metadata: OnboardingTourNudgeMetadata,
   ): void
 
   // Email verification events
@@ -2607,10 +2608,10 @@ export interface TelemetryProvider {
   trackTemplateFilterChanged?(metadata: TemplateFilterMetadata): void
 
   trackVersionUpdateSurfaceShown?(
-    metadata: VersionUpdateSurfaceShownMetadata
+    metadata: VersionUpdateSurfaceShownMetadata,
   ): void
   trackVersionUpdateSurfaceResolved?(
-    metadata: VersionUpdateSurfaceResolvedMetadata
+    metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void
 
   // Help center events
@@ -2662,21 +2663,21 @@ export interface TelemetryProvider {
   trackAgentMessageSent?(metadata: AgentMessageSentMetadata): void
   trackProactiveGreetingEnrolled?(
     metadata: ProactiveGreetingEnrolledMetadata,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): boolean | Promise<boolean>
   trackAgentStarterPromptClicked?(
-    metadata: AgentStarterPromptClickedMetadata
+    metadata: AgentStarterPromptClickedMetadata,
   ): void
   trackAgentFreeUseNotice?(metadata: AgentFreeUseNoticeMetadata): void
   trackAgentFreeUseExposure?(metadata: AgentFreeUseExposureMetadata): void
   trackAgentCreditUsageExposure?(
-    metadata: AgentCreditUsageExposureMetadata
+    metadata: AgentCreditUsageExposureMetadata,
   ): void
   trackAgentNodeTagged?(metadata: AgentNodeTaggedMetadata): void
   trackAgentSkillSelected?(metadata: AgentSkillSelectedMetadata): void
   trackAgentSkillSaved?(metadata: AgentSkillSavedMetadata): void
   trackAgentAttachButtonClicked?(
-    metadata: AgentAttachButtonClickedMetadata
+    metadata: AgentAttachButtonClickedMetadata,
   ): void
   trackAgentWorkflowApplied?(metadata: AgentWorkflowAppliedMetadata): void
   trackAgentGraphProjection?(metadata: AgentGraphProjectionMetadata): void
@@ -2686,22 +2687,22 @@ export interface TelemetryProvider {
   trackAgentTargetUnavailable?(metadata: AgentTargetUnavailableMetadata): void
   trackAgentRunApprovalShown?(metadata: AgentRunApprovalShownMetadata): void
   trackAgentRunCostEstimateShown?(
-    metadata: AgentRunCostEstimateShownMetadata
+    metadata: AgentRunCostEstimateShownMetadata,
   ): void
   trackAgentRunApprovalResolved?(
-    metadata: AgentRunApprovalResolvedMetadata
+    metadata: AgentRunApprovalResolvedMetadata,
   ): void
   trackAgentRunApprovalAnswerFailed?(
-    metadata: AgentRunApprovalAnswerFailedMetadata
+    metadata: AgentRunApprovalAnswerFailedMetadata,
   ): void
   trackAgentRunApprovalRecoveryAttempted?(
-    metadata: AgentRunApprovalRecoveryAttemptedMetadata
+    metadata: AgentRunApprovalRecoveryAttemptedMetadata,
   ): void
   trackAgentRunApprovalRecoveryOutcome?(
-    metadata: AgentRunApprovalRecoveryOutcomeMetadata
+    metadata: AgentRunApprovalRecoveryOutcomeMetadata,
   ): void
   trackAgentRunApprovalRecoverySkipped?(
-    metadata: AgentRunApprovalRecoverySkippedMetadata
+    metadata: AgentRunApprovalRecoverySkippedMetadata,
   ): void
   trackAgentRunModeChanged?(metadata: AgentRunModeChangedMetadata): void
   trackAgentThreadStarted?(metadata: AgentThreadStartedMetadata): void
@@ -2721,10 +2722,10 @@ export interface TelemetryProvider {
 
   // Named values shadow-diff diagnostics
   trackNamedValuesShadowDiffMismatch?(
-    metadata: NamedValuesShadowDiffMismatchMetadata
+    metadata: NamedValuesShadowDiffMismatchMetadata,
   ): void
   trackNamedValuesShadowDiffSummary?(
-    metadata: NamedValuesShadowDiffSummaryMetadata
+    metadata: NamedValuesShadowDiffSummaryMetadata,
   ): void
 
   // Link deduplication diagnostics
@@ -2750,7 +2751,7 @@ export type TelemetryDispatcher = Omit<
 > & {
   trackProactiveGreetingEnrolled(
     metadata: ProactiveGreetingEnrolledMetadata,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<boolean>
 }
 
@@ -3015,7 +3016,7 @@ export const TelemetryEvents = {
   PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN:
     'projects:run_target_unavailable_shown',
 
-  WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
+  WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch',
 } as const
 
 export type TelemetryEventName =
@@ -3035,14 +3036,14 @@ export const OnboardingTourEvents: Record<
   skipped: TelemetryEvents.ONBOARDING_TOUR_SKIPPED,
   nudge_shown: TelemetryEvents.ONBOARDING_TOUR_NUDGE_SHOWN,
   explore_templates_clicked:
-    TelemetryEvents.ONBOARDING_TOUR_EXPLORE_TEMPLATES_CLICKED
+    TelemetryEvents.ONBOARDING_TOUR_EXPLORE_TEMPLATES_CLICKED,
 }
 
 export const CANCELLATION_STAGE_EVENTS = {
   flow_opened: TelemetryEvents.SUBSCRIPTION_CANCEL_FLOW_OPENED,
   confirmed: TelemetryEvents.SUBSCRIPTION_CANCEL_CONFIRMED,
   abandoned: TelemetryEvents.SUBSCRIPTION_CANCEL_ABANDONED,
-  failed: TelemetryEvents.SUBSCRIPTION_CANCEL_FAILED
+  failed: TelemetryEvents.SUBSCRIPTION_CANCEL_FAILED,
 } as const
 
 const executionTriggerSources = [
@@ -3051,13 +3052,13 @@ const executionTriggerSources = [
   'legacy_ui',
   'unknown',
   'linear',
-  'auto_queue'
+  'auto_queue',
 ] as const
 
 export type ExecutionTriggerSource = (typeof executionTriggerSources)[number]
 
 export function normalizeExecutionTriggerSource(
-  value: unknown
+  value: unknown,
 ): ExecutionTriggerSource {
   return (
     executionTriggerSources.find((triggerSource) => triggerSource === value) ??

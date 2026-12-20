@@ -7,7 +7,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetStoredFilename } from '@/platform/assets/utils/assetStoragePolicy'
 import {
   getOutputSubfolder,
-  getAssetType
+  getAssetType,
 } from '@comfyorg/assets-core/metadata'
 import { clearDeletedAssetWidgetValues } from '@/platform/assets/integration/clearDeletedAssetWidgetValues'
 import { clearNodePreviewCacheForValues } from '@/platform/assets/integration/clearNodePreviewCacheForValues'
@@ -18,7 +18,7 @@ import type { WorkflowOpenResult } from '@/platform/workflow/core/services/workf
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   extractApiPromptFromAsset,
-  extractWorkflowFromAsset
+  extractWorkflowFromAsset,
 } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { useApp } from '@/scripts/appInstance'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
@@ -43,17 +43,17 @@ export function useAssetEditorActions() {
     return createAnnotatedPath({
       filename: getAssetStoredFilename(
         asset,
-        asset.hash ?? getStoredOutputIdentity(asset)?.hash
+        asset.hash ?? getStoredOutputIdentity(asset)?.hash,
       ),
       subfolder: getOutputSubfolder(asset) ?? '',
-      type: isResultItemType(assetType) ? assetType : undefined
+      type: isResultItemType(assetType) ? assetType : undefined,
     })
   }
 
   function setLoaderFile(
     node: LGraphNode,
     widgetName: string,
-    asset: AssetItem
+    asset: AssetItem,
   ) {
     const annotated = annotatedLoaderPath(asset)
     const widget = node.widgets?.find((w) => w.name === widgetName)
@@ -71,8 +71,8 @@ export function useAssetEditorActions() {
     const center = litegraphService.getCanvasCenter()
     const node = withNodeAddSource('programmatic', () =>
       litegraphService.addNodeOnGraph(nodeDefStore.nodeDefsByName[nodeType], {
-        pos: [center[0] + index * 50, center[1] + index * 50]
-      })
+        pos: [center[0] + index * 50, center[1] + index * 50],
+      }),
     )
     if (!node) return { kind: 'failed' } as const
 
@@ -89,7 +89,7 @@ export function useAssetEditorActions() {
   function takesFile(node: LGraphNode, widgetName: string) {
     const isLinked = node.inputs.some(
       (input, slot) =>
-        input.widget?.name === widgetName && node.isInputConnected(slot)
+        input.widget?.name === widgetName && node.isInputConnected(slot),
     )
     return !isLinked && !!node.widgets?.some((w) => w.name === widgetName)
   }
@@ -118,7 +118,7 @@ export function useAssetEditorActions() {
     } catch (error) {
       reportError(error, {
         surface: 'assets',
-        errorType: 'error_notifying_loader_file_change'
+        errorType: 'error_notifying_loader_file_change',
       })
     }
     node.graph?.setDirtyCanvas(true, true)
@@ -128,7 +128,7 @@ export function useAssetEditorActions() {
 
   async function openApiPromptAsWorkflow(
     asset: AssetItem,
-    filename: string
+    filename: string,
   ): Promise<WorkflowOpenResult> {
     try {
       const apiPrompt = await extractApiPromptFromAsset(asset)
@@ -139,14 +139,14 @@ export function useAssetEditorActions() {
       console.error('Failed to open API graph as workflow:', error)
       reportError(error, {
         surface: 'assets',
-        errorType: 'asset_api_prompt_open_failure'
+        errorType: 'asset_api_prompt_open_failure',
       })
       return {
         success: false,
         error: error instanceof Error ? error.message : undefined,
         errorPresentation: isGraphLoadFailurePresented(error)
           ? 'handled'
-          : undefined
+          : undefined,
       }
     }
   }
@@ -169,7 +169,7 @@ export function useAssetEditorActions() {
     findSelectedLoader,
     loadAssetIntoSelectedNode,
     openAssetWorkflow,
-    exportAssetWorkflow
+    exportAssetWorkflow,
   }
 }
 
@@ -179,7 +179,7 @@ export function reconcileDeletedAssetReferences(deletedVariants: Set<string>) {
   const nodeOutputStore = useNodeOutputStore()
   markDeletedAssetsAsMissingMedia(rootGraph, deletedVariants)
   clearNodePreviewCacheForValues(rootGraph, deletedVariants, (node) =>
-    nodeOutputStore.removeNodeOutputsForNode(node)
+    nodeOutputStore.removeNodeOutputsForNode(node),
   )
   clearDeletedAssetWidgetValues(rootGraph, deletedVariants)
   useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()

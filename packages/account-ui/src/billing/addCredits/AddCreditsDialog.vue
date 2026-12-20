@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex max-h-[calc(100dvh-2rem)] min-h-0 w-[min(400px,95vw)] flex-col rounded-2xl border bg-background text-sm text-foreground shadow-md',
-        ui.root
+        ui.root,
       )
     "
     data-testid="add-credits-dialog"
@@ -25,7 +25,7 @@
         :class="
           cn(
             buttonVariants({ variant: 'muted-textonly', size: 'icon' }),
-            ui.close
+            ui.close,
           )
         "
         :aria-label="translate('close')"
@@ -150,7 +150,7 @@ import type {
   AddCreditsPendingTopup,
   AddCreditsPlanLine,
   AddCreditsTranslate,
-  CapabilityDenialReason
+  CapabilityDenialReason,
 } from '@comfyorg/account-core/billing'
 import {
   ADD_CREDITS_DEFAULT_CENTS,
@@ -158,7 +158,7 @@ import {
   addCreditsRefusalBlocks,
   addCreditsRefusalForDenial,
   initialAddCreditsAmount,
-  translateAddCreditsDefault
+  translateAddCreditsDefault,
 } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -172,7 +172,7 @@ import AddCreditsBlockedStep from './AddCreditsBlockedStep.vue'
 import AddCreditsOpenedStep from './AddCreditsOpenedStep.vue'
 import type {
   AddCreditsBillingLinkTarget,
-  AddCreditsUi
+  AddCreditsUi,
 } from './addCreditsPresentation'
 import { addCreditsFormat, taxAddedAtCheckout } from './addCreditsPresentation'
 import type { AddCreditsPorts } from './useAddCreditsDialog'
@@ -200,7 +200,7 @@ const {
   locale,
   translate = translateAddCreditsDefault,
   titleAs = 'h2',
-  ui = {}
+  ui = {},
 } = defineProps<{
   ports: AddCreditsPorts
   canTopUp: boolean
@@ -238,7 +238,7 @@ const emit = defineEmits<{
 }>()
 
 function linkTo<Url extends string | undefined>(
-  url: Url
+  url: Url,
 ): Url | AddCreditsBillingLinkTarget {
   return url && hostOpensBilling ? true : url
 }
@@ -261,7 +261,7 @@ function declineAutoTopUp() {
 
 const bounds = computed<AddCreditsBounds>(() => ({
   minCents: minTopupCents ?? ADD_CREDITS_FALLBACK_BOUNDS.minCents,
-  maxCents: maxTopupCents ?? ADD_CREDITS_FALLBACK_BOUNDS.maxCents
+  maxCents: maxTopupCents ?? ADD_CREDITS_FALLBACK_BOUNDS.maxCents,
 }))
 
 const autoTopUpOffer = computed<AddCreditsAutoTopUpOffer>(() => {
@@ -273,14 +273,14 @@ const autoTopUpOffer = computed<AddCreditsAutoTopUpOffer>(() => {
 
 const autoTopUpFields = useAddCreditsAutoTopUp(
   autoTopUpOffer,
-  () => dialog.pickedCents.value
+  () => dialog.pickedCents.value,
 )
 
 const openingAmountCents = computed(() =>
   Math.min(
     suggestedTopupCents ?? ADD_CREDITS_DEFAULT_CENTS,
-    bounds.value.maxCents
-  )
+    bounds.value.maxCents,
+  ),
 )
 let amountEditedByUser = false
 
@@ -294,9 +294,9 @@ const dialog = useAddCreditsDialog({
     bounds: bounds.value,
     canTopUp,
     canTopUpRefusal: addCreditsRefusalForDenial(topUpDenial),
-    ...(pendingTopup === undefined ? {} : { pendingTopup })
+    ...(pendingTopup === undefined ? {} : { pendingTopup }),
   }),
-  onLanded: () => emit('close')
+  onLanded: () => emit('close'),
 })
 const state = dialog.state
 
@@ -329,22 +329,22 @@ const autoTopUpResult = computed(() => {
       linkUrl: linkTo(
         autoTopUpSetupHidden || current.consentChanged
           ? undefined
-          : current.setupUrl
-      )
+          : current.setupUrl,
+      ),
     }
   return undefined
 })
 const offerSetupUrl = computed(() =>
   state.value.step === 'auto_top_up_offer' && !autoTopUpSetupHidden
     ? state.value.setupUrl
-    : undefined
+    : undefined,
 )
 
 watch(
   () => state.value.step === 'auto_top_up_offer' && autoTopUpSetupHidden,
   (withdrawn) => {
     if (withdrawn) emit('close')
-  }
+  },
 )
 
 const format = computed(() => addCreditsFormat(locale))
@@ -367,7 +367,7 @@ const title = computed(() => {
   }
   if (state.value.step === 'checkout_opened') {
     return translate(
-      opensIn === 'browser' ? 'opened.titleBrowser' : 'opened.title'
+      opensIn === 'browser' ? 'opened.titleBrowser' : 'opened.title',
     )
   }
   return translate(blockedUrl.value === null ? 'title' : 'blocked.title')

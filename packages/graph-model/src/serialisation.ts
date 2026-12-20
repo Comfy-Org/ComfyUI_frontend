@@ -3,7 +3,7 @@ import type {
   LGraphExtra,
   SubgraphId,
   IGraphGroupFlags,
-  LiteGraphGlobal
+  LiteGraphGlobal,
 } from './entityRegistry'
 import type { UUID } from './uuid'
 import type { LinkPresentation } from './linkPresentation'
@@ -15,7 +15,7 @@ import type { FloatingRerouteSlot } from './rerouteChain'
 import type { Dictionary, INodeFlags, INodeSlot, ISlotType } from './interfaces'
 import type {
   PointTuple as Point,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { INodeInputSlot, INodeOutputSlot } from './slots'
 import type { RenderShape } from './globalEnums'

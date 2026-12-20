@@ -5,7 +5,7 @@ import type {
   IBaseWidget,
   IComboWidget,
   IWidget,
-  TWidgetType
+  TWidgetType,
 } from '@comfyorg/graph-model/widgets'
 import { toClass as instantiateClass } from '@/lib/litegraph/src/utils/type'
 
@@ -94,7 +94,7 @@ function collectDescriptors(value: object) {
 
 function preserveHiddenFacade(
   descriptors: Map<PropertyKey, PropertyDescriptor>,
-  foreignDescriptors: Map<PropertyKey, PropertyDescriptor>
+  foreignDescriptors: Map<PropertyKey, PropertyDescriptor>,
 ): void {
   const concrete = descriptors.get('hidden')
   const foreign = foreignDescriptors.get('hidden')
@@ -105,14 +105,14 @@ function preserveHiddenFacade(
     configurable: foreign.configurable,
     enumerable: foreign.enumerable,
     get: concrete.get,
-    set: concrete.set
+    set: concrete.set,
   })
 }
 
 function mergeDescriptor(
   concrete: PropertyDescriptor | undefined,
   foreign: PropertyDescriptor,
-  ownForeign: PropertyDescriptor | undefined
+  ownForeign: PropertyDescriptor | undefined,
 ): PropertyDescriptor {
   if (!concrete) return foreign
 
@@ -135,13 +135,13 @@ function mergeDescriptor(
       foreign.set?.call(this, value)
       const normalized = foreign.get?.call(this)
       concrete.set?.call(this, normalized === undefined ? value : normalized)
-    }
+    },
   }
 }
 
 function adoptConcreteWidget<C extends BaseWidget>(
   widget: IBaseWidget,
-  concrete: C
+  concrete: C,
 ): C {
   if (concrete === widget || !Object.isExtensible(widget)) return concrete
 
@@ -153,7 +153,7 @@ function adoptConcreteWidget<C extends BaseWidget>(
     const descriptor = mergeDescriptor(
       descriptors.get(key),
       foreignDescriptor,
-      Object.getOwnPropertyDescriptor(widget, key)
+      Object.getOwnPropertyDescriptor(widget, key),
     )
     if (key === 'disabled' && foreignDescriptor.get)
       descriptor.get = foreignDescriptor.get
@@ -165,7 +165,7 @@ function adoptConcreteWidget<C extends BaseWidget>(
     Reflect.ownKeys(widget).some(
       (key) =>
         descriptors.has(key) &&
-        Object.getOwnPropertyDescriptor(widget, key)?.configurable === false
+        Object.getOwnPropertyDescriptor(widget, key)?.configurable === false,
     ) ||
     !Reflect.setPrototypeOf(widget, Object.getPrototypeOf(concrete))
   )
@@ -187,17 +187,17 @@ function adoptConcreteWidget<C extends BaseWidget>(
 export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets?: true
+  wrapLegacyWidgets?: true,
 ): WidgetTypeMap[TWidget['type']]
 export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets: false
+  wrapLegacyWidgets: false,
 ): WidgetTypeMap[TWidget['type']] | undefined
 export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets = true
+  wrapLegacyWidgets = true,
 ): WidgetTypeMap[TWidget['type']] | undefined {
   const concrete = instantiateConcreteWidget(widget, node, wrapLegacyWidgets)
   return concrete && wrapLegacyWidgets
@@ -208,7 +208,7 @@ export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
 function instantiateConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets: boolean
+  wrapLegacyWidgets: boolean,
 ): WidgetTypeMap[TWidget['type']] | undefined {
   if (widget instanceof LegacyWidget && !wrapLegacyWidgets) return undefined
   if (widget instanceof BaseWidget) return widget

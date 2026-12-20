@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test'
 
 import {
   BADGE_GAP,
-  BADGE_ROW_PITCH
+  BADGE_ROW_PITCH,
 } from '@/lib/litegraph/src/canvas/linkBadges'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
@@ -56,23 +56,23 @@ export class LinkVisibilityHelper {
         const target = graph.nodes.find((node) => node.title === targetTitle)
         if (!source || !target) return null
         const outputIndex = source.outputs.findIndex(
-          (slot) => slot.name === outputName
+          (slot) => slot.name === outputName,
         )
         const inputIndex = target.inputs.findIndex(
-          (slot) => slot.name === inputName
+          (slot) => slot.name === inputName,
         )
         const link = [...graph.links.values()].find(
           (candidate) =>
             candidate.origin_id === source.id &&
             candidate.origin_slot === outputIndex &&
             candidate.target_id === target.id &&
-            candidate.target_slot === inputIndex
+            candidate.target_slot === inputIndex,
         )
         if (!link?.path) return null
         const pos = link._pos
         return [pos[0], pos[1]] satisfies Point
       },
-      options
+      options,
     )
     const point = await handle.jsonValue()
     if (!point) throw new Error('Rendered link midpoint was not found')
@@ -83,7 +83,7 @@ export class LinkVisibilityHelper {
     const linkIds = await this.comfyPage.page.evaluate(
       ([nodeId, slot]) =>
         window.app!.graph.getNodeById(nodeId)?.outputs[slot]?.links ?? [],
-      [nodeId, slot] as const
+      [nodeId, slot] as const,
     )
     for (const linkId of linkIds) {
       const handle = await this.comfyPage.page.waitForFunction((id) => {
@@ -100,7 +100,7 @@ export class LinkVisibilityHelper {
   async expandOutputBadgeStack(
     nodeId: NodeId,
     slot: number,
-    row: number
+    row: number,
   ): Promise<void> {
     const [x, y] = await this.outputBadgeRowClientPoint(nodeId, slot, row)
     await this.comfyPage.page.mouse.click(x, y)
@@ -111,7 +111,7 @@ export class LinkVisibilityHelper {
   async hoverOutputBadgeRow(
     nodeId: NodeId,
     slot: number,
-    row: number
+    row: number,
   ): Promise<void> {
     const [x, y] = await this.outputBadgeRowClientPoint(nodeId, slot, row)
     await this.comfyPage.page.mouse.move(x, y)
@@ -121,7 +121,7 @@ export class LinkVisibilityHelper {
   async openNameFieldAtOutputBadgeRow(
     nodeId: NodeId,
     slot: number,
-    row: number
+    row: number,
   ): Promise<void> {
     const [x, y] = await this.outputBadgeRowClientPoint(nodeId, slot, row)
     await this.comfyPage.page.mouse.dblclick(x, y, { delay: 5 })
@@ -130,7 +130,7 @@ export class LinkVisibilityHelper {
 
   async parkPointer(): Promise<void> {
     await this.comfyPage.canvas.hover({
-      position: DefaultGraphPositions.emptySpaceClick
+      position: DefaultGraphPositions.emptySpaceClick,
     })
     await this.comfyPage.nextFrame()
   }
@@ -154,7 +154,7 @@ export class LinkVisibilityHelper {
   private async clickMenuAction(point: Point, action: string): Promise<void> {
     await this.clickClientMenuAction(
       await this.graphPointToClient(point),
-      action
+      action,
     )
   }
 
@@ -169,24 +169,24 @@ export class LinkVisibilityHelper {
   async graphPointToClient(point: Point): Promise<Point> {
     return this.comfyPage.page.evaluate(
       (point) => window.app!.canvasPosToClientPos(point),
-      point
+      point,
     )
   }
 
   async outputBadgeRowClientPoint(
     nodeId: NodeId,
     slot: number,
-    row: number
+    row: number,
   ): Promise<Point> {
     const socket = await this.comfyPage.page.evaluate(
       ([nodeId, slot]) =>
         window.app!.graph.getNodeById(nodeId)?.getOutputPos(slot) ?? null,
-      [nodeId, slot] as const
+      [nodeId, slot] as const,
     )
     if (!socket) throw new Error(`Output ${nodeId}:${slot} was not found`)
     return this.graphPointToClient([
       socket[0] + BADGE_GAP + 4,
-      socket[1] + row * BADGE_ROW_PITCH
+      socket[1] + row * BADGE_ROW_PITCH,
     ])
   }
 

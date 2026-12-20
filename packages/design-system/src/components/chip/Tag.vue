@@ -15,7 +15,7 @@ const {
   removeLabel,
   removeTooltip,
   interactive = false,
-  class: className
+  class: className,
 } = defineProps<
   {
     label: string
