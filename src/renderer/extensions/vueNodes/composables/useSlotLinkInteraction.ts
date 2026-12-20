@@ -721,6 +721,11 @@ export function useSlotLinkInteraction({
 
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0) return
+    if (
+      !event.isPrimary &&
+      (event.pointerType === 'touch' || event.pointerType === 'pen')
+    )
+      return
     if (!nodeId) return
     if (pointerSession.isActive()) return
     const canvas = useApp().canvas

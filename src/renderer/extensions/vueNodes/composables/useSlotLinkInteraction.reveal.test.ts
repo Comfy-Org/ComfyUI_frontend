@@ -424,10 +424,22 @@ describe('hidden link visibility during slot drags', () => {
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
   })
 
+  it.for(['touch', 'pen'])(
+    'ignores a secondary %s press before a primary drag',
+    (pointerType) => {
+      const f = createFixture()
+      f.slot(f.source).down(2, { pointerType, isPrimary: false })
+      f.slot(f.otherSource).drag(1, { pointerType, isPrimary: true })
+      const source = f.canvas.linkConnector.renderLinks.at(0)?.node
+      window.dispatchEvent(new Event('blur'))
+      expect(source).toBe(f.otherSource)
+    },
+  )
+
   it('keeps a touch drop available while node search is opening', async () => {
     const f = createFixture()
     const connector = f.canvas.linkConnector
-    f.slot(f.source).drag(1, { pointerType: 'touch' })
+    f.slot(f.source).drag(1, { pointerType: 'touch', isPrimary: true })
     await nextTick()
     const link = connector.renderLinks.at(0)
     assert.exists(link)

@@ -641,10 +641,54 @@ describe('LGraphCanvas pointer gestures', () => {
       const pending = connector.renderLinks.at(0)
       assert.exists(pending)
 
-      gesture.drag(a.getOutputPos(1), b.getInputPos(0))
+      const target = b.getInputPos(0)
+      gesture.press(a.getOutputPos(1))
+      gesture.move(target)
+      gesture.release(target)
 
       expect(graph.links.size).toBe(0)
       expect(connector.renderLinks.at(0)).toBe(pending)
+    })
+
+    it.for(['node', 'slot'] as const)(
+      'releases a pending link when its source %s disappears during a press',
+      (removed) => {
+        const original = a.addOutput('original', 'number')
+        b.addOutput('other', 'number')
+        a.updateArea()
+        b.updateArea()
+        const connector = canvas.linkConnector
+        connector.dragNewFromOutput(graph, a, original)
+        const other = b.getOutputPos(0)
+        gesture.press(other)
+        const remove = {
+          node: () => graph.remove(a),
+          slot: () => a.removeOutput(0),
+        }
+        remove[removed]()
+        window.dispatchEvent(new Event('blur'))
+        expect(connector.isConnecting).toBe(false)
+
+        gesture.press(other)
+        gesture.move(EMPTY)
+        expect(connector.renderLinks.at(0)?.node).toBe(b)
+        window.dispatchEvent(new Event('blur'))
+      },
+    )
+
+    it('starts a fresh drag if the pending source was removed before the press', () => {
+      const original = a.addOutput('original', 'number')
+      b.addOutput('other', 'number')
+      a.updateArea()
+      b.updateArea()
+      const connector = canvas.linkConnector
+      connector.dragNewFromOutput(graph, a, original)
+      graph.remove(a)
+
+      gesture.press(b.getOutputPos(0))
+      gesture.move(EMPTY)
+      expect(connector.renderLinks.at(0)?.node).toBe(b)
+      window.dispatchEvent(new Event('blur'))
     })
 
     it('starts a link drag from an output slot only once the pointer moves past the click drift', () => {

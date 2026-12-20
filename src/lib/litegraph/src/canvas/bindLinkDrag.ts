@@ -27,11 +27,33 @@ export function getLinkPress(connector: LinkConnector) {
   return linkPresses.get(connector)
 }
 
+function hasLiveSource(link: RenderLink): boolean {
+  const { network, node, fromSlot, fromSlotIndex, fromReroute, toType } = link
+  if (fromReroute && network.getReroute(fromReroute.id) !== fromReroute)
+    return false
+  if (link.isIoNodeLink) {
+    const port = toType === 'input' ? network.inputNode : network.outputNode
+    return (
+      port === node &&
+      (port.emptySlot === fromSlot || port.slots[fromSlotIndex] === fromSlot)
+    )
+  }
+  const source = network.getNodeById(node.id)
+  if (source !== node) return false
+  const slots = toType === 'input' ? source.outputs : source.inputs
+  return slots[fromSlotIndex] === fromSlot
+}
+
 export function canStartLinkDrag(connector: LinkConnector): boolean {
   if (linkPresses.has(connector)) return false
   if (!connector.isConnecting) return true
   const pending = connector.renderLinks.at(0)
-  if (!pending || !interruptedLinks.has(pending)) return true
+  if (
+    !pending ||
+    (!interruptedLinks.has(pending) &&
+      connector.renderLinks.every(hasLiveSource))
+  )
+    return true
   connector.reset(true)
   return !connector.isConnecting
 }
@@ -75,7 +97,7 @@ export function trackLinkPress(
       wasInterrupted && connector.isConnecting
         ? connector.renderLinks.at(0)
         : undefined
-    if (hasPendingLink()) return
+    if (hasPendingLink() && connector.renderLinks.every(hasLiveSource)) return
     reset()
     if (interrupted && connector.renderLinks[0] === interrupted)
       interruptedLinks.add(interrupted)
