@@ -18,7 +18,7 @@ async function captureRequestUrl(config: InternalAxiosRequestConfig) {
 }
 
 vi.mocked(axios.create).mockImplementationOnce((config) =>
-  axios.create({ ...config, adapter: captureRequestUrl })
+  axios.create({ ...config, adapter: captureRequestUrl }),
 )
 
 const { useComfyManagerService } =
@@ -32,7 +32,7 @@ describe('useComfyManagerService', () => {
     await useComfyManagerService().listInstalledPacks()
 
     expect(requestedUrl).toHaveBeenCalledWith(
-      '/changed-base/api/v2/customnode/installed'
+      '/changed-base/api/v2/customnode/installed',
     )
   })
 })

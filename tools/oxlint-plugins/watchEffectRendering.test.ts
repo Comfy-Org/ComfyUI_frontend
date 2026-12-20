@@ -14,7 +14,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 const ruleTester = new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 })
 
 ruleTester.run(
@@ -25,7 +25,7 @@ ruleTester.run(
       {
         name: 'rendering in an explicit watch callback',
         code: `import { watch } from 'vue'
-watch(source, () => canvas.draw(false, true))`
+watch(source, () => canvas.draw(false, true))`,
       },
       {
         name: 'a deferred callback inside watchEffect',
@@ -33,39 +33,39 @@ watch(source, () => canvas.draw(false, true))`
 watchEffect(() => {
   const deferred = () => canvas.draw(false, true)
   register(deferred)
-})`
+})`,
       },
       {
         name: 'a locally shadowed watchEffect',
         code: `import { watchEffect } from 'vue'
 function runLocalEffect(watchEffect: (callback: () => void) => void) {
   watchEffect(() => canvas.setDirty(true, true))
-}`
-      }
+}`,
+      },
     ],
     invalid: [
       {
         name: 'a direct draw call',
         code: `import { watchEffect } from 'vue'
 watchEffect(() => canvas.draw(false, true))`,
-        errors: [{ message: /Do not call \.draw\(\) inside watchEffect\(\)/ }]
+        errors: [{ message: /Do not call \.draw\(\) inside watchEffect\(\)/ }],
       },
       {
         name: 'an optional setDirty call',
         code: `import { watchEffect } from 'vue'
 watchEffect(() => canvas?.setDirty(true, true))`,
         errors: [
-          { message: /Do not call \.setDirty\(\) inside watchEffect\(\)/ }
-        ]
+          { message: /Do not call \.setDirty\(\) inside watchEffect\(\)/ },
+        ],
       },
       {
         name: 'an aliased import with a computed method name',
         code: `import { watchEffect as effect } from 'vue'
 effect(() => canvas['draw']())`,
-        errors: [{ message: /Do not call \.draw\(\) inside watchEffect\(\)/ }]
-      }
-    ]
-  }
+        errors: [{ message: /Do not call \.draw\(\) inside watchEffect\(\)/ }],
+      },
+    ],
+  },
 )
 
 it('loads the rendering rule through the repository Oxlint config', () => {
@@ -75,7 +75,7 @@ it('loads the rendering rule through the repository Oxlint config', () => {
     writeFileSync(
       fixturePath,
       `import { watchEffect } from 'vue'
-watchEffect(() => canvas.draw(false, true))`
+watchEffect(() => canvas.draw(false, true))`,
     )
     const result = spawnSync(
       process.execPath,
@@ -84,9 +84,9 @@ watchEffect(() => canvas.draw(false, true))`
         '--format=json',
         '--config',
         path.resolve('.oxlintrc.json'),
-        fixturePath
+        fixturePath,
       ],
-      { encoding: 'utf8', windowsHide: true }
+      { encoding: 'utf8', windowsHide: true },
     )
 
     expect(result.error).toBeUndefined()

@@ -2,18 +2,18 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import { emitGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import type {
   ISlotType,
   LGraph,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphEventMode,
   LiteGraph,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
@@ -44,7 +44,7 @@ export function isRerouteNode(node: LGraphNode): boolean {
 
 function upstreamSource(
   graph: LGraph,
-  start: LGraphNode
+  start: LGraphNode,
 ):
   | { ok: true; node: LGraphNode; slot: number }
   | { ok: false; reason: RerouteNodeSkipReason } {
@@ -70,7 +70,7 @@ function upstreamSource(
 
 function downstreamTargetType(
   graph: LGraph,
-  link: LLink
+  link: LLink,
 ): ISlotType | 'reroute' | undefined {
   if (link.target_id === SUBGRAPH_OUTPUT_ID)
     return graph instanceof Subgraph
@@ -84,7 +84,7 @@ function downstreamTargetType(
 
 function skipReason(
   graph: LGraph,
-  node: LGraphNode
+  node: LGraphNode,
 ): RerouteNodeSkipReason | undefined {
   if (node.mode !== LGraphEventMode.ALWAYS) return 'bypassed'
   if (node.removable === false || node.block_delete || node.ignore_remove)
@@ -115,7 +115,7 @@ function skipReason(
 /** Splits Reroute nodes into those that can become link reroutes and those left as nodes, with the reason. */
 export function planRerouteNodeConversion(
   graph: LGraph,
-  nodes: Iterable<LGraphNode>
+  nodes: Iterable<LGraphNode>,
 ): RerouteNodeConversionPlan {
   const plan: RerouteNodeConversionPlan = { convertible: [], skipped: [] }
   for (const node of nodes) {
@@ -130,7 +130,7 @@ export function planRerouteNodeConversion(
 function announceSplice(
   graph: LGraph,
   input: LLink,
-  outputs: readonly LLink[]
+  outputs: readonly LLink[],
 ): void {
   for (const link of outputs) {
     emitGraphIntent({ type: 'disconnect', graph, link })
@@ -143,7 +143,7 @@ function notifyConnected(
   node: LGraphNode | null,
   type: NodeSlotType,
   slot: number,
-  link: LLink
+  link: LLink,
 ): void {
   if (!node || isRerouteNode(node)) return
   const slots = type === NodeSlotType.INPUT ? node.inputs : node.outputs
@@ -152,7 +152,7 @@ function notifyConnected(
   } catch (error) {
     reportError(error, {
       surface: 'graph',
-      errorType: 'failure_notifying_reroute_conversion'
+      errorType: 'failure_notifying_reroute_conversion',
     })
   }
 }
@@ -160,7 +160,7 @@ function notifyConnected(
 function notifySplicedConnections(
   graph: LGraph,
   input: LLink,
-  outputs: readonly LLink[]
+  outputs: readonly LLink[],
 ): void {
   const source = graph.getNodeById(input.origin_id)
   for (const link of outputs) {
@@ -169,7 +169,7 @@ function notifySplicedConnections(
       graph.getNodeById(link.target_id),
       NodeSlotType.INPUT,
       link.target_slot,
-      link
+      link,
     )
   }
 }
@@ -193,9 +193,9 @@ function convertRerouteNode(graph: LGraph, node: LGraphNode): boolean {
             topology,
             patch: {
               originNodeId: input.origin_id,
-              originSlot: input.origin_slot
-            }
-          }
+              originSlot: input.origin_slot,
+            },
+          },
         ]
       : []
   })
@@ -206,7 +206,7 @@ function convertRerouteNode(graph: LGraph, node: LGraphNode): boolean {
   const reroute = graph.setReroute({
     parentId: input.parentId,
     pos: [node.pos[0] + node.size[0] / 2, node.pos[1] + node.size[1] / 2],
-    linkIds: []
+    linkIds: [],
   })
   if (!reroute) return false
   for (const link of outputs) {
@@ -219,7 +219,7 @@ function convertRerouteNode(graph: LGraph, node: LGraphNode): boolean {
   if (!result.ok) {
     reportError(result.error, {
       surface: 'graph',
-      errorType: 'failure_converting_reroute_node'
+      errorType: 'failure_converting_reroute_node',
     })
     return false
   }
@@ -234,7 +234,7 @@ function convertRerouteNode(graph: LGraph, node: LGraphNode): boolean {
 /** Replaces each still-eligible Reroute node with a link reroute at its center; returns how many were converted. */
 export function convertRerouteNodes(
   graph: LGraph,
-  nodes: readonly LGraphNode[]
+  nodes: readonly LGraphNode[],
 ): number {
   let converted = 0
   for (const node of nodes) {

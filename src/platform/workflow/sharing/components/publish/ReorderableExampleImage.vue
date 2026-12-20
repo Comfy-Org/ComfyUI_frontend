@@ -5,7 +5,7 @@
       cn(
         'group relative aspect-square overflow-hidden rounded-sm outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring',
         state === 'dragging' && 'opacity-40',
-        state === 'over' && 'ring-2 ring-primary'
+        state === 'over' && 'ring-2 ring-primary',
       )
     "
     tabindex="0"
@@ -13,7 +13,7 @@
     :aria-label="
       $t('comfyHubPublish.exampleImagePosition', {
         index: index + 1,
-        total: total
+        total: total,
       })
     "
     @pointerdown="tileRef && focusVisible(tileRef)"
@@ -50,7 +50,7 @@ import { nextTick, ref } from 'vue'
 import Button from '@comfyorg/design-system/button/Button'
 import {
   usePragmaticDraggable,
-  usePragmaticDroppable
+  usePragmaticDroppable,
 } from '@/composables/usePragmaticDragAndDrop'
 import type { ExampleImage } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -117,7 +117,7 @@ usePragmaticDraggable(tileGetter, {
   getInitialData: () => ({
     type: 'example-image',
     imageId: image.id,
-    instanceId
+    instanceId,
   }),
   onGenerateDragPreview: ({ nativeSetDragImage }) => {
     setCustomNativeDragPreview({
@@ -131,7 +131,7 @@ usePragmaticDraggable(tileGetter, {
         preview.style.objectFit = 'cover'
         preview.style.borderRadius = '4px'
         container.appendChild(preview)
-      }
+      },
     })
   },
   onDragStart: () => {
@@ -139,7 +139,7 @@ usePragmaticDraggable(tileGetter, {
   },
   onDrop: () => {
     state.value = 'idle'
-  }
+  },
 })
 
 usePragmaticDroppable(tileGetter, {
@@ -156,6 +156,6 @@ usePragmaticDroppable(tileGetter, {
   },
   onDrop: () => {
     state.value = 'idle'
-  }
+  },
 })
 </script>

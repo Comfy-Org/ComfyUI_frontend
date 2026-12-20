@@ -1,22 +1,26 @@
 import {
   deriveLocalCreditBanner,
-  isMemberTopUpDenial
+  isMemberTopUpDenial,
 } from '@comfyorg/account-core/billing'
 import type {
   BillingBannerAction,
   BillingBannerCopy,
-  BillingBannerView
+  BillingBannerView,
 } from '@comfyorg/account-ui/billing'
 import { computed, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useTelemetry } from '@comfyorg/telemetry'
+
 import {
   centsToCredits,
-  formatCreditsFromCents
+  formatCreditsFromCents,
 } from '@/base/credits/comfyCredits'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { billingAddressEditorWorkspaceId } from '@/platform/billing/billingAddress/billingAddressEditor'
 import { useAutoTopUpBannerKind } from '@/platform/billing/composables/useAutoTopUpBannerKind'
+import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -24,14 +28,24 @@ import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { useLongDate } from '@/platform/billing/composables/useLongDate'
 import {
   isTopUpDeniedPastDue,
-  usePaymentRecoveryDialog
+  usePaymentRecoveryDialog,
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
+import { formatUsdCents } from '@/utils/numberUtil'
+import { platformAutoTopUpPath } from '@/platform/billing/platformAutoTopUpPath'
 import { isCloud } from '@/platform/distribution/types'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 type CreditAction = 'addCredits' | 'updatePayment' | null
 
 const bs = 'workspacePanel.billingStatus'
+
+function cloudBillingSettingsUrl(workspaceId: string): string {
+  const url = new URL('/', window.location.origin)
+  url.searchParams.set('settings', 'plan-credits')
+  url.searchParams.set('workspace', workspaceId)
+  return url.href
+}
 
 /** The Billing tab's credit or auto top-up banner, its copy and its handlers. */
 export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
@@ -43,7 +57,7 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     topUpDenial,
     hasResolvedCapabilities,
     canManageBilling,
-    runDeniedPaymentPastDue
+    runDeniedPaymentPastDue,
   } = useBillingCapabilities()
   const { showTopUpCreditsDialog } = useBillingDialogs()
   const { updatePayment, reportShownWhile, isUpdatingPayment } =
@@ -57,14 +71,21 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
   const { subscription, subscriptionState, balance, isTeamPlan } = billing
 
   const autoTopUp = useAutoTopUpBannerKind()
+  const { skippedReload } = useAutoTopUpTaxFacts()
   const { href, open } = usePlatformBillingLink('/profile/billing', {
     target: 'auto_top_up',
-    action: 'update_payment'
+    action: 'update_payment',
   })
+  const limitLink = usePlatformBillingLink(platformAutoTopUpPath('manage'), {
+    target: 'auto_top_up',
+    action: 'manage',
+  })
+  const workspace = useWorkspaceIdentity()
 
   const kind = computed(() => {
     if (toValue(suppressed)) return null
     if (isCloud && autoTopUp.value) return autoTopUp.value
+    if (!autoTopUp.value && skippedReload.value) return 'autoTopUpSkipped'
     return deriveLocalCreditBanner({
       autoTopUp: autoTopUp.value,
       unifiedBillingSettingsEnabled: flags.unifiedBillingSettingsEnabled,
@@ -74,7 +95,7 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
       hasFunds: subscription.value?.hasFunds ?? null,
       lowBalance: balance.value?.lowBalance,
       outOfCreditsDismissed: outOfCreditsDismissed.value,
-      lowCreditsDismissed: lowCreditsDismissed.value
+      lowCreditsDismissed: lowCreditsDismissed.value,
     })
   })
 
@@ -82,14 +103,14 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     () => subscription.value?.hasFunds === false,
     (exhausted) => {
       if (!exhausted) outOfCreditsDismissed.value = false
-    }
+    },
   )
 
   watch(
     () => balance.value?.lowBalance === true,
     (low) => {
       if (!low) lowCreditsDismissed.value = false
-    }
+    },
   )
 
   const availableCents = computed(() => {
@@ -123,14 +144,14 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
   function creditView(
     kindKey: 'outOfCredits' | 'lowCredits',
     body: string,
-    action: CreditAction
+    action: CreditAction,
   ): BillingBannerView {
     return {
       kind: 'credit',
       title: t(`${bs}.${kindKey}.title`),
       body,
       action,
-      dismissKey: kindKey
+      dismissKey: kindKey,
     }
   }
 
@@ -139,30 +160,30 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     if (isMemberTopUpDenial(denial)) {
       return datedBody(
         `${bs}.outOfCredits.memberBody`,
-        `${bs}.outOfCredits.memberBodyNoDate`
+        `${bs}.outOfCredits.memberBodyNoDate`,
       )
     }
     if (denial === 'topup_purchases_paused') {
       return audience.value === 'personal'
         ? datedBody(
             `${bs}.outOfCredits.pausedPersonalBody`,
-            `${bs}.outOfCredits.pausedPersonalBodyNoDate`
+            `${bs}.outOfCredits.pausedPersonalBodyNoDate`,
           )
         : datedBody(
             `${bs}.outOfCredits.pausedBody`,
-            `${bs}.outOfCredits.pausedBodyNoDate`
+            `${bs}.outOfCredits.pausedBodyNoDate`,
           )
     }
     return t(
       audience.value === 'personal'
         ? `${bs}.outOfCredits.refusedPersonalBody`
-        : `${bs}.outOfCredits.refusedBody`
+        : `${bs}.outOfCredits.refusedBody`,
     )
   }
 
   const pastDue = computed(
     () =>
-      runDeniedPaymentPastDue.value || isTopUpDeniedPastDue(topUpDenial.value)
+      runDeniedPaymentPastDue.value || isTopUpDeniedPastDue(topUpDenial.value),
   )
 
   function outOfCreditsView(): BillingBannerView | null {
@@ -170,7 +191,7 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
       return creditView(
         'outOfCredits',
         t(pastDueBodyKey()),
-        canManageBilling.value ? 'updatePayment' : null
+        canManageBilling.value ? 'updatePayment' : null,
       )
     }
     if (canTopUp.value) {
@@ -183,9 +204,9 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
             : `${bs}.outOfCredits.body`,
           personal
             ? `${bs}.outOfCredits.personalBodyNoDate`
-            : `${bs}.outOfCredits.bodyNoDate`
+            : `${bs}.outOfCredits.bodyNoDate`,
         ),
-        'addCredits'
+        'addCredits',
       )
     }
     if (!hasResolvedCapabilities.value) return null
@@ -198,7 +219,7 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     return formatCreditsFromCents({
       cents,
       locale: locale.value,
-      numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+      numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 },
     })
   }
 
@@ -218,21 +239,57 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
       t(
         lowCreditsBodyKey(),
         { credits: creditsLeft() },
-        centsToCredits(availableCents.value ?? 0)
+        centsToCredits(availableCents.value ?? 0),
       ),
-      canTopUp.value ? 'addCredits' : null
+      canTopUp.value ? 'addCredits' : null,
     )
+  }
+
+  function addressRecovery(permitted: boolean) {
+    const workspaceId = workspace.activeWorkspaceId
+    return permitted &&
+      workspaceId &&
+      billingAddressEditorWorkspaceId.value === workspaceId
+      ? {
+          action: 'updateBillingAddress' as const,
+          href: cloudBillingSettingsUrl(workspaceId),
+        }
+      : { action: null, href: null }
+  }
+
+  function skippedView(): BillingBannerView | null {
+    const skipped = skippedReload.value
+    if (!skipped) return null
+    if (skipped.reason === 'billing_address_missing') {
+      return {
+        kind: 'autoTopUpSkipped',
+        title: t(`${bs}.autoTopUpSkipped.noAddress.title`),
+        body: t(`${bs}.autoTopUpSkipped.noAddress.body`),
+        ...addressRecovery(skipped.action !== null),
+      }
+    }
+    return {
+      kind: 'autoTopUpSkipped',
+      title: t(`${bs}.autoTopUpSkipped.overLimit.title`),
+      body: t(`${bs}.autoTopUpSkipped.overLimit.body`, {
+        attempted: formatUsdCents(locale.value, skipped.attempted_total_cents),
+        remaining: formatUsdCents(locale.value, skipped.remaining_limit_cents),
+      }),
+      action: skipped.action ? 'changeMonthlyLimit' : null,
+      href: limitLink.href.value ?? null,
+    }
   }
 
   const view = computed<BillingBannerView | null>(() => {
     const shown = kind.value
+    if (shown === 'autoTopUpSkipped') return skippedView()
     if (shown === 'autoTopUpFailed' || shown === 'autoTopUpOff') {
       return {
         kind: 'autoTopUp',
         title: t(`${bs}.${shown}.title`),
         body: t(`${bs}.${shown}.body`),
         action: 'updatePayment',
-        href: href.value ?? null
+        href: href.value ?? null,
       }
     }
     if (shown === 'outOfCredits') return outOfCreditsView()
@@ -240,9 +297,31 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     return null
   })
 
+  let reportedSkipId: string | undefined
+  watch(
+    () => (kind.value === 'autoTopUpSkipped' ? skippedReload.value : null),
+    (skipped) => {
+      if (!skipped || skipped.id === reportedSkipId) return
+      reportedSkipId = skipped.id
+      useTelemetry()?.trackAutoTopUpSkipShown({ reason: skipped.reason })
+    },
+    { immediate: true },
+  )
+
+  function reportSkipRecovery(
+    action: 'change_monthly_limit' | 'update_billing_address',
+  ) {
+    const skipped = skippedReload.value
+    if (!skipped) return
+    useTelemetry()?.trackAutoTopUpSkipRecoveryClicked({
+      reason: skipped.reason,
+      action,
+    })
+  }
+
   reportShownWhile(
     'credit_banner',
-    () => kind.value === 'outOfCredits' && pastDue.value
+    () => kind.value === 'outOfCredits' && pastDue.value,
   )
 
   const copy = computed<Pick<BillingBannerCopy, 'dismiss' | 'actions'>>(() => ({
@@ -256,8 +335,10 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
       choosePlan: t('workspacePanel.billingTab.plan.actions.choosePlan'),
       contactSales: t(`${bs}.ending.contactSales`),
       finishPayment: t('subscription.signupPaymentRecovery.finishPayment'),
-      viewPlans: t(`${bs}.planNotStarted.viewPlans`)
-    }
+      viewPlans: t(`${bs}.planNotStarted.viewPlans`),
+      changeMonthlyLimit: t(`${bs}.autoTopUpSkipped.changeMonthlyLimit`),
+      updateBillingAddress: t(`${bs}.billingAddress.action`),
+    },
   }))
 
   function dismiss() {
@@ -272,6 +353,11 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
 
   function act(action: BillingBannerAction) {
     if (view.value?.kind === 'autoTopUp') open()
+    else if (action === 'changeMonthlyLimit') {
+      reportSkipRecovery('change_monthly_limit')
+      limitLink.open()
+    } else if (action === 'updateBillingAddress')
+      reportSkipRecovery('update_billing_address')
     else if (action === 'addCredits') void showTopUpCreditsDialog()
     else if (action === 'updatePayment') void updatePayment('credit_banner')
   }

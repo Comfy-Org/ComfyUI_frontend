@@ -91,7 +91,7 @@
             'flex h-12 w-full items-center gap-2 rounded-sm p-2',
             canCreateWorkspace
               ? 'cursor-pointer hover:bg-accent'
-              : 'cursor-default'
+              : 'cursor-default',
           )
         "
         @click="handleCreateWorkspace"
@@ -100,7 +100,7 @@
           :class="
             cn(
               'flex size-8 items-center justify-center rounded-full bg-secondary',
-              !canCreateWorkspace && 'opacity-50'
+              !canCreateWorkspace && 'opacity-50',
             )
           "
         >
@@ -132,7 +132,7 @@ import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspa
 import type { SubscriptionTier } from '@comfyorg/ingest-types'
 import type {
   WorkspaceRole,
-  WorkspaceType
+  WorkspaceType,
 } from '@/platform/workspace/api/workspaceApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -171,7 +171,7 @@ const {
   workspaces,
   canCreateWorkspace,
   isFetchingWorkspaces,
-  isSwitching
+  isSwitching,
 } = storeToRefs(workspaceStore)
 const createRefusal = useCreateWorkspaceRefusal()
 
@@ -189,8 +189,8 @@ const visibleWorkspaces = computed<AvailableWorkspace[]>(() =>
         name: w.name,
         type: w.type,
         role: w.role,
-        ...billingState.getSummary(w)
-      }))
+        ...billingState.getSummary(w),
+      })),
 )
 
 function isCurrentWorkspace(workspace: AvailableWorkspace): boolean {

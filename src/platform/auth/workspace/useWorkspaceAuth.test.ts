@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import type {
   WebSessionRequestScope,
-  WebSessionRequests
+  WebSessionRequests,
 } from '@comfyorg/api-client/webSessionFetch'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -27,26 +27,26 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   UNIFIED_IDENTITY_SETTLE_TIMEOUT_MS,
   useWorkspaceAuthStore,
-  WorkspaceAuthError
+  WorkspaceAuthError,
 } from '@/platform/auth/workspace/workspaceAuthStore'
 
 import {
   getWorkspaceId,
-  StorageKeys
+  StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
 import {
   isStorageAvailable,
   prepareWorkflowWorkspaceTransition,
-  resetStorageAvailable
+  resetStorageAvailable,
 } from '@/platform/workflow/persistence/base/storageIO'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import {
   currentProjectScope,
-  setSelectedProjectId
+  setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import {
   replayIdentityPort,
-  stubFirebaseAuthHarness
+  stubFirebaseAuthHarness,
 } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
@@ -60,7 +60,7 @@ const portUser = (user: { uid: string } | null): User | null =>
   user &&
   ({
     ...user,
-    getIdToken: () => useAuthStore().getIdToken()
+    getIdToken: () => useAuthStore().getIdToken(),
   } as Partial<User> as User)
 const port = replayIdentityPort(() => portUser(useAuthStore().currentUser))
 const portListeners = port.observers
@@ -75,7 +75,7 @@ const mockCurrentUser = {
   },
   deliver(user: { uid: string } | null) {
     port.emit(portUser(user))
-  }
+  },
 }
 
 const mockEnsureSessionCookie = vi.fn()
@@ -89,14 +89,14 @@ vi.mock(import('@/platform/workflow/persistence/base/storageIO'), { spy: true })
 
 vi.mock<unknown>(import('@/platform/auth/session/useSessionCookie'), () => ({
   useSessionCookie: () => ({
-    ensureSessionCookie: mockEnsureSessionCookie
-  })
+    ensureSessionCookie: mockEnsureSessionCookie,
+  }),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/platform/remote/ingest/ingestApiUrl'), () => ({
-  ingestApiUrl: (route: string) => `https://api.example.com/api${route}`
+  ingestApiUrl: (route: string) => `https://api.example.com/api${route}`,
 }))
 
 vi.mock(import('@/i18n'))
@@ -108,12 +108,12 @@ const TOKEN_URL = 'https://api.example.com/api/auth/token'
 const mockWorkspace = {
   id: 'workspace-123',
   name: 'Test Workspace',
-  type: 'team' as const
+  type: 'team' as const,
 }
 
 const mockWorkspaceWithRole = {
   ...mockWorkspace,
-  role: 'owner' as const
+  role: 'owner' as const,
 }
 
 const mockTokenResponse = {
@@ -122,7 +122,7 @@ const mockTokenResponse = {
   user_id: 'uid-1',
   workspace: mockWorkspace,
   role: 'owner' as const,
-  permissions: ['owner:*']
+  permissions: ['owner:*'],
 }
 
 async function openJobsAuthBackoff() {
@@ -155,18 +155,18 @@ describe('useWorkspaceAuthStore', () => {
     portListeners.clear()
     useAuthStore()
     vi.spyOn(firebaseIdentity, 'onUserChanged').mockImplementation(
-      port.register
+      port.register,
     )
     vi.mocked(useAuthStore().getIdToken).mockResolvedValue(undefined)
     vi.mocked(useAuthStore().notifyTokenRefreshed).mockImplementation(() => {})
     vi.mocked(
-      useTeamWorkspaceStore().forgetRevokedActiveWorkspace
+      useTeamWorkspaceStore().forgetRevokedActiveWorkspace,
     ).mockReturnValue(false)
     mockDistributionTypes.isCloud = false
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
     vi.stubGlobal('location', {
       reload: mockReload,
-      origin: 'http://localhost'
+      origin: 'http://localhost',
     })
     vi.useFakeTimers({ shouldAdvanceTime: false })
     mockCurrentUser.listeners.clear()
@@ -182,7 +182,7 @@ describe('useWorkspaceAuthStore', () => {
         workspaceToken,
         isAuthenticated,
         isLoading,
-        error
+        error,
       } = storeToRefs(store)
 
       expect(currentWorkspace.value).toBeNull()
@@ -198,12 +198,12 @@ describe('useWorkspaceAuthStore', () => {
       const futureExpiry = Date.now() + 3600 * 1000
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-        JSON.stringify(mockWorkspaceWithRole)
+        JSON.stringify(mockWorkspaceWithRole),
       )
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.TOKEN, 'valid-token')
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.EXPIRES_AT,
-        futureExpiry.toString()
+        futureExpiry.toString(),
       )
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.OWNER_UID, 'user-a')
 
@@ -221,12 +221,12 @@ describe('useWorkspaceAuthStore', () => {
       const futureExpiry = Date.now() + 3600 * 1000
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-        JSON.stringify(mockWorkspaceWithRole)
+        JSON.stringify(mockWorkspaceWithRole),
       )
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.TOKEN, 'user-a-token')
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.EXPIRES_AT,
-        futureExpiry.toString()
+        futureExpiry.toString(),
       )
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.OWNER_UID, 'user-a')
       mockCurrentUser.value = { uid: 'user-b' }
@@ -236,7 +236,7 @@ describe('useWorkspaceAuthStore', () => {
       expect(store.initializeFromSession()).toBe(false)
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBeNull()
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.OWNER_UID)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.OWNER_UID),
       ).toBeNull()
     })
 
@@ -251,12 +251,12 @@ describe('useWorkspaceAuthStore', () => {
     it('rejects legacy session data without an owner uid', () => {
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-        JSON.stringify(mockWorkspaceWithRole)
+        JSON.stringify(mockWorkspaceWithRole),
       )
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.TOKEN, 'legacy-token')
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.EXPIRES_AT,
-        (Date.now() + 3600 * 1000).toString()
+        (Date.now() + 3600 * 1000).toString(),
       )
 
       const store = useWorkspaceAuthStore()
@@ -269,12 +269,12 @@ describe('useWorkspaceAuthStore', () => {
       const pastExpiry = Date.now() - 1000
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-        JSON.stringify(mockWorkspaceWithRole)
+        JSON.stringify(mockWorkspaceWithRole),
       )
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.TOKEN, 'expired-token')
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.EXPIRES_AT,
-        pastExpiry.toString()
+        pastExpiry.toString(),
       )
 
       const store = useWorkspaceAuthStore()
@@ -283,18 +283,18 @@ describe('useWorkspaceAuthStore', () => {
 
       expect(result).toBe(false)
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBeNull()
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBeNull()
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT),
       ).toBeNull()
     })
 
     it('returns false and clears storage when data is malformed', () => {
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-        'invalid-json{'
+        'invalid-json{',
       )
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.TOKEN, 'some-token')
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT, 'not-a-number')
@@ -305,22 +305,22 @@ describe('useWorkspaceAuthStore', () => {
 
       expect(result).toBe(false)
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBeNull()
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBeNull()
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT),
       ).toBeNull()
     })
 
     it('returns false when partial session data exists (missing token)', () => {
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-        JSON.stringify(mockWorkspaceWithRole)
+        JSON.stringify(mockWorkspaceWithRole),
       )
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.EXPIRES_AT,
-        (Date.now() + 3600 * 1000).toString()
+        (Date.now() + 3600 * 1000).toString(),
       )
 
       const store = useWorkspaceAuthStore()
@@ -334,10 +334,10 @@ describe('useWorkspaceAuthStore', () => {
   describe('switchWorkspace', () => {
     it('successfully exchanges Firebase token for workspace token', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(mockTokenResponse)
+        Response.json(mockTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -355,13 +355,13 @@ describe('useWorkspaceAuthStore', () => {
       {
         selection: 'requested workspace',
         suppressSsoPrompt: false,
-        prompt: { organizationId: 'org-workspace' }
+        prompt: { organizationId: 'org-workspace' },
       },
       {
         selection: 'fallback workspace',
         suppressSsoPrompt: true,
-        prompt: undefined
-      }
+        prompt: undefined,
+      },
     ])(
       'handles SSO for a $selection on the Cloud token rail',
       async ({ suppressSsoPrompt, prompt }) => {
@@ -373,26 +373,26 @@ describe('useWorkspaceAuthStore', () => {
             {
               code: 'sso_required',
               message: 'use SSO',
-              organization_id: 'org-workspace'
+              organization_id: 'org-workspace',
             },
-            { status: 403 }
-          )
+            { status: 403 },
+          ),
         )
 
         await expect(
           useWorkspaceAuthStore().switchWorkspace('workspace-123', {
-            suppressSsoPrompt
-          })
+            suppressSsoPrompt,
+          }),
         ).rejects.toMatchObject({
-          code: 'SSO_REQUIRED'
+          code: 'SSO_REQUIRED',
         })
         await vi.dynamicImportSettled()
 
         const dialog = useDialogStore().dialogStack.find(
-          ({ key }) => key === SSO_REQUIRED_DIALOG_KEY
+          ({ key }) => key === SSO_REQUIRED_DIALOG_KEY,
         )
         expect(dialog?.contentProps).toEqual(prompt)
-      }
+      },
     )
 
     it('waits for the matching session cookie before exchanging a workspace token', async () => {
@@ -400,10 +400,10 @@ describe('useWorkspaceAuthStore', () => {
       mockEnsureSessionCookie.mockReturnValue(
         new Promise<void>((resolve) => {
           confirmSession = resolve
-        })
+        }),
       )
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () => Response.json(mockTokenResponse))
 
@@ -426,7 +426,7 @@ describe('useWorkspaceAuthStore', () => {
       const store = useWorkspaceAuthStore()
 
       await expect(store.switchWorkspace('workspace-123')).rejects.toThrow(
-        'session denied'
+        'session denied',
       )
       expect(fetch).not.toHaveBeenCalled()
       expect(store.workspaceToken).toBeNull()
@@ -438,7 +438,7 @@ describe('useWorkspaceAuthStore', () => {
       vi.mocked(fetch).mockReturnValue(
         new Promise<Response>((resolve) => {
           resolveResponse = resolve
-        })
+        }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -455,30 +455,30 @@ describe('useWorkspaceAuthStore', () => {
     it('keeps the workspace this tab loaded on after a mint persists another one', async () => {
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-        JSON.stringify({ ...mockWorkspaceWithRole, id: 'workspace-tab' })
+        JSON.stringify({ ...mockWorkspaceWithRole, id: 'workspace-tab' }),
       )
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(mockTokenResponse)
+        Response.json(mockTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
       await store.switchWorkspace('workspace-123')
 
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBe(JSON.stringify(mockWorkspaceWithRole))
       expect(store.bootTabWorkspaceId).toBe('workspace-tab')
     })
 
     it('stores workspace data in sessionStorage', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(mockTokenResponse)
+        Response.json(mockTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -486,37 +486,37 @@ describe('useWorkspaceAuthStore', () => {
       await store.switchWorkspace('workspace-123')
 
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBe(JSON.stringify(mockWorkspaceWithRole))
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBe(
-        'workspace-token-abc'
+        'workspace-token-abc',
       )
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)).toBe(
-        expectedExpiresAtMs(mockTokenResponse.expires_at)
+        expectedExpiresAtMs(mockTokenResponse.expires_at),
       )
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.OWNER_UID)).toBe(
-        'user-a'
+        'user-a',
       )
     })
 
     it('replaces the workspace token when the same user switches workspaces', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch)
         .mockResolvedValueOnce(
           Response.json({
             ...mockTokenResponse,
             token: 'workspace-a-token',
-            workspace: { ...mockWorkspace, id: 'workspace-a' }
-          })
+            workspace: { ...mockWorkspace, id: 'workspace-a' },
+          }),
         )
         .mockResolvedValueOnce(
           Response.json({
             ...mockTokenResponse,
             token: 'workspace-b-token',
-            workspace: { ...mockWorkspace, id: 'workspace-b' }
-          })
+            workspace: { ...mockWorkspace, id: 'workspace-b' },
+          }),
         )
 
       const store = useWorkspaceAuthStore()
@@ -525,26 +525,26 @@ describe('useWorkspaceAuthStore', () => {
 
       expect(fetchRequests(TOKEN_URL).map(({ body }) => body)).toEqual([
         JSON.stringify({ workspace_id: 'workspace-a' }),
-        JSON.stringify({ workspace_id: 'workspace-b' })
+        JSON.stringify({ workspace_id: 'workspace-b' }),
       ])
       expect(store.currentWorkspace?.id).toBe('workspace-b')
       expect(store.getWorkspaceAuthHeader()).toEqual({
-        Authorization: 'Bearer workspace-b-token'
+        Authorization: 'Bearer workspace-b-token',
       })
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBe(
-        'workspace-b-token'
+        'workspace-b-token',
       )
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.OWNER_UID)).toBe(
-        'user-a'
+        'user-a',
       )
     })
 
     it('lets the next /jobs poll reach the server after switching workspaces', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(mockTokenResponse)
+        Response.json(mockTokenResponse),
       )
       const store = useWorkspaceAuthStore()
       const jobsFetch = await openJobsAuthBackoff()
@@ -558,7 +558,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('sets isLoading to true during operation', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       let resolveResponse: (value: Response) => void
       const responsePromise = new Promise<Response>((resolve) => {
@@ -580,7 +580,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('keeps isLoading true until overlapping switches settle', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       let resolveFirstSwitch: (value: Response) => void = () => {}
       let resolveSecondSwitch: (value: Response) => void = () => {}
@@ -610,8 +610,8 @@ describe('useWorkspaceAuthStore', () => {
       resolveSecondSwitch(
         Response.json({
           ...mockTokenResponse,
-          workspace: { ...mockWorkspace, id: 'workspace-other' }
-        })
+          workspace: { ...mockWorkspace, id: 'workspace-other' },
+        }),
       )
       await secondSwitch
 
@@ -625,7 +625,7 @@ describe('useWorkspaceAuthStore', () => {
       const { error } = storeToRefs(store)
 
       await expect(store.switchWorkspace('workspace-123')).rejects.toThrow(
-        WorkspaceAuthError
+        WorkspaceAuthError,
       )
 
       expect(error.value).toBeInstanceOf(WorkspaceAuthError)
@@ -634,21 +634,21 @@ describe('useWorkspaceAuthStore', () => {
 
     it('throws WorkspaceAuthError with code ACCESS_DENIED on 403 response', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(
         async () =>
           new Response(JSON.stringify({ message: 'Access denied' }), {
             status: 403,
-            statusText: 'Forbidden'
-          })
+            statusText: 'Forbidden',
+          }),
       )
 
       const store = useWorkspaceAuthStore()
       const { error } = storeToRefs(store)
 
       await expect(store.switchWorkspace('workspace-123')).rejects.toThrow(
-        WorkspaceAuthError
+        WorkspaceAuthError,
       )
 
       expect(error.value).toBeInstanceOf(WorkspaceAuthError)
@@ -657,85 +657,85 @@ describe('useWorkspaceAuthStore', () => {
 
     it('throws WorkspaceAuthError with code WORKSPACE_NOT_FOUND on 404 response', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(
         async () =>
           new Response(JSON.stringify({ message: 'Workspace not found' }), {
             status: 404,
-            statusText: 'Not Found'
-          })
+            statusText: 'Not Found',
+          }),
       )
 
       const store = useWorkspaceAuthStore()
       const { error } = storeToRefs(store)
 
       await expect(store.switchWorkspace('workspace-123')).rejects.toThrow(
-        WorkspaceAuthError
+        WorkspaceAuthError,
       )
 
       expect(error.value).toBeInstanceOf(WorkspaceAuthError)
       expect((error.value as WorkspaceAuthError).code).toBe(
-        'WORKSPACE_NOT_FOUND'
+        'WORKSPACE_NOT_FOUND',
       )
     })
 
     it('throws WorkspaceAuthError with code INVALID_FIREBASE_TOKEN on 401 response', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(
         async () =>
           new Response(JSON.stringify({ message: 'Invalid token' }), {
             status: 401,
-            statusText: 'Unauthorized'
-          })
+            statusText: 'Unauthorized',
+          }),
       )
 
       const store = useWorkspaceAuthStore()
       const { error } = storeToRefs(store)
 
       await expect(store.switchWorkspace('workspace-123')).rejects.toThrow(
-        WorkspaceAuthError
+        WorkspaceAuthError,
       )
 
       expect(error.value).toBeInstanceOf(WorkspaceAuthError)
       expect((error.value as WorkspaceAuthError).code).toBe(
-        'INVALID_FIREBASE_TOKEN'
+        'INVALID_FIREBASE_TOKEN',
       )
     })
 
     it('throws WorkspaceAuthError with code TOKEN_EXCHANGE_FAILED on other errors', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(
         async () =>
           new Response(JSON.stringify({ message: 'Server error' }), {
             status: 500,
-            statusText: 'Internal Server Error'
-          })
+            statusText: 'Internal Server Error',
+          }),
       )
 
       const store = useWorkspaceAuthStore()
       const { error } = storeToRefs(store)
 
       await expect(store.switchWorkspace('workspace-123')).rejects.toThrow(
-        WorkspaceAuthError
+        WorkspaceAuthError,
       )
 
       expect(error.value).toBeInstanceOf(WorkspaceAuthError)
       expect((error.value as WorkspaceAuthError).code).toBe(
-        'TOKEN_EXCHANGE_FAILED'
+        'TOKEN_EXCHANGE_FAILED',
       )
       expect((error.value as WorkspaceAuthError).message).toContain(
-        'Server error'
+        'Server error',
       )
     })
 
     it('sends correct request to API', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () => Response.json(mockTokenResponse))
 
@@ -747,9 +747,9 @@ describe('useWorkspaceAuthStore', () => {
         method: 'POST',
         headers: {
           Authorization: 'Bearer firebase-token-xyz',
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ workspace_id: 'workspace-123' })
+        body: JSON.stringify({ workspace_id: 'workspace-123' }),
       })
     })
   })
@@ -767,10 +767,10 @@ describe('useWorkspaceAuthStore', () => {
 
     it('clears all state refs', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(mockTokenResponse)
+        Response.json(mockTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -791,7 +791,7 @@ describe('useWorkspaceAuthStore', () => {
     it('clears sessionStorage', async () => {
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-        JSON.stringify(mockWorkspaceWithRole)
+        JSON.stringify(mockWorkspaceWithRole),
       )
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.TOKEN, 'some-token')
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT, '12345')
@@ -801,17 +801,17 @@ describe('useWorkspaceAuthStore', () => {
       store.clearWorkspaceContext()
 
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBeNull()
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBeNull()
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT),
       ).toBeNull()
     })
 
     it('prevents in-flight refreshes from restoring cleared state', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(mockTokenResponse))
 
@@ -835,8 +835,8 @@ describe('useWorkspaceAuthStore', () => {
       resolveRefreshFetch(
         Response.json({
           ...mockTokenResponse,
-          token: 'restored-token'
-        })
+          token: 'restored-token',
+        }),
       )
       await refreshPromise
 
@@ -845,11 +845,11 @@ describe('useWorkspaceAuthStore', () => {
       expect(isAuthenticated.value).toBe(false)
       expect(error.value).toBeNull()
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBeNull()
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBeNull()
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT),
       ).toBeNull()
     })
   })
@@ -865,10 +865,10 @@ describe('useWorkspaceAuthStore', () => {
 
     it('returns proper Authorization header when workspace token exists', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(mockTokenResponse)
+        Response.json(mockTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -877,7 +877,7 @@ describe('useWorkspaceAuthStore', () => {
       const header = store.getWorkspaceAuthHeader()
 
       expect(header).toEqual({
-        Authorization: 'Bearer workspace-token-abc'
+        Authorization: 'Bearer workspace-token-abc',
       })
     })
   })
@@ -885,13 +885,13 @@ describe('useWorkspaceAuthStore', () => {
   describe('ensureWorkspaceAuthHeader', () => {
     beforeEach(() => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-123'
+        activeWorkspaceId: 'workspace-123',
       })
     })
 
     it('returns the existing header without minting when the token is valid', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () => Response.json(mockTokenResponse))
 
@@ -914,8 +914,8 @@ describe('useWorkspaceAuthStore', () => {
         .mockResolvedValueOnce(
           Response.json({
             ...mockTokenResponse,
-            token: 'workspace-token-b'
-          })
+            token: 'workspace-token-b',
+          }),
         )
 
       const store = useWorkspaceAuthStore()
@@ -930,10 +930,10 @@ describe('useWorkspaceAuthStore', () => {
 
     it('mints a token for the preferred workspace when none exists', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(mockTokenResponse)
+        Response.json(mockTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -945,7 +945,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('coalesces concurrent recovery onto a single mint', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () => Response.json(mockTokenResponse))
 
@@ -953,7 +953,7 @@ describe('useWorkspaceAuthStore', () => {
 
       const [first, second] = await Promise.all([
         store.ensureWorkspaceAuthHeader('workspace-123'),
-        store.ensureWorkspaceAuthHeader('workspace-123')
+        store.ensureWorkspaceAuthHeader('workspace-123'),
       ])
 
       expect(first).toEqual({ Authorization: 'Bearer workspace-token-abc' })
@@ -963,7 +963,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('awaits an in-flight switch instead of racing a second mint', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       let resolveResponse: (value: Response) => void = () => {}
       const responsePromise = new Promise<Response>((resolve) => {
@@ -986,20 +986,20 @@ describe('useWorkspaceAuthStore', () => {
 
     it('does not give a previous user waiter the next user token', async () => {
       vi.mocked(useAuthStore().getIdToken).mockImplementation(() =>
-        Promise.resolve(`firebase-${useAuthStore().currentUser?.uid}`)
+        Promise.resolve(`firebase-${useAuthStore().currentUser?.uid}`),
       )
       let resolvePreviousResponse: (value: Response) => void = () => {}
       vi.mocked(fetch)
         .mockReturnValueOnce(
           new Promise<Response>((resolve) => {
             resolvePreviousResponse = resolve
-          })
+          }),
         )
         .mockResolvedValueOnce(
           Response.json({
             ...mockTokenResponse,
-            token: 'workspace-token-b'
-          })
+            token: 'workspace-token-b',
+          }),
         )
 
       const store = useWorkspaceAuthStore()
@@ -1013,8 +1013,8 @@ describe('useWorkspaceAuthStore', () => {
       resolvePreviousResponse(
         Response.json({
           ...mockTokenResponse,
-          token: 'workspace-token-a'
-        })
+          token: 'workspace-token-a',
+        }),
       )
 
       await expect(previousHeader).resolves.toBeNull()
@@ -1025,10 +1025,10 @@ describe('useWorkspaceAuthStore', () => {
 
     it('returns null (never a downgrade) when recovery fails transiently', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json({}, { status: 500, statusText: 'Internal Server Error' })
+        Response.json({}, { status: 500, statusText: 'Internal Server Error' }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -1048,18 +1048,18 @@ describe('useWorkspaceAuthStore', () => {
 
     it('tears down workspace context and surfaces a toast on a permanent recovery failure', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-999'
+        activeWorkspaceId: 'workspace-999',
       })
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(
         TOKEN_URL,
         () =>
           new Response(JSON.stringify({ message: 'Access denied' }), {
             status: 403,
-            statusText: 'Forbidden'
-          })
+            statusText: 'Forbidden',
+          }),
       )
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(mockTokenResponse))
 
@@ -1072,7 +1072,7 @@ describe('useWorkspaceAuthStore', () => {
       expect(token).toBeNull()
       expect(currentWorkspace.value).toBeNull()
       expect(useToast().toasts).toEqual([
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       ])
     })
 
@@ -1080,26 +1080,26 @@ describe('useWorkspaceAuthStore', () => {
       {
         ssoEnabled: false,
         toasts: ['workspaceAuth.errors.accessDenied'],
-        shown: false
+        shown: false,
       },
-      { ssoEnabled: true, toasts: [], shown: true }
+      { ssoEnabled: true, toasts: [], shown: true },
     ])(
       'a recovery refused with sso_required tears down; the SSO screen replaces the toast: $shown (sso_enabled $ssoEnabled)',
       async ({ ssoEnabled, toasts, shown }) => {
         Object.assign(useTeamWorkspaceStore(), {
-          activeWorkspaceId: 'workspace-999'
+          activeWorkspaceId: 'workspace-999',
         })
         vi.mocked(useFeatureFlags().flags).ssoEnabled = ssoEnabled
         vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-          'firebase-token-xyz'
+          'firebase-token-xyz',
         )
         vi.mocked(fetch)
           .mockResolvedValueOnce(Response.json(mockTokenResponse))
           .mockImplementation(async () =>
             Response.json(
               { code: 'sso_required', message: 'use SSO' },
-              { status: 403 }
-            )
+              { status: 403 },
+            ),
           )
 
         const store = useWorkspaceAuthStore()
@@ -1112,23 +1112,23 @@ describe('useWorkspaceAuthStore', () => {
         expect(token).toBeNull()
         expect(currentWorkspace.value).toBeNull()
         expect(useToast().toasts.map(({ description }) => description)).toEqual(
-          toasts
+          toasts,
         )
         expect(useDialogStore().isDialogOpen(SSO_REQUIRED_DIALOG_KEY)).toBe(
-          shown
+          shown,
         )
-      }
+      },
     )
 
     it('names an sso_required refusal SSO_REQUIRED and keeps the access-denied message', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
         Response.json(
           { code: 'sso_required', message: 'use SSO' },
-          { status: 403 }
-        )
+          { status: 403 },
+        ),
       )
 
       const store = useWorkspaceAuthStore()
@@ -1136,17 +1136,17 @@ describe('useWorkspaceAuthStore', () => {
       await expect(store.switchWorkspace('workspace-123')).rejects.toEqual(
         expect.objectContaining({
           code: 'SSO_REQUIRED',
-          message: 'workspaceAuth.errors.accessDenied'
-        })
+          message: 'workspaceAuth.errors.accessDenied',
+        }),
       )
     })
 
     it('backs off re-minting after a failed recovery instead of retrying every call', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () =>
-        Response.json({}, { status: 500, statusText: 'Internal Server Error' })
+        Response.json({}, { status: 500, statusText: 'Internal Server Error' }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -1161,15 +1161,15 @@ describe('useWorkspaceAuthStore', () => {
 
     it.for([
       { failure: 'a 500', status: 500, reports: 1 },
-      { failure: 'a 403', status: 403, reports: 0 }
+      { failure: 'a 403', status: 403, reports: 0 },
     ])(
       'reports $failure during recovery as a transient failure $reports time(s)',
       async ({ status, reports }) => {
         vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-          'firebase-token-xyz'
+          'firebase-token-xyz',
         )
         respondToFetch(TOKEN_URL, () =>
-          Response.json({ message: 'nope' }, { status })
+          Response.json({ message: 'nope' }, { status }),
         )
 
         const store = useWorkspaceAuthStore()
@@ -1179,7 +1179,7 @@ describe('useWorkspaceAuthStore', () => {
           .mocked(reportError)
           .mock.calls.filter(
             ([, options]) =>
-              options.errorType === 'workspace_token_recovery_failure'
+              options.errorType === 'workspace_token_recovery_failure',
           )
         expect(transientReports).toEqual(
           Array.from({ length: reports }, () => [
@@ -1189,11 +1189,11 @@ describe('useWorkspaceAuthStore', () => {
               errorType: 'workspace_token_recovery_failure',
               level: 'warning',
               tags: { failure_code: 'TOKEN_EXCHANGE_FAILED' },
-              logToConsole: false
-            }
-          ])
+              logToConsole: false,
+            },
+          ]),
         )
-      }
+      },
     )
 
     // A revoked or invalid session is the most actionable auth failure there is
@@ -1206,21 +1206,21 @@ describe('useWorkspaceAuthStore', () => {
         failure: 'a 500',
         status: 500,
         code: 'TOKEN_EXCHANGE_FAILED',
-        reports: 0
-      }
+        reports: 0,
+      },
     ])(
       'reports $failure during recovery as a permanent legacy failure $reports time(s)',
       async ({ status, code, reports }) => {
         Object.assign(useTeamWorkspaceStore(), {
-          activeWorkspaceId: 'workspace-999'
+          activeWorkspaceId: 'workspace-999',
         })
         vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-          'firebase-token-xyz'
+          'firebase-token-xyz',
         )
         vi.mocked(fetch)
           .mockResolvedValueOnce(Response.json(mockTokenResponse))
           .mockImplementation(async () =>
-            Response.json({ message: 'nope' }, { status })
+            Response.json({ message: 'nope' }, { status }),
           )
 
         const store = useWorkspaceAuthStore()
@@ -1231,7 +1231,7 @@ describe('useWorkspaceAuthStore', () => {
           .mocked(reportError)
           .mock.calls.filter(
             ([, options]) =>
-              options.errorType === 'workspace_auth_permanent_failure'
+              options.errorType === 'workspace_auth_permanent_failure',
           )
         expect(permanent).toEqual(
           Array.from({ length: reports }, () => [
@@ -1242,13 +1242,13 @@ describe('useWorkspaceAuthStore', () => {
               level: 'error',
               tags: {
                 failure_stage: 'legacy_recovery_refused',
-                failure_code: code
+                failure_code: code,
               },
-              logToConsole: false
-            }
-          ])
+              logToConsole: false,
+            },
+          ]),
         )
-      }
+      },
     )
 
     // An SSO_REQUIRED the dialog handles is a sign-in prompt the user can
@@ -1256,19 +1256,19 @@ describe('useWorkspaceAuthStore', () => {
     // failure stream and drown the ones that are.
     it('does not report an sso_required refusal that opened its dialog', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-999'
+        activeWorkspaceId: 'workspace-999',
       })
       vi.mocked(useFeatureFlags().flags).ssoEnabled = true
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch)
         .mockResolvedValueOnce(Response.json(mockTokenResponse))
         .mockImplementation(async () =>
           Response.json(
             { code: 'sso_required', message: 'use SSO' },
-            { status: 403 }
-          )
+            { status: 403 },
+          ),
         )
 
       const store = useWorkspaceAuthStore()
@@ -1282,21 +1282,21 @@ describe('useWorkspaceAuthStore', () => {
           .mocked(reportError)
           .mock.calls.filter(
             ([, options]) =>
-              options.errorType === 'workspace_auth_permanent_failure'
-          )
+              options.errorType === 'workspace_auth_permanent_failure',
+          ),
       ).toEqual([])
     })
 
     it('forgets the revoked active workspace on a permanent workspace-selection failure', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(
         async () =>
           new Response(JSON.stringify({ message: 'Access denied' }), {
             status: 403,
-            statusText: 'Forbidden'
-          })
+            statusText: 'Forbidden',
+          }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -1305,19 +1305,19 @@ describe('useWorkspaceAuthStore', () => {
 
       expect(token).toBeNull()
       expect(
-        useTeamWorkspaceStore().forgetRevokedActiveWorkspace
+        useTeamWorkspaceStore().forgetRevokedActiveWorkspace,
       ).toHaveBeenCalledWith('workspace-123')
     })
 
     it('does not forget the workspace when the failure is an auth error, not revocation', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
         Response.json(
           { message: 'Invalid token' },
-          { status: 401, statusText: 'Unauthorized' }
-        )
+          { status: 401, statusText: 'Unauthorized' },
+        ),
       )
 
       const store = useWorkspaceAuthStore()
@@ -1326,19 +1326,19 @@ describe('useWorkspaceAuthStore', () => {
 
       expect(token).toBeNull()
       expect(
-        useTeamWorkspaceStore().forgetRevokedActiveWorkspace
+        useTeamWorkspaceStore().forgetRevokedActiveWorkspace,
       ).not.toHaveBeenCalled()
     })
 
     it('preserves a valid context on a transient Firebase network failure while signed in', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-999'
+        activeWorkspaceId: 'workspace-999',
       })
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(mockTokenResponse)
+        Response.json(mockTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -1354,31 +1354,31 @@ describe('useWorkspaceAuthStore', () => {
       expect(currentWorkspace.value?.id).toBe('workspace-123')
       expect(useToast().toasts).toEqual([])
       expect(
-        useTeamWorkspaceStore().forgetRevokedActiveWorkspace
+        useTeamWorkspaceStore().forgetRevokedActiveWorkspace,
       ).not.toHaveBeenCalled()
     })
 
     it('does not restore a stale local selection after another switch completes', async () => {
       mockDistributionTypes.isCloud = false
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-123'
+        activeWorkspaceId: 'workspace-123',
       })
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation((_url, options) => {
         const { workspace_id: workspaceId } = JSON.parse(String(options?.body))
         if (workspaceId === 'workspace-other') {
           Object.assign(useTeamWorkspaceStore(), {
-            activeWorkspaceId: workspaceId
+            activeWorkspaceId: workspaceId,
           })
         }
         return Promise.resolve(
           Response.json({
             ...mockTokenResponse,
             token: `token-${workspaceId}`,
-            workspace: { ...mockWorkspace, id: workspaceId }
-          })
+            workspace: { ...mockWorkspace, id: workspaceId },
+          }),
         )
       })
 
@@ -1396,15 +1396,15 @@ describe('useWorkspaceAuthStore', () => {
   describe('token refresh scheduling', () => {
     it('schedules token refresh 5 minutes before expiry', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const expiresInMs = 3600 * 1000
       const tokenResponseWithFutureExpiry = {
         ...mockTokenResponse,
-        expires_at: new Date(Date.now() + expiresInMs).toISOString()
+        expires_at: new Date(Date.now() + expiresInMs).toISOString(),
       }
       respondToFetch(TOKEN_URL, () =>
-        Response.json(tokenResponseWithFutureExpiry)
+        Response.json(tokenResponseWithFutureExpiry),
       )
 
       const store = useWorkspaceAuthStore()
@@ -1426,30 +1426,30 @@ describe('useWorkspaceAuthStore', () => {
 
     it('clears context when refresh fails with ACCESS_DENIED', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const expiresInMs = 3600 * 1000
       const tokenResponseWithFutureExpiry = {
         ...mockTokenResponse,
-        expires_at: new Date(Date.now() + expiresInMs).toISOString()
+        expires_at: new Date(Date.now() + expiresInMs).toISOString(),
       }
       vi.mocked(fetch)
         .mockResolvedValueOnce(Response.json(tokenResponseWithFutureExpiry))
         .mockResolvedValueOnce(
           new Response(JSON.stringify({ message: 'Access denied' }), {
             status: 403,
-            statusText: 'Forbidden'
-          })
+            statusText: 'Forbidden',
+          }),
         )
 
       const store = useWorkspaceAuthStore()
       const { currentWorkspace, workspaceToken } = storeToRefs(store)
       let workspaceWhenRevocationHandled: string | null = null
       vi.mocked(
-        useTeamWorkspaceStore().forgetRevokedActiveWorkspace
+        useTeamWorkspaceStore().forgetRevokedActiveWorkspace,
       ).mockImplementation(() => {
         workspaceWhenRevocationHandled = sessionStorage.getItem(
-          WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE
+          WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
         )
         return true
       })
@@ -1467,7 +1467,7 @@ describe('useWorkspaceAuthStore', () => {
 
       expect(workspaceToken.value).toBeNull()
       expect(workspaceWhenRevocationHandled).toBe(
-        JSON.stringify(mockWorkspaceWithRole)
+        JSON.stringify(mockWorkspaceWithRole),
       )
       expect(mockReload).not.toHaveBeenCalled()
     })
@@ -1484,7 +1484,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('refreshes token for current workspace', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () => Response.json(mockTokenResponse))
 
@@ -1497,8 +1497,8 @@ describe('useWorkspaceAuthStore', () => {
       respondToFetch(TOKEN_URL, () =>
         Response.json({
           ...mockTokenResponse,
-          token: 'refreshed-token'
-        })
+          token: 'refreshed-token',
+        }),
       )
 
       await store.refreshToken()
@@ -1513,13 +1513,13 @@ describe('useWorkspaceAuthStore', () => {
     // session, and reporting it would drown the failures that are.
     it.for([
       { sso: 'enabled', ssoEnabled: true, reports: 0 },
-      { sso: 'off', ssoEnabled: false, reports: 1 }
+      { sso: 'off', ssoEnabled: false, reports: 1 },
     ])(
       'a refresh refused with sso_required reports $reports time(s) with SSO $sso',
       async ({ ssoEnabled, reports }) => {
         vi.mocked(useFeatureFlags().flags).ssoEnabled = ssoEnabled
         vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-          'firebase-token-xyz'
+          'firebase-token-xyz',
         )
         respondToFetch(TOKEN_URL, () => Response.json(mockTokenResponse))
 
@@ -1529,8 +1529,8 @@ describe('useWorkspaceAuthStore', () => {
         respondToFetch(TOKEN_URL, () =>
           Response.json(
             { code: 'sso_required', message: 'use SSO' },
-            { status: 403 }
-          )
+            { status: 403 },
+          ),
         )
         await store.refreshToken()
 
@@ -1538,26 +1538,26 @@ describe('useWorkspaceAuthStore', () => {
           .mocked(reportError)
           .mock.calls.filter(
             ([, options]) =>
-              options.errorType === 'workspace_auth_permanent_failure'
+              options.errorType === 'workspace_auth_permanent_failure',
           )
         expect(permanent).toHaveLength(reports)
         if (reports > 0) {
           expect(permanent[0][1].tags).toEqual({
             failure_stage: 'legacy_refresh_permanent',
-            failure_code: 'SSO_REQUIRED'
+            failure_code: 'SSO_REQUIRED',
           })
         }
-      }
+      },
     )
   })
 
   describe('isAuthenticated computed', () => {
     it('returns true when both workspace and token are present', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(mockTokenResponse)
+        Response.json(mockTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -1593,7 +1593,7 @@ describe('useWorkspaceAuthStore', () => {
     it('retries up to 3 times with exponential backoff on TOKEN_EXCHANGE_FAILED, then preserves valid context', async () => {
       const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.5)
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
 
       // Initial successful switchWorkspace establishes context.
@@ -1612,8 +1612,8 @@ describe('useWorkspaceAuthStore', () => {
         () =>
           new Response(JSON.stringify({ message: 'Server error' }), {
             status: 500,
-            statusText: 'Internal Server Error'
-          })
+            statusText: 'Internal Server Error',
+          }),
       )
 
       const refreshPromise = store.refreshToken()
@@ -1631,36 +1631,36 @@ describe('useWorkspaceAuthStore', () => {
       expect(
         vi
           .mocked(console.warn)
-          .mock.calls.some((c) => /retrying in 1500ms/.test(String(c[0])))
+          .mock.calls.some((c) => /retrying in 1500ms/.test(String(c[0]))),
       ).toBe(true)
       expect(
         vi
           .mocked(console.warn)
-          .mock.calls.some((c) => /retrying in 2500ms/.test(String(c[0])))
+          .mock.calls.some((c) => /retrying in 2500ms/.test(String(c[0]))),
       ).toBe(true)
       expect(
         vi
           .mocked(console.warn)
-          .mock.calls.some((c) => /retrying in 4500ms/.test(String(c[0])))
+          .mock.calls.some((c) => /retrying in 4500ms/.test(String(c[0]))),
       ).toBe(true)
 
       // After the final transient failure the still-valid context is preserved.
       expect(currentWorkspace.value).toEqual(mockWorkspaceWithRole)
       expect(workspaceToken.value).toBe('workspace-token-abc')
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBe(JSON.stringify(mockWorkspaceWithRole))
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBe(
-        'workspace-token-abc'
+        'workspace-token-abc',
       )
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)).toBe(
-        expectedExpiresAtMs(mockTokenResponse.expires_at)
+        expectedExpiresAtMs(mockTokenResponse.expires_at),
       )
       expect(error.value).toBeNull()
       expect(console.error).not.toHaveBeenCalled()
 
       vi.mocked(fetch).mockResolvedValueOnce(
-        Response.json({ ...mockTokenResponse, token: 'retry-token' })
+        Response.json({ ...mockTokenResponse, token: 'retry-token' }),
       )
 
       // The scheduled retry also includes bounded jitter (8000ms + 500ms).
@@ -1679,7 +1679,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('does not let an in-flight refresh re-arm timers after destroy', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(mockTokenResponse))
 
@@ -1690,7 +1690,7 @@ describe('useWorkspaceAuthStore', () => {
       vi.mocked(fetch).mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolveRefreshFetch = resolve
-        })
+        }),
       )
 
       const refreshPromise = store.refreshToken()
@@ -1699,8 +1699,8 @@ describe('useWorkspaceAuthStore', () => {
       resolveRefreshFetch(
         Response.json({
           ...mockTokenResponse,
-          token: 'late-refresh-token'
-        })
+          token: 'late-refresh-token',
+        }),
       )
       await refreshPromise
 
@@ -1711,7 +1711,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('clears context immediately on INVALID_FIREBASE_TOKEN without retrying', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(mockTokenResponse))
 
@@ -1727,8 +1727,8 @@ describe('useWorkspaceAuthStore', () => {
         () =>
           new Response(JSON.stringify({ message: 'Invalid token' }), {
             status: 401,
-            statusText: 'Unauthorized'
-          })
+            statusText: 'Unauthorized',
+          }),
       )
 
       await store.refreshToken()
@@ -1740,21 +1740,21 @@ describe('useWorkspaceAuthStore', () => {
 
     it.for([
       { ssoEnabled: false, shown: false },
-      { ssoEnabled: true, shown: true }
+      { ssoEnabled: true, shown: true },
     ])(
       'a refresh refused with sso_required shows the SSO screen: $shown (sso_enabled $ssoEnabled)',
       async ({ ssoEnabled, shown }) => {
         vi.mocked(useFeatureFlags().flags).ssoEnabled = ssoEnabled
         vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-          'firebase-token-xyz'
+          'firebase-token-xyz',
         )
         vi.mocked(fetch)
           .mockResolvedValueOnce(Response.json(mockTokenResponse))
           .mockImplementation(async () =>
             Response.json(
               { code: 'sso_required', message: 'use SSO' },
-              { status: 403 }
-            )
+              { status: 403 },
+            ),
           )
 
         const store = useWorkspaceAuthStore()
@@ -1766,14 +1766,14 @@ describe('useWorkspaceAuthStore', () => {
 
         expect(currentWorkspace.value).toBeNull()
         expect(useDialogStore().isDialogOpen(SSO_REQUIRED_DIALOG_KEY)).toBe(
-          shown
+          shown,
         )
-      }
+      },
     )
 
     it('keeps the old workspace refresh when a newer workspace switch fails', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
 
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(mockTokenResponse))
@@ -1794,11 +1794,11 @@ describe('useWorkspaceAuthStore', () => {
       vi.mocked(fetch).mockResolvedValueOnce(
         new Response(JSON.stringify({ message: 'Access denied' }), {
           status: 403,
-          statusText: 'Forbidden'
-        })
+          statusText: 'Forbidden',
+        }),
       )
       await expect(store.switchWorkspace('workspace-other')).rejects.toThrow(
-        WorkspaceAuthError
+        WorkspaceAuthError,
       )
 
       const refreshedExpiry = new Date(Date.now() + 7200 * 1000).toISOString()
@@ -1806,24 +1806,24 @@ describe('useWorkspaceAuthStore', () => {
         Response.json({
           ...mockTokenResponse,
           token: 'refreshed-workspace-token',
-          expires_at: refreshedExpiry
-        })
+          expires_at: refreshedExpiry,
+        }),
       )
       await refreshPromise
 
       expect(currentWorkspace.value).toEqual(mockWorkspaceWithRole)
       expect(workspaceToken.value).toBe('refreshed-workspace-token')
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBe(
-        'refreshed-workspace-token'
+        'refreshed-workspace-token',
       )
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)).toBe(
-        expectedExpiresAtMs(refreshedExpiry)
+        expectedExpiresAtMs(refreshedExpiry),
       )
     })
 
     it('allows same-workspace switches to leave in-flight refreshes valid', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
 
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(mockTokenResponse))
@@ -1842,14 +1842,14 @@ describe('useWorkspaceAuthStore', () => {
       const refreshPromise = store.refreshToken()
 
       const sameWorkspaceExpiry = new Date(
-        Date.now() + 7200 * 1000
+        Date.now() + 7200 * 1000,
       ).toISOString()
       vi.mocked(fetch).mockResolvedValueOnce(
         Response.json({
           ...mockTokenResponse,
           token: 'same-workspace-token',
-          expires_at: sameWorkspaceExpiry
-        })
+          expires_at: sameWorkspaceExpiry,
+        }),
       )
       await store.switchWorkspace('workspace-123')
 
@@ -1861,24 +1861,24 @@ describe('useWorkspaceAuthStore', () => {
         Response.json({
           ...mockTokenResponse,
           token: 'refreshed-workspace-token',
-          expires_at: refreshedExpiry
-        })
+          expires_at: refreshedExpiry,
+        }),
       )
       await refreshPromise
 
       expect(currentWorkspace.value).toEqual(mockWorkspaceWithRole)
       expect(workspaceToken.value).toBe('refreshed-workspace-token')
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBe(
-        'refreshed-workspace-token'
+        'refreshed-workspace-token',
       )
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)).toBe(
-        expectedExpiresAtMs(refreshedExpiry)
+        expectedExpiresAtMs(refreshedExpiry),
       )
     })
 
     it('the new workspace wins when the stale refresh resolves last', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
 
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(mockTokenResponse))
@@ -1905,8 +1905,8 @@ describe('useWorkspaceAuthStore', () => {
           ...mockTokenResponse,
           token: 'new-workspace-token',
           expires_at: newExpiry,
-          workspace: newWorkspace
-        })
+          workspace: newWorkspace,
+        }),
       )
       await store.switchWorkspace('workspace-other')
 
@@ -1914,13 +1914,13 @@ describe('useWorkspaceAuthStore', () => {
       expect(currentWorkspace.value?.id).toBe('workspace-other')
       expect(workspaceToken.value).toBe('new-workspace-token')
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBe(JSON.stringify({ ...newWorkspace, role: 'owner' }))
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBe(
-        'new-workspace-token'
+        'new-workspace-token',
       )
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)).toBe(
-        expectedExpiresAtMs(newExpiry)
+        expectedExpiresAtMs(newExpiry),
       )
 
       // Now resolve the stale refresh fetch — it carries an OLD-workspace
@@ -1930,27 +1930,27 @@ describe('useWorkspaceAuthStore', () => {
         Response.json({
           ...mockTokenResponse,
           token: 'stale-token',
-          expires_at: staleExpiry
-        })
+          expires_at: staleExpiry,
+        }),
       )
       await refreshPromise
 
       expect(currentWorkspace.value?.id).toBe('workspace-other')
       expect(workspaceToken.value).toBe('new-workspace-token')
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBe(JSON.stringify({ ...newWorkspace, role: 'owner' }))
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBe(
-        'new-workspace-token'
+        'new-workspace-token',
       )
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)).toBe(
-        expectedExpiresAtMs(newExpiry)
+        expectedExpiresAtMs(newExpiry),
       )
     })
 
     it('blocks a stale refresh that resolves after switch-away-and-back to same workspace', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
 
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(mockTokenResponse))
@@ -1965,7 +1965,7 @@ describe('useWorkspaceAuthStore', () => {
       vi.mocked(fetch).mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolveRefreshFetch = resolve
-        })
+        }),
       )
       const refreshPromise = store.refreshToken()
 
@@ -1976,8 +1976,8 @@ describe('useWorkspaceAuthStore', () => {
           ...mockTokenResponse,
           token: 'other-workspace-token',
           expires_at: otherExpiry,
-          workspace: { ...mockTokenResponse.workspace, id: 'workspace-other' }
-        })
+          workspace: { ...mockTokenResponse.workspace, id: 'workspace-other' },
+        }),
       )
       await store.switchWorkspace('workspace-other')
       expect(workspaceToken.value).toBe('other-workspace-token')
@@ -1988,28 +1988,28 @@ describe('useWorkspaceAuthStore', () => {
         Response.json({
           ...mockTokenResponse,
           token: 'back-workspace-token',
-          expires_at: backExpiry
-        })
+          expires_at: backExpiry,
+        }),
       )
       await store.switchWorkspace('workspace-123')
       expect(workspaceToken.value).toBe('back-workspace-token')
 
       // Stale refresh resolves with an old token — must not clobber state.
       resolveRefreshFetch(
-        Response.json({ ...mockTokenResponse, token: 'stale-token' })
+        Response.json({ ...mockTokenResponse, token: 'stale-token' }),
       )
       await refreshPromise
 
       expect(currentWorkspace.value?.id).toBe('workspace-123')
       expect(workspaceToken.value).toBe('back-workspace-token')
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBe(
-        'back-workspace-token'
+        'back-workspace-token',
       )
     })
 
     it('the new workspace keeps clean error state when a stale refresh fails last', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
 
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(mockTokenResponse))
@@ -2032,16 +2032,16 @@ describe('useWorkspaceAuthStore', () => {
         Response.json({
           ...mockTokenResponse,
           token: 'new-workspace-token',
-          workspace: newWorkspace
-        })
+          workspace: newWorkspace,
+        }),
       )
       await store.switchWorkspace('workspace-other')
 
       resolveRefreshFetch(
         new Response(JSON.stringify({ message: 'Server error' }), {
           status: 500,
-          statusText: 'Internal Server Error'
-        })
+          statusText: 'Internal Server Error',
+        }),
       )
       await refreshPromise
 
@@ -2054,10 +2054,10 @@ describe('useWorkspaceAuthStore', () => {
   describe('persistToSession resilience', () => {
     it('updates store state even when sessionStorage.setItem throws', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(mockTokenResponse)
+        Response.json(mockTokenResponse),
       )
 
       const originalSessionStorage = globalThis.sessionStorage
@@ -2073,9 +2073,9 @@ describe('useWorkspaceAuthStore', () => {
           throw new Error('QuotaExceededError')
         }),
         removeItem: originalSessionStorage.removeItem.bind(
-          originalSessionStorage
+          originalSessionStorage,
         ),
-        clear: originalSessionStorage.clear.bind(originalSessionStorage)
+        clear: originalSessionStorage.clear.bind(originalSessionStorage),
       } satisfies Storage
       vi.stubGlobal('sessionStorage', throwingSessionStorage)
 
@@ -2087,7 +2087,7 @@ describe('useWorkspaceAuthStore', () => {
 
         expect(workspaceToken.value).toBe('workspace-token-abc')
         expect(console.warn).toHaveBeenCalledWith(
-          'Failed to persist workspace identity to sessionStorage'
+          'Failed to persist workspace identity to sessionStorage',
         )
       } finally {
         vi.stubGlobal('sessionStorage', originalSessionStorage)
@@ -2099,24 +2099,24 @@ describe('useWorkspaceAuthStore', () => {
   describe('Zod validation on token response', () => {
     it('throws TOKEN_EXCHANGE_FAILED when the response is missing required fields', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
         Response.json({
           token: 'token-only',
           // missing expires_at, workspace, role, permissions
-          role: 'owner'
-        })
+          role: 'owner',
+        }),
       )
 
       const store = useWorkspaceAuthStore()
       const { error } = storeToRefs(store)
 
       await expect(store.switchWorkspace('workspace-123')).rejects.toThrow(
-        WorkspaceAuthError
+        WorkspaceAuthError,
       )
       expect((error.value as WorkspaceAuthError).code).toBe(
-        'TOKEN_EXCHANGE_FAILED'
+        'TOKEN_EXCHANGE_FAILED',
       )
     })
   })
@@ -2129,10 +2129,10 @@ describe('useWorkspaceAuthStore', () => {
       workspace: {
         id: 'workspace-personal',
         name: 'Personal',
-        type: 'personal' as const
+        type: 'personal' as const,
       },
       role: 'owner' as const,
-      permissions: ['owner:*']
+      permissions: ['owner:*'],
     }
 
     beforeEach(() => {
@@ -2142,7 +2142,7 @@ describe('useWorkspaceAuthStore', () => {
     it('mintAtLogin is a no-op and returns false off Cloud', async () => {
       mockDistributionTypes.isCloud = false
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
 
       const store = useWorkspaceAuthStore()
@@ -2158,16 +2158,16 @@ describe('useWorkspaceAuthStore', () => {
     it('a port that delivers synchronously inside onUserChanged still leaves the store subscribed and minting for that user', async () => {
       const syncPort = replayIdentityPort(
         () => portUser(useAuthStore().currentUser),
-        'sync'
+        'sync',
       )
       vi.spyOn(firebaseIdentity, 'onUserChanged').mockImplementation(
-        syncPort.register
+        syncPort.register,
       )
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(personalTokenResponse)
+        Response.json(personalTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -2179,7 +2179,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('mints the personal default once into the dormant unifiedToken slot', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () => Response.json(personalTokenResponse))
 
@@ -2192,18 +2192,18 @@ describe('useWorkspaceAuthStore', () => {
       expect(fetch).toHaveBeenCalledTimes(1)
       expect(
         fetch,
-        'the personal default mints with an id-less empty body'
+        'the personal default mints with an id-less empty body',
       ).toHaveBeenCalledWith(
         TOKEN_URL,
         expect.objectContaining({
           method: 'POST',
-          body: JSON.stringify({})
-        })
+          body: JSON.stringify({}),
+        }),
       )
       expect(unifiedToken.value).toBe('unified-token-1')
       expect(
         workspaceToken.value,
-        'the legacy workspace token is never written'
+        'the legacy workspace token is never written',
       ).toBeNull()
     })
 
@@ -2213,25 +2213,25 @@ describe('useWorkspaceAuthStore', () => {
         respond: async () => new Response('upstream down', { status: 503 }),
         httpStatus: 503,
         reason: 'none',
-        detail: 'none'
+        detail: 'none',
       },
       {
         name: 'a 2xx response with an unusable body',
         respond: async () => Response.json({ token: 'missing-fields' }),
         httpStatus: 200,
         reason: 'schema_mismatch',
-        detail: 'expires_at,permissions,role,user_id,workspace'
+        detail: 'expires_at,permissions,role,user_id,workspace',
       },
       {
         name: 'a 2xx response whose token expired before it arrived',
         respond: async () =>
           Response.json({
             ...mockTokenResponse,
-            expires_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString()
+            expires_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
           }),
         httpStatus: 200,
         reason: 'expired_on_arrival',
-        detail: expect.stringMatching(/^expires_in_ms=-72\d{5}$/)
+        detail: expect.stringMatching(/^expires_in_ms=-72\d{5}$/),
       },
       {
         name: 'a network failure',
@@ -2240,13 +2240,13 @@ describe('useWorkspaceAuthStore', () => {
         },
         httpStatus: 'none',
         reason: 'none',
-        detail: 'none'
-      }
+        detail: 'none',
+      },
     ])(
       'reports a transient login mint failure from $name with its HTTP status and reason',
       async ({ respond, httpStatus, reason, detail }) => {
         vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-          'firebase-token-xyz'
+          'firebase-token-xyz',
         )
         respondToFetch(TOKEN_URL, respond)
 
@@ -2263,30 +2263,30 @@ describe('useWorkspaceAuthStore', () => {
               failure_code: 'TOKEN_EXCHANGE_FAILED',
               http_status: httpStatus,
               failure_reason: reason,
-              failure_detail: detail
-            }
-          })
+              failure_detail: detail,
+            },
+          }),
         )
-      }
+      },
     )
 
     it('retires a saved legacy token when a unified mint enters the rail', async () => {
       const futureExpiry = Date.now() + 3600 * 1000
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-        JSON.stringify(mockWorkspaceWithRole)
+        JSON.stringify(mockWorkspaceWithRole),
       )
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.TOKEN, 'legacy-team-token')
       sessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.EXPIRES_AT,
-        futureExpiry.toString()
+        futureExpiry.toString(),
       )
       sessionStorage.setItem(WORKSPACE_STORAGE_KEYS.OWNER_UID, 'user-a')
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(personalTokenResponse)
+        Response.json(personalTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -2299,14 +2299,14 @@ describe('useWorkspaceAuthStore', () => {
       expect(unifiedToken.value).toBe('unified-token-1')
       expect(
         workspaceToken.value,
-        'a flag rollback must not resurrect the stale legacy token'
+        'a flag rollback must not resurrect the stale legacy token',
       ).toBeNull()
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBeNull()
     })
 
     it('does not re-mint when unifiedToken is already populated', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () => Response.json(personalTokenResponse))
 
@@ -2326,7 +2326,7 @@ describe('useWorkspaceAuthStore', () => {
       vi.mocked(fetch)
         .mockResolvedValueOnce(Response.json(personalTokenResponse))
         .mockResolvedValueOnce(
-          Response.json({ ...personalTokenResponse, token: 'unified-b' })
+          Response.json({ ...personalTokenResponse, token: 'unified-b' }),
         )
 
       const store = useWorkspaceAuthStore()
@@ -2342,14 +2342,14 @@ describe('useWorkspaceAuthStore', () => {
 
     it('arms a refresh at expires_at - buffer and re-mints from the parsed expiry (no hardcoded TTL)', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const expiresInMs = 3600 * 1000
       respondToFetch(TOKEN_URL, () =>
         Response.json({
           ...personalTokenResponse,
-          expires_at: new Date(Date.now() + expiresInMs).toISOString()
-        })
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+        }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -2368,10 +2368,10 @@ describe('useWorkspaceAuthStore', () => {
 
     it('does not bump the rotation trigger on the initial login mint', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(personalTokenResponse)
+        Response.json(personalTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -2382,7 +2382,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('does not bump the rotation trigger on a workspace switch', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () => Response.json(mockTokenResponse))
 
@@ -2393,8 +2393,8 @@ describe('useWorkspaceAuthStore', () => {
       expect(fetch).toHaveBeenCalledWith(
         TOKEN_URL,
         expect.objectContaining({
-          body: JSON.stringify({ workspace_id: 'workspace-123' })
-        })
+          body: JSON.stringify({ workspace_id: 'workspace-123' }),
+        }),
       )
       expect(store.getUnifiedToken()).toBe('workspace-token-abc')
       expect(store.workspaceToken).toBeNull()
@@ -2403,19 +2403,19 @@ describe('useWorkspaceAuthStore', () => {
 
     it('scopes workflow persistence to each unified workspace', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const secondWorkspace = {
         ...mockWorkspaceWithRole,
-        id: 'workspace-456'
+        id: 'workspace-456',
       }
       vi.mocked(fetch)
         .mockResolvedValueOnce(Response.json(mockTokenResponse))
         .mockResolvedValueOnce(
           Response.json({
             ...mockTokenResponse,
-            workspace: secondWorkspace
-          })
+            workspace: secondWorkspace,
+          }),
         )
 
       const store = useWorkspaceAuthStore()
@@ -2424,7 +2424,7 @@ describe('useWorkspaceAuthStore', () => {
       expect(store.currentWorkspace).toEqual(mockWorkspaceWithRole)
       expect(getWorkspaceId()).toBe('workspace-123')
       expect(StorageKeys.draftIndex(getWorkspaceId())).toBe(
-        'Comfy.Workflow.DraftIndex.v2:workspace-123'
+        'Comfy.Workflow.DraftIndex.v2:workspace-123',
       )
 
       await store.switchWorkspace('workspace-456')
@@ -2432,32 +2432,32 @@ describe('useWorkspaceAuthStore', () => {
       expect(store.currentWorkspace).toEqual(secondWorkspace)
       expect(getWorkspaceId()).toBe('workspace-456')
       expect(StorageKeys.draftIndex(getWorkspaceId())).toBe(
-        'Comfy.Workflow.DraftIndex.v2:workspace-456'
+        'Comfy.Workflow.DraftIndex.v2:workspace-456',
       )
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBe(JSON.stringify(secondWorkspace))
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)).toBeNull()
     })
 
     it('does not retry an old workspace request with a new workspace token', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch)
         .mockResolvedValueOnce(
           Response.json({
             ...mockTokenResponse,
             token: 'workspace-a-token',
-            workspace: { ...mockWorkspace, id: 'workspace-a' }
-          })
+            workspace: { ...mockWorkspace, id: 'workspace-a' },
+          }),
         )
         .mockResolvedValueOnce(
           Response.json({
             ...mockTokenResponse,
             token: 'workspace-b-token',
-            workspace: { ...mockWorkspace, id: 'workspace-b' }
-          })
+            workspace: { ...mockWorkspace, id: 'workspace-b' },
+          }),
         )
 
       const store = useWorkspaceAuthStore()
@@ -2465,7 +2465,7 @@ describe('useWorkspaceAuthStore', () => {
       await store.switchWorkspace('workspace-b')
 
       await expect(
-        store.remintUnifiedOnce('workspace-a-token')
+        store.remintUnifiedOnce('workspace-a-token'),
       ).resolves.toBeNull()
       expect(store.getUnifiedToken()).toBe('workspace-b-token')
       expect(fetch).toHaveBeenCalledTimes(2)
@@ -2473,14 +2473,14 @@ describe('useWorkspaceAuthStore', () => {
 
     it('a failed workspace switch does not become the next login mint target', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch)
         .mockResolvedValueOnce(
           new Response(JSON.stringify({ message: 'revoked' }), {
             status: 403,
-            statusText: 'Forbidden'
-          })
+            statusText: 'Forbidden',
+          }),
         )
         .mockResolvedValueOnce(Response.json(personalTokenResponse))
 
@@ -2492,23 +2492,23 @@ describe('useWorkspaceAuthStore', () => {
       expect(result).toBe(true)
       expect(
         JSON.parse(String(fetchRequests(TOKEN_URL)[1].body)),
-        'the login must fall back to the personal default, not retry the workspace that refused us'
+        'the login must fall back to the personal default, not retry the workspace that refused us',
       ).toEqual({})
       expect(store.unifiedToken).toBe('unified-token-1')
     })
 
     it('a slower login mint resolving after a workspace switch never reverts it', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       let releaseCookie!: () => void
       mockEnsureSessionCookie.mockImplementationOnce(
-        () => new Promise<void>((resolve) => (releaseCookie = resolve))
+        () => new Promise<void>((resolve) => (releaseCookie = resolve)),
       )
       let releasePersonal!: (response: Response) => void
       vi.mocked(fetch)
         .mockImplementationOnce(
-          () => new Promise<Response>((resolve) => (releasePersonal = resolve))
+          () => new Promise<Response>((resolve) => (releasePersonal = resolve)),
         )
         .mockResolvedValueOnce(Response.json(mockTokenResponse))
 
@@ -2524,17 +2524,17 @@ describe('useWorkspaceAuthStore', () => {
       releasePersonal(Response.json(personalTokenResponse))
       await expect(
         loggingIn,
-        'the login still reports success: its personal mint was superseded, not lost'
+        'the login still reports success: its personal mint was superseded, not lost',
       ).resolves.toBe(true)
       expect(
         store.getUnifiedToken(),
-        'a login mint for the personal default resolving late must not silently revert the switch'
+        'a login mint for the personal default resolving late must not silently revert the switch',
       ).toBe('workspace-token-abc')
     })
 
     it('does not let an old workspace retry supersede a pending switch', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       let resolveWorkspaceB: (value: Response) => void = () => {}
       vi.mocked(fetch)
@@ -2542,13 +2542,13 @@ describe('useWorkspaceAuthStore', () => {
           Response.json({
             ...mockTokenResponse,
             token: 'workspace-a-token',
-            workspace: { ...mockWorkspace, id: 'workspace-a' }
-          })
+            workspace: { ...mockWorkspace, id: 'workspace-a' },
+          }),
         )
         .mockReturnValueOnce(
           new Promise<Response>((resolve) => {
             resolveWorkspaceB = resolve
-          })
+          }),
         )
 
       const store = useWorkspaceAuthStore()
@@ -2557,7 +2557,7 @@ describe('useWorkspaceAuthStore', () => {
       await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
 
       await expect(
-        store.remintUnifiedOnce('workspace-a-token')
+        store.remintUnifiedOnce('workspace-a-token'),
       ).resolves.toBeNull()
       expect(fetch).toHaveBeenCalledTimes(2)
 
@@ -2565,8 +2565,8 @@ describe('useWorkspaceAuthStore', () => {
         Response.json({
           ...mockTokenResponse,
           token: 'workspace-b-token',
-          workspace: { ...mockWorkspace, id: 'workspace-b' }
-        })
+          workspace: { ...mockWorkspace, id: 'workspace-b' },
+        }),
       )
       await switchToB
 
@@ -2575,15 +2575,15 @@ describe('useWorkspaceAuthStore', () => {
 
     it('fails closed when switching workspaces fails', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch)
         .mockResolvedValueOnce(Response.json(mockTokenResponse))
         .mockResolvedValueOnce(
           Response.json(
             { message: 'try again' },
-            { status: 500, statusText: 'Internal Server Error' }
-          )
+            { status: 500, statusText: 'Internal Server Error' },
+          ),
         )
 
       const store = useWorkspaceAuthStore()
@@ -2592,21 +2592,21 @@ describe('useWorkspaceAuthStore', () => {
       await expect(store.switchWorkspace('workspace-b')).rejects.toThrow()
       expect(store.getUnifiedToken()).toBeUndefined()
       await expect(
-        store.remintUnifiedOnce('workspace-token-abc')
+        store.remintUnifiedOnce('workspace-token-abc'),
       ).resolves.toBeNull()
       expect(fetch).toHaveBeenCalledTimes(2)
     })
 
     it('bumps the rotation trigger exactly once on a refresh re-mint', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const expiresInMs = 3600 * 1000
       vi.mocked(fetch).mockImplementation(async () =>
         Response.json({
           ...personalTokenResponse,
-          expires_at: new Date(Date.now() + expiresInMs).toISOString()
-        })
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+        }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -2620,10 +2620,10 @@ describe('useWorkspaceAuthStore', () => {
 
     it('bumps the rotation trigger on a successful reactive re-mint', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(personalTokenResponse)
+        Response.json(personalTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -2637,18 +2637,18 @@ describe('useWorkspaceAuthStore', () => {
 
     it('remintUnifiedOnce re-mints once and, on a permanent failure, surfaces it and tears down without looping', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(
         TOKEN_URL,
         () =>
           new Response(JSON.stringify({ message: 'Invalid token' }), {
             status: 401,
-            statusText: 'Unauthorized'
-          })
+            statusText: 'Unauthorized',
+          }),
       )
       vi.mocked(fetch).mockResolvedValueOnce(
-        Response.json(personalTokenResponse)
+        Response.json(personalTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -2666,13 +2666,13 @@ describe('useWorkspaceAuthStore', () => {
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          description: 'workspaceAuth.errors.invalidFirebaseToken'
-        })
+          description: 'workspaceAuth.errors.invalidFirebaseToken',
+        }),
       )
       expect(unifiedToken.value).toBeNull()
       expect(currentWorkspace.value).toBeNull()
       expect(
-        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+        sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBeNull()
       expect(prepareWorkflowWorkspaceTransition).toHaveBeenCalledOnce()
       expect(mockReload).toHaveBeenCalledOnce()
@@ -2680,7 +2680,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('remintUnifiedOnce does not toast or clear the slot on a transient re-mint failure', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       // A transient backend failure must not alarm the user or wipe the slot.
       respondToFetch(
@@ -2688,11 +2688,11 @@ describe('useWorkspaceAuthStore', () => {
         () =>
           new Response(JSON.stringify({ message: 'try again' }), {
             status: 500,
-            statusText: 'Internal Server Error'
-          })
+            statusText: 'Internal Server Error',
+          }),
       )
       vi.mocked(fetch).mockResolvedValueOnce(
-        Response.json(personalTokenResponse)
+        Response.json(personalTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -2710,7 +2710,7 @@ describe('useWorkspaceAuthStore', () => {
     it('remintUnifiedOnce returns null without minting off Cloud', async () => {
       mockDistributionTypes.isCloud = false
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
 
       const store = useWorkspaceAuthStore()
@@ -2728,7 +2728,7 @@ describe('useWorkspaceAuthStore', () => {
       vi.mocked(fetch)
         .mockResolvedValueOnce(Response.json(personalTokenResponse))
         .mockResolvedValueOnce(
-          Response.json({ ...personalTokenResponse, token: 'unified-b' })
+          Response.json({ ...personalTokenResponse, token: 'unified-b' }),
         )
 
       const store = useWorkspaceAuthStore()
@@ -2744,7 +2744,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('evicts an expired unified-token context past the grace window on the next mint', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const base = Date.now()
       vi.mocked(fetch)
@@ -2752,15 +2752,15 @@ describe('useWorkspaceAuthStore', () => {
           Response.json({
             ...personalTokenResponse,
             token: 'unified-token-1',
-            expires_at: new Date(base + 3600 * 1000).toISOString()
-          })
+            expires_at: new Date(base + 3600 * 1000).toISOString(),
+          }),
         )
         .mockResolvedValueOnce(
           Response.json({
             ...personalTokenResponse,
             token: 'unified-token-2',
-            expires_at: new Date(base + 10 * 3600 * 1000).toISOString()
-          })
+            expires_at: new Date(base + 10 * 3600 * 1000).toISOString(),
+          }),
         )
 
       const store = useWorkspaceAuthStore()
@@ -2772,7 +2772,7 @@ describe('useWorkspaceAuthStore', () => {
 
       // Re-minting the current token writes token-2 and prunes the stale entry.
       expect(await store.remintUnifiedOnce('unified-token-1')).toBe(
-        'unified-token-2'
+        'unified-token-2',
       )
 
       // token-1's context is gone: a late 401 replay for it now fails closed
@@ -2786,7 +2786,7 @@ describe('useWorkspaceAuthStore', () => {
       vi.mocked(fetch).mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolveResponse = resolve
-        })
+        }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -2796,8 +2796,8 @@ describe('useWorkspaceAuthStore', () => {
       resolveResponse(
         Response.json(
           { message: 'old account' },
-          { status: 401, statusText: 'Unauthorized' }
-        )
+          { status: 401, statusText: 'Unauthorized' },
+        ),
       )
 
       await expect(mintPromise).resolves.toBe(false)
@@ -2807,10 +2807,10 @@ describe('useWorkspaceAuthStore', () => {
 
     it('coalesces concurrent re-mints and returns the winning token to every caller', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockResolvedValueOnce(
-        Response.json(personalTokenResponse)
+        Response.json(personalTokenResponse),
       )
 
       const store = useWorkspaceAuthStore()
@@ -2822,19 +2822,19 @@ describe('useWorkspaceAuthStore', () => {
       vi.mocked(fetch).mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolveRemint = resolve
-        })
+        }),
       )
       const first = store.remintUnifiedOnce('unified-token-1')
       const second = store.remintUnifiedOnce('unified-token-1')
       await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
 
       resolveRemint(
-        Response.json({ ...personalTokenResponse, token: 'latest-token' })
+        Response.json({ ...personalTokenResponse, token: 'latest-token' }),
       )
 
       await expect(Promise.all([first, second])).resolves.toEqual([
         'latest-token',
-        'latest-token'
+        'latest-token',
       ])
       expect(unifiedToken.value).toBe('latest-token')
       expect(fetch).toHaveBeenCalledTimes(2)
@@ -2842,29 +2842,29 @@ describe('useWorkspaceAuthStore', () => {
 
     it('reuses a same-user burst winner for a later stale 401', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch)
         .mockResolvedValueOnce(Response.json(personalTokenResponse))
         .mockResolvedValueOnce(
-          Response.json({ ...personalTokenResponse, token: 'winner-token' })
+          Response.json({ ...personalTokenResponse, token: 'winner-token' }),
         )
 
       const store = useWorkspaceAuthStore()
       await store.mintAtLogin()
 
       expect(await store.remintUnifiedOnce('unified-token-1')).toBe(
-        'winner-token'
+        'winner-token',
       )
       expect(await store.remintUnifiedOnce('unified-token-1')).toBe(
-        'winner-token'
+        'winner-token',
       )
       expect(fetch).toHaveBeenCalledTimes(2)
     })
 
     it('clears unifiedToken and stops the unified timer on clearWorkspaceContext', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () => Response.json(personalTokenResponse))
 
@@ -2885,7 +2885,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('destroy disposes the session client and drops the token', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () => Response.json(personalTokenResponse))
 
@@ -2897,7 +2897,7 @@ describe('useWorkspaceAuthStore', () => {
 
       expect(
         store.getUnifiedToken(),
-        'a torn-down store must not keep serving the unified token'
+        'a torn-down store must not keep serving the unified token',
       ).toBeUndefined()
       vi.mocked(fetch).mockClear()
       await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
@@ -2907,7 +2907,7 @@ describe('useWorkspaceAuthStore', () => {
       await vi.advanceTimersByTimeAsync(UNIFIED_IDENTITY_SETTLE_TIMEOUT_MS)
       await expect(
         mintAfterDestroy,
-        'destroy detaches identity with no path back, so a mint waits the settle ceiling and fails closed'
+        'destroy detaches identity with no path back, so a mint waits the settle ceiling and fails closed',
       ).resolves.toBe(false)
       expect(fetch).not.toHaveBeenCalled()
     })
@@ -2915,28 +2915,28 @@ describe('useWorkspaceAuthStore', () => {
     it('refuses a mint that parked on the identity before the session signed the tab in', async () => {
       respondToFetch(TOKEN_URL, () => Response.json(personalTokenResponse))
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const heldPort = replayIdentityPort(() => null)
       vi.spyOn(firebaseIdentity, 'onUserChanged').mockImplementation(
-        heldPort.register
+        heldPort.register,
       )
       const signedInScope: WebSessionRequestScope = {
         session: {
           user: { id: 'user-1', email: 'a@example.com', emailVerified: true },
           csrfToken: 'csrf-1',
           expiresAt: Date.now() + 60 * 60_000,
-          absoluteExpiresAt: Date.now() + 24 * 60 * 60_000
+          absoluteExpiresAt: Date.now() + 24 * 60 * 60_000,
         },
-        epoch: 1
+        epoch: 1,
       }
       let signedIn = false
       onTestFinished(
         provideWebSessionRequests(
           fromPartial<WebSessionRequests>({
-            scope: async () => (signedIn ? signedInScope : undefined)
-          })
-        )
+            scope: async () => (signedIn ? signedInScope : undefined),
+          }),
+        ),
       )
 
       const store = useWorkspaceAuthStore()
@@ -2956,7 +2956,7 @@ describe('useWorkspaceAuthStore', () => {
     it('is fully dormant off Cloud: no unified network, timer, or rotation', async () => {
       mockDistributionTypes.isCloud = false
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
 
       const store = useWorkspaceAuthStore()
@@ -2976,25 +2976,25 @@ describe('useWorkspaceAuthStore', () => {
         status: 403,
         statusText: 'Forbidden',
         detailKey: 'workspaceAuth.errors.accessDenied',
-        code: 'ACCESS_DENIED'
+        code: 'ACCESS_DENIED',
       },
       {
         status: 404,
         statusText: 'Not Found',
         detailKey: 'workspaceAuth.errors.workspaceNotFound',
-        code: 'WORKSPACE_NOT_FOUND'
+        code: 'WORKSPACE_NOT_FOUND',
       },
       {
         status: 401,
         statusText: 'Unauthorized',
         detailKey: 'workspaceAuth.errors.invalidFirebaseToken',
-        code: 'INVALID_FIREBASE_TOKEN'
-      }
+        code: 'INVALID_FIREBASE_TOKEN',
+      },
     ])(
       'surfaces the $status permanent refresh error as a toast and clears the slot',
       async ({ status, statusText, detailKey, code }) => {
         vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-          'firebase-token-xyz'
+          'firebase-token-xyz',
         )
         const expiresInMs = 3600 * 1000
         // The scheduled refresh is rejected with a permanent code.
@@ -3003,14 +3003,14 @@ describe('useWorkspaceAuthStore', () => {
           () =>
             new Response(JSON.stringify({ message: statusText }), {
               status,
-              statusText
-            })
+              statusText,
+            }),
         )
         vi.mocked(fetch).mockResolvedValueOnce(
           Response.json({
             ...personalTokenResponse,
-            expires_at: new Date(Date.now() + expiresInMs).toISOString()
-          })
+            expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+          }),
         )
 
         const store = useWorkspaceAuthStore()
@@ -3023,13 +3023,13 @@ describe('useWorkspaceAuthStore', () => {
 
         expect(useToast().error).toHaveBeenCalledWith(
           expect.any(String),
-          expect.objectContaining({ description: detailKey })
+          expect.objectContaining({ description: detailKey }),
         )
         expect(
-          useTelemetry()?.trackUnifiedAuthRefresh
+          useTelemetry()?.trackUnifiedAuthRefresh,
         ).toHaveBeenLastCalledWith({
           outcome: 'permanent_failure',
-          retry_count: 0
+          retry_count: 0,
         })
         expect(reportError).toHaveBeenCalledWith(
           expect.any(Error),
@@ -3038,8 +3038,8 @@ describe('useWorkspaceAuthStore', () => {
             errorType: 'failure_refreshing_unified_auth_permanent',
             tags: { failure_code: code, retry_count: 0 },
             // The toast path owns the console line for this failure.
-            logToConsole: false
-          })
+            logToConsole: false,
+          }),
         )
         // One lost session, one report. This path reports the failure itself
         // and then surfaces it through the shared permanent handler, so that
@@ -3049,11 +3049,11 @@ describe('useWorkspaceAuthStore', () => {
             .mocked(reportError)
             .mock.calls.filter(
               ([, options]) =>
-                options.errorType === 'workspace_auth_permanent_failure'
-            )
+                options.errorType === 'workspace_auth_permanent_failure',
+            ),
         ).toEqual([])
         expect(unifiedToken.value).toBeNull()
-      }
+      },
     )
 
     it.for([
@@ -3061,29 +3061,29 @@ describe('useWorkspaceAuthStore', () => {
         ssoEnabled: false,
         toasts: ['workspaceAuth.errors.accessDenied'],
         shown: false,
-        reloads: 1
+        reloads: 1,
       },
-      { ssoEnabled: true, toasts: [], shown: true, reloads: 0 }
+      { ssoEnabled: true, toasts: [], shown: true, reloads: 0 },
     ])(
       'a refresh refused with sso_required clears the slot; the SSO screen replaces the toast and the reload: $shown (sso_enabled $ssoEnabled)',
       async ({ ssoEnabled, toasts, shown, reloads }) => {
         vi.mocked(useFeatureFlags().flags).ssoEnabled = ssoEnabled
         vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-          'firebase-token-xyz'
+          'firebase-token-xyz',
         )
         const expiresInMs = 3600 * 1000
         vi.mocked(fetch)
           .mockResolvedValueOnce(
             Response.json({
               ...personalTokenResponse,
-              expires_at: new Date(Date.now() + expiresInMs).toISOString()
-            })
+              expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+            }),
           )
           .mockImplementation(async () =>
             Response.json(
               { code: 'sso_required', message: 'use SSO' },
-              { status: 403 }
-            )
+              { status: 403 },
+            ),
           )
 
         const store = useWorkspaceAuthStore()
@@ -3097,30 +3097,30 @@ describe('useWorkspaceAuthStore', () => {
         expect(reportError).toHaveBeenCalledWith(
           expect.any(Error),
           expect.objectContaining({
-            tags: { failure_code: 'SSO_REQUIRED', retry_count: 0 }
-          })
+            tags: { failure_code: 'SSO_REQUIRED', retry_count: 0 },
+          }),
         )
         expect(useToast().toasts.map(({ description }) => description)).toEqual(
-          toasts
+          toasts,
         )
         expect(useDialogStore().isDialogOpen(SSO_REQUIRED_DIALOG_KEY)).toBe(
-          shown
+          shown,
         )
         expect(mockReload).toHaveBeenCalledTimes(reloads)
         if (shown) expect(isStorageAvailable()).toBe(true)
-      }
+      },
     )
 
     it('a signed-out identity before refresh time clears the slot silently and refreshes nothing', async () => {
       const expiresInMs = 3600 * 1000
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () =>
         Response.json({
           ...personalTokenResponse,
-          expires_at: new Date(Date.now() + expiresInMs).toISOString()
-        })
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+        }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -3130,7 +3130,7 @@ describe('useWorkspaceAuthStore', () => {
       mockCurrentUser.value = null
       expect(
         unifiedToken.value,
-        'the port delivering sign-out is the fail-closed path for identity, not the host teardown'
+        'the port delivering sign-out is the fail-closed path for identity, not the host teardown',
       ).toBeNull()
 
       await vi.advanceTimersByTimeAsync(expiresInMs - 5 * 60 * 1000)
@@ -3141,14 +3141,14 @@ describe('useWorkspaceAuthStore', () => {
 
     it('does not toast on a successful refresh re-mint', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const expiresInMs = 3600 * 1000
       vi.mocked(fetch).mockImplementation(async () =>
         Response.json({
           ...personalTokenResponse,
-          expires_at: new Date(Date.now() + expiresInMs).toISOString()
-        })
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+        }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -3160,7 +3160,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('does not toast on a transient refresh failure and keeps the slot', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const expiresInMs = 3600 * 1000
       // A transient backend failure must not alarm the user or wipe the slot.
@@ -3169,14 +3169,14 @@ describe('useWorkspaceAuthStore', () => {
         () =>
           new Response(JSON.stringify({ message: 'try again' }), {
             status: 500,
-            statusText: 'Internal Server Error'
-          })
+            statusText: 'Internal Server Error',
+          }),
       )
       vi.mocked(fetch).mockResolvedValueOnce(
         Response.json({
           ...personalTokenResponse,
-          expires_at: new Date(Date.now() + expiresInMs).toISOString()
-        })
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+        }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -3193,21 +3193,21 @@ describe('useWorkspaceAuthStore', () => {
 
     it('retries a transiently failed proactive refresh with backoff and rotates on success', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const expiresInMs = 3600 * 1000
       const okResponse = () =>
         Response.json({
           ...personalTokenResponse,
-          expires_at: new Date(Date.now() + expiresInMs).toISOString()
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
         })
       vi.mocked(fetch)
         .mockResolvedValueOnce(okResponse())
         .mockResolvedValueOnce(
           new Response(JSON.stringify({ message: 'try again' }), {
             status: 500,
-            statusText: 'Internal Server Error'
-          })
+            statusText: 'Internal Server Error',
+          }),
         )
         .mockImplementation(() => Promise.resolve(okResponse()))
 
@@ -3222,7 +3222,7 @@ describe('useWorkspaceAuthStore', () => {
       expect(useAuthStore().notifyTokenRefreshed).not.toHaveBeenCalled()
       expect(useTelemetry()?.trackUnifiedAuthRefresh).toHaveBeenLastCalledWith({
         outcome: 'retry_scheduled',
-        retry_count: 1
+        retry_count: 1,
       })
 
       await vi.advanceTimersByTimeAsync(5000)
@@ -3230,7 +3230,7 @@ describe('useWorkspaceAuthStore', () => {
       expect(fetch).toHaveBeenCalledTimes(3)
       expect(useAuthStore().notifyTokenRefreshed).toHaveBeenCalledTimes(1)
       expect(useTelemetry()?.trackUnifiedAuthRefresh).toHaveBeenLastCalledWith({
-        outcome: 'succeeded'
+        outcome: 'succeeded',
       })
       expect(unifiedToken.value).toBe('unified-token-1')
 
@@ -3241,26 +3241,26 @@ describe('useWorkspaceAuthStore', () => {
 
     it('starts a fresh retry_count after a successful reactive re-mint', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const expiresInMs = 3600 * 1000
       const okResponse = (token: string) =>
         Response.json({
           ...personalTokenResponse,
           token,
-          expires_at: new Date(Date.now() + expiresInMs).toISOString()
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
         })
       const transientFailure = () =>
         new Response(JSON.stringify({ message: 'try again' }), {
           status: 500,
-          statusText: 'Internal Server Error'
+          statusText: 'Internal Server Error',
         })
       respondToFetch(TOKEN_URL, transientFailure)
       vi.mocked(fetch)
         .mockResolvedValueOnce(okResponse('unified-token-1'))
         .mockResolvedValueOnce(transientFailure())
         .mockImplementationOnce(() =>
-          Promise.resolve(okResponse('unified-token-2'))
+          Promise.resolve(okResponse('unified-token-2')),
         )
 
       const store = useWorkspaceAuthStore()
@@ -3268,26 +3268,26 @@ describe('useWorkspaceAuthStore', () => {
       await vi.advanceTimersByTimeAsync(expiresInMs - 5 * 60 * 1000)
       expect(useTelemetry()?.trackUnifiedAuthRefresh).toHaveBeenLastCalledWith({
         outcome: 'retry_scheduled',
-        retry_count: 1
+        retry_count: 1,
       })
 
       await expect(store.remintUnifiedOnce('unified-token-1')).resolves.toBe(
-        'unified-token-2'
+        'unified-token-2',
       )
       await vi.advanceTimersByTimeAsync(expiresInMs - 5 * 60 * 1000)
 
       expect(
         useTelemetry()?.trackUnifiedAuthRefresh,
-        'a successful mint starts a fresh retry chain; a stale count here poisons the exhaustion signal'
+        'a successful mint starts a fresh retry chain; a stale count here poisons the exhaustion signal',
       ).toHaveBeenLastCalledWith({
         outcome: 'retry_scheduled',
-        retry_count: 1
+        retry_count: 1,
       })
     })
 
     it('bounds refresh retries, keeps the slot until expiry, then ends the session', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const expiresInMs = 3600 * 1000
       respondToFetch(
@@ -3295,14 +3295,14 @@ describe('useWorkspaceAuthStore', () => {
         () =>
           new Response(JSON.stringify({ message: 'try again' }), {
             status: 500,
-            statusText: 'Internal Server Error'
-          })
+            statusText: 'Internal Server Error',
+          }),
       )
       vi.mocked(fetch).mockResolvedValueOnce(
         Response.json({
           ...personalTokenResponse,
-          expires_at: new Date(Date.now() + expiresInMs).toISOString()
-        })
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+        }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -3318,7 +3318,7 @@ describe('useWorkspaceAuthStore', () => {
 
       expect(useTelemetry()?.trackUnifiedAuthRefresh).toHaveBeenLastCalledWith({
         outcome: 'retries_exhausted',
-        retry_count: 3
+        retry_count: 3,
       })
       // A RUM action cannot raise a Sentry alert, so the moment the cookie
       // rail dies must also reach the error tracker (FE-1595).
@@ -3327,12 +3327,12 @@ describe('useWorkspaceAuthStore', () => {
         expect.objectContaining({
           surface: 'auth',
           errorType: 'failure_refreshing_unified_auth_retries_exhausted',
-          tags: expect.objectContaining({ retry_count: 3 })
-        })
+          tags: expect.objectContaining({ retry_count: 3 }),
+        }),
       )
       expect(
         unifiedToken.value,
-        'a still-valid token keeps serving while there is time on it'
+        'a still-valid token keeps serving while there is time on it',
       ).toBe('unified-token-1')
 
       await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
@@ -3341,18 +3341,18 @@ describe('useWorkspaceAuthStore', () => {
       expect(useToast().toasts).toEqual([])
       expect(useTelemetry()?.trackUnifiedAuthRefresh).toHaveBeenLastCalledWith({
         outcome: 'expired',
-        retry_count: 3
+        retry_count: 3,
       })
       expect(
         unifiedToken.value,
-        'the legacy rail ends the session at expiry; an expired JWT must not stay in circulation'
+        'the legacy rail ends the session at expiry; an expired JWT must not stay in circulation',
       ).toBeNull()
       expect(mockReload).toHaveBeenCalled()
     })
 
     it('gives up on a login mint when the port never delivers the current user', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () => Response.json(personalTokenResponse))
 
@@ -3366,7 +3366,7 @@ describe('useWorkspaceAuthStore', () => {
 
       expect(
         await pending,
-        'a silent port must fail the mint closed, not hang the auth gate'
+        'a silent port must fail the mint closed, not hang the auth gate',
       ).toBe(false)
       expect(fetch).toHaveBeenCalledTimes(1)
     })
@@ -3379,8 +3379,8 @@ describe('useWorkspaceAuthStore', () => {
       respondToFetch(TOKEN_URL, () =>
         Response.json({
           ...personalTokenResponse,
-          expires_at: new Date(Date.now() + expiresInMs).toISOString()
-        })
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+        }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -3392,28 +3392,28 @@ describe('useWorkspaceAuthStore', () => {
 
       expect(useTelemetry()?.trackUnifiedAuthRefresh).toHaveBeenLastCalledWith({
         outcome: 'retries_exhausted',
-        retry_count: 3
+        retry_count: 3,
       })
       expect(fetch).toHaveBeenCalledTimes(1)
       expect(useToast().toasts).toEqual([])
       expect(
         unifiedToken.value,
-        'a token read failure is not a revocation; the token serves until it expires'
+        'a token read failure is not a revocation; the token serves until it expires',
       ).toBe('unified-token-1')
 
       await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
 
       expect(useTelemetry()?.trackUnifiedAuthRefresh).toHaveBeenLastCalledWith({
         outcome: 'expired',
-        retry_count: 3
+        retry_count: 3,
       })
       expect(
         unifiedToken.value,
-        'an expired token with a dead refresh chain must not stay in circulation'
+        'an expired token with a dead refresh chain must not stay in circulation',
       ).toBeNull()
       expect(
         mockReload,
-        'the session ends at expiry, as the legacy rail does'
+        'the session ends at expiry, as the legacy rail does',
       ).toHaveBeenCalled()
     })
 
@@ -3427,9 +3427,9 @@ describe('useWorkspaceAuthStore', () => {
         Promise.resolve(
           Response.json({
             ...personalTokenResponse,
-            expires_at: new Date(Date.now() + expiresInMs).toISOString()
-          })
-        )
+            expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+          }),
+        ),
       )
 
       const store = useWorkspaceAuthStore()
@@ -3451,7 +3451,7 @@ describe('useWorkspaceAuthStore', () => {
 
     it('does not stomp a superseding workspace switch schedule with a stale-refresh retry', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       const expiresInMs = 3600 * 1000
       const okResponse = (token: string, init: RequestInit | undefined) => {
@@ -3462,7 +3462,7 @@ describe('useWorkspaceAuthStore', () => {
           ...mockTokenResponse,
           token,
           workspace: { ...mockWorkspace, id: workspaceId },
-          expires_at: new Date(Date.now() + expiresInMs).toISOString()
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
         })
       }
       let releaseStaleRefresh = () => {}
@@ -3471,13 +3471,13 @@ describe('useWorkspaceAuthStore', () => {
       })
       vi.mocked(fetch)
         .mockImplementationOnce((_url, init) =>
-          Promise.resolve(okResponse('workspace-token-a', init))
+          Promise.resolve(okResponse('workspace-token-a', init)),
         )
         .mockImplementationOnce((_url, init) =>
-          staleRefreshGate.then(() => okResponse('stale-refresh-token', init))
+          staleRefreshGate.then(() => okResponse('stale-refresh-token', init)),
         )
         .mockImplementation((_url, init) =>
-          Promise.resolve(okResponse('workspace-token-b', init))
+          Promise.resolve(okResponse('workspace-token-b', init)),
         )
 
       const store = useWorkspaceAuthStore()
@@ -3503,15 +3503,15 @@ describe('useWorkspaceAuthStore', () => {
 
     it('surfaces an error toast and resolves false when the login mint hits a permanent auth error', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(
         TOKEN_URL,
         () =>
           new Response(JSON.stringify({ message: 'Invalid token' }), {
             status: 401,
-            statusText: 'Unauthorized'
-          })
+            statusText: 'Unauthorized',
+          }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -3524,21 +3524,21 @@ describe('useWorkspaceAuthStore', () => {
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          description: 'workspaceAuth.errors.invalidFirebaseToken'
-        })
+          description: 'workspaceAuth.errors.invalidFirebaseToken',
+        }),
       )
     })
 
     it('never toasts from the unified lifecycle off Cloud', async () => {
       mockDistributionTypes.isCloud = false
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       vi.mocked(fetch).mockImplementation(async () =>
         Response.json(
           { message: 'Access denied' },
-          { status: 403, statusText: 'Forbidden' }
-        )
+          { status: 403, statusText: 'Forbidden' },
+        ),
       )
 
       const store = useWorkspaceAuthStore()
@@ -3554,16 +3554,16 @@ describe('useWorkspaceAuthStore', () => {
   describe('legacy rail seam', () => {
     it('returns null rather than a token for a different workspace when the requested one cannot be entered', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-456'
+        activeWorkspaceId: 'workspace-456',
       })
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () =>
         Response.json({
           ...mockTokenResponse,
-          expires_at: new Date(Date.now() + 3600 * 1000).toISOString()
-        })
+          expires_at: new Date(Date.now() + 3600 * 1000).toISOString(),
+        }),
       )
 
       const store = useWorkspaceAuthStore()
@@ -3577,7 +3577,7 @@ describe('useWorkspaceAuthStore', () => {
       expect(fetch).toHaveBeenCalledOnce()
 
       await expect(
-        store.ensureWorkspaceToken('workspace-456')
+        store.ensureWorkspaceToken('workspace-456'),
       ).resolves.toBeNull()
       expect(fetch).toHaveBeenCalledOnce()
     })
@@ -3589,36 +3589,36 @@ describe('useWorkspaceAuthStore', () => {
       const store = useWorkspaceAuthStore()
       await store.switchWorkspace('workspace-123')
       Object.assign(useAuthStore(), {
-        getIdToken: vi.fn().mockResolvedValue('firebase-token-2')
+        getIdToken: vi.fn().mockResolvedValue('firebase-token-2'),
       })
       await store.switchWorkspace('workspace-123')
 
       expect(
         fetchRequests(TOKEN_URL).map(({ headers }) =>
-          headers.get('Authorization')
-        )
+          headers.get('Authorization'),
+        ),
       ).toEqual(['Bearer firebase-token-1', 'Bearer firebase-token-2'])
     })
 
     it('reads the active local workspace at recovery time, not at store construction', async () => {
       mockDistributionTypes.isCloud = false
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
-        'firebase-token-xyz'
+        'firebase-token-xyz',
       )
       respondToFetch(TOKEN_URL, () =>
         Response.json({
           ...mockTokenResponse,
-          expires_at: new Date(Date.now() + 3600 * 1000).toISOString()
-        })
+          expires_at: new Date(Date.now() + 3600 * 1000).toISOString(),
+        }),
       )
 
       const store = useWorkspaceAuthStore()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-123'
+        activeWorkspaceId: 'workspace-123',
       })
 
       await expect(store.ensureWorkspaceToken('workspace-123')).resolves.toBe(
-        'workspace-token-abc'
+        'workspace-token-abc',
       )
       expect(fetch).toHaveBeenCalledOnce()
     })
@@ -3630,13 +3630,13 @@ describe('useWorkspaceAuthStore constructed before authStore', () => {
     mockDistributionTypes.isCloud = true
     const user = fromPartial<User>({
       uid: 'user-a',
-      getIdToken: async () => 'firebase-token-xyz'
+      getIdToken: async () => 'firebase-token-xyz',
     })
     vi.spyOn(firebaseIdentity, 'onUserChanged').mockImplementation(
       (listener) => {
         listener(user)
         return () => {}
-      }
+      },
     )
     respondToFetch(TOKEN_URL, () =>
       Response.json({
@@ -3646,11 +3646,11 @@ describe('useWorkspaceAuthStore constructed before authStore', () => {
         workspace: {
           id: 'workspace-personal',
           name: 'Personal',
-          type: 'personal' as const
+          type: 'personal' as const,
         },
         role: 'owner' as const,
-        permissions: ['owner:*']
-      })
+        permissions: ['owner:*'],
+      }),
     )
 
     const store = useWorkspaceAuthStore()
@@ -3663,9 +3663,9 @@ describe('useWorkspaceAuthStore constructed before authStore', () => {
       TOKEN_URL,
       expect.objectContaining({
         headers: expect.objectContaining({
-          Authorization: 'Bearer firebase-token-xyz'
-        })
-      })
+          Authorization: 'Bearer firebase-token-xyz',
+        }),
+      }),
     )
     expect(unifiedToken.value).toBe('unified-token-1')
   })

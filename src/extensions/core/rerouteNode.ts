@@ -2,7 +2,7 @@ import type { IContextMenuValue, LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
@@ -60,7 +60,7 @@ export const rerouteNodeExtension: ComfyExtension = {
       override onConnectionsChange(
         type: ISlotType,
         _index: number | undefined,
-        connected: boolean
+        connected: boolean,
       ) {
         const { graph } = this
         if (!graph) return
@@ -69,7 +69,7 @@ export const rerouteNodeExtension: ComfyExtension = {
         if (connected && type === LiteGraph.OUTPUT) {
           const links = outputLinks(graph, this.id, 0)
           const types = new Set(
-            links.map((l) => l.type).filter((t) => t && t !== '*')
+            links.map((l) => l.type).filter((t) => t && t !== '*'),
           )
           if (types.size > 1) {
             const linksToDisconnect = links.slice(0, -1)
@@ -110,7 +110,7 @@ export const rerouteNodeExtension: ComfyExtension = {
                 link.target_slot,
                 keep,
                 link,
-                nodeInput
+                nodeInput,
               )
               outputType = node.inputs[link.target_slot].type
             }
@@ -145,7 +145,7 @@ export const rerouteNodeExtension: ComfyExtension = {
 
               const merged = mergeIfValid(targetInput, [
                 config[0],
-                widgetConfig
+                widgetConfig,
               ])
               if (merged.customConfig) {
                 widgetConfig = merged.customConfig
@@ -159,7 +159,7 @@ export const rerouteNodeExtension: ComfyExtension = {
             node.inputs[0].widget = { name: 'value' }
             setWidgetConfig(node.inputs[0], [
               widgetType ?? `${displayType}`,
-              widgetConfig
+              widgetConfig,
             ])
           } else {
             setWidgetConfig(node.inputs[0], undefined)
@@ -174,7 +174,7 @@ export const rerouteNodeExtension: ComfyExtension = {
 
       override getExtraMenuOptions(
         _: unknown,
-        options: (IContextMenuValue | null)[]
+        options: (IContextMenuValue | null)[],
       ): IContextMenuValue[] {
         options.unshift(
           {
@@ -189,7 +189,7 @@ export const rerouteNodeExtension: ComfyExtension = {
               }
               this.setSize(this.computeSize())
               useApp().canvas.setDirty(true, true)
-            }
+            },
           },
           {
             content:
@@ -197,10 +197,10 @@ export const rerouteNodeExtension: ComfyExtension = {
               ' Type By Default',
             callback: () => {
               RerouteNode.setDefaultTextVisibility(
-                !RerouteNode.defaultVisibility
+                !RerouteNode.defaultVisibility,
               )
-            }
-          }
+            },
+          },
         )
         return []
       }
@@ -210,10 +210,10 @@ export const rerouteNodeExtension: ComfyExtension = {
             ? Math.max(
                 75,
                 LiteGraph.NODE_TEXT_SIZE * this.outputs[0].name.length * 0.6 +
-                  40
+                  40,
               )
             : 75,
-          26
+          26,
         ]
       }
 
@@ -222,7 +222,7 @@ export const rerouteNodeExtension: ComfyExtension = {
         if (visible) {
           safeLocalStorage.setItem(
             'Comfy.RerouteNode.DefaultVisibility',
-            'true'
+            'true',
           )
         } else {
           safeLocalStorage.removeItem('Comfy.RerouteNode.DefaultVisibility')
@@ -231,7 +231,7 @@ export const rerouteNodeExtension: ComfyExtension = {
     }
 
     RerouteNode.setDefaultTextVisibility(
-      !!safeLocalStorage.getItem('Comfy.RerouteNode.DefaultVisibility')
+      !!safeLocalStorage.getItem('Comfy.RerouteNode.DefaultVisibility'),
     )
 
     function findRootInput(start: RerouteNode, graph: LGraph) {
@@ -264,14 +264,14 @@ export const rerouteNodeExtension: ComfyExtension = {
       Object.assign(RerouteNode, {
         title_mode: LiteGraph.NO_TITLE,
         title: 'Reroute',
-        collapsable: false
-      })
+        collapsable: false,
+      }),
     )
 
     RerouteNode.category = 'utilities'
     Object.defineProperty(RerouteNode, 'skip_list', {
       get: prefersLinkReroutes,
-      configurable: true
+      configurable: true,
     })
-  }
+  },
 }

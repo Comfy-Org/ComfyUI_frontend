@@ -27,7 +27,7 @@ const DEFAULT_CONFIG: GLSLRendererConfig = {
   maxFloatUniforms: 20,
   maxIntUniforms: 20,
   maxBoolUniforms: 10,
-  maxCurves: 4
+  maxCurves: 4,
 }
 
 interface CompileResult {
@@ -40,7 +40,7 @@ function createTexture(gl: WebGL2RenderingContext): WebGLTexture | null {
 }
 
 function createFramebuffer(
-  gl: WebGL2RenderingContext
+  gl: WebGL2RenderingContext,
 ): WebGLFramebuffer | null {
   return gl.createFramebuffer()
 }
@@ -52,7 +52,7 @@ function createProgram(gl: WebGL2RenderingContext): WebGLProgram | null {
 function compileShader(
   gl: WebGL2RenderingContext,
   type: GLenum,
-  source: string
+  source: string,
 ): WebGLShader {
   const shader = gl.createShader(type)
   if (!shader) throw new Error('Failed to create shader')
@@ -74,7 +74,7 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
     maxFloatUniforms,
     maxIntUniforms,
     maxBoolUniforms,
-    maxCurves
+    maxCurves,
   } = config
 
   const uniformNames = [
@@ -84,7 +84,7 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
     ...Array.from({ length: maxFloatUniforms }, (_, i) => `u_float${i}`),
     ...Array.from({ length: maxIntUniforms }, (_, i) => `u_int${i}`),
     ...Array.from({ length: maxBoolUniforms }, (_, i) => `u_bool${i}`),
-    ...Array.from({ length: maxCurves }, (_, i) => `u_curve${i}`)
+    ...Array.from({ length: maxCurves }, (_, i) => `u_curve${i}`),
   ]
 
   let sharedGL: SharedGLHandle | null = null
@@ -97,10 +97,10 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
   let pingPongTextures: [WebGLTexture, WebGLTexture] | null = null
   let fallbackTexture: WebGLTexture | null = null
   const inputTextures: (WebGLTexture | null)[] = Array.from<null>({
-    length: maxInputs
+    length: maxInputs,
   }).fill(null)
   const curveTextures: (WebGLTexture | null)[] = Array.from<null>({
-    length: maxCurves
+    length: maxCurves,
   }).fill(null)
   const uniformLocations = new Map<string, WebGLUniformLocation | null>()
   let passCount = 1
@@ -112,7 +112,7 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
   function initPingPongFBOs(
     ctx: WebGL2RenderingContext,
     width: number,
-    height: number
+    height: number,
   ): void {
     const fbos: WebGLFramebuffer[] = []
     const textures: WebGLTexture[] = []
@@ -131,7 +131,7 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
           0,
           ctx.RGBA,
           ctx.HALF_FLOAT,
-          null
+          null,
         )
         ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MIN_FILTER, ctx.LINEAR)
         ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MAG_FILTER, ctx.LINEAR)
@@ -146,7 +146,7 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
           ctx.COLOR_ATTACHMENT0,
           ctx.TEXTURE_2D,
           tex,
-          0
+          0,
         )
         const status = ctx.checkFramebufferStatus(ctx.FRAMEBUFFER)
         if (status !== ctx.FRAMEBUFFER_COMPLETE)
@@ -205,7 +205,7 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
         0,
         gl.RGBA,
         gl.UNSIGNED_BYTE,
-        new Uint8Array([0, 0, 0, 255])
+        new Uint8Array([0, 0, 0, 255]),
       )
     }
     return fallbackTexture
@@ -348,7 +348,7 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
       0,
       gl.RED,
       gl.FLOAT,
-      lut
+      lut,
     )
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
@@ -361,12 +361,12 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
 
   function bindInputImage(
     index: number,
-    image: HTMLImageElement | ImageBitmap
+    image: HTMLImageElement | ImageBitmap,
   ): void {
     if (disposed || !gl) return
     if (index < 0 || index >= maxInputs) {
       throw new Error(
-        `Input index ${index} out of range (max ${maxInputs - 1})`
+        `Input index ${index} out of range (max ${maxInputs - 1})`,
       )
     }
 
@@ -544,6 +544,6 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
     render,
     readPixels,
     toBlob,
-    dispose
+    dispose,
   }
 }

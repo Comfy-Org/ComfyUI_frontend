@@ -16,10 +16,10 @@ const meta: GenericMeta<typeof TabList> = {
   argTypes: {
     modelValue: {
       control: 'text',
-      description: 'The currently selected tab value'
+      description: 'The currently selected tab value',
     },
-    'onUpdate:modelValue': { action: 'update:modelValue' }
-  }
+    'onUpdate:modelValue': { action: 'update:modelValue' },
+  },
 }
 
 export default meta
@@ -41,11 +41,11 @@ export const Default: Story = {
       <div class="mt-4 p-4 border rounded">
         Selected tab: {{ activeTab }}
       </div>
-    `
+    `,
   }),
   args: {
-    modelValue: 'tab1'
-  }
+    modelValue: 'tab1',
+  },
 }
 
 export const ManyTabs: Story = {
@@ -66,8 +66,8 @@ export const ManyTabs: Story = {
       <div class="mt-4 p-4 border rounded">
         Selected tab: {{ activeTab }}
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const WithIcons: Story = {
@@ -95,8 +95,8 @@ export const WithIcons: Story = {
       <div class="mt-4 p-4 border rounded">
         Selected tab: {{ activeTab }}
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const LongLabels: Story = {
@@ -116,8 +116,8 @@ export const LongLabels: Story = {
       <div class="mt-4 p-4 border rounded">
         Selected tab: {{ activeTab }}
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const Interactive: Story = {
@@ -153,6 +153,6 @@ export const Interactive: Story = {
           Current tab value: <code>{{ activeTab }}</code>
         </div>
       </div>
-    `
-  })
+    `,
+  }),
 }

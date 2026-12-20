@@ -9,7 +9,7 @@ test.describe('Profile menu', { tag: '@auth' }, () => {
   test.use({ billingNewUx: false, hostAccountName: longName })
 
   test('keeps a long account name inside the menu and exposes the full name on hover', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { currentUserPopover } = comfyPage
     await currentUserPopover.open()

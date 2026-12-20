@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 const SAVED_COMBO_WORKFLOW = 'legacy-combo-persistence'
@@ -18,7 +18,7 @@ test.describe(
     })
 
     test('preserves a non-default combo selection after save and reload', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await test.step('select a non-default scheduler and save', async () => {
         await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
@@ -59,21 +59,21 @@ test.describe(
           await comfyPage.nodeOps.getNodeRefsByType('KSampler')
         await expect
           .poll(async () =>
-            (await reloadedKsampler.getWidgetByName('scheduler')).getValue()
+            (await reloadedKsampler.getWidgetByName('scheduler')).getValue(),
           )
           .toBe('karras')
       })
     })
 
     test('preserves exact multiline paragraphs after save and reload', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const paragraphs =
         'First paragraph: [subject] & café.\n\nSecond paragraph: <end> #100%.'
       await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node')
       const textarea = comfyPage.page.getByRole('textbox', {
         name: 'text',
-        exact: true
+        exact: true,
       })
 
       await test.step('type the paragraphs and save', async () => {
@@ -86,7 +86,7 @@ test.describe(
         await comfyPage.workflow.reloadAndWaitForApp()
 
         await expect(
-          comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
+          comfyPage.page.getByRole('textbox', { name: 'text', exact: true }),
         ).toHaveValue(paragraphs)
         const node = await comfyPage.nodeOps.getNodeRefById(1)
         await expect
@@ -94,5 +94,5 @@ test.describe(
           .toBe(paragraphs)
       })
     })
-  }
+  },
 )

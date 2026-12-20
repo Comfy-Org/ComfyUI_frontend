@@ -22,7 +22,7 @@
       :class="
         cn(
           'relative z-1 flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-secondary',
-          iconWrapperClass
+          iconWrapperClass,
         )
       "
       :aria-label="iconAriaLabel || undefined"
@@ -63,7 +63,7 @@
         :class="
           cn(
             'min-w-0',
-            progressBars.length ? 'text-foreground' : 'text-muted-foreground'
+            progressBars.length ? 'text-foreground' : 'text-muted-foreground',
           )
         "
       >
@@ -102,7 +102,7 @@
               stackExpanded
                 ? 'icon-[lucide--chevron-down]'
                 : 'icon-[lucide--chevron-right]',
-              'size-3'
+              'size-3',
             )
           "
         />
@@ -148,7 +148,7 @@ const {
   stackIndicatorLabel,
   stackExpanded = false,
   progressTotalPercent,
-  progressCurrentPercent
+  progressCurrentPercent,
 } = defineProps<{
   previewUrl?: string
   previewAlt?: string
@@ -169,7 +169,7 @@ const {
 const {
   src: videoSrc,
   status: videoStatus,
-  onError: onVideoError
+  onError: onVideoError,
 } = useRetryableMediaSrc(() => (isVideoPreview ? previewUrl : undefined))
 
 const videoFailedDescriptionId = useId()
@@ -179,7 +179,7 @@ const {
   progressBarPrimaryClass,
   progressBarSecondaryClass,
   hasProgressPercent,
-  progressPercentStyle
+  progressPercentStyle,
 } = useProgressBarBackground()
 
 const progressBars = computed(() =>
@@ -187,13 +187,13 @@ const progressBars = computed(() =>
     {
       id: 'total',
       percent: progressTotalPercent,
-      class: progressBarPrimaryClass
+      class: progressBarPrimaryClass,
     },
     {
       id: 'current',
       percent: progressCurrentPercent,
-      class: progressBarSecondaryClass
-    }
-  ].filter((bar) => hasProgressPercent(bar.percent))
+      class: progressBarSecondaryClass,
+    },
+  ].filter((bar) => hasProgressPercent(bar.percent)),
 )
 </script>

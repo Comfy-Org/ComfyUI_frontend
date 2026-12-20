@@ -22,7 +22,7 @@ const failedCloudRemoteConfigImportTest = base.extend<{
     async ({ page }, use) => {
       const failure: FailedCloudRemoteConfigImport = {
         requests: 0,
-        reports: []
+        reports: [],
       }
       page.on('console', (message) => {
         if (message.type() !== 'error') return
@@ -35,11 +35,11 @@ const failedCloudRemoteConfigImportTest = base.extend<{
       })
       await use(failure)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 export const cloudRemoteConfigImportUndefinedTest = mergeTests(
   agentTest,
-  failedCloudRemoteConfigImportTest
+  failedCloudRemoteConfigImportTest,
 )

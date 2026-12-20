@@ -7,7 +7,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-positional-boolean-params', noPositionalBooleanParams, {
   valid: [
     {
@@ -19,7 +19,7 @@ export function select(node: Node, options: { append?: boolean } = {}) {}
 export function deselect(node: Node, options?: boolean | DeselectOptions) {}
 export function legacy(node: Node, append: boolean): void
 export function legacy(node: Node, options?: unknown) {}
-`
+`,
     },
     {
       name: 'functions and methods outside the public surface',
@@ -33,8 +33,8 @@ class Canvas {
   set flag(value: boolean) {}
   constructor(id: string, visible: boolean) {}
 }
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -47,8 +47,8 @@ export default function (name: string, strict: boolean | undefined) {}
       errors: [
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
-        { messageId: 'positionalBoolean' }
-      ]
+        { messageId: 'positionalBoolean' },
+      ],
     },
     {
       name: 'a public method with optional flags reports each flag',
@@ -61,8 +61,8 @@ export class Canvas {
       errors: [
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
-        { messageId: 'positionalBoolean' }
-      ]
-    }
-  ]
+        { messageId: 'positionalBoolean' },
+      ],
+    },
+  ],
 })

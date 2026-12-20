@@ -1,7 +1,7 @@
 import {
   createSharedComposable,
   tryOnScopeDispose,
-  useThrottleFn
+  useThrottleFn,
 } from '@vueuse/core'
 import { isEqual } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
@@ -11,7 +11,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type {
   ExecutableLGraphNode,
   ExecutionId,
-  LGraph
+  LGraph,
 } from '@/lib/litegraph/src/litegraph'
 import { ExecutableNodeDTO } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
@@ -46,7 +46,7 @@ export function workflowNodeTypes(graph: LGraph): string[] {
       if (inner.isVirtualNode || isSkippedByExecution(inner.mode)) continue
       const source = inner instanceof ExecutableNodeDTO ? inner.node : null
       types.add(
-        source?.last_serialization?.type ?? inner.comfyClass ?? inner.type
+        source?.last_serialization?.type ?? inner.comfyClass ?? inner.type,
       )
     }
   }
@@ -86,7 +86,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
       flags.deploymentCompatibilityMarksEnabled &&
       !!workspaceStore.workspaceId &&
       isVisible.value &&
-      deployments.value.length > 0
+      deployments.value.length > 0,
   )
 
   function readNodeTypes() {
@@ -108,20 +108,20 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     api.removeEventListener('graphChanged', onGraphChanged)
   })
   watch([() => workflowStore.activeWorkflow, canAsk], readNodeTypes, {
-    immediate: true
+    immediate: true,
   })
 
   watch(
     [
       () => workspaceStore.workspaceId,
-      () => flags.deploymentCompatibilityMarksEnabled
+      () => flags.deploymentCompatibilityMarksEnabled,
     ],
     ([workspaceId, enabled]) => {
       if (enabled && workspaceId && pickStore.state.phase === 'idle') {
         void pickStore.loadOnce()
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const request = computed(() => {
@@ -135,8 +135,8 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
       key: JSON.stringify([
         workspaceId,
         deployments.value.map((d) => [d.deployment_id, d.release_id, d.status]),
-        nodeTypes.value
-      ])
+        nodeTypes.value,
+      ]),
     }
   })
   const requestKey = computed(() => request.value?.key ?? null)
@@ -180,7 +180,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
         if (attempt >= UNKNOWN_RECHECK_DELAYS_MS.length) return
         recheck = setTimeout(
           () => void ask(attempt + 1),
-          UNKNOWN_RECHECK_DELAYS_MS[attempt]
+          UNKNOWN_RECHECK_DELAYS_MS[attempt],
         )
       }
       const ask = async (attempt: number) => {
@@ -188,7 +188,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
         try {
           const compatibility = await workspaceApi.checkDeploymentCompatibility(
             current.workspaceId,
-            current.nodeTypes
+            current.nodeTypes,
           )
           if (check !== latestCheck) return
           answer.value = { key, compatibility }
@@ -213,23 +213,23 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
           reportError(error, {
             surface: 'workspace',
             errorType: 'deployment_compatibility_check_failure',
-            level: 'warning'
+            level: 'warning',
           })
         }
       }
       void ask(0)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const compatibility = computed(() =>
     answer.value !== null && answer.value.key === requestKey.value
       ? answer.value.compatibility
-      : null
+      : null,
   )
 
   function markFor(
-    deploymentId: string | null
+    deploymentId: string | null,
   ): DeploymentCompatibilityMark | null {
     const current = compatibility.value
     if (current === null) return null
@@ -237,7 +237,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
       return missingMark(current.cloud.missing_node_types)
     }
     const entry = current.deployments.find(
-      (d) => d.deployment_id === deploymentId
+      (d) => d.deployment_id === deploymentId,
     )
     if (!entry) return null
     if (entry.unknown) return { kind: 'unknown' }
@@ -248,25 +248,25 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     () =>
       requestKey.value !== null &&
       compatibility.value === null &&
-      failedKey.value === requestKey.value
+      failedKey.value === requestKey.value,
   )
 
   const failedCheckNodeTypes = computed<readonly string[] | null>(() =>
-    couldNotCheck.value ? (request.value?.nodeTypes ?? null) : null
+    couldNotCheck.value ? (request.value?.nodeTypes ?? null) : null,
   )
 
   const retryPending = computed(
-    () => couldNotCheck.value && retryingKey.value === requestKey.value
+    () => couldNotCheck.value && retryingKey.value === requestKey.value,
   )
 
   const isChecking = computed(
-    () => requestKey.value !== null && settledKey.value !== requestKey.value
+    () => requestKey.value !== null && settledKey.value !== requestKey.value,
   )
 
   const deploymentsThatRunIt = computed<(string | null)[] | null>(() => {
     if (compatibility.value === null) return null
     return [null, ...deployments.value.map((d) => d.deployment_id)].filter(
-      (id) => markFor(id)?.kind === 'runs'
+      (id) => markFor(id)?.kind === 'runs',
     )
   })
 
@@ -276,6 +276,6 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     isChecking,
     failedCheckNodeTypes,
     retryPending,
-    deploymentsThatRunIt
+    deploymentsThatRunIt,
   }
 })

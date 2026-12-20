@@ -17,9 +17,9 @@ const items: Item[] = [
   {
     key: 'folder',
     label: 'Folder',
-    children: [{ key: 'leaf', label: 'Leaf' }]
+    children: [{ key: 'leaf', label: 'Leaf' }],
   },
-  { key: 'beta', label: 'Beta' }
+  { key: 'beta', label: 'Beta' },
 ]
 
 const Harness = defineComponent({
@@ -27,9 +27,9 @@ const Harness = defineComponent({
   props: {
     toggleListener: {
       type: Function,
-      default: () => {}
+      default: () => {},
     },
-    withInput: Boolean
+    withInput: Boolean,
   },
   setup() {
     return { expanded: ref<string[]>([]), items, selected: ref<Item>() }
@@ -57,14 +57,14 @@ const Harness = defineComponent({
         </TreeItem>
       </template>
     </Tree>
-  `
+  `,
 })
 
 function renderTree(
   props: {
     toggleListener?: (event: TreeItemToggleEvent<Item>) => void
     withInput?: boolean
-  } = {}
+  } = {},
 ) {
   return render(Harness, { props })
 }
@@ -81,7 +81,7 @@ describe('Tree', () => {
     expect(folder).toHaveAttribute('aria-selected', 'false')
     const leaf = screen.getByRole('treeitem', { name: 'Leaf' })
     expect(
-      within(leaf).queryByRole('button', { hidden: true })
+      within(leaf).queryByRole('button', { hidden: true }),
     ).not.toBeInTheDocument()
   })
 
@@ -90,8 +90,8 @@ describe('Tree', () => {
     [
       'a plain mouse click',
       (row: HTMLElement) =>
-        fireEvent(row, new MouseEvent('click', { bubbles: true }))
-    ]
+        fireEvent(row, new MouseEvent('click', { bubbles: true })),
+    ],
   ] as const)('selects a row on %s without toggling it', async ([, click]) => {
     renderTree()
     const folder = screen.getByRole('treeitem', { name: 'Folder' })
@@ -106,7 +106,7 @@ describe('Tree', () => {
     const user = userEvent.setup()
     const preventedStates: boolean[] = []
     renderTree({
-      toggleListener: (event) => preventedStates.push(event.defaultPrevented)
+      toggleListener: (event) => preventedStates.push(event.defaultPrevented),
     })
 
     await user.click(screen.getByRole('treeitem', { name: 'Folder' }))
@@ -121,14 +121,14 @@ describe('Tree', () => {
 
     await user.click(input)
     await user.keyboard(
-      'Bea{ArrowLeft}{ArrowRight}{Control>}{ArrowRight}{/Control}t'
+      'Bea{ArrowLeft}{ArrowRight}{Control>}{ArrowRight}{/Control}t',
     )
 
     expect(input).toHaveFocus()
     expect(input).toHaveValue('Beat')
     expect(screen.getByRole('treeitem', { name: 'Folder' })).toHaveAttribute(
       'aria-expanded',
-      'false'
+      'false',
     )
   })
 
@@ -144,7 +144,7 @@ describe('Tree', () => {
     await user.keyboard('{Control>}s{/Control}')
 
     expect(windowKeydown).toHaveBeenCalledWith(
-      expect.objectContaining({ ctrlKey: true, key: 's' })
+      expect.objectContaining({ ctrlKey: true, key: 's' }),
     )
     expect(input).toHaveFocus()
   })

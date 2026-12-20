@@ -34,6 +34,6 @@ const { hidden = false, radiusClass = 'rounded-[7px]' } = defineProps<{
 const { totalPercent, currentNodePercent } = useQueueProgress()
 
 const shouldShow = computed(
-  () => !hidden && (totalPercent.value > 0 || currentNodePercent.value > 0)
+  () => !hidden && (totalPercent.value > 0 || currentNodePercent.value > 0),
 )
 </script>

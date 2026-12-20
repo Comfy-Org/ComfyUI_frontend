@@ -4,7 +4,7 @@ import { PerformanceHelper } from '@e2e/fixtures/helpers/PerformanceHelper'
 import { restoredTargetlessAgentThreadTest as test } from '@e2e/fixtures/agentPanelFixture'
 import {
   logMeasurement,
-  recordMeasurement
+  recordMeasurement,
 } from '@e2e/fixtures/utils/perfReporter'
 
 test.describe(
@@ -15,13 +15,13 @@ test.describe(
       title,
       turnCount,
       sessionSize,
-      expectedResponseBoundaries
+      expectedResponseBoundaries,
     } of [
       {
         title: 'typing with an empty restored conversation',
         turnCount: 0,
         sessionSize: 'empty',
-        expectedResponseBoundaries: { first: null, last: null }
+        expectedResponseBoundaries: { first: null, last: null },
       },
       {
         title: 'typing with a long restored conversation',
@@ -29,9 +29,9 @@ test.describe(
         sessionSize: 'long',
         expectedResponseBoundaries: {
           first: 'Turn 1 is complete',
-          last: 'Turn 100 is complete'
-        }
-      }
+          last: 'Turn 100 is complete',
+        },
+      },
     ] as const) {
       test.describe(title, () => {
         test.use({ agentComposerTurnCount: turnCount })
@@ -40,7 +40,7 @@ test.describe(
           const panel = agentComposerPanel.root
           const editor = agentComposerPanel.composer
           await expect(panel.getByTestId('user-message-bubble')).toHaveCount(
-            turnCount
+            turnCount,
           )
           const assistantResponses = panel.getByTestId('markdown-stream')
           await expect(assistantResponses).toHaveCount(turnCount)
@@ -55,9 +55,9 @@ test.describe(
               }
               return {
                 first: boundaryText(responses.at(0)),
-                last: boundaryText(responses.at(-1))
+                last: boundaryText(responses.at(-1)),
               }
-            }
+            },
           )
           expect(responseBoundaries).toEqual(expectedResponseBoundaries)
           await expect(editor).toBeEditable()
@@ -85,7 +85,7 @@ test.describe(
               await perf.startMeasuring()
               await editor.pressSequentially(text)
               const measurement = await perf.stopMeasuring(
-                `agent-composer-${sessionSize}-conversation-typing`
+                `agent-composer-${sessionSize}-conversation-typing`,
               )
 
               await expect(editor).toHaveText(text)
@@ -99,8 +99,8 @@ test.describe(
                   'styleRecalcs',
                   'layouts',
                   'totalBlockingTimeMs',
-                  'heapUsedBytes'
-                ]
+                  'heapUsedBytes',
+                ],
               )
             } finally {
               await perf.dispose()
@@ -109,5 +109,5 @@ test.describe(
         })
       })
     }
-  }
+  },
 )

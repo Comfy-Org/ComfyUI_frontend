@@ -14,14 +14,14 @@ describe('api.freeMemory toast', () => {
       answer: () => new Response(null, { status: 200 }),
       expected: {
         kind: 'success',
-        title: 'Models and Execution Cache have been cleared.'
-      }
+        title: 'Models and Execution Cache have been cleared.',
+      },
     },
     {
       name: 'models unloaded',
       freeExecutionCache: false,
       answer: () => new Response(null, { status: 200 }),
-      expected: { kind: 'success', title: 'Models have been unloaded.' }
+      expected: { kind: 'success', title: 'Models have been unloaded.' },
     },
     {
       name: 'server rejects the request',
@@ -30,8 +30,8 @@ describe('api.freeMemory toast', () => {
       expected: {
         kind: 'error',
         title:
-          'Unloading of models failed. Installed ComfyUI may be an outdated version.'
-      }
+          'Unloading of models failed. Installed ComfyUI may be an outdated version.',
+      },
     },
     {
       name: 'server unreachable',
@@ -39,9 +39,9 @@ describe('api.freeMemory toast', () => {
       answer: () => Promise.reject(new TypeError('offline')),
       expected: {
         kind: 'error',
-        title: 'An error occurred while trying to unload models.'
-      }
-    }
+        title: 'An error occurred while trying to unload models.',
+      },
+    },
   ])('$name', async ({ freeExecutionCache, answer, expected }) => {
     respondToFetch(FREE_ROUTE, answer)
 

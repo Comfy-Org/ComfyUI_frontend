@@ -17,12 +17,12 @@ const INVOICES_PATH = `${SURFACE_PATH}?product=comfyui&return_to=comfyui_workspa
 
 async function renderInvoices(
   options: FakeBillingClientOptions = {},
-  path = INVOICES_PATH
+  path = INVOICES_PATH,
 ) {
   recordBillingEntry(parseBillingEntry(INVOICES_PATH))
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: SURFACE_PATH, component: InvoicesView }]
+    routes: [{ path: SURFACE_PATH, component: InvoicesView }],
   })
   await router.push(path)
   await router.isReady()
@@ -30,8 +30,8 @@ async function renderInvoices(
   render(InvoicesView, {
     global: {
       plugins: [createBillingI18n(), router],
-      provide: { [BILLING_CLIENT_KEY]: fake.client }
-    }
+      provide: { [BILLING_CLIENT_KEY]: fake.client },
+    },
   })
   return { ...fake, router }
 }
@@ -41,13 +41,13 @@ describe('InvoicesView', () => {
     const assign = vi.fn()
     vi.spyOn(window.location, 'assign').mockImplementation(assign)
     const fake = await renderInvoices({
-      portalUrl: 'https://billing.stripe.test/p'
+      portalUrl: 'https://billing.stripe.test/p',
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Open invoices' }))
 
     expect(fake.openPaymentPortal).toHaveBeenCalledWith({
-      returnUrl: expect.stringContaining('portal=return')
+      returnUrl: expect.stringContaining('portal=return'),
     })
     expect(assign).toHaveBeenCalledWith('https://billing.stripe.test/p')
   })
@@ -65,8 +65,8 @@ describe('InvoicesView', () => {
         stage: 'opened',
         outcome: 'pending',
         target: 'invoices',
-        billing_client: 'sdk'
-      }
+        billing_client: 'sdk',
+      },
     ])
   })
 
@@ -74,7 +74,7 @@ describe('InvoicesView', () => {
     const sent = trackedBillingEvents()
     const { router } = await renderInvoices(
       {},
-      `${INVOICES_PATH}&portal=return`
+      `${INVOICES_PATH}&portal=return`,
     )
 
     await vi.waitFor(() => {
@@ -86,8 +86,8 @@ describe('InvoicesView', () => {
         stage: 'returned',
         outcome: 'pending',
         target: 'invoices',
-        billing_client: 'sdk'
-      }
+        billing_client: 'sdk',
+      },
     ])
   })
 
@@ -99,18 +99,18 @@ describe('InvoicesView', () => {
     {
       name: 'a request that never reached the server',
       portal: { status: 'error', code: 'REQUEST_FAILED' },
-      failure: { failure_category: 'network' }
+      failure: { failure_category: 'network' },
     },
     {
       name: 'a refusal from the server',
       portal: { status: 'error', code: 'ACCESS_DENIED', httpStatus: 403 },
-      failure: { failure_category: 'api_rejected' }
+      failure: { failure_category: 'api_rejected' },
     },
     {
       name: 'a portal address that fails validation',
       portal: { status: 'error', code: 'MALFORMED_RESPONSE', httpStatus: 200 },
-      failure: { failure_category: 'unknown' }
-    }
+      failure: { failure_category: 'unknown' },
+    },
   ])('reports $name as a failed portal open', async ({ portal, failure }) => {
     const sent = trackedBillingEvents()
     await renderInvoices({ portal })
@@ -125,23 +125,23 @@ describe('InvoicesView', () => {
           outcome: 'failure',
           target: 'invoices',
           billing_client: 'sdk',
-          ...failure
-        }
+          ...failure,
+        },
       ])
     })
   })
 
   it('explains a portal it could not open in our own words', async () => {
     await renderInvoices({
-      portal: { status: 'error', code: 'REQUEST_FAILED' }
+      portal: { status: 'error', code: 'REQUEST_FAILED' },
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Open invoices' }))
 
     expect(
       await screen.findByText(
-        "We couldn't reach the billing service. Please try again."
-      )
+        "We couldn't reach the billing service. Please try again.",
+      ),
     ).toBeInTheDocument()
   })
 })

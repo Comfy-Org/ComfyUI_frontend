@@ -17,7 +17,7 @@ const { enterBuilder } = useEnterBuilder()
 const { hasOutputs, hasNodes } = storeToRefs(appModeStore)
 const workflowStore = useWorkflowStore()
 const isAppDefault = computed(
-  () => workflowStore.activeWorkflow?.initialMode === 'app'
+  () => workflowStore.activeWorkflow?.initialMode === 'app',
 )
 const templateSelectorDialog = useWorkflowTemplateSelectorDialog()
 </script>

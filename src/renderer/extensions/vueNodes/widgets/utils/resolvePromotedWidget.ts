@@ -8,7 +8,7 @@ interface ResolvedHostWidget {
 
 export function resolveWidgetFromHostNode(
   hostNode: LGraphNode | undefined,
-  widgetName: string
+  widgetName: string,
 ): ResolvedHostWidget | undefined {
   if (!hostNode) return undefined
 

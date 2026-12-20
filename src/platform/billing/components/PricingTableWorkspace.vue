@@ -32,7 +32,7 @@
         :class="
           cn(
             'flex flex-1 flex-col rounded-2xl border bg-background shadow-sm',
-            tier.isPopular ? 'border-emerald-500' : ''
+            tier.isPopular ? 'border-emerald-500' : '',
           )
         "
       >
@@ -59,7 +59,7 @@
                   {{
                     currentBillingCycle === 'yearly'
                       ? t('subscription.billedYearly', {
-                          total: `$${getAnnualTotal(tier)}`
+                          total: `$${getAnnualTotal(tier)}`,
                         })
                       : t('subscription.billedMonthly')
                   }}
@@ -72,7 +72,7 @@
             :class="
               cn(
                 'flex h-10 items-center justify-between rounded-lg px-3',
-                maxMembersByTier[tier.key] > 1 ? 'bg-emerald-500/20' : ''
+                maxMembersByTier[tier.key] > 1 ? 'bg-emerald-500/20' : '',
               )
             "
           >
@@ -86,7 +86,7 @@
               <span class="text-sm font-bold">
                 {{
                   t('subscription.memberCount', {
-                    count: maxMembersByTier[tier.key]
+                    count: maxMembersByTier[tier.key],
                   })
                 }}
               </span>
@@ -212,7 +212,7 @@
                 getButtonTextClass(tier),
                 tier.key === 'creator'
                   ? 'border-transparent bg-success hover:bg-success/80'
-                  : 'border-transparent bg-secondary hover:bg-accent focus:bg-muted'
+                  : 'border-transparent bg-secondary hover:bg-accent focus:bg-muted',
               )
             "
             :data-dd-action-name="planCtaActionName(tier.key)"
@@ -270,12 +270,12 @@ import {
   TIER_PRICING,
   amountForBillingCycle,
   hasActivePaidPlan,
-  toTierKey
+  toTierKey,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type {
   RegistrySubscriptionTier,
   TierKey,
-  TierPricing
+  TierPricing,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
 import type { Plan } from '@comfyorg/billing-core'
@@ -316,7 +316,7 @@ const commandStore = useCommandStore()
 
 const billingCycleOptions: BillingCycleOption[] = [
   { label: t('subscription.yearly'), value: 'yearly' },
-  { label: t('subscription.monthly'), value: 'monthly' }
+  { label: t('subscription.monthly'), value: 'monthly' },
 ]
 
 const tiers: PricingTierConfig[] = [
@@ -328,7 +328,7 @@ const tiers: PricingTierConfig[] = [
     maxDuration: t('subscription.maxDuration.standard'),
     customLoRAs: false,
     maxMembers: 1,
-    isPopular: false
+    isPopular: false,
   },
   {
     id: 'CREATOR',
@@ -338,7 +338,7 @@ const tiers: PricingTierConfig[] = [
     maxDuration: t('subscription.maxDuration.creator'),
     customLoRAs: true,
     maxMembers: 5,
-    isPopular: true
+    isPopular: true,
   },
   {
     id: 'PRO',
@@ -348,15 +348,15 @@ const tiers: PricingTierConfig[] = [
     maxDuration: t('subscription.maxDuration.pro'),
     customLoRAs: true,
     maxMembers: 20,
-    isPopular: false
-  }
+    isPopular: false,
+  },
 ]
 const {
   plans: apiPlans,
   currentPlanSlug,
   fetchPlans,
   subscription,
-  getMaxSeats
+  getMaxSeats,
 } = useBillingContext()
 
 const isCanceled = computed(() => subscription.value?.isCancelled ?? false)
@@ -368,7 +368,7 @@ const isYearly = computed(() => currentBillingCycle.value === 'yearly')
 const creditsPerMemberLabelKey = computed(() =>
   isYearly.value
     ? 'subscription.yearlyCreditsPerMemberLabel'
-    : 'subscription.monthlyCreditsPerMemberLabel'
+    : 'subscription.monthlyCreditsPerMemberLabel',
 )
 
 onMounted(() => {
@@ -377,12 +377,12 @@ onMounted(() => {
 
 function getApiPlanForTier(
   tierKey: CheckoutTierKey,
-  duration: BillingCycle
+  duration: BillingCycle,
 ): Plan | undefined {
   const apiDuration = duration === 'yearly' ? 'ANNUAL' : 'MONTHLY'
   const apiTier = tierKey.toUpperCase() as Plan['tier']
   return apiPlans.value.find(
-    (p) => p.tier === apiTier && p.duration === apiDuration
+    (p) => p.tier === apiTier && p.duration === apiDuration,
   )
 }
 
@@ -394,11 +394,11 @@ function getPriceFromApi(tier: PricingTierConfig): number | null {
 }
 
 const currentTierKey = computed<TierKey | null>(() =>
-  subscription.value?.tier ? toTierKey(subscription.value.tier) : null
+  subscription.value?.tier ? toTierKey(subscription.value.tier) : null,
 )
 
 const isYearlySubscription = computed(
-  () => subscription.value?.duration === 'ANNUAL'
+  () => subscription.value?.duration === 'ANNUAL',
 )
 
 const isCurrentPlan = (tierKey: CheckoutTierKey): boolean => {
@@ -437,7 +437,7 @@ const getButtonLabel = (tier: PricingTierConfig): string => {
 }
 
 const getButtonSeverity = (
-  tier: PricingTierConfig
+  tier: PricingTierConfig,
 ): 'primary' | 'secondary' => {
   if (isCurrentPlan(tier.key)) {
     return isCanceled.value ? 'primary' : 'secondary'
@@ -478,7 +478,7 @@ const maxMembersByTier = computed(
     Object.fromEntries(tiers.map((t) => [t.key, getMaxSeats(t.key)])) as Record<
       CheckoutTierKey,
       number
-    >
+    >,
 )
 
 const getCreditsPerMember = (tier: PricingTierConfig): number =>
@@ -488,7 +488,7 @@ const getCreditsPerMember = (tier: PricingTierConfig): number =>
 const getVideoEstimateDisplay = (tier: PricingTierConfig): number =>
   Math.round(
     getCreditsPerMember(tier) *
-      (tier.pricing.videoEstimate / tier.pricing.credits)
+      (tier.pricing.videoEstimate / tier.pricing.credits),
   )
 
 function handleSubscribe(tierKey: CheckoutTierKey) {
@@ -504,7 +504,7 @@ function handleSubscribe(tierKey: CheckoutTierKey) {
 
   emit('subscribe', {
     tierKey,
-    billingCycle: currentBillingCycle.value
+    billingCycle: currentBillingCycle.value,
   })
 }
 

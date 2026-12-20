@@ -3,7 +3,7 @@ import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import {
   captureSignInHandoff,
-  resolveWorkspaceAccountChoice
+  resolveWorkspaceAccountChoice,
 } from '@/platform/auth/session/workspaceSignInHandoff'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
@@ -27,17 +27,17 @@ vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/session/cloudIdentityBoot'))
 
 const mockDistributionTypes = vi.hoisted(() => ({
-  isCloud: false
+  isCloud: false,
 }))
 vi.mock(import('@/platform/distribution/types'), () => mockDistributionTypes)
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 vi.mock(import('@sentry/vue'), () => ({
-  addBreadcrumb: vi.fn()
+  addBreadcrumb: vi.fn(),
 }))
 
 function requestFailure(status: number) {
@@ -52,7 +52,7 @@ describe('bootstrapStore', () => {
     vi.spyOn(api, 'getCustomNodesI18n').mockResolvedValue({})
     vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
     vi.spyOn(api, 'getUserData').mockResolvedValue(
-      new Response('', { status: 404 })
+      new Response('', { status: 404 }),
     )
     vi.spyOn(i18nModule, 'mergeCustomNodesI18n').mockImplementation(() => {})
     useSettingStore().isReady = false
@@ -89,7 +89,7 @@ describe('bootstrapStore', () => {
     })
     expect(api.prefetchNodeDefs).toHaveBeenCalledOnce()
     expect(document.getElementById(USER_STYLESHEET_ID)).toBeInstanceOf(
-      HTMLLinkElement
+      HTMLLinkElement,
     )
   })
 
@@ -108,7 +108,7 @@ describe('bootstrapStore', () => {
       api.user = ''
       vi.spyOn(api, 'getUserConfig').mockResolvedValue({
         storage: 'server',
-        users: { alice: 'Alice', bob: 'Bob' }
+        users: { alice: 'Alice', bob: 'Bob' },
       })
       vi.mocked(useUserStore().initialize).mockReset()
       Object.assign(useUserStore(), { needsLogin: undefined })
@@ -125,8 +125,8 @@ describe('bootstrapStore', () => {
 
       await vi.waitFor(() =>
         expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
-          '/* bob */'
-        )
+          '/* bob */',
+        ),
       )
       expect(requestedAs).toEqual(['bob'])
     })
@@ -139,8 +139,8 @@ describe('bootstrapStore', () => {
       await vi.waitFor(() =>
         expect(settle).toHaveBeenCalledWith(
           'auth-gate/needs-login',
-          expect.any(Function)
-        )
+          expect.any(Function),
+        ),
       )
       expect(userStore.needsLogin).toBe(true)
       expect(requestedAs).toEqual([])
@@ -149,8 +149,8 @@ describe('bootstrapStore', () => {
 
       await vi.waitFor(() =>
         expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
-          '/* bob */'
-        )
+          '/* bob */',
+        ),
       )
       expect(requestedAs).toEqual(['bob'])
     })
@@ -164,15 +164,15 @@ describe('bootstrapStore', () => {
       await userStore.login({ userId: 'alice', username: 'Alice' })
       await vi.waitFor(() =>
         expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
-          '/* alice */'
-        )
+          '/* alice */',
+        ),
       )
 
       await userStore.login({ userId: 'bob', username: 'Bob' })
       await vi.waitFor(() =>
         expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
-          '/* bob */'
-        )
+          '/* bob */',
+        ),
       )
       expect(requestedAs).toEqual(['alice', 'bob'])
     })
@@ -180,10 +180,10 @@ describe('bootstrapStore', () => {
 
   it('records both store phases when their loads reject', async () => {
     vi.mocked(useSettingStore().load).mockRejectedValueOnce(
-      new Error('settings failed')
+      new Error('settings failed'),
     )
     vi.mocked(useWorkflowStore().loadWorkflows).mockRejectedValueOnce(
-      new Error('workflows failed')
+      new Error('workflows failed'),
     )
     const milestone = vi.spyOn(bootstrapTracer, 'milestone')
     const previousPhaseCount = bootstrapTracer.summary().length
@@ -197,14 +197,14 @@ describe('bootstrapStore', () => {
     })
     const phaseRows = bootstrapTracer.summary().slice(previousPhaseCount)
     expect(phaseRows.map((row) => row.name)).toEqual(
-      expect.arrayContaining(['bootstrap/settings', 'bootstrap/workflows'])
+      expect.arrayContaining(['bootstrap/settings', 'bootstrap/workflows']),
     )
   })
 
   describe('custom node translations', () => {
     it('treats a missing /api/i18n endpoint as no translations', async () => {
       vi.mocked(api.getCustomNodesI18n).mockRejectedValueOnce(
-        requestFailure(404)
+        requestFailure(404),
       )
       const store = useBootstrapStore()
       void store.startStoreBootstrap()
@@ -220,9 +220,9 @@ describe('bootstrapStore', () => {
       {
         label: 'aborted by the browser',
         makeError: () =>
-          new AxiosError('Request aborted', AxiosError.ECONNABORTED)
+          new AxiosError('Request aborted', AxiosError.ECONNABORTED),
       },
-      { label: 'cancelled', makeError: () => new CanceledError() }
+      { label: 'cancelled', makeError: () => new CanceledError() },
     ])(
       'treats a request $label (page unload/redirect) as no translations',
       async ({ makeError }) => {
@@ -235,12 +235,74 @@ describe('bootstrapStore', () => {
         })
         expect(store.i18nError).toBeUndefined()
         expect(mergeCustomNodesI18n).not.toHaveBeenCalled()
-      }
+      },
     )
+
+    it.for([
+      {
+        label: 'a network error',
+        makeError: () =>
+          new AxiosError('Network Error', AxiosError.ERR_NETWORK),
+      },
+      { label: 'a 429', makeError: () => requestFailure(429) },
+      { label: 'a 503', makeError: () => requestFailure(503) },
+    ])(
+      'retries once after $label and loads the translations',
+      async ({ makeError }) => {
+        vi.mocked(api.getCustomNodesI18n)
+          .mockRejectedValueOnce(makeError())
+          .mockResolvedValueOnce({ en: {} })
+        const store = useBootstrapStore()
+        void store.startStoreBootstrap()
+
+        await vi.waitFor(() => expect(store.isI18nReady).toBe(true), {
+          timeout: 3_000,
+        })
+        expect(store.i18nError).toBeUndefined()
+        expect(api.getCustomNodesI18n).toHaveBeenCalledTimes(2)
+        expect(mergeCustomNodesI18n).toHaveBeenCalledWith({ en: {} })
+      },
+    )
+
+    it('surfaces a transient failure that persists after the retry', async () => {
+      vi.mocked(api.getCustomNodesI18n)
+        .mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
+        .mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
+      const store = useBootstrapStore()
+      void store.startStoreBootstrap()
+
+      await vi.waitFor(() => expect(store.i18nError).toBeDefined(), {
+        timeout: 3_000,
+      })
+      expect(api.getCustomNodesI18n).toHaveBeenCalledTimes(2)
+      expect(store.isI18nReady).toBe(false)
+    })
+
+    it('surfaces the original failure when the retry never responds', async () => {
+      vi.useFakeTimers()
+      try {
+        const unavailable = requestFailure(503)
+        vi.mocked(api.getCustomNodesI18n)
+          .mockRejectedValueOnce(unavailable)
+          .mockReturnValueOnce(new Promise(() => {}))
+        const store = useBootstrapStore()
+        void store.startStoreBootstrap()
+
+        await vi.advanceTimersByTimeAsync(1_000)
+        expect(api.getCustomNodesI18n).toHaveBeenCalledTimes(2)
+        expect(store.i18nError).toBeUndefined()
+
+        await vi.advanceTimersByTimeAsync(10_000)
+        expect(store.i18nError).toBe(unavailable)
+        expect(store.isI18nReady).toBe(false)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
 
     it('surfaces failures other than a missing endpoint', async () => {
       vi.mocked(api.getCustomNodesI18n).mockRejectedValueOnce(
-        requestFailure(500)
+        requestFailure(500),
       )
       const store = useBootstrapStore()
       void store.startStoreBootstrap()
@@ -249,6 +311,7 @@ describe('bootstrapStore', () => {
         expect(store.i18nError).toBeDefined()
       })
       expect(store.isI18nReady).toBe(false)
+      expect(api.getCustomNodesI18n).toHaveBeenCalledOnce()
     })
   })
 
@@ -325,8 +388,8 @@ describe('bootstrapStore', () => {
       Object.assign(useCloudWebSessionStore(), {
         state: {
           phase: 'signed_in',
-          session: fromPartial<WebSession>({ user: { id: 'user-a' } })
-        }
+          session: fromPartial<WebSession>({ user: { id: 'user-a' } }),
+        },
       })
       await bootstrapPromise
 
@@ -354,7 +417,7 @@ describe('bootstrapStore', () => {
         'auth-gate/identity',
         'auth-gate/sign-in',
         'auth-gate/user-store',
-        'auth-gate/needs-login'
+        'auth-gate/needs-login',
       ])
     })
 
@@ -393,7 +456,7 @@ describe('bootstrapStore', () => {
         expect(mockReportError).toHaveBeenCalledOnce()
         expect(mockReportError).toHaveBeenCalledWith(expect.anything(), {
           surface: 'platform',
-          errorType: 'bootstrap_auth_wait_timeout'
+          errorType: 'bootstrap_auth_wait_timeout',
         })
         expect(console.error).not.toHaveBeenCalled()
         expect(settingStore.isReady).toBe(false)

@@ -11,7 +11,7 @@ import type { IVideoConcatWidget } from '@comfyorg/graph-model/widgets'
 export function syncConcatOrderWithLinks(
   node: LGraphNode,
   widget: IVideoConcatWidget,
-  source: string
+  source: string,
 ) {
   let scope: EffectScope | undefined
 
@@ -32,7 +32,7 @@ export function syncConcatOrderWithLinks(
           if (!isEqual(translated, order)) {
             widget.value = { ...widget.value, order: translated }
           }
-        }
+        },
       )
     })
   }

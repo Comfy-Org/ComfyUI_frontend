@@ -19,7 +19,7 @@ import {
   ACCEPTED_IMAGE_TYPES,
   ACCEPTED_VIDEO_TYPES,
   isUntypedOrVideoWithoutExtension,
-  isUploadableVideo
+  isUploadableVideo,
 } from '@/utils/mediaUploadUtil'
 
 function isImageFile(file: File) {
@@ -33,7 +33,7 @@ type ImageUploadComboWidget = Omit<IBaseWidget, 'value' | 'callback'> & {
 
 const findFileComboWidget = (
   node: LGraphNode,
-  inputName: string
+  inputName: string,
 ): ImageUploadComboWidget | undefined =>
   node.widgets?.find((w): w is ImageUploadComboWidget => w.name === inputName)
 
@@ -41,11 +41,11 @@ export const useImageUploadWidget = () => {
   const widgetConstructor: ComfyWidgetConstructor = (
     node: LGraphNode,
     inputName: string,
-    inputData: InputSpec
+    inputData: InputSpec,
   ) => {
     if (!isImageUploadInput(inputData)) {
       throw new Error(
-        'Image upload widget requires imageInputName augmentation'
+        'Image upload widget requires imageInputName augmentation',
       )
     }
 
@@ -114,10 +114,10 @@ export const useImageUploadWidget = () => {
           fileComboWidget.name,
           newValue,
           oldValue,
-          fileComboWidget
+          fileComboWidget,
         )
         useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
-      }
+      },
     })
 
     const offCanvasTier = isComboWidget(fileComboWidget) ? 'never' : 'shown'
@@ -133,9 +133,9 @@ export const useImageUploadWidget = () => {
         surfaces: {
           canvas: 'shown',
           vueNode: offCanvasTier,
-          panel: offCanvasTier
-        }
-      }
+          panel: offCanvasTier,
+        },
+      },
     )
     uploadWidget.label = t('g.choose_file_to_upload')
 
@@ -143,7 +143,7 @@ export const useImageUploadWidget = () => {
     fileComboWidget.callback = function () {
       node.imgs = undefined
       nodeOutputStore.setNodeOutputs(node, String(fileComboWidget.value), {
-        isAnimated
+        isAnimated,
       })
       showCanvasPreview()
       node.graph?.setDirtyCanvas(true)
@@ -160,7 +160,7 @@ export const useImageUploadWidget = () => {
         | undefined
       if (fileValue != null) {
         nodeOutputStore.setNodeOutputs(node, String(fileValue), {
-          isAnimated
+          isAnimated,
         })
       }
       showCanvasPreview()

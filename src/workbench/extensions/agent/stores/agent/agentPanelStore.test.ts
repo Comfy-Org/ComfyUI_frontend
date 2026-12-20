@@ -100,7 +100,7 @@ describe('agentPanelStore engagement telemetry', () => {
       api.serverFeatureFlags.value = { agent }
 
       expect(useAgentPanelStore().comfyAgent).toBeUndefined()
-    }
+    },
   )
 
   it("leaves the standalone harness on its own agent, not ComfyUI's", () => {
@@ -109,7 +109,7 @@ describe('agentPanelStore engagement telemetry', () => {
     })
     vi.stubEnv('VITE_AGENT_STANDALONE', 'true')
     api.serverFeatureFlags.value = {
-      agent: { state: 'ready' }
+      agent: { state: 'ready' },
     }
     const store = useAgentPanelStore()
 
@@ -126,9 +126,9 @@ describe('agentPanelStore engagement telemetry', () => {
       store.close(source)
 
       expect(
-        localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')
+        localStorage.getItem('Comfy.AgentPanel.autoOpenEnded'),
       ).not.toBeNull()
-    }
+    },
   )
 
   it('keeps the automatic opens when the page goes away without a close', () => {
@@ -152,14 +152,14 @@ describe('agentPanelStore engagement telemetry', () => {
     store.enabled = true
     await nextTick()
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
-      source: 'restored'
+      source: 'restored',
     })
 
     vi.advanceTimersByTime(3000)
     store.close('close_button')
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'close_button',
-      open_duration_ms: 3000
+      open_duration_ms: 3000,
     })
   })
 
@@ -176,7 +176,7 @@ describe('agentPanelStore engagement telemetry', () => {
     await nextTick()
 
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenLastCalledWith({
-      source: 'restored'
+      source: 'restored',
     })
     expect(store.isOpen).toBe(true)
     expect(store.reportedFreeUseImpression).toBe(false)
@@ -192,7 +192,7 @@ describe('agentPanelStore engagement telemetry', () => {
 
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledTimes(1)
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
-      source: 'topbar_button'
+      source: 'topbar_button',
     })
   })
 
@@ -215,7 +215,7 @@ describe('agentPanelStore engagement telemetry', () => {
 
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'close_button',
-      open_duration_ms: 15000
+      open_duration_ms: 15000,
     })
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledOnce()
   })
@@ -230,9 +230,9 @@ describe('agentPanelStore engagement telemetry', () => {
 
     expect(store.isVisible).toBe(true)
     expect(
-      useTelemetry()!.trackAgentPanelOpened
+      useTelemetry()!.trackAgentPanelOpened,
     ).toHaveBeenCalledExactlyOnceWith({
-      source: 'automatic_consent'
+      source: 'automatic_consent',
     })
   })
 
@@ -253,7 +253,7 @@ describe('agentPanelStore engagement telemetry', () => {
     expect(store.isOpen).toBe(true)
     expect(store.isVisible).toBe(true)
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
-      source: 'restored'
+      source: 'restored',
     })
 
     store.suppressRestoredOpen()
@@ -276,7 +276,7 @@ describe('agentPanelStore engagement telemetry', () => {
     await nextTick()
     expect(store.isVisible).toBe(true)
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
-      source: 'restored'
+      source: 'restored',
     })
   })
 
@@ -293,7 +293,7 @@ describe('agentPanelStore engagement telemetry', () => {
 
     expect(store.isVisible).toBe(true)
     expect(
-      useTelemetry()!.trackAgentPanelOpened
+      useTelemetry()!.trackAgentPanelOpened,
     ).toHaveBeenCalledExactlyOnceWith({ source: 'topbar_button' })
   })
 
@@ -317,7 +317,7 @@ describe('agentPanelStore engagement telemetry', () => {
     store.toggle()
     expect(store.isOpen).toBe(true)
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
-      source: 'topbar_button'
+      source: 'topbar_button',
     })
 
     vi.advanceTimersByTime(5000)
@@ -325,7 +325,7 @@ describe('agentPanelStore engagement telemetry', () => {
     expect(store.isOpen).toBe(false)
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'close_button',
-      open_duration_ms: 5000
+      open_duration_ms: 5000,
     })
   })
 
@@ -337,7 +337,7 @@ describe('agentPanelStore engagement telemetry', () => {
     store.toggle()
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'topbar_button',
-      open_duration_ms: 250
+      open_duration_ms: 250,
     })
   })
 
@@ -348,7 +348,7 @@ describe('agentPanelStore engagement telemetry', () => {
     store.close('close_button')
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'close_button',
-      open_duration_ms: null
+      open_duration_ms: null,
     })
   })
 
@@ -377,10 +377,10 @@ describe('agentPanelStore pagehide teardown', () => {
     window.dispatchEvent(new Event('pagehide'))
 
     expect(
-      useTelemetry()!.trackAgentPanelClosed
+      useTelemetry()!.trackAgentPanelClosed,
     ).toHaveBeenCalledExactlyOnceWith({
       source: 'pagehide',
-      open_duration_ms: 4000
+      open_duration_ms: 4000,
     })
     expect(store.isOpen).toBe(true)
     expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBe('true')
@@ -421,11 +421,11 @@ describe('agentPanelStore pagehide teardown', () => {
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledTimes(2)
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenNthCalledWith(1, {
       source: 'pagehide',
-      open_duration_ms: 4000
+      open_duration_ms: 4000,
     })
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenNthCalledWith(2, {
       source: 'close_button',
-      open_duration_ms: 2000
+      open_duration_ms: 2000,
     })
   })
 
@@ -442,7 +442,7 @@ describe('agentPanelStore pagehide teardown', () => {
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledTimes(2)
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenNthCalledWith(2, {
       source: 'pagehide',
-      open_duration_ms: 1500
+      open_duration_ms: 1500,
     })
   })
 
@@ -460,7 +460,7 @@ describe('agentPanelStore pagehide teardown', () => {
 
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenNthCalledWith(2, {
       source: 'close_button',
-      open_duration_ms: 16000
+      open_duration_ms: 16000,
     })
   })
 
@@ -482,7 +482,7 @@ describe('agentPanelStore pagehide teardown', () => {
 
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'pagehide',
-      open_duration_ms: 0
+      open_duration_ms: 0,
     })
   })
 
@@ -500,12 +500,12 @@ describe('agentPanelStore pagehide teardown', () => {
     const pagehideCalls = vi
       .mocked(useTelemetry())!
       .trackAgentPanelClosed.mock.calls.filter(
-        ([metadata]) => metadata.source === 'pagehide'
+        ([metadata]) => metadata.source === 'pagehide',
       )
     expect(pagehideCalls).toHaveLength(2)
     expect(pagehideCalls[1][0]).toEqual({
       source: 'pagehide',
-      open_duration_ms: 1000
+      open_duration_ms: 1000,
     })
   })
 })
@@ -613,7 +613,7 @@ describe('agentPanelStore open-state persistence', () => {
       await nextTick()
 
       expect(store.view).toEqual(view)
-    }
+    },
   )
 })
 
@@ -637,44 +637,44 @@ describe('agentPanelStore width', () => {
       requested: 100,
       windowWidth: 1920,
       reserved: SIDEBAR_OPEN,
-      expected: 420
+      expected: 420,
     },
     {
       requested: 2000,
       windowWidth: 1920,
       reserved: SIDEBAR_OPEN,
-      expected: 960
+      expected: 960,
     },
     {
       requested: 700,
       windowWidth: 1920,
       reserved: SIDEBAR_OPEN,
-      expected: 700
+      expected: 700,
     },
     {
       requested: 2000,
       windowWidth: 1200,
       reserved: SIDEBAR_OPEN,
-      expected: 832
+      expected: 832,
     },
     {
       requested: 2000,
       windowWidth: 1200,
       reserved: SIDEBAR_CLOSED,
-      expected: 960
+      expected: 960,
     },
     {
       requested: 2000,
       windowWidth: 900,
       reserved: SIDEBAR_CLOSED,
-      expected: 844
+      expected: 844,
     },
     {
       requested: 2000,
       windowWidth: 700,
       reserved: SIDEBAR_OPEN,
-      expected: 332
-    }
+      expected: 332,
+    },
   ] as const)(
     'clamps a requested $requested to $expected in a $windowWidth window reserving $reserved',
     ({ requested, windowWidth, reserved, expected }) => {
@@ -685,7 +685,7 @@ describe('agentPanelStore width', () => {
       store.setWidth(requested)
 
       expect(store.width).toBe(expected)
-    }
+    },
   )
 
   it('toggleMaximize flips width between the min and max bounds', () => {
@@ -795,7 +795,7 @@ describe('agentPanelStore width', () => {
             rejectRefresh = reject
           }),
         false,
-        onLateError
+        onLateError,
       )
       await vi.advanceTimersByTimeAsync(15_000)
       await expect(refresh).resolves.toBe(false)
@@ -824,7 +824,7 @@ describe('agentPanelStore width', () => {
           }),
         false,
         undefined,
-        onLateSuccess
+        onLateSuccess,
       )
       await vi.advanceTimersByTimeAsync(15_000)
       await expect(refresh).resolves.toBe(false)

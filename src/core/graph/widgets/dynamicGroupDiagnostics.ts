@@ -16,7 +16,7 @@ let remoteRowCountNode: LGraphNode | undefined
 
 export function markDynamicGroupController(
   widget: IBaseWidget,
-  rowFields: number
+  rowFields: number,
 ): void {
   rowFieldCounts.set(widget, rowFields)
 }
@@ -32,7 +32,7 @@ export function dynamicGroupRowAllocationBound(widget: IBaseWidget): number {
   if (fields === undefined) return 0
   return Math.min(
     MAX_DYNAMIC_GROUP_ROWS,
-    Math.floor(MAX_DYNAMIC_GROUP_ROW_RESOURCES / (fields * 3 + 1))
+    Math.floor(MAX_DYNAMIC_GROUP_ROW_RESOURCES / (fields * 3 + 1)),
   )
 }
 
@@ -44,7 +44,7 @@ export function isRemoteDynamicGroupRowWrite(node: LGraphNode): boolean {
 /** Runs a document row-count write with node-scoped provenance. */
 export function applyRemoteDynamicGroupRowCount<T>(
   node: LGraphNode,
-  write: () => T
+  write: () => T,
 ): T {
   const previous = remoteRowCountNode
   remoteRowCountNode = node
@@ -58,7 +58,7 @@ export function applyRemoteDynamicGroupRowCount<T>(
 /** Whether a controller holds the row count its setter derives from `value`. */
 export function reachesDynamicGroupRowCount(
   widget: IBaseWidget,
-  value: unknown
+  value: unknown,
 ): boolean {
   if (typeof value !== 'number' || !Number.isFinite(value)) return false
   return widget.value === Math.max(widget.options.min ?? 0, Math.trunc(value))
@@ -74,7 +74,7 @@ function reportRowCount(
     surface: 'graph' | 'agent'
     level?: 'warning'
     tags?: Record<string, string>
-  }
+  },
 ): void {
   const key = `${report.errorType}:${node.type}:${operation}`
   if (!(isCloud || isHostTelemetryEnabled()) || reported.has(key)) return
@@ -87,9 +87,9 @@ function reportRowCount(
       ...report.tags,
       node_type: node.type,
       operation,
-      in_subgraph: isSubgraph(node.graph)
+      in_subgraph: isSubgraph(node.graph),
     },
-    context: counts
+    context: counts,
   })
 }
 
@@ -98,7 +98,7 @@ export function reportDynamicGroupRowRefusal(
   node: LGraphNode,
   operation: 'add_row' | 'remove_row',
   requested: number,
-  actual: number
+  actual: number,
 ): void {
   if (isRemoteDynamicGroupRowWrite(node)) return
   reportRowCount(
@@ -109,8 +109,8 @@ export function reportDynamicGroupRowRefusal(
       message: 'Refused a DynamicGroup row change',
       errorType: 'failure_resizing_dynamic_group_rows',
       surface: 'graph',
-      level: 'warning'
-    }
+      level: 'warning',
+    },
   )
 }
 
@@ -120,7 +120,7 @@ export function reportRemoteDynamicGroupRowMismatch(
   requested: unknown,
   actual: number,
   tags: Record<string, string>,
-  operation: 'remote_apply' | 'remote_remount' = 'remote_apply'
+  operation: 'remote_apply' | 'remote_remount' = 'remote_apply',
 ): void {
   reportRowCount(
     node,
@@ -130,7 +130,7 @@ export function reportRemoteDynamicGroupRowMismatch(
       message: 'Remote DynamicGroup row count did not apply',
       errorType: 'agent_graph_dynamic_group_rows_mismatch',
       surface: 'agent',
-      tags
-    }
+      tags,
+    },
   )
 }

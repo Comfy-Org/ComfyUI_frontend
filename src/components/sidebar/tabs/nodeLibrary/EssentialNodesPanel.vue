@@ -6,7 +6,7 @@
     >
       {{
         t('sideToolbar.nodeLibraryTab.noMatchingNodes', {
-          query: searchQuery
+          query: searchQuery,
         })
       }}
     </div>
@@ -27,7 +27,7 @@
       >
         <EssentialNodeCard
           v-for="tile in section.tiles.filter(
-            (tile) => !tile.media || mediaFilters[tile.media]
+            (tile) => !tile.media || mediaFilters[tile.media],
           )"
           :key="tile.nodeName"
           :preview-panel
@@ -37,7 +37,7 @@
       <div v-else class="flex flex-col gap-10 px-4">
         <div
           v-for="subgroup in section.subgroups?.filter(
-            (s) => mediaFilters[s.media]
+            (s) => mediaFilters[s.media],
           )"
           :id="`essentials-subgroup-${subgroup.key}`"
           :key="subgroup.key"
@@ -63,7 +63,7 @@
 </template>
 
 <script setup lang="ts">
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -71,7 +71,7 @@ import { resolveEssentialTileNodeDef } from '@/composables/useEssentialTileNodeD
 import type {
   EssentialsMediaType,
   EssentialSection,
-  EssentialTile
+  EssentialTile,
 } from '@/constants/essentialsNodes'
 import { ESSENTIAL_SECTIONS } from '@/constants/essentialsNodes'
 import { useNodeDefStore } from '@/stores/nodeDefStore'

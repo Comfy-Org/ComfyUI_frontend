@@ -10,7 +10,7 @@ import type { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import {
   getSelectedLinkIds,
   selectLinksInMarquee,
-  selectSlotLinks
+  selectSlotLinks,
 } from '@/lib/litegraph/src/canvas/linkSelection'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -21,21 +21,21 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { setLinkPolyline } from '@/renderer/core/canvas/linkPolylines'
 import {
   createMockCanvas,
-  createTestDragAndScale
+  createTestDragAndScale,
 } from '@/utils/__tests__/canvasTestUtils'
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMain }
+  messages: { en: enMain },
 })
 
 function createWorkflow(
   ds: Pick<DragAndScale, 'getViewportSize' | 'fitToBounds' | 'scale'> = {
     getViewportSize: () => [800, 600],
     fitToBounds: vi.fn(),
-    scale: 1
-  }
+    scale: 1,
+  },
 ) {
   const graph = new LGraph()
   const source = createTestNode(graph, [], ['number'], 'Load Checkpoint')
@@ -54,14 +54,14 @@ function createWorkflow(
 function clickSocket(
   graph: LGraph,
   node: LGraphNode,
-  type: 'input' | 'output'
+  type: 'input' | 'output',
 ) {
   selectSlotLinks(
     { graph, links_render_mode: LinkRenderType.SPLINE_LINK, deselectAll() {} },
     node,
     type,
     0,
-    { x: 0, y: 0 }
+    { x: 0, y: 0 },
   )
 }
 
@@ -74,7 +74,7 @@ function renderButton() {
 describe('LinkDestinationButton', () => {
   it.for([
     { name: 'type', type: 'Example', expected: 'Go to Example' },
-    { name: 'id', type: '', expected: undefined }
+    { name: 'id', type: '', expected: undefined },
   ])('names a node without a title by its $name', ({ type, expected }) => {
     const { graph, source, targets } = createWorkflow()
     source.title = ''
@@ -85,8 +85,8 @@ describe('LinkDestinationButton', () => {
 
     expect(
       screen.getByRole('button', {
-        name: expected ?? `Go to #${source.id}`
-      })
+        name: expected ?? `Go to #${source.id}`,
+      }),
     ).toBeInTheDocument()
   })
 
@@ -96,16 +96,16 @@ describe('LinkDestinationButton', () => {
     const { user } = renderButton()
 
     await user.click(
-      screen.getByRole('button', { name: 'Go to Load Checkpoint' })
+      screen.getByRole('button', { name: 'Go to Load Checkpoint' }),
     )
 
     expect(canvas.animateToBounds).toHaveBeenCalledWith(source.boundingRect, {
       zoom: 0,
-      viewport: [0, 0, 800, 600]
+      viewport: [0, 0, 800, 600],
     })
     expect(canvas.ds.fitToBounds).not.toHaveBeenCalled()
     const menuButton = await screen.findByRole('button', {
-      name: 'Go to a linked node'
+      name: 'Go to a linked node',
     })
     await waitFor(() => expect(menuButton).toHaveFocus())
   })
@@ -131,7 +131,7 @@ describe('LinkDestinationButton', () => {
     targets[1].pos = [400, -200]
 
     await user.click(
-      screen.getByRole('button', { name: 'Go to a linked node' })
+      screen.getByRole('button', { name: 'Go to a linked node' }),
     )
     const items = await screen.findAllByRole('menuitem')
     expect(items).toHaveLength(2)
@@ -141,10 +141,10 @@ describe('LinkDestinationButton', () => {
 
     expect(canvas.animateToBounds).toHaveBeenCalledWith(
       targets[1].boundingRect,
-      expect.anything()
+      expect.anything(),
     )
     const backButton = await screen.findByRole('button', {
-      name: 'Go to Load Checkpoint'
+      name: 'Go to Load Checkpoint',
     })
     await waitFor(() => expect(backButton).toHaveFocus())
   })
@@ -154,20 +154,20 @@ describe('LinkDestinationButton', () => {
       name: 'too tall to leave room for the menu',
       width: 300,
       height: 520,
-      scale: 1
+      scale: 1,
     },
     {
       name: 'too tall at the current zoom',
       width: 300,
       height: 300,
-      scale: 1.7
+      scale: 1.7,
     },
     {
       name: 'too wide at the current zoom',
       width: 900,
       height: 100,
-      scale: 1.2
-    }
+      scale: 1.2,
+    },
   ])(
     'centres the landing socket when the node is $name',
     async ({ width, height, scale }) => {
@@ -180,15 +180,15 @@ describe('LinkDestinationButton', () => {
       const { user } = renderButton()
 
       await user.click(
-        screen.getByRole('button', { name: 'Go to Load Checkpoint' })
+        screen.getByRole('button', { name: 'Go to Load Checkpoint' }),
       )
 
       const [x, y] = source.getOutputPos(0)
       expect(canvas.animateToBounds).toHaveBeenCalledWith(
         [x, y, 0, 0],
-        expect.anything()
+        expect.anything(),
       )
-    }
+    },
   )
 
   it('centres the source in the uncovered canvas at the current zoom in one step when animations are turned off', async () => {
@@ -206,13 +206,13 @@ describe('LinkDestinationButton', () => {
     const { user } = renderButton()
 
     await user.click(
-      screen.getByRole('button', { name: 'Go to Load Checkpoint' })
+      screen.getByRole('button', { name: 'Go to Load Checkpoint' }),
     )
 
     const [x, y, width, height] = source.boundingRect
     const [centerX, centerY] = ds.convertOffsetToCanvas([
       x + width / 2,
-      y + height / 2
+      y + height / 2,
     ])
     expect(ds.scale).toBe(1.7)
     expect(centerX).toBeCloseTo(250)
@@ -228,10 +228,10 @@ describe('LinkDestinationButton', () => {
       vi.fn<typeof window.matchMedia>((query) => {
         const result = matchMedia(query)
         vi.spyOn(result, 'matches', 'get').mockReturnValue(
-          query === '(prefers-reduced-motion: reduce)'
+          query === '(prefers-reduced-motion: reduce)',
         )
         return result
-      })
+      }),
     )
     const ds = createTestDragAndScale()
     ds.offset = [13, 29]
@@ -242,13 +242,13 @@ describe('LinkDestinationButton', () => {
     const { user } = renderButton()
 
     await user.click(
-      screen.getByRole('button', { name: 'Go to Load Checkpoint' })
+      screen.getByRole('button', { name: 'Go to Load Checkpoint' }),
     )
 
     const [x, y, width, height] = source.boundingRect
     const [centerX, centerY] = ds.convertOffsetToCanvas([
       x + width / 2,
-      y + height / 2
+      y + height / 2,
     ])
     expect(centerX).toBeCloseTo(400)
     expect(centerY).toBeCloseTo(300)
@@ -260,7 +260,7 @@ describe('LinkDestinationButton', () => {
     const [link] = [...graph.links.values()]
     setLinkPolyline(link, () => [
       { x: 0, y: 10 },
-      { x: 100, y: 10 }
+      { x: 100, y: 10 },
     ])
     selectLinksInMarquee({ graph, renderedPaths: [link] }, [40, 0, 20, 40], 50)
 

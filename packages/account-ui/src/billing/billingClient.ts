@@ -15,7 +15,7 @@ import type {
   CreditsReader,
   PaymentMethodsReader,
   PlansReader,
-  TopupCommand
+  TopupCommand,
 } from '@comfyorg/account-core/billing'
 
 /**
@@ -40,7 +40,7 @@ export interface BillingClient {
 }
 
 export const BILLING_CLIENT_KEY: InjectionKey<BillingClient> = Symbol(
-  'comfy:account-ui:billing-client'
+  'comfy:account-ui:billing-client',
 )
 
 export function provideBillingClient(client: BillingClient): void {
@@ -63,12 +63,12 @@ export function disposeBillingClient(client: BillingClient): void {
 }
 
 export function useBillingClient<K extends keyof BillingClient>(
-  explicit: Pick<BillingClient, K> | undefined
+  explicit: Pick<BillingClient, K> | undefined,
 ): Pick<BillingClient, K> {
   const client = explicit ?? inject(BILLING_CLIENT_KEY)
   if (client === undefined) {
     throw new Error(
-      'No billing client: pass one to the composable or call provideBillingClient() in an ancestor'
+      'No billing client: pass one to the composable or call provideBillingClient() in an ancestor',
     )
   }
   return client

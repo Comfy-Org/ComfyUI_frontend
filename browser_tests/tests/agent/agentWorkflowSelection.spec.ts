@@ -32,7 +32,7 @@ const test = mergeTests(agentTest, workflowSelectionTest).extend<{
           (
             window.app!.extensionManager as WorkspaceStore
           ).workflow.getWorkflowByPath(target)?.isLoaded,
-        path
+        path,
       )
     const tabs = page.getByTestId('workflow-tab')
     const topbar = new Topbar(page)
@@ -51,13 +51,13 @@ const test = mergeTests(agentTest, workflowSelectionTest).extend<{
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
     await expect(tabs).toHaveCount(2)
     for (const [store, prefix] of [
-      ['local', 'Comfy.Workflow.DraftIndex.v2:'],
-      ['session', 'Comfy.Workflow.OpenPaths:']
+      ['local', 'Comfy.Workflow.DraftIndex.v'],
+      ['session', 'Comfy.Workflow.OpenPaths:'],
     ] as const)
       await expect
         .poll(() =>
@@ -67,11 +67,11 @@ const test = mergeTests(agentTest, workflowSelectionTest).extend<{
               return Object.keys(storage).some(
                 (key) =>
                   key.startsWith(keyPrefix) &&
-                  storage.getItem(key)!.includes(`"${target}"`)
+                  storage.getItem(key)!.includes(`"${target}"`),
               )
             },
-            [store, prefix, path]
-          )
+            [store, prefix, path],
+          ),
         )
         .toBe(true)
 
@@ -83,7 +83,7 @@ const test = mergeTests(agentTest, workflowSelectionTest).extend<{
     expect(workflowSelection.savedPaths).toHaveLength(0)
 
     await use({ name, path, foregroundName, isLoaded })
-  }
+  },
 })
 
 test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
@@ -98,7 +98,7 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
 
   test('retains a closed-workflow reference across panel reopen, navigation, and removal', async ({
     page,
-    workflowSelection
+    workflowSelection,
   }, testInfo) => {
     const panel = page.locator('#agent-panel-root')
     const topbar = new Topbar(page)
@@ -106,7 +106,7 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
     const tabs = page.getByTestId('workflow-tab')
@@ -121,17 +121,17 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
     await expect(composer).toHaveText('')
     await expect(panel.getByTestId('user-message-bubble')).toBeVisible()
     await expect(panel.getByTestId('user-message-bubble')).toHaveText([
-      'Start in this workflow'
+      'Start in this workflow',
     ])
     await expect(panel.getByTestId('pending-send-error')).toBeVisible()
     await expect(panel.getByTestId('pending-send-error')).toContainText(
-      enMessages.agent.sendFailedUncertain
+      enMessages.agent.sendFailedUncertain,
     )
     await composer.fill('@')
     await panel
       .getByRole('menuitem', {
         name: enMessages.agent.workflows,
-        exact: true
+        exact: true,
       })
       .click()
     await panel
@@ -144,19 +144,19 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
     await page
       .getByRole('button', {
         name: enMessages.agent.entryButton,
-        exact: true
+        exact: true,
       })
       .click()
     await expect(composer).toHaveText(
-      'Unsaved Workflow Use this workflow as inspiration'
+      'Unsaved Workflow Use this workflow as inspiration',
     )
     const chip = panel.getByTestId('workflow-reference-chip')
     const open = chip.getByRole('button', {
       name: 'Open Unsaved Workflow',
-      exact: true
+      exact: true,
     })
     const remove = chip.getByRole('button', {
-      name: 'Remove Unsaved Workflow reference'
+      name: 'Remove Unsaved Workflow reference',
     })
     await expect(remove).toHaveCSS('opacity', '0')
     await open.hover()
@@ -167,21 +167,21 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
     expect(removeBox).not.toBeNull()
     expect(removeBox!.y).toBeLessThan(chipBox!.y)
     expect(removeBox!.x + removeBox!.width).toBeGreaterThan(
-      chipBox!.x + chipBox!.width
+      chipBox!.x + chipBox!.width,
     )
     await testInfo.attach('workflow-chip-hover', {
       body: await panel.screenshot({
-        path: testInfo.outputPath('workflow-chip-hover.png')
+        path: testInfo.outputPath('workflow-chip-hover.png'),
       }),
-      contentType: 'image/png'
+      contentType: 'image/png',
     })
     await open.click()
     await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow')
     await expect(panel.getByRole('note')).toContainText(
-      enMessages.agent.viewingDifferentWorkflow
+      enMessages.agent.viewingDifferentWorkflow,
     )
     await expect(composer).toHaveText(
-      'Unsaved Workflow Use this workflow as inspiration'
+      'Unsaved Workflow Use this workflow as inspiration',
     )
     await expect(chip).toBeVisible()
     expect(workflowSelection.postedMessages).toHaveLength(1)
@@ -194,7 +194,7 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
     await expect(chip).toHaveCount(0)
     await expect(composer).toHaveText('Use this workflow as inspiration')
     await expect(panel.getByRole('note')).toContainText(
-      enMessages.agent.viewingDifferentWorkflow
+      enMessages.agent.viewingDifferentWorkflow,
     )
     await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow')
     expect(workflowSelection.postedMessages).toHaveLength(1)
@@ -202,7 +202,7 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
 
   test('explains disabled node references while viewing another workflow', async ({
     page,
-    workflowSelection
+    workflowSelection,
   }, testInfo) => {
     const panel = page.locator('#agent-panel-root')
     const topbar = new Topbar(page)
@@ -210,7 +210,7 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
     await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (2)')
@@ -220,13 +220,13 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
     await composer.press('Enter')
     await expect.poll(() => workflowSelection.postedMessages.length).toBe(1)
     await expect(panel.getByTestId('pending-send-error')).toContainText(
-      enMessages.agent.sendFailedUncertain
+      enMessages.agent.sendFailedUncertain,
     )
     await composer.fill('@')
     await panel
       .getByRole('menuitem', {
         name: enMessages.agent.workflows,
-        exact: true
+        exact: true,
       })
       .click()
     await panel
@@ -236,23 +236,23 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
       .getByTestId('workflow-reference-chip')
       .getByRole('button', {
         name: 'Open Unsaved Workflow',
-        exact: true
+        exact: true,
       })
       .click()
     await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow')
 
     const reason = enMessages.agent.switchWorkflowForNodes.replace(
       '{workflowName}',
-      'Unsaved Workflow (2)'
+      'Unsaved Workflow (2)',
     )
     const tooltip = new Tooltip(page).named(reason)
     const addToPrompt = panel.getByRole('button', {
-      name: enMessages.agent.addToPrompt
+      name: enMessages.agent.addToPrompt,
     })
     await addToPrompt.click()
     const plusNodes = page.getByRole('menuitem', {
       name: enMessages.agent.nodes,
-      exact: true
+      exact: true,
     })
     await expect(plusNodes).toHaveAttribute('aria-disabled', 'true')
     await expect(plusNodes).toHaveAccessibleDescription(reason)
@@ -274,16 +274,16 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
     expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(composerBox!.y)
     const nodes = panel.getByRole('menuitem', {
       name: enMessages.agent.nodes,
-      exact: true
+      exact: true,
     })
     await expect(nodes).toHaveAttribute('aria-disabled', 'true')
     await nodes.hover()
     await expect(tooltip).toBeVisible()
     await testInfo.attach('disabled-node-references', {
       body: await panel.screenshot({
-        path: testInfo.outputPath('disabled-node-references.png')
+        path: testInfo.outputPath('disabled-node-references.png'),
       }),
-      contentType: 'image/png'
+      contentType: 'image/png',
     })
     await composer.press('Enter')
     await expect(nodes).toBeVisible()
@@ -303,7 +303,7 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
     await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (3)')
@@ -320,7 +320,7 @@ test.describe(
       page,
       toast,
       backgroundWorkflow,
-      workflowSelection
+      workflowSelection,
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -334,17 +334,17 @@ test.describe(
         .getByRole('menuitem', { name: enMessages.agent.nodes, exact: true })
         .click()
       await expect(
-        agentPanel.root.getByRole('menuitem', { name: 'Note', exact: true })
+        agentPanel.root.getByRole('menuitem', { name: 'Note', exact: true }),
       ).toBeVisible()
 
       await expect(
-        toast.withText(enMessages.agent.targetNavigationUnavailable)
+        toast.withText(enMessages.agent.targetNavigationUnavailable),
       ).toHaveCount(0)
       await expect(
-        toast.withText(enMessages.shareWorkflow.saveFailedTitle)
+        toast.withText(enMessages.shareWorkflow.saveFailedTitle),
       ).toHaveCount(0)
       await expect(
-        agentPanel.root.getByText(enMessages.agent.viewingDifferentWorkflow)
+        agentPanel.root.getByText(enMessages.agent.viewingDifferentWorkflow),
       ).toHaveCount(0)
       expect(workflowSelection.savedPaths).toHaveLength(0)
     })
@@ -353,7 +353,7 @@ test.describe(
       page,
       toast,
       backgroundWorkflow,
-      workflowSelection
+      workflowSelection,
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -362,37 +362,37 @@ test.describe(
       await agentPanel.root
         .getByRole('menuitem', {
           name: enMessages.agent.workflows,
-          exact: true
+          exact: true,
         })
         .click()
       expect(await backgroundWorkflow.isLoaded()).toBe(false)
       await agentPanel.root
         .getByRole('menuitem', {
           name: `${backgroundWorkflow.name} ${enMessages.agent.unsavedWorkflow}`,
-          exact: true
+          exact: true,
         })
         .click()
       await expect.poll(() => workflowSelection.savedPaths.length).toBe(1)
       workflowSelection.finishSave(true)
 
       await expect(
-        agentPanel.root.getByTestId('workflow-reference-chip')
+        agentPanel.root.getByTestId('workflow-reference-chip'),
       ).toHaveText(backgroundWorkflow.name)
       await expect(
-        toast.withText(enMessages.shareWorkflow.saveFailedTitle)
+        toast.withText(enMessages.shareWorkflow.saveFailedTitle),
       ).toHaveCount(0)
       await expect(new Topbar(page).getActiveTab()).toHaveText(
-        backgroundWorkflow.foregroundName
+        backgroundWorkflow.foregroundName,
       )
       expect(workflowSelection.savedPaths[0]).toBe(backgroundWorkflow.path)
 
       const savedGraph = await page.evaluate(async (path) => {
         const response = await fetch(
-          `/api/userdata/${encodeURIComponent(path)}`
+          `/api/userdata/${encodeURIComponent(path)}`,
         )
         return (await response.json()) as ComfyWorkflowJSON
       }, backgroundWorkflow.path)
       expect(savedGraph.nodes.map(({ type }) => type)).toContain('Note')
     })
-  }
+  },
 )

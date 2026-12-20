@@ -2,7 +2,7 @@ import type { History } from './history'
 import type { Document } from './document'
 import type {
   CompactRect as Rect,
-  Point2D as Vec2
+  Point2D as Vec2,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Compositor } from './compositor'
 import type { ContentStore } from './content'
@@ -28,7 +28,7 @@ export function defaultControl(): ToolControl {
     cursor: 'default',
     wantsClick: true,
     wantsDoubleClick: false,
-    motionMode: 'compressed'
+    motionMode: 'compressed',
   }
 }
 

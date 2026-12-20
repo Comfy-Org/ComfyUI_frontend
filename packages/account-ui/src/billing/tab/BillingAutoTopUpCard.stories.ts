@@ -9,7 +9,7 @@ import type { AutoTopUpMemberView } from './autoTopUpMemberView'
 import {
   autoTopUpCardCopy,
   autoTopUpMemberBlockCopy,
-  memberView
+  memberView,
 } from './__fixtures__/autoTopUpCopy'
 import { loaded, notConfiguredSettings } from './__fixtures__/autoTopUpSettings'
 
@@ -20,8 +20,8 @@ const meta: Meta<typeof BillingAutoTopUpCard> = {
   argTypes: {
     offView: {
       control: 'select',
-      options: ['off', 'noPaymentMethod', 'noDefaultPaymentMethod']
-    }
+      options: ['off', 'noPaymentMethod', 'noDefaultPaymentMethod'],
+    },
   },
   args: {
     copy: autoTopUpCardCopy,
@@ -30,15 +30,15 @@ const meta: Meta<typeof BillingAutoTopUpCard> = {
     setup: null,
     state: loaded(),
     onAction: fn(),
-    onRetry: fn()
+    onRetry: fn(),
   },
   decorators: [
     (story) => ({
       components: { story, TooltipProvider },
       template:
-        '<TooltipProvider><div class="w-[720px] bg-background p-6"><story /></div></TooltipProvider>'
-    })
-  ]
+        '<TooltipProvider><div class="w-[720px] bg-background p-6"><story /></div></TooltipProvider>',
+    }),
+  ],
 }
 
 export default meta
@@ -57,7 +57,7 @@ export const Off: Story = { args: { state: OFF } }
 export const OnHold: Story = { args: { state: loaded({ status: 'on_hold' }) } }
 
 export const PausedByBudget: Story = {
-  args: { state: loaded({ status: 'paused_by_budget' }) }
+  args: { state: loaded({ status: 'paused_by_budget' }) },
 }
 
 export const Failed: Story = { args: { state: loaded({ status: 'failed' }) } }
@@ -66,26 +66,26 @@ export const TurnedOff: Story = {
   args: {
     state: loaded({
       status: 'failed',
-      disabled_reason: 'consecutive_declines'
-    })
-  }
+      disabled_reason: 'consecutive_declines',
+    }),
+  },
 }
 
 export const MaximumReached: Story = {
   args: {
     state: loaded({
       status: 'paused_by_budget',
-      monthly_budget_is_default: true
-    })
-  }
+      monthly_budget_is_default: true,
+    }),
+  },
 }
 
 export const NoPaymentMethod: Story = {
-  args: { state: OFF, offView: 'noPaymentMethod' }
+  args: { state: OFF, offView: 'noPaymentMethod' },
 }
 
 export const NoDefaultPaymentMethod: Story = {
-  args: { state: OFF, offView: 'noDefaultPaymentMethod' }
+  args: { state: OFF, offView: 'noDefaultPaymentMethod' },
 }
 
 const memberBlock = (view?: AutoTopUpMemberView): Story => ({
@@ -93,8 +93,8 @@ const memberBlock = (view?: AutoTopUpMemberView): Story => ({
     components: { BillingAutoTopUpMemberBlock },
     setup: () => ({ copy: autoTopUpMemberBlockCopy, view }),
     template:
-      '<BillingAutoTopUpMemberBlock :copy="copy" :view="view" locale="en" />'
-  })
+      '<BillingAutoTopUpMemberBlock :copy="copy" :view="view" locale="en" />',
+  }),
 })
 
 export const MemberBlock = memberBlock()
@@ -104,17 +104,17 @@ export const MemberOn = memberBlock(memberView())
 export const MemberOff = memberBlock(memberView({ status: 'off' }))
 
 export const MemberLimitReached = memberBlock(
-  memberView({ status: 'paused_by_budget' })
+  memberView({ status: 'paused_by_budget' }),
 )
 
 export const MemberMaximumReached = memberBlock(
-  memberView({ status: 'paused_by_budget', monthly_budget_is_default: true })
+  memberView({ status: 'paused_by_budget', monthly_budget_is_default: true }),
 )
 
 export const MemberFailed = memberBlock(memberView({ status: 'failed' }))
 
 export const MemberTurnedOff = memberBlock(
-  memberView({ status: 'failed', disabled_reason: 'consecutive_declines' })
+  memberView({ status: 'failed', disabled_reason: 'consecutive_declines' }),
 )
 
 export const MemberOnHold = memberBlock(memberView({ status: 'on_hold' }))
@@ -123,6 +123,6 @@ export const PlatformRestyled: Story = {
   args: {
     state: loaded({ status: 'failed' }),
     variants: { failed: 'destructive' },
-    classes: { card: 'rounded-md border-dashed', title: 'text-base' }
-  }
+    classes: { card: 'rounded-md border-dashed', title: 'text-base' },
+  },
 }

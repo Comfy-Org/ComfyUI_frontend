@@ -28,7 +28,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 const tabs = [
   ['linearMode.mobileControls', 'icon-[lucide--play]', 'control'],
   ['nodeHelpPage.outputs', 'icon-[comfy--image-ai-edit]', 'preview'],
-  ['sideToolbar.assets', 'icon-[lucide--images]', 'output']
+  ['sideToolbar.assets', 'icon-[lucide--images]', 'output'],
 ]
 
 const canvasStore = useCanvasStore()
@@ -42,7 +42,7 @@ const queueStore = useQueueStore()
 const workflowService = useWorkflowService()
 const workflowStore = useWorkflowStore()
 const { toggle: toggleFullscreen } = useFullscreen(undefined, {
-  autoExit: true
+  autoExit: true,
 })
 
 const activeIndex = ref(1)
@@ -60,7 +60,7 @@ const { distanceX, isSwiping } = usePointerSwipe(sliderPaneRef, {
     if (distanceX.value < 0)
       activeIndex.value = Math.max(activeIndex.value - 1, 0)
     else activeIndex.value = Math.min(activeIndex.value + 1, tabs.length - 1)
-  }
+  },
 })
 
 const translate = computed(() => {
@@ -83,8 +83,8 @@ const workflowOptions = computed(() =>
     label: workflow.filename,
     icon: workflow.activeState?.extra?.linearMode
       ? 'icon-[lucide--panels-top-left]'
-      : undefined
-  }))
+      : undefined,
+  })),
 )
 const activeWorkflowPath = computed({
   get: () => workflowStore.activeWorkflow?.path ?? '',
@@ -92,7 +92,7 @@ const activeWorkflowPath = computed({
     const workflow = workflowStore.getWorkflowByPath(path)
     if (workflow)
       void workflowService.openWorkflow(workflow, { initiator: 'user' })
-  }
+  },
 })
 
 const fileMenuItems = computed<MenuItem[]>(() => {
@@ -104,7 +104,7 @@ const fileMenuItems = computed<MenuItem[]>(() => {
     commandIdToMenuItem('Comfy.SaveWorkflowAs'),
     { separator: true },
     commandIdToMenuItem('Comfy.ExportWorkflow'),
-    commandIdToMenuItem('Comfy.ExportWorkflowAPI')
+    commandIdToMenuItem('Comfy.ExportWorkflowAPI'),
   ]
   for (const item of items) {
     if (item.separator) {
@@ -119,12 +119,12 @@ const menuEntries = computed<MenuItem[]>(() => [
   {
     ...commandIdToMenuItem('Comfy.BrowseTemplates'),
     label: t('sideToolbar.templates'),
-    icon: 'icon-[comfy--template]'
+    icon: 'icon-[comfy--template]',
   },
   { separator: true },
   {
     label: t('icon.file'),
-    items: fileMenuItems.value
+    items: fileMenuItems.value,
   },
   {
     label: t('g.edit'),
@@ -134,14 +134,14 @@ const menuEntries = computed<MenuItem[]>(() => [
       { separator: true },
       commandIdToMenuItem('Comfy.RefreshNodeDefinitions'),
       commandIdToMenuItem('Comfy.Memory.UnloadModels'),
-      commandIdToMenuItem('Comfy.Memory.UnloadModelsAndExecutionCache')
-    ]
+      commandIdToMenuItem('Comfy.Memory.UnloadModelsAndExecutionCache'),
+    ],
   },
   {
     label: t('linearMode.enterNodeGraph'),
     icon: 'icon-[comfy--workflow]',
     badge: t('contextMenu.new'),
-    command: () => (canvasStore.linearMode = false)
+    command: () => (canvasStore.linearMode = false),
   },
   { separator: true },
   {
@@ -150,25 +150,25 @@ const menuEntries = computed<MenuItem[]>(() => [
       label: palette.name,
       icon:
         themeStore.activePresetId === palette.id ? 'icon-[lucide--check]' : '',
-      command: () => themeService.setActiveTheme(palette.id)
-    }))
+      command: () => themeService.setActiveTheme(palette.id),
+    })),
   },
   { separator: true },
   {
     ...commandIdToMenuItem('Comfy.ShowSettingsDialog'),
-    label: t('menu.settings')
+    label: t('menu.settings'),
   },
   {
     label: t('linearMode.giveFeedback'),
     icon: 'icon-[lucide--megaphone] size-4',
     command: () =>
-      window.open(APP_MODE_FEEDBACK_FORM_URL, '_blank', 'noopener,noreferrer')
+      window.open(APP_MODE_FEEDBACK_FORM_URL, '_blank', 'noopener,noreferrer'),
   },
   {
     label: t('menu.fullscreen'),
     icon: 'icon-[lucide--fullscreen]',
-    command: toggleFullscreen
-  }
+    command: toggleFullscreen,
+  },
 ])
 </script>
 <template>

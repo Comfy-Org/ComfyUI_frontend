@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 
 import {
   agentConversationTest as test,
-  THREAD_ID
+  THREAD_ID,
 } from '@e2e/fixtures/agentConversationFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -12,7 +12,7 @@ import {
   backgroundEdits,
   backgroundTabChats,
   FOREGROUND_NAME,
-  USER_NOTE_POSITION
+  USER_NOTE_POSITION,
 } from '@e2e/fixtures/data/agent/backgroundTabEdits'
 import { AgentWorkflowChatsMock } from '@e2e/fixtures/helpers/agentWorkflowChats'
 
@@ -35,14 +35,14 @@ test.describe(
         agentConversation.serveWorkflow(BACKGROUND.id, {
           ...agentConversation.conversation.workflow.seed,
           nodes: [],
-          links: []
+          links: [],
         })
         await new AgentWorkflowChatsMock(
           backgroundTabChats({
             id: agentConversation.conversation.workflow.id,
             threadId: THREAD_ID,
-            request: aRequest
-          })
+            request: aRequest,
+          }),
         ).route(page)
       })
 
@@ -53,7 +53,7 @@ test.describe(
           .click()
         await expect(panel.userMessageBubbles).toHaveText([BACKGROUND.request])
         await expect(
-          topbar.getWorkflowTab(BACKGROUND.name).and(topbar.getActiveTab())
+          topbar.getWorkflowTab(BACKGROUND.name).and(topbar.getActiveTab()),
         ).toBeVisible()
       })
 
@@ -65,7 +65,7 @@ test.describe(
 
     test('are on the canvas when the user returns to that tab', async ({
       agentConversation,
-      page
+      page,
     }) => {
       const panel = new AgentPanel(page)
       const topbar = agentConversation.topbar
@@ -75,7 +75,7 @@ test.describe(
         await topbar.getWorkflowTab(BACKGROUND.name).click()
         await expect(panel.userMessageBubbles).toHaveText([BACKGROUND.request])
         await expect(
-          topbar.getWorkflowTab(BACKGROUND.name).and(topbar.getActiveTab())
+          topbar.getWorkflowTab(BACKGROUND.name).and(topbar.getActiveTab()),
         ).toBeVisible()
       })
 
@@ -85,21 +85,21 @@ test.describe(
       await test.step('returning to A shows every background edit', async () => {
         await topbar.getWorkflowTab(FOREGROUND_NAME).click()
         await expect(
-          topbar.getWorkflowTab(FOREGROUND_NAME).and(topbar.getActiveTab())
+          topbar.getWorkflowTab(FOREGROUND_NAME).and(topbar.getActiveTab()),
         ).toBeVisible()
         await expect(panel.userMessageBubbles).toHaveText([aRequest])
         for (const { id, title } of BACKGROUND_NODES)
           await expect(
             agentConversation.vueNodes
               .getNodeLocator(String(id))
-              .getByTestId('node-title')
+              .getByTestId('node-title'),
           ).toHaveText(title)
       })
     })
 
     test('do not rebind a tab the user edited while its chat was loading', async ({
       agentConversation,
-      page
+      page,
     }) => {
       const panel = new AgentPanel(page)
       const topbar = agentConversation.topbar
@@ -113,7 +113,7 @@ test.describe(
 
       const subscribesBefore = agentConversation.subscribeCount(BACKGROUND.id)
       const transcript = await agentConversation.holdTranscript(
-        BACKGROUND.threadId
+        BACKGROUND.threadId,
       )
 
       const noteId =
@@ -122,10 +122,10 @@ test.describe(
           await transcript.requested
           const id = await agentConversation.addNoteThroughSearchBox({
             x: USER_NOTE_POSITION[0],
-            y: USER_NOTE_POSITION[1]
+            y: USER_NOTE_POSITION[1],
           })
           await expect(
-            agentConversation.vueNodes.getNodeLocator(id)
+            agentConversation.vueNodes.getNodeLocator(id),
           ).toBeVisible()
           return id
         })
@@ -134,7 +134,7 @@ test.describe(
         transcript.release()
         await expect(panel.userMessageBubbles).toHaveText([BACKGROUND.request])
         await expect(
-          agentConversation.vueNodes.getNodeLocator(noteId)
+          agentConversation.vueNodes.getNodeLocator(noteId),
         ).toBeVisible()
       })
 
@@ -146,9 +146,9 @@ test.describe(
           .poll(() => agentConversation.subscribeCount(aId))
           .toBeGreaterThan(aSubscribes)
         expect(agentConversation.subscribeCount(BACKGROUND.id)).toBe(
-          subscribesBefore
+          subscribesBefore,
         )
       })
     })
-  }
+  },
 )

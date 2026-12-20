@@ -15,7 +15,7 @@ describe('categorizeBundle', () => {
     ['assets/useSettingStore-x1.js', 'Data & Services'],
     ['assets/useFoo-x1.js', 'Utilities & Hooks'],
     ['assets/three-x1.js', 'Vendor & Third-Party'],
-    ['assets/zzz-x1.js', 'Other']
+    ['assets/zzz-x1.js', 'Other'],
   ] as const)('%s → %s', ([fileName, category]) => {
     expect(categorizeBundle(fileName)).toBe(category)
   })
@@ -46,7 +46,7 @@ describe('size report', () => {
       category: categorizeBundle(file),
       size,
       gzip: Math.round(size / 2),
-      brotli: Math.round(size / 3)
+      brotli: Math.round(size / 3),
     }
   }
 
@@ -54,12 +54,12 @@ describe('size report', () => {
     const curr = writeBundles([
       bundle('assets/index-a.js', 1000),
       bundle('assets/GraphView-a.js', 3000),
-      bundle('assets/SettingsPanel-a.js', 500)
+      bundle('assets/SettingsPanel-a.js', 500),
     ])
     const prev = writeBundles([
       bundle('assets/index-a.js', 1000),
       bundle('assets/GraphView-a.js', 2000),
-      bundle('assets/useFoo-a.js', 400)
+      bundle('assets/useFoo-a.js', 400),
     ])
 
     const report = await buildBundleReport(curr, prev)
@@ -70,14 +70,14 @@ describe('size report', () => {
       removed: 1,
       increased: 1,
       decreased: 0,
-      unchanged: 1
+      unchanged: 1,
     })
     expect(report.overall.metrics.diff.size).toBe(3000 + 500 - 2000 - 400)
     expect(report.categories.map((c) => c.name)).toEqual([
       'App Entry Points',
       'Graph Workspace',
       'Panels & Settings',
-      'Utilities & Hooks'
+      'Utilities & Hooks',
     ])
 
     const markdown = renderReport(report)
@@ -104,7 +104,7 @@ describe('size report', () => {
     writeFileSync(join(curr, 'broken.json'), '{"file":"assets/x.js"}')
 
     await expect(
-      buildBundleReport(curr, join(curr, 'missing'))
+      buildBundleReport(curr, join(curr, 'missing')),
     ).rejects.toThrow()
   })
 })

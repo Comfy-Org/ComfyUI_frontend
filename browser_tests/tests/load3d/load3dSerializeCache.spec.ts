@@ -30,7 +30,7 @@ function getLoad3dImageInput(body: unknown, nodeId: string): Load3dImageInput {
 test.describe('Load3D serialize cache', { tag: '@vue-nodes' }, () => {
   test('starting a recording forces the next queue to re-capture (FE-905)', async ({
     comfyPage,
-    load3d
+    load3d,
   }) => {
     const exec = new ExecutionHelper(comfyPage)
 
@@ -38,7 +38,7 @@ test.describe('Load3D serialize cache', { tag: '@vue-nodes' }, () => {
     await exec.run({
       onPromptRequest: (body) => {
         firstBody = body
-      }
+      },
     })
     const firstInput = getLoad3dImageInput(firstBody, '1')
     expect(firstInput.recording).toBe('')
@@ -50,14 +50,14 @@ test.describe('Load3D serialize cache', { tag: '@vue-nodes' }, () => {
     await exec.run({
       onPromptRequest: (body) => {
         secondBody = body
-      }
+      },
     })
     const secondInput = getLoad3dImageInput(secondBody, '1')
 
     expect(
       secondInput.image,
       'after starting a recording, the next queue must re-capture ' +
-        '(image filename must change) so the recording is not dropped'
+        '(image filename must change) so the recording is not dropped',
     ).not.toBe(firstInput.image)
   })
 })

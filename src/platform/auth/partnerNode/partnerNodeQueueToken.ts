@@ -3,7 +3,7 @@ import {
   desktopHostPartnerNodeToken,
   desktopHostSessionRevision,
   desktopHostUser,
-  desktopHostWorkspaceToken
+  desktopHostWorkspaceToken,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import type { PartnerNodeTokenTarget } from '@/platform/auth/partnerNode/partnerNodeTokenSource'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
@@ -20,7 +20,7 @@ function mintTarget(workspaceId: string): PartnerNodeTokenTarget | undefined {
     return {
       ownerUid: hostUser.id,
       workspaceId,
-      credential: () => desktopHostWorkspaceToken(workspaceId)
+      credential: () => desktopHostWorkspaceToken(workspaceId),
     }
   }
   const authStore = useAuthStore()
@@ -32,7 +32,7 @@ function mintTarget(workspaceId: string): PartnerNodeTokenTarget | undefined {
 /** The workspace's partner-node token for `auth_token_comfy_org`, or the workspace token when none is available or the Desktop session changed meanwhile. */
 export async function queueAuthToken(
   workspaceToken: string | undefined,
-  workspaceId: string | null
+  workspaceId: string | null,
 ): Promise<string | undefined> {
   if (!workspaceToken || !workspaceId || isCloud) return workspaceToken
   if (!useFeatureFlags().flags.partnerNodeTokenEnabled) return workspaceToken

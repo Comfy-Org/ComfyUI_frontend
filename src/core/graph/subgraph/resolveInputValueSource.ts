@@ -32,12 +32,12 @@ const passThroughTypes = new Set([
   'PrimitiveString',
   'PrimitiveStringMultiline',
   'PrimitiveBoolean',
-  PRIMITIVE_NODE_TYPE
+  PRIMITIVE_NODE_TYPE,
 ])
 
 function valueWidgetId(
   scope: GraphScope,
-  node: NodeState
+  node: NodeState,
 ): WidgetId | undefined {
   const widgets = useWidgetValueStore()
   if (node.type === PRIMITIVE_NODE_TYPE)
@@ -50,7 +50,7 @@ export function resolveInputValueSource(
   scope: GraphScope,
   host: NodeState,
   inputIndex: number,
-  hostWidgetId: WidgetId
+  hostWidgetId: WidgetId,
 ): InputValueSource {
   const links = useLinkStore()
   const nodes = useNodeDataStore()
@@ -60,7 +60,7 @@ export function resolveInputValueSource(
       kind: 'editable',
       node: host,
       widgetId: hostWidgetId,
-      shared: false
+      shared: false,
     }
 
   const seen = new Set<NodeId>()
@@ -100,17 +100,17 @@ export function resolveInputValueSource(
 /** Each widget input of {@link host}, keyed by input name, with the source its value is edited through. */
 export function resolveInputValueSources(
   rootGraphId: string,
-  host: NodeState
+  host: NodeState,
 ): Map<string, InputValueSource> {
   const scope = graphScopeOf({
     id: host.graphId,
-    rootGraph: { id: rootGraphId }
+    rootGraph: { id: rootGraphId },
   })
   return new Map(
     host.inputs.flatMap(({ name, widgetId }, index) =>
       widgetId
         ? [[name, resolveInputValueSource(scope, host, index, widgetId)]]
-        : []
-    )
+        : [],
+    ),
   )
 }

@@ -17,7 +17,7 @@ import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projec
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   clearProjectWorkflowMeta,
-  setProjectWorkflowMeta
+  setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -25,7 +25,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   RenderedTreeExplorerNode,
-  TreeExplorerNode
+  TreeExplorerNode,
 } from '@/types/treeExplorerTypes'
 import { flattenTree } from '@/utils/treeUtil'
 vi.mock(import('firebase/auth'))
@@ -34,7 +34,7 @@ const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 
 beforeEach(() => {
@@ -42,7 +42,7 @@ beforeEach(() => {
     'Sidebar'
   vi.mocked(useWorkflowStore().syncWorkflows).mockResolvedValue(undefined)
   vi.mocked(useWorkflowBookmarkStore().loadBookmarks).mockResolvedValue(
-    undefined
+    undefined,
   )
 })
 
@@ -52,11 +52,11 @@ const { capturedRoots, mockExpandNode, mockToggleNodeOnEvent } = vi.hoisted(
       search: null as TreeExplorerNode<ComfyWorkflow> | null,
       open: null as TreeExplorerNode<ComfyWorkflow> | null,
       browseExpandedKeys: undefined as Record<string, boolean> | undefined,
-      expandBrowse: (_keys: Record<string, boolean>) => {}
+      expandBrowse: (_keys: Record<string, boolean>) => {},
     },
     mockExpandNode: vi.fn(),
-    mockToggleNodeOnEvent: vi.fn()
-  })
+    mockToggleNodeOnEvent: vi.fn(),
+  }),
 )
 
 const getSearchRoot = () => capturedRoots.search
@@ -69,8 +69,8 @@ const resetCapturedSearchRoot = () => {
 vi.mock<unknown>(
   import('@comfyorg/design-system/navigation/SidebarTopArea'),
   () => ({
-    default: { name: 'SidebarTopArea', template: '<div><slot /></div>' }
-  })
+    default: { name: 'SidebarTopArea', template: '<div><slot /></div>' },
+  }),
 )
 
 vi.mock<unknown>(import('@/components/common/TreeExplorer.vue'), () => ({
@@ -86,13 +86,13 @@ vi.mock<unknown>(import('@/components/common/TreeExplorer.vue'), () => ({
         expandedKeys?: Record<string, boolean>
       },
       {
-        emit
+        emit,
       }: {
         emit: (
           event: 'update:expandedKeys',
-          keys: Record<string, boolean>
+          keys: Record<string, boolean>,
         ) => void
-      }
+      },
     ) {
       if (props.selectionKeys !== undefined) {
         capturedRoots.expandBrowse = (keys) => emit('update:expandedKeys', keys)
@@ -107,8 +107,8 @@ vi.mock<unknown>(import('@/components/common/TreeExplorer.vue'), () => ({
           capturedRoots.open = props.root
         }
       })
-    }
-  }
+    },
+  },
 }))
 
 vi.mock<unknown>(
@@ -118,9 +118,9 @@ vi.mock<unknown>(
       name: 'TreeExplorerTreeNode',
       template:
         '<div><slot name="before-label" :node="node" /><slot /><slot name="actions" :node="node" /></div>',
-      props: ['node']
-    }
-  })
+      props: ['node'],
+    },
+  }),
 )
 
 vi.mock<unknown>(
@@ -129,23 +129,23 @@ vi.mock<unknown>(
     default: {
       name: 'SidebarTabTemplate',
       template:
-        '<div><slot name="alt-title" /><slot name="tool-buttons" /><slot name="header" /><slot name="body" /></div>'
-    }
-  })
+        '<div><slot name="alt-title" /><slot name="tool-buttons" /><slot name="header" /><slot name="body" /></div>',
+    },
+  }),
 )
 
 vi.mock<unknown>(
   import('@/components/sidebar/tabs/workflows/WorkflowTreeLeaf.vue'),
   () => ({
-    default: { name: 'WorkflowTreeLeaf', template: '<div />', props: ['node'] }
-  })
+    default: { name: 'WorkflowTreeLeaf', template: '<div />', props: ['node'] },
+  }),
 )
 
 vi.mock<unknown>(import('@/composables/useTreeExpansion'), () => ({
   useTreeExpansion: () => ({
     expandNode: mockExpandNode,
-    toggleNodeOnEvent: mockToggleNodeOnEvent
-  })
+    toggleNodeOnEvent: mockToggleNodeOnEvent,
+  }),
 }))
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
@@ -153,7 +153,7 @@ vi.mock(import('@/platform/workflow/core/services/workflowService'))
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: { en: {} },
 })
 
 const createMockWorkflow = (path: string, instanceId?: string) =>
@@ -165,11 +165,11 @@ const createMockWorkflow = (path: string, instanceId?: string) =>
     isTemporary: false,
     suffix: 'json',
     directory: 'workflows',
-    ...(instanceId ? { instanceId } : {})
+    ...(instanceId ? { instanceId } : {}),
   })
 
 const getLeafPaths = (
-  root: TreeExplorerNode<ComfyWorkflow> | null
+  root: TreeExplorerNode<ComfyWorkflow> | null,
 ): string[] => {
   if (!root) return []
   return flattenTree<ComfyWorkflow>(root)
@@ -194,20 +194,20 @@ describe('BaseWorkflowsSidebarTab', () => {
       props: {
         title: 'Workflows',
         searchSubject: 'Workflow',
-        dataTestid: 'workflows-sidebar'
+        dataTestid: 'workflows-sidebar',
       },
       global: {
         plugins: [i18n],
-        stubs: { teleport: true }
-      }
+        stubs: { teleport: true },
+      },
     })
 
   it('returns an empty filtered workflow set when searchQuery is empty', async () => {
     Object.assign(useWorkflowStore(), {
       workflows: [
         createMockWorkflow('workflows/test-alpha.json'),
-        createMockWorkflow('workflows/test-beta.json')
-      ]
+        createMockWorkflow('workflows/test-beta.json'),
+      ],
     })
 
     renderComponent()
@@ -219,7 +219,7 @@ describe('BaseWorkflowsSidebarTab', () => {
 
   it('keeps the browse view for a whitespace-only query', async () => {
     Object.assign(useWorkflowStore(), {
-      workflows: [createMockWorkflow('workflows/my workflow.json')]
+      workflows: [createMockWorkflow('workflows/my workflow.json')],
     })
 
     renderComponent()
@@ -236,7 +236,7 @@ describe('BaseWorkflowsSidebarTab', () => {
     const nested = createMockWorkflow('workflows/nested/alpha.json')
     Object.assign(useWorkflowStore(), {
       workflows: [nested],
-      persistedWorkflows: [nested]
+      persistedWorkflows: [nested],
     })
     renderComponent()
     await nextTick()
@@ -255,8 +255,8 @@ describe('BaseWorkflowsSidebarTab', () => {
       workflows: [
         createMockWorkflow('workflows/test-alpha.json'),
         createMockWorkflow('workflows/other-workflow.json'),
-        createMockWorkflow('workflows/TEST-gamma.json')
-      ]
+        createMockWorkflow('workflows/TEST-gamma.json'),
+      ],
     })
 
     renderComponent()
@@ -302,8 +302,8 @@ describe('BaseWorkflowsSidebarTab', () => {
       workflows: [
         createMockWorkflow('workflows/test-alpha.json'),
         createMockWorkflow('workflows/TEST-alpha-2.json'),
-        createMockWorkflow('workflows/test-beta.json')
-      ]
+        createMockWorkflow('workflows/test-beta.json'),
+      ],
     })
 
     renderComponent()
@@ -312,13 +312,13 @@ describe('BaseWorkflowsSidebarTab', () => {
     await nextTick()
     expect(getLeafPaths(getSearchRoot())).toEqual([
       'workflows/TEST-alpha-2.json',
-      'workflows/test-alpha.json'
+      'workflows/test-alpha.json',
     ])
 
     Object.assign(useWorkflowStore(), {
       workflows: useWorkflowStore().workflows.filter(
-        (workflow) => workflow.path !== 'workflows/TEST-alpha-2.json'
-      )
+        (workflow) => workflow.path !== 'workflows/TEST-alpha-2.json',
+      ),
     })
     await nextTick()
 
@@ -328,7 +328,7 @@ describe('BaseWorkflowsSidebarTab', () => {
   it('duplicates a workflow from its sidebar context menu as a user activation', async () => {
     const workflow = createMockWorkflow('workflows/source.json')
     Object.assign(useWorkflowStore(), {
-      workflows: [workflow]
+      workflows: [workflow],
     })
 
     renderComponent()
@@ -341,17 +341,17 @@ describe('BaseWorkflowsSidebarTab', () => {
     const contextMenuItems = leafNode.contextMenuItems
     assert(typeof contextMenuItems === 'function')
     const duplicateItem = contextMenuItems(
-      fromPartial<RenderedTreeExplorerNode<ComfyWorkflow>>(leafNode)
+      fromPartial<RenderedTreeExplorerNode<ComfyWorkflow>>(leafNode),
     ).find((item) => item.label === 'g.duplicate')
     assert.exists(duplicateItem)
     await duplicateItem.command?.({
       originalEvent: new Event('click'),
-      item: duplicateItem
+      item: duplicateItem,
     })
 
     expect(useWorkflowService().duplicateWorkflow).toHaveBeenCalledWith(
       workflow,
-      { initiator: 'user' }
+      { initiator: 'user' },
     )
   })
 
@@ -362,13 +362,13 @@ describe('BaseWorkflowsSidebarTab', () => {
       await userEvent.type(screen.getByRole('combobox'), 'source')
       await nextTick()
       const leafNode = getSearchRoot()?.children?.find(
-        (child) => child.data === workflow
+        (child) => child.data === workflow,
       )
       assert.exists(leafNode)
       const contextMenuItems = leafNode.contextMenuItems
       assert(typeof contextMenuItems === 'function')
       return contextMenuItems(
-        fromPartial<RenderedTreeExplorerNode<ComfyWorkflow>>(leafNode)
+        fromPartial<RenderedTreeExplorerNode<ComfyWorkflow>>(leafNode),
       )
     }
 
@@ -381,13 +381,13 @@ describe('BaseWorkflowsSidebarTab', () => {
         isPersisted: true,
         isTemporary,
         suffix: 'json',
-        directory: 'workflows'
+        directory: 'workflows',
       })
 
     beforeEach(async () => {
       distribution.isCloud = true
       vi.mocked(projectsApi.list).mockResolvedValue(
-        structuredClone(listProjectsByRole.owner)
+        structuredClone(listProjectsByRole.owner),
       )
       await useProjectsStore().load()
     })
@@ -407,15 +407,15 @@ describe('BaseWorkflowsSidebarTab', () => {
         isPersisted: true,
         isTemporary: false,
         suffix: 'json',
-        directory: 'workflows'
+        directory: 'workflows',
       })
       setProjectWorkflowMeta('inst-proj', {
         id: 'wf-studio-source',
         projectId: 'proj-studio',
-        latestVersion: 5
+        latestVersion: 5,
       })
       const item = (await menuFor(workflow)).find(
-        ({ label }) => label === 'projects.copy.menuItem'
+        ({ label }) => label === 'projects.copy.menuItem',
       )
       assert.exists(item)
       await item.command?.({ originalEvent: new Event('click'), item })
@@ -426,15 +426,15 @@ describe('BaseWorkflowsSidebarTab', () => {
           props: {
             workflowName: 'source',
             mirrorName: 'source',
-            sourceWorkflow: { id: 'wf-studio-source', latestVersion: 5 }
-          }
-        })
+            sourceWorkflow: { id: 'wf-studio-source', latestVersion: 5 },
+          },
+        }),
       )
     })
 
     it('opens the copy dialog for a saved workflow on Cloud', async () => {
       const item = (await menuFor(savedWorkflow())).find(
-        ({ label }) => label === 'projects.copy.menuItem'
+        ({ label }) => label === 'projects.copy.menuItem',
       )
       assert.exists(item)
       await item.command?.({ originalEvent: new Event('click'), item })
@@ -442,8 +442,8 @@ describe('BaseWorkflowsSidebarTab', () => {
       expect(useDialogStore().showDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           key: 'copy-to-project',
-          props: { workflowName: 'source', mirrorName: 'source' }
-        })
+          props: { workflowName: 'source', mirrorName: 'source' },
+        }),
       )
     })
 
@@ -453,12 +453,12 @@ describe('BaseWorkflowsSidebarTab', () => {
       {
         case: 'while it has unsaved edits',
         cloud: true,
-        state: { isModified: true }
-      }
+        state: { isModified: true },
+      },
     ])('is not offered $case', async ({ cloud, state }) => {
       distribution.isCloud = cloud
       const labels = (await menuFor(savedWorkflow(state))).map(
-        ({ label }) => label
+        ({ label }) => label,
       )
 
       expect(labels).not.toContain('projects.copy.menuItem')
@@ -476,7 +476,7 @@ describe('BaseWorkflowsSidebarTab', () => {
       Object.assign(useWorkflowStore(), { workflows: [workflow] })
       const failure = new Error('userdata read failed')
       vi.mocked(useWorkflowService().openWorkflow).mockRejectedValueOnce(
-        failure
+        failure,
       )
 
       renderComponent()
@@ -484,11 +484,11 @@ describe('BaseWorkflowsSidebarTab', () => {
       await nextTick()
 
       const leafNode = getSearchRoot()?.children?.find(
-        (child) => child.data === workflow
+        (child) => child.data === workflow,
       )
       assert.exists(leafNode)
       await expect(
-        leafNode.handleClick?.(new MouseEvent('click'))
+        leafNode.handleClick?.(new MouseEvent('click')),
       ).rejects.toThrow('userdata read failed')
       expect(useToast().toasts).toHaveLength(0)
     })
@@ -496,16 +496,16 @@ describe('BaseWorkflowsSidebarTab', () => {
     it('catches and toasts openWorkflow errors with server code for project workflows', async () => {
       const workflow = createMockWorkflow(
         'workflows/remote.json',
-        'inst-remote'
+        'inst-remote',
       )
       setProjectWorkflowMeta('inst-remote', {
         id: 'wf-1',
         projectId: 'proj-studio',
-        latestVersion: 1
+        latestVersion: 1,
       })
       Object.assign(useWorkflowStore(), { workflows: [workflow] })
       vi.mocked(useWorkflowService().openWorkflow).mockRejectedValueOnce(
-        new WorkspaceApiError('Not found', 404, 'not_found')
+        new WorkspaceApiError('Not found', 404, 'not_found'),
       )
 
       renderComponent()
@@ -513,30 +513,30 @@ describe('BaseWorkflowsSidebarTab', () => {
       await nextTick()
 
       const leafNode = getSearchRoot()?.children?.find(
-        (child) => child.data === workflow
+        (child) => child.data === workflow,
       )
       assert.exists(leafNode)
       await leafNode.handleClick?.(new MouseEvent('click'))
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
-          description: 'Not found (not_found)'
-        })
+          description: 'Not found (not_found)',
+        }),
       ])
     })
 
     it('swallows AbortError when opening a project workflow', async () => {
       const workflow = createMockWorkflow(
         'workflows/aborted.json',
-        'inst-aborted'
+        'inst-aborted',
       )
       setProjectWorkflowMeta('inst-aborted', {
         id: 'wf-2',
         projectId: 'proj-studio',
-        latestVersion: 1
+        latestVersion: 1,
       })
       Object.assign(useWorkflowStore(), { workflows: [workflow] })
       vi.mocked(useWorkflowService().openWorkflow).mockRejectedValueOnce(
-        new DOMException('The selected project changed', 'AbortError')
+        new DOMException('The selected project changed', 'AbortError'),
       )
 
       renderComponent()
@@ -544,7 +544,7 @@ describe('BaseWorkflowsSidebarTab', () => {
       await nextTick()
 
       const leafNode = getSearchRoot()?.children?.find(
-        (child) => child.data === workflow
+        (child) => child.data === workflow,
       )
       assert.exists(leafNode)
       await leafNode.handleClick?.(new MouseEvent('click'))
@@ -557,7 +557,7 @@ describe('BaseWorkflowsSidebarTab', () => {
       setProjectWorkflowMeta('inst-g', {
         id: 'wf-g',
         projectId: 'proj-studio',
-        latestVersion: 1
+        latestVersion: 1,
       })
       Object.assign(useWorkflowStore(), { workflows: [workflow] })
       vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(true)
@@ -567,7 +567,7 @@ describe('BaseWorkflowsSidebarTab', () => {
       await nextTick()
 
       const leafNode = getSearchRoot()?.children?.find(
-        (child) => child.data === workflow
+        (child) => child.data === workflow,
       )
       assert.exists(leafNode)
       await leafNode.handleClick?.(new MouseEvent('click'))
@@ -584,12 +584,12 @@ describe('BaseWorkflowsSidebarTab', () => {
       setSelectedProjectId('proj-brand')
       const workflow = createMockWorkflow(
         'workflows/retained.json',
-        'inst-retained'
+        'inst-retained',
       )
       setProjectWorkflowMeta('inst-retained', {
         id: 'wf-studio',
         projectId: 'proj-studio',
-        latestVersion: 1
+        latestVersion: 1,
       })
       Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
       vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(true)
@@ -598,7 +598,7 @@ describe('BaseWorkflowsSidebarTab', () => {
       await nextTick()
 
       const leafNode = getOpenRoot()?.children?.find(
-        (child) => child.data === workflow
+        (child) => child.data === workflow,
       )
       assert.exists(leafNode)
       await leafNode.handleClick?.(new MouseEvent('click'))
@@ -615,16 +615,16 @@ describe('BaseWorkflowsSidebarTab', () => {
       setSelectedProjectId('proj-brand')
       const workflow = createMockWorkflow(
         'workflows/retained-search.json',
-        'inst-retained-search'
+        'inst-retained-search',
       )
       setProjectWorkflowMeta('inst-retained-search', {
         id: 'wf-studio-search',
         projectId: 'proj-studio',
-        latestVersion: 1
+        latestVersion: 1,
       })
       Object.assign(useWorkflowStore(), {
         workflows: [workflow],
-        openWorkflows: [workflow]
+        openWorkflows: [workflow],
       })
       vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(true)
 
@@ -633,7 +633,7 @@ describe('BaseWorkflowsSidebarTab', () => {
       await nextTick()
 
       const leafNode = getSearchRoot()?.children?.find(
-        (child) => child.data === workflow
+        (child) => child.data === workflow,
       )
       assert.exists(leafNode)
       await leafNode.handleClick?.(new MouseEvent('click'))

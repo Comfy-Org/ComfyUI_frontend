@@ -4,7 +4,7 @@ import type { Locator, Page, Request } from '@playwright/test'
 import type {
   AgentPostMessageRequest,
   AgentRunMode,
-  UploadImageResponse
+  UploadImageResponse,
 } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
@@ -19,7 +19,7 @@ import {
   agentTest,
   bootAgentApp,
   loadIntoBootWorkflow,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
@@ -53,13 +53,13 @@ const NODE_DEFINITIONS: Record<string, ComfyNodeDef> = {
     input: { required: {} },
     output: [],
     output_is_list: [],
-    output_name: []
-  }
+    output_name: [],
+  },
 }
 
 function markerWorkflow(
   id: number,
-  title: string
+  title: string,
 ): WorkflowJSON & ComfyWorkflowJSON {
   return {
     last_node_id: id,
@@ -76,35 +76,35 @@ function markerWorkflow(
         mode: 0,
         inputs: [],
         outputs: [],
-        properties: {}
-      }
+        properties: {},
+      },
     ],
     links: [],
     groups: [],
     config: {},
     extra: {},
-    version: 0.4
+    version: 0.4,
   }
 }
 
 const CURRENT_WORKFLOW = markerWorkflow(
   CURRENT_CANVAS_NODE_ID,
-  CURRENT_CANVAS_TITLE
+  CURRENT_CANVAS_TITLE,
 )
 const ATTACHED_WORKFLOW = markerWorkflow(
   ATTACHED_WORKFLOW_NODE_ID,
-  ATTACHED_WORKFLOW_TITLE
+  ATTACHED_WORKFLOW_TITLE,
 )
 const IMPORTED_RESULT = markerWorkflow(
   IMPORTED_RESULT_NODE_ID,
-  IMPORTED_RESULT_TITLE
+  IMPORTED_RESULT_TITLE,
 )
 
 async function uploadedWorkflow(request: Request): Promise<unknown> {
   const body = request.postDataBuffer()
   if (!body) throw new Error('The attached-workflow upload has no body')
   const form = await new Response(new Uint8Array(body), {
-    headers: { 'content-type': request.headers()['content-type'] ?? '' }
+    headers: { 'content-type': request.headers()['content-type'] ?? '' },
   }).formData()
   const file = form.get('image')
   if (!(file instanceof File))
@@ -125,7 +125,7 @@ function hasAttachedWorkflowMarker(value: unknown): boolean {
       'type' in node &&
       node.type === MARKER_TYPE &&
       'title' in node &&
-      node.title === ATTACHED_WORKFLOW_TITLE
+      node.title === ATTACHED_WORKFLOW_TITLE,
   )
 }
 
@@ -139,7 +139,7 @@ class AgentAttachedWorkflowImportFixture {
     'workflow_id' | 'attachments'
   > = {
     workflow_id: CURRENT_WORKFLOW_ID,
-    attachments: [UPLOADED_REF]
+    attachments: [UPLOADED_REF],
   }
   public readonly importedName = IMPORTED_NAME
   public readonly importedResultNode: Locator
@@ -152,12 +152,12 @@ class AgentAttachedWorkflowImportFixture {
 
   constructor(private readonly page: Page) {
     const host = new HostDoc(IMPORTED_WORKFLOW_ID, IMPORTED_RESULT, {
-      types: {}
+      types: {},
     })
     this.hostSocket = new AgentFollowerHostSocket(
       page,
       IMPORTED_WORKFLOW_ID,
-      host
+      host,
     )
     const vueNodes = new VueNodeHelpers(page)
     this.activeCanvasNode = vueNodes
@@ -177,34 +177,34 @@ class AgentAttachedWorkflowImportFixture {
     const upload: UploadImageResponse = {
       name: UPLOADED_REF,
       subfolder: '',
-      type: 'input'
+      type: 'input',
     }
     const runMode: AgentRunMode = {
       mode: 'ask_approval',
-      credit_limit: null
+      credit_limit: null,
     }
     const accepted: AgentTurnAccepted = {
       thread_id: THREAD_ID,
       message_id: MESSAGE_ID,
-      workflow_id: IMPORTED_WORKFLOW_ID
+      workflow_id: IMPORTED_WORKFLOW_ID,
     }
 
     await this.hostSocket.install()
     await this.page.route('**/api/experiment/models', (route) =>
-      route.fulfill(jsonRoute([]))
+      route.fulfill(jsonRoute([])),
     )
     await this.page.route('**/api/agent/threads?*', (route) =>
-      route.fulfill(jsonRoute(emptyAgentThreadList()))
+      route.fulfill(jsonRoute(emptyAgentThreadList())),
     )
     await this.page.route('**/api/agent/run-mode', (route) =>
-      route.fulfill(jsonRoute(runMode))
+      route.fulfill(jsonRoute(runMode)),
     )
     await this.page.route('**/api/upload/image', async (route) => {
       const uploaded = await uploadedWorkflow(route.request())
       if (!hasAttachedWorkflowMarker(uploaded)) {
         return route.fulfill({
           ...jsonRoute({ error: 'Attached workflow marker missing' }),
-          status: 422
+          status: 422,
         })
       }
       return route.fulfill(jsonRoute(upload))
@@ -213,7 +213,7 @@ class AgentAttachedWorkflowImportFixture {
       if (route.request().method() !== 'POST')
         return route.fulfill(jsonRoute([]))
       const parsed = zAgentPostMessageRequest.safeParse(
-        route.request().postDataJSON()
+        route.request().postDataJSON(),
       )
       this.postedTurnValue = parsed.success
         ? parsed.data
@@ -227,7 +227,7 @@ class AgentAttachedWorkflowImportFixture {
       vueNodes: true,
       beforeNavigate: async (page) => {
         await mockWorkflowPersistence(page, CURRENT_WORKFLOW_ID)
-      }
+      },
     })
     await loadIntoBootWorkflow(this.page, CURRENT_WORKFLOW)
   }
@@ -238,7 +238,7 @@ class AgentAttachedWorkflowImportFixture {
     await this.agentPanel.fileInput.setInputFiles({
       name: this.attachmentName,
       mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(ATTACHED_WORKFLOW))
+      buffer: Buffer.from(JSON.stringify(ATTACHED_WORKFLOW)),
     })
   }
 
@@ -269,12 +269,12 @@ class AgentAttachedWorkflowImportFixture {
         workflow_id: IMPORTED_WORKFLOW_ID,
         name: IMPORTED_NAME,
         thread_id: THREAD_ID,
-        message_id: MESSAGE_ID
-      }
+        message_id: MESSAGE_ID,
+      },
     })
     this.hostSocket.send({
       type: 'agent_message_done',
-      data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null }
+      data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
     })
     await this.hostSocket.waitForSubscribe()
   }
@@ -287,5 +287,5 @@ export const agentAttachedWorkflowImportTest = agentTest.extend<{
     const fixture = new AgentAttachedWorkflowImportFixture(page)
     await fixture.setup(agentFlagEnabled)
     await use(fixture)
-  }
+  },
 })

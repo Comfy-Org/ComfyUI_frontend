@@ -20,13 +20,13 @@ export class NodeAppearanceEditor {
 
   async backgroundColor(nodeId: number | string): Promise<string> {
     return this.wrapper(nodeId).evaluate(
-      (element) => getComputedStyle(element).backgroundColor
+      (element) => getComputedStyle(element).backgroundColor,
     )
   }
 
   async borderRadius(nodeId: number | string): Promise<string> {
     return this.wrapper(nodeId).evaluate(
-      (element) => getComputedStyle(element).borderTopLeftRadius
+      (element) => getComputedStyle(element).borderTopLeftRadius,
     )
   }
 

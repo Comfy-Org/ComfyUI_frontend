@@ -15,7 +15,7 @@ async function commitValue(value: string) {
 
 function renderField() {
   return render(PropertyNumberField, {
-    props: { label: 'X', value: 40, min: 0, max: 100 }
+    props: { label: 'X', value: 40, min: 0, max: 100 },
   })
 }
 

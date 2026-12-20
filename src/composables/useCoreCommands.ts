@@ -1,6 +1,6 @@
 import {
   copyToCanvasClipboard,
-  pasteFromCanvasClipboard
+  pasteFromCanvasClipboard,
 } from '@/core/graph/clipboard/canvasClipboard'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
@@ -10,27 +10,28 @@ import { useExternalLink } from '@/composables/useExternalLink'
 import { useModelSelectorDialog } from '@/composables/useModelSelectorDialog'
 import {
   DEFAULT_DARK_THEME_PRESET,
-  DEFAULT_LIGHT_THEME_PRESET
+  DEFAULT_LIGHT_THEME_PRESET,
 } from '@comfyorg/theme-core/builtInThemePresets'
 
 import {
   cycleLinkVisibilityMode,
   getLinkVisibilityMode,
-  setLinkVisibilityMode
+  setLinkVisibilityMode,
 } from '@/composables/graph/linkVisibilityMode'
 import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
+import { convertSetGetNodesToNamedLinks } from '@/core/graph/namedOutputs/setGetMigration'
 import { tryToggleWidgetPromotion } from '@/core/graph/subgraph/promotionUtils'
 import { t } from '@/i18n'
 import {
   LGraphEventMode,
   LGraphGroup,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   deleteSelectedLinks,
   hideSelectedLinks,
   showSelectedLinks,
-  toggleNodeLinks
+  toggleNodeLinks,
 } from '@/lib/litegraph/src/canvas/linkSelection'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { openModelLibraryBrowser } from '@/platform/assets/integration/openModelLibraryBrowser'
@@ -51,7 +52,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
   useCanvasStore,
-  useTitleEditorStore
+  useTitleEditorStore,
 } from '@/renderer/core/canvas/canvasStore'
 import { renderWorkflowImage } from '@/renderer/core/canvas/workflowImage/renderWorkflowImage'
 import { api } from '@/scripts/api'
@@ -75,7 +76,7 @@ import { ensureWorkflowSuffix, getWorkflowSuffix } from '@/utils/formatUtil'
 import { getAllNonIoNodesInSubgraph } from '@/utils/graphTraversalUtil'
 import {
   ManagerUIState,
-  useManagerState
+  useManagerState,
 } from '@/platform/customNodes/manager/composables/useManagerState'
 import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
@@ -116,7 +117,7 @@ export function useCoreCommands(): ComfyCommand[] {
   const getTracker = () => workflowStore.activeWorkflow?.changeTracker
 
   const moveSelectedNodes = (
-    positionUpdater: (pos: Point, gridSize: number) => Point
+    positionUpdater: (pos: Point, gridSize: number) => Point,
   ) => {
     const selectedNodes = getSelectedNodes()
     if (selectedNodes.length === 0) return
@@ -139,20 +140,20 @@ export function useCoreCommands(): ComfyCommand[] {
         if (!can('project.workflow', 'write_own')) return
         const previousWorkflowHadNodes = useApp().rootGraph._nodes.length > 0
         const loaded = await workflowService.loadBlankWorkflow({
-          initiator: 'user'
+          initiator: 'user',
         })
         if (typeof loaded === 'object') useNewTabStartStore().offer(loaded)
         telemetry?.trackWorkflowCreated({
           workflow_type: 'blank',
-          previous_workflow_had_nodes: previousWorkflowHadNodes
+          previous_workflow_had_nodes: previousWorkflowHadNodes,
         })
-      }
+      },
     },
     {
       id: 'Comfy.NewTabStart.FocusSearch',
       icon: 'icon-[lucide--search]',
       label: 'Focus start screen search',
-      function: focusStartScreenSearch
+      function: focusStartScreenSearch,
     },
     {
       id: 'Comfy.OpenWorkflow',
@@ -162,7 +163,7 @@ export function useCoreCommands(): ComfyCommand[] {
       category: 'essentials' as const,
       function: () => {
         useApp().ui.loadFile()
-      }
+      },
     },
     {
       id: 'Comfy.LoadDefaultWorkflow',
@@ -173,9 +174,9 @@ export function useCoreCommands(): ComfyCommand[] {
         await workflowService.loadDefaultWorkflow({ initiator: 'user' })
         telemetry?.trackWorkflowCreated({
           workflow_type: 'default',
-          previous_workflow_had_nodes: previousWorkflowHadNodes
+          previous_workflow_had_nodes: previousWorkflowHadNodes,
         })
-      }
+      },
     },
     {
       id: 'Comfy.SaveWorkflow',
@@ -187,7 +188,7 @@ export function useCoreCommands(): ComfyCommand[] {
         const workflow = useWorkflowStore().activeWorkflow as ComfyWorkflow
         if (!canWriteWorkflow(workflow)) return
         await workflowService.saveWorkflow(workflow)
-      }
+      },
     },
     {
       id: 'Comfy.PublishSubgraph',
@@ -197,7 +198,7 @@ export function useCoreCommands(): ComfyCommand[] {
       function: async (metadata?: Record<string, unknown>) => {
         const name = metadata?.name as string | undefined
         await useSubgraphStore().publishSubgraph(name)
-      }
+      },
     },
     {
       id: 'Comfy.SaveWorkflowAs',
@@ -209,7 +210,7 @@ export function useCoreCommands(): ComfyCommand[] {
         if (!can('project.workflow', 'write_own')) return
         const workflow = useWorkflowStore().activeWorkflow as ComfyWorkflow
         await workflowService.saveWorkflowAs(workflow)
-      }
+      },
     },
     {
       id: 'Comfy.RenameWorkflow',
@@ -224,7 +225,7 @@ export function useCoreCommands(): ComfyCommand[] {
         const newName = await dialogService.prompt({
           title: t('g.rename'),
           message: t('workflowService.enterFilenamePrompt'),
-          defaultValue: workflow.filename
+          defaultValue: workflow.filename,
         })
         if (!newName || newName === workflow.filename) return
 
@@ -232,7 +233,7 @@ export function useCoreCommands(): ComfyCommand[] {
         const newPath =
           workflow.directory + '/' + ensureWorkflowSuffix(newName, suffix)
         await workflowService.renameWorkflow(workflow, newPath)
-      }
+      },
     },
     {
       id: 'Comfy.ExportWorkflow',
@@ -242,7 +243,7 @@ export function useCoreCommands(): ComfyCommand[] {
       category: 'essentials' as const,
       function: async () => {
         await workflowService.exportWorkflow('workflow', 'workflow')
-      }
+      },
     },
     {
       id: 'Comfy.ExportWorkflowAPI',
@@ -251,7 +252,7 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Export (API)',
       function: async () => {
         await workflowService.exportWorkflow('workflow_api', 'output')
-      }
+      },
     },
     {
       id: 'Comfy.ExportWorkflowImage',
@@ -262,9 +263,9 @@ export function useCoreCommands(): ComfyCommand[] {
         await workflowService.exportWorkflowImage({
           filename: 'workflow',
           renderImage: () => renderWorkflowImage(useApp().canvas),
-          embedWorkflow: metadata?.embedWorkflow !== false
+          embedWorkflow: metadata?.embedWorkflow !== false,
         })
-      }
+      },
     },
     {
       id: 'Comfy.Undo',
@@ -278,7 +279,7 @@ export function useCoreCommands(): ComfyCommand[] {
           return
         }
         await getTracker()?.undo()
-      }
+      },
     },
     {
       id: 'Comfy.Redo',
@@ -292,7 +293,7 @@ export function useCoreCommands(): ComfyCommand[] {
           return
         }
         await getTracker()?.redo()
-      }
+      },
     },
     {
       id: 'Comfy.ClearWorkflow',
@@ -315,7 +316,7 @@ export function useCoreCommands(): ComfyCommand[] {
           }
           api.dispatchCustomEvent('graphCleared')
         }
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.ResetView',
@@ -323,7 +324,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Reset View',
       function: () => {
         useLitegraphService().resetView()
-      }
+      },
     },
     {
       id: 'Comfy.OpenClipspace',
@@ -331,7 +332,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Clipspace',
       function: () => {
         useApp().openClipspace()
-      }
+      },
     },
     {
       id: 'Comfy.RefreshNodeDefinitions',
@@ -341,14 +342,14 @@ export function useCoreCommands(): ComfyCommand[] {
       function: async () => {
         const [reloaded] = await Promise.all([
           useApp().refreshComboInNodes(),
-          modelStore.refresh()
+          modelStore.refresh(),
         ])
         await useAssetsStore().invalidateAll()
         if (!isCloud) {
           await missingModelStore.refreshMissingModels({ reloadDefs: false })
         }
         return reloaded
-      }
+      },
     },
     {
       id: 'Comfy.BrowseTemplates',
@@ -356,7 +357,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Browse Templates',
       function: () => {
         useWorkflowTemplateSelectorDialog().show()
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.ZoomIn',
@@ -367,10 +368,10 @@ export function useCoreCommands(): ComfyCommand[] {
         const ds = useApp().canvas.ds
         ds.changeScale(ds.scale * 1.1, [
           ds.element.width / 2,
-          ds.element.height / 2
+          ds.element.height / 2,
         ])
         useApp().canvas.setDirty(true, true)
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.ZoomOut',
@@ -381,10 +382,10 @@ export function useCoreCommands(): ComfyCommand[] {
         const ds = useApp().canvas.ds
         ds.changeScale(ds.scale / 1.1, [
           ds.element.width / 2,
-          ds.element.height / 2
+          ds.element.height / 2,
         ])
         useApp().canvas.setDirty(true, true)
-      }
+      },
     },
     {
       id: 'Experimental.ToggleVueNodes',
@@ -396,7 +397,7 @@ export function useCoreCommands(): ComfyCommand[] {
         const settingStore = useSettingStore()
         const current = settingStore.get('Comfy.VueNodes.Enabled')
         await settingStore.set('Comfy.VueNodes.Enabled', !current)
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.FitView',
@@ -410,9 +411,9 @@ export function useCoreCommands(): ComfyCommand[] {
           return
         }
         useApp().canvas.fitViewToSelectionAnimated({
-          viewport: visibleCanvasViewport(useApp().canvas)
+          viewport: visibleCanvasViewport(useApp().canvas),
         })
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.ToggleLock',
@@ -421,7 +422,7 @@ export function useCoreCommands(): ComfyCommand[] {
       category: 'view-controls' as const,
       function: () => {
         useApp().canvas.read_only = !useApp().canvas.read_only
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.Lock',
@@ -430,7 +431,7 @@ export function useCoreCommands(): ComfyCommand[] {
       category: 'view-controls' as const,
       function: () => {
         useApp().canvas.read_only = true
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.Unlock',
@@ -438,7 +439,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Unlock Canvas',
       function: () => {
         useApp().canvas.read_only = false
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.ToggleLinkVisibility',
@@ -448,16 +449,16 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.3.6',
       function: () =>
         setLinkVisibilityMode(
-          getLinkVisibilityMode() === 'hideAll' ? 'hideHidden' : 'hideAll'
+          getLinkVisibilityMode() === 'hideAll' ? 'hideHidden' : 'hideAll',
         ),
-      active: () => getLinkVisibilityMode() !== 'hideAll'
+      active: () => getLinkVisibilityMode() !== 'hideAll',
     },
     {
       id: 'Comfy.Canvas.CycleLinkVisibility',
       icon: 'icon-[lucide--route]',
       label: 'Canvas Cycle Link Visibility',
       versionAdded: '1.62.0',
-      function: cycleLinkVisibilityMode
+      function: cycleLinkVisibilityMode,
     },
     {
       id: 'Comfy.Canvas.ToggleMinimap',
@@ -469,10 +470,10 @@ export function useCoreCommands(): ComfyCommand[] {
         const settingStore = useSettingStore()
         await settingStore.set(
           'Comfy.Minimap.Visible',
-          !settingStore.get('Comfy.Minimap.Visible')
+          !settingStore.get('Comfy.Minimap.Visible'),
         )
       },
-      active: () => useSettingStore().get('Comfy.Minimap.Visible')
+      active: () => useSettingStore().get('Comfy.Minimap.Visible'),
     },
     {
       id: 'Comfy.ShowSettingsDialog',
@@ -482,7 +483,7 @@ export function useCoreCommands(): ComfyCommand[] {
       category: 'view-controls' as const,
       function: () => {
         settingsDialog.show()
-      }
+      },
     },
     {
       id: 'Comfy.Graph.GroupSelectedNodes',
@@ -495,13 +496,13 @@ export function useCoreCommands(): ComfyCommand[] {
         const { canvas } = useApp()
         if (!canvas.selectedItems.size) {
           toast.error(t('toastMessages.nothingToGroup'), {
-            description: t('toastMessages.pleaseSelectNodesToGroup')
+            description: t('toastMessages.pleaseSelectNodesToGroup'),
           })
           return
         }
         const group = new LGraphGroup()
         const padding = useSettingStore().get(
-          'Comfy.GroupSelectedNodes.Padding'
+          'Comfy.GroupSelectedNodes.Padding',
         )
         group.resizeTo(canvas.selectedItems, padding)
         canvas.graph?.add(group)
@@ -509,7 +510,7 @@ export function useCoreCommands(): ComfyCommand[] {
         group.recomputeInsideNodes()
 
         useTitleEditorStore().titleEditorTarget = group
-      }
+      },
     },
     {
       id: 'Workspace.NextOpenedWorkflow',
@@ -518,7 +519,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.3.9',
       function: async () => {
         await workflowService.loadNextOpenedWorkflow({ initiator: 'user' })
-      }
+      },
     },
     {
       id: 'Workspace.PreviousOpenedWorkflow',
@@ -527,7 +528,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.3.9',
       function: async () => {
         await workflowService.loadPreviousOpenedWorkflow({ initiator: 'user' })
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.ToggleSelectedNodes.Mute',
@@ -539,7 +540,7 @@ export function useCoreCommands(): ComfyCommand[] {
       function: () => {
         toggleSelectedNodesMode(LGraphEventMode.NEVER)
         useApp().canvas.setDirty(true, true)
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.ToggleSelectedNodes.Bypass',
@@ -551,7 +552,7 @@ export function useCoreCommands(): ComfyCommand[] {
       function: () => {
         toggleSelectedNodesMode(LGraphEventMode.BYPASS)
         useApp().canvas.setDirty(true, true)
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.ToggleSelectedNodes.Links',
@@ -561,7 +562,7 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         toggleNodeLinks(useApp().canvas, getSelectedNodesShallow())
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.SelectedNodes.ConvertOutputsToNamedLinks',
@@ -575,9 +576,21 @@ export function useCoreCommands(): ComfyCommand[] {
           convertOutputsToNamedLinks(
             canvas,
             canvas.graph,
-            getSelectedNodesShallow()
+            getSelectedNodesShallow(),
           )
-      }
+      },
+    },
+    {
+      id: 'Comfy.Canvas.ConvertSetGetNodesToNamedLinks',
+      icon: 'icon-[lucide--tag]',
+      label: 'Convert Set/Get Nodes to Named Links',
+      versionAdded: '1.62.0',
+      mutatesGraph: true,
+      function: () => {
+        const { canvas } = useApp()
+        if (!canvas.graph || canvas.state.readOnly) return
+        convertSetGetNodesToNamedLinks(canvas, canvas.graph.rootGraph)
+      },
     },
     {
       id: 'Comfy.Canvas.ToggleSelectedNodes.Pin',
@@ -591,7 +604,7 @@ export function useCoreCommands(): ComfyCommand[] {
           node.pin(!node.pinned)
         })
         useApp().canvas.setDirty(true, true)
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.ToggleSelected.Pin',
@@ -606,7 +619,7 @@ export function useCoreCommands(): ComfyCommand[] {
           }
         }
         useApp().canvas.setDirty(true, true)
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.Resize',
@@ -620,7 +633,7 @@ export function useCoreCommands(): ComfyCommand[] {
           node.setSize([optimalSize[0], optimalSize[1]])
         })
         useApp().canvas.setDirty(true, true)
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.ToggleSelectedNodes.Collapse',
@@ -633,7 +646,7 @@ export function useCoreCommands(): ComfyCommand[] {
           node.collapse()
         })
         useApp().canvas.setDirty(true, true)
-      }
+      },
     },
     {
       id: 'Comfy.ToggleTheme',
@@ -655,7 +668,7 @@ export function useCoreCommands(): ComfyCommand[] {
             await settingStore.set('Comfy.ColorPalette', previousLightTheme)
           }
         }
-      })()
+      })(),
     },
     {
       id: 'Workspace.ToggleBottomPanel',
@@ -667,7 +680,7 @@ export function useCoreCommands(): ComfyCommand[] {
       function: () => {
         bottomPanelStore.toggleBottomPanel()
       },
-      active: () => bottomPanelStore.bottomPanelVisible
+      active: () => bottomPanelStore.bottomPanelVisible,
     },
     {
       id: 'Workspace.ToggleFocusMode',
@@ -679,7 +692,7 @@ export function useCoreCommands(): ComfyCommand[] {
       function: () => {
         useWorkspaceStore().toggleFocusMode()
       },
-      active: () => useWorkspaceStore().focusMode
+      active: () => useWorkspaceStore().focusMode,
     },
     {
       id: 'Comfy.Graph.FitGroupToContents',
@@ -692,13 +705,13 @@ export function useCoreCommands(): ComfyCommand[] {
           if (group instanceof LGraphGroup) {
             group.recomputeInsideNodes()
             const padding = useSettingStore().get(
-              'Comfy.GroupSelectedNodes.Padding'
+              'Comfy.GroupSelectedNodes.Padding',
             )
             group.resizeTo(group.children, padding)
             useApp().canvas.setDirty(false, true)
           }
         }
-      }
+      },
     },
     {
       id: 'Comfy.Help.OpenComfyUIIssues',
@@ -710,10 +723,10 @@ export function useCoreCommands(): ComfyCommand[] {
         telemetry?.trackHelpResourceClicked({
           resource_type: 'github',
           is_external: true,
-          source: 'menu'
+          source: 'menu',
         })
         window.open(staticUrls.githubIssues, '_blank')
-      }
+      },
     },
     {
       id: 'Comfy.Help.OpenComfyUIDocs',
@@ -725,13 +738,13 @@ export function useCoreCommands(): ComfyCommand[] {
         telemetry?.trackHelpResourceClicked({
           resource_type: 'docs',
           is_external: true,
-          source: 'menu'
+          source: 'menu',
         })
         window.open(
           buildDocsUrl('/', { campaign: 'help_menu', includeLocale: true }),
-          '_blank'
+          '_blank',
         )
-      }
+      },
     },
     {
       id: 'Comfy.Help.OpenComfyOrgDiscord',
@@ -743,10 +756,10 @@ export function useCoreCommands(): ComfyCommand[] {
         telemetry?.trackHelpResourceClicked({
           resource_type: 'discord',
           is_external: true,
-          source: 'menu'
+          source: 'menu',
         })
         window.open(staticUrls.discord, '_blank')
-      }
+      },
     },
     {
       id: 'Workspace.SearchBox.Toggle',
@@ -755,7 +768,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.5.7',
       function: () => {
         useSearchBoxStore().toggleVisible()
-      }
+      },
     },
     {
       id: 'Comfy.Help.AboutComfyUI',
@@ -765,7 +778,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.6.4',
       function: () => {
         settingsDialog.showAbout()
-      }
+      },
     },
     {
       id: 'Comfy.DuplicateWorkflow',
@@ -776,9 +789,9 @@ export function useCoreCommands(): ComfyCommand[] {
         const workflow = workflowStore.activeWorkflow
         if (!workflow || !canDuplicateWorkflow(workflow)) return
         await workflowService.duplicateWorkflow(workflow, {
-          initiator: 'user'
+          initiator: 'user',
         })
-      }
+      },
     },
     {
       id: 'Workspace.CloseWorkflow',
@@ -789,9 +802,9 @@ export function useCoreCommands(): ComfyCommand[] {
         if (workflowStore.activeWorkflow)
           await workflowService.closeWorkflows([workflowStore.activeWorkflow], {
             warnIfUnsaved: true,
-            initiator: 'user'
+            initiator: 'user',
           })
-      }
+      },
     },
     {
       id: 'Comfy.ContactSupport',
@@ -800,7 +813,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.17.8',
       function: () => {
         openSupportForm('question')
-      }
+      },
     },
     {
       id: 'Comfy.Onboarding.Replay',
@@ -813,7 +826,7 @@ export function useCoreCommands(): ComfyCommand[] {
           const confirmed = await dialogService.confirm({
             title: t('onboardingReplay.confirmTitle'),
             message: t('onboardingReplay.confirmMessage'),
-            type: 'default'
+            type: 'default',
           })
           if (!confirmed) return
 
@@ -821,11 +834,11 @@ export function useCoreCommands(): ComfyCommand[] {
           if (result.status === 'failed') {
             toast.error(t('onboardingReplay.failedSummary'), {
               description: t('onboardingReplay.failedDetail'),
-              duration: 5000
+              duration: 5000,
             })
             reportError(result.cause, {
               surface: 'platform',
-              errorType: 'error_resetting_onboarding_state'
+              errorType: 'error_resetting_onboarding_state',
             })
             return
           }
@@ -843,7 +856,7 @@ export function useCoreCommands(): ComfyCommand[] {
             onboardingReplayInProgress = undefined
           }
         }
-      }
+      },
     },
     {
       id: 'Comfy.Help.OpenComfyUIForum',
@@ -855,10 +868,10 @@ export function useCoreCommands(): ComfyCommand[] {
         telemetry?.trackHelpResourceClicked({
           resource_type: 'help_feedback',
           is_external: true,
-          source: 'menu'
+          source: 'menu',
         })
         window.open(staticUrls.forum, '_blank')
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.CopySelected',
@@ -868,11 +881,11 @@ export function useCoreCommands(): ComfyCommand[] {
         if (useApp().canvas.selectedItems.size) {
           if (!copyToCanvasClipboard(useApp().canvas).stored) {
             toast.error(t('g.error'), {
-              description: t('clipboard.errorMessage')
+              description: t('clipboard.errorMessage'),
             })
           }
         }
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.PasteFromClipboard',
@@ -881,7 +894,7 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         pasteFromCanvasClipboard(useApp().canvas)
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.PasteFromClipboardWithConnect',
@@ -890,7 +903,7 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         pasteFromCanvasClipboard(useApp().canvas, { connectInputs: true })
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.SelectAll',
@@ -898,7 +911,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Select All',
       function: () => {
         useApp().canvas.selectItems()
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.HideSelectedLinks',
@@ -908,7 +921,7 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         hideSelectedLinks(useApp().canvas)
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.ShowSelectedLinks',
@@ -918,7 +931,7 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         showSelectedLinks(useApp().canvas)
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.DeleteSelectedLinks',
@@ -928,7 +941,7 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         deleteSelectedLinks(useApp().canvas)
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.DeleteSelectedItems',
@@ -940,13 +953,13 @@ export function useCoreCommands(): ComfyCommand[] {
         if (useApp().canvas.selectedItems.size === 0) {
           if (deleteSelectedLinks(useApp().canvas)) return
           useApp().canvas.canvas.dispatchEvent(
-            new CustomEvent('litegraph:no-items-selected', { bubbles: true })
+            new CustomEvent('litegraph:no-items-selected', { bubbles: true }),
           )
           return
         }
         useApp().canvas.deleteSelected()
         useApp().canvas.setDirty(true, true)
-      }
+      },
     },
     {
       id: 'Comfy.Manager.CustomNodesManager.ShowCustomNodesMenu',
@@ -955,9 +968,9 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.12.10',
       function: async () => {
         await useManagerDialog().openManager({
-          showToastOnLegacyError: true
+          showToastOnLegacyError: true,
         })
-      }
+      },
     },
     {
       id: 'Comfy.Manager.ShowUpdateAvailablePacks',
@@ -969,16 +982,16 @@ export function useCoreCommands(): ComfyCommand[] {
 
         if (state === ManagerUIState.DISABLED) {
           toast.error(t('g.error'), {
-            description: t('manager.notAvailable')
+            description: t('manager.notAvailable'),
           })
           return
         }
 
         await useManagerDialog().openManager({
           initialTab: ManagerTab.UpdateAvailable,
-          showToastOnLegacyError: false
+          showToastOnLegacyError: false,
         })
-      }
+      },
     },
     {
       id: 'Comfy.Manager.ShowMissingPacks',
@@ -988,9 +1001,9 @@ export function useCoreCommands(): ComfyCommand[] {
       function: async () => {
         await useManagerDialog().openManager({
           initialTab: ManagerTab.Missing,
-          showToastOnLegacyError: false
+          showToastOnLegacyError: false,
         })
-      }
+      },
     },
     {
       id: 'Comfy.User.OpenSignInDialog',
@@ -999,7 +1012,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.17.6',
       function: async () => {
         await showSignInDialog()
-      }
+      },
     },
     {
       id: 'Comfy.User.SignOut',
@@ -1008,7 +1021,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.18.1',
       function: async () => {
         await authActions.logout()
-      }
+      },
     },
     {
       id: 'Comfy.Canvas.MoveSelectedNodes.Up',
@@ -1016,7 +1029,8 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Move Selected Nodes Up',
       versionAdded: moveSelectedNodesVersionAdded,
       mutatesGraph: true,
-      function: () => moveSelectedNodes(([x, y], gridSize) => [x, y - gridSize])
+      function: () =>
+        moveSelectedNodes(([x, y], gridSize) => [x, y - gridSize]),
     },
     {
       id: 'Comfy.Canvas.MoveSelectedNodes.Down',
@@ -1024,7 +1038,8 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Move Selected Nodes Down',
       versionAdded: moveSelectedNodesVersionAdded,
       mutatesGraph: true,
-      function: () => moveSelectedNodes(([x, y], gridSize) => [x, y + gridSize])
+      function: () =>
+        moveSelectedNodes(([x, y], gridSize) => [x, y + gridSize]),
     },
     {
       id: 'Comfy.Canvas.MoveSelectedNodes.Left',
@@ -1032,7 +1047,8 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Move Selected Nodes Left',
       versionAdded: moveSelectedNodesVersionAdded,
       mutatesGraph: true,
-      function: () => moveSelectedNodes(([x, y], gridSize) => [x - gridSize, y])
+      function: () =>
+        moveSelectedNodes(([x, y], gridSize) => [x - gridSize, y]),
     },
     {
       id: 'Comfy.Canvas.MoveSelectedNodes.Right',
@@ -1040,7 +1056,8 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Move Selected Nodes Right',
       versionAdded: moveSelectedNodesVersionAdded,
       mutatesGraph: true,
-      function: () => moveSelectedNodes(([x, y], gridSize) => [x + gridSize, y])
+      function: () =>
+        moveSelectedNodes(([x, y], gridSize) => [x + gridSize, y]),
     },
     {
       id: 'Comfy.Graph.ConvertToSubgraph',
@@ -1057,7 +1074,7 @@ export function useCoreCommands(): ComfyCommand[] {
         const res = graph.convertToSubgraph(canvas.selectedItems)
         const { node } = res
         canvas.select(node)
-      }
+      },
     },
     {
       id: 'Comfy.Graph.UnpackSubgraph',
@@ -1068,7 +1085,7 @@ export function useCoreCommands(): ComfyCommand[] {
       function: () => {
         const { unpackSubgraph } = useSubgraphOperations()
         unpackSubgraph()
-      }
+      },
     },
     {
       id: 'Comfy.Graph.EditSubgraphWidgets',
@@ -1077,7 +1094,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.28.5',
       function: () => {
         usePropertiesPanelStore().openPanel('subgraph')
-      }
+      },
     },
     {
       id: 'Comfy.Graph.ToggleWidgetPromotion',
@@ -1087,7 +1104,7 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         tryToggleWidgetPromotion()
-      }
+      },
     },
     {
       id: 'Comfy.OpenManagerDialog',
@@ -1096,9 +1113,9 @@ export function useCoreCommands(): ComfyCommand[] {
       function: async () => {
         await useManagerDialog().openManager({
           initialTab: ManagerTab.All,
-          showToastOnLegacyError: false
+          showToastOnLegacyError: false,
         })
-      }
+      },
     },
     {
       id: 'Comfy.ToggleHelpCenter',
@@ -1107,7 +1124,7 @@ export function useCoreCommands(): ComfyCommand[] {
       function: () => {
         useHelpCenterStore().toggle()
       },
-      active: () => useHelpCenterStore().isVisible
+      active: () => useHelpCenterStore().isVisible,
     },
     {
       id: 'Comfy.ToggleCanvasInfo',
@@ -1118,7 +1135,7 @@ export function useCoreCommands(): ComfyCommand[] {
         const currentValue = settingStore.get('Comfy.Graph.CanvasInfo')
         await settingStore.set('Comfy.Graph.CanvasInfo', !currentValue)
       },
-      active: () => useSettingStore().get('Comfy.Graph.CanvasInfo')
+      active: () => useSettingStore().get('Comfy.Graph.CanvasInfo'),
     },
     {
       id: 'Workspace.ToggleBottomPanel.Shortcuts',
@@ -1128,7 +1145,7 @@ export function useCoreCommands(): ComfyCommand[] {
       category: 'view-controls' as const,
       function: () => {
         bottomPanelStore.togglePanel('shortcuts')
-      }
+      },
     },
     {
       id: 'Comfy.Graph.ExitSubgraph',
@@ -1141,9 +1158,9 @@ export function useCoreCommands(): ComfyCommand[] {
         if (!canvas.graph) return
 
         canvas.setGraph(
-          navigationStore.navigationStack.at(-2) ?? canvas.graph.rootGraph
+          navigationStore.navigationStack.at(-2) ?? canvas.graph.rootGraph,
         )
-      }
+      },
     },
     {
       id: 'Comfy.Subgraph.SetDescription',
@@ -1170,13 +1187,13 @@ export function useCoreCommands(): ComfyCommand[] {
         description ??= await dialogService.prompt({
           title: t('g.description'),
           message: t('subgraphStore.enterDescription'),
-          defaultValue: currentDescription
+          defaultValue: currentDescription,
         })
         if (description === null) return
 
         extra.BlueprintDescription = description.trim() || undefined
         workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
-      }
+      },
     },
     {
       id: 'Comfy.Subgraph.SetSearchAliases',
@@ -1203,8 +1220,8 @@ export function useCoreCommands(): ComfyCommand[] {
             title: t('subgraphStore.searchAliases'),
             message: t('subgraphStore.enterSearchAliases'),
             defaultValue: parseAliases(extra.BlueprintSearchAliases ?? '').join(
-              ', '
-            )
+              ', ',
+            ),
           })
           if (input === null) return
           aliases = parseAliases(input)
@@ -1214,7 +1231,7 @@ export function useCoreCommands(): ComfyCommand[] {
 
         extra.BlueprintSearchAliases = aliases.length > 0 ? aliases : undefined
         workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
-      }
+      },
     },
     {
       id: 'Comfy.Dev.ShowModelSelector',
@@ -1225,7 +1242,7 @@ export function useCoreCommands(): ComfyCommand[] {
       function: () => {
         const modelSelectorDialog = useModelSelectorDialog()
         modelSelectorDialog.show()
-      }
+      },
     },
     {
       id: 'Comfy.Manager.CustomNodesManager.ShowLegacyCustomNodesMenu',
@@ -1236,9 +1253,9 @@ export function useCoreCommands(): ComfyCommand[] {
         await useManagerDialog().openManager({
           legacyCommand: 'Comfy.Manager.CustomNodesManager.ToggleVisibility',
           showToastOnLegacyError: true,
-          isLegacyOnly: true
+          isLegacyOnly: true,
         })
-      }
+      },
     },
     {
       id: 'Comfy.Manager.ShowLegacyManagerMenu',
@@ -1248,9 +1265,9 @@ export function useCoreCommands(): ComfyCommand[] {
       function: async () => {
         await useManagerDialog().openManager({
           showToastOnLegacyError: true,
-          isLegacyOnly: true
+          isLegacyOnly: true,
         })
-      }
+      },
     },
     {
       id: 'Comfy.Memory.UnloadModels',
@@ -1261,13 +1278,13 @@ export function useCoreCommands(): ComfyCommand[] {
         if (!useSettingStore().get('Comfy.Memory.AllowManualUnload')) {
           toast.error(t('g.error'), {
             description: t('g.commandProhibited', {
-              command: 'Comfy.Memory.UnloadModels'
-            })
+              command: 'Comfy.Memory.UnloadModels',
+            }),
           })
           return
         }
         await api.freeMemory({ freeExecutionCache: false })
-      }
+      },
     },
     {
       id: 'Comfy.Memory.UnloadModelsAndExecutionCache',
@@ -1278,13 +1295,13 @@ export function useCoreCommands(): ComfyCommand[] {
         if (!useSettingStore().get('Comfy.Memory.AllowManualUnload')) {
           toast.error(t('g.error'), {
             description: t('g.commandProhibited', {
-              command: 'Comfy.Memory.UnloadModelsAndExecutionCache'
-            })
+              command: 'Comfy.Memory.UnloadModelsAndExecutionCache',
+            }),
           })
           return
         }
         await api.freeMemory({ freeExecutionCache: true })
-      }
+      },
     },
     {
       id: 'Comfy.BrowseModelAssets',
@@ -1293,7 +1310,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.28.3',
       function: async () => {
         await openModelLibraryBrowser()
-      }
+      },
     },
     {
       id: 'Comfy.ToggleLinear',
@@ -1305,8 +1322,8 @@ export function useCoreCommands(): ComfyCommand[] {
         const newMode = !canvasStore.linearMode
         if (newMode) useTelemetry()?.trackEnterLinear({ source })
         canvasStore.linearMode = newMode
-      }
-    }
+      },
+    },
   ]
 
   return commands

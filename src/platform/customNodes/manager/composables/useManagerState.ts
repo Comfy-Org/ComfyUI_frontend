@@ -10,7 +10,7 @@ export enum ManagerUIState {
   DISABLED = 'disabled',
   LEGACY_UI = 'legacy',
   NEW_UI = 'new',
-  INCOMPATIBLE = 'incompatible'
+  INCOMPATIBLE = 'incompatible',
 }
 
 /**
@@ -30,7 +30,7 @@ export const showIncompatibleManagerToast = ({ force = false } = {}): void => {
   incompatibleToastShown = true
   useToast().warning(t('manager.incompatibleVersion.title'), {
     description: t('manager.incompatibleVersion.message'),
-    duration: 15000
+    duration: 15000,
   })
 }
 
@@ -44,7 +44,7 @@ export function getManagerUIState(): ManagerUIState {
     api.getClientFeatureFlags().supports_manager_v4_ui === true
   const serverSupportsV4 = api.getServerFeature('extension.manager.supports_v4')
   const supportsCsrfPost = api.getServerFeature(
-    'extension.manager.supports_csrf_post'
+    'extension.manager.supports_csrf_post',
   )
   const hasEnableManager =
     systemStatsStore.systemStats?.system.argv.includes('--enable-manager')
@@ -55,7 +55,7 @@ export function getManagerUIState(): ManagerUIState {
 
   if (
     systemStatsStore.systemStats?.system.argv.includes(
-      '--enable-manager-legacy-ui'
+      '--enable-manager-legacy-ui',
     )
   ) {
     return ManagerUIState.LEGACY_UI
@@ -93,41 +93,41 @@ export function useManagerState() {
         managerUIState.value !== ManagerUIState.DISABLED &&
         managerUIState.value !== ManagerUIState.INCOMPATIBLE
       )
-    })
+    }),
   )
 
   const isNewManagerUI = readonly(
     computed((): boolean => {
       return managerUIState.value === ManagerUIState.NEW_UI
-    })
+    }),
   )
 
   const isLegacyManagerUI = readonly(
     computed((): boolean => {
       return managerUIState.value === ManagerUIState.LEGACY_UI
-    })
+    }),
   )
 
   const isIncompatibleManager = readonly(
     computed((): boolean => {
       return managerUIState.value === ManagerUIState.INCOMPATIBLE
-    })
+    }),
   )
 
   const shouldShowInstallButton = readonly(
     computed((): boolean => {
       return isNewManagerUI.value
-    })
+    }),
   )
 
   const shouldShowManagerButtons = readonly(
     computed((): boolean => {
       return isManagerEnabled.value
-    })
+    }),
   )
 
   const shouldShowExtensionsButton = readonly(
-    computed((): boolean => isCloud || shouldShowManagerButtons.value)
+    computed((): boolean => isCloud || shouldShowManagerButtons.value),
   )
 
   watch(
@@ -137,7 +137,7 @@ export function useManagerState() {
         showIncompatibleManagerToast()
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -148,7 +148,7 @@ export function useManagerState() {
     isIncompatibleManager,
     shouldShowInstallButton,
     shouldShowManagerButtons,
-    shouldShowExtensionsButton
+    shouldShowExtensionsButton,
   }
 }
 

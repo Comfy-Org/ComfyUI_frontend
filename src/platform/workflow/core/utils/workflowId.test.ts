@@ -6,7 +6,7 @@ import { isValidUuid } from '@/utils/formatUtil'
 import {
   areWorkflowIdsEquivalent,
   ensureWorkflowId,
-  getLegacyWorkflowId
+  getLegacyWorkflowId,
 } from './workflowId'
 
 const UUID = '9cea40bb-b0cf-4b40-a758-8935cfe8d52f'
@@ -25,53 +25,53 @@ const comparisonCases = [
     label: 'equal UUIDs',
     existingId: UUID,
     incomingId: UUID,
-    expected: true
+    expected: true,
   },
   {
     label: 'equivalent UUID casing',
     existingId: UUID,
     incomingId: UUID.toUpperCase(),
-    expected: true
+    expected: true,
   },
   {
     label: 'different UUIDs',
     existingId: UUID,
-    incomingId: OTHER_UUID
+    incomingId: OTHER_UUID,
   },
   {
     label: 'equal legacy ids',
     existingId: 'legacy-a',
     incomingId: 'legacy-a',
-    expected: true
+    expected: true,
   },
   {
     label: 'different legacy ids',
     existingId: 'legacy-a',
-    incomingId: 'legacy-b'
+    incomingId: 'legacy-b',
   },
   {
     label: 'matching migration alias',
     existingId: UUID,
     incomingId: 'legacy-a',
     existingLegacyId: 'legacy-a',
-    expected: true
+    expected: true,
   },
   {
     label: 'unrelated legacy id',
     existingId: UUID,
     incomingId: 'legacy-b',
-    existingLegacyId: 'legacy-a'
+    existingLegacyId: 'legacy-a',
   },
   {
     label: 'missing incoming id',
     existingId: UUID,
-    expected: true
+    expected: true,
   },
   {
     label: 'missing existing id',
     incomingId: UUID,
-    expected: true
-  }
+    expected: true,
+  },
 ] as const satisfies readonly WorkflowIdComparisonCase[]
 
 describe('workflowId', () => {
@@ -81,12 +81,12 @@ describe('workflowId', () => {
       existingId,
       incomingId,
       existingLegacyId,
-      expected
+      expected,
     }: WorkflowIdComparisonCase) => {
       expect(
-        areWorkflowIdsEquivalent(existingId, incomingId, existingLegacyId)
+        areWorkflowIdsEquivalent(existingId, incomingId, existingLegacyId),
       ).toBe(expected ?? false)
-    }
+    },
   )
 
   it('preserves a valid id', () => {
@@ -108,7 +108,7 @@ describe('workflowId', () => {
       const workflow = fromPartial<ComfyWorkflowJSON>({ id })
 
       expect(isValidUuid(ensureWorkflowId(workflow).id)).toBe(true)
-    }
+    },
   )
 
   it('identifies only non-empty non-UUID strings as legacy ids', () => {

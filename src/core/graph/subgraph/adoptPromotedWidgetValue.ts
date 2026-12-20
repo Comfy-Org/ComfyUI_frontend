@@ -13,7 +13,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 export function adoptPromotedWidgetValue(
   hostInput: INodeInputSlot,
   targetNode: LGraphNode,
-  targetSlot: number
+  targetSlot: number,
 ): void {
   const { widgetId } = hostInput
   if (!widgetId) return

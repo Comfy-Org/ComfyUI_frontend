@@ -7,7 +7,7 @@ import {
   isWidgetId,
   ownedWidgetNameKey,
   parseWidgetId,
-  widgetId
+  widgetId,
 } from '@comfyorg/graph-model/widgetId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -17,7 +17,7 @@ describe('ensureUniqueWidgetNames', () => {
       { name: 'seed' },
       { name: 'seed' },
       { name: 'seed#1' },
-      { name: 'seed' }
+      { name: 'seed' },
     ]
 
     expect(ensureUniqueWidgetNames(widgets)).toBe(true)
@@ -25,7 +25,7 @@ describe('ensureUniqueWidgetNames', () => {
       'seed',
       'seed#2',
       'seed#1',
-      'seed#3'
+      'seed#3',
     ])
   })
 
@@ -49,11 +49,11 @@ function refusedWidgets<T extends { name: unknown }>(widgets: T[]): T[] {
 }
 
 function reportedCauses<T extends { name: unknown }>(
-  widgets: T[]
+  widgets: T[],
 ): [T, string][] {
   return dropUnrenamableDuplicateWidgets(widgets).map(({ widget, cause }) => [
     widget,
-    cause
+    cause,
   ])
 }
 
@@ -91,14 +91,14 @@ describe('dropUnrenamableDuplicateWidgets', () => {
       { name: 'seed' },
       { name: 'steps' },
       refused,
-      { name: 'steps' }
+      { name: 'steps' },
     ]
 
     expect(refusedWidgets(widgets)).toEqual([refused])
     expect(widgets.map(({ name }) => name)).toEqual([
       'seed',
       'steps',
-      'steps#1'
+      'steps#1',
     ])
   })
 
@@ -111,7 +111,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
     expect(widgets.map(({ name }) => name)).toEqual([
       'seed',
       'seed#2',
-      'seed#1'
+      'seed#1',
     ])
   })
 
@@ -120,14 +120,14 @@ describe('dropUnrenamableDuplicateWidgets', () => {
       get name() {
         return 'seed'
       },
-      set name(_value: string) {}
+      set name(_value: string) {},
     }
     const unrenamable = pinned('seed')
     const widgets = [{ name: 'seed' }, unrenamable, stubborn]
 
     expect(reportedCauses(widgets)).toEqual([
       [unrenamable, 'duplicate-name'],
-      [stubborn, 'unresolved-duplicate']
+      [stubborn, 'unresolved-duplicate'],
     ])
     expect(widgets).toEqual([{ name: 'seed' }, stubborn])
   })
@@ -137,14 +137,14 @@ describe('dropUnrenamableDuplicateWidgets', () => {
       get name() {
         return 'seed'
       },
-      set name(_value: string) {}
+      set name(_value: string) {},
     }
     const widgets = [{ name: 'seed' }, declining]
 
     const reported = dropUnrenamableDuplicateWidgets(widgets)
 
     expect(reported).toEqual([
-      { widget: declining, cause: 'unresolved-duplicate', name: 'seed' }
+      { widget: declining, cause: 'unresolved-duplicate', name: 'seed' },
     ])
     expect(widgets).toHaveLength(2)
     expect(widgets[1]).toBe(declining)
@@ -154,7 +154,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
     const hostile = {
       get name(): string {
         throw new Error('name is not readable')
-      }
+      },
     }
     const widgets = [{ name: 'seed' }, hostile]
 
@@ -181,7 +181,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
 
     expect(refused.map(({ widget }) => widget)).toEqual([
       unstringifiable,
-      unencodable
+      unencodable,
     ])
     expect(widgets).toEqual([fine])
   })
@@ -205,7 +205,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
       },
       set name(value: string) {
         stored = `${value}-normalised`
-      }
+      },
     }
 
     const refused = dropUnrenamableDuplicateWidgets([first, normalizing])
@@ -222,21 +222,21 @@ describe('dropUnrenamableDuplicateWidgets', () => {
         reads++
         if (reads <= 2) throw new Error('not readable yet')
         return 'seed'
-      }
+      },
     }
     const first = { name: 'seed' }
     const pinned = { name: 'other' }
     Object.defineProperty(pinned, 'name', {
       value: 'seed',
       writable: false,
-      configurable: false
+      configurable: false,
     })
 
     const refused = dropUnrenamableDuplicateWidgets([first, flaky, pinned])
 
     expect(refused.map(({ cause }) => cause)).toEqual([
       'unreadable-name',
-      'duplicate-name'
+      'duplicate-name',
     ])
     expect(flaky.name).toBe('seed')
   })
@@ -246,7 +246,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
     const inherited: { name: unknown } = Object.create({
       get name() {
         return 'seed'
-      }
+      },
     })
     const widgets = [first, inherited]
 
@@ -259,12 +259,12 @@ describe('dropUnrenamableDuplicateWidgets', () => {
   it('refuses a widget whose descriptor trap throws instead of aborting the walk', () => {
     const first = { name: 'seed' }
     const target = Object.defineProperty({ name: 'seed' }, 'name', {
-      writable: false
+      writable: false,
     })
     const hostile = new Proxy(target, {
       getOwnPropertyDescriptor() {
         throw new Error('hostile descriptor trap')
-      }
+      },
     })
 
     const widgets = [first, hostile]
@@ -278,7 +278,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
       widgetNamed(undefined),
       { name: 'undefined' },
       widgetNamed(1),
-      { name: '1' }
+      { name: '1' },
     ]
 
     expect(refusedWidgets(widgets)).toEqual([])
@@ -286,7 +286,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
       undefined,
       'undefined#1',
       1,
-      '1#1'
+      '1#1',
     ])
   })
 
@@ -295,7 +295,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
 
     const refused = dropUnrenamableDuplicateWidgets(
       widgets,
-      (name) => name === 'seed#1'
+      (name) => name === 'seed#1',
     )
 
     expect(refused).toEqual([])
@@ -310,7 +310,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
       },
       set name(value: string) {
         offered.push(value)
-      }
+      },
     }
     const renamable = { name: 'seed' }
     const widgets = [{ name: 'seed' }, stubborn, renamable]
@@ -320,7 +320,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
     expect(widgets.map((widget) => widget.name)).toEqual([
       'seed',
       'seed',
-      'seed#1'
+      'seed#1',
     ])
   })
 
@@ -373,7 +373,7 @@ describe('ownedWidgetNameKey', () => {
     const hostile = {
       get name(): string {
         throw new Error('nope')
-      }
+      },
     }
 
     expect(ownedWidgetNameKey([hostile], hostile)).toBeUndefined()
@@ -383,7 +383,7 @@ describe('ownedWidgetNameKey', () => {
     const hostile = {
       get name(): string {
         throw new Error('nope')
-      }
+      },
     }
     const ordinary = { name: 'seed' }
 
@@ -408,7 +408,7 @@ describe('widgetId', () => {
 
   it('produces equal ids for equal inputs', () => {
     expect(widgetId(graphId, toNodeId(42), 'seed')).toBe(
-      widgetId(graphId, toNodeId(42), 'seed')
+      widgetId(graphId, toNodeId(42), 'seed'),
     )
   })
 
@@ -435,7 +435,7 @@ describe('widgetId', () => {
     expect(parseWidgetId(first)).toEqual({
       graphId,
       nodeId: toNodeId('node:7'),
-      name: 'value'
+      name: 'value',
     })
   })
 })
@@ -448,7 +448,7 @@ describe('parseWidgetId', () => {
     expect(parseWidgetId(id)).toEqual({
       graphId,
       nodeId: toNodeId('42'),
-      name: 'seed'
+      name: 'seed',
     })
   })
 
@@ -457,13 +457,13 @@ describe('parseWidgetId', () => {
     expect(parseWidgetId(widgetId(graphId, toNodeId(42), rawName))).toEqual({
       graphId,
       nodeId: toNodeId('42'),
-      name: rawName
+      name: rawName,
     })
   })
 
   it('rejects ids that do not match the widget id format', () => {
     expect(() => parseWidgetId(`${graphId}:42:name:extra` as WidgetId)).toThrow(
-      'Invalid widget id'
+      'Invalid widget id',
     )
   })
 })

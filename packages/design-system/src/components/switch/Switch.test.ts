@@ -12,9 +12,9 @@ describe('Switch', () => {
     render(Switch, {
       props: {
         modelValue: false,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { 'aria-label': 'Notifications' }
+      attrs: { 'aria-label': 'Notifications' },
     })
 
     const control = screen.getByRole('switch', { name: 'Notifications' })
@@ -33,9 +33,9 @@ describe('Switch', () => {
       props: {
         disabled: true,
         modelValue: true,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { 'aria-label': 'Notifications' }
+      attrs: { 'aria-label': 'Notifications' },
     })
 
     const control = screen.getByRole('switch', { name: 'Notifications' })
@@ -54,9 +54,9 @@ describe('Switch', () => {
       props: {
         modelValue: false,
         readonly: true,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { 'aria-label': 'Notifications' }
+      attrs: { 'aria-label': 'Notifications' },
     })
 
     const control = screen.getByRole('switch', { name: 'Notifications' })
@@ -75,7 +75,7 @@ describe('Switch', () => {
 
   it.for([
     ['Ctrl', '{Control>}{Enter}{/Control}'],
-    ['Meta', '{Meta>}{Enter}{/Meta}']
+    ['Meta', '{Meta>}{Enter}{/Meta}'],
   ])('ignores Enter while %s is held', async ([, keystrokes]) => {
     const user = userEvent.setup()
     const onUpdate = vi.fn()
@@ -83,9 +83,9 @@ describe('Switch', () => {
     render(Switch, {
       props: {
         modelValue: false,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { 'aria-label': 'Notifications' }
+      attrs: { 'aria-label': 'Notifications' },
     })
 
     const keysSeenByWindow: string[] = []
@@ -115,9 +115,9 @@ describe('Switch', () => {
     render(Switch, {
       props: {
         modelValue: false,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { 'aria-label': 'Notifications' }
+      attrs: { 'aria-label': 'Notifications' },
     })
 
     const control = screen.getByRole('switch', { name: 'Notifications' })

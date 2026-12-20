@@ -9,7 +9,7 @@ import { createNode } from '@/utils/createNode'
 import { fullResolutionSrc } from '@/utils/hdrFormatUtil'
 
 async function decodeImage(
-  blob: Blob
+  blob: Blob,
 ): Promise<ImageBitmap | HTMLImageElement> {
   if (typeof createImageBitmap !== 'undefined') return createImageBitmap(blob)
 
@@ -28,7 +28,7 @@ async function fetchClipboardPng(url: URL): Promise<Blob> {
   const response = await fetch(url)
   if (!response.ok) {
     return Promise.reject(
-      new TypeError(`Image request failed (${response.status})`)
+      new TypeError(`Image request failed (${response.status})`),
     )
   }
   const blob = await response.blob()
@@ -55,7 +55,7 @@ async function fetchClipboardPng(url: URL): Promise<Blob> {
 }
 
 export async function copyImageToClipboard(
-  img: HTMLImageElement
+  img: HTMLImageElement,
 ): Promise<void> {
   const toast = useToast()
   if (
@@ -76,8 +76,8 @@ export async function copyImageToClipboard(
   } catch (error) {
     toast.warning(
       t('toastMessages.errorCopyImage', {
-        error: getErrorMessage(error) ?? t('g.unknownError')
-      })
+        error: getErrorMessage(error) ?? t('g.unknownError'),
+      }),
     )
   }
 }
@@ -85,12 +85,12 @@ export async function copyImageToClipboard(
 function pasteItemsOnNode(
   items: DataTransferItemList,
   node: LGraphNode | null,
-  contentType: string
+  contentType: string,
 ): void {
   if (!node) return
 
   const filteredItems = Array.from(items).filter((item) =>
-    item.type.startsWith(contentType)
+    item.type.startsWith(contentType),
   )
 
   const blob = filteredItems[0]?.getAsFile()
@@ -100,7 +100,7 @@ function pasteItemsOnNode(
   node.pasteFiles?.(
     filteredItems
       .map((item) => item.getAsFile())
-      .filter((file) => file !== null)
+      .filter((file) => file !== null),
   )
 }
 
@@ -108,7 +108,7 @@ export async function pasteImageNode(
   canvas: LGraphCanvas,
   items: DataTransferItemList,
   imageNode: LGraphNode | null = null,
-  source?: NodeAddSource
+  source?: NodeAddSource,
 ): Promise<LGraphNode | null> {
   const node = imageNode ?? (await createNode(canvas, 'LoadImage', source))
   pasteItemsOnNode(items, node, 'image')
@@ -118,7 +118,7 @@ export async function pasteImageNode(
 export async function pasteImageNodes(
   canvas: LGraphCanvas,
   fileList: File[],
-  source?: NodeAddSource
+  source?: NodeAddSource,
 ): Promise<LGraphNode[]> {
   const nodes: LGraphNode[] = []
   for (const file of fileList) {
@@ -134,7 +134,7 @@ export async function pasteAudioNode(
   canvas: LGraphCanvas,
   items: DataTransferItemList,
   audioNode: LGraphNode | null = null,
-  source?: NodeAddSource
+  source?: NodeAddSource,
 ): Promise<LGraphNode | null> {
   const node = audioNode ?? (await createNode(canvas, 'LoadAudio', source))
   pasteItemsOnNode(items, node, 'audio')
@@ -144,7 +144,7 @@ export async function pasteAudioNode(
 export async function pasteAudioNodes(
   canvas: LGraphCanvas,
   fileList: File[],
-  source?: NodeAddSource
+  source?: NodeAddSource,
 ): Promise<LGraphNode[]> {
   const nodes: LGraphNode[] = []
   for (const file of fileList) {
@@ -160,7 +160,7 @@ export async function pasteVideoNode(
   canvas: LGraphCanvas,
   items: DataTransferItemList,
   videoNode: LGraphNode | null = null,
-  source?: NodeAddSource
+  source?: NodeAddSource,
 ): Promise<LGraphNode | null> {
   const node = videoNode ?? (await createNode(canvas, 'LoadVideo', source))
   pasteItemsOnNode(items, node, 'video')
@@ -170,7 +170,7 @@ export async function pasteVideoNode(
 export async function pasteVideoNodes(
   canvas: LGraphCanvas,
   fileList: File[],
-  source?: NodeAddSource
+  source?: NodeAddSource,
 ): Promise<LGraphNode[]> {
   const nodes: LGraphNode[] = []
   for (const file of fileList) {

@@ -15,22 +15,22 @@ it('renders a sent skill with its own description beside workflows and returns i
     skillReference: {
       name: 'portrait',
       description: 'Compose a portrait\nPreserve the subject',
-      textOffset: 4
-    }
+      textOffset: 4,
+    },
   }
   const view = render(UserMessage, {
     props: { ...structuredClone(snapshot), editable: true },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   const bubble = screen.getByTestId('user-message-bubble')
   const skill = within(bubble).getByTestId('skill-reference')
   expect(skill).toHaveTextContent(/^\/portrait$/)
   expect(skill).toHaveAccessibleDescription(
-    'Compose a portrait\nPreserve the subject'
+    'Compose a portrait\nPreserve the subject',
   )
   await userEvent.hover(skill)
   expect(await screen.findByRole('tooltip')).toHaveTextContent(
-    /^Compose a portrait\s+Preserve the subject$/
+    /^Compose a portrait\s+Preserve the subject$/,
   )
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
   expect(view.emitted().edit).toEqual([[snapshot]])

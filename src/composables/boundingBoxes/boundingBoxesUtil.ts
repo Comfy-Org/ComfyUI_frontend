@@ -1,7 +1,7 @@
 import type { CompactRect } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   BoundingBox,
-  BoundingBoxMetadata
+  BoundingBoxMetadata,
 } from '@comfyorg/graph-model/boundingBoxes'
 
 export type HitMode =
@@ -54,7 +54,7 @@ function rectHitTest(
   x2: number,
   y2: number,
   rx: number,
-  ry: number
+  ry: number,
 ): HitMode | null {
   const h = (cx: number, cy: number) =>
     Math.abs(mx - cx) < rx && Math.abs(my - cy) < ry
@@ -74,7 +74,7 @@ export function applyDrag(
   mode: HitMode,
   start: Region,
   dx: number,
-  dy: number
+  dy: number,
 ): Region {
   let { x, y, w, h } = start
   switch (mode) {
@@ -132,7 +132,7 @@ export function boxesAt(
   handlePx: number,
   logW: number,
   logH: number,
-  activeIdx: number
+  activeIdx: number,
 ): BoxCandidate[] {
   const rx = handlePx / Math.max(1, logW)
   const ry = handlePx / Math.max(1, logH)
@@ -162,7 +162,7 @@ export function tagRects(
   logW: number,
   logH: number,
   measureWidth: (s: string) => number,
-  height = 14
+  height = 14,
 ): TagRect[] {
   const placed: TagRect[] = []
   const rects: TagRect[] = []
@@ -181,7 +181,7 @@ export function tagRects(
       [x1, y1],
       [x2 - w, y1],
       [x2 - w, y2 - height],
-      [x1, y2 - height]
+      [x1, y2 - height],
     ] as const) {
       const candidate: TagRect = { x: cx, y: cy, w, h: height, tag }
       if (!placed.some((p) => hits(candidate, p))) {
@@ -260,7 +260,7 @@ export function isRegionList(value: unknown): value is Region[] {
 export function fromBoundingBoxes(
   boxes: unknown,
   width: number,
-  height: number
+  height: number,
 ): Region[] {
   if (!Array.isArray(boxes)) return []
   const w = width || 1
@@ -275,7 +275,7 @@ export function fromBoundingBoxes(
       type: meta.type === 'text' ? 'text' : 'obj',
       text: typeof meta.text === 'string' ? meta.text : '',
       desc: typeof meta.desc === 'string' ? meta.desc : '',
-      palette: normalizePalette(meta.palette)
+      palette: normalizePalette(meta.palette),
     }
   })
 }
@@ -283,7 +283,7 @@ export function fromBoundingBoxes(
 export function toBoundingBoxes(
   regions: readonly Region[],
   width: number,
-  height: number
+  height: number,
 ): BoundingBox[] {
   return regions.map((r) => ({
     x: Math.round(r.x * width),
@@ -294,7 +294,7 @@ export function toBoundingBoxes(
       type: r.type,
       text: r.text,
       desc: r.desc,
-      palette: r.palette.slice()
-    }
+      palette: r.palette.slice(),
+    },
   }))
 }

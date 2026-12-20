@@ -8,7 +8,7 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import { i18n } from '@/i18n'
 import {
   listBuiltinSkills,
-  listSkillPacks
+  listSkillPacks,
 } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
@@ -21,8 +21,8 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 vi.mock(import('./ReplyAssetGroup.vue'), () => ({
   default: defineComponent<{ assets: ReplyAsset[] }>({
-    setup: () => () => null
-  })
+    setup: () => () => null,
+  }),
 }))
 
 setupInlinePromptEditorDom()
@@ -33,7 +33,7 @@ class TestClipboardItem {
     private readonly data: Record<
       string,
       Blob | string | Promise<Blob | string>
-    >
+    >,
   ) {}
 
   get types() {
@@ -51,7 +51,7 @@ function renderComposer() {
   const onSend = vi.fn<NonNullable<ComponentProps<typeof Composer>['onSend']>>()
   render(Composer, {
     props: { hasWorkflowTarget: true, editableWorkflowId: 'target-A', onSend },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { store, onSend, editor: screen.getByRole('textbox') }
 }
@@ -65,8 +65,8 @@ describe('sent message workflow clipboard', () => {
       configurable: true,
       value: {
         query: async () =>
-          Object.assign(new EventTarget(), { state: 'granted' })
-      }
+          Object.assign(new EventTarget(), { state: 'granted' }),
+      },
     })
     return () => {
       if (descriptor)
@@ -79,23 +79,23 @@ describe('sent message workflow clipboard', () => {
     const user = userEvent.setup()
     const references = [
       { id: 'workflow-B', name: '参考 <B> 🐈', textOffset: 4 },
-      { id: 'workflow-C', name: 'Missing', textOffset: 7, unavailable: true }
+      { id: 'workflow-C', name: 'Missing', textOffset: 7, unavailable: true },
     ]
     render(UserMessage, {
       props: {
         text: 'Use \n  !',
         workflowReferences: references,
         tags: ['Sampler #12'],
-        attachments: [{ name: 'notes.txt' }]
+        attachments: [{ name: 'notes.txt' }],
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     const { store, editor } = renderComposer()
     await user.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.copy') })
+      screen.getByRole('button', { name: i18n.global.t('agent.copy') }),
     )
     expect(await navigator.clipboard.readText()).toBe(
-      'Use @[Workflow: 参考 <B> 🐈]\n  @[Workflow: Missing]!\n@[Node: Sampler #12]\n@[File: notes.txt]'
+      'Use @[Workflow: 参考 <B> 🐈]\n  @[Workflow: Missing]!\n@[Node: Sampler #12]\n@[File: notes.txt]',
     )
 
     await user.click(editor)
@@ -103,13 +103,13 @@ describe('sent message workflow clipboard', () => {
     expect(store.draft).toBe('New: ')
     await user.paste()
     expect(store.draft).toBe(
-      'New: Use \n  !\n@[Node: Sampler #12]\n@[File: notes.txt]'
+      'New: Use \n  !\n@[Node: Sampler #12]\n@[File: notes.txt]',
     )
     expect(store.workflowReferences).toEqual(
       references.map((reference) => ({
         ...reference,
-        textOffset: reference.textOffset + 5
-      }))
+        textOffset: reference.textOffset + 5,
+      })),
     )
     expect(store.nodes).toEqual([])
     expect(store.attachments).toEqual([])
@@ -125,16 +125,16 @@ describe('sent message workflow clipboard', () => {
         text: 'Before  between  after',
         workflowReferences: [
           { id: 'workflow-B', name: 'Reference B', textOffset: 7 },
-          { id: 'workflow-C', name: 'Reference C', textOffset: 16 }
-        ]
+          { id: 'workflow-C', name: 'Reference C', textOffset: 16 },
+        ],
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await user.tab()
     const label = document
       .createTreeWalker(screen.getByText('Reference B'), NodeFilter.SHOW_TEXT)
       .nextNode()
-    if (!label) throw new Error('Expected workflow label text')
+    assert.exists(label, 'Expected workflow label text')
     const range = document.createRange()
     range.setStart(label, 2)
     range.setEndBefore(screen.getByRole('button', { name: 'Open Reference C' }))
@@ -142,7 +142,7 @@ describe('sent message workflow clipboard', () => {
     document.getSelection()?.addRange(range)
     const clipboard = await user.copy()
     expect(clipboard?.getData('text/plain')).toBe(
-      '@[Workflow: Reference B] between '
+      '@[Workflow: Reference B] between ',
     )
 
     const { store, editor } = renderComposer()
@@ -150,7 +150,7 @@ describe('sent message workflow clipboard', () => {
     await user.paste(clipboard)
     expect(store.draft).toBe(' between ')
     expect(store.workflowReferences).toEqual([
-      { id: 'workflow-B', name: 'Reference B', textOffset: 0 }
+      { id: 'workflow-B', name: 'Reference B', textOffset: 0 },
     ])
   })
 
@@ -161,33 +161,33 @@ describe('sent message workflow clipboard', () => {
         text: ' and ',
         workflowReferences: [
           { id: 'target-A', name: 'Target', textOffset: 0 },
-          { id: 'workflow-B', name: 'Reference B', textOffset: 5 }
-        ]
+          { id: 'workflow-B', name: 'Reference B', textOffset: 5 },
+        ],
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await user.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.copy') })
+      screen.getByRole('button', { name: i18n.global.t('agent.copy') }),
     )
     const { store, editor } = renderComposer()
     store.replaceDraft({
       text: 'Existing: ',
       workflowReferences: [
-        { id: 'workflow-B', name: 'Reference B', textOffset: 0 }
+        { id: 'workflow-B', name: 'Reference B', textOffset: 0 },
       ],
-      attachments: []
+      attachments: [],
     })
     await waitFor(() =>
-      expect(editor).toHaveTextContent('Reference BExisting:')
+      expect(editor).toHaveTextContent('Reference BExisting:'),
     )
     await user.click(editor)
     await user.keyboard('{Control>}a{/Control}{ArrowRight}')
     await user.paste()
     expect(store.draft).toBe(
-      'Existing: @[Workflow: Target] and @[Workflow: Reference B]'
+      'Existing: @[Workflow: Target] and @[Workflow: Reference B]',
     )
     expect(store.workflowReferences).toEqual([
-      { id: 'workflow-B', name: 'Reference B', textOffset: 0 }
+      { id: 'workflow-B', name: 'Reference B', textOffset: 0 },
     ])
   })
 
@@ -197,16 +197,16 @@ describe('sent message workflow clipboard', () => {
       props: {
         text: ' after',
         workflowReferences: [
-          { id: 'workflow-B', name: 'Reference B', textOffset: 0 }
-        ]
+          { id: 'workflow-B', name: 'Reference B', textOffset: 0 },
+        ],
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     render({ template: '<p>Outside message</p>' })
     await user.tab()
     const range = document.createRange()
     range.setStartBefore(
-      screen.getByRole('button', { name: 'Open Reference B' })
+      screen.getByRole('button', { name: 'Open Reference B' }),
     )
     range.setEndAfter(screen.getByText('Outside message'))
     document.getSelection()?.removeAllRanges()
@@ -220,32 +220,32 @@ describe('sent message workflow clipboard', () => {
   it('falls back to readable text when rich clipboard writing is rejected', async () => {
     const user = userEvent.setup()
     vi.spyOn(navigator.clipboard, 'write').mockRejectedValueOnce(
-      new Error('Clipboard denied')
+      new Error('Clipboard denied'),
     )
     render(UserMessage, {
       props: {
         text: '',
         workflowReferences: [
-          { id: 'workflow-B', name: 'Reference B', textOffset: 0 }
-        ]
+          { id: 'workflow-B', name: 'Reference B', textOffset: 0 },
+        ],
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await user.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.copy') })
+      screen.getByRole('button', { name: i18n.global.t('agent.copy') }),
     )
     expect(await navigator.clipboard.readText()).toBe(
-      '@[Workflow: Reference B]'
+      '@[Workflow: Reference B]',
     )
     expect(
-      screen.getByRole('button', { name: i18n.global.t('agent.copied') })
+      screen.getByRole('button', { name: i18n.global.t('agent.copied') }),
     ).toBeVisible()
   })
 
   it.for<{
     operation: string
     copy: (
-      user: UserEvent
+      user: UserEvent,
     ) => Promise<{ copiedText: string; pasteData: DataTransfer | undefined }>
     copiedText: string
     editorText: string
@@ -257,18 +257,18 @@ describe('sent message workflow clipboard', () => {
       operation: 'button',
       copy: async (user) => {
         await user.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.copy') })
+          screen.getByRole('button', { name: i18n.global.t('agent.copy') }),
         )
         return {
           copiedText: await navigator.clipboard.readText(),
-          pasteData: undefined
+          pasteData: undefined,
         }
       },
       copiedText: 'Before /portrait.v2@[Workflow: Reference B] after',
       editorText: 'Before /portrait.v2Reference B after',
       contentBefore: 'Before ',
       contentAfter: ' after',
-      markerOffset: 7
+      markerOffset: 7,
     },
     {
       operation: 'selection',
@@ -277,14 +277,14 @@ describe('sent message workflow clipboard', () => {
         const label = document
           .createTreeWalker(
             screen.getByTestId('skill-reference'),
-            NodeFilter.SHOW_TEXT
+            NodeFilter.SHOW_TEXT,
           )
           .nextNode()
         assert.exists(label)
         const range = document.createRange()
         range.setStart(label, 3)
         range.setEndAfter(
-          screen.getByRole('button', { name: 'Open Reference B' })
+          screen.getByRole('button', { name: 'Open Reference B' }),
         )
         document.getSelection()?.removeAllRanges()
         document.getSelection()?.addRange(range)
@@ -292,15 +292,15 @@ describe('sent message workflow clipboard', () => {
         assert.exists(clipboard)
         return {
           copiedText: clipboard.getData('text/plain'),
-          pasteData: clipboard
+          pasteData: clipboard,
         }
       },
       copiedText: '/portrait.v2@[Workflow: Reference B]',
       editorText: '/portrait.v2Reference B',
       contentBefore: '',
       contentAfter: '',
-      markerOffset: 0
-    }
+      markerOffset: 0,
+    },
   ])(
     'copies a deleted skill through $operation and preserves its description and adjacent workflows on resend',
     async ({
@@ -309,23 +309,23 @@ describe('sent message workflow clipboard', () => {
       editorText,
       contentBefore,
       contentAfter,
-      markerOffset
+      markerOffset,
     }) => {
       const user = userEvent.setup()
       render(UserMessage, {
         props: {
           text: 'Before  after',
           workflowReferences: [
-            { id: 'workflow-B', name: 'Reference B', textOffset: 7 }
+            { id: 'workflow-B', name: 'Reference B', textOffset: 7 },
           ],
           skillReference: {
             name: 'portrait.v2',
             description: 'Original\nDescription',
             textOffset: 7,
-            workflowIndex: 0
-          }
+            workflowIndex: 0,
+          },
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
       const copied = await copy(user)
       expect(copied.copiedText).toBe(copiedText)
@@ -335,7 +335,7 @@ describe('sent message workflow clipboard', () => {
       vi.mocked(listSkillPacks).mockResolvedValue([])
       vi.mocked(listBuiltinSkills).mockResolvedValue({
         status: 'ok',
-        skills: []
+        skills: [],
       })
       const { editor, onSend } = renderComposer()
       await user.click(editor)
@@ -352,10 +352,10 @@ describe('sent message workflow clipboard', () => {
           {
             id: 'workflow-B',
             name: 'Reference B',
-            textOffset: markerOffset + marker.length
-          }
-        ]
+            textOffset: markerOffset + marker.length,
+          },
+        ],
       )
-    }
+    },
   )
 })

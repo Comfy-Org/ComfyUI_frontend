@@ -7,12 +7,12 @@ const {
   type,
   hue = 0,
   saturation = 100,
-  value = 100
+  hsvValue = 100,
 } = defineProps<{
   type: 'hue' | 'alpha'
   hue?: number
   saturation?: number
-  value?: number
+  hsvValue?: number
 }>()
 
 const modelValue = defineModel<number>({ required: true })
@@ -25,7 +25,7 @@ const trackBackground = computed(() => {
   if (type === 'hue') {
     return 'linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%)'
   }
-  const rgb = hsvToRgb({ h: hue, s: saturation, v: value })
+  const rgb = hsvToRgb({ h: hue, s: saturation, v: hsvValue })
   const hex = rgbToHex(rgb)
   return `linear-gradient(to right, transparent, ${hex})`
 })
@@ -36,12 +36,12 @@ const containerStyle = computed(() => {
       backgroundImage:
         'repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%)',
       backgroundSize: '8px 8px',
-      touchAction: 'none'
+      touchAction: 'none',
     }
   }
   return {
     background: trackBackground.value,
-    touchAction: 'none'
+    touchAction: 'none',
   }
 })
 

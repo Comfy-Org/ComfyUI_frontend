@@ -9,15 +9,18 @@ const meta: Meta<typeof BillingBanner> = {
   component: BillingBanner,
   tags: ['autodocs'],
   argTypes: {
-    addCreditsVariant: { control: 'select', options: ['secondary', 'inverted'] }
+    addCreditsVariant: {
+      control: 'select',
+      options: ['secondary', 'inverted'],
+    },
   },
   args: { copy: billingBannerCopy, onAction: fn(), onDismiss: fn() },
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-[720px] bg-background p-6"><story /></div>'
-    })
-  ]
+      template: '<div class="w-[720px] bg-background p-6"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -30,9 +33,9 @@ export const Paused: Story = {
       title: 'Subscription paused',
       body: "This workspace's subscription is paused. Update payment to resume.",
       muted: false,
-      action: 'updatePayment'
-    }
-  }
+      action: 'updatePayment',
+    },
+  },
 }
 
 export const PlanCheckout: Story = {
@@ -43,9 +46,9 @@ export const PlanCheckout: Story = {
       muted: false,
       action: 'verifyPayment',
       href: 'https://pay.example/verify',
-      dismissKey: null
-    }
-  }
+      dismissKey: null,
+    },
+  },
 }
 
 export const TopupCheckout: Story = {
@@ -55,9 +58,9 @@ export const TopupCheckout: Story = {
       title: billingBannerCopy.topupCheckout.failedTitle(2500),
       body: billingBannerCopy.topupCheckout.failedBody,
       action: 'addCredits',
-      dismissKey: 'cs_1:failed'
-    }
-  }
+      dismissKey: 'cs_1:failed',
+    },
+  },
 }
 
 export const Parked: Story = {
@@ -67,9 +70,9 @@ export const Parked: Story = {
       title: 'Something went wrong with a recent payment',
       body: 'Contact support so we can fix it.',
       action: 'contactSupport',
-      href: 'https://comfy.org/contact/'
-    }
-  }
+      href: 'https://comfy.org/contact/',
+    },
+  },
 }
 
 export const PlanStatus: Story = {
@@ -79,9 +82,9 @@ export const PlanStatus: Story = {
       title: 'Your Team plan ends on November 20, 2026',
       body: "You won't be charged again. Members keep full access until then. Resume your plan to keep your team's shared credits.",
       action: 'resumePlan',
-      href: null
-    }
-  }
+      href: null,
+    },
+  },
 }
 
 export const AutoTopUp: Story = {
@@ -91,9 +94,9 @@ export const AutoTopUp: Story = {
       title: 'Auto top-up failed',
       body: "Your auto top-up charge didn't go through. Update your payment method or add credits manually.",
       action: 'updatePayment',
-      href: 'https://platform.comfy.org/profile/billing'
-    }
-  }
+      href: 'https://platform.comfy.org/profile/billing',
+    },
+  },
 }
 
 export const Credit: Story = {
@@ -103,9 +106,9 @@ export const Credit: Story = {
       title: 'Out of credits',
       body: "You've used all your credits. Add more credits.",
       action: 'addCredits',
-      dismissKey: 'outOfCredits'
-    }
-  }
+      dismissKey: 'outOfCredits',
+    },
+  },
 }
 
 export const PlatformRestyled: Story = {
@@ -117,7 +120,18 @@ export const PlatformRestyled: Story = {
       title: 'Credits are low',
       body: 'You have 120 credits left. Add credits before you run out.',
       action: 'addCredits',
-      dismissKey: 'lowCredits'
-    }
-  }
+      dismissKey: 'lowCredits',
+    },
+  },
+}
+
+export const BillingAddress: Story = {
+  args: {
+    view: {
+      kind: 'billingAddress',
+      title: 'Update your billing address',
+      body: 'We need a valid billing address to calculate tax on your next invoice.',
+      action: 'updateBillingAddress',
+    },
+  },
 }

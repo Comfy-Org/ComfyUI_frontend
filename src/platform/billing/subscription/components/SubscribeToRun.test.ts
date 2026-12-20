@@ -23,7 +23,7 @@ vi.mock(import('@/platform/billing/composables/useBillingUI'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: true
+  isCloud: true,
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -38,11 +38,11 @@ const i18n = createI18n({
         subscribeToRunFull: 'Subscribe to Run',
         inactive: {
           runLabel: 'Run',
-          memberRunTooltip: 'Contact your workspace owner to resubscribe'
-        }
-      }
-    }
-  }
+          memberRunTooltip: 'Contact your workspace owner to resubscribe',
+        },
+      },
+    },
+  },
 })
 
 function renderButton() {
@@ -51,15 +51,15 @@ function renderButton() {
     ...defaultPermissions,
     canManageSubscription: receiveServerFact(
       'can_manage_subscription',
-      mockCanManageSubscription.value
-    )
+      mockCanManageSubscription.value,
+    ),
   }))
   vi.mocked(useTelemetry).mockReturnValue(null)
   const user = userEvent.setup()
   const result = render(SubscribeToRun, {
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   return { ...result, user }
 }
@@ -74,7 +74,7 @@ describe('SubscribeToRun', () => {
     renderButton()
 
     expect(screen.getByTestId('subscribe-to-run-button')).toHaveTextContent(
-      'Subscribe to Run'
+      'Subscribe to Run',
     )
   })
 
@@ -93,7 +93,7 @@ describe('SubscribeToRun', () => {
     await user.click(screen.getByTestId('subscribe-to-run-button'))
 
     expect(
-      useSubscriptionPaywall().showSubscriptionDialog
+      useSubscriptionPaywall().showSubscriptionDialog,
     ).toHaveBeenCalledExactlyOnceWith({ reason: 'subscribe_to_run' })
   })
 
@@ -102,19 +102,19 @@ describe('SubscribeToRun', () => {
     vi.mocked(useBillingContext).mockReturnValue({
       ...context,
       subscription: computed(() =>
-        fromPartial<SubscriptionInfo>({ isActive: false, hasFunds: true })
+        fromPartial<SubscriptionInfo>({ isActive: false, hasFunds: true }),
       ),
-      subscriptionState: computed(() => 'never_subscribed' as const)
+      subscriptionState: computed(() => 'never_subscribed' as const),
     })
     const { user } = renderButton()
 
     await user.click(screen.getByTestId('subscribe-to-run-button'))
 
     expect(
-      useSubscriptionPaywall().showSubscriptionDialog
+      useSubscriptionPaywall().showSubscriptionDialog,
     ).toHaveBeenCalledExactlyOnceWith({
       reason: 'subscribe_to_run',
-      creditsLocked: true
+      creditsLocked: true,
     })
   })
 
@@ -125,7 +125,7 @@ describe('SubscribeToRun', () => {
     await user.click(screen.getByTestId('subscribe-to-run-button'))
 
     expect(
-      useSubscriptionPaywall().showSubscriptionDialog
+      useSubscriptionPaywall().showSubscriptionDialog,
     ).toHaveBeenCalledExactlyOnceWith({ reason: 'subscribe_to_run' })
   })
 })

@@ -4,7 +4,7 @@ import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parse
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type {
   NODE_CREATION_GRAPH_FACTORY,
-  NodeConstructionCapability
+  NodeConstructionCapability,
 } from '@/lib/litegraph/src/nodeConstruction'
 import type { SizeTuple as Size } from '@comfyorg/shared-frontend-utils/geometry'
 import type { RenderShape, TitleMode } from '@comfyorg/graph-model/globalEnums'

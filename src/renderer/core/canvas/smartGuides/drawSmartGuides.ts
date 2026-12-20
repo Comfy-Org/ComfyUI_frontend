@@ -14,7 +14,7 @@ function stroke(
   ctx: CanvasRenderingContext2D,
   from: Point2D,
   to: Point2D,
-  lineWidth: number
+  lineWidth: number,
 ) {
   ctx.lineWidth = lineWidth
   ctx.beginPath()
@@ -26,7 +26,7 @@ function stroke(
 function drawGuide(
   ctx: CanvasRenderingContext2D,
   guide: SmartGuide,
-  toScreen: ToScreen
+  toScreen: ToScreen,
 ) {
   if (guide.kind === 'wire') {
     ctx.lineCap = 'round'
@@ -40,11 +40,11 @@ function drawGuide(
       axis === 'x'
         ? [
             { x: at, y: from },
-            { x: at, y: to }
+            { x: at, y: to },
           ]
         : [
             { x: from, y: at },
-            { x: to, y: at }
+            { x: to, y: at },
           ]
     stroke(ctx, toScreen(start), toScreen(end), 1)
     return
@@ -58,12 +58,12 @@ function drawGuide(
       ? [
           { x: from, y: cross },
           { x: to, y: cross },
-          { x: (from + to) / 2, y: cross }
+          { x: (from + to) / 2, y: cross },
         ]
       : [
           { x: cross, y: from },
           { x: cross, y: to },
-          { x: cross, y: (from + to) / 2 }
+          { x: cross, y: (from + to) / 2 },
         ]
   ).map((point) => shift(toScreen(point)))
   stroke(ctx, start, end, 1)
@@ -74,7 +74,7 @@ function drawGuide(
   ctx.fillText(
     String(Math.round(to - from)),
     axis === 'x' ? middle.x : middle.x + (outward < 0 ? -14 : 14),
-    axis === 'x' ? middle.y - 4 : middle.y + 4
+    axis === 'x' ? middle.y - 4 : middle.y + 4,
   )
 }
 
@@ -82,11 +82,11 @@ function endTick(axis: Axis, { x, y }: Point2D): [Point2D, Point2D] {
   return axis === 'x'
     ? [
         { x, y: y - SIZE_TICK },
-        { x, y: y + SIZE_TICK }
+        { x, y: y + SIZE_TICK },
       ]
     : [
         { x: x - SIZE_TICK, y },
-        { x: x + SIZE_TICK, y }
+        { x: x + SIZE_TICK, y },
       ]
 }
 
@@ -95,7 +95,7 @@ export function drawSmartGuides(
   ctx: CanvasRenderingContext2D,
   guides: readonly SmartGuide[],
   toScreen: ToScreen,
-  color: string
+  color: string,
 ) {
   ctx.strokeStyle = ctx.fillStyle = color
   ctx.font = `${GAP_LABEL_FONT_SIZE}px ${LiteGraph.NODE_FONT}`

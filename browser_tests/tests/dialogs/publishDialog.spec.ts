@@ -4,17 +4,18 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { PublishDialog } from '@e2e/fixtures/components/PublishDialog'
 
 import { publishFixture as test } from '@e2e/fixtures/helpers/PublishApiHelper'
+import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 const PUBLISH_FEATURE_FLAGS = {
   comfyhub_upload_enabled: true,
-  comfyhub_profile_gate_enabled: true
+  comfyhub_profile_gate_enabled: true,
 } as const
 
 async function saveAndOpenPublishDialog(
   comfyPage: ComfyPage,
   dialog: PublishDialog,
-  workflowName: string
+  workflowName: string,
 ): Promise<void> {
   await comfyPage.workflow.setupWorkflowsDirectory({})
   await comfyPage.menu.topbar.saveWorkflow(workflowName)
@@ -35,7 +36,7 @@ test.describe('Publish dialog - wizard navigation', () => {
   })
 
   test('pre-fills workflow name from active workflow', async ({
-    publishDialog
+    publishDialog,
   }) => {
     await expect(publishDialog.nameInput).toHaveValue(/test-publish-wf/)
   })
@@ -45,12 +46,12 @@ test.describe('Publish dialog - wizard navigation', () => {
     await expect(publishDialog.describeStep).toBeHidden()
     // Examples step should show thumbnail toggle and upload area
     await expect(
-      publishDialog.root.getByText('Select a thumbnail')
+      publishDialog.root.getByText('Select a thumbnail'),
     ).toBeVisible()
   })
 
   test('Back button returns to Describe step from Examples', async ({
-    publishDialog
+    publishDialog,
   }) => {
     await publishDialog.goNext()
     await expect(publishDialog.describeStep).toBeHidden()
@@ -95,15 +96,15 @@ test.describe('Publish dialog - Describe step', () => {
 
   test('allows editing the description', async ({ publishDialog }) => {
     await publishDialog.descriptionTextarea.fill(
-      'A great workflow for anime art'
+      'A great workflow for anime art',
     )
     await expect(publishDialog.descriptionTextarea).toHaveValue(
-      'A great workflow for anime art'
+      'A great workflow for anime art',
     )
   })
 
   test('displays tag suggestions from mocked API', async ({
-    publishDialog
+    publishDialog,
   }) => {
     await expect(publishDialog.root.getByText('anime')).toBeVisible()
     await expect(publishDialog.root.getByText('upscale')).toBeVisible()
@@ -126,19 +127,19 @@ test.describe('Publish dialog - Examples step', () => {
 
   test('shows thumbnail type toggle options', async ({ publishDialog }) => {
     await expect(
-      publishDialog.root.getByText('Image', { exact: true })
+      publishDialog.root.getByText('Image', { exact: true }),
     ).toBeVisible()
     await expect(
-      publishDialog.root.getByText('Video', { exact: true })
+      publishDialog.root.getByText('Video', { exact: true }),
     ).toBeVisible()
     await expect(
-      publishDialog.root.getByText('Image comparison', { exact: true })
+      publishDialog.root.getByText('Image comparison', { exact: true }),
     ).toBeVisible()
   })
 
   test('shows example image upload tile', async ({ publishDialog }) => {
     await expect(
-      publishDialog.root.getByRole('button', { name: 'Upload example image' })
+      publishDialog.root.getByRole('button', { name: 'Upload example image' }),
     ).toBeVisible()
   })
 })
@@ -158,7 +159,7 @@ test.describe('Publish dialog - Finish step with profile', () => {
   })
 
   test('publish button is enabled when no private assets', async ({
-    publishDialog
+    publishDialog,
   }) => {
     await expect(publishDialog.publishButton).toBeEnabled()
   })
@@ -169,14 +170,14 @@ test.describe('Publish dialog - Finish step with private assets', () => {
     await comfyPage.featureFlags.setFlags(PUBLISH_FEATURE_FLAGS)
     await publishApi.setupDefaultMocks({
       hasProfile: true,
-      hasPrivateAssets: true
+      hasPrivateAssets: true,
     })
     await saveAndOpenPublishDialog(comfyPage, publishDialog, 'test-assets-wf')
     await publishDialog.goToStep('Finish publishing')
   })
 
   test('publish button is disabled until assets acknowledged', async ({
-    publishDialog
+    publishDialog,
   }) => {
     await expect(publishDialog.finishStep).toBeVisible()
     await expect(publishDialog.publishButton).toBeDisabled()
@@ -195,24 +196,24 @@ test.describe('Publish dialog - no profile', () => {
     await saveAndOpenPublishDialog(
       comfyPage,
       publishDialog,
-      'test-noprofile-wf'
+      'test-noprofile-wf',
     )
     await publishDialog.goToStep('Finish publishing')
   })
 
   test('shows profile creation prompt when user has no profile', async ({
-    publishDialog
+    publishDialog,
   }) => {
     await expect(publishDialog.profilePrompt).toBeVisible()
     await expect(
       publishDialog.root.getByText(
-        'Create a profile to publish to Comfy Workflows'
-      )
+        'Create a profile to publish to Comfy Workflows',
+      ),
     ).toBeVisible()
   })
 
   test('clicking create profile CTA shows profile creation form', async ({
-    publishDialog
+    publishDialog,
   }) => {
     await publishDialog.root
       .getByRole('button', { name: 'Create a profile' })
@@ -230,7 +231,7 @@ test.describe('Publish dialog - unsaved workflow', () => {
 
   test('shows save prompt for temporary workflow', async ({
     comfyPage,
-    publishDialog
+    publishDialog,
   }) => {
     // Create a new workflow to ensure it's temporary
     await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
@@ -239,11 +240,50 @@ test.describe('Publish dialog - unsaved workflow', () => {
     await expect(publishDialog.savePrompt).toBeVisible()
     await expect(
       publishDialog.root.getByText(
-        'You must save your workflow before publishing'
-      )
+        'You must save your workflow before publishing',
+      ),
     ).toBeVisible()
     // Nav should be hidden when save is required
     await expect(publishDialog.nav).toBeHidden()
+  })
+
+  test('asks before overwriting a name another session saved', async ({
+    comfyPage,
+    publishDialog,
+  }) => {
+    const name = 'taken-elsewhere'
+    const file = `workflows/${name}.json`
+    const userData = new UserDataHelper(
+      comfyPage.request,
+      comfyPage.id,
+      comfyPage.apiUrl,
+    )
+    await using _ = comfyPage.workflow.cleanupPersistedWorkflow(name)
+    await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
+    await publishDialog.open()
+    await userData.write(file, '{}')
+
+    const overwritePrompt = comfyPage.page.getByRole('dialog', {
+      name: 'Overwrite existing file?',
+    })
+
+    await test.step('declining keeps the save step and the other file', async () => {
+      await publishDialog.saveNameInput.fill(name)
+      await publishDialog.saveButton.click()
+      await overwritePrompt.getByRole('button', { name: 'Cancel' }).click()
+
+      await expect(overwritePrompt).toBeHidden()
+      await expect(publishDialog.saveNameInput).toHaveValue(name)
+      expect(await userData.readText(file)).toBe('{}')
+    })
+
+    await test.step('overwriting saves the workflow and opens the wizard', async () => {
+      await publishDialog.saveButton.click()
+      await overwritePrompt.getByRole('button', { name: 'Overwrite' }).click()
+
+      await expect(publishDialog.describeStep).toBeVisible()
+      expect(await userData.readText(file)).not.toBe('{}')
+    })
   })
 })
 
@@ -254,13 +294,13 @@ test.describe('Publish dialog - workflow identity', () => {
     await saveAndOpenPublishDialog(
       comfyPage,
       publishDialog,
-      'test-independent-title-wf'
+      'test-independent-title-wf',
     )
   })
 
   test('keeps the saved workflow path when the Hub title differs', async ({
     comfyPage,
-    publishDialog
+    publishDialog,
   }) => {
     await publishDialog.nameInput.clear()
     await publishDialog.nameInput.fill('Different Hub title')
@@ -283,7 +323,7 @@ test.describe('Publish dialog - submission', () => {
   test('successful publish closes dialog', async ({
     comfyPage,
     publishApi,
-    publishDialog
+    publishDialog,
   }) => {
     await publishApi.setupDefaultMocks({ hasProfile: true })
     await saveAndOpenPublishDialog(comfyPage, publishDialog, 'test-submit-wf')
@@ -297,7 +337,7 @@ test.describe('Publish dialog - submission', () => {
   test('failed publish shows error toast', async ({
     comfyPage,
     publishApi,
-    publishDialog
+    publishDialog,
   }) => {
     await publishApi.setupDefaultMocks({ hasProfile: true })
     // Override publish mock with error response
@@ -306,7 +346,7 @@ test.describe('Publish dialog - submission', () => {
     await saveAndOpenPublishDialog(
       comfyPage,
       publishDialog,
-      'test-submit-fail-wf'
+      'test-submit-fail-wf',
     )
     await publishDialog.goToStep('Finish publishing')
     await expect(publishDialog.finishStep).toBeVisible()
@@ -315,7 +355,7 @@ test.describe('Publish dialog - submission', () => {
 
     // Error toast should appear
     await expect(comfyPage.toast.visibleToasts.first()).toBeVisible({
-      timeout: 10_000
+      timeout: 10_000,
     })
     // Dialog should remain open
     await expect(publishDialog.root).toBeVisible()
@@ -329,7 +369,7 @@ const BREAKPOINTS = [
   { name: 'lg', width: 1024 },
   { name: 'xl', width: 1280 },
   { name: '2xl', width: 1536 },
-  { name: 'wide', width: 1920 }
+  { name: 'wide', width: 1920 },
 ] as const
 
 const VIEWPORT_HEIGHT = 800
@@ -337,7 +377,7 @@ const VIEWPORT_HEIGHT = 800
 async function expectWithinViewport(
   dialog: PublishDialog,
   viewport: { width: number; height: number },
-  label: string
+  label: string,
 ): Promise<void> {
   await expect
     .poll(
@@ -352,7 +392,7 @@ async function expectWithinViewport(
           box.y + box.height <= viewport.height
         )
       },
-      { message: `dialog escapes the viewport at ${label}` }
+      { message: `dialog escapes the viewport at ${label}` },
     )
     .toBe(true)
 }
@@ -366,7 +406,7 @@ test.describe('Publish dialog - layout', () => {
 
   test('renders fully inside the viewport at every breakpoint', async ({
     comfyPage,
-    publishDialog
+    publishDialog,
   }) => {
     await expect(publishDialog.describeStep).toBeVisible()
 
@@ -375,7 +415,7 @@ test.describe('Publish dialog - layout', () => {
       await expectWithinViewport(
         publishDialog,
         { width, height: VIEWPORT_HEIGHT },
-        `${name} (${width}px)`
+        `${name} (${width}px)`,
       )
     }
   })
@@ -400,9 +440,9 @@ test.describe('Publish dialog - layout', () => {
 
         await expectElementScreenshot(
           publishDialog.root,
-          `publish-dialog-${name}.png`
+          `publish-dialog-${name}.png`,
         )
-      }
+      },
     )
   }
 })

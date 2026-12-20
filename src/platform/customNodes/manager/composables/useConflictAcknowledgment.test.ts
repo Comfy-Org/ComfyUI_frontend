@@ -7,7 +7,7 @@ import { useConflictDetectionStore } from '@/platform/customNodes/manager/stores
 const STORAGE_CASES = [
   ['Comfy.ConflictModalDismissed', 'modal_dismissed'],
   ['Comfy.ConflictRedDotDismissed', 'red_dot_dismissed'],
-  ['Comfy.ConflictWarningBannerDismissed', 'warning_banner_dismissed']
+  ['Comfy.ConflictWarningBannerDismissed', 'warning_banner_dismissed'],
 ] as const
 
 function setHasConflicts() {
@@ -17,8 +17,8 @@ function setHasConflicts() {
       package_name: 'Conflicted package',
       has_conflict: true,
       conflicts: [],
-      is_compatible: false
-    }
+      is_compatible: false,
+    },
   ])
 }
 
@@ -26,7 +26,7 @@ describe('useConflictAcknowledgment', () => {
   beforeEach(async () => {
     localStorage.clear()
     window.dispatchEvent(
-      new StorageEvent('storage', { key: null, storageArea: localStorage })
+      new StorageEvent('storage', { key: null, storageArea: localStorage }),
     )
     await nextTick()
   })
@@ -44,7 +44,7 @@ describe('useConflictAcknowledgment', () => {
     expect(localStorage.getItem('Comfy.ConflictModalDismissed')).toBe('false')
     expect(localStorage.getItem('Comfy.ConflictRedDotDismissed')).toBe('false')
     expect(localStorage.getItem('Comfy.ConflictWarningBannerDismissed')).toBe(
-      'false'
+      'false',
     )
 
     first.markConflictsAsSeen()
@@ -52,7 +52,7 @@ describe('useConflictAcknowledgment', () => {
     expect(second.acknowledgmentState.value).toEqual({
       modal_dismissed: true,
       red_dot_dismissed: true,
-      warning_banner_dismissed: true
+      warning_banner_dismissed: true,
     })
   })
 
@@ -62,7 +62,7 @@ describe('useConflictAcknowledgment', () => {
     expect(acknowledgmentState.value).toEqual({
       modal_dismissed: false,
       red_dot_dismissed: false,
-      warning_banner_dismissed: false
+      warning_banner_dismissed: false,
     })
   })
 
@@ -75,14 +75,14 @@ describe('useConflictAcknowledgment', () => {
         new StorageEvent('storage', {
           key,
           newValue: 'true',
-          storageArea: localStorage
-        })
+          storageArea: localStorage,
+        }),
       )
 
       expect(acknowledgmentState.value).toEqual({
         modal_dismissed: field === 'modal_dismissed',
         red_dot_dismissed: field === 'red_dot_dismissed',
-        warning_banner_dismissed: field === 'warning_banner_dismissed'
+        warning_banner_dismissed: field === 'warning_banner_dismissed',
       })
 
       localStorage.removeItem(key)
@@ -90,8 +90,8 @@ describe('useConflictAcknowledgment', () => {
         new StorageEvent('storage', {
           key,
           newValue: null,
-          storageArea: localStorage
-        })
+          storageArea: localStorage,
+        }),
       )
     }
   })
@@ -103,7 +103,7 @@ describe('useConflictAcknowledgment', () => {
       markConflictsAsSeen,
       shouldShowConflictModal,
       shouldShowManagerBanner,
-      shouldShowRedDot
+      shouldShowRedDot,
     } = useConflictAcknowledgment()
 
     expect(shouldShowConflictModal.value).toBe(true)
@@ -116,7 +116,7 @@ describe('useConflictAcknowledgment', () => {
     expect(acknowledgmentState.value).toEqual({
       modal_dismissed: true,
       red_dot_dismissed: true,
-      warning_banner_dismissed: true
+      warning_banner_dismissed: true,
     })
     expect(shouldShowConflictModal.value).toBe(false)
     expect(shouldShowManagerBanner.value).toBe(false)
@@ -124,7 +124,7 @@ describe('useConflictAcknowledgment', () => {
     expect(localStorage.getItem('Comfy.ConflictModalDismissed')).toBe('true')
     expect(localStorage.getItem('Comfy.ConflictRedDotDismissed')).toBe('true')
     expect(localStorage.getItem('Comfy.ConflictWarningBannerDismissed')).toBe(
-      'true'
+      'true',
     )
   })
 
@@ -142,7 +142,7 @@ describe('useConflictAcknowledgment', () => {
       dismissRedDotNotification,
       shouldShowConflictModal,
       shouldShowManagerBanner,
-      shouldShowRedDot
+      shouldShowRedDot,
     } = useConflictAcknowledgment()
 
     expect(shouldShowRedDot.value).toBe(true)
@@ -160,7 +160,7 @@ describe('useConflictAcknowledgment', () => {
       dismissWarningBanner,
       shouldShowConflictModal,
       shouldShowManagerBanner,
-      shouldShowRedDot
+      shouldShowRedDot,
     } = useConflictAcknowledgment()
 
     expect(shouldShowManagerBanner.value).toBe(true)

@@ -1,6 +1,6 @@
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -8,7 +8,7 @@ import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import {
   linkedWidgetedInputs,
-  nonWidgetedInputs
+  nonWidgetedInputs,
 } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
 import { useLinkStore } from '@/stores/linkStore'
 import { describe, it } from 'vitest'
@@ -16,14 +16,14 @@ import { describe, it } from 'vitest'
 const GRAPH_ID = 'graph-test'
 const GRAPH_SCOPE = {
   rootGraphId: toRootGraphId(GRAPH_ID),
-  owningGraphId: toOwningGraphId(GRAPH_ID)
+  owningGraphId: toOwningGraphId(GRAPH_ID),
 }
 const NODE_ID = toNodeId(1)
 
 function makeFakeInputSlot(
   name: string,
   withWidget = false,
-  link: LinkId | null = null
+  link: LinkId | null = null,
 ): INodeInputSlot {
   const widget: INodeInputSlot['widget'] = withWidget ? { name } : undefined
   return {
@@ -31,7 +31,7 @@ function makeFakeInputSlot(
     widget,
     link,
     boundingRect: [0, 0, 0, 0],
-    type: 'FAKE'
+    type: 'FAKE',
   }
 }
 
@@ -43,7 +43,7 @@ function connectInputSlot(slot: number, linkId = slot + 1) {
     originSlot: 0,
     targetNodeId: NODE_ID,
     targetSlot: slot,
-    type: 'FAKE'
+    type: 'FAKE',
   })
 }
 
@@ -59,7 +59,7 @@ describe('nodeDataUtils', () => {
     it('should handle a list of only widgeted inputs', () => {
       const inputs: INodeInputSlot[] = [
         makeFakeInputSlot('first', true),
-        makeFakeInputSlot('second', true)
+        makeFakeInputSlot('second', true),
       ]
       const actual = nonWidgetedInputs(inputs)
 
@@ -69,7 +69,7 @@ describe('nodeDataUtils', () => {
     it('should handle a list of only slot inputs', () => {
       const inputs: INodeInputSlot[] = [
         makeFakeInputSlot('first'),
-        makeFakeInputSlot('second')
+        makeFakeInputSlot('second'),
       ]
       const actual = nonWidgetedInputs(inputs)
 
@@ -81,7 +81,7 @@ describe('nodeDataUtils', () => {
         makeFakeInputSlot('first'),
         makeFakeInputSlot('second'),
         makeFakeInputSlot('third', true),
-        makeFakeInputSlot('fourth', true)
+        makeFakeInputSlot('fourth', true),
       ]
       const actual = nonWidgetedInputs(inputs)
 
@@ -95,7 +95,7 @@ describe('nodeDataUtils', () => {
         makeFakeInputSlot('first'),
         makeFakeInputSlot('second'),
         makeFakeInputSlot('third', true),
-        makeFakeInputSlot('fourth', true)
+        makeFakeInputSlot('fourth', true),
       ]
       const actual = linkedWidgetedInputs(NODE_ID, inputs, GRAPH_SCOPE)
 
@@ -108,7 +108,7 @@ describe('nodeDataUtils', () => {
         makeFakeInputSlot('second'),
         makeFakeInputSlot('third', true),
         makeFakeInputSlot('fourth', true),
-        makeFakeInputSlot('fifth', true)
+        makeFakeInputSlot('fifth', true),
       ]
       connectInputSlot(3)
       connectInputSlot(4)
@@ -121,7 +121,7 @@ describe('nodeDataUtils', () => {
     it('excludes connected inputs that have no widget', () => {
       const inputs: INodeInputSlot[] = [
         makeFakeInputSlot('first'),
-        makeFakeInputSlot('second', true)
+        makeFakeInputSlot('second', true),
       ]
       connectInputSlot(0)
 
@@ -133,7 +133,7 @@ describe('nodeDataUtils', () => {
     it('ignores the stale slot link mirror field', () => {
       const inputs: INodeInputSlot[] = [
         makeFakeInputSlot('first', true, toLinkId(1)),
-        makeFakeInputSlot('second', true)
+        makeFakeInputSlot('second', true),
       ]
       connectInputSlot(1)
 

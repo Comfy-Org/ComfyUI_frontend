@@ -23,15 +23,15 @@ vi.mock<unknown>(import('@/composables/node/useNodePricing'), () => ({
     hasDynamicPricing: () => false,
     getRelevantWidgetNames: () => [],
     getInputNames: () => [],
-    getInputGroupPrefixes: () => []
-  })
+    getInputGroupPrefixes: () => [],
+  }),
 }))
 
 function seedGraph(node: LGraphNode): void {
   const graph = fromPartial<LGraph>({
     id: 'graph-test',
     getNodeById: (id: NodeId) => (id === NODE_ID ? node : null),
-    subgraphs: new Map()
+    subgraphs: new Map(),
   })
   Reflect.set(graph, 'rootGraph', graph)
   node.graph = graph
@@ -40,7 +40,7 @@ function seedGraph(node: LGraphNode): void {
 
 function makeNode(
   type: string,
-  { apiNode = false }: { apiNode?: boolean } = {}
+  { apiNode = false }: { apiNode?: boolean } = {},
 ): LGraphNode {
   class TestNode extends LGraphNode {
     static override nodeData = { name: type, api_node: apiNode }
@@ -60,8 +60,8 @@ function addNodeDef(name: string, python_module: string): void {
       python_module,
       experimental: true,
       input: {},
-      output: []
-    })
+      output: [],
+    }),
   )
 }
 
@@ -90,18 +90,18 @@ describe('usePartitionedBadges', () => {
       groups: [
         {
           kind: 'core',
-          badges: [{ text: '#5' }, { text: 'BETA' }, { text: 'testpack' }]
+          badges: [{ text: '#5' }, { text: 'BETA' }, { text: 'testpack' }],
         },
         {
           kind: 'credits',
           badges: [
             {
               text: '$0.05 x 3 Runs',
-              cssIcon: 'icon-[lucide--coins] order-first bg-credit'
-            }
-          ]
-        }
-      ]
+              cssIcon: 'icon-[lucide--coins] order-first bg-credit',
+            },
+          ],
+        },
+      ],
     })
   })
 
@@ -115,8 +115,8 @@ describe('usePartitionedBadges', () => {
       { kind: 'core', badges: [{ text: '#5' }, { text: 'BETA' }] },
       {
         kind: 'source',
-        badges: [{ text: '', cssIcon: 'icon-[comfy--comfy-c] size-3' }]
-      }
+        badges: [{ text: '', cssIcon: 'icon-[comfy--comfy-c] size-3' }],
+      },
     ])
   })
 
@@ -128,7 +128,7 @@ describe('usePartitionedBadges', () => {
 
     expect(partitioned.value.groups.map((group) => group.kind)).toEqual([
       'core',
-      'credits'
+      'credits',
     ])
   })
 
@@ -141,11 +141,11 @@ describe('usePartitionedBadges', () => {
     expect(partitioned.value.groups).toContainEqual({
       kind: 'source',
       badges: [
-        { text: '', cssIcon: 'icon-[comfy--comfy-c] size-3 text-brand-yellow' }
-      ]
+        { text: '', cssIcon: 'icon-[comfy--comfy-c] size-3 text-brand-yellow' },
+      ],
     })
     expect(partitioned.value.groups.at(-1)?.badges[0]?.text).toBe(
-      '$0.05 x 3 Runs'
+      '$0.05 x 3 Runs',
     )
   })
 
@@ -157,7 +157,7 @@ describe('usePartitionedBadges', () => {
 
     expect(partitioned.value.groups.map((group) => group.kind)).toEqual([
       'core',
-      'credits'
+      'credits',
     ])
   })
 
@@ -165,7 +165,7 @@ describe('usePartitionedBadges', () => {
     const node = makeNode('CustomNode')
     node.badges = [
       new LGraphBadge({ text: 'EXT' }),
-      () => new LGraphBadge({ text: '' })
+      () => new LGraphBadge({ text: '' }),
     ]
 
     const partitioned = usePartitionedBadges(nodeData('CustomNode'))
@@ -174,8 +174,8 @@ describe('usePartitionedBadges', () => {
       { kind: 'core', badges: [{ text: '#5' }] },
       {
         kind: 'extension',
-        badges: [expect.objectContaining({ text: 'EXT' })]
-      }
+        badges: [expect.objectContaining({ text: 'EXT' })],
+      },
     ])
   })
 
@@ -183,14 +183,14 @@ describe('usePartitionedBadges', () => {
     makeNode('CoreNode')
     const partitioned = usePartitionedBadges(nodeData('CoreNode'))
     expect(partitioned.value.groups.map((group) => group.kind)).toEqual([
-      'core'
+      'core',
     ])
 
     addNodeDef('CoreNode', 'nodes')
 
     expect(partitioned.value.groups.map((group) => group.kind)).toEqual([
       'core',
-      'source'
+      'source',
     ])
   })
 
@@ -198,7 +198,7 @@ describe('usePartitionedBadges', () => {
     makeNode('CustomNode')
     const partitioned = usePartitionedBadges(nodeData('CustomNode'))
     expect(partitioned.value.groups).toEqual([
-      { kind: 'core', badges: [{ text: '#5' }] }
+      { kind: 'core', badges: [{ text: '#5' }] },
     ])
 
     addNodeDef('CustomNode', 'custom_nodes.testpack')
@@ -206,8 +206,8 @@ describe('usePartitionedBadges', () => {
     expect(partitioned.value.groups).toEqual([
       {
         kind: 'core',
-        badges: [{ text: '#5' }, { text: 'BETA' }, { text: 'testpack' }]
-      }
+        badges: [{ text: '#5' }, { text: 'BETA' }, { text: 'testpack' }],
+      },
     ])
   })
 })

@@ -7,7 +7,7 @@ import { i18n } from '@/i18n'
 import {
   listBuiltinSkills,
   listSkillPacks,
-  SkillPacksApiError
+  SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
@@ -29,7 +29,7 @@ function pack(name: string, description: string, body = 'Instructions') {
     body,
     body_hash: 'hash',
     created_at: '2026-10-06T00:00:00Z',
-    updated_at: '2026-10-06T00:00:00Z'
+    updated_at: '2026-10-06T00:00:00Z',
   } satisfies SkillPack
 }
 
@@ -37,11 +37,11 @@ const PORTRAIT = pack('portrait', 'Compose a portrait', 'x'.repeat(10))
 const LANDSCAPE = pack('landscape', 'Compose a landscape')
 const BUILTIN_AD: BuiltinSkill = {
   name: 'product-ad',
-  description: 'Turn a product photo into a short commercial ad'
+  description: 'Turn a product photo into a short commercial ad',
 }
 const BUILTIN_BATCH: BuiltinSkill = {
   name: 'batch-generation',
-  description: 'Run batch generations across prompt variations'
+  description: 'Run batch generations across prompt variations',
 }
 
 function seedBuiltinSkills(items: BuiltinSkill[]) {
@@ -52,7 +52,7 @@ function seedBuiltinSkills(items: BuiltinSkill[]) {
   builtins.skills = items
   vi.mocked(listBuiltinSkills).mockResolvedValue({
     status: 'ok',
-    skills: items
+    skills: items,
   })
   return builtins
 }
@@ -79,7 +79,7 @@ function pendingListing() {
   vi.mocked(listSkillPacks).mockReturnValueOnce(
     new Promise<SkillPack[]>((settle) => {
       resolve = settle
-    })
+    }),
   )
   return (packs: SkillPack[]) => resolve(packs)
 }
@@ -148,7 +148,7 @@ describe('AgentSkillList', () => {
 
   it('keeps the cached skills when the refresh fails', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
-      new SkillPacksApiError('unavailable', 503)
+      new SkillPacksApiError('unavailable', 503),
     )
     const skills = seedCatalog([LANDSCAPE])
     mount()
@@ -167,8 +167,8 @@ describe('AgentSkillList', () => {
     expect(screen.getByText('Teach the agent how you work')).toBeVisible()
     expect(
       screen.getByText(
-        'Skills are instructions the agent follows when your request fits. Describe what you want and the agent will create the skill for you.'
-      )
+        'Skills are instructions the agent follows when your request fits. Describe what you want and the agent will create the skill for you.',
+      ),
     ).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
 
@@ -183,13 +183,13 @@ describe('AgentSkillList', () => {
 
   it('offers a retry instead of an empty state when the first load failed', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
-      new SkillPacksApiError('unavailable', 503)
+      new SkillPacksApiError('unavailable', 503),
     )
     forgetCatalog()
     mount()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not load skills. Try again.'
+      'Could not load skills. Try again.',
     )
     expect(screen.queryByText('Teach the agent how you work')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
@@ -212,7 +212,7 @@ describe('AgentSkillList', () => {
     await waitFor(() => expect(skills.loadFailed).toBe(true))
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Could not load skills. Try again.'
+      'Could not load skills. Try again.',
     )
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
     expect(screen.queryByText('Teach the agent how you work')).toBeNull()
@@ -220,7 +220,7 @@ describe('AgentSkillList', () => {
 
   it('keeps the cached skills when a refresh 404s', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
-      new SkillPacksApiError('missing', 404)
+      new SkillPacksApiError('missing', 404),
     )
     const skills = seedCatalog([LANDSCAPE])
     mount()
@@ -236,7 +236,7 @@ describe('AgentSkillList', () => {
     vi.mocked(listSkillPacks).mockReturnValueOnce(
       new Promise<SkillPack[]>((_resolve, reject) => {
         rejectListing = reject
-      })
+      }),
     )
     forgetCatalog()
     mount()
@@ -248,14 +248,14 @@ describe('AgentSkillList', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        "Skills aren't available right now."
-      )
+        "Skills aren't available right now.",
+      ),
     )
     expect(screen.getByRole('status')).toBe(liveRegion)
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     expect(
-      screen.queryByRole('button', { name: 'Create with the agent' })
+      screen.queryByRole('button', { name: 'Create with the agent' }),
     ).toBeNull()
     expect(screen.getByRole('button', { name: 'Back to chat' })).toBeVisible()
   })
@@ -265,27 +265,27 @@ describe('AgentSkillList', () => {
       new SkillPacksApiError(
         'Open http://127.0.0.1:8188 to use the agent.',
         403,
-        'agent_loopback_only'
-      )
+        'agent_loopback_only',
+      ),
     )
     forgetCatalog()
     mount()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Open http://127.0.0.1:8188 to use the agent.'
+      'Open http://127.0.0.1:8188 to use the agent.',
     )
     expect(screen.queryByText('Could not load skills. Try again.')).toBeNull()
   })
 
   it('uses the generic error when the local refusal reason is blank', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
-      new SkillPacksApiError('   ', 403, 'agent_loopback_only')
+      new SkillPacksApiError('   ', 403, 'agent_loopback_only'),
     )
     forgetCatalog()
     mount()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not load skills. Try again.'
+      'Could not load skills. Try again.',
     )
   })
 
@@ -296,7 +296,7 @@ describe('AgentSkillList', () => {
     expect(screen.getByText("Skills aren't available right now.")).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
     expect(
-      screen.queryByRole('button', { name: 'Create with the agent' })
+      screen.queryByRole('button', { name: 'Create with the agent' }),
     ).toBeNull()
     expect(listSkillPacks).not.toHaveBeenCalled()
   })
@@ -305,7 +305,7 @@ describe('AgentSkillList', () => {
     seedCatalog([LANDSCAPE])
     const { emitted } = mount()
     const buttons = screen.getAllByRole('button', {
-      name: 'Create with the agent'
+      name: 'Create with the agent',
     })
 
     expect(buttons).toHaveLength(1)
@@ -320,7 +320,7 @@ describe('AgentSkillList', () => {
     seedCatalog([])
     const { emitted } = mount()
     const buttons = screen.getAllByRole('button', {
-      name: 'Create a skill with the agent'
+      name: 'Create a skill with the agent',
     })
 
     expect(buttons).toHaveLength(1)
@@ -329,7 +329,7 @@ describe('AgentSkillList', () => {
     expect(buttons[0]).toContainHTML('icon-[lucide--astroid] size-3')
     expect(buttons[0]).not.toContainHTML('icon-[lucide--sparkles]')
     expect(
-      screen.queryByRole('button', { name: 'Create with the agent' })
+      screen.queryByRole('button', { name: 'Create with the agent' }),
     ).toBeNull()
     await userEvent.click(buttons[0])
 
@@ -344,20 +344,22 @@ describe('AgentSkillList', () => {
       BUILTIN_BATCH,
       { name: 'character-design', description: 'Design an original character' },
       { name: 'reverse-prompt', description: longDescription },
-      { name: 'sound-design', description: 'Add voice, music and SFX' }
+      { name: 'sound-design', description: 'Add voice, music and SFX' },
     ]
     seedCatalog([])
     seedBuiltinSkills(builtins)
     const { emitted } = mount()
 
     const region = screen.getByRole('region', {
-      name: 'What the agent comes with'
+      name: 'What the agent comes with',
     })
     expect(
-      within(region).getByRole('heading', { name: 'What the agent comes with' })
+      within(region).getByRole('heading', {
+        name: 'What the agent comes with',
+      }),
     ).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: 'What the agent comes with' })
+      screen.queryByRole('button', { name: 'What the agent comes with' }),
     ).toBeNull()
     expect(screen.queryByText(/already available/i)).toBeNull()
     expect(
@@ -365,23 +367,23 @@ describe('AgentSkillList', () => {
         (_content, element) =>
           element?.tagName === 'P' &&
           element.textContent ===
-            'Skills built into the agent. It picks one up when your request fits, and you can type /name in the composer to use one directly.'
-      )
+            'Skills built into the agent. It picks one up when your request fits, and you can type /name in the composer to use one directly.',
+      ),
     ).toBeVisible()
 
     const tablist = within(region).getByRole('tablist', {
-      name: 'What the agent comes with'
+      name: 'What the agent comes with',
     })
     const tabs = within(tablist).getAllByRole('tab')
     expect(tabs.map((tab) => tab.textContent.trim())).toEqual(
-      builtins.map((skill) => `/${skill.name}`)
+      builtins.map((skill) => `/${skill.name}`),
     )
     expect(tabs.map((tab) => tab.getAttribute('tabindex'))).toEqual([
       '0',
       '-1',
       '-1',
       '-1',
-      '-1'
+      '-1',
     ])
     for (const tab of tabs) {
       expect(tab).toHaveAttribute('aria-selected', 'false')
@@ -393,20 +395,20 @@ describe('AgentSkillList', () => {
       expect(tab).toHaveAttribute('aria-controls', panel.id)
     }
     expect(
-      within(panel).getByText('Hover or focus a skill to see what it does.')
+      within(panel).getByText('Hover or focus a skill to see what it does.'),
     ).toBeVisible()
 
     await userEvent.hover(tabs[3])
     const hoveredParagraph = within(panel).getByText(
       (_content, element) =>
         element?.tagName === 'P' &&
-        element.textContent === `/reverse-prompt${longDescription}`
+        element.textContent === `/reverse-prompt${longDescription}`,
     )
     expect(hoveredParagraph).toBeVisible()
     expect(hoveredParagraph).not.toHaveClass('line-clamp-2')
     expect(screen.queryByTitle(longDescription)).toBeNull()
     expect(within(hoveredParagraph).getByText('/reverse-prompt').tagName).toBe(
-      'STRONG'
+      'STRONG',
     )
     expect(within(region).queryByRole('tooltip')).toBeNull()
     expect(screen.queryByRole('tooltip', { name: longDescription })).toBeNull()
@@ -416,8 +418,8 @@ describe('AgentSkillList', () => {
       await within(panel).findByText(
         (_content, element) =>
           element?.tagName === 'P' &&
-          element.textContent === `/product-ad${BUILTIN_AD.description}`
-      )
+          element.textContent === `/product-ad${BUILTIN_AD.description}`,
+      ),
     ).toBeVisible()
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
     expect(tabs[0]).toHaveAttribute('tabindex', '0')
@@ -429,8 +431,8 @@ describe('AgentSkillList', () => {
         (_content, element) =>
           element?.tagName === 'P' &&
           element.textContent ===
-            '/character-designDesign an original character'
-      )
+            '/character-designDesign an original character',
+      ),
     ).toBeVisible()
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
     expect(panel).toHaveAttribute('aria-labelledby', tabs[0].id)
@@ -444,7 +446,7 @@ describe('AgentSkillList', () => {
       '0',
       '-1',
       '-1',
-      '-1'
+      '-1',
     ])
     expect(panel).toHaveAttribute('aria-labelledby', tabs[1].id)
     expect(
@@ -452,8 +454,8 @@ describe('AgentSkillList', () => {
         (_content, element) =>
           element?.tagName === 'P' &&
           element.textContent ===
-            `/batch-generation${BUILTIN_BATCH.description}`
-      )
+            `/batch-generation${BUILTIN_BATCH.description}`,
+      ),
     ).toBeVisible()
 
     await userEvent.keyboard('{End}')
@@ -464,8 +466,8 @@ describe('AgentSkillList', () => {
       within(panel).getByText(
         (_content, element) =>
           element?.tagName === 'P' &&
-          element.textContent === '/sound-designAdd voice, music and SFX'
-      )
+          element.textContent === '/sound-designAdd voice, music and SFX',
+      ),
     ).toBeVisible()
 
     await userEvent.keyboard('{ArrowDown}')
@@ -500,7 +502,7 @@ describe('AgentSkillList', () => {
 
   it.for([
     { state: 'empty', items: [] as BuiltinSkill[], loadFailed: false },
-    { state: 'failed', items: [BUILTIN_AD], loadFailed: true }
+    { state: 'failed', items: [BUILTIN_AD], loadFailed: true },
   ])(
     'hides What the agent comes with when built-in skills are $state',
     ({ items, loadFailed }) => {
@@ -510,9 +512,9 @@ describe('AgentSkillList', () => {
       mount()
 
       expect(
-        screen.queryByRole('region', { name: 'What the agent comes with' })
+        screen.queryByRole('region', { name: 'What the agent comes with' }),
       ).toBeNull()
-    }
+    },
   )
 
   it('does not show What the agent comes with in the populated list', () => {
@@ -522,7 +524,7 @@ describe('AgentSkillList', () => {
 
     expect(screen.getByRole('heading', { name: 'Your skills' })).toBeVisible()
     expect(
-      screen.queryByRole('region', { name: 'What the agent comes with' })
+      screen.queryByRole('region', { name: 'What the agent comes with' }),
     ).toBeNull()
     expect(screen.queryByRole('tab', { name: '/product-ad' })).toBeNull()
   })
@@ -533,20 +535,20 @@ describe('AgentSkillList', () => {
     mount()
 
     expect(
-      screen.getByRole('button', { name: 'Create with the agent' })
+      screen.getByRole('button', { name: 'Create with the agent' }),
     ).toBeDisabled()
   })
 
   it('keeps Create with the agent disabled when the first load failed', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
-      new SkillPacksApiError('unavailable', 503)
+      new SkillPacksApiError('unavailable', 503),
     )
     forgetCatalog()
     mount()
     await screen.findByRole('alert')
 
     expect(
-      screen.getByRole('button', { name: 'Create with the agent' })
+      screen.getByRole('button', { name: 'Create with the agent' }),
     ).toBeDisabled()
   })
 
@@ -558,10 +560,10 @@ describe('AgentSkillList', () => {
         newSkill: {
           name: 'sunset',
           description: 'Compose a sunset',
-          body: 'Warm light'
+          body: 'Warm light',
         },
-        edits: {}
-      })
+        edits: {},
+      }),
     )
 
     mount()
@@ -584,7 +586,7 @@ describe('AgentSkillList', () => {
     mount()
 
     expect(
-      screen.getByRole('button', { name: 'landscape' })
+      screen.getByRole('button', { name: 'landscape' }),
     ).toHaveAccessibleDescription('Compose a landscape')
   })
 
@@ -593,7 +595,7 @@ describe('AgentSkillList', () => {
     mount({ initialFocus: { pack: 'portrait' } })
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'portrait' })).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'portrait' })).toHaveFocus(),
     )
   })
 

@@ -135,13 +135,13 @@ import { useProjectPermissions } from '@/platform/workspace/projects/useProjectP
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import {
   platformSurfaceLink,
-  platformLinkWindowFeatures
+  platformLinkWindowFeatures,
 } from '@/platform/workspace/utils/platformLink'
 
 const STOPPED_PICK_ACTIONS = new Set<DeploymentRowAction>([
   'start',
   'retry',
-  'open'
+  'open',
 ])
 
 const { switchingTo, onTeamPlan, canSetBudgets } = defineProps<{
@@ -172,7 +172,7 @@ const {
   followsWorkspace,
   isDefaultProject,
   isNonDefaultProject,
-  noPickReason
+  noPickReason,
 } = storeToRefs(useDeploymentPickStore())
 const { currentLabel, changeSinceBootMessage } = useDeploymentLabels()
 const { sections, pickedValue, pickedRow, buildingValue, listsDeployments } =
@@ -189,8 +189,8 @@ const listedSections = computed(() =>
     ...section,
     labelId: `${sectionLabelId}-${section.key}`,
     labelClass: index === 0 ? 'pt-1.5' : 'pt-2.5',
-    rows: section.rows.map(listedRow)
-  }))
+    rows: section.rows.map(listedRow),
+  })),
 )
 
 function listedRow(row: DeploymentRow) {
@@ -204,7 +204,7 @@ function listedRow(row: DeploymentRow) {
     muted: row.action !== 'pick' && !isSwitching.value,
     switching: isSwitching.value && switchingTo === row.value,
     disabled: isSwitching.value || opensNothing,
-    unpickable
+    unpickable,
   }
 }
 
@@ -219,7 +219,7 @@ function buildParts(row: DeploymentRow) {
   return {
     progress: buildRowProgress(build, now.value),
     openLabel: openLabel(row),
-    editLabel: null
+    editLabel: null,
   }
 }
 
@@ -233,14 +233,14 @@ function updateLabel(row: DeploymentRow): string | null {
   return t(
     'platformFrame.updateDeployment',
     { deployment: row.title },
-    { escapeParameter: false }
+    { escapeParameter: false },
   )
 }
 function openLabel(row: DeploymentRow): string {
   return t(
     'deploymentSwitcher.openBuildOnPlatform',
     { deployment: row.title },
-    { escapeParameter: false }
+    { escapeParameter: false },
   )
 }
 
@@ -253,19 +253,19 @@ const workspaceDefaultOffered = computed(() =>
         canSetDefault.value &&
           (onTeamPlan ||
             defaultDeploymentId.value !== null ||
-            defaultGone.value)
-      )
+            defaultGone.value),
+      ),
 )
 
 const showDefaultMenu = computed(
   () =>
     workspaceDefaultOffered.value &&
-    (deployments.value.length > 0 || defaultGone.value)
+    (deployments.value.length > 0 || defaultGone.value),
 )
 const emptyText = computed(() =>
   noPickReason.value === 'noTargets'
     ? t('deploymentSwitcher.projectNoDeployments')
-    : t('deploymentSwitcher.noDeployments')
+    : t('deploymentSwitcher.noDeployments'),
 )
 
 type SwitcherNotice = { text: string; showIcon: boolean }
@@ -299,9 +299,9 @@ const notice = computed<SwitcherNotice | null>(() => {
       text: t(
         key,
         { deployment: currentLabel.value },
-        { escapeParameter: false }
+        { escapeParameter: false },
       ),
-      showIcon: true
+      showIcon: true,
     }
   }
   if (goneDeployment.value !== 'default') return null
@@ -313,7 +313,7 @@ const notice = computed<SwitcherNotice | null>(() => {
 })
 
 const hasHeaderBanner = computed(() =>
-  Boolean(notice.value || changeSinceBootMessage.value)
+  Boolean(notice.value || changeSinceBootMessage.value),
 )
 
 const switchingNote = computed(switchReloadNote)
@@ -349,7 +349,7 @@ function openBuildPage() {
     return
   }
   openOnPlatform(
-    `/profile/builds/${encodeURIComponent(build.buildId)}/releases/${encodeURIComponent(build.releaseId)}`
+    `/profile/builds/${encodeURIComponent(build.buildId)}/releases/${encodeURIComponent(build.releaseId)}`,
   )
 }
 
@@ -357,7 +357,7 @@ function openOnPlatform(path: `/${string}`) {
   window.open(
     platformSurfaceLink(path, 'deployment-switcher'),
     '_blank',
-    platformLinkWindowFeatures()
+    platformLinkWindowFeatures(),
   )
 }
 

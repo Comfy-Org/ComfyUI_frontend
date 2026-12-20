@@ -5,7 +5,7 @@ test.describe(
   { tag: ['@canvas', '@node'] },
   () => {
     test('a node clicked on the classic canvas copies and pastes while topbar text is selected', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const before = await comfyPage.nodeOps.getGraphNodesCount()
       const [node] = await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
@@ -19,5 +19,5 @@ test.describe(
 
       await comfyPage.expectNodeCount(before + 1)
     })
-  }
+  },
 )

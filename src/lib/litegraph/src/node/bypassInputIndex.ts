@@ -12,14 +12,14 @@ export function bypassInputIndex(
   outputType: ISlotType,
   slot: number,
   type: ISlotType,
-  autogrowGroups?: object
+  autogrowGroups?: object,
 ): number {
   const candidates = inputs
     .map((input, index) => ({ input, index }))
     .filter(
       ({ input }) =>
         input.type !== 'COMFY_AUTOGROW_V3' &&
-        (!autogrowGroups || !Object.hasOwn(autogrowGroups, input.name))
+        (!autogrowGroups || !Object.hasOwn(autogrowGroups, input.name)),
     )
   if (candidates.length === 0) return -1
 

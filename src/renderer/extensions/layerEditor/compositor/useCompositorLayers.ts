@@ -23,7 +23,7 @@ const previewOverrideByNode = reactive(new Map<NodeLocatorId, string>())
 function cacheKey(node: CompositorNodeRef): NodeLocatorId {
   return createNodeLocatorId(
     isSubgraph(node.graph) ? node.graph.id : null,
-    node.id
+    node.id,
   )
 }
 
@@ -32,36 +32,36 @@ export function setCompositorLayers(
   refs: ImageFileRef[],
   inputsFingerprint?: string[],
   bboxes?: (CompositorBBox | null)[],
-  canvas?: CompactSize
+  canvas?: CompactSize,
 ): void {
   cacheByNode.set(cacheKey(node), {
     layers: refs,
     ...(inputsFingerprint ? { inputsFingerprint } : {}),
     ...(bboxes ? { bboxes } : {}),
-    ...(canvas ? { canvas } : {})
+    ...(canvas ? { canvas } : {}),
   })
 }
 
 export function getCompositorLayers(
-  node: CompositorNodeRef
+  node: CompositorNodeRef,
 ): ImageFileRef[] | undefined {
   return cacheByNode.get(cacheKey(node))?.layers
 }
 
 export function getCompositorInputsFingerprint(
-  node: CompositorNodeRef
+  node: CompositorNodeRef,
 ): string[] | undefined {
   return cacheByNode.get(cacheKey(node))?.inputsFingerprint
 }
 
 export function getCompositorBBoxes(
-  node: CompositorNodeRef
+  node: CompositorNodeRef,
 ): (CompositorBBox | null)[] | undefined {
   return cacheByNode.get(cacheKey(node))?.bboxes
 }
 
 export function getCompositorCanvas(
-  node: CompositorNodeRef
+  node: CompositorNodeRef,
 ): CompactSize | undefined {
   return cacheByNode.get(cacheKey(node))?.canvas
 }
@@ -77,7 +77,7 @@ function revokeIfObjectUrl(url: string | undefined): void {
 
 export function setCompositorPreviewOverride(
   node: CompositorNodeRef,
-  url: string
+  url: string,
 ): void {
   const key = cacheKey(node)
   revokeIfObjectUrl(previewOverrideByNode.get(key))
@@ -85,7 +85,7 @@ export function setCompositorPreviewOverride(
 }
 
 export function getCompositorPreviewOverride(
-  node: CompositorNodeRef
+  node: CompositorNodeRef,
 ): string | undefined {
   return previewOverrideByNode.get(cacheKey(node))
 }

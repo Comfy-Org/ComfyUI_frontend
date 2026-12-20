@@ -9,14 +9,14 @@ test.describe(
     annotation: {
       type: 'issue',
       description:
-        'https://linear.app/comfyorg/issue/PM-2232/workflow-inserted-into-an-existing-tab-lands-on-top-of-the-existing'
-    }
+        'https://linear.app/comfyorg/issue/PM-2232/workflow-inserted-into-an-existing-tab-lands-on-top-of-the-existing',
+    },
   },
   () => {
     test.use({ connectWebSocketToServer: false })
 
     test('places an inserted template clear of the nodes already on the canvas', async ({
-      populatedTab
+      populatedTab,
     }) => {
       await populatedTab.insertTemplate()
 
@@ -25,8 +25,8 @@ test.describe(
       expect(placement.layoutFromNote).toEqual({
         'Template note': [0, 0],
         'Template sampler': [550, 0],
-        'Template save': [990, 0]
+        'Template save': [990, 0],
       })
     })
-  }
+  },
 )

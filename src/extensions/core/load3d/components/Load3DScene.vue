@@ -53,7 +53,7 @@ const { isDragging, dragMessage, handleDragOver, handleDragLeave, handleDrop } =
         await props.onModelDrop(file)
       }
     },
-    disabled: computed(() => props.isPreview)
+    disabled: computed(() => props.isPreview),
   })
 
 onMounted(() => {

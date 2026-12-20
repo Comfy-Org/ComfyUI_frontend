@@ -20,7 +20,7 @@ export function useAgentSidebarTabs() {
   function sourceExtension(tab: SidebarTabExtension) {
     const name = workspaceStore.sidebarTab.getSourceExtensionName(tab.id)
     return extensionStore.extensions.find(
-      (extension) => extension.name === name
+      (extension) => extension.name === name,
     )
   }
 
@@ -41,13 +41,13 @@ export function useAgentSidebarTabs() {
       {
         label: t('g.manageExtensions'),
         icon: 'icon-[lucide--settings]',
-        command: () => settingsDialog.show('extension')
+        command: () => settingsDialog.show('extension'),
       },
       {
         label: t('g.disableExtension'),
         icon: 'icon-[lucide--circle-off]',
-        command: () => disableTabExtension(tab)
-      }
+        command: () => disableTabExtension(tab),
+      },
     ]
   }
 
