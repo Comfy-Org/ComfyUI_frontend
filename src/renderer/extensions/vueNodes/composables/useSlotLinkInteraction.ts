@@ -10,6 +10,7 @@ import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import {
   canDisconnectInput,
   canStartLinkDrag,
+  getLinkPress,
   trackLinkPress,
 } from '@/lib/litegraph/src/canvas/bindLinkDrag'
 import type { GestureState } from '@/lib/litegraph/src/canvas/reduceGesture'
@@ -928,6 +929,7 @@ export function useSlotLinkInteraction({
         capture: true,
       }),
       useEventListener('blur', () => {
+        getLinkPress(linkConnector)?.onBlur?.()
         cleanupInteraction()
         canvas.setDirty(true, true)
       }),

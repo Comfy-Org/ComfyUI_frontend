@@ -121,7 +121,7 @@ import {
   bindLinkDrag,
   canDisconnectInput,
   canStartLinkDrag,
-  hasLinkPress,
+  getLinkPress,
 } from './canvas/bindLinkDrag'
 import { isBreakLinkClick } from './canvas/breakLinkClick'
 import {
@@ -753,7 +753,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   private _spaceKeyHeld: {
     draggingCanvas: boolean
     release: () => void
-    linkPanWindow?: Window
   } | null = null
   private readonly _readOnlyHolds = new Set<symbol>()
   private _requestedReadOnly = false
@@ -767,6 +766,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   set read_only(value: boolean) {
     this._requestedReadOnly = value
     if (!this._readOnlyHolds.size) this._setReadOnly(value)
+    else if (!value && !getLinkPress(this.linkConnector))
+      this._interruptSpacePan()
   }
 
   holdReadOnly(): () => void {
@@ -1385,7 +1386,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     // @deprecated Workaround: Keep until connecting_links is removed.
     this.linkConnector.events.addEventListener('reset', () => {
-      this._stopLinkPanListener()
       this._updateSubgraphInputDragType(undefined)
       if (this.state.ghostNodeId == null) {
         this._autoPan?.stop()
@@ -3987,23 +3987,17 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return
   }
 
-  private readonly _releaseLinkPan = () => {
-    if (!this._spaceKeyHeld?.linkPanWindow) return
+  private readonly _interruptSpacePan = () => {
+    if (!this._spaceKeyHeld) return
     this.dragging_canvas = false
     this._releaseSpacePan()
-  }
-
-  private _stopLinkPanListener(): void {
-    const held = this._spaceKeyHeld
-    if (!held?.linkPanWindow) return
-    held.linkPanWindow.removeEventListener('blur', this._releaseLinkPan, true)
-    delete held.linkPanWindow
   }
 
   private _releaseSpacePan(): void {
     const held = this._spaceKeyHeld
     if (!held) return
-    this._stopLinkPanListener()
+    const press = getLinkPress(this.linkConnector)
+    if (press) delete press.onBlur
     this._spaceKeyHeld = null
     held.release()
   }
@@ -4040,14 +4034,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           draggingCanvas: this.dragging_canvas,
           release: this.holdReadOnly(),
         }
-        if (
-          hasLinkPress(this.linkConnector) &&
-          !this._spaceKeyHeld.linkPanWindow
-        ) {
-          const view = this.getCanvasWindow()
-          this._spaceKeyHeld.linkPanWindow = view
-          view.addEventListener('blur', this._releaseLinkPan, true)
-        }
+        const press = getLinkPress(this.linkConnector)
+        if (press) press.onBlur = this._interruptSpacePan
         this._autoPan?.stop()
         this.dragging_canvas =
           this.pointer.isDown || !!this.linkConnector.renderLinks.length

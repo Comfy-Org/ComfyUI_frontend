@@ -3,14 +3,14 @@ import type { LinkConnector } from './LinkConnector'
 import type { RenderLink } from './RenderLink'
 
 const interruptedLinks = new WeakSet<RenderLink>()
-const pressedConnectors = new WeakSet<LinkConnector>()
+const linkPresses = new WeakMap<LinkConnector, { onBlur?: () => void }>()
 
-export function hasLinkPress(connector: LinkConnector): boolean {
-  return pressedConnectors.has(connector)
+export function getLinkPress(connector: LinkConnector) {
+  return linkPresses.get(connector)
 }
 
 export function canStartLinkDrag(connector: LinkConnector): boolean {
-  if (hasLinkPress(connector)) return false
+  if (linkPresses.has(connector)) return false
   if (!connector.isConnecting) return true
   const pending = connector.renderLinks.at(0)
   if (pending && interruptedLinks.has(pending)) connector.reset(true)
@@ -18,14 +18,14 @@ export function canStartLinkDrag(connector: LinkConnector): boolean {
 }
 
 export function canDisconnectInput(connector: LinkConnector): boolean {
-  if (hasLinkPress(connector)) return connector.isConnecting
+  if (linkPresses.has(connector)) return connector.isConnecting
   return canStartLinkDrag(connector)
 }
 
 export function trackLinkPress(connector: LinkConnector, reset: () => void) {
   let canvasDrop: Event | undefined
   connector.events.addEventListener('dropped-on-canvas', recordDrop)
-  pressedConnectors.add(connector)
+  linkPresses.set(connector, {})
   return finish
 
   function recordDrop(event: Event) {
@@ -44,7 +44,7 @@ export function trackLinkPress(connector: LinkConnector, reset: () => void) {
         interruptedLinks.add(interrupted)
       }
     } finally {
-      pressedConnectors.delete(connector)
+      linkPresses.delete(connector)
     }
   }
 }
@@ -62,6 +62,7 @@ export function bindLinkDrag(
   pointer.finally = finalize
 
   function cancelDrag() {
+    getLinkPress(connector)?.onBlur?.()
     pointer.reset()
   }
 

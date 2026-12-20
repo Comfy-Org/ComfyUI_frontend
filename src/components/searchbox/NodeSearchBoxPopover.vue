@@ -260,6 +260,7 @@ function showContextMenu(e: CanvasPointerEvent) {
     allow_searchbox: true,
     showSearchBox: () => {
       if (newSearchBoxEnabled.value) cancelResetOnContextClose()
+      else disconnectOnReset = false
       showSearchBox(e)
     },
   }
@@ -377,6 +378,7 @@ function handleDroppedOnCanvas(e: CustomEvent<CanvasPointerEvent>) {
   switch (action) {
     case LinkReleaseTriggerAction.SEARCH_BOX:
       if (newSearchBoxEnabled.value) cancelNextReset(e)
+      else e.preventDefault()
       showSearchBox(e.detail)
       break
     case LinkReleaseTriggerAction.CONTEXT_MENU:

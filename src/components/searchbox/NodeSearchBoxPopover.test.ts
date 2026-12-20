@@ -7,7 +7,11 @@ import { createI18n } from 'vue-i18n'
 import { fromPartial } from '@total-typescript/shoehorn'
 
 import type { CanvasEventDetail } from '@comfyorg/graph-model/events'
-import { pointerEvent } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import {
+  addNode,
+  pointerEvent,
+} from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
 import { api } from '@/scripts/api'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
@@ -150,7 +154,7 @@ describe('NodeSearchBoxPopover', () => {
     })
   })
 
-  it('allows the connector to reset when legacy search opens', async () => {
+  it('preserves moving output links and resets the connector for legacy search', async () => {
     vi.spyOn(api, 'getSystemStats').mockResolvedValue(
       fromPartial({ devices: [], system: { argv: [] } }),
     )
@@ -159,14 +163,25 @@ describe('NodeSearchBoxPopover', () => {
     useCanvasStore().canvas = fromPartial({ linkConnector, showSearchBox })
     renderComponent({
       'Comfy.NodeSearchBoxImpl': 'litegraph (legacy)',
-      'Comfy.LinkRelease.Action': LinkReleaseTriggerAction.SEARCH_BOX,
+      'Comfy.LinkRelease.ActionShift': LinkReleaseTriggerAction.SEARCH_BOX,
     })
     await nextTick()
-    const drop = pointerEvent('pointerup', 100, 100)
-    linkConnector.events.dispatch('dropped-on-canvas', drop)
+    const graph = new LGraph()
+    const source = addNode(graph, 'A', 20, 40)
+    const target = addNode(graph, 'B', 300, 40)
+    const output = source.addOutput('out', '*')
+    target.addInput('in', '*')
+    const link = source.connect(0, target, 0)
+    expect(link).toBeTruthy()
+    linkConnector.moveOutputLink(graph, source, output)
+    expect(linkConnector.isConnecting).toBe(true)
+    const drop = pointerEvent('pointerup', 600, 500, { shiftKey: true })
+    linkConnector.dropOnNothing(drop)
+    linkConnector.reset(true)
     await nextTick()
     expect(showSearchBox).toHaveBeenCalledWith(drop)
-    expect(linkConnector.events.dispatch('reset', true)).toBe(true)
+    expect(graph.links.size).toBe(1)
+    expect(linkConnector.isConnecting).toBe(false)
   })
 
   describe('addFilter duplicate prevention', () => {

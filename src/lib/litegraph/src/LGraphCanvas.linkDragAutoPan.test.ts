@@ -215,6 +215,41 @@ describe('LGraphCanvas link drag auto-pan', () => {
     expect(canvas.read_only).toBe(false)
   })
 
+  it('still ends Space panning on window blur after a vetoed Escape', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.linkConnector.events.addEventListener(
+      'reset',
+      (e) => e.preventDefault(),
+      { once: true },
+    )
+    canvas.processKey(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(canvas.linkConnector.isConnecting).toBe(true)
+    window.dispatchEvent(new Event('blur'))
+    expect(canvas.read_only).toBe(false)
+    expect(canvas.dragging_canvas).toBe(false)
+    expect(canvas.linkConnector.isConnecting).toBe(false)
+  })
+
+  it('keeps the link pan active when an element loses focus', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    document.body.dispatchEvent(new FocusEvent('blur'))
+    expect(canvas.dragging_canvas).toBe(true)
+    expect(canvas.read_only).toBe(true)
+    window.dispatchEvent(new Event('blur'))
+    expect(canvas.read_only).toBe(false)
+  })
+
+  it('honors Unlock Canvas after the link ends without a Space keyup', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.pointer.reset()
+    window.dispatchEvent(new Event('blur'))
+    canvas.read_only = false
+    expect(canvas.read_only).toBe(false)
+  })
+
   it('leaves an ordinary Space pan alone after the link press finishes', () => {
     dragLinkTo(300, 300)
     space('keydown')
