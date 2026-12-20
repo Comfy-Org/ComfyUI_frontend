@@ -6,7 +6,7 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -14,7 +14,7 @@ import { followedDoc } from './__fixtures__/followedDoc'
 import { LiveGraphApplier } from './liveGraphApplier'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 const HOST_ID = 107
@@ -25,8 +25,8 @@ function buildHost(seedHasWidget = true) {
     rootGraph: graph,
     inputs: [
       { name: 'seed', type: 'INT' },
-      { name: 'steps', type: 'INT' }
-    ]
+      { name: 'steps', type: 'INT' },
+    ],
   })
   const interior = new LGraphNode('Interior')
   const seedInput = interior.addInput('seed', 'INT')
@@ -55,16 +55,16 @@ function mintHostDoc(host: SubgraphNode) {
     {
       nodes: [{ id: HOST_ID, type: host.type, widgets_values: [1, 20] }],
       links: [],
-      definitions: { subgraphs: [host.subgraph.asSerialisable()] }
+      definitions: { subgraphs: [host.subgraph.asSerialisable()] },
     },
-    { types: {} }
+    { types: {} },
   )
 }
 
 function projectHostValues(
   graph: LGraph,
   minted: ReturnType<typeof mintHostDoc>,
-  values: [string, unknown][]
+  values: [string, unknown][],
 ) {
   const { doc, collector } = minted
   collector.take()
@@ -74,7 +74,7 @@ function projectHostValues(
   return new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
     doc,
     collector.take(),
-    { actor: 'agent:test', opIds: ['op-1'] }
+    { actor: 'agent:test', opIds: ['op-1'] },
   )
 }
 
@@ -96,7 +96,7 @@ describe('LiveGraphApplier host value for a demoted subgraph input (PM-2827)', (
 
     const outcome = projectHostValues(graph, minted, [
       ['seed', 42],
-      ['steps', 35]
+      ['steps', 35],
     ])
 
     expect(reportError).not.toHaveBeenCalled()
@@ -109,14 +109,14 @@ describe('LiveGraphApplier host value for a demoted subgraph input (PM-2827)', (
 
     const outcome = projectHostValues(graph, mintHostDoc(host), [
       ['seed', 42],
-      ['steps', 35]
+      ['steps', 35],
     ])
 
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining("promotes no widget 'seed'")
+        message: expect.stringContaining("promotes no widget 'seed'"),
       }),
-      expect.objectContaining({ errorType: 'agent_graph_widget_missing' })
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
     )
     expect(outcome).toMatchObject({ failureCount: 1 })
     expect(hostValue(host, 'steps')).toBe(35)
@@ -131,17 +131,17 @@ describe('LiveGraphApplier host value for a demoted subgraph input (PM-2827)', (
 
       const outcome = projectHostValues(graph, minted, [
         [name, 42],
-        ['steps', 35]
+        ['steps', 35],
       ])
 
       expect(reportError).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: expect.stringContaining(`promotes no widget '${name}'`)
+          message: expect.stringContaining(`promotes no widget '${name}'`),
         }),
-        expect.objectContaining({ errorType: 'agent_graph_widget_missing' })
+        expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
       )
       expect(outcome).toMatchObject({ failureCount: 1 })
       expect(hostValue(host, 'steps')).toBe(35)
-    }
+    },
   )
 })

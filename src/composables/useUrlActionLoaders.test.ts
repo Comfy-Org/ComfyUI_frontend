@@ -3,9 +3,12 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createMemoryHistory, createRouter, useRouter } from 'vue-router'
 import {
   capturePreservedQuery,
-  getPreservedQueryParam
+  clearPreservedQuery,
+  getPreservedQueryParam,
 } from '@/platform/navigation/preservedQueryManager'
+import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { forgetPaymentLinkWorkspace } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -17,7 +20,7 @@ const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 const workflowLinkUrlLoader = vi.hoisted(() => ({
@@ -29,11 +32,11 @@ const workflowLinkUrlLoader = vi.hoisted(() => ({
   >(() => false),
   hasLinkInFlight: vi.fn<
     ReturnType<typeof useWorkflowLinkUrlLoader>['hasLinkInFlight']
-  >(() => false)
+  >(() => false),
 }))
 vi.mock(
   import('@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'),
-  () => ({ useWorkflowLinkUrlLoader: () => workflowLinkUrlLoader })
+  () => ({ useWorkflowLinkUrlLoader: () => workflowLinkUrlLoader }),
 )
 
 const mocks = vi.hoisted(() => ({
@@ -43,7 +46,8 @@ const mocks = vi.hoisted(() => ({
   cancelDeploymentRetry: vi.fn(),
   loadWorkspace: vi.fn(async (): Promise<boolean | undefined> => undefined),
   loadProjectWorkflow: vi.fn(
-    async (): Promise<'handled' | 'not_handled' | 'superseded'> => 'not_handled'
+    async (): Promise<'handled' | 'not_handled' | 'superseded'> =>
+      'not_handled',
   ),
   loadInvite: vi.fn(async () => undefined),
   loadCreateWorkspace: vi.fn(async () => undefined),
@@ -61,37 +65,37 @@ const mocks = vi.hoisted(() => ({
   useTopUp: vi.fn(),
   useSettings: vi.fn(),
   useAssets: vi.fn(),
-  useLocalHandoff: vi.fn()
+  useLocalHandoff: vi.fn(),
 }))
 mocks.useDeployment.mockImplementation(() => ({
-  loadDeploymentFromUrl: mocks.loadDeployment
+  loadDeploymentFromUrl: mocks.loadDeployment,
 }))
 mocks.useWorkspace.mockImplementation(() => ({
-  loadWorkspaceFromUrl: mocks.loadWorkspace
+  loadWorkspaceFromUrl: mocks.loadWorkspace,
 }))
 mocks.useProjectWorkflow.mockImplementation(() => ({
-  loadProjectWorkflowFromUrl: mocks.loadProjectWorkflow
+  loadProjectWorkflowFromUrl: mocks.loadProjectWorkflow,
 }))
 mocks.useInvite.mockImplementation(() => ({
-  loadInviteFromUrl: mocks.loadInvite
+  loadInviteFromUrl: mocks.loadInvite,
 }))
 mocks.useCreateWorkspace.mockImplementation(() => ({
-  loadCreateWorkspaceFromUrl: mocks.loadCreateWorkspace
+  loadCreateWorkspaceFromUrl: mocks.loadCreateWorkspace,
 }))
 mocks.usePricingTable.mockImplementation(() => ({
-  loadPricingTableFromUrl: mocks.loadPricingTable
+  loadPricingTableFromUrl: mocks.loadPricingTable,
 }))
 mocks.useTopUp.mockImplementation(() => ({
-  loadTopUpFromUrl: mocks.loadTopUp
+  loadTopUpFromUrl: mocks.loadTopUp,
 }))
 mocks.useSettings.mockImplementation(() => ({
-  loadSettingsFromUrl: mocks.loadSettings
+  loadSettingsFromUrl: mocks.loadSettings,
 }))
 mocks.useAssets.mockImplementation(() => ({
-  loadAssetsFromUrl: mocks.loadAssets
+  loadAssetsFromUrl: mocks.loadAssets,
 }))
 mocks.useLocalHandoff.mockImplementation(() => ({
-  loadLocalHandoffFromUrl: mocks.loadLocalHandoff
+  loadLocalHandoffFromUrl: mocks.loadLocalHandoff,
 }))
 
 // A real router rather than a stub: several assertions are the URL a reader
@@ -101,61 +105,61 @@ vi.mock(import('vue-router'), { spy: true })
 
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }]
+  routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }],
 })
 
 vi.mock(
   import('@/platform/workspace/composables/useDeploymentUrlLoader'),
   () => ({
-    useDeploymentUrlLoader: mocks.useDeployment
-  })
+    useDeploymentUrlLoader: mocks.useDeployment,
+  }),
 )
 vi.mock(
   import('@/platform/workspace/composables/useWorkspaceUrlLoader'),
   () => ({
-    useWorkspaceUrlLoader: mocks.useWorkspace
-  })
+    useWorkspaceUrlLoader: mocks.useWorkspace,
+  }),
 )
 vi.mock(
   import('@/platform/workspace/projects/useProjectWorkflowUrlLoader'),
   () => ({
-    useProjectWorkflowUrlLoader: mocks.useProjectWorkflow
-  })
+    useProjectWorkflowUrlLoader: mocks.useProjectWorkflow,
+  }),
 )
 vi.mock(import('@/platform/account/composables/useInviteUrlLoader'), () => ({
-  useInviteUrlLoader: mocks.useInvite
+  useInviteUrlLoader: mocks.useInvite,
 }))
 vi.mock(
   import('@/platform/account/composables/useCreateWorkspaceUrlLoader'),
   () => ({
-    useCreateWorkspaceUrlLoader: mocks.useCreateWorkspace
-  })
+    useCreateWorkspaceUrlLoader: mocks.useCreateWorkspace,
+  }),
 )
 vi.mock(
   import('@/platform/billing/subscription/composables/usePricingTableUrlLoader'),
-  () => ({ usePricingTableUrlLoader: mocks.usePricingTable })
+  () => ({ usePricingTableUrlLoader: mocks.usePricingTable }),
 )
 vi.mock(
   import('@/platform/billing/subscription/composables/useTopUpUrlLoader'),
   () => ({
-    useTopUpUrlLoader: mocks.useTopUp
-  })
+    useTopUpUrlLoader: mocks.useTopUp,
+  }),
 )
 vi.mock(import('@/platform/settings/composables/useSettingsUrlLoader'), () => ({
-  useSettingsUrlLoader: mocks.useSettings
+  useSettingsUrlLoader: mocks.useSettings,
 }))
 vi.mock(import('@/platform/assets/composables/useAssetsUrlLoader'), () => ({
-  useAssetsUrlLoader: mocks.useAssets
+  useAssetsUrlLoader: mocks.useAssets,
 }))
 vi.mock(
   import('@/platform/openOnCloud/composables/useLocalHandoffUrlLoader'),
-  () => ({ useLocalHandoffUrlLoader: mocks.useLocalHandoff })
+  () => ({ useLocalHandoffUrlLoader: mocks.useLocalHandoff }),
 )
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mocks.reportError
+  reportError: mocks.reportError,
 }))
 
 function setActiveWorkspace(id: string) {
@@ -170,10 +174,13 @@ function stripFromUrl(...params: string[]) {
 
 function expectPaymentLoadersCalledWith(workspaceLinkRefused: boolean) {
   expect(mocks.loadTopUp).toHaveBeenCalledExactlyOnceWith({
-    workspaceLinkRefused
+    workspaceLinkRefused,
   })
   expect(mocks.loadPricingTable).toHaveBeenCalledExactlyOnceWith({
-    workspaceLinkRefused
+    workspaceLinkRefused,
+  })
+  expect(mocks.loadSettings).toHaveBeenCalledExactlyOnceWith({
+    workspaceLinkRefused,
   })
 }
 
@@ -184,34 +191,34 @@ describe('useUrlActionLoaders', () => {
     mocks.useDeployment.mockImplementation(() => ({
       loadDeploymentFromUrl: mocks.loadDeployment,
       hasRetryableDeploymentLink: mocks.hasRetryableDeploymentLink,
-      cancelDeploymentRetry: mocks.cancelDeploymentRetry
+      cancelDeploymentRetry: mocks.cancelDeploymentRetry,
     }))
     mocks.useWorkspace.mockImplementation(() => ({
-      loadWorkspaceFromUrl: mocks.loadWorkspace
+      loadWorkspaceFromUrl: mocks.loadWorkspace,
     }))
     mocks.useProjectWorkflow.mockImplementation(() => ({
-      loadProjectWorkflowFromUrl: mocks.loadProjectWorkflow
+      loadProjectWorkflowFromUrl: mocks.loadProjectWorkflow,
     }))
     mocks.useInvite.mockImplementation(() => ({
-      loadInviteFromUrl: mocks.loadInvite
+      loadInviteFromUrl: mocks.loadInvite,
     }))
     mocks.useCreateWorkspace.mockImplementation(() => ({
-      loadCreateWorkspaceFromUrl: mocks.loadCreateWorkspace
+      loadCreateWorkspaceFromUrl: mocks.loadCreateWorkspace,
     }))
     mocks.usePricingTable.mockImplementation(() => ({
-      loadPricingTableFromUrl: mocks.loadPricingTable
+      loadPricingTableFromUrl: mocks.loadPricingTable,
     }))
     mocks.useTopUp.mockImplementation(() => ({
-      loadTopUpFromUrl: mocks.loadTopUp
+      loadTopUpFromUrl: mocks.loadTopUp,
     }))
     mocks.useSettings.mockImplementation(() => ({
-      loadSettingsFromUrl: mocks.loadSettings
+      loadSettingsFromUrl: mocks.loadSettings,
     }))
     mocks.useAssets.mockImplementation(() => ({
-      loadAssetsFromUrl: mocks.loadAssets
+      loadAssetsFromUrl: mocks.loadAssets,
     }))
     mocks.useLocalHandoff.mockImplementation(() => ({
-      loadLocalHandoffFromUrl: mocks.loadLocalHandoff
+      loadLocalHandoffFromUrl: mocks.loadLocalHandoff,
     }))
     vi.mocked(useRouter).mockReturnValue(router)
     await router.replace({ path: '/', query: {} })
@@ -255,7 +262,7 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadSettings).toHaveBeenCalledOnce()
     expectPaymentLoadersCalledWith(true)
     expect(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).toHaveBeenCalledOnce()
   })
 
@@ -289,7 +296,7 @@ describe('useUrlActionLoaders', () => {
         if (isCurrent?.() === false) return false
         switchWorkspace()
         return true
-      }
+      },
     )
     const { runEarlyUrlActionTargets } = useUrlActionLoaders()
 
@@ -326,7 +333,7 @@ describe('useUrlActionLoaders', () => {
 
     expect(mocks.loadSettings).not.toHaveBeenCalled()
     expect(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).not.toHaveBeenCalled()
     expect(router.currentRoute.value.query).toEqual({ settings: 'About' })
   })
@@ -345,7 +352,7 @@ describe('useUrlActionLoaders', () => {
       async (isCurrent?: () => boolean) => {
         await pendingInvite
         mayPresent(isCurrent?.() !== false)
-      }
+      },
     )
     const { runUrlActionLoaders } = useUrlActionLoaders()
 
@@ -362,7 +369,7 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadInvite).toHaveBeenCalledOnce()
     expect(mocks.loadSettings).toHaveBeenCalledOnce()
     expect(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).toHaveBeenCalledOnce()
   })
 
@@ -384,7 +391,7 @@ describe('useUrlActionLoaders', () => {
         const shouldReload = isCurrent?.() !== false
         canReload(shouldReload)
         return shouldReload
-      }
+      },
     )
 
     await useUrlActionLoaders().runUrlActionLoaders()
@@ -395,12 +402,12 @@ describe('useUrlActionLoaders', () => {
 
   it('leaves a replacement template destination intact during startup cleanup', async () => {
     await router.replace({
-      query: { workspace: 'workspace-b', deployment: 'dep-1', template: 'old' }
+      query: { workspace: 'workspace-b', deployment: 'dep-1', template: 'old' },
     })
     const replacement = {
       workspace: 'workspace-c',
       deployment: 'dep-2',
-      template: 'new'
+      template: 'new',
     }
     mocks.loadDeployment.mockImplementationOnce(async () => {
       await router.replace({ query: replacement })
@@ -419,13 +426,13 @@ describe('useUrlActionLoaders', () => {
         deployment: 'dep-1',
         template: 'linked',
         workflows: 'build',
-        assets: '1'
-      }
+        assets: '1',
+      },
     })
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
       { workflows: 'build' },
-      ['workflows']
+      ['workflows'],
     )
     mocks.loadDeployment.mockImplementationOnce(async () => {
       mocks.hasRetryableDeploymentLink.mockReturnValue(true)
@@ -439,10 +446,10 @@ describe('useUrlActionLoaders', () => {
       workspace: 'workspace-b',
       deployment: 'dep-1',
       template: 'linked',
-      workflows: 'build'
+      workflows: 'build',
     })
     expect(
-      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows')
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows'),
     ).toBe('build')
   })
 
@@ -456,11 +463,11 @@ describe('useUrlActionLoaders', () => {
         template: 'linked',
         source: 'custom',
         mode: 'linear',
-        unrelated: 'keep'
+        unrelated: 'keep',
       }
       await router.replace({ query })
       capturePreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, query, [
-        'workflows'
+        'workflows',
       ])
       const { clearLinkedTemplateRetry, isLinkedTemplateRouteCurrent } =
         useUrlActionLoaders()
@@ -475,16 +482,16 @@ describe('useUrlActionLoaders', () => {
       expect(mocks.cancelDeploymentRetry).toHaveBeenCalledOnce()
 
       expect(router.currentRoute.value.query).toEqual(
-        changedParam ? currentQuery : { unrelated: 'keep' }
+        changedParam ? currentQuery : { unrelated: 'keep' },
       )
       expect(router.currentRoute.value.hash).toBe('#subgraph')
       expect(
         getPreservedQueryParam(
           PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
-          'workflows'
-        )
+          'workflows',
+        ),
       ).toBe(changedParam ? 'build' : undefined)
-    }
+    },
   )
 
   // Most loaders fire their cleanup replace without waiting for it, so with two
@@ -493,7 +500,7 @@ describe('useUrlActionLoaders', () => {
   it('clears a param an earlier loader raced away, leaving the rest alone', async () => {
     await router.replace({
       path: '/',
-      query: { topup: '1', assets: '1', workflow: 'keep-me' }
+      query: { topup: '1', assets: '1', workflow: 'keep-me' },
     })
 
     const { runUrlActionLoaders } = useUrlActionLoaders()
@@ -509,8 +516,8 @@ describe('useUrlActionLoaders', () => {
         assets: '1',
         payment_intent: 'pi_123',
         payment_intent_client_secret: 'pi_123_secret_456',
-        redirect_status: 'succeeded'
-      }
+        redirect_status: 'succeeded',
+      },
     })
 
     const { runUrlActionLoaders } = useUrlActionLoaders()
@@ -525,7 +532,7 @@ describe('useUrlActionLoaders', () => {
   it('clears a workspace param the loader itself failed to strip', async () => {
     await router.replace({
       path: '/',
-      query: { workspace: 'w-1', workflow: 'keep-me' }
+      query: { workspace: 'w-1', workflow: 'keep-me' },
     })
 
     const { runUrlActionLoaders } = useUrlActionLoaders()
@@ -572,7 +579,7 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadAssets).not.toHaveBeenCalled()
     expect(mocks.loadLocalHandoff).not.toHaveBeenCalled()
     expect(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).not.toHaveBeenCalled()
   })
 
@@ -597,16 +604,16 @@ describe('useUrlActionLoaders', () => {
     await runUrlActionLoaders()
 
     expect(mocks.loadWorkspace.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.loadInvite.mock.invocationCallOrder[0]
+      mocks.loadInvite.mock.invocationCallOrder[0],
     )
     expect(mocks.loadWorkspace.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.loadSettings.mock.invocationCallOrder[0]
+      mocks.loadSettings.mock.invocationCallOrder[0],
     )
     expect(mocks.loadWorkspace.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.loadPricingTable.mock.invocationCallOrder[0]
+      mocks.loadPricingTable.mock.invocationCallOrder[0],
     )
     expect(mocks.loadWorkspace.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.loadAssets.mock.invocationCallOrder[0]
+      mocks.loadAssets.mock.invocationCallOrder[0],
     )
   })
 
@@ -618,7 +625,7 @@ describe('useUrlActionLoaders', () => {
     await runUrlActionLoaders()
 
     expect(mocks.loadDeployment.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.loadWorkspace.mock.invocationCallOrder[0]
+      mocks.loadWorkspace.mock.invocationCallOrder[0],
     )
   })
 
@@ -627,12 +634,12 @@ describe('useUrlActionLoaders', () => {
   it('stops before every other step, the sweep included, when the deployment link reloads', async () => {
     await router.replace({
       path: '/',
-      query: { workspace: 'w-2', deployment: 'dep-1', workflows: 'build' }
+      query: { workspace: 'w-2', deployment: 'dep-1', workflows: 'build' },
     })
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
       { workflows: 'build' },
-      ['workflows']
+      ['workflows'],
     )
     mocks.loadDeployment.mockResolvedValueOnce(true)
 
@@ -643,17 +650,17 @@ describe('useUrlActionLoaders', () => {
     expect(router.currentRoute.value.query).toEqual({
       workspace: 'w-2',
       deployment: 'dep-1',
-      workflows: 'build'
+      workflows: 'build',
     })
     expect(
-      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows')
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows'),
     ).toBe('build')
   })
 
   it('clears a workflows folder a deployment link left when it did not reload', async () => {
     await router.replace({
       path: '/',
-      query: { deployment: 'dep-1', workflows: 'build', workflow: 'keep-me' }
+      query: { deployment: 'dep-1', workflows: 'build', workflow: 'keep-me' },
     })
 
     const { runUrlActionLoaders } = useUrlActionLoaders()
@@ -666,14 +673,14 @@ describe('useUrlActionLoaders', () => {
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
       { workflows: 'build' },
-      ['workflows']
+      ['workflows'],
     )
 
     const { runUrlActionLoaders } = useUrlActionLoaders()
     await runUrlActionLoaders()
 
     expect(
-      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows')
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows'),
     ).toBeUndefined()
   })
 
@@ -681,12 +688,12 @@ describe('useUrlActionLoaders', () => {
     'preserves the workflow-id link across a %s reload without opening it',
     async (kind) => {
       await router.replace({
-        query: { workflowId: 'workflow-id', workflows: 'ignored' }
+        query: { workflowId: 'workflow-id', workflows: 'ignored' },
       })
       capturePreservedQuery(
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
         { workflowId: 'workflow-id' },
-        ['workflowId']
+        ['workflowId'],
       )
       const loader =
         kind === 'deployment' ? mocks.loadDeployment : mocks.loadWorkspace
@@ -695,16 +702,16 @@ describe('useUrlActionLoaders', () => {
       await useUrlActionLoaders().runUrlActionLoaders()
 
       expect(
-        workflowLinkUrlLoader.openWorkflowLinkFromUrl
+        workflowLinkUrlLoader.openWorkflowLinkFromUrl,
       ).not.toHaveBeenCalled()
       expect(router.currentRoute.value.query.workflowId).toBe('workflow-id')
       expect(
         getPreservedQueryParam(
           PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-          'workflowId'
-        )
+          'workflowId',
+        ),
       ).toBe('workflow-id')
-    }
+    },
   )
 
   it('preserves the workflow URL and stash while a deployment can retry', async () => {
@@ -712,14 +719,14 @@ describe('useUrlActionLoaders', () => {
       workspace: 'workspace-b',
       deployment: 'dep-1',
       workflowId: 'workflow-id',
-      workflows: 'build'
+      workflows: 'build',
     }
     await router.replace({ query })
     capturePreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID, query, [
-      'workflowId'
+      'workflowId',
     ])
     capturePreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, query, [
-      'workflows'
+      'workflows',
     ])
     workflowLinkUrlLoader.isLinkSettled.mockReturnValue(true)
     mocks.loadDeployment.mockImplementationOnce(async () => {
@@ -734,29 +741,29 @@ describe('useUrlActionLoaders', () => {
     expect(
       getPreservedQueryParam(
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-        'workflowId'
-      )
+        'workflowId',
+      ),
     ).toBe('workflow-id')
     expect(
-      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows')
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows'),
     ).toBe('build')
   })
 
   it('leaves replacement billing links alone while a deployment lookup settles', async () => {
     await router.replace({
-      query: { workspace: 'workspace-b', deployment: 'dep-1' }
+      query: { workspace: 'workspace-b', deployment: 'dep-1' },
     })
     const replacement = {
       workspace: 'workspace-other',
       deployment: 'dep-2',
-      topup: '1'
+      topup: '1',
     }
     mocks.loadDeployment.mockImplementationOnce(
       async (isCurrent?: () => boolean) => {
         await router.replace({ query: replacement })
         expect(isCurrent?.()).toBe(false)
         return false
-      }
+      },
     )
 
     await useUrlActionLoaders().runUrlActionLoaders()
@@ -797,70 +804,70 @@ describe('useUrlActionLoaders', () => {
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
       { workflowId: 'workflow-id' },
-      ['workflowId']
+      ['workflowId'],
     )
 
     await useUrlActionLoaders().runUrlActionLoaders()
 
     expect(
-      workflowLinkUrlLoader.openWorkflowLinkFromUrl
+      workflowLinkUrlLoader.openWorkflowLinkFromUrl,
     ).toHaveBeenCalledExactlyOnceWith(true)
     expect(
-      workflowLinkUrlLoader.openWorkflowLinkFromUrl.mock.invocationCallOrder[0]
+      workflowLinkUrlLoader.openWorkflowLinkFromUrl.mock.invocationCallOrder[0],
     ).toBeGreaterThan(mocks.loadProjectWorkflow.mock.invocationCallOrder[0])
     expect(
-      mocks.loadProjectWorkflow.mock.invocationCallOrder[0]
+      mocks.loadProjectWorkflow.mock.invocationCallOrder[0],
     ).toBeGreaterThan(mocks.loadWorkspace.mock.invocationCallOrder[0])
     expect(router.currentRoute.value.query).toEqual({ keep: 'yes' })
     expect(
       getPreservedQueryParam(
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-        'workflowId'
-      )
+        'workflowId',
+      ),
     ).toBeUndefined()
   })
 
   it('leaves a workflow-id link the browser navigated to after the settled one', async () => {
     await router.replace({ query: { workflowId: 'workflow-a', keep: 'yes' } })
     workflowLinkUrlLoader.isLinkSettled.mockImplementation(
-      (workflowId) => workflowId === 'workflow-a'
+      (workflowId) => workflowId === 'workflow-a',
     )
     workflowLinkUrlLoader.openWorkflowLinkFromUrl.mockImplementation(
       async () => {
         await router.replace({
-          query: { workflowId: 'workflow-b', keep: 'yes' }
+          query: { workflowId: 'workflow-b', keep: 'yes' },
         })
         capturePreservedQuery(
           PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
           { workflowId: 'workflow-b' },
-          ['workflowId']
+          ['workflowId'],
         )
         return 'opened'
-      }
+      },
     )
 
     await useUrlActionLoaders().runUrlActionLoaders()
 
     expect(router.currentRoute.value.query).toEqual({
       workflowId: 'workflow-b',
-      keep: 'yes'
+      keep: 'yes',
     })
     expect(
       getPreservedQueryParam(
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-        'workflowId'
-      )
+        'workflowId',
+      ),
     ).toBe('workflow-b')
   })
 
   it('runs the later loaders and clears their params while a workflow-id link is pending', async () => {
     await router.replace({
-      query: { workflowId: 'workflow-id', invite: 'inv-1', settings: 'x' }
+      query: { workflowId: 'workflow-id', invite: 'inv-1', settings: 'x' },
     })
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
       { workflowId: 'workflow-id' },
-      ['workflowId']
+      ['workflowId'],
     )
     workflowLinkUrlLoader.openWorkflowLinkFromUrl.mockResolvedValue('pending')
 
@@ -870,52 +877,52 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadSettings).toHaveBeenCalledOnce()
     expect(mocks.loadLocalHandoff).toHaveBeenCalledOnce()
     expect(router.currentRoute.value.query).toEqual({
-      workflowId: 'workflow-id'
+      workflowId: 'workflow-id',
     })
     expect(
       getPreservedQueryParam(
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-        'workflowId'
-      )
+        'workflowId',
+      ),
     ).toBe('workflow-id')
     expect(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).toHaveBeenCalledOnce()
   })
 
   it('clears the other params but leaves a newer workflow-id link and its stash', async () => {
     await router.replace({ query: { workflowId: 'workflow-a', topup: '1' } })
     workflowLinkUrlLoader.isLinkSettled.mockImplementation(
-      (workflowId) => workflowId === 'workflow-a'
+      (workflowId) => workflowId === 'workflow-a',
     )
     workflowLinkUrlLoader.openWorkflowLinkFromUrl.mockImplementation(
       async () => {
         await router.replace({
-          query: { workflowId: 'workflow-b', topup: '1' }
+          query: { workflowId: 'workflow-b', topup: '1' },
         })
         capturePreservedQuery(
           PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
           { workflowId: 'workflow-b' },
-          ['workflowId']
+          ['workflowId'],
         )
         return 'opened'
-      }
+      },
     )
 
     await useUrlActionLoaders().runUrlActionLoaders()
 
     expect(mocks.loadTopUp).toHaveBeenCalledOnce()
     expect(router.currentRoute.value.query).toEqual({
-      workflowId: 'workflow-b'
+      workflowId: 'workflow-b',
     })
     expect(
       getPreservedQueryParam(
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-        'workflowId'
-      )
+        'workflowId',
+      ),
     ).toBe('workflow-b')
     expect(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).toHaveBeenCalledOnce()
   })
 
@@ -923,7 +930,7 @@ describe('useUrlActionLoaders', () => {
     await router.replace({ query: { workflowId: 'workflow-a', topup: '1' } })
     workflowLinkUrlLoader.openWorkflowLinkFromUrl.mockResolvedValue('opened')
     workflowLinkUrlLoader.isLinkSettled.mockImplementation(
-      (workflowId) => workflowId === 'workflow-a'
+      (workflowId) => workflowId === 'workflow-a',
     )
     workflowLinkUrlLoader.hasLinkInFlight.mockReturnValue(true)
     let releaseGuard: () => void = () => {}
@@ -942,21 +949,21 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadTopUp).not.toHaveBeenCalled()
     expect(mocks.loadSettings).not.toHaveBeenCalled()
     expect(router.currentRoute.value.query).toEqual({
-      workflowId: 'workflow-b'
+      workflowId: 'workflow-b',
     })
     expect(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).toHaveBeenCalledOnce()
   })
 
   it('retains a deferred workflow-id URL and stash after identity changes', async () => {
     await router.replace({
-      query: { workflowId: 'workflow-id', workflows: 'ignored' }
+      query: { workflowId: 'workflow-id', workflows: 'ignored' },
     })
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
       { workflowId: 'workflow-id' },
-      ['workflowId']
+      ['workflowId'],
     )
     workflowLinkUrlLoader.openWorkflowLinkFromUrl.mockResolvedValue('pending')
 
@@ -966,15 +973,15 @@ describe('useUrlActionLoaders', () => {
     expect(
       getPreservedQueryParam(
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-        'workflowId'
-      )
+        'workflowId',
+      ),
     ).toBe('workflow-id')
   })
 
   it('clears a deployment param no loader acted on', async () => {
     await router.replace({
       path: '/',
-      query: { deployment: 'dep-1', workflow: 'keep-me' }
+      query: { deployment: 'dep-1', workflow: 'keep-me' },
     })
 
     const { runUrlActionLoaders } = useUrlActionLoaders()
@@ -1028,7 +1035,7 @@ describe('useUrlActionLoaders', () => {
     await runUrlActionLoaders()
 
     expect(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).not.toHaveBeenCalled()
   })
 
@@ -1037,31 +1044,31 @@ describe('useUrlActionLoaders', () => {
     await runUrlActionLoaders()
 
     expect(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).toHaveBeenCalledOnce()
     expect(
       vi.mocked(useSubscriptionDialog().resumePendingPricingFlow).mock
-        .invocationCallOrder[0]
+        .invocationCallOrder[0],
     ).toBeGreaterThan(mocks.loadAssets.mock.invocationCallOrder[0])
   })
 
   it('resolves without waiting for checkout recovery to settle', async () => {
     vi.mocked(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).mockImplementationOnce(() => new Promise<undefined>(() => {}))
 
     const { runUrlActionLoaders } = useUrlActionLoaders()
     await expect(runUrlActionLoaders()).resolves.toBeUndefined()
 
     expect(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).toHaveBeenCalledOnce()
   })
 
   it('reports a checkout-recovery failure instead of rejecting unhandled', async () => {
     const failure = new Error('boom')
     vi.mocked(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).mockRejectedValueOnce(failure)
 
     const { runUrlActionLoaders } = useUrlActionLoaders()
@@ -1071,7 +1078,7 @@ describe('useUrlActionLoaders', () => {
     await vi.waitFor(() => {
       expect(mocks.reportError).toHaveBeenCalledWith(failure, {
         surface: 'platform',
-        errorType: 'billing_pending_checkout_resume_failure'
+        errorType: 'billing_pending_checkout_resume_failure',
       })
     })
   })
@@ -1109,7 +1116,7 @@ describe('useUrlActionLoaders', () => {
 
     expect(mocks.loadAssets).toHaveBeenCalledOnce()
     expect(
-      useSubscriptionDialog().resumePendingPricingFlow
+      useSubscriptionDialog().resumePendingPricingFlow,
     ).toHaveBeenCalledOnce()
   })
 
@@ -1118,23 +1125,23 @@ describe('useUrlActionLoaders', () => {
       {
         name: 'no workspace',
         query: { topup: '1', pricing: '1' },
-        refused: false
+        refused: false,
       },
       {
         name: 'the active workspace',
         query: { topup: '1', pricing: '1', workspace: 'workspace-b' },
-        refused: false
+        refused: false,
       },
       {
         name: 'a workspace the viewer could not switch to',
         query: { topup: '1', pricing: '1', workspace: 'workspace-a' },
-        refused: true
+        refused: true,
       },
       {
         name: 'an invalid workspace',
         query: { topup: '1', pricing: '1', workspace: '' },
-        refused: true
-      }
+        refused: true,
+      },
     ])(
       'passes workspaceLinkRefused $refused for $name',
       async ({ query, refused }) => {
@@ -1147,7 +1154,94 @@ describe('useUrlActionLoaders', () => {
         await useUrlActionLoaders().runUrlActionLoaders()
 
         expectPaymentLoadersCalledWith(refused)
-      }
+      },
+    )
+
+    it.for([
+      {
+        name: 'a workspace the viewer could not switch to',
+        workspace: 'workspace-a',
+        refused: true,
+      },
+      {
+        name: 'the active workspace',
+        workspace: 'workspace-b',
+        refused: false,
+      },
+    ])(
+      'passes workspaceLinkRefused $refused to a Plan & Credits link for $name',
+      async ({ workspace, refused }) => {
+        await router.replace({
+          query: { settings: 'plan-credits', workspace },
+        })
+        mocks.loadWorkspace.mockImplementationOnce(async () => {
+          await stripFromUrl('workspace')
+          return false
+        })
+
+        await useUrlActionLoaders().runUrlActionLoaders()
+
+        expect(mocks.loadSettings).toHaveBeenCalledExactlyOnceWith({
+          workspaceLinkRefused: refused,
+        })
+      },
+    )
+
+    it('refuses a Plan & Credits link restored after sign-in when the switch was refused', async () => {
+      capturePreservedQuery(
+        PRESERVED_QUERY_NAMESPACES.WORKSPACE,
+        { workspace: 'workspace-a' },
+        ['workspace'],
+      )
+      capturePreservedQuery(
+        PRESERVED_QUERY_NAMESPACES.SETTINGS,
+        { settings: 'plan-credits' },
+        ['settings'],
+      )
+      onTestFinished(() => {
+        clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE)
+        clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.SETTINGS)
+      })
+
+      await useUrlActionLoaders().runUrlActionLoaders()
+
+      expect(mocks.loadSettings).toHaveBeenCalledExactlyOnceWith({
+        workspaceLinkRefused: true,
+      })
+    })
+
+    it.for([
+      {
+        name: 'an empty workspace',
+        link: '/?settings=plan-credits&workspace=',
+        refused: true,
+      },
+      { name: 'no workspace', link: '/?settings=plan-credits', refused: false },
+    ])(
+      'passes workspaceLinkRefused $refused for $name after a query-dropping sign-in redirect',
+      async ({ link, refused }) => {
+        const trackedRouter = createRouter({
+          history: createMemoryHistory(),
+          routes: [
+            { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+          ],
+        })
+        installPreservedQueryTracker(trackedRouter, PRESERVED_QUERY_DEFINITIONS)
+        vi.mocked(useRouter).mockReturnValue(trackedRouter)
+        onTestFinished(() => {
+          clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE)
+          clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.SETTINGS)
+        })
+        await trackedRouter.push(link)
+        await trackedRouter.push('/cloud/login')
+        await trackedRouter.push('/')
+
+        await useUrlActionLoaders().runUrlActionLoaders()
+
+        expect(mocks.loadSettings).toHaveBeenCalledExactlyOnceWith({
+          workspaceLinkRefused: refused,
+        })
+      },
     )
 
     it('refuses payment when a deployment link consumed the workspace target', async () => {
@@ -1156,8 +1250,8 @@ describe('useUrlActionLoaders', () => {
           workspace: 'workspace-a',
           deployment: 'standard',
           topup: '1',
-          pricing: '1'
-        }
+          pricing: '1',
+        },
       })
       mocks.loadDeployment.mockImplementationOnce(async () => {
         await stripFromUrl('workspace', 'deployment')
@@ -1172,12 +1266,12 @@ describe('useUrlActionLoaders', () => {
 
     it.for([
       { landedOn: 'workspace-a', refused: false },
-      { landedOn: 'workspace-b', refused: true }
+      { landedOn: 'workspace-b', refused: true },
     ])(
       'after a switch reload landing on $landedOn, passes workspaceLinkRefused $refused',
       async ({ landedOn, refused }) => {
         await router.replace({
-          query: { workspace: 'workspace-a', topup: '1', pricing: '1' }
+          query: { workspace: 'workspace-a', topup: '1', pricing: '1' },
         })
         mocks.loadWorkspace.mockImplementationOnce(async () => {
           await stripFromUrl('workspace')
@@ -1190,7 +1284,7 @@ describe('useUrlActionLoaders', () => {
         await useUrlActionLoaders().runUrlActionLoaders()
 
         expectPaymentLoadersCalledWith(refused)
-      }
+      },
     )
 
     it('does not use an abandoned workspace for pricing on the restored entry', async () => {
@@ -1220,11 +1314,12 @@ describe('useUrlActionLoaders', () => {
 
     it('forgets the remembered workspace once the payment links are handled', async () => {
       await router.replace({
-        query: { workspace: 'workspace-a', topup: '1', pricing: '1' }
+        query: { workspace: 'workspace-a', topup: '1', pricing: '1' },
       })
       await useUrlActionLoaders().runUrlActionLoaders()
       mocks.loadTopUp.mockClear()
       mocks.loadPricingTable.mockClear()
+      mocks.loadSettings.mockClear()
 
       await router.replace({ query: { topup: '1', pricing: '1' } })
       await useUrlActionLoaders().runUrlActionLoaders()
@@ -1235,12 +1330,12 @@ describe('useUrlActionLoaders', () => {
 
   it('skips the default workflow-id loader and sweeps project and workflowId when the project loader handled the link', async () => {
     await router.replace({
-      query: { project: 'proj-studio', workflowId: 'wf-1', keep: 'yes' }
+      query: { project: 'proj-studio', workflowId: 'wf-1', keep: 'yes' },
     })
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
       { workflowId: 'wf-1' },
-      ['workflowId']
+      ['workflowId'],
     )
     mocks.loadProjectWorkflow.mockResolvedValueOnce('handled')
 
@@ -1251,72 +1346,72 @@ describe('useUrlActionLoaders', () => {
     expect(
       getPreservedQueryParam(
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-        'workflowId'
-      )
+        'workflowId',
+      ),
     ).toBeUndefined()
   })
 
   it('opens and preserves a replacement workflowId that arrives while the project loader handles an earlier link', async () => {
     await router.replace({
-      query: { project: 'proj-studio', workflowId: 'wf-1', keep: 'yes' }
+      query: { project: 'proj-studio', workflowId: 'wf-1', keep: 'yes' },
     })
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
       { workflowId: 'wf-1' },
-      ['workflowId']
+      ['workflowId'],
     )
     mocks.loadProjectWorkflow.mockImplementationOnce(async () => {
       await router.replace({
-        query: { workflowId: 'wf-2', keep: 'yes' }
+        query: { workflowId: 'wf-2', keep: 'yes' },
       })
       capturePreservedQuery(
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
         { workflowId: 'wf-2' },
-        ['workflowId']
+        ['workflowId'],
       )
       return 'superseded'
     })
     workflowLinkUrlLoader.openWorkflowLinkFromUrl.mockResolvedValueOnce(
-      'pending'
+      'pending',
     )
 
     await useUrlActionLoaders().runUrlActionLoaders()
 
     expect(
-      workflowLinkUrlLoader.openWorkflowLinkFromUrl
+      workflowLinkUrlLoader.openWorkflowLinkFromUrl,
     ).toHaveBeenCalledExactlyOnceWith(true)
     expect(router.currentRoute.value.query).toEqual({
       workflowId: 'wf-2',
-      keep: 'yes'
+      keep: 'yes',
     })
     expect(
       getPreservedQueryParam(
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-        'workflowId'
-      )
+        'workflowId',
+      ),
     ).toBe('wf-2')
   })
 
   it('re-runs the project loader for a replacement project link without calling the legacy workflowId loader', async () => {
     await router.replace({
-      query: { project: 'proj-a', workflowId: 'wf-x', keep: 'yes' }
+      query: { project: 'proj-a', workflowId: 'wf-x', keep: 'yes' },
     })
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.PROJECT,
       { project: 'proj-a', workflowId: 'wf-x' },
-      ['project', 'workflowId']
+      ['project', 'workflowId'],
     )
     const seenQueries: Array<Record<string, unknown>> = []
     mocks.loadProjectWorkflow
       .mockImplementationOnce(async () => {
         seenQueries.push({ ...router.currentRoute.value.query })
         await router.replace({
-          query: { project: 'proj-b', workflowId: 'wf-y', keep: 'yes' }
+          query: { project: 'proj-b', workflowId: 'wf-y', keep: 'yes' },
         })
         capturePreservedQuery(
           PRESERVED_QUERY_NAMESPACES.PROJECT,
           { project: 'proj-b', workflowId: 'wf-y' },
-          ['project', 'workflowId']
+          ['project', 'workflowId'],
         )
         return 'superseded'
       })
@@ -1330,7 +1425,7 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadProjectWorkflow).toHaveBeenCalledTimes(2)
     expect(seenQueries).toEqual([
       { project: 'proj-a', workflowId: 'wf-x', keep: 'yes' },
-      { project: 'proj-b', workflowId: 'wf-y', keep: 'yes' }
+      { project: 'proj-b', workflowId: 'wf-y', keep: 'yes' },
     ])
     expect(workflowLinkUrlLoader.openWorkflowLinkFromUrl).not.toHaveBeenCalled()
     expect(router.currentRoute.value.query).toEqual({ keep: 'yes' })
@@ -1338,7 +1433,7 @@ describe('useUrlActionLoaders', () => {
 
   it('does not sweep or fall back to the legacy loader when an unhandled replacement project link remains', async () => {
     await router.replace({
-      query: { project: 'proj-1', workflowId: 'wf-1', keep: 'yes' }
+      query: { project: 'proj-1', workflowId: 'wf-1', keep: 'yes' },
     })
     let step = 1
     mocks.loadProjectWorkflow.mockImplementation(async () => {
@@ -1347,8 +1442,8 @@ describe('useUrlActionLoaders', () => {
         query: {
           project: `proj-${step}`,
           workflowId: `wf-${step}`,
-          keep: 'yes'
-        }
+          keep: 'yes',
+        },
       })
       return 'superseded'
     })
@@ -1360,43 +1455,43 @@ describe('useUrlActionLoaders', () => {
     expect(router.currentRoute.value.query).toEqual({
       project: 'proj-4',
       workflowId: 'wf-4',
-      keep: 'yes'
+      keep: 'yes',
     })
   })
 
   it('opens a bare replacement workflowId with the same id via the ordinary loader when the project link was superseded', async () => {
     await router.replace({
-      query: { project: 'proj-studio', workflowId: 'wf-u', keep: 'yes' }
+      query: { project: 'proj-studio', workflowId: 'wf-u', keep: 'yes' },
     })
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
       { workflowId: 'wf-u' },
-      ['workflowId']
+      ['workflowId'],
     )
     mocks.loadProjectWorkflow.mockImplementationOnce(async () => {
       await router.replace({
-        query: { workflowId: 'wf-u', keep: 'yes' }
+        query: { workflowId: 'wf-u', keep: 'yes' },
       })
       return 'superseded'
     })
     workflowLinkUrlLoader.openWorkflowLinkFromUrl.mockResolvedValueOnce(
-      'pending'
+      'pending',
     )
 
     await useUrlActionLoaders().runUrlActionLoaders()
 
     expect(
-      workflowLinkUrlLoader.openWorkflowLinkFromUrl
+      workflowLinkUrlLoader.openWorkflowLinkFromUrl,
     ).toHaveBeenCalledExactlyOnceWith(true)
     expect(router.currentRoute.value.query).toEqual({
       workflowId: 'wf-u',
-      keep: 'yes'
+      keep: 'yes',
     })
     expect(
       getPreservedQueryParam(
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
-        'workflowId'
-      )
+        'workflowId',
+      ),
     ).toBe('wf-u')
   })
 })

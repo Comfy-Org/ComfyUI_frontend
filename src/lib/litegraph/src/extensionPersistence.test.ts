@@ -4,7 +4,7 @@ import { reactive } from 'vue'
 import {
   LGraph,
   LGraphNode,
-  NodeInputSlot
+  NodeInputSlot,
 } from '@/lib/litegraph/src/litegraph'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 
@@ -17,7 +17,7 @@ function nodeWithNamespacedExtension(): ISerialisedNode {
     flags: {},
     order: 0,
     mode: 0,
-    extensions: { myExt: { note: 'hello' } }
+    extensions: { myExt: { note: 'hello' } },
   }
 }
 
@@ -65,7 +65,7 @@ describe('LGraphNode.configure onConfigure hook isolation', () => {
     const liveSlot = new NodeInputSlot({ name: 'in', type: 'number' }, node)
     const info: ISerialisedNode = {
       ...nodeWithNamespacedExtension(),
-      inputs: [liveSlot]
+      inputs: [liveSlot],
     }
 
     let hookArg: ISerialisedNode | undefined
@@ -107,7 +107,7 @@ describe('LGraphNode extension field serialization', () => {
     const serialized = node.serialize()
 
     expect(serialized.extensions).toEqual({
-      thirdPartyData: { tags: ['a', 'b'], count: 2 }
+      thirdPartyData: { tags: ['a', 'b'], count: 2 },
     })
   })
 
@@ -116,9 +116,9 @@ describe('LGraphNode extension field serialization', () => {
     const extensionValue = new Proxy(
       {
         label: 'survives',
-        callback: () => 'not serializable'
+        callback: () => 'not serializable',
       },
-      {}
+      {},
     )
     node.onSerialize = (data) => {
       Reflect.set(data, 'thirdPartyData', extensionValue)
@@ -127,7 +127,7 @@ describe('LGraphNode extension field serialization', () => {
     const serialized = node.serialize()
 
     expect(serialized.extensions).toEqual({
-      thirdPartyData: { label: 'survives' }
+      thirdPartyData: { label: 'survives' },
     })
   })
 
@@ -143,7 +143,7 @@ describe('LGraphNode extension field serialization', () => {
     target.settings.enabled = false
 
     expect(serialized.extensions).toEqual({
-      thirdPartyData: { settings: { enabled: true } }
+      thirdPartyData: { settings: { enabled: true } },
     })
   })
 })
@@ -156,7 +156,7 @@ describe('LGraphNode legacy extension field fallbacks', () => {
         enumerable: true,
         get(): never {
           throw new Error('accessor failed')
-        }
+        },
       })
       Reflect.set(data, 'healthyExt', { note: 'kept' })
     }
@@ -178,7 +178,7 @@ describe('LGraphNode extension payload fallbacks', () => {
     const serialized = node.serialize()
 
     expect(serialized.extensions).toEqual({
-      thirdPartyData: { source: 'namespaced' }
+      thirdPartyData: { source: 'namespaced' },
     })
   })
 
@@ -190,8 +190,8 @@ describe('LGraphNode extension payload fallbacks', () => {
         get(target, property, receiver) {
           if (property === 'toJSON') throw new Error('Cannot serialize')
           return Reflect.get(target, property, receiver)
-        }
-      }
+        },
+      },
     )
     node.onSerialize = (data) => {
       Reflect.set(data, 'thirdPartyData', extensionValue)
@@ -210,13 +210,13 @@ describe('LGraphNode extension payload fallbacks', () => {
         get(target, property, receiver) {
           if (property === 'toJSON') throw new Error('Cannot serialize')
           return Reflect.get(target, property, receiver)
-        }
-      }
+        },
+      },
     )
     node.onSerialize = (data) => {
       Reflect.set(data, 'extensions', {
         brokenExt: brokenValue,
-        healthyExt: { note: 'kept' }
+        healthyExt: { note: 'kept' },
       })
     }
 
@@ -235,9 +235,9 @@ describe('LGraphNode extension payload fallbacks', () => {
         nestedBroken: {
           get inner(): never {
             throw new Error('nested accessor failed')
-          }
+          },
         },
-        healthyExt: { note: 'kept' }
+        healthyExt: { note: 'kept' },
       })
     }
 
@@ -410,7 +410,7 @@ describe('serialize output detaches live state that hooks hand back', () => {
         enumerable: true,
         get(): never {
           throw new Error('accessor failed')
-        }
+        },
       })
     }
     const warn = vi.mocked(console.warn)
@@ -439,7 +439,7 @@ describe('serialize output detaches live state that hooks hand back', () => {
 
     expect(serialized.properties?.when).toStrictEqual(new Date(0))
     expect(JSON.parse(JSON.stringify(serialized)).properties.custom).toEqual({
-      saved: 'value'
+      saved: 'value',
     })
   })
 

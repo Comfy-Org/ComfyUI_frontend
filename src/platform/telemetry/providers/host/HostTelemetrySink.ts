@@ -1,11 +1,11 @@
 import {
   getBillingTelemetryEventName,
-  getBillingTelemetryEventPayload
+  getBillingTelemetryEventPayload,
 } from '@comfyorg/account-core/billing'
 import type { BillingTelemetryEvent } from '@comfyorg/account-core/billing'
 import type {
   ComfyDesktop2TelemetryBridge,
-  ComfyDesktop2TelemetryValue
+  ComfyDesktop2TelemetryValue,
 } from '@comfyorg/comfyui-desktop-bridge-types'
 import type {
   AddCreditsClickMetadata,
@@ -87,6 +87,8 @@ import type {
   ShareLinkOpenedMetadata,
   SharedWorkflowRunMetadata,
   PaymentRecoveryClickedMetadata,
+  AutoTopUpSkipRecoveryClickedMetadata,
+  AutoTopUpSkipShownMetadata,
   PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   SubscriptionCancellationMetadata,
@@ -105,16 +107,16 @@ import type {
   VersionUpdateSurfaceShownMetadata,
   WorkflowCreatedMetadata,
   WorkflowImportMetadata,
-  WorkflowSavedMetadata
+  WorkflowSavedMetadata,
 } from '@comfyorg/telemetry/types'
 import {
   CANCELLATION_STAGE_EVENTS,
-  TelemetryEvents
+  TelemetryEvents,
 } from '@comfyorg/telemetry/types'
 import {
   getHostProactiveGreetingBridge,
   hostProactiveGreetingProperties,
-  reportHostProactiveGreetingFailure
+  reportHostProactiveGreetingFailure,
 } from '@/platform/telemetry/hostProactiveGreeting'
 import { forwardDesktopRunImageOutput } from '@/platform/telemetry/desktopRunImageOutput'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
@@ -124,7 +126,7 @@ type HostTelemetryProperties = Parameters<
 >[1]
 
 function isHostTelemetryPrimitive(
-  value: unknown
+  value: unknown,
 ): value is ComfyDesktop2TelemetryValue {
   return (
     value === null ||
@@ -135,7 +137,7 @@ function isHostTelemetryPrimitive(
 }
 
 function toHostTelemetryProperties(
-  properties?: object
+  properties?: object,
 ): NonNullable<HostTelemetryProperties> {
   const out: NonNullable<HostTelemetryProperties> = {}
   for (const [key, value] of Object.entries(properties ?? {})) {
@@ -153,7 +155,7 @@ function toHostTelemetryProperties(
 
 export async function enrollHostProactiveGreeting(
   metadata: ProactiveGreetingEnrolledMetadata,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<boolean> {
   const telemetry = getHostProactiveGreetingBridge()
   if (!telemetry) return false
@@ -162,7 +164,7 @@ export async function enrollHostProactiveGreeting(
     const admitted: unknown = await telemetry.enrollProactiveGreeting({
       ...hostProactiveGreetingProperties(metadata),
       canvas_state,
-      ...(copy_locale && { copy_locale })
+      ...(copy_locale && { copy_locale }),
     })
     return admitted === true
   } catch {
@@ -171,9 +173,9 @@ export async function enrollHostProactiveGreeting(
   }
 }
 
-/** Returns true when the host owns this event's delivery. */
+/** Returns true when the host accepted this event; false lets the caller retry. */
 export function trackHostProactiveGreetingMessage(
-  metadata: AgentMessageSentMetadata
+  metadata: AgentMessageSentMetadata,
 ): boolean {
   const { proactive_greeting: context, ...properties } = metadata
   if (!context) return false
@@ -184,20 +186,21 @@ export function trackHostProactiveGreetingMessage(
       TelemetryEvents.AGENT_MESSAGE_SENT,
       toHostTelemetryProperties({
         ...properties,
-        ...hostProactiveGreetingProperties(context)
-      })
+        ...hostProactiveGreetingProperties(context),
+      }),
     )
+    return true
   } catch {
     reportHostProactiveGreetingFailure('capture')
+    return false
   }
-  return true
 }
 
 export class HostTelemetrySink implements TelemetryProvider {
   private capture(event: TelemetryEventName, properties?: object): void {
     window.__comfyDesktop2?.Telemetry?.capture(
       event,
-      toHostTelemetryProperties(properties)
+      toHostTelemetryProperties(properties),
     )
   }
 
@@ -215,13 +218,13 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackSubscription(
     event: 'modal_opened' | 'subscribe_clicked',
-    metadata?: SubscriptionMetadata
+    metadata?: SubscriptionMetadata,
   ): void {
     this.capture(
       event === 'modal_opened'
         ? TelemetryEvents.SUBSCRIPTION_REQUIRED_MODAL_OPENED
         : TelemetryEvents.SUBSCRIBE_NOW_BUTTON_CLICKED,
-      metadata
+      metadata,
     )
   }
 
@@ -232,12 +235,12 @@ export class HostTelemetrySink implements TelemetryProvider {
   trackBillingEvent(event: BillingTelemetryEvent): void {
     this.capture(
       getBillingTelemetryEventName(event),
-      getBillingTelemetryEventPayload(event)
+      getBillingTelemetryEventPayload(event),
     )
   }
 
   trackMonthlySubscriptionSucceeded(
-    metadata?: SubscriptionSuccessMetadata
+    metadata?: SubscriptionSuccessMetadata,
   ): void {
     this.capture(TelemetryEvents.MONTHLY_SUBSCRIPTION_SUCCEEDED, metadata)
   }
@@ -248,7 +251,7 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackSubscriptionCancellation(
     event: 'flow_opened' | 'confirmed' | 'abandoned' | 'failed',
-    metadata?: SubscriptionCancellationMetadata
+    metadata?: SubscriptionCancellationMetadata,
   ): void {
     this.capture(CANCELLATION_STAGE_EVENTS[event], metadata)
   }
@@ -265,6 +268,16 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.PAYMENT_RECOVERY_CLICKED, metadata)
   }
 
+  trackAutoTopUpSkipShown(metadata: AutoTopUpSkipShownMetadata): void {
+    this.capture(TelemetryEvents.AUTO_TOP_UP_SKIP_SHOWN, metadata)
+  }
+
+  trackAutoTopUpSkipRecoveryClicked(
+    metadata: AutoTopUpSkipRecoveryClickedMetadata,
+  ): void {
+    this.capture(TelemetryEvents.AUTO_TOP_UP_SKIP_RECOVERY_CLICKED, metadata)
+  }
+
   trackAddApiCreditButtonClicked(metadata?: AddCreditsClickMetadata): void {
     this.capture(TelemetryEvents.ADD_API_CREDIT_BUTTON_CLICKED, metadata)
   }
@@ -278,14 +291,14 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackAgentCreditTransitionNotice(
-    metadata: AgentCreditTransitionNoticeMetadata
+    metadata: AgentCreditTransitionNoticeMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_CREDIT_TRANSITION_NOTICE, metadata)
   }
 
   trackApiCreditTopupButtonPurchaseClicked(amount: number): void {
     this.capture(TelemetryEvents.API_CREDIT_TOPUP_BUTTON_PURCHASE_CLICKED, {
-      credit_amount: amount
+      credit_amount: amount,
     })
   }
 
@@ -303,13 +316,13 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackSurvey(
     stage: 'opened' | 'submitted',
-    responses?: SurveyResponses
+    responses?: SurveyResponses,
   ): void {
     this.capture(
       stage === 'opened'
         ? TelemetryEvents.USER_SURVEY_OPENED
         : TelemetryEvents.USER_SURVEY_SUBMITTED,
-      responses ? normalizeSurveyResponses(responses) : undefined
+      responses ? normalizeSurveyResponses(responses) : undefined,
     )
   }
 
@@ -468,7 +481,7 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackAgentReplyMediaLoadFailed(
-    metadata: AgentReplyMediaLoadFailureMetadata
+    metadata: AgentReplyMediaLoadFailureMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
   }
@@ -484,13 +497,13 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackAgentPanelRenderStalled(
-    metadata: AgentPanelRenderStalledMetadata
+    metadata: AgentPanelRenderStalledMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_PANEL_RENDER_STALLED, metadata)
   }
 
   trackAgentEntryButtonClicked(
-    metadata: AgentEntryButtonClickedMetadata
+    metadata: AgentEntryButtonClickedMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_ENTRY_BUTTON_CLICKED, metadata)
   }
@@ -522,13 +535,13 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackProactiveGreetingEnrolled(
-    metadata: ProactiveGreetingEnrolledMetadata
+    metadata: ProactiveGreetingEnrolledMetadata,
   ): Promise<boolean> {
     return enrollHostProactiveGreeting(metadata)
   }
 
   trackAgentStarterPromptClicked(
-    metadata: AgentStarterPromptClickedMetadata
+    metadata: AgentStarterPromptClickedMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_STARTER_PROMPT_CLICKED, metadata)
   }
@@ -542,7 +555,7 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackAgentCreditUsageExposure(
-    metadata: AgentCreditUsageExposureMetadata
+    metadata: AgentCreditUsageExposureMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_CREDIT_USAGE_EXPOSURE, metadata)
   }
@@ -560,7 +573,7 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackAgentAttachButtonClicked(
-    metadata: AgentAttachButtonClickedMetadata
+    metadata: AgentAttachButtonClickedMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_ATTACH_BUTTON_CLICKED, metadata)
   }
@@ -595,41 +608,41 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackAgentRunCostEstimateShown(
-    metadata: AgentRunCostEstimateShownMetadata
+    metadata: AgentRunCostEstimateShownMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN, metadata)
   }
 
   trackAgentRunApprovalResolved(
-    metadata: AgentRunApprovalResolvedMetadata
+    metadata: AgentRunApprovalResolvedMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED, metadata)
   }
 
   trackAgentRunApprovalAnswerFailed(
-    metadata: AgentRunApprovalAnswerFailedMetadata
+    metadata: AgentRunApprovalAnswerFailedMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_ANSWER_FAILED, metadata)
   }
 
   trackAgentRunApprovalRecoveryAttempted(
-    metadata: AgentRunApprovalRecoveryAttemptedMetadata
+    metadata: AgentRunApprovalRecoveryAttemptedMetadata,
   ): void {
     this.capture(
       TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED,
-      metadata
+      metadata,
     )
   }
 
   trackAgentRunApprovalRecoveryOutcome(
-    metadata: AgentRunApprovalRecoveryOutcomeMetadata
+    metadata: AgentRunApprovalRecoveryOutcomeMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME, metadata)
   }
 
   // fallow-ignore-next-line unused-class-member
   trackAgentRunApprovalRecoverySkipped(
-    metadata: AgentRunApprovalRecoverySkippedMetadata
+    metadata: AgentRunApprovalRecoverySkippedMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_SKIPPED, metadata)
   }
@@ -647,19 +660,19 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackAgentConsentOfferExited(
-    metadata: AgentConsentOfferExitedMetadata
+    metadata: AgentConsentOfferExitedMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_CONSENT_OFFER_EXITED, metadata)
   }
 
   trackAgentOnboardingNotShown(
-    metadata: AgentOnboardingNotShownMetadata
+    metadata: AgentOnboardingNotShownMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_ONBOARDING_NOT_SHOWN, metadata)
   }
 
   trackFirstRunScreenDismissed(
-    metadata: FirstRunScreenDismissedMetadata
+    metadata: FirstRunScreenDismissedMetadata,
   ): void {
     this.capture(TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED, metadata)
   }
@@ -673,13 +686,13 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackVersionUpdateSurfaceShown(
-    metadata: VersionUpdateSurfaceShownMetadata
+    metadata: VersionUpdateSurfaceShownMetadata,
   ): void {
     this.capture(TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN, metadata)
   }
 
   trackVersionUpdateSurfaceResolved(
-    metadata: VersionUpdateSurfaceResolvedMetadata
+    metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void {
     this.capture(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
   }
@@ -697,13 +710,13 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackNamedValuesShadowDiffMismatch(
-    metadata: NamedValuesShadowDiffMismatchMetadata
+    metadata: NamedValuesShadowDiffMismatchMetadata,
   ): void {
     this.capture(TelemetryEvents.NAMED_VALUES_SHADOW_DIFF_MISMATCH, metadata)
   }
 
   trackNamedValuesShadowDiffSummary(
-    metadata: NamedValuesShadowDiffSummaryMetadata
+    metadata: NamedValuesShadowDiffSummaryMetadata,
   ): void {
     this.capture(TelemetryEvents.NAMED_VALUES_SHADOW_DIFF_SUMMARY, metadata)
   }
@@ -711,7 +724,7 @@ export class HostTelemetrySink implements TelemetryProvider {
   trackPageView(pageName: string, properties?: PageViewMetadata): void {
     this.capture(TelemetryEvents.PAGE_VIEW, {
       page_name: pageName,
-      ...properties
+      ...properties,
     })
   }
 }

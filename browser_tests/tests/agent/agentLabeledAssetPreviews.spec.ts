@@ -8,7 +8,7 @@ import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -21,7 +21,7 @@ import {
   LABELED_VIDEO_FILENAME,
   PROSE_IMAGE_FILENAME,
   SINGLE_NEWLINE_ASSETS_MESSAGES,
-  SINGLE_NEWLINE_INTRO
+  SINGLE_NEWLINE_INTRO,
 } from '@e2e/fixtures/data/agent/agentLabeledAssetPreviews'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -31,48 +31,48 @@ import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 async function bootLabeledAssetsThread(
   page: Page,
   agentFlagEnabled: boolean,
-  messages: AgentMessage[]
+  messages: AgentMessage[],
 ) {
   await bootAgentApp(page, agentFlagEnabled, {
     beforeNavigate: async (bootPage) => {
       await mockViewFiles(bootPage, {
         [LABELED_VIDEO_FILENAME]: {
           path: assetPath('plain_video.mp4'),
-          contentType: 'video/mp4'
+          contentType: 'video/mp4',
         },
         [LABELED_IMAGE_FILENAME]: {
           path: assetPath('images/picker-widescreen-1280x720.webp'),
-          contentType: 'image/webp'
+          contentType: 'image/webp',
         },
         [PROSE_IMAGE_FILENAME]: {
           path: assetPath('images/picker-widescreen-1280x720.webp'),
-          contentType: 'image/webp'
-        }
+          contentType: 'image/webp',
+        },
       })
       await bootPage.route('**/api/experiment/models', (route) =>
-        route.fulfill(jsonRoute([]))
+        route.fulfill(jsonRoute([])),
       )
       await bootPage.route('**/api/agent/threads?*', (route) =>
-        route.fulfill(jsonRoute(LABELED_ASSETS_THREADS))
+        route.fulfill(jsonRoute(LABELED_ASSETS_THREADS)),
       )
       await bootPage.route('**/api/agent/run-mode', (route) =>
-        route.fulfill(jsonRoute(LABELED_ASSETS_RUN_MODE))
+        route.fulfill(jsonRoute(LABELED_ASSETS_RUN_MODE)),
       )
       await bootPage.route(
         `**/api/agent/threads/${LABELED_ASSETS_THREAD_ID}/messages`,
         (route) =>
           route.request().method() === 'GET'
             ? route.fulfill(jsonRoute(messages))
-            : route.fallback()
+            : route.fallback(),
       )
       await bootPage.addInitScript(
         ({ key, id }) => localStorage.setItem(key, id),
         {
           key: StorageKeys.agentThread(agentStorageScope()),
-          id: LABELED_ASSETS_THREAD_ID
-        }
+          id: LABELED_ASSETS_THREAD_ID,
+        },
       )
-    }
+    },
   })
 }
 
@@ -82,12 +82,12 @@ test.describe(
   () => {
     test('renders labeled video and image lines as inline previews while keeping prose links', async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }) => {
       await bootLabeledAssetsThread(
         page,
         agentFlagEnabled,
-        LABELED_ASSETS_MESSAGES
+        LABELED_ASSETS_MESSAGES,
       )
       const agentPanel = new AgentPanel(page)
       const panel = await agentPanel.open()
@@ -100,37 +100,37 @@ test.describe(
       await expect(
         reply.getByRole('button', {
           name: enMessages.agent.openVideo.replace('{name}', 'Video'),
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
 
       await expect(reply.getByTestId('reply-image-preview')).toBeVisible()
       await expect(
-        reply.getByRole('button', { name: 'Image', exact: true })
+        reply.getByRole('button', { name: 'Image', exact: true }),
       ).toBeVisible()
 
       await expect(
-        reply.getByRole('link', { name: new RegExp(LABELED_VIDEO_FILENAME) })
+        reply.getByRole('link', { name: new RegExp(LABELED_VIDEO_FILENAME) }),
       ).toHaveCount(0)
       await expect(
-        reply.getByRole('link', { name: new RegExp(LABELED_IMAGE_FILENAME) })
+        reply.getByRole('link', { name: new RegExp(LABELED_IMAGE_FILENAME) }),
       ).toHaveCount(0)
       await expect(reply.getByText(/Video:/)).toHaveCount(0)
       await expect(reply.getByText(/Image:/)).toHaveCount(0)
 
       await expect(
-        reply.getByRole('link', { name: new RegExp(PROSE_IMAGE_FILENAME) })
+        reply.getByRole('link', { name: new RegExp(PROSE_IMAGE_FILENAME) }),
       ).toBeVisible()
     })
 
     test('splits a single-newline intro above a labeled video while keeping a bare lone image link as prose', async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }) => {
       await bootLabeledAssetsThread(
         page,
         agentFlagEnabled,
-        SINGLE_NEWLINE_ASSETS_MESSAGES
+        SINGLE_NEWLINE_ASSETS_MESSAGES,
       )
       const agentPanel = new AgentPanel(page)
       const panel = await agentPanel.open()
@@ -141,18 +141,18 @@ test.describe(
       await expect(
         reply.getByRole('button', {
           name: enMessages.agent.openVideo.replace('{name}', 'Video'),
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await expect(
-        reply.getByRole('link', { name: new RegExp(LABELED_VIDEO_FILENAME) })
+        reply.getByRole('link', { name: new RegExp(LABELED_VIDEO_FILENAME) }),
       ).toHaveCount(0)
       await expect(reply.getByText(/Video:/)).toHaveCount(0)
 
       await expect(
-        reply.getByRole('link', { name: new RegExp(PROSE_IMAGE_FILENAME) })
+        reply.getByRole('link', { name: new RegExp(PROSE_IMAGE_FILENAME) }),
       ).toBeVisible()
       await expect(reply.getByTestId('reply-image-preview')).toHaveCount(0)
     })
-  }
+  },
 )

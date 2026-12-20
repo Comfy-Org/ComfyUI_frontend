@@ -118,7 +118,7 @@ export class NodeSearchService {
     // Initialize search index
     this.nodeSearch = new RankedSearch(data, {
       keys: ['name', 'display_name'],
-      advancedScoring: true
+      advancedScoring: true,
     })
 
     // Setup individual filters
@@ -127,14 +127,14 @@ export class NodeSearchService {
       name: 'Input Type',
       invokeSequence: 'i',
       getItemOptions: (node) =>
-        Object.values(node.inputs).map((input) => input.type)
+        Object.values(node.inputs).map((input) => input.type),
     })
     // Additional filters initialized similarly...
   }
 
   public searchNode(
     query: string,
-    filters: OptionFilterWithValue<ComfyNodeDefImpl, string>[] = []
+    filters: OptionFilterWithValue<ComfyNodeDefImpl, string>[] = [],
   ): ComfyNodeDefImpl[] {
     const matchedNodes = this.nodeSearch.search(query)
     return matchedNodes.filter((node) => {
@@ -150,7 +150,7 @@ export class NodeSearchService {
       this.inputTypeFilter,
       this.outputTypeFilter,
       this.nodeCategoryFilter,
-      this.nodeSourceFilter
+      this.nodeSourceFilter,
     ]
   }
 }
@@ -179,7 +179,7 @@ export function useNodeSearchService(initialData: ComfyNodeDefImpl[]) {
   // Return public API
   return {
     searchNodes,
-    refreshData
+    refreshData,
   }
 }
 ```
@@ -245,7 +245,7 @@ export function useExampleService() {
 
   // Return public API
   return {
-    performOperation
+    performOperation,
   }
 }
 ```
@@ -392,8 +392,8 @@ describe('useWorkflowService', () => {
     vi.mock('@/platform/settings/settingStore', () => ({
       useSettingStore: () => ({
         get: vi.fn().mockReturnValue(true),
-        set: vi.fn()
-      })
+        set: vi.fn(),
+      }),
     }))
   })
 
@@ -417,14 +417,14 @@ describe('autoQueueService', () => {
     // Mock global dependencies
     vi.mock('@/scripts/api', () => ({
       api: {
-        addEventListener: vi.fn()
-      }
+        addEventListener: vi.fn(),
+      },
     }))
 
     vi.mock('@/scripts/app', () => ({
       app: {
-        queuePrompt: vi.fn()
-      }
+        queuePrompt: vi.fn(),
+      },
     }))
   })
 
@@ -433,7 +433,7 @@ describe('autoQueueService', () => {
 
     expect(mockApi.addEventListener).toHaveBeenCalledWith(
       'autoQueueGraphChanged',
-      expect.any(Function)
+      expect.any(Function),
     )
   })
 
@@ -492,22 +492,22 @@ describe('newUserService', () => {
 vi.mock('@/platform/settings/settingStore', () => ({
   useSettingStore: () => ({
     get: vi.fn(),
-    set: vi.fn()
-  })
+    set: vi.fn(),
+  }),
 }))
 
 // Mock API calls
 vi.mock('@/scripts/api', () => ({
   api: {
     get: vi.fn().mockResolvedValue({ data: 'mock' }),
-    post: vi.fn().mockResolvedValue({ success: true })
-  }
+    post: vi.fn().mockResolvedValue({ success: true }),
+  },
 }))
 
 // Mock Vue composables
 vi.mock('vue', () => ({
   ref: vi.fn((val) => ({ value: val })),
-  reactive: vi.fn((obj) => obj)
+  reactive: vi.fn((obj) => obj),
 }))
 ```
 

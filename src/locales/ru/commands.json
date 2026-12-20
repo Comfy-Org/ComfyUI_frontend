@@ -47,6 +47,9 @@
   "Comfy_Canvas_CopySelected": {
     "label": "Копировать"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Переключать видимость связей на холсте"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Удалить выбранные элементы"
   },
@@ -88,6 +91,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "Выбрать все"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Преобразовать выходы выбранных узлов в именованные связи"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "Показать выбранные связи"

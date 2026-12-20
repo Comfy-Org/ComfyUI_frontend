@@ -88,15 +88,15 @@ const inputList = computed(() =>
   flattenInputSpecs(node.inputs).map((spec) => ({
     name: spec.name,
     type: spec.type,
-    tooltip: spec.tooltip || ''
-  }))
+    tooltip: spec.tooltip || '',
+  })),
 )
 
 const outputList = computed(() =>
   node.outputs.map((spec) => ({
     name: spec.name,
     type: spec.type,
-    tooltip: spec.tooltip || ''
-  }))
+    tooltip: spec.tooltip || '',
+  })),
 )
 </script>

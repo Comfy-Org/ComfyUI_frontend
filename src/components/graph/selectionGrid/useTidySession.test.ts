@@ -6,7 +6,7 @@ import { useTidySession } from '@/components/graph/selectionGrid/useTidySession'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 vi.mock(import('@/components/graph/selectionGrid/useSelectionGrid'), {
-  spy: true
+  spy: true,
 })
 
 describe('useTidySession', () => {
@@ -25,7 +25,7 @@ describe('useTidySession', () => {
       capturePositions: () => () => {},
       moveBoxes: vi.fn(),
       recordUndoStep,
-      tidyUp
+      tidyUp,
     }))
   })
 
@@ -59,7 +59,7 @@ describe('useTidySession', () => {
     expect(tidyUp).toHaveBeenCalledWith([a, b], {
       gap: 24,
       captureUndo: false,
-      grid: expect.any(Object)
+      grid: expect.any(Object),
     })
     expect(recordUndoStep).not.toHaveBeenCalled()
     expect(session.gap.value).toBe(24)
@@ -76,7 +76,7 @@ describe('useTidySession', () => {
     expect(tidyUp).toHaveBeenCalledWith([a, b], {
       gap: 20,
       captureUndo: false,
-      grid: expect.any(Object)
+      grid: expect.any(Object),
     })
     expect(recordUndoStep).toHaveBeenCalledTimes(1)
   })
@@ -92,7 +92,7 @@ describe('useTidySession', () => {
     expect(tidyUp).toHaveBeenCalledTimes(2)
     expect(tidyUp.mock.calls.map(([nodes]) => nodes)).toEqual([
       [a, b],
-      [a, b]
+      [a, b],
     ])
   })
 
@@ -107,7 +107,7 @@ describe('useTidySession', () => {
     expect(tidyUp).toHaveBeenCalledWith([a, b], {
       gap: 18,
       captureUndo: false,
-      grid: expect.any(Object)
+      grid: expect.any(Object),
     })
     expect(recordUndoStep).toHaveBeenCalledTimes(1)
   })
@@ -124,7 +124,7 @@ describe('useTidySession', () => {
     expect(tidyUp).toHaveBeenLastCalledWith([a, b], {
       gap: 30,
       captureUndo: false,
-      grid: expect.any(Object)
+      grid: expect.any(Object),
     })
     expect(recordUndoStep).toHaveBeenCalledTimes(1)
   })
@@ -141,7 +141,7 @@ describe('useTidySession', () => {
     expect(tidyUp).toHaveBeenLastCalledWith([a, b], {
       gap: 30,
       captureUndo: false,
-      grid: expect.any(Object)
+      grid: expect.any(Object),
     })
     expect(recordUndoStep).toHaveBeenCalledTimes(1)
   })
@@ -174,7 +174,7 @@ describe('useTidySession', () => {
     expect(tidyUp).toHaveBeenCalledWith([a, b], {
       gap: 18,
       captureUndo: false,
-      grid: expect.any(Object)
+      grid: expect.any(Object),
     })
     expect(recordUndoStep).toHaveBeenCalledTimes(1)
   })

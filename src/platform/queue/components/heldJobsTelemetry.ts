@@ -23,7 +23,7 @@ export function trackHeldJobsEvent(event: HeldJobsEvent) {
 export function reportHeldJobsFailure(
   error: unknown,
   errorType: 'held_jobs_resume_failed' | 'held_jobs_cancel_failed',
-  tags?: Record<string, string | number>
+  tags?: Record<string, string | number>,
 ) {
   if (heldJobsTelemetryEnabled()) {
     reportError(error, { errorType, surface: 'billing', tags })

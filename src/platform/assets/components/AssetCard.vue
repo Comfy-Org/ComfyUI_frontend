@@ -11,7 +11,7 @@
         'flex h-full flex-col gap-2 overflow-hidden rounded-2xl bg-secondary p-2 transition-all duration-200 select-none',
         interactive &&
           'group m-0 appearance-none border-none bg-transparent text-left outline-4 outline-foreground outline-none hover:bg-secondary focus:bg-secondary focus:outline-solid',
-        focused && 'bg-secondary outline-solid'
+        focused && 'bg-secondary outline-solid',
       )
     "
     @click.stop="interactive && $emit('focus', asset)"
@@ -35,7 +35,7 @@
         :class="
           cn(
             'invisible absolute top-2 right-2 group-hover:visible',
-            assetMenuOpen && 'visible'
+            assetMenuOpen && 'visible',
           )
         "
       >
@@ -74,7 +74,7 @@
             :class="
               cn(
                 'm-0 line-clamp-2 text-sm font-semibold wrap-anywhere',
-                'text-foreground'
+                'text-foreground',
               )
             "
           >
@@ -89,7 +89,7 @@
             :id="descId"
             :class="
               cn(
-                'm-0 line-clamp-2 [display:-webkit-box] text-sm text-muted-foreground [-webkit-box-orient:vertical] [-webkit-line-clamp:2]'
+                'm-0 line-clamp-2 [display:-webkit-box] text-sm text-muted-foreground [-webkit-box-orient:vertical] [-webkit-line-clamp:2]',
               )
             "
           >
@@ -171,7 +171,7 @@ const {
   asset,
   interactive,
   focused,
-  requireNodeProvider = false
+  requireNodeProvider = false,
 } = defineProps<{
   asset: AssetDisplayItem
   interactive?: boolean
@@ -194,7 +194,7 @@ const { isDownloadedThisSession, acknowledgeAsset } = useAssetDownloadStore()
 const badges = computed<AssetDisplayItem['badges']>(() =>
   asset.isWorkspaceLibrary
     ? [{ label: t('assetBrowser.library'), type: 'type' }, ...asset.badges]
-    : asset.badges
+    : asset.badges,
 )
 
 const assetMenuOpen = ref(false)
@@ -210,7 +210,7 @@ const displayName = computed(() => getAssetCardTitle(asset))
 const formattedDate = computed(() =>
   asset.created_at
     ? d(new Date(asset.created_at), { dateStyle: 'short' })
-    : undefined
+    : undefined,
 )
 
 const isNewlyImported = computed(() => isDownloadedThisSession(asset.id))
@@ -221,24 +221,24 @@ const showAssetOptions = computed(() => {
   return canModifyAsset(asset)
 })
 const canUseAsset = computed(
-  () => !requireNodeProvider || canCreateNodeForAsset(asset)
+  () => !requireNodeProvider || canCreateNodeForAsset(asset),
 )
 const useDisabledReason = computed(() =>
-  canUseAsset.value ? undefined : t('assetBrowser.useDisabledNoProvider')
+  canUseAsset.value ? undefined : t('assetBrowser.useDisabledNoProvider'),
 )
 const useButtonLabel = computed(() =>
   canUseAsset.value
     ? t('g.use')
-    : `${t('g.use')}: ${t('assetBrowser.useDisabledNoProvider')}`
+    : `${t('g.use')}: ${t('assetBrowser.useDisabledNoProvider')}`,
 )
 
 const tooltipDelay = computed<number>(() =>
-  settingStore.get('LiteGraph.Node.TooltipDelay')
+  settingStore.get('LiteGraph.Node.TooltipDelay'),
 )
 
 const { isLoading, error } = useImageQuiet({
   src: asset.preview_url ?? '',
-  alt: displayName.value
+  alt: displayName.value,
 })
 
 function handleSelect() {
@@ -262,16 +262,16 @@ function confirmDeletion() {
   const optionsDisabled = ref(false)
   const confirmDialog = showConfirmDialog({
     headerProps: {
-      title: t('assetBrowser.deletion.header')
+      title: t('assetBrowser.deletion.header'),
     },
     props: {
-      promptText
+      promptText,
     },
     footerProps: {
       cancelText: t('g.cancel'),
       confirmText: t('g.delete'),
       confirmClass: cn(
-        'bg-destructive ring-foreground hover:bg-destructive/80 focus:bg-destructive/80 focus:ring'
+        'bg-destructive ring-foreground hover:bg-destructive/80 focus:bg-destructive/80 focus:ring',
       ),
       optionsDisabled,
       onCancel: () => {
@@ -281,25 +281,25 @@ function confirmDeletion() {
         optionsDisabled.value = true
         try {
           promptText.value = t('assetBrowser.deletion.inProgress', {
-            assetName
+            assetName,
           })
           await assetService.deleteAsset(asset.id)
           promptText.value = t('assetBrowser.deletion.complete', {
-            assetName
+            assetName,
           })
           await new Promise((resolve) => setTimeout(resolve, 1_000))
           emit('deleted', asset)
         } catch (err: unknown) {
           console.error(err)
           promptText.value = t('assetBrowser.deletion.failed', {
-            assetName
+            assetName,
           })
           await new Promise((resolve) => setTimeout(resolve, 3_000))
         } finally {
           closeDialog(confirmDialog)
         }
-      }
-    }
+      },
+    },
   })
 }
 
@@ -307,7 +307,7 @@ const assetMenuItems = computed<MenuItem[]>(() => [
   {
     label: () => t('g.delete'),
     icon: 'icon-[lucide--trash-2]',
-    command: confirmDeletion
-  }
+    command: confirmDeletion,
+  },
 ])
 </script>

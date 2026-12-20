@@ -14,7 +14,7 @@
         :class="
           cn(
             'ml-auto truncate pl-4',
-            defaultGone ? 'text-warning' : 'text-muted-foreground'
+            defaultGone ? 'text-warning' : 'text-muted-foreground',
           )
         "
         data-testid="deployment-switcher-default-current"
@@ -70,11 +70,11 @@ import {
   switcherItemClass,
   switcherMenuMotionClass,
   switcherMenuWidthClass,
-  switcherTrailingSlotClass
+  switcherTrailingSlotClass,
 } from '@/platform/workspace/components/deploymentSwitcherStyles'
 import {
   COMFY_CLOUD_ROW,
-  useDeploymentLabels
+  useDeploymentLabels,
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
@@ -95,15 +95,15 @@ const { deploymentRowLabels, defaultTitle } = useDeploymentLabels()
 const offeredDeployments = computed(() =>
   clearOnly
     ? deployments.value.filter(
-        ({ deployment_id }) => deployment_id === defaultDeploymentId.value
+        ({ deployment_id }) => deployment_id === defaultDeploymentId.value,
       )
-    : deployments.value
+    : deployments.value,
 )
 const rows = computed(() => [
   deploymentRowLabels(null),
   ...offeredDeployments.value.map((deployment) =>
-    deploymentRowLabels(deployment)
-  )
+    deploymentRowLabels(deployment),
+  ),
 ])
 
 const defaultGone = computed(() => goneDefaultDeploymentId.value !== null)

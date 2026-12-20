@@ -19,13 +19,13 @@ describe('getCommonTierBenefits', () => {
       key: 'monthlyCredits',
       type: 'metric',
       value: 'n:120',
-      label: 't:subscription.monthlyCreditsLabel'
+      label: 't:subscription.monthlyCreditsLabel',
     })
 
     const paidBenefits = getCommonTierBenefits(
       'standard',
       translate,
-      formatNumber
+      formatNumber,
     )
     expect(paidBenefits.some((b) => b.key === 'monthlyCredits')).toBe(false)
   })
@@ -48,9 +48,9 @@ describe('getCommonTierBenefits', () => {
         key: 'maxDuration',
         type: 'metric',
         value: `t:subscription.maxDuration.${tier}`,
-        label: 't:subscription.maxDurationLabel'
+        label: 't:subscription.maxDurationLabel',
       })
-    }
+    },
   )
 
   it('always includes the gpu feature benefit', () => {
@@ -59,7 +59,7 @@ describe('getCommonTierBenefits', () => {
     expect(benefits).toContainEqual({
       key: 'gpu',
       type: 'feature',
-      label: 't:subscription.gpuLabel'
+      label: 't:subscription.gpuLabel',
     })
   })
 
@@ -68,7 +68,7 @@ describe('getCommonTierBenefits', () => {
     (tier) => {
       const benefits = getCommonTierBenefits(tier, translate, formatNumber)
       expect(benefits.some((b) => b.key === 'addCredits')).toBe(true)
-    }
+    },
   )
 
   it('omits the addCredits benefit for the free tier', () => {
@@ -81,7 +81,7 @@ describe('getCommonTierBenefits', () => {
     (tier) => {
       const benefits = getCommonTierBenefits(tier, translate, formatNumber)
       expect(benefits.some((b) => b.key === 'customLoRAs')).toBe(true)
-    }
+    },
   )
 
   it.for(['free', 'standard', 'founder'] as const)(
@@ -89,7 +89,7 @@ describe('getCommonTierBenefits', () => {
     (tier) => {
       const benefits = getCommonTierBenefits(tier, translate, formatNumber)
       expect(benefits.some((b) => b.key === 'customLoRAs')).toBe(false)
-    }
+    },
   )
 
   it('forwards translation params via the provided helpers', () => {

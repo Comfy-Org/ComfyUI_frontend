@@ -1,7 +1,7 @@
 import type { OperationNotice } from '@/checkout/operationChannel'
 import {
   createOperationChannel,
-  operationChannelName
+  operationChannelName,
 } from '@/checkout/operationChannel'
 
 /** An in-memory BroadcastChannel: every other instance on the same name hears a post. */
@@ -25,7 +25,7 @@ class FakeBroadcastChannel extends EventTarget {
 const NOTICE: OperationNotice = {
   workspaceId: 'ws-1',
   operationId: 'op_1',
-  kind: 'started'
+  kind: 'started',
 }
 
 const FOREIGN: readonly { name: string; value: unknown }[] = [
@@ -33,7 +33,7 @@ const FOREIGN: readonly { name: string; value: unknown }[] = [
   { name: 'an unknown kind', value: { ...NOTICE, kind: 'exploded' } },
   { name: 'no operation id', value: { workspaceId: 'ws-1', kind: 'started' } },
   { name: 'a string', value: 'started' },
-  { name: 'null', value: null }
+  { name: 'null', value: null },
 ]
 
 describe('createOperationChannel over BroadcastChannel', () => {
@@ -60,7 +60,7 @@ describe('createOperationChannel over BroadcastChannel', () => {
 
   it.for([
     { name: 'user', uid: 'uid-2', workspaceId: 'ws-1' },
-    { name: 'workspace', uid: 'uid-1', workspaceId: 'ws-9' }
+    { name: 'workspace', uid: 'uid-1', workspaceId: 'ws-9' },
   ])('stays silent to a tab on another $name', ({ uid, workspaceId }) => {
     const publisher = createOperationChannel('uid-1', 'ws-1')
     const elsewhere = createOperationChannel(uid, workspaceId)
@@ -78,7 +78,7 @@ describe('createOperationChannel over BroadcastChannel', () => {
     sibling?.subscribe(heard)
 
     new FakeBroadcastChannel(operationChannelName('uid-1', 'ws-1')).postMessage(
-      value
+      value,
     )
 
     expect(heard).not.toHaveBeenCalled()
@@ -137,23 +137,23 @@ describe('createOperationChannel over the storage event', () => {
     {
       name: 'another key',
       key: 'comfy:billing:op:uid-1:ws-2',
-      value: JSON.stringify(NOTICE)
+      value: JSON.stringify(NOTICE),
     },
     {
       name: 'a removal',
       key: operationChannelName('uid-1', 'ws-1'),
-      value: null
+      value: null,
     },
     {
       name: 'unparseable text',
       key: operationChannelName('uid-1', 'ws-1'),
-      value: '{not json'
+      value: '{not json',
     },
     ...FOREIGN.map(({ name, value }) => ({
       name,
       key: operationChannelName('uid-1', 'ws-1'),
-      value: JSON.stringify(value)
-    }))
+      value: JSON.stringify(value),
+    })),
   ])('drops $name', ({ key, value }) => {
     const channel = createOperationChannel('uid-1', 'ws-1')
     const heard = vi.fn()

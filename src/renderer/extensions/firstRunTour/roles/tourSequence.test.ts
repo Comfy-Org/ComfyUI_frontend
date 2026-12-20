@@ -15,7 +15,7 @@ function roles(overrides: Partial<ResolvedRoles> = {}): ResolvedRoles {
     promptHost: null,
     sink: null,
     mediaKind: 'image',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -24,49 +24,49 @@ describe('sequenceBuilder', () => {
     {
       shape: 'image to video',
       roles: roles({ source: SOURCE, promptHost: PROMPT_HOST, sink: SINK }),
-      kinds: ['upload', 'prompt', 'run', 'result']
+      kinds: ['upload', 'prompt', 'run', 'result'],
     },
     {
       shape: 'text to image',
       roles: roles({ promptHost: PROMPT_HOST, sink: SINK }),
-      kinds: ['prompt', 'run', 'result']
+      kinds: ['prompt', 'run', 'result'],
     },
     {
       shape: 'no editable prompt',
       roles: roles({ source: SOURCE, sink: SINK }),
-      kinds: ['upload', 'run', 'result']
+      kinds: ['upload', 'run', 'result'],
     },
     {
       shape: 'nothing resolved',
       roles: roles(),
-      kinds: ['run']
-    }
+      kinds: ['run'],
+    },
   ])('omits the steps $shape cannot offer', ({ roles, kinds }) => {
     expect(sequenceBuilder(roles).map((step) => step.kind)).toEqual(kinds)
   })
 
   it('points each step at its own role', () => {
     const steps = sequenceBuilder(
-      roles({ source: SOURCE, promptHost: PROMPT_HOST, sink: SINK })
+      roles({ source: SOURCE, promptHost: PROMPT_HOST, sink: SINK }),
     )
 
     expect(steps).toEqual([
       { kind: 'upload', nodeId: SOURCE },
       { kind: 'prompt', nodeId: PROMPT_HOST },
       { kind: 'run' },
-      { kind: 'result', nodeId: SINK, mediaKind: 'image' }
+      { kind: 'result', nodeId: SINK, mediaKind: 'image' },
     ])
   })
 
   it('hands the result step the sink and its media kind', () => {
     const steps = sequenceBuilder(
-      roles({ promptHost: PROMPT_HOST, sink: SINK, mediaKind: 'video' })
+      roles({ promptHost: PROMPT_HOST, sink: SINK, mediaKind: 'video' }),
     )
 
     expect(steps.at(-1)).toEqual({
       kind: 'result',
       nodeId: SINK,
-      mediaKind: 'video'
+      mediaKind: 'video',
     })
   })
 })

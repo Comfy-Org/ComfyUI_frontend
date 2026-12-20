@@ -20,7 +20,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import type {
   BalanceInfo,
-  SubscriptionInfo
+  SubscriptionInfo,
 } from '@/platform/billing/composables/types'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
@@ -28,7 +28,7 @@ import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   startDesktopHostSession,
-  stopDesktopHostSession
+  stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import enMessages from '@/locales/en/main.json'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
@@ -63,7 +63,7 @@ const state = vi.hoisted(() => {
     canReactivatePlan: false,
     canOpenPricingSurface: false,
     shouldUseWorkspaceBilling: true,
-    billingWebUrl: initialBillingWebUrl()
+    billingWebUrl: initialBillingWebUrl(),
   }
 })
 
@@ -78,7 +78,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/billing/composables/useBillingRouting'))
 
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
@@ -86,7 +86,7 @@ vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return state.isCloud
-  }
+  },
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
@@ -98,12 +98,12 @@ vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 
 vi.mock<unknown>(import('@/platform/billing/billingWeb'), () => ({
-  getBillingWebUrl: () => state.billingWebUrl
+  getBillingWebUrl: () => state.billingWebUrl,
 }))
 
 // Pins the billing family the hosted route derives; an unmapped one fails closed to the provider.
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyCloudBaseUrl: () => 'https://testcloud.comfy.org'
+  getComfyCloudBaseUrl: () => 'https://testcloud.comfy.org',
 }))
 
 const WorkspaceSwitcherPopoverStub = defineComponent({
@@ -113,32 +113,32 @@ const WorkspaceSwitcherPopoverStub = defineComponent({
       <button data-testid="stub-select-workspace" @click="$emit('select')" />
       <button data-testid="stub-create-workspace" @click="$emit('create')" />
     </div>
-  `
+  `,
 })
 
 const SubscribeButtonStub = defineComponent({
   props: {
-    label: { type: String, required: true }
+    label: { type: String, required: true },
   },
-  template: '<button type="button">{{ label }}</button>'
+  template: '<button type="button">{{ label }}</button>',
 })
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderComponent(
   type: 'personal' | 'team' = 'personal',
-  accountActionsOnly = false
+  accountActionsOnly = false,
 ) {
   useTeamWorkspaceStore().initState = 'ready'
   Object.assign(useTeamWorkspaceStore(), {
-    workspaceName: `${type === 'personal' ? 'Personal' : 'Team'} Workspace`
+    workspaceName: `${type === 'personal' ? 'Personal' : 'Team'} Workspace`,
   })
   Object.assign(useTeamWorkspaceStore(), {
-    isInPersonalWorkspace: type === 'personal'
+    isInPersonalWorkspace: type === 'personal',
   })
   return render(CurrentUserPopoverWorkspace, {
     props: { accountActionsOnly },
@@ -148,9 +148,9 @@ function renderComponent(
         WorkspaceSwitcherPopover: WorkspaceSwitcherPopoverStub,
         SubscribeButton: SubscribeButtonStub,
         WorkspaceProfilePic: true,
-        Divider: true
-      }
-    }
+        Divider: true,
+      },
+    },
   })
 }
 
@@ -177,7 +177,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     const billingContext = useBillingContext()
     billingContext.billingStatus = computed(() => state.billingStatus)
     billingContext.canAccessSubscriptionFeatures = computed(
-      () => state.canAccessSubscriptionFeatures
+      () => state.canAccessSubscriptionFeatures,
     )
     billingContext.subscription = computed(
       () =>
@@ -191,11 +191,11 @@ describe('CurrentUserPopoverWorkspace', () => {
           renewalDate: null,
           endDate: null,
           hasFunds: true,
-          agentHasFunds: true
-        }) satisfies SubscriptionInfo
+          agentHasFunds: true,
+        }) satisfies SubscriptionInfo,
     )
     billingContext.balance = computed(
-      () => ({ amountMicros: 100, currency: 'USD' }) satisfies BalanceInfo
+      () => ({ amountMicros: 100, currency: 'USD' }) satisfies BalanceInfo,
     )
     billingContext.isLoading = ref(false)
     billingContext.balanceReadFailed = computed(() => false)
@@ -206,21 +206,21 @@ describe('CurrentUserPopoverWorkspace', () => {
       canViewPendingInvites: false,
       canManageSubscription: receiveServerFact(
         'can_manage_subscription',
-        state.canManageSubscription
+        state.canManageSubscription,
       ),
       canManageSubscriptionLifecycle: receiveServerFact(
         'can_manage_subscription',
-        state.canManageSubscriptionLifecycle
+        state.canManageSubscriptionLifecycle,
       ),
-      canDowngradeToPersonal: false
+      canDowngradeToPersonal: false,
     }))
     workspaceUI.canReactivatePlan = computed(() => state.canReactivatePlan)
     workspaceUI.canOpenPricingSurface = computed(
-      () => state.canOpenPricingSurface
+      () => state.canOpenPricingSurface,
     )
     const billingRouting = vi.mocked(useBillingRouting())
     billingRouting.shouldUseWorkspaceBilling = computed(
-      () => state.shouldUseWorkspaceBilling
+      () => state.shouldUseWorkspaceBilling,
     )
   })
 
@@ -230,7 +230,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     const trigger = screen.getByTestId('workspace-switcher-trigger')
 
     expect(
-      screen.queryByTestId('workspace-switcher-panel')
+      screen.queryByTestId('workspace-switcher-panel'),
     ).not.toBeInTheDocument()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(trigger).toHaveAttribute('aria-haspopup', 'dialog')
@@ -243,7 +243,7 @@ describe('CurrentUserPopoverWorkspace', () => {
 
     await user.click(trigger)
     expect(
-      screen.queryByTestId('workspace-switcher-panel')
+      screen.queryByTestId('workspace-switcher-panel'),
     ).not.toBeInTheDocument()
   })
 
@@ -256,7 +256,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     await user.keyboard('{Escape}')
 
     expect(
-      screen.queryByTestId('workspace-switcher-panel')
+      screen.queryByTestId('workspace-switcher-panel'),
     ).not.toBeInTheDocument()
   })
 
@@ -267,7 +267,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     await user.tab()
     expect(screen.getByTestId('workspace-switcher-trigger')).toHaveFocus()
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'Team Workspace'
+      'Team Workspace',
     )
 
     await user.keyboard('{Escape}')
@@ -283,7 +283,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     renderComponent()
 
     expect(screen.getByTestId('credits-balance-unavailable')).toHaveTextContent(
-      '—'
+      '—',
     )
     expect(screen.getByText("Couldn't load your balance.")).toBeInTheDocument()
   })
@@ -291,19 +291,19 @@ describe('CurrentUserPopoverWorkspace', () => {
   it('tells a member who may not see the balance why it is missing', () => {
     Object.assign(useBillingCapabilities(), {
       canViewWorkspaceUsage: computed(() =>
-        receiveServerFact('can_view_workspace_usage', false)
-      )
+        receiveServerFact('can_view_workspace_usage', false),
+      ),
     })
 
     renderComponent()
 
     expect(screen.getByTestId('credits-balance-unavailable')).toHaveTextContent(
-      '—'
+      '—',
     )
     expect(
       screen.getByText(
-        'Only workspace owners and workspace admins can see the balance.'
-      )
+        'Only workspace owners and workspace admins can see the balance.',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -314,7 +314,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.queryByTestId('credits-balance-unavailable')
+      screen.queryByTestId('credits-balance-unavailable'),
     ).not.toBeInTheDocument()
   })
 
@@ -327,7 +327,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.queryByTestId('credits-balance-unavailable')
+      screen.queryByTestId('credits-balance-unavailable'),
     ).not.toBeInTheDocument()
   })
 
@@ -341,8 +341,8 @@ describe('CurrentUserPopoverWorkspace', () => {
       expect(reportError).toHaveBeenCalledWith(failure, {
         surface: 'billing',
         errorType: 'error_refreshing_balance',
-        level: 'warning'
-      })
+        level: 'warning',
+      }),
     )
     expect(reportError).toHaveBeenCalledOnce()
   })
@@ -353,13 +353,26 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(screen.getByTestId('user-settings-menu-item')).toBeInTheDocument()
     expect(screen.getByTestId('logout-menu-item')).toBeInTheDocument()
     expect(
-      screen.queryByTestId('workspace-switcher-trigger')
+      screen.queryByTestId('workspace-switcher-trigger'),
     ).not.toBeInTheDocument()
     expect(screen.queryByTestId('credits-info-button')).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('workspace-settings-menu-item')
+      screen.queryByTestId('workspace-settings-menu-item'),
     ).not.toBeInTheDocument()
     expect(useBillingContext().fetchBalance).not.toHaveBeenCalled()
+  })
+
+  it('closes the menu while sign-out is in progress', async () => {
+    vi.mocked(useCurrentUser().handleSignOut).mockReturnValue(
+      new Promise(() => {}),
+    )
+    const user = userEvent.setup()
+    const { emitted } = renderComponent()
+
+    await user.click(screen.getByTestId('logout-menu-item'))
+
+    expect(useCurrentUser().handleSignOut).toHaveBeenCalledOnce()
+    expect(emitted('close')).toHaveLength(1)
   })
 
   describe('create project entry', () => {
@@ -367,20 +380,20 @@ describe('CurrentUserPopoverWorkspace', () => {
       renderComponent()
 
       expect(
-        await screen.findByRole('button', { name: 'New project' })
+        await screen.findByRole('button', { name: 'New project' }),
       ).toBeInTheDocument()
     })
 
     it('is absent when the server says projects are off', async () => {
       vi.mocked(projectsApi.list).mockRejectedValueOnce(
-        new WorkspaceApiError('refused', 403, 'projects_not_available')
+        new WorkspaceApiError('refused', 403, 'projects_not_available'),
       )
       renderComponent()
 
       await screen.findByTestId('workspace-switcher-trigger')
       await waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
       expect(
-        screen.queryByRole('button', { name: 'New project' })
+        screen.queryByRole('button', { name: 'New project' }),
       ).not.toBeInTheDocument()
     })
 
@@ -388,7 +401,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       renderComponent('personal', true)
 
       expect(
-        screen.queryByRole('button', { name: 'New project' })
+        screen.queryByRole('button', { name: 'New project' }),
       ).not.toBeInTheDocument()
       expect(projectsApi.list).not.toHaveBeenCalled()
     })
@@ -398,7 +411,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     const signedIn = {
       status: 'signed_in',
       userId: 'host-user',
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     } as const
     const hostBridge = (canSwitch: boolean): DesktopHostAuthBridge => ({
       getState: async () => signedIn,
@@ -406,23 +419,23 @@ describe('CurrentUserPopoverWorkspace', () => {
       requestSignIn: async () => signedIn,
       signOut: async () => ({ status: 'signed_out' }),
       ...(canSwitch && { switchWorkspace: async () => signedIn }),
-      onChanged: () => () => {}
+      onChanged: () => () => {},
     })
 
     afterEach(() => stopDesktopHostSession())
 
     it.for([
       { name: 'offers the switcher when Desktop can switch', canSwitch: true },
-      { name: 'shows a fixed workspace on an older Desktop', canSwitch: false }
+      { name: 'shows a fixed workspace on an older Desktop', canSwitch: false },
     ])('$name', async ({ canSwitch }) => {
       await startDesktopHostSession(hostBridge(canSwitch))
       renderComponent('team')
 
       expect(screen.queryByTestId('workspace-switcher-trigger') !== null).toBe(
-        canSwitch
+        canSwitch,
       )
       expect(screen.queryByTestId('workspace-context-row') !== null).toBe(
-        !canSwitch
+        !canSwitch,
       )
     })
   })
@@ -435,7 +448,7 @@ describe('CurrentUserPopoverWorkspace', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('tooltip-content')).toHaveTextContent(
-        'Team Workspace'
+        'Team Workspace',
       )
     })
   })
@@ -448,7 +461,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     await user.click(screen.getByTestId('stub-select-workspace'))
 
     expect(
-      screen.queryByTestId('workspace-switcher-panel')
+      screen.queryByTestId('workspace-switcher-panel'),
     ).not.toBeInTheDocument()
   })
 
@@ -462,7 +475,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(useWorkspaceDialogs().showCreateWorkspaceDialog).toHaveBeenCalled()
     expect(emitted('close')).toHaveLength(1)
     expect(
-      screen.queryByTestId('workspace-switcher-panel')
+      screen.queryByTestId('workspace-switcher-panel'),
     ).not.toBeInTheDocument()
   })
 
@@ -472,10 +485,10 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(screen.getByText('211')).toBeInTheDocument()
     expect(screen.queryByTestId('add-credits-button')).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('plans-pricing-menu-item')
+      screen.queryByTestId('plans-pricing-menu-item'),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('manage-plan-menu-item')
+      screen.queryByTestId('manage-plan-menu-item'),
     ).not.toBeInTheDocument()
   })
 
@@ -498,10 +511,10 @@ describe('CurrentUserPopoverWorkspace', () => {
       await user.click(screen.getByTestId('plans-pricing-menu-item'))
 
       expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith({
-        reason: 'avatar_menu_plans'
+        reason: 'avatar_menu_plans',
       })
       expect(open).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for(['payment_failed', 'paused'] as const)(
@@ -515,9 +528,9 @@ describe('CurrentUserPopoverWorkspace', () => {
 
       expect(screen.getByTestId('manage-plan-menu-item')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Subscribe' })
+        screen.queryByRole('button', { name: 'Subscribe' }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('hides Manage plan and add-credits when payment_failed has no plan and top-up is denied', () => {
@@ -530,11 +543,11 @@ describe('CurrentUserPopoverWorkspace', () => {
     renderComponent('team')
 
     expect(
-      screen.queryByTestId('manage-plan-menu-item')
+      screen.queryByTestId('manage-plan-menu-item'),
     ).not.toBeInTheDocument()
     expect(screen.queryByTestId('add-credits-button')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Subscribe' })
+      screen.queryByRole('button', { name: 'Subscribe' }),
     ).not.toBeInTheDocument()
   })
 
@@ -545,7 +558,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     const { rerender } = renderComponent('personal')
 
     expect(
-      screen.queryByRole('button', { name: 'Subscribe' })
+      screen.queryByRole('button', { name: 'Subscribe' }),
     ).not.toBeInTheDocument()
 
     Object.assign(useTeamWorkspaceStore(), { workspaceName: 'Team Workspace' })
@@ -553,10 +566,10 @@ describe('CurrentUserPopoverWorkspace', () => {
     await rerender({})
 
     expect(screen.getByTestId('workspace-switcher-trigger')).toHaveTextContent(
-      'Team Workspace'
+      'Team Workspace',
     )
     expect(
-      screen.queryByRole('button', { name: 'Subscribe' })
+      screen.queryByRole('button', { name: 'Subscribe' }),
     ).not.toBeInTheDocument()
   })
 
@@ -571,7 +584,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     await user.click(screen.getByTestId('add-credits-button'))
 
     expect(
-      useBillingDialogs().showTopUpCreditsDialog
+      useBillingDialogs().showTopUpCreditsDialog,
     ).toHaveBeenCalledExactlyOnceWith({ source: 'avatar_menu_plans' })
   })
 
@@ -585,7 +598,7 @@ describe('CurrentUserPopoverWorkspace', () => {
 
     expect(screen.getByTestId('add-credits-button')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Subscribe' })
+      screen.getByRole('button', { name: 'Subscribe' }),
     ).toBeInTheDocument()
   })
 
@@ -611,20 +624,20 @@ describe('CurrentUserPopoverWorkspace', () => {
   it.for<{ denial: BillingTopUpDenial | undefined; reason: string }>([
     {
       denial: 'topup_purchases_paused',
-      reason: "Buying credits isn't available right now. Try again later."
+      reason: "Buying credits isn't available right now. Try again later.",
     },
     {
       denial: 'payment_past_due',
-      reason: 'Update your payment method to add credits.'
+      reason: 'Update your payment method to add credits.',
     },
     {
       denial: 'tier_not_self_serve',
-      reason: "Adding credits isn't available for this workspace right now."
+      reason: "Adding credits isn't available for this workspace right now.",
     },
     {
       denial: undefined,
-      reason: "Adding credits isn't available for this workspace right now."
-    }
+      reason: "Adding credits isn't available for this workspace right now.",
+    },
   ])(
     'shows Add credits disabled with the reason for a $denial refusal',
     ({ denial, reason }) => {
@@ -635,7 +648,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       const addCredits = screen.getByTestId('add-credits-button')
       expect(addCredits).toBeDisabled()
       expect(addCredits).toHaveAccessibleDescription(reason)
-    }
+    },
   )
 
   it.for(['not_workspace_owner', 'not_a_member'] as const)(
@@ -646,7 +659,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       renderComponent('team')
 
       expect(screen.queryByTestId('add-credits-button')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('keeps a past-due owner a way to update payment', async () => {
@@ -661,9 +674,9 @@ describe('CurrentUserPopoverWorkspace', () => {
 
     expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
     expect(
-      useTelemetry()?.trackPaymentRecoveryClicked
+      useTelemetry()?.trackPaymentRecoveryClicked,
     ).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ surface: 'workspace_popover' })
+      expect.objectContaining({ surface: 'workspace_popover' }),
     )
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
   })
@@ -678,12 +691,12 @@ describe('CurrentUserPopoverWorkspace', () => {
     await rerender({ accountActionsOnly: false })
 
     expect(
-      screen.getByRole('button', { name: 'Update payment' })
+      screen.getByRole('button', { name: 'Update payment' }),
     ).toBeInTheDocument()
     expect(
-      useTelemetry()?.trackPaymentRecoveryShown
+      useTelemetry()?.trackPaymentRecoveryShown,
     ).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ surface: 'workspace_popover' })
+      expect.objectContaining({ surface: 'workspace_popover' }),
     )
   })
 
@@ -696,7 +709,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     renderComponent('team')
 
     expect(
-      screen.queryByRole('button', { name: 'Resubscribe' })
+      screen.queryByRole('button', { name: 'Resubscribe' }),
     ).not.toBeInTheDocument()
   })
 
@@ -711,7 +724,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       canSubscribeSelfServe: false,
       canTopUp: false,
       action: 'Resubscribe',
-      visible: true
+      visible: true,
     },
     {
       name: 'does not let a subscription manager resubscribe a cancelled plan',
@@ -723,7 +736,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       canSubscribeSelfServe: false,
       canTopUp: false,
       action: 'Resubscribe',
-      visible: false
+      visible: false,
     },
     {
       name: 'does not resubscribe a cancelled plan when the server denies reactivation to a client-side owner',
@@ -735,7 +748,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       canSubscribeSelfServe: false,
       canTopUp: false,
       action: 'Resubscribe',
-      visible: false
+      visible: false,
     },
     {
       name: 'allows a subscription manager to subscribe an inaccessible plan',
@@ -747,7 +760,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       canSubscribeSelfServe: true,
       canTopUp: true,
       action: 'Subscribe',
-      visible: true
+      visible: true,
     },
     {
       name: 'does not let a lifecycle manager subscribe an inaccessible plan',
@@ -759,8 +772,8 @@ describe('CurrentUserPopoverWorkspace', () => {
       canSubscribeSelfServe: false,
       canTopUp: false,
       action: 'Subscribe',
-      visible: false
-    }
+      visible: false,
+    },
   ])(
     '$name',
     ({
@@ -772,7 +785,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       canSubscribeSelfServe,
       canTopUp,
       action,
-      visible
+      visible,
     }) => {
       state.canAccessSubscriptionFeatures = canAccessSubscriptionFeatures
       state.isCancelled = isCanceled
@@ -780,7 +793,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       state.canManageSubscriptionLifecycle = canManageSubscriptionLifecycle
       state.canReactivatePlan = canReactivate
       useBillingCapabilities().canSubscribeSelfServe = computed(
-        () => canSubscribeSelfServe
+        () => canSubscribeSelfServe,
       )
       useBillingCapabilities().canTopUp = computed(() => canTopUp)
 
@@ -792,7 +805,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       } else {
         expect(subscribeAction).not.toBeInTheDocument()
       }
-    }
+    },
   )
 
   it('keeps billing controls and resubscribe available to a promoted owner', async () => {
@@ -824,7 +837,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     renderComponent('team')
 
     expect(
-      screen.queryByTestId('plans-pricing-menu-item')
+      screen.queryByTestId('plans-pricing-menu-item'),
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('manage-plan-menu-item')).toBeInTheDocument()
   })
@@ -837,7 +850,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     renderComponent('team')
 
     expect(
-      screen.queryByRole('button', { name: 'Resubscribe' })
+      screen.queryByRole('button', { name: 'Resubscribe' }),
     ).not.toBeInTheDocument()
   })
 
@@ -849,7 +862,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     renderComponent('personal')
 
     expect(
-      screen.getByRole('button', { name: 'Resubscribe' })
+      screen.getByRole('button', { name: 'Resubscribe' }),
     ).toBeInTheDocument()
   })
 
@@ -860,7 +873,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       const { emitted } = renderComponent(workspaceType)
 
       const menuItem = screen.getByRole('button', {
-        name: enMessages.subscription.managePlan
+        name: enMessages.subscription.managePlan,
       })
       expect(menuItem).toHaveTextContent(enMessages.subscription.managePlan)
 
@@ -879,16 +892,16 @@ describe('CurrentUserPopoverWorkspace', () => {
     const { emitted } = renderComponent()
 
     expect(
-      screen.queryByTestId('plans-pricing-menu-item')
+      screen.queryByTestId('plans-pricing-menu-item'),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('manage-plan-menu-item')
+      screen.queryByTestId('manage-plan-menu-item'),
     ).not.toBeInTheDocument()
 
     await user.click(
       screen.getByRole('button', {
-        name: enMessages.subscription.plansAndCredits
-      })
+        name: enMessages.subscription.plansAndCredits,
+      }),
     )
 
     expect(useSettingsDialog().show).toHaveBeenCalledWith('workspace')
@@ -902,7 +915,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.queryByTestId('plans-credits-menu-item')
+      screen.queryByTestId('plans-credits-menu-item'),
     ).not.toBeInTheDocument()
   })
 
@@ -927,7 +940,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.queryByTestId('plans-credits-menu-item')
+      screen.queryByTestId('plans-credits-menu-item'),
     ).not.toBeInTheDocument()
   })
 
@@ -940,16 +953,16 @@ describe('CurrentUserPopoverWorkspace', () => {
           {
             amount_cents: 2500,
             created_at: '2026-10-20T00:00:00Z',
-            session_id: 'cs_bank'
-          }
+            session_id: 'cs_bank',
+          },
         ],
-        next_cursor: null
+        next_cursor: null,
       })
       vi.spyOn(billingApi, 'getTopupCheckout').mockResolvedValue({
         amount_cents: 2500,
         payment_amount_cents: 2500,
         session_id: 'cs_bank',
-        state: checkoutState
+        state: checkoutState,
       })
     }
 
@@ -981,7 +994,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       renderComponent()
 
       await waitFor(() =>
-        expect(billingApi.getTopupCheckout).toHaveBeenCalledWith('cs_bank')
+        expect(billingApi.getTopupCheckout).toHaveBeenCalledWith('cs_bank'),
       )
       await setImmediate()
       expect(screen.queryByText(PROCESSING_LINE)).not.toBeInTheDocument()

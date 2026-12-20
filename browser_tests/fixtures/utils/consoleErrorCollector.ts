@@ -10,7 +10,7 @@ const FAILED_EXTENSION_LINE_RE = /^Failed extension: (.+)$/gm
 
 export function perExtensionLoadReports(report: string): string[] {
   const failures = [...report.matchAll(FAILED_EXTENSION_LINE_RE)].map(
-    ([, failure]) => `${EXTENSION_LOAD_REPORT} ${failure}`
+    ([, failure]) => `${EXTENSION_LOAD_REPORT} ${failure}`,
   )
   return failures.length > 0 ? failures : [report]
 }
@@ -28,7 +28,7 @@ const startupErrors = new WeakMap<Page, readonly string[]>()
 
 export function recordStartupConsoleErrors(
   page: Page,
-  errors: readonly string[]
+  errors: readonly string[],
 ): void {
   startupErrors.set(page, [...errors])
 }
@@ -40,11 +40,11 @@ export function startupConsoleErrors(page: Page): readonly string[] {
 export async function attachPageDiagnosticEvidence(
   testInfo: Pick<TestInfo, 'attach'>,
   name: string,
-  values: readonly string[]
+  values: readonly string[],
 ): Promise<void> {
   await testInfo.attach(name, {
     body: JSON.stringify(values, null, 2),
-    contentType: 'application/json'
+    contentType: 'application/json',
   })
 }
 
@@ -74,6 +74,6 @@ export function collectConsoleErrors(page: Page): {
       return errors
     },
     stop,
-    [Symbol.dispose]: stop
+    [Symbol.dispose]: stop,
   }
 }

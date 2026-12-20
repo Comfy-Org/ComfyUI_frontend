@@ -8,7 +8,7 @@ import { effectScope, watch } from 'vue'
  */
 export function useCanvasResize(
   target: Ref<HTMLCanvasElement | undefined>,
-  onResize: (canvas: HTMLCanvasElement) => void
+  onResize: (canvas: HTMLCanvasElement) => void,
 ): () => void {
   const scope = effectScope(true)
   scope.run(() => {

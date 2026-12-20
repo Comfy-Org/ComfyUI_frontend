@@ -60,7 +60,7 @@ export class UserFile {
     /**
      * File size in bytes. -1 for temporary files.
      */
-    public size: number
+    public size: number,
   ) {
     const details = getPathDetails(path)
     this.directory = details.directory
@@ -106,7 +106,7 @@ export class UserFile {
    * Loads the file content from the remote storage.
    */
   async load({
-    force = false
+    force = false,
   }: { force?: boolean } = {}): Promise<LoadedUserFile> {
     if (this.isTemporary || (!force && this.isLoaded))
       return this as LoadedUserFile
@@ -144,7 +144,7 @@ export class UserFile {
    */
   async save({
     force = false,
-    overwrite = this.isPersisted
+    overwrite = this.isPersisted,
   }: UserFileSaveOptions = {}): Promise<UserFile> {
     if (this.isPersisted && !this.isModified && !force) return this
 
@@ -152,7 +152,7 @@ export class UserFile {
       overwrite,
       throwOnError: true,
       full_info: true,
-      reportConflict: false
+      reportConflict: false,
     })
 
     // Note: Backend supports full_info=true feature after
@@ -172,7 +172,7 @@ export class UserFile {
     const resp = await api.deleteUserData(this.path)
     if (resp.status !== 204) {
       throw new Error(
-        `Failed to delete file '${this.path}': ${resp.status} ${resp.statusText}`
+        `Failed to delete file '${this.path}': ${resp.status} ${resp.statusText}`,
       )
     }
   }
@@ -186,7 +186,7 @@ export class UserFile {
     const resp = await api.moveUserData(this.path, newPath)
     if (resp.status !== 200) {
       throw new Error(
-        `Failed to rename file '${this.path}': ${resp.status} ${resp.statusText}`
+        `Failed to rename file '${this.path}': ${resp.status} ${resp.statusText}`,
       )
     }
     this.updatePath(newPath)
@@ -212,16 +212,16 @@ export const useUserFileStore = defineStore('userFile', () => {
 
   const userFiles = computed(() => Object.values(userFilesByPath.value))
   const modifiedFiles = computed(() =>
-    userFiles.value.filter((file: UserFile) => file.isModified)
+    userFiles.value.filter((file: UserFile) => file.isModified),
   )
   const loadedFiles = computed(() =>
-    userFiles.value.filter((file: UserFile) => file.isLoaded)
+    userFiles.value.filter((file: UserFile) => file.isLoaded),
   )
 
   const fileTree = computed<TreeExplorerNode<UserFile>>(() =>
     buildTree<UserFile>(userFiles.value, (userFile: UserFile) =>
-      userFile.path.split('/')
-    )
+      userFile.path.split('/'),
+    ),
   )
 
   /**
@@ -237,7 +237,7 @@ export const useUserFileStore = defineStore('userFile', () => {
         existingFile.lastModified = file.modified
         existingFile.size = file.size
         existingFile.unload()
-      }
+      },
     )
   }
 
@@ -246,6 +246,6 @@ export const useUserFileStore = defineStore('userFile', () => {
     modifiedFiles,
     loadedFiles,
     fileTree,
-    syncFiles
+    syncFiles,
   }
 })

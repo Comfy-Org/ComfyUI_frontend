@@ -1,12 +1,12 @@
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { openWorkflowFromSidebar } from '@e2e/fixtures/utils/builderTestUtils'
 import {
   expectNoVisibleErrors,
-  trackVisibleErrors
+  trackVisibleErrors,
 } from '@e2e/fixtures/utils/errorSurfaces'
 
 const NODE_TYPE = 'DevToolsNodeWithComparerWidget'
@@ -14,15 +14,15 @@ const WORKFLOW_NAME = 'legacy-comparer'
 
 const SERIALIZED_IMAGES = [
   { name: 'A', selected: true, url: '/devtools/comparer/a.png' },
-  { name: 'B', selected: true, url: '/devtools/comparer/b.png' }
+  { name: 'B', selected: true, url: '/devtools/comparer/b.png' },
 ]
 
 async function exportedComparerWidgetValue(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<unknown> {
   const workflow = await comfyPage.workflow.getExportedWorkflow()
   const values = workflow.nodes.find(
-    (node) => node.type === NODE_TYPE
+    (node) => node.type === NODE_TYPE,
   )?.widgets_values
   return Array.isArray(values) ? values[0] : values
 }
@@ -33,7 +33,7 @@ test.describe('Legacy comparer widget', { tag: ['@widget', '@ui'] }, () => {
   })
 
   test('serialises after the workflow is saved and reopened', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.slow()
     await trackVisibleErrors(comfyPage.page)
@@ -43,11 +43,11 @@ test.describe('Legacy comparer widget', { tag: ['@widget', '@ui'] }, () => {
         () =>
           comfyPage.page.evaluate(
             (type) => Boolean(window.LiteGraph?.registered_node_types[type]),
-            NODE_TYPE
+            NODE_TYPE,
           ),
         {
-          message: `${NODE_TYPE} is not registered - ComfyUI_devtools is not installed on this backend`
-        }
+          message: `${NODE_TYPE} is not registered - ComfyUI_devtools is not installed on this backend`,
+        },
       )
       .toBe(true)
     await comfyPage.nodeOps.addNode(NODE_TYPE)
@@ -63,7 +63,7 @@ test.describe('Legacy comparer widget', { tag: ['@widget', '@ui'] }, () => {
 
     await expectNoVisibleErrors(
       comfyPage.page,
-      'after switching away from the reopened comparer workflow'
+      'after switching away from the reopened comparer workflow',
     )
   })
 })

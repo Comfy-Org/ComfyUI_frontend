@@ -4,10 +4,10 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Subgraph link topology identity', { tag: ['@subgraph'] }, () => {
   test('normalizes link IDs across definitions and preserves reroute chains', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow(
-      'subgraphs/subgraph-link-identity-collision'
+      'subgraphs/subgraph-link-identity-collision',
     )
 
     const topology = await comfyPage.page.evaluate(() => {
@@ -19,7 +19,7 @@ test.describe('Subgraph link topology identity', { tag: ['@subgraph'] }, () => {
             definitionId: subgraph.id,
             linkId: link?.id,
             parentId: link?.parentId,
-            rerouteIds: [...subgraph.reroutes.keys()]
+            rerouteIds: [...subgraph.reroutes.keys()],
           }
         })
         .sort((a, b) => a.definitionId.localeCompare(b.definitionId))

@@ -12,7 +12,7 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -23,7 +23,7 @@ import {
   VHS_WORKFLOW_ID,
   savedVhsWorkflow,
   vhsCatalog,
-  vhsNodeDefs
+  vhsNodeDefs,
 } from '@e2e/fixtures/data/agent/agentVhsSavedWorkflow'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
@@ -77,10 +77,10 @@ class VhsSavedWorkflowCanvas {
           previewFilename:
             params && typeof params === 'object'
               ? Reflect.get(params, 'filename')
-              : undefined
+              : undefined,
         }
       },
-      [VHS_LOAD_ID, VHS_COMBINE_ID] as const
+      [VHS_LOAD_ID, VHS_COMBINE_ID] as const,
     )
   }
 }
@@ -104,7 +104,7 @@ class VhsDocumentHost {
     const host = new HostDoc(
       VHS_WORKFLOW_ID,
       savedVhsWorkflow() as WorkflowJSON,
-      vhsCatalog
+      vhsCatalog,
     )
     for (const frame of host.initialSync()) {
       if (frame.type === 'doc_update') {
@@ -130,9 +130,9 @@ class VhsDocumentHost {
     this.send(
       {
         ...previous,
-        data: { ...previous.data, seq: Number(previous.data.seq) + 1 }
+        data: { ...previous.data, seq: Number(previous.data.seq) + 1 },
       },
-      Y.encodeStateAsUpdate(doc, before)
+      Y.encodeStateAsUpdate(doc, before),
     )
   }
 
@@ -142,8 +142,8 @@ class VhsDocumentHost {
       data: {
         ...frame.data,
         op_ids: [],
-        update_b64: Buffer.from(update).toString('base64')
-      }
+        update_b64: Buffer.from(update).toString('base64'),
+      },
     }
     this.lastUpdate = sent
     this.socket.send(JSON.stringify(sent))
@@ -191,10 +191,10 @@ export const test = mergeTests(agentTest, webSocketFixture).extend<{
         await mockAgentTurnApi(page, {
           message_id: VHS_MESSAGE_ID,
           thread_id: VHS_THREAD_ID,
-          workflow_id: VHS_WORKFLOW_ID
+          workflow_id: VHS_WORKFLOW_ID,
         })
         await mockWorkflowPersistence(page, VHS_WORKFLOW_ID)
-      }
+      },
     })
     await registerKvStateRestore(page)
     await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
@@ -202,5 +202,5 @@ export const test = mergeTests(agentTest, webSocketFixture).extend<{
     await panel.open()
     const host = new VhsDocumentHost(await getAgentSocket())
     await use({ panel, host, canvas: new VhsSavedWorkflowCanvas(page) })
-  }
+  },
 })

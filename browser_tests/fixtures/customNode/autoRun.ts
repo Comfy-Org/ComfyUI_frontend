@@ -47,7 +47,7 @@ export const SYNTH_PRODUCERS: Record<
   BOOLEAN: { nodeType: 'PrimitiveBoolean', outputIndex: 0 },
   AUDIO: { nodeType: 'EmptyAudio', outputIndex: 0 },
   NUMBER: { nodeType: 'Constant Number', outputIndex: 0 },
-  '*': { nodeType: 'PrimitiveInt', outputIndex: 0 }
+  '*': { nodeType: 'PrimitiveInt', outputIndex: 0 },
 }
 
 const WIDGET_TYPES = new Set(['INT', 'FLOAT', 'STRING', 'BOOLEAN'])
@@ -86,7 +86,7 @@ function socketType(spec: unknown): string {
 export function classifyAutoRunnable(
   key: string,
   def: RawNodeDef & { output_node?: boolean },
-  synthTypes: ReadonlySet<string>
+  synthTypes: ReadonlySet<string>,
 ): AutoRunVerdict {
   const sockets: RequiredSocket[] = []
   for (const [name, spec] of Object.entries(def.input?.required ?? {})) {
@@ -95,7 +95,7 @@ export function classifyAutoRunnable(
       return {
         key,
         verdict: 'NEEDS_MODELS',
-        reason: `required combo "${name}" has no options on this backend`
+        reason: `required combo "${name}" has no options on this backend`,
       }
     if (kind === 'socket') {
       const type = socketType(spec)
@@ -111,7 +111,7 @@ export function classifyAutoRunnable(
         return {
           key,
           verdict: 'NEEDS_WIRES',
-          reason: `required input "${name}" (${type}) has no model-free producer`
+          reason: `required input "${name}" (${type}) has no model-free producer`,
         }
       sockets.push({ name, type: member })
     }
@@ -126,47 +126,47 @@ export function classifyAutoRunnable(
     return {
       key,
       verdict: 'NO_OBSERVABLE_OUTPUT',
-      reason: 'no outputs and not an OUTPUT_NODE - nothing observable to queue'
+      reason: 'no outputs and not an OUTPUT_NODE - nothing observable to queue',
     }
   if (sockets.length === 0)
     return {
       key,
       verdict: 'AUTO_RUNNABLE',
       needsPreviewSink: terminus.needsPreviewSink,
-      reason: `widgets satisfy all required inputs; ${terminus.note}`
+      reason: `widgets satisfy all required inputs; ${terminus.note}`,
     }
   return {
     key,
     verdict: 'CHAINABLE',
     needsPreviewSink: terminus.needsPreviewSink,
     requiredSockets: sockets,
-    reason: `${sockets.length} required socket(s) synthesized from model-free producers; ${terminus.note}`
+    reason: `${sockets.length} required socket(s) synthesized from model-free producers; ${terminus.note}`,
   }
 }
 
 export function planAutoRuns(
   defs: Record<string, RawNodeDef & { output_node?: boolean }>,
-  packNodeKeys: string[]
+  packNodeKeys: string[],
 ): AutoRunVerdict[] {
   // A producer only counts if the backend actually registers it.
   const synthTypes = new Set(
     Object.entries(SYNTH_PRODUCERS)
       .filter(([, producer]) => producer.nodeType in defs)
-      .map(([type]) => type)
+      .map(([type]) => type),
   )
   return packNodeKeys.map((key) =>
-    classifyAutoRunnable(key, defs[key], synthTypes)
+    classifyAutoRunnable(key, defs[key], synthTypes),
   )
 }
 
 // Independent chains per prompt so one bad node fails a batch, not the tier.
 export function batchAutoRunnable(
   verdicts: AutoRunVerdict[],
-  batchSize: number
+  batchSize: number,
 ): AutoRunVerdict[][] {
   const runnable = verdicts.filter(
     (verdict) =>
-      verdict.verdict === 'AUTO_RUNNABLE' || verdict.verdict === 'CHAINABLE'
+      verdict.verdict === 'AUTO_RUNNABLE' || verdict.verdict === 'CHAINABLE',
   )
   return chunk(runnable, batchSize)
 }
@@ -176,7 +176,7 @@ export const AUTO_RUN_WIDGET_INPUTS: Record<
   Partial<Record<string, Record<string, string>>>
 > = {
   'ComfyUI-Impact-Pack': {
-    ImageReceiver: { image: '000_custom_node_probe.webp' }
+    ImageReceiver: { image: '000_custom_node_probe.webp' },
   },
   'ComfyUI-VideoHelperSuite': {
     VHS_LoadAudio: { audio_file: 'input/plain_audio.wav' },
@@ -185,8 +185,8 @@ export const AUTO_RUN_WIDGET_INPUTS: Record<
     VHS_LoadImages: { directory: 'images' },
     VHS_LoadImagesPath: { directory: 'input/images' },
     VHS_LoadVideoFFmpegPath: { video: 'input/plain_video.mp4' },
-    VHS_LoadVideoPath: { video: 'input/plain_video.mp4' }
-  }
+    VHS_LoadVideoPath: { video: 'input/plain_video.mp4' },
+  },
 }
 
 export const CLOUD_RUN_EXCLUSIONS: Record<
@@ -198,7 +198,7 @@ export const CLOUD_RUN_EXCLUSIONS: Record<
       reason:
         'its Python execute method is deliberately unreachable and requires pack JS to replace the node during prompt conversion',
       restore:
-        'add a curated prompt-conversion fixture for VHS_SelectLatest and remove this entry when the transformed workflow executes'
-    }
-  }
+        'add a curated prompt-conversion fixture for VHS_SelectLatest and remove this entry when the transformed workflow executes',
+    },
+  },
 }

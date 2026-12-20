@@ -6,13 +6,13 @@ import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   LocalMcpClient,
-  LocalMcpPathAction
+  LocalMcpPathAction,
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
 import {
   LOCAL_MCP_USAGE_SOURCE,
-  readJobUsageSource
+  readJobUsageSource,
 } from '@/platform/localMcp/localMcpConnection'
 import { getJobDetail } from '@/platform/queue/services/jobOutputCache'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
@@ -37,7 +37,7 @@ export const useLocalMcpStore = defineStore('localMcp', () => {
     exposureTracked.value = true
     useTelemetry()?.trackLocalMcpEvent({
       name: TelemetryEvents.LOCAL_MCP_EXPOSED,
-      properties: {}
+      properties: {},
     })
   }
 
@@ -46,17 +46,17 @@ export const useLocalMcpStore = defineStore('localMcp', () => {
     panelOpened.value = true
     useTelemetry()?.trackLocalMcpEvent({
       name: TelemetryEvents.LOCAL_MCP_OPENED,
-      properties: {}
+      properties: {},
     })
   }
 
   function trackPathSelected(
     client: LocalMcpClient | undefined,
-    action: LocalMcpPathAction
+    action: LocalMcpPathAction,
   ) {
     useTelemetry()?.trackLocalMcpEvent({
       name: TelemetryEvents.LOCAL_MCP_PATH_SELECTED,
-      properties: { client, action }
+      properties: { client, action },
     })
   }
 
@@ -88,8 +88,8 @@ export const useLocalMcpStore = defineStore('localMcp', () => {
       name: TelemetryEvents.LOCAL_MCP_CONNECTED,
       properties: {
         usage_source: source,
-        panel_opened_this_session: panelOpened.value
-      }
+        panel_opened_this_session: panelOpened.value,
+      },
     })
   }
 
@@ -108,7 +108,7 @@ export const useLocalMcpStore = defineStore('localMcp', () => {
           void inspectJob(job.id, watchSession)
         }
       },
-      { immediate: true }
+      { immediate: true },
     )
   }
 
@@ -125,6 +125,6 @@ export const useLocalMcpStore = defineStore('localMcp', () => {
     trackOpened,
     trackPathSelected,
     startWatching,
-    stopWatching
+    stopWatching,
   }
 })

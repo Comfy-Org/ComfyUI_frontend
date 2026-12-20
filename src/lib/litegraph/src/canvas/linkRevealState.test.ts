@@ -8,7 +8,7 @@ import {
   clearRootLinkReveals,
   isLinkRevealed,
   setAllHiddenLinksRevealed,
-  setRevealedLinks
+  setRevealedLinks,
 } from './linkRevealState'
 
 const ROOT_A = toRootGraphId('root-a')
@@ -24,13 +24,13 @@ describe('linkRevealState', () => {
     const owner = {}
 
     expect(setRevealedLinks(ROOT_A, [toLinkId(5), toLinkId(6)], owner)).toBe(
-      true
+      true,
     )
     expect(isLinkRevealed(ROOT_A, toLinkId(5))).toBe(true)
     expect(isLinkRevealed(ROOT_A, toLinkId(7))).toBe(false)
 
     expect(setRevealedLinks(ROOT_A, [toLinkId(6), toLinkId(5)], owner)).toBe(
-      false
+      false,
     )
 
     expect(setRevealedLinks(ROOT_A, [toLinkId(6)], owner)).toBe(true)

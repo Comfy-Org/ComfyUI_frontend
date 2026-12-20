@@ -45,7 +45,7 @@ async function handleCopy() {
   useTelemetry()?.trackShareFlow({
     step: 'link_copied',
     ...shareFlowContext.value,
-    share_id: shareId
+    share_id: shareId,
   })
 }
 </script>

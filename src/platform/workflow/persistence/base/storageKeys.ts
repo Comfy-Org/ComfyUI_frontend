@@ -20,7 +20,7 @@ export function getWorkspaceId(): string {
 
   try {
     const json = safeSessionStorage.getItem(
-      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE
+      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
     )
     if (!json) return 'personal'
 
@@ -38,7 +38,7 @@ const apiKeySubject = shallowRef<string | null>(null)
 
 /** Records the signed-in account that Cloud browser storage is scoped to. */
 export function setStorageAccountSubject(
-  subject: string | null | undefined
+  subject: string | null | undefined,
 ): void {
   accountSubject.value = subject
 }
@@ -85,6 +85,10 @@ export const StorageKeys = {
    */
   draftIndex(workspaceId: string): string {
     return `Comfy.Workflow.DraftIndex.v2:${workspaceId}`
+  },
+
+  draftIndexV3(workspaceId: string): string {
+    return `Comfy.Workflow.DraftIndex.v3:${workspaceId}`
   },
 
   /**
@@ -166,6 +170,8 @@ export const StorageKeys = {
   prefixes: {
     draftIndex: 'Comfy.Workflow.DraftIndex.v2:',
     draftPayload: 'Comfy.Workflow.Draft.v2:',
+    draftIndexV3: 'Comfy.Workflow.DraftIndex.v3:',
+    draftPayloadRescue: 'Comfy.Workflow.Draft.v3:',
     activePath: 'Comfy.Workflow.ActivePath:',
     openPaths: 'Comfy.Workflow.OpenPaths:',
     lastActivePath: 'Comfy.Workflow.LastActivePath:',
@@ -176,6 +182,6 @@ export const StorageKeys = {
     agentDeletedThreads: 'Comfy.Agent.DeletedThreads:',
     agentComposerDraft: 'Comfy.Agent.ComposerDraft:',
     agentPendingSendDraft: 'Comfy.Agent.PendingSendDraft:',
-    agentSkillDrafts: 'Comfy.Agent.SkillDrafts:'
-  }
+    agentSkillDrafts: 'Comfy.Agent.SkillDrafts:',
+  },
 } as const

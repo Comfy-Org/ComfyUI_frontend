@@ -3,7 +3,7 @@
     :class="
       cn(
         'm-0 flex items-center justify-between px-3 py-0 pt-5',
-        collapsible && 'cursor-pointer select-none'
+        collapsible && 'cursor-pointer select-none',
       )
     "
     @click="collapsible && toggleCollapse()"
@@ -18,7 +18,7 @@
           'size-3 text-muted-foreground transition-transform duration-200',
           isCollapsed
             ? 'icon-[lucide--chevron-right]'
-            : 'icon-[lucide--chevron-down]'
+            : 'icon-[lucide--chevron-down]',
         )
       "
     />
@@ -33,7 +33,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 const {
   title,
   modelValue = false,
-  collapsible = false
+  collapsible = false,
 } = defineProps<{
   title: string
   modelValue?: boolean
@@ -46,7 +46,7 @@ const emit = defineEmits<{
 
 const isCollapsed = computed({
   get: () => modelValue,
-  set: (value: boolean) => emit('update:modelValue', value)
+  set: (value: boolean) => emit('update:modelValue', value),
 })
 
 const toggleCollapse = () => {

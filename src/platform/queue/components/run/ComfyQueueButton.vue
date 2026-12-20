@@ -10,7 +10,7 @@
         cn(
           'h-full gap-1.5 rounded-l-lg rounded-r-none px-4',
           !paymentRecoveryLock && 'font-light',
-          blockedBy && 'opacity-50'
+          blockedBy && 'opacity-50',
         )
       "
       data-testid="queue-button"
@@ -30,7 +30,7 @@
             cn(
               queueMenuTriggerClass,
               queueMenuTriggerVariantClass[queueMenuTriggerVariant],
-              blockedBy && 'opacity-50'
+              blockedBy && 'opacity-50',
             )
           "
           :aria-label="t('menu.runOptions')"
@@ -68,14 +68,17 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   isInstantMode,
   isInstantRunningMode,
-  useQueueSettingsStore
+  useQueueSettingsStore,
 } from '@/platform/queue/stores/queueSettingsStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const workspaceStore = useWorkspaceStore()
 const { mode: queueMode, batchCount } = storeToRefs(useQueueSettingsStore())
-const { hasMissingError } = storeToRefs(useExecutionErrorStore())
+const executionErrorStore = useExecutionErrorStore()
+const hasMissingError = computed(
+  () => !!executionErrorStore.viewedDiagnostics?.hasMissingError,
+)
 
 const { t } = useI18n()
 const { unreadyReason } = useUnreadyDeploymentRun()
@@ -85,7 +88,7 @@ const UNREADY_TOOLTIP_KEYS: Record<UnreadyDeploymentReason, string> = {
   failed: 'deploymentSwitcher.runBlocked.failed',
   notReady: 'deploymentSwitcher.runBlocked.notReady',
   noPick: 'deploymentSwitcher.runBlocked.noPick',
-  noTargets: 'deploymentSwitcher.runBlocked.noTargets'
+  noTargets: 'deploymentSwitcher.runBlocked.noTargets',
 }
 type QueueModeMenuKey = 'disabled' | 'change' | 'instant-idle'
 type PaymentRecoveryLock = 'owner' | 'member'
@@ -102,7 +105,7 @@ watch(
   (lock) => {
     if (lock) queueMode.value = 'disabled'
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 interface QueueModeMenuItem {
@@ -113,7 +116,7 @@ interface QueueModeMenuItem {
 }
 
 const selectedQueueMode = computed<QueueModeMenuKey>(() =>
-  isInstantMode(queueMode.value) ? 'instant-idle' : queueMode.value
+  isInstantMode(queueMode.value) ? 'instant-idle' : queueMode.value,
 )
 
 const queueModeMenuItemLookup = computed<Record<string, QueueModeMenuItem>>(
@@ -125,7 +128,7 @@ const queueModeMenuItemLookup = computed<Record<string, QueueModeMenuItem>>(
         tooltip: t('menu.disabledTooltip'),
         command: () => {
           queueMode.value = 'disabled'
-        }
+        },
       },
       change: {
         value: 'change',
@@ -134,11 +137,11 @@ const queueModeMenuItemLookup = computed<Record<string, QueueModeMenuItem>>(
         command: () => {
           useTelemetry()?.trackUiButtonClicked({
             button_id: 'queue_mode_option_run_on_change_selected',
-            element_group: 'queue'
+            element_group: 'queue',
           })
           queueMode.value = 'change'
-        }
-      }
+        },
+      },
     }
 
     if (!isCloud) {
@@ -149,15 +152,15 @@ const queueModeMenuItemLookup = computed<Record<string, QueueModeMenuItem>>(
         command: () => {
           useTelemetry()?.trackUiButtonClicked({
             button_id: 'queue_mode_option_run_instant_selected',
-            element_group: 'queue'
+            element_group: 'queue',
           })
           queueMode.value = 'instant-idle'
-        }
+        },
       }
     }
 
     return items
-  }
+  },
 )
 
 const activeQueueModeMenuItem = computed(() => {
@@ -167,15 +170,15 @@ const activeQueueModeMenuItem = computed(() => {
   )
 })
 const queueModeMenuItems = computed(() =>
-  Object.values(queueModeMenuItemLookup.value)
+  Object.values(queueModeMenuItemLookup.value),
 )
 
 const isStopInstantAction = computed(() =>
-  isInstantRunningMode(queueMode.value)
+  isInstantRunningMode(queueMode.value),
 )
 
 const blockedBy = computed(() =>
-  paymentRecoveryLock || isStopInstantAction.value ? null : unreadyReason.value
+  paymentRecoveryLock || isStopInstantAction.value ? null : unreadyReason.value,
 )
 
 const queueButtonLabel = computed(() =>
@@ -185,7 +188,7 @@ const queueButtonLabel = computed(() =>
       ? t('subscription.paymentRecovery.memberRunLabel')
       : isStopInstantAction.value
         ? t('menu.stopRunInstant')
-        : String(activeQueueModeMenuItem.value?.label ?? '')
+        : String(activeQueueModeMenuItem.value?.label ?? ''),
 )
 
 const queueButtonVariant = computed<
@@ -197,17 +200,17 @@ const queueButtonVariant = computed<
       ? 'secondary'
       : isStopInstantAction.value
         ? 'destructive'
-        : 'primary'
+        : 'primary',
 )
 const queueMenuTriggerVariant = computed(() =>
   queueButtonVariant.value === 'subscribe'
     ? 'secondary'
-    : queueButtonVariant.value
+    : queueButtonVariant.value,
 )
 const queueMenuTriggerVariantClass = {
   destructive: 'border-black/20 data-[state=open]:bg-destructive/90',
   primary: 'data-[state=open]:bg-primary/90',
-  secondary: 'text-muted-foreground'
+  secondary: 'text-muted-foreground',
 } satisfies Record<typeof queueMenuTriggerVariant.value, string>
 const queueMenuTriggerClass =
   'h-full w-6 rounded-l-none rounded-r-lg border-0 border-l border-solid border-current/25 p-0'
@@ -282,15 +285,15 @@ const queuePrompt = async (e: Event) => {
   if (batchCount.value > 1) {
     useTelemetry()?.trackUiButtonClicked({
       button_id: 'queue_run_multiple_batches_submitted',
-      element_group: 'queue'
+      element_group: 'queue',
     })
   }
 
   await commandStore.execute(commandId, {
     metadata: {
       subscribe_to_run: false,
-      trigger_source: 'button'
-    }
+      trigger_source: 'button',
+    },
   })
 }
 </script>

@@ -1,6 +1,6 @@
 import type {
   Vector3,
-  Vector3 as Vec3
+  Vector3 as Vec3,
 } from '@comfyorg/shared-frontend-utils/geometry'
 interface Preview3dCameraStatePayload {
   position: Vector3
@@ -23,7 +23,7 @@ function isVec3(v: unknown): v is Vec3 {
 }
 
 function isPreview3dCameraStatePayload(
-  v: unknown
+  v: unknown,
 ): v is Preview3dCameraStatePayload {
   if (v === null || typeof v !== 'object') return false
   if (!('position' in v) || !('target' in v)) return false
@@ -53,7 +53,7 @@ export const PREVIEW3D_CAMERA_ZOOM_RESTORE_EPS = 1e-4
 
 export function preview3dRestoreCameraStatesMatch(
   a: unknown,
-  b: unknown
+  b: unknown,
 ): boolean {
   if (!isPreview3dCameraStatePayload(a) || !isPreview3dCameraStatePayload(b)) {
     return false
@@ -73,7 +73,7 @@ export function preview3dRestoreCameraStatesMatch(
 export function preview3dCameraStatesDiffer(
   a: unknown,
   b: unknown,
-  eps: number
+  eps: number,
 ): boolean {
   if (!isPreview3dCameraStatePayload(a) || !isPreview3dCameraStatePayload(b)) {
     return true

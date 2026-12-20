@@ -1,6 +1,6 @@
 import {
   combineAbortSignals,
-  createTimeoutSignal
+  createTimeoutSignal,
 } from '@comfyorg/api-client/abortSignal'
 import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -61,8 +61,8 @@ function askServer(shareId: string): Promise<ProbeOutcome> {
     api.apiURL(`/signed_out/shares/${encodeURIComponent(shareId)}`),
     {
       credentials: 'omit',
-      signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS)
-    }
+      signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS),
+    },
   ).then(probeOutcome, (): ProbeOutcome => 'failed')
 }
 
@@ -92,7 +92,7 @@ function rememberedShareId(query: LocationQuery): string | null {
 }
 
 export async function admitSignedOutPreview(
-  query: LocationQuery
+  query: LocationQuery,
 ): Promise<boolean> {
   const admission = ++latestAdmission
   const shareId = previewShareIdFromQuery(query) ?? rememberedShareId(query)
@@ -118,14 +118,14 @@ function storedFileName(url: string): string | undefined {
 
 function guestFileEntries({
   name,
-  preview_url: url
+  preview_url: url,
 }: AssetInfo): [string, string][] {
   if (!url) return []
   const stored = storedFileName(url)
   return stored
     ? [
         [name, url],
-        [stored, url]
+        [stored, url],
       ]
     : [[name, url]]
 }
@@ -150,8 +150,8 @@ export function opensAsAppForGuest(
   workflow: ComfyWorkflowJSON,
   {
     narrowScreen,
-    returningGuest = false
-  }: { narrowScreen: boolean; returningGuest?: boolean }
+    returningGuest = false,
+  }: { narrowScreen: boolean; returningGuest?: boolean },
 ): boolean {
   if (!(isSignedOutPreview() || returningGuest) || !narrowScreen) return false
   return (workflow.extra?.linearData?.outputs?.length ?? 0) > 0
@@ -186,7 +186,7 @@ const GUEST_SETTINGS = {
   'Comfy.TutorialCompleted': true,
   'Comfy.OnboardingCoachmarks.Seen': ['appMode', 'firstRun'],
   'Comfy.Notification.ShowVersionUpdates': false,
-  'Comfy.Workflow.Persist': false
+  'Comfy.Workflow.Persist': false,
 }
 
 const GUEST_STUBS: Record<string, unknown> = {
@@ -196,9 +196,9 @@ const GUEST_STUBS: Record<string, unknown> = {
   '/userdata': [],
   '/jobs': {
     jobs: [],
-    pagination: { offset: 0, limit: 0, total: 0, has_more: false }
+    pagination: { offset: 0, limit: 0, total: 0, has_more: false },
   },
-  '/assets': { assets: [], total: 0, has_more: false }
+  '/assets': { assets: [], total: 0, has_more: false },
 }
 
 export function guestRoute(route: string, shareId: string): string {
@@ -213,7 +213,7 @@ export function guestRoute(route: string, shareId: string): string {
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -228,7 +228,7 @@ export const guestFetchApi: typeof api.fetchApi = async (route, options) => {
     blockedHandler()
     return jsonResponse(
       { code: 'SIGN_UP_REQUIRED', message: 'Sign up to continue' },
-      401
+      401,
     )
   }
   const path = route.split('?')[0]
@@ -237,14 +237,14 @@ export const guestFetchApi: typeof api.fetchApi = async (route, options) => {
   const timer = setTimeout(
     () =>
       headersDeadline.abort(new DOMException('Fetch timeout', 'TimeoutError')),
-    FETCH_RESPONSE_HEADERS_TIMEOUT_MS
+    FETCH_RESPONSE_HEADERS_TIMEOUT_MS,
   )
   const signal = options?.signal
     ? combineAbortSignals([options.signal, headersDeadline.signal])
     : headersDeadline.signal
   return fetch(api.apiURL(guestRoute(route, admittedShareId.value ?? '')), {
     credentials: 'omit',
-    signal
+    signal,
   }).finally(() => clearTimeout(timer))
 }
 

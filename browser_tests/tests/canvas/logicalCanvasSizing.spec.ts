@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   expectDevicePixelBackingStore,
-  readCanvasBox
+  readCanvasBox,
 } from '@e2e/fixtures/utils/canvasMeasurements'
 
 const DPR = 2
@@ -15,7 +15,7 @@ test.describe(
   { tag: '@canvas' },
   () => {
     test('leaves the shipped canvas to its stylesheet when a legacy resize() runs', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const inlineSize = await comfyPage.page.evaluate(() => {
         const { style } =
@@ -33,7 +33,7 @@ test.describe(
     })
 
     test('keeps its logical size when a legacy resize() runs on a canvas with no CSS dimensions', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const expected = await comfyPage.page.evaluate(() => {
         const canvas =
@@ -64,7 +64,7 @@ test.describe(
     })
 
     test('re-measures the backing store when display scaling changes at the same CSS size', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { page } = comfyPage
       const nextDpr = 1.5
@@ -75,7 +75,7 @@ test.describe(
         width: viewport.width,
         height: viewport.height,
         deviceScaleFactor: nextDpr,
-        mobile: false
+        mobile: false,
       })
 
       await expect
@@ -89,5 +89,5 @@ test.describe(
       expect(after.layoutHeight).toBeCloseTo(before.layoutHeight, 0)
       expect(await page.evaluate(() => window.app!.canvas.dpr)).toBe(nextDpr)
     })
-  }
+  },
 )

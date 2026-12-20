@@ -37,29 +37,29 @@ function readProofNode(page: Page): Promise<ProofNodeState> {
           node?.widgets?.some((widget) => widget.name === 'steps') === true,
         hasAddedInput:
           node?.inputs.some((input) => input.name === addedInput) === true,
-        seed: node?.widgets?.find((widget) => widget.name === 'seed')?.value
+        seed: node?.widgets?.find((widget) => widget.name === 'seed')?.value,
       }
     },
-    { nodeId: toNodeId(1), addedInput: ADDED_INPUT }
+    { nodeId: toNodeId(1), addedInput: ADDED_INPUT },
   )
 }
 
 function withProofPack(
   defs: Record<string, ComfyNodeDef>,
-  pack: ServedPack
+  pack: ServedPack,
 ): Record<string, ComfyNodeDef> {
   if (pack === 'missing') return defs
   const base = defs.KSampler
   const proof: ComfyNodeDef = {
     ...base,
     name: PROOF_NODE,
-    display_name: 'Browser Proof Node'
+    display_name: 'Browser Proof Node',
   }
   if (pack === 'updated') {
     const { optional, ...input } = { ...base.input }
     proof.input = {
       ...input,
-      optional: { ...optional, [ADDED_INPUT]: ['MASK', {}] }
+      optional: { ...optional, [ADDED_INPUT]: ['MASK', {}] },
     }
     if (base.input_order) {
       const { optional = [], ...order } = base.input_order
@@ -102,9 +102,9 @@ export const restartableServerTest = comfyPageFixture.extend<{
                 type: 'feature_flags',
                 data: {
                   ...(data && typeof data === 'object' ? data : {}),
-                  server_boot_id: bootId
-                }
-              })
+                  server_boot_id: bootId,
+                },
+              }),
             )
           }
           ws.send(message)
@@ -132,15 +132,15 @@ export const restartableServerTest = comfyPageFixture.extend<{
               'reconnected',
               () =>
                 api.addEventListener('feature_flags', () => resolve(), {
-                  once: true
+                  once: true,
                 }),
-              { once: true }
+              { once: true },
             )
-          })
+          }),
         }))
         const armed = await handshakeAfterReconnect
         const next = new Promise<WebSocketRoute>((resolve) =>
-          waiters.add(resolve)
+          waiters.add(resolve),
         )
         beforeReconnect()
         await socket.close()
@@ -167,9 +167,9 @@ export const restartableServerTest = comfyPageFixture.extend<{
             bootId = `browser-test-boot-${bootCount}`
             pack = nextPack
           }),
-        proofNode: () => readProofNode(page)
+        proofNode: () => readProofNode(page),
       })
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })

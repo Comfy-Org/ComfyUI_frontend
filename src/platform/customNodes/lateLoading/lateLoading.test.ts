@@ -6,7 +6,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { computed } from 'vue'
 
@@ -19,7 +19,7 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import * as workflowService from '@/platform/workflow/core/services/workflowService'
 import {
   ComfyWorkflow,
-  useWorkflowStore
+  useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -38,7 +38,7 @@ import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 
 import {
   importNoticingFetchFailure,
-  loadCustomNodesWithDeadline
+  loadCustomNodesWithDeadline,
 } from './lateLoading'
 import { nodeTypesMayStillArrive } from './lateNodeTypes'
 
@@ -53,7 +53,7 @@ vi.mock(import('@vueuse/router'), async () => {
   return { useRouteHash: () => ref('') }
 })
 vi.mock(import('@/extensions/core/index'), () => ({
-  registerCoreExtensions: async () => {}
+  registerCoreExtensions: async () => {},
 }))
 
 const WAIT_MS = 2_000
@@ -90,7 +90,7 @@ function packScript(path: string, { ms, extension, fails }: Pack): string {
     `await new Promise((r) => setTimeout(r, ${ms}))`,
     `if (globalThis.fetchTestPack(${JSON.stringify(path)}, import.meta.url)) { ${arrive} }`,
     `export const id = ${scriptCount}`,
-    '//'
+    '//',
   ].join(';\n')
   return `data:text/javascript,${encodeURIComponent(source)}`
 }
@@ -100,7 +100,7 @@ function serve(packs: Record<string, Pack>) {
   for (const [path, pack] of Object.entries(packs))
     fetchFailuresLeft.set(path, pack.fetchFailures ?? 0)
   const urls = Object.fromEntries(
-    Object.entries(packs).map(([path, pack]) => [path, packScript(path, pack)])
+    Object.entries(packs).map(([path, pack]) => [path, packScript(path, pack)]),
   )
   vi.spyOn(api, 'getExtensions').mockResolvedValue(Object.keys(packs))
   vi.spyOn(api, 'fileURL').mockImplementation((path) => urls[path] ?? path)
@@ -111,7 +111,7 @@ function recording(name: string): ComfyExtension {
     name,
     init: () => void log.push(`${name}:init`),
     registerCustomNodes: () => void log.push(`${name}:registerCustomNodes`),
-    setup: () => void log.push(`${name}:setup`)
+    setup: () => void log.push(`${name}:setup`),
   }
 }
 
@@ -121,7 +121,7 @@ function cpuServerUnknown() {
     502,
     'cpu_server_unknown',
     undefined,
-    'getDeploymentCpuServer'
+    'getDeploymentCpuServer',
   )
 }
 
@@ -133,13 +133,13 @@ type Attempt = 'evaluates' | 'throws' | { fetchFails: string }
 const absolute = (path: string) => new URL(path, document.baseURI).href
 
 function swallowedByPreloadHelper(
-  baseModule: () => Promise<unknown>
+  baseModule: () => Promise<unknown>,
 ): Promise<unknown> {
   return baseModule().catch((error: unknown) => {
     window.dispatchEvent(
       Object.assign(new Event('vite:preloadError', { cancelable: true }), {
-        payload: error
-      })
+        payload: error,
+      }),
     )
     return undefined
   })
@@ -170,17 +170,17 @@ function preloadHelperLoader(attempts: Record<string, Attempt[]>) {
             (url) => {
               imported.push(url)
               return swallowedByPreloadHelper(() =>
-                evaluate(ext, attempts[ext][tried])
+                evaluate(ext, attempts[ext][tried]),
               )
-            }
+            },
           )
           return undefined
         } catch (error) {
           return { ext, error }
         }
       },
-      reportFailures: () => {}
-    }
+      reportFailures: () => {},
+    },
   }
 }
 
@@ -201,14 +201,14 @@ describe('late custom node loading', () => {
     vi.mocked(useFeatureFlags().flags).lateCustomNodesEnabled = true
     vi.stubGlobal('fetchTestPack', fetchTestPack)
     vi.stubGlobal('registerTestPack', (name: string) =>
-      useExtensionService().registerExtension(recording(name))
+      useExtensionService().registerExtension(recording(name)),
     )
     vi.mocked(app.getNodeDefs).mockImplementation(async () => ({
-      Server: nodeDef('Server')
+      Server: nodeDef('Server'),
     }))
     vi.mocked(app.fetchNodeDefs).mockImplementation(async () => ({
       ok: true,
-      defs: await app.getNodeDefs()
+      defs: await app.getNodeDefs(),
     }))
     vi.mocked(app.reloadNodeDefs).mockImplementation(async () => {
       log.push('reloadNodeDefs')
@@ -216,7 +216,7 @@ describe('late custom node loading', () => {
     })
     vi.spyOn(
       useSubgraphNavigationStore(),
-      'endWorkflowNavigation'
+      'endWorkflowNavigation',
     ).mockImplementation(() => {})
     const service = workflowService.useWorkflowService()
     vi.spyOn(workflowService, 'useWorkflowService').mockReturnValue(service)
@@ -224,7 +224,7 @@ describe('late custom node loading', () => {
       log.push(
         nodeTypesMayStillArrive()
           ? 'reloadCurrentWorkflow while types may still arrive'
-          : 'reloadCurrentWorkflow'
+          : 'reloadCurrentWorkflow',
       )
     })
   })
@@ -265,7 +265,7 @@ describe('late custom node loading', () => {
     serve({
       '/extensions/fast/main.js': { ms: 500, extension: 'Fast' },
       '/extensions/a/main.js': { ms: 15_000, extension: 'A' },
-      '/extensions/b/main.js': { ms: 20_000, extension: 'B' }
+      '/extensions/b/main.js': { ms: 20_000, extension: 'B' },
     })
 
     const { isFinished } = await startEditor()
@@ -290,7 +290,7 @@ describe('late custom node loading', () => {
       'reloadNodeDefs',
       'A:setup',
       'B:setup',
-      'reloadCurrentWorkflow'
+      'reloadCurrentWorkflow',
     ])
   })
 
@@ -367,7 +367,7 @@ describe('late custom node loading', () => {
       true,
       true,
       background,
-      expect.objectContaining({ skipAssetScans: true })
+      expect.objectContaining({ skipAssetScans: true }),
     )
   })
 
@@ -412,7 +412,7 @@ describe('late custom node loading', () => {
       true,
       true,
       first,
-      expect.objectContaining({ skipAssetScans: true })
+      expect.objectContaining({ skipAssetScans: true }),
     )
   })
 
@@ -421,7 +421,7 @@ describe('late custom node loading', () => {
     vi.mocked(service.reloadCurrentWorkflow).mockRestore()
     vi.spyOn(
       useSubgraphNavigationStore(),
-      'saveCurrentViewport'
+      'saveCurrentViewport',
     ).mockImplementation(() => {})
     vi.spyOn(useSubgraphNavigationStore(), 'updateHash').mockResolvedValue()
     const store = useWorkflowStore()
@@ -429,7 +429,7 @@ describe('late custom node loading', () => {
     const next = new ComfyWorkflow({
       path: 'workflows/next.json',
       modified: 0,
-      size: JSON.stringify(SAVED_STATE).length
+      size: JSON.stringify(SAVED_STATE).length,
     })
     const previousGraph = new LGraph()
     previous.adoptGraph(previousGraph)
@@ -464,7 +464,7 @@ describe('late custom node loading', () => {
           app.activateRootGraph(graph)
           await store.openWorkflow(workflow)
           return true
-        })
+        }),
     )
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
     const opening = service.openWorkflow(next)
@@ -495,7 +495,7 @@ describe('late custom node loading', () => {
 
     expect(reportError).toHaveBeenCalledOnce()
     expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
-      expect.objectContaining({ ext: '/extensions/a/main.js' })
+      expect.objectContaining({ ext: '/extensions/a/main.js' }),
     ])
   })
 
@@ -516,12 +516,12 @@ describe('late custom node loading', () => {
         init: () => {
           if (name === 'A') throw new Error('init failed')
           log.push(`${name}:init`)
-        }
-      })
+        },
+      }),
     )
     serve({
       '/extensions/a/main.js': { ms: 3_000, extension: 'A' },
-      '/extensions/b/main.js': { ms: 3_000, extension: 'B' }
+      '/extensions/b/main.js': { ms: 3_000, extension: 'B' },
     })
 
     await startEditor()
@@ -533,8 +533,8 @@ describe('late custom node loading', () => {
       expect.objectContaining({ message: 'init failed' }),
       expect.objectContaining({
         errorType: 'late_extension_failed',
-        tags: { extension: 'A', step: 'init' }
-      })
+        tags: { extension: 'A', step: 'init' },
+      }),
     )
   })
 
@@ -542,7 +542,7 @@ describe('late custom node loading', () => {
     serve({
       '/extensions/early/main.js': { ms: 500, extension: 'Twin' },
       '/extensions/late/main.js': { ms: 3_000, extension: 'Twin' },
-      '/extensions/b/main.js': { ms: 3_000, extension: 'B' }
+      '/extensions/b/main.js': { ms: 3_000, extension: 'B' },
     })
 
     await startEditor()
@@ -551,9 +551,11 @@ describe('late custom node loading', () => {
     expect(log).toContain('B:setup')
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: "Extension named 'Twin' already registered."
+        message: "Extension named 'Twin' already registered.",
       }),
-      expect.objectContaining({ tags: { extension: 'Twin', step: 'register' } })
+      expect.objectContaining({
+        tags: { extension: 'Twin', step: 'register' },
+      }),
     )
   })
 
@@ -575,8 +577,8 @@ describe('late custom node loading', () => {
         addCustomNodeDefs: (defs) => {
           log.push(`${name}:addCustomNodeDefs`)
           defs[`${name}Custom`] = nodeDef(`${name}Custom`)
-        }
-      })
+        },
+      }),
     )
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
 
@@ -589,11 +591,11 @@ describe('late custom node loading', () => {
       'A:registerCustomNodes',
       'reloadNodeDefs',
       'A:setup',
-      'reloadCurrentWorkflow'
+      'reloadCurrentWorkflow',
     ])
     expect(app.reloadNodeDefs).toHaveBeenCalledWith({
       Server: nodeDef('Server'),
-      ACustom: nodeDef('ACustom')
+      ACustom: nodeDef('ACustom'),
     })
   })
 
@@ -606,12 +608,12 @@ describe('late custom node loading', () => {
           log.push(`${name}:addCustomNodeDefs`)
           if (name === 'Early') earlyDefs = defs
           else defs[`${name}Custom`] = nodeDef(`${name}Custom`)
-        }
-      })
+        },
+      }),
     )
     serve({
       '/extensions/early/main.js': { ms: 500, extension: 'Early' },
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A' }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A' },
     })
 
     await startEditor()
@@ -624,11 +626,11 @@ describe('late custom node loading', () => {
       'A:registerCustomNodes',
       'reloadNodeDefs',
       'A:setup',
-      'reloadCurrentWorkflow'
+      'reloadCurrentWorkflow',
     ])
     expect(earlyDefs).toEqual({
       Server: nodeDef('Server'),
-      ACustom: nodeDef('ACustom')
+      ACustom: nodeDef('ACustom'),
     })
   })
 
@@ -644,15 +646,15 @@ describe('late custom node loading', () => {
       'A:init',
       'A:registerCustomNodes',
       'A:setup',
-      'reloadCurrentWorkflow'
+      'reloadCurrentWorkflow',
     ])
     expect(nodeTypesMayStillArrive()).toBe(false)
     expect(reportError).toHaveBeenCalledWith(
       fetchFailed,
       expect.objectContaining({
         errorType: 'late_extension_failed',
-        tags: { step: 'getNodeDefs' }
-      })
+        tags: { step: 'getNodeDefs' },
+      }),
     )
   })
 
@@ -668,13 +670,13 @@ describe('late custom node loading', () => {
     expect(useExtensionStore().takeOwedNodeDefHooks()).toBe(true)
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'GET /object_info answered 401' }),
-      expect.objectContaining({ tags: { step: 'getNodeDefs' } })
+      expect.objectContaining({ tags: { step: 'getNodeDefs' } }),
     )
   })
 
   it('owes every extension the next node definitions fetched when the late ones cannot be fetched', async () => {
     vi.mocked(app.getNodeDefs).mockRejectedValueOnce(
-      new TypeError('Failed to fetch')
+      new TypeError('Failed to fetch'),
     )
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
 
@@ -702,8 +704,8 @@ describe('late custom node loading', () => {
     vi.stubGlobal('registerTestPack', (name: string) =>
       useExtensionService().registerExtension({
         ...recording(name),
-        init: () => initDone
-      })
+        init: () => initDone,
+      }),
     )
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
 
@@ -720,7 +722,7 @@ describe('late custom node loading', () => {
       'A:registerCustomNodes',
       'reloadNodeDefs',
       'A:setup',
-      'reloadCurrentWorkflow'
+      'reloadCurrentWorkflow',
     ])
   })
 
@@ -745,8 +747,8 @@ describe('late custom node loading', () => {
     vi.stubGlobal('registerTestPack', (name: string) =>
       useExtensionService().registerExtension({
         ...recording(name),
-        init: () => initDone
-      })
+        init: () => initDone,
+      }),
     )
     const editor = new AbortController()
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
@@ -812,8 +814,8 @@ describe('late custom node loading', () => {
         init: async () => {
           if (name === 'A') await new Promise((done) => setTimeout(done, 4_000))
           log.push(`${name}:init`)
-        }
-      })
+        },
+      }),
     )
     const gone = new AbortController()
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
@@ -834,7 +836,7 @@ describe('late custom node loading', () => {
   it('shows a starting toast that counts the seconds and names the packs still loading, then says they are ready', async () => {
     serve({
       '/extensions/fast/main.js': { ms: 500, extension: 'Fast' },
-      '/extensions/slow-pack/main.js': { ms: 15_000, extension: 'Slow' }
+      '/extensions/slow-pack/main.js': { ms: 15_000, extension: 'Slow' },
     })
 
     await startEditor()
@@ -842,8 +844,8 @@ describe('late custom node loading', () => {
       expect.objectContaining({
         kind: 'loading',
         title: 'Custom nodes are starting... 2 s',
-        description: expect.stringContaining('Waiting for: slow-pack')
-      })
+        description: expect.stringContaining('Waiting for: slow-pack'),
+      }),
     ])
 
     await vi.advanceTimersByTimeAsync(3_000)
@@ -851,19 +853,22 @@ describe('late custom node loading', () => {
 
     await vi.advanceTimersByTimeAsync(10_000)
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ kind: 'info', title: 'Custom nodes are ready' })
+      expect.objectContaining({
+        kind: 'info',
+        title: 'Custom nodes are ready',
+      }),
     ])
   })
 
   it('drops a pack from the waiting list once it arrives, while another is still loading', async () => {
     serve({
       '/extensions/pack-a/main.js': { ms: 5_000, extension: 'A' },
-      '/extensions/pack-b/main.js': { ms: 15_000, extension: 'B' }
+      '/extensions/pack-b/main.js': { ms: 15_000, extension: 'B' },
     })
 
     await startEditor()
     expect(useToast().toasts[0].description).toContain(
-      'Waiting for: pack-a, pack-b'
+      'Waiting for: pack-a, pack-b',
     )
 
     await vi.advanceTimersByTimeAsync(4_000)
@@ -876,17 +881,17 @@ describe('late custom node loading', () => {
       name: 'a late script failed while another arrived',
       packs: {
         '/extensions/a/main.js': { ms: 3_000, extension: 'A' },
-        '/extensions/b/main.js': { ms: 3_000, fails: true }
-      }
+        '/extensions/b/main.js': { ms: 3_000, fails: true },
+      },
     },
     {
       name: 'a late extension cannot register',
       packs: {
         '/extensions/early/main.js': { ms: 500, extension: 'Twin' },
         '/extensions/late/main.js': { ms: 3_000, extension: 'Twin' },
-        '/extensions/b/main.js': { ms: 3_000, extension: 'B' }
-      }
-    }
+        '/extensions/b/main.js': { ms: 3_000, extension: 'B' },
+      },
+    },
   ])(
     'takes the starting toast down without saying ready when $name',
     async ({ packs }) => {
@@ -897,7 +902,7 @@ describe('late custom node loading', () => {
 
       expect(log).toContain('reloadCurrentWorkflow')
       expect(useToast().toasts).toEqual([])
-    }
+    },
   )
 
   it('takes the starting toast down without saying ready when the only late extension fails to set up', async () => {
@@ -906,8 +911,8 @@ describe('late custom node loading', () => {
         ...recording(name),
         setup: () => {
           throw new Error('setup failed')
-        }
-      })
+        },
+      }),
     )
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
 
@@ -941,7 +946,7 @@ describe('late custom node loading', () => {
     expect(useToast().toasts).toEqual([])
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'GET /object_info answered 401' }),
-      expect.objectContaining({ tags: { step: 'getNodeDefs' } })
+      expect.objectContaining({ tags: { step: 'getNodeDefs' } }),
     )
   })
 
@@ -969,7 +974,7 @@ describe('late custom node loading', () => {
 
   it('tries a script that could not be fetched once more after five seconds, and turns it on', async () => {
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 },
     })
 
     await startEditor()
@@ -983,7 +988,7 @@ describe('late custom node loading', () => {
     expect(log).toContain('A:setup')
     expect(reportError).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ title: 'Custom nodes are ready' })
+      expect.objectContaining({ title: 'Custom nodes are ready' }),
     ])
   })
 
@@ -997,12 +1002,12 @@ describe('late custom node loading', () => {
       attempts: {
         '/extensions/a/main.js': [
           {
-            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/a/main.js')}`
+            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/a/main.js')}`,
           },
-          'evaluates'
-        ]
+          'evaluates',
+        ],
       },
-      runs: { '/extensions/a/main.js': 1 }
+      runs: { '/extensions/a/main.js': 1 },
     },
     {
       name: "runs a script that threw once when Safari's fetch failure without a URL arrives with it",
@@ -1010,10 +1015,10 @@ describe('late custom node loading', () => {
         '/extensions/a/main.js': ['throws', 'throws'],
         '/extensions/b/main.js': [
           { fetchFails: 'Importing a module script failed.' },
-          'evaluates'
-        ]
+          'evaluates',
+        ],
       },
-      runs: { '/extensions/a/main.js': 1 }
+      runs: { '/extensions/a/main.js': 1 },
     },
     {
       name: 'runs a script that threw once when the fetch failure of a file another script imports arrives with it',
@@ -1021,12 +1026,12 @@ describe('late custom node loading', () => {
         '/extensions/a/main.js': ['throws', 'throws'],
         '/extensions/b/main.js': [
           {
-            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/b/dep.js')}`
+            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/b/dep.js')}`,
           },
-          'evaluates'
-        ]
+          'evaluates',
+        ],
       },
-      runs: { '/extensions/a/main.js': 1 }
+      runs: { '/extensions/a/main.js': 1 },
     },
     {
       name: 'runs a main.js that threw once beside a main.js.backup.js that could not be fetched',
@@ -1034,16 +1039,16 @@ describe('late custom node loading', () => {
         '/extensions/pack/main.js': ['throws', 'throws'],
         '/extensions/pack/main.js.backup.js': [
           {
-            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/pack/main.js.backup.js')}`
+            fetchFails: `Failed to fetch dynamically imported module: ${absolute('/extensions/pack/main.js.backup.js')}`,
           },
-          'evaluates'
-        ]
+          'evaluates',
+        ],
       },
       runs: {
         '/extensions/pack/main.js': 1,
-        '/extensions/pack/main.js.backup.js': 1
-      }
-    }
+        '/extensions/pack/main.js.backup.js': 1,
+      },
+    },
   ])('$name', async ({ attempts, runs: expectedRuns }) => {
     const { runs, loader } = preloadHelperLoader(attempts)
 
@@ -1051,7 +1056,7 @@ describe('late custom node loading', () => {
       Object.keys(attempts),
       loader,
       new AbortController().signal,
-      Promise.resolve({ answer: 'none' })
+      Promise.resolve({ answer: 'none' }),
     )
     await vi.advanceTimersByTimeAsync(10_000)
 
@@ -1065,17 +1070,17 @@ describe('late custom node loading', () => {
       [main]: ['evaluates', 'evaluates'],
       [backup]: [
         {
-          fetchFails: `Failed to fetch dynamically imported module: ${absolute(backup)}`
+          fetchFails: `Failed to fetch dynamically imported module: ${absolute(backup)}`,
         },
-        'evaluates'
-      ]
+        'evaluates',
+      ],
     })
 
     void loadCustomNodesWithDeadline(
       [main, backup],
       loader,
       new AbortController().signal,
-      Promise.resolve({ answer: 'none' })
+      Promise.resolve({ answer: 'none' }),
     )
     await vi.advanceTimersByTimeAsync(10_000)
 
@@ -1085,7 +1090,7 @@ describe('late custom node loading', () => {
 
   it('treats a script that could not be fetched within the wait as late', async () => {
     serve({
-      '/extensions/a/main.js': { ms: 500, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 500, extension: 'A', fetchFailures: 1 },
     })
 
     const { isFinished } = await startEditor()
@@ -1104,8 +1109,8 @@ describe('late custom node loading', () => {
       '/extensions/a-pack/main.js': {
         ms: 3_000,
         extension: 'A',
-        fetchFailures: 2
-      }
+        fetchFailures: 2,
+      },
     })
 
     await startEditor()
@@ -1116,15 +1121,15 @@ describe('late custom node loading', () => {
         kind: 'warning',
         title: "Some custom nodes didn't start",
         description: 'Reload the page to turn on: a-pack',
-        actions: [expect.objectContaining({ label: 'Reload' })]
-      })
+        actions: [expect.objectContaining({ label: 'Reload' })],
+      }),
     ])
     expect(reload).not.toHaveBeenCalled()
     useToast().toasts[0].actions[0]?.onClick()
     expect(reload).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledOnce()
     expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
-      expect.objectContaining({ ext: '/extensions/a-pack/main.js' })
+      expect.objectContaining({ ext: '/extensions/a-pack/main.js' }),
     ])
   })
 
@@ -1134,8 +1139,8 @@ describe('late custom node loading', () => {
       '/extensions/retried/main.js': {
         ms: 3_000,
         extension: 'Retried',
-        fetchFailures: 1
-      }
+        fetchFailures: 1,
+      },
     })
 
     await startEditor()
@@ -1154,8 +1159,8 @@ describe('late custom node loading', () => {
     vi.stubGlobal('registerTestPack', (name: string) =>
       useExtensionService().registerExtension({
         ...recording(name),
-        init: () => initDone
-      })
+        init: () => initDone,
+      }),
     )
     const unhandled = vi.fn()
     process.on('unhandledRejection', unhandled)
@@ -1168,8 +1173,8 @@ describe('late custom node loading', () => {
       '/extensions/retried/main.js': {
         ms: 3_000,
         extension: 'Retried',
-        fetchFailures: 1
-      }
+        fetchFailures: 1,
+      },
     })
 
     await startEditor(editor.signal)
@@ -1195,7 +1200,7 @@ describe('late custom node loading', () => {
   it('stops the retry and says nothing once the editor that started it is gone', async () => {
     const editor = new AbortController()
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 },
     })
 
     await startEditor(editor.signal)
@@ -1213,7 +1218,7 @@ describe('late custom node loading', () => {
     const editor = new AbortController()
     useWorkspaceStore().spinner = true
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 2 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 2 },
     })
 
     await startEditor(editor.signal)
@@ -1229,7 +1234,7 @@ describe('naming the CPU server step', () => {
   function cpuServerAnswers(...steps: ('creating' | 'building' | 'created')[]) {
     for (const step of steps)
       vi.mocked(workspaceApi.getDeploymentCpuServer).mockResolvedValueOnce({
-        cpu_server: step
+        cpu_server: step,
       })
   }
 
@@ -1243,13 +1248,13 @@ describe('naming the CPU server step', () => {
     vi.mocked(useFeatureFlags().flags).lateCustomNodesEnabled = true
     vi.stubGlobal('fetchTestPack', fetchTestPack)
     vi.stubGlobal('registerTestPack', (name: string) =>
-      useExtensionService().registerExtension(recording(name))
+      useExtensionService().registerExtension(recording(name)),
     )
     provideCurrentUser(() => ({
       userEmail: computed(() => null),
       isApiKeyLogin: computed(() => true),
       isLoggedIn: computed(() => true),
-      resolvedUserInfo: computed(() => null)
+      resolvedUserInfo: computed(() => null),
     }))
     await useTeamWorkspaceStore().initialize()
   })
@@ -1272,7 +1277,7 @@ describe('naming the CPU server step', () => {
 
     expect(isFinished()).toBe(true)
     expect(startingText()).toContain(
-      'Creating the server for your custom nodes.\nFirst-time setup.'
+      'Creating the server for your custom nodes.\nFirst-time setup.',
     )
     expect(api.fileURL).not.toHaveBeenCalled()
 
@@ -1308,7 +1313,7 @@ describe('naming the CPU server step', () => {
     await vi.advanceTimersByTimeAsync(1_000)
 
     expect(startingText()).toContain(
-      'Building the server for your custom nodes.\nFirst-time setup for this version, takes a few minutes.'
+      'Building the server for your custom nodes.\nFirst-time setup for this version, takes a few minutes.',
     )
   })
 
@@ -1320,13 +1325,13 @@ describe('naming the CPU server step', () => {
     await vi.advanceTimersByTimeAsync(1_000)
 
     expect(startingText()).toBe(
-      'Loading custom nodes.\nThis usually takes under half a minute.\nWaiting for: a'
+      'Loading custom nodes.\nThis usually takes under half a minute.\nWaiting for: a',
     )
   })
 
   it('counts the wait for the first answer within the two seconds', async () => {
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockReturnValueOnce(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     serve({ '/extensions/a/main.js': { ms: 1_500, extension: 'A' } })
 
@@ -1338,7 +1343,7 @@ describe('naming the CPU server step', () => {
 
   it('stops asking about the server once the late scripts are on', async () => {
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockRejectedValue(
-      cpuServerUnknown()
+      cpuServerUnknown(),
     )
     serve({ '/extensions/a/main.js': { ms: 3_000, extension: 'A' } })
 
@@ -1355,10 +1360,10 @@ describe('naming the CPU server step', () => {
 
   it('tries a script that could not be fetched again after five seconds while the server step is unknown', async () => {
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockRejectedValue(
-      cpuServerUnknown()
+      cpuServerUnknown(),
     )
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 },
     })
 
     await startEditor()
@@ -1374,7 +1379,7 @@ describe('naming the CPU server step', () => {
       .mockResolvedValueOnce({ cpu_server: 'building' })
       .mockResolvedValueOnce({ cpu_server: 'created' })
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 },
     })
 
     await startEditor()
@@ -1391,7 +1396,7 @@ describe('naming the CPU server step', () => {
       .mockRejectedValueOnce(cpuServerUnknown())
       .mockResolvedValue({ cpu_server: 'building' })
     serve({
-      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 }
+      '/extensions/a/main.js': { ms: 3_000, extension: 'A', fetchFailures: 1 },
     })
 
     await startEditor(editor.signal)
@@ -1420,8 +1425,8 @@ describe('naming the CPU server step', () => {
     const editor = new AbortController()
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockReturnValueOnce(
       new Promise((answer) =>
-        setTimeout(() => answer({ cpu_server: 'created' }), 500)
-      )
+        setTimeout(() => answer({ cpu_server: 'created' }), 500),
+      ),
     )
     serve({ '/extensions/a/main.js': { ms: 500, extension: 'A' } })
 
@@ -1458,7 +1463,7 @@ describe('importNoticingFetchFailure', () => {
 
   it('resolves when the script loads', async () => {
     await expect(
-      importNoticingFetchFailure(URL, async () => ({}))
+      importNoticingFetchFailure(URL, async () => ({})),
     ).resolves.toBeUndefined()
   })
 
@@ -1467,35 +1472,35 @@ describe('importNoticingFetchFailure', () => {
     { name: 'nothing', payload: null },
     { name: 'a plain object', payload: { code: 1 } },
     { name: 'an error naming another script', payload: new Error('/b.js') },
-    { name: 'a fetch failure naming it', payload: fetchFailure(URL) }
+    { name: 'a fetch failure naming it', payload: fetchFailure(URL) },
   ])(
     'resolves when the script loads while the helper reports $name',
     async ({ payload }) => {
       const load = async () => {
         window.dispatchEvent(
           Object.assign(new Event('vite:preloadError', { cancelable: true }), {
-            payload
-          })
+            payload,
+          }),
         )
         return {}
       }
 
       await expect(
-        importNoticingFetchFailure(URL, load)
+        importNoticingFetchFailure(URL, load),
       ).resolves.toBeUndefined()
-    }
+    },
   )
 
   it.for<{ name: string; failure: TypeError }>([
     { name: 'the path', failure: fetchFailure(URL) },
-    { name: 'the full URL', failure: fetchFailure(absolute(URL)) }
+    { name: 'the full URL', failure: fetchFailure(absolute(URL)) },
   ])(
     'rejects as not fetched when the swallowed fetch failure names exactly $name of the script',
     async ({ failure }) => {
       await expect(
-        importNoticingFetchFailure(URL, swallowing(failure))
+        importNoticingFetchFailure(URL, swallowing(failure)),
       ).rejects.toMatchObject({ name: 'ScriptNotFetched', cause: failure })
-    }
+    },
   )
 
   it('rejects as not fetched when its own fetch failure names exactly the script', async () => {
@@ -1504,7 +1509,7 @@ describe('importNoticingFetchFailure', () => {
     await expect(
       importNoticingFetchFailure(URL, async () => {
         throw failure
-      })
+      }),
     ).rejects.toMatchObject({ name: 'ScriptNotFetched', cause: failure })
   })
 
@@ -1512,26 +1517,26 @@ describe('importNoticingFetchFailure', () => {
     { name: 'the script threw', failure: new Error('pack failed') },
     {
       name: "Safari's fetch failure has no URL",
-      failure: new TypeError('Importing a module script failed.')
+      failure: new TypeError('Importing a module script failed.'),
     },
     {
       name: 'the fetch failure names a file the script imports',
-      failure: fetchFailure('/extensions/a/dep.js')
+      failure: fetchFailure('/extensions/a/dep.js'),
     },
     {
       name: 'the fetch failure names a longer path starting with the script',
-      failure: fetchFailure(`${URL}.backup.js`)
-    }
+      failure: fetchFailure(`${URL}.backup.js`),
+    },
   ])(
     'rejects without claiming a fetch failure when the helper swallowed it and $name',
     async ({ failure }) => {
       await expect(
-        importNoticingFetchFailure(URL, swallowing(failure))
+        importNoticingFetchFailure(URL, swallowing(failure)),
       ).rejects.toMatchObject({
         name: 'Error',
-        message: `Could not import ${URL}`
+        message: `Could not import ${URL}`,
       })
-    }
+    },
   )
 
   it('rejects with what the script threw when nothing swallowed it', async () => {
@@ -1540,13 +1545,13 @@ describe('importNoticingFetchFailure', () => {
     await expect(
       importNoticingFetchFailure(URL, async () => {
         throw thrown
-      })
+      }),
     ).rejects.toBe(thrown)
   })
 
   it('rejects without claiming a fetch failure when the helper resolved nothing and said nothing', async () => {
     await expect(
-      importNoticingFetchFailure(URL, async () => undefined)
+      importNoticingFetchFailure(URL, async () => undefined),
     ).rejects.toThrow(`Could not import ${URL}`)
   })
 })

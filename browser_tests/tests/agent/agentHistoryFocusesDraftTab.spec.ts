@@ -5,7 +5,7 @@ import type {
   AgentThreadListResponse,
   WorkflowListResponse,
   WorkflowResponse,
-  WorkflowSidebarFileResponse
+  WorkflowSidebarFileResponse,
 } from '@comfyorg/ingest-types'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -14,7 +14,7 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -42,7 +42,7 @@ const EMPTY_WORKFLOW: ComfyWorkflowJSON = {
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 function workflowRow(id: string): WorkflowResponse {
@@ -51,7 +51,7 @@ function workflowRow(id: string): WorkflowResponse {
     latest_version: 0,
     created_by: 'test-user-e2e',
     created_at: AT,
-    updated_at: AT
+    updated_at: AT,
   }
 }
 
@@ -59,15 +59,15 @@ const savedFiles: UserDataFullInfo[] = [
   {
     path: SAVED_WORKFLOW_PATH.slice('workflows/'.length),
     modified: Date.parse(AT),
-    size: JSON.stringify(EMPTY_WORKFLOW).length
-  }
+    size: JSON.stringify(EMPTY_WORKFLOW).length,
+  },
 ]
 
 function thread(
   id: string,
   title: string,
   preview: string,
-  workflowId: string
+  workflowId: string,
 ): AgentThreadListResponse['threads'][number] {
   return {
     id,
@@ -78,14 +78,14 @@ function thread(
     message_count: 1,
     created_at: AT,
     updated_at: AT,
-    last_message_at: AT
+    last_message_at: AT,
   }
 }
 
 function transcript(
   threadId: string,
   workflowId: string,
-  text: string
+  text: string,
 ): AgentMessage[] {
   return [
     {
@@ -96,8 +96,8 @@ function transcript(
       role: 'user',
       status: 'complete',
       workflow_id: workflowId,
-      content: { text }
-    }
+      content: { text },
+    },
   ]
 }
 
@@ -107,7 +107,7 @@ test.describe(
   () => {
     test('focuses the open draft tab instead of calling the target unavailable', async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }) => {
       const cloudWorkflows: WorkflowListResponse = {
         data: [
@@ -117,10 +117,10 @@ test.describe(
             created_at: AT,
             updated_at: AT,
             created_by: 'test-user-e2e',
-            latest_version: 1
-          }
+            latest_version: 1,
+          },
         ],
-        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false },
       }
       const threads: AgentThreadListResponse = {
         threads: [
@@ -128,21 +128,21 @@ test.describe(
             DRAFT_THREAD_ID,
             'Lighting chat',
             DRAFT_REQUEST,
-            DRAFT_WORKFLOW_ID
+            DRAFT_WORKFLOW_ID,
           ),
           thread(
             OTHER_THREAD_ID,
             'Portrait chat',
             OTHER_REQUEST,
-            SAVED_WORKFLOW_ID
-          )
+            SAVED_WORKFLOW_ID,
+          ),
         ],
-        pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+        pagination: { offset: 0, limit: 100, total: 2, has_more: false },
       }
       const hostSocket = new AgentFollowerHostSocket(
         page,
         DRAFT_WORKFLOW_ID,
-        new HostDoc(DRAFT_WORKFLOW_ID, emptySeed, { types: {} })
+        new HostDoc(DRAFT_WORKFLOW_ID, emptySeed, { types: {} }),
       )
       hostSocket.answerSubscribesWith(() => [])
       await hostSocket.install()
@@ -150,12 +150,12 @@ test.describe(
       await bootAgentApp(page, agentFlagEnabled, {
         beforeNavigate: async (page) => {
           await page.route('**/api/agent/threads?*', (route) =>
-            route.fulfill(jsonRoute(threads))
+            route.fulfill(jsonRoute(threads)),
           )
           await page.route('**/api/agent/threads/*/messages', (route) => {
             if (route.request().method() !== 'GET') return route.fallback()
             const threadId = new URL(route.request().url()).pathname.split(
-              '/'
+              '/',
             )[4]
             return route.fulfill(
               jsonRoute(
@@ -163,18 +163,18 @@ test.describe(
                   ? transcript(
                       OTHER_THREAD_ID,
                       SAVED_WORKFLOW_ID,
-                      OTHER_REQUEST
+                      OTHER_REQUEST,
                     )
                   : transcript(
                       DRAFT_THREAD_ID,
                       DRAFT_WORKFLOW_ID,
-                      DRAFT_REQUEST
-                    )
-              )
+                      DRAFT_REQUEST,
+                    ),
+              ),
             )
           })
           await page.route('**/api/workflows?*', (route) =>
-            route.fulfill(jsonRoute(cloudWorkflows))
+            route.fulfill(jsonRoute(cloudWorkflows)),
           )
           await page.route('**/api/workflows/*', (route) => {
             const id = new URL(route.request().url()).pathname.split('/').pop()
@@ -188,10 +188,10 @@ test.describe(
               const sidebarFile: WorkflowSidebarFileResponse = {
                 path: SAVED_WORKFLOW_PATH,
                 modified: Date.parse(AT),
-                size: JSON.stringify(EMPTY_WORKFLOW).length
+                size: JSON.stringify(EMPTY_WORKFLOW).length,
               }
               return route.fulfill(jsonRoute(sidebarFile))
-            }
+            },
           )
           await page.route('**/api/userdata?*', (route) => {
             const dir = new URL(route.request().url()).searchParams.get('dir')
@@ -201,41 +201,41 @@ test.describe(
           await page.route('**/api/userdata/*', (route) => {
             const request = route.request()
             const path = decodeURIComponent(
-              new URL(request.url()).pathname.split('/userdata/')[1]
+              new URL(request.url()).pathname.split('/userdata/')[1],
             )
             if (request.method() !== 'GET' || path !== SAVED_WORKFLOW_PATH)
               return route.fallback()
             return route.fulfill(jsonRoute(EMPTY_WORKFLOW))
           })
-        }
+        },
       })
 
       const topbar = new Topbar(page)
       const agentPanel = new AgentPanel(page)
       const panel = await agentPanel.open()
       const unavailable = panel.getByText(
-        enMessages.agent.targetWorkflowUnavailable
+        enMessages.agent.targetWorkflowUnavailable,
       )
       const historyButton = panel.getByRole('button', {
-        name: enMessages.agent.showChatHistory
+        name: enMessages.agent.showChatHistory,
       })
       const recentHistory = panel.getByRole('region', {
-        name: enMessages.agent.historyRecent
+        name: enMessages.agent.historyRecent,
       })
       const draftRow = recentHistory.getByRole('button', {
         name: 'Lighting chat',
-        exact: true
+        exact: true,
       })
       const otherRow = recentHistory.getByRole('button', {
         name: 'Portrait chat',
-        exact: true
+        exact: true,
       })
 
       await test.step('the agent announces the draft it minted and the panel opens a tab for it', async () => {
         await expect(topbar.tabs).toHaveCount(1)
         hostSocket.send({
           type: 'agent_active_tab',
-          data: { workflow_id: DRAFT_WORKFLOW_ID, name: DRAFT_TAB_NAME }
+          data: { workflow_id: DRAFT_WORKFLOW_ID, name: DRAFT_TAB_NAME },
         })
         await expect(topbar.getWorkflowTab(DRAFT_TAB_NAME)).toBeVisible()
         await expect(topbar.getActiveTab()).toContainText(DRAFT_TAB_NAME)
@@ -247,7 +247,7 @@ test.describe(
         await expect(otherRow).toBeEnabled()
         await otherRow.click()
         await expect(panel.getByTestId('user-message-bubble')).toHaveText([
-          OTHER_REQUEST
+          OTHER_REQUEST,
         ])
         await expect(topbar.getWorkflowTab(SAVED_WORKFLOW_NAME)).toBeVisible()
       })
@@ -259,7 +259,7 @@ test.describe(
         await expect(draftRow).toBeEnabled()
         await draftRow.click()
         await expect(panel.getByTestId('user-message-bubble')).toHaveText([
-          DRAFT_REQUEST
+          DRAFT_REQUEST,
         ])
         await expect(unavailable).toBeHidden()
         await expect(topbar.getActiveTab()).toContainText(DRAFT_TAB_NAME)
@@ -270,5 +270,5 @@ test.describe(
         await expect(topbar.getWorkflowTab(DRAFT_TAB_NAME)).toHaveCount(1)
       })
     })
-  }
+  },
 )

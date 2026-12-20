@@ -14,7 +14,7 @@ describe('useCanvasResize', () => {
   beforeEach(() => {
     dpr = ref(1)
     vi.mocked(useDevicePixelRatio).mockReturnValue(
-      fromPartial({ pixelRatio: dpr })
+      fromPartial({ pixelRatio: dpr }),
     )
     vi.mocked(useResizeObserver).mockReturnValue(fromPartial({}))
   })
@@ -46,7 +46,7 @@ describe('useCanvasResize', () => {
     const onResize = vi.fn()
     const stop = useCanvasResize(
       shallowRef(document.createElement('canvas')),
-      onResize
+      onResize,
     )
 
     stop()

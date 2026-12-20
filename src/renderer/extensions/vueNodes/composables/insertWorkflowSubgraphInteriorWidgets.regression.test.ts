@@ -1,7 +1,7 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
-  WidgetCatalog
+  WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
 import { assert, beforeEach, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
@@ -10,16 +10,16 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
   stripGraphPrefix,
-  useWidgetValueStore
+  useWidgetValueStore,
 } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { AgentCrdtProjection } from '@/workbench/extensions/agent/crdt/agentCrdtProjection'
@@ -38,13 +38,13 @@ class InteriorWidgetNode extends LGraphNode {
 
 const catalog: WidgetCatalog = {
   types: {
-    'interior-widget': { widget_order: ['prompt'] }
-  }
+    'interior-widget': { widget_order: ['prompt'] },
+  },
 }
 
 const noopUi: WidgetUiCallbacks = {
   getTooltipText: () => '',
-  handleNodeRightClick: () => {}
+  handleNodeRightClick: () => {},
 }
 
 beforeEach(() => {
@@ -68,7 +68,7 @@ function bindProjection(workflowId: string, graph: LGraph) {
       seq: ++sequence,
       update,
       actor: 'agent:test',
-      opIds
+      opIds,
     }).applied
     return committed
   }
@@ -76,7 +76,7 @@ function bindProjection(workflowId: string, graph: LGraph) {
 
 function serializeWorkflow(graph: LGraph): InsertWorkflowOp['workflow'] {
   return JSON.parse(
-    JSON.stringify(graph.serialize())
+    JSON.stringify(graph.serialize()),
   ) as InsertWorkflowOp['workflow']
 }
 
@@ -107,22 +107,22 @@ it('produces a live Vue widget model for an inserted subgraph-interior node', ()
     base_version: 1,
     stamp: [1, 'agent:test'],
     op: 'insert_workflow',
-    workflow: serializeWorkflow(blueprint)
+    workflow: serializeWorkflow(blueprint),
   }
   const vector = Y.encodeStateVector(hostDoc)
   expect(applyOps(hostDoc, [operation], catalog).outcomes).toEqual([
-    { op_id: operation.op_id, outcome: 'applied' }
+    { op_id: operation.op_id, outcome: 'applied' },
   ])
   expect(
-    deliver(Y.encodeStateAsUpdate(hostDoc, vector), [operation.op_id])
+    deliver(Y.encodeStateAsUpdate(hostDoc, vector), [operation.op_id]),
   ).toBe(true)
 
   const instance = graph._nodes.find(
-    (node): node is SubgraphNode => node instanceof SubgraphNode
+    (node): node is SubgraphNode => node instanceof SubgraphNode,
   )
   assert(instance)
   const materialized = instance.subgraph._nodes.find(
-    (node) => node.type === 'interior-widget'
+    (node) => node.type === 'interior-widget',
   )
   assert(materialized)
   expect(String(materialized.id)).toContain(':')
@@ -132,7 +132,7 @@ it('produces a live Vue widget model for an inserted subgraph-interior node', ()
   assert(localNodeId)
   const widgetIds = useWidgetValueStore().getNodeWidgetIds(
     rootGraphId,
-    localNodeId
+    localNodeId,
   )
   const processed = computeProcessedWidgets({
     nodeData: materialized._state,
@@ -141,15 +141,15 @@ it('produces a live Vue widget model for an inserted subgraph-interior node', ()
     showAdvanced: false,
     isGraphReady: true,
     rootGraph: graph,
-    ui: noopUi
+    ui: noopUi,
   })
 
   expect(
     processed.map(({ visible, name, value }) => ({
       name,
       value,
-      visible
-    }))
+      visible,
+    })),
   ).toEqual([{ name: 'prompt', value: 'after insert', visible: true }])
 
   assert(processed[0])

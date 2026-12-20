@@ -28,16 +28,16 @@ const i18n = createI18n({
           downloadFailedReason: "The download couldn't be completed.",
           cancelledShort: 'Canceled',
           moreFailureOptions: 'More options for {model}',
-          askAgentAboutFailure: 'Ask agent about this failure'
-        }
-      }
-    }
-  }
+          askAgentAboutFailure: 'Ask agent about this failure',
+        },
+      },
+    },
+  },
 })
 
 function renderFailure(
   reason: 'cancelled' | 'error',
-  agent = { canAsk: ref(true), ask: vi.fn() }
+  agent = { canAsk: ref(true), ask: vi.fn() },
 ) {
   const onRetry = vi.fn()
   render(
@@ -48,16 +48,16 @@ function renderFailure(
             rowId: 'model-row',
             rowName: 'model.safetensors',
             state: { attempt: 1, reason, status: 'failed' },
-            onRetry
-          })
-        )
+            onRetry,
+          }),
+        ),
     }),
     {
       global: {
         plugins: [i18n],
-        provide: { [TemplateDownloadAgentKey]: agent }
-      }
-    }
+        provide: { [TemplateDownloadAgentKey]: agent },
+      },
+    },
   )
   return { onRetry, agent }
 }
@@ -86,12 +86,12 @@ describe('WorkflowTemplateDownloadFailure', () => {
     await user.click(moreButton()!)
     await user.click(
       await screen.findByRole('menuitem', {
-        name: 'Ask agent about this failure'
-      })
+        name: 'Ask agent about this failure',
+      }),
     )
 
     expect(agent.ask).toHaveBeenCalledWith([
-      { id: 'model-row', name: 'model.safetensors', reason: 'error' }
+      { id: 'model-row', name: 'model.safetensors', reason: 'error' },
     ])
   })
 

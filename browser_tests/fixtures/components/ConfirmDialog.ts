@@ -40,7 +40,7 @@ export class ConfirmDialog {
         (window.app?.extensionManager as WorkspaceStore | undefined)?.workflow
           .isBusy === false,
       undefined,
-      { timeout: 3000 }
+      { timeout: 3000 },
     )
   }
 }

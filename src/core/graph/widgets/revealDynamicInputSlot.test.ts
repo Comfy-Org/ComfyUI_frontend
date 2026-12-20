@@ -8,16 +8,16 @@ import { useLitegraphService } from '@/services/litegraphService'
 
 const defaultOptions = [
   { key: 'text_to_image', inputs: { required: { prompt: ['STRING', {}] } } },
-  { key: 'image_edit', inputs: { required: { image: ['IMAGE', {}] } } }
+  { key: 'image_edit', inputs: { required: { image: ['IMAGE', {}] } } },
 ]
 
 function nodeWithCombo(
-  options: { key: string; inputs: unknown }[] = defaultOptions
+  options: { key: string; inputs: unknown }[] = defaultOptions,
 ) {
   class TestNode extends LGraphNode {}
   const specV2 = transformInputSpecV1ToV2(
     ['COMFY_DYNAMICCOMBO_V3', { options }] as InputSpec,
-    { name: 'model', isOptional: false }
+    { name: 'model', isOptional: false },
   )
   Object.assign(TestNode, { nodeData: { inputs: { model: specV2 } } })
 
@@ -65,13 +65,13 @@ describe('revealDynamicInputSlot', () => {
               {
                 options: [
                   { key: 'a', inputs: { required: { n: ['INT', {}] } } },
-                  { key: 'b', inputs: { required: { m: ['MASK', {}] } } }
-                ]
-              }
-            ]
-          }
-        }
-      }
+                  { key: 'b', inputs: { required: { m: ['MASK', {}] } } },
+                ],
+              },
+            ],
+          },
+        },
+      },
     ])
 
     expect(revealDynamicInputSlot(node, 'MASK')).toBe(true)
@@ -89,27 +89,27 @@ describe('revealDynamicInputSlot', () => {
               {
                 options: [
                   { key: 'a', inputs: { required: { text: ['STRING', {}] } } },
-                  { key: 'b', inputs: { required: { mask: ['MASK', {}] } } }
-                ]
-              }
+                  { key: 'b', inputs: { required: { mask: ['MASK', {}] } } },
+                ],
+              },
             ],
             second: [
               'COMFY_DYNAMICCOMBO_V3',
               {
                 options: [
                   { key: 'a', inputs: { required: { count: ['INT', {}] } } },
-                  { key: 'b', inputs: { required: { image: ['IMAGE', {}] } } }
-                ]
-              }
-            ]
-          }
-        }
-      }
+                  { key: 'b', inputs: { required: { image: ['IMAGE', {}] } } },
+                ],
+              },
+            ],
+          },
+        },
+      },
     ])
     const siblingCombos = node.widgets.filter(
       (widget) =>
         Array.isArray(widget.options.values) &&
-        widget.options.values.join() === 'a,b'
+        widget.options.values.join() === 'a,b',
     )
     siblingCombos.forEach((widget, index) => {
       widget.name = `runtime_${index}`
@@ -121,7 +121,7 @@ describe('revealDynamicInputSlot', () => {
       .filter(
         (widget) =>
           Array.isArray(widget.options.values) &&
-          widget.options.values.join() === 'a,b'
+          widget.options.values.join() === 'a,b',
       )
       .map((widget) => widget.value)
     expect(siblingValues[0]).toBe('a')
@@ -147,11 +147,11 @@ describe('revealDynamicInputSlot', () => {
           required: {
             images: [
               'COMFY_AUTOGROW_V3',
-              { template: { input: { required: { image: ['IMAGE', {}] } } } }
-            ]
-          }
-        }
-      }
+              { template: { input: { required: { image: ['IMAGE', {}] } } } },
+            ],
+          },
+        },
+      },
     ])
 
     expect(revealDynamicInputSlot(node, 'IMAGE')).toBe(true)
@@ -165,10 +165,10 @@ describe('revealDynamicInputSlot', () => {
         inputs: {
           model: transformInputSpecV1ToV2(
             ['COMFY_DYNAMICCOMBO_V3', { options: [{ key: 'bad' }] }],
-            { name: 'model', isOptional: false }
-          )
-        }
-      }
+            { name: 'model', isOptional: false },
+          ),
+        },
+      },
     })
 
     expect(revealDynamicInputSlot(node, 'IMAGE')).toBe(false)

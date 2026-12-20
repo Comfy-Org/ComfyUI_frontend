@@ -22,19 +22,19 @@ function readSavedBindings(saved: unknown[]) {
     bindings: valid
       .filter((binding) => !isExcludedFromDistribution(binding))
       .map((binding) => new KeybindingImpl(binding)),
-    invalidCount: saved.length - valid.length
+    invalidCount: saved.length - valid.length,
   }
 }
 
 function reportDegradedRestore(
   message: string,
-  context: Record<string, unknown>
+  context: Record<string, unknown>,
 ) {
   reportError(new Error(message), {
     errorType: 'failure_restoring_user_keybindings',
     surface: 'platform',
     tags: { outcome: 'degraded' },
-    context
+    context,
   })
 }
 
@@ -131,13 +131,13 @@ export function useKeybindingService() {
       const runCommandIds = new Set([
         'Comfy.QueuePrompt',
         'Comfy.QueuePromptFront',
-        'Comfy.QueueSelectedOutputNodes'
+        'Comfy.QueueSelectedOutputNodes',
       ])
       if (runCommandIds.has(keybinding.commandId)) {
         await commandStore.execute(keybinding.commandId, {
           metadata: {
-            trigger_source: 'keybinding'
-          }
+            trigger_source: 'keybinding',
+          },
         })
       } else {
         await commandStore.execute(keybinding.commandId)
@@ -175,20 +175,20 @@ export function useKeybindingService() {
 
   function registerUserKeybindings() {
     const unset = readSavedBindings(
-      settingStore.get('Comfy.Keybinding.UnsetBindings')
+      settingStore.get('Comfy.Keybinding.UnsetBindings'),
     )
     const added = readSavedBindings(
-      settingStore.get('Comfy.Keybinding.NewBindings')
+      settingStore.get('Comfy.Keybinding.NewBindings'),
     )
     const conflicts = keybindingStore.restoreSavedChoices({
       unsetBindings: unset.bindings,
-      newBindings: added.bindings
+      newBindings: added.bindings,
     })
 
     const invalidCount = unset.invalidCount + added.invalidCount
     if (invalidCount > 0) {
       reportDegradedRestore('Saved keybindings contain malformed entries', {
-        invalidCount
+        invalidCount,
       })
     }
     const conflict = conflicts.at(0)
@@ -197,7 +197,7 @@ export function useKeybindingService() {
         combo: conflict.incoming.combo.serialize(),
         existingCommandId: conflict.existing.commandId,
         incomingCommandId: conflict.incoming.commandId,
-        conflictCount: conflicts.length
+        conflictCount: conflicts.length,
       })
     }
   }
@@ -206,7 +206,7 @@ export function useKeybindingService() {
     await settingStore.setMany({
       'Comfy.Keybinding.NewBindings': keybindingStore.getUserKeybindingValues(),
       'Comfy.Keybinding.UnsetBindings':
-        keybindingStore.getUserUnsetKeybindingValues()
+        keybindingStore.getUserUnsetKeybindingValues(),
     })
   }
 
@@ -215,6 +215,6 @@ export function useKeybindingService() {
     keybindHandler,
     registerCoreKeybindings,
     registerUserKeybindings,
-    persistUserKeybindings
+    persistUserKeybindings,
   }
 }

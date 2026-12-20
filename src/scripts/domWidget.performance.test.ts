@@ -20,14 +20,14 @@ describe('DOM widget layout-read matrix', () => {
             name: `legacy-${index}`,
             type: 'customtext',
             element: document.createElement('textarea'),
-            options: { getHeight: () => 50 }
-          })
+            options: { getHeight: () => 50 },
+          }),
       )
 
       for (const widget of widgets) widget.computeLayoutSize()
 
       expect(getStyle).toHaveBeenCalledTimes(count)
-    }
+    },
   )
 
   it.for(widgetCounts)(
@@ -43,14 +43,14 @@ describe('DOM widget layout-read matrix', () => {
             name: `hidden-${index}`,
             type: 'hidden',
             element: document.createElement('textarea'),
-            options: {}
-          })
+            options: {},
+          }),
       )
 
       for (const widget of widgets) widget.computeLayoutSize()
 
       expect(getStyle).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for(widgetCounts)(
@@ -67,13 +67,13 @@ describe('DOM widget layout-read matrix', () => {
             name: `component-${index}`,
             component,
             inputSpec: { name: `component-${index}`, type: 'string' },
-            options: {}
-          })
+            options: {},
+          }),
       )
 
       for (const widget of widgets) widget.computeLayoutSize()
 
       expect(getStyle).not.toHaveBeenCalled()
-    }
+    },
   )
 })

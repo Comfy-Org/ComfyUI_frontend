@@ -3,7 +3,7 @@ import { ref } from 'vue'
 
 import {
   recommendedScore,
-  templateFreshness
+  templateFreshness,
 } from '@comfyorg/shared-frontend-utils/templateRanking'
 
 export const useTemplateRankingStore = defineStore('templateRanking', () => {
@@ -15,17 +15,17 @@ export const useTemplateRankingStore = defineStore('templateRanking', () => {
   const computeDefaultScore = (
     dateStr: string | undefined,
     searchRank: number | undefined,
-    usage: number = 0
+    usage: number = 0,
   ): number =>
     recommendedScore(
       { date: dateStr, searchRank, usage },
       largestUsageScore.value,
-      Date.now()
+      Date.now(),
     )
 
   return {
     largestUsageScore,
     computeFreshness,
-    computeDefaultScore
+    computeDefaultScore,
   }
 })

@@ -3,19 +3,19 @@ import type { NodeValidationError, ResolvedCatalogErrorMessage } from './types'
 import {
   IMAGE_NOT_LOADED_CATALOG_ID,
   MISSING_CONNECTION_CATALOG_ID,
-  UNKNOWN_VALIDATION_ERROR_CATALOG_ID
+  UNKNOWN_VALIDATION_ERROR_CATALOG_ID,
 } from './catalogIds'
 import {
   normalizeNodeName,
   translateCatalogMessage,
-  translateOptionalCatalogMessage
+  translateOptionalCatalogMessage,
 } from './catalogI18n'
 import type { CatalogParams, ErrorResolveContext } from './catalogI18n'
 import {
   INPUT_LEVEL_VALIDATION_ERROR_TYPES,
   NODE_LEVEL_VALIDATION_ERROR_TYPES,
   getInputConfigBounds,
-  isImageNotLoadedValidationError
+  isImageNotLoadedValidationError,
 } from '@/utils/executionErrorUtil'
 
 const REQUIRED_INPUT_MISSING_TYPE = 'required_input_missing'
@@ -36,7 +36,7 @@ interface CopyKeys {
 
 const DEFAULT_COPY_KEYS: CopyKeys = {
   detailsKey: 'details',
-  toastMessageKey: 'toastMessage'
+  toastMessageKey: 'toastMessage',
 }
 
 const VALUE_SPECIFIC_COPY_RULES: Record<
@@ -48,24 +48,24 @@ const VALUE_SPECIFIC_COPY_RULES: Record<
 > = {
   return_type_mismatch: {
     requiredParams: ['expectedType', 'receivedType'],
-    suffix: 'WithTypes'
+    suffix: 'WithTypes',
   },
   invalid_input_type: {
     requiredParams: ['receivedValue', 'expectedType'],
-    suffix: 'WithValue'
+    suffix: 'WithValue',
   },
   value_smaller_than_min: {
     requiredParams: ['receivedValue', 'minValue'],
-    suffix: 'WithValue'
+    suffix: 'WithValue',
   },
   value_bigger_than_max: {
     requiredParams: ['receivedValue', 'maxValue'],
-    suffix: 'WithValue'
+    suffix: 'WithValue',
   },
   value_not_in_list: {
     requiredParams: ['receivedValue'],
-    suffix: 'WithValue'
-  }
+    suffix: 'WithValue',
+  },
 }
 
 type ValueSpecificCopyRule = (typeof VALUE_SPECIFIC_COPY_RULES)[string]
@@ -74,8 +74,8 @@ const NODE_LEVEL_VALIDATION_ERROR_RULES: Record<string, ValidationCatalogRule> =
   Object.fromEntries(
     Array.from(NODE_LEVEL_VALIDATION_ERROR_TYPES, (type) => [
       type,
-      { catalogId: type, itemLabel: 'node' } satisfies ValidationCatalogRule
-    ])
+      { catalogId: type, itemLabel: 'node' } satisfies ValidationCatalogRule,
+    ]),
   )
 
 const INPUT_LEVEL_VALIDATION_ERROR_RULES: Record<
@@ -84,17 +84,17 @@ const INPUT_LEVEL_VALIDATION_ERROR_RULES: Record<
 > = Object.fromEntries(
   Array.from(INPUT_LEVEL_VALIDATION_ERROR_TYPES, (type) => [
     type,
-    { catalogId: type, itemLabel: 'nodeInput' } satisfies ValidationCatalogRule
-  ])
+    { catalogId: type, itemLabel: 'nodeInput' } satisfies ValidationCatalogRule,
+  ]),
 )
 
 const VALIDATION_ERROR_RULES: Record<string, ValidationCatalogRule> = {
   ...INPUT_LEVEL_VALIDATION_ERROR_RULES,
   [REQUIRED_INPUT_MISSING_TYPE]: {
     catalogId: MISSING_CONNECTION_CATALOG_ID,
-    itemLabel: 'nodeInput'
+    itemLabel: 'nodeInput',
   },
-  ...NODE_LEVEL_VALIDATION_ERROR_RULES
+  ...NODE_LEVEL_VALIDATION_ERROR_RULES,
 }
 
 // Image-not-loaded shares the custom_validation_failed type, so type-keyed
@@ -103,12 +103,12 @@ const VALIDATION_ERROR_RULES: Record<string, ValidationCatalogRule> = {
 const IMAGE_NOT_LOADED_VALIDATION_RULE = {
   catalogId: IMAGE_NOT_LOADED_CATALOG_ID,
   itemLabel: 'node',
-  copyKeys: DEFAULT_COPY_KEYS
+  copyKeys: DEFAULT_COPY_KEYS,
 } satisfies ValidationCatalogRule
 
 const UNKNOWN_VALIDATION_ERROR_RULE = {
   catalogId: UNKNOWN_VALIDATION_ERROR_CATALOG_ID,
-  itemLabel: 'node'
+  itemLabel: 'node',
 } satisfies ValidationCatalogRule
 
 function getInputName(error: NodeValidationError): string {
@@ -145,7 +145,7 @@ function formatCatalogValue(value: unknown): string | undefined {
 
 function getInputConfigValue(
   error: NodeValidationError,
-  key: 'min' | 'max'
+  key: 'min' | 'max',
 ): string | undefined {
   return formatCatalogValue(getInputConfigBounds(error)[key])
 }
@@ -160,7 +160,7 @@ function getInputConfigType(error: NodeValidationError): string | undefined {
 function getValidationParams(
   error: NodeValidationError,
   nodeName: string,
-  inputName: string
+  inputName: string,
 ): CatalogParams {
   const params: CatalogParams = { nodeName, inputName }
   const receivedValue = formatCatalogValue(error.extra_info?.received_value)
@@ -184,19 +184,19 @@ function hasParams(params: CatalogParams, keys: string[]): boolean {
 
 function getValueSpecificCopyKeys(
   errorType: string,
-  params: CatalogParams
+  params: CatalogParams,
 ): CopyKeys {
   const rule = getValueSpecificRule(errorType)
   if (!rule || !hasParams(params, rule.requiredParams)) return DEFAULT_COPY_KEYS
 
   return {
     detailsKey: `details${rule.suffix}`,
-    toastMessageKey: `toastMessage${rule.suffix}`
+    toastMessageKey: `toastMessage${rule.suffix}`,
   }
 }
 
 function getValueSpecificRule(
-  errorType: string
+  errorType: string,
 ): ValueSpecificCopyRule | undefined {
   return VALUE_SPECIFIC_COPY_RULES[errorType]
 }
@@ -205,7 +205,7 @@ function getRawDetailsCopyKeys(error: NodeValidationError): CopyKeys {
   return error.details?.trim()
     ? {
         detailsKey: 'detailsWithRawDetails',
-        toastMessageKey: 'toastMessageWithRawDetails'
+        toastMessageKey: 'toastMessageWithRawDetails',
       }
     : DEFAULT_COPY_KEYS
 }
@@ -215,13 +215,13 @@ function getRawDetailsOnlyCopyKeys(error: NodeValidationError): CopyKeys {
 
   return {
     detailsKey: 'detailsWithRawDetails',
-    toastMessageKey: 'toastMessage'
+    toastMessageKey: 'toastMessage',
   }
 }
 
 function getValidationCopyKeys(
   error: NodeValidationError,
-  params: CatalogParams
+  params: CatalogParams,
 ): CopyKeys {
   if (
     error.type === 'exception_during_validation' ||
@@ -245,7 +245,7 @@ function resolveValidationCatalogCopy(
   error: NodeValidationError,
   context: ErrorResolveContext,
   localeKey: string,
-  rule: ValidationCatalogRule
+  rule: ValidationCatalogRule,
 ): ResolvedCatalogErrorMessage {
   const nodeName = normalizeNodeName(context.nodeDisplayName)
   const inputName = getInputName(error)
@@ -257,7 +257,7 @@ function resolveValidationCatalogCopy(
   const params = {
     ...getValidationParams(error, nodeName, inputName),
     errorType: error.type || 'unknown',
-    rawDetails
+    rawDetails,
   }
   const keyPrefix = `errorCatalog.validationErrors.${localeKey}`
   const titleFallback = error.message || error.type
@@ -272,46 +272,46 @@ function resolveValidationCatalogCopy(
     displayTitle: translateCatalogMessage(
       `${keyPrefix}.title`,
       titleFallback,
-      params
+      params,
     ),
     displayMessage: translateCatalogMessage(
       `${keyPrefix}.message`,
       error.message,
-      params
+      params,
     ),
     displayDetails: translateOptionalCatalogMessage(
       `${keyPrefix}.${copyKeys.detailsKey}`,
       error.details,
-      params
+      params,
     ),
     displayItemLabel: translateCatalogMessage(
       `${keyPrefix}.itemLabel`,
       itemLabelFallback,
-      params
+      params,
     ),
     toastTitle: translateCatalogMessage(
       `${keyPrefix}.toastTitle`,
       titleFallback,
-      params
+      params,
     ),
     toastMessage: translateCatalogMessage(
       `${keyPrefix}.${copyKeys.toastMessageKey}`,
       error.message,
-      params
-    )
+      params,
+    ),
   }
 }
 
 export function resolveNodeValidationErrorMessage(
   error: NodeValidationError,
-  context: ErrorResolveContext
+  context: ErrorResolveContext,
 ): ResolvedCatalogErrorMessage {
   if (isImageNotLoadedValidationError(error)) {
     return resolveValidationCatalogCopy(
       error,
       context,
       'image_not_loaded',
-      IMAGE_NOT_LOADED_VALIDATION_RULE
+      IMAGE_NOT_LOADED_VALIDATION_RULE,
     )
   }
 
@@ -323,8 +323,8 @@ export function resolveNodeValidationErrorMessage(
       'unknown_validation_error',
       {
         ...UNKNOWN_VALIDATION_ERROR_RULE,
-        copyKeys: getRawDetailsOnlyCopyKeys(error)
-      }
+        copyKeys: getRawDetailsOnlyCopyKeys(error),
+      },
     )
   }
 

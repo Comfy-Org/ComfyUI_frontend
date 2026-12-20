@@ -17,7 +17,7 @@ const minimalWorkflow: ComfyWorkflowJSON = {
   last_node_id: 0,
   last_link_id: 0,
   nodes: [],
-  links: []
+  links: [],
 }
 
 beforeEach(() => {
@@ -46,7 +46,7 @@ describe('workflowActionsService.exportWorkflowAction', () => {
     expect(result).toEqual({ success: true })
     expect(utils.downloadBlob).toHaveBeenCalledWith(
       'custom.json',
-      expect.any(Blob)
+      expect.any(Blob),
     )
   })
 
@@ -60,7 +60,7 @@ describe('workflowActionsService.exportWorkflowAction', () => {
     expect(useDialogService().prompt).not.toHaveBeenCalled()
     expect(utils.downloadBlob).toHaveBeenCalledWith(
       'default.json',
-      expect.any(Blob)
+      expect.any(Blob),
     )
   })
 
@@ -71,7 +71,7 @@ describe('workflowActionsService.exportWorkflowAction', () => {
 
     expect(result).toEqual({
       success: false,
-      error: 'No workflow data available'
+      error: 'No workflow data available',
     })
     expect(utils.downloadBlob).not.toHaveBeenCalled()
   })
@@ -85,7 +85,7 @@ describe('workflowActionsService.openWorkflowAction', () => {
 
     expect(result).toEqual({
       success: false,
-      error: 'No workflow data available'
+      error: 'No workflow data available',
     })
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
   })
@@ -95,8 +95,8 @@ describe('workflowActionsService.openWorkflowAction', () => {
     {
       name: 'an already-presented incomplete load',
       opened: false,
-      expected: { success: false, errorPresentation: 'handled' }
-    }
+      expected: { success: false, errorPresentation: 'handled' },
+    },
   ])('returns the outcome of $name', async ({ opened, expected }) => {
     vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(opened)
     const { openWorkflowAction } = useWorkflowActionsService()
@@ -105,7 +105,7 @@ describe('workflowActionsService.openWorkflowAction', () => {
 
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
       expect.anything(),
-      { initiator: 'user', opening: 'brought_in' }
+      { initiator: 'user', opening: 'brought_in' },
     )
     expect(result).toEqual(expected)
   })
@@ -114,13 +114,13 @@ describe('workflowActionsService.openWorkflowAction', () => {
     {
       name: 'an already-presented rejection',
       error: markGraphLoadFailurePresented(new Error('serializer blew up')),
-      errorPresentation: 'handled'
+      errorPresentation: 'handled',
     },
     {
       name: 'an unpresented rejection',
       error: new Error('serializer blew up'),
-      errorPresentation: undefined
-    }
+      errorPresentation: undefined,
+    },
   ])('propagates $name', async ({ error, errorPresentation }) => {
     vi.mocked(useWorkflowService().openWorkflow).mockRejectedValue(error)
     const { openWorkflowAction } = useWorkflowActionsService()
@@ -130,7 +130,7 @@ describe('workflowActionsService.openWorkflowAction', () => {
     expect(result).toEqual({
       success: false,
       error: 'serializer blew up',
-      errorPresentation
+      errorPresentation,
     })
   })
 })

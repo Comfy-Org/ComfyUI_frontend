@@ -6,33 +6,33 @@ import type {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  Vector2
+  Vector2,
 } from '@/lib/litegraph/src/litegraph'
 import type { MissingModelPipelineResult } from '@/platform/workflowErrors/missingModel/types'
 import type {
   MissingNodeType,
-  WorkflowOpening
+  WorkflowOpening,
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import type { SettingParams } from '@comfyorg/settings-core/types'
 import type {
   ComfyApiWorkflow,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
 import type { Keybinding } from '@comfyorg/keybindings/types'
 import type {
   ExecutionErrorWsMessage,
   NodeExecutionOutput,
-  ProgressWsMessage
+  ProgressWsMessage,
 } from '@comfyorg/api-client/executionTypes'
 import type { NodeError } from '@comfyorg/api-client/types'
 import type {
   DroppedFileKind,
   WorkflowOpenSource,
-  WorkflowQueueIntent
+  WorkflowQueueIntent,
 } from '@comfyorg/telemetry/types'
 import type {
   ComfyWorkflow,
-  LoadedComfyWorkflow
+  LoadedComfyWorkflow,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
@@ -42,14 +42,14 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { ComfyCommand } from '@comfyorg/keybindings/commandStore'
 import type {
   NodeExecutionId,
-  NodeLocatorId
+  NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
 import type {
   BottomPanelExtension,
   ExtensionManager,
-  ExtensionProvenance
+  ExtensionProvenance,
 } from '@/types/extensionTypes'
 
 export type ComfyWidgetConstructor = (
@@ -57,7 +57,7 @@ export type ComfyWidgetConstructor = (
   inputName: string,
   inputData: InputSpec,
   app: ComfyApp,
-  widgetName?: string
+  widgetName?: string,
 ) => { widget: IBaseWidget; minWidth?: number; minHeight?: number }
 
 export type CustomComfyWidgetConstructor = (
@@ -197,7 +197,7 @@ export interface ComfyApp {
     clean?: boolean,
     restore_view?: boolean,
     workflow?: string | null | ComfyWorkflow,
-    options?: LoadGraphDataOptions
+    options?: LoadGraphDataOptions,
   ): Promise<LoadedComfyWorkflow | boolean | undefined>
   /** Create a root graph wired with the app's per-graph lifecycle hooks. */
   createRootGraph(): LGraph
@@ -210,17 +210,17 @@ export interface ComfyApp {
     reloadDefs?: boolean
   }): Promise<MissingModelPipelineResult>
   graphToPrompt(
-    graph?: LGraph
+    graph?: LGraph,
   ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }>
   queuePrompt(
     number: number,
     batchCount?: number,
-    options?: QueuePromptOptions
+    options?: QueuePromptOptions,
   ): Promise<boolean>
   queuePrompt(
     number: number,
     batchCount: number,
-    queueNodeIds: NodeExecutionId[]
+    queueNodeIds: NodeExecutionId[],
   ): Promise<boolean>
   showErrorOnFileLoad(file: File): void
   handleFile(
@@ -230,7 +230,7 @@ export interface ComfyApp {
       deferWarnings?: boolean
       onNodeCreated?: (node: LGraphNode) => void
       initiator?: 'user'
-    }
+    },
   ): Promise<void | false>
   handleFileList(fileList: File[]): Promise<void>
   handleAudioFileList(fileList: File[]): Promise<void>
@@ -244,7 +244,7 @@ export interface ComfyApp {
     options?: Pick<
       LoadGraphDataOptions,
       'deferWarnings' | 'initiator' | 'newWorkflow'
-    >
+    >,
   ): Promise<void | false>
   registerExtension(extension: ComfyExtension): void
   collectCanvasMenuItems(canvas: LGraphCanvas): IContextMenuValue[]
@@ -383,7 +383,7 @@ export interface ComfyExtension {
    */
   addCustomNodeDefs?(
     defs: Record<string, ComfyNodeDef>,
-    app: ComfyApp
+    app: ComfyApp,
   ): Promise<void> | void
   // TODO(huchenlei): We should deprecate the async return value of
   // getCustomWidgets.
@@ -423,7 +423,7 @@ export interface ComfyExtension {
   beforeRegisterNodeDef?(
     nodeType: typeof LGraphNode,
     nodeData: ComfyNodeDef,
-    app: ComfyApp
+    app: ComfyApp,
   ): Promise<void> | void
 
   /**
@@ -477,7 +477,7 @@ export interface ComfyExtension {
     graphData: ComfyWorkflowJSON,
     missingNodeTypes: MissingNodeType[],
     app: ComfyApp,
-    context: GraphConfigureContext
+    context: GraphConfigureContext,
   ): Promise<void> | void
 
   /**
@@ -489,7 +489,7 @@ export interface ComfyExtension {
   afterConfigureGraph?(
     missingNodeTypes: MissingNodeType[],
     app: ComfyApp,
-    context: GraphConfigureContext
+    context: GraphConfigureContext,
   ): Promise<void> | void
 
   /**
@@ -512,7 +512,7 @@ export interface ComfyExtension {
   onAuthUserLogout?(): Promise<void> | void
 
   onNodeOutputsUpdated?(
-    nodeOutputs: Partial<Record<NodeLocatorId, NodeExecutionOutput>>
+    nodeOutputs: Partial<Record<NodeLocatorId, NodeExecutionOutput>>,
   ): void
 
   [key: string]: unknown

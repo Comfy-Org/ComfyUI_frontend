@@ -5,14 +5,14 @@ import { once } from 'es-toolkit'
 
 import {
   COMFY_RUM_APPLICATION,
-  COMFY_RUM_SESSION_PERSISTENCE
+  COMFY_RUM_SESSION_PERSISTENCE,
 } from '@comfyorg/shared-frontend-utils/telemetry'
 
 import { rumBeforeSend } from './datadogRumBeforeSend'
 import { trackUserManualRefresh } from './manualRefreshTracker'
 import {
   installDatadogRum,
-  resolveDeployEnv
+  resolveDeployEnv,
 } from '@comfyorg/telemetry/rumContext'
 
 const FRONTEND_CONTEXT_FETCH_TIMEOUT_MS = 1_000
@@ -21,7 +21,7 @@ async function setFrontendContext(): Promise<void> {
   const response = await fetch(window.location.origin, {
     method: 'HEAD',
     cache: 'no-store',
-    signal: createTimeoutSignal(FRONTEND_CONTEXT_FETCH_TIMEOUT_MS)
+    signal: createTimeoutSignal(FRONTEND_CONTEXT_FETCH_TIMEOUT_MS),
   })
   if (!response.ok) return
 
@@ -34,7 +34,7 @@ async function setFrontendContext(): Promise<void> {
 async function initializeDatadogRum(env: string): Promise<void> {
   datadogRum.setGlobalContextProperty(
     'comfyui_frontend_version',
-    __COMFYUI_FRONTEND_VERSION__
+    __COMFYUI_FRONTEND_VERSION__,
   )
   await setFrontendContext().catch(() => {})
   if (datadogRum.getInitConfiguration()) return
@@ -49,7 +49,7 @@ async function initializeDatadogRum(env: string): Promise<void> {
     sessionReplaySampleRate: 0,
     sessionPersistence: COMFY_RUM_SESSION_PERSISTENCE,
     trackFeatureFlagsForEvents: ['action', 'vital', 'long_task', 'resource'],
-    allowedTracingUrls: [/^https:\/\/[^/]+\.comfy\.org/]
+    allowedTracingUrls: [/^https:\/\/[^/]+\.comfy\.org/],
   })
   trackUserManualRefresh()
 }
@@ -60,5 +60,5 @@ export const initDatadogRum = once(
     const env = resolveDeployEnv(hostname)
     if (!env || datadogRum.getInitConfiguration()) return Promise.resolve()
     return initializeDatadogRum(env)
-  }
+  },
 )

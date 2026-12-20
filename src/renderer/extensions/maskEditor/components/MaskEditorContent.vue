@@ -32,7 +32,7 @@ const loadController = new AbortController()
 const loaded = ref(false)
 const brushAdjustment = {
   useDominantAxis: settings.get('Comfy.MaskEditor.UseDominantAxis'),
-  brushAdjustmentSpeed: settings.get('Comfy.MaskEditor.BrushAdjustmentSpeed')
+  brushAdjustmentSpeed: settings.get('Comfy.MaskEditor.BrushAdjustmentSpeed'),
 }
 
 brushPersistence.loadAndApply()

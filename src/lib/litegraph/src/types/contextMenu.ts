@@ -1,6 +1,6 @@
 import type {
   ContextMenu,
-  LGraphNode
+  LGraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
 
 import type { IFoundSlot } from '@comfyorg/graph-model/slots'
@@ -12,7 +12,7 @@ interface IContextMenuBase {
 
 export interface IContextMenuOptions<
   TValue = unknown,
-  TExtra = unknown
+  TExtra = unknown,
 > extends IContextMenuBase {
   ignore_item_callbacks?: boolean
   parentMenu?: ContextMenu<TValue>
@@ -31,14 +31,14 @@ export interface IContextMenuOptions<
     options?: unknown,
     event?: MouseEvent,
     previous_menu?: ContextMenu<TValue>,
-    extra?: unknown
+    extra?: unknown,
   ): void | boolean | Promise<void | boolean>
 }
 
 export interface IContextMenuValue<
   TValue = unknown,
   TExtra = unknown,
-  TCallbackValue = unknown
+  TCallbackValue = unknown,
 > extends IContextMenuBase {
   value?: TValue
   content: string | undefined
@@ -54,18 +54,18 @@ export interface IContextMenuValue<
     options?: unknown,
     event?: MouseEvent,
     previous_menu?: ContextMenu<TValue>,
-    extra?: TExtra
+    extra?: TExtra,
   ): void | boolean | Promise<void | boolean>
 }
 
 interface IContextMenuSubmenu<
-  TValue = unknown
+  TValue = unknown,
 > extends IContextMenuOptions<TValue> {
   options: ConstructorParameters<ContextMenu<TValue>['constructor']>[0]
 }
 
 export interface ContextMenuDivElement<
-  TValue = unknown
+  TValue = unknown,
 > extends HTMLDivElement {
   value?: string | IContextMenuValue<TValue>
   onclick_callback?: never

@@ -6,20 +6,20 @@ describe('filterWorkflows', () => {
     'default',
     'image/Load Image',
     'audio/Load Audio',
-    'image/Upscale Image'
+    'image/Upscale Image',
   ]
 
   it('matches workflow paths case-insensitively', () => {
     expect(filterWorkflows(workflows, 'IMAGE')).toEqual([
       'image/Load Image',
-      'image/Upscale Image'
+      'image/Upscale Image',
     ])
   })
 
   it('matches substrings anywhere in the workflow path', () => {
     expect(filterWorkflows(workflows, 'load')).toEqual([
       'image/Load Image',
-      'audio/Load Audio'
+      'audio/Load Audio',
     ])
   })
 

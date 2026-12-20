@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest'
 import type {
   LGraph,
   LGraphNode,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   collectMissingNodes,
-  graphHasMissingNodes
+  graphHasMissingNodes,
 } from '@/platform/customNodes/manager/utils/graphHasMissingNodes'
 import type { NodeDefLookup } from '@/platform/customNodes/manager/utils/graphHasMissingNodes'
 
@@ -28,13 +28,13 @@ const createSubgraph = (nodes: LGraphNode[]): Subgraph => {
 
 const createNode = (
   type?: string,
-  subgraphNodes?: LGraphNode[]
+  subgraphNodes?: LGraphNode[],
 ): LGraphNode => {
   return fromAny<LGraphNode, unknown>({
     id: nodeIdCounter++,
     type,
     isSubgraphNode: subgraphNodes ? () => true : undefined,
-    subgraph: subgraphNodes ? createSubgraph(subgraphNodes) : undefined
+    subgraph: subgraphNodes ? createSubgraph(subgraphNodes) : undefined,
   })
 }
 
@@ -55,7 +55,7 @@ describe('graphHasMissingNodes', () => {
     const graph = createGraph([createNode('FooNode'), createNode('BarNode')])
     const nodeDefs: NodeDefs = {
       FooNode: mockNodeDef,
-      BarNode: mockNodeDef
+      BarNode: mockNodeDef,
     }
 
     expect(graphHasMissingNodes(graph, nodeDefs)).toBe(false)
@@ -64,10 +64,10 @@ describe('graphHasMissingNodes', () => {
   it('returns true when at least one node is missing', () => {
     const graph = createGraph([
       createNode('FooNode'),
-      createNode('MissingNode')
+      createNode('MissingNode'),
     ])
     const nodeDefs: NodeDefs = {
-      FooNode: mockNodeDef
+      FooNode: mockNodeDef,
     }
 
     expect(graphHasMissingNodes(graph, nodeDefs)).toBe(true)
@@ -75,10 +75,10 @@ describe('graphHasMissingNodes', () => {
 
   it('checks nodes nested in subgraphs', () => {
     const graph = createGraph([
-      createNode('ContainerNode', [createNode('InnerMissing')])
+      createNode('ContainerNode', [createNode('InnerMissing')]),
     ])
     const nodeDefs: NodeDefs = {
-      ContainerNode: mockNodeDef
+      ContainerNode: mockNodeDef,
     }
 
     const missingNodes = collectMissingNodes(graph, nodeDefs)
@@ -96,14 +96,14 @@ describe('graphHasMissingNodes', () => {
     const deepGraph = createGraph([
       createNode('Layer1', [
         createNode('Layer2', [
-          createNode('Layer3', [createNode('MissingDeep')])
-        ])
-      ])
+          createNode('Layer3', [createNode('MissingDeep')]),
+        ]),
+      ]),
     ])
     const nodeDefs: NodeDefs = {
       Layer1: mockNodeDef,
       Layer2: mockNodeDef,
-      Layer3: mockNodeDef
+      Layer3: mockNodeDef,
     }
 
     const missingNodes = collectMissingNodes(deepGraph, nodeDefs)

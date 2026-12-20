@@ -9,7 +9,7 @@ test.describe('Subgraph CRUD', { tag: ['@slow', '@subgraph'] }, () => {
   test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
   async function duplicateSubgraphNodeViaAltDrag(
-    comfyPage: ComfyPage
+    comfyPage: ComfyPage,
   ): Promise<void> {
     const subgraphNode = await comfyPage.nodeOps.getNodeRefById('2')
     const subgraphPos = await subgraphNode.getPosition()
@@ -29,10 +29,10 @@ test.describe('Subgraph CRUD', { tag: ['@slow', '@subgraph'] }, () => {
 
   test.describe('Subgraph Unpacking', () => {
     test('Unpacking subgraph with duplicate links does not create extra links', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-duplicate-links'
+        'subgraphs/subgraph-duplicate-links',
       )
 
       const result = await comfyPage.page.evaluate(() => {
@@ -50,7 +50,7 @@ test.describe('Subgraph CRUD', { tag: ['@slow', '@subgraph'] }, () => {
         if (!ksampler) return { error: 'No KSampler found after unpack' }
 
         const linkedInputCount = ksampler.inputs.filter(
-          (input) => input.link != null
+          (input) => input.link != null,
         ).length
 
         return { linkCount, linkedInputCount, nodeCount: nodes.length }
@@ -76,7 +76,7 @@ test.describe('Subgraph CRUD', { tag: ['@slow', '@subgraph'] }, () => {
         .poll(
           async () =>
             (await comfyPage.nodeOps.getNodeRefsByTitle(NEW_SUBGRAPH_TITLE))
-              .length
+              .length,
         )
         .toBe(1)
       await expect.poll(() => comfyPage.subgraph.getNodeCount()).toBe(1)
@@ -101,7 +101,7 @@ test.describe('Subgraph CRUD', { tag: ['@slow', '@subgraph'] }, () => {
 
     test.describe('Subgraph Copy', () => {
       test('Can duplicate a subgraph node by alt-dragging', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -111,13 +111,13 @@ test.describe('Subgraph CRUD', { tag: ['@slow', '@subgraph'] }, () => {
           .poll(
             async () =>
               (await comfyPage.nodeOps.getNodeRefsByTitle(NEW_SUBGRAPH_TITLE))
-                .length
+                .length,
           )
           .toBe(2)
       })
 
       test('Alt-dragging a subgraph node creates a new subgraph type', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -127,7 +127,7 @@ test.describe('Subgraph CRUD', { tag: ['@slow', '@subgraph'] }, () => {
           .poll(
             async () =>
               (await comfyPage.nodeOps.getNodeRefsByTitle(NEW_SUBGRAPH_TITLE))
-                .length
+                .length,
           )
           .toBe(2)
 

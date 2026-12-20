@@ -15,7 +15,7 @@ interface CompositorAutoSaveSession extends CompositorLayerStateSession {
 
 export function useCompositorAutoSave(
   session: CompositorAutoSaveSession,
-  node: LGraphNode
+  node: LGraphNode,
 ) {
   const save = debounce(() => {
     saveCompositorLayerState(session, node)

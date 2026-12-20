@@ -6,7 +6,7 @@ import {
   canManageBillingFact,
   endingNoticeStartsAtFact,
   runDeniedPaymentPastDueFact,
-  serveBillingNotices
+  serveBillingNotices,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import userEvent from '@testing-library/user-event'
@@ -17,12 +17,12 @@ import { createI18n } from 'vue-i18n'
 
 import type {
   BillingPortalOutcome,
-  SubscriptionInfo
+  SubscriptionInfo,
 } from '@/platform/billing/composables/types'
 import type {
   BillingStatus,
   BillingTopUpDenial,
-  RenewalInvoice
+  RenewalInvoice,
 } from '@comfyorg/billing-core'
 import type { WorkspaceWithRole } from '@comfyorg/ingest-types'
 import BillingStatusBanner from '@/platform/billing/legacy160/platform/billing/components/settings/BillingStatusBanner.vue'
@@ -45,7 +45,7 @@ const state = vi.hoisted(() => ({
     hasFunds: true,
     isCancelled: false,
     endDate: null,
-    scheduledChange: null
+    scheduledChange: null,
   } as Subscription | null,
   nextCreditRefillAt: null as string | null,
   workspaceType: 'team' as WorkspaceWithRole['type'],
@@ -55,18 +55,20 @@ const state = vi.hoisted(() => ({
   shouldUseWorkspaceBilling: true,
   renewalInvoice: null as RenewalInvoice | null,
   manageSubscription: vi.fn(async (): Promise<BillingPortalOutcome> => ({
-    ok: true
+    ok: true,
   })),
-  handleResubscribe: vi.fn()
+  handleResubscribe: vi.fn(),
 }))
 
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingRouting'),
   () => ({
     useBillingRouting: () => ({
-      shouldUseWorkspaceBilling: computed(() => state.shouldUseWorkspaceBilling)
-    })
-  })
+      shouldUseWorkspaceBilling: computed(
+        () => state.shouldUseWorkspaceBilling,
+      ),
+    }),
+  }),
 )
 
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
@@ -80,36 +82,36 @@ vi.mock<unknown>(
   () => ({
     useBillingContext: () => ({
       canAccessSubscriptionFeatures: computed(
-        () => state.canAccessSubscriptionFeatures
+        () => state.canAccessSubscriptionFeatures,
       ),
       isTeamPlan: computed(() => state.isTeamPlan),
       billingStatus: computed(
-        () => state.billingStatus as BillingStatus | null
+        () => state.billingStatus as BillingStatus | null,
       ),
       subscriptionStatus: computed(() => state.subscriptionStatus),
       subscription: computed(() => state.subscription),
       plans: computed(() => [
-        { slug: 'pro-annual', tier: 'PRO', duration: 'ANNUAL' }
+        { slug: 'pro-annual', tier: 'PRO', duration: 'ANNUAL' },
       ]),
       renewalDate: computed(() => '2026-12-15T00:00:00Z'),
       renewalInvoice: computed(() => state.renewalInvoice),
       nextCreditRefillAt: computed(() => state.nextCreditRefillAt),
       manageSubscription: state.manageSubscription,
       fetchStatus: vi.fn(),
-      fetchBalance: vi.fn()
-    })
-  })
+      fetchBalance: vi.fn(),
+    }),
+  }),
 )
 
 vi.mock<unknown>(import('@/platform/billing/composables/useBillingUI'), () => ({
   useBillingUI: () => ({
     permissions: computed(() => ({
       canManageSubscription: state.canManageSubscription,
-      canManageSubscriptionLifecycle: state.canManageSubscriptionLifecycle
+      canManageSubscriptionLifecycle: state.canManageSubscriptionLifecycle,
     })),
     workspaceType: computed(() => state.workspaceType),
-    canReactivatePlan: computed(() => state.canReactivatePlan)
-  })
+    canReactivatePlan: computed(() => state.canReactivatePlan),
+  }),
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
@@ -117,32 +119,32 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/billing/composables/useResubscribe'), () => ({
   useResubscribe: () => ({
     isResubscribing: computed(() => false),
-    handleResubscribe: state.handleResubscribe
-  })
+    handleResubscribe: state.handleResubscribe,
+  }),
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 
 vi.mock(import('@/platform/workspace/utils/platformLink'), () => ({
   platformLink: (path: `/${string}`, correlationId?: string) =>
-    `https://platform.test${path}?correlation_id=${correlationId}`
+    `https://platform.test${path}?correlation_id=${correlationId}`,
 }))
 
 function grantOpenPlans(granted: boolean) {
   useBillingCapabilities().canOpenPlans = computed(() =>
-    receiveServerFact('can_open_plans', granted)
+    receiveServerFact('can_open_plans', granted),
   )
 }
 
 function expectChoosePlanLink() {
   const link = within(screen.getByRole('status')).getByRole('link', {
-    name: 'Choose a plan'
+    name: 'Choose a plan',
   })
   expect(link).toHaveAttribute(
     'href',
     expect.stringMatching(
-      /^https:\/\/platform\.test\/profile\/billing\/plans\?correlation_id=.+$/
-    )
+      /^https:\/\/platform\.test\/profile\/billing\/plans\?correlation_id=.+$/,
+    ),
   )
   expect(link).toHaveAttribute('target', '_blank')
   expect(link).toHaveAttribute('data-variant', 'inverted')
@@ -159,15 +161,15 @@ const i18n = createI18n({
             "Buying credits isn't available right now. Try again later.",
           paymentPastDue: 'Update your payment method to add credits.',
           unavailable:
-            "Adding credits isn't available for this workspace right now."
-        }
+            "Adding credits isn't available for this workspace right now.",
+        },
       },
       workspacePanel: {
         billingTab: { plan: { actions: { choosePlan: 'Choose a plan' } } },
         members: {
           endedTeamTitle: 'Your Team plan has ended',
           endedEnterpriseTitle: 'Your Enterprise plan has ended',
-          endedPlanTitle: 'Your plan has ended'
+          endedPlanTitle: 'Your plan has ended',
         },
         billingStatus: {
           outOfCredits: {
@@ -199,7 +201,7 @@ const i18n = createI18n({
             pausedPersonalBodyNoDate:
               "You've used all your credits. Buying credits isn't available right now. Try again later, or message support.",
             addCredits: 'Add credits',
-            dismiss: 'Dismiss'
+            dismiss: 'Dismiss',
           },
           ending: {
             title: 'Your Team plan ends on {date}',
@@ -212,7 +214,7 @@ const i18n = createI18n({
             enterpriseBody:
               'Members keep full access until then. Reach out to our sales team to extend.',
             reactivate: 'Resume plan',
-            contactSales: 'Contact sales'
+            contactSales: 'Contact sales',
           },
           planEnded: {
             teamTitle: 'Your Team plan ended on {date}',
@@ -227,19 +229,19 @@ const i18n = createI18n({
             enterpriseBody: 'Contact sales to start a new Enterprise plan.',
             planTitle: 'Your plan ended on {date}',
             salesBody: 'Contact sales to start a new plan.',
-            salesMemberBody: 'Ask your workspace owner to contact sales.'
+            salesMemberBody: 'Ask your workspace owner to contact sales.',
           },
           paused: {
             body: "This workspace's subscription is paused. Update payment to resume.",
             invoiceBody:
-              "This workspace's subscription is paused. Pay the {amount} invoice to resume, or update your payment method."
+              "This workspace's subscription is paused. Pay the {amount} invoice to resume, or update your payment method.",
           },
           planChange: {
             title: 'Your plan changes to {plan} on {date}.',
-            body: 'Your current plan stays active until then.'
+            body: 'Your current plan stays active until then.',
           },
-          updatePayment: 'Update payment'
-        }
+          updatePayment: 'Update payment',
+        },
       },
       subscription: {
         teamPlanName: 'Team',
@@ -249,29 +251,29 @@ const i18n = createI18n({
           creator: { name: 'Creator' },
           founder: { name: "Founder's Edition" },
           pro: { name: 'Pro' },
-          enterprise: { name: 'Enterprise' }
+          enterprise: { name: 'Enterprise' },
         },
         paymentRecovery: {
           title: 'Subscription paused',
           payInvoiceCta: 'Pay invoice',
           memberDescription:
-            "Ask your workspace owner to restore the workspace's subscription."
-        }
-      }
-    }
-  }
+            "Ask your workspace owner to restore the workspace's subscription.",
+        },
+      },
+    },
+  },
 })
 
 const globalOptions = {
-  plugins: [i18n]
+  plugins: [i18n],
 }
 
 function renderBanner(
-  section?: 'planCredits' | 'members' | 'allowlist' | 'billing'
+  section?: 'planCredits' | 'members' | 'allowlist' | 'billing',
 ) {
   return render(BillingStatusBanner, {
     props: { section },
-    global: globalOptions
+    global: globalOptions,
   })
 }
 
@@ -280,7 +282,7 @@ function exhausted() {
     hasFunds: false,
     isCancelled: false,
     endDate: null,
-    scheduledChange: null
+    scheduledChange: null,
   }
 }
 
@@ -292,8 +294,8 @@ function scheduledFor(planSlug: string) {
     scheduledChange: {
       plan_slug: planSlug,
       effective_at: '2026-10-01T00:00:00Z',
-      team_credit_stop: null
-    }
+      team_credit_stop: null,
+    },
   }
 }
 
@@ -315,7 +317,7 @@ function personalProWorkspace() {
     isCancelled: false,
     endDate: null,
     scheduledChange: null,
-    tier: 'PRO'
+    tier: 'PRO',
   }
 }
 
@@ -331,7 +333,7 @@ describe('BillingStatusBanner', () => {
       hasFunds: true,
       isCancelled: false,
       endDate: null,
-      scheduledChange: null
+      scheduledChange: null,
     }
     state.nextCreditRefillAt = null
     state.workspaceType = 'team'
@@ -343,7 +345,7 @@ describe('BillingStatusBanner', () => {
     state.renewalInvoice = null
     serveBillingNotices(() => ({
       isTeamPlan: state.isTeamPlan,
-      ...state.subscription
+      ...state.subscription,
     }))
   })
 
@@ -355,11 +357,11 @@ describe('BillingStatusBanner', () => {
           state.subscription = {
             ...state.subscription!,
             isCancelled: true,
-            endDate: '2026-10-28T00:00:00Z'
+            endDate: '2026-10-28T00:00:00Z',
           }
         },
         text: 'Your Team plan ends on',
-        buttons: ['Resume plan']
+        buttons: ['Resume plan'],
       },
       {
         name: 'a scheduled change while out of credits',
@@ -368,7 +370,7 @@ describe('BillingStatusBanner', () => {
           state.subscription = { ...state.subscription!, hasFunds: false }
         },
         text: 'Your plan changes to',
-        buttons: []
+        buttons: [],
       },
       {
         name: 'plan ending while out of credits',
@@ -377,11 +379,11 @@ describe('BillingStatusBanner', () => {
             ...state.subscription!,
             hasFunds: false,
             isCancelled: true,
-            endDate: '2026-10-28T00:00:00Z'
+            endDate: '2026-10-28T00:00:00Z',
           }
         },
         text: 'Your Team plan ends on',
-        buttons: ['Resume plan']
+        buttons: ['Resume plan'],
       },
       {
         name: 'plan ended',
@@ -394,12 +396,12 @@ describe('BillingStatusBanner', () => {
             isCancelled: true,
             endDate: '2026-09-12T12:00:00Z',
             scheduledChange: null,
-            tier: 'PRO'
+            tier: 'PRO',
           }
         },
         text: 'Your Team plan ended on September 12, 2026',
-        buttons: []
-      }
+        buttons: [],
+      },
     ])(
       'shows $name with its plan action and no Dismiss',
       ({ enter, text, buttons }) => {
@@ -411,15 +413,15 @@ describe('BillingStatusBanner', () => {
         expect(
           within(banner)
             .queryAllByRole('button')
-            .map((button) => button.textContent.trim())
+            .map((button) => button.textContent.trim()),
         ).toEqual(buttons)
-      }
+      },
     )
 
     it.for([
       {
         name: 'a scheduled change',
-        enter: () => scheduledFor('pro-annual')
+        enter: () => scheduledFor('pro-annual'),
       },
       {
         name: 'plan ended',
@@ -432,10 +434,10 @@ describe('BillingStatusBanner', () => {
             isCancelled: true,
             endDate: '2026-09-12T12:00:00Z',
             scheduledChange: null,
-            tier: 'PRO'
+            tier: 'PRO',
           }
-        }
-      }
+        },
+      },
     ])('keeps $name after another tab dismisses it', async ({ enter }) => {
       enter()
       renderBanner('planCredits')
@@ -451,22 +453,22 @@ describe('BillingStatusBanner', () => {
       state.subscription = {
         ...state.subscription!,
         isCancelled: true,
-        endDate: '2026-10-28T00:00:00Z'
+        endDate: '2026-10-28T00:00:00Z',
       }
       state.canReactivatePlan = false
       renderBanner('billing')
 
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Your Team plan ends on'
+        'Your Team plan ends on',
       )
       expect(
-        screen.queryByRole('button', { name: 'Resume plan' })
+        screen.queryByRole('button', { name: 'Resume plan' }),
       ).not.toBeInTheDocument()
     })
 
     it.for([
       { name: 'out of credits', enter: exhausted },
-      { name: 'paused', enter: pausedState }
+      { name: 'paused', enter: pausedState },
     ])('leaves $name to the Billing tab banners', ({ enter }) => {
       enter()
       renderBanner('billing')
@@ -486,7 +488,7 @@ describe('BillingStatusBanner', () => {
       hasFunds: false,
       isCancelled: false,
       endDate: null,
-      scheduledChange: null
+      scheduledChange: null,
     }
     renderBanner()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
@@ -497,7 +499,7 @@ describe('BillingStatusBanner', () => {
       hasFunds: false,
       isCancelled: false,
       endDate: null,
-      scheduledChange: null
+      scheduledChange: null,
     }
     renderBanner()
 
@@ -509,21 +511,21 @@ describe('BillingStatusBanner', () => {
   it.for<{ denial: BillingTopUpDenial | undefined; body: string }>([
     {
       denial: 'not_workspace_owner',
-      body: 'Your team has used all its credits. Ask your workspace owner to add more credits.'
+      body: 'Your team has used all its credits. Ask your workspace owner to add more credits.',
     },
     {
       denial: 'not_a_member',
-      body: 'Your team has used all its credits. Ask your workspace owner to add more credits.'
+      body: 'Your team has used all its credits. Ask your workspace owner to add more credits.',
     },
     {
       denial: 'topup_purchases_paused',
-      body: "Your team has used all its credits. Buying credits isn't available right now. Try again later, or message support."
+      body: "Your team has used all its credits. Buying credits isn't available right now. Try again later, or message support.",
     },
     {
       denial: 'creator_only_provisioning',
-      body: 'Your team has used all its credits.'
+      body: 'Your team has used all its credits.',
     },
-    { denial: undefined, body: 'Your team has used all its credits.' }
+    { denial: undefined, body: 'Your team has used all its credits.' },
   ])(
     'explains a refused top-up served as $denial without an Add credits action',
     ({ denial, body }) => {
@@ -537,12 +539,12 @@ describe('BillingStatusBanner', () => {
       expect(banner).toHaveTextContent('Out of credits')
       expect(within(banner).getByText(body)).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Add credits' })
+        screen.queryByRole('button', { name: 'Add credits' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Dismiss' })
+        screen.getByRole('button', { name: 'Dismiss' }),
       ).toBeInTheDocument()
-    }
+    },
   )
 
   it('offers Add credits to whoever the server lets top up', () => {
@@ -553,7 +555,7 @@ describe('BillingStatusBanner', () => {
     renderBanner()
 
     expect(
-      screen.getByRole('button', { name: 'Add credits' })
+      screen.getByRole('button', { name: 'Add credits' }),
     ).toBeInTheDocument()
   })
 
@@ -562,20 +564,20 @@ describe('BillingStatusBanner', () => {
       audience: 'team',
       canManageBilling: true,
       body: 'Your team has used all its credits. Update your payment method to add more.',
-      buttons: ['Dismiss', 'Update payment']
+      buttons: ['Dismiss', 'Update payment'],
     },
     {
       audience: 'team',
       canManageBilling: false,
       body: 'Your team has used all its credits. Ask your workspace owner to update the payment method.',
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       audience: 'personal',
       canManageBilling: true,
       body: "You've used all your credits. Update your payment method to add more.",
-      buttons: ['Dismiss', 'Update payment']
-    }
+      buttons: ['Dismiss', 'Update payment'],
+    },
   ] as const)(
     'shows the past-due out-of-credits copy for a $audience workspace with billing management $canManageBilling',
     ({ audience, canManageBilling, body, buttons }) => {
@@ -585,7 +587,7 @@ describe('BillingStatusBanner', () => {
         isCancelled: false,
         endDate: null,
         scheduledChange: null,
-        tier: audience === 'personal' ? 'PRO' : undefined
+        tier: audience === 'personal' ? 'PRO' : undefined,
       }
       state.nextCreditRefillAt = '2026-11-01T00:00:00Z'
       useBillingCapabilities().canTopUp = computed(() => false)
@@ -601,9 +603,9 @@ describe('BillingStatusBanner', () => {
       expect(
         screen
           .queryAllByRole('button')
-          .map((button) => button.textContent.trim())
+          .map((button) => button.textContent.trim()),
       ).toEqual(buttons)
-    }
+    },
   )
 
   it.for<{
@@ -620,7 +622,7 @@ describe('BillingStatusBanner', () => {
       personal: false,
       refill: '2027-10-28T00:00:00Z',
       body: "Your team has used all its credits. Buying credits isn't available right now. Credits refill on October 28, 2027.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'topup_purchases_paused',
@@ -628,7 +630,7 @@ describe('BillingStatusBanner', () => {
       personal: false,
       refill: null,
       body: "Your team has used all its credits. Buying credits isn't available right now. Try again later, or message support.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'topup_purchases_paused',
@@ -636,7 +638,7 @@ describe('BillingStatusBanner', () => {
       personal: true,
       refill: '2027-10-28T00:00:00Z',
       body: "You've used all your credits. Buying credits isn't available right now. Credits refill on October 28, 2027.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'topup_purchases_paused',
@@ -644,7 +646,7 @@ describe('BillingStatusBanner', () => {
       personal: true,
       refill: null,
       body: "You've used all your credits. Buying credits isn't available right now. Try again later, or message support.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'not_workspace_owner',
@@ -652,7 +654,7 @@ describe('BillingStatusBanner', () => {
       personal: false,
       refill: '2027-10-28T00:00:00Z',
       body: 'Your team has used all its credits. Ask your workspace owner to add more credits or wait until credits refill on October 28, 2027.',
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'not_workspace_owner',
@@ -660,7 +662,7 @@ describe('BillingStatusBanner', () => {
       personal: false,
       refill: null,
       body: 'Your team has used all its credits. Ask your workspace owner to add more credits.',
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: undefined,
@@ -668,7 +670,7 @@ describe('BillingStatusBanner', () => {
       personal: false,
       refill: null,
       body: 'Your team has used all its credits. Add more credits.',
-      buttons: ['Dismiss', 'Add credits']
+      buttons: ['Dismiss', 'Add credits'],
     },
     {
       reason: undefined,
@@ -676,8 +678,8 @@ describe('BillingStatusBanner', () => {
       personal: true,
       refill: '2027-10-28T00:00:00Z',
       body: "You've used all your credits. Add more credits or wait until credits refill on October 28, 2027.",
-      buttons: ['Dismiss', 'Add credits']
-    }
+      buttons: ['Dismiss', 'Add credits'],
+    },
   ])(
     'words out of credits for reason $reason, owner $owner, personal $personal, refill $refill',
     ({ reason, owner, personal, refill, body, buttons }) => {
@@ -696,9 +698,9 @@ describe('BillingStatusBanner', () => {
       expect(
         screen
           .queryAllByRole('button')
-          .map((button) => button.textContent.trim())
+          .map((button) => button.textContent.trim()),
       ).toEqual(buttons)
-    }
+    },
   )
 
   it('shows the past-due copy when run is denied and top-up is still allowed', () => {
@@ -712,13 +714,13 @@ describe('BillingStatusBanner', () => {
     const banner = screen.getByRole('status')
     expect(banner).toHaveTextContent('Out of credits')
     expect(banner).toHaveTextContent(
-      'Your team has used all its credits. Update your payment method to add more.'
+      'Your team has used all its credits. Update your payment method to add more.',
     )
     expect(
-      screen.getByRole('button', { name: 'Update payment' })
+      screen.getByRole('button', { name: 'Update payment' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Add credits' })
+      screen.queryByRole('button', { name: 'Add credits' }),
     ).not.toBeInTheDocument()
   })
 
@@ -730,16 +732,15 @@ describe('BillingStatusBanner', () => {
     state.renewalInvoice = {
       amount_due: 2000,
       currency: 'usd',
-      hosted_invoice_url: 'https://invoice.stripe.test/i'
     }
 
     renderBanner()
 
     expect(
-      screen.getByRole('button', { name: 'Update payment' })
+      screen.getByRole('button', { name: 'Update payment' }),
     ).toHaveAttribute('data-variant', 'inverted')
     expect(
-      screen.queryByRole('button', { name: 'Pay invoice' })
+      screen.queryByRole('button', { name: 'Pay invoice' }),
     ).not.toBeInTheDocument()
   })
 
@@ -751,25 +752,25 @@ describe('BillingStatusBanner', () => {
 
     renderBanner()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Update payment' })
+      screen.getByRole('button', { name: 'Update payment' }),
     )
 
     expect(state.manageSubscription).toHaveBeenCalledOnce()
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
     expect(
-      useTelemetry()?.trackPaymentRecoveryShown
+      useTelemetry()?.trackPaymentRecoveryShown,
     ).toHaveBeenCalledExactlyOnceWith({
       surface: 'status_banner',
       workspace_id: null,
       can_manage_billing: true,
-      renewal_invoice_available: false
+      renewal_invoice_available: false,
     })
     expect(
-      useTelemetry()?.trackPaymentRecoveryClicked
+      useTelemetry()?.trackPaymentRecoveryClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       surface: 'status_banner',
       workspace_id: null,
-      action: 'update_payment'
+      action: 'update_payment',
     })
   })
 
@@ -785,7 +786,7 @@ describe('BillingStatusBanner', () => {
       state.manageSubscription.mockReturnValueOnce(
         new Promise<BillingPortalOutcome>((resolve) => {
           resolvePortal = resolve
-        })
+        }),
       )
       renderBanner()
       const button = screen.getByRole('button', { name: 'Update payment' })
@@ -818,7 +819,7 @@ describe('BillingStatusBanner', () => {
       hasFunds: false,
       isCancelled: false,
       endDate: null,
-      scheduledChange: null
+      scheduledChange: null,
     }
     state.canManageSubscription = false
     useBillingCapabilities().canTopUp = computed(() => false)
@@ -826,10 +827,10 @@ describe('BillingStatusBanner', () => {
     renderBanner()
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Ask your workspace owner to add more credits'
+      'Ask your workspace owner to add more credits',
     )
     expect(
-      screen.queryByRole('button', { name: 'Add credits' })
+      screen.queryByRole('button', { name: 'Add credits' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
   })
@@ -847,9 +848,9 @@ describe('BillingStatusBanner', () => {
     render(
       {
         components: { BillingStatusBanner },
-        template: '<div><BillingStatusBanner /><BillingStatusBanner /></div>'
+        template: '<div><BillingStatusBanner /><BillingStatusBanner /></div>',
       },
-      { global: globalOptions }
+      { global: globalOptions },
     )
 
     expect(screen.getAllByRole('status')).toHaveLength(2)
@@ -859,11 +860,11 @@ describe('BillingStatusBanner', () => {
 
   const PAUSED_OWNER = {
     body: "This workspace's subscription is paused. Update payment to resume.",
-    buttons: ['Update payment']
+    buttons: ['Update payment'],
   }
   const PAUSED_MEMBER = {
     body: "Ask your workspace owner to restore the workspace's subscription.",
-    buttons: []
+    buttons: [],
   }
 
   it.for<{
@@ -881,20 +882,20 @@ describe('BillingStatusBanner', () => {
       name: 'a personal owner',
       personal: true,
       canManageBilling: true,
-      ...PAUSED_OWNER
+      ...PAUSED_OWNER,
     },
     {
       name: 'an exhausted team owner',
       exhausted: true,
       canManageBilling: true,
-      ...PAUSED_OWNER
+      ...PAUSED_OWNER,
     },
     {
       name: 'a team owner whose plan ended',
       planEnded: true,
       canManageBilling: true,
-      ...PAUSED_OWNER
-    }
+      ...PAUSED_OWNER,
+    },
   ])(
     'shows the Subscription paused banner to $name',
     ({
@@ -903,7 +904,7 @@ describe('BillingStatusBanner', () => {
       planEnded,
       canManageBilling,
       body,
-      buttons
+      buttons,
     }) => {
       if (personal) personalProWorkspace()
       if (isExhausted) exhausted()
@@ -920,9 +921,9 @@ describe('BillingStatusBanner', () => {
       expect(
         screen
           .queryAllByRole('button')
-          .map((button) => button.textContent.trim())
+          .map((button) => button.textContent.trim()),
       ).toEqual(buttons)
-    }
+    },
   )
 
   it.for([
@@ -932,8 +933,8 @@ describe('BillingStatusBanner', () => {
       enter: () => {
         personalProWorkspace()
         paymentFailedState()
-      }
-    }
+      },
+    },
   ])('shows no banner for payment failed in $name', ({ enter }) => {
     enter()
     renderBanner()
@@ -947,24 +948,24 @@ describe('BillingStatusBanner', () => {
 
     renderBanner()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Update payment' })
+      screen.getByRole('button', { name: 'Update payment' }),
     )
 
     expect(state.manageSubscription).toHaveBeenCalledOnce()
     expect(
-      useTelemetry()?.trackPaymentRecoveryShown
+      useTelemetry()?.trackPaymentRecoveryShown,
     ).toHaveBeenCalledExactlyOnceWith({
       surface: 'status_banner',
       workspace_id: null,
       can_manage_billing: true,
-      renewal_invoice_available: false
+      renewal_invoice_available: false,
     })
     expect(
-      useTelemetry()?.trackPaymentRecoveryClicked
+      useTelemetry()?.trackPaymentRecoveryClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       surface: 'status_banner',
       workspace_id: null,
-      action: 'update_payment'
+      action: 'update_payment',
     })
   })
 
@@ -974,15 +975,14 @@ describe('BillingStatusBanner', () => {
     state.renewalInvoice = {
       amount_due: 2000,
       currency: 'usd',
-      hosted_invoice_url: 'https://invoice.stripe.test/i'
     }
 
     renderBanner()
 
     expect(
       screen.getByText(
-        "This workspace's subscription is paused. Pay the $20.00 invoice to resume, or update your payment method."
-      )
+        "This workspace's subscription is paused. Pay the $20.00 invoice to resume, or update your payment method.",
+      ),
     ).toBeInTheDocument()
     const updatePayment = screen.getByRole('button', { name: 'Update payment' })
     const payInvoice = screen.getByRole('button', { name: 'Pay invoice' })
@@ -990,7 +990,7 @@ describe('BillingStatusBanner', () => {
     expect(payInvoice).toHaveAttribute('data-variant', 'inverted')
     expect(
       updatePayment.compareDocumentPosition(payInvoice) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(screen.queryByText(/invoice\.stripe\.test/)).not.toBeInTheDocument()
   })
@@ -1004,7 +1004,6 @@ describe('BillingStatusBanner', () => {
       state.renewalInvoice = {
         amount_due: 2000,
         currency: 'usd',
-        hosted_invoice_url: 'https://invoice.stripe.test/i'
       }
 
       renderBanner()
@@ -1012,13 +1011,13 @@ describe('BillingStatusBanner', () => {
 
       expect(state.manageSubscription).toHaveBeenCalledOnce()
       expect(
-        useTelemetry()?.trackPaymentRecoveryClicked
+        useTelemetry()?.trackPaymentRecoveryClicked,
       ).toHaveBeenCalledExactlyOnceWith({
         surface: 'status_banner',
         workspace_id: null,
-        action: button === 'Pay invoice' ? 'pay_invoice' : 'update_payment'
+        action: button === 'Pay invoice' ? 'pay_invoice' : 'update_payment',
       })
-    }
+    },
   )
 
   it('keeps the single Update payment action and body on the paused banner without an invoice', () => {
@@ -1029,14 +1028,14 @@ describe('BillingStatusBanner', () => {
 
     expect(
       screen.getByText(
-        "This workspace's subscription is paused. Update payment to resume."
-      )
+        "This workspace's subscription is paused. Update payment to resume.",
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Update payment' })
+      screen.getByRole('button', { name: 'Update payment' }),
     ).toHaveAttribute('data-variant', 'inverted')
     expect(
-      screen.queryByRole('button', { name: 'Pay invoice' })
+      screen.queryByRole('button', { name: 'Pay invoice' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1046,18 +1045,17 @@ describe('BillingStatusBanner', () => {
     state.renewalInvoice = {
       amount_due: 2000,
       currency: 'usd',
-      hosted_invoice_url: 'https://invoice.stripe.test/i'
     }
 
     renderBanner()
 
     expect(
       screen.getByText(
-        "Ask your workspace owner to restore the workspace's subscription."
-      )
+        "Ask your workspace owner to restore the workspace's subscription.",
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Pay invoice' })
+      screen.queryByRole('button', { name: 'Pay invoice' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1070,12 +1068,12 @@ describe('BillingStatusBanner', () => {
 
     renderBanner()
     expect(
-      useTelemetry()?.trackPaymentRecoveryShown
+      useTelemetry()?.trackPaymentRecoveryShown,
     ).toHaveBeenCalledExactlyOnceWith({
       surface: 'status_banner',
       workspace_id: null,
       can_manage_billing: false,
-      renewal_invoice_available: false
+      renewal_invoice_available: false,
     })
   })
 
@@ -1084,12 +1082,12 @@ describe('BillingStatusBanner', () => {
       hasFunds: true,
       isCancelled: true,
       endDate: '2026-08-01T00:00:00Z',
-      scheduledChange: null
+      scheduledChange: null,
     }
     renderBanner()
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Your Team plan ends on'
+      'Your Team plan ends on',
     )
     await userEvent.click(screen.getByRole('button', { name: 'Resume plan' }))
     expect(state.handleResubscribe).toHaveBeenCalledTimes(1)
@@ -1103,7 +1101,7 @@ describe('BillingStatusBanner', () => {
       hasFunds: true,
       isCancelled: true,
       endDate: '2026-08-01T00:00:00Z',
-      scheduledChange: null
+      scheduledChange: null,
     }
     renderBanner()
 
@@ -1116,7 +1114,7 @@ describe('BillingStatusBanner', () => {
       hasFunds: true,
       isCancelled: true,
       endDate: '2026-08-01T00:00:00Z',
-      scheduledChange: null
+      scheduledChange: null,
     }
     state.canManageSubscription = false
     state.canManageSubscriptionLifecycle = false
@@ -1124,10 +1122,10 @@ describe('BillingStatusBanner', () => {
     renderBanner()
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'You can run workflows until then.'
+      'You can run workflows until then.',
     )
     expect(
-      screen.queryByRole('button', { name: 'Resume plan' })
+      screen.queryByRole('button', { name: 'Resume plan' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1136,7 +1134,7 @@ describe('BillingStatusBanner', () => {
       hasFunds: true,
       isCancelled: true,
       endDate: '2026-08-01T00:00:00Z',
-      scheduledChange: null
+      scheduledChange: null,
     }
     state.canManageSubscription = true
     state.canManageSubscriptionLifecycle = true
@@ -1144,10 +1142,10 @@ describe('BillingStatusBanner', () => {
     renderBanner()
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Your Team plan ends on'
+      'Your Team plan ends on',
     )
     expect(
-      screen.queryByRole('button', { name: 'Resume plan' })
+      screen.queryByRole('button', { name: 'Resume plan' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1156,7 +1154,7 @@ describe('BillingStatusBanner', () => {
     renderBanner()
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Your plan changes to Pro on October 1, 2026.'
+      'Your plan changes to Pro on October 1, 2026.',
     )
   })
 
@@ -1165,12 +1163,12 @@ describe('BillingStatusBanner', () => {
       hasFunds: true,
       isCancelled: true,
       endDate: 'not-a-date',
-      scheduledChange: null
+      scheduledChange: null,
     }
     renderBanner()
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Members keep full access until then.'
+      'Members keep full access until then.',
     )
   })
 
@@ -1206,7 +1204,7 @@ describe('BillingStatusBanner', () => {
         isCancelled: true,
         endDate: '2026-09-12T12:00:00Z',
         scheduledChange: null,
-        tier
+        tier,
       }
     }
 
@@ -1218,18 +1216,18 @@ describe('BillingStatusBanner', () => {
         renderBanner(section)
 
         expect(screen.getByRole('status')).toHaveTextContent(
-          'Your Team plan ended on September 12, 2026'
+          'Your Team plan ended on September 12, 2026',
         )
         expectChoosePlanLink()
-      }
+      },
     )
 
     it.for([
       {
         endedAt: '2026-11-04T12:00:00Z',
-        title: 'Your Team plan ended on November 4, 2026'
+        title: 'Your Team plan ended on November 4, 2026',
       },
-      { endedAt: null, title: 'Your Team plan has ended' }
+      { endedAt: null, title: 'Your Team plan has ended' },
     ])(
       'titles the ended plan from the served ended_at ($endedAt)',
       ({ endedAt, title }) => {
@@ -1237,12 +1235,12 @@ describe('BillingStatusBanner', () => {
         state.subscription = {
           ...state.subscription!,
           endDate: endedAt ? null : '2026-09-12T12:00:00Z',
-          endedAt
+          endedAt,
         }
         renderBanner('billing')
 
         expect(screen.getByRole('status')).toHaveTextContent(title)
-      }
+      },
     )
 
     it.for(['members', 'billing'] as const)(
@@ -1254,9 +1252,9 @@ describe('BillingStatusBanner', () => {
 
         expect(screen.getByRole('status')).toBeInTheDocument()
         expect(
-          screen.queryByRole('link', { name: 'Choose a plan' })
+          screen.queryByRole('link', { name: 'Choose a plan' }),
         ).not.toBeInTheDocument()
-      }
+      },
     )
 
     it('points a team member to the owner', () => {
@@ -1265,10 +1263,10 @@ describe('BillingStatusBanner', () => {
       renderBanner()
 
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Ask your workspace owner to resubscribe.'
+        'Ask your workspace owner to resubscribe.',
       )
       expect(
-        screen.queryByRole('link', { name: 'Choose a plan' })
+        screen.queryByRole('link', { name: 'Choose a plan' }),
       ).not.toBeInTheDocument()
     })
 
@@ -1276,21 +1274,21 @@ describe('BillingStatusBanner', () => {
       endedPlan('ENTERPRISE')
       state.isTeamPlan = false
       useBillingCapabilities().planKind = computed(() =>
-        receiveServerFact('plan_kind', 'sales_managed')
+        receiveServerFact('plan_kind', 'sales_managed'),
       )
       const open = vi.spyOn(window, 'open').mockReturnValue(null)
       renderBanner()
 
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Your Enterprise plan ended on September 12, 2026'
+        'Your Enterprise plan ended on September 12, 2026',
       )
       await userEvent.click(
-        screen.getByRole('button', { name: 'Contact sales' })
+        screen.getByRole('button', { name: 'Contact sales' }),
       )
       expect(open).toHaveBeenCalledWith(
         'https://comfy.org/cloud/enterprise/?utm_source=comfyui_local&utm_medium=product&utm_campaign=contact_sales',
         '_blank',
-        'noopener,noreferrer'
+        'noopener,noreferrer',
       )
       open.mockRestore()
     })
@@ -1301,17 +1299,17 @@ describe('BillingStatusBanner', () => {
         endedPlan('PRO')
         grantOpenPlans(true)
         useBillingCapabilities().planKind = computed(() =>
-          receiveServerFact('plan_kind', 'sales_managed')
+          receiveServerFact('plan_kind', 'sales_managed'),
         )
         renderBanner(section)
 
         expect(
-          screen.getByRole('button', { name: 'Contact sales' })
+          screen.getByRole('button', { name: 'Contact sales' }),
         ).toBeInTheDocument()
         expect(
-          screen.queryByRole('link', { name: 'Choose a plan' })
+          screen.queryByRole('link', { name: 'Choose a plan' }),
         ).not.toBeInTheDocument()
-      }
+      },
     )
 
     it('dismisses for the session', async () => {
@@ -1328,7 +1326,7 @@ describe('BillingStatusBanner', () => {
       renderBanner()
 
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Your Team plan ended on'
+        'Your Team plan ended on',
       )
     })
   })
@@ -1349,7 +1347,7 @@ describe('BillingStatusBanner', () => {
         hasFunds: true,
         isCancelled: true,
         endDate: new Date(NOW.getTime() + days * DAY).toISOString(),
-        tier: 'ENTERPRISE'
+        tier: 'ENTERPRISE',
       }
     }
 
@@ -1377,13 +1375,13 @@ describe('BillingStatusBanner', () => {
       renderBanner()
 
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Your Enterprise plan ends on'
+        'Your Enterprise plan ends on',
       )
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Reach out to our sales team to extend'
+        'Reach out to our sales team to extend',
       )
       expect(
-        screen.queryByRole('button', { name: 'Resume plan' })
+        screen.queryByRole('button', { name: 'Resume plan' }),
       ).not.toBeInTheDocument()
     })
 
@@ -1393,13 +1391,13 @@ describe('BillingStatusBanner', () => {
       renderBanner()
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Contact sales' })
+        screen.getByRole('button', { name: 'Contact sales' }),
       )
 
       expect(open).toHaveBeenCalledWith(
         'https://comfy.org/cloud/enterprise/?utm_source=comfyui_local&utm_medium=product&utm_campaign=contact_sales',
         '_blank',
-        'noopener,noreferrer'
+        'noopener,noreferrer',
       )
       open.mockRestore()
     })
@@ -1410,7 +1408,7 @@ describe('BillingStatusBanner', () => {
       renderBanner()
 
       expect(screen.getByRole('status')).toHaveTextContent(
-        'You can run workflows until then.'
+        'You can run workflows until then.',
       )
       expect(screen.queryByRole('button')).not.toBeInTheDocument()
     })
@@ -1427,7 +1425,7 @@ describe('BillingStatusBanner', () => {
       state.subscription = {
         ...state.subscription!,
         isCancelled: true,
-        endDate: '2026-08-01T00:00:00Z'
+        endDate: '2026-08-01T00:00:00Z',
       }
     }
 
@@ -1439,7 +1437,7 @@ describe('BillingStatusBanner', () => {
         ...state.subscription!,
         hasFunds: false,
         isCancelled: true,
-        endDate
+        endDate,
       }
     }
 
@@ -1447,23 +1445,23 @@ describe('BillingStatusBanner', () => {
       {
         personal: false,
         nextCreditRefillAt: '2026-10-01T00:00:00Z',
-        body: 'Your team has used all its credits. Add more credits or wait until credits refill on October 1, 2026.'
+        body: 'Your team has used all its credits. Add more credits or wait until credits refill on October 1, 2026.',
       },
       {
         personal: false,
         nextCreditRefillAt: null,
-        body: 'Your team has used all its credits. Add more credits.'
+        body: 'Your team has used all its credits. Add more credits.',
       },
       {
         personal: true,
         nextCreditRefillAt: '2026-10-01T00:00:00Z',
-        body: "You've used all your credits. Add more credits or wait until credits refill on October 1, 2026."
+        body: "You've used all your credits. Add more credits or wait until credits refill on October 1, 2026.",
       },
       {
         personal: true,
         nextCreditRefillAt: null,
-        body: "You've used all your credits. Add more credits."
-      }
+        body: "You've used all your credits. Add more credits.",
+      },
     ])(
       'words out of credits for the audience from the served refill date (personal: $personal, refill: $nextCreditRefillAt)',
       async ({ personal, nextCreditRefillAt, body }) => {
@@ -1474,28 +1472,28 @@ describe('BillingStatusBanner', () => {
 
         expect(screen.getByRole('status')).toHaveTextContent(body)
         await userEvent.click(
-          screen.getByRole('button', { name: 'Add credits' })
+          screen.getByRole('button', { name: 'Add credits' }),
         )
         expect(useBillingDialogs().showTopUpCreditsDialog).toHaveBeenCalled()
-      }
+      },
     )
 
     it.for([
       {
         tier: null,
         title: 'Your Team plan ends on August 1, 2026',
-        body: "You won't be charged again. Members keep full access until then. Resume your plan to keep your team's shared credits."
+        body: "You won't be charged again. Members keep full access until then. Resume your plan to keep your team's shared credits.",
       },
       {
         tier: 'PRO',
         title: 'Your Pro plan ends on August 1, 2026',
-        body: "You won't be charged again. Resume your plan to keep your monthly credits."
+        body: "You won't be charged again. Resume your plan to keep your monthly credits.",
       },
       {
         tier: 'FOUNDERS_EDITION',
         title: "Your Founder's Edition plan ends on August 1, 2026",
-        body: "You won't be charged again. Resume your plan to keep your monthly credits."
-      }
+        body: "You won't be charged again. Resume your plan to keep your monthly credits.",
+      },
     ] as const)(
       'words the ending notice for $title',
       async ({ tier, title, body }) => {
@@ -1506,18 +1504,18 @@ describe('BillingStatusBanner', () => {
         expect(screen.getByRole('status')).toHaveTextContent(title)
         expect(screen.getByRole('status')).toHaveTextContent(body)
         await userEvent.click(
-          screen.getByRole('button', { name: 'Resume plan' })
+          screen.getByRole('button', { name: 'Resume plan' }),
         )
         expect(state.handleResubscribe).toHaveBeenCalledTimes(1)
-      }
+      },
     )
 
     it.for([
       {
         endDate: '2026-09-12T12:00:00Z',
-        title: 'Your Creator plan ended on September 12, 2026'
+        title: 'Your Creator plan ended on September 12, 2026',
       },
-      { endDate: null, title: 'Your Creator plan has ended' }
+      { endDate: null, title: 'Your Creator plan has ended' },
     ])(
       'tells an ended personal plan "$title" and offers Choose a plan',
       ({ endDate, title }) => {
@@ -1528,10 +1526,10 @@ describe('BillingStatusBanner', () => {
 
         expect(screen.getByRole('status')).toHaveTextContent(title)
         expect(screen.getByRole('status')).toHaveTextContent(
-          'Resubscribe to run workflows and get monthly credits again.'
+          'Resubscribe to run workflows and get monthly credits again.',
         )
         expectChoosePlanLink()
-      }
+      },
     )
 
     it('dismisses an ended personal plan for the session', async () => {
@@ -1562,8 +1560,8 @@ describe('BillingStatusBanner', () => {
           enter: () => {
             state.isTeamPlan = true
             scheduledFor('pro-annual')
-          }
-        }
+          },
+        },
       ])('hides $name in a personal workspace', ({ enter }) => {
         personalPlan()
         enter()
@@ -1578,8 +1576,8 @@ describe('BillingStatusBanner', () => {
           enter: () => {
             state.subscription = { ...state.subscription!, hasFunds: false }
           },
-          text: 'Out of credits'
-        }
+          text: 'Out of credits',
+        },
       ])('keeps $name in a personal workspace', ({ enter, text }) => {
         personalPlan()
         enter()
@@ -1594,7 +1592,7 @@ describe('BillingStatusBanner', () => {
         renderBanner('planCredits')
 
         expect(screen.getByRole('status')).toHaveTextContent(
-          'Your Pro plan ends on'
+          'Your Pro plan ends on',
         )
       })
 
@@ -1602,14 +1600,14 @@ describe('BillingStatusBanner', () => {
         {
           name: 'plan ended',
           enter: () => endedPlan('2026-09-12T12:00:00Z'),
-          text: 'Your Team plan ended on'
+          text: 'Your Team plan ended on',
         },
         { name: 'ending', enter: endingPlan, text: 'Your Team plan ends on' },
         {
           name: 'plan change',
           enter: () => scheduledFor('pro-annual'),
-          text: 'Your plan changes to Pro'
-        }
+          text: 'Your plan changes to Pro',
+        },
       ])('keeps $name in a team workspace', ({ enter, text }) => {
         state.subscription = { ...state.subscription!, tier: 'PRO' }
         enter()

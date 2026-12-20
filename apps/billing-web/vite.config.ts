@@ -19,20 +19,20 @@ function frontendCommit(): string {
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
   define: {
-    __BILLING_WEB_COMMIT__: JSON.stringify(frontendCommit())
+    __BILLING_WEB_COMMIT__: JSON.stringify(frontendCommit()),
   },
   resolve: {
     alias: [
       {
         find: '@',
-        replacement: fileURLToPath(new URL('./src', import.meta.url))
+        replacement: fileURLToPath(new URL('./src', import.meta.url)),
       },
       {
         find: /^\/fonts\//,
         replacement: fileURLToPath(
-          new URL('../../public/fonts/', import.meta.url)
-        )
-      }
-    ]
-  }
+          new URL('../../public/fonts/', import.meta.url),
+        ),
+      },
+    ],
+  },
 })

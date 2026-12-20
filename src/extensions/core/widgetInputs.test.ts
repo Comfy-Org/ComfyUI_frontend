@@ -1,16 +1,16 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  LLink
+  LLink,
 } from '@/lib/litegraph/src/litegraph'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
-  ISerialisedNode
+  ISerialisedNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { LegacyWidget } from '@/lib/litegraph/src/widgets/LegacyWidget'
@@ -33,7 +33,7 @@ const {
   getWidgetConfig,
   mergeIfValid,
   setWidgetConfig,
-  widgetInputsExtension
+  widgetInputsExtension,
 } = await import('./widgetInputs')
 
 beforeEach(() => {
@@ -47,7 +47,7 @@ const { rerouteNodeExtension } = await import('./rerouteNode')
  * `prepare` runs first, so hooks it installs are the ones the extension chains.
  */
 async function applyNodeDefHooks(
-  prepare?: (nodeType: typeof LGraphNode) => void
+  prepare?: (nodeType: typeof LGraphNode) => void,
 ) {
   class TestNodeType extends LGraphNode {
     static override nodeData: LGraphNode['constructor']['nodeData']
@@ -56,18 +56,18 @@ async function applyNodeDefHooks(
   await widgetInputsExtension.beforeRegisterNodeDef?.(
     TestNodeType,
     fromPartial<ComfyNodeDef>({}),
-    app
+    app,
   )
   return TestNodeType
 }
 
 function widgetSlot(
   config: InputSpec,
-  name = 'value'
+  name = 'value',
 ): INodeInputSlot | INodeOutputSlot {
   return fromPartial({
     name,
-    widget: { name, [GET_CONFIG]: () => config }
+    widget: { name, [GET_CONFIG]: () => config },
   })
 }
 
@@ -83,7 +83,7 @@ describe('PrimitiveNode', () => {
     target.addInput('seed', 'INT')
     target.inputs[0].widget = {
       name: 'seed',
-      [GET_CONFIG]: () => ['INT', { control_after_generate: true }]
+      [GET_CONFIG]: () => ['INT', { control_after_generate: true }],
     }
     target.addWidget('number', 'seed', 111, () => {})
 
@@ -96,7 +96,7 @@ describe('PrimitiveNode', () => {
     primitive: InstanceType<typeof PrimitiveNode>,
     target: LGraphNode,
     values: ISerialisedNode['widgets_values'],
-    named?: ISerialisedNode['widgets_values_named']
+    named?: ISerialisedNode['widgets_values_named'],
   ) {
     vi.mocked(app).configuringGraph = true
     primitive.connect(0, target, 0)
@@ -104,8 +104,8 @@ describe('PrimitiveNode', () => {
       fromPartial({
         widgets_values: values,
         widgets_values_named: named,
-        outputs: [{ type: 'INT' }]
-      })
+        outputs: [{ type: 'INT' }],
+      }),
     )
     vi.mocked(app).configuringGraph = false
     primitive.onAfterGraphConfigured()
@@ -133,7 +133,7 @@ describe('PrimitiveNode', () => {
     target.addInput('enabled', 'BOOLEAN')
     target.inputs[0].widget = {
       name: 'enabled',
-      [GET_CONFIG]: () => ['BOOLEAN', {}]
+      [GET_CONFIG]: () => ['BOOLEAN', {}],
     }
     target.addWidget('toggle', 'enabled', true, () => {})
     const primitive = new PrimitiveNode('Primitive')
@@ -141,7 +141,10 @@ describe('PrimitiveNode', () => {
     vi.mocked(app).configuringGraph = true
     primitive.connect(0, target, 0)
     primitive.configure(
-      fromPartial({ widgets_values: ['false'], outputs: [{ type: 'BOOLEAN' }] })
+      fromPartial({
+        widgets_values: ['false'],
+        outputs: [{ type: 'BOOLEAN' }],
+      }),
     )
     vi.mocked(app).configuringGraph = false
 
@@ -152,7 +155,7 @@ describe('PrimitiveNode', () => {
 
   it.for([
     { label: 'null', value: null },
-    { label: 'undefined', value: undefined }
+    { label: 'undefined', value: undefined },
   ])('restores an explicit $label value', ({ value }) => {
     const graph = new LGraph()
     const target = new LGraphNode('Target')
@@ -160,7 +163,7 @@ describe('PrimitiveNode', () => {
     target.addInput('value', 'STRING')
     target.inputs[0].widget = {
       name: 'value',
-      [GET_CONFIG]: () => ['STRING', {}]
+      [GET_CONFIG]: () => ['STRING', {}],
     }
     target.addWidget('text', 'value', 'stale', () => {})
     const primitive = new PrimitiveNode('Primitive')
@@ -168,7 +171,7 @@ describe('PrimitiveNode', () => {
     vi.mocked(app).configuringGraph = true
     primitive.connect(0, target, 0)
     primitive.configure(
-      fromPartial({ widgets_values: [value], outputs: [{ type: 'STRING' }] })
+      fromPartial({ widgets_values: [value], outputs: [{ type: 'STRING' }] }),
     )
     vi.mocked(app).configuringGraph = false
 
@@ -186,7 +189,7 @@ describe('PrimitiveNode', () => {
       node.addInput('text', 'STRING')
       node.inputs[0].widget = {
         name: 'text',
-        [GET_CONFIG]: () => ['STRING', {}]
+        [GET_CONFIG]: () => ['STRING', {}],
       }
       node.addWidget('text', 'text', 'stale', () => {})
       return node
@@ -200,7 +203,7 @@ describe('PrimitiveNode', () => {
 
   it.for([
     { replace: true, expected: 'seed=42' },
-    { replace: false, expected: 'seed=%Source.seed%' }
+    { replace: false, expected: 'seed=%Source.seed%' },
   ])(
     'applies text replacements only when enabled (replace: $replace)',
     ({ replace, expected }) => {
@@ -214,7 +217,7 @@ describe('PrimitiveNode', () => {
       primitive.applyToGraph()
 
       expect(target.widgets?.[0].value).toBe(expected)
-    }
+    },
   )
 
   it('also applies its value to the targets of extra links', () => {
@@ -223,7 +226,7 @@ describe('PrimitiveNode', () => {
     primitive.widgets![0].value = 'shared'
 
     primitive.applyToGraph([
-      fromPartial<LLink>({ target_id: pending.id, target_slot: 0 })
+      fromPartial<LLink>({ target_id: pending.id, target_slot: 0 }),
     ])
 
     expect(target.widgets?.[0].value).toBe('shared')
@@ -236,7 +239,7 @@ describe('PrimitiveNode', () => {
 
     restoreIntPrimitive(primitive, target, [222, 'randomize'], {
       value: 333,
-      control_after_generate: 'fixed'
+      control_after_generate: 'fixed',
     })
 
     expect(primitive.widgets?.[0].value).toBe(333)
@@ -251,16 +254,16 @@ describe('PrimitiveNode', () => {
     target.addInput('ckpt_name', 'COMBO')
     target.inputs[0].widget = {
       name: 'ckpt_name',
-      [GET_CONFIG]: () => [['a.safetensors', 'b.safetensors'], {}]
+      [GET_CONFIG]: () => [['a.safetensors', 'b.safetensors'], {}],
     }
     target.addWidget('combo', 'ckpt_name', 'a.safetensors', () => {}, {
-      values: ['a.safetensors', 'b.safetensors']
+      values: ['a.safetensors', 'b.safetensors'],
     })
 
     const primitive = new PrimitiveNode('Primitive')
     graph.add(primitive)
     primitive.configure(
-      fromPartial({ widgets_values: [222], outputs: [{ type: '*' }] })
+      fromPartial({ widgets_values: [222], outputs: [{ type: '*' }] }),
     )
 
     primitive.connect(0, target, 0)
@@ -277,10 +280,13 @@ describe('PrimitiveNode', () => {
     target.addInput('ckpt_name', 'COMBO')
     target.inputs[0].widget = {
       name: 'ckpt_name',
-      [GET_CONFIG]: () => [['target.safetensors', 'serialized.safetensors'], {}]
+      [GET_CONFIG]: () => [
+        ['target.safetensors', 'serialized.safetensors'],
+        {},
+      ],
     }
     target.addWidget('combo', 'ckpt_name', 'target.safetensors', () => {}, {
-      values: ['target.safetensors', 'serialized.safetensors']
+      values: ['target.safetensors', 'serialized.safetensors'],
     })
 
     const primitive = new PrimitiveNode('Primitive')
@@ -290,8 +296,8 @@ describe('PrimitiveNode', () => {
     primitive.configure(
       fromPartial({
         widgets_values: ['serialized.safetensors'],
-        outputs: [{ type: 'COMBO' }]
-      })
+        outputs: [{ type: 'COMBO' }],
+      }),
     )
     vi.mocked(app).configuringGraph = false
 
@@ -299,7 +305,7 @@ describe('PrimitiveNode', () => {
 
     expect(primitive.widgets?.[0]).toMatchObject({
       type: 'asset',
-      value: 'serialized.safetensors'
+      value: 'serialized.safetensors',
     })
   })
 
@@ -310,7 +316,7 @@ describe('PrimitiveNode', () => {
     target.addInput('value', 'CUSTOM_WIDGET')
     target.inputs[0].widget = {
       name: 'value',
-      [GET_CONFIG]: () => ['CUSTOM_WIDGET', {}]
+      [GET_CONFIG]: () => ['CUSTOM_WIDGET', {}],
     }
 
     const primitive = new PrimitiveNode('Primitive')
@@ -327,7 +333,7 @@ describe('PrimitiveNode', () => {
     target.addInput('seed', ['INT'])
 
     expect(primitive.onConnectOutput(0, '*', target.inputs[0], target, 0)).toBe(
-      false
+      false,
     )
   })
 
@@ -339,13 +345,13 @@ describe('PrimitiveNode', () => {
       target.addInput('upload', hostBoundType)
       target.inputs[0].widget = {
         name: 'upload',
-        [GET_CONFIG]: () => [hostBoundType, {}]
+        [GET_CONFIG]: () => [hostBoundType, {}],
       }
 
       expect(
-        primitive.onConnectOutput(0, '*', target.inputs[0], target, 0)
+        primitive.onConnectOutput(0, '*', target.inputs[0], target, 0),
       ).toBe(false)
-    }
+    },
   )
 
   it.for(['AUDIOUPLOAD', 'IMAGEUPLOAD', 'WEBCAM'])(
@@ -357,7 +363,7 @@ describe('PrimitiveNode', () => {
       target.addInput('host_bound', hostBoundType)
       target.inputs[0].widget = {
         name: 'host_bound',
-        [GET_CONFIG]: () => [hostBoundType, {}]
+        [GET_CONFIG]: () => [hostBoundType, {}],
       }
       const primitive = new PrimitiveNode('Primitive')
       graph.add(primitive)
@@ -367,8 +373,8 @@ describe('PrimitiveNode', () => {
       primitive.configure(
         fromPartial({
           widgets_values: ['host-bound-value'],
-          outputs: [{ type: hostBoundType, links: [linkId] }]
-        })
+          outputs: [{ type: hostBoundType, links: [linkId] }],
+        }),
       )
       vi.mocked(app).configuringGraph = false
       expect(primitive.isOutputConnected(0)).toBe(true)
@@ -382,15 +388,15 @@ describe('PrimitiveNode', () => {
           graph.rootGraph.id,
           primitive.id,
           { name: 'value', type: 'button', options: {} },
-          0
-        )
+          0,
+        ),
       ).toBeUndefined()
-    }
+    },
   )
 
   it.for([
     { order: [0, 1], label: 'after' },
-    { order: [1, 0], label: 'before' }
+    { order: [1, 0], label: 'before' },
   ])(
     'drops a restored host-bound link $label a compatible link',
     ({ order }) => {
@@ -400,14 +406,14 @@ describe('PrimitiveNode', () => {
       compatibleTarget.addInput('seed', 'INT')
       compatibleTarget.inputs[0].widget = {
         name: 'seed',
-        [GET_CONFIG]: () => ['INT', {}]
+        [GET_CONFIG]: () => ['INT', {}],
       }
       const hostBoundTarget = new LGraphNode('LoadImage')
       graph.add(hostBoundTarget)
       hostBoundTarget.addInput('upload', 'IMAGEUPLOAD')
       hostBoundTarget.inputs[0].widget = {
         name: 'upload',
-        [GET_CONFIG]: () => ['IMAGEUPLOAD', { imageInputName: 'image' }]
+        [GET_CONFIG]: () => ['IMAGEUPLOAD', { imageInputName: 'image' }],
       }
       const primitive = new PrimitiveNode('Primitive')
       graph.add(primitive)
@@ -415,13 +421,13 @@ describe('PrimitiveNode', () => {
       primitive.outputs[0].type = 'INT'
       const targets = [compatibleTarget, hostBoundTarget]
       const links = order.map((index) =>
-        createTestLink(graph, primitive, 0, targets[index], 0)
+        createTestLink(graph, primitive, 0, targets[index], 0),
       )
       primitive.configure(
         fromPartial({
           widgets_values: [42],
-          outputs: [{ type: 'INT', links: links.map(({ id }) => id) }]
-        })
+          outputs: [{ type: 'INT', links: links.map(({ id }) => id) }],
+        }),
       )
       vi.mocked(app).configuringGraph = false
 
@@ -431,7 +437,7 @@ describe('PrimitiveNode', () => {
       expect(compatibleTarget.isInputConnected(0)).toBe(true)
       expect(hostBoundTarget.isInputConnected(0)).toBe(false)
       expect(primitive.widgets?.[0]).toMatchObject({ value: 42 })
-    }
+    },
   )
 
   it('restores its serialized value through the reroute lifecycle', async () => {
@@ -446,19 +452,22 @@ describe('PrimitiveNode', () => {
 
     const graph = new LGraph()
     const reroute = LiteGraph.createNode('Reroute')
-    if (!reroute) throw new Error('Reroute was not registered')
+    assert.exists(reroute, 'Reroute was not registered')
     graph.add(reroute)
     const target = new LGraphNode('Target')
     graph.add(target)
     target.addInput('seed', 'INT')
     target.inputs[0].widget = {
       name: 'seed',
-      [GET_CONFIG]: () => ['INT', { control_after_generate: true }]
+      [GET_CONFIG]: () => ['INT', { control_after_generate: true }],
     }
     target.addWidget('number', 'seed', 111, () => {})
     const primitive = LiteGraph.createNode('PrimitiveNode')
-    if (!(primitive instanceof PrimitiveNode))
-      throw new Error('PrimitiveNode was not registered')
+    assert.instanceOf(
+      primitive,
+      PrimitiveNode,
+      'PrimitiveNode was not registered',
+    )
     graph.add(primitive)
     vi.mocked(app).configuringGraph = true
     const primitiveLinkId = toLinkId(1)
@@ -469,8 +478,8 @@ describe('PrimitiveNode', () => {
         serializeNodeId(primitive.id),
         0,
         serializeNodeId(reroute.id),
-        0
-      )
+        0,
+      ),
     )
     graph._addLink(
       new LLink(
@@ -479,14 +488,14 @@ describe('PrimitiveNode', () => {
         serializeNodeId(reroute.id),
         0,
         serializeNodeId(target.id),
-        0
-      )
+        0,
+      ),
     )
     primitive.configure(
       fromPartial({
         widgets_values: [222],
-        outputs: [{ type: 'INT', links: [primitiveLinkId] }]
-      })
+        outputs: [{ type: 'INT', links: [primitiveLinkId] }],
+      }),
     )
     vi.mocked(app).configuringGraph = false
 
@@ -508,11 +517,11 @@ describe('PrimitiveNode', () => {
       originSlot: 0,
       targetNodeId: toNodeId(42),
       targetSlot: 0,
-      type: '*'
+      type: '*',
     })
     const onLastDisconnect = vi.spyOn(primitive, 'onLastDisconnect')
     primitive.configure(
-      fromPartial({ widgets_values: [222], outputs: [{ type: 'INT' }] })
+      fromPartial({ widgets_values: [222], outputs: [{ type: 'INT' }] }),
     )
 
     primitive.onAfterGraphConfigured()
@@ -526,7 +535,7 @@ describe('PrimitiveNode', () => {
   it('drops an unconsumed serialized value after graph configuration', () => {
     const { primitive, target } = intFixture()
     primitive.configure(
-      fromPartial({ widgets_values: [222], outputs: [{ type: 'INT' }] })
+      fromPartial({ widgets_values: [222], outputs: [{ type: 'INT' }] }),
     )
 
     primitive.onAfterGraphConfigured()
@@ -538,7 +547,7 @@ describe('PrimitiveNode', () => {
   it('clears its serialized value when its output is disconnected', () => {
     const { primitive, target } = intFixture()
     primitive.configure(
-      fromPartial({ widgets_values: [222], outputs: [{ type: 'INT' }] })
+      fromPartial({ widgets_values: [222], outputs: [{ type: 'INT' }] }),
     )
 
     primitive.onLastDisconnect()
@@ -551,7 +560,7 @@ describe('PrimitiveNode', () => {
     const { graph, target } = intFixture()
     const primitive = new PrimitiveNode('Primitive')
     primitive.configure(
-      fromPartial({ widgets_values: [222], outputs: [{ type: 'INT' }] })
+      fromPartial({ widgets_values: [222], outputs: [{ type: 'INT' }] }),
     )
     graph.add(primitive)
 
@@ -575,7 +584,7 @@ describe('getWidgetConfig', () => {
 
     expect(getWidgetConfig(widgetSlot(declared))).toEqual(declared)
     expect(
-      getWidgetConfig(fromPartial<INodeInputSlot>({ name: 'image' }))
+      getWidgetConfig(fromPartial<INodeInputSlot>({ name: 'image' })),
     ).toEqual(['*', {}])
   })
 })
@@ -590,7 +599,7 @@ describe('mergeIfValid', () => {
       ['INT', { min: 50, max: 200 }],
       false,
       undefined,
-      spec
+      spec,
     )
 
     expect(customConfig).toEqual({ min: 50, max: 100, step: 1 })
@@ -613,7 +622,7 @@ describe('mergeIfValid', () => {
       output,
       ['INT', { min: 50, max: 60 }],
       false,
-      recreateWidget
+      recreateWidget,
     )
 
     expect(customConfig).toEqual({})
@@ -635,7 +644,7 @@ describe('mergeIfValid', () => {
     const widget = fromPartial<IBaseWidget>({
       value: 5,
       options: { min: 10, max: 50 },
-      callback: vi.fn()
+      callback: vi.fn(),
     })
     const output = widgetSlot(['INT', { min: 0, max: 50 }])
 
@@ -654,11 +663,11 @@ describe('convertToInput', () => {
     node.inputs[1].widget = { name: 'steps' }
 
     expect(convertToInput(node, fromPartial({ name: 'steps' }))?.name).toBe(
-      'steps'
+      'steps',
     )
     expect(convertToInput(node, fromPartial({ name: 'seed' }))).toBeUndefined()
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('remove call to convertToInput')
+      expect.stringContaining('remove call to convertToInput'),
     )
   })
 })
@@ -739,7 +748,7 @@ describe('setWidgetConfig', () => {
     compatibleTarget.addInput('value', 'INT')
     compatibleTarget.inputs[0].widget = {
       name: 'value',
-      [GET_CONFIG]: () => ['INT', { min: 0, max: 10 }]
+      [GET_CONFIG]: () => ['INT', { min: 0, max: 10 }],
     }
 
     const toBeHostBoundTarget = new LGraphNode('TargetB')
@@ -747,11 +756,11 @@ describe('setWidgetConfig', () => {
     toBeHostBoundTarget.addInput('value', 'INT')
     toBeHostBoundTarget.inputs[0].widget = {
       name: 'value',
-      [GET_CONFIG]: () => ['INT', { min: 0, max: 20 }]
+      [GET_CONFIG]: () => ['INT', { min: 0, max: 20 }],
     }
 
     const primitive = LiteGraph.createNode('PrimitiveNode')
-    if (!(primitive instanceof PrimitiveNode)) throw new Error('not registered')
+    assert.instanceOf(primitive, PrimitiveNode, 'not registered')
     graph.add(primitive)
     primitive.connect(0, compatibleTarget, 0)
     primitive.connect(0, toBeHostBoundTarget, 0)
@@ -772,7 +781,7 @@ describe('Comfy.WidgetInputs node-def hooks', () => {
         nodeType.prototype.onGraphConfigured = original
       })
       TestNodeType.nodeData = fromPartial({
-        input: { optional: { seed: ['INT', { min: 0, max: 8 }] } }
+        input: { optional: { seed: ['INT', { min: 0, max: 8 }] } },
       })
 
       const node = new TestNodeType('Test')
@@ -785,7 +794,7 @@ describe('Comfy.WidgetInputs node-def hooks', () => {
       expect(original).toHaveBeenCalled()
       expect(node.inputs[0].widget[GET_CONFIG]!()).toEqual([
         'INT',
-        { min: 0, max: 8 }
+        { min: 0, max: 8 },
       ])
     })
 
@@ -805,7 +814,7 @@ describe('Comfy.WidgetInputs node-def hooks', () => {
     it('restores GET_CONFIG on pasted nodes', async () => {
       const TestNodeType = await applyNodeDefHooks()
       TestNodeType.nodeData = fromPartial({
-        input: { required: { steps: ['INT', { max: 50 }] } }
+        input: { required: { steps: ['INT', { max: 50 }] } },
       })
       const node = new TestNodeType('Test')
       node.addInput('steps', 'INT')
@@ -861,12 +870,12 @@ describe('Comfy.WidgetInputs node-def hooks', () => {
         node.addInput('host_bound', hostBoundType)
         node.inputs[0].widget = {
           name: 'host_bound',
-          [GET_CONFIG]: () => [hostBoundType, {}]
+          [GET_CONFIG]: () => [hostBoundType, {}],
         }
 
         expect(() => node.onInputDblClick?.(0, fromPartial({}))).not.toThrow()
         expect(graph.nodes).toHaveLength(1)
-      }
+      },
     )
 
     it('attaches a titled primitive to a widget input', async () => {

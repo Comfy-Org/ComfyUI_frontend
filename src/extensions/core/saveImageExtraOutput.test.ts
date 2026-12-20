@@ -23,7 +23,7 @@ interface FilenamePrefixWidget {
 
 async function createNodeWithFilenamePrefix(
   nodeName: string,
-  prefix: string
+  prefix: string,
 ): Promise<FilenamePrefixWidget> {
   const graph = new LGraph()
   const sampler = new LGraphNode('Sampler')
@@ -32,24 +32,24 @@ async function createNodeWithFilenamePrefix(
   graph.add(sampler)
 
   vi.mocked(useApp).mockReturnValue(
-    fromPartial<ComfyApp>({ rootGraphOrUndefined: graph })
+    fromPartial<ComfyApp>({ rootGraphOrUndefined: graph }),
   )
   const ext = saveImageExtraOutputExtension
 
   const nodeType = {
-    prototype: {}
+    prototype: {},
   } as unknown as Parameters<BeforeRegisterNodeDef>[0]
   const nodeData = { name: nodeName } as ComfyNodeDef
 
   await ext.beforeRegisterNodeDef!(
     nodeType,
     nodeData,
-    {} as Parameters<BeforeRegisterNodeDef>[2]
+    {} as Parameters<BeforeRegisterNodeDef>[2],
   )
 
   const widget: FilenamePrefixWidget = {
     name: 'filename_prefix',
-    value: prefix
+    value: prefix,
   }
   const node = { widgets: [widget] }
   const proto = nodeType.prototype as { onNodeCreated?: () => void }
@@ -79,17 +79,17 @@ describe('Comfy.SaveImageExtraOutput', () => {
     'VAESave',
     'ModelSave',
     'LoraSave',
-    'SaveLatent'
+    'SaveLatent',
   ])(
     'resolves text replacements in the filename_prefix of %s on serialize',
     async (nodeName) => {
       const widget = await createNodeWithFilenamePrefix(
         nodeName,
-        'ComfyUI_%Sampler.seed%'
+        'ComfyUI_%Sampler.seed%',
       )
 
       expect(widget.serializeValue!()).toBe('ComfyUI_12345')
-    }
+    },
   )
 
   it('serializes the current widget value, not the value at node creation', async () => {

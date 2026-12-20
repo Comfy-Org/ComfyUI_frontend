@@ -5,14 +5,14 @@ import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import type { LegacyGraphInstancePatches } from '@e2e/types/globals'
 
 export function readLegacyGraphInstancePatches(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<LegacyGraphInstancePatches> {
   return comfyPage.page.evaluate(() => window.__legacyGraphInstancePatches!)
 }
 
 export async function removeGraphNode(
   comfyPage: ComfyPage,
-  node: NodeReference
+  node: NodeReference,
 ) {
   await comfyPage.page.evaluate((id) => {
     const graph = window.app!.graph

@@ -8,7 +8,7 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type {
   BillingStatusReadOptions,
-  SubscriptionInfo
+  SubscriptionInfo,
 } from '@/platform/billing/composables/types'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -29,27 +29,27 @@ const accountApi = vi.hoisted(() => ({
   get: vi.fn(),
   set: vi.fn(),
   header: vi.fn(),
-  rail: vi.fn<() => AgentCredentialRail>(() => 'workspace_token')
+  rail: vi.fn<() => AgentCredentialRail>(() => 'workspace_token'),
 }))
 vi.mock(import('@/platform/settings/globalSettingsApi'), () => ({
   getGlobalSetting: accountApi.get,
-  setGlobalSetting: accountApi.set
+  setGlobalSetting: accountApi.set,
 }))
 vi.mock(
   import('@/workbench/extensions/agent/services/agent/agentAuth'),
   () => ({
     agentSettingsAuthHeader: accountApi.header,
-    agentSettingsCredentialRail: accountApi.rail
-  })
+    agentSettingsCredentialRail: accountApi.rail,
+  }),
 )
 
 const billingContext = useBillingContext()
 const { loadDockedAgentPanel } = vi.hoisted(() => ({
-  loadDockedAgentPanel: vi.fn(() => ({ name: 'DockedAgentPanel' }))
+  loadDockedAgentPanel: vi.fn(() => ({ name: 'DockedAgentPanel' })),
 }))
 vi.mock<unknown>(
   import('@/workbench/extensions/agent/components/agent/DockedAgentPanel.vue'),
-  () => ({ __esModule: true, default: loadDockedAgentPanel() })
+  () => ({ __esModule: true, default: loadDockedAgentPanel() }),
 )
 
 function getAsyncLoader(component: unknown): () => Promise<unknown> {
@@ -67,7 +67,7 @@ function getAsyncLoader(component: unknown): () => Promise<unknown> {
 const storedConsent: GlobalSetting = {
   key: 'Comfy.AgentPanel.ConsentAccepted',
   value: true,
-  updated_at: '2026-09-09T00:00:00Z'
+  updated_at: '2026-09-09T00:00:00Z',
 }
 
 describe('useAgentDockMount', () => {
@@ -75,7 +75,7 @@ describe('useAgentDockMount', () => {
     localStorage.clear()
     Object.assign(useTeamWorkspaceStore(), {
       activeWorkspaceId: 'workspace-a',
-      workspaceTransitionGeneration: 0
+      workspaceTransitionGeneration: 0,
     })
     useTeamWorkspaceStore().isSwitching = false
     vi.mocked(useTeamWorkspaceStore().initialize).mockResolvedValue(undefined)
@@ -87,9 +87,9 @@ describe('useAgentDockMount', () => {
       subscription: computed(() =>
         fromPartial<SubscriptionInfo>({
           hasFunds: false,
-          agentHasFunds: false
-        })
-      )
+          agentHasFunds: false,
+        }),
+      ),
     })
   })
 
@@ -99,8 +99,8 @@ describe('useAgentDockMount', () => {
     vi.mocked(useBillingContext).mockReturnValue({
       ...billingContext,
       subscription: computed(() =>
-        fromPartial<SubscriptionInfo>(subscription.value)
-      )
+        fromPartial<SubscriptionInfo>(subscription.value),
+      ),
     })
     const store = useAgentPanelStore()
     store.reportedExhaustionIdentity = 'account-a:workspace-a'
@@ -120,13 +120,13 @@ describe('useAgentDockMount', () => {
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: true,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     })
     vi.mocked(useBillingContext).mockReturnValue({
       ...billingContext,
       subscription: computed(() =>
-        fromPartial<SubscriptionInfo>(subscription.value)
-      )
+        fromPartial<SubscriptionInfo>(subscription.value),
+      ),
     })
     const store = useAgentPanelStore()
 
@@ -135,31 +135,31 @@ describe('useAgentDockMount', () => {
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: false,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     }
     await nextTick()
 
     expect(store.claimCreditTransitionNoticeImpression('anonymous:none')).toBe(
-      true
+      true,
     )
 
     subscription.value = {
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: true,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     }
     await nextTick()
     subscription.value = {
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: false,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     }
     await nextTick()
 
     expect(store.claimCreditTransitionNoticeImpression('anonymous:none')).toBe(
-      true
+      true,
     )
   })
 
@@ -169,13 +169,13 @@ describe('useAgentDockMount', () => {
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: true,
-      agentScopedHasFundsAuthoritative: false
+      agentScopedHasFundsAuthoritative: false,
     })
     vi.mocked(useBillingContext).mockReturnValue({
       ...billingContext,
       subscription: computed(() =>
-        fromPartial<SubscriptionInfo>(subscription.value)
-      )
+        fromPartial<SubscriptionInfo>(subscription.value),
+      ),
     })
     const store = useAgentPanelStore()
 
@@ -186,31 +186,31 @@ describe('useAgentDockMount', () => {
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: false,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     }
     await nextTick()
 
     expect(store.claimCreditTransitionNoticeImpression('anonymous:none')).toBe(
-      false
+      false,
     )
 
     subscription.value = {
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: true,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     }
     await nextTick()
     subscription.value = {
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: false,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     }
     await nextTick()
 
     expect(store.claimCreditTransitionNoticeImpression('anonymous:none')).toBe(
-      true
+      true,
     )
   })
 
@@ -218,27 +218,27 @@ describe('useAgentDockMount', () => {
     vi.stubGlobal('__DISTRIBUTION__', 'cloud')
     const accountId = ref('account-a')
     useCurrentUser().resolvedUserInfo = computed(() =>
-      fromPartial<AuthUserInfo>({ id: accountId.value })
+      fromPartial<AuthUserInfo>({ id: accountId.value }),
     )
     const subscription = ref({
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: true,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     })
     let finishRefresh: ((adopted: boolean) => void) | undefined
     const fetchStatusFresh = vi.fn(
       () =>
         new Promise<boolean>((resolve) => {
           finishRefresh = resolve
-        })
+        }),
     )
     vi.mocked(useBillingContext).mockReturnValue({
       ...billingContext,
       fetchStatusFresh,
       subscription: computed(() =>
-        fromPartial<SubscriptionInfo>(subscription.value)
-      )
+        fromPartial<SubscriptionInfo>(subscription.value),
+      ),
     })
     const store = useAgentPanelStore()
 
@@ -250,14 +250,14 @@ describe('useAgentDockMount', () => {
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: false,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     }
     await nextTick()
 
     expect(fetchStatusFresh).toHaveBeenCalledOnce()
     await nextTick()
     expect(store.claimCreditTransitionNoticeImpression('account-b:none')).toBe(
-      false
+      false,
     )
 
     finishRefresh?.(true)
@@ -265,26 +265,26 @@ describe('useAgentDockMount', () => {
       expect(store.creditTransitionRefresh).toBeNull()
     })
     expect(store.claimCreditTransitionNoticeImpression('account-b:none')).toBe(
-      false
+      false,
     )
 
     subscription.value = {
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: true,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     }
     await nextTick()
     subscription.value = {
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: false,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     }
     await nextTick()
 
     expect(store.claimCreditTransitionNoticeImpression('account-b:none')).toBe(
-      true
+      true,
     )
   })
 
@@ -299,7 +299,7 @@ describe('useAgentDockMount', () => {
     vi.mocked(useBillingContext).mockReturnValue({
       ...billingContext,
       fetchStatusFresh,
-      type: computed(() => 'workspace')
+      type: computed(() => 'workspace'),
     })
     const store = useAgentPanelStore()
 
@@ -328,13 +328,13 @@ describe('useAgentDockMount', () => {
         () =>
           new Promise<boolean>((resolve) => {
             finishFirst = resolve
-          })
+          }),
       )
       .mockResolvedValue(true)
     vi.mocked(useBillingContext).mockReturnValue({
       ...billingContext,
       fetchStatusFresh,
-      type: computed(() => 'workspace')
+      type: computed(() => 'workspace'),
     })
     const store = useAgentPanelStore()
 
@@ -358,13 +358,13 @@ describe('useAgentDockMount', () => {
     vi.stubGlobal('__DISTRIBUTION__', 'cloud')
     const accountId = ref('account-a')
     useCurrentUser().resolvedUserInfo = computed(() =>
-      fromPartial<AuthUserInfo>({ id: accountId.value })
+      fromPartial<AuthUserInfo>({ id: accountId.value }),
     )
     const subscription = ref({
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: true,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     })
     let finishRefresh: ((adopted: boolean) => void) | undefined
     let completedRefreshes = 0
@@ -380,8 +380,8 @@ describe('useAgentDockMount', () => {
       fetchStatusFresh,
       type: computed(() => 'workspace'),
       subscription: computed(() =>
-        fromPartial<SubscriptionInfo>(subscription.value)
-      )
+        fromPartial<SubscriptionInfo>(subscription.value),
+      ),
     })
     const store = useAgentPanelStore()
 
@@ -395,7 +395,7 @@ describe('useAgentDockMount', () => {
     finishRefresh?.(false)
     await vi.waitFor(() => expect(completedRefreshes).toBe(1))
     expect(store.claimCreditTransitionNoticeImpression('account-b:none')).toBe(
-      false
+      false,
     )
 
     fetchStatusFresh.mockResolvedValueOnce(true)
@@ -406,7 +406,7 @@ describe('useAgentDockMount', () => {
     })
     expect(store.creditTransitionRefresh).toBeNull()
     expect(store.claimCreditTransitionNoticeImpression('account-b:none')).toBe(
-      false
+      false,
     )
 
     subscription.value = { ...subscription.value, agentScopedHasFunds: true }
@@ -414,7 +414,7 @@ describe('useAgentDockMount', () => {
     subscription.value = { ...subscription.value, agentScopedHasFunds: false }
     await nextTick()
     expect(store.claimCreditTransitionNoticeImpression('account-b:none')).toBe(
-      true
+      true,
     )
   })
 
@@ -422,28 +422,28 @@ describe('useAgentDockMount', () => {
     vi.stubGlobal('__DISTRIBUTION__', 'cloud')
     const accountId = ref('account-a')
     useCurrentUser().resolvedUserInfo = computed(() =>
-      fromPartial<AuthUserInfo>({ id: accountId.value })
+      fromPartial<AuthUserInfo>({ id: accountId.value }),
     )
     const subscription = ref({
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: true,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     })
     let finishRefresh: ((adopted: boolean) => void) | undefined
     const fetchStatusFresh = vi.fn(
       () =>
         new Promise<boolean>((resolve) => {
           finishRefresh = resolve
-        })
+        }),
     )
     vi.mocked(useBillingContext).mockReturnValue({
       ...billingContext,
       fetchStatusFresh,
       type: computed(() => 'workspace'),
       subscription: computed(() =>
-        fromPartial<SubscriptionInfo>(subscription.value)
-      )
+        fromPartial<SubscriptionInfo>(subscription.value),
+      ),
     })
     const store = useAgentPanelStore()
 
@@ -458,7 +458,7 @@ describe('useAgentDockMount', () => {
     await nextTick()
 
     expect(store.claimCreditTransitionNoticeImpression('account-b:none')).toBe(
-      false
+      false,
     )
   })
 
@@ -466,28 +466,28 @@ describe('useAgentDockMount', () => {
     vi.stubGlobal('__DISTRIBUTION__', 'cloud')
     const accountId = ref('account-a')
     useCurrentUser().resolvedUserInfo = computed(() =>
-      fromPartial<AuthUserInfo>({ id: accountId.value })
+      fromPartial<AuthUserInfo>({ id: accountId.value }),
     )
     const subscription = ref({
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: true,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     })
     let finishRefresh: ((adopted: boolean) => void) | undefined
     const fetchStatusFresh = vi.fn(
       () =>
         new Promise<boolean>((resolve) => {
           finishRefresh = resolve
-        })
+        }),
     )
     vi.mocked(useBillingContext).mockReturnValue({
       ...billingContext,
       fetchStatusFresh,
       type: computed(() => 'workspace'),
       subscription: computed(() =>
-        fromPartial<SubscriptionInfo>(subscription.value)
-      )
+        fromPartial<SubscriptionInfo>(subscription.value),
+      ),
     })
     const store = useAgentPanelStore()
 
@@ -504,7 +504,7 @@ describe('useAgentDockMount', () => {
     await nextTick()
 
     expect(store.claimCreditTransitionNoticeImpression('account-b:none')).toBe(
-      false
+      false,
     )
   })
 
@@ -512,13 +512,13 @@ describe('useAgentDockMount', () => {
     vi.stubGlobal('__DISTRIBUTION__', 'cloud')
     const accountId = ref('account-a')
     useCurrentUser().resolvedUserInfo = computed(() =>
-      fromPartial<AuthUserInfo>({ id: accountId.value })
+      fromPartial<AuthUserInfo>({ id: accountId.value }),
     )
     const subscription = ref({
       hasFunds: true,
       agentHasFunds: true,
       agentScopedHasFunds: false,
-      agentScopedHasFundsAuthoritative: true
+      agentScopedHasFundsAuthoritative: true,
     })
     let completedRefreshes = 0
     const fetchStatusFresh = vi.fn(async () => {
@@ -534,8 +534,8 @@ describe('useAgentDockMount', () => {
       fetchStatusFresh,
       type: computed(() => 'workspace'),
       subscription: computed(() =>
-        fromPartial<SubscriptionInfo>(subscription.value)
-      )
+        fromPartial<SubscriptionInfo>(subscription.value),
+      ),
     })
     const store = useAgentPanelStore()
 
@@ -545,7 +545,7 @@ describe('useAgentDockMount', () => {
     await vi.waitFor(() => expect(fetchStatusFresh).toHaveBeenCalledOnce())
     await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())
     expect(store.claimCreditTransitionNoticeImpression('account-b:none')).toBe(
-      false
+      false,
     )
 
     store.isOpen = true
@@ -559,7 +559,7 @@ describe('useAgentDockMount', () => {
     subscription.value = { ...subscription.value, agentScopedHasFunds: false }
     await nextTick()
     expect(store.claimCreditTransitionNoticeImpression('account-b:none')).toBe(
-      true
+      true,
     )
   })
 
@@ -596,7 +596,7 @@ describe('useAgentDockMount', () => {
       const fetchStatus = vi.fn(async () => {})
       vi.mocked(useBillingContext).mockReturnValue({
         ...billingContext,
-        fetchStatus
+        fetchStatus,
       })
       useAgentDockMount()
       return { consent: useAgentConsentStore(), fetchStatus }
@@ -637,7 +637,7 @@ describe('useAgentDockMount', () => {
         () =>
           new Promise<GlobalSetting>((resolve) => {
             finishSave = resolve
-          })
+          }),
       )
       const { consent, fetchStatus } = mountWithBilling()
 
@@ -678,12 +678,12 @@ describe('useAgentDockMount', () => {
       function mountWithFreshBilling(hosts = 1) {
         const fetchStatusFresh = vi.fn(async () => true)
         const fetchStatus = vi.fn(
-          async (_options?: BillingStatusReadOptions) => {}
+          async (_options?: BillingStatusReadOptions) => {},
         )
         vi.mocked(useBillingContext).mockReturnValue({
           ...billingContext,
           fetchStatus,
-          fetchStatusFresh
+          fetchStatusFresh,
         })
         for (let host = 0; host < hosts; host += 1) useAgentDockMount()
         const freshReads = () =>
@@ -694,7 +694,7 @@ describe('useAgentDockMount', () => {
           store: useAgentPanelStore(),
           fetchStatus,
           fetchStatusFresh,
-          freshReads
+          freshReads,
         }
       }
 
@@ -732,7 +732,7 @@ describe('useAgentDockMount', () => {
           () =>
             new Promise<boolean>((resolve) => {
               finishRead = resolve
-            })
+            }),
         )
 
         consent.confirmedAcceptances += 1
@@ -743,7 +743,7 @@ describe('useAgentDockMount', () => {
 
         finishRead(true)
         await vi.waitFor(() =>
-          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false),
         )
       })
 
@@ -756,11 +756,11 @@ describe('useAgentDockMount', () => {
         expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
 
         await vi.waitFor(() =>
-          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false),
         )
         expect(reportError).toHaveBeenCalledWith(failure, {
           errorType: 'error_refreshing_agent_billing_status',
-          surface: 'agent'
+          surface: 'agent',
         })
       })
 
@@ -772,12 +772,12 @@ describe('useAgentDockMount', () => {
         consent.confirmedAcceptances += 1
 
         await vi.waitFor(() =>
-          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false),
         )
         expect(reportError).toHaveBeenCalledWith(dropped, {
           errorType: 'error_refreshing_agent_billing_status',
           surface: 'agent',
-          sentryMode: 'never'
+          sentryMode: 'never',
         })
       })
 
@@ -801,7 +801,7 @@ describe('useAgentDockMount', () => {
         store.isOpen = true
 
         await vi.waitFor(() =>
-          expect(fetchStatusFresh).toHaveBeenCalledTimes(2)
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(2),
         )
         expect(fetchStatus).not.toHaveBeenCalled()
       })
@@ -815,7 +815,7 @@ describe('useAgentDockMount', () => {
           () =>
             new Promise<boolean>((resolve) => {
               finishRetry = resolve
-            })
+            }),
         )
 
         consent.confirmedAcceptances += 1
@@ -823,7 +823,7 @@ describe('useAgentDockMount', () => {
         store.isOpen = true
 
         await vi.waitFor(() =>
-          expect(fetchStatusFresh).toHaveBeenCalledTimes(2)
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(2),
         )
         expect(fetchStatusFresh).toHaveBeenNthCalledWith(1, { fresh: true })
         expect(fetchStatus).not.toHaveBeenCalled()
@@ -831,7 +831,7 @@ describe('useAgentDockMount', () => {
 
         finishRetry(true)
         await vi.waitFor(() =>
-          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false),
         )
       })
 
@@ -845,7 +845,7 @@ describe('useAgentDockMount', () => {
             () =>
               new Promise<boolean>((resolve) => {
                 finishRetry = resolve
-              })
+              }),
           )
 
           consent.confirmedAcceptances += 1
@@ -877,7 +877,7 @@ describe('useAgentDockMount', () => {
             () =>
               new Promise<boolean>((resolve) => {
                 finishAcceptance = resolve
-              })
+              }),
           )
           fetchStatusFresh.mockImplementationOnce(() => new Promise(() => {}))
 
@@ -911,7 +911,7 @@ describe('useAgentDockMount', () => {
         store.isOpen = true
 
         await vi.waitFor(() =>
-          expect(fetchStatusFresh).toHaveBeenCalledTimes(2)
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(2),
         )
       })
 
@@ -955,7 +955,7 @@ describe('useAgentDockMount', () => {
           ...billingContext,
           type: computed(() => 'unknown'),
           fetchStatus,
-          fetchStatusFresh
+          fetchStatusFresh,
         })
         useAgentDockMount()
 
@@ -976,7 +976,7 @@ describe('useAgentDockMount', () => {
         () =>
           new Promise<void>((resolve) => {
             finishRead = resolve
-          })
+          }),
       )
       const store = useAgentPanelStore()
 
@@ -985,7 +985,7 @@ describe('useAgentDockMount', () => {
 
       finishRead()
       await vi.waitFor(() =>
-        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false),
       )
     })
 
@@ -998,8 +998,8 @@ describe('useAgentDockMount', () => {
       await vi.waitFor(() =>
         expect(reportError).toHaveBeenCalledWith(failure, {
           surface: 'agent',
-          errorType: 'error_refreshing_agent_billing_status'
-        })
+          errorType: 'error_refreshing_agent_billing_status',
+        }),
       )
     })
   })

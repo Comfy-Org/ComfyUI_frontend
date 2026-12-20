@@ -10,7 +10,7 @@ import {
   linkHideLabelScale,
   linkHideSnap,
   springEase,
-  startLinkHideTransitions
+  startLinkHideTransitions,
 } from './linkHideTransition'
 
 const ROOT = toRootGraphId('root')
@@ -22,8 +22,8 @@ function stubReducedMotion(reduce: boolean) {
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => ({
-      matches: reduce && query.includes('reduce')
-    }))
+      matches: reduce && query.includes('reduce'),
+    })),
   )
 }
 

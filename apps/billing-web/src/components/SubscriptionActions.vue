@@ -11,7 +11,7 @@ import { useI18n } from 'vue-i18n'
 
 import type {
   BillingCapabilities,
-  SubscriptionCommandResult
+  SubscriptionCommandResult,
 } from '@comfyorg/account-core/billing'
 import { useBillingClient, useCheckout } from '@comfyorg/account-ui/billing'
 
@@ -43,7 +43,7 @@ const checkout = useCheckout({
   openUrl: (url) => window.location.assign(url),
   navigationMode: 'redirect',
   // Deferred: reads the key at challenge time, not this setup's snapshot.
-  challengePort: createDeferredStripeChallengePort(awaitBillingWebStripeKey)
+  challengePort: createDeferredStripeChallengePort(awaitBillingWebStripeKey),
 })
 const { entry } = useBillingEntry()
 const resubscribeAttempts = createResubscribeTelemetry()
@@ -68,7 +68,7 @@ onMounted(() => void readCapabilities())
 
 async function settle(
   run: () => Promise<SubscriptionCommandResult>,
-  done: string
+  done: string,
 ) {
   busy.value = true
   notice.value = undefined
@@ -113,14 +113,14 @@ async function cancelSubscription() {
   confirmingCancel.value = false
   await settle(
     () => cancelFlow.confirm(() => commands.cancelSubscription()),
-    t('hosted.subscription.cancelled')
+    t('hosted.subscription.cancelled'),
   )
 }
 
 async function resubscribe() {
   await settle(
     () => resubscribeAttempts.run(entry.value, () => checkout.resubscribe()),
-    t('hosted.subscription.resubscribed')
+    t('hosted.subscription.resubscribed'),
   )
 }
 </script>
