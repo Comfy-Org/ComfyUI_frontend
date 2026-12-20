@@ -195,11 +195,31 @@ describe('LGraphCanvas link visibility interactions', () => {
       ])
     })
 
-    it('opens on the link entries without a separator when the slot has no original entries', () => {
+    it.for([
+      {
+        name: 'opens on the link entries when the slot has no original entries',
+        removable: false,
+        extraItems: [],
+        expected: ['Connect to Named Output'],
+      },
+      {
+        name: 'opens on Remove Slot when an unlinked slot has no Rename entry',
+        removable: true,
+        extraItems: [{ content: 'Extension item' }],
+        expected: [
+          'Remove Slot',
+          'Extension item',
+          null,
+          'Connect to Named Output',
+        ],
+      },
+    ])('$name', ({ removable, extraItems, expected }) => {
       const { graph, canvas, menu } = createFanOut()
       const lone = new LGraphNode('Lone target')
       lone.addInput('in', 'MODEL')
       lone.inputs[0].nameLocked = true
+      lone.inputs[0].removable = removable
+      lone.getExtraSlotMenuOptions = () => extraItems
       graph.add(lone)
       vi.spyOn(lone, 'getSlotInPosition').mockReturnValue({
         slot: 0,
@@ -213,7 +233,7 @@ describe('LGraphCanvas link visibility interactions', () => {
         menu.mock.lastCall?.[0].map((option) =>
           typeof option === 'object' && option ? option.content : option,
         ),
-      ).toEqual(['Connect to Named Output'])
+      ).toEqual(expected)
     })
 
     it('hides every link leaving an output slot', () => {

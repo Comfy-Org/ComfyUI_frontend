@@ -7929,7 +7929,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
 
         if (_slot.removable) {
-          menu_info.push(null)
+          if (menu_info.length) menu_info.push(null)
           menu_info.push(
             _slot.locked
               ? 'Cannot remove'
