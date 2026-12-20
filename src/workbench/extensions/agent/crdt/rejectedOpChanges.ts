@@ -288,10 +288,6 @@ function docHoldsLink(
   )
 }
 
-/**
- * Looks up the document links into an interior input, indexing each
- * definition's links once per reconciliation instead of once per op.
- */
 function docLinksIntoIndex(
   docLinks: ReadonlyMap<string, ReadonlyMap<string, InteriorLink>>,
 ): (input: InteriorInput) => readonly string[] {
