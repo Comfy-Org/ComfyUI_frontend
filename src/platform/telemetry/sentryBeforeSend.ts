@@ -3,11 +3,11 @@ import type { ErrorEvent, EventHint } from '@sentry/vue'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 import { tagSentryEvaluatedCommandCaller } from './sentryEvaluatedCommandCaller'
+import { tagSentryStaleChunkCause } from './sentryStaleChunkCause'
 import {
   sentryThirdPartyErrorFilter,
   tagSentryNonFirstPartyOrigin,
 } from './thirdPartyErrorNoise'
-import { tagSentryStaleChunkCause } from './sentryStaleChunkCause'
 import { addVueDirectiveDiagnostics } from './vueDirectiveErrorDiagnostics'
 
 /**

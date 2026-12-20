@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import * as videoThumbnail from '@/workbench/extensions/agent/utils/videoThumbnail'
+
 import { useAgentComposerStore } from './agentComposerStore'
 
 const video: ComposerAttachment = {

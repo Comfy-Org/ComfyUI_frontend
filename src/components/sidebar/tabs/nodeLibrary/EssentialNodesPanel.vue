@@ -63,7 +63,6 @@
 </template>
 
 <script setup lang="ts">
-import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -74,6 +73,7 @@ import type {
   EssentialTile,
 } from '@/constants/essentialsNodes'
 import { ESSENTIAL_SECTIONS } from '@/constants/essentialsNodes'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import EssentialNodeCard from './EssentialNodeCard.vue'

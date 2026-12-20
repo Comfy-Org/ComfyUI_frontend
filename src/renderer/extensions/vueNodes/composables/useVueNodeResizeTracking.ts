@@ -1,8 +1,8 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { useDocumentVisibility } from '@vueuse/core'
 import { effectScope, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   bindMountedNodeSize,

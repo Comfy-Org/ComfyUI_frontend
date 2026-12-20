@@ -1,6 +1,6 @@
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { describe, expect, it, vi } from 'vitest'
 
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { api } from '@/scripts/api'
 
 describe('api.listUserDataFullInfo', () => {

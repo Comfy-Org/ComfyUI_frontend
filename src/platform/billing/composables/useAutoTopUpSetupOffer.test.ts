@@ -1,9 +1,9 @@
-import type { AutoTopUpSetup } from '@comfyorg/ingest-types'
 import type { AutoReloadSettings } from '@comfyorg/billing-core'
+import type { AutoTopUpSetup } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed } from 'vue'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import {
   autoTopUpEnabledFact,

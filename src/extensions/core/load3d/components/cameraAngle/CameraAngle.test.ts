@@ -1,5 +1,5 @@
-import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { useElementSize } from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -109,6 +109,7 @@ vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 import CameraAngle from './CameraAngle.vue'

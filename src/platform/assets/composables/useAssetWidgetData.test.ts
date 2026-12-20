@@ -1,13 +1,12 @@
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
-
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,

@@ -1,10 +1,8 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
-
 import * as fc from 'fast-check'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 
 const mockShiftKey = ref(false)
 const mockCtrlKey = ref(false)
@@ -21,8 +19,9 @@ vi.mock(import('@vueuse/core'), () => ({
   },
 }))
 
-import { useAssetSelection } from './useAssetSelection'
 import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
+
+import { useAssetSelection } from './useAssetSelection'
 
 const arbAssetId = fc.stringMatching(/^[a-z0-9]{4,12}$/)
 

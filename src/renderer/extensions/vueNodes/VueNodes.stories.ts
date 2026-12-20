@@ -1,23 +1,15 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { useArgs } from 'storybook/preview-api'
 import { fn } from 'storybook/test'
 import { computed, onScopeDispose, ref, watch, watchEffect } from 'vue'
 
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
-import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
-import WidgetColorPicker from '@/renderer/extensions/vueNodes/widgets/components/WidgetColorPicker.vue'
-import WidgetInputNumberGradientSlider from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputNumberGradientSlider.vue'
-import WidgetInputNumberSlider from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputNumberSlider.vue'
-import WidgetToggleSwitch from '@/renderer/extensions/vueNodes/widgets/components/WidgetToggleSwitch.vue'
-import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import {
-  ModelNodeProvider,
-  useModelToNodeStore,
-} from '@/stores/modelToNodeStore'
 import {
   CONTROL_OPTIONS,
   isControlOption,
@@ -25,12 +17,20 @@ import {
 import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
+import WidgetColorPicker from '@/renderer/extensions/vueNodes/widgets/components/WidgetColorPicker.vue'
+import WidgetInputNumberGradientSlider from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputNumberGradientSlider.vue'
+import WidgetInputNumberSlider from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputNumberSlider.vue'
+import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
+import WidgetToggleSwitch from '@/renderer/extensions/vueNodes/widgets/components/WidgetToggleSwitch.vue'
+import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
+import {
+  ModelNodeProvider,
+  useModelToNodeStore,
+} from '@/stores/modelToNodeStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { registerStorybookApp } from '@/storybook/mocks/app'
 import { createUuidv4 } from '@/utils/uuid'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
 import NodeHeader from './components/NodeHeader.vue'
 import SlotConnectionDot from './components/SlotConnectionDot.vue'

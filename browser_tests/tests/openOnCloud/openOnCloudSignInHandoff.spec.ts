@@ -1,11 +1,6 @@
 import { gzipSync } from 'node:zlib'
 
-import type { Page } from '@playwright/test'
-
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-import type { DesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowHandoff'
-import type { operations } from '@/types/comfyRegistryTypes'
-
 import handedOverWorkflow from '@e2e/assets/nodes/note_nodes.json' with { type: 'json' }
 import {
   cloudAppExpect as expect,
@@ -19,6 +14,10 @@ import {
   mockCloudBoot,
   preselectCloudUser,
 } from '@e2e/fixtures/utils/cloudBootMocks'
+import type { Page } from '@playwright/test'
+
+import type { DesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowHandoff'
+import type { operations } from '@/types/comfyRegistryTypes'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const OPENER_PATH = '/__e2e_local_opener'

@@ -1,19 +1,17 @@
-import { expect } from '@playwright/test'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect, comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { SubgraphHelper } from '@e2e/fixtures/helpers/SubgraphHelper'
-import { TestIds } from '@e2e/fixtures/selectors'
 import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
 import type { PromotedWidgetEntry } from '@e2e/fixtures/utils/promotedWidgets'
 import {
   getPromotedWidgetCount,
   getPromotedWidgetNames,
   getPromotedWidgets,
 } from '@e2e/fixtures/utils/promotedWidgets'
+import { expect } from '@playwright/test'
 
 const DUPLICATE_IDS_WORKFLOW = 'subgraphs/subgraph-nested-duplicate-ids'
 const PRIMITIVE_FANOUT_MULTI_HOST_WORKFLOW =

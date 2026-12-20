@@ -1,5 +1,5 @@
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { render } from '@testing-library/vue'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { Chart } from 'chart.js'
 import type { ChartData } from 'chart.js'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'

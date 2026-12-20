@@ -1,9 +1,10 @@
 import { shallowRef, triggerRef } from 'vue'
+
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSettingStore } from '@/platform/settings/settingStore'
-
 import { sanitizeDevEventDetail } from '@/platform/telemetry/redact'
+
 import type { CrdtLogLevel } from './crdtLogLevel'
 import { CRDT_LOG_LEVELS } from './crdtLogLevel'
 

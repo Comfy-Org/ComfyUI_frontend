@@ -80,14 +80,15 @@
 </template>
 
 <script setup lang="ts">
-import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
 import Button from '@comfyorg/design-system/button/Button'
+import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
+
 import AppSpinner from '@/components/common/AppSpinner.vue'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import SignOutEverywhereButton from '@/platform/auth/session/components/SignOutEverywhereButton.vue'
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
-import { useFreshSignIn } from '@/platform/auth/composables/useFreshSignIn'
 import DeleteAccountEntry from '@/platform/account/deletion/DeleteAccountEntry.vue'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useFreshSignIn } from '@/platform/auth/composables/useFreshSignIn'
+import SignOutEverywhereButton from '@/platform/auth/session/components/SignOutEverywhereButton.vue'
 
 const { showUpdatePasswordDialog } = useAuthDialogs()
 const { askForFreshSignIn } = useFreshSignIn()

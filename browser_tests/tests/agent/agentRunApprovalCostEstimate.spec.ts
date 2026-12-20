@@ -1,9 +1,4 @@
-import { expect } from '@playwright/test'
-
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { agentAskTest as test } from '@e2e/fixtures/agentAskTurnFixture'
 import { runApprovalAsk } from '@e2e/fixtures/data/agent/agentAskFrames'
 import {
@@ -15,6 +10,9 @@ import {
   runCostNodeDefs,
 } from '@e2e/fixtures/data/agent/agentRunCostNodeDefs'
 import { addCanvasNodes } from '@e2e/fixtures/utils/agentCanvasNodes'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe(
   'Agent run approval cost estimate',

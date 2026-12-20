@@ -1,9 +1,4 @@
 import type { AgentRunMode } from '@comfyorg/ingest-types'
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import {
   agentTest,
   BLANK_WORKFLOW,
@@ -21,6 +16,10 @@ import {
   CLOUD_WORKFLOW_PAGE_SIZE,
 } from '@e2e/fixtures/helpers/agentWorkflowChats'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const CHATTED = {
   name: 'Later Study',

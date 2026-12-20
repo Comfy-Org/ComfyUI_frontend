@@ -1,11 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import userEvent from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
-
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 
 function renderPopover() {
   render({

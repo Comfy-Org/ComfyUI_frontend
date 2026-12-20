@@ -1,14 +1,5 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test'
-
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type {
-  AgentTurnAccepted,
-  AgentWsEvent,
-} from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -25,6 +16,14 @@ import { AgentWorkflowChatsMock } from '@e2e/fixtures/helpers/agentWorkflowChats
 import { TestIds } from '@e2e/fixtures/selectors'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
+import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type {
+  AgentTurnAccepted,
+  AgentWsEvent,
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 class GroupedChatHistoryHarness {
   readonly panel: AgentPanel

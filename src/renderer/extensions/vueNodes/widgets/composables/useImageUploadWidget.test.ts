@@ -1,5 +1,6 @@
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { IComboWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -11,13 +12,12 @@ import {
   vi,
 } from 'vitest'
 
-import { useImageUploadWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImageUploadWidget'
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { IComboWidget } from '@comfyorg/graph-model/widgets'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { InputSpec } from '@comfyorg/object-info-parser'
 import type { useNodeImageUpload } from '@/composables/node/useNodeImageUpload'
+import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useImageUploadWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImageUploadWidget'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 
 type CapturedImageUploadOptions = Parameters<typeof useNodeImageUpload>[1]

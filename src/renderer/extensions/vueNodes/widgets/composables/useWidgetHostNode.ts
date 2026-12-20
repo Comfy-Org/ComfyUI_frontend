@@ -1,11 +1,11 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { getNodeByLocatorId, getNodeByState } from '@/utils/graphTraversalUtil'
 
 export function useWidgetHostNode(

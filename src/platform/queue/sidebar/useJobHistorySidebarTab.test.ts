@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 import { useJobHistorySidebarTab } from '@/platform/queue/sidebar/useJobHistorySidebarTab'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 vi.mock<unknown>(
   import('@/platform/queue/sidebar/JobHistorySidebarTab.vue'),

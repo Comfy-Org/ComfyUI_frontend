@@ -1,9 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Cyclic subgraph reference (FE #22898)',
