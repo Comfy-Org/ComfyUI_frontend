@@ -1,15 +1,14 @@
-import { computed, ref } from 'vue'
-
+import type { MediaKind } from '@comfyorg/assets-core/media'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { TimeoutError } from 'es-toolkit/error'
 import { delay, withTimeout } from 'es-toolkit/promise'
+import { computed, ref } from 'vue'
 
 import { i18n } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { OversizedDrop } from '@/utils/eventUtils'
 import { hasAudioType, hasImageType, hasVideoType } from '@/utils/eventUtils'
 import { formatSize, getMediaTypeFromFilename } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
-import type { MediaKind } from '@comfyorg/assets-core/media'
 import {
   AgentApiError,
   AgentResponseUnreadableError,

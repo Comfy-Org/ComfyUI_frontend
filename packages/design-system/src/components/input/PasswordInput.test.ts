@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
+import PasswordInput from '@comfyorg/design-system/input/PasswordInput'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
-
-import PasswordInput from '@comfyorg/design-system/input/PasswordInput'
 
 it('reveals and hides the password', async () => {
   const user = userEvent.setup()

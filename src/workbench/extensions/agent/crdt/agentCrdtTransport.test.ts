@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createLoggedTransport } from './agentCrdtTransport'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+
+import { createLoggedTransport } from './agentCrdtTransport'
 import { clearDevEvents, devEvents, stringifyDevEvents } from './crdtLog'
 import type { DocFrameTransport } from './docFrameClient'
 

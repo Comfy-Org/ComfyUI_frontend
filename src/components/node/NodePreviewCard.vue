@@ -103,9 +103,9 @@ import { computed, ref } from 'vue'
 
 import NodePricingBadge from '@/components/node/NodePricingBadge.vue'
 import NodeProviderBadge from '@/components/node/NodeProviderBadge.vue'
-import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
-import { flattenInputSpecs } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { flattenInputSpecs } from '@/core/graph/nodeDef/inputSpecInterpreter'
+import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
 
 const BASE_WIDTH_PX = 200
 const BASE_SCALE = 0.5

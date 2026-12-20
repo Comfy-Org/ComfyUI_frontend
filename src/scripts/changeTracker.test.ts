@@ -1,11 +1,5 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
-  useWorkflowStore,
-  ComfyWorkflow,
-} from '@/platform/workflow/management/stores/workflowStore'
-import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import {
   afterEach,
   assert,
   beforeEach,
@@ -17,8 +11,33 @@ import {
 } from 'vitest'
 import { markRaw, ref } from 'vue'
 
+import {
+  useWorkflowStore,
+  ComfyWorkflow,
+} from '@/platform/workflow/management/stores/workflowStore'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
+
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
+import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  createNodeExecutionId,
+  createNodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+
+import type { Subgraph } from '@/lib/litegraph/src/LGraph'
+import {
+  LGraph,
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph,
+} from '@/lib/litegraph/src/litegraph'
 import {
   createNestedSubgraphs,
   createTestRootGraph,
@@ -26,32 +45,15 @@ import {
   createTestSubgraphNode,
   resetSubgraphFixtureState,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import {
-  LGraph,
-  LGraphGroup,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import type { Subgraph } from '@/lib/litegraph/src/LGraph'
-import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
 import { useBoundingBoxWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
-import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import {
-  createNodeExecutionId,
-  createNodeLocatorId,
-} from '@comfyorg/graph-model/nodeIdentification'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 
 const mockAssert = vi.hoisted(() => vi.fn())
 
@@ -63,16 +65,16 @@ vi.mock(import('@/scripts/app'))
 
 vi.mock(import('@/scripts/api'))
 
-import { app } from '@/scripts/app'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
-import { api } from '@/scripts/api'
-import { ChangeTracker } from '@/scripts/changeTracker'
-import { onGraphRestored } from '@/scripts/graphRestore'
-import type { GraphRestore } from '@/scripts/graphRestore'
 import {
   bindCanvasTracker,
   invalidateCanvasTracker,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
+import { api } from '@/scripts/api'
+import { app } from '@/scripts/app'
+import { ChangeTracker } from '@/scripts/changeTracker'
+import { onGraphRestored } from '@/scripts/graphRestore'
+import type { GraphRestore } from '@/scripts/graphRestore'
 
 let nodeIdCounter = 0
 let workflowPathCounter = 0

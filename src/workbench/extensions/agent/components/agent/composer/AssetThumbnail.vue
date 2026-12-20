@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { MediaKind } from '@comfyorg/assets-core/media'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 

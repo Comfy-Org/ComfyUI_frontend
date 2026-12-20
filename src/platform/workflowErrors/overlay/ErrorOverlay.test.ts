@@ -1,38 +1,35 @@
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { render, screen } from '@testing-library/vue'
+import type { NodeError } from '@comfyorg/api-client/types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import '@/scripts/changeTracker'
+import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
+import { downloadModel } from '@/platform/workflowErrors/missingModel/missingModelDownload'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
 import type {
   MissingPackGroup,
   SwapNodeGroup,
 } from '@/platform/workflowErrors/panel/useErrorGroups'
-import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
-import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
-import '@/scripts/changeTracker'
-import type { NodeError } from '@comfyorg/api-client/types'
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { downloadModel } from '@/platform/workflowErrors/missingModel/missingModelDownload'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-
 import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
+import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
 import {
   trackBuildOfferClicked,
   trackBuildOfferShown,
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
-
-import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 import ErrorOverlay from './ErrorOverlay.vue'
 

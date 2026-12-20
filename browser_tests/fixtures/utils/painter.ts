@@ -1,5 +1,5 @@
-import type { Locator, Page, Request } from '@playwright/test'
 import type { TestGraphAccess } from '@e2e/types/globals'
+import type { Locator, Page, Request } from '@playwright/test'
 
 async function uploadedImageBase64(upload: Request): Promise<string> {
   const body = upload.postDataBuffer()

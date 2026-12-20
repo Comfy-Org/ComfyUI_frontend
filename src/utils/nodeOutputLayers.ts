@@ -2,7 +2,6 @@ import type {
   NodeExecutionOutput,
   ResultItem,
 } from '@comfyorg/api-client/executionTypes'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   parseNodeLocatorId,
   tryNormalizeNodeExecutionId,
@@ -11,6 +10,8 @@ import type {
   NodeExecutionId,
   NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
+
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { executionIdToNodeLocatorId } from '@/utils/graphTraversalUtil'
 import { isInputPreviewOutput, mergeNodeOutput } from '@/utils/nodeOutputUtil'
 import type { NodeOutputLayers } from '@/utils/nodeOutputUtil'

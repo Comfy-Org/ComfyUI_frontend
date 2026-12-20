@@ -125,33 +125,33 @@
 </template>
 
 <script setup lang="ts">
-import type { VirtualItem } from '@tanstack/vue-virtual'
-import type { CSSProperties } from 'vue'
-import { useVirtualizer } from '@tanstack/vue-virtual'
-import { useI18n } from 'vue-i18n'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-
-import JobDetailsHoverPopover from '@/platform/queue/components/job/JobDetailsHoverPopover.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
-import type {
-  JobGroup,
-  JobListItem,
-} from '@/platform/queue/presentation/queueDisplay'
-import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 import {
   isImageResult,
   isVideoResult,
 } from '@comfyorg/api-client/results/resultItem'
-import AssetsListItem from '@/platform/assets/components/AssetsListItem.vue'
+import Button from '@comfyorg/design-system/button/Button'
+import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import { cn } from '@comfyorg/tailwind-utils'
+import type { VirtualItem } from '@tanstack/vue-virtual'
+import { useVirtualizer } from '@tanstack/vue-virtual'
+import type { CSSProperties } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import AssetsListItem from '@/platform/assets/components/AssetsListItem.vue'
+import JobDetailsHoverPopover from '@/platform/queue/components/job/JobDetailsHoverPopover.vue'
+import type {
+  JobGroup,
+  JobListItem,
+} from '@/platform/queue/presentation/queueDisplay'
 import {
   iconForJobState,
   isActiveJobState,
 } from '@/platform/queue/presentation/queueDisplay'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useExecutionStore } from '@/stores/executionStore'
+import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 
 import { buildVirtualJobRows } from './buildVirtualJobRows'
 import type { VirtualJobRow } from './buildVirtualJobRows'

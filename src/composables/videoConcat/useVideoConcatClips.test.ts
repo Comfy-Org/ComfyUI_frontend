@@ -1,7 +1,7 @@
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'

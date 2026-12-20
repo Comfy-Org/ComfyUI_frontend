@@ -1,12 +1,12 @@
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
 import {
   collectSearchableOutputTypes,
   inputSpecTree,
   ownSlotTypes,
 } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
-
 import { ComfyWidgets } from '@/scripts/widgets'
 
 /**

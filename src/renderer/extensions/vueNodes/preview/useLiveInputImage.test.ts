@@ -1,8 +1,8 @@
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, computed } from 'vue'
 import type { EffectScope } from 'vue'
 
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'

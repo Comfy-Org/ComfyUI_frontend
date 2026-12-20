@@ -1,14 +1,14 @@
-import { productLink } from '@/platform/links/productLink'
-import type {
-  BillingCapabilitiesResponse,
-  SubscriptionState,
-} from '@comfyorg/ingest-types'
-
 import type {
   BillingStatus,
   BillingSubscriptionStatus,
   SubscriptionDuration,
 } from '@comfyorg/billing-core'
+import type {
+  BillingCapabilitiesResponse,
+  SubscriptionState,
+} from '@comfyorg/ingest-types'
+
+import { productLink } from '@/platform/links/productLink'
 
 type BillingCadence = 'monthly' | 'yearly'
 

@@ -1,14 +1,13 @@
 import { createScriptLoader } from '@comfyorg/shared-frontend-utils/loadExternalScript'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { normalizeEmail } from '@/platform/telemetry/utils/normalizeEmail'
-
 import type {
   AuthMetadata,
   AuthMethod,
   TelemetryProvider,
 } from '@comfyorg/telemetry/types'
+
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { normalizeEmail } from '@/platform/telemetry/utils/normalizeEmail'
 
 const SYFT_SRC = 'https://cdn.sy-d.io/syftnext/syft.umd.js'
 

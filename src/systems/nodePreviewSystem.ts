@@ -1,7 +1,15 @@
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import {
+  isAudioResult,
+  isImageResult,
+  isVideoResult,
+} from '@comfyorg/api-client/results/resultItem'
+import { createLeafNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { supportsVirtualCanvasImagePreview } from '@/composables/node/canvasImagePreviewTypes'
 import {
   isMediaPreviewWidgetName,
@@ -12,14 +20,6 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewDisplayStore } from '@/stores/widgetPreviewDisplayStore'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { isVideoOutput } from '@/utils/litegraphUtil'
-import { createLeafNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import {
-  isAudioResult,
-  isImageResult,
-  isVideoResult,
-} from '@comfyorg/api-client/results/resultItem'
 
 interface MediaContext {
   readonly prefersVideo: boolean

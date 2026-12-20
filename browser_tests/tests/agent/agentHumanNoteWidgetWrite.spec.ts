@@ -1,7 +1,5 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Page, WebSocketRoute } from '@playwright/test'
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
-
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import {
   BLANK_WORKFLOW,
   agentTest,
@@ -10,13 +8,14 @@ import {
   mockAgentTurnApi,
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+import type { Page, WebSocketRoute } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 

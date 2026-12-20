@@ -1,5 +1,6 @@
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { ComfyApp, ComfyExtension } from '@/types/comfy'
 
 const graphPatchMembers = [

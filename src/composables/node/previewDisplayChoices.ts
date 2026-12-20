@@ -1,8 +1,8 @@
 import { t } from '@/i18n'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { NodeMenuItemId } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { NodeMenuItemId } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import {
   canHavePreview,
   chosenPreviewDisplay,

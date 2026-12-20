@@ -1,9 +1,9 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { describe, expect, it } from 'vitest'
 
 import type { ISerialisedNode } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 function savedNode(widgetHeights: Record<string, number | string>) {
   return {

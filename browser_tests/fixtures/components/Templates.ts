@@ -1,5 +1,3 @@
-import type { Locator, Page } from '@playwright/test'
-import { expect } from '@playwright/test'
 import path from 'path'
 
 import type {
@@ -7,6 +5,8 @@ import type {
   WorkflowTemplates,
 } from '@comfyorg/api-client/templateTypes'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 export class ComfyTemplates {
   readonly content: Locator

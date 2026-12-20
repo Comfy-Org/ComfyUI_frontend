@@ -1,7 +1,7 @@
+import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 import type { MockInstance } from 'vitest'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 
 import { useNodeResize } from './useNodeResize'

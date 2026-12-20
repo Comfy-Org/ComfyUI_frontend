@@ -31,9 +31,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { ref, watch } from 'vue'
 
 const { imageUrl, fitsContainer = false } = defineProps<{
   imageUrl: string

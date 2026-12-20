@@ -1,9 +1,7 @@
-import { expect } from '@playwright/test'
 import type {
   AutoReloadSettings,
   SkippedAutoReload,
 } from '@comfyorg/ingest-types'
-
 import { cloudAppFixture } from '@e2e/fixtures/cloudAppFixture'
 import { AUTO_TOP_UP_OFF } from '@e2e/fixtures/data/autoTopUpAtCheckout'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
@@ -14,6 +12,7 @@ import {
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 const TAX_TOOLTIP = /^Counts only auto top-up charges, including tax\./
 
@@ -231,6 +230,26 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
         })
       })
     }
+  })
+
+  test.describe('after a missing-address skip that offers no fix', () => {
+    test.use({ lastSkippedReload: { ...SKIPPED_NO_ADDRESS, action: null } })
+
+    test('explains the skip without a link while the address banner offers its own fix', async ({
+      billing,
+    }) => {
+      const content = await billing.openPlanAndCreditsSettings('Billing')
+      const banner = content.getByTestId('billing-banner-autoTopUpSkipped')
+
+      await expect(
+        content.getByTestId('billing-banner-billingAddress'),
+      ).toBeVisible()
+      await expect(banner).toContainText(
+        'Auto top-up needs your billing address',
+      )
+      await expect(banner.getByRole('link')).toHaveCount(0)
+      await expect(banner.getByRole('button')).toHaveCount(0)
+    })
   })
 
   test.describe('when access is revoked in the same workspace', () => {

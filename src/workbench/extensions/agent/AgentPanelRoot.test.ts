@@ -1,10 +1,3 @@
-import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
-import { fromPartial } from '@total-typescript/shoehorn'
-import {
-  startDesktopHostSession,
-  stopDesktopHostSession,
-} from '@/platform/auth/desktopHost/desktopHostSession'
-import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import { setImmediate } from 'node:timers/promises'
 
 import type {
@@ -16,10 +9,13 @@ import type {
   SubscriptionState,
   SubscriptionTier,
 } from '@comfyorg/ingest-types'
+import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
+import userEvent from '@testing-library/user-event'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { useClipboard } from '@vueuse/core'
 import type { User } from 'firebase/auth'
 import { getActivePinia } from 'pinia'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import {
   afterEach,
   assert,
@@ -41,8 +37,13 @@ import {
   ref,
 } from 'vue'
 import type { Ref } from 'vue'
-import { useClipboard } from '@vueuse/core'
 import { z } from 'zod'
+
+import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
+import {
+  startDesktopHostSession,
+  stopDesktopHostSession,
+} from '@/platform/auth/desktopHost/desktopHostSession'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
@@ -51,32 +52,24 @@ vi.mock(import('@vueuse/router'), async () => {
   return { useRouteHash: () => ref('') }
 })
 
-import { ChangeTracker } from '@/scripts/changeTracker'
-import { i18n } from '@/i18n'
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
+import { i18n } from '@/i18n'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { ChangeTracker } from '@/scripts/changeTracker'
+import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
+
 import { setupInlinePromptEditorDom } from './components/agent/composer/inlinePromptEditorTestSetup'
 import { useAgentConsent } from './composables/agent/useAgentConsent'
 import type { ConsentOfferHooks } from './composables/agent/useAgentConsent'
 import { useAskAgentAboutIssues } from './composables/agent/useAskAgentAboutIssues'
-import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 
 setupInlinePromptEditorDom()
 
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import type { Subgraph } from '@/lib/litegraph/src/litegraph'
-import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import {
-  emitGraphIntent,
-  withGraphIntentSource,
-} from '@/lib/litegraph/src/graphIntents'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   toOwningGraphId,
   toRootGraphId,
@@ -84,57 +77,67 @@ import {
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { AgentConsentTrigger } from '@comfyorg/telemetry/types'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
-import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+
 import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
+import {
+  emitGraphIntent,
+  withGraphIntentSource,
+} from '@/lib/litegraph/src/graphIntents'
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
-import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
-import { getFilenameDetails } from '@/utils/formatUtil'
-import { getDevOverride } from '@/utils/devFeatureFlagOverride'
-import * as derivedWorkflowAttachment from './utils/derivedWorkflowAttachment'
+import { registerTour } from '@/platform/onboarding/onboardingTours'
+import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { api } from '@/scripts/api'
+import { app } from '@/scripts/app'
+import { useDialogStore } from '@/stores/dialogStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useExecutionStore } from '@/stores/executionStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
-import { registerTour } from '@/platform/onboarding/onboardingTours'
+import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import {
   saveSelection,
   savedSelectionKeys,
   setCanvasSelection,
 } from '@/utils/__tests__/canvasSelectionTestUtils'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { useExecutionStore } from '@/stores/executionStore'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestDragAndScale,
+} from '@/utils/__tests__/canvasTestUtils'
 import {
   createMockLoadedWorkflow,
   createMockChangeTracker,
   createMockLGraphNode,
 } from '@/utils/__tests__/litegraphTestUtils'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestDragAndScale,
-} from '@/utils/__tests__/canvasTestUtils'
+import { getDevOverride } from '@/utils/devFeatureFlagOverride'
+import { getFilenameDetails } from '@/utils/formatUtil'
+
+import * as derivedWorkflowAttachment from './utils/derivedWorkflowAttachment'
 
 const getServerFeature = vi.hoisted(() =>
   vi.fn((_name: string, defaultValue?: unknown) => defaultValue),
@@ -334,9 +337,9 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
   spy: true,
 })
 
-import type { ComposerReference } from './types/composerPrompt'
-import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
-import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
+import { getMinimapDecorations } from '@/platform/canvas/minimapDecorationRegistry'
+
+import { destroyAgentPageSession } from './agentPageSession'
 import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmission'
 import { useAgentSession } from './composables/agent/useAgentSession'
 import {
@@ -344,32 +347,33 @@ import {
   MAX_TURN_ATTACHMENTS,
 } from './composables/agent/useAttachment'
 import { useBillingIdentity } from './composables/useBillingIdentity'
-import type { AgentChatEvent } from './services/agent/agentEventTransport'
-import { useAgentChatHistoryStore } from './stores/agent/agentChatHistoryStore'
-import { useAgentConversationStore } from './stores/agent/agentConversationStore'
-import { getMinimapDecorations } from '@/platform/canvas/minimapDecorationRegistry'
-import { useAgentGraphActivityStore } from './stores/agent/agentGraphActivityStore'
-import { useAgentPanelStore } from './stores/agent/agentPanelStore'
-import { useAgentComposerStore } from './stores/agent/agentComposerStore'
-import { useAgentOpenChatsStore } from './stores/agent/agentOpenChatsStore'
-import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
-import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
 import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
-import { createAgentEventSource } from './services/agent/agentEventSource'
-import { destroyAgentPageSession } from './agentPageSession'
+import { attachDocOpMinter } from './crdt/docOpMinter'
+import type { DocOpMinter, DocOpMinterDeps } from './crdt/docOpMinter'
+import {
+  hasUnsyncedHumanOps,
+  recordUnsyncedHumanOps,
+} from './crdt/unsyncedHumanOps'
+import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
+import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
 import { withAgentAuth } from './services/agent/agentAuth'
+import { createAgentEventSource } from './services/agent/agentEventSource'
+import type { AgentChatEvent } from './services/agent/agentEventTransport'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
 import type { AgentIdentityState } from './services/agent/agentIdentity'
 import {
   rememberPreviousCredentialForHandoff,
   takePendingPreviousCredential,
 } from './services/agent/agentOwnerHandoff'
-import { attachDocOpMinter } from './crdt/docOpMinter'
-import {
-  hasUnsyncedHumanOps,
-  recordUnsyncedHumanOps,
-} from './crdt/unsyncedHumanOps'
-import type { DocOpMinter, DocOpMinterDeps } from './crdt/docOpMinter'
+import { useAgentChatHistoryStore } from './stores/agent/agentChatHistoryStore'
+import { useAgentComposerStore } from './stores/agent/agentComposerStore'
+import { useAgentConversationStore } from './stores/agent/agentConversationStore'
+import { useAgentGraphActivityStore } from './stores/agent/agentGraphActivityStore'
+import { useAgentOpenChatsStore } from './stores/agent/agentOpenChatsStore'
+import { useAgentPanelStore } from './stores/agent/agentPanelStore'
+import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
+import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
+import type { ComposerReference } from './types/composerPrompt'
 
 const docOpMinterDeps = vi.hoisted(() => ({
   current: null as DocOpMinterDeps | null,
@@ -391,9 +395,10 @@ function stubAttachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 }
 vi.mocked(attachDocOpMinter).mockImplementation(stubAttachDocOpMinter)
 
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+
 import AgentPanelRoot from './AgentPanelRoot.vue'
 import DockedAgentPanel from './components/agent/DockedAgentPanel.vue'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 function syncFakeSelection() {
   setCanvasSelection([...(canvasStore.canvas?.selectedItems ?? [])])

@@ -1,13 +1,13 @@
-import { useEventListener } from '@vueuse/core'
-import type { TextareaHTMLAttributes } from 'vue'
-
-import { t } from '@/i18n'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   PromptEditorClosedMetadata,
   PromptEditorOpenedMetadata,
   PromptEditorSurfaceVariant,
 } from '@comfyorg/telemetry/types'
+import { useEventListener } from '@vueuse/core'
+import type { TextareaHTMLAttributes } from 'vue'
+
+import { t } from '@/i18n'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import TextEditorDialogContent from '@/renderer/extensions/textEditor/components/TextEditorDialogContent.vue'
 import TextEditorDialogHeader from '@/renderer/extensions/textEditor/components/TextEditorDialogHeader.vue'

@@ -1,7 +1,7 @@
-import { LOAD3D_NONE_MODEL } from '@comfyorg/viewport3d/load3d/constants'
-import type { SubjectModelSource } from '@comfyorg/viewport3d/cameraInfo/subjectModel'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SubjectModelSource } from '@comfyorg/viewport3d/cameraInfo/subjectModel'
+import { LOAD3D_NONE_MODEL } from '@comfyorg/viewport3d/load3d/constants'
+
 import { resolveWidgetInputSource } from '@/composables/widgetInputSource'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'

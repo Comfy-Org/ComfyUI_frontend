@@ -1,9 +1,9 @@
-import { within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import userEvent from '@testing-library/user-event'
+import { within } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 

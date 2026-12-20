@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, onScopeDispose } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, onScopeDispose } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { supportLinkWithCode } from '@/checkout/payVerdict'
 import EndingCodeCard from '@/components/fullPage/EndingCodeCard.vue'

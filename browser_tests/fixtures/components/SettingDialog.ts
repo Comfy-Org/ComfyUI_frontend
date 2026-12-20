@@ -1,13 +1,12 @@
-import type { Locator, Page } from '@playwright/test'
-
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
-import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import { KeybindingPanel } from '@e2e/fixtures/components/KeybindingPanel'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import type { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
-import { KeybindingPanel } from '@e2e/fixtures/components/KeybindingPanel'
 import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
+import type { Locator, Page } from '@playwright/test'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly command: CommandHelper

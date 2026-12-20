@@ -1,3 +1,23 @@
+import type {
+  LGraph,
+  LGraphExtra,
+  LLink,
+  Subgraph,
+} from '@comfyorg/graph-model/entityRegistry'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
+import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
+import { compareNodeIds, serializeNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type {
+  ExportedSubgraph,
+  ISerialisedGraph,
+  SerialisableGraph,
+  SerialisableReroute,
+} from '@comfyorg/graph-model/serialisation'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { omit } from 'es-toolkit'
 
 import {
@@ -6,14 +26,8 @@ import {
 } from '@/lib/litegraph/src/extensionPersistence'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
-import { findUsedSubgraphIds } from '@/lib/litegraph/src/subgraph/subgraphUtils'
-import type {
-  LGraph,
-  LGraphExtra,
-  LLink,
-  Subgraph,
-} from '@comfyorg/graph-model/entityRegistry'
 import { serializableLinkType } from '@/lib/litegraph/src/LLink'
+import { findUsedSubgraphIds } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
@@ -21,20 +35,6 @@ import {
   subgraphInputOwner,
   useSubgraphInputNameStore,
 } from '@/stores/outputNameStore'
-import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
-import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
-import type {
-  ExportedSubgraph,
-  ISerialisedGraph,
-  SerialisableGraph,
-  SerialisableReroute,
-} from '@comfyorg/graph-model/serialisation'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
-import { compareNodeIds, serializeNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 type GraphDocumentParts = Required<
   Pick<SerialisableGraph, 'nodes' | 'groups' | 'extra'>

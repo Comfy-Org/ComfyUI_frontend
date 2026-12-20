@@ -1,10 +1,10 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { loadCompositorSession } from './compositorSession'
 

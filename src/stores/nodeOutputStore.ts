@@ -1,29 +1,10 @@
-import { useTimeoutFn } from '@vueuse/core'
-import { groupBy, isEqual, mapKeys, mapValues, pickBy } from 'es-toolkit'
-import { defineStore } from 'pinia'
-import { computed, onScopeDispose, ref, shallowReadonly, toRaw } from 'vue'
-
-import type {
-  LGraph,
-  LGraphNode,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   NodeExecutionOutput,
   ResultItem,
 } from '@comfyorg/api-client/executionTypes'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import { parseNodeOutput } from '@comfyorg/api-client/results/resultItemParsing'
-import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
-import { api } from '@/scripts/api'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useApp } from '@/scripts/appInstance'
-import { clone } from '@/scripts/utils'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createNodeLocatorId,
   parseNodeExecutionId,
@@ -33,7 +14,25 @@ import type {
   NodeExecutionId,
   NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { useTimeoutFn } from '@vueuse/core'
+import { groupBy, isEqual, mapKeys, mapValues, pickBy } from 'es-toolkit'
+import { defineStore } from 'pinia'
+import { computed, onScopeDispose, ref, shallowReadonly, toRaw } from 'vue'
+
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import type {
+  LGraph,
+  LGraphNode,
+  SubgraphNode,
+} from '@/lib/litegraph/src/litegraph'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
+import { clone } from '@/scripts/utils'
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { parseFilePath } from '@/utils/formatUtil'
 import {
@@ -68,6 +67,7 @@ import {
   releaseSharedObjectUrl,
   retainSharedObjectUrl,
 } from '@/utils/objectUrlUtil'
+import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 
 const PREVIEW_REVOKE_DELAY_MS = 400
 

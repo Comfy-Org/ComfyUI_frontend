@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { createIncludePublicAssetsFixture } from '@e2e/fixtures/assetApiFixture'
 import { createListedAsset } from '@e2e/fixtures/data/assetFixtures'
+import { expect } from '@playwright/test'
 
 const test = createIncludePublicAssetsFixture(
   [

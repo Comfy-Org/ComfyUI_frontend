@@ -1,23 +1,23 @@
-import { getActivePinia } from 'pinia'
-import { render, screen, waitFor } from '@testing-library/vue'
+import type { CanvasEventDetail } from '@comfyorg/graph-model/events'
+import type { Settings } from '@comfyorg/settings-core/types'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { fromPartial } from '@total-typescript/shoehorn'
 
-import type { CanvasEventDetail } from '@comfyorg/graph-model/events'
-import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import type { Settings } from '@comfyorg/settings-core/types'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useLitegraphService } from '@/services/litegraphService'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import type {
   OptionFilter,
   OptionFilterWithValue,
 } from '@/platform/searchRanking/rankedSearch'
+import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useLitegraphService } from '@/services/litegraphService'
+import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 
 import NodeSearchBoxPopover from './NodeSearchBoxPopover.vue'
 

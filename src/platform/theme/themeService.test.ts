@@ -1,18 +1,18 @@
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { useToast } from '@/components/ui/toast/toastStore'
 import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
 import { themeSchema } from '@comfyorg/theme-core/themePresetSchema'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyApp } from '@/scripts/app'
 import {
   useLegacyColorPaletteService,
   useThemeService,
 } from '@/platform/theme/themeService'
 import { useThemeStore } from '@/platform/theme/themeStore'
+import type { ComfyApp } from '@/scripts/app'
 
 vi.mock(import('@/scripts/app'), async () => {
   const { fromPartial } = await import('@total-typescript/shoehorn')
