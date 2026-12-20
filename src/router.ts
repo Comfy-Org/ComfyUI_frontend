@@ -6,7 +6,6 @@ import {
   createWebHashHistory,
   createWebHistory,
   START_LOCATION,
-  stringifyQuery,
 } from 'vue-router'
 import type {
   LocationQueryRaw,
@@ -83,37 +82,35 @@ function getBasePath(): string {
   return window.location.pathname
 }
 
-/**
- * Decoded query pairs sorted by key, so equivalent queries compare equal.
- * Built from the raw search string because vue-router drops keys such as
- * `__proto__` from the parsed query. Repeated values keep their order.
- */
-function queryFingerprint(search: string): string {
-  const decode = (text: string): string => {
-    const spaced = text.replaceAll('+', ' ')
-    try {
-      return decodeURIComponent(spaced)
-    } catch {
-      return spaced
-    }
+function decodeQueryText(text: string): string {
+  const spaced = text.replaceAll('+', ' ')
+  try {
+    return decodeURIComponent(spaced)
+  } catch {
+    return spaced
   }
-  return search
-    .replace(/^\?/, '')
-    .split('&')
-    .filter(Boolean)
-    .map((pair) => {
-      const [key, ...value] = pair.split('=')
-      return [decode(key), decode(value.join('='))] as const
-    })
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([key, value]) => `${key}=${value}`)
-    .join('&')
 }
 
-/** Raw query of the current URL (hash history keeps it inside the hash). */
-function currentSearch(router: Router): string {
-  if (window.location.protocol !== 'file:') return window.location.search
-  return stringifyQuery(router.currentRoute.value.query)
+function parseQueryPair(pair: string): [string, string | null] {
+  const [key, ...value] = pair.split('=')
+  return [
+    decodeQueryText(key),
+    value.length ? decodeQueryText(value.join('=')) : null,
+  ]
+}
+
+function compareQueryKeys(
+  [a]: [string, string | null],
+  [b]: [string, string | null],
+): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+function queryFingerprint(fullPath: string): string {
+  const query = fullPath.split('#')[0].split('?').slice(1).join('?')
+  return JSON.stringify(
+    query.split('&').filter(Boolean).map(parseQueryPair).sort(compareQueryKeys),
+  )
 }
 
 function trackPageView(): void {
@@ -179,16 +176,12 @@ export async function createAppRouter(): Promise<Router> {
     captureOAuthRequestId(to.query)
   })
 
-  let lastFingerprint = ''
   router.afterEach((to, from, failure) => {
     if (failure) return
-    const fingerprint = queryFingerprint(currentSearch(router))
-    const previous = lastFingerprint
-    lastFingerprint = fingerprint
     if (
       from !== START_LOCATION &&
       to.path === from.path &&
-      fingerprint === previous
+      queryFingerprint(to.fullPath) === queryFingerprint(from.fullPath)
     )
       return
     trackPageView()

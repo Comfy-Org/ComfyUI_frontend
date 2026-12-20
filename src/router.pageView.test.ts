@@ -33,27 +33,24 @@ describe('router page views', () => {
     expect(trackPageView).toHaveBeenCalledTimes(3)
   })
 
-  it('does not count reordered equivalent query keys as a page view', async () => {
-    const trackPageView = useTelemetry()?.trackPageView
-    const router = await createAppRouter()
-    onTestFinished(() => router.options.history.destroy())
-    vi.spyOn(useUserStore(), 'initialize').mockResolvedValue()
+  it.for([
+    { first: '/?a=1&b=2#graph-a', second: '/?b=2&a=1#graph-b', expected: 1 },
+    { first: '/#a', second: '/?__proto__=x#b', expected: 2 },
+    { first: '/?flag#a', second: '/?flag=#b', expected: 2 },
+    { first: '/?a=1%26b%3D2#a', second: '/?a=1&b=2#b', expected: 2 },
+  ])(
+    'counts $expected views for $first to $second',
+    async ({ first, second, expected }) => {
+      const trackPageView = useTelemetry()?.trackPageView
+      const router = await createAppRouter()
+      onTestFinished(() => router.options.history.destroy())
+      vi.spyOn(useUserStore(), 'initialize').mockResolvedValue()
 
-    await router.push('/?a=1&b=2#graph-a')
-    await router.push('/?b=2&a=1#graph-b')
-    expect(trackPageView).toHaveBeenCalledTimes(1)
-  })
-
-  it('counts a __proto__ query change as a page view', async () => {
-    const trackPageView = useTelemetry()?.trackPageView
-    const router = await createAppRouter()
-    onTestFinished(() => router.options.history.destroy())
-    vi.spyOn(useUserStore(), 'initialize').mockResolvedValue()
-
-    await router.push('/#a')
-    await router.push('/?__proto__=x#b')
-    expect(trackPageView).toHaveBeenCalledTimes(2)
-  })
+      await router.push(first)
+      await router.push(second)
+      expect(trackPageView).toHaveBeenCalledTimes(expected)
+    },
+  )
 
   it('does not count aborted navigation as a page view', async () => {
     const trackPageView = useTelemetry()?.trackPageView
