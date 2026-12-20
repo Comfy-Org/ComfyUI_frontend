@@ -5,7 +5,7 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 export async function readOnRail<T>(
   read: () => Promise<BillingResult<T>>,
-  operation: BillingApiOperation
+  operation: BillingApiOperation,
 ): Promise<T | undefined> {
   const result = await read()
   if (result.status === 'ok') return result.value
@@ -15,6 +15,6 @@ export async function readOnRail<T>(
     result.httpStatus,
     result.code,
     undefined,
-    operation
+    operation,
   )
 }

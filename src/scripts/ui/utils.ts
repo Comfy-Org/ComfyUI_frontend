@@ -17,7 +17,7 @@ type ElementType<K extends string> = K extends keyof HTMLElementTagNameMap
 export function $el<TTag extends string>(
   tag: TTag,
   propsOrChildren?: Children | Props,
-  children?: Children
+  children?: Children,
 ): ElementType<TTag> {
   const split = tag.split('.')
   const element = document.createElement(split.shift() as string)
@@ -93,11 +93,11 @@ export function toggleElement<T>(
   element: HTMLElement,
   {
     onHide,
-    onShow
+    onShow,
   }: {
     onHide?: (el: HTMLElement) => void
     onShow?: (el: HTMLElement, value: NonNullable<T>) => void
-  } = {}
+  } = {},
 ) {
   let placeholder: Comment | undefined
   return (value: T) => {

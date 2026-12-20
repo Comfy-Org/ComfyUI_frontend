@@ -6,12 +6,12 @@
         :clear-label="$t('g.clear')"
         :accessible-label="
           $t('g.searchPlaceholder', {
-            subject: $t('sideToolbar.labels.assets')
+            subject: $t('sideToolbar.labels.assets'),
           })
         "
         :placeholder="
           $t('g.searchPlaceholder', {
-            subject: $t('sideToolbar.labels.assets')
+            subject: $t('sideToolbar.labels.assets'),
           })
         "
       />
@@ -37,7 +37,7 @@
             <MediaAssetSettingsMenu
               v-model:view-mode="viewMode"
               v-model:sort-by="sortBy"
-              :show-sort-options="isCloud"
+              :show-sort-options
               :show-generation-time-sort
             />
           </template>
@@ -61,7 +61,7 @@
           class="size-4 rounded-sm p-0"
           :aria-label="
             $t('sideToolbar.mediaAssets.removeFilter', {
-              label: chip.label
+              label: chip.label,
             })
           "
           @click="removeFilter(chip.key)"
@@ -84,10 +84,9 @@ import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
-import { isCloud } from '@/platform/distribution/types'
 import {
   dateFilterOptions,
-  mediaTypeFilterOptions
+  mediaTypeFilterOptions,
 } from '@/platform/assets/mediaAssetFilterOptions'
 import type { MediaAssetDateFilter } from '@comfyorg/assets-core/media'
 
@@ -97,8 +96,13 @@ import MediaAssetSettingsMenu from './MediaAssetSettingsMenu.vue'
 import type { SortBy } from './MediaAssetSettingsMenu.vue'
 import type { MediaAssetViewMode } from './mediaAssetViewOptions'
 
-const { showFilters, showGenerationTimeSort = false } = defineProps<{
+const {
+  showFilters,
+  showSortOptions,
+  showGenerationTimeSort = false,
+} = defineProps<{
   showFilters: boolean
+  showSortOptions: boolean
   showGenerationTimeSort?: boolean
 }>()
 
@@ -106,10 +110,10 @@ const searchQuery = defineModel<string>('searchQuery', { required: true })
 const sortBy = defineModel<SortBy>('sortBy', { required: true })
 const viewMode = defineModel<MediaAssetViewMode>('viewMode', { required: true })
 const dateFilter = defineModel<MediaAssetDateFilter>('dateFilter', {
-  required: true
+  required: true,
 })
 const mediaTypeFilters = defineModel<string[]>('mediaTypeFilters', {
-  required: true
+  required: true,
 })
 
 const { t } = useI18n()
@@ -121,13 +125,13 @@ function labelFor(options: { value: string; label: string }[], value: string) {
 const filterChips = computed(() => {
   const chips = mediaTypeFilters.value.map((value) => ({
     key: `media:${value}`,
-    label: labelFor(mediaTypeFilterOptions, value)
+    label: labelFor(mediaTypeFilterOptions, value),
   }))
 
   if (dateFilter.value) {
     chips.push({
       key: 'date',
-      label: labelFor(dateFilterOptions, dateFilter.value)
+      label: labelFor(dateFilterOptions, dateFilter.value),
     })
   }
 
@@ -144,7 +148,7 @@ function removeFilter(key: string) {
 
   const mediaType = key.slice('media:'.length)
   mediaTypeFilters.value = mediaTypeFilters.value.filter(
-    (value) => value !== mediaType
+    (value) => value !== mediaType,
   )
 }
 

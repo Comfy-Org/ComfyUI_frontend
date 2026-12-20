@@ -50,11 +50,11 @@ const isHovered = ref(false)
 const isPlaying = ref(false)
 
 const { src, status, onError } = useRetryableMediaSrc(
-  () => asset.src || undefined
+  () => asset.src || undefined,
 )
 
 const shouldShowControls = computed(
-  () => showNativeControls && isPlaying.value && isHovered.value
+  () => showNativeControls && isPlaying.value && isHovered.value,
 )
 
 const onVideoPlay = () => {

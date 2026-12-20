@@ -2,7 +2,7 @@ import { clamp } from 'es-toolkit/compat'
 
 import type {
   ReadOnlyRect,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 /**

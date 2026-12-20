@@ -5,7 +5,7 @@ export interface TimedSignal {
 
 export function timedSignal(
   signal: AbortSignal | undefined,
-  timeoutMs: number | undefined
+  timeoutMs: number | undefined,
 ): TimedSignal {
   if (timeoutMs === undefined) return { signal, release: () => undefined }
   const controller = new AbortController()
@@ -18,6 +18,6 @@ export function timedSignal(
     release: () => {
       clearTimeout(timer)
       signal?.removeEventListener('abort', onAbort)
-    }
+    },
   }
 }

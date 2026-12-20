@@ -12,7 +12,7 @@ function renderSearch(
   initialQuery: string = '',
   searcher?: Searcher,
   updateKey?: { value: unknown },
-  onEnter?: (event: KeyboardEvent) => void
+  onEnter?: (event: KeyboardEvent) => void,
 ) {
   const query = ref(initialQuery)
   const key = updateKey
@@ -27,7 +27,7 @@ function renderSearch(
       :searcher="searcher"
       :update-key="key"
       @enter="onEnter"
-    />`
+    />`,
   })
   const utils = render(Harness)
   return { ...utils, query, key }
@@ -38,7 +38,7 @@ describe('AsyncSearchInput', () => {
     it('renders the initial query', () => {
       renderSearch('hello')
       expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue(
-        'hello'
+        'hello',
       )
     })
 
@@ -103,7 +103,7 @@ describe('AsyncSearchInput', () => {
       await vi.advanceTimersByTimeAsync(100)
       expect(
         searcher,
-        '100ms is still inside the 250ms debounce window'
+        '100ms is still inside the 250ms debounce window',
       ).not.toHaveBeenCalled()
 
       await vi.advanceTimersByTimeAsync(300)
@@ -147,11 +147,11 @@ describe('AsyncSearchInput', () => {
 
       expect(
         cleanupA,
-        'the superseded search cleans up before the next one registers its own'
+        'the superseded search cleans up before the next one registers its own',
       ).toHaveBeenCalledTimes(1)
       expect(
         cleanupB,
-        'the latest search is still active, so its cleanup has not run'
+        'the latest search is still active, so its cleanup has not run',
       ).not.toHaveBeenCalled()
     })
   })
@@ -161,7 +161,7 @@ describe('AsyncSearchInput', () => {
       const Harness = defineComponent({
         components: { AsyncSearchInput },
         setup: () => ({ autofocus }),
-        template: `<AsyncSearchInput accessible-label="Search" clear-label="Clear" :autofocus="autofocus" />`
+        template: `<AsyncSearchInput accessible-label="Search" clear-label="Clear" :autofocus="autofocus" />`,
       })
       return render(Harness)
     }

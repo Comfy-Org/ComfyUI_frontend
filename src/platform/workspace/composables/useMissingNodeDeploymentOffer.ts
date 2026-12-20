@@ -6,7 +6,7 @@ import { useDeploymentCompatibility } from '@/platform/workspace/composables/use
 import { useDeploymentLabels } from '@/platform/workspace/composables/useDeploymentLabels'
 import {
   switchToDeployment,
-  useDeploymentSwitchGuard
+  useDeploymentSwitchGuard,
 } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
@@ -33,7 +33,7 @@ export function useMissingNodeDeploymentOffer() {
 
   function eachCheckedAndLacking() {
     return [null, ...deployments.value.map((d) => d.deployment_id)].every(
-      (id) => markFor(id)?.kind === 'missing'
+      (id) => markFor(id)?.kind === 'missing',
     )
   }
 
@@ -49,12 +49,12 @@ export function useMissingNodeDeploymentOffer() {
         .filter((deployment) => deployment.status === 'ready')
         .map((deployment) => ({
           deploymentId: deployment.deployment_id,
-          label: deploymentFullLabel(deployment)
-        }))
+          label: deploymentFullLabel(deployment),
+        })),
     ].filter(
       (choice) =>
         runIt.includes(choice.deploymentId) &&
-        choice.deploymentId !== pickedDeploymentId.value
+        choice.deploymentId !== pickedDeploymentId.value,
     )
     return choices.length > 0 ? { kind: 'choices', choices } : null
   })
@@ -68,6 +68,6 @@ export function useMissingNodeDeploymentOffer() {
     offer,
     choose,
     isSwitching,
-    openSwitcher: pickStore.requestSwitcherOpen
+    openSwitcher: pickStore.requestSwitcherOpen,
   }
 }

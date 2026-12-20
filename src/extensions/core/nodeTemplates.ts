@@ -7,13 +7,13 @@ import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionA
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogService } from '@/services/dialogService'
 import type { ComfyExtension } from '@/types/comfy'
-import { deserialiseAndCreate } from '@/core/graph/clipboard/vintageClipboard'
+import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 import { api } from '@/scripts/api'
 import {
   insertItems,
-  serializeItems
+  serializeItems,
 } from '@/core/graph/clipboard/graphTransfer'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 import { ComfyDialog } from '@/scripts/ui'
@@ -73,7 +73,7 @@ class ManageTemplates extends ComfyDialog {
       multiple: true,
       style: { display: 'none' },
       parent: this.element,
-      onchange: () => this.importAll()
+      onchange: () => this.importAll(),
     })
   }
 
@@ -88,8 +88,8 @@ class ManageTemplates extends ComfyDialog {
       $el('button', {
         type: 'button',
         textContent: 'Export',
-        onclick: () => this.exportAll()
-      })
+        onclick: () => this.exportAll(),
+      }),
     )
     btns.unshift(
       $el('button', {
@@ -97,8 +97,8 @@ class ManageTemplates extends ComfyDialog {
         textContent: 'Import',
         onclick: () => {
           this.importInput.click()
-        }
-      })
+        },
+      }),
     )
     return btns
   }
@@ -116,16 +116,16 @@ class ManageTemplates extends ComfyDialog {
         failure_kind: 'caught_unexpected',
         feature_area: 'extensions',
         operation: 'load',
-        outcome: 'recovered'
+        outcome: 'recovered',
       },
-      level: 'error'
+      level: 'error',
     })
     return false
   }
 
   store(
     update: (templates: NodeTemplate[]) => NodeTemplate[] = (templates) =>
-      templates
+      templates,
   ) {
     this.writes = this.writes.then(() => this.write(update))
     return this.writes
@@ -134,7 +134,7 @@ class ManageTemplates extends ComfyDialog {
   async write(update: (templates: NodeTemplate[]) => NodeTemplate[]) {
     if (!(await this.loading)) {
       useToast().warning(t('toastMessages.failedToSaveNodeTemplates'), {
-        description: t('nodeTemplates.notLoaded')
+        description: t('nodeTemplates.notLoaded'),
       })
       return
     }
@@ -146,7 +146,7 @@ class ManageTemplates extends ComfyDialog {
     } catch (error) {
       console.error(error)
       useToast().warning(t('toastMessages.failedToSaveNodeTemplates'), {
-        description: getErrorMessage(error) ?? t('g.unknownError')
+        description: getErrorMessage(error) ?? t('g.unknownError'),
       })
     }
   }
@@ -160,7 +160,7 @@ class ManageTemplates extends ComfyDialog {
           if (importFile?.templates) {
             const imported = importFile.templates.filter(
               (template: Partial<NodeTemplate> | null) =>
-                template?.name && template.data
+                template?.name && template.data,
             )
             await this.store((templates) => [...templates, ...imported])
           }
@@ -203,7 +203,7 @@ class ManageTemplates extends ComfyDialog {
                   gridTemplateColumns: '1fr auto',
                   border: '1px dashed transparent',
                   gap: '5px',
-                  backgroundColor: 'var(--background)'
+                  backgroundColor: 'var(--background)',
                 },
                 ondragstart: (e: DragEvent) => {
                   const row = e.currentTarget
@@ -230,7 +230,7 @@ class ManageTemplates extends ComfyDialog {
                         this.templates.splice(
                           i,
                           0,
-                          this.templates.splice(prev_i, 1)[0]
+                          this.templates.splice(prev_i, 1)[0],
                         )
                       }
                       el.dataset.id = i.toString()
@@ -255,7 +255,7 @@ class ManageTemplates extends ComfyDialog {
                   } else {
                     row.parentNode.insertBefore(draggedEl, row)
                   }
-                }
+                },
               },
               [
                 $el(
@@ -263,7 +263,7 @@ class ManageTemplates extends ComfyDialog {
                   {
                     textContent: 'Name: ',
                     style: {
-                      cursor: 'grab'
+                      cursor: 'grab',
                     },
                     onmousedown: (e: MouseEvent) => {
                       const label = e.currentTarget
@@ -273,7 +273,7 @@ class ManageTemplates extends ComfyDialog {
                         label.parentElement
                       )
                         label.parentElement.draggable = true
-                    }
+                    },
                   },
                   [
                     $el('input', {
@@ -281,14 +281,14 @@ class ManageTemplates extends ComfyDialog {
                       dataset: { name: t.name },
                       style: {
                         transitionProperty: 'background-color',
-                        transitionDuration: '0s'
+                        transitionDuration: '0s',
                       },
                       onchange: (e: Event) => {
                         const el = e.target
                         if (!(el instanceof HTMLInputElement)) return
                         if (this.saveVisualCue) clearTimeout(this.saveVisualCue)
                         const row = el.closest<HTMLElement>(
-                          '.templateManagerRow'
+                          '.templateManagerRow',
                         )
                         if (!row) return
                         this.templates[Number(row.dataset.id)].name =
@@ -310,38 +310,38 @@ class ManageTemplates extends ComfyDialog {
                       },
                       $: (el) => {
                         if (el instanceof HTMLInputElement) nameInput = el
-                      }
-                    })
-                  ]
+                      },
+                    }),
+                  ],
                 ),
                 $el('div', {}, [
                   $el('button', {
                     textContent: 'Export',
                     style: {
                       fontSize: '12px',
-                      fontWeight: 'normal'
+                      fontWeight: 'normal',
                     },
                     onclick: () => {
                       const json = JSON.stringify({ templates: [t] }, null, 2)
                       const blob = new Blob([json], {
-                        type: 'application/json'
+                        type: 'application/json',
                       })
                       const name = (nameInput.value || t.name) + '.json'
                       downloadBlob(name, blob)
-                    }
+                    },
                   }),
                   $el('button', {
                     textContent: 'Delete',
                     style: {
                       fontSize: '12px',
                       color: 'red',
-                      fontWeight: 'normal'
+                      fontWeight: 'normal',
                     },
                     onclick: (e: MouseEvent) => {
                       const target = e.target
                       if (!(target instanceof HTMLElement)) return
                       const item = target.closest<HTMLElement>(
-                        '.templateManagerRow'
+                        '.templateManagerRow',
                       )
                       if (!item) return
                       item.remove()
@@ -354,14 +354,14 @@ class ManageTemplates extends ComfyDialog {
                             el.dataset.id = i.toString()
                           })
                       }, 0)
-                    }
-                  })
-                ])
-              ]
-            )
+                    },
+                  }),
+                ]),
+              ],
+            ),
           ]
-        })
-      )
+        }),
+      ),
     )
   }
 }
@@ -393,13 +393,13 @@ export function createNodeTemplatesExtension(): ComfyExtension {
           const name = await useDialogService().prompt({
             title: t('nodeTemplates.saveAsTemplate'),
             message: t('nodeTemplates.enterName'),
-            defaultValue: ''
+            defaultValue: '',
           })
           if (!name?.trim()) return
 
           const data = JSON.stringify(serializeItems(canvas))
           await manage.store((templates) => [...templates, { name, data }])
-        }
+        },
       })
 
       const subItems: (IContextMenuValue | null)[] = manage.templates.map(
@@ -413,7 +413,7 @@ export function createNodeTemplatesExtension(): ComfyExtension {
               } catch (error) {
                 reportError(error, {
                   errorType: 'failure_parsing_node_template',
-                  surface: 'graph'
+                  surface: 'graph',
                 })
                 useToast().warning(t('toastMessages.invalidTemplateData'))
                 return
@@ -429,34 +429,34 @@ export function createNodeTemplatesExtension(): ComfyExtension {
                 if (!parsed.success) {
                   reportError(parsed.error, {
                     errorType: 'failure_parsing_node_template',
-                    surface: 'graph'
+                    surface: 'graph',
                   })
                   useToast().warning(t('toastMessages.invalidTemplateData'))
                   return
                 }
                 insertItems(canvas, parsed.data)
               } else {
-                deserialiseAndCreate(template.data, canvas)
+                deserializeAndCreate(template.data, canvas)
               }
-            }
+            },
           }
-        }
+        },
       )
 
       subItems.push(null, {
         content: 'Manage',
-        callback: () => manage.show()
+        callback: () => manage.show(),
       })
 
       items.push({
         content: 'Node Templates',
         submenu: {
-          options: subItems
-        }
+          options: subItems,
+        },
       })
 
       return items
-    }
+    },
   }
 }
 

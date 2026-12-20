@@ -41,7 +41,7 @@ watch(
   () => props.imageUrl,
   () => {
     imageError.value = false
-  }
+  },
 )
 
 const handleImageLoad = (event: Event) => {

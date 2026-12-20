@@ -20,8 +20,8 @@ export const referenceGraphOps: RecordedGraphOperation[] = [
       size: [250, 300],
       inputs: [],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
-      widgets_values: ['example.png', 'image']
-    }
+      widgets_values: ['example.png', 'image'],
+    },
   },
   {
     op: 'add_node',
@@ -35,8 +35,8 @@ export const referenceGraphOps: RecordedGraphOperation[] = [
       size: [200, 40],
       inputs: [],
       outputs: [{ name: 'value', type: 'INT', links: [] }],
-      widgets_values: [42]
-    }
+      widgets_values: [42],
+    },
   },
   {
     op: 'add_node',
@@ -54,14 +54,14 @@ export const referenceGraphOps: RecordedGraphOperation[] = [
           name: SEED_INPUT,
           type: 'INT',
           widget: { name: SEED_INPUT },
-          link: null
+          link: null,
         },
         {
           name: 'watermark',
           type: 'BOOLEAN',
           widget: { name: 'watermark' },
-          link: null
-        }
+          link: null,
+        },
       ],
       outputs: [{ name: 'VIDEO', type: 'VIDEO', links: [] }],
       widgets_values: [
@@ -74,8 +74,8 @@ export const referenceGraphOps: RecordedGraphOperation[] = [
         false,
         'mp4',
         0,
-        false
-      ]
-    }
-  }
+        false,
+      ],
+    },
+  },
 ]

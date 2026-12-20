@@ -11,7 +11,7 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { nodeGraphPosition } from '@e2e/fixtures/utils/nodeGraphPosition'
 import {
   logMeasurement,
-  recordMeasurement
+  recordMeasurement,
 } from '@e2e/fixtures/utils/perfReporter'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 
@@ -36,7 +36,7 @@ const FIELDS = [
   'styleRecalcDurationMs',
   'layouts',
   'layoutDurationMs',
-  'durationMs'
+  'durationMs',
 ] as const satisfies readonly (keyof PerfMeasurement)[]
 
 async function trimGraphTo(comfyPage: ComfyPage, nodeCount: number) {
@@ -79,17 +79,17 @@ export async function centerOnGraph(comfyPage: ComfyPage, scale = VIEW_SCALE) {
 async function waitForMeasuredVueNodes(
   comfyPage: ComfyPage,
   nodeCount: number,
-  timeout?: number
+  timeout?: number,
 ) {
   await expect(
-    comfyPage.page.locator('[data-node-id][data-measured]')
+    comfyPage.page.locator('[data-node-id][data-measured]'),
   ).toHaveCount(nodeCount, { timeout })
 }
 
 export async function loadCenteredGraph(
   comfyPage: ComfyPage,
   renderer: Renderer,
-  nodeCount: number
+  nodeCount: number,
 ) {
   await comfyPage.workflow.loadWorkflowData('large-graph-workflow')
   if (nodeCount < LARGE_GRAPH_NODE_COUNT)
@@ -102,7 +102,7 @@ export async function measureLoad(
   comfyPage: ComfyPage,
   name: string,
   workflow: ComfyWorkflowJSON,
-  renderer: Renderer
+  renderer: Renderer,
 ) {
   await comfyPage.perf.startMeasuring()
   await comfyPage.workflow.loadGraphData(workflow)
@@ -110,7 +110,7 @@ export async function measureLoad(
     await waitForMeasuredVueNodes(
       comfyPage,
       workflow.nodes.length,
-      LOAD_TIMEOUT_MS
+      LOAD_TIMEOUT_MS,
     )
   }
   return comfyPage.perf.stopMeasuring(name)
@@ -120,7 +120,7 @@ export async function measureIdle(comfyPage: ComfyPage, name: string) {
   await comfyPage.perf.startMeasuring()
   await comfyPage.page.evaluate(
     (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
-    IDLE_MS
+    IDLE_MS,
   )
   return comfyPage.perf.stopMeasuring(name)
 }
@@ -161,7 +161,7 @@ export async function findCenterNodeGrip(comfyPage: ComfyPage) {
     const grips = window.app!.graph.nodes.map((node) => {
       const [x, y] = canvas.ds.convertOffsetToCanvas([
         node.pos[0] + node.size[0] / 2,
-        node.pos[1] - titleHeight / 2
+        node.pos[1] - titleHeight / 2,
       ])
       return { id: node.id, x: rect.left + x, y: rect.top + y }
     })
@@ -202,7 +202,7 @@ export async function measureSelectAll(comfyPage: ComfyPage, name: string) {
   await comfyPage.canvas.press('Control+a')
   await expect
     .poll(() =>
-      comfyPage.page.evaluate(() => window.app!.canvas.selectedItems.size)
+      comfyPage.page.evaluate(() => window.app!.canvas.selectedItems.size),
     )
     .toBe(nodeCount)
   await settle(comfyPage)
@@ -230,10 +230,10 @@ async function expectFilled(fills: Locator, count: number, fraction: number) {
                 (element.getBoundingClientRect().right - track.left) /
                 track.width
               return Math.abs(filled - fraction)
-            })
+            }),
           ),
-        fraction
-      )
+        fraction,
+      ),
     )
     .toBeLessThan(FILL_TOLERANCE)
 }
@@ -250,22 +250,22 @@ export async function measureProgress(
   renderer: Renderer,
   {
     cadence,
-    queueFill
+    queueFill,
   }: {
     cadence?: CadenceOptions
     queueFill?: Locator
-  } = {}
+  } = {},
 ) {
   const nodeIds = await comfyPage.page.evaluate(
     (count) =>
       window.app!.graph.nodes.slice(0, count).map((node) => String(node.id)),
-    PROGRESS_NODES
+    PROGRESS_NODES,
   )
   const jobId = await new ExecutionHelper(comfyPage).run({ start: false })
   await comfyPage.page.evaluate((jobId) => {
     window.app!.api.dispatchCustomEvent('execution_start', {
       prompt_id: jobId,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     })
   }, jobId)
   try {
@@ -286,30 +286,30 @@ export async function measureProgress(
                   state: 'running' as const,
                   node_id: nodeId,
                   display_node_id: nodeId,
-                  prompt_id: jobId
-                }
-              ])
+                  prompt_id: jobId,
+                },
+              ]),
             )
             window.app!.api.dispatchCustomEvent('progress_state', {
               prompt_id: jobId,
-              nodes
+              nodes,
             })
           },
           {
             nodeIds,
             value: update * step,
             max: PROGRESS_MAX,
-            jobId
-          }
+            jobId,
+          },
         ),
-      { ...cadence, updates }
+      { ...cadence, updates },
     )
     const shown = ((updates - 1) * step) / PROGRESS_MAX
     if (renderer === 'vue') {
       await expectFilled(
         comfyPage.page.getByTestId(TestIds.node.progressFill),
         nodeIds.length,
-        shown
+        shown,
       )
     }
     if (queueFill) await expectFilled(queueFill, 1, shown)

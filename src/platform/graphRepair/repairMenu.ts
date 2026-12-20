@@ -1,13 +1,14 @@
 import { t } from '@/i18n'
 import type {
   IContextMenuValue,
-  LGraphCanvas
+  LGraphCanvas,
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   canvasRerouteRepair,
-  nodeRerouteRepair
+  nodeRerouteRepair,
 } from '@/platform/graphRepair/rerouteNodeRepair'
+import { canvasSetGetRepair } from '@/platform/graphRepair/setGetRepair'
 
 export interface RepairMenuItem {
   id: string
@@ -21,7 +22,7 @@ function compact(items: (RepairMenuItem | undefined)[]): RepairMenuItem[] {
 
 export function getNodeRepairItems(
   canvas: LGraphCanvas,
-  node: LGraphNode
+  node: LGraphNode,
 ): RepairMenuItem[] {
   const graph = canvas.graph
   if (!graph || canvas.state.readOnly || node.graph !== graph) return []
@@ -34,16 +35,19 @@ export function getNodeRepairItems(
 export function getCanvasRepairItems(canvas: LGraphCanvas): RepairMenuItem[] {
   const graph = canvas.graph
   if (!graph || canvas.state.readOnly) return []
-  return compact([canvasRerouteRepair(graph)])
+  return compact([
+    canvasRerouteRepair(graph),
+    canvasSetGetRepair(canvas, graph),
+  ])
 }
 
 export function toLitegraphRepairSection(
-  items: readonly RepairMenuItem[]
+  items: readonly RepairMenuItem[],
 ): (IContextMenuValue | null)[] {
   if (!items.length) return []
   return [
     null,
     { content: t('contextMenu.Repair'), disabled: true },
-    ...items.map((item) => ({ content: item.label, callback: item.action }))
+    ...items.map((item) => ({ content: item.label, callback: item.action })),
   ]
 }

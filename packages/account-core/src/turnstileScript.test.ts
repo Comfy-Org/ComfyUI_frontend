@@ -9,7 +9,7 @@ const TURNSTILE_SRC =
 const fakeApi = (): TurnstileApi => ({
   render: vi.fn(() => 'widget-id'),
   reset: vi.fn(),
-  remove: vi.fn()
+  remove: vi.fn(),
 })
 
 class FakeScript {
@@ -54,12 +54,12 @@ describe('loadTurnstile', () => {
     vi.spyOn(document, 'createElement').mockImplementation((tag: string) =>
       tag === 'script'
         ? (new FakeScript() as unknown as HTMLElement)
-        : realCreateElement(tag)
+        : realCreateElement(tag),
     )
     vi.spyOn(document, 'querySelector').mockImplementation((sel: string) =>
       typeof sel === 'string' && sel.includes('challenges.cloudflare.com')
         ? (scriptEl() as unknown as Element | null)
-        : null
+        : null,
     )
     vi.spyOn(document.head, 'appendChild').mockImplementation((node: Node) => {
       inserted.push(node as unknown as FakeScript)
@@ -126,7 +126,7 @@ describe('loadTurnstile', () => {
     await expect(promise).rejects.toThrow(/timed out/i)
     expect(
       scriptEl(),
-      'the dead tag is removed so a later retry starts clean'
+      'the dead tag is removed so a later retry starts clean',
     ).toBeNull()
     const retry = loadTurnstile()
     expect(retry).not.toBe(promise)

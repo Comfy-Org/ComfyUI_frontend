@@ -1,18 +1,18 @@
 import type {
   LGraph,
   LGraphNode,
-  Subgraph
+  Subgraph,
 } from '@comfyorg/graph-model/entityRegistry'
 import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 
 export const isAbortError = (
-  err: unknown
+  err: unknown,
 ): err is DOMException & { name: 'AbortError' } =>
   err instanceof DOMException && err.name === 'AbortError'
 
 export const isSubgraph = (
-  item: LGraph | Subgraph | undefined | null
+  item: LGraph | Subgraph | undefined | null,
 ): item is Subgraph => item?.isRootGraph === false
 
 export const isNonNullish = <T>(item: T | undefined | null): item is T =>
@@ -21,7 +21,7 @@ export const isNonNullish = <T>(item: T | undefined | null): item is T =>
 export const isSubgraphIoNode = (
   node: Omit<LGraphNode, 'constructor'> & {
     constructor?: LGraphNode['constructor']
-  }
+  },
 ): node is LGraphNode & {
   constructor: { comfyClass: 'SubgraphInputNode' | 'SubgraphOutputNode' }
 } => {
@@ -40,7 +40,7 @@ export const isSlotObject = (obj: unknown): obj is INodeSlot => {
 }
 
 export const isResultItemType = (
-  value: string | undefined
+  value: string | undefined,
 ): value is ResultItemType => {
   return value === 'input' || value === 'output' || value === 'temp'
 }

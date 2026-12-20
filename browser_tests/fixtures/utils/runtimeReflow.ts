@@ -19,7 +19,7 @@ interface ReflowNodeUnderTest {
 }
 
 export async function addReflowNodeAndMeasure(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<ReflowNodeUnderTest> {
   const nodeId = await addRuntimeReflowNode(comfyPage)
   await fitToViewInstant(comfyPage)

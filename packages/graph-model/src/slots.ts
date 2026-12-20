@@ -62,7 +62,7 @@ export interface ISubgraphInput extends INodeInputSlot {
 export type INodeSlotContextItem = [
   string,
   ISlotType,
-  Partial<INodeInputSlot & INodeOutputSlot>
+  Partial<INodeInputSlot & INodeOutputSlot>,
 ]
 
 export interface ConnectingLink extends IInputOrOutput {

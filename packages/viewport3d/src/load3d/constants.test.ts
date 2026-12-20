@@ -9,7 +9,7 @@ describe('getExportFormatOptions', () => {
       'glb',
       'obj',
       'stl',
-      'fbx'
+      'fbx',
     ])
   })
 
@@ -18,7 +18,7 @@ describe('getExportFormatOptions', () => {
       'glb',
       'obj',
       'stl',
-      'fbx'
+      'fbx',
     ])
   })
 
@@ -26,14 +26,14 @@ describe('getExportFormatOptions', () => {
     'offers only the source format for direct-export type %s',
     (format) => {
       expect(getExportFormatOptions(format)).toEqual([
-        { label: format.toUpperCase(), value: format }
+        { label: format.toUpperCase(), value: format },
       ])
-    }
+    },
   )
 
   it('matches direct-export formats case-insensitively', () => {
     expect(getExportFormatOptions('PLY')).toEqual([
-      { label: 'PLY', value: 'ply' }
+      { label: 'PLY', value: 'ply' },
     ])
   })
 })
@@ -44,8 +44,8 @@ describe('Assets browser recognizes every Load3D-uploadable format', () => {
     (ext) => {
       expect(
         getMediaTypeFromFilename(`model${ext}`),
-        'a Load3D format the Assets browser tags as other gets no 3D preview'
+        'a Load3D format the Assets browser tags as other gets no 3D preview',
       ).toBe('3D')
-    }
+    },
   )
 })

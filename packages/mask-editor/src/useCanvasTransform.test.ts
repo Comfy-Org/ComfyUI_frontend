@@ -26,7 +26,7 @@ const createCornerColorPattern = () => {
     ...RED,
     ...GREEN,
     ...BLUE,
-    ...YELLOW
+    ...YELLOW,
   ]
   const data = new Uint8ClampedArray(topLeftTopRightBottomLeftBottomRight)
   return { data, width: 2, height: 2 } as ImageData
@@ -44,12 +44,12 @@ if (typeof globalThis.ImageData === 'undefined') {
     constructor(
       dataOrWidth: Uint8ClampedArray | number,
       widthOrHeight?: number,
-      height?: number
+      height?: number,
     ) {
       if (dataOrWidth instanceof Uint8ClampedArray) {
         if (widthOrHeight === undefined || height === undefined) {
           throw new Error(
-            'ImageData constructor requires width and height when data is provided'
+            'ImageData constructor requires width and height when data is provided',
           )
         }
         this.data = dataOrWidth
@@ -58,7 +58,7 @@ if (typeof globalThis.ImageData === 'undefined') {
       } else {
         if (widthOrHeight === undefined) {
           throw new Error(
-            'ImageData constructor requires height when width is provided'
+            'ImageData constructor requires height when width is provided',
           )
         }
         this.width = dataOrWidth
@@ -104,7 +104,7 @@ describe('useCanvasTransform', () => {
       return {
         data,
         width,
-        height
+        height,
       } as ImageData
     }
 
@@ -112,39 +112,39 @@ describe('useCanvasTransform', () => {
       getImageData: vi.fn((_x, _y, w, h) => createMockImageData(w, h)),
       putImageData: vi.fn(),
       clearRect: vi.fn(),
-      drawImage: vi.fn()
+      drawImage: vi.fn(),
     }
 
     mockRgbCtx = {
       getImageData: vi.fn((_x, _y, w, h) => createMockImageData(w, h)),
       putImageData: vi.fn(),
       clearRect: vi.fn(),
-      drawImage: vi.fn()
+      drawImage: vi.fn(),
     }
 
     mockImgCtx = {
       getImageData: vi.fn((_x, _y, w, h) => createMockImageData(w, h)),
       putImageData: vi.fn(),
       clearRect: vi.fn(),
-      drawImage: vi.fn()
+      drawImage: vi.fn(),
     }
 
     mockMaskCanvas = {
       getContext: vi.fn().mockImplementation(() => mockStore.maskCtx),
       width: 100,
-      height: 50
+      height: 50,
     }
 
     mockRgbCanvas = {
       getContext: vi.fn().mockImplementation(() => mockStore.rgbCtx),
       width: 100,
-      height: 50
+      height: 50,
     }
 
     mockImgCanvas = {
       getContext: vi.fn().mockImplementation(() => mockStore.imgCtx),
       width: 100,
-      height: 50
+      height: 50,
     }
 
     mockStore.maskCanvas = fromPartial<HTMLCanvasElement>(mockMaskCanvas)
@@ -220,13 +220,13 @@ describe('useCanvasTransform', () => {
       await transform.rotateClockwise()
 
       expect(console.error).toHaveBeenCalledWith(
-        '[useCanvasTransform] Canvas contexts not ready'
+        '[useCanvasTransform] Canvas contexts not ready',
       )
     })
 
     it('should handle GPU texture recreation when GPU is active', async () => {
       mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>(
-        {}
+        {},
       )
 
       const transform = useCanvasTransform()
@@ -258,7 +258,7 @@ describe('useCanvasTransform', () => {
 
       expect(
         Array.from(result.data),
-        'clockwise: TL <- old BL, TR <- old TL, BL <- old BR, BR <- old TR'
+        'clockwise: TL <- old BL, TR <- old TL, BL <- old BR, BR <- old TR',
       ).toEqual([...BLUE, ...RED, ...YELLOW, ...GREEN])
     })
   })
@@ -291,7 +291,7 @@ describe('useCanvasTransform', () => {
 
       expect(
         Array.from(result.data),
-        'counterclockwise: TL <- old TR, TR <- old BR, BL <- old TL, BR <- old BL'
+        'counterclockwise: TL <- old TR, TR <- old BR, BL <- old TL, BR <- old BL',
       ).toEqual([...GREEN, ...YELLOW, ...RED, ...BLUE])
     })
 
@@ -348,7 +348,7 @@ describe('useCanvasTransform', () => {
 
     it('should handle GPU texture recreation when GPU is active', async () => {
       mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>(
-        {}
+        {},
       )
 
       const transform = useCanvasTransform()
@@ -371,7 +371,7 @@ describe('useCanvasTransform', () => {
 
       expect(
         Array.from(result.data.slice(0, 8)),
-        'horizontal flip: TL <- old TR, TR <- old TL'
+        'horizontal flip: TL <- old TR, TR <- old TL',
       ).toEqual([...GREEN, ...RED])
     })
   })
@@ -387,7 +387,7 @@ describe('useCanvasTransform', () => {
 
     it('should handle GPU texture recreation when GPU is active', async () => {
       mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>(
-        {}
+        {},
       )
 
       const transform = useCanvasTransform()
@@ -412,7 +412,7 @@ describe('useCanvasTransform', () => {
         ...BLUE,
         ...YELLOW,
         ...RED,
-        ...GREEN
+        ...GREEN,
       ])
     })
 
@@ -423,7 +423,7 @@ describe('useCanvasTransform', () => {
       await transform.mirrorVertical()
 
       expect(console.error).toHaveBeenCalledWith(
-        '[useCanvasTransform] Canvas contexts not ready'
+        '[useCanvasTransform] Canvas contexts not ready',
       )
     })
   })
@@ -431,7 +431,7 @@ describe('useCanvasTransform', () => {
   describe('GPU integration', () => {
     it('should set GPU recreation flags for rotation', async () => {
       mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>(
-        {}
+        {},
       )
       mockMaskCanvas.width = 100
       mockMaskCanvas.height = 50
@@ -448,7 +448,7 @@ describe('useCanvasTransform', () => {
 
     it('should premultiply alpha when preparing GPU data', async () => {
       mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>(
-        {}
+        {},
       )
       mockMaskCanvas.width = 1
       mockMaskCanvas.height = 1
@@ -463,7 +463,7 @@ describe('useCanvasTransform', () => {
         straightRgb.forEach((channel, index) => {
           expect(
             gpuData[index],
-            'RGB channels are premultiplied: channel * alpha / 255'
+            'RGB channels are premultiplied: channel * alpha / 255',
           ).toBeCloseTo((channel * alpha) / 255, 0)
         })
         expect(gpuData[3], 'alpha is preserved').toBe(alpha)

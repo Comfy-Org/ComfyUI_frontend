@@ -19,7 +19,7 @@ export interface AskAgentPort {
   canAskAgent: Readonly<Ref<boolean>>
   askAgentAboutIssues(
     context: AgentErrorContext,
-    options?: AskAgentOptions
+    options?: AskAgentOptions,
   ): Promise<void>
 }
 
@@ -28,7 +28,7 @@ export const AskAgentPortKey: InjectionKey<AskAgentPort> =
 
 const NO_AGENT: AskAgentPort = {
   canAskAgent: ref(false),
-  askAgentAboutIssues: () => Promise.resolve()
+  askAgentAboutIssues: () => Promise.resolve(),
 }
 
 export function useAskAgentPort(): AskAgentPort {

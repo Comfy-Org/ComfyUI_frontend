@@ -3,7 +3,7 @@ import { authErrorMessage } from '@comfyorg/account-core/firebaseAuthError'
 import type { AuthErrorCopy } from '@comfyorg/account-core/firebaseAuthError'
 import type {
   SessionErrorCode,
-  SessionFailure
+  SessionFailure,
 } from '@comfyorg/account-core/session'
 import type { User, UserCredential } from 'firebase/auth'
 import { computed, ref, watch } from 'vue'
@@ -12,7 +12,7 @@ import type { Ref } from 'vue'
 import type {
   SignInEvent,
   SignInProvider,
-  SignInState
+  SignInState,
 } from '@/auth/signInState'
 import { signInTransition } from '@/auth/signInState'
 import en from '@/locales/en/main.json' with { type: 'json' }
@@ -20,7 +20,7 @@ import { resolveBillingWebIdentity } from '@/config/firebase'
 import { boundWorkspaceId } from '@/entry/workspaceBinding'
 import {
   billingWebSessionClient,
-  useBillingWebSession
+  useBillingWebSession,
 } from '@/session/billingWebSession'
 
 const AUTH_ERROR_COPY: AuthErrorCopy = en.auth.errors
@@ -49,18 +49,18 @@ export function sessionClientPort(): SignInPort {
     establish: async (requestedUser) => {
       const result = await billingWebSessionClient().ensureFresh(
         requestedUser,
-        { workspaceId: boundWorkspaceId() }
+        { workspaceId: boundWorkspaceId() },
       )
       return result?.status === 'ok'
         ? { status: 'ok' }
         : { status: 'error', code: result?.code ?? 'NOT_AUTHENTICATED' }
-    }
+    },
   }
 }
 
 export function useSignInController(
   onSignedIn: () => void,
-  port: SignInPort = sessionClientPort()
+  port: SignInPort = sessionClientPort(),
 ) {
   const { user } = port
   const state = ref<SignInState>({ step: 'idle' })
@@ -74,7 +74,7 @@ export function useSignInController(
   void loadIdentity()
 
   const busy = computed(
-    () => state.value.step === 'pending' || state.value.step === 'minting'
+    () => state.value.step === 'pending' || state.value.step === 'minting',
   )
   const leaving = computed(() => {
     const current = state.value
@@ -86,7 +86,7 @@ export function useSignInController(
   const errorMessage = computed(() =>
     state.value.step === 'error'
       ? authErrorMessage(state.value.classification, AUTH_ERROR_COPY)
-      : ''
+      : '',
   )
 
   function dispatch(event: SignInEvent): SignInState {
@@ -105,13 +105,13 @@ export function useSignInController(
   async function mint(requestedUser?: User): Promise<void> {
     const held = await port.establish(requestedUser)
     dispatch(
-      held.status === 'ok' ? { type: 'mintSucceeded' } : { type: 'mintFailed' }
+      held.status === 'ok' ? { type: 'mintSucceeded' } : { type: 'mintFailed' },
     )
   }
 
   async function completeSignIn(
     provider: SignInProvider,
-    authenticate: (identity: FirebaseIdentity) => Promise<UserCredential>
+    authenticate: (identity: FirebaseIdentity) => Promise<UserCredential>,
   ): Promise<void> {
     if (!identity.value || busy.value) return
     dispatch({ type: 'signInStarted', provider })
@@ -130,7 +130,7 @@ export function useSignInController(
     return completeSignIn(provider, (identity) =>
       provider === 'google'
         ? identity.signInWithGoogle()
-        : identity.signInWithGitHub()
+        : identity.signInWithGitHub(),
     )
   }
 
@@ -139,7 +139,7 @@ export function useSignInController(
     password: string
   }): Promise<void> {
     return completeSignIn('email', (identity) =>
-      identity.signInWithEmail(credentials.email, credentials.password)
+      identity.signInWithEmail(credentials.email, credentials.password),
     )
   }
 
@@ -163,7 +163,7 @@ export function useSignInController(
       const restoring = dispatch({ type: 'userRestored' })
       if (wasIdle && restoring.step === 'minting') void mint()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -180,6 +180,6 @@ export function useSignInController(
     signInWith,
     submitEmail,
     retryMint,
-    retryAvailability
+    retryAvailability,
   }
 }

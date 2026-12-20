@@ -9,16 +9,16 @@ export const agentReplayNodeDefs: Record<string, ComfyNodeDef> = {
     'CheckpointLoaderSimple',
     'Load Checkpoint',
     { ckpt_name: combo([]) },
-    ['MODEL', 'CLIP', 'VAE']
+    ['MODEL', 'CLIP', 'VAE'],
   ),
   CLIPTextEncode: node(
     'CLIPTextEncode',
     'CLIP Text Encode (Prompt)',
     {
       text: ['STRING', { default: '', multiline: true, dynamicPrompts: true }],
-      clip: ['CLIP', {}]
+      clip: ['CLIP', {}],
     },
-    ['CONDITIONING']
+    ['CONDITIONING'],
   ),
   EmptyLatentImage: node(
     'EmptyLatentImage',
@@ -26,9 +26,9 @@ export const agentReplayNodeDefs: Record<string, ComfyNodeDef> = {
     {
       width: ['INT', { default: 512, min: 16, max: 16384, step: 8 }],
       height: ['INT', { default: 512, min: 16, max: 16384, step: 8 }],
-      batch_size: ['INT', { default: 1, min: 1, max: 4096 }]
+      batch_size: ['INT', { default: 1, min: 1, max: 4096 }],
     },
-    ['LATENT']
+    ['LATENT'],
   ),
   ImageStitch: node(
     'ImageStitch',
@@ -39,9 +39,9 @@ export const agentReplayNodeDefs: Record<string, ComfyNodeDef> = {
       direction: combo(['right']),
       match_image_size: ['BOOLEAN', { default: true }],
       spacing_width: ['INT', { default: 0, min: 0, max: 1_024 }],
-      spacing_color: ['STRING', { default: 'white' }]
+      spacing_color: ['STRING', { default: 'white' }],
     },
-    ['IMAGE']
+    ['IMAGE'],
   ),
   KSampler: node(
     'KSampler',
@@ -54,8 +54,8 @@ export const agentReplayNodeDefs: Record<string, ComfyNodeDef> = {
           default: 0,
           min: 0,
           max: Number.MAX_SAFE_INTEGER,
-          control_after_generate: true
-        }
+          control_after_generate: true,
+        },
       ],
       steps: ['INT', { default: 20, min: 1, max: 10_000 }],
       cfg: ['FLOAT', { default: 8, min: 0, max: 100, step: 0.1 }],
@@ -64,25 +64,25 @@ export const agentReplayNodeDefs: Record<string, ComfyNodeDef> = {
       positive: ['CONDITIONING', {}],
       negative: ['CONDITIONING', {}],
       latent_image: ['LATENT', {}],
-      denoise: ['FLOAT', { default: 1, min: 0, max: 1, step: 0.01 }]
+      denoise: ['FLOAT', { default: 1, min: 0, max: 1, step: 0.01 }],
     },
-    ['LATENT']
+    ['LATENT'],
   ),
   LoadImage: node(
     'LoadImage',
     'Load Image',
     { image: [[], { image_upload: true }], upload: ['IMAGEUPLOAD', {}] },
-    ['IMAGE', 'MASK']
+    ['IMAGE', 'MASK'],
   ),
   PreviewImage: {
     ...node('PreviewImage', 'Preview Image', { images: ['IMAGE', {}] }, []),
-    output_node: true
+    output_node: true,
   },
   PrimitiveStringMultiline: node(
     'PrimitiveStringMultiline',
     'Primitive String (Multiline)',
     { value: ['STRING', { default: '', multiline: true }] },
-    ['STRING']
+    ['STRING'],
   ),
   SaveImage: {
     ...node(
@@ -90,24 +90,24 @@ export const agentReplayNodeDefs: Record<string, ComfyNodeDef> = {
       'Save Image',
       {
         images: ['IMAGE', {}],
-        filename_prefix: ['STRING', { default: 'ComfyUI' }]
+        filename_prefix: ['STRING', { default: 'ComfyUI' }],
       },
-      []
+      [],
     ),
-    output_node: true
+    output_node: true,
   },
   VAEDecode: node(
     'VAEDecode',
     'VAE Decode',
     { samples: ['LATENT', {}], vae: ['VAE', {}] },
-    ['IMAGE']
+    ['IMAGE'],
   ),
   VAEEncode: node(
     'VAEEncode',
     'VAE Encode',
     { pixels: ['IMAGE', {}], vae: ['VAE', {}] },
-    ['LATENT']
-  )
+    ['LATENT'],
+  ),
 }
 
 function combo(options: string[]): RequiredInputs[string] {
@@ -118,7 +118,7 @@ function node(
   name: string,
   displayName: string,
   required: RequiredInputs,
-  output: string[]
+  output: string[],
 ): ComfyNodeDef {
   return {
     name,
@@ -130,6 +130,6 @@ function node(
     input: { required },
     output,
     output_name: output,
-    output_is_list: output.map(() => false)
+    output_is_list: output.map(() => false),
   }
 }

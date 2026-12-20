@@ -17,7 +17,7 @@ type NodeAnchor = 'titleLeft' | 'center'
 async function placeNodeAt(
   comfyPage: ComfyPage,
   point: { x: number; y: number },
-  anchor: NodeAnchor
+  anchor: NodeAnchor,
 ) {
   const nodeId = await comfyPage.page.evaluate(
     ({ x, y, anchor }) => {
@@ -26,7 +26,7 @@ async function placeNodeAt(
       const rect = canvas.canvas.getBoundingClientRect()
       const [graphX, graphY] = canvas.ds.convertCanvasToOffset([
         x - rect.left,
-        y - rect.top
+        y - rect.top,
       ])
       node.pos =
         anchor === 'titleLeft'
@@ -35,7 +35,7 @@ async function placeNodeAt(
       canvas.setDirty(true, true)
       return node.id
     },
-    { ...point, anchor }
+    { ...point, anchor },
   )
   await comfyPage.nextFrame()
   return nodeId
@@ -44,7 +44,7 @@ async function placeNodeAt(
 async function expectNodeUnder(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  point: { x: number; y: number }
+  point: { x: number; y: number },
 ) {
   const covered = await comfyPage.page.evaluate(
     ({ id, x, y }) => {
@@ -53,18 +53,18 @@ async function expectNodeUnder(
       const rect = canvas.canvas.getBoundingClientRect()
       const [graphX, graphY] = canvas.ds.convertCanvasToOffset([
         x - rect.left,
-        y - rect.top
+        y - rect.top,
       ])
       return node?.isPointInside(graphX, graphY) ?? false
     },
-    { id: nodeId, ...point }
+    { id: nodeId, ...point },
   )
   expect(covered).toBe(true)
 }
 
 export async function expectSidebarResizeLeavesNode(
   comfyPage: ComfyPage,
-  grabOffset: number
+  grabOffset: number,
 ) {
   await comfyPage.toast.closeToasts()
   await comfyPage.menu.nodeLibraryTab.open()
@@ -80,7 +80,7 @@ export async function expectSidebarResizeLeavesNode(
   const nodeId = await placeNodeAt(
     comfyPage,
     { x: handleBox.x + handleBox.width + NODE_GAP_PX, y: titleY },
-    'titleLeft'
+    'titleLeft',
   )
   const before = await nodeGraphPosition(comfyPage, nodeId)
 
@@ -117,7 +117,7 @@ export async function expectBottomPanelResizeLeavesNode(comfyPage: ComfyPage) {
   const nodeId = await placeNodeAt(
     comfyPage,
     { x: startX, y: handleBox.y },
-    'center'
+    'center',
   )
   await expectNodeUnder(comfyPage, nodeId, { x: startX, y: startY })
   const before = await nodeGraphPosition(comfyPage, nodeId)

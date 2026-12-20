@@ -3,7 +3,7 @@ import type { Locator } from '@playwright/test'
 
 export async function expectRenderedTextUnclipped(
   text: Locator,
-  screenshotTarget: Locator
+  screenshotTarget: Locator,
 ) {
   const clipping = await text.evaluate(
     (element, target) => {
@@ -27,9 +27,9 @@ export async function expectRenderedTextUnclipped(
           [
             ancestorStyle.overflow,
             ancestorStyle.overflowX,
-            ancestorStyle.overflowY
+            ancestorStyle.overflowY,
           ].some((overflow) =>
-            ['hidden', 'clip', 'scroll', 'auto'].includes(overflow)
+            ['hidden', 'clip', 'scroll', 'auto'].includes(overflow),
           )
         ) {
           const bounds = ancestor.getBoundingClientRect()
@@ -48,11 +48,11 @@ export async function expectRenderedTextUnclipped(
         laidOut.bottom <= visible.bottom + 1
       )
     },
-    await screenshotTarget.elementHandle()
+    await screenshotTarget.elementHandle(),
   )
 
   expect(clipping, 'complete text layout must fit within clipping bounds').toBe(
-    true
+    true,
   )
 
   const rendered = await text.screenshot({ animations: 'disabled' })
@@ -80,7 +80,7 @@ export async function expectRenderedTextUnclipped(
       colors.set(color, (colors.get(color) ?? 0) + 1)
     }
     const background = [...colors].reduce((mostCommon, current) =>
-      current[1] > mostCommon[1] ? current : mostCommon
+      current[1] > mostCommon[1] ? current : mostCommon,
     )[0]
     const backgroundRed = background >> 16
     const backgroundGreen = (background >> 8) & 0xff

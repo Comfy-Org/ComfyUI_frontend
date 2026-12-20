@@ -44,7 +44,7 @@ export function createTupleSet(width: 2 | 3): TupleSet {
     a: number,
     b: number,
     c: number,
-    ordinal: number
+    ordinal: number,
   ) {
     const offset = slot * width
     keys[offset] = a
@@ -81,6 +81,6 @@ export function createTupleSet(width: 2 | 3): TupleSet {
       if (size + 1 > capacity * MAX_LOAD_FACTOR) grow()
       store(findSlot(a, b, third), a, b, third, size + 1)
       return size++
-    }
+    },
   }
 }

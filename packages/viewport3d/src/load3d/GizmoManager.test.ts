@@ -12,7 +12,7 @@ const {
   mockGetHelper,
   mockDispose,
   transformControlsInstances,
-  omitGetPointer
+  omitGetPointer,
 } = vi.hoisted(() => ({
   mockSetMode: vi.fn(),
   mockAttach: vi.fn(),
@@ -20,7 +20,7 @@ const {
   mockGetHelper: vi.fn(),
   mockDispose: vi.fn(),
   transformControlsInstances: [] as unknown[],
-  omitGetPointer: { value: false }
+  omitGetPointer: { value: false },
 }))
 
 vi.mock(import('three/examples/jsm/controls/TransformControls'), () => {
@@ -101,7 +101,7 @@ describe('GizmoManager', () => {
       interactionElement,
       orbitControls,
       () => camera,
-      onTransformChange
+      onTransformChange,
     )
   })
 
@@ -122,13 +122,13 @@ describe('GizmoManager', () => {
       manager.setPointerNdcSource((clientX, clientY) => ({
         x: clientX / 100,
         y: clientY / 100,
-        inside: true
+        inside: true,
       }))
 
       const pointer = getPointerOverride()!({
         clientX: 50,
         clientY: -25,
-        button: 2
+        button: 2,
       } as PointerEvent)
 
       expect(pointer).toEqual({ x: 0.5, y: -0.25, button: 2 })
@@ -141,7 +141,7 @@ describe('GizmoManager', () => {
       const pointer = getPointerOverride()!({
         clientX: 0,
         clientY: 0,
-        button: 0
+        button: 0,
       } as PointerEvent)
 
       expect(pointer).toEqual({ x: 10, y: 10, button: 0 })
@@ -154,7 +154,7 @@ describe('GizmoManager', () => {
       const pointer = getPointerOverride()!({
         clientX: 0,
         clientY: 0,
-        button: 0
+        button: 0,
       } as PointerEvent)
 
       expect(pointer).toEqual({ x: 10, y: 10, button: 0 })
@@ -168,7 +168,7 @@ describe('GizmoManager', () => {
       const pointer = getPointerOverride()!({
         clientX: 0,
         clientY: 0,
-        button: -1
+        button: -1,
       } as PointerEvent)
 
       expect(pointer).toEqual({ x: -1.2, y: 0.4, button: -1 })
@@ -181,7 +181,7 @@ describe('GizmoManager', () => {
       const pointer = getPointerOverride()!({
         clientX: 0,
         clientY: 0,
-        button: 1
+        button: 1,
       } as PointerEvent)
 
       expect(pointer).toEqual({ x: 0.5, y: 0.5, button: 1 })
@@ -193,7 +193,7 @@ describe('GizmoManager', () => {
       const stock = getPointerOverride()!({
         clientX: 40,
         clientY: 60,
-        button: 2
+        button: 2,
       } as PointerEvent)
       expect(stock).toEqual({ x: 0, y: 0, button: 2 })
 
@@ -202,7 +202,7 @@ describe('GizmoManager', () => {
       const mapped = getPointerOverride()!({
         clientX: 40,
         clientY: 60,
-        button: 2
+        button: 2,
       } as PointerEvent)
       expect(mapped).toEqual({ x: 0.5, y: -0.25, button: 2 })
     })
@@ -214,7 +214,7 @@ describe('GizmoManager', () => {
       manager.init()
 
       expect(console.warn).toHaveBeenCalledWith(
-        expect.stringContaining('_getPointer')
+        expect.stringContaining('_getPointer'),
       )
       expect(lastControls()._getPointer).toBeUndefined()
     })
@@ -400,7 +400,7 @@ describe('GizmoManager', () => {
       manager.applyTransform(
         { x: 0, y: 0, z: 0 },
         { x: 0, y: 0, z: 0 },
-        { x: 2, y: 3, z: 4 }
+        { x: 2, y: 3, z: 4 },
       )
 
       expect(model.scale.x).toBeCloseTo(2)
@@ -411,7 +411,7 @@ describe('GizmoManager', () => {
     it('does nothing without a target', () => {
       manager.init()
       expect(() =>
-        manager.applyTransform({ x: 1, y: 2, z: 3 }, { x: 0, y: 0, z: 0 })
+        manager.applyTransform({ x: 1, y: 2, z: 3 }, { x: 0, y: 0, z: 0 }),
       ).not.toThrow()
     })
   })
@@ -425,7 +425,7 @@ describe('GizmoManager', () => {
       manager.applyModelTransform({
         position: { x: 1, y: 2, z: 3 },
         quaternion: { x: 0.1, y: 0.2, z: 0.3, w: 0.92 },
-        scale: { x: 2, y: 2, z: 2 }
+        scale: { x: 2, y: 2, z: 2 },
       })
 
       expect(model.position.x).toBeCloseTo(1)
@@ -445,8 +445,8 @@ describe('GizmoManager', () => {
         manager.applyModelTransform({
           position: { x: 0, y: 0, z: 0 },
           quaternion: { x: 0, y: 0, z: 0, w: 1 },
-          scale: { x: 1, y: 1, z: 1 }
-        })
+          scale: { x: 1, y: 1, z: 1 },
+        }),
       ).not.toThrow()
     })
   })

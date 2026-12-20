@@ -37,7 +37,7 @@ export function reportLostEdit(
     intentGraphRegistered?: boolean
     reason?: UnboundAbortReason
   },
-  { shouldReport = true }: { shouldReport?: boolean } = {}
+  { shouldReport = true }: { shouldReport?: boolean } = {},
 ): void {
   const { errorType = `failure_syncing_agent_edit_${kind}`, ...detail } = cause
   const context = {
@@ -45,7 +45,7 @@ export function reportLostEdit(
     workflowId: cause.workflowId,
     opId: ops[0]?.op_id,
     opIds: ops.map((op) => op.op_id),
-    operations: ops.map((op) => op.op)
+    operations: ops.map((op) => op.op),
   }
   if (shouldReport)
     reportError(new Error(errorType), {
@@ -58,9 +58,9 @@ export function reportLostEdit(
         outcome: kind,
         code: cause.code,
         ...(cause.reason ? { reason: cause.reason } : {}),
-        ...(cause.widgetCause ? { widget_cause: cause.widgetCause } : {})
+        ...(cause.widgetCause ? { widget_cause: cause.widgetCause } : {}),
       },
-      context
+      context,
     })
   if (kind === 'mint_divergence' || kind === 'host_rejected') {
     recordDevEvent(kind, context, { level: 'warn' })

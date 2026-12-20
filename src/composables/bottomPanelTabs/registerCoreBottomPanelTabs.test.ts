@@ -8,25 +8,25 @@ import type { BottomPanelExtension } from '@/types/extensionTypes'
 
 const stubTab = (
   id: string,
-  targetPanel: BottomPanelExtension['targetPanel']
+  targetPanel: BottomPanelExtension['targetPanel'],
 ): BottomPanelExtension => ({
   id,
   title: id,
   component: {},
   type: 'vue',
-  targetPanel
+  targetPanel,
 })
 
 vi.mock(import('@/platform/keybindings/composables/useShortcutsTab'), () => ({
   useShortcutsTab: () => [
     stubTab('shortcuts-essentials', 'shortcuts'),
-    stubTab('shortcuts-view-controls', 'shortcuts')
-  ]
+    stubTab('shortcuts-view-controls', 'shortcuts'),
+  ],
 }))
 
 vi.mock(import('@/composables/bottomPanelTabs/useTerminalTabs'), () => ({
   useLogsTerminalTab: vi.fn(() => stubTab('logs', 'terminal')),
-  useCommandTerminalTab: () => stubTab('command', 'terminal')
+  useCommandTerminalTab: () => stubTab('command', 'terminal'),
 }))
 
 const distribution = vi.hoisted(() => ({ isDesktop: false }))
@@ -38,7 +38,7 @@ const registeredTabIds = () => {
   const { panels } = useBottomPanelStore()
   return {
     shortcuts: panels.shortcuts.tabs.map((tab) => tab.id),
-    terminal: panels.terminal.tabs.map((tab) => tab.id)
+    terminal: panels.terminal.tabs.map((tab) => tab.id),
   }
 }
 
@@ -46,7 +46,7 @@ describe('registerCoreBottomPanelTabs', () => {
   it.for([
     { build: 'localhost', isDesktop: false, terminal: ['logs'] },
     { build: 'localhost', isDesktop: true, terminal: ['logs', 'command'] },
-    { build: 'cloud', isDesktop: false, terminal: [] }
+    { build: 'cloud', isDesktop: false, terminal: [] },
   ])(
     'registers shortcuts and terminal tabs (build: $build, isDesktop: $isDesktop)',
     async ({ build, isDesktop, terminal }) => {
@@ -57,10 +57,10 @@ describe('registerCoreBottomPanelTabs', () => {
 
       expect(registeredTabIds()).toEqual({
         shortcuts: shortcutTabIds,
-        terminal
+        terminal,
       })
       expect(reportError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('keeps the shortcuts tabs and reports when terminal tabs fail to load', async () => {
@@ -73,11 +73,11 @@ describe('registerCoreBottomPanelTabs', () => {
 
     expect(registeredTabIds()).toEqual({
       shortcuts: shortcutTabIds,
-      terminal: []
+      terminal: [],
     })
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       errorType: 'error_loading_terminal_tabs',
-      surface: 'platform'
+      surface: 'platform',
     })
   })
 })

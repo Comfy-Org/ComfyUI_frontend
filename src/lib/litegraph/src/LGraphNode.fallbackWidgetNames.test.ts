@@ -15,13 +15,13 @@ describe('fallback widget names', () => {
 
     const restoration = createWidgetRestorationState(
       { widgets_values: [123] },
-      ['seed']
+      ['seed'],
     )
 
     expect(restoration).toStrictEqual({
       positional: [123],
       named: { seed: 123 },
-      restoreNamed: true
+      restoreNamed: true,
     })
   })
 
@@ -31,15 +31,15 @@ describe('fallback widget names', () => {
     const restoration = createWidgetRestorationState(
       {
         widgets_values: [123],
-        widgets_values_named: { seed: 456 }
+        widgets_values_named: { seed: 456 },
       },
-      []
+      [],
     )
 
     expect(restoration).toStrictEqual({
       positional: [123],
       named: { seed: 456 },
-      restoreNamed: true
+      restoreNamed: true,
     })
   })
 
@@ -48,13 +48,13 @@ describe('fallback widget names', () => {
 
     const restoration = createWidgetRestorationState({
       widgets_values: [123],
-      widgets_values_named: { seed: 456 }
+      widgets_values_named: { seed: 456 },
     })
 
     expect(restoration).toStrictEqual({
       positional: [123],
       named: { seed: 456 },
-      restoreNamed: false
+      restoreNamed: false,
     })
   })
 })

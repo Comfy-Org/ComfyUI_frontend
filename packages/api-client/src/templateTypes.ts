@@ -79,7 +79,7 @@ export enum TemplateIncludeOnDistributionEnum {
   Local = 'local',
   Desktop = 'desktop',
   Mac = 'mac',
-  Windows = 'windows'
+  Windows = 'windows',
 }
 
 export interface WorkflowTemplates {

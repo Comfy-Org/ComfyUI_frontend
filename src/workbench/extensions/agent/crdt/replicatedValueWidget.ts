@@ -3,7 +3,7 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 export function isReplicatedValueWidget(
   widget: IBaseWidget | undefined,
-  stored?: WidgetState
+  stored?: WidgetState,
 ): boolean {
   if (!widget && !stored) return false
   const type = widget?.type ?? stored?.type

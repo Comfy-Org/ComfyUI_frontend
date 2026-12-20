@@ -79,7 +79,7 @@ export function createWebCrossTabRefreshPort<Message = AccountCredential>():
           if (channels.get(key) === subscribed) channels.delete(key)
         }
       }
-    }
+    },
   }
 }
 
@@ -92,6 +92,6 @@ export function createWebVisibilityPort(): VisibilityPort | undefined {
       const handler = () => listener(isVisible())
       document.addEventListener('visibilitychange', handler)
       return () => document.removeEventListener('visibilitychange', handler)
-    }
+    },
   }
 }

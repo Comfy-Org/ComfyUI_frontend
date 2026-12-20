@@ -20,6 +20,6 @@ const { result } = defineProps<{
 
 const { textContent, hasError } = useTextFileContent(() => ({
   content: result.content,
-  url: resultItemUrl(result)
+  url: resultItemUrl(result),
 }))
 </script>

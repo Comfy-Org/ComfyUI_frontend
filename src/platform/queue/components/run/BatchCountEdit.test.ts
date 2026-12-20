@@ -17,13 +17,13 @@ const i18n = createI18n({
     en: {
       g: {
         increment: 'Increment',
-        decrement: 'Decrement'
+        decrement: 'Decrement',
       },
       menu: {
-        batchCount: 'Batch Count'
-      }
-    }
-  }
+        batchCount: 'Batch Count',
+      },
+    },
+  },
 })
 
 function renderComponent(initialBatchCount = 1) {
@@ -35,8 +35,8 @@ function renderComponent(initialBatchCount = 1) {
 
   render(BatchCountEdit, {
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
   const queueSettingsStore = useQueueSettingsStore()

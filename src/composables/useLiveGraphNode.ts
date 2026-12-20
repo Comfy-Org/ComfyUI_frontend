@@ -6,7 +6,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useApp } from '@/scripts/appInstance'
 
 export function useLiveGraphNode(
-  resolve: () => LGraphNode | null | undefined
+  resolve: () => LGraphNode | null | undefined,
 ): ComputedRef<LGraphNode | undefined> {
   const node = shallowRef<LGraphNode>()
   const refresh = () => (node.value = resolve() ?? undefined)
@@ -14,7 +14,7 @@ export function useLiveGraphNode(
   useEventListener(
     () => useApp().rootGraphOrUndefined?.events,
     'configured',
-    refresh
+    refresh,
   )
   return computed(() => node.value)
 }

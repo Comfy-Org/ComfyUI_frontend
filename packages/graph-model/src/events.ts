@@ -2,12 +2,12 @@ import type {
   LGraphGroup,
   LGraphNode,
   LinkReleaseContextExtended,
-  Rectangle
+  Rectangle,
 } from './entityRegistry'
 
 import type {
   HasBoundingRect,
-  PointTuple as Point
+  PointTuple as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 interface ICanvasPosition {

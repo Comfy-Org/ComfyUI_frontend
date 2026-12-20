@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 
 import {
   centsToCredits,
-  formatCreditsFromCents
+  formatCreditsFromCents,
 } from '@/base/credits/comfyCredits'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 
@@ -14,8 +14,8 @@ function formatBalance(maybeCents: number | undefined, locale: string): string {
     locale,
     numberOptions: {
       minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }
+      maximumFractionDigits: 0,
+    },
   })
 }
 
@@ -44,11 +44,13 @@ export function useSubscriptionCredits() {
     centsToCredits(maybeCents ?? 0)
 
   const monthlyBonusCreditsValue = computed(() =>
-    creditsFromMicros(toValue(billingContext.balance)?.cloudCreditBalanceMicros)
+    creditsFromMicros(
+      toValue(billingContext.balance)?.cloudCreditBalanceMicros,
+    ),
   )
 
   const prepaidCreditsValue = computed(() =>
-    creditsFromMicros(toValue(billingContext.balance)?.prepaidBalanceMicros)
+    creditsFromMicros(toValue(billingContext.balance)?.prepaidBalanceMicros),
   )
 
   return {
@@ -57,6 +59,6 @@ export function useSubscriptionCredits() {
     prepaidCredits,
     monthlyBonusCreditsValue,
     prepaidCreditsValue,
-    isLoadingBalance
+    isLoadingBalance,
   }
 }

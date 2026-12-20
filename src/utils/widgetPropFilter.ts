@@ -4,31 +4,31 @@ export const STANDARD_EXCLUDED_PROPS = [
   'dt',
   'pt',
   'ptOptions',
-  'unstyled'
+  'unstyled',
 ] as const
 
 export const INPUT_EXCLUDED_PROPS = [
   ...STANDARD_EXCLUDED_PROPS,
   'inputClass',
   'inputStyle',
-  'read_only'
+  'read_only',
 ] as const
 
 export const PANEL_EXCLUDED_PROPS = [
   ...STANDARD_EXCLUDED_PROPS,
   'panelClass',
   'panelStyle',
-  'overlayClass'
+  'overlayClass',
 ] as const
 
 export const BADGE_EXCLUDED_PROPS = [
   ...STANDARD_EXCLUDED_PROPS,
-  'badgeClass'
+  'badgeClass',
 ] as const
 
 export function filterWidgetProps<T extends object>(
   props: T | undefined,
-  excludeList: readonly string[]
+  excludeList: readonly string[],
 ): Partial<T> {
   if (!props) return {}
 

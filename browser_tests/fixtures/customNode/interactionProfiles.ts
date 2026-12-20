@@ -34,7 +34,7 @@ export const INTERACTION_UNSTABLE_NODES: Record<
 
 export function diffShapes(
   before: LogicalShape,
-  after: LogicalShape
+  after: LogicalShape,
 ): ShapeDelta {
   const delta: string[] = []
   for (const facet of ['inputs', 'outputs', 'widgets'] as const) {
@@ -71,7 +71,7 @@ export function interactionCorpusIdentity(nodeTypes: string[]): {
     count: sorted.length,
     nodeTypesSha256: createHash('sha256')
       .update(sorted.join('\n'))
-      .digest('hex')
+      .digest('hex'),
   }
 }
 
@@ -102,7 +102,7 @@ function invalidProfileField(parsed: unknown): string | null {
     if (!isPlainObject(profile))
       return `nodes.${node} (expected a profile object)`
     const unknown = Object.keys(profile).filter(
-      (key) => !PROBES.includes(key as (typeof PROBES)[number])
+      (key) => !PROBES.includes(key as (typeof PROBES)[number]),
     )
     if (unknown.length > 0)
       return `nodes.${node} (unknown probe ${unknown.join(', ')})`
@@ -125,17 +125,17 @@ function invalidProfileField(parsed: unknown): string | null {
 
 function assertProfileFile(
   parsed: unknown,
-  path: string
+  path: string,
 ): asserts parsed is PackInteractionProfileFile {
   const field = invalidProfileField(parsed)
   if (field !== null)
     throw new Error(
-      `${path} is not a valid interaction profile file - ${field} - re-record it (docs/custom-node-regression-suite.md Step 5d)`
+      `${path} is not a valid interaction profile file - ${field} - re-record it (docs/custom-node-regression-suite.md Step 5d)`,
     )
 }
 
 export function loadPackProfiles(
-  pack: string
+  pack: string,
 ): PackInteractionProfileFile | null {
   const path = profilePath(pack)
   if (!existsSync(path)) return null
@@ -147,21 +147,21 @@ export function loadPackProfiles(
 export function recordPackProfiles(
   pack: string,
   nodes: Record<string, NodeInteractionProfile>,
-  recordedAt: { core: string; pin: string }
+  recordedAt: { core: string; pin: string },
 ): void {
   mkdirSync(PROFILE_DIR, { recursive: true })
   const file: PackInteractionProfileFile = {
     recordedAt,
     schema: 3,
     corpus: interactionCorpusIdentity(Object.keys(nodes)),
-    nodes
+    nodes,
   }
   writeFileSync(profilePath(pack), JSON.stringify(file, null, 2) + '\n')
 }
 
 function probesEqual(
   a: NodeInteractionProfile,
-  b: NodeInteractionProfile
+  b: NodeInteractionProfile,
 ): string[] {
   const problems: string[] = []
   for (const probe of PROBES) {
@@ -174,7 +174,7 @@ function probesEqual(
           expected.every((entry, i) => entry === actual[i])
     if (!same)
       problems.push(
-        `${probe}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`
+        `${probe}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
       )
   }
   return problems
@@ -190,11 +190,11 @@ export function comparePackProfiles(input: {
   if (committed === null)
     return [
       `S13: no committed interaction profiles for '${pack}' - record them ` +
-        `(CN_INTERACTION=record run, commit the fixture; docs/custom-node-regression-suite.md Step 5d)`
+        `(CN_INTERACTION=record run, commit the fixture; docs/custom-node-regression-suite.md Step 5d)`,
     ]
   if (committed.recordedAt.pin !== expectedPin)
     return [
-      `S13: ${pack} profile pin is '${committed.recordedAt.pin}', expected '${expectedPin}' - re-record it`
+      `S13: ${pack} profile pin is '${committed.recordedAt.pin}', expected '${expectedPin}' - re-record it`,
     ]
   const provenance = `(baseline recorded at core ${committed.recordedAt.core}, pin ${committed.recordedAt.pin})`
   const unstable = INTERACTION_UNSTABLE_NODES[pack] ?? {}
@@ -205,11 +205,11 @@ export function comparePackProfiles(input: {
     observedCorpus.nodeTypesSha256 !== committed.corpus.nodeTypesSha256
   )
     problems.push(
-      `${pack}: interaction corpus changed from ${committed.corpus.count}/${committed.corpus.nodeTypesSha256} to ${observedCorpus.count}/${observedCorpus.nodeTypesSha256} - re-record ${provenance}`
+      `${pack}: interaction corpus changed from ${committed.corpus.count}/${committed.corpus.nodeTypesSha256} to ${observedCorpus.count}/${observedCorpus.nodeTypesSha256} - re-record ${provenance}`,
     )
   const nodes = new Set([
     ...Object.keys(committed.nodes),
-    ...Object.keys(observed)
+    ...Object.keys(observed),
   ])
   for (const node of nodes) {
     if (node in unstable) continue
@@ -217,14 +217,14 @@ export function comparePackProfiles(input: {
     const actual = observed[node]
     if (expected === undefined || actual === undefined) {
       problems.push(
-        `${pack}/${node}: interaction profile is ${expected === undefined ? 'missing from the baseline' : 'missing from the live probe'} ${provenance}`
+        `${pack}/${node}: interaction profile is ${expected === undefined ? 'missing from the baseline' : 'missing from the live probe'} ${provenance}`,
       )
       continue
     }
     for (const problem of probesEqual(expected, actual))
       problems.push(
         `${pack}/${node}: interaction delta drifted - ${problem}. A frontend ` +
-          `change altered what this node's JS does on interaction ${provenance}`
+          `change altered what this node's JS does on interaction ${provenance}`,
       )
   }
   return problems

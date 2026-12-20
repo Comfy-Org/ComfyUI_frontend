@@ -23,7 +23,7 @@ function trackHandoff(correlationId: string): void {
     stage: 'opened',
     outcome: 'pending',
     correlation_id: correlationId,
-    target: 'plans'
+    target: 'plans',
   })
 }
 
@@ -39,7 +39,7 @@ export function platformPlansLink(): { href: string; onFollow: () => void } {
     onFollow: () => {
       trackHandoff(correlationId)
       refreshOnReturn()
-    }
+    },
   }
 }
 

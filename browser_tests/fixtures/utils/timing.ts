@@ -15,7 +15,7 @@ declare global {
 }
 
 export async function holdAnimationFrames(
-  page: Page
+  page: Page,
 ): Promise<() => Promise<void>> {
   await page.evaluate(() => {
     const requestFrame = window.requestAnimationFrame

@@ -19,7 +19,7 @@ describe('FormRadioGroup', () => {
       renderComponent({
         modelValue: 'option1',
         options: ['option1', 'option2', 'option3'],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       const radios = screen.getAllByRole('radio')
@@ -40,9 +40,9 @@ describe('FormRadioGroup', () => {
         options: [
           { text: 'Small', value: 'sm' },
           { text: 'Medium', value: 'md' },
-          { text: 'Large', value: 'lg' }
+          { text: 'Large', value: 'lg' },
         ] satisfies SettingOption[],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       const radios = screen.getAllByRole('radio')
@@ -62,9 +62,9 @@ describe('FormRadioGroup', () => {
         modelValue: 'Option A',
         options: [
           { text: 'Option A', value: undefined },
-          { text: 'Option B' }
+          { text: 'Option B' },
         ] satisfies SettingOption[],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       const radios = screen.getAllByRole('radio')
@@ -78,9 +78,9 @@ describe('FormRadioGroup', () => {
         options: [
           'Simple String',
           { text: 'Complex Option', value: 'complex' },
-          'Another String'
+          'Another String',
         ] as (string | SettingOption)[],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       const radios = screen.getAllByRole('radio')
@@ -99,7 +99,7 @@ describe('FormRadioGroup', () => {
       renderComponent({
         modelValue: null,
         options: [],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       expect(screen.queryAllByRole('radio')).toHaveLength(0)
@@ -109,7 +109,7 @@ describe('FormRadioGroup', () => {
       renderComponent({
         modelValue: null,
         options: undefined,
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       expect(screen.queryAllByRole('radio')).toHaveLength(0)
@@ -122,7 +122,7 @@ describe('FormRadioGroup', () => {
       const { emitted } = renderComponent({
         modelValue: 'A',
         options: ['A', 'B'],
-        id: 'selection'
+        id: 'selection',
       })
 
       expect(screen.getByRole('radio', { name: 'A' })).toBeChecked()
@@ -137,9 +137,9 @@ describe('FormRadioGroup', () => {
         modelValue: 1,
         options: [
           { text: 'One', value: 1 },
-          { text: 'Two', value: 2 }
+          { text: 'Two', value: 2 },
         ] satisfies SettingOption[],
-        id: 'count'
+        id: 'count',
       })
 
       expect(screen.getByRole('radio', { name: 'One' })).toBeChecked()
@@ -152,7 +152,7 @@ describe('FormRadioGroup', () => {
       renderComponent({
         modelValue: 'A',
         options: ['A', 'B'],
-        id: 'my-radio-group'
+        id: 'my-radio-group',
       })
 
       const radios = screen.getAllByRole('radio')
@@ -165,12 +165,12 @@ describe('FormRadioGroup', () => {
       renderComponent({
         modelValue: 'Yes',
         options: ['Yes', 'No'],
-        id: 'confirm-radio'
+        id: 'confirm-radio',
       })
 
       expect(screen.getByText('Yes')).toHaveAttribute(
         'for',
-        'confirm-radio-Yes'
+        'confirm-radio-Yes',
       )
       expect(screen.getByText('No')).toHaveAttribute('for', 'confirm-radio-No')
     })
@@ -180,9 +180,9 @@ describe('FormRadioGroup', () => {
         modelValue: 'opt1',
         options: [
           { text: 'Option 1', value: 'opt1' },
-          { text: 'Option 2', value: 'opt2' }
+          { text: 'Option 2', value: 'opt2' },
         ] satisfies SettingOption[],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       const radios = screen.getAllByRole('radio')

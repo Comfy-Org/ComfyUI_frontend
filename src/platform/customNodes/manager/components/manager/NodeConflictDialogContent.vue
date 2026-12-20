@@ -157,7 +157,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import type {
   ConflictDetail,
-  ConflictDetectionResult
+  ConflictDetectionResult,
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 import { getConflictMessage } from '@/platform/customNodes/manager/utils/conflictMessageUtil'
 
@@ -174,17 +174,17 @@ const extensionsExpanded = ref<boolean>(false)
 const importFailedExpanded = ref<boolean>(false)
 
 const conflictData = computed(
-  () => conflictedPackages || globalConflictPackages.value
+  () => conflictedPackages || globalConflictPackages.value,
 )
 
 const allConflictDetails = computed(() => {
   const allConflicts = flatMap(
     conflictData.value,
-    (result: ConflictDetectionResult) => result.conflicts
+    (result: ConflictDetectionResult) => result.conflicts,
   )
   return filter(
     allConflicts,
-    (conflict: ConflictDetail) => conflict.type !== 'import_failed'
+    (conflict: ConflictDetail) => conflict.type !== 'import_failed',
   )
 })
 
@@ -192,8 +192,8 @@ const packagesWithImportFailed = computed(() => {
   return filter(conflictData.value, (result: ConflictDetectionResult) =>
     some(
       result.conflicts,
-      (conflict: ConflictDetail) => conflict.type === 'import_failed'
-    )
+      (conflict: ConflictDetail) => conflict.type === 'import_failed',
+    ),
   )
 })
 
@@ -201,7 +201,7 @@ const importFailedConflicts = computed(() => {
   return map(
     packagesWithImportFailed.value,
     (result: ConflictDetectionResult) =>
-      result.package_name || result.package_id
+      result.package_name || result.package_id,
   )
 })
 

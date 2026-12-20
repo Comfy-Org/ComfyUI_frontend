@@ -13,8 +13,8 @@ export function useAutoTopUpSetupPrompt() {
     canSetUpAutoTopUp({
       autoTopUpEnabled: autoTopUpEnabled.value,
       canManageAutoTopUp: canManageAutoTopUp.value,
-      setup: autoTopUpSetup.value
-    })
+      setup: autoTopUpSetup.value,
+    }),
   )
 
   watch(
@@ -22,7 +22,7 @@ export function useAutoTopUpSetupPrompt() {
     (allowed) => {
       if (allowed) ensureRead()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return computed(() => {

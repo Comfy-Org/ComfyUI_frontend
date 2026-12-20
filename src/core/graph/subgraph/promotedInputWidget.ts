@@ -13,7 +13,7 @@ export interface PromotedSource {
 
 export function promotedInputSource(
   node: LGraphNode,
-  input: INodeInputSlot
+  input: INodeInputSlot,
 ): PromotedSource | undefined {
   if (!input.widgetId) return undefined
   return resolveSubgraphInputTarget(node, input.name)
@@ -21,7 +21,7 @@ export function promotedInputSource(
 
 export function inputForWidget(
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): INodeInputSlot | undefined {
   return node.getSlotFromWidget(widget)
 }
@@ -66,7 +66,7 @@ export function promotedInputWidget(input: INodeInputSlot): IBaseWidget | null {
     },
     callback(next) {
       store.setValue(id, next)
-    }
+    },
   }
 }
 

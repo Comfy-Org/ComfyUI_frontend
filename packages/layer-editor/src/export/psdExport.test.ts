@@ -10,7 +10,7 @@ import {
   makeGuid,
   maskToPlacedCanvas,
   rasterizeLeafPlaced,
-  transformCorners
+  transformCorners,
 } from './psdExport'
 import type { PsdExportDeps } from './psdExport'
 
@@ -18,7 +18,7 @@ function fakeCanvas(w = 8, h = 8): HTMLCanvasElement {
   return {
     width: w,
     height: h,
-    tag: Math.random()
+    tag: Math.random(),
   } as unknown as HTMLCanvasElement
 }
 
@@ -34,7 +34,7 @@ function base(kind: string, over: Record<string, unknown> = {}): SceneNode {
     mode: defaultMode('normal'),
     transform: { x: 0, y: 0, w: 10, h: 10, rotation: 0 },
     locks: { content: false, position: false, visibility: false },
-    ...over
+    ...over,
   } as SceneNode
 }
 
@@ -43,13 +43,13 @@ function raster(over: Record<string, unknown> = {}): SceneNode {
     contentId: 'c1',
     naturalWidth: 10,
     naturalHeight: 10,
-    ...over
+    ...over,
   })
 }
 
 function group(
   children: SceneNode[],
-  over: Record<string, unknown> = {}
+  over: Record<string, unknown> = {},
 ): GroupData {
   return base('group', { children, passThrough: false, ...over }) as GroupData
 }
@@ -60,7 +60,7 @@ function doc(children: SceneNode[]): Document {
     width: 64,
     height: 32,
     root: group(children, { id: 'root' }),
-    channels: []
+    channels: [],
   }
 }
 
@@ -69,7 +69,7 @@ function deps(over: Partial<PsdExportDeps> = {}): PsdExportDeps {
     rasterizeLeaf: () => ({ canvas: fakeCanvas(), left: 0, top: 0 }),
     maskCanvas: () => ({ canvas: fakeCanvas(), left: 0, top: 0 }),
     composite: () => fakeCanvas(),
-    ...over
+    ...over,
   }
 }
 
@@ -78,14 +78,14 @@ describe('buildPsd basics', () => {
     const composite = fakeCanvas()
     const leafCanvas = fakeCanvas(20, 10)
     const d = doc([
-      raster({ name: 'Photo', opacity: 0.5, mode: defaultMode('multiply') })
+      raster({ name: 'Photo', opacity: 0.5, mode: defaultMode('multiply') }),
     ])
     const psd = await buildPsd(
       d,
       deps({
         composite: () => composite,
-        rasterizeLeaf: () => ({ canvas: leafCanvas, left: 5, top: 7 })
-      })
+        rasterizeLeaf: () => ({ canvas: leafCanvas, left: 5, top: 7 }),
+      }),
     )
 
     expect(psd.width).toBe(64)
@@ -108,8 +108,8 @@ describe('buildPsd basics', () => {
     const psd = await buildPsd(
       d,
       deps({
-        rasterizeLeaf: () => ({ canvas: leafCanvas, left: 96, top: -10 })
-      })
+        rasterizeLeaf: () => ({ canvas: leafCanvas, left: 96, top: -10 }),
+      }),
     )
     const layer = psd.children![0]
     expect(layer.left).toBe(96)
@@ -127,7 +127,7 @@ describe('buildPsd basics', () => {
 
   it('recurses into groups and maps pass-through', async () => {
     const d = doc([
-      group([raster({ name: 'Inner' })], { name: 'Folder', passThrough: true })
+      group([raster({ name: 'Inner' })], { name: 'Folder', passThrough: true }),
     ])
     const layer = (await buildPsd(d, deps())).children![0]
     expect(layer.blendMode).toBe('pass through')
@@ -138,7 +138,7 @@ describe('buildPsd basics', () => {
 
   it('omits the mask when no mask canvas is available', async () => {
     const masked = raster({
-      mask: { id: 'm1', role: 'mask', contentId: 'mc', enabled: true }
+      mask: { id: 'm1', role: 'mask', contentId: 'mc', enabled: true },
     })
     const layer = (
       await buildPsd(doc([masked]), deps({ maskCanvas: () => null }))
@@ -149,14 +149,14 @@ describe('buildPsd basics', () => {
   it('attaches masks with enabled state and placed bounds', async () => {
     const maskCanvas = fakeCanvas(20, 10)
     const masked = raster({
-      mask: { id: 'm1', role: 'mask', contentId: 'mc', enabled: false }
+      mask: { id: 'm1', role: 'mask', contentId: 'mc', enabled: false },
     })
     const layer = (
       await buildPsd(
         doc([masked]),
         deps({
-          maskCanvas: () => ({ canvas: maskCanvas, left: 3, top: 4 })
-        })
+          maskCanvas: () => ({ canvas: maskCanvas, left: 3, top: 4 }),
+        }),
       )
     ).children![0]
     expect(layer.mask).toMatchObject({
@@ -166,7 +166,7 @@ describe('buildPsd basics', () => {
       left: 3,
       top: 4,
       right: 23,
-      bottom: 14
+      bottom: 14,
     })
   })
 })
@@ -177,7 +177,7 @@ describe('buildPsd rich layers', () => {
     const layer = (await buildPsd(doc([fill]), deps())).children![0]
     expect(layer.vectorFill).toEqual({
       type: 'color',
-      color: { r: 18, g: 52, b: 86 }
+      color: { r: 18, g: 52, b: 86 },
     })
     expect(layer.vectorStroke).toBeUndefined()
   })
@@ -187,29 +187,29 @@ describe('buildPsd rich layers', () => {
     const png = new Uint8Array([1, 2, 3])
     const node = raster({
       name: 'Photo',
-      transform: { x: 10, y: 10, w: 20, h: 10, rotation: 0 }
+      transform: { x: 10, y: 10, w: 20, h: 10, rotation: 0 },
     })
     const psd = await buildPsd(
       doc([node]),
       deps({
         contentCanvas: () => source,
-        canvasPng: async () => png
-      })
+        canvasPng: async () => png,
+      }),
     )
     const layer = psd.children![0]
     expect(psd.linkedFiles).toHaveLength(1)
     expect(psd.linkedFiles![0].data).toBe(png)
     expect(psd.linkedFiles![0].id).toMatch(
-      /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/
+      /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/,
     )
     expect(layer.placedLayer).toMatchObject({
       id: psd.linkedFiles![0].id,
       type: 'raster',
       width: 40,
-      height: 20
+      height: 20,
     })
     expect(layer.placedLayer!.transform).toEqual([
-      10, 10, 30, 10, 30, 20, 10, 20
+      10, 10, 30, 10, 30, 20, 10, 20,
     ])
   })
 
@@ -220,8 +220,8 @@ describe('buildPsd rich layers', () => {
         contentCanvas: () => fakeCanvas(),
         canvasPng: async () => {
           throw new Error('encode failed')
-        }
-      })
+        },
+      }),
     )
     expect(psd.children![0].placedLayer).toBeUndefined()
     expect(psd.linkedFiles).toBeUndefined()
@@ -232,8 +232,8 @@ describe('buildPsd rich layers', () => {
       doc([raster()]),
       deps({
         contentCanvas: () => null,
-        canvasPng: async () => new Uint8Array()
-      })
+        canvasPng: async () => new Uint8Array(),
+      }),
     )
     expect(psd.children![0].placedLayer).toBeUndefined()
     expect(psd.linkedFiles).toBeUndefined()
@@ -245,13 +245,13 @@ describe('guides', () => {
     const psd = await buildPsd(
       doc([raster()]),
       deps({
-        guides: { horizontal: [16], vertical: [21, 42] }
-      })
+        guides: { horizontal: [16], vertical: [21, 42] },
+      }),
     )
     expect(psd.imageResources!.gridAndGuidesInformation!.guides).toEqual([
       { location: 16, direction: 'horizontal' },
       { location: 21, direction: 'vertical' },
-      { location: 42, direction: 'vertical' }
+      { location: 42, direction: 'vertical' },
     ])
   })
 })
@@ -262,7 +262,7 @@ describe('placed leaf rasterization', () => {
   beforeEach(() => {
     HTMLCanvasElement.prototype.getContext = function (
       this: HTMLCanvasElement,
-      kind: string
+      kind: string,
     ) {
       if (kind !== '2d') return null
       const noop = () => {}
@@ -275,7 +275,7 @@ describe('placed leaf rasterization', () => {
         drawImage: noop,
         clearRect: noop,
         save: noop,
-        restore: noop
+        restore: noop,
       } as unknown as CanvasRenderingContext2D
     } as typeof HTMLCanvasElement.prototype.getContext
   })
@@ -294,7 +294,7 @@ describe('placed leaf rasterization', () => {
   it('returns null when rendering an unknown node kind', () => {
     const node = base('bogus-kind')
     expect(
-      rasterizeLeafPlaced(node, doc([]), { get: () => undefined })
+      rasterizeLeafPlaced(node, doc([]), { get: () => undefined }),
     ).toBeNull()
   })
 
@@ -302,10 +302,10 @@ describe('placed leaf rasterization', () => {
     registerBuiltinKinds()
     const fill = base('fill', {
       fill: { type: 'solid', color: '#00df1e' },
-      transform: { x: 0, y: 0, w: 0, h: 0, rotation: 0 }
+      transform: { x: 0, y: 0, w: 0, h: 0, rotation: 0 },
     })
     const placed = rasterizeLeafPlaced(fill, doc([fill]), {
-      get: () => undefined
+      get: () => undefined,
     })
     expect(placed).toBeTruthy()
     expect(placed!.left).toBe(0)
@@ -317,17 +317,17 @@ describe('placed leaf rasterization', () => {
   it('places mask content into a document-space canvas', () => {
     const masked = raster({
       mask: { id: 'm1', role: 'mask', contentId: 'mc', enabled: true },
-      transform: { x: 2, y: 3, w: 10, h: 8, rotation: 0 }
+      transform: { x: 2, y: 3, w: 10, h: 8, rotation: 0 },
     })
     const entry = {
       id: 'mc',
       canvas: realCanvas(4, 4),
       width: 4,
       height: 4,
-      uploadedUrl: null
+      uploadedUrl: null,
     }
     const placed = maskToPlacedCanvas(masked, doc([]), {
-      get: (id) => (id === 'mc' ? entry : undefined)
+      get: (id) => (id === 'mc' ? entry : undefined),
     })
     expect(placed).toBeTruthy()
     expect(placed!.left).toBe(2)
@@ -339,14 +339,14 @@ describe('placed leaf rasterization', () => {
   it('falls back to document bounds for zero-size transforms', () => {
     const masked = raster({
       mask: { id: 'm1', role: 'mask', contentId: 'mc', enabled: true },
-      transform: { x: 0, y: 0, w: 0, h: 0, rotation: 0 }
+      transform: { x: 0, y: 0, w: 0, h: 0, rotation: 0 },
     })
     const entry = {
       id: 'mc',
       canvas: realCanvas(4, 4),
       width: 4,
       height: 4,
-      uploadedUrl: null
+      uploadedUrl: null,
     }
     const placed = maskToPlacedCanvas(masked, doc([]), { get: () => entry })
     expect(placed!.canvas.width).toBe(64)
@@ -355,13 +355,13 @@ describe('placed leaf rasterization', () => {
 
   it('returns null without a mask or its content', () => {
     expect(
-      maskToPlacedCanvas(raster(), doc([]), { get: () => undefined })
+      maskToPlacedCanvas(raster(), doc([]), { get: () => undefined }),
     ).toBeNull()
     const masked = raster({
-      mask: { id: 'm1', role: 'mask', contentId: 'mc', enabled: true }
+      mask: { id: 'm1', role: 'mask', contentId: 'mc', enabled: true },
     })
     expect(
-      maskToPlacedCanvas(masked, doc([]), { get: () => undefined })
+      maskToPlacedCanvas(masked, doc([]), { get: () => undefined }),
     ).toBeNull()
   })
 })
@@ -383,16 +383,16 @@ describe('helpers', () => {
   it('computes placed bounds for plain and rotated transforms', () => {
     const d = doc([])
     expect(
-      leafPlacedBounds({ x: 96, y: -10, w: 64, h: 32, rotation: 0 }, d)
+      leafPlacedBounds({ x: 96, y: -10, w: 64, h: 32, rotation: 0 }, d),
     ).toEqual({ x: 96, y: -10, w: 64, h: 32 })
     const rotated = leafPlacedBounds(
       { x: 0, y: 0, w: 10, h: 10, rotation: Math.PI / 4 },
-      d
+      d,
     )
     expect(rotated.w).toBeGreaterThan(13)
     expect(rotated.x).toBeLessThan(0)
     expect(
-      leafPlacedBounds({ x: 5, y: 5, w: 0, h: 0, rotation: 0 }, d)
+      leafPlacedBounds({ x: 5, y: 5, w: 0, h: 0, rotation: 0 }, d),
     ).toEqual({ x: 0, y: 0, w: 64, h: 32 })
   })
 
@@ -402,7 +402,7 @@ describe('helpers', () => {
       y: 0,
       w: 10,
       h: 10,
-      rotation: Math.PI / 2
+      rotation: Math.PI / 2,
     })
     expect(corners[0]).toBeCloseTo(10, 5)
     expect(corners[1]).toBeCloseTo(0, 5)

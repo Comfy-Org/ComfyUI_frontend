@@ -6,7 +6,7 @@ import {
   redirectHost,
   submitOAuthConsentDecision,
   verifiedClient,
-  verifiedClientIcon
+  verifiedClientIcon,
 } from '@/platform/cloud/oauth/oauthApi'
 import type { OAuthConsentChallenge } from '@/platform/cloud/oauth/oauthApi'
 
@@ -21,21 +21,21 @@ const validChallenge: OAuthConsentChallenge = {
       id: 'personal-workspace',
       name: 'Kishore',
       type: 'personal',
-      role: 'owner'
-    }
-  ]
+      role: 'owner',
+    },
+  ],
 }
 
 const okResponse = (body: unknown) =>
   new Response(JSON.stringify(body), {
     status: 200,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 
 const errorResponse = (status: number, message: string) =>
   new Response(JSON.stringify({ message }), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 
 describe('fetchOAuthConsentChallenge', () => {
@@ -43,7 +43,7 @@ describe('fetchOAuthConsentChallenge', () => {
     vi.mocked(fetch).mockResolvedValue(okResponse(validChallenge))
 
     const result = await fetchOAuthConsentChallenge(
-      validChallenge.oauth_request_id
+      validChallenge.oauth_request_id,
     )
 
     expect(result).toEqual(validChallenge)
@@ -56,7 +56,7 @@ describe('fetchOAuthConsentChallenge', () => {
 
     const url = vi.mocked(fetch).mock.calls[0]?.[0] as string
     expect(url).toContain(
-      'oauth_request_id=id%20with%20spaces%26injected%3Devil'
+      'oauth_request_id=id%20with%20spaces%26injected%3Devil',
     )
   })
 
@@ -65,17 +65,17 @@ describe('fetchOAuthConsentChallenge', () => {
 
     await expect(fetchOAuthConsentChallenge('abc')).rejects.toMatchObject({
       name: 'OAuthApiError',
-      status: 400
+      status: 400,
     })
   })
 
   it('rejects when scopes are not strings', async () => {
     vi.mocked(fetch).mockResolvedValue(
-      okResponse({ ...validChallenge, scopes: [123, 'mcp:tools:read'] })
+      okResponse({ ...validChallenge, scopes: [123, 'mcp:tools:read'] }),
     )
 
     await expect(fetchOAuthConsentChallenge('abc')).rejects.toThrow(
-      'OAuth consent challenge is invalid'
+      'OAuth consent challenge is invalid',
     )
   })
 
@@ -83,12 +83,12 @@ describe('fetchOAuthConsentChallenge', () => {
     vi.mocked(fetch).mockResolvedValue(
       okResponse({
         ...validChallenge,
-        workspaces: [{ id: 'x', name: 'y', type: 'personal' }]
-      })
+        workspaces: [{ id: 'x', name: 'y', type: 'personal' }],
+      }),
     )
 
     await expect(fetchOAuthConsentChallenge('abc')).rejects.toThrow(
-      'OAuth consent challenge is invalid'
+      'OAuth consent challenge is invalid',
     )
   })
 
@@ -96,12 +96,12 @@ describe('fetchOAuthConsentChallenge', () => {
     vi.mocked(fetch).mockResolvedValue(
       okResponse({
         ...validChallenge,
-        workspaces: [{ id: 'x', name: 'y', type: 'enterprise', role: 'owner' }]
-      })
+        workspaces: [{ id: 'x', name: 'y', type: 'enterprise', role: 'owner' }],
+      }),
     )
 
     await expect(fetchOAuthConsentChallenge('abc')).rejects.toThrow(
-      'OAuth consent challenge is invalid'
+      'OAuth consent challenge is invalid',
     )
   })
 
@@ -109,36 +109,36 @@ describe('fetchOAuthConsentChallenge', () => {
     vi.mocked(fetch).mockResolvedValue(
       okResponse({
         ...validChallenge,
-        workspaces: [{ id: 'x', name: 'y', type: 'team', role: 'admin' }]
-      })
+        workspaces: [{ id: 'x', name: 'y', type: 'team', role: 'admin' }],
+      }),
     )
 
     await expect(fetchOAuthConsentChallenge('abc')).rejects.toThrow(
-      'OAuth consent challenge is invalid'
+      'OAuth consent challenge is invalid',
     )
   })
 
   it.for([
     { field: 'user_email', value: { address: 'a@example.com' } },
-    { field: 'user_display_name', value: true }
+    { field: 'user_display_name', value: true },
   ])('rejects a non-string $field', async ({ field, value }) => {
     vi.mocked(fetch).mockResolvedValue(
-      okResponse({ ...validChallenge, [field]: value })
+      okResponse({ ...validChallenge, [field]: value }),
     )
 
     await expect(fetchOAuthConsentChallenge('abc')).rejects.toThrow(
-      'OAuth consent challenge is invalid'
+      'OAuth consent challenge is invalid',
     )
   })
 
   it('returns an account sign-in as Cloud sent it', async () => {
     const accountSignIn = { workspace_id: 'personal-workspace' }
     vi.mocked(fetch).mockResolvedValue(
-      okResponse({ ...validChallenge, account_sign_in: accountSignIn })
+      okResponse({ ...validChallenge, account_sign_in: accountSignIn }),
     )
 
     await expect(fetchOAuthConsentChallenge('abc')).resolves.toMatchObject({
-      account_sign_in: accountSignIn
+      account_sign_in: accountSignIn,
     })
   })
 
@@ -147,24 +147,24 @@ describe('fetchOAuthConsentChallenge', () => {
     { case: 'null', value: null },
     { case: 'no workspace', value: {} },
     { case: 'a non-string workspace', value: { workspace_id: 7 } },
-    { case: 'an empty workspace', value: { workspace_id: '' } }
+    { case: 'an empty workspace', value: { workspace_id: '' } },
   ])('rejects an account_sign_in that is $case', async ({ value }) => {
     vi.mocked(fetch).mockResolvedValue(
-      okResponse({ ...validChallenge, account_sign_in: value })
+      okResponse({ ...validChallenge, account_sign_in: value }),
     )
 
     await expect(fetchOAuthConsentChallenge('abc')).rejects.toThrow(
-      'OAuth consent challenge is invalid'
+      'OAuth consent challenge is invalid',
     )
   })
 
   it('rejects when top-level fields are missing', async () => {
     vi.mocked(fetch).mockResolvedValue(
-      okResponse({ ...validChallenge, csrf_token: undefined })
+      okResponse({ ...validChallenge, csrf_token: undefined }),
     )
 
     await expect(fetchOAuthConsentChallenge('abc')).rejects.toThrow(
-      'OAuth consent challenge is invalid'
+      'OAuth consent challenge is invalid',
     )
   })
 
@@ -172,7 +172,7 @@ describe('fetchOAuthConsentChallenge', () => {
     vi.mocked(fetch).mockResolvedValue(okResponse(null))
 
     await expect(fetchOAuthConsentChallenge('abc')).rejects.toThrow(
-      'OAuth consent challenge is invalid'
+      'OAuth consent challenge is invalid',
     )
   })
 })
@@ -180,7 +180,7 @@ describe('fetchOAuthConsentChallenge', () => {
 describe('submitOAuthConsentDecision', () => {
   it('navigates to the redirect_url returned by cloud on success', async () => {
     vi.mocked(fetch).mockResolvedValue(
-      okResponse({ redirect_url: 'http://127.0.0.1:50632/cb?code=xyz' })
+      okResponse({ redirect_url: 'http://127.0.0.1:50632/cb?code=xyz' }),
     )
     const originalLocation = globalThis.location
     const hrefSetter = vi.fn()
@@ -196,8 +196,8 @@ describe('submitOAuthConsentDecision', () => {
         },
         get(_target, prop) {
           return Reflect.get(originalLocation, prop)
-        }
-      })
+        },
+      }),
     })
 
     try {
@@ -205,16 +205,16 @@ describe('submitOAuthConsentDecision', () => {
         oauthRequestId: validChallenge.oauth_request_id,
         csrfToken: validChallenge.csrf_token,
         decision: 'allow',
-        workspaceId: 'personal-workspace'
+        workspaceId: 'personal-workspace',
       })
 
       expect(hrefSetter).toHaveBeenCalledWith(
-        'http://127.0.0.1:50632/cb?code=xyz'
+        'http://127.0.0.1:50632/cb?code=xyz',
       )
     } finally {
       Object.defineProperty(globalThis, 'location', {
         configurable: true,
-        value: originalLocation
+        value: originalLocation,
       })
     }
   })
@@ -227,8 +227,8 @@ describe('submitOAuthConsentDecision', () => {
         oauthRequestId: validChallenge.oauth_request_id,
         csrfToken: validChallenge.csrf_token,
         decision: 'allow',
-        workspaceId: 'personal-workspace'
-      })
+        workspaceId: 'personal-workspace',
+      }),
     ).rejects.toBeInstanceOf(OAuthApiError)
   })
 
@@ -237,10 +237,10 @@ describe('submitOAuthConsentDecision', () => {
       new Response(
         JSON.stringify({
           code: 'origin_not_allowed',
-          message: 'This origin may not use the session'
+          message: 'This origin may not use the session',
         }),
-        { status: 403, headers: { 'Content-Type': 'application/json' } }
-      )
+        { status: 403, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
 
     await expect(
@@ -248,13 +248,13 @@ describe('submitOAuthConsentDecision', () => {
         oauthRequestId: validChallenge.oauth_request_id,
         csrfToken: validChallenge.csrf_token,
         decision: 'allow',
-        workspaceId: 'personal-workspace'
-      })
+        workspaceId: 'personal-workspace',
+      }),
     ).rejects.toMatchObject({
       name: 'OAuthApiError',
       status: 403,
       code: 'origin_not_allowed',
-      message: 'This origin may not use the session'
+      message: 'This origin may not use the session',
     })
   })
 
@@ -266,16 +266,16 @@ describe('submitOAuthConsentDecision', () => {
         oauthRequestId: validChallenge.oauth_request_id,
         csrfToken: validChallenge.csrf_token,
         decision: 'allow',
-        workspaceId: 'personal-workspace'
-      })
+        workspaceId: 'personal-workspace',
+      }),
     ).rejects.toThrow('redirect_url')
   })
 
   it('navigates to a reverse-DNS custom-scheme redirect_url (native clients)', async () => {
     vi.mocked(fetch).mockResolvedValue(
       okResponse({
-        redirect_url: 'org.comfy.ios://oauth-callback?code=xyz&state=s'
-      })
+        redirect_url: 'org.comfy.ios://oauth-callback?code=xyz&state=s',
+      }),
     )
     const originalLocation = globalThis.location
     const hrefSetter = vi.fn()
@@ -291,8 +291,8 @@ describe('submitOAuthConsentDecision', () => {
         },
         get(_target, prop) {
           return Reflect.get(originalLocation, prop)
-        }
-      })
+        },
+      }),
     })
 
     try {
@@ -301,17 +301,17 @@ describe('submitOAuthConsentDecision', () => {
         csrfToken: validChallenge.csrf_token,
         decision: 'allow',
         workspaceId: 'personal-workspace',
-        expectedRedirectUri: 'org.comfy.ios://oauth-callback'
+        expectedRedirectUri: 'org.comfy.ios://oauth-callback',
       })
 
       expect(hrefSetter).toHaveBeenCalledWith(
-        'org.comfy.ios://oauth-callback?code=xyz&state=s'
+        'org.comfy.ios://oauth-callback?code=xyz&state=s',
       )
       expect(hrefSetter).toHaveBeenCalledTimes(1)
     } finally {
       Object.defineProperty(globalThis, 'location', {
         configurable: true,
-        value: originalLocation
+        value: originalLocation,
       })
     }
   })
@@ -321,43 +321,43 @@ describe('submitOAuthConsentDecision', () => {
       'org.comfy.ios://oauth-callback?code=xyz',
       undefined,
       'unsafe scheme',
-      'custom scheme with no expectedRedirectUri is unbindable, falls back to the http(s)-only rule'
+      'custom scheme with no expectedRedirectUri is unbindable, falls back to the http(s)-only rule',
     ],
     [
       'com.evil.app://oauth-callback?code=xyz',
       'org.comfy.ios://oauth-callback',
       'does not match',
-      'bound challenge, different scheme: wrong-client redirect'
+      'bound challenge, different scheme: wrong-client redirect',
     ],
     [
       'org.comfy.ios://oauth-callback/../steal?code=xyz',
       'org.comfy.ios://oauth-callback',
       'does not match',
-      'bound challenge, same scheme but different path'
+      'bound challenge, same scheme but different path',
     ],
     [
       'javascript:alert(1)',
       'javascript:alert(1)',
       'unsafe scheme',
-      'executable schemes are rejected even if the challenge claims them'
+      'executable schemes are rejected even if the challenge claims them',
     ],
     [
       'data:text/html,<script>alert(1)</script>',
       'data:text/html,x',
       'unsafe scheme',
-      'data: scheme rejected even if the challenge claims it'
+      'data: scheme rejected even if the challenge claims it',
     ],
     [
       'blob:https://cloud.comfy.org/abc',
       undefined,
       'unsafe scheme',
-      'blob: scheme is unsafe'
-    ]
+      'blob: scheme is unsafe',
+    ],
   ] as const)(
     'rejects redirect_url %s (registration %s, expects %s): %s',
     async ([redirectUrl, expectedRedirectUri, expectedError]) => {
       vi.mocked(fetch).mockResolvedValue(
-        okResponse({ redirect_url: redirectUrl })
+        okResponse({ redirect_url: redirectUrl }),
       )
 
       await expect(
@@ -366,15 +366,15 @@ describe('submitOAuthConsentDecision', () => {
           csrfToken: validChallenge.csrf_token,
           decision: 'allow',
           workspaceId: 'personal-workspace',
-          expectedRedirectUri
-        })
+          expectedRedirectUri,
+        }),
       ).rejects.toThrow(expectedError)
-    }
+    },
   )
 
   it('rejects an unsafe redirect_url scheme', async () => {
     vi.mocked(fetch).mockResolvedValue(
-      okResponse({ redirect_url: 'javascript:alert(1)' })
+      okResponse({ redirect_url: 'javascript:alert(1)' }),
     )
 
     await expect(
@@ -382,21 +382,21 @@ describe('submitOAuthConsentDecision', () => {
         oauthRequestId: validChallenge.oauth_request_id,
         csrfToken: validChallenge.csrf_token,
         decision: 'allow',
-        workspaceId: 'personal-workspace'
-      })
+        workspaceId: 'personal-workspace',
+      }),
     ).rejects.toThrow('unsafe scheme')
   })
 
   it('sends the expected JSON body', async () => {
     vi.mocked(fetch).mockResolvedValue(
-      okResponse({ redirect_url: 'http://x.test/' })
+      okResponse({ redirect_url: 'http://x.test/' }),
     )
 
     await submitOAuthConsentDecision({
       oauthRequestId: validChallenge.oauth_request_id,
       csrfToken: validChallenge.csrf_token,
       decision: 'deny',
-      workspaceId: 'personal-workspace'
+      workspaceId: 'personal-workspace',
     })
 
     const init = vi.mocked(fetch).mock.calls[0]?.[1] as RequestInit
@@ -404,7 +404,7 @@ describe('submitOAuthConsentDecision', () => {
       oauth_request_id: validChallenge.oauth_request_id,
       csrf_token: validChallenge.csrf_token,
       decision: 'deny',
-      workspace_id: 'personal-workspace'
+      workspace_id: 'personal-workspace',
     })
   })
 })
@@ -420,7 +420,7 @@ describe('redirectHost', () => {
     ['http://[::1]/cb', undefined],
     ['com.example.app://oauth/cb', undefined],
     ['not a url', undefined],
-    [undefined, undefined]
+    [undefined, undefined],
   ] as const)('maps %s to %s', ([uri, host]) => {
     expect(redirectHost(uri)).toBe(host)
   })
@@ -441,20 +441,20 @@ describe('verifiedClient', () => {
       'a dynamic client with an empty display name',
       'dynamic',
       { platform: 'chatgpt', display_name: '' },
-      undefined
+      undefined,
     ],
     [
       'a dynamic client with a whitespace-only display name',
       'dynamic',
       { platform: 'chatgpt', display_name: '   ' },
-      undefined
-    ]
+      undefined,
+    ],
   ] as const)('for %s', ([, provenance, verified, expected]) => {
     expect(
       verifiedClient({
         client_provenance: provenance,
-        verified_client: verified
-      })
+        verified_client: verified,
+      }),
     ).toEqual(expected)
   })
 })
@@ -463,7 +463,7 @@ describe('verifiedClientIcon', () => {
   it.for([
     ['chatgpt', 'icon-[comfy--openai]'],
     ['claude', 'icon-[comfy--anthropic]'],
-    ['cursor', 'icon-[comfy--cursor]']
+    ['cursor', 'icon-[comfy--cursor]'],
   ] as const)('maps %s to %s', ([platform, icon]) => {
     expect(verifiedClientIcon(platform)).toBe(icon)
   })

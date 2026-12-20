@@ -1,6 +1,6 @@
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { nextTick, ref, shallowRef, effectScope } from 'vue'
+import { nextTick, shallowRef, effectScope } from 'vue'
 import type { EffectScope, ShallowRef } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -12,8 +12,10 @@ import {
   isLoad3dSceneDirty,
   markLoad3dSceneDirty,
   nodeToLoad3dMap,
+  onLoad3dReady,
   setLoad3dOutputCache,
-  useLoad3d as useLoad3dImpl
+  useLoad3d as useLoad3dImpl,
+  waitForLoad3d,
 } from '@/extensions/core/load3d/composables/useLoad3d'
 import Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
@@ -32,11 +34,11 @@ import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { createMockCanvasPointerEvent } from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock(import('@comfyorg/viewport3d/load3d/Load3d'), () => ({
-  default: vi.fn()
+  default: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/viewport3d/load3d/createLoad3d'), () => ({
-  createLoad3d: vi.fn()
+  createLoad3d: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@/extensions/core/load3d/Load3dUtils'), () => ({
@@ -53,9 +55,9 @@ vi.mock<unknown>(import('@/extensions/core/load3d/Load3dUtils'), () => ({
         const mapped = clampedT * 5
         const minHdri = 0.25
         return Math.min(5, Math.max(minHdri, mapped))
-      }
-    )
-  }
+      },
+    ),
+  },
 }))
 
 vi.mock(import('@/scripts/api'))
@@ -64,18 +66,18 @@ vi.mock(import('@/i18n'))
 
 vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
   isAssetPreviewSupported: vi.fn(() => false),
-  persistThumbnail: vi.fn().mockResolvedValue(undefined)
+  persistThumbnail: vi.fn().mockResolvedValue(undefined),
 }))
 
 const identityTransform = {
   position: { x: 0, y: 0, z: 0 },
   rotation: { x: 0, y: 0, z: 0 },
-  scale: { x: 1, y: 1, z: 1 }
+  scale: { x: 1, y: 1, z: 1 },
 }
 
 function gizmoManagerWithBase(base: typeof identityTransform) {
   return fromPartial<ReturnType<Load3d['getGizmoManager']>>({
-    getInitialTransform: () => base
+    getInitialTransform: () => base,
   })
 }
 
@@ -100,17 +102,17 @@ describe('useLoad3d', () => {
           showGrid: true,
           backgroundColor: '#000000',
           backgroundImage: '',
-          backgroundRenderMode: 'tiled'
+          backgroundRenderMode: 'tiled',
         },
         'Model Config': {
           upDirection: 'original',
           materialMode: 'original',
-          showSkeleton: false
+          showSkeleton: false,
         },
         'Camera Config': {
           cameraType: 'perspective',
           fov: 75,
-          state: null
+          state: null,
         },
         'Light Config': {
           intensity: 5,
@@ -118,24 +120,24 @@ describe('useLoad3d', () => {
             enabled: false,
             hdriPath: '',
             showAsBackground: false,
-            intensity: 1
-          }
+            intensity: 1,
+          },
         },
-        'Resource Folder': ''
+        'Resource Folder': '',
       },
       widgets: [
         { name: 'width', value: 512, type: 'number' } as IWidget,
-        { name: 'height', value: 512, type: 'number' } as IWidget
+        { name: 'height', value: 512, type: 'number' } as IWidget,
       ],
       graph: fromPartial<LGraph>({
         setDirtyCanvas: vi.fn(),
-        rootGraph: fromPartial<LGraph>({ id: 'root-graph' })
+        rootGraph: fromPartial<LGraph>({ id: 'root-graph' }),
       }),
       flags: {},
       onMouseEnter: undefined,
       onMouseLeave: undefined,
       onResize: undefined,
-      onDrawBackground: undefined
+      onDrawBackground: undefined,
     })
 
     const mockCanvas = document.createElement('canvas')
@@ -160,6 +162,7 @@ describe('useLoad3d', () => {
       toggleAnimation: vi.fn(),
       setAnimationSpeed: vi.fn(),
       updateSelectedAnimation: vi.fn(),
+      animationManager: fromPartial({ selectedAnimationIndex: 0 }),
       startRecording: vi.fn().mockResolvedValue(undefined),
       stopRecording: vi.fn(),
       getRecordingDuration: vi.fn().mockReturnValue(10),
@@ -176,7 +179,7 @@ describe('useLoad3d', () => {
         lighting: true,
         exportable: true,
         materialModes: ['original', 'normal', 'wireframe'],
-        fitTargetSize: 5
+        fitTargetSize: 5,
       }),
       hasSkeleton: vi.fn().mockReturnValue(false),
       getModelStats: vi.fn().mockResolvedValue(null),
@@ -198,7 +201,7 @@ describe('useLoad3d', () => {
       getGizmoTransform: vi.fn().mockReturnValue({
         position: { x: 0, y: 0, z: 0 },
         rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 }
+        scale: { x: 1, y: 1, z: 1 },
       }),
       getGizmoManager: vi.fn(() => gizmoManagerWithBase(identityTransform)),
       getModelInfo: vi.fn().mockReturnValue(null),
@@ -207,7 +210,7 @@ describe('useLoad3d', () => {
       setConfigurationCleanup: vi.fn(),
       hdriManager: fromPartial<Load3d['hdriManager']>({ loadedUrl: null }),
       modelManager: fromPartial<Load3d['modelManager']>({ originalURL: null }),
-      domElement: mockCanvas
+      domElement: mockCanvas,
     }
 
     vi.mocked(Load3d).mockImplementation(function (this: Load3d) {
@@ -231,8 +234,8 @@ describe('useLoad3d', () => {
           width: 512,
           height: 512,
           getDimensions: expect.any(Function),
-          onContextMenu: expect.any(Function)
-        })
+          onContextMenu: expect.any(Function),
+        }),
       )
       expect(nodeToLoad3dMap.has(mockNode)).toBe(true)
     })
@@ -290,7 +293,7 @@ describe('useLoad3d', () => {
       mockNode.widgets!.push({
         name: 'model_file',
         value: 'test.glb',
-        type: 'text'
+        type: 'text',
       } as IWidget)
 
       const composable = useLoad3d(mockNode)
@@ -306,7 +309,7 @@ describe('useLoad3d', () => {
       ;(mockNode.properties['Camera Config'] as Record<string, unknown>).state =
         {
           position: { x: 1, y: 2, z: 3 },
-          target: { x: 0, y: 0, z: 0 }
+          target: { x: 0, y: 0, z: 0 },
         }
 
       const composable = useLoad3d(mockNode)
@@ -317,7 +320,7 @@ describe('useLoad3d', () => {
 
       expect(composable.cameraConfig.value.state).toEqual({
         position: { x: 1, y: 2, z: 3 },
-        target: { x: 0, y: 0, z: 0 }
+        target: { x: 0, y: 0, z: 0 },
       })
     })
 
@@ -335,7 +338,7 @@ describe('useLoad3d', () => {
     it('should set preview mode when comfyClass starts with Preview, even with width/height widgets', async () => {
       Object.defineProperty(mockNode, 'constructor', {
         value: { comfyClass: 'Preview3DAdvanced' },
-        configurable: true
+        configurable: true,
       })
 
       const composable = useLoad3d(mockNode)
@@ -349,7 +352,7 @@ describe('useLoad3d', () => {
     it('should set preview mode for save-viewer nodes despite width/height widgets', async () => {
       Object.defineProperty(mockNode, 'constructor', {
         value: { comfyClass: 'Save3DAdvanced' },
-        configurable: true
+        configurable: true,
       })
 
       const composable = useLoad3d(mockNode)
@@ -371,7 +374,7 @@ describe('useLoad3d', () => {
       await composable.initializeLoad3d(containerRef)
 
       expect(useToast().warning).toHaveBeenCalledWith(
-        'toastMessages.failedToInitializeLoad3dViewer'
+        'toastMessages.failedToInitializeLoad3dViewer',
       )
     })
 
@@ -402,7 +405,7 @@ describe('useLoad3d', () => {
       const composable = useLoad3d(mockNode)
       let listenersAttachedWhenCallbackRan = false
 
-      composable.waitForLoad3d(() => {
+      waitForLoad3d(mockNode, () => {
         listenersAttachedWhenCallbackRan =
           vi.mocked(mockLoad3d.addEventListener!).mock.calls.length > 0
       })
@@ -421,7 +424,7 @@ describe('useLoad3d', () => {
       expect(createLoad3d).toHaveBeenCalledWith(
         containerRef,
         load3dHost,
-        expect.objectContaining({ getZoomScale: expect.any(Function) })
+        expect.objectContaining({ getZoomScale: expect.any(Function) }),
       )
     })
   })
@@ -499,16 +502,16 @@ describe('useLoad3d', () => {
         properties: mockNode.properties,
         widgets: [
           { name: 'width', value: width, type: 'number' } as IWidget,
-          { name: 'height', value: 512, type: 'number' } as IWidget
+          { name: 'height', value: 512, type: 'number' } as IWidget,
         ],
         graph: mockNode.graph,
-        flags: {}
+        flags: {},
       })
     }
 
     function reloadGraphInto(
       nodeRef: ShallowRef<LGraphNode>,
-      replacement: LGraphNode
+      replacement: LGraphNode,
     ) {
       nodeRef.value.onRemoved?.()
       nodeRef.value = replacement
@@ -516,11 +519,11 @@ describe('useLoad3d', () => {
 
     async function replaceNode(
       nodeRef: ShallowRef<LGraphNode>,
-      replacement: LGraphNode
+      replacement: LGraphNode,
     ) {
       reloadGraphInto(nodeRef, replacement)
       await vi.waitFor(() =>
-        expect(nodeToLoad3dMap.get(replacement)).toBe(mockLoad3d)
+        expect(nodeToLoad3dMap.get(replacement)).toBe(mockLoad3d),
       )
     }
 
@@ -529,7 +532,7 @@ describe('useLoad3d', () => {
       await useLoad3d(nodeRef).initializeLoad3d(document.createElement('div'))
       const replacement = replacementNode()
       const queued = vi.fn()
-      useLoad3d(replacement).waitForLoad3d(queued)
+      waitForLoad3d(replacement, queued)
 
       await replaceNode(nodeRef, replacement)
 
@@ -548,7 +551,7 @@ describe('useLoad3d', () => {
       expect(mockLoad3d.applyGizmoTransform).toHaveBeenLastCalledWith(
         identityTransform.position,
         identityTransform.rotation,
-        identityTransform.scale
+        identityTransform.scale,
       )
       expect(mockLoad3d.setGizmoEnabled).toHaveBeenLastCalledWith(false)
       expect(mockLoad3d.setGizmoMode).toHaveBeenLastCalledWith('translate')
@@ -557,10 +560,10 @@ describe('useLoad3d', () => {
     it('keeps the up-direction rotation of the kept model when the gizmo is untouched', async () => {
       const upDirectionBase = {
         ...identityTransform,
-        rotation: { x: Math.PI / 2, y: 0, z: 0 }
+        rotation: { x: Math.PI / 2, y: 0, z: 0 },
       }
       mockLoad3d.getGizmoManager = vi.fn(() =>
-        gizmoManagerWithBase(upDirectionBase)
+        gizmoManagerWithBase(upDirectionBase),
       )
       const nodeRef = shallowRef(mockNode)
       await useLoad3d(nodeRef).initializeLoad3d(document.createElement('div'))
@@ -570,7 +573,7 @@ describe('useLoad3d', () => {
       expect(mockLoad3d.applyGizmoTransform).toHaveBeenLastCalledWith(
         upDirectionBase.position,
         upDirectionBase.rotation,
-        upDirectionBase.scale
+        upDirectionBase.scale,
       )
     })
 
@@ -593,7 +596,7 @@ describe('useLoad3d', () => {
           if (event === 'modelLoadingEnd') {
             modelLoadingEndHandler = handler as () => void
           }
-        }
+        },
       )
       const nodeRef = shallowRef(mockNode)
       const composable = useLoad3d(nodeRef)
@@ -610,10 +613,10 @@ describe('useLoad3d', () => {
           properties: mockNode.properties,
           widgets: mockNode.widgets,
           graph: fromPartial<LGraph>({
-            rootGraph: fromPartial<LGraph>({ id: 'other-graph' })
+            rootGraph: fromPartial<LGraph>({ id: 'other-graph' }),
           }),
-          flags: {}
-        })
+          flags: {},
+        }),
       )
       await nextTick()
 
@@ -649,14 +652,14 @@ describe('useLoad3d', () => {
         properties: mockNode.properties,
         widgets: mockNode.widgets,
         graph: fromPartial<LGraph>({
-          rootGraph: fromPartial<LGraph>({ id: 'other-graph' })
+          rootGraph: fromPartial<LGraph>({ id: 'other-graph' }),
         }),
-        flags: {}
+        flags: {},
       })
 
       reloadGraphInto(nodeRef, otherWorkflowNode)
       await vi.waitFor(() =>
-        expect(nodeToLoad3dMap.get(otherWorkflowNode)).toBeDefined()
+        expect(nodeToLoad3dMap.get(otherWorkflowNode)).toBeDefined(),
       )
 
       expect(mockLoad3d.remove).toHaveBeenCalledOnce()
@@ -678,8 +681,8 @@ describe('useLoad3d', () => {
       await useLoad3d(nodeRef).initializeLoad3d(document.createElement('div'))
       const replacement = replacementNode()
       const keptModelWhenReady = vi.fn()
-      useLoad3d(replacement).onLoad3dReady((instance) =>
-        keptModelWhenReady(isKeepingLoadedModel(instance))
+      onLoad3dReady(replacement, (instance) =>
+        keptModelWhenReady(isKeepingLoadedModel(instance)),
       )
 
       await replaceNode(nodeRef, replacement)
@@ -696,14 +699,14 @@ describe('useLoad3d', () => {
           enabled: true,
           hdriPath: '3d/env.hdr',
           showAsBackground: false,
-          intensity: 1
-        }
+          intensity: 1,
+        },
       }
       const nodeRef = shallowRef(mockNode)
       await useLoad3d(nodeRef).initializeLoad3d(document.createElement('div'))
       expect(mockLoad3d.loadHDRI).toHaveBeenCalledOnce()
       mockLoad3d.hdriManager = fromPartial<Load3d['hdriManager']>({
-        loadedUrl: 'http://localhost/view?env.hdr'
+        loadedUrl: 'http://localhost/view?env.hdr',
       })
 
       await replaceNode(nodeRef, replacementNode())
@@ -735,7 +738,7 @@ describe('useLoad3d', () => {
         showGrid: false,
         backgroundColor: '#000000',
         backgroundImage: '',
-        backgroundRenderMode: 'tiled'
+        backgroundRenderMode: 'tiled',
       }
       mockNode.properties['Light Config'] = {
         intensity: 2,
@@ -743,8 +746,8 @@ describe('useLoad3d', () => {
           enabled: true,
           hdriPath: '3d/env.hdr',
           showAsBackground: false,
-          intensity: 1
-        }
+          intensity: 1,
+        },
       }
       const nodeRef = shallowRef(mockNode)
       const composable = useLoad3d(nodeRef)
@@ -754,12 +757,12 @@ describe('useLoad3d', () => {
         properties: {},
         widgets: mockNode.widgets,
         graph: mockNode.graph,
-        flags: {}
+        flags: {},
       })
 
       reloadGraphInto(nodeRef, replacement)
       await vi.waitFor(() =>
-        expect(nodeToLoad3dMap.get(replacement)).toBeDefined()
+        expect(nodeToLoad3dMap.get(replacement)).toBeDefined(),
       )
       await nextTick()
 
@@ -767,7 +770,7 @@ describe('useLoad3d', () => {
       expect(composable.sceneConfig.value.showGrid).toBe(true)
       expect(composable.lightConfig.value).toMatchObject({
         intensity: 5,
-        hdri: { enabled: false, hdriPath: '' }
+        hdri: { enabled: false, hdriPath: '' },
       })
       expect(replacement.properties).toEqual({})
     })
@@ -777,7 +780,7 @@ describe('useLoad3d', () => {
         showGrid: true,
         backgroundColor: '#000000',
         backgroundImage: '3d/background.png',
-        backgroundRenderMode: 'tiled'
+        backgroundRenderMode: 'tiled',
       }
       mockNode.properties['Scene Config'] = { ...sceneWithBackground }
       const nodeRef = shallowRef(mockNode)
@@ -788,25 +791,25 @@ describe('useLoad3d', () => {
         properties: { 'Scene Config': { ...sceneWithBackground } },
         widgets: mockNode.widgets,
         graph: mockNode.graph,
-        flags: {}
+        flags: {},
       })
 
       reloadGraphInto(nodeRef, replacement)
       await vi.waitFor(() =>
-        expect(nodeToLoad3dMap.get(replacement)).toBeDefined()
+        expect(nodeToLoad3dMap.get(replacement)).toBeDefined(),
       )
       await nextTick()
 
       expect(mockLoad3d.setBackgroundImage).toHaveBeenCalledOnce()
       expect(mockLoad3d.setBackgroundImage).toHaveBeenCalledWith(
-        '3d/background.png'
+        '3d/background.png',
       )
     })
 
     it('keeps an overtaken HDRI load from enabling HDRI on the replacement node', async () => {
       let finishHdriLoad!: () => void
       vi.mocked(mockLoad3d.loadHDRI!).mockImplementationOnce(
-        () => new Promise<void>((resolve) => (finishHdriLoad = resolve))
+        () => new Promise<void>((resolve) => (finishHdriLoad = resolve)),
       )
       vi.mocked(Load3dUtils.splitFilePath).mockReturnValue(['3d', 'env.hdr'])
       vi.mocked(Load3dUtils.getResourceURL).mockReturnValue('/view?env.hdr')
@@ -817,24 +820,24 @@ describe('useLoad3d', () => {
           enabled: true,
           hdriPath: '3d/env.hdr',
           showAsBackground: false,
-          intensity: 1
-        }
+          intensity: 1,
+        },
       }
       const nodeRef = shallowRef(mockNode)
       const composable = useLoad3d(nodeRef)
       const overtaken = composable.initializeLoad3d(
-        document.createElement('div')
+        document.createElement('div'),
       )
       await vi.waitFor(() => expect(finishHdriLoad).toBeTypeOf('function'))
       const replacement = createMockLGraphNode({
         properties: {},
         widgets: mockNode.widgets,
         graph: mockNode.graph,
-        flags: {}
+        flags: {},
       })
       reloadGraphInto(nodeRef, replacement)
       await vi.waitFor(() =>
-        expect(nodeToLoad3dMap.get(replacement)).toBe(mockLoad3d)
+        expect(nodeToLoad3dMap.get(replacement)).toBe(mockLoad3d),
       )
 
       finishHdriLoad()
@@ -848,7 +851,7 @@ describe('useLoad3d', () => {
     it('drops an initialization the node replacement overtook', async () => {
       let finishHdriLoad!: () => void
       vi.mocked(mockLoad3d.loadHDRI!).mockImplementationOnce(
-        () => new Promise<void>((resolve) => (finishHdriLoad = resolve))
+        () => new Promise<void>((resolve) => (finishHdriLoad = resolve)),
       )
       vi.mocked(Load3dUtils.splitFilePath).mockReturnValue(['3d', 'env.hdr'])
       vi.mocked(Load3dUtils.getResourceURL).mockReturnValue('/view?env.hdr')
@@ -859,12 +862,12 @@ describe('useLoad3d', () => {
           enabled: false,
           hdriPath: '3d/env.hdr',
           showAsBackground: false,
-          intensity: 1
-        }
+          intensity: 1,
+        },
       }
       const nodeRef = shallowRef(mockNode)
       const overtaken = useLoad3d(nodeRef).initializeLoad3d(
-        document.createElement('div')
+        document.createElement('div'),
       )
       await vi.waitFor(() => expect(finishHdriLoad).toBeTypeOf('function'))
       const replacement = replacementNode()
@@ -889,16 +892,15 @@ describe('useLoad3d', () => {
       await composable.initializeLoad3d(containerRef)
 
       const callback = vi.fn()
-      composable.waitForLoad3d(callback)
+      waitForLoad3d(mockNode, callback)
 
       expect(callback).toHaveBeenCalledWith(mockLoad3d)
     })
 
     it('should queue callback if Load3d does not exist', () => {
-      const composable = useLoad3d(mockNode)
       const callback = vi.fn()
 
-      composable.waitForLoad3d(callback)
+      waitForLoad3d(mockNode, callback)
 
       expect(callback).not.toHaveBeenCalled()
     })
@@ -908,8 +910,8 @@ describe('useLoad3d', () => {
       const callback1 = vi.fn()
       const callback2 = vi.fn()
 
-      composable.waitForLoad3d(callback1)
-      composable.waitForLoad3d(callback2)
+      waitForLoad3d(mockNode, callback1)
+      waitForLoad3d(mockNode, callback2)
 
       const containerRef = document.createElement('div')
       await composable.initializeLoad3d(containerRef)
@@ -934,7 +936,7 @@ describe('useLoad3d', () => {
         showGrid: false,
         backgroundColor: '#ffffff',
         backgroundImage: 'test.jpg',
-        backgroundRenderMode: 'panorama'
+        backgroundRenderMode: 'panorama',
       }
       await nextTick()
 
@@ -942,13 +944,13 @@ describe('useLoad3d', () => {
       expect(mockLoad3d.setBackgroundColor).toHaveBeenCalledWith('#ffffff')
       expect(mockLoad3d.setBackgroundImage).toHaveBeenCalledWith('test.jpg')
       expect(mockLoad3d.setBackgroundRenderMode).toHaveBeenCalledWith(
-        'panorama'
+        'panorama',
       )
       expect(mockNode.properties['Scene Config']).toEqual({
         showGrid: false,
         backgroundColor: '#ffffff',
         backgroundImage: 'test.jpg',
-        backgroundRenderMode: 'panorama'
+        backgroundRenderMode: 'panorama',
       })
     })
 
@@ -996,7 +998,7 @@ describe('useLoad3d', () => {
       expect(mockNode.properties['Camera Config']).toEqual({
         cameraType: 'orthographic',
         fov: 90,
-        state: null
+        state: null,
       })
     })
 
@@ -1014,7 +1016,7 @@ describe('useLoad3d', () => {
 
       expect(mockLoad3d.setLightIntensity).toHaveBeenCalledWith(10)
       expect(mockNode.properties['Light Config']).toMatchObject({
-        intensity: 10
+        intensity: 10,
       })
     })
   })
@@ -1060,6 +1062,26 @@ describe('useLoad3d', () => {
 
       expect(mockLoad3d.updateSelectedAnimation).toHaveBeenCalledWith(1)
     })
+
+    it('follows a clip selected by the viewer without selecting it again', async () => {
+      let selectionHandler: ((index: number) => void) | undefined
+      vi.mocked(mockLoad3d.addEventListener!).mockImplementation(
+        (event: string, handler: unknown) => {
+          if (event === 'animationSelectionChange') {
+            selectionHandler = handler as (index: number) => void
+          }
+        },
+      )
+      const composable = useLoad3d(mockNode)
+      await composable.initializeLoad3d(document.createElement('div'))
+
+      mockLoad3d.animationManager!.selectedAnimationIndex = 2
+      selectionHandler?.(2)
+      await nextTick()
+
+      expect(composable.selectedAnimation.value).toBe(2)
+      expect(mockLoad3d.updateSelectedAnimation).not.toHaveBeenCalled()
+    })
   })
 
   describe('recording controls', () => {
@@ -1102,7 +1124,7 @@ describe('useLoad3d', () => {
       composable.handleExportRecording()
 
       expect(mockLoad3d.exportRecording).toHaveBeenCalledWith(
-        '2024-01-01T12-00-00-000Z-scene-recording.mp4'
+        '2024-01-01T12-00-00-000Z-scene-recording.mp4',
       )
 
       dateSpy.mockRestore()
@@ -1139,10 +1161,10 @@ describe('useLoad3d', () => {
 
       expect(Load3dUtils.uploadFile).toHaveBeenCalledWith(file, '3d')
       expect(composable.sceneConfig.value.backgroundImage).toBe(
-        'uploaded-image.jpg'
+        'uploaded-image.jpg',
       )
       expect(mockLoad3d.setBackgroundImage).toHaveBeenCalledWith(
-        'uploaded-image.jpg'
+        'uploaded-image.jpg',
       )
     })
 
@@ -1191,7 +1213,7 @@ describe('useLoad3d', () => {
       expect(composable.sceneConfig.value.backgroundRenderMode).toBe('tiled')
       await nextTick()
       expect(mockLoad3d.setBackgroundRenderMode).toHaveBeenLastCalledWith(
-        'tiled'
+        'tiled',
       )
     })
 
@@ -1232,13 +1254,13 @@ describe('useLoad3d', () => {
       await composable.handleExportModel('glb')
 
       expect(useToast().warning).toHaveBeenCalledWith(
-        'toastMessages.no3dSceneToExport'
+        'toastMessages.no3dSceneToExport',
       )
     })
 
     it('should handle export errors', async () => {
       vi.mocked(mockLoad3d.exportModel!).mockRejectedValueOnce(
-        new Error('Export failed')
+        new Error('Export failed'),
       )
 
       const composable = useLoad3d(mockNode)
@@ -1249,7 +1271,7 @@ describe('useLoad3d', () => {
       await composable.handleExportModel('glb')
 
       expect(useToast().warning).toHaveBeenCalledWith(
-        'toastMessages.failedToExportModel'
+        'toastMessages.failedToExportModel',
       )
     })
   })
@@ -1306,13 +1328,13 @@ describe('useLoad3d', () => {
         'recordingStatusChange',
         'animationListChange',
         'animationProgressChange',
-        'cameraChanged'
+        'cameraChanged',
       ]
 
       expectedEvents.forEach((event) => {
         expect(mockLoad3d.addEventListener).toHaveBeenCalledWith(
           event,
-          expect.any(Function)
+          expect.any(Function),
         )
       })
     })
@@ -1325,7 +1347,7 @@ describe('useLoad3d', () => {
           if (event === 'materialModeChange') {
             materialModeHandler = handler as (mode: string) => void
           }
-        }
+        },
       )
 
       const composable = useLoad3d(mockNode)
@@ -1349,7 +1371,7 @@ describe('useLoad3d', () => {
           } else if (event === 'modelLoadingEnd') {
             modelLoadingEndHandler = handler as () => void
           }
-        }
+        },
       )
 
       const composable = useLoad3d(mockNode)
@@ -1382,7 +1404,7 @@ describe('useLoad3d', () => {
           } else if (event === 'modelLoadingEnd') {
             modelLoadingEndHandler = handler as () => void
           }
-        }
+        },
       )
 
       const composable = useLoad3d(mockNode)
@@ -1397,7 +1419,7 @@ describe('useLoad3d', () => {
         (signal?: AbortSignal) => {
           if (signal) signals.push(signal)
           return firstStats
-        }
+        },
       )
 
       modelLoadingStartHandler?.()
@@ -1420,7 +1442,7 @@ describe('useLoad3d', () => {
       vi.mocked(mockLoad3d.addEventListener!).mockImplementation(
         (event: string, handler: unknown) => {
           handlers.set(event, handler as () => void)
-        }
+        },
       )
       const composable = useLoad3d(mockNode)
       await composable.initializeLoad3d(document.createElement('div'))
@@ -1435,7 +1457,7 @@ describe('useLoad3d', () => {
         (signal?: AbortSignal) => {
           if (signal) signals.push(signal)
           return Promise.resolve(stats)
-        }
+        },
       )
       handlers.get('modelLoadingEnd')?.()
       handlers.get('modelCleared')?.()
@@ -1452,7 +1474,7 @@ describe('useLoad3d', () => {
           if (event === 'modelLoadingEnd') {
             modelLoadingEndHandler = handler as () => void
           }
-        }
+        },
       )
       const composable = useLoad3d(mockNode)
       await composable.initializeLoad3d(document.createElement('div'))
@@ -1464,8 +1486,8 @@ describe('useLoad3d', () => {
       await vi.waitFor(() =>
         expect(reportError).toHaveBeenCalledWith(failure, {
           errorType: 'error_computing_load3d_model_stats',
-          surface: 'graph'
-        })
+          surface: 'graph',
+        }),
       )
       expect(composable.modelStats.value).toBeNull()
     })
@@ -1478,7 +1500,7 @@ describe('useLoad3d', () => {
           if (event === 'recordingStatusChange') {
             recordingStatusHandler = handler as (status: boolean) => void
           }
-        }
+        },
       )
 
       const composable = useLoad3d(mockNode)
@@ -1545,20 +1567,20 @@ describe('useLoad3d', () => {
       const modelWidget = fromPartial<IWidget>({
         name: 'model_file',
         value: '',
-        type: 'text'
+        type: 'text',
       })
       mockNode.widgets ??= []
       mockNode.widgets.push(modelWidget)
       vi.mocked(Load3dUtils.uploadFile).mockResolvedValue('uploaded/model.glb')
       vi.mocked(Load3dUtils.splitFilePath).mockReturnValue([
         'uploaded',
-        'model.glb'
+        'model.glb',
       ])
       vi.mocked(Load3dUtils.getResourceURL).mockReturnValue(
-        '/api/view/uploaded/model.glb'
+        '/api/view/uploaded/model.glb',
       )
       vi.mocked(api.apiURL).mockReturnValue(
-        'http://localhost/api/view/uploaded/model.glb'
+        'http://localhost/api/view/uploaded/model.glb',
       )
 
       const composable = useLoad3d(mockNode)
@@ -1566,13 +1588,13 @@ describe('useLoad3d', () => {
       await composable.initializeLoad3d(containerRef)
 
       const file = new File([''], 'model.glb', {
-        type: 'model/gltf-binary'
+        type: 'model/gltf-binary',
       })
       await composable.handleModelDrop(file)
 
       expect(Load3dUtils.uploadFile).toHaveBeenCalledWith(file, '3d')
       expect(mockLoad3d.loadModel).toHaveBeenCalledWith(
-        'http://localhost/api/view/uploaded/model.glb'
+        'http://localhost/api/view/uploaded/model.glb',
       )
       expect(modelWidget.value).toBe('uploaded/model.glb')
     })
@@ -1581,7 +1603,7 @@ describe('useLoad3d', () => {
       const modelWidget = fromPartial<IWidget>({
         name: 'model_file',
         value: 'previous.glb',
-        type: 'text'
+        type: 'text',
       })
       mockNode.widgets ??= []
       mockNode.widgets.push(modelWidget)
@@ -1598,32 +1620,32 @@ describe('useLoad3d', () => {
 
     it.for([
       { outcome: 'loaded', expected: ['uploaded/model.glb'] },
-      { outcome: 'cancelled', expected: [] }
+      { outcome: 'cancelled', expected: [] },
     ] as const)(
       'records $expected in the undo history when the dropped model is $outcome',
       async ({ outcome, expected }) => {
         const modelWidget = fromPartial<IWidget>({
           name: 'model_file',
           value: 'previous.glb',
-          type: 'text'
+          type: 'text',
         })
         mockNode.widgets ??= []
         mockNode.widgets.push(modelWidget)
         const snapshots: unknown[] = []
         useWorkflowStore().activeWorkflow = fromPartial({
           changeTracker: {
-            captureCanvasState: () => snapshots.push(modelWidget.value)
-          }
+            captureCanvasState: () => snapshots.push(modelWidget.value),
+          },
         })
         vi.mocked(Load3dUtils.uploadFile).mockResolvedValue(
-          'uploaded/model.glb'
+          'uploaded/model.glb',
         )
         vi.mocked(Load3dUtils.splitFilePath).mockReturnValue([
           'uploaded',
-          'model.glb'
+          'model.glb',
         ])
         vi.mocked(Load3dUtils.getResourceURL).mockReturnValue(
-          '/api/view/uploaded/model.glb'
+          '/api/view/uploaded/model.glb',
         )
         assert.exists(mockLoad3d.loadModel)
         vi.mocked(mockLoad3d.loadModel).mockResolvedValueOnce(outcome)
@@ -1633,7 +1655,7 @@ describe('useLoad3d', () => {
         await composable.handleModelDrop(new File([''], 'model.glb'))
 
         expect(snapshots).toEqual(expected)
-      }
+      },
     )
 
     it('should use resource folder for upload subfolder', async () => {
@@ -1641,13 +1663,13 @@ describe('useLoad3d', () => {
       vi.mocked(Load3dUtils.uploadFile).mockResolvedValue('uploaded/model.glb')
       vi.mocked(Load3dUtils.splitFilePath).mockReturnValue([
         'uploaded',
-        'model.glb'
+        'model.glb',
       ])
       vi.mocked(Load3dUtils.getResourceURL).mockReturnValue(
-        '/api/view/uploaded/model.glb'
+        '/api/view/uploaded/model.glb',
       )
       vi.mocked(api.apiURL).mockReturnValue(
-        'http://localhost/api/view/uploaded/model.glb'
+        'http://localhost/api/view/uploaded/model.glb',
       )
 
       const composable = useLoad3d(mockNode)
@@ -1655,7 +1677,7 @@ describe('useLoad3d', () => {
       await composable.initializeLoad3d(containerRef)
 
       const file = new File([''], 'model.glb', {
-        type: 'model/gltf-binary'
+        type: 'model/gltf-binary',
       })
       await composable.handleModelDrop(file)
 
@@ -1666,7 +1688,7 @@ describe('useLoad3d', () => {
       const composable = useLoad3d(mockNode)
 
       const file = new File([''], 'model.glb', {
-        type: 'model/gltf-binary'
+        type: 'model/gltf-binary',
       })
       await composable.handleModelDrop(file)
 
@@ -1683,7 +1705,7 @@ describe('useLoad3d', () => {
 
       composable.lightConfig.value = {
         ...composable.lightConfig.value,
-        hdri: { ...composable.lightConfig.value.hdri!, enabled: true }
+        hdri: { ...composable.lightConfig.value.hdri!, enabled: true },
       }
       await nextTick()
 
@@ -1697,7 +1719,7 @@ describe('useLoad3d', () => {
 
       composable.lightConfig.value = {
         ...composable.lightConfig.value,
-        hdri: { ...composable.lightConfig.value.hdri!, showAsBackground: true }
+        hdri: { ...composable.lightConfig.value.hdri!, showAsBackground: true },
       }
       await nextTick()
 
@@ -1711,7 +1733,7 @@ describe('useLoad3d', () => {
 
       composable.lightConfig.value = {
         ...composable.lightConfig.value,
-        hdri: { ...composable.lightConfig.value.hdri!, intensity: 2.5 }
+        hdri: { ...composable.lightConfig.value.hdri!, intensity: 2.5 },
       }
       await nextTick()
 
@@ -1722,10 +1744,10 @@ describe('useLoad3d', () => {
       vi.mocked(Load3dUtils.uploadFile).mockResolvedValue('3d/env.hdr')
       vi.mocked(Load3dUtils.splitFilePath).mockReturnValue(['3d', 'env.hdr'])
       vi.mocked(Load3dUtils.getResourceURL).mockReturnValue(
-        '/view?filename=env.hdr'
+        '/view?filename=env.hdr',
       )
       vi.mocked(api.apiURL).mockReturnValue(
-        'http://localhost/view?filename=env.hdr'
+        'http://localhost/view?filename=env.hdr',
       )
 
       const composable = useLoad3d(mockNode)
@@ -1737,7 +1759,7 @@ describe('useLoad3d', () => {
 
       expect(Load3dUtils.uploadFile).toHaveBeenCalledWith(file, '3d')
       expect(mockLoad3d.loadHDRI).toHaveBeenCalledWith(
-        'http://localhost/view?filename=env.hdr'
+        'http://localhost/view?filename=env.hdr',
       )
       expect(composable.lightConfig.value.hdri!.hdriPath).toBe('3d/env.hdr')
       expect(composable.lightConfig.value.hdri!.enabled).toBe(true)
@@ -1754,8 +1776,8 @@ describe('useLoad3d', () => {
           enabled: true,
           hdriPath: '3d/env.hdr',
           showAsBackground: true,
-          intensity: 1
-        }
+          intensity: 1,
+        },
       }
 
       await composable.handleHDRIFileUpdate(null)
@@ -1767,16 +1789,6 @@ describe('useLoad3d', () => {
   })
 
   describe('edge cases', () => {
-    it('should handle null node ref', () => {
-      const nodeRef = ref<LGraphNode>()
-      const composable = useLoad3d(nodeRef)
-
-      const callback = vi.fn()
-      composable.waitForLoad3d(callback)
-
-      expect(callback).not.toHaveBeenCalled()
-    })
-
     it('should handle missing configurations', async () => {
       delete mockNode.properties['Scene Config']
       delete mockNode.properties['Model Config']
@@ -1816,7 +1828,7 @@ describe('useLoad3d', () => {
         mode: 'translate',
         position: { x: 0, y: 0, z: 0 },
         rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 }
+        scale: { x: 1, y: 1, z: 1 },
       })
     })
 
@@ -1827,7 +1839,7 @@ describe('useLoad3d', () => {
           mode: 'rotate',
           position: { x: 1, y: 2, z: 3 },
           rotation: { x: 0.1, y: 0.2, z: 0.3 },
-          scale: { x: 2, y: 2, z: 2 }
+          scale: { x: 2, y: 2, z: 2 },
         }
 
       const composable = useLoad3d(mockNode)
@@ -1840,7 +1852,7 @@ describe('useLoad3d', () => {
         mode: 'rotate',
         position: { x: 1, y: 2, z: 3 },
         rotation: { x: 0.1, y: 0.2, z: 0.3 },
-        scale: { x: 2, y: 2, z: 2 }
+        scale: { x: 2, y: 2, z: 2 },
       })
     })
 
@@ -1848,7 +1860,7 @@ describe('useLoad3d', () => {
       mockNode.properties['Model Config'] = {
         upDirection: 'original',
         materialMode: 'original',
-        showSkeleton: false
+        showSkeleton: false,
       }
 
       const composable = useLoad3d(mockNode)
@@ -1866,7 +1878,7 @@ describe('useLoad3d', () => {
           enabled: false,
           mode: 'translate',
           position: { x: 0, y: 0, z: 0 },
-          rotation: { x: 0, y: 0, z: 0 }
+          rotation: { x: 0, y: 0, z: 0 },
         }
 
       const composable = useLoad3d(mockNode)
@@ -1877,7 +1889,7 @@ describe('useLoad3d', () => {
       expect(composable.modelConfig.value.gizmo!.scale).toEqual({
         x: 1,
         y: 1,
-        z: 1
+        z: 1,
       })
     })
 
@@ -1954,7 +1966,7 @@ describe('useLoad3d', () => {
 
       const addEventCalls = vi.mocked(mockLoad3d.addEventListener!).mock.calls
       const gizmoEventCall = addEventCalls.find(
-        ([event]) => event === 'gizmoTransformChange'
+        ([event]) => event === 'gizmoTransformChange',
       )
       const handler = gizmoEventCall![1] as (data: unknown) => void
 
@@ -1963,23 +1975,23 @@ describe('useLoad3d', () => {
         rotation: { x: 0.5, y: 0.6, z: 0.7 },
         scale: { x: 3, y: 3, z: 3 },
         enabled: true,
-        mode: 'rotate'
+        mode: 'rotate',
       })
 
       expect(composable.modelConfig.value.gizmo!.position).toEqual({
         x: 5,
         y: 6,
-        z: 7
+        z: 7,
       })
       expect(composable.modelConfig.value.gizmo!.rotation).toEqual({
         x: 0.5,
         y: 0.6,
-        z: 0.7
+        z: 0.7,
       })
       expect(composable.modelConfig.value.gizmo!.scale).toEqual({
         x: 3,
         y: 3,
-        z: 3
+        z: 3,
       })
       expect(composable.modelConfig.value.gizmo!.enabled).toBe(true)
       expect(composable.modelConfig.value.gizmo!.mode).toBe('rotate')
@@ -1989,7 +2001,7 @@ describe('useLoad3d', () => {
       const modelTransform = {
         position: { x: 5, y: 6, z: 7 },
         quaternion: { x: 0, y: 0, z: 0, w: 1 },
-        scale: { x: 3, y: 3, z: 3 }
+        scale: { x: 3, y: 3, z: 3 },
       }
       vi.mocked(mockLoad3d.getModelInfo!).mockReturnValue(modelTransform)
 
@@ -1999,7 +2011,7 @@ describe('useLoad3d', () => {
 
       const addEventCalls = vi.mocked(mockLoad3d.addEventListener!).mock.calls
       const handler = addEventCalls.find(
-        ([event]) => event === 'gizmoTransformChange'
+        ([event]) => event === 'gizmoTransformChange',
       )![1] as (data: unknown) => void
 
       handler({
@@ -2007,7 +2019,7 @@ describe('useLoad3d', () => {
         rotation: { x: 0.5, y: 0.6, z: 0.7 },
         scale: { x: 3, y: 3, z: 3 },
         enabled: true,
-        mode: 'rotate'
+        mode: 'rotate',
       })
       await nextTick()
 
@@ -2029,12 +2041,12 @@ describe('useLoad3d', () => {
 
       const addEventCalls = vi.mocked(mockLoad3d.addEventListener!).mock.calls
       const loadingStartCall = addEventCalls.find(
-        ([event]) => event === 'modelLoadingStart'
+        ([event]) => event === 'modelLoadingStart',
       )
       const loadingStartHandler = loadingStartCall![1] as () => void
 
       const loadingEndCall = addEventCalls.find(
-        ([event]) => event === 'modelLoadingEnd'
+        ([event]) => event === 'modelLoadingEnd',
       )
       const loadingEndHandler = loadingEndCall![1] as () => void
       loadingEndHandler()
@@ -2046,7 +2058,7 @@ describe('useLoad3d', () => {
         mode: 'translate',
         position: { x: 0, y: 0, z: 0 },
         rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 }
+        scale: { x: 1, y: 1, z: 1 },
       })
     })
 
@@ -2068,7 +2080,7 @@ describe('useLoad3d', () => {
       const fitTransform = {
         position: { x: 0, y: -1.25, z: 0 },
         rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 0.42, y: 0.42, z: 0.42 }
+        scale: { x: 0.42, y: 0.42, z: 0.42 },
       }
       vi.mocked(mockLoad3d.getGizmoTransform!).mockReturnValue(fitTransform)
 
@@ -2080,15 +2092,15 @@ describe('useLoad3d', () => {
 
       expect(mockLoad3d.fitToViewer).toHaveBeenCalledOnce()
       expect(composable.modelConfig.value.gizmo!.position).toEqual(
-        fitTransform.position
+        fitTransform.position,
       )
       expect(composable.modelConfig.value.gizmo!.scale).toEqual(
-        fitTransform.scale
+        fitTransform.scale,
       )
       expect(composable.modelConfig.value.gizmo!.rotation).toEqual({
         x: 0,
         y: 0,
-        z: 0
+        z: 0,
       })
     })
 
@@ -2113,7 +2125,7 @@ describe('useLoad3d', () => {
   describe('modelReady event handler (thumbnail capture)', () => {
     beforeEach(() => {
       vi.mocked(fetch).mockImplementation(
-        async () => new Response(new Blob(['x'], { type: 'image/png' }))
+        async () => new Response(new Blob(['x'], { type: 'image/png' })),
       )
     })
 
@@ -2124,7 +2136,7 @@ describe('useLoad3d', () => {
       const addEventListenerCalls = vi.mocked(mockLoad3d.addEventListener!).mock
         .calls
       const call = addEventListenerCalls.find(
-        ([event]) => event === 'modelReady'
+        ([event]) => event === 'modelReady',
       )
       return { composable, handler: call![1] as () => void }
     }
@@ -2160,12 +2172,12 @@ describe('useLoad3d', () => {
       vi.mocked(isAssetPreviewSupported).mockReturnValue(true)
       vi.mocked(Load3dUtils.splitFilePath).mockReturnValue([
         '',
-        'cube.glb'
+        'cube.glb',
       ] as unknown as ReturnType<typeof Load3dUtils.splitFilePath>)
 
       const modelWidget = {
         name: 'model_file',
-        value: 'cube.glb [output]'
+        value: 'cube.glb [output]',
       } as unknown as IWidget
       mockNode.widgets = [modelWidget]
 
@@ -2176,7 +2188,7 @@ describe('useLoad3d', () => {
       expect(mockLoad3d.captureThumbnail).toHaveBeenCalledWith(256, 256)
       expect(persistThumbnail).toHaveBeenCalledWith(
         'cube.glb',
-        expect.any(Blob)
+        expect.any(Blob),
       )
     })
 
@@ -2186,10 +2198,10 @@ describe('useLoad3d', () => {
       vi.mocked(isAssetPreviewSupported).mockReturnValue(true)
       vi.mocked(Load3dUtils.splitFilePath).mockReturnValue([
         '3d',
-        'ComfyUI_00110.glb'
+        'ComfyUI_00110.glb',
       ] as unknown as ReturnType<typeof Load3dUtils.splitFilePath>)
       mockNode.widgets = [
-        { name: 'viewport_state', value: {} } as unknown as IWidget
+        { name: 'viewport_state', value: {} } as unknown as IWidget,
       ]
       mockNode.properties['Last Time Model File'] = '3d/ComfyUI_00110.glb'
 
@@ -2198,11 +2210,11 @@ describe('useLoad3d', () => {
       await new Promise((r) => setTimeout(r, 0))
 
       expect(Load3dUtils.splitFilePath).toHaveBeenCalledWith(
-        '3d/ComfyUI_00110.glb'
+        '3d/ComfyUI_00110.glb',
       )
       expect(persistThumbnail).toHaveBeenCalledWith(
         'ComfyUI_00110.glb',
-        expect.any(Blob)
+        expect.any(Blob),
       )
     })
 
@@ -2212,7 +2224,7 @@ describe('useLoad3d', () => {
       vi.mocked(isAssetPreviewSupported).mockReturnValue(true)
       vi.mocked(Load3dUtils.splitFilePath).mockReturnValue([
         '3d',
-        'ComfyUI_00110.glb'
+        'ComfyUI_00110.glb',
       ] as unknown as ReturnType<typeof Load3dUtils.splitFilePath>)
       mockNode.widgets = [{ name: 'image', value: '' } as unknown as IWidget]
       mockNode.properties['Last Time Model File'] = '3d/ComfyUI_00110.glb'
@@ -2223,7 +2235,7 @@ describe('useLoad3d', () => {
 
       expect(persistThumbnail).toHaveBeenCalledWith(
         'ComfyUI_00110.glb',
-        expect.any(Blob)
+        expect.any(Blob),
       )
     })
 
@@ -2232,7 +2244,7 @@ describe('useLoad3d', () => {
         await import('@/platform/assets/utils/assetPreviewUtil')
       vi.mocked(isAssetPreviewSupported).mockReturnValue(true)
       mockNode.widgets = [
-        { name: 'model_file', value: 'preview.glb' } as unknown as IWidget
+        { name: 'model_file', value: 'preview.glb' } as unknown as IWidget,
       ]
       mockNode.properties['Last Time Model Folder'] = 'temp'
 
@@ -2251,10 +2263,10 @@ describe('useLoad3d', () => {
       vi.mocked(isAssetPreviewSupported).mockReturnValue(true)
       vi.mocked(Load3dUtils.splitFilePath).mockReturnValue([
         '3d',
-        'saved.glb'
+        'saved.glb',
       ] as unknown as ReturnType<typeof Load3dUtils.splitFilePath>)
       mockNode.widgets = [
-        { name: 'model_file', value: '3d/saved.glb' } as unknown as IWidget
+        { name: 'model_file', value: '3d/saved.glb' } as unknown as IWidget,
       ]
       mockNode.properties['Last Time Model Folder'] = 'output'
 
@@ -2265,8 +2277,8 @@ describe('useLoad3d', () => {
       await vi.waitFor(() =>
         expect(persistThumbnail).toHaveBeenCalledWith(
           'saved.glb',
-          expect.any(Blob)
-        )
+          expect.any(Blob),
+        ),
       )
     })
 
@@ -2275,7 +2287,7 @@ describe('useLoad3d', () => {
         await import('@/platform/assets/utils/assetPreviewUtil')
       vi.mocked(isAssetPreviewSupported).mockReturnValue(true)
       mockNode.widgets = [
-        { name: 'model_file', value: '' } as unknown as IWidget
+        { name: 'model_file', value: '' } as unknown as IWidget,
       ]
 
       const { handler } = await getModelReadyHandler()
@@ -2292,13 +2304,13 @@ describe('useLoad3d', () => {
       vi.mocked(isAssetPreviewSupported).mockReturnValue(true)
       vi.mocked(Load3dUtils.splitFilePath).mockReturnValue([
         '',
-        'broken.glb'
+        'broken.glb',
       ] as unknown as ReturnType<typeof Load3dUtils.splitFilePath>)
       vi.mocked(mockLoad3d.captureThumbnail!).mockRejectedValue(
-        new Error('webgl context lost')
+        new Error('webgl context lost'),
       )
       mockNode.widgets = [
-        { name: 'model_file', value: 'broken.glb' } as unknown as IWidget
+        { name: 'model_file', value: 'broken.glb' } as unknown as IWidget,
       ]
 
       const { handler } = await getModelReadyHandler()
@@ -2312,7 +2324,7 @@ describe('useLoad3d', () => {
     it('fires waitForLoad3d callback when load3d initializes, then drops it', async () => {
       const composable = useLoad3d(mockNode)
       const cb = vi.fn()
-      composable.waitForLoad3d(cb)
+      waitForLoad3d(mockNode, cb)
       expect(cb).not.toHaveBeenCalled()
 
       await composable.initializeLoad3d(document.createElement('div'))
@@ -2326,7 +2338,7 @@ describe('useLoad3d', () => {
     it('fires onLoad3dReady callback on every (re-)initialization', async () => {
       const composable = useLoad3d(mockNode)
       const cb = vi.fn()
-      composable.onLoad3dReady(cb)
+      onLoad3dReady(mockNode, cb)
       expect(cb).not.toHaveBeenCalled()
 
       await composable.initializeLoad3d(document.createElement('div'))
@@ -2346,14 +2358,14 @@ describe('useLoad3d', () => {
       await composable.initializeLoad3d(document.createElement('div'))
 
       const cb = vi.fn()
-      composable.onLoad3dReady(cb)
+      onLoad3dReady(mockNode, cb)
       expect(cb).toHaveBeenCalledTimes(1)
     })
 
     it('clears persistent callbacks when the node is removed', async () => {
       const composable = useLoad3d(mockNode)
       const cb = vi.fn()
-      composable.onLoad3dReady(cb)
+      onLoad3dReady(mockNode, cb)
       await composable.initializeLoad3d(document.createElement('div'))
       expect(cb).toHaveBeenCalledTimes(1)
 
@@ -2370,8 +2382,8 @@ describe('useLoad3d', () => {
         throw new Error('boom')
       })
       const after = vi.fn()
-      composable.waitForLoad3d(throwing)
-      composable.onLoad3dReady(after)
+      waitForLoad3d(mockNode, throwing)
+      onLoad3dReady(mockNode, after)
 
       await composable.initializeLoad3d(document.createElement('div'))
 
@@ -2381,7 +2393,7 @@ describe('useLoad3d', () => {
       expect(useToast().toasts).toEqual([])
       expect(console.error).toHaveBeenCalledWith(
         'Load3d ready callback failed:',
-        expect.any(Error)
+        expect.any(Error),
       )
     })
 
@@ -2393,8 +2405,8 @@ describe('useLoad3d', () => {
         throw new Error('boom')
       })
 
-      expect(() => composable.waitForLoad3d(throwing)).not.toThrow()
-      expect(() => composable.onLoad3dReady(throwing)).not.toThrow()
+      expect(() => waitForLoad3d(mockNode, throwing)).not.toThrow()
+      expect(() => onLoad3dReady(mockNode, throwing)).not.toThrow()
       expect(throwing).toHaveBeenCalledTimes(2)
     })
 
@@ -2403,8 +2415,8 @@ describe('useLoad3d', () => {
       const leakedReady = vi.fn()
 
       const composable = useLoad3d(mockNode)
-      composable.waitForLoad3d(leakedWait)
-      composable.onLoad3dReady(leakedReady)
+      waitForLoad3d(mockNode, leakedWait)
+      onLoad3dReady(mockNode, leakedReady)
 
       if (mockNode.onRemoved) mockNode.onRemoved()
 
@@ -2418,10 +2430,9 @@ describe('useLoad3d', () => {
       const originalOnRemoved = vi.fn()
       mockNode.onRemoved = originalOnRemoved
 
-      const composable = useLoad3d(mockNode)
-      composable.waitForLoad3d(vi.fn())
-      composable.onLoad3dReady(vi.fn())
-      composable.onLoad3dReady(vi.fn())
+      waitForLoad3d(mockNode, vi.fn())
+      onLoad3dReady(mockNode, vi.fn())
+      onLoad3dReady(mockNode, vi.fn())
 
       mockNode.onRemoved()
 
@@ -2436,7 +2447,7 @@ describe('useLoad3d', () => {
       normal: 'threed/scene_normal-1.png [temp]',
       camera_info: null,
       recording: '',
-      model_3d_info: []
+      model_3d_info: [],
     }
 
     it('treats an unseen node as dirty by default', () => {
@@ -2482,13 +2493,13 @@ describe('useLoad3d', () => {
       expect(getLoad3dSceneRevision(fresh)).toBe(capturedRevision + 1)
 
       expect(setLoad3dOutputCache(fresh, fakeCache, capturedRevision)).toBe(
-        false
+        false,
       )
       expect(getLoad3dOutputCache(fresh)).toBeUndefined()
       expect(isLoad3dSceneDirty(fresh)).toBe(true)
 
       expect(
-        setLoad3dOutputCache(fresh, fakeCache, getLoad3dSceneRevision(fresh))
+        setLoad3dOutputCache(fresh, fakeCache, getLoad3dSceneRevision(fresh)),
       ).toBe(true)
       expect(getLoad3dOutputCache(fresh)).toBe(fakeCache)
       expect(isLoad3dSceneDirty(fresh)).toBe(false)
@@ -2520,7 +2531,7 @@ describe('useLoad3d', () => {
           if (event === 'cameraChanged') {
             cameraChangedHandler = handler as (state: unknown) => void
           }
-        }
+        },
       )
 
       const composable = useLoad3d(mockNode)

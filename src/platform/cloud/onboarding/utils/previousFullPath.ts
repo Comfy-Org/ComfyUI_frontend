@@ -11,7 +11,7 @@ const decodeQueryParam = (value: string): string | null => {
 }
 
 export const getSafePreviousFullPath = (
-  query: LocationQuery
+  query: LocationQuery,
 ): string | null => {
   const raw = query.previousFullPath
   const value = Array.isArray(raw) ? raw[0] : raw

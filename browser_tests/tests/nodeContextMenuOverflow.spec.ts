@@ -10,8 +10,8 @@ test.describe(
     test.use({
       initialSettings: {
         'Comfy.UseNewMenu': 'Disabled',
-        'Comfy.Canvas.SelectionToolbox': true
-      }
+        'Comfy.Canvas.SelectionToolbox': true,
+      },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -32,7 +32,7 @@ test.describe(
       const centerY = viewportSize.height * 0.75
       await comfyPage.canvasOps.dragAndDrop(
         { x: nodePos.x, y: nodePos.y },
-        { x: centerX, y: centerY }
+        { x: centerX, y: centerY },
       )
       await comfyPage.nextFrame()
 
@@ -42,7 +42,7 @@ test.describe(
 
       const moreOptionsBtn = comfyPage.selectionToolbox.getByRole('button', {
         name: 'More Options',
-        exact: true
+        exact: true,
       })
       await expect(moreOptionsBtn).toBeVisible()
       await moreOptionsBtn.click()
@@ -55,20 +55,20 @@ test.describe(
     }
 
     test('last menu item "Delete" is reachable via scroll', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const menu = await openMoreOptions(comfyPage)
 
       await expect
         .poll(() => menu.evaluate((el) => el.scrollHeight > el.clientHeight), {
           message:
-            'Menu should overflow vertically so this test exercises the viewport clamp'
+            'Menu should overflow vertically so this test exercises the viewport clamp',
         })
         .toBe(true)
 
       const deleteItem = menu.getByRole('menuitem', {
         name: 'Delete',
-        exact: true
+        exact: true,
       })
       const didScroll = await menu.evaluate((el) => {
         const previousScrollTop = el.scrollTop
@@ -80,13 +80,13 @@ test.describe(
     })
 
     test('last menu item "Delete" is clickable and removes the node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const menu = await openMoreOptions(comfyPage)
 
       const deleteItem = menu.getByRole('menuitem', {
         name: 'Delete',
-        exact: true
+        exact: true,
       })
       await deleteItem.scrollIntoViewIfNeeded()
       await deleteItem.click()
@@ -94,5 +94,5 @@ test.describe(
 
       await comfyPage.expectNodeCount(0)
     })
-  }
+  },
 )

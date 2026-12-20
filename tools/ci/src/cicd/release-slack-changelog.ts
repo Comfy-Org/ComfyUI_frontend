@@ -45,7 +45,7 @@ function sectionAfter(body: string, heading: RegExp): string {
 export function countMergedPullRequests(body: string): number {
   const section = sectionAfter(body, WHATS_CHANGED)
   const numbers = new Set(
-    [...section.matchAll(PULL_URL)].map((match) => match[1])
+    [...section.matchAll(PULL_URL)].map((match) => match[1]),
   )
   return numbers.size
 }
@@ -69,7 +69,7 @@ export function toSlackMrkdwn(body: string): string {
       const item = /^\s*[*-]\s+(.*)$/.exec(line)
       if (item) {
         const authored = /^(.*?) by (@[^\s]+) in (https?:\/\/\S+)$/.exec(
-          item[1]
+          item[1],
         )
         if (authored) {
           return `• <${authored[3]}|${inline(authored[1])}> by ${inline(authored[2])}`
@@ -112,7 +112,7 @@ function buildHeadline(
   release: ReleaseNotification,
   pullRequests: number,
   contributors: number,
-  hasNotes: boolean
+  hasNotes: boolean,
 ): string {
   const name = `${release.repo.split('/').pop() ?? release.repo} ${release.tagName}`
   const link = `<${release.htmlUrl}|${escapeSlackText(name)}>`
@@ -120,7 +120,7 @@ function buildHeadline(
 
   const counts = [
     pullRequests > 0 ? plural(pullRequests, 'merged PR') : '',
-    contributors > 0 ? plural(contributors, 'new contributor') : ''
+    contributors > 0 ? plural(contributors, 'new contributor') : '',
   ].filter(Boolean)
 
   const lead = counts.length
@@ -131,14 +131,14 @@ function buildHeadline(
 }
 
 export function buildSlackChangelogPost(
-  release: ReleaseNotification
+  release: ReleaseNotification,
 ): SlackChangelogPost {
   const body = release.body.trim()
   const headline = buildHeadline(
     release,
     countMergedPullRequests(body),
     countNewContributors(body),
-    body !== ''
+    body !== '',
   )
   const replies = body
     ? chunkByLines(toSlackMrkdwn(body), SLACK_CHUNK_CHAR_LIMIT)
@@ -160,7 +160,7 @@ const wait = (ms: number): Promise<void> =>
 export async function postChangelog(
   post: SlackChangelogPost,
   send: SlackPoster,
-  { pacingMs = SLACK_PACING_MS, sleep = wait }: PostChangelogOptions = {}
+  { pacingMs = SLACK_PACING_MS, sleep = wait }: PostChangelogOptions = {},
 ): Promise<string> {
   const parent = await send({ text: post.headline })
   for (const reply of post.replies) {
@@ -183,10 +183,10 @@ export interface HistoryPage {
 export async function findAnnouncement(
   releaseUrl: string,
   readPage: (cursor?: string) => Promise<HistoryPage>,
-  maxPages = 3
+  maxPages = 3,
 ): Promise<string | undefined> {
   const announced = new RegExp(
-    `${releaseUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.-])`
+    `${releaseUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.-])`,
   )
 
   let cursor: string | undefined
@@ -223,7 +223,7 @@ function retryAfterMs(response: Response): number {
 export function createSlackPoster(
   token: string,
   channel: string,
-  { maxAttempts = 5, sleep = wait }: SlackPosterOptions = {}
+  { maxAttempts = 5, sleep = wait }: SlackPosterOptions = {},
 ): SlackPoster {
   return async ({ text, threadTs }) => {
     let lastError = 'no attempt was made'
@@ -233,15 +233,15 @@ export function createSlackPoster(
         method: 'POST',
         headers: {
           authorization: `Bearer ${token}`,
-          'content-type': 'application/json; charset=utf-8'
+          'content-type': 'application/json; charset=utf-8',
         },
         body: JSON.stringify({
           channel,
           text,
           thread_ts: threadTs,
           unfurl_links: false,
-          unfurl_media: false
-        })
+          unfurl_media: false,
+        }),
       })
 
       if (response.status === 429) {
@@ -271,7 +271,7 @@ interface HistoryResponse {
 
 export function createHistoryReader(
   token: string,
-  channel: string
+  channel: string,
 ): (cursor?: string) => Promise<HistoryPage> {
   return async (cursor) => {
     const params = new URLSearchParams({ channel, limit: '200' })
@@ -279,17 +279,17 @@ export function createHistoryReader(
 
     const response = await fetch(
       `https://slack.com/api/conversations.history?${params.toString()}`,
-      { headers: { authorization: `Bearer ${token}` } }
+      { headers: { authorization: `Bearer ${token}` } },
     )
     const payload = (await response.json()) as HistoryResponse
     if (!payload.ok) {
       throw new Error(
-        `Slack rejected conversations.history: ${payload.error ?? response.status}`
+        `Slack rejected conversations.history: ${payload.error ?? response.status}`,
       )
     }
     return {
       messages: payload.messages ?? [],
-      nextCursor: payload.response_metadata?.next_cursor || undefined
+      nextCursor: payload.response_metadata?.next_cursor || undefined,
     }
   }
 }
@@ -315,7 +315,7 @@ export function readRelease(env: NodeJS.ProcessEnv): ReleaseNotification {
     tagName: release.tag_name,
     htmlUrl: release.html_url,
     body: release.body ?? '',
-    prerelease: release.prerelease === true
+    prerelease: release.prerelease === true,
   }
 }
 
@@ -339,26 +339,26 @@ async function main(): Promise<void> {
 
   const announced = await findAnnouncement(
     release.htmlUrl,
-    createHistoryReader(token, channel)
+    createHistoryReader(token, channel),
   ).catch((error: unknown) => {
     console.warn(
       `Could not check for an existing announcement, posting anyway: ${
         error instanceof Error ? error.message : String(error)
-      }`
+      }`,
     )
     return undefined
   })
 
   if (announced) {
     console.log(
-      `${release.tagName} was already announced (ts ${announced}); nothing to do.`
+      `${release.tagName} was already announced (ts ${announced}); nothing to do.`,
     )
     return
   }
 
   await postChangelog(post, createSlackPoster(token, channel))
   console.log(
-    `Posted ${post.headline.length}-char headline with ${post.replies.length} thread replies.`
+    `Posted ${post.headline.length}-char headline with ${post.replies.length} thread replies.`,
   )
 }
 

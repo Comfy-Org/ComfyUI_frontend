@@ -5,7 +5,7 @@ import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import type {
   AssetHelper,
-  AssetOperator
+  AssetOperator,
 } from '@e2e/fixtures/helpers/AssetHelper'
 import { createAssetHelper } from '@e2e/fixtures/helpers/AssetHelper'
 import { ModelLibraryHelper } from '@e2e/fixtures/helpers/ModelLibraryHelper'
@@ -16,7 +16,7 @@ const cloudAssetRequestsByPage = new WeakMap<Page, string[]>()
 
 export function makeAssetsResponse(
   url: string,
-  allAssets: ReadonlyArray<Asset>
+  allAssets: ReadonlyArray<Asset>,
 ): ListAssetsResponse {
   const hash = new URL(url).searchParams.get('hash')
   const assets =
@@ -37,7 +37,7 @@ export function assetRequestIncludesTag(url: string, tag: string): boolean {
 
 export function countAssetRequestsByTag(
   requests: string[],
-  tag: string
+  tag: string,
 ): number {
   return requests.filter((url) => assetRequestIncludesTag(url, tag)).length
 }
@@ -63,7 +63,7 @@ export const assetApiFixture = base.extend<{
     if (folders) await new ModelLibraryHelper(page).mockModelFolders(folders)
 
     await use(assetApi)
-  }
+  },
 })
 
 export function createCloudAssetsFixture(assets: ReadonlyArray<Asset>) {
@@ -80,7 +80,7 @@ export function createCloudAssetsFixture(assets: ReadonlyArray<Asset>) {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(makeAssetsResponse(url, assets))
+          body: JSON.stringify(makeAssetsResponse(url, assets)),
         })
       }
 
@@ -91,13 +91,13 @@ export function createCloudAssetsFixture(assets: ReadonlyArray<Asset>) {
     },
     cloudAssetRequests: async ({ page }, use) => {
       await use(cloudAssetRequestsByPage.get(page) ?? [])
-    }
+    },
   })
 }
 
 export function createIncludePublicAssetsFixture(
   ownAssets: ReadonlyArray<Asset>,
-  publicAssets: ReadonlyArray<Asset>
+  publicAssets: ReadonlyArray<Asset>,
 ) {
   return comfyPageFixture.extend<{
     includePublicValues: (tag: string) => Array<string | null>
@@ -119,7 +119,7 @@ export function createIncludePublicAssetsFixture(
             : visible.filter(
                 (asset) =>
                   csv('tags_any').some((tag) => asset.tags?.includes(tag)) &&
-                  !csv('tags_none').some((tag) => asset.tags?.includes(tag))
+                  !csv('tags_none').some((tag) => asset.tags?.includes(tag)),
               )
           return route.fulfill({
             status: 200,
@@ -127,20 +127,20 @@ export function createIncludePublicAssetsFixture(
             body: JSON.stringify({
               assets,
               total: assets.length,
-              has_more: false
-            } satisfies ListAssetsResponse)
+              has_more: false,
+            } satisfies ListAssetsResponse),
           })
         })
         await page.route(/\/internal\/files\/input(?:\?.*)?$/, (route) =>
-          route.fulfill({ status: 200, json: [] })
+          route.fulfill({ status: 200, json: [] }),
         )
         await use((tag) =>
           requests
             .filter((url) => assetRequestIncludesTag(url.href, tag))
-            .map((url) => url.searchParams.get('include_public'))
+            .map((url) => url.searchParams.get('include_public')),
         )
       },
-      { auto: true }
-    ]
+      { auto: true },
+    ],
   })
 }

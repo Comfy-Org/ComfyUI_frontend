@@ -40,7 +40,7 @@ export function appendJsonExt(path: string) {
 export type WorkflowSuffix = typeof JSON_SUFFIX | typeof APP_JSON_SUFFIX
 
 export function getWorkflowSuffix(
-  suffix: string | null | undefined
+  suffix: string | null | undefined,
 ): WorkflowSuffix {
   return suffix === APP_JSON_SUFFIX ? APP_JSON_SUFFIX : JSON_SUFFIX
 }
@@ -51,7 +51,7 @@ export function appendWorkflowJsonExt(path: string, isApp: boolean): string {
 
 export function ensureWorkflowSuffix(
   name: string,
-  suffix: WorkflowSuffix
+  suffix: WorkflowSuffix,
 ): string {
   const lower = name.toLowerCase()
   if (lower.endsWith(APP_JSON_EXT)) {
@@ -66,8 +66,8 @@ export function formatNumberWithSuffix(
   num: number,
   {
     precision = 1,
-    roundToInt = false
-  }: { precision?: number; roundToInt?: boolean } = {}
+    roundToInt = false,
+  }: { precision?: number; roundToInt?: boolean } = {},
 ): string {
   const suffixes = ['', 'k', 'm', 'b', 't']
   const absNum = Math.abs(num)
@@ -110,14 +110,14 @@ export function getFilenameDetails(fullFilename: string) {
   ) {
     return {
       filename: fullFilename.slice(0, -APP_JSON_EXT.length),
-      suffix: APP_JSON_SUFFIX
+      suffix: APP_JSON_SUFFIX,
     }
   }
   const dotIndex = fullFilename.lastIndexOf('.')
   if (dotIndex <= 0) return { filename: fullFilename, suffix: null }
   return {
     filename: fullFilename.slice(0, dotIndex),
-    suffix: fullFilename.slice(dotIndex + 1)
+    suffix: fullFilename.slice(dotIndex + 1),
   }
 }
 
@@ -212,13 +212,13 @@ export function isValidUrl(url: string): boolean {
 
 export function joinFilePath(
   subfolder: string | null | undefined,
-  filename: string | null | undefined
+  filename: string | null | undefined,
 ): string {
   const normalizedSubfolder = normalizeFilePathSeparators(
-    subfolder ?? ''
+    subfolder ?? '',
   ).replace(/^\/+|\/+$/g, '')
   const normalizedFilename = normalizeFilePathSeparators(
-    filename ?? ''
+    filename ?? '',
   ).replace(/^\/+/g, '')
   if (!normalizedSubfolder) return normalizedFilename
   if (!normalizedFilename) return normalizedSubfolder
@@ -250,13 +250,13 @@ export function parseFilePath(filepath?: string): {
   if (lastSlashIndex === -1) {
     return {
       filename: normalizedPath,
-      subfolder: ''
+      subfolder: '',
     }
   }
 
   return {
     filename: normalizedPath.slice(lastSlashIndex + 1),
-    subfolder: normalizedPath.slice(0, lastSlashIndex)
+    subfolder: normalizedPath.slice(0, lastSlashIndex),
   }
 }
 
@@ -265,7 +265,7 @@ const parts = {
   M: (d: Date) => d.getMonth() + 1,
   h: (d: Date) => d.getHours(),
   m: (d: Date) => d.getMinutes(),
-  s: (d: Date) => d.getSeconds()
+  s: (d: Date) => d.getSeconds(),
 }
 const format =
   Object.keys(parts)
@@ -359,7 +359,7 @@ export const downloadUrlToHfRepoUrl = (url: string): string => {
 
 export function formatMetronomeCurrency(
   amount: number,
-  currency: string
+  currency: string,
 ): string {
   if (currency === 'usd') {
     return (amount / 100).toFixed(2)
@@ -403,7 +403,7 @@ export function stringToLocale(locale: string): SupportedLocale {
     'ja',
     'ko',
     'ru',
-    'zh'
+    'zh',
   ]
   return supportedLocales.includes(locale as SupportedLocale)
     ? (locale as SupportedLocale)
@@ -446,7 +446,7 @@ const IMAGE_EXTENSIONS = [
   'svg',
   'tif',
   'tiff',
-  'webp'
+  'webp',
 ] as const
 const VIDEO_EXTENSIONS = ['mp4', 'm4v', 'webm', 'mov', 'avi', 'mkv'] as const
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'flac', 'opus', 'm4a'] as const
@@ -460,7 +460,7 @@ const THREE_D_EXTENSIONS = [
   'ply',
   'spz',
   'splat',
-  'ksplat'
+  'ksplat',
 ] as const
 const TEXT_EXTENSIONS = [
   'txt',
@@ -471,7 +471,7 @@ const TEXT_EXTENSIONS = [
   'yaml',
   'yml',
   'xml',
-  'log'
+  'log',
 ] as const
 
 export const MEDIA_TYPES = [
@@ -480,7 +480,7 @@ export const MEDIA_TYPES = [
   'audio',
   '3D',
   'text',
-  'other'
+  'other',
 ] as const
 export type MediaType = (typeof MEDIA_TYPES)[number]
 
@@ -492,7 +492,7 @@ type TextExtension = (typeof TEXT_EXTENSIONS)[number]
 
 export function truncateFilename(
   filename: string,
-  maxLength: number = 20
+  maxLength: number = 20,
 ): string {
   if (!filename || filename.length <= maxLength) {
     return filename
@@ -516,7 +516,7 @@ export function truncateFilename(
 }
 
 export function getMediaTypeFromFilename(
-  filename: string | null | undefined
+  filename: string | null | undefined,
 ): MediaType {
   if (!filename) return 'other'
   const ext = filename.split('.').pop()?.toLowerCase()
@@ -544,7 +544,7 @@ export function formatTime(seconds: number): string {
 
 export function formatLocalizedNumber(
   value: number | undefined,
-  locale: string
+  locale: string,
 ): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
   return new Intl.NumberFormat(locale).format(value)
@@ -552,12 +552,12 @@ export function formatLocalizedNumber(
 
 export function formatLocalizedMediumDate(
   value: string | undefined,
-  locale: string
+  locale: string,
 ): string {
   if (!value) return '—'
   const timestamp = Date.parse(value)
   if (Number.isNaN(timestamp)) return '—'
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-    timestamp
+    timestamp,
   )
 }

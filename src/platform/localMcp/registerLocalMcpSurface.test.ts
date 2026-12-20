@@ -13,11 +13,11 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: false,
   isDesktop: false,
   isNightly: false,
-  DISTRIBUTION: 'localhost' as const
+  DISTRIBUTION: 'localhost' as const,
 }))
 vi.mock(
   import('@/platform/localMcp/components/LocalMcpSidebarTab.vue'),
-  async () => ({ default: (await import('vue')).defineComponent({}) })
+  async () => ({ default: (await import('vue')).defineComponent({}) }),
 )
 vi.mock(import('@/i18n'), () => ({ t: (key: string) => key, te: () => false }))
 

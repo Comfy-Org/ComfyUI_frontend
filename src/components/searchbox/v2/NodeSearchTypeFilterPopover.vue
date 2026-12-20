@@ -33,7 +33,7 @@
               t(
                 'g.itemsSelected',
                 { count: selectedValues.length },
-                selectedValues.length
+                selectedValues.length,
               )
             }}
           </span>
@@ -62,7 +62,7 @@
                 cn(
                   'flex size-4 shrink-0 items-center justify-center rounded-sm border',
                   selectedSet.has(option) &&
-                    'border-primary bg-primary text-foreground'
+                    'border-primary bg-primary text-foreground',
                 )
               "
             >
@@ -103,7 +103,7 @@ import {
   ListboxItem,
   ListboxRoot,
   PopoverRoot,
-  PopoverTrigger
+  PopoverTrigger,
 } from 'reka-ui'
 
 import type { FilterChip } from '@/components/searchbox/v2/filterChip'
@@ -142,11 +142,11 @@ function onSelectionChange(value: AcceptableValue) {
 }
 
 const filteredOptions = computed(() => {
-  const { fuseSearch } = chip.filter
+  const { optionSearch } = chip.filter
   if (searchQuery.value) {
-    return fuseSearch.search(searchQuery.value).slice(0, 64)
+    return optionSearch.search(searchQuery.value).slice(0, 64)
   }
-  return fuseSearch.data.slice().sort()
+  return optionSearch.data.slice().sort()
 })
 
 function closeWithEscape() {

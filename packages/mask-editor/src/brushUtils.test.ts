@@ -36,7 +36,7 @@ describe('brushUtils', () => {
       const effectiveSize = 125
       expect(
         getEffectiveHardness(size, hardness, effectiveSize),
-        'the hard core keeps its radius of 50 inside the grown 125'
+        'the hard core keeps its radius of 50 inside the grown 125',
       ).toBe(0.4)
     })
 

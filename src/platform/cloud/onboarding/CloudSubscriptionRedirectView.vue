@@ -17,7 +17,7 @@ import { useSubscriptionDialog } from '@/platform/billing/subscription/composabl
 import { getPricingCheckoutSelection } from '@/platform/billing/subscription/composables/usePricingTableUrlLoader'
 import type {
   CheckoutTierKey,
-  SubscriptionDialogOptions
+  SubscriptionDialogOptions,
 } from '@/platform/billing/composables/types'
 
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
@@ -31,13 +31,13 @@ function isCheckoutTierKey(value: string): value is CheckoutTierKey {
 }
 
 function isPaidPersonalTierKey(
-  value: string
+  value: string,
 ): value is Exclude<TierKey, 'free'> {
   return isCheckoutTierKey(value) || value === 'founder'
 }
 
 function firstQueryValue(
-  value: LocationQueryValue | LocationQueryValue[] | undefined
+  value: LocationQueryValue | LocationQueryValue[] | undefined,
 ): string | null {
   return (Array.isArray(value) ? value[0] : value) ?? null
 }
@@ -72,7 +72,7 @@ const {
   canOpenPlans,
   hasResolvedCapabilities,
   initialize: initializeCapabilities,
-  refresh: refreshCapabilities
+  refresh: refreshCapabilities,
 } = useBillingCapabilities()
 
 const {
@@ -81,7 +81,7 @@ const {
   teamCreditStops,
   initialize,
   fetchPlans,
-  manageSubscription
+  manageSubscription,
 } = useBillingContext()
 
 const selectedTierKey = ref<TierKey | null>(null)
@@ -93,7 +93,7 @@ const tierDisplayName = computed(() => {
     standard: t('subscription.tiers.standard.name'),
     creator: t('subscription.tiers.creator.name'),
     pro: t('subscription.tiers.pro.name'),
-    founder: t('subscription.tiers.founder.name')
+    founder: t('subscription.tiers.founder.name'),
   }
   return names[selectedTierKey.value]
 })
@@ -101,29 +101,31 @@ const tierDisplayName = computed(() => {
 const isTeamCheckout = ref(false)
 
 const planLabel = computed(() =>
-  isTeamCheckout.value ? t('subscription.teamPlan.name') : tierDisplayName.value
+  isTeamCheckout.value
+    ? t('subscription.teamPlan.name')
+    : tierDisplayName.value,
 )
 
 function personalPricingOptions(
   tierKey: Exclude<TierKey, 'free'>,
-  billingCycle: BillingCycle
+  billingCycle: BillingCycle,
 ): SubscriptionDialogOptions {
   const options = {
     reason: 'deep_link',
     sameTab: true,
-    planMode: 'personal'
+    planMode: 'personal',
   } as const
   return isCheckoutTierKey(tierKey)
     ? {
         ...options,
-        initialCheckout: { planMode: 'personal', tierKey, billingCycle }
+        initialCheckout: { planMode: 'personal', tierKey, billingCycle },
       }
     : options
 }
 
 async function teamPricingOptions(
   stopId: string,
-  billingCycle: BillingCycle
+  billingCycle: BillingCycle,
 ): Promise<SubscriptionDialogOptions> {
   if (!teamCreditStops.value) await fetchPlans().catch(reportError)
   return {
@@ -134,8 +136,8 @@ async function teamPricingOptions(
       'team',
       stopId,
       billingCycle,
-      teamCreditStops.value
-    )
+      teamCreditStops.value,
+    ),
   }
 }
 
@@ -174,7 +176,7 @@ const runRedirect = wrapWithErrorHandlingAsync(async () => {
   showPricingTable(
     link.tierKey === 'team'
       ? await teamPricingOptions(link.stopId, link.billingCycle)
-      : personalPricingOptions(link.tierKey, link.billingCycle)
+      : personalPricingOptions(link.tierKey, link.billingCycle),
   )
 }, reportError)
 
@@ -198,7 +200,7 @@ onMounted(() => {
       >
         {{
           t('subscription.subscribeTo', {
-            plan: planLabel
+            plan: planLabel,
           })
         }}
       </p>

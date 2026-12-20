@@ -3,19 +3,19 @@ import { assert, beforeEach, describe, expect, it } from 'vitest'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ExecutableLGraphNode,
-  ExecutionId
+  ExecutionId,
 } from '@/lib/litegraph/src/litegraph'
 import {
   ExecutableNodeDTO,
   LGraph,
   LGraphEventMode,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import { promptBuildErrorFingerprint } from './promptBuildErrorFingerprint'
@@ -37,7 +37,7 @@ describe('promptBuildErrorFingerprint on real prompt build throwers', () => {
   it('groups SubgraphNode.rootGraph NullGraphError across string node ids', () => {
     function detachedRootGraphAccess(nodeId: string) {
       const subgraphNode = createTestSubgraphNode(createTestSubgraph(), {
-        id: nodeId
+        id: nodeId,
       })
       subgraphNode.graph = null
       return fingerprintOfThrow(() => subgraphNode.rootGraph)
@@ -46,10 +46,10 @@ describe('promptBuildErrorFingerprint on real prompt build throwers', () => {
     expect(detachedRootGraphAccess('alpha')).toEqual([
       'error_building_prompt',
       'NullGraphError',
-      'SubgraphNode N has no graph'
+      'SubgraphNode N has no graph',
     ])
     expect(detachedRootGraphAccess('beta')).toEqual(
-      detachedRootGraphAccess('alpha')
+      detachedRootGraphAccess('alpha'),
     )
   })
 
@@ -57,28 +57,28 @@ describe('promptBuildErrorFingerprint on real prompt build throwers', () => {
     function selfVisitingInnerNodes(
       nodeId: string,
       title: string,
-      subgraphName: string
+      subgraphName: string,
     ) {
       const subgraphNode = createTestSubgraphNode(
         createTestSubgraph({ name: subgraphName }),
-        { id: nodeId }
+        { id: nodeId },
       )
       subgraphNode.title = title
       return fingerprintOfThrow(() =>
-        subgraphNode.getInnerNodes(new Map(), [], [], new Set([subgraphNode]))
+        subgraphNode.getInnerNodes(new Map(), [], [], new Set([subgraphNode])),
       )
     }
 
     expect(selfVisitingInnerNodes('alpha', 'Load. Image', 'Detailer')).toEqual([
       'error_building_prompt',
       'RecursionError',
-      'Circular reference detected at depth N in node N of subgraph N'
+      'Circular reference detected at depth N in node N of subgraph N',
     ])
     expect(selfVisitingInnerNodes('beta', 'Upscale', 'Refiner')).toEqual(
-      selfVisitingInnerNodes('alpha', 'Load. Image', 'Detailer')
+      selfVisitingInnerNodes('alpha', 'Load. Image', 'Detailer'),
     )
     expect(
-      selfVisitingInnerNodes('gamma', 'Load of node Image', 'Enhancer')
+      selfVisitingInnerNodes('gamma', 'Load of node Image', 'Enhancer'),
     ).toEqual(selfVisitingInnerNodes('alpha', 'Load. Image', 'Detailer'))
   })
 
@@ -103,7 +103,7 @@ describe('promptBuildErrorFingerprint on real prompt build throwers', () => {
     expect(namedInput).toEqual([
       'error_building_prompt',
       'InvalidLinkError',
-      'No link found in parent graph for id [] slot []'
+      'No link found in parent graph for id [] slot []',
     ])
     expect(missingParentLink(632, 'height')).toEqual(namedInput)
     expect(missingParentLink(9, '')).toEqual(namedInput)
@@ -113,7 +113,7 @@ describe('promptBuildErrorFingerprint on real prompt build throwers', () => {
     function connectedBypassCycle(
       nodeId: SerializedNodeId,
       title: string,
-      instancePath: readonly SerializedNodeId[] = []
+      instancePath: readonly SerializedNodeId[] = [],
     ) {
       const graph = new LGraph()
 
@@ -138,12 +138,12 @@ describe('promptBuildErrorFingerprint on real prompt build throwers', () => {
       const dtoA = new ExecutableNodeDTO(
         nodeA,
         instancePath,
-        nodesByExecutionId
+        nodesByExecutionId,
       )
       const dtoB = new ExecutableNodeDTO(
         nodeB,
         instancePath,
-        nodesByExecutionId
+        nodesByExecutionId,
       )
       nodesByExecutionId.set(dtoA.id, dtoA)
       nodesByExecutionId.set(dtoB.id, dtoB)
@@ -162,23 +162,23 @@ describe('promptBuildErrorFingerprint on real prompt build throwers', () => {
     expect(inputRecursion(3, 'Load. Image')).toEqual([
       'error_building_prompt',
       'RecursionError',
-      'Circular reference detected while resolving input N of node N'
+      'Circular reference detected while resolving input N of node N',
     ])
     expect(inputRecursion(41, 'Upscale')).toEqual(
-      inputRecursion(3, 'Load. Image')
+      inputRecursion(3, 'Load. Image'),
     )
     const numericOutput = outputRecursion(
-      connectedBypassCycle(3, 'Load. Image')
+      connectedBypassCycle(3, 'Load. Image'),
     )
     expect(numericOutput).toEqual([
       'error_building_prompt',
       'RecursionError',
-      'Circular reference detected while resolving output N of node N'
+      'Circular reference detected while resolving output N of node N',
     ])
     expect(
       outputRecursion(
-        connectedBypassCycle('alpha', 'Upscale', ['outer', 'inner'])
-      )
+        connectedBypassCycle('alpha', 'Upscale', ['outer', 'inner']),
+      ),
     ).toEqual(numericOutput)
   })
 })

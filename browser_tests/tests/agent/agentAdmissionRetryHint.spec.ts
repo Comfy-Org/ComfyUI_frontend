@@ -2,7 +2,7 @@ import { expect, mergeTests } from '@playwright/test'
 
 import {
   MANUAL_BLOCK_ADMISSION_DENIAL,
-  MANUAL_BLOCK_ADMISSION_MESSAGE
+  MANUAL_BLOCK_ADMISSION_MESSAGE,
 } from '@e2e/fixtures/data/agent/agentAdmissionDenials'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
@@ -14,7 +14,7 @@ test.describe('In-App Agent admission denials', { tag: '@cloud' }, () => {
   test.use({ connectWebSocketToServer: false })
 
   test('does not invite a retry on a deliberate manual_block denial', async ({
-    agentPanel
+    agentPanel,
   }) => {
     const panel = agentPanel.root
     const prompt = 'Upscale the hero shot'
@@ -33,7 +33,7 @@ test.describe('In-App Agent admission denials', { tag: '@cloud' }, () => {
 
     await test.step('surface the denial without a retry hint', async () => {
       await expect(panel.getByRole('alert')).toHaveText(
-        MANUAL_BLOCK_ADMISSION_MESSAGE
+        MANUAL_BLOCK_ADMISSION_MESSAGE,
       )
     })
   })

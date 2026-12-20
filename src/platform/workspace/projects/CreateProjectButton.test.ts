@@ -8,7 +8,7 @@ import { createI18n } from 'vue-i18n'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   listProjectsAtLimit,
-  listProjectsByRole
+  listProjectsByRole,
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import CreateProjectButton from '@/platform/workspace/projects/CreateProjectButton.vue'
@@ -21,7 +21,7 @@ const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
@@ -30,7 +30,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 async function renderButton(list = listProjectsByRole.owner) {
@@ -54,7 +54,7 @@ describe('CreateProjectButton', () => {
     render(CreateProjectButton, { global: { plugins: [i18n] } })
 
     expect(
-      await screen.findByRole('button', { name: 'projects.newProject' })
+      await screen.findByRole('button', { name: 'projects.newProject' }),
     ).toBeTruthy()
     expect(projectsApi.list).toHaveBeenCalledOnce()
   })
@@ -66,19 +66,19 @@ describe('CreateProjectButton', () => {
 
     expect(projectsApi.list).not.toHaveBeenCalled()
     expect(
-      screen.queryByRole('button', { name: 'projects.newProject' })
+      screen.queryByRole('button', { name: 'projects.newProject' }),
     ).toBeNull()
   })
 
   it('stays hidden, without reporting an error, when the server says projects are not available', async () => {
     vi.mocked(projectsApi.list).mockRejectedValue(
-      new WorkspaceApiError('refused', 403, 'projects_not_available')
+      new WorkspaceApiError('refused', 403, 'projects_not_available'),
     )
     render(CreateProjectButton, { global: { plugins: [i18n] } })
 
     await waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
     expect(
-      screen.queryByRole('button', { name: 'projects.newProject' })
+      screen.queryByRole('button', { name: 'projects.newProject' }),
     ).not.toBeInTheDocument()
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -88,14 +88,14 @@ describe('CreateProjectButton', () => {
     const user = await renderButton()
 
     await user.click(
-      screen.getByRole('button', { name: 'projects.newProject' })
+      screen.getByRole('button', { name: 'projects.newProject' }),
     )
 
     expect(useDialogStore().showDialog).toHaveBeenCalledWith(
       expect.objectContaining({
         key: 'project-form',
-        props: expect.objectContaining({ project: undefined })
-      })
+        props: expect.objectContaining({ project: undefined }),
+      }),
     )
   })
 
@@ -104,14 +104,14 @@ describe('CreateProjectButton', () => {
     const user = await renderButton(listProjectsAtLimit)
 
     await user.click(
-      screen.getByRole('button', { name: 'projects.newProject' })
+      screen.getByRole('button', { name: 'projects.newProject' }),
     )
 
     expect(useDialogStore().showDialog).toHaveBeenCalledWith(
       expect.objectContaining({
         key: 'project-create-blocked',
-        props: { reason: 'limit_reached', maxActive: 25 }
-      })
+        props: { reason: 'limit_reached', maxActive: 25 },
+      }),
     )
   })
 
@@ -121,18 +121,18 @@ describe('CreateProjectButton', () => {
       ...listProjectsAtLimit,
       quota: {
         ...listProjectsAtLimit.quota,
-        denied_reasons: { can_create: 'frozen' }
-      }
+        denied_reasons: { can_create: 'frozen' },
+      },
     })
 
     await user.click(
-      screen.getByRole('button', { name: 'projects.newProject' })
+      screen.getByRole('button', { name: 'projects.newProject' }),
     )
 
     expect(useDialogStore().showDialog).toHaveBeenCalledWith(
       expect.objectContaining({
-        props: expect.objectContaining({ reason: 'frozen' })
-      })
+        props: expect.objectContaining({ reason: 'frozen' }),
+      }),
     )
   })
 
@@ -149,7 +149,7 @@ describe('CreateProjectButton', () => {
     await renderButton(listProjectsByRole.runner)
 
     expect(
-      screen.queryByRole('button', { name: 'projects.newProject' })
+      screen.queryByRole('button', { name: 'projects.newProject' }),
     ).not.toBeInTheDocument()
   })
 })

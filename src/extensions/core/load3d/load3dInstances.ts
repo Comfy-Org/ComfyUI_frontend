@@ -92,7 +92,7 @@ export async function copyLoad3dState(source: Load3d, target: Load3d) {
       adoptClonedModel(
         modelClone,
         sourceModel,
-        source.getModelManager().originalMaterials
+        source.getModelManager().originalMaterials,
       )
       shareObject3DResources(modelClone)
       target.getModelManager().materialMode = 'original'
@@ -125,17 +125,17 @@ export async function copyLoad3dState(source: Load3d, target: Load3d) {
       modelClone.position.set(
         sourceInitial.position.x,
         sourceInitial.position.y,
-        sourceInitial.position.z
+        sourceInitial.position.z,
       )
       modelClone.rotation.set(
         sourceInitial.rotation.x,
         sourceInitial.rotation.y,
-        sourceInitial.rotation.z
+        sourceInitial.rotation.z,
       )
       modelClone.scale.set(
         sourceInitial.scale.x,
         sourceInitial.scale.y,
-        sourceInitial.scale.z
+        sourceInitial.scale.z,
       )
 
       target.getGizmoManager().setupForModel(modelClone)
@@ -143,7 +143,7 @@ export async function copyLoad3dState(source: Load3d, target: Load3d) {
       target.applyGizmoTransform(
         gizmoTransform.position,
         gizmoTransform.rotation,
-        gizmoTransform.scale
+        gizmoTransform.scale,
       )
       const shouldEnable =
         gizmoWasEnabled || source.getGizmoManager().isEnabled()
@@ -154,8 +154,13 @@ export async function copyLoad3dState(source: Load3d, target: Load3d) {
       if (source.hasAnimations()) {
         target.animationManager.setupModelAnimations(
           modelClone,
-          sourceOriginalModel
+          sourceOriginalModel,
         )
+        const appliedAnimation = source.getAppliedAnimation()
+        if (appliedAnimation) {
+          target.updateSelectedAnimation(appliedAnimation.clip)
+          target.setAnimationTime(appliedAnimation.time)
+        }
       }
     }
   }
@@ -186,9 +191,7 @@ export async function copyLoad3dState(source: Load3d, target: Load3d) {
     await target.setBackgroundImage('')
   }
 
-  target.setLightIntensity(
-    source.getLightingManager().lights[1]?.intensity || 1
-  )
+  target.setLightIntensity(source.getLightingManager().currentIntensity)
 
   if (sourceCameraType === 'perspective') {
     target.setFOV(source.getCameraManager().perspectiveCamera.fov)
@@ -203,7 +206,7 @@ export function handleViewportRefresh(load3d: Load3d | null) {
   const currentType = load3d.getCurrentCameraType()
 
   load3d.toggleCamera(
-    currentType === 'perspective' ? 'orthographic' : 'perspective'
+    currentType === 'perspective' ? 'orthographic' : 'perspective',
   )
   load3d.toggleCamera(currentType)
 

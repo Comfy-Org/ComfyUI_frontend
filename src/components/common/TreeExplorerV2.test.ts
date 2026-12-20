@@ -22,12 +22,12 @@ const i18n = createI18n({
         nodeLibraryTab: {
           sections: {
             favoriteNode: 'Add to favorites',
-            unfavoriteNode: 'Remove from favorites'
-          }
-        }
-      }
-    }
-  }
+            unfavoriteNode: 'Remove from favorites',
+          },
+        },
+      },
+    },
+  },
 })
 
 const nodeDef = new ComfyNodeDefImpl({
@@ -40,7 +40,7 @@ const nodeDef = new ComfyNodeDefImpl({
   output_is_list: [],
   output_node: false,
   python_module: 'nodes',
-  description: ''
+  description: '',
 })
 
 const node: RenderedTreeExplorerNode<ComfyNodeDefImpl> = {
@@ -49,7 +49,7 @@ const node: RenderedTreeExplorerNode<ComfyNodeDefImpl> = {
   type: 'node',
   icon: 'icon-[comfy--node]',
   totalLeaves: 1,
-  data: nodeDef
+  data: nodeDef,
 }
 
 const root: RenderedTreeExplorerNode<ComfyNodeDefImpl> = {
@@ -58,28 +58,28 @@ const root: RenderedTreeExplorerNode<ComfyNodeDefImpl> = {
   type: 'folder',
   icon: 'icon-[lucide--folder]',
   totalLeaves: 1,
-  children: [node]
+  children: [node],
 }
 
 const TreeVirtualizerStub = defineComponent({
   inheritAttrs: false,
   props: {
     estimateSize: { type: Number, required: true },
-    textContent: { type: Function, required: true }
+    textContent: { type: Function, required: true },
   },
   setup(_, { slots }) {
     const tree = injectTreeRootContext()
     return () => slots.default?.({ item: tree.expandedItems.value[0] })
-  }
+  },
 })
 
 async function renderTree() {
   render(TreeExplorerV2, {
     global: {
       plugins: [i18n],
-      stubs: { TreeVirtualizer: TreeVirtualizerStub }
+      stubs: { TreeVirtualizer: TreeVirtualizerStub },
     },
-    props: { root, showContextMenu: true }
+    props: { root, showContextMenu: true },
   })
   await nextTick()
   const treeItem = screen.getByRole('treeitem', { name: /Test Node/ })
@@ -89,12 +89,12 @@ async function renderTree() {
   })
   const user = userEvent.setup({
     advanceTimers: vi.advanceTimersByTime,
-    delay: 1
+    delay: 1,
   })
   await user.pointer({
     keys: '[TouchA>]',
     target: treeItem,
-    coords: { x: 20, y: 20 }
+    coords: { x: 20, y: 20 },
   })
   return { treeItem, user }
 }
@@ -105,7 +105,7 @@ describe('TreeExplorerV2 touch context menu', () => {
     await vi.advanceTimersByTimeAsync(700)
 
     expect(
-      screen.getByRole('menuitem', { name: 'Add to favorites' })
+      screen.getByRole('menuitem', { name: 'Add to favorites' }),
     ).toBeInTheDocument()
   })
 
@@ -117,7 +117,7 @@ describe('TreeExplorerV2 touch context menu', () => {
     await vi.advanceTimersByTimeAsync(700)
 
     expect(
-      screen.queryByRole('menuitem', { name: 'Add to favorites' })
+      screen.queryByRole('menuitem', { name: 'Add to favorites' }),
     ).not.toBeInTheDocument()
   })
 
@@ -127,19 +127,19 @@ describe('TreeExplorerV2 touch context menu', () => {
     await user.pointer({
       pointerName: 'TouchA',
       target: treeItem,
-      coords: { x: 40, y: 40 }
+      coords: { x: 40, y: 40 },
     })
     await vi.advanceTimersByTimeAsync(700)
 
     expect(
-      screen.queryByRole('menuitem', { name: 'Add to favorites' })
+      screen.queryByRole('menuitem', { name: 'Add to favorites' }),
     ).not.toBeInTheDocument()
   })
 })
 
 function makeNode(
   name: string,
-  label: string
+  label: string,
 ): RenderedTreeExplorerNode<ComfyNodeDefImpl> {
   return {
     key: name,
@@ -157,8 +157,8 @@ function makeNode(
       output_is_list: [],
       output_node: false,
       python_module: 'nodes',
-      description: ''
-    })
+      description: '',
+    }),
   }
 }
 
@@ -180,14 +180,17 @@ describe('TreeExplorerV2 typeahead', () => {
       type: 'folder',
       icon: 'icon-[lucide--folder]',
       totalLeaves: 2,
-      children: [makeNode('Alpha', 'Alpha Node'), makeNode('Beta', 'Beta Node')]
+      children: [
+        makeNode('Alpha', 'Alpha Node'),
+        makeNode('Beta', 'Beta Node'),
+      ],
     }
     render(TreeExplorerV2, {
       global: {
         plugins: [i18n],
-        config: { errorHandler: (err) => errors.push(err) }
+        config: { errorHandler: (err) => errors.push(err) },
       },
-      props: { root: typeaheadRoot }
+      props: { root: typeaheadRoot },
     })
     const user = userEvent.setup()
 
@@ -209,7 +212,9 @@ describe('TreeExplorerV2 context menu order', () => {
     const separators = new Set(within(menu).queryAllByRole('separator'))
     return [...within(menu).queryAllByRole('menuitem'), ...separators]
       .sort((a, b) =>
-        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
       )
       .map((el) => (separators.has(el) ? '---' : el.textContent.trim()))
   }
@@ -218,15 +223,15 @@ describe('TreeExplorerV2 context menu order', () => {
     render(TreeExplorerV2, {
       global: {
         plugins: [i18n],
-        stubs: { TreeVirtualizer: TreeVirtualizerStub }
+        stubs: { TreeVirtualizer: TreeVirtualizerStub },
       },
-      props: { root, showContextMenu: true }
+      props: { root, showContextMenu: true },
     })
     await nextTick()
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByRole('treeitem', { name: /Test Node/ })
+      target: screen.getByRole('treeitem', { name: /Test Node/ }),
     })
     return screen.findByRole('menu')
   }

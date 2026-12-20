@@ -11,8 +11,8 @@ vi.mock<unknown>(import('./SwapNodeGroupRow.vue'), () => ({
     template:
       '<div class="swap-row" :data-group-type="group?.type"><button class="locate-trigger" @click="$emit(\'locate-node\', group?.nodeTypes?.[0]?.nodeId)">Locate</button><button class="replace-trigger" @click="$emit(\'replace\', group)">Replace</button></div>',
     props: ['group'],
-    emits: ['locate-node', 'replace']
-  }
+    emits: ['locate-node', 'replace'],
+  },
 }))
 
 import SwapNodesCard from './SwapNodesCard.vue'
@@ -21,7 +21,7 @@ function makeGroups(count = 2): SwapNodeGroup[] {
   return Array.from({ length: count }, (_, i) => ({
     type: `Type${i}`,
     newNodeId: `NewType${i}`,
-    nodeTypes: [{ type: `Type${i}`, nodeId: String(i), isReplaceable: true }]
+    nodeTypes: [{ type: `Type${i}`, nodeId: String(i), isReplaceable: true }],
   }))
 }
 
@@ -32,7 +32,7 @@ function mountCard(
   callbacks?: {
     onLocateNode?: (nodeId: string) => void
     onReplace?: (group: SwapNodeGroup) => void
-  }
+  },
 ) {
   return render(SwapNodesCard, {
     props: {
@@ -41,11 +41,11 @@ function mountCard(
       ...(callbacks?.onLocateNode
         ? { 'onLocate-node': callbacks.onLocateNode }
         : {}),
-      ...(callbacks?.onReplace ? { onReplace: callbacks.onReplace } : {})
+      ...(callbacks?.onReplace ? { onReplace: callbacks.onReplace } : {}),
     },
     global: {
-      plugins: [getActivePinia()!]
-    }
+      plugins: [getActivePinia()!],
+    },
   })
 }
 
@@ -101,7 +101,7 @@ describe('SwapNodesCard', () => {
       expect(onLocateNode).toHaveBeenCalledWith('2')
 
       const replaceButtons = screen.getAllByRole('button', {
-        name: 'Replace'
+        name: 'Replace',
       })
       await userEvent.click(replaceButtons[1])
       expect(onReplace).toHaveBeenCalledWith(groups[1])

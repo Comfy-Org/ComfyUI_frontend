@@ -9,7 +9,7 @@ import { useAgentConversationStore } from './agentConversationStore'
 const done = (id: string): AgentChatEvent =>
   zAgentWsEvent.parse({
     type: 'agent_message_done',
-    data: { message_id: id, thread_id: 'th', usage: null }
+    data: { message_id: id, thread_id: 'th', usage: null },
   })
 
 const T1 = 't1' as TurnId
@@ -20,7 +20,7 @@ describe('agentConversationStore entries (user + assistant interleave)', () => {
     source: string
     arrange: (
       store: ReturnType<typeof useAgentConversationStore>,
-      marker: string
+      marker: string,
     ) => void
     workflowReferences?: WorkflowReference[]
   }>([
@@ -28,11 +28,11 @@ describe('agentConversationStore entries (user + assistant interleave)', () => {
       source: 'a live turn',
       arrange: (store, marker) => {
         store.recordUser(T1, `${marker} render it`, undefined, undefined, [
-          { id: 'wf', name: 'Reference', textOffset: marker.length }
+          { id: 'wf', name: 'Reference', textOffset: marker.length },
         ])
         store.startTurn(T1)
       },
-      workflowReferences: [{ id: 'wf', name: 'Reference', textOffset: 0 }]
+      workflowReferences: [{ id: 'wf', name: 'Reference', textOffset: 0 }],
     },
     {
       source: 'history',
@@ -47,16 +47,16 @@ describe('agentConversationStore entries (user + assistant interleave)', () => {
             role: 'user',
             content: {
               text: `${marker}[Reference](workflow://wf) render it`,
-              workflow_references: [{ workflow_id: 'wf', name: 'Reference' }]
-            }
-          }
+              workflow_references: [{ workflow_id: 'wf', name: 'Reference' }],
+            },
+          },
         ]),
-      workflowReferences: [{ id: 'wf', name: 'Reference', textOffset: 0 }]
+      workflowReferences: [{ id: 'wf', name: 'Reference', textOffset: 0 }],
     },
     {
       source: 'a failed send',
       arrange: (store, marker) =>
-        store.recordFailedSend(T1, `${marker} render it`, 'Send failed')
+        store.recordFailedSend(T1, `${marker} render it`, 'Send failed'),
     },
     {
       source: 'a turn resumed without a persisted user row',
@@ -67,15 +67,15 @@ describe('agentConversationStore entries (user + assistant interleave)', () => {
         store.stashActiveTurn()
         store.hydrate([])
         store.resumeBackgroundTurn()
-      }
-    }
+      },
+    },
   ])(
     'restores the same sent skill from $source',
     ({ arrange, workflowReferences }) => {
       const store = useAgentConversationStore()
       arrange(
         store,
-        '[Use the saved skill /portrait](skill://portrait?description=Use%20defaults)'
+        '[Use the saved skill /portrait](skill://portrait?description=Use%20defaults)',
       )
       expect(store.entries[0]).toEqual({
         id: T1,
@@ -86,10 +86,10 @@ describe('agentConversationStore entries (user + assistant interleave)', () => {
           name: 'portrait',
           description: 'Use defaults',
           textOffset: 0,
-          workflowIndex: 0
-        }
+          workflowIndex: 0,
+        },
       })
-    }
+    },
   )
 
   it('pairs each recorded user prompt before its assistant turn, in order', () => {

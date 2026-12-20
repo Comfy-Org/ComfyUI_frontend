@@ -22,7 +22,7 @@ describe('Shift+Click Drawing Logic', () => {
     expect(result1.points[1].x).toBeCloseTo(8)
     expect(
       remainder,
-      'the next point at x=12 lies 2 past the end of the 10-long segment'
+      'the next point at x=12 lies 2 past the end of the 10-long segment',
     ).toBeCloseTo(2)
 
     const result2 = resampleSegment([pB, pC], spacing, remainder)
@@ -54,7 +54,7 @@ describe('Shift+Click Drawing Logic', () => {
     expect(result1.points.length).toBe(0)
     expect(
       result1.remainder,
-      'a 5-long segment leaves the next point 5 more units away'
+      'a 5-long segment leaves the next point 5 more units away',
     ).toBeCloseTo(5)
     remainder = result1.remainder
 
@@ -63,7 +63,7 @@ describe('Shift+Click Drawing Logic', () => {
     expect(result2.points[0].x).toBeCloseTo(10)
     expect(
       result2.remainder,
-      'the next point at 15 from B lies 5 past the end of the 10-long segment'
+      'the next point at 15 from B lies 5 past the end of the 10-long segment',
     ).toBeCloseTo(5)
   })
 })

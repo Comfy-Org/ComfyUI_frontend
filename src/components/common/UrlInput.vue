@@ -39,7 +39,7 @@ import { ValidationState } from '@/utils/validationUtil'
 const {
   modelValue,
   validateUrlFn,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   modelValue: string
   validateUrlFn?: (url: string) => Promise<boolean>
@@ -75,7 +75,7 @@ watch(
   async (newValue: string) => {
     internalValue.value = cleanInput(newValue)
     await validateUrl(newValue)
-  }
+  },
 )
 
 watch(validationState, (newState) => {
@@ -134,6 +134,6 @@ const validateUrl = async (value: string) => {
 }
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 </script>

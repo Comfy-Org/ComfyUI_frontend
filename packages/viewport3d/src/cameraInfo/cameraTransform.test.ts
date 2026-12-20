@@ -7,7 +7,7 @@ import type { CameraInfoState } from './types'
 
 function withMode(
   mode: CameraInfoState['mode'],
-  overrides: Partial<CameraInfoState> = {}
+  overrides: Partial<CameraInfoState> = {},
 ): CameraInfoState {
   return { ...DEFAULT_CAMERA_INFO_STATE, mode, ...overrides }
 }
@@ -17,7 +17,7 @@ describe('computeSubjectTransform', () => {
     it('positions the camera at target + distance along yaw/pitch', () => {
       const state = withMode('orbit', {
         target: { x: 0, y: 0, z: 0 },
-        orbit: { yaw: 0, pitch: 0, distance: 5 }
+        orbit: { yaw: 0, pitch: 0, distance: 5 },
       })
 
       const { position } = computeSubjectTransform(state)
@@ -30,7 +30,7 @@ describe('computeSubjectTransform', () => {
     it('honors yaw=90deg (camera goes to +X)', () => {
       const state = withMode('orbit', {
         target: { x: 0, y: 0, z: 0 },
-        orbit: { yaw: 90, pitch: 0, distance: 5 }
+        orbit: { yaw: 90, pitch: 0, distance: 5 },
       })
 
       const { position } = computeSubjectTransform(state)
@@ -43,7 +43,7 @@ describe('computeSubjectTransform', () => {
     it('honors pitch=90deg (camera goes straight up)', () => {
       const state = withMode('orbit', {
         target: { x: 0, y: 0, z: 0 },
-        orbit: { yaw: 0, pitch: 90, distance: 5 }
+        orbit: { yaw: 0, pitch: 90, distance: 5 },
       })
 
       const { position } = computeSubjectTransform(state)
@@ -56,7 +56,7 @@ describe('computeSubjectTransform', () => {
     it('offsets the orbit by target', () => {
       const state = withMode('orbit', {
         target: { x: 10, y: 20, z: 30 },
-        orbit: { yaw: 0, pitch: 0, distance: 5 }
+        orbit: { yaw: 0, pitch: 0, distance: 5 },
       })
 
       const { position } = computeSubjectTransform(state)
@@ -70,7 +70,7 @@ describe('computeSubjectTransform', () => {
   describe('look_at mode', () => {
     it('uses explicit position', () => {
       const state = withMode('look_at', {
-        lookAt: { position: { x: 1, y: 2, z: 3 } }
+        lookAt: { position: { x: 1, y: 2, z: 3 } },
       })
 
       const { position } = computeSubjectTransform(state)
@@ -81,7 +81,7 @@ describe('computeSubjectTransform', () => {
     it('orients the camera so its forward axis points at the target', () => {
       const state = withMode('look_at', {
         lookAt: { position: { x: 4, y: 3, z: 5 } },
-        target: { x: -1, y: 0, z: 2 }
+        target: { x: -1, y: 0, z: 2 },
       })
 
       const { position, quaternion } = computeSubjectTransform(state)
@@ -98,8 +98,8 @@ describe('computeSubjectTransform', () => {
         target: { x: 999, y: 999, z: 999 },
         quaternion: {
           position: { x: 7, y: 8, z: 9 },
-          quat: { x: 0, y: 0, z: 0, w: 1 }
-        }
+          quat: { x: 0, y: 0, z: 0, w: 1 },
+        },
       })
 
       const { position, quaternion } = computeSubjectTransform(state)
@@ -115,8 +115,8 @@ describe('computeSubjectTransform', () => {
       const state = withMode('quaternion', {
         quaternion: {
           position: { x: 0, y: 0, z: 0 },
-          quat: { x: 2, y: 0, z: 0, w: 0 }
-        }
+          quat: { x: 2, y: 0, z: 0, w: 0 },
+        },
       })
 
       const { quaternion } = computeSubjectTransform(state)
@@ -128,8 +128,8 @@ describe('computeSubjectTransform', () => {
       const state = withMode('quaternion', {
         quaternion: {
           position: { x: 0, y: 0, z: 0 },
-          quat: { x: 0, y: 0, z: 0, w: 0 }
-        }
+          quat: { x: 0, y: 0, z: 0, w: 0 },
+        },
       })
 
       const { quaternion } = computeSubjectTransform(state)
@@ -146,7 +146,7 @@ describe('computeSubjectTransform', () => {
       const base = withMode('look_at', {
         target: { x: 0, y: 0, z: 0 },
         lookAt: { position: { x: 0, y: 0, z: 5 } },
-        roll: 0
+        roll: 0,
       })
       const rolled = { ...base, roll: 45 }
 
@@ -160,7 +160,7 @@ describe('computeSubjectTransform', () => {
         forward
           .clone()
           .applyQuaternion(a.quaternion)
-          .angleTo(forward.clone().applyQuaternion(b.quaternion))
+          .angleTo(forward.clone().applyQuaternion(b.quaternion)),
       ).toBeCloseTo(0)
 
       const up = new THREE.Vector3(0, 1, 0)
@@ -168,7 +168,7 @@ describe('computeSubjectTransform', () => {
         up
           .clone()
           .applyQuaternion(a.quaternion)
-          .angleTo(up.clone().applyQuaternion(b.quaternion))
+          .angleTo(up.clone().applyQuaternion(b.quaternion)),
       ).toBeCloseTo(Math.PI / 4)
     })
   })

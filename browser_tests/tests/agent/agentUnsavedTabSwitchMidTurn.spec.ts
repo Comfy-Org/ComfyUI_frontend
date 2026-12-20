@@ -8,12 +8,12 @@ test.describe(
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
     test.use({
-      conversationCase: 'agent-rec-three-sequential-adds'
+      conversationCase: 'agent-rec-three-sequential-adds',
     })
 
     test('shows every edit after switching away mid-turn and back', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       const topbar = new Topbar(page)
@@ -34,9 +34,9 @@ test.describe(
             await topbar.newWorkflowButton.click()
             await expect(tabs).toHaveCount(2)
             await expect(
-              topbar.getTab(1).and(topbar.getActiveTab())
+              topbar.getTab(1).and(topbar.getActiveTab()),
             ).toBeVisible()
-          }
+          },
         })
         expect(graphOpsSeen).toBeGreaterThan(1)
         await agentConversation.waitForTurnComplete()
@@ -51,7 +51,7 @@ test.describe(
 
     test('shows every edit after switching away before the first edit and back', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       const topbar = new Topbar(page)
@@ -63,9 +63,9 @@ test.describe(
           await topbar.newWorkflowButton.click()
           await expect(tabs).toHaveCount(2)
           await expect(
-            topbar.getTab(1).and(topbar.getActiveTab())
+            topbar.getTab(1).and(topbar.getActiveTab()),
           ).toBeVisible()
-        }
+        },
       })
       await agentConversation.waitForTurnComplete()
 
@@ -73,5 +73,5 @@ test.describe(
       await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
       await agentConversation.expectCanvasReplayed(0)
     })
-  }
+  },
 )

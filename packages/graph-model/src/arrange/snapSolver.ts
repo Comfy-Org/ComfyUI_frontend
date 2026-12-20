@@ -2,7 +2,7 @@ import type {
   CompassCorners,
   Point2D,
   ReadOnlyRect,
-  Size2D
+  Size2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { ALIGNED_EPSILON } from './arrange'
@@ -80,7 +80,7 @@ const KIND_PRIORITY: Record<SnapKind, number> = {
   wire: 3,
   spacing: 2,
   edge: 1,
-  size: 1
+  size: 1,
 }
 
 const SPACING_NEIGHBOR_SCAN = 64
@@ -135,7 +135,7 @@ function spanLine(
   axis: Axis,
   at: number,
   a: VisualBox,
-  b: VisualBox
+  b: VisualBox,
 ): SmartGuide {
   const [a0, a1] = crossRange(a, axis)
   const [b0, b1] = crossRange(b, axis)
@@ -144,7 +144,7 @@ function spanLine(
     axis,
     at: Math.round(at * 2) / 2,
     from: Math.min(a0, b0),
-    to: Math.max(a1, b1)
+    to: Math.max(a1, b1),
   }
 }
 
@@ -158,14 +158,14 @@ function gapGuide(axis: Axis, first: VisualBox, second: VisualBox): SmartGuide {
     axis,
     from,
     to,
-    cross: (Math.max(a0, b0) + Math.min(a1, b1)) / 2
+    cross: (Math.max(a0, b0) + Math.min(a1, b1)) / 2,
   }
 }
 
 function orderedAlong(
   a: VisualBox,
   b: VisualBox,
-  axis: Axis
+  axis: Axis,
 ): [VisualBox, VisualBox] {
   return (axis === 'x' ? a.x <= b.x : a.y <= b.y) ? [a, b] : [b, a]
 }
@@ -173,7 +173,7 @@ function orderedAlong(
 function addEdgeLines(
   add: (line: SnapLine) => void,
   target: VisualBox,
-  gap: number
+  gap: number,
 ) {
   function align(axis: Axis, anchor: Anchor, value: number) {
     add({
@@ -182,7 +182,7 @@ function addEdgeLines(
       value,
       kind: 'edge',
       alignedWith: target,
-      guides: (box) => [spanLine(axis, value, box, target)]
+      guides: (box) => [spanLine(axis, value, box, target)],
     })
   }
   function abut(axis: Axis, anchor: Anchor, value: number) {
@@ -195,8 +195,8 @@ function addEdgeLines(
       guides: (box) => [
         gap === 0
           ? spanLine(axis, value, box, target)
-          : gapGuide(axis, ...orderedAlong(box, target, axis))
-      ]
+          : gapGuide(axis, ...orderedAlong(box, target, axis)),
+      ],
     })
   }
 
@@ -216,7 +216,7 @@ function addSpacingLinesFor(
   add: (line: SnapLine) => void,
   first: VisualBox,
   second: VisualBox,
-  axis: Axis
+  axis: Axis,
 ) {
   const start = axis === 'x' ? 'left' : 'top'
   const end = axis === 'x' ? 'right' : 'bottom'
@@ -239,7 +239,7 @@ function addSpacingLinesFor(
     value: (firstEnd + secondStart) / 2,
     kind: 'spacing',
     isValid: (box) => size(box) < room && overlapsBoth(box),
-    guides: (box) => [gapGuide(axis, first, box), gapGuide(axis, box, second)]
+    guides: (box) => [gapGuide(axis, first, box), gapGuide(axis, box, second)],
   })
   add({
     axis,
@@ -249,8 +249,8 @@ function addSpacingLinesFor(
     isValid: (box) => overlapsAcross(box, second, axis),
     guides: (box) => [
       gapGuide(axis, first, second),
-      gapGuide(axis, second, box)
-    ]
+      gapGuide(axis, second, box),
+    ],
   })
   add({
     axis,
@@ -258,14 +258,17 @@ function addSpacingLinesFor(
     value: anchorValue(first, start) - room,
     kind: 'spacing',
     isValid: (box) => overlapsAcross(box, first, axis),
-    guides: (box) => [gapGuide(axis, box, first), gapGuide(axis, first, second)]
+    guides: (box) => [
+      gapGuide(axis, box, first),
+      gapGuide(axis, first, second),
+    ],
   })
 }
 
 function nextAlong(
   sorted: VisualBox[],
   i: number,
-  axis: Axis
+  axis: Axis,
 ): VisualBox | undefined {
   const first = sorted[i]
   const firstEnd = anchorValue(first, axis === 'x' ? 'right' : 'bottom')
@@ -283,7 +286,7 @@ function nextAlong(
 function addSpacingLines(
   add: (line: SnapLine) => void,
   targets: VisualBox[],
-  axis: Axis
+  axis: Axis,
 ) {
   const sorted = [...targets].sort((a, b) => a[axis] - b[axis])
   for (const [i, first] of sorted.entries()) {
@@ -301,7 +304,7 @@ function sizeGuide(axis: Axis, box: VisualBox): SmartGuide {
 function sizeLines(
   start: VisualBox,
   edges: ResizeEdges,
-  target: VisualBox
+  target: VisualBox,
 ): SnapLine[] {
   function matching(axis: Axis, anchor: Anchor, value: number): SnapLine {
     return {
@@ -310,14 +313,14 @@ function sizeLines(
       value,
       kind: 'size',
       sizedLike: target,
-      guides: (box) => [sizeGuide(axis, box), sizeGuide(axis, target)]
+      guides: (box) => [sizeGuide(axis, box), sizeGuide(axis, target)],
     }
   }
   return [
     edges.x === 'left' && matching('x', 'left', right(start) - target.width),
     edges.x === 'right' && matching('x', 'right', start.x + target.width),
     edges.y === 'top' && matching('y', 'top', bottom(start) - target.height),
-    edges.y === 'bottom' && matching('y', 'bottom', start.y + target.height)
+    edges.y === 'bottom' && matching('y', 'bottom', start.y + target.height),
   ].filter((line) => line !== false)
 }
 
@@ -325,7 +328,7 @@ function wireLines(movingStart: VisualBox, wires: WireAnchor[]): SnapLine[] {
   return wires.map((wire) => {
     const offset = {
       x: wire.mine.x - movingStart.x,
-      y: wire.mine.y - movingStart.y
+      y: wire.mine.y - movingStart.y,
     }
     return {
       axis: 'y',
@@ -336,9 +339,9 @@ function wireLines(movingStart: VisualBox, wires: WireAnchor[]): SnapLine[] {
         {
           kind: 'wire',
           from: wire.theirs,
-          to: { x: box.x + offset.x, y: box.y + offset.y }
-        }
-      ]
+          to: { x: box.x + offset.x, y: box.y + offset.y },
+        },
+      ],
     }
   })
 }
@@ -350,7 +353,7 @@ export function buildSnapIndex(
     movingStart: VisualBox
     wires?: WireAnchor[]
     resize?: { edges: ResizeEdges; targets: VisualBox[] }
-  }
+  },
 ): SnapIndex {
   const lines: SnapIndex['lines'] = { x: {}, y: {} }
   function add(line: SnapLine) {
@@ -361,7 +364,7 @@ export function buildSnapIndex(
     else buckets.set(bucket, [line])
   }
   const regularTargets = targets.filter(
-    (target) => !target.horizontalSpacingOnly
+    (target) => !target.horizontalSpacingOnly,
   )
   if (options.edges)
     for (const target of regularTargets) addEdgeLines(add, target, options.gap)
@@ -386,7 +389,7 @@ function bucketOf(value: number): number {
 function* linesWithin(
   buckets: LineBuckets | undefined,
   value: number,
-  reach: number
+  reach: number,
 ): Generator<SnapLine> {
   if (!buckets) return
   const first = bucketOf(value - reach)
@@ -399,7 +402,7 @@ function* linesWithin(
 function coveredBuckets(
   buckets: LineBuckets,
   first: number,
-  span: number
+  span: number,
 ): SnapLine[][] {
   if (span >= buckets.size)
     return [...buckets]
@@ -428,7 +431,7 @@ function candidatesFor(
   anchors: readonly Anchor[],
   reach: number,
   apply: ApplyDelta,
-  fits: Fits
+  fits: Fits,
 ): Candidate[] {
   const candidates: Candidate[] = []
   for (const anchor of anchors) {
@@ -458,10 +461,10 @@ function better(a: Candidate, b: Candidate): Candidate {
 function pick(
   candidates: Candidate[],
   threshold: SnapThreshold,
-  attached: SnapLine | undefined
+  attached: SnapLine | undefined,
 ): Candidate | undefined {
   const entering = candidates.filter(
-    (c) => Math.abs(c.delta) <= threshold.enter
+    (c) => Math.abs(c.delta) <= threshold.enter,
   )
   const best = entering.length ? entering.reduce(better) : undefined
   const held = candidates.find((c) => c.line === attached)
@@ -473,7 +476,7 @@ function pick(
 
 const MOVE_ANCHORS: Record<Axis, readonly Anchor[]> = {
   x: ['left', 'center', 'right'],
-  y: ['top', 'body', 'middle', 'bottom']
+  y: ['top', 'body', 'middle', 'bottom'],
 }
 
 export interface SnapResult {
@@ -491,14 +494,14 @@ function nearestAt(
   line: SnapLine,
   target: VisualBox,
   targetOf: (line: SnapLine) => VisualBox | undefined,
-  distanceTo: (target: VisualBox) => number
+  distanceTo: (target: VisualBox) => number,
 ): SnapLine {
   let nearest = line
   let nearestDistance = distanceTo(target)
   const sameValue = linesWithin(
     index.lines[line.axis][line.anchor],
     line.value,
-    ALIGNED_EPSILON
+    ALIGNED_EPSILON,
   )
   for (const other of sameValue) {
     const otherTarget = targetOf(other)
@@ -513,7 +516,7 @@ function nearestAt(
 function winnerGuides(
   index: SnapIndex,
   { line }: Candidate,
-  box: VisualBox
+  box: VisualBox,
 ): SmartGuide[] {
   if (line.alignedWith)
     return nearestAt(
@@ -521,7 +524,7 @@ function winnerGuides(
       line,
       line.alignedWith,
       (other) => other.alignedWith,
-      (target) => crossDistance(box, target, line.axis)
+      (target) => crossDistance(box, target, line.axis),
     ).guides(box)
   if (line.sizedLike)
     return nearestAt(
@@ -529,7 +532,7 @@ function winnerGuides(
       line,
       line.sizedLike,
       (other) => other.sizedLike,
-      (target) => boxDistance(box, target)
+      (target) => boxDistance(box, target),
     ).guides(box)
   return line.guides(box)
 }
@@ -544,7 +547,7 @@ function solve(
   { threshold, attachment = {} }: SnapFrame,
   anchors: Record<Axis, readonly Anchor[]>,
   apply: ApplyDelta,
-  fits: Fits = () => true
+  fits: Fits = () => true,
 ): SnapResult {
   let snapped = box
   const winners: Partial<Record<Axis, Candidate>> = {}
@@ -555,7 +558,7 @@ function solve(
       anchors[axis],
       threshold.exit,
       apply,
-      fits
+      fits,
     ).filter((c) => c.line !== rejected)
     const winner = pick(candidates, threshold, attachment[axis])
     if (!winner) return
@@ -588,7 +591,7 @@ function solve(
 export function snapMove(
   index: SnapIndex,
   box: VisualBox,
-  frame: SnapFrame
+  frame: SnapFrame,
 ): SnapResult {
   return solve(index, box, frame, MOVE_ANCHORS, moved)
 }
@@ -597,7 +600,7 @@ const RESIZE_ANCHORS = {
   left: ['left'],
   right: ['right'],
   top: ['top', 'body'],
-  bottom: ['bottom']
+  bottom: ['bottom'],
 } as const satisfies Record<string, readonly Anchor[]>
 
 function resizedEdge(edges: ResizeEdges): ApplyDelta {
@@ -618,11 +621,11 @@ export function snapResize(
   box: VisualBox,
   edges: ResizeEdges,
   frame: SnapFrame,
-  min: Size2D = { width: 0, height: 0 }
+  min: Size2D = { width: 0, height: 0 },
 ): SnapResult {
   const anchors = {
     x: edges.x ? RESIZE_ANCHORS[edges.x] : [],
-    y: edges.y ? RESIZE_ANCHORS[edges.y] : []
+    y: edges.y ? RESIZE_ANCHORS[edges.y] : [],
   }
   return solve(
     index,
@@ -630,7 +633,7 @@ export function snapResize(
     frame,
     anchors,
     resizedEdge(edges),
-    (next) => next.width >= min.width && next.height >= min.height
+    (next) => next.width >= min.width && next.height >= min.height,
   )
 }
 
@@ -641,7 +644,7 @@ export function snapSearchArea([
   x,
   y,
   width,
-  height
+  height,
 ]: ReadOnlyRect): ReadOnlyRect {
   const mx = width * SEARCH_MARGIN
   const my = height * SEARCH_MARGIN
@@ -650,18 +653,18 @@ export function snapSearchArea([
 
 export function thresholdAt(
   scale: number,
-  screenPixels: number
+  screenPixels: number,
 ): SnapThreshold {
   const zoom = scale || 1
   return {
     enter: screenPixels / zoom,
-    exit: Math.round(screenPixels * EXIT_RATIO) / zoom
+    exit: Math.round(screenPixels * EXIT_RATIO) / zoom,
   }
 }
 
 export function resizeEdgesOf(corner: CompassCorners): ResizeEdges {
   return {
     x: hasWestEdge(corner) ? 'left' : 'right',
-    y: hasNorthEdge(corner) ? 'top' : 'bottom'
+    y: hasNorthEdge(corner) ? 'top' : 'bottom',
   }
 }

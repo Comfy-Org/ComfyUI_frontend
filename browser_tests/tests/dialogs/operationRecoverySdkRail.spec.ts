@@ -4,7 +4,7 @@ import type {
   BillingOpStatusResponse,
   BillingPlansResponse,
   BillingStatusResponse,
-  PreviewSubscribeResponse
+  PreviewSubscribeResponse,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
@@ -13,7 +13,7 @@ import type { PendingSubscriptionCheckout } from '@/platform/billing/utils/pendi
 import {
   cloudAppExpect,
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
 import { billingClient } from '@e2e/fixtures/utils/billingClient'
@@ -28,7 +28,7 @@ const PENDING_CHECKOUT_STORAGE_KEY = 'comfy:pending-subscription-checkout'
 const RECOVERY_OPERATION_ID = 'op-e2e-rail-recover'
 
 const BOOT_FEATURES = {
-  billing_control_enabled: true
+  billing_control_enabled: true,
 } satisfies RemoteConfig
 
 const CREATOR_ANNUAL_PLAN = createPlan({
@@ -37,7 +37,7 @@ const CREATOR_ANNUAL_PLAN = createPlan({
   duration: 'ANNUAL',
   priceCents: 33_600,
   monthlyCredits: 7_400,
-  maxSeats: 5
+  maxSeats: 5,
 })
 
 const STATUS_WITH_PENDING_SUBSCRIPTION = {
@@ -57,7 +57,7 @@ const STATUS_WITH_PENDING_SUBSCRIPTION = {
   max_seats: 1,
   occupied_seats: 1,
   pending_billing_op_id: RECOVERY_OPERATION_ID,
-  pending_billing_op_type: 'subscription'
+  pending_billing_op_type: 'subscription',
 } satisfies BillingStatusResponse
 
 const NEW_CREATOR_SUBSCRIPTION = {
@@ -69,7 +69,7 @@ const NEW_CREATOR_SUBSCRIPTION = {
   cost_next_period_cents: 33_600,
   credits_today_cents: CREATOR_ANNUAL_PLAN.credits_cents,
   credits_next_period_cents: CREATOR_ANNUAL_PLAN.credits_cents,
-  new_plan: CREATOR_ANNUAL_PLAN
+  new_plan: CREATOR_ANNUAL_PLAN,
 } satisfies PreviewSubscribeResponse
 
 const FAILED_OPERATION = {
@@ -77,14 +77,14 @@ const FAILED_OPERATION = {
   status: 'failed',
   error_message: 'Payment was not completed',
   started_at: '2026-09-20T00:00:00Z',
-  completed_at: '2026-09-20T00:00:01Z'
+  completed_at: '2026-09-20T00:00:01Z',
 } satisfies BillingOpStatusResponse
 
 const PENDING_OPERATION = {
   id: RECOVERY_OPERATION_ID,
   status: 'pending',
   action_url: 'https://pay.stripe.example/authorize/op-e2e-rail-recover',
-  started_at: '2026-09-20T00:00:00Z'
+  started_at: '2026-09-20T00:00:00Z',
 } satisfies BillingOpStatusResponse
 
 const PENDING_CREATOR_CHECKOUT = {
@@ -94,8 +94,8 @@ const PENDING_CREATOR_CHECKOUT = {
   selection: {
     planMode: 'personal',
     tierKey: 'creator',
-    billingCycle: 'yearly'
-  }
+    billingCycle: 'yearly',
+  },
 } satisfies Omit<PendingSubscriptionCheckout, 'attemptedAt'>
 
 async function mockGraphBootExtras(page: Page) {
@@ -124,7 +124,7 @@ interface RecoveryRoutes {
 
 async function setupRecovery(
   page: Page,
-  operation: BillingOpStatusResponse
+  operation: BillingOpStatusResponse,
 ): Promise<RecoveryRoutes> {
   const ws = workspace('personal', 'owner')
   const pollRequests: Request[] = []
@@ -140,22 +140,24 @@ async function setupRecovery(
 
   await mockCloudBoot(page, {
     features: BOOT_FEATURES,
-    settings: { 'Comfy.TutorialCompleted': true }
+    settings: { 'Comfy.TutorialCompleted': true },
   })
   await mockGraphBootExtras(page)
   await mockBilling(page, { workspaceId: ws.id })
   await mockWorkspace(page, ws, [])
 
   await page.route('**/api/billing/status', (route) =>
-    route.fulfill(jsonRoute(STATUS_WITH_PENDING_SUBSCRIPTION))
+    route.fulfill(jsonRoute(STATUS_WITH_PENDING_SUBSCRIPTION)),
   )
   await page.route('**/api/billing/plans', (route) =>
     route.fulfill(
-      jsonRoute({ plans: [CREATOR_ANNUAL_PLAN] } satisfies BillingPlansResponse)
-    )
+      jsonRoute({
+        plans: [CREATOR_ANNUAL_PLAN],
+      } satisfies BillingPlansResponse),
+    ),
   )
   await page.route('**/api/billing/preview-subscribe', (route) =>
-    route.fulfill(jsonRoute(NEW_CREATOR_SUBSCRIPTION))
+    route.fulfill(jsonRoute(NEW_CREATOR_SUBSCRIPTION)),
   )
   await page.route(`**/api/billing/ops/${RECOVERY_OPERATION_ID}`, (route) => {
     pollRequests.push(route.request())
@@ -171,30 +173,30 @@ async function setupRecovery(
           window as unknown as {
             __hostedOpens: string[]
           }
-        ).__hostedOpens
-      ])
+        ).__hostedOpens,
+      ]),
   }
 }
 
 async function seedPendingCheckout(
   page: Page,
-  entry: Omit<PendingSubscriptionCheckout, 'attemptedAt'>
+  entry: Omit<PendingSubscriptionCheckout, 'attemptedAt'>,
 ) {
   await page.addInitScript(
     ({ key, seeded }) => {
       sessionStorage.setItem(
         key,
-        JSON.stringify({ ...seeded, attemptedAt: Date.now() - 60_000 })
+        JSON.stringify({ ...seeded, attemptedAt: Date.now() - 60_000 }),
       )
     },
-    { key: PENDING_CHECKOUT_STORAGE_KEY, seeded: entry }
+    { key: PENDING_CHECKOUT_STORAGE_KEY, seeded: entry },
   )
 }
 
 function readPendingCheckout(page: Page) {
   return page.evaluate(
     (key) => sessionStorage.getItem(key),
-    PENDING_CHECKOUT_STORAGE_KEY
+    PENDING_CHECKOUT_STORAGE_KEY,
   )
 }
 
@@ -203,7 +205,7 @@ const confirmPaymentHeading = (page: Page) =>
 
 test.describe('Operation recovery rail (FE-2485)', { tag: '@cloud' }, () => {
   test('adopts a server-reported pending operation exactly once, on one rail', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const routes = await setupRecovery(page, PENDING_OPERATION)
@@ -227,7 +229,7 @@ test.describe('Operation recovery rail (FE-2485)', { tag: '@cloud' }, () => {
     test.use({ billingNewUx: false })
 
     test('still restores the tier and cycle from the host pointer when recovery fails', async ({
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
       await seedPendingCheckout(page, PENDING_CREATOR_CHECKOUT)
@@ -238,10 +240,12 @@ test.describe('Operation recovery rail (FE-2485)', { tag: '@cloud' }, () => {
       await cloudAppExpect(confirmPaymentHeading(page)).toBeVisible()
       const checkoutDialog = page.getByRole('dialog')
       await expect(
-        checkoutDialog.getByRole('button', { name: 'Subscribe to Creator' })
+        checkoutDialog.getByRole('button', { name: 'Subscribe to Creator' }),
       ).toBeVisible()
       await expect(
-        checkoutDialog.getByText('$336 Billed yearly').filter({ visible: true })
+        checkoutDialog
+          .getByText('$336 Billed yearly')
+          .filter({ visible: true }),
       ).toBeVisible()
       await expect.poll(() => readPendingCheckout(page)).toBeNull()
     })

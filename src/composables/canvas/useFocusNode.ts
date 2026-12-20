@@ -46,13 +46,13 @@ export function useFocusNode() {
       return
     }
     activeCanvas.animateToBounds(node.boundingRect, {
-      viewport: visibleCanvasViewport(activeCanvas)
+      viewport: visibleCanvasViewport(activeCanvas),
     })
   }
 
   async function focusNode(
     nodeId: string,
-    executionIdMap?: Map<string, LGraphNode>
+    executionIdMap?: Map<string, LGraphNode>,
   ) {
     if (!canvasStore.canvas) return
 
@@ -66,6 +66,6 @@ export function useFocusNode() {
 
   return {
     focusNode,
-    focusNodeInstance
+    focusNodeInstance,
   }
 }

@@ -7,13 +7,13 @@ import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGr
 const LOAD_IMAGE_TYPE = 'LoadImage'
 
 export const catalog: WidgetCatalog = {
-  types: { [LOAD_IMAGE_TYPE]: { widget_order: ['image', 'upload'] } }
+  types: { [LOAD_IMAGE_TYPE]: { widget_order: ['image', 'upload'] } },
 }
 
 export const emptySeed: WorkflowJSON = { nodes: [], links: [] }
 
 export const AGENT_NODE_IDS = [
-  7_010_001, 7_010_002, 7_010_003, 7_010_004, 7_010_005
+  7_010_001, 7_010_002, 7_010_003, 7_010_004, 7_010_005,
 ] as const
 
 export interface AgentNodeAppearance {
@@ -25,7 +25,7 @@ export interface AgentNodeAppearance {
 export function addLoadImageNode(
   nodeId: number,
   index: number,
-  appearance: AgentNodeAppearance = {}
+  appearance: AgentNodeAppearance = {},
 ): RecordedGraphOperation {
   const pos = [120 + index * 260, 140]
   return {
@@ -43,10 +43,10 @@ export function addLoadImageNode(
       outputs: [],
       properties: {},
       widgets_values: [`agent-${index + 1}.png`, 'image'],
-      ...appearance
+      ...appearance,
     },
     node_id: nodeId,
-    class_type: LOAD_IMAGE_TYPE
+    class_type: LOAD_IMAGE_TYPE,
   }
 }
 
@@ -60,7 +60,7 @@ export function deleteNode(nodeId: number): RecordedGraphOperation {
 
 export function setNodeTitle(
   nodeId: number,
-  title: string
+  title: string,
 ): RecordedGraphOperation {
   return { op: 'set_node_field', node_id: nodeId, field: 'title', value: title }
 }
@@ -71,6 +71,6 @@ export const APPEARANCE_PIN = {
   issue: {
     type: 'issue',
     description:
-      'https://linear.app/comfyorg/issue/FE-3494/crdt-sync-local-node-colourshapeproperties-edits-are-not-written-back'
-  }
+      'https://linear.app/comfyorg/issue/FE-3494/crdt-sync-local-node-colourshapeproperties-edits-are-not-written-back',
+  },
 } as const

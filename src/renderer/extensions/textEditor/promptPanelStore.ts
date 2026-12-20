@@ -8,7 +8,7 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   PromptEditorClosedMetadata,
-  PromptEditorOpenedMetadata
+  PromptEditorOpenedMetadata,
 } from '@comfyorg/telemetry/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
@@ -69,7 +69,7 @@ export const usePromptPanelStore = defineStore('promptPanel', () => {
     const node = graph?.getNodeById(current.node.id)
     const widget = node?.widgets?.find(
       ({ name, type }) =>
-        name === current.widget.name && type === current.widget.type
+        name === current.widget.name && type === current.widget.type,
     )
     if (!graph || !node || !widget) {
       close()
@@ -101,11 +101,11 @@ export const usePromptPanelStore = defineStore('promptPanel', () => {
       opened: {
         surface: 'panel',
         trigger: 'expand_button',
-        ...promptEditorExperiment.experimentPropertiesFor('panel')
+        ...promptEditorExperiment.experimentPropertiesFor('panel'),
       },
       openedAt: performance.now(),
       inputCount: 0,
-      nodeSwitchCount: 0
+      nodeSwitchCount: 0,
     }
     useTelemetry()?.trackPromptEditorOpened(session.opened)
     return true
@@ -131,7 +131,7 @@ export const usePromptPanelStore = defineStore('promptPanel', () => {
   }
 
   function reportSessionEnd(
-    endReason: PromptEditorClosedMetadata['end_reason']
+    endReason: PromptEditorClosedMetadata['end_reason'],
   ) {
     if (!session) return
     useTelemetry()?.trackPromptEditorClosed({
@@ -139,13 +139,13 @@ export const usePromptPanelStore = defineStore('promptPanel', () => {
       end_reason: endReason,
       duration_ms: Math.round(performance.now() - session.openedAt),
       input_count: session.inputCount,
-      node_switch_count: session.nodeSwitchCount
+      node_switch_count: session.nodeSwitchCount,
     })
     session = undefined
   }
 
   function close(
-    endReason: PromptEditorClosedMetadata['end_reason'] = 'close'
+    endReason: PromptEditorClosedMetadata['end_reason'] = 'close',
   ) {
     releaseTarget?.()
     releaseTarget = undefined
@@ -161,11 +161,11 @@ export const usePromptPanelStore = defineStore('promptPanel', () => {
     () => propertiesPanelStore.isOpen,
     (isOpen) => {
       if (!isOpen) close()
-    }
+    },
   )
   watch(
     () => workflowStore.activeWorkflow,
-    () => close()
+    () => close(),
   )
   propertiesPanelStore.$onAction(({ name, args }) => {
     const requestsView =
@@ -184,6 +184,6 @@ export const usePromptPanelStore = defineStore('promptPanel', () => {
     open,
     follow,
     recordInput,
-    close
+    close,
   }
 })

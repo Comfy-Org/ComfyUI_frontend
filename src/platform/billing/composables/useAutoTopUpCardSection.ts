@@ -1,6 +1,6 @@
 import {
   autoTopUpOffView,
-  isAutoTopUpNotAvailable
+  isAutoTopUpNotAvailable,
 } from '@comfyorg/account-core/billing'
 import { autoTopUpCardView } from '@comfyorg/account-ui/billing'
 import { computedAsync } from '@vueuse/core'
@@ -28,7 +28,7 @@ export function useAutoTopUpCardSection(shown: MaybeRefOrGetter<boolean>) {
     (visible) => {
       if (visible) ensureRead()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   useAutoTopUpCardViewed(() => {
@@ -46,7 +46,7 @@ export function useAutoTopUpCardSection(shown: MaybeRefOrGetter<boolean>) {
     state.value.kind === 'loaded' &&
     state.value.settings.status === 'off'
       ? state.value.settings
-      : null
+      : null,
   )
 
   const savedPaymentMethodsRead = computedAsync(async () => {
@@ -55,7 +55,7 @@ export function useAutoTopUpCardSection(shown: MaybeRefOrGetter<boolean>) {
       !offSettings.value ||
       autoTopUpOffView({
         setup: autoTopUpSetup.value,
-        savedPaymentMethodCount: null
+        savedPaymentMethodCount: null,
       }) === 'off'
     ) {
       return null
@@ -66,7 +66,7 @@ export function useAutoTopUpCardSection(shown: MaybeRefOrGetter<boolean>) {
     }
     reportSavedPaymentMethodsReadFailure(
       result.code,
-      'auto_top_up_payment_methods_read_failed'
+      'auto_top_up_payment_methods_read_failed',
     )
     return null
   }, null)
@@ -76,7 +76,7 @@ export function useAutoTopUpCardSection(shown: MaybeRefOrGetter<boolean>) {
     return autoTopUpOffView({
       setup: autoTopUpSetup.value,
       savedPaymentMethodCount:
-        read?.scope === scope.value ? read.methods.length : null
+        read?.scope === scope.value ? read.methods.length : null,
     })
   })
 
@@ -86,14 +86,14 @@ export function useAutoTopUpCardSection(shown: MaybeRefOrGetter<boolean>) {
           state.value.settings,
           offView.value,
           copy.value,
-          locale.value
+          locale.value,
         ).action
-      : 'turn_on'
+      : 'turn_on',
   )
 
   const { href, open } = usePlatformBillingLink(
     () => platformAutoTopUpPath(action.value),
-    () => ({ target: 'auto_top_up', action: action.value })
+    () => ({ target: 'auto_top_up', action: action.value }),
   )
 
   return {
@@ -103,6 +103,6 @@ export function useAutoTopUpCardSection(shown: MaybeRefOrGetter<boolean>) {
     copy,
     retry,
     href,
-    open
+    open,
   }
 }

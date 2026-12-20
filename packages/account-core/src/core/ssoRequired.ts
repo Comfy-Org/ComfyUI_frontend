@@ -17,7 +17,7 @@ const ACCOUNT_OUTSIDE_ORGANIZATION_SERVER_CODE = 'account_outside_organization'
 
 export function isAccountOutsideOrganizationRefusal(
   status: number,
-  body: unknown
+  body: unknown,
 ): boolean {
   return (
     status === 403 &&

@@ -4,11 +4,11 @@ import { mergeTests } from '@playwright/test'
 import { accessibilityFixture } from '@e2e/fixtures/accessibilityFixture'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import {
   SHORTCUT_PACK_SCRIPT,
-  shortcutPackSource
+  shortcutPackSource,
 } from '@e2e/fixtures/data/shortcutPackFixture'
 
 const test = mergeTests(comfyPageFixture, accessibilityFixture)
@@ -23,18 +23,18 @@ test.describe('Dialog accessibility', { tag: '@a11y' }, () => {
       'landmark-no-duplicate-main': 1,
       'landmark-unique': 2,
       'meta-viewport': 1,
-      'scrollable-region-focusable': 1
+      'scrollable-region-focusable': 1,
     })
   })
 
   test('settings dialog Appearance panel', async ({
     comfyPage,
-    accessibility
+    accessibility,
   }) => {
     await comfyPage.settingDialog.open()
     await comfyPage.settingDialog.category('Appearance').click()
     await expect(
-      comfyPage.settingDialog.contentArea.getByText('Color Palette')
+      comfyPage.settingDialog.contentArea.getByText('Color Palette'),
     ).toBeVisible()
 
     await accessibility.expectOnlyKnownViolations({
@@ -43,13 +43,13 @@ test.describe('Dialog accessibility', { tag: '@a11y' }, () => {
       'landmark-no-duplicate-main': 1,
       'landmark-unique': 2,
       'meta-viewport': 1,
-      'scrollable-region-focusable': 1
+      'scrollable-region-focusable': 1,
     })
   })
 
   test('settings dialog Keybinding panel', async ({
     comfyPage,
-    accessibility
+    accessibility,
   }) => {
     await comfyPage.settingDialog.open()
     await comfyPage.settingDialog.category('Keybinding').click()
@@ -62,7 +62,7 @@ test.describe('Dialog accessibility', { tag: '@a11y' }, () => {
       'landmark-no-duplicate-main': 1,
       'landmark-unique': 2,
       'meta-viewport': 1,
-      'scrollable-region-focusable': 1
+      'scrollable-region-focusable': 1,
     })
   })
 
@@ -70,27 +70,27 @@ test.describe('Dialog accessibility', { tag: '@a11y' }, () => {
     test.beforeEach(async ({ page }) => {
       await page.route('**/extensions', (route) =>
         route.fulfill({
-          json: [SHORTCUT_PACK_SCRIPT] satisfies GetExtensionsResponse
-        })
+          json: [SHORTCUT_PACK_SCRIPT] satisfies GetExtensionsResponse,
+        }),
       )
       await page.route(`**${SHORTCUT_PACK_SCRIPT}*`, (route) =>
         route.fulfill({
           contentType: 'text/javascript',
-          body: shortcutPackSource
-        })
+          body: shortcutPackSource,
+        }),
       )
     })
 
     test('with an installed extension pack', async ({
       comfyPage,
-      accessibility
+      accessibility,
     }) => {
       await comfyPage.settingDialog.open()
       await comfyPage.settingDialog.category('Extension').click()
       await expect(
         comfyPage.settingDialog.contentArea.getByRole('switch', {
-          name: 'Extension folder shortcut-pack'
-        })
+          name: 'Extension folder shortcut-pack',
+        }),
       ).toBeVisible()
       await expect(comfyPage.settingDialog.extensionActionsButton).toBeVisible()
 
@@ -100,7 +100,7 @@ test.describe('Dialog accessibility', { tag: '@a11y' }, () => {
         'landmark-no-duplicate-main': 1,
         'landmark-unique': 2,
         'meta-viewport': 1,
-        'scrollable-region-focusable': 1
+        'scrollable-region-focusable': 1,
       })
     })
   })
@@ -114,7 +114,7 @@ test.describe('Dialog accessibility', { tag: '@a11y' }, () => {
       'landmark-no-duplicate-main': 1,
       'landmark-unique': 2,
       'meta-viewport': 1,
-      'scrollable-region-focusable': 1
+      'scrollable-region-focusable': 1,
     })
   })
 
@@ -127,7 +127,7 @@ test.describe('Dialog accessibility', { tag: '@a11y' }, () => {
       'landmark-no-duplicate-main': 1,
       'landmark-unique': 1,
       'meta-viewport': 1,
-      'scrollable-region-focusable': 1
+      'scrollable-region-focusable': 1,
     })
   })
 
@@ -137,7 +137,7 @@ test.describe('Dialog accessibility', { tag: '@a11y' }, () => {
 
     await accessibility.expectOnlyKnownViolations({
       'color-contrast': 2,
-      'meta-viewport': 1
+      'meta-viewport': 1,
     })
   })
 
@@ -152,7 +152,7 @@ test.describe('Dialog accessibility', { tag: '@a11y' }, () => {
         'landmark-no-duplicate-main': 1,
         'landmark-unique': 2,
         'meta-viewport': 1,
-        'scrollable-region-focusable': 1
+        'scrollable-region-focusable': 1,
       })
     })
   })

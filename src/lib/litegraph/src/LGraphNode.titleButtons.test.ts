@@ -11,7 +11,7 @@ describe('LGraphNode Title Buttons', () => {
       const button = node.addTitleButton({
         name: 'test_button',
         text: 'X',
-        fgColor: '#FF0000'
+        fgColor: '#FF0000',
       })
 
       expect(button).toBeInstanceOf(LGraphButton)
@@ -54,7 +54,7 @@ describe('LGraphNode Title Buttons', () => {
 
       const button = node.addTitleButton({
         name: 'close_button',
-        text: 'X'
+        text: 'X',
       })
 
       button.getWidth = vi.fn().mockReturnValue(20)
@@ -63,14 +63,14 @@ describe('LGraphNode Title Buttons', () => {
 
       const canvas = {
         ctx: {} as CanvasRenderingContext2D,
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       const onTitleButtonClickSpy = vi.spyOn(node, 'onTitleButtonClick')
 
       const clickPosRelativeToNode: [number, number] = [
         265 - node.pos[0],
-        178 - node.pos[1]
+        178 - node.pos[1],
       ]
 
       if (node.title_buttons.length && !node.flags.collapsed) {
@@ -92,8 +92,8 @@ describe('LGraphNode Title Buttons', () => {
         'litegraph:node-title-button-clicked',
         {
           node: node,
-          button: button
-        }
+          button: button,
+        },
       )
     })
 
@@ -104,7 +104,7 @@ describe('LGraphNode Title Buttons', () => {
 
       const button = node.addTitleButton({
         name: 'test_button',
-        text: 'T'
+        text: 'T',
       })
 
       button.getWidth = vi.fn().mockReturnValue(20)
@@ -113,12 +113,12 @@ describe('LGraphNode Title Buttons', () => {
 
       const canvas = {
         ctx: {} as CanvasRenderingContext2D,
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       const clickPosRelativeToNode: [number, number] = [
         150 - node.pos[0],
-        180 - node.pos[1]
+        180 - node.pos[1],
       ]
 
       const onTitleButtonClickSpy = vi.spyOn(node, 'onTitleButtonClick')
@@ -151,12 +151,12 @@ describe('LGraphNode Title Buttons', () => {
 
       const button1 = node.addTitleButton({
         name: 'button1',
-        text: 'A'
+        text: 'A',
       })
 
       const button2 = node.addTitleButton({
         name: 'button2',
-        text: 'B'
+        text: 'B',
       })
 
       button1.getWidth = vi.fn().mockReturnValue(20)
@@ -167,7 +167,7 @@ describe('LGraphNode Title Buttons', () => {
 
       const canvas = {
         ctx: {} as CanvasRenderingContext2D,
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       const onTitleButtonClickSpy = vi.spyOn(node, 'onTitleButtonClick')
@@ -175,7 +175,7 @@ describe('LGraphNode Title Buttons', () => {
       const titleY = 178
       const clickPosRelativeToNode: [number, number] = [
         255 - node.pos[0],
-        titleY - node.pos[1]
+        titleY - node.pos[1],
       ]
 
       if (node.title_buttons.length && !node.flags.collapsed) {
@@ -198,8 +198,8 @@ describe('LGraphNode Title Buttons', () => {
         'litegraph:node-title-button-clicked',
         {
           node: node,
-          button: button2
-        }
+          button: button2,
+        },
       )
     })
 
@@ -210,12 +210,12 @@ describe('LGraphNode Title Buttons', () => {
 
       const button1 = node.addTitleButton({
         name: 'invisible_button',
-        text: ''
+        text: '',
       })
 
       const button2 = node.addTitleButton({
         name: 'visible_button',
-        text: 'V'
+        text: 'V',
       })
 
       button1.getWidth = vi.fn().mockReturnValue(20)
@@ -227,7 +227,7 @@ describe('LGraphNode Title Buttons', () => {
 
       const canvas = {
         ctx: {} as CanvasRenderingContext2D,
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       const onTitleButtonClickSpy = vi.spyOn(node, 'onTitleButtonClick')
@@ -235,7 +235,7 @@ describe('LGraphNode Title Buttons', () => {
       const titleY = 178
       const clickPosRelativeToNode: [number, number] = [
         265 - node.pos[0],
-        titleY - node.pos[1]
+        titleY - node.pos[1],
       ]
 
       if (node.title_buttons.length && !node.flags.collapsed) {
@@ -258,8 +258,8 @@ describe('LGraphNode Title Buttons', () => {
         'litegraph:node-title-button-clicked',
         {
           node: node,
-          button: button2
-        }
+          button: button2,
+        },
       )
     })
   })
@@ -270,7 +270,7 @@ describe('LGraphNode Title Buttons', () => {
       const button = new LGraphButton({ name: 'test_button', text: 'X' })
 
       const canvas = {
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       node.onTitleButtonClick(button, canvas)
@@ -279,8 +279,8 @@ describe('LGraphNode Title Buttons', () => {
         'litegraph:node-title-button-clicked',
         {
           node: node,
-          button: button
-        }
+          button: button,
+        },
       )
     })
   })

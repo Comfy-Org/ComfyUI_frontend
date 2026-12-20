@@ -13,7 +13,7 @@ function formatDisplayName(folderName: string): string {
     vae: 'VAE',
     sam2: 'SAM 2',
     controlnet: 'ControlNet',
-    gligen: 'GLIGEN'
+    gligen: 'GLIGEN',
   }
 
   if (specialCases[folderName]) {
@@ -39,7 +39,7 @@ export const useModelTypes = createSharedComposable(() => {
     isReady,
     isLoading,
     error,
-    execute
+    execute,
   } = useAsyncState(
     async (): Promise<ModelTypeOption[]> => {
       const response = await api.getModelFolders()
@@ -47,12 +47,12 @@ export const useModelTypes = createSharedComposable(() => {
         .filter(
           (folder) =>
             !DISALLOWED_MODEL_TYPES.includes(
-              folder.name as (typeof DISALLOWED_MODEL_TYPES)[number]
-            )
+              folder.name as (typeof DISALLOWED_MODEL_TYPES)[number],
+            ),
         )
         .map((folder) => ({
           name: formatDisplayName(folder.name),
-          value: folder.name
+          value: folder.name,
         }))
         .sort((a, b) => a.name.localeCompare(b.name))
     },
@@ -61,8 +61,8 @@ export const useModelTypes = createSharedComposable(() => {
       immediate: false,
       onError: (err) => {
         console.error('Failed to fetch model types:', err)
-      }
-    }
+      },
+    },
   )
 
   async function fetchModelTypes() {
@@ -75,6 +75,6 @@ export const useModelTypes = createSharedComposable(() => {
     modelTypes,
     isLoading,
     error,
-    fetchModelTypes
+    fetchModelTypes,
   }
 })

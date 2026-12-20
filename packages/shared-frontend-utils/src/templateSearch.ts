@@ -21,7 +21,7 @@ const SEARCH_FIELDS = [
   'description',
   'tags',
   'models',
-  'name'
+  'name',
 ] as const
 
 const USAGE_TIEBREAK_BAND = 0.05
@@ -75,7 +75,7 @@ function searchOptions(combineWith: 'AND' | 'OR' = 'AND') {
     prefix: true,
     fuzzy: termFuzziness,
     combineWith,
-    tokenize
+    tokenize,
   }
 }
 
@@ -91,17 +91,17 @@ const MODALITY_STEMS: Record<string, string> = {
   video: 'video',
   a: 'audio',
   s: 'audio',
-  m: 'music'
+  m: 'music',
 }
 
 const SAME_MODALITY_EDIT: Record<string, string> = {
   image: 'image edit',
   video: 'video edit',
-  audio: 'audio edit'
+  audio: 'audio edit',
 }
 
 const ACRONYMS: Record<string, string> = {
-  cn: 'controlnet'
+  cn: 'controlnet',
 }
 
 function ownValue(record: Record<string, string>, key: string) {
@@ -135,7 +135,7 @@ export function expandQuery(query: string): string | null {
 }
 
 export function createTemplateSearchIndex(
-  templates: SearchableTemplate[]
+  templates: SearchableTemplate[],
 ): MiniSearch<SearchableTemplate> {
   const index = new MiniSearch<SearchableTemplate>({
     idField: 'name',
@@ -150,7 +150,7 @@ export function createTemplateSearchIndex(
       return Array.isArray(value) ? value.join(' ') : (value as string)
     },
     tokenize,
-    searchOptions: searchOptions('AND')
+    searchOptions: searchOptions('AND'),
   })
   index.addAll(uniqBy(templates, (template) => template.name))
   return index
@@ -163,7 +163,7 @@ function searchRankMultiplier(searchRank: number | undefined): number {
 export function rankByRelevanceThenUsage(hits: SearchResult[]): SearchResult[] {
   const ranked = hits.map((hit) => ({
     hit,
-    score: hit.score * searchRankMultiplier(Number(hit.searchRank ?? 0))
+    score: hit.score * searchRankMultiplier(Number(hit.searchRank ?? 0)),
   }))
   const bandSize =
     ranked.reduce((max, entry) => Math.max(max, entry.score), 0) *
@@ -183,10 +183,10 @@ export function rankByRelevanceThenUsage(hits: SearchResult[]): SearchResult[] {
 
 function wordMatches(
   index: MiniSearch<SearchableTemplate>,
-  word: string
+  word: string,
 ): Set<string> {
   const ids = new Set(
-    index.search(word, searchOptions('AND')).map((hit) => String(hit.id))
+    index.search(word, searchOptions('AND')).map((hit) => String(hit.id)),
   )
   const parts = tokenize(word).filter((token) => token !== word.toLowerCase())
   if (parts.length > 1) {
@@ -198,7 +198,7 @@ function wordMatches(
 
 function everyWordHits(
   index: MiniSearch<SearchableTemplate>,
-  query: string
+  query: string,
 ): SearchResult[] {
   const perWord = query
     .split(/\s+/)
@@ -212,7 +212,7 @@ function everyWordHits(
 export function searchTemplates(
   index: MiniSearch<SearchableTemplate>,
   query: string,
-  { everyTerm = false }: { everyTerm?: boolean } = {}
+  { everyTerm = false }: { everyTerm?: boolean } = {},
 ): string[] {
   const trimmed = query.trim()
   if (!trimmed) return []

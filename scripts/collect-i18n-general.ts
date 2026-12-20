@@ -4,11 +4,11 @@ import './vite-define-shim'
 
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '../browser_tests/fixtures/ComfyPage'
 import {
   formatCamelCase,
-  normalizeI18nKey
+  normalizeI18nKey,
 } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { CORE_MENU_COMMANDS } from '../src/constants/coreMenuCommands'
 import { SERVER_CONFIG_ITEMS } from '../src/constants/serverConfig'
@@ -53,8 +53,8 @@ test('collect-i18n-general', async ({ comfyPage }) => {
       const commandsById = new Map(
         [
           ...(load3dExtension.commands ?? []),
-          ...app.extensionManager.command.commands
-        ].map((command) => [command.id, command])
+          ...app.extensionManager.command.commands,
+        ].map((command) => [command.id, command]),
       )
 
       return Array.from(commandsById.values()).map((command) => {
@@ -78,13 +78,13 @@ test('collect-i18n-general', async ({ comfyPage }) => {
 
   const menuLabels = extractMenuCommandLocaleStrings()
   const commandMenuLabels = new Set(
-    commands.map((command) => command.menubarLabel ?? command.label ?? '')
+    commands.map((command) => command.menubarLabel ?? command.label ?? ''),
   )
   const allLabels = new Set([...menuLabels, ...commandMenuLabels])
   allLabels.delete('')
 
   const allLabelsLocale = Object.fromEntries(
-    Array.from(allLabels).map((label) => [normalizeI18nKey(label), label])
+    Array.from(allLabels).map((label) => [normalizeI18nKey(label), label]),
   )
 
   const allCommandsLocale = Object.fromEntries(
@@ -92,9 +92,9 @@ test('collect-i18n-general', async ({ comfyPage }) => {
       normalizeI18nKey(command.id),
       {
         label: command.label,
-        tooltip: command.tooltip
-      }
-    ])
+        tooltip: command.tooltip,
+      },
+    ]),
   )
 
   const settings = await comfyPage.page.evaluate(async () => {
@@ -119,7 +119,7 @@ test('collect-i18n-general', async ({ comfyPage }) => {
           name: setting.name,
           tooltip: setting.tooltip,
           category: setting.category,
-          options: resolvedOptions
+          options: resolvedOptions,
         }
       })
   })
@@ -135,12 +135,12 @@ test('collect-i18n-general', async ({ comfyPage }) => {
           options:
             optionLabels && setting.id !== 'Comfy.Locale'
               ? Object.fromEntries(
-                  optionLabels.map((label) => [normalizeI18nKey(label), label])
+                  optionLabels.map((label) => [normalizeI18nKey(label), label]),
                 )
-              : undefined
-        }
+              : undefined,
+        },
       ]
-    })
+    }),
   )
 
   const allSettingCategoriesLocale = Object.fromEntries(
@@ -150,8 +150,8 @@ test('collect-i18n-general', async ({ comfyPage }) => {
       })
       .map((category: string) => [
         normalizeI18nKey(category),
-        formatCamelCase(category)
-      ])
+        formatCamelCase(category),
+      ]),
   )
 
   const allServerConfigsLocale = Object.fromEntries(
@@ -159,9 +159,9 @@ test('collect-i18n-general', async ({ comfyPage }) => {
       normalizeI18nKey(config.id),
       {
         name: config.name,
-        tooltip: config.tooltip
-      }
-    ])
+        tooltip: config.tooltip,
+      },
+    ]),
   )
 
   const allServerConfigCategoriesLocale = Object.fromEntries(
@@ -169,8 +169,8 @@ test('collect-i18n-general', async ({ comfyPage }) => {
       return config.category ?? ['General']
     }).map((category) => [
       normalizeI18nKey(category),
-      formatCamelCase(category)
-    ])
+      formatCamelCase(category),
+    ]),
   )
 
   fs.writeFileSync(
@@ -181,14 +181,14 @@ test('collect-i18n-general', async ({ comfyPage }) => {
         menuLabels: allLabelsLocale,
         settingsCategories: {
           ...locale.settingsCategories,
-          ...allSettingCategoriesLocale
+          ...allSettingCategoriesLocale,
         },
         serverConfigItems: allServerConfigsLocale,
-        serverConfigCategories: allServerConfigCategoriesLocale
+        serverConfigCategories: allServerConfigCategoriesLocale,
       },
       null,
-      2
-    )
+      2,
+    ),
   )
 
   fs.writeFileSync(commandsPath, JSON.stringify(allCommandsLocale, null, 2))
@@ -196,7 +196,7 @@ test('collect-i18n-general', async ({ comfyPage }) => {
 
   expect(JSON.parse(fs.readFileSync(commandsPath, 'utf-8'))).toMatchObject({
     Comfy_3DViewer_Open3DViewer: {
-      label: 'Open 3D Viewer (Beta) for Selected Node'
-    }
+      label: 'Open 3D Viewer (Beta) for Selected Node',
+    },
   })
 })

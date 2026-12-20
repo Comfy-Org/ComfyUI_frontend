@@ -49,7 +49,7 @@ import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import type {
   MaterialMode,
-  UpDirection
+  UpDirection,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 
 const { t } = useI18n()
@@ -67,13 +67,13 @@ const upDirectionOptions = [
   { label: '-Y', value: '-y' },
   { label: '+Y', value: '+y' },
   { label: '-Z', value: '-z' },
-  { label: '+Z', value: '+z' }
+  { label: '+Z', value: '+z' },
 ]
 
 const materialModeOptions = computed(() =>
   materialModes.map((mode) => ({
     label: t(`load3d.materialModes.${mode}`),
-    value: mode
-  }))
+    value: mode,
+  })),
 )
 </script>

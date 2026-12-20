@@ -12,7 +12,7 @@
         :title="nodeDef.display_name"
         :style="{
           backgroundColor: litegraphColors.nodeDefaultColor,
-          color: litegraphColors.nodeTitleColor
+          color: litegraphColors.nodeTitleColor,
         }"
       >
         <div class="_sb_dot headdot pr-3" data-testid="head-dot" />
@@ -35,7 +35,7 @@
         <div
           class="_sb_col _sb_inherit"
           :style="{
-            color: litegraphColors.nodeTextColor
+            color: litegraphColors.nodeTextColor,
           }"
         >
           {{ slotOutput ? slotOutput.name : '' }}
@@ -54,7 +54,7 @@
         <div
           class="_sb_col"
           :style="{
-            color: litegraphColors.widgetSecondaryTextColor
+            color: litegraphColors.widgetSecondaryTextColor,
           }"
         >
           {{ widgetInput.name }}
@@ -75,7 +75,7 @@
       data-testid="node-description"
       :style="{
         color: litegraphColors.widgetSecondaryTextColor,
-        backgroundColor: litegraphColors.widgetBackgroundColor
+        backgroundColor: litegraphColors.widgetBackgroundColor,
       }"
       :html="renderedDescription"
     />
@@ -117,14 +117,14 @@ const renderedDescription = computed(() => {
 const allInputDefs = flattenInputSpecs(nodeDef.inputs)
 const allOutputDefs = nodeDef.outputs
 const slotInputDefs = allInputDefs.filter(
-  (input) => !widgetStore.inputIsWidget(input)
+  (input) => !widgetStore.inputIsWidget(input),
 )
 const widgetInputDefs = allInputDefs.filter((input) =>
-  widgetStore.inputIsWidget(input)
+  widgetStore.inputIsWidget(input),
 )
 const truncateDefaultValue = (
   value: unknown,
-  charLimit: number = 32
+  charLimit: number = 32,
 ): string => {
   let stringValue: string
 

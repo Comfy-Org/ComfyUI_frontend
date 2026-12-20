@@ -42,7 +42,7 @@ const {
   centerLeftClass,
   centerRightClass,
   bottomLeftClass,
-  bottomRightClass
+  bottomRightClass,
 } = defineProps<{
   ratio?: 'square' | 'landscape'
   topLeftClass?: string
@@ -58,7 +58,7 @@ const topStyle = computed(() => {
 
   const ratioClasses = {
     square: 'aspect-square',
-    landscape: 'aspect-48/27'
+    landscape: 'aspect-48/27',
   }
 
   return `${baseClasses} ${ratioClasses[ratio]}`
@@ -72,7 +72,7 @@ const defaultSlotClasses = {
   'center-right':
     'absolute top-1/2 right-2 flex -translate-y-1/2 flex-wrap justify-end gap-2',
   'bottom-left': 'absolute bottom-2 left-2 flex flex-wrap justify-start gap-2',
-  'bottom-right': 'absolute right-2 bottom-2 flex flex-wrap justify-end gap-2'
+  'bottom-right': 'absolute right-2 bottom-2 flex flex-wrap justify-end gap-2',
 }
 
 const slotClasses = computed(() => ({
@@ -81,6 +81,6 @@ const slotClasses = computed(() => ({
   'center-left': cn(defaultSlotClasses['center-left'], centerLeftClass),
   'center-right': cn(defaultSlotClasses['center-right'], centerRightClass),
   'bottom-left': cn(defaultSlotClasses['bottom-left'], bottomLeftClass),
-  'bottom-right': cn(defaultSlotClasses['bottom-right'], bottomRightClass)
+  'bottom-right': cn(defaultSlotClasses['bottom-right'], bottomRightClass),
 }))
 </script>

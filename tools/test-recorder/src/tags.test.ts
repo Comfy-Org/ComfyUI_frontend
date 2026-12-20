@@ -11,7 +11,7 @@ describe('filterKnownTags', () => {
   it('separates unknown tags while retaining known tags', () => {
     expect(filterKnownTags(['@canvas', '@made-up', '@widget'])).toEqual({
       kept: ['@canvas', '@widget'],
-      unknown: ['@made-up']
+      unknown: ['@made-up'],
     })
   })
 

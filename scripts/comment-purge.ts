@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { groupBy } from 'es-toolkit'
+import { groupBy, partition } from 'es-toolkit'
 import { z } from 'zod'
 
 import { MACHINE_INSTRUCTIONS } from '../tools/oxlint-plugins/noComments'
@@ -22,12 +22,12 @@ const reportSchema = z.object({
           span: z.object({
             offset: z.number(),
             length: z.number(),
-            line: z.number()
-          })
-        })
-      )
-    })
-  )
+            line: z.number(),
+          }),
+        }),
+      ),
+    }),
+  ),
 })
 
 const oxlintConfigSchema = z.object({
@@ -35,9 +35,9 @@ const oxlintConfigSchema = z.object({
   overrides: z.array(
     z.object({
       files: z.array(z.string()),
-      rules: z.record(z.string(), z.unknown()).optional()
-    })
-  )
+      rules: z.record(z.string(), z.unknown()).optional(),
+    }),
+  ),
 })
 
 interface ReportedComment {
@@ -51,10 +51,10 @@ interface ReportedComment {
 
 function excludedPatterns(): string[] {
   const config = oxlintConfigSchema.parse(
-    JSON.parse(readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8'))
+    JSON.parse(readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8')),
   )
   const off = config.overrides.flatMap((override) =>
-    override.rules?.['comfy/no-comments'] === 'off' ? override.files : []
+    override.rules?.['comfy/no-comments'] === 'off' ? override.files : [],
   )
   return [...config.ignorePatterns, ...off]
 }
@@ -64,7 +64,7 @@ type Diagnostic = z.infer<typeof reportSchema>['diagnostics'][number]
 function reportedComment({
   filename,
   message,
-  labels
+  labels,
 }: Diagnostic): ReportedComment[] {
   const span = labels.at(0)?.span
   if (!span) return []
@@ -78,17 +78,22 @@ function reportedComment({
       start,
       end: start + text.length,
       text,
-      withProse: message.startsWith('Keep the machine instruction')
-    }
+      withProse: message.startsWith('Keep the machine instruction'),
+    },
   ]
 }
 
-function listComments(paths: string[]): ReportedComment[] {
+interface Census {
+  comments: ReportedComment[]
+  unparsed: string[]
+}
+
+function listComments(paths: string[]): Census {
   const workDir = mkdtempSync(path.join(tmpdir(), 'comment-purge-'))
   try {
     writeFileSync(
       path.join(workDir, 'census.ts'),
-      `import { noComments } from ${JSON.stringify(path.join(repoRoot, 'tools/oxlint-plugins/noComments.ts'))}\nexport default { meta: { name: 'comment-census' }, rules: { all: noComments } }\n`
+      `import { noComments } from ${JSON.stringify(path.join(repoRoot, 'tools/oxlint-plugins/noComments.ts'))}\nexport default { meta: { name: 'comment-census' }, rules: { all: noComments } }\n`,
     )
     writeFileSync(
       path.join(workDir, 'config.json'),
@@ -96,8 +101,8 @@ function listComments(paths: string[]): ReportedComment[] {
         plugins: [],
         categories: { correctness: 'off' },
         jsPlugins: ['./census.ts'],
-        rules: { 'comment-census/all': 'error' }
-      })
+        rules: { 'comment-census/all': 'error' },
+      }),
     )
     const result = spawnSync(
       process.execPath,
@@ -107,19 +112,26 @@ function listComments(paths: string[]): ReportedComment[] {
         path.join(workDir, 'config.json'),
         '-f',
         'json',
-        ...paths
+        ...paths,
       ],
-      { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024 }
+      { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024 },
     )
     const report = reportSchema.parse(JSON.parse(result.stdout))
     const excluded = excludedPatterns()
-    return report.diagnostics
-      .filter(
-        ({ code, filename }) =>
-          code?.includes('comment-census') &&
-          !excluded.some((pattern) => path.matchesGlob(filename, pattern))
-      )
-      .flatMap(reportedComment)
+    const [census, failures] = partition(
+      report.diagnostics.filter(
+        ({ filename }) =>
+          filename !== '' &&
+          !excluded.some((pattern) => path.matchesGlob(filename, pattern)),
+      ),
+      ({ code }) => code?.includes('comment-census') ?? false,
+    )
+    return {
+      comments: census.flatMap(reportedComment),
+      unparsed: failures.map(
+        ({ filename, message }) => `${filename}: ${message}`,
+      ),
+    }
   } finally {
     rmSync(workDir, { recursive: true, force: true })
   }
@@ -136,18 +148,34 @@ function innerText(comment: string): string {
     .trim()
 }
 
-function withoutProse(comment: string): string {
+function directivesIn(text: string): string[] {
+  if (text === '') return []
+  const match = MACHINE_INSTRUCTIONS.filter(({ testOnly }) => !testOnly)
+    .map(({ pattern }) => pattern.exec(text))
+    .find((found) => found !== null)
+  const lineEnd = text.indexOf('\n', match?.[0].length ?? 0)
+  const rest = lineEnd === -1 ? '' : text.slice(lineEnd + 1).trimStart()
+  const directive = match?.[0].replace(/\s*-+$/, '').trim()
+  return [...(directive ? [directive] : []), ...directivesIn(rest)]
+}
+
+const LINE_TERMINATOR = /[\n\r\u2028\u2029]/
+
+function withoutProse(comment: string, indent: string): string {
   const text = innerText(comment)
-  const match = MACHINE_INSTRUCTIONS.map(({ pattern }) =>
-    pattern.exec(text)
-  ).find((found) => found !== null)
-  if (!match) return comment
-  const directive = match[0].replace(/\s*-+$/, '').trim()
-  if (comment.startsWith('///')) return `//${directive}`
-  if (comment.startsWith('//')) return `// ${directive}`
-  return comment.startsWith('/**')
-    ? `/** ${directive} */`
-    : `/* ${directive} */`
+  const lines = directivesIn(text).flatMap((found) => found.split(/\s*\n\s*/))
+  if (lines.length === 0) return comment
+  if (comment.startsWith('///')) return `//${lines[0]}`
+  if (comment.startsWith('//')) return `// ${lines[0]}`
+  const open = comment.startsWith('/**') ? '/**' : '/*'
+  if (lines.length === 1 && !LINE_TERMINATOR.test(comment))
+    return `${open} ${lines[0]} */`
+  if (open === '/*') return `/* ${lines.join(`\n${indent}`)}\n${indent}*/`
+  return [
+    open,
+    ...lines.map((line) => `${indent} * ${line}`),
+    `${indent} */`,
+  ].join('\n')
 }
 
 function commentLine(source: string, comment: ReportedComment) {
@@ -158,7 +186,7 @@ function commentLine(source: string, comment: ReportedComment) {
     lineStart,
     lineEnd,
     before: source.slice(lineStart, comment.start),
-    after: source.slice(comment.end, lineEnd)
+    after: source.slice(comment.end, lineEnd),
   }
 }
 
@@ -177,7 +205,7 @@ function removeInlineComment(source: string, comment: ReportedComment): string {
     )
   }
   const gap =
-    comment.text.includes('\n') && before.trim() !== ''
+    LINE_TERMINATOR.test(comment.text) && before.trim() !== ''
       ? '\n'
       : separator(before)
   return (
@@ -189,9 +217,10 @@ function removeInlineComment(source: string, comment: ReportedComment): string {
 
 function removeComment(source: string, comment: ReportedComment): string {
   if (!comment.withProse) return removeInlineComment(source, comment)
+  const { before } = commentLine(source, comment)
   return (
     source.slice(0, comment.start) +
-    withoutProse(comment.text) +
+    withoutProse(comment.text, /^[ \t]*/.exec(before)?.[0] ?? '') +
     source.slice(comment.end)
   )
 }
@@ -213,14 +242,18 @@ if ((command !== 'list' && command !== 'delete') || paths.length === 0) {
   console.error('Usage: comment-purge (list | delete) <path>...')
   process.exit(2)
 }
-const comments = listComments(paths)
+const { comments, unparsed } = listComments(paths)
+if (unparsed.length > 0) {
+  console.error(`Could not parse:\n${unparsed.join('\n')}`)
+  process.exit(1)
+}
 if (command === 'list') {
   process.stdout.write(
     comments
       .map(({ file, line, text }) =>
-        [file, line, JSON.stringify(text)].join('\t')
+        [file, line, JSON.stringify(text)].join('\t'),
       )
-      .join('\n') + '\n'
+      .join('\n') + '\n',
   )
 } else {
   const files = deleteComments(comments)

@@ -13,7 +13,7 @@ describe('useSearchQueryTracking', () => {
 
   function track(
     query: Ref<string>,
-    results: Ref<{ length: number }>
+    results: Ref<{ length: number }>,
   ): EffectScope {
     const scope = effectScope()
     scope.run(() => {
@@ -43,7 +43,7 @@ describe('useSearchQueryTracking', () => {
       query: 'hello',
       query_length: 5,
       result_count: 3,
-      has_results: true
+      has_results: true,
     })
   })
 
@@ -58,7 +58,7 @@ describe('useSearchQueryTracking', () => {
       query: 'nothingmatches',
       query_length: 14,
       result_count: 0,
-      has_results: false
+      has_results: false,
     })
   })
 
@@ -109,7 +109,7 @@ describe('useSearchQueryTracking', () => {
       query: 'x'.repeat(100),
       query_length: 250,
       result_count: 1,
-      has_results: true
+      has_results: true,
     })
   })
 })

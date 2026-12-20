@@ -4,7 +4,7 @@ import {
   compareNodeIds,
   parseNodeId,
   serializeNodeId,
-  toNodeId
+  toNodeId,
 } from '@comfyorg/graph-model/nodeId'
 
 describe('nodeId', () => {
@@ -17,7 +17,7 @@ describe('nodeId', () => {
     const ids = ['node-z', '10', '2', 'node-a', '01', '1'].map(toNodeId)
 
     expect(ids.sort(compareNodeIds)).toEqual(
-      ['01', '1', '2', '10', 'node-a', 'node-z'].map(toNodeId)
+      ['01', '1', '2', '10', 'node-a', 'node-z'].map(toNodeId),
     )
   })
 
@@ -25,13 +25,13 @@ describe('nodeId', () => {
     const ids = [
       '-9007199254740993',
       '-9007199254740992',
-      '-9007199254740994'
+      '-9007199254740994',
     ].map(toNodeId)
 
     expect(ids.sort(compareNodeIds)).toEqual(
       ['-9007199254740994', '-9007199254740993', '-9007199254740992'].map(
-        toNodeId
-      )
+        toNodeId,
+      ),
     )
   })
 
@@ -84,7 +84,7 @@ describe('serializeNodeId', () => {
 
   it('preserves numeric values', () => {
     expect(serializeNodeId(Number.MAX_SAFE_INTEGER)).toBe(
-      Number.MAX_SAFE_INTEGER
+      Number.MAX_SAFE_INTEGER,
     )
   })
 })

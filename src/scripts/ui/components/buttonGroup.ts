@@ -34,8 +34,8 @@ export class ComfyButtonGroup {
   update() {
     this.element.replaceChildren(
       ...this.buttons.map((button) =>
-        button instanceof HTMLElement ? button : button.element
-      )
+        button instanceof HTMLElement ? button : button.element,
+      ),
     )
   }
 }

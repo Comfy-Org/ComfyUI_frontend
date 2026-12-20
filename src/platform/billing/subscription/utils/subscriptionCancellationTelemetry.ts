@@ -2,15 +2,15 @@ import type { BillingTelemetryFailureCategory } from '@comfyorg/account-core/bil
 
 import {
   toBillingCycle,
-  toCurrentTier
+  toCurrentTier,
 } from '@/platform/billing/subscription/utils/billingPlanTelemetry'
 import type {
   SubscriptionCancellationMetadata,
-  TelemetryDispatcher
+  TelemetryDispatcher,
 } from '@comfyorg/telemetry/types'
 import type {
   SubscriptionDuration,
-  SubscriptionTier
+  SubscriptionTier,
 } from '@comfyorg/billing-core'
 
 interface SubscriptionCancellationMetadataOptions {
@@ -24,7 +24,7 @@ export function getSubscriptionCancellationMetadata({
   cancelAt,
   duration,
   endDate,
-  tier
+  tier,
 }: SubscriptionCancellationMetadataOptions): SubscriptionCancellationMetadata {
   const effectiveEndDate = cancelAt ?? endDate
   return {
@@ -33,7 +33,7 @@ export function getSubscriptionCancellationMetadata({
     ...(duration
       ? { cycle: duration === 'ANNUAL' ? 'yearly' : 'monthly' }
       : {}),
-    ...(effectiveEndDate ? { end_date: effectiveEndDate } : {})
+    ...(effectiveEndDate ? { end_date: effectiveEndDate } : {}),
   }
 }
 
@@ -43,7 +43,7 @@ export function createCancelFlowReporter(
     SubscriptionCancellationMetadataOptions,
     'duration' | 'tier'
   >,
-  options: { confirmed?: boolean } = {}
+  options: { confirmed?: boolean } = {},
 ) {
   let confirmed = options.confirmed ?? false
   let operationFollows = false
@@ -51,7 +51,7 @@ export function createCancelFlowReporter(
     const { duration, tier } = getPlan()
     return {
       current_tier: toCurrentTier(tier),
-      cycle: toBillingCycle(duration)
+      cycle: toBillingCycle(duration),
     }
   }
 
@@ -61,7 +61,7 @@ export function createCancelFlowReporter(
         operation: 'cancel',
         stage: 'intent',
         outcome: 'pending',
-        ...plan()
+        ...plan(),
       })
     },
     confirmed(options: { operationFollows: boolean }) {
@@ -74,7 +74,7 @@ export function createCancelFlowReporter(
         operation: 'cancel',
         stage: 'abandoned',
         outcome: 'pending',
-        ...plan()
+        ...plan(),
       })
     },
     failed(failureCategory: BillingTelemetryFailureCategory) {
@@ -84,8 +84,8 @@ export function createCancelFlowReporter(
         stage: 'failed',
         outcome: 'failure',
         failure_category: failureCategory,
-        ...plan()
+        ...plan(),
       })
-    }
+    },
   }
 }

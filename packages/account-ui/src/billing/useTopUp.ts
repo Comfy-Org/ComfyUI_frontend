@@ -5,7 +5,7 @@ import type {
   CapabilitiesSnapshot,
   CapabilityDenialReason,
   TopupInvalidAmount,
-  TopupResult
+  TopupResult,
 } from '@comfyorg/account-core/billing'
 
 import type { BillingClient } from './billingClient'
@@ -44,7 +44,7 @@ const DEFAULT_MAX_AMOUNT_CENTS = 1_000_000
 
 const INVALID_AMOUNT = {
   status: 'error',
-  code: 'INVALID_AMOUNT'
+  code: 'INVALID_AMOUNT',
 } as const satisfies TopupInvalidAmount
 
 export function useTopUp(options: TopUpOptions): TopUp {
@@ -54,12 +54,12 @@ export function useTopUp(options: TopUpOptions): TopUp {
     minAmountCents = DEFAULT_MIN_AMOUNT_CENTS,
     maxAmountCents = DEFAULT_MAX_AMOUNT_CENTS,
     initialAmountCents = presetsCents[0] ?? minAmountCents,
-    creditsPerDollar
+    creditsPerDollar,
   } = options
   const attempt = usePaymentAttempt('topup', client, options)
 
   const capabilities = ref<CapabilitiesSnapshot | undefined>(
-    client.capabilities.getSnapshot()
+    client.capabilities.getSnapshot(),
   )
   const canTopUp = computed(() => capabilities.value?.capabilities.can_top_up)
   const denial = computed(() => capabilities.value?.denials.can_top_up)
@@ -75,12 +75,12 @@ export function useTopUp(options: TopUpOptions): TopUp {
     () =>
       Number.isInteger(amountCents.value) &&
       amountCents.value >= minAmountCents &&
-      amountCents.value <= maxAmountCents
+      amountCents.value <= maxAmountCents,
   )
   const credits = computed(() =>
     creditsPerDollar === undefined
       ? undefined
-      : Math.round((amountCents.value / 100) * creditsPerDollar)
+      : Math.round((amountCents.value / 100) * creditsPerDollar),
   )
 
   const submitting = ref(false)
@@ -93,7 +93,7 @@ export function useTopUp(options: TopUpOptions): TopUp {
     }
     submitting.value = true
     const outcome = await client.topup.createTopupCheckout({
-      amountCents: amountCents.value
+      amountCents: amountCents.value,
     })
     submitting.value = false
     result.value = outcome
@@ -122,6 +122,6 @@ export function useTopUp(options: TopUpOptions): TopUp {
     submitting: shallowReadonly(submitting),
     result: shallowReadonly(result),
     submit,
-    retry
+    retry,
   }
 }

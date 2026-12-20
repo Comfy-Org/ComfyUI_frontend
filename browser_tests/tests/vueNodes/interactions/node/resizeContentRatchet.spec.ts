@@ -1,6 +1,7 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
@@ -17,7 +18,7 @@ test.describe(
 
     async function selectFluxModel(
       comfyPage: ComfyPage,
-      nodeId: NodeId
+      nodeId: NodeId,
     ): Promise<void> {
       await comfyPage.page.evaluate((id) => {
         const node = window.app!.canvas.graph!.getNodeById(id)
@@ -32,7 +33,7 @@ test.describe(
     async function connectNextReferenceImage(
       comfyPage: ComfyPage,
       fluxNodeId: NodeId,
-      loadImageNodeId: NodeId
+      loadImageNodeId: NodeId,
     ): Promise<void> {
       await comfyPage.page.evaluate(
         ({ fluxNodeId, loadImageNodeId }) => {
@@ -42,26 +43,26 @@ test.describe(
           if (!fluxNode || !loadImage) throw new Error('Node not found')
           const slotIndex = fluxNode.inputs.findIndex(
             (input) =>
-              input.name.startsWith('model.images.image_') && !input.link
+              input.name.startsWith('model.images.image_') && !input.link,
           )
           if (slotIndex === -1)
             throw new Error('No empty reference-image slot found')
           loadImage.connect(0, fluxNode, slotIndex)
         },
-        { fluxNodeId, loadImageNodeId }
+        { fluxNodeId, loadImageNodeId },
       )
     }
 
     async function disconnectReferenceImage(
       comfyPage: ComfyPage,
-      fluxNodeId: NodeId
+      fluxNodeId: NodeId,
     ): Promise<void> {
       await comfyPage.page.evaluate((id) => {
         const node = window.app!.canvas.graph!.getNodeById(id)
         if (!node) throw new Error(`Node ${id} not found`)
         const slotIndex = node.inputs.findIndex(
           (input) =>
-            input.name.startsWith('model.images.image_') && input.link != null
+            input.name.startsWith('model.images.image_') && input.link != null,
         )
         if (slotIndex === -1)
           throw new Error('Connected reference-image slot not found')
@@ -70,24 +71,24 @@ test.describe(
     }
 
     test('can shrink a node below a stale content height after it grows (PM-1304)', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const flux = await comfyPage.nodeOps.addNode(
         'Flux2ImageNode',
         undefined,
-        { x: 500, y: 100 }
+        { x: 500, y: 100 },
       )
       const loadImage = await comfyPage.nodeOps.addNode(
         'LoadImage',
         undefined,
-        { x: 50, y: 100 }
+        { x: 50, y: 100 },
       )
       await comfyPage.nextFrame()
       await selectFluxModel(comfyPage, flux.id)
       await comfyPage.nextFrame()
 
       const node = new VueNodeFixture(
-        comfyPage.vueNodes.getNodeLocator(String(flux.id))
+        comfyPage.vueNodes.getNodeLocator(String(flux.id)),
       )
       await expect(node.root).toBeVisible()
 
@@ -106,14 +107,14 @@ test.describe(
       const handle = node.getResizeHandle('SE')
       await handle.hover()
       const box = await handle.boundingBox()
-      if (!box) throw new Error('SE resize handle has no bounding box')
+      assert(box, 'SE resize handle has no bounding box')
       const page = comfyPage.page
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
       await page.mouse.down()
       await page.mouse.move(
         box.x + box.width / 2,
         box.y + box.height / 2 - (grownHeight - baseline.height + 60),
-        { steps: 10 }
+        { steps: 10 },
       )
       await page.mouse.up()
       await comfyPage.nextFrame()
@@ -122,22 +123,22 @@ test.describe(
     })
 
     test('a tab-visibility cycle does not block shrinking an untouched node (PM-1312)', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const fluxA = await comfyPage.nodeOps.addNode(
         'Flux2ImageNode',
         undefined,
-        { x: 500, y: 100 }
+        { x: 500, y: 100 },
       )
       const fluxB = await comfyPage.nodeOps.addNode(
         'Flux2ImageNode',
         undefined,
-        { x: 500, y: 700 }
+        { x: 500, y: 700 },
       )
       const loadImageA = await comfyPage.nodeOps.addNode(
         'LoadImage',
         undefined,
-        { x: 50, y: 100 }
+        { x: 50, y: 100 },
       )
       await comfyPage.nextFrame()
       await selectFluxModel(comfyPage, fluxA.id)
@@ -147,10 +148,10 @@ test.describe(
       await comfyPage.nextFrame()
 
       const nodeA = new VueNodeFixture(
-        comfyPage.vueNodes.getNodeLocator(String(fluxA.id))
+        comfyPage.vueNodes.getNodeLocator(String(fluxA.id)),
       )
       const nodeB = new VueNodeFixture(
-        comfyPage.vueNodes.getNodeLocator(String(fluxB.id))
+        comfyPage.vueNodes.getNodeLocator(String(fluxB.id)),
       )
       await expect(nodeA.root).toBeVisible()
       await expect(nodeB.root).toBeVisible()
@@ -170,7 +171,7 @@ test.describe(
         await page.mouse.move(
           box.x + box.width / 2,
           box.y + box.height / 2 + deltaY,
-          { steps: 10 }
+          { steps: 10 },
         )
         await page.mouse.up()
         await comfyPage.nextFrame()
@@ -185,7 +186,7 @@ test.describe(
       await comfyPage.page.evaluate(() => {
         Object.defineProperty(document, 'visibilityState', {
           configurable: true,
-          get: () => 'hidden'
+          get: () => 'hidden',
         })
         document.dispatchEvent(new Event('visibilitychange'))
       })
@@ -193,7 +194,7 @@ test.describe(
       await comfyPage.page.evaluate(() => {
         Object.defineProperty(document, 'visibilityState', {
           configurable: true,
-          get: () => 'visible'
+          get: () => 'visible',
         })
         document.dispatchEvent(new Event('visibilitychange'))
       })
@@ -205,5 +206,5 @@ test.describe(
       await resizeBBy(-20)
       await expect.poll(getHeightB).toBeLessThan(heightBAfterCycle - 5)
     })
-  }
+  },
 )

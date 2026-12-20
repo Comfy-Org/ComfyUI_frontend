@@ -3,7 +3,7 @@ import type { MaybeRef } from 'vue'
 
 import {
   createSceneHoverHandlers,
-  useViewportNodeWiring
+  useViewportNodeWiring,
 } from '@/extensions/core/load3d/composables/useViewportNodeWiring'
 import { CameraInfoViewport } from '@comfyorg/viewport3d/cameraInfo/CameraInfoViewport'
 import type { TransformGizmoMode } from '@comfyorg/viewport3d/cameraInfo/CameraInfoViewport'
@@ -12,7 +12,7 @@ import type { CameraInfoState } from '@comfyorg/viewport3d/cameraInfo/types'
 import { toSubjectModelSource } from '@/extensions/core/load3d/cameraInfo/subjectModelFile'
 import {
   readStateFromWidgets,
-  writeWidgetValue
+  writeWidgetValue,
 } from '@/extensions/core/load3d/cameraInfo/widgetBridge'
 import type { NodeWithWidgets } from '@/extensions/core/load3d/cameraInfo/widgetBridge'
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
@@ -40,7 +40,7 @@ const WIDGET_NAMES = [
   'mode.quat_x',
   'mode.quat_y',
   'mode.quat_z',
-  'mode.quat_w'
+  'mode.quat_w',
 ] as const
 
 export function useCameraInfo(nodeRef: MaybeRef<LGraphNode | undefined>) {
@@ -62,7 +62,7 @@ export function useCameraInfo(nodeRef: MaybeRef<LGraphNode | undefined>) {
       viewport = new CameraInfoViewport(container, initialState, {
         onHandleDrag: (fieldName, value) => {
           writeWidgetValue(raw as NodeWithWidgets, fieldName, value)
-        }
+        },
       })
       wireWidgetsToOverlay(raw as NodeWithWidgets)
       wiring.wireNode(raw as LGraphNode, { viewport: () => viewport?.viewport })
@@ -80,7 +80,7 @@ export function useCameraInfo(nodeRef: MaybeRef<LGraphNode | undefined>) {
   }
 
   const { handleMouseEnter, handleMouseLeave } = createSceneHoverHandlers(
-    () => viewport?.viewport
+    () => viewport?.viewport,
   )
 
   const setGizmosVisible = (on: boolean): void => {
@@ -96,16 +96,16 @@ export function useCameraInfo(nodeRef: MaybeRef<LGraphNode | undefined>) {
   }
 
   const showSubjectModel = async (
-    modelFile: string | undefined
+    modelFile: string | undefined,
   ): Promise<void> => {
     const outcome = await viewport?.showSubjectModel(
       load3dHost,
-      modelFile ? toSubjectModelSource(modelFile) : null
+      modelFile ? toSubjectModelSource(modelFile) : null,
     )
     if (outcome?.status !== 'failed') return
     reportError(outcome.cause, {
       errorType: 'error_loading_camera_info_model',
-      surface: 'graph'
+      surface: 'graph',
     })
     reportLoadModelOutcome('failed')
   }
@@ -129,6 +129,6 @@ export function useCameraInfo(nodeRef: MaybeRef<LGraphNode | undefined>) {
     setTransformGizmoMode,
     setLookThrough,
     showSubjectModel,
-    mode
+    mode,
   }
 }

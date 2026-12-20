@@ -13,14 +13,14 @@ test.describe(
       comfyPage,
       agentPanel,
       accountSwitch,
-      consentTelemetry
+      consentTelemetry,
     }) => {
       const page = comfyPage.page
 
       await test.step('Account A signs in while its workspace is still loading', async () => {
         await expect(agentPanel.consentDialog).toHaveCount(0)
         await comfyPage.featureFlags.setServerFlagsPersistent({
-          agent: { state: 'ready' }
+          agent: { state: 'ready' },
         })
         accountSwitch.holdWorkspaceList()
         await accountSwitch.signInInAnotherTab('A')
@@ -29,9 +29,9 @@ test.describe(
           comfyPage.currentUserPopover.root.getByText(
             'account-a@test.comfy.org',
             {
-              exact: true
-            }
-          )
+              exact: true,
+            },
+          ),
         ).toBeVisible()
         await comfyPage.currentUserPopover.close()
         await expect
@@ -50,13 +50,13 @@ test.describe(
           comfyPage.currentUserPopover.root.getByText(
             'account-b@test.comfy.org',
             {
-              exact: true
-            }
-          )
+              exact: true,
+            },
+          ),
         ).toBeVisible()
         await comfyPage.currentUserPopover.close()
         await comfyPage.featureFlags.setServerFlags({
-          agent: { state: 'ready' }
+          agent: { state: 'ready' },
         })
       })
 
@@ -66,9 +66,9 @@ test.describe(
         expect(
           consentTelemetry
             .filter((e) => e.event === 'app:agent_consent_offer_exited')
-            .map((e) => e.properties.exit)
+            .map((e) => e.properties.exit),
         ).not.toContain('activation_window_complete')
       })
     })
-  }
+  },
 )

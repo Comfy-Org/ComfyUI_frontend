@@ -3,7 +3,7 @@ import type {
   BillingResult,
   BillingStatusReadOptions,
   CapabilitiesReadOptions,
-  CreditsReadOptions
+  CreditsReadOptions,
 } from '@comfyorg/account-core/billing'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -13,23 +13,23 @@ import type {
   BillingEventsResponse,
   BillingPlansResponse,
   BillingStatusResponse,
-  SavedPaymentMethod
+  SavedPaymentMethod,
 } from '@comfyorg/billing-core'
 
 export interface BillingReadRail {
   readStatus: (
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ) => Promise<BillingResult<BillingStatusResponse>>
   readBalance: (
-    options?: CreditsReadOptions
+    options?: CreditsReadOptions,
   ) => Promise<BillingResult<BillingBalanceResponse>>
   readPlans: () => Promise<BillingResult<BillingPlansResponse>>
   readCapabilities: (
-    options: CapabilitiesReadOptions
+    options: CapabilitiesReadOptions,
   ) => Promise<BillingResult<BillingCapabilitiesRead>>
   readPaymentMethods: () => Promise<BillingResult<SavedPaymentMethod[]>>
   readEvents: (
-    options?: BillingEventsReadOptions
+    options?: BillingEventsReadOptions,
   ) => Promise<BillingResult<BillingEventsResponse>>
 }
 

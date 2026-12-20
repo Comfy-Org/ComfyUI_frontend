@@ -8,7 +8,7 @@ import CloudTemplate from './CloudTemplate.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { g: { comfyOrgLogoAlt: 'ComfyOrg Logo' } } }
+  messages: { en: { g: { comfyOrgLogoAlt: 'ComfyOrg Logo' } } },
 })
 
 function stubViewportWidth(pixels: number) {
@@ -25,16 +25,16 @@ function stubViewportWidth(pixels: number) {
         onchange: null,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn()
+        dispatchEvent: vi.fn(),
       }
-    })
+    }),
   )
 }
 
 const renderWithMeta = async (meta: Record<string, unknown>) => {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/', name: 'test', component: CloudTemplate, meta }]
+    routes: [{ path: '/', name: 'test', component: CloudTemplate, meta }],
   })
   await router.push('/')
   await router.isReady()
@@ -44,9 +44,9 @@ const renderWithMeta = async (meta: Record<string, unknown>) => {
       stubs: {
         CloudHeroCarousel: { template: '<div data-testid="hero" />' },
         CloudTemplateFooter: { template: '<div data-testid="footer" />' },
-        CloudTermsNotice: { template: '<div data-testid="terms" />' }
-      }
-    }
+        CloudTermsNotice: { template: '<div data-testid="terms" />' },
+      },
+    },
   })
 }
 
@@ -68,7 +68,7 @@ describe('CloudTemplate', () => {
     await renderWithMeta({})
     expect(
       screen.queryByTestId('hero'),
-      'mounting below `xl` would download the hero video on devices that never display it'
+      'mounting below `xl` would download the hero video on devices that never display it',
     ).not.toBeInTheDocument()
   })
 
@@ -78,7 +78,7 @@ describe('CloudTemplate', () => {
     expect(screen.getByTestId('terms')).toBeInTheDocument()
     expect(
       screen.queryByTestId('footer'),
-      'the notice and the generic footer are alternatives, never both'
+      'the notice and the generic footer are alternatives, never both',
     ).not.toBeInTheDocument()
   })
 

@@ -61,11 +61,11 @@ const selectedItemMenuEntries = computed<MenuItem[]>(() => {
           {
             icon: 'icon-[lucide--download]',
             label: t('linearMode.downloadAll', {
-              count: allOutputs(item).length
+              count: allOutputs(item).length,
             }),
-            command: () => downloadAsset(item)
+            command: () => downloadAsset(item),
           },
-          ...(canDelete ? [menuSeparator] : [])
+          ...(canDelete ? [menuSeparator] : []),
         ]
       : []),
     ...(canDelete
@@ -76,10 +76,10 @@ const selectedItemMenuEntries = computed<MenuItem[]>(() => {
             command: async () => {
               if (await mediaActions.deleteAssets(item))
                 await outputs.invalidate()
-            }
-          }
+            },
+          },
         ]
-      : [])
+      : []),
   ]
 })
 
@@ -109,12 +109,12 @@ async function loadWorkflow(item: AssetItem | undefined) {
 
   if (workflow.id !== useApp().rootGraphOrUndefined?.id)
     return useApp().loadGraphData(workflow, true, true, null, {
-      initiator: 'user'
+      initiator: 'user',
     })
   const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
   if (!changeTracker)
     return useApp().loadGraphData(workflow, true, true, null, {
-      initiator: 'user'
+      initiator: 'user',
     })
   changeTracker.redoQueue = []
   await changeTracker.updateState([workflow], changeTracker.undoQueue)

@@ -189,14 +189,14 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useSecretForm } from '@/platform/secrets/composables/useSecretForm'
 import type {
   SecretMetadata,
-  SecretProviderInfo
+  SecretProviderInfo,
 } from '@/platform/secrets/types'
 
 const {
   secret,
   existingProviders = [],
   availableProviders = null,
-  mode = 'create'
+  mode = 'create',
 } = defineProps<{
   secret?: SecretMetadata
   existingProviders?: string[]
@@ -226,14 +226,14 @@ const {
   credentialType,
   fileName,
   loadSecretFromFile,
-  handleSubmit
+  handleSubmit,
 } = useSecretForm({
   mode,
   secret: () => secret,
   existingProviders: () => existingProviders,
   availableProviders: () => availableProviders,
   visible,
-  onSaved: () => emit('saved')
+  onSaved: () => emit('saved'),
 })
 
 const secretValueHint = computed(() => {

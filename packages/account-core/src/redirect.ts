@@ -8,7 +8,7 @@ function hasUrlStrippedControlChar(value: string): boolean {
 export function safeInternalPath(
   raw: string | null | undefined,
   origin: string,
-  fallback: string
+  fallback: string,
 ): string {
   if (
     typeof raw !== 'string' ||

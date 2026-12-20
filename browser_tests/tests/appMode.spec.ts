@@ -2,7 +2,7 @@ import { mergeTests } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { GraphCanvasMenu } from '@e2e/fixtures/components/GraphCanvasMenu'
 import { subgraphBreadcrumbFixture } from '@e2e/fixtures/helpers/SubgraphBreadcrumbHelper'
@@ -26,7 +26,7 @@ test.describe('App mode usage', () => {
       await expect
         .poll(async () => {
           const widths = await sidePanels.evaluateAll((panels) =>
-            panels.map((panel) => panel.getBoundingClientRect().width)
+            panels.map((panel) => panel.getBoundingClientRect().width),
           )
           return Math.min(...widths)
         })
@@ -66,25 +66,25 @@ test.describe('App mode usage', () => {
       await comfyPage.dragDrop.dragAndDropExternalResource({
         fileName: 'workflow.webp',
         filePath: './browser_tests/assets/workflowInMedia/workflow.webp',
-        preserveNativePropagation: true
+        preserveNativePropagation: true,
       })
       comfyFiles.deleteAfterTest({ filename: 'workflow.webp', type: 'input' })
 
       await expect(imageInput.selection).not.toHaveText(initialImage)
       await expect(
         centerPanel,
-        'A file with workflow should not open a new workflow'
+        'A file with workflow should not open a new workflow',
       ).toBeVisible()
     })
 
     await test.step('Dragging a url redirects to image input', async () => {
       const secondImage = await imageInput.selectedItem()
       await comfyPage.dragDrop.dragAndDropURL('/assets/images/og-image.png', {
-        preserveNativePropagation: true
+        preserveNativePropagation: true,
       })
       comfyFiles.deleteAfterTest({
         filename: 'og-image.png',
-        type: 'input'
+        type: 'input',
       })
       await expect(imageInput.selection).not.toHaveText(secondImage)
     })
@@ -96,10 +96,13 @@ test.describe('App mode usage', () => {
     await comfyPage.appMode.enterAppModeWithInputs([
       ['3', 'seed'],
       ['3', 'sampler_name'],
-      promptInput
+      promptInput,
     ])
     const seed = comfyPage.appMode.linearWidgets.filter({
-      has: comfyPage.page.getByRole('spinbutton', { name: 'seed', exact: true })
+      has: comfyPage.page.getByRole('spinbutton', {
+        name: 'seed',
+        exact: true,
+      }),
     })
     const { input, incrementButton, decrementButton } =
       comfyPage.vueNodes.getInputNumberControls(seed)
@@ -108,7 +111,7 @@ test.describe('App mode usage', () => {
     const inputBox = (await input.boundingBox())!
     const sourcePosition = {
       x: inputBox.x + inputBox.width / 2 - seedBox.x,
-      y: inputBox.y + inputBox.height / 2 - seedBox.y
+      y: inputBox.y + inputBox.height / 2 - seedBox.y,
     }
 
     await seed.dragTo(incrementButton, { sourcePosition, steps: 5 })
@@ -120,7 +123,7 @@ test.describe('App mode usage', () => {
     expect(endValue).toBeLessThan(intermediateValue)
 
     const sampler = comfyPage.appMode.linearWidgets.getByLabel('sampler_name', {
-      exact: true
+      exact: true,
     })
     await sampler.click()
 
@@ -158,7 +161,7 @@ test.describe('App mode usage', () => {
   })
 
   test('FormDropdown search Enter selects the top filtered item', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const loadImageNode = await comfyPage.nodeOps.addNode('LoadImage')
     await comfyPage.nextFrame()
@@ -174,16 +177,16 @@ test.describe('App mode usage', () => {
 
         widget.value = value
       },
-      [loadImageNode.id, initialImage] as const
+      [loadImageNode.id, initialImage] as const,
     )
     await expect.poll(() => fileComboWidget.getValue()).toBe(initialImage)
 
     await comfyPage.appMode.enterAppModeWithInputs([
-      [String(loadImageNode.id), 'image']
+      [String(loadImageNode.id), 'image'],
     ])
     await expect(comfyPage.appMode.linearWidgets).toBeVisible()
     const imageInput = comfyPage.appMode.widgets.getSelectDropdown(
-      `${loadImageNode.id}:image`
+      `${loadImageNode.id}:image`,
     )
     const popover = comfyPage.appMode.imagePickerPopover
 
@@ -196,7 +199,7 @@ test.describe('App mode usage', () => {
   })
 
   test('Shows a single side toolbar per mode, filtered to assets + apps in app mode', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { sideToolbar, nodeLibraryTab, assetsTab, appsTab } = comfyPage.menu
 
@@ -218,12 +221,12 @@ test.describe('App mode usage', () => {
 
   test('Workflow actions menu keeps the same position across graph/app mode', async ({
     comfyPage,
-    subgraphBreadcrumb
+    subgraphBreadcrumb,
   }) => {
     const { workflowActions, centerPanel } = comfyPage.appMode
 
     const graphActions = workflowActions.triggerIn(
-      subgraphBreadcrumb.panel.root
+      subgraphBreadcrumb.panel.root,
     )
     await expect(graphActions).toBeVisible()
     const graphBox = await graphActions.boundingBox()
@@ -245,7 +248,7 @@ test.describe('App mode usage', () => {
   })
 
   test('Toggle segment flips mode without opening the menu', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { workflowActions } = comfyPage.appMode
     await expect(workflowActions.viewModeToggle).toBeVisible()
@@ -258,7 +261,7 @@ test.describe('App mode usage', () => {
   })
 
   test('Toggle segment flips mode via keyboard without opening the menu', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { workflowActions } = comfyPage.appMode
     await workflowActions.enterAppModeSegment.focus()
@@ -270,7 +273,7 @@ test.describe('App mode usage', () => {
   })
 
   test('Mode toggle re-appears after exiting the builder to graph mode', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const toggle = comfyPage.appMode.workflowActions.viewModeToggle
     await expect(toggle).toBeVisible()
@@ -285,7 +288,7 @@ test.describe('App mode usage', () => {
   })
 
   test('Mode toggle survives sidebar visibility changes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const toggle = comfyPage.appMode.workflowActions.viewModeToggle
     await comfyPage.appMode.enterAppModeWithInputs([['3', 'seed']])
@@ -325,12 +328,12 @@ test.describe('App mode usage', () => {
       const initialValue = Number(await steps.inputValue())
       await mobile.tap(
         comfyPage.page.getByRole('button', { name: 'increment' }),
-        { count: 5 }
+        { count: 5 },
       )
       await expect(steps).toHaveValue(String(initialValue + 5))
       await mobile.tap(
         comfyPage.page.getByRole('button', { name: 'decrement' }),
-        { count: 3 }
+        { count: 3 },
       )
 
       await expect(steps).toHaveValue(String(initialValue + 2))
@@ -346,10 +349,10 @@ test.describe('App mode usage', () => {
       await comfyPage.appMode.mobile.navigateTab('run')
       for (let i = 0; i < widgetNames.length; i++) {
         await comfyPage.appMode.mobile.switchWorkflow(
-          `Unsaved Workflow (${i + 2})`
+          `Unsaved Workflow (${i + 2})`,
         )
         await expect(
-          widgets.getByTestId(TestIds.builder.widgetLabel)
+          widgets.getByTestId(TestIds.builder.widgetLabel),
         ).toHaveText([widgetNames[i]])
       }
     })

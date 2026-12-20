@@ -11,7 +11,7 @@ import {
   sourceNodeId,
   staleCanvasPrompt,
   targetNodeId,
-  threadId
+  threadId,
 } from '@e2e/fixtures/data/agent/inputOrder'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 
@@ -21,15 +21,15 @@ test.describe(
   () => {
     test('applies the host named input bindings over a stale canvas', async ({
       page,
-      inputOrderHost
+      inputOrderHost,
     }) => {
       const executionInputs = () =>
         page.evaluate(async () =>
           Object.fromEntries(
             Object.entries((await window.app!.graphToPrompt()).output).map(
-              ([id, node]) => [id, node.inputs]
-            )
-          )
+              ([id, node]) => [id, node.inputs],
+            ),
+          ),
         )
 
       const nodes = new VueNodeHelpers(page)
@@ -45,30 +45,30 @@ test.describe(
         await panel.open()
         await panel.sendMessage('Show the saved workflow')
         await expect(
-          panel.root.getByText(enMessages.agent.thinking).first()
+          panel.root.getByText(enMessages.agent.thinking).first(),
         ).toBeVisible()
         await inputOrderHost.waitForSubscribe()
         inputOrderHost.send({
           type: 'agent_message_done',
-          data: { message_id: messageId, thread_id: threadId }
+          data: { message_id: messageId, thread_id: threadId },
         })
       })
 
       await test.step('host values replace the stale ones on the canvas', async () => {
         await expect(
-          source.getByRole('spinbutton', { name: 'width', exact: true })
+          source.getByRole('spinbutton', { name: 'width', exact: true }),
         ).toHaveValue(hostVisibleValues.width)
         await expect(
-          source.getByRole('spinbutton', { name: 'height', exact: true })
+          source.getByRole('spinbutton', { name: 'height', exact: true }),
         ).toHaveValue(hostVisibleValues.height)
         await expect(
-          source.getByRole('spinbutton', { name: 'length', exact: true })
+          source.getByRole('spinbutton', { name: 'length', exact: true }),
         ).toHaveValue(hostVisibleValues.length)
         await expect(
-          source.getByRole('textbox', { name: 'prompt', exact: true })
+          source.getByRole('textbox', { name: 'prompt', exact: true }),
         ).toHaveValue(hostVisibleValues.prompt)
         await expect(
-          target.getByRole('combobox', { name: 'ref_image_size', exact: true })
+          target.getByRole('combobox', { name: 'ref_image_size', exact: true }),
         ).toHaveText(hostVisibleValues.refImageSize)
       })
 
@@ -76,5 +76,5 @@ test.describe(
         await expect.poll(executionInputs).toEqual(hostPrompt)
       })
     })
-  }
+  },
 )

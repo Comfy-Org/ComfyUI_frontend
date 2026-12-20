@@ -6,7 +6,7 @@ import {
   hidden,
   laidOut,
   mountNode,
-  movingTarget
+  movingTarget,
 } from './fixtures/coachmarkTargets'
 import type { CoachId, SpotlightStep } from './onboardingTours'
 import { isSettling, useCoachmarkTarget } from './useCoachmarkTarget'
@@ -33,7 +33,7 @@ describe('useCoachmarkTarget', () => {
     const scope = effectScope()
     const cardRef = ref<HTMLElement | null>(document.createElement('div'))
     const api = scope.run(() =>
-      useCoachmarkTarget(ref(step('outputs')), cardRef)
+      useCoachmarkTarget(ref(step('outputs')), cardRef),
     )!
     await vi.waitFor(() => expect(api.isPositioned.value).toBe(true))
 
@@ -42,7 +42,7 @@ describe('useCoachmarkTarget', () => {
 
     expect(
       api.isPositioned.value,
-      'a card that comes back would paint at the old coordinates before it is re-placed'
+      'a card that comes back would paint at the old coordinates before it is re-placed',
     ).toBe(false)
     scope.stop()
   })
@@ -55,7 +55,7 @@ describe('useCoachmarkTarget', () => {
 
     expect(
       api.targetMoves.value,
-      'a hidden candidate must not win over one that is actually on screen'
+      'a hidden candidate must not win over one that is actually on screen',
     ).toBe(true)
     scope.stop()
   })
@@ -68,7 +68,7 @@ describe('useCoachmarkTarget', () => {
 
     expect(
       api.targetMoves.value,
-      'a still target sharing a coach id loses its glide if an unrelated one moves'
+      'a still target sharing a coach id loses its glide if an unrelated one moves',
     ).toBe(false)
     scope.stop()
   })
@@ -79,7 +79,7 @@ describe('useCoachmarkTarget', () => {
 
     expect(
       api.targetMoves.value,
-      'a step with nothing on screen has no motion to describe'
+      'a step with nothing on screen has no motion to describe',
     ).toBe(false)
     scope.stop()
   })
@@ -93,7 +93,7 @@ describe('useCoachmarkTarget', () => {
 
     expect(
       api.targetMoves.value,
-      'the tour registers its canvas target before the node renders'
+      'the tour registers its canvas target before the node renders',
     ).toBe(true)
     scope.stop()
   })
@@ -110,7 +110,7 @@ describe('useCoachmarkTarget', () => {
     scope.stop()
     expect(
       target.listenerCount(),
-      'a subscription outliving its tour follows the node forever'
+      'a subscription outliving its tour follows the node forever',
     ).toBe(0)
   })
 
@@ -125,7 +125,7 @@ describe('useCoachmarkTarget', () => {
     expect(anchored.listenerCount()).toBe(1)
     expect(
       elsewhere.listenerCount(),
-      'a candidate the card is not anchored to must not reposition it'
+      'a candidate the card is not anchored to must not reposition it',
     ).toBe(0)
     scope.stop()
   })
@@ -138,13 +138,13 @@ describe('isSettling', () => {
     kind: 'spotlight',
     name: 'step',
     placement: 'right',
-    deferTarget: true
+    deferTarget: true,
   }
 
   it('does not track a step whose target is already in place', () => {
     expect(
       isSettling({ ...deferred, deferTarget: false }, rect, moved),
-      'an undeferred target never animates in, so nothing needs following'
+      'an undeferred target never animates in, so nothing needs following',
     ).toBe(false)
   })
 
@@ -155,7 +155,7 @@ describe('isSettling', () => {
   it('stops tracking once the rect has held still', () => {
     expect(
       isSettling(deferred, rect, rect),
-      'tracking that never disarms leaves a frame loop running for the tour'
+      'tracking that never disarms leaves a frame loop running for the tour',
     ).toBe(false)
   })
 })

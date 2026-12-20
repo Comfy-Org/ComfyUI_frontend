@@ -26,7 +26,7 @@ export interface CustomDeploymentPitch {
 }
 
 export function customDeploymentCreateUrl(
-  surface: PlatformLinkSurface
+  surface: PlatformLinkSurface,
 ): string {
   return platformSurfaceLink('/profile/builds', surface)
 }
@@ -38,9 +38,9 @@ export function customDeploymentPitch(): CustomDeploymentPitch {
     points: [
       t('deploymentSwitcher.customDeployment.pointNodes'),
       t('deploymentSwitcher.customDeployment.pointGpu'),
-      t('deploymentSwitcher.customDeployment.pointApi')
+      t('deploymentSwitcher.customDeployment.pointApi'),
     ],
     platformLabel: t('deploymentSwitcher.customDeployment.createOnPlatform'),
-    brief: CUSTOM_DEPLOYMENT_BRIEF
+    brief: CUSTOM_DEPLOYMENT_BRIEF,
   }
 }

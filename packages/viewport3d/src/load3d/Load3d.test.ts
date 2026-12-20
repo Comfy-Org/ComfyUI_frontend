@@ -8,7 +8,7 @@ import type {
   CameraState,
   GizmoMode,
   LoadModelOutcome,
-  LoaderManagerInterface
+  LoaderManagerInterface,
 } from './interfaces'
 import type { PointerNdcSource } from './load3dViewport'
 import { QuadWireframeOverlay } from './quadWireframe/QuadWireframeManager'
@@ -20,7 +20,7 @@ const {
   exportSTLMock,
   exportFBXMock,
   exportDirectMock,
-  detectFormatFromURLMock
+  detectFormatFromURLMock,
 } = vi.hoisted(() => ({
   cloneSkinnedMock: vi.fn(),
   exportGLBMock: vi.fn(),
@@ -28,11 +28,11 @@ const {
   exportSTLMock: vi.fn(),
   exportFBXMock: vi.fn(),
   exportDirectMock: vi.fn(),
-  detectFormatFromURLMock: vi.fn()
+  detectFormatFromURLMock: vi.fn(),
 }))
 
 vi.mock(import('three/examples/jsm/utils/SkeletonUtils'), () => ({
-  clone: cloneSkinnedMock
+  clone: cloneSkinnedMock,
 }))
 
 vi.mock(import('./ModelExporter'), () => ({
@@ -42,8 +42,8 @@ vi.mock(import('./ModelExporter'), () => ({
     exportSTL: exportSTLMock,
     exportFBX: exportFBXMock,
     exportDirect: exportDirectMock,
-    detectFormatFromURL: detectFormatFromURLMock
-  })
+    detectFormatFromURL: detectFormatFromURLMock,
+  }),
 }))
 
 type GizmoStub = {
@@ -92,7 +92,7 @@ function makeGizmoStub(): GizmoStub {
     getTransform: vi.fn(() => ({
       position: { x: 0, y: 0, z: 0 },
       rotation: { x: 0, y: 0, z: 0 },
-      scale: { x: 1, y: 1, z: 1 }
+      scale: { x: 1, y: 1, z: 1 },
     })),
     setupForModel: vi.fn(),
     updateCamera: vi.fn(),
@@ -101,7 +101,7 @@ function makeGizmoStub(): GizmoStub {
     removeFromScene: vi.fn(),
     ensureHelperInScene: vi.fn(),
     isEnabled: vi.fn(() => false),
-    getMode: vi.fn(() => 'translate')
+    getMode: vi.fn(() => 'translate'),
   }
 }
 
@@ -110,18 +110,18 @@ function makeInstance() {
   const modelManager: ModelManagerStub = {
     fitToViewer: vi.fn(),
     clearModel: vi.fn(),
-    getCurrentBounds: vi.fn(() => null)
+    getCurrentBounds: vi.fn(() => null),
   }
   const cameraManager: CameraManagerStub = {
     toggleCamera: vi.fn(),
     setupForModel: vi.fn(),
     reset: vi.fn(),
-    activeCamera: new THREE.PerspectiveCamera()
+    activeCamera: new THREE.PerspectiveCamera(),
   }
   const sceneManager: SceneManagerStub = {
     captureScene: vi.fn(),
     dispose: vi.fn(),
-    hasSplats: vi.fn(() => false)
+    hasSplats: vi.fn(() => false),
   }
   const controlsManager = { updateCamera: vi.fn() }
   const viewHelperManager = { recreateViewHelper: vi.fn() }
@@ -146,7 +146,7 @@ function makeInstance() {
     forceRender: vi.fn(),
     handleResize: vi.fn(),
     preRenderCallbacks: [],
-    postRenderCallbacks: []
+    postRenderCallbacks: [],
   })
 
   return {
@@ -159,7 +159,7 @@ function makeInstance() {
     viewHelperManager,
     animationManager,
     eventManager,
-    forceRender: load3d.forceRender as ReturnType<typeof vi.fn>
+    forceRender: load3d.forceRender as ReturnType<typeof vi.fn>,
   }
 }
 
@@ -189,7 +189,7 @@ describe('Load3d', () => {
 
         expect(ctx.gizmo.setMode).toHaveBeenCalledWith(mode)
         expect(ctx.forceRender).toHaveBeenCalledOnce()
-      }
+      },
     )
 
     it('resetGizmoTransform delegates to gizmoManager.reset and forces a render', () => {
@@ -223,7 +223,7 @@ describe('Load3d', () => {
       const transform = {
         position: { x: 1, y: 2, z: 3 },
         quaternion: { x: 0.1, y: 0.2, z: 0.3, w: 0.4 },
-        scale: { x: 2, y: 2, z: 2 }
+        scale: { x: 2, y: 2, z: 2 },
       }
 
       ctx.load3d.applyModelTransform(transform)
@@ -236,7 +236,7 @@ describe('Load3d', () => {
       const transform = {
         position: { x: 5, y: 6, z: 7 },
         rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 }
+        scale: { x: 1, y: 1, z: 1 },
       }
       ctx.gizmo.getTransform.mockReturnValue(transform)
 
@@ -255,7 +255,7 @@ describe('Load3d', () => {
     it('clearModel detaches the gizmo before clearing the model', () => {
       const order: string[] = []
       ctx.animationManager.dispose.mockImplementation(() =>
-        order.push('animation')
+        order.push('animation'),
       )
       ctx.gizmo.detach.mockImplementation(() => order.push('detach'))
       ctx.modelManager.clearModel.mockImplementation(() => order.push('clear'))
@@ -271,13 +271,13 @@ describe('Load3d', () => {
 
       expect(ctx.eventManager.emitEvent).toHaveBeenCalledWith(
         'modelCleared',
-        null
+        null,
       )
     })
 
     it('clearModel nulls adapterRef.current so capability queries fall back to defaults', () => {
       Object.assign(ctx.load3d, {
-        adapterRef: { current: { kind: 'splat' } }
+        adapterRef: { current: { kind: 'splat' } },
       })
       let adapterDuringModelManagerClear:
         | { kind: string; current?: unknown }
@@ -294,7 +294,7 @@ describe('Load3d', () => {
       expect(adapterDuringModelManagerClear).toEqual({ kind: 'splat' })
       expect(
         (ctx.load3d as unknown as { adapterRef: { current: unknown } })
-          .adapterRef.current
+          .adapterRef.current,
       ).toBeNull()
     })
 
@@ -302,13 +302,13 @@ describe('Load3d', () => {
       ctx.load3d.toggleCamera('orthographic')
 
       expect(ctx.cameraManager.toggleCamera).toHaveBeenCalledWith(
-        'orthographic'
+        'orthographic',
       )
       expect(ctx.controlsManager.updateCamera).toHaveBeenCalledWith(
-        ctx.cameraManager.activeCamera
+        ctx.cameraManager.activeCamera,
       )
       expect(ctx.gizmo.updateCamera).toHaveBeenCalledWith(
-        ctx.cameraManager.activeCamera
+        ctx.cameraManager.activeCamera,
       )
       expect(ctx.viewHelperManager.recreateViewHelper).toHaveBeenCalledOnce()
     })
@@ -322,7 +322,7 @@ describe('Load3d', () => {
         STATUS_MOUSE_ON_VIEWER: false,
         INITIAL_RENDER_DONE: true,
         animationManager: { isAnimationPlaying: false, dispose: vi.fn() },
-        recordingManager: { getIsRecording: vi.fn(() => false) }
+        recordingManager: { getIsRecording: vi.fn(() => false) },
       })
 
       expect(ctx.load3d.isActive()).toBe(false)
@@ -337,11 +337,11 @@ describe('Load3d', () => {
       const parent = document.createElement('div')
       Object.defineProperty(parent, 'clientWidth', {
         value: 800,
-        configurable: true
+        configurable: true,
       })
       Object.defineProperty(parent, 'clientHeight', {
         value: 600,
-        configurable: true
+        configurable: true,
       })
       const canvas = document.createElement('canvas')
       parent.appendChild(canvas)
@@ -357,7 +357,7 @@ describe('Load3d', () => {
         targetAspectRatio: 2,
         isViewerMode: false,
         cameraManager: { ...ctx.cameraManager, handleResize: cameraResize },
-        sceneManager: { ...ctx.sceneManager, handleResize: sceneResize }
+        sceneManager: { ...ctx.sceneManager, handleResize: sceneResize },
       })
 
       ctx.load3d.handleResize()
@@ -365,14 +365,14 @@ describe('Load3d', () => {
       expect(setSize).toHaveBeenCalledWith(800, 600)
       expect(
         cameraResize,
-        'an 800x600 container at a 2:1 target aspect letterboxes to 800x400'
+        'an 800x600 container at a 2:1 target aspect letterboxes to 800x400',
       ).toHaveBeenCalledWith(800, 400)
       expect(sceneResize).toHaveBeenCalledWith(800, 400)
     })
 
     function makeRenderMainSceneContext(
       backgroundType: 'color' | 'image' = 'color',
-      activeCamera: THREE.Camera = ctx.cameraManager.activeCamera
+      activeCamera: THREE.Camera = ctx.cameraManager.activeCamera,
     ) {
       const setViewport = vi.fn()
       const setScissor = vi.fn()
@@ -384,7 +384,7 @@ describe('Load3d', () => {
       const renderBackground = vi.fn()
       const getCurrentBackgroundInfo = vi.fn(() => ({
         type: backgroundType,
-        value: ''
+        value: '',
       }))
 
       const scene = {} as THREE.Scene
@@ -401,8 +401,8 @@ describe('Load3d', () => {
             state: { reset: vi.fn() },
             setClearColor,
             clear,
-            render
-          }
+            render,
+          },
         },
         targetWidth: 400,
         targetHeight: 200,
@@ -411,14 +411,14 @@ describe('Load3d', () => {
         cameraManager: {
           ...ctx.cameraManager,
           updateAspectRatio,
-          activeCamera
+          activeCamera,
         },
         sceneManager: {
           ...ctx.sceneManager,
           renderBackground,
           getCurrentBackgroundInfo,
-          scene
-        }
+          scene,
+        },
       })
 
       return {
@@ -429,7 +429,7 @@ describe('Load3d', () => {
         render,
         updateAspectRatio,
         renderBackground,
-        scene
+        scene,
       }
     }
 
@@ -458,7 +458,7 @@ describe('Load3d', () => {
       expect(viewAtRender!.offsetX).toBeCloseTo(0)
       expect(
         viewAtRender!.offsetY,
-        'the 800x400 letterboxed rect sits at y=100 in the 800x600 canvas'
+        'the 800x400 letterboxed rect sits at y=100 in the 800x600 canvas',
       ).toBe(-100)
       expect(viewAtRender!.width).toBe(800)
       expect(viewAtRender!.height).toBe(600)
@@ -486,7 +486,7 @@ describe('Load3d', () => {
       expect(r.renderBackground).toHaveBeenCalledWith()
       expect(
         r.setViewport,
-        'the first narrowing after the full-canvas pass is the top letterbox bar'
+        'the first narrowing after the full-canvas pass is the top letterbox bar',
       ).toHaveBeenNthCalledWith(2, 0, 0, 800, 100)
     })
 
@@ -497,21 +497,21 @@ describe('Load3d', () => {
 
       expect(
         r.setViewport,
-        'the background pass narrows to the letterbox rect'
+        'the background pass narrows to the letterbox rect',
       ).toHaveBeenNthCalledWith(2, 0, 100, 800, 400)
       expect(r.setScissor).toHaveBeenNthCalledWith(2, 0, 100, 800, 400)
       expect(
         r.setViewport,
-        'the scene pass restores the full canvas'
+        'the scene pass restores the full canvas',
       ).toHaveBeenNthCalledWith(3, 0, 0, 800, 600)
       expect(r.setScissor).toHaveBeenNthCalledWith(3, 0, 0, 800, 600)
 
       const backgroundOrder = r.renderBackground.mock.invocationCallOrder[0]
       expect(backgroundOrder).toBeGreaterThan(
-        r.setViewport.mock.invocationCallOrder[1]
+        r.setViewport.mock.invocationCallOrder[1],
       )
       expect(backgroundOrder).toBeLessThan(
-        r.setViewport.mock.invocationCallOrder[2]
+        r.setViewport.mock.invocationCallOrder[2],
       )
     })
 
@@ -551,11 +551,11 @@ describe('Load3d', () => {
       const canvas = document.createElement('canvas')
       Object.defineProperty(canvas, 'clientWidth', {
         value: 800,
-        configurable: true
+        configurable: true,
       })
       Object.defineProperty(canvas, 'clientHeight', {
         value: 600,
-        configurable: true
+        configurable: true,
       })
 
       Object.assign(ctx.load3d, {
@@ -569,24 +569,24 @@ describe('Load3d', () => {
           setBackgroundImage,
           updateBackgroundSize,
           backgroundTexture: {},
-          backgroundMesh: {}
-        }
+          backgroundMesh: {},
+        },
       })
 
       await ctx.load3d.setBackgroundImage('test.png')
 
       expect(setBackgroundImage).toHaveBeenCalledWith(
         'test.png',
-        '/api/view?filename=test.png'
+        '/api/view?filename=test.png',
       )
       const args = updateBackgroundSize.mock.calls[0]
       expect(
         args[2],
-        'an 800x600 container at a 2:1 target aspect letterboxes to 800x400'
+        'an 800x600 container at a 2:1 target aspect letterboxes to 800x400',
       ).toBe(800)
       expect(
         args[3],
-        'an 800x600 container at a 2:1 target aspect letterboxes to 800x400'
+        'an 800x600 container at a 2:1 target aspect letterboxes to 800x400',
       ).toBe(400)
     })
 
@@ -596,11 +596,11 @@ describe('Load3d', () => {
       const parent = document.createElement('div')
       Object.defineProperty(parent, 'clientWidth', {
         value: 400,
-        configurable: true
+        configurable: true,
       })
       Object.defineProperty(parent, 'clientHeight', {
         value: 400,
-        configurable: true
+        configurable: true,
       })
       const canvas = document.createElement('canvas')
       parent.appendChild(canvas)
@@ -614,7 +614,7 @@ describe('Load3d', () => {
         targetHeight: 0,
         isViewerMode: false,
         cameraManager: { ...ctx.cameraManager, handleResize: vi.fn() },
-        sceneManager: { ...ctx.sceneManager, handleResize: vi.fn() }
+        sceneManager: { ...ctx.sceneManager, handleResize: vi.fn() },
       })
 
       ctx.load3d.handleResize()
@@ -628,11 +628,11 @@ describe('Load3d', () => {
       const parent = document.createElement('div')
       Object.defineProperty(parent, 'clientWidth', {
         value: 400,
-        configurable: true
+        configurable: true,
       })
       Object.defineProperty(parent, 'clientHeight', {
         value: 400,
-        configurable: true
+        configurable: true,
       })
       const canvas = document.createElement('canvas')
       parent.appendChild(canvas)
@@ -646,7 +646,7 @@ describe('Load3d', () => {
         targetHeight: 0,
         isViewerMode: false,
         cameraManager: { ...ctx.cameraManager, handleResize: vi.fn() },
-        sceneManager: { ...ctx.sceneManager, handleResize: vi.fn() }
+        sceneManager: { ...ctx.sceneManager, handleResize: vi.fn() },
       })
 
       ctx.load3d.handleResize()
@@ -660,11 +660,11 @@ describe('Load3d', () => {
       const parent = document.createElement('div')
       Object.defineProperty(parent, 'clientWidth', {
         value: 400,
-        configurable: true
+        configurable: true,
       })
       Object.defineProperty(parent, 'clientHeight', {
         value: 400,
-        configurable: true
+        configurable: true,
       })
       const canvas = document.createElement('canvas')
       parent.appendChild(canvas)
@@ -678,7 +678,7 @@ describe('Load3d', () => {
         targetHeight: 0,
         isViewerMode: false,
         cameraManager: { ...ctx.cameraManager, handleResize: vi.fn() },
-        sceneManager: { ...ctx.sceneManager, handleResize: vi.fn() }
+        sceneManager: { ...ctx.sceneManager, handleResize: vi.fn() },
       })
 
       ctx.load3d.handleResize()
@@ -706,11 +706,11 @@ describe('Load3d', () => {
         animationManager: {
           update: animationUpdate,
           isAnimationPlaying: false,
-          dispose: vi.fn()
+          dispose: vi.fn(),
         },
         viewHelperManager: {
           update: viewHelperUpdate,
-          render: viewHelperRender
+          render: viewHelperRender,
         },
         controlsManager: { update: controlsUpdate },
         recordingManager: { getIsRecording: vi.fn(() => false) },
@@ -719,8 +719,8 @@ describe('Load3d', () => {
           beginRender,
           blit,
           setScissorTest: vi.fn(),
-          renderer: { state: { reset: vi.fn() } }
-        }
+          renderer: { state: { reset: vi.fn() } },
+        },
       })
 
       ;(ctx.load3d as unknown as { startAnimation(): void }).startAnimation()
@@ -732,7 +732,7 @@ describe('Load3d', () => {
 
       expect(
         animationUpdate,
-        'the first loop() runs synchronously and isActive() is true with the mouse on the node, so one tick runs'
+        'the first loop() runs synchronously and isActive() is true with the mouse on the node, so one tick runs',
       ).toHaveBeenCalledOnce()
       expect(viewHelperUpdate).toHaveBeenCalledOnce()
       expect(controlsUpdate).toHaveBeenCalledOnce()
@@ -753,7 +753,7 @@ describe('Load3d', () => {
         contextMenuAbortController: null,
         view: {
           canvas,
-          dispose: vi.fn()
+          dispose: vi.fn(),
         },
         sceneManager: { ...ctx.sceneManager, dispose: vi.fn() },
         cameraManager: { ...ctx.cameraManager, dispose: vi.fn() },
@@ -765,14 +765,14 @@ describe('Load3d', () => {
         modelManager: { ...ctx.modelManager, dispose: vi.fn() },
         recordingManager: { dispose: vi.fn() },
         animationManager: { ...ctx.animationManager, dispose: vi.fn() },
-        gizmoManager: { ...ctx.gizmo, dispose: vi.fn() }
+        gizmoManager: { ...ctx.gizmo, dispose: vi.fn() },
       })
 
       ctx.load3d.remove()
 
       expect(stop).toHaveBeenCalledOnce()
       expect(
-        (ctx.load3d as unknown as { renderLoop: unknown }).renderLoop
+        (ctx.load3d as unknown as { renderLoop: unknown }).renderLoop,
       ).toBeNull()
     })
   })
@@ -781,7 +781,7 @@ describe('Load3d', () => {
     function makeWithAdapter(kind: 'mesh' | 'pointCloud' | 'splat' | null) {
       const adapter = kind === null ? null : { kind }
       Object.assign(ctx.load3d, {
-        adapterRef: { current: adapter }
+        adapterRef: { current: adapter },
       })
     }
 
@@ -805,17 +805,17 @@ describe('Load3d', () => {
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute(
         'position',
-        new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)
+        new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
       )
       Object.assign(ctx.modelManager, {
-        currentModel: new THREE.Mesh(geometry)
+        currentModel: new THREE.Mesh(geometry),
       })
 
       makeWithAdapter('mesh')
       await expect(ctx.load3d.getModelStats()).resolves.toEqual({
         vertices: 3,
         edges: 3,
-        triangles: 1
+        triangles: 1,
       })
 
       makeWithAdapter('splat')
@@ -830,15 +830,15 @@ describe('Load3d', () => {
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute(
         'position',
-        new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)
+        new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
       )
       Object.assign(ctx.modelManager, {
-        currentModel: new THREE.Mesh(geometry)
+        currentModel: new THREE.Mesh(geometry),
       })
       makeWithAdapter('mesh')
 
       await expect(
-        ctx.load3d.getModelStats(AbortSignal.abort())
+        ctx.load3d.getModelStats(AbortSignal.abort()),
       ).rejects.toThrow(/abort/i)
     })
   })
@@ -851,25 +851,25 @@ describe('Load3d', () => {
         position: new THREE.Vector3(0, 0, 0),
         target: new THREE.Vector3(0, 0, 0),
         zoom: 1.5,
-        cameraType: 'orthographic' as const
+        cameraType: 'orthographic' as const,
       }))
 
       Object.assign(ctx.load3d, {
         setCameraState,
         setFOV: setFOVImpl,
-        cameraManager: { ...ctx.cameraManager, getCameraState }
+        cameraManager: { ...ctx.cameraManager, getCameraState },
       })
 
       const extrinsics = [
         [1, 0, 0, 0],
         [0, 1, 0, 0],
         [0, 0, 1, 0],
-        [0, 0, 0, 1]
+        [0, 0, 0, 1],
       ]
       const intrinsics = [
         [1, 0, 0],
         [0, 1, 1],
-        [0, 0, 1]
+        [0, 0, 1],
       ]
 
       ctx.load3d.setCameraFromMatrices(extrinsics, intrinsics)
@@ -888,18 +888,18 @@ describe('Load3d', () => {
       expect(stateArg.target.y).toBeCloseTo(0)
       expect(
         stateArg.target.z,
-        'OpenCV forward (0,0,1) becomes three.js (0,0,-1) after the Y/Z flip'
+        'OpenCV forward (0,0,1) becomes three.js (0,0,-1) after the Y/Z flip',
       ).toBeCloseTo(-1)
       expect(stateArg.zoom, 'zoom is kept from the current state').toBe(1.5)
       expect(
         stateArg.cameraType,
-        'camera type is kept from the current state'
+        'camera type is kept from the current state',
       ).toBe('orthographic')
 
       expect(setFOVImpl).toHaveBeenCalledOnce()
       expect(
         setFOVImpl.mock.calls[0][0],
-        'fy = cy = 1 gives fovY = 2 * atan(1) = 90 degrees'
+        'fy = cy = 1 gives fovY = 2 * atan(1) = 90 degrees',
       ).toBeCloseTo(90)
     })
   })
@@ -990,7 +990,7 @@ describe('Load3d', () => {
         .mockImplementationOnce(() => second)
       Object.assign(ctx.load3d, {
         loadingPromise: null,
-        _loadModelInternal: internal
+        _loadModelInternal: internal,
       })
 
       const loadA = ctx.load3d.loadModel('api/view?filename=a.glb')
@@ -1027,14 +1027,14 @@ describe('Load3d', () => {
         originalModel: null,
         clearModel: vi.fn(() => {
           modelManager.currentModel = null
-        })
+        }),
       }
       const loadModel: LoaderManagerInterface['loadModel'] = vi.fn(
         async (): Promise<LoadModelOutcome> => {
           await pendingLoad
           modelManager.currentModel = loadedModel
           return 'loaded'
-        }
+        },
       )
       Object.assign(ctx.load3d, {
         _loadGeneration: 0,
@@ -1043,18 +1043,18 @@ describe('Load3d', () => {
           ...ctx.cameraManager,
           getCameraState: vi.fn(),
           getCurrentCameraType: vi.fn(() => 'perspective'),
-          setCameraState: vi.fn()
+          setCameraState: vi.fn(),
         },
         controlsManager: { ...ctx.controlsManager, reset: vi.fn() },
         loaderManager: {
-          loadModel
+          loadModel,
         },
         modelManager,
         animationManager: {
           ...ctx.animationManager,
-          setupModelAnimations: vi.fn()
+          setupModelAnimations: vi.fn(),
         },
-        hasLoadedModel: false
+        hasLoadedModel: false,
       })
 
       const load = ctx.load3d.loadModel('api/view?filename=a.glb')
@@ -1072,7 +1072,7 @@ describe('Load3d', () => {
     it('starts at 0', () => {
       const fresh = Object.create(Load3d.prototype) as Load3d
       Object.assign(fresh, {
-        _loadGeneration: 0
+        _loadGeneration: 0,
       })
       expect(fresh.currentLoadGeneration).toBe(0)
     })
@@ -1082,7 +1082,7 @@ describe('Load3d', () => {
       Object.assign(ctx.load3d, {
         _loadGeneration: 0,
         loadingPromise: null,
-        _loadModelInternal: internal
+        _loadModelInternal: internal,
       })
 
       const baseline = ctx.load3d.currentLoadGeneration
@@ -1100,7 +1100,7 @@ describe('Load3d', () => {
       Object.assign(ctx.load3d, {
         _loadGeneration: 0,
         loadingPromise: null,
-        _loadModelInternal: internal
+        _loadModelInternal: internal,
       })
 
       const aGeneration = ctx.load3d.currentLoadGeneration
@@ -1125,39 +1125,39 @@ describe('Load3d', () => {
         position: new THREE.Vector3(1, 2, 3),
         target: new THREE.Vector3(),
         zoom: 1,
-        cameraType: 'perspective'
+        cameraType: 'perspective',
       }))
       const setCameraState = vi.fn()
       const getCurrentCameraType = vi.fn(() => 'perspective' as const)
       const loaderLoadModel = vi.fn<() => Promise<LoadModelOutcome>>(
-        async () => 'loaded'
+        async () => 'loaded',
       )
       Object.assign(ctx.load3d, {
         cameraManager: {
           ...ctx.cameraManager,
           getCameraState,
           setCameraState,
-          getCurrentCameraType
+          getCurrentCameraType,
         },
         controlsManager: { ...ctx.controlsManager, reset: vi.fn() },
         loaderManager: { loadModel: loaderLoadModel },
         modelManager: {
           ...ctx.modelManager,
           currentModel: new THREE.Group(),
-          originalModel: null
+          originalModel: null,
         },
         animationManager: {
           ...ctx.animationManager,
-          setupModelAnimations: vi.fn()
+          setupModelAnimations: vi.fn(),
         },
         handleResize: vi.fn(),
-        hasLoadedModel: false
+        hasLoadedModel: false,
       })
       return {
         getCameraState,
         setCameraState,
         getCurrentCameraType,
-        loaderLoadModel
+        loaderLoadModel,
       }
     }
 
@@ -1179,12 +1179,12 @@ describe('Load3d', () => {
       mocks.loaderLoadModel.mockResolvedValueOnce('cancelled')
 
       await expect(ctx.load3d.loadModel('cancelled.glb')).resolves.toBe(
-        'cancelled'
+        'cancelled',
       )
 
       expect(mocks.setCameraState).not.toHaveBeenCalled()
       expect(
-        ctx.load3d.animationManager.setupModelAnimations
+        ctx.load3d.animationManager.setupModelAnimations,
       ).not.toHaveBeenCalled()
     })
 
@@ -1220,7 +1220,7 @@ describe('Load3d', () => {
         position: new THREE.Vector3(0, 0, 5),
         target: new THREE.Vector3(),
         zoom: 1,
-        cameraType: 'orthographic'
+        cameraType: 'orthographic',
       }))
       await ctx.load3d.loadModel('a.glb')
       ctx.cameraManager.toggleCamera.mockClear()
@@ -1228,7 +1228,7 @@ describe('Load3d', () => {
       await ctx.load3d.loadModel('b.glb')
 
       expect(ctx.cameraManager.toggleCamera).toHaveBeenCalledWith(
-        'orthographic'
+        'orthographic',
       )
       expect(mocks.setCameraState).toHaveBeenCalledOnce()
     })
@@ -1260,12 +1260,37 @@ describe('Load3d', () => {
       expect(mocks.getCameraState).not.toHaveBeenCalled()
     })
 
+    it.for(['failed', 'empty', 'unknown-type', 'not-found'] as const)(
+      'redraws the cleared scene after a reload that ends %s',
+      async (outcome) => {
+        const mocks = setupLoadInternal()
+        await ctx.load3d.loadModel('a.glb')
+        ctx.forceRender.mockClear()
+        mocks.loaderLoadModel.mockResolvedValueOnce(outcome)
+
+        await ctx.load3d.loadModel('broken.glb')
+
+        expect(ctx.forceRender).toHaveBeenCalled()
+      },
+    )
+
+    it('leaves the scene to the newer load after a superseded reload', async () => {
+      const mocks = setupLoadInternal()
+      await ctx.load3d.loadModel('a.glb')
+      ctx.forceRender.mockClear()
+      mocks.loaderLoadModel.mockResolvedValueOnce('cancelled')
+
+      await ctx.load3d.loadModel('superseded.glb')
+
+      expect(ctx.forceRender).not.toHaveBeenCalled()
+    })
+
     it('uses default framing after a rejected reload', async () => {
       const mocks = setupLoadInternal()
       await ctx.load3d.loadModel('a.glb')
       mocks.loaderLoadModel.mockRejectedValueOnce(new Error('load failed'))
       await expect(ctx.load3d.loadModel('broken.glb')).rejects.toThrow(
-        'load failed'
+        'load failed',
       )
       ctx.cameraManager.reset.mockClear()
       mocks.getCameraState.mockClear()
@@ -1285,7 +1310,7 @@ describe('Load3d', () => {
       const result = await ctx.load3d.captureScene(100, 200)
 
       expect(ctx.gizmo.removeFromScene).toHaveBeenCalledBefore(
-        ctx.sceneManager.captureScene
+        ctx.sceneManager.captureScene,
       )
       expect(ctx.sceneManager.captureScene).toHaveBeenCalledWith(100, 200)
       expect(ctx.gizmo.ensureHelperInScene).toHaveBeenCalledOnce()
@@ -1308,7 +1333,7 @@ describe('Load3d', () => {
       ctx.load3d.emitModelReady()
       expect(ctx.eventManager.emitEvent).toHaveBeenCalledWith(
         'modelReady',
-        null
+        null,
       )
     })
   })
@@ -1322,18 +1347,18 @@ describe('Load3d', () => {
           position: { x: 1, y: 2, z: 3 },
           target: { x: 0, y: 0, z: 0 },
           zoom: 1,
-          cameraType: 'perspective'
+          cameraType: 'perspective',
         }),
         setCameraState: vi.fn(),
-        perspectiveCamera: new THREE.PerspectiveCamera()
+        perspectiveCamera: new THREE.PerspectiveCamera(),
       }
       const controlsStub = {
-        controls: { target: { copy: vi.fn() }, update: vi.fn() }
+        controls: { target: { copy: vi.fn() }, update: vi.fn() },
       }
       const sceneCaptureMock = vi.fn().mockResolvedValue({
         scene: 'data:image/png;base64,scene',
         mask: 'm',
-        normal: 'n'
+        normal: 'n',
       })
       const modelGroup = new THREE.Group()
       modelGroup.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)))
@@ -1341,7 +1366,7 @@ describe('Load3d', () => {
         ...ctx.sceneManager,
         gridHelper: { visible: true },
         captureScene: sceneCaptureMock,
-        whenSplatsSorted: vi.fn().mockResolvedValue(undefined)
+        whenSplatsSorted: vi.fn().mockResolvedValue(undefined),
       }
       Object.assign(ctx.load3d, {
         cameraManager: cameraStub,
@@ -1349,19 +1374,19 @@ describe('Load3d', () => {
         sceneManager: sceneStub,
         modelManager: {
           ...ctx.modelManager,
-          currentModel: modelGroup
-        }
+          currentModel: modelGroup,
+        },
       })
       return { cameraStub, controlsStub, sceneCaptureMock, sceneStub }
     }
 
     it('rejects thumbnail capture when no model is loaded', async () => {
       Object.assign(ctx.load3d, {
-        modelManager: { ...ctx.modelManager, currentModel: null }
+        modelManager: { ...ctx.modelManager, currentModel: null },
       })
 
       await expect(ctx.load3d.captureThumbnail()).rejects.toThrow(
-        'No model loaded for thumbnail capture'
+        'No model loaded for thumbnail capture',
       )
     })
 
@@ -1376,7 +1401,7 @@ describe('Load3d', () => {
       const forceRenderOrder = ctx.forceRender.mock.invocationCallOrder
       expect(
         forceRenderOrder.at(-1),
-        'forceRender runs after the live camera state is restored'
+        'forceRender runs after the live camera state is restored',
       ).toBeGreaterThan(setCameraOrder.at(-1)!)
     })
 
@@ -1392,14 +1417,14 @@ describe('Load3d', () => {
       const { cameraStub, controlsStub } = setupForCapture()
       const adapterBounds = new THREE.Box3(
         new THREE.Vector3(100, 100, 100),
-        new THREE.Vector3(102, 102, 102)
+        new THREE.Vector3(102, 102, 102),
       )
       Object.assign(ctx.load3d, {
         modelManager: {
           ...ctx.modelManager,
           currentModel: new THREE.Group(),
-          getCurrentBounds: vi.fn(() => adapterBounds)
-        }
+          getCurrentBounds: vi.fn(() => adapterBounds),
+        },
       })
 
       await ctx.load3d.captureThumbnail(64, 64)
@@ -1410,8 +1435,8 @@ describe('Load3d', () => {
         expect.objectContaining({
           x: expectedCenter.x,
           y: expectedCenter.y,
-          z: expectedCenter.z
-        })
+          z: expectedCenter.z,
+        }),
       )
     })
 
@@ -1420,7 +1445,7 @@ describe('Load3d', () => {
       let finishSort = () => {}
       const whenSplatsSorted =
         sceneStub.whenSplatsSorted.mockImplementationOnce(
-          () => new Promise<void>((resolve) => (finishSort = resolve))
+          () => new Promise<void>((resolve) => (finishSort = resolve)),
         )
       Object.assign(ctx.load3d, { adapterRef: { current: { kind: 'splat' } } })
 
@@ -1439,7 +1464,7 @@ describe('Load3d', () => {
 
     it.for([
       { kind: 'splat', waitsForSort: true },
-      { kind: 'mesh', waitsForSort: false }
+      { kind: 'mesh', waitsForSort: false },
     ])(
       'waits for splat sorting before capture: $kind -> $waitsForSort',
       async ({ kind, waitsForSort }) => {
@@ -1454,12 +1479,12 @@ describe('Load3d', () => {
           return
         }
         expect(whenSplatsSorted).toHaveBeenCalledWith(
-          cameraStub.perspectiveCamera
+          cameraStub.perspectiveCamera,
         )
         expect(whenSplatsSorted.mock.invocationCallOrder[0]).toBeLessThan(
-          sceneCaptureMock.mock.invocationCallOrder[0]
+          sceneCaptureMock.mock.invocationCallOrder[0],
         )
-      }
+      },
     )
   })
 
@@ -1478,8 +1503,8 @@ describe('Load3d', () => {
           originalModel: overrides.originalModel ?? null,
           originalFileName: overrides.originalFileName ?? 'cube',
           originalURL: overrides.originalURL ?? null,
-          originalMaterials: overrides.originalMaterials ?? new WeakMap()
-        }
+          originalMaterials: overrides.originalMaterials ?? new WeakMap(),
+        },
       })
     }
 
@@ -1487,7 +1512,7 @@ describe('Load3d', () => {
       setupForExport({ currentModel: null })
 
       await expect(ctx.load3d.exportModel('fbx')).rejects.toThrow(
-        'No model to export'
+        'No model to export',
       )
     })
 
@@ -1506,7 +1531,7 @@ describe('Load3d', () => {
         transformDuringExport = {
           position: model.position.clone(),
           rotation: model.rotation.clone(),
-          scale: model.scale.clone()
+          scale: model.scale.clone(),
         }
       })
 
@@ -1554,7 +1579,7 @@ describe('Load3d', () => {
       setupForExport({
         currentModel: model,
         originalFileName: 'rig',
-        originalURL: 'http://example.com/api/view?filename=rig.fbx'
+        originalURL: 'http://example.com/api/view?filename=rig.fbx',
       })
 
       await ctx.load3d.exportModel('fbx')
@@ -1565,7 +1590,7 @@ describe('Load3d', () => {
         .calls[0] as [
         THREE.Object3D & { animations: THREE.AnimationClip[] },
         string,
-        string | null
+        string | null,
       ]
       expect(exportedModel).toBe(cloned)
       expect(exportedModel.animations).toEqual([clip])
@@ -1586,7 +1611,7 @@ describe('Load3d', () => {
       await ctx.load3d.exportModel('fbx')
 
       const [exportedModel] = exportFBXMock.mock.calls[0] as [
-        THREE.Object3D & { animations: THREE.AnimationClip[] }
+        THREE.Object3D & { animations: THREE.AnimationClip[] },
       ]
       expect(exportedModel.animations).toEqual([clip])
     })
@@ -1595,7 +1620,7 @@ describe('Load3d', () => {
       const original = new THREE.MeshStandardMaterial()
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(),
-        new THREE.MeshBasicMaterial({ visible: false })
+        new THREE.MeshBasicMaterial({ visible: false }),
       )
       const overlay = new QuadWireframeOverlay(new THREE.BufferGeometry())
       mesh.add(overlay)
@@ -1619,7 +1644,7 @@ describe('Load3d', () => {
       expect(exportedMeshes[0].material).toBe(original)
       expect(
         mesh.children,
-        'the on-screen model keeps its overlay and wireframe material'
+        'the on-screen model keeps its overlay and wireframe material',
       ).toContain(overlay)
       expect(mesh.material).not.toBe(original)
     })
@@ -1631,7 +1656,7 @@ describe('Load3d', () => {
       setupForExport({
         currentModel: model,
         originalFileName: 'cube',
-        originalURL: null
+        originalURL: null,
       })
 
       await ctx.load3d.exportModel('glb')
@@ -1642,7 +1667,7 @@ describe('Load3d', () => {
       const [, filename] = exportGLBMock.mock.calls[0] as [
         unknown,
         string,
-        unknown
+        unknown,
       ]
       expect(filename).toBe('cube.glb')
     })
@@ -1655,11 +1680,11 @@ describe('Load3d', () => {
 
       expect(ctx.eventManager.emitEvent).toHaveBeenCalledWith(
         'exportLoadingStart',
-        'Exporting as GLB...'
+        'Exporting as GLB...',
       )
       expect(ctx.eventManager.emitEvent).toHaveBeenCalledWith(
         'exportLoadingEnd',
-        null
+        null,
       )
     })
 
@@ -1668,7 +1693,7 @@ describe('Load3d', () => {
       setupForExport({ currentModel: model })
 
       await expect(ctx.load3d.exportModel('xyz')).rejects.toThrow(
-        'Unsupported export format: xyz'
+        'Unsupported export format: xyz',
       )
     })
 
@@ -1679,7 +1704,7 @@ describe('Load3d', () => {
       setupForExport({
         currentModel: model,
         originalFileName: 'cloud',
-        originalURL: 'http://example.com/api/view?filename=cloud.ply'
+        originalURL: 'http://example.com/api/view?filename=cloud.ply',
       })
 
       await ctx.load3d.exportModel('ply')
@@ -1687,7 +1712,7 @@ describe('Load3d', () => {
       expect(exportDirectMock).toHaveBeenCalledWith(
         'http://example.com/api/view?filename=cloud.ply',
         'cloud.ply',
-        'ply'
+        'ply',
       )
       expect(exportGLBMock).not.toHaveBeenCalled()
       expect(exportOBJMock).not.toHaveBeenCalled()
@@ -1700,11 +1725,11 @@ describe('Load3d', () => {
       setupForExport({
         currentModel: new THREE.Object3D(),
         originalFileName: 'scene',
-        originalURL: 'http://example.com/api/view?filename=scene.spz'
+        originalURL: 'http://example.com/api/view?filename=scene.spz',
       })
 
       await expect(ctx.load3d.exportModel('ply')).rejects.toThrow(
-        'Cannot export ply without converting from the loaded spz source'
+        'Cannot export ply without converting from the loaded spz source',
       )
       expect(exportDirectMock).not.toHaveBeenCalled()
     })
@@ -1713,12 +1738,12 @@ describe('Load3d', () => {
       detectFormatFromURLMock.mockReturnValue('spz')
       setupForExport({
         currentModel: new THREE.Object3D(),
-        originalURL: 'http://example.com/api/view?filename=scene.spz'
+        originalURL: 'http://example.com/api/view?filename=scene.spz',
       })
 
       expect(ctx.load3d.getSourceFormat()).toBe('spz')
       expect(detectFormatFromURLMock).toHaveBeenCalledWith(
-        'http://example.com/api/view?filename=scene.spz'
+        'http://example.com/api/view?filename=scene.spz',
       )
     })
   })
@@ -1738,7 +1763,7 @@ describe('Load3d', () => {
           state: { reset: vi.fn() },
           setClearColor: vi.fn(),
           clear: vi.fn(),
-          render: vi.fn()
+          render: vi.fn(),
         },
         width: 800,
         height: 600,
@@ -1747,19 +1772,19 @@ describe('Load3d', () => {
         beginRender: vi.fn(),
         blit: vi.fn(),
         setSize: vi.fn(),
-        dispose: vi.fn()
+        dispose: vi.fn(),
       }
       const gizmoManager = {
         setPointerNdcSource: vi.fn(),
         init: vi.fn(),
-        dispose: vi.fn()
+        dispose: vi.fn(),
       }
       const deps = {
         view,
         eventManager: {
           addEventListener: vi.fn(),
           removeEventListener: vi.fn(),
-          emitEvent: vi.fn()
+          emitEvent: vi.fn(),
         },
         sceneManager: {
           init: vi.fn(),
@@ -1767,13 +1792,13 @@ describe('Load3d', () => {
           renderBackground: vi.fn(),
           hasSplats: vi.fn(() => false),
           handleResize: vi.fn(),
-          dispose: vi.fn()
+          dispose: vi.fn(),
         },
         cameraManager: {
           init: vi.fn(),
           activeCamera: new THREE.PerspectiveCamera(),
           handleResize: vi.fn(),
-          dispose: vi.fn()
+          dispose: vi.fn(),
         },
         controlsManager: { init: vi.fn(), update: vi.fn(), dispose: vi.fn() },
         lightingManager: { init: vi.fn(), dispose: vi.fn() },
@@ -1782,23 +1807,23 @@ describe('Load3d', () => {
           init: vi.fn(),
           update: vi.fn(),
           render: vi.fn(),
-          dispose: vi.fn()
+          dispose: vi.fn(),
         },
         hdriManager: { dispose: vi.fn() },
         loaderManager: { init: vi.fn(), dispose: vi.fn() },
         modelManager: { dispose: vi.fn() },
         recordingManager: {
           getIsRecording: vi.fn(() => false),
-          dispose: vi.fn()
+          dispose: vi.fn(),
         },
         animationManager: {
           init: vi.fn(),
           update: vi.fn(),
           isAnimationPlaying: false,
-          dispose: vi.fn()
+          dispose: vi.fn(),
         },
         gizmoManager,
-        adapterRef: { current: null, capabilities: null }
+        adapterRef: { current: null, capabilities: null },
       }
       return { container, deps: deps as unknown as Load3dDeps, gizmoManager }
     }

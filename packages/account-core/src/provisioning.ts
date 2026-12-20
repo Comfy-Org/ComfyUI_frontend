@@ -4,7 +4,7 @@ interface DeletableUserCredential {
 
 function reportWithoutDisplacingOriginalError(
   report: ((error: unknown) => void) | undefined,
-  error: unknown
+  error: unknown,
 ): void {
   try {
     report?.(error)
@@ -14,7 +14,7 @@ function reportWithoutDisplacingOriginalError(
 }
 
 export async function signUpWithProvisioning<
-  T extends DeletableUserCredential
+  T extends DeletableUserCredential,
 >(deps: {
   createUser: () => Promise<T>
   provisionCustomer: (credential: T) => Promise<unknown>
@@ -33,7 +33,7 @@ export async function signUpWithProvisioning<
     } catch (rollbackError) {
       reportWithoutDisplacingOriginalError(
         deps.onRollbackFailure,
-        rollbackError
+        rollbackError,
       )
     }
     throw error
@@ -64,8 +64,8 @@ export function customerProvisioningRequest(options: {
     headers: { ...authHeaders, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       signup_source: signupSource,
-      ...(turnstileToken ? { turnstile_token: turnstileToken } : {})
+      ...(turnstileToken ? { turnstile_token: turnstileToken } : {}),
     }),
-    ...(signal ? { signal } : {})
+    ...(signal ? { signal } : {}),
   }
 }

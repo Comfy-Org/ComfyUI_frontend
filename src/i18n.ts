@@ -6,7 +6,7 @@ import type { PluralizationRule } from 'vue-i18n'
 import {
   getDefaultLocale,
   localeDefinitions,
-  resolveSupportedLocale
+  resolveSupportedLocale,
 } from '@/locales/localeConfig'
 import type { SupportedLocale } from '@/locales/localeConfig'
 import { RUSSIAN_PLURAL_FORM_COUNT } from '@/i18nPluralForms'
@@ -23,13 +23,13 @@ function buildLocale<
   M extends Record<string, unknown>,
   N extends Record<string, unknown>,
   C extends Record<string, unknown>,
-  S extends Record<string, unknown>
+  S extends Record<string, unknown>,
 >(main: M, nodes: N, commands: C, settings: S) {
   return {
     ...main,
     nodeDefs: nodes,
     commands: commands,
-    settings: settings
+    settings: settings,
   } as M & { nodeDefs: N; commands: C; settings: S }
 }
 
@@ -61,14 +61,14 @@ export async function loadLocale(locale: SupportedLocale): Promise<void> {
         loaders.main(),
         loaders.nodeDefs(),
         loaders.commands(),
-        loaders.settings()
+        loaders.settings(),
       ])
 
       const messages = buildLocale(
         main.default,
         nodes.default,
         commands.default,
-        settings.default
+        settings.default,
       )
 
       i18n.global.setLocaleMessage(locale, messages as LocaleMessages)
@@ -90,7 +90,7 @@ export async function loadLocale(locale: SupportedLocale): Promise<void> {
 }
 
 export async function setActiveLocale(
-  input: string | readonly string[] | null | undefined
+  input: string | readonly string[] | null | undefined,
 ): Promise<SupportedLocale> {
   const resolved = resolveSupportedLocale(input)
   if (typeof input === 'string' && input && input !== resolved) {
@@ -126,7 +126,7 @@ export function setBackendNodeText(
     name?: unknown
     display_name?: unknown
     description?: unknown
-  }>
+  }>,
 ): void {
   backendNodeText.clear()
   for (const def of defs) {
@@ -174,7 +174,7 @@ function translateNodeDefText(
   nodeName: string,
   path: string,
   fallback: string,
-  read: MessageReader
+  read: MessageReader,
 ): string {
   for (const candidate of nodeDefKeyCandidates(nodeName)) {
     const key = `nodeDefs.${candidate}.${path}`
@@ -188,7 +188,7 @@ function resolveNodeDefPath(
   path: string,
   backend: string | undefined,
   fallback: string,
-  read: MessageReader
+  read: MessageReader,
 ): string {
   if (customNodesProvide(nodeName, path)) {
     return translateNodeDefText(nodeName, path, fallback, read)
@@ -201,7 +201,7 @@ function resolveNodeDefPath(
 export function resolveNodeDefText(
   field: NodeDefTextField,
   nodeName: string,
-  backendValue?: string
+  backendValue?: string,
 ): string {
   const backend = backendValue ?? backendNodeText.get(nodeName)?.[field]
   const fallback = backend ?? (field === 'display_name' ? nodeName : '')
@@ -220,7 +220,7 @@ export function resolveNodeDefSlotText(
   nodeName: string,
   slot: string | number,
   backendValue?: string,
-  fallbackValue = ''
+  fallbackValue = '',
 ): string {
   const slotPath =
     typeof slot === 'string'
@@ -232,7 +232,7 @@ export function resolveNodeDefSlotText(
     `${slotPath}.${field}`,
     backendValue,
     backendValue ?? fallbackValue,
-    slotMessageReader(field)
+    slotMessageReader(field),
   )
 }
 
@@ -249,7 +249,7 @@ const russianPluralRules = new Intl.PluralRules('ru')
 const russianPluralRule: PluralizationRule = (
   choice,
   choicesLength,
-  defaultRule
+  defaultRule,
 ) => {
   if (choicesLength !== RUSSIAN_PLURAL_FORM_COUNT) {
     return defaultRule ? defaultRule(choice, choicesLength) : 0
@@ -269,7 +269,7 @@ const russianPluralRule: PluralizationRule = (
 
 function createAppI18n() {
   const messages: Partial<Record<SupportedLocale, LocaleMessages>> = {
-    en: buildLocale(en, enNodes, enCommands, enSettings)
+    en: buildLocale(en, enNodes, enCommands, enSettings),
   }
   return createI18n({
     legacy: false,
@@ -279,7 +279,7 @@ function createAppI18n() {
     pluralRules: { ru: russianPluralRule },
     messages,
     missingWarn: /^(?!settings\.Comfy_Locale\.options\.).+/,
-    fallbackWarn: /^(?!settings\.Comfy_Locale\.options\.).+/
+    fallbackWarn: /^(?!settings\.Comfy_Locale\.options\.).+/,
   })
 }
 
@@ -300,11 +300,11 @@ export const i18n: AppI18n = {
     return appI18nInstance().global
   },
   install: (app, ...options) => appI18nInstance().install(app, ...options),
-  dispose: () => appI18nInstance().dispose()
+  dispose: () => appI18nInstance().dispose(),
 }
 
 export function syncDocumentLanguage(
-  root = document.documentElement
+  root = document.documentElement,
 ): WatchStopHandle {
   return watchEffect(() => {
     root.lang = i18n.global.locale.value

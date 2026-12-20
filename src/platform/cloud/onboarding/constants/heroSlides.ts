@@ -18,7 +18,7 @@ export const HERO_SLIDES: readonly HeroSlide[] = [
     provider: 'gemini',
     src: `${HERO_MEDIA}/hero-1.webm`,
     poster: `${HERO_MEDIA}/hero-1.webp`,
-    mimeType: 'video/webm'
+    mimeType: 'video/webm',
   },
   {
     id: 'seedream-4',
@@ -26,7 +26,7 @@ export const HERO_SLIDES: readonly HeroSlide[] = [
     provider: 'bytedance',
     src: `${HERO_MEDIA}/hero-2.webm`,
     poster: `${HERO_MEDIA}/hero-2.webp`,
-    mimeType: 'video/webm'
+    mimeType: 'video/webm',
   },
   {
     id: 'kling-2-5',
@@ -34,13 +34,13 @@ export const HERO_SLIDES: readonly HeroSlide[] = [
     provider: 'kling',
     src: `${HERO_MEDIA}/hero-3.webm`,
     poster: `${HERO_MEDIA}/hero-3.webp`,
-    mimeType: 'video/webm'
-  }
+    mimeType: 'video/webm',
+  },
 ]
 
 export const PROVIDER_ICON: Record<Provider, string> = {
   gemini: 'icon-mask-[comfy--gemini]',
   openai: 'icon-mask-[comfy--openai]',
   kling: 'icon-mask-[comfy--kling]',
-  bytedance: 'icon-mask-[comfy--bytedance]'
+  bytedance: 'icon-mask-[comfy--bytedance]',
 }

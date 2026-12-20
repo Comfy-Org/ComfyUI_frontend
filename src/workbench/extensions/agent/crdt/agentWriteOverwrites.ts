@@ -3,7 +3,7 @@ import { isEqual } from 'es-toolkit'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import type {
   GraphIntentEvent,
-  GraphIntentSource
+  GraphIntentSource,
 } from '@/lib/litegraph/src/graphIntents'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -62,7 +62,7 @@ export function describeWidgetValue(value: unknown): WidgetValueShape {
 
 function editKindOf(
   source: Exclude<GraphIntentSource, 'agent-remote'>,
-  isRestoringState: boolean
+  isRestoringState: boolean,
 ): OverwritingEditKind {
   if (isRestoringState) return 'undo-redo-restore'
   return source === 'local' ? 'canvas-edit' : 'graph-load'
@@ -84,7 +84,7 @@ interface RememberedAgentWrite {
 }
 
 export function attachAgentWriteOverwriteWatch(
-  deps: AgentWriteOverwriteWatchDeps
+  deps: AgentWriteOverwriteWatchDeps,
 ): AgentWriteOverwriteWatch {
   const agentWrites = new Map<string, RememberedAgentWrite>()
   let detached = false
@@ -113,7 +113,7 @@ export function attachAgentWriteOverwriteWatch(
   function recordOverwrite(
     kind: OverwritingEditKind,
     event: Extract<GraphIntentEvent, { type: 'set_widget' }>,
-    agentWrite: RememberedAgentWrite
+    agentWrite: RememberedAgentWrite,
   ): void {
     const detail = {
       kind,
@@ -123,7 +123,7 @@ export function attachAgentWriteOverwriteWatch(
       agent_value: describeWidgetValue(agentWrite.value),
       replaced_value: describeWidgetValue(event.previous),
       new_value: describeWidgetValue(event.value),
-      ms_since_agent_write: Math.round(performance.now() - agentWrite.at)
+      ms_since_agent_write: Math.round(performance.now() - agentWrite.at),
     }
     recordDevEvent('agent_write_overwritten', detail, { level: 'warn' })
     if (telemetryReports >= MAX_TELEMETRY_REPORTS_PER_SESSION) return
@@ -137,13 +137,13 @@ export function attachAgentWriteOverwriteWatch(
       context: {
         ...detail,
         report_index: telemetryReports,
-        report_cap: MAX_TELEMETRY_REPORTS_PER_SESSION
-      }
+        report_cap: MAX_TELEMETRY_REPORTS_PER_SESSION,
+      },
     })
   }
 
   function onWidgetWrite(
-    event: Extract<GraphIntentEvent, { type: 'set_widget' }>
+    event: Extract<GraphIntentEvent, { type: 'set_widget' }>,
   ): void {
     const key = registerKey(event.graphId, event.nodeId, event.name)
     if (event.source === 'agent-remote') {
@@ -158,7 +158,7 @@ export function attachAgentWriteOverwriteWatch(
     recordOverwrite(
       editKindOf(event.source, deps.isRestoringState()),
       event,
-      agentWrite
+      agentWrite,
     )
   }
 
@@ -190,6 +190,6 @@ export function attachAgentWriteOverwriteWatch(
       detached = true
       agentWrites.clear()
       detachIntents()
-    }
+    },
   }
 }

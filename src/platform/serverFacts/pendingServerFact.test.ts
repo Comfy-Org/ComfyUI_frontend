@@ -6,9 +6,9 @@ import { pendingServerFact } from './pendingServerFact'
 describe('pendingServerFact', () => {
   it('only accepts a backend ticket identifier', () => {
     const ticket: BackendTicket = 'BE-1234'
-    // @ts-expect-error
+    // @ts-expect-error a frontend ticket cannot bridge a server fact
     pendingServerFact('FE-1234', 0)
-    // @ts-expect-error
+    // @ts-expect-error a ticket needs its team prefix
     pendingServerFact('1234', 0)
 
     expect(pendingServerFact(ticket, 0)).toBe(0)

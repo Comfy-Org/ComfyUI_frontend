@@ -5,13 +5,13 @@ import type { ComfyExtension } from '@/types/comfy'
 
 const createUploadInput = (
   imageInputName: string,
-  imageInputOptions: InputSpec
+  imageInputOptions: InputSpec,
 ): InputSpec => [
   'IMAGEUPLOAD',
   {
     ...imageInputOptions[1],
-    imageInputName
-  }
+    imageInputName,
+  },
 ]
 
 export const uploadImageExtension: ComfyExtension = {
@@ -22,12 +22,12 @@ export const uploadImageExtension: ComfyExtension = {
     if (!required) return
 
     const found = Object.entries(required).find(([_, input]) =>
-      isMediaUploadComboInput(input)
+      isMediaUploadComboInput(input),
     )
 
     if (found) {
       const [inputName, inputSpec] = found
       required.upload = createUploadInput(inputName, inputSpec)
     }
-  }
+  },
 }

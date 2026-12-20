@@ -8,7 +8,7 @@ import type { InProgressItem } from '@/renderer/extensions/linearMode/linearMode
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type {
   ExecutedWsMessage,
-  JobId
+  JobId,
 } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { useAppModeStore } from '@/stores/appModeStore'
@@ -41,7 +41,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     if (!path) return []
     const all = inProgressItems.value
     return all.filter(
-      (i) => executionStore.jobIdToSessionWorkflowPath.get(i.jobId) === path
+      (i) => executionStore.jobIdToSessionWorkflowPath.get(i.jobId) === path,
     )
   })
 
@@ -53,10 +53,10 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
 
   function replaceItem(
     id: string,
-    updater: (item: InProgressItem) => InProgressItem
+    updater: (item: InProgressItem) => InProgressItem,
   ) {
     inProgressItems.value = inProgressItems.value.map((i) =>
-      i.id === id ? updater(i) : i
+      i.id === id ? updater(i) : i,
     )
   }
 
@@ -65,7 +65,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   function onJobStart(jobId: JobId) {
     trackedJobId.value = jobId
     const pending = inProgressItems.value.find(
-      (i) => i.jobId === jobId && i.state !== 'image'
+      (i) => i.jobId === jobId && i.state !== 'image',
     )
     if (pending) {
       currentSkeletonId.value = pending.id
@@ -77,7 +77,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     const item: InProgressItem = {
       id: makeItemId(jobId),
       jobId,
-      state: 'skeleton'
+      state: 'skeleton',
     }
     currentSkeletonId.value = item.id
     inProgressItems.value = [item, ...inProgressItems.value]
@@ -91,7 +91,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     if (raf) cancelAnimationFrame(raf)
     raf = requestAnimationFrame(() => {
       const existing = inProgressItems.value.find(
-        (i) => i.id === currentSkeletonId.value && i.jobId === jobId
+        (i) => i.id === currentSkeletonId.value && i.jobId === jobId,
       )
 
       if (existing) {
@@ -99,7 +99,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         replaceItem(existing.id, (i) => ({
           ...i,
           state: 'latent',
-          latentPreviewUrl: url
+          latentPreviewUrl: url,
         }))
         if (wasEmpty) autoSelect(`slot:${existing.id}`, jobId)
         return
@@ -111,7 +111,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         id: makeItemId(jobId),
         jobId,
         state: 'latent',
-        latentPreviewUrl: url
+        latentPreviewUrl: url,
       }
       currentSkeletonId.value = item.id
       inProgressItems.value = [item, ...inProgressItems.value]
@@ -137,7 +137,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
       return
 
     const skeletonItem = inProgressItems.value.find(
-      (i) => i.id === currentSkeletonId.value && i.jobId === jobId
+      (i) => i.id === currentSkeletonId.value && i.jobId === jobId,
     )
 
     if (skeletonItem) {
@@ -145,7 +145,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         ...skeletonItem,
         state: 'image',
         output: newOutputs[0],
-        latentPreviewUrl: undefined
+        latentPreviewUrl: undefined,
       }
       autoSelect(`slot:${imageItem.id}`, jobId)
 
@@ -153,7 +153,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         id: makeItemId(jobId),
         jobId,
         state: 'image' as const,
-        output: o
+        output: o,
       }))
 
       const idx = inProgressItems.value.indexOf(skeletonItem)
@@ -170,7 +170,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
       id: makeItemId(jobId),
       jobId,
       state: 'image' as const,
-      output: o
+      output: o,
     }))
     autoSelect(`slot:${newItems[0].id}`, jobId)
     inProgressItems.value = [...newItems, ...inProgressItems.value]
@@ -195,12 +195,12 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     }
 
     const hasImages = inProgressItems.value.some(
-      (i) => i.jobId === jobId && i.state === 'image'
+      (i) => i.jobId === jobId && i.state === 'image',
     )
 
     if (hasImages) {
       inProgressItems.value = inProgressItems.value.filter(
-        (i) => i.jobId !== jobId || i.state === 'image'
+        (i) => i.jobId !== jobId || i.state === 'image',
       )
       pendingResolve.value = new Set([...pendingResolve.value, jobId])
     } else {
@@ -211,7 +211,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   function removeJobItems(jobId: JobId) {
     const removed = inProgressItems.value.filter((i) => i.jobId === jobId)
     inProgressItems.value = inProgressItems.value.filter(
-      (i) => i.jobId !== jobId
+      (i) => i.jobId !== jobId,
     )
 
     if (
@@ -271,7 +271,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   watch(
     [
       () => executionStore.activeJobId,
-      () => executionStore.jobIdToSessionWorkflowPath
+      () => executionStore.jobIdToSessionWorkflowPath,
     ],
     ([jobId]) => {
       if (!isAppMode.value) return
@@ -282,7 +282,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
       ) {
         onJobStart(jobId)
       }
-    }
+    },
   )
 
   function completeEndedJobs() {
@@ -298,7 +298,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     () => Object.keys(executionStore.queuedJobs),
     () => {
       if (isAppMode.value) completeEndedJobs()
-    }
+    },
   )
 
   watch(
@@ -312,7 +312,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         : undefined
       if (preview) onLatentPreview(jobId, preview.url, preview.nodeId)
     },
-    { deep: true }
+    { deep: true },
   )
 
   function reconcileOnEnter() {
@@ -359,7 +359,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         cleanupOnLeave()
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -374,6 +374,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     onJobStart,
     onLatentPreview,
     onNodeExecuted,
-    onJobComplete
+    onJobComplete,
   }
 })

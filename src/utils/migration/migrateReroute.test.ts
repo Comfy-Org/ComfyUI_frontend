@@ -17,16 +17,16 @@ describe('migrateReroute', () => {
       'branching.json',
       'single_connected.json',
       'floating.json',
-      'floating_branch.json'
+      'floating_branch.json',
     ])('should correctly migrate %s', async (fileName) => {
       const legacyWorkflow = loadWorkflow(
-        `__fixtures__/reroute/legacy/${fileName}`
+        `__fixtures__/reroute/legacy/${fileName}`,
       )
 
       const migratedWorkflow = migrateLegacyRerouteNodes(legacyWorkflow)
 
       await expect(
-        JSON.stringify(migratedWorkflow, null, 2)
+        JSON.stringify(migratedWorkflow, null, 2),
       ).toMatchFileSnapshot(`__fixtures__/reroute/native/${fileName}`)
     })
   })

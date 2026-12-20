@@ -7,7 +7,7 @@ import {
   loadCenteredGraph,
   measurePan,
   measureProgress,
-  reportPerf
+  reportPerf,
 } from '@e2e/fixtures/helpers/PanZoomPerfHelper'
 
 const CPU_THROTTLE_RATE = 4
@@ -16,7 +16,7 @@ const TEST_TIMEOUT_MS = 300_000
 
 async function withCpuThrottle<T>(
   comfyPage: ComfyPage,
-  measure: () => Promise<T>
+  measure: () => Promise<T>,
 ): Promise<T> {
   const cdp: CDPSession = await comfyPage.page
     .context()
@@ -32,7 +32,7 @@ async function withCpuThrottle<T>(
 
 function defineThrottledTests(renderer: Renderer) {
   test(`${renderer} ${NODE_COUNT} nodes cpu ${CPU_THROTTLE_RATE}x`, async ({
-    comfyPage
+    comfyPage,
   }) => {
     await loadCenteredGraph(comfyPage, renderer, NODE_COUNT)
     await comfyPage.expectNodeCount(NODE_COUNT)
@@ -41,14 +41,14 @@ function defineThrottledTests(renderer: Renderer) {
     reportPerf(
       `${prefix} pan`,
       await withCpuThrottle(comfyPage, () =>
-        measurePan(comfyPage, `${prefix}-pan`)
-      )
+        measurePan(comfyPage, `${prefix}-pan`),
+      ),
     )
     reportPerf(
       `${prefix} progress`,
       await withCpuThrottle(comfyPage, () =>
-        measureProgress(comfyPage, `${prefix}-progress`, renderer)
-      )
+        measureProgress(comfyPage, `${prefix}-progress`, renderer),
+      ),
     )
   })
 }
@@ -61,7 +61,7 @@ test.describe(
   () => {
     test.setTimeout(TEST_TIMEOUT_MS)
     defineThrottledTests('vue')
-  }
+  },
 )
 
 test.describe(
@@ -70,5 +70,5 @@ test.describe(
   () => {
     test.setTimeout(TEST_TIMEOUT_MS)
     defineThrottledTests('litegraph')
-  }
+  },
 )

@@ -13,18 +13,18 @@ import type {
   PreviewSubscribeResult,
   SavedPaymentMethod,
   SubscriptionCommandResult,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import {
   OPERATION_POLL_TIMING,
-  readBillingErrorCode
+  readBillingErrorCode,
 } from '@comfyorg/account-core/billing'
 import type { AccountCredential } from '@comfyorg/account-core/session'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import {
   parseBillingEntry,
-  parseReturnResult
+  parseReturnResult,
 } from '@comfyorg/billing-contract'
 
 import type { OperationNotice } from '@/checkout/operationChannel'
@@ -33,14 +33,14 @@ import type { ServedPromotion } from '@/config/checkoutUi'
 import {
   awaitCheckoutUiVariant,
   awaitPlanChangeCardChoice,
-  awaitServedPromotion
+  awaitServedPromotion,
 } from '@/config/checkoutUi'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { handoffTab } from '@/handoff/handoffTab'
 import { createBillingI18n } from '@/i18n'
 import type {
   FakeBillingClient,
-  FakeBillingClientOptions
+  FakeBillingClientOptions,
 } from '@/test/fakeBillingClient'
 import {
   createFakeBillingClient,
@@ -49,7 +49,7 @@ import {
   pendingOperation,
   planOf,
   previewOf,
-  succeededOperation
+  succeededOperation,
 } from '@/test/fakeBillingClient'
 import { trackedBillingEvents } from '@/test/trackedBillingEvents'
 import CheckoutRouteView from '@/views/CheckoutRouteView.vue'
@@ -57,7 +57,7 @@ import FullPageCheckoutView from '@/views/FullPageCheckoutView.vue'
 
 const processingOperation = (id = 'op_1'): PendingBillingOperation => ({
   ...pendingOperation(id),
-  authenticationState: 'processing'
+  authenticationState: 'processing',
 })
 
 const CHECKOUT_PATH =
@@ -68,21 +68,21 @@ vi.mock(import('@datadog/browser-rum'))
 vi.mock<unknown>(import('@/config/env'), () => ({
   BILLING_WEB_ENV: 'test',
   CLOUD_BASE_URL: 'https://testcloud.comfy.org',
-  PLATFORM_BASE_URL: 'https://testplatform.comfy.org'
+  PLATFORM_BASE_URL: 'https://testplatform.comfy.org',
 }))
 
 const stripeKey = vi.hoisted(() => ({
-  value: 'pk_test_example' as string | undefined
+  value: 'pk_test_example' as string | undefined,
 }))
 
 vi.mock(import('@/config/stripeKey'), () => ({
   awaitBillingWebStripeKey: () => Promise.resolve(stripeKey.value),
-  useBillingWebStripeKey: () => ref(stripeKey.value)
+  useBillingWebStripeKey: () => ref(stripeKey.value),
 }))
 
 const nextStep = vi.hoisted(() => ({
   leavesPage: false as boolean | Promise<boolean>,
-  asked: 0
+  asked: 0,
 }))
 
 vi.mock(import('@/session/stripeChallengePort'), () => ({
@@ -91,8 +91,8 @@ vi.mock(import('@/session/stripeChallengePort'), () => ({
     leavesPage: async () => {
       nextStep.asked += 1
       return nextStep.leavesPage
-    }
-  })
+    },
+  }),
 }))
 
 vi.mock(import('@/config/checkoutUi'), { spy: true })
@@ -104,7 +104,7 @@ beforeEach(() => {
 
 vi.mock(import('@/entry/workspaceBinding'), () => ({
   boundWorkspaceId: () => undefined,
-  bindEntryWorkspace: () => false
+  bindEntryWorkspace: () => false,
 }))
 
 const siblings = vi.hoisted(() => ({
@@ -120,7 +120,7 @@ const siblings = vi.hoisted(() => ({
     this.listeners.clear()
     this.published = []
     this.closed = 0
-  }
+  },
 }))
 
 vi.mock(import('@/checkout/operationChannel'), () => ({
@@ -136,9 +136,9 @@ vi.mock(import('@/checkout/operationChannel'), () => ({
       },
       close: () => {
         siblings.closed += 1
-      }
+      },
     }
-  }
+  },
 }))
 
 const SESSION: AccountCredential = {
@@ -147,7 +147,7 @@ const SESSION: AccountCredential = {
   expiresAt: Date.now() + 3_600_000,
   uid: 'uid-1',
   workspace: { id: 'ws-team', name: 'Acme Team', type: 'team' },
-  role: 'owner'
+  role: 'owner',
 }
 
 const sessionCredential = ref(SESSION)
@@ -159,15 +159,15 @@ vi.mock(import('@/session/billingWebSession'), async () => {
       phase: computed(() => 'authenticated' as const),
       user: computed(() => null),
       session: computed(() => sessionCredential.value),
-      failure: computed(() => undefined)
-    })
+      failure: computed(() => undefined),
+    }),
   }
 })
 
 const form = vi.hoisted(() => ({
   mounts: 0,
   emit: (() => {}) as (event: string, ...payload: unknown[]) => void,
-  locked: (): boolean => false
+  locked: (): boolean => false,
 }))
 
 vi.mock<unknown>(import('@comfyorg/account-ui/billing/stripe'), async () => {
@@ -176,20 +176,26 @@ vi.mock<unknown>(import('@comfyorg/account-ui/billing/stripe'), async () => {
     StripePaymentForm: {
       name: 'StripePaymentForm',
       props: {
+        addressOnly: { type: Boolean, default: false },
         canSubmit: { type: Boolean, default: true },
         isLoading: { type: Boolean, default: false },
-        locked: { type: Boolean, default: false }
+        locked: { type: Boolean, default: false },
       },
-      emits: ['confirm', 'phase', 'submittingChange'],
+      emits: ['confirm', 'phase', 'submittingChange', 'billingAddressChange'],
       setup(
-        props: { canSubmit: boolean; isLoading: boolean; locked: boolean },
+        props: {
+          addressOnly: boolean
+          canSubmit: boolean
+          isLoading: boolean
+          locked: boolean
+        },
         {
           emit,
-          slots
+          slots,
         }: {
           emit: (event: string, ...payload: unknown[]) => void
           slots: { submit?: (slotProps: Record<string, unknown>) => VNode[] }
-        }
+        },
       ) {
         form.mounts += 1
         form.emit = emit
@@ -197,13 +203,15 @@ vi.mock<unknown>(import('@comfyorg/account-ui/billing/stripe'), async () => {
         return () =>
           h(
             'div',
-            slots.submit?.({
-              disabled: !props.canSubmit,
-              loading: props.isLoading
-            })
+            props.addressOnly
+              ? []
+              : slots.submit?.({
+                  disabled: !props.canSubmit,
+                  loading: props.isLoading,
+                }),
           )
-      }
-    }
+      },
+    },
   }
 })
 
@@ -215,20 +223,20 @@ async function renderCheckout(
   options: FakeBillingClientOptions = {},
   arrange: (fake: FakeBillingClient) => void = () => {},
   path = CHECKOUT_PATH,
-  throughRoute = false
+  throughRoute = false,
 ) {
   recordBillingEntry(parseBillingEntry(path))
   const fake = createFakeBillingClient({
     preview: { status: 'ok', value: previewOf({ quote_id: 'q_1' }) },
     capabilities: { can_subscribe_self_serve: true },
-    ...options
+    ...options,
   })
   arrange(fake)
   render(throughRoute ? CheckoutRouteView : FullPageCheckoutView, {
     global: {
       plugins: [createBillingI18n()],
-      provide: { [BILLING_CLIENT_KEY]: fake.client }
-    }
+      provide: { [BILLING_CLIENT_KEY]: fake.client },
+    },
   })
   return fake
 }
@@ -241,13 +249,13 @@ const confirmButton = (name: 'Confirm upgrade' | 'Confirm change') =>
 const refusedQuote = (
   serverCode: string,
   message: string,
-  httpStatus = 400
+  httpStatus = 400,
 ): PreviewSubscribeResult => ({
   status: 'error',
   code: 'REQUEST_FAILED',
   httpStatus,
   serverCode: readBillingErrorCode({ code: serverCode, message }),
-  serverMessage: message
+  serverMessage: message,
 })
 
 afterEach(() => {
@@ -256,17 +264,605 @@ afterEach(() => {
   sessionStorage.clear()
 })
 
+const TAX_ADDRESS = {
+  line1: '123 Market Street',
+  city: 'San Francisco',
+  state: 'CA',
+  postal_code: '94105',
+  country: 'US',
+}
+
 describe('FullPageCheckoutView', () => {
   beforeEach(() => {
     form.mounts = 0
+  })
+
+  it('requires an address-specific automatic-tax quote before paying', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    expect(payButton()).toBeDisabled()
+
+    const address = TAX_ADDRESS
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'address_quote',
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+        subtotal_cents: 2000,
+      }),
+    })
+    form.emit('billingAddressChange', address)
+    expect(await screen.findByText('$1.73')).toBeInTheDocument()
+    expect(screen.getByText('$21.73')).toBeInTheDocument()
+    expect(payButton()).toBeEnabled()
+    expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+      expect.objectContaining({ billingAddress: address }),
+      expect.anything(),
+    )
+
+    const replacement = deferredQuote()
+    fake.previewSubscribe.mockReturnValueOnce(replacement.promise)
+    const newAddress = { ...address, postal_code: '94102' }
+    form.emit('billingAddressChange', newAddress)
+
+    await waitFor(() =>
+      expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({ billingAddress: newAddress }),
+        expect.anything(),
+      ),
+    )
+    expect(payButton()).toBeDisabled()
+    expect(screen.queryByText('$21.73')).not.toBeInTheDocument()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+
+    replacement.resolve({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'updated_tax_quote',
+        automatic_tax: true,
+        tax_cents: 180,
+        amount_due_cents: 2180,
+        subtotal_cents: 2000,
+      }),
+    })
+    expect(await screen.findByText('$1.80')).toBeInTheDocument()
+    expect(screen.getByText('$21.80')).toBeInTheDocument()
+    expect(payButton()).toBeEnabled()
+    form.emit('confirm', 'ctoken_1')
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+    expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
+      quote_id: 'updated_tax_quote',
+      quote_version: 2,
+      confirmation_token: 'ctoken_1',
+    })
+    expect(fake.subscribe.mock.calls[0][0]).not.toHaveProperty(
+      'billing_address',
+    )
+  })
+
+  it('ignores a promotion refusal for the old address while a replacement is still debouncing', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    const refused = deferredQuote()
+    fake.previewSubscribe.mockReturnValueOnce(refused.promise)
+    await enterCode('LAUNCH20')
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: {
+        ...LAUNCH20_QUOTE,
+        automatic_tax: true,
+        quote_version: 2,
+        quote_id: 'current',
+        tax_cents: 144,
+      },
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    refused.resolve({
+      status: 'ok',
+      value: previewOf({ allowed: false, automatic_tax: true }),
+    })
+    expect(
+      await screen.findByRole('button', { name: 'Remove LAUNCH20' }),
+    ).toBeEnabled()
+    expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        promotionCode: 'LAUNCH20',
+        billingAddress: TAX_ADDRESS,
+      }),
+      expect.anything(),
+    )
+    await waitFor(() => expect(payButton()).toBeEnabled())
+  })
+
+  it('prices the latest change after a locked saved-card attempt returns to capture', async () => {
+    const fake = await renderRatedSavedCard()
+    let settlePay: (result: SubscriptionCommandResult) => void = () => {}
+    fake.subscribe.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settlePay = resolve
+        }),
+    )
+    await userEvent.click(payButton())
+    await waitFor(() => expect(form.locked()).toBe(true))
+    const corrected = { ...TAX_ADDRESS, postal_code: '94102' }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      form.emit('billingAddressChange', corrected)
+      await vi.advanceTimersByTimeAsync(250)
+      expect(fake.previewSubscribe).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'corrected',
+        tax_cents: 180,
+        amount_due_cents: 2180,
+        quote_version: 2,
+      }),
+    })
+    settlePay({
+      status: 'ok',
+      value: { phase: 'failed', operation: failedOperation('card_declined') },
+    })
+    await waitFor(() =>
+      expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({ billingAddress: corrected }),
+        expect.anything(),
+      ),
+    )
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    expect(fake.subscribe).toHaveBeenCalledOnce()
+  })
+
+  it.for([true, false])(
+    'leaves checkout if an address makes a plan unavailable with automatic tax %s',
+    async (automaticTax) => {
+      const fake = await renderCheckout({
+        preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+      })
+      await waitFor(() => expect(form.mounts).toBe(1))
+      fake.previewSubscribe.mockResolvedValueOnce({
+        status: 'ok',
+        value: previewOf({ automatic_tax: automaticTax, allowed: false }),
+      })
+      form.emit('billingAddressChange', TAX_ADDRESS)
+      await screen.findByRole('heading', { name: 'Checkout not available' })
+      expect(
+        screen.queryByRole('button', { name: 'Pay and subscribe' }),
+      ).not.toBeInTheDocument()
+      expect(fake.subscribe).not.toHaveBeenCalled()
+    },
+  )
+
+  it('keeps an unchanged tax quote when a promotion is refused', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'address_quote',
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+      }),
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+
+    fake.previewSubscribe.mockResolvedValueOnce(
+      refusedWith('PROMOTION_CODE_INVALID'),
+    )
+    await enterCode('INVALID')
+
+    expect(
+      await screen.findByText(/this code isn.t valid/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(/we couldn.t calculate tax/i),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('$1.73')).toBeInTheDocument()
+    expect(payButton()).toBeEnabled()
+  })
+
+  it('re-quotes the latest address after removing a promotion', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'address_quote',
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+      }),
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: {
+        ...LAUNCH20_QUOTE,
+        quote_version: 2,
+        automatic_tax: true,
+        tax_cents: 155,
+      },
+    })
+    await enterCode('LAUNCH20')
+
+    const removal = deferredQuote()
+    const refresh = deferredQuote()
+    fake.previewSubscribe
+      .mockReturnValueOnce(removal.promise)
+      .mockReturnValueOnce(refresh.promise)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Remove LAUNCH20' }),
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      form.emit('billingAddressChange', {
+        ...TAX_ADDRESS,
+        postal_code: '94102',
+      })
+      await vi.advanceTimersByTimeAsync(250)
+      expect(payButton()).toBeDisabled()
+      expect(fake.previewSubscribe.mock.lastCall?.[1]?.signal?.aborted).toBe(
+        false,
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+
+    removal.resolve({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'address_quote',
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+      }),
+    })
+    await waitFor(() =>
+      expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          billingAddress: { ...TAX_ADDRESS, postal_code: '94102' },
+        }),
+        expect.anything(),
+      ),
+    )
+    expect(fake.previewSubscribe.mock.lastCall?.[0]).not.toHaveProperty(
+      'promotionCode',
+    )
+    refresh.resolve({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'updated_tax_quote',
+        automatic_tax: true,
+        tax_cents: 180,
+        amount_due_cents: 2180,
+      }),
+    })
+    expect(await screen.findByText('$1.80')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Add promo code' }),
+    ).toBeEnabled()
+    expect(payButton()).toBeEnabled()
+  })
+
+  it('offers a retry when the address quote is incomplete and accepts zero tax', async () => {
+    const incomplete = {
+      status: 'ok',
+      value: previewOf({ automatic_tax: true }),
+    } as const
+    const fake = await renderCheckout({ preview: incomplete })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We couldn’t calculate tax',
+    )
+    expect(payButton()).toBeDisabled()
+
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        tax_cents: 0,
+        quote_id: 'zero',
+        quote_version: 2,
+        amount_due_cents: 2800,
+      }),
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('$0.00')).toBeInTheDocument()
+  })
+
+  it('offers to restore the billing-address form from the Saved tab', async () => {
+    await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+      paymentMethods: { status: 'ok', value: [MASTERCARD] },
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    await userEvent.click(tab('Saved'))
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'address',
+      element_phase: 'mount',
+    })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' }),
+    )
+    await waitFor(() => expect(form.mounts).toBe(2))
+    expect(tab('Saved')).toHaveAttribute('aria-selected', 'true')
+  })
+
+  async function renderRatedSavedCard() {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+      paymentMethods: { status: 'ok', value: [MASTERCARD] },
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'obsolete',
+        quote_version: 2,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+      }),
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    return fake
+  }
+
+  async function retrySavedAddress() {
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' }),
+    )
+    await waitFor(() => expect(form.mounts).toBe(2))
+    reportPhase({ phase: 'payment_element_ready', element: 'address' })
+    await nextTick()
+    expect(payButton()).toBeDisabled()
+    await userEvent.click(payButton())
+  }
+
+  it('blocks Saved Pay until the replacement field confirms a complete address', async () => {
+    const fake = await renderRatedSavedCard()
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'payment',
+      element_phase: 'update',
+    })
+    await retrySavedAddress()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('discards the saved address quote and ignores a late refresh from a failed form', async () => {
+    const fake = await renderRatedSavedCard()
+    const pending = deferredQuote()
+    fake.previewSubscribe.mockReturnValueOnce(pending.promise)
+    form.emit('billingAddressChange', { ...TAX_ADDRESS, postal_code: '94102' })
+    await waitFor(() => expect(fake.previewSubscribe).toHaveBeenCalledTimes(3))
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'payment',
+      element_phase: 'update',
+    })
+    await retrySavedAddress()
+    pending.resolve({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'late',
+        quote_version: 2,
+        tax_cents: 179,
+        amount_due_cents: 2179,
+      }),
+    })
+    await capturePromisesFlushed()
+    expect(payButton()).toBeDisabled()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('requires a new saved-card address quote after a failed form is replaced during Pay', async () => {
+    const fake = await renderRatedSavedCard()
+    let settlePay: (result: SubscriptionCommandResult) => void = () => {}
+    fake.subscribe.mockImplementationOnce(
+      () => new Promise((resolve) => (settlePay = resolve)),
+    )
+    await userEvent.click(payButton())
+    await waitFor(() => expect(form.locked()).toBe(true))
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'address',
+      element_phase: 'mount',
+    })
+    settlePay({
+      status: 'ok',
+      value: { phase: 'failed', operation: failedOperation('card_declined') },
+    })
+    await retrySavedAddress()
+    expect(fake.subscribe).toHaveBeenCalledOnce()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'fresh',
+        quote_version: 2,
+        tax_cents: 180,
+        amount_due_cents: 2180,
+      }),
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    await userEvent.click(payButton())
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          quote_id: 'fresh',
+          saved_payment_method_id: 'pm_mastercard',
+        }),
+      ),
+    )
+  })
+
+  it('requires a fresh preview when Cloud asks for tax on an upgrade without an address form', async () => {
+    const fake = await renderCheckout({
+      preview: {
+        status: 'ok',
+        value: previewOf({ transition_type: 'upgrade', automatic_tax: true }),
+      },
+      paymentMethods: { status: 'ok', value: [MASTERCARD] },
+    })
+    await screen.findByRole('heading', { name: "Couldn't load your checkout" })
+    expect(screen.queryByRole('button', { name: 'Confirm upgrade' })).toBeNull()
+    expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
+      'TAX_ADDRESS_FORM_UNAVAILABLE',
+    )
+    const support = new URL(
+      screen
+        .getByRole('link', { name: 'Contact support' })
+        .getAttribute('href') ?? '',
+    )
+    expect(support.searchParams.get('body')).toBe(
+      'Reference: TAX_ADDRESS_FORM_UNAVAILABLE',
+    )
+    expect(screen.getByText(/needs a billing address/)).toBeInTheDocument()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({ transition_type: 'upgrade' }),
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm upgrade',
+    })
+    expect(form.mounts).toBe(0)
+    await userEvent.click(confirm)
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+    expect(fake.subscribe.mock.calls[0][0]).not.toHaveProperty(
+      'confirmation_token',
+    )
+  })
+
+  it('never pays a superseded or incomplete address on the saved card', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+      paymentMethods: { status: 'ok', value: [MASTERCARD] },
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    expect(payButton()).toBeDisabled()
+    const older = deferredQuote()
+    fake.previewSubscribe.mockReturnValueOnce(older.promise)
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() =>
+      expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({ billingAddress: TAX_ADDRESS }),
+        expect.anything(),
+      ),
+    )
+    const corrected = { ...TAX_ADDRESS, postal_code: '94102' }
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        tax_cents: 180,
+        amount_due_cents: 2180,
+        quote_id: 'fresh',
+        quote_version: 2,
+      }),
+    })
+    form.emit('billingAddressChange', corrected)
+    expect(await screen.findByText('$1.80')).toBeInTheDocument()
+    older.resolve({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+        quote_id: 'obsolete',
+        quote_version: 2,
+      }),
+    })
+    await userEvent.click(payButton())
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+    expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
+      quote_id: 'fresh',
+      quote_version: 2,
+      saved_payment_method_id: 'pm_mastercard',
+    })
+  })
+
+  it('invalidates the old total immediately while the address is incomplete and refuses unbound quotes', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+        renewal_amount_cents: 2173,
+        quote_id: 'old',
+        quote_version: 2,
+      }),
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    form.emit('billingAddressChange', undefined)
+    await waitFor(() => expect(payButton()).toBeDisabled())
+    expect(screen.queryByText(/\$21\.73/)).not.toBeInTheDocument()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        tax_cents: 0,
+        amount_due_cents: 2000,
+      }),
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await screen.findByRole('alert')
+    expect(payButton()).toBeDisabled()
+    form.emit('confirm', 'ctoken_obsolete')
+    expect(fake.subscribe).not.toHaveBeenCalled()
   })
 
   it('holds the skeleton with Pay disabled until the quote and the element are both ready', async () => {
     let answerQuote: (result: PreviewSubscribeResult) => void = () => {}
     await renderCheckout({}, (fake) =>
       fake.previewSubscribe.mockImplementation(
-        () => new Promise((resolve) => (answerQuote = resolve))
-      )
+        () => new Promise((resolve) => (answerQuote = resolve)),
+      ),
     )
 
     expect(screen.getByText('Loading…')).toBeInTheDocument()
@@ -277,7 +873,7 @@ describe('FullPageCheckoutView', () => {
     answerQuote({ status: 'ok', value: previewOf() })
 
     expect(
-      await screen.findByText('Subscribe to Creator Plan · Acme Team')
+      await screen.findByText('Subscribe to Creator Plan · Acme Team'),
     ).toBeInTheDocument()
     expect(screen.getAllByText('$28.00')).toHaveLength(2)
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
@@ -303,9 +899,9 @@ describe('FullPageCheckoutView', () => {
         expect.objectContaining({
           plan_slug: 'creator_monthly',
           confirmation_token: 'ctoken_1',
-          quote_id: 'q_1'
-        })
-      )
+          quote_id: 'q_1',
+        }),
+      ),
     )
   })
 
@@ -319,42 +915,42 @@ describe('FullPageCheckoutView', () => {
       name: 'an upgrade charged today',
       preview: { transition_type: 'upgrade' },
       eyebrow: 'Upgrade to Creator Plan · Acme Team',
-      cta: 'Confirm upgrade'
+      cta: 'Confirm upgrade',
     },
     {
       name: 'a switch to yearly charged today',
       preview: { transition_type: 'duration_change' },
       eyebrow: 'Switch to Creator Plan · Acme Team',
-      cta: 'Confirm change'
+      cta: 'Confirm change',
     },
     {
       name: 'a downgrade scheduled for period end',
       preview: {
         transition_type: 'downgrade',
         is_immediate: false,
-        cost_today_cents: 0
+        cost_today_cents: 0,
       },
       eyebrow: 'Switch to Creator Plan · Acme Team',
-      cta: 'Confirm change'
-    }
+      cta: 'Confirm change',
+    },
   ])(
     'charges $name to the default card it names, with no card form, behind $cta',
     async ({ preview, eyebrow, cta }) => {
       const fake = await renderCheckout({
         preview: { status: 'ok', value: previewOf(preview) },
-        paymentMethods: { status: 'ok', value: [VISA, MASTERCARD] }
+        paymentMethods: { status: 'ok', value: [VISA, MASTERCARD] },
       })
       await screen.findByText(eyebrow)
 
       expect(
-        screen.getByRole('heading', { name: 'Payment method' })
+        screen.getByRole('heading', { name: 'Payment method' }),
       ).toBeInTheDocument()
       expect(screen.getByText('mastercard')).toBeInTheDocument()
       expect(screen.getByText('·· 4402')).toBeInTheDocument()
       expect(screen.queryByText('·· 4242')).not.toBeInTheDocument()
       expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Pay and subscribe' })
+        screen.queryByRole('button', { name: 'Pay and subscribe' }),
       ).not.toBeInTheDocument()
       expect(form.mounts).toBe(0)
 
@@ -364,26 +960,26 @@ describe('FullPageCheckoutView', () => {
       const request = fake.subscribe.mock.calls[0][0]
       expect(request).not.toHaveProperty('confirmation_token')
       expect(request).not.toHaveProperty('saved_payment_method_id')
-    }
+    },
   )
 
   it('names no card for a plan change after a failed read, even one an earlier read cached', async () => {
     await renderCheckout({
       preview: {
         status: 'ok',
-        value: previewOf({ transition_type: 'upgrade' })
+        value: previewOf({ transition_type: 'upgrade' }),
       },
       paymentMethods: { status: 'error', code: 'REQUEST_FAILED' },
-      cachedPaymentMethods: [MASTERCARD]
+      cachedPaymentMethods: [MASTERCARD],
     })
     await screen.findByText('Upgrade to Creator Plan · Acme Team')
 
     expect(screen.queryByText('·· 4402')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', { name: 'Payment method' })
+      screen.queryByRole('heading', { name: 'Payment method' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Confirm upgrade' })
+      screen.getByRole('button', { name: 'Confirm upgrade' }),
     ).toBeEnabled()
   })
 
@@ -391,18 +987,18 @@ describe('FullPageCheckoutView', () => {
     await renderCheckout({
       preview: {
         status: 'ok',
-        value: previewOf({ transition_type: 'upgrade' })
+        value: previewOf({ transition_type: 'upgrade' }),
       },
-      paymentMethods: { status: 'ok', value: [VISA] }
+      paymentMethods: { status: 'ok', value: [VISA] },
     })
     await screen.findByText('Upgrade to Creator Plan · Acme Team')
 
     expect(
-      screen.queryByRole('heading', { name: 'Payment method' })
+      screen.queryByRole('heading', { name: 'Payment method' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByText('·· 4242')).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Confirm upgrade' })
+      screen.getByRole('button', { name: 'Confirm upgrade' }),
     ).toBeEnabled()
   })
 
@@ -418,13 +1014,13 @@ describe('FullPageCheckoutView', () => {
       const fake = await renderCheckout()
 
       expect(
-        await screen.findByText("The payment form couldn't load")
+        await screen.findByText("The payment form couldn't load"),
       ).toBeInTheDocument()
       expect(
-        screen.getByText('Subscribe to Creator Plan · Acme Team')
+        screen.getByText('Subscribe to Creator Plan · Acme Team'),
       ).toBeInTheDocument()
       expect(
-        screen.queryByTestId('checkout-ending-code')
+        screen.queryByTestId('checkout-ending-code'),
       ).not.toBeInTheDocument()
       expect(form.mounts).toBe(0)
 
@@ -438,8 +1034,8 @@ describe('FullPageCheckoutView', () => {
       const fake = await renderCheckout({
         preview: {
           status: 'ok',
-          value: previewOf({ transition_type: 'upgrade' })
-        }
+          value: previewOf({ transition_type: 'upgrade' }),
+        },
       })
       await screen.findByText('Upgrade to Creator Plan · Acme Team')
 
@@ -447,7 +1043,7 @@ describe('FullPageCheckoutView', () => {
 
       await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
       expect(
-        screen.queryByTestId('checkout-ending-code')
+        screen.queryByTestId('checkout-ending-code'),
       ).not.toBeInTheDocument()
     })
   })
@@ -456,23 +1052,23 @@ describe('FullPageCheckoutView', () => {
     {
       phase: 'payment_element_failed',
       element: 'payment',
-      element_phase: 'init'
+      element_phase: 'init',
     },
     {
       phase: 'payment_element_failed',
       element: 'payment',
-      element_phase: 'mount'
+      element_phase: 'mount',
     },
     {
       phase: 'payment_element_failed',
       element: 'address',
-      element_phase: 'mount'
+      element_phase: 'mount',
     },
     {
       phase: 'payment_element_failed',
       element: 'payment',
-      element_phase: 'update'
-    }
+      element_phase: 'update',
+    },
   ])(
     'replaces the whole payment column when the $element element fails at $element_phase, and Try again remounts it',
     async (failure) => {
@@ -481,23 +1077,23 @@ describe('FullPageCheckoutView', () => {
       reportPhase(failure)
 
       expect(
-        await screen.findByText("The payment form couldn't load")
+        await screen.findByText("The payment form couldn't load"),
       ).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Pay and subscribe' })
+        screen.queryByRole('button', { name: 'Pay and subscribe' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.getByText('Subscribe to Creator Plan · Acme Team')
+        screen.getByText('Subscribe to Creator Plan · Acme Team'),
       ).toBeInTheDocument()
 
       await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
       expect(form.mounts).toBe(2)
       expect(
-        screen.queryByText("The payment form couldn't load")
+        screen.queryByText("The payment form couldn't load"),
       ).not.toBeInTheDocument()
       expect(payButton()).toBeDisabled()
-    }
+    },
   )
 
   it('ignores a confirm that arrives before the element is ready', async () => {
@@ -514,8 +1110,8 @@ describe('FullPageCheckoutView', () => {
     const fake = await renderCheckout({
       preview: {
         status: 'ok',
-        value: previewOf({ transition_type: 'upgrade' })
-      }
+        value: previewOf({ transition_type: 'upgrade' }),
+      },
     })
     await screen.findByText('Upgrade to Creator Plan · Acme Team')
     expect(confirmButton('Confirm upgrade')).toBeEnabled()
@@ -524,11 +1120,11 @@ describe('FullPageCheckoutView', () => {
 
     await screen.findByTestId('checkout-waiting')
     expect(screen.getByRole('status')).toHaveTextContent(
-      "This payment is already processing and can't be canceled."
+      "This payment is already processing and can't be canceled.",
     )
     expect(confirmButton('Confirm upgrade')).toBeDisabled()
     expect(
-      screen.queryByText('Upgrade to Creator Plan · Acme Team')
+      screen.queryByText('Upgrade to Creator Plan · Acme Team'),
     ).not.toBeInTheDocument()
   })
 
@@ -544,16 +1140,16 @@ describe('FullPageCheckoutView', () => {
       arrange: (fake) =>
         fake.readCapabilities.mockResolvedValue({
           status: 'error',
-          code: 'REQUEST_FAILED'
+          code: 'REQUEST_FAILED',
         }),
-      body: "We couldn't check whether this workspace can check out, so checkout can't open yet. Try again, or contact support if this keeps happening."
+      body: "We couldn't check whether this workspace can check out, so checkout can't open yet. Try again, or contact support if this keeps happening.",
     },
     {
       name: 'the quote',
       options: { preview: { status: 'error', code: 'REQUEST_FAILED' } },
       arrange: () => {},
-      body: "We couldn't load your quote. Nothing has been charged. Try again, or contact support if this keeps happening."
-    }
+      body: "We couldn't load your quote. Nothing has been charged. Try again, or contact support if this keeps happening.",
+    },
   ])(
     'says so instead of capture when $name fails',
     async ({ options, arrange, body }) => {
@@ -561,31 +1157,31 @@ describe('FullPageCheckoutView', () => {
 
       expect(
         await screen.findByRole('heading', {
-          name: "Couldn't load your checkout"
-        })
+          name: "Couldn't load your checkout",
+        }),
       ).toBeInTheDocument()
       expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-        'REQUEST_FAILED'
+        'REQUEST_FAILED',
       )
       expect(screen.getByText(body)).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Pay and subscribe' })
+        screen.queryByRole('button', { name: 'Pay and subscribe' }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('renders the refusal instead of capture when the capability is denied', async () => {
     await renderCheckout({ capabilities: {} })
 
     expect(
-      await screen.findByRole('heading', { name: 'Checkout not available' })
+      await screen.findByRole('heading', { name: 'Checkout not available' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-      'UNSPECIFIED'
+      'UNSPECIFIED',
     )
     expect(screen.getByRole('link', { name: 'Contact support' })).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: 'Pay and subscribe' })
+      screen.queryByRole('button', { name: 'Pay and subscribe' }),
     ).not.toBeInTheDocument()
     expect(form.mounts).toBe(0)
   })
@@ -593,12 +1189,12 @@ describe('FullPageCheckoutView', () => {
   const SCHEDULED_CHANGE = {
     plan_slug: 'pro_yearly',
     effective_at: '2026-10-28T00:00:00.000Z',
-    team_credit_stop: null
+    team_credit_stop: null,
   }
   const PRO_YEARLY = planOf({
     slug: 'pro_yearly',
     tier: 'PRO',
-    duration: 'ANNUAL'
+    duration: 'ANNUAL',
   })
   const CHANGE_NAMED =
     'Your plan is set to change to Pro Yearly on October 28, 2026. Cancel that change in your billing settings to make a different one.'
@@ -615,31 +1211,31 @@ describe('FullPageCheckoutView', () => {
       name: 'names the scheduled plan from the catalog and the date the server set',
       scheduled: SCHEDULED_CHANGE,
       catalog: [PRO_YEARLY],
-      body: CHANGE_NAMED
+      body: CHANGE_NAMED,
     },
     {
       name: 'falls back when the catalog does not carry the scheduled plan',
       scheduled: SCHEDULED_CHANGE,
       catalog: [planOf()],
-      body: CHANGE_UNNAMED
+      body: CHANGE_UNNAMED,
     },
     {
       name: 'falls back when the status names no scheduled change',
       scheduled: null,
       catalog: [PRO_YEARLY],
-      body: CHANGE_UNNAMED
-    }
+      body: CHANGE_UNNAMED,
+    },
   ])(
     'a refusal for a change already scheduled $name',
     async ({ scheduled, catalog, body }) => {
       await renderCheckout({
         capabilities: {},
         denials: {
-          can_subscribe_self_serve: 'subscription_change_in_progress'
+          can_subscribe_self_serve: 'subscription_change_in_progress',
         },
         plans: {
           status: 'ok',
-          value: { current_plan_slug: 'creator_monthly', plans: catalog }
+          value: { current_plan_slug: 'creator_monthly', plans: catalog },
         },
         status: {
           is_active: true,
@@ -648,38 +1244,38 @@ describe('FullPageCheckoutView', () => {
           occupied_seats: 1,
           scheduled_change: scheduled,
           ended_at: null,
-          team_credit_stop: null
-        }
+          team_credit_stop: null,
+        },
       })
 
       expect(await screen.findByText(body)).toBeInTheDocument()
       expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-        'SUBSCRIPTION_CHANGE_IN_PROGRESS'
+        'SUBSCRIPTION_CHANGE_IN_PROGRESS',
       )
-    }
+    },
   )
 
   it.for<{ name: string; query: string; href: string }>([
     {
       name: 'the product that sent the customer, in the billed workspace',
       query: 'product=comfyui&return_to=comfyui_workspace',
-      href: 'https://testcloud.comfy.org/?workspace=ws-team'
+      href: 'https://testcloud.comfy.org/?workspace=ws-team',
     },
     {
       name: 'the platform it named, in the billed workspace',
       query: 'product=comfyui&return_to=platform_account',
-      href: 'https://testplatform.comfy.org/?workspace=ws-team'
+      href: 'https://testplatform.comfy.org/?workspace=ws-team',
     },
     {
       name: 'Platform Plans for a Platform checkout headed back to Cloud',
       query: 'product=platform&return_to=comfyui_workspace&correlation_id=cj_1',
-      href: 'https://testplatform.comfy.org/settings/billing/plans?correlation_id=cj_1&workspace=ws-team'
+      href: 'https://testplatform.comfy.org/settings/billing/plans?correlation_id=cj_1&workspace=ws-team',
     },
     {
       name: 'the Platform page it named for a Platform checkout',
       query: 'product=platform&return_to=platform_billing',
-      href: 'https://testplatform.comfy.org/profile/billing?workspace=ws-team'
-    }
+      href: 'https://testplatform.comfy.org/profile/billing?workspace=ws-team',
+    },
   ])('the back arrow goes to $name', async ({ query, href }) => {
     const assign = vi
       .spyOn(window.location, 'assign')
@@ -688,7 +1284,7 @@ describe('FullPageCheckoutView', () => {
     await renderCheckout(
       {},
       () => {},
-      `/v1/checkout?${query}&plan=creator_monthly`
+      `/v1/checkout?${query}&plan=creator_monthly`,
     )
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
 
@@ -700,8 +1296,8 @@ describe('FullPageCheckoutView', () => {
         operation: 'web_return',
         stage: 'clicked',
         outcome: 'pending',
-        control: 'back'
-      }
+        control: 'back',
+      },
     ])
   })
 
@@ -709,33 +1305,33 @@ describe('FullPageCheckoutView', () => {
     {
       name: 'a plan the catalog lacks is Plan not available',
       preview: refusedQuote('INVALID_PLAN', 'no'),
-      heading: "This plan isn't available"
+      heading: "This plan isn't available",
     },
     {
       name: 'any other coded refusal is Checkout not available',
       preview: refusedQuote('TRANSITION_NOT_ALLOWED', 'no'),
-      heading: 'Checkout not available'
+      heading: 'Checkout not available',
     },
     {
       name: 'a quote the server could not answer is a load failure',
       preview: { status: 'error', code: 'REQUEST_FAILED', httpStatus: 503 },
-      heading: "Couldn't load your checkout"
+      heading: "Couldn't load your checkout",
     },
     {
       name: 'a coded rate limit is a load failure, since Try again can still get the quote',
       preview: refusedQuote('RATE_LIMITED', 'slow down', 429),
-      heading: "Couldn't load your checkout"
+      heading: "Couldn't load your checkout",
     },
     {
       name: 'a quote that never reached the server is a load failure',
       preview: { status: 'error', code: 'REQUEST_FAILED' },
-      heading: "Couldn't load your checkout"
-    }
+      heading: "Couldn't load your checkout",
+    },
   ])('$name', async ({ preview, heading }) => {
     await renderCheckout({ preview })
 
     expect(
-      await screen.findByRole('heading', { name: heading })
+      await screen.findByRole('heading', { name: heading }),
     ).toBeInTheDocument()
     expect(form.mounts).toBe(0)
   })
@@ -744,21 +1340,21 @@ describe('FullPageCheckoutView', () => {
     const fake = await renderCheckout({
       preview: refusedQuote(
         'TRANSITION_NOT_ALLOWED',
-        'the selected plan is already the current plan'
-      )
+        'the selected plan is already the current plan',
+      ),
     })
 
     expect(
-      await screen.findByRole('heading', { name: 'Checkout not available' })
+      await screen.findByRole('heading', { name: 'Checkout not available' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('the selected plan is already the current plan')
+      screen.getByText('the selected plan is already the current plan'),
     ).toBeInTheDocument()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-      'TRANSITION_NOT_ALLOWED'
+      'TRANSITION_NOT_ALLOWED',
     )
     expect(
-      screen.queryByRole('button', { name: 'Try again' })
+      screen.queryByRole('button', { name: 'Try again' }),
     ).not.toBeInTheDocument()
     expect(fake.subscribe).not.toHaveBeenCalled()
   })
@@ -780,13 +1376,13 @@ describe('FullPageCheckoutView', () => {
           httpStatus: 400,
           serverCode: readBillingErrorCode({
             code: 'INVALID_PLAN',
-            message: 'no'
-          })
-        }
+            message: 'no',
+          }),
+        },
       },
       code: 'PLAN_NOT_FOUND',
       plans:
-        'https://testplatform.comfy.org/settings/billing/plans?workspace=ws-team'
+        'https://testplatform.comfy.org/settings/billing/plans?workspace=ws-team',
     },
     {
       name: 'a retired team plan whose link carries its commit stop',
@@ -798,13 +1394,13 @@ describe('FullPageCheckoutView', () => {
           httpStatus: 400,
           serverCode: readBillingErrorCode({
             code: 'INVALID_PLAN',
-            message: 'no'
-          })
-        }
+            message: 'no',
+          }),
+        },
       },
       code: 'PLAN_NOT_FOUND',
       plans:
-        'https://testplatform.comfy.org/settings/billing/plans?pricing=team&stop=stop_1&workspace=ws-team'
+        'https://testplatform.comfy.org/settings/billing/plans?pricing=team&stop=stop_1&workspace=ws-team',
     },
     {
       name: 'a team plan named without its commit stop',
@@ -813,13 +1409,13 @@ describe('FullPageCheckoutView', () => {
         preview: {
           status: 'ok',
           value: previewOf({
-            new_plan: { ...previewOf().new_plan, tier: 'TEAM' }
-          })
-        }
+            new_plan: { ...previewOf().new_plan, tier: 'TEAM' },
+          }),
+        },
       },
       code: 'CHECKOUT_LINK_INVALID',
       plans:
-        'https://testplatform.comfy.org/settings/billing/plans?pricing=team&workspace=ws-team'
+        'https://testplatform.comfy.org/settings/billing/plans?pricing=team&workspace=ws-team',
     },
     {
       name: 'a catalog team plan named without its commit stop, which the quote refuses',
@@ -827,21 +1423,21 @@ describe('FullPageCheckoutView', () => {
       options: {
         preview: refusedQuote(
           'TRANSITION_NOT_ALLOWED',
-          'team_credit_stop_id is required for the per-credit Team plan'
+          'team_credit_stop_id is required for the per-credit Team plan',
         ),
         plans: {
           status: 'ok',
           value: {
             plans: [
               planOf(),
-              planOf({ slug: 'team_per_credit_monthly', tier: 'TEAM' })
-            ]
-          }
-        }
+              planOf({ slug: 'team_per_credit_monthly', tier: 'TEAM' }),
+            ],
+          },
+        },
       },
       code: 'CHECKOUT_LINK_INVALID',
       plans:
-        'https://testplatform.comfy.org/settings/billing/plans?pricing=team&workspace=ws-team'
+        'https://testplatform.comfy.org/settings/billing/plans?pricing=team&workspace=ws-team',
     },
     {
       name: 'a link the contract cannot read',
@@ -849,7 +1445,7 @@ describe('FullPageCheckoutView', () => {
       options: {},
       code: 'CHECKOUT_LINK_INVALID',
       plans:
-        'https://testplatform.comfy.org/settings/billing/plans?workspace=ws-team'
+        'https://testplatform.comfy.org/settings/billing/plans?workspace=ws-team',
     },
     {
       name: 'a link that names no plan',
@@ -857,8 +1453,8 @@ describe('FullPageCheckoutView', () => {
       options: {},
       code: 'CHECKOUT_LINK_INVALID',
       plans:
-        'https://testplatform.comfy.org/settings/billing/plans?workspace=ws-team'
-    }
+        'https://testplatform.comfy.org/settings/billing/plans?workspace=ws-team',
+    },
   ])(
     '$name is Plan not available, coded for support, and View plans opens Platform Plans',
     async ({ path, options, code, plans }) => {
@@ -869,8 +1465,8 @@ describe('FullPageCheckoutView', () => {
 
       expect(
         await screen.findByRole('heading', {
-          name: "This plan isn't available"
-        })
+          name: "This plan isn't available",
+        }),
       ).toBeInTheDocument()
       expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(code)
       expect(form.mounts).toBe(0)
@@ -879,7 +1475,7 @@ describe('FullPageCheckoutView', () => {
       await userEvent.click(screen.getByRole('button', { name: 'View plans' }))
 
       expect(assign).toHaveBeenCalledWith(plans)
-    }
+    },
   )
 })
 
@@ -888,14 +1484,14 @@ const VISA: SavedPaymentMethod = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: false
+  is_default: false,
 }
 const MASTERCARD: SavedPaymentMethod = {
   id: 'pm_mastercard',
   type: 'card',
   brand: 'mastercard',
   last4: '4402',
-  is_default: true
+  is_default: true,
 }
 
 const tab = (name: 'Saved' | 'Add new payment') =>
@@ -917,7 +1513,7 @@ describe('FullPageCheckoutView saved methods and rail failures', () => {
 
   it('opens on Saved with the default method and charges it without a card token', async () => {
     const fake = await renderQuoted({
-      paymentMethods: { status: 'ok', value: [VISA, MASTERCARD] }
+      paymentMethods: { status: 'ok', value: [VISA, MASTERCARD] },
     })
 
     expect(tab('Saved')).toHaveAttribute('aria-selected', 'true')
@@ -939,58 +1535,58 @@ describe('FullPageCheckoutView saved methods and rail failures', () => {
           phase: 'failed',
           operation: {
             ...failedOperation('card_declined', 'op_radar_decline'),
-            recoveryAction: 'replace_payment_method'
-          }
-        }
-      }
+            recoveryAction: 'replace_payment_method',
+          },
+        },
+      },
     })
 
     await userEvent.click(payButton())
     await userEvent.click(
       await screen.findByRole('button', {
-        name: 'Try another payment method'
-      })
+        name: 'Try another payment method',
+      }),
     )
     expect(tab('Add new payment')).toHaveAttribute('aria-selected', 'true')
     expect(fake.subscribe).toHaveBeenCalledOnce()
 
     fake.subscribe.mockResolvedValueOnce({
       status: 'ok',
-      value: { phase: 'succeeded' }
+      value: { phase: 'succeeded' },
     })
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
     form.emit('confirm', 'ctoken_new')
     expect(
-      await screen.findByRole('heading', { name: "You're all set" })
+      await screen.findByRole('heading', { name: "You're all set" }),
     ).toBeInTheDocument()
     expect(fake.subscribe).toHaveBeenCalledTimes(2)
     expect(fake.subscribe.mock.calls[1][0]).toMatchObject({
-      confirmation_token: 'ctoken_new'
+      confirmation_token: 'ctoken_new',
     })
   })
 
   it('180-6640: shows a lone saved card as a static row of its brand and last four, and charges it', async () => {
     const fake = await renderQuoted({
-      paymentMethods: { status: 'ok', value: [VISA] }
+      paymentMethods: { status: 'ok', value: [VISA] },
     })
 
     expect(screen.getByText('visa')).toBeInTheDocument()
     expect(screen.getByText('·· 4242')).toBeInTheDocument()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Change' })
+      screen.queryByRole('button', { name: 'Change' }),
     ).not.toBeInTheDocument()
     await userEvent.click(payButton())
 
     await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
     expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
-      saved_payment_method_id: 'pm_visa'
+      saved_payment_method_id: 'pm_visa',
     })
   })
 
   it('charges the saved method picked from the list', async () => {
     const fake = await renderQuoted({
-      paymentMethods: { status: 'ok', value: [VISA, MASTERCARD] }
+      paymentMethods: { status: 'ok', value: [VISA, MASTERCARD] },
     })
 
     await userEvent.click(savedPicker())
@@ -1000,13 +1596,13 @@ describe('FullPageCheckoutView saved methods and rail failures', () => {
 
     await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
     expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
-      saved_payment_method_id: 'pm_visa'
+      saved_payment_method_id: 'pm_visa',
     })
   })
 
   it('keeps the card form mounted across tab switches, so typed details survive', async () => {
     const fake = await renderQuoted({
-      paymentMethods: { status: 'ok', value: [VISA] }
+      paymentMethods: { status: 'ok', value: [VISA] },
     })
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
 
@@ -1018,26 +1614,26 @@ describe('FullPageCheckoutView saved methods and rail failures', () => {
     expect(form.mounts).toBe(1)
     await waitFor(() =>
       expect(fake.subscribe).toHaveBeenCalledWith(
-        expect.objectContaining({ confirmation_token: 'ctoken_new' })
-      )
+        expect.objectContaining({ confirmation_token: 'ctoken_new' }),
+      ),
     )
     expect(fake.subscribe.mock.calls[0][0]).not.toHaveProperty(
-      'saved_payment_method_id'
+      'saved_payment_method_id',
     )
   })
 
   it('368-15401: a failed saved read errors on Saved only, hides the address, and Try again reads again', async () => {
     const fake = await renderQuoted({
-      paymentMethods: { status: 'error', code: 'REQUEST_FAILED' }
+      paymentMethods: { status: 'error', code: 'REQUEST_FAILED' },
     })
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
 
     expect(tab('Saved')).toHaveAttribute('aria-selected', 'true')
     expect(
-      screen.getByText("Your saved payment methods couldn't load")
+      screen.getByText("Your saved payment methods couldn't load"),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Pay and subscribe' })
+      screen.queryByRole('button', { name: 'Pay and subscribe' }),
     ).not.toBeInTheDocument()
 
     await userEvent.click(tab('Add new payment'))
@@ -1049,8 +1645,8 @@ describe('FullPageCheckoutView saved methods and rail failures', () => {
       value: {
         scope: { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' },
         methods: [VISA],
-        readAt: 0
-      }
+        readAt: 0,
+      },
     })
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
@@ -1065,7 +1661,7 @@ describe('FullPageCheckoutView saved methods and rail failures', () => {
     reportPhase({
       phase: 'payment_element_failed',
       element: 'payment',
-      element_phase: 'mount'
+      element_phase: 'mount',
     })
     await nextTick()
 
@@ -1075,8 +1671,8 @@ describe('FullPageCheckoutView saved methods and rail failures', () => {
     await userEvent.click(tab('Add new payment'))
     expect(
       screen.getByText(
-        'Nothing has been charged. Check your connection and try again, or pay with a saved payment method.'
-      )
+        'Nothing has been charged. Check your connection and try again, or pay with a saved payment method.',
+      ),
     ).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -1088,18 +1684,18 @@ describe('FullPageCheckoutView saved methods and rail failures', () => {
 
   it('takes the whole column when both rails are down, and Try again retries both', async () => {
     const fake = await renderQuoted({
-      paymentMethods: { status: 'error', code: 'REQUEST_FAILED' }
+      paymentMethods: { status: 'error', code: 'REQUEST_FAILED' },
     })
     reportPhase({
       phase: 'payment_element_failed',
       element: 'payment',
-      element_phase: 'init'
+      element_phase: 'init',
     })
 
     expect(
       await screen.findByText(
-        'Nothing has been charged. Check your connection and try again — your order details are unaffected.'
-      )
+        'Nothing has been charged. Check your connection and try again — your order details are unaffected.',
+      ),
     ).toBeInTheDocument()
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     expect(fake.readPaymentMethods).toHaveBeenCalledOnce()
@@ -1108,7 +1704,7 @@ describe('FullPageCheckoutView saved methods and rail failures', () => {
 
     expect(form.mounts).toBe(2)
     await waitFor(() =>
-      expect(fake.readPaymentMethods).toHaveBeenCalledTimes(2)
+      expect(fake.readPaymentMethods).toHaveBeenCalledTimes(2),
     )
   })
 })
@@ -1129,19 +1725,19 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
     let settlePay: (result: SubscriptionCommandResult) => void = () => {}
     const fake = await payReady()
     fake.subscribe.mockImplementation(
-      () => new Promise((resolve) => (settlePay = resolve))
+      () => new Promise((resolve) => (settlePay = resolve)),
     )
     form.emit('confirm', 'ctoken_1')
     await waitFor(() => expect(payButton()).toBeDisabled())
 
     sessionCredential.value = {
       ...SESSION,
-      workspace: { ...SESSION.workspace, id: 'ws-other', name: 'Other Team' }
+      workspace: { ...SESSION.workspace, id: 'ws-other', name: 'Other Team' },
     }
     expect(
       await screen.findByRole('heading', {
-        name: "Couldn't load your checkout"
-      })
+        name: "Couldn't load your checkout",
+      }),
     ).toBeInTheDocument()
 
     settlePay({ status: 'ok', value: succeededOperation() })
@@ -1151,7 +1747,7 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(
-      await screen.findByText('Subscribe to Creator Plan · Other Team')
+      await screen.findByText('Subscribe to Creator Plan · Other Team'),
     ).toBeInTheDocument()
   })
 
@@ -1161,9 +1757,9 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
         status: 'ok',
         value: {
           phase: 'failed',
-          operation: failedOperation('insufficient_funds', 'op_declined')
-        }
-      }
+          operation: failedOperation('insufficient_funds', 'op_declined'),
+        },
+      },
     })
 
     form.emit('confirm', 'ctoken_1')
@@ -1180,15 +1776,15 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
 
     fake.subscribe.mockResolvedValueOnce({
       status: 'ok',
-      value: { phase: 'succeeded' }
+      value: { phase: 'succeeded' },
     })
     form.emit('confirm', 'ctoken_2')
 
     await waitFor(() =>
-      expect(screen.queryByText('Payment declined')).not.toBeInTheDocument()
+      expect(screen.queryByText('Payment declined')).not.toBeInTheDocument(),
     )
     expect(
-      screen.queryByRole('link', { name: 'Contact support' })
+      screen.queryByRole('link', { name: 'Contact support' }),
     ).not.toBeInTheDocument()
     expect(fake.subscribe).toHaveBeenCalledTimes(2)
   })
@@ -1204,26 +1800,26 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
     {
       name: 'a challenge the customer did not complete',
       declineReason: 'authentication_failed',
-      title: 'Payment not completed'
+      title: 'Payment not completed',
     },
     {
       name: 'a payment the customer did not approve',
       declineReason: 'payment_not_completed',
-      title: 'Payment not completed'
+      title: 'Payment not completed',
     },
     {
       name: 'a processing fault',
       declineReason: 'processing_error',
-      title: "Payment couldn't be processed"
-    }
+      title: "Payment couldn't be processed",
+    },
   ])(
     'names $name in its own card, with no reason line',
     async ({ declineReason, title }) => {
       await payReady({
         subscribe: {
           status: 'ok',
-          value: { phase: 'failed', operation: failedOperation(declineReason) }
-        }
+          value: { phase: 'failed', operation: failedOperation(declineReason) },
+        },
       })
 
       form.emit('confirm', 'ctoken_1')
@@ -1232,7 +1828,7 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
       expect(card).toHaveTextContent(title)
       expect(card).not.toHaveTextContent('Reported issue')
       expect(payButton()).toBeInTheDocument()
-    }
+    },
   )
 
   it.for<{
@@ -1247,15 +1843,15 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
       code: 'OPERATION_ALREADY_PENDING',
       found: processingOperation('op_elsewhere'),
       lands: "This payment is already processing and can't be canceled.",
-      pay: 'disabled'
+      pay: 'disabled',
     },
     {
       name: 'a server conflict over a payment that went through',
       code: 'CONFLICT',
       found: succeededOperation('op_elsewhere'),
       lands: 'Already completed',
-      pay: 'absent'
-    }
+      pay: 'absent',
+    },
   ])(
     'never shows a decline for $name: it re-reads the operation and lands on it',
     async ({ code, found, lands, pay }) => {
@@ -1275,14 +1871,14 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
       if (pay === 'absent') expect(button).not.toBeInTheDocument()
       else expect(button).toBeDisabled()
       expect(
-        screen.queryByRole('link', { name: 'Contact support' })
+        screen.queryByRole('link', { name: 'Contact support' }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('314-10612: a refused Pay is the processing error card, with support quoting its code, and Pay stays free for another try', async () => {
     const fake = await payReady({
-      subscribe: { status: 'error', code: 'REQUEST_FAILED' }
+      subscribe: { status: 'error', code: 'REQUEST_FAILED' },
     })
 
     form.emit('confirm', 'ctoken_1')
@@ -1290,12 +1886,12 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
     const card = await screen.findByRole('alert')
     expect(card).toHaveTextContent("Payment couldn't be processed")
     expect(card).toHaveTextContent(
-      "We couldn't reach the billing service. Please try again."
+      "We couldn't reach the billing service. Please try again.",
     )
     const support = new URL(
       screen
         .getByRole('link', { name: 'Contact support' })
-        .getAttribute('href') ?? ''
+        .getAttribute('href') ?? '',
     )
     expect(support.searchParams.get('body')).toBe('Error code: REQUEST_FAILED')
     await waitFor(() => expect(payButton()).toBeEnabled())
@@ -1311,8 +1907,8 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
         status: 'error',
         code: 'REQUEST_FAILED',
         httpStatus: 500,
-        serverMessage: 'Billing is down for maintenance.'
-      }
+        serverMessage: 'Billing is down for maintenance.',
+      },
     })
 
     form.emit('confirm', 'ctoken_1')
@@ -1324,7 +1920,7 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
 
   it('frees Pay again when the collision re-reads as nothing pending', async () => {
     const fake = await payReady({
-      subscribe: { status: 'error', code: 'OPERATION_ALREADY_PENDING' }
+      subscribe: { status: 'error', code: 'OPERATION_ALREADY_PENDING' },
     })
 
     form.emit('confirm', 'ctoken_1')
@@ -1338,20 +1934,22 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
     const fake = await payReady({
       subscribe: {
         status: 'ok',
-        value: { phase: 'succeeded', operation: succeededOperation('op_mine') }
-      }
+        value: { phase: 'succeeded', operation: succeededOperation('op_mine') },
+      },
     })
 
     form.emit('confirm', 'ctoken_1')
 
     expect(
-      await screen.findByRole('heading', { name: "You're all set" })
+      await screen.findByRole('heading', { name: "You're all set" }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Your plan for Acme Team has been successfully updated.')
+      screen.getByText(
+        'Your plan for Acme Team has been successfully updated.',
+      ),
     ).toBeInTheDocument()
     expect(screen.getByTestId('checkout-ending-plan')).toHaveTextContent(
-      'Creator$28.00 USD / mo'
+      'Creator$28.00 USD / mo',
     )
     expect(screen.queryByTestId('checkout-ending-code')).not.toBeInTheDocument()
     expect(fake.subscribe).toHaveBeenCalledOnce()
@@ -1366,16 +1964,16 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
           operation: {
             ...succeededOperation('op_mine'),
             phase: 'succeeded',
-            receipt: { plan: { slug: 'creator_monthly', duration: 'MONTHLY' } }
-          }
-        }
-      }
+            receipt: { plan: { slug: 'creator_monthly', duration: 'MONTHLY' } },
+          },
+        },
+      },
     })
 
     form.emit('confirm', 'ctoken_1')
 
     expect(await screen.findByTestId('checkout-ending-plan')).toHaveTextContent(
-      'Creator$28.00 USD / mo'
+      'Creator$28.00 USD / mo',
     )
   })
 
@@ -1383,8 +1981,8 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
     const SETTLED: FakeBillingClientOptions = {
       subscribe: {
         status: 'ok',
-        value: { phase: 'succeeded', operation: succeededOperation('op_mine') }
-      }
+        value: { phase: 'succeeded', operation: succeededOperation('op_mine') },
+      },
     }
 
     afterEach(() => {
@@ -1393,14 +1991,14 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
 
     it.for([
       { name: 'its opener cut loose', opener: undefined },
-      { name: 'a script opened', opener: {} }
+      { name: 'a script opened', opener: {} },
     ])(
       'closes a tab $name when the browser lets it, and navigates nowhere',
       async ({ opener }) => {
         if (opener)
           Object.defineProperty(window, 'opener', {
             value: opener,
-            configurable: true
+            configurable: true,
           })
         const assign = vi
           .spyOn(window.location, 'assign')
@@ -1408,20 +2006,20 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
         const close = vi.spyOn(window, 'close').mockImplementation(() => {
           Object.defineProperty(window, 'closed', {
             value: true,
-            configurable: true
+            configurable: true,
           })
         })
         await payReady(SETTLED)
         form.emit('confirm', 'ctoken_1')
 
         await userEvent.click(
-          await screen.findByRole('button', { name: 'Close' })
+          await screen.findByRole('button', { name: 'Close' }),
         )
 
         Reflect.deleteProperty(window, 'closed')
         expect(close).toHaveBeenCalledOnce()
         expect(assign).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('goes back to return_to with the outcome and reference when the browser keeps the tab open', async () => {
@@ -1434,24 +2032,24 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
       form.emit('confirm', 'ctoken_1')
 
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Close' })
+        await screen.findByRole('button', { name: 'Close' }),
       )
 
       expect(close).toHaveBeenCalledOnce()
       expect(assign).toHaveBeenCalledOnce()
       expect(parseReturnResult(String(assign.mock.calls[0][0]))).toEqual({
         result: 'success',
-        reference: 'op_mine'
+        reference: 'op_mine',
       })
       expect(
-        sent().filter((event) => event.operation === 'web_return')
+        sent().filter((event) => event.operation === 'web_return'),
       ).toStrictEqual([
         {
           operation: 'web_return',
           stage: 'clicked',
           outcome: 'pending',
-          control: 'success_close'
-        }
+          control: 'success_close',
+        },
       ])
     })
 
@@ -1468,21 +2066,21 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
           userId: 'user-1',
           email: 'a@example.com',
           workspace: { id: 'ws-team', name: 'Acme Team', type: 'team' },
-          role: 'owner'
-        }
+          role: 'owner',
+        },
       }
       await payReady(SETTLED)
       form.emit('confirm', 'ctoken_1')
 
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Close' })
+        await screen.findByRole('button', { name: 'Close' }),
       )
       handoffTab.value = undefined
 
       expect(close).toHaveBeenCalledOnce()
       expect(assign).not.toHaveBeenCalled()
       expect(
-        screen.getByText('You can close this tab now.')
+        screen.getByText('You can close this tab now.'),
       ).toBeInTheDocument()
     })
 
@@ -1493,7 +2091,7 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
       await renderCheckout(
         SETTLED,
         () => {},
-        '/v1/checkout?product=platform&return_to=comfyui_workspace&plan=creator_monthly'
+        '/v1/checkout?product=platform&return_to=comfyui_workspace&plan=creator_monthly',
       )
       await screen.findByText('Subscribe to Creator Plan · Acme Team')
       reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -1501,11 +2099,11 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
       form.emit('confirm', 'ctoken_1')
 
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Close' })
+        await screen.findByRole('button', { name: 'Close' }),
       )
 
       expect(assign).toHaveBeenCalledWith(
-        'https://testcloud.comfy.org/?workspace=ws-team&billing_result=success&billing_ref=op_mine'
+        'https://testcloud.comfy.org/?workspace=ws-team&billing_result=success&billing_ref=op_mine',
       )
     })
 
@@ -1516,7 +2114,7 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
       await renderCheckout(
         SETTLED,
         () => {},
-        '/v1/checkout?product=comfyui&return_to=platform_account&plan=creator_monthly'
+        '/v1/checkout?product=comfyui&return_to=platform_account&plan=creator_monthly',
       )
       await screen.findByText('Subscribe to Creator Plan · Acme Team')
       reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -1524,11 +2122,11 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
       form.emit('confirm', 'ctoken_1')
 
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Close' })
+        await screen.findByRole('button', { name: 'Close' }),
       )
 
       expect(assign).toHaveBeenCalledWith(
-        'https://testplatform.comfy.org/?workspace=ws-team&billing_result=success&billing_ref=op_mine'
+        'https://testplatform.comfy.org/?workspace=ws-team&billing_result=success&billing_ref=op_mine',
       )
     })
 
@@ -1537,13 +2135,13 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
       {
         name: 'any other tab',
         opened: false,
-        footer: 'You can close this tab now.'
-      }
+        footer: 'You can close this tab now.',
+      },
     ])('ends Success on $name with "$footer"', async ({ opened, footer }) => {
       if (opened)
         Object.defineProperty(window, 'opener', {
           value: {},
-          configurable: true
+          configurable: true,
         })
       vi.spyOn(window, 'close').mockImplementation(() => {})
       await payReady(SETTLED)
@@ -1557,9 +2155,9 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
     await renderCheckout({
       preview: {
         status: 'ok',
-        value: previewOf({ transition_type: 'upgrade' })
+        value: previewOf({ transition_type: 'upgrade' }),
       },
-      subscribe: { status: 'ok', value: { phase: 'succeeded' } }
+      subscribe: { status: 'ok', value: { phase: 'succeeded' } },
     })
     await screen.findByText('Upgrade to Creator Plan · Acme Team')
     await waitFor(() => expect(confirmButton('Confirm upgrade')).toBeEnabled())
@@ -1567,7 +2165,7 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
     await userEvent.click(confirmButton('Confirm upgrade'))
 
     expect(
-      await screen.findByRole('heading', { name: "You're all set" })
+      await screen.findByRole('heading', { name: "You're all set" }),
     ).toBeInTheDocument()
   })
 
@@ -1578,13 +2176,13 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
         code: 'CONFLICT',
         serverCode: readBillingErrorCode({
           code: 'PRORATION_QUOTE_EXPIRED',
-          message: 'expired'
-        })
-      }
+          message: 'expired',
+        }),
+      },
     })
     fake.previewSubscribe.mockResolvedValueOnce({
       status: 'ok',
-      value: previewOf({ amount_due_cents: 3100 })
+      value: previewOf({ amount_due_cents: 3100 }),
     })
 
     form.emit('confirm', 'ctoken_1')
@@ -1592,13 +2190,13 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
     const card = await screen.findByRole('alert')
     expect(card).toHaveTextContent('The price has updated')
     expect(card).toHaveTextContent(
-      'Your quote expired, so the numbers were refreshed. Review the new total before paying. You have not been charged.'
+      'Your quote expired, so the numbers were refreshed. Review the new total before paying. You have not been charged.',
     )
     expect(fake.previewSubscribe).toHaveBeenCalledTimes(2)
     expect(form.mounts).toBe(1)
     expect(payButton()).toBeEnabled()
     expect(
-      screen.queryByRole('link', { name: 'Contact support' })
+      screen.queryByRole('link', { name: 'Contact support' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1610,8 +2208,8 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
           transition_type: 'upgrade',
           requires_reactivation_confirmation: true,
           cost_next_period_cents: 10_000,
-          renewal_at: '2026-07-28T00:00:00.000Z'
-        })
+          renewal_at: '2026-07-28T00:00:00.000Z',
+        }),
       },
       status: {
         is_active: true,
@@ -1621,21 +2219,21 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
         scheduled_change: null,
         ended_at: null,
         team_credit_stop: null,
-        cancel_at: '2026-07-28T00:00:00.000Z'
-      }
+        cancel_at: '2026-07-28T00:00:00.000Z',
+      },
     })
     await screen.findByText('Upgrade to Creator Plan · Acme Team')
 
     expect(
-      await screen.findByText('Your plan was set to end on July 28, 2026')
+      await screen.findByText('Your plan was set to end on July 28, 2026'),
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Upgrading keeps your subscription, and it renews that day at $100.00.'
-      )
+        'Upgrading keeps your subscription, and it renews that day at $100.00.',
+      ),
     ).toBeInTheDocument()
     const box = screen.getByRole('checkbox', {
-      name: 'Keep my subscription and renew it'
+      name: 'Keep my subscription and renew it',
     })
     expect(confirmButton('Confirm upgrade')).toBeEnabled()
 
@@ -1645,7 +2243,7 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
     expect(box).toHaveAttribute('aria-invalid', 'true')
     expect(box).toHaveFocus()
     expect(box).toHaveAccessibleDescription(
-      'Check the box to keep your subscription, then pay.'
+      'Check the box to keep your subscription, then pay.',
     )
     expect(confirmButton('Confirm upgrade')).toBeEnabled()
 
@@ -1658,8 +2256,8 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
 
     await waitFor(() =>
       expect(fake.subscribe).toHaveBeenCalledWith(
-        expect.objectContaining({ confirm_reactivation: true })
-      )
+        expect.objectContaining({ confirm_reactivation: true }),
+      ),
     )
   })
 
@@ -1667,8 +2265,8 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
     const fake = await payReady({
       preview: {
         status: 'ok',
-        value: previewOf({ requires_reactivation_confirmation: true })
-      }
+        value: previewOf({ requires_reactivation_confirmation: true }),
+      },
     })
 
     form.emit('confirm', 'ctoken_1')
@@ -1682,11 +2280,11 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
     const fake = await payReady({
       preview: {
         status: 'ok',
-        value: previewOf({ requires_reactivation_confirmation: true })
-      }
+        value: previewOf({ requires_reactivation_confirmation: true }),
+      },
     })
     const box = screen.getByRole('checkbox', {
-      name: 'Keep my subscription and renew it'
+      name: 'Keep my subscription and renew it',
     })
     await userEvent.click(box)
     fake.subscribe.mockImplementation(() => new Promise(() => {}))
@@ -1699,7 +2297,10 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
 
   it('re-quotes and asks unticked when the server wants the consent, with Pay still live', async () => {
     const fake = await payReady({
-      subscribe: { status: 'error', code: 'REACTIVATION_CONFIRMATION_REQUIRED' }
+      subscribe: {
+        status: 'error',
+        code: 'REACTIVATION_CONFIRMATION_REQUIRED',
+      },
     })
 
     form.emit('confirm', 'ctoken_1')
@@ -1719,47 +2320,50 @@ describe('FullPageCheckoutView outcomes after Pay', () => {
         code: 'CONFLICT',
         serverCode: readBillingErrorCode({
           code: 'PRORATION_QUOTE_EXPIRED',
-          message: 'expired'
-        })
-      }
+          message: 'expired',
+        }),
+      },
     },
     {
       name: 'a consent the server wants',
-      subscribe: { status: 'error', code: 'REACTIVATION_CONFIRMATION_REQUIRED' }
-    }
+      subscribe: {
+        status: 'error',
+        code: 'REACTIVATION_CONFIRMATION_REQUIRED',
+      },
+    },
   ])(
     'leaves no Pay over the refused price when re-quoting $name fails, and Try again prices again in place',
     async ({ subscribe }) => {
       const fake = await payReady({ subscribe })
       fake.previewSubscribe.mockResolvedValueOnce({
         status: 'error',
-        code: 'REQUEST_FAILED'
+        code: 'REQUEST_FAILED',
       })
 
       form.emit('confirm', 'ctoken_1')
 
       expect(
         await screen.findByRole('heading', {
-          name: "Couldn't load your checkout"
-        })
+          name: "Couldn't load your checkout",
+        }),
       ).toBeInTheDocument()
       expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-        'REQUEST_FAILED'
+        'REQUEST_FAILED',
       )
       expect(fake.previewSubscribe).toHaveBeenCalledTimes(2)
       expect(fake.subscribe).toHaveBeenCalledOnce()
       expect(
-        screen.queryByRole('button', { name: 'Pay and subscribe' })
+        screen.queryByRole('button', { name: 'Pay and subscribe' }),
       ).not.toBeInTheDocument()
 
       await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
       expect(
-        await screen.findByText('Subscribe to Creator Plan · Acme Team')
+        await screen.findByText('Subscribe to Creator Plan · Acme Team'),
       ).toBeInTheDocument()
       expect(fake.previewSubscribe).toHaveBeenCalledTimes(3)
       expect(fake.subscribe).toHaveBeenCalledOnce()
-    }
+    },
   )
 })
 
@@ -1768,7 +2372,7 @@ const waitingStatus = () => screen.findByTestId('checkout-waiting')
 const settlingOperation = (id: string): PendingBillingOperation => ({
   ...pendingOperation(id),
   authenticationState: 'processing',
-  serverPhase: 'in_progress'
+  serverPhase: 'in_progress',
 })
 
 const capturePromisesFlushed = () =>
@@ -1795,23 +2399,25 @@ describe('FullPageCheckoutView mount reconciliation', () => {
     fake.previewSubscribe.mockReturnValueOnce(nextQuote.promise)
 
     recordBillingEntry(
-      parseBillingEntry(CHECKOUT_PATH.replace('creator_monthly', 'pro_monthly'))
+      parseBillingEntry(
+        CHECKOUT_PATH.replace('creator_monthly', 'pro_monthly'),
+      ),
     )
 
     await waitFor(() =>
       expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
         { planSlug: 'pro_monthly' },
-        expect.anything()
-      )
+        expect.anything(),
+      ),
     )
     expect(
-      screen.queryByText('Subscribe to Creator Plan · Acme Team')
+      screen.queryByText('Subscribe to Creator Plan · Acme Team'),
     ).not.toBeInTheDocument()
     expect(fake.subscribe).not.toHaveBeenCalled()
 
     nextQuote.resolve({
       status: 'ok',
-      value: previewOf({ quote_id: 'q_next' })
+      value: previewOf({ quote_id: 'q_next' }),
     })
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -1820,9 +2426,9 @@ describe('FullPageCheckoutView mount reconciliation', () => {
       expect(fake.subscribe).toHaveBeenCalledWith(
         expect.objectContaining({
           plan_slug: 'pro_monthly',
-          quote_id: 'q_next'
-        })
-      )
+          quote_id: 'q_next',
+        }),
+      ),
     )
   })
 
@@ -1832,14 +2438,14 @@ describe('FullPageCheckoutView mount reconciliation', () => {
     const fake = await renderCheckout({}, (billing) => {
       billing.recover.mockResolvedValueOnce({
         status: 'error',
-        code: 'REQUEST_FAILED'
+        code: 'REQUEST_FAILED',
       })
       billing.previewSubscribe
         .mockReturnValueOnce(first.promise)
         .mockReturnValueOnce(second.promise)
     })
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Try again' })
+      await screen.findByRole('button', { name: 'Try again' }),
     )
     expect(fake.previewSubscribe).toHaveBeenCalledTimes(2)
 
@@ -1848,24 +2454,24 @@ describe('FullPageCheckoutView mount reconciliation', () => {
     second.resolve({ status: 'ok', value: previewOf() })
 
     expect(
-      await screen.findByText('Subscribe to Creator Plan · Acme Team')
+      await screen.findByText('Subscribe to Creator Plan · Acme Team'),
     ).toBeInTheDocument()
   })
 
   it('holds the skeleton until reconciliation answers, even with the quote in hand', async () => {
     let answerRecovery: (
-      result: BillingResult<BillingOperationState | undefined>
+      result: BillingResult<BillingOperationState | undefined>,
     ) => void = () => {}
     await renderCheckout({}, (fake) =>
       fake.recover.mockImplementationOnce(
-        () => new Promise((resolve) => (answerRecovery = resolve))
-      )
+        () => new Promise((resolve) => (answerRecovery = resolve)),
+      ),
     )
     await waitFor(() => expect(screen.getByText('Loading…')).toBeVisible())
     await capturePromisesFlushed()
 
     expect(
-      screen.queryByText('Subscribe to Creator Plan · Acme Team')
+      screen.queryByText('Subscribe to Creator Plan · Acme Team'),
     ).not.toBeInTheDocument()
     expect(form.mounts).toBe(0)
     expect(payButton()).toBeDisabled()
@@ -1873,7 +2479,7 @@ describe('FullPageCheckoutView mount reconciliation', () => {
     answerRecovery({ status: 'ok', value: undefined })
 
     expect(
-      await screen.findByText('Subscribe to Creator Plan · Acme Team')
+      await screen.findByText('Subscribe to Creator Plan · Acme Team'),
     ).toBeInTheDocument()
     expect(form.mounts).toBe(1)
   })
@@ -1882,22 +2488,22 @@ describe('FullPageCheckoutView mount reconciliation', () => {
     await renderCheckout({}, undefined, `${CHECKOUT_PATH}&operation=op_gone`)
 
     expect(
-      await screen.findByText('Subscribe to Creator Plan · Acme Team')
+      await screen.findByText('Subscribe to Creator Plan · Acme Team'),
     ).toBeInTheDocument()
     expect(form.mounts).toBe(1)
   })
 
   it('renders the waiting state over a locked form for money already in flight, and follows it to Already completed', async () => {
     const fake = await renderCheckout({
-      recover: { status: 'ok', value: processingOperation('op_reloaded') }
+      recover: { status: 'ok', value: processingOperation('op_reloaded') },
     })
 
     await waitingStatus()
     expect(screen.getByRole('status')).toHaveTextContent(
-      "This payment is already processing and can't be canceled."
+      "This payment is already processing and can't be canceled.",
     )
     expect(
-      screen.queryByText('Subscribe to Creator Plan · Acme Team')
+      screen.queryByText('Subscribe to Creator Plan · Acme Team'),
     ).not.toBeInTheDocument()
     await waitFor(() => expect(form.locked()).toBe(true))
     expect(payButton()).toBeDisabled()
@@ -1905,15 +2511,15 @@ describe('FullPageCheckoutView mount reconciliation', () => {
     fake.publishOperation(succeededOperation('op_reloaded'))
 
     expect(
-      await screen.findByRole('heading', { name: 'Already completed' })
+      await screen.findByRole('heading', { name: 'Already completed' }),
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        "This payment for Acme Team already went through. You won't be charged again."
-      )
+        "This payment for Acme Team already went through. You won't be charged again.",
+      ),
     ).toBeInTheDocument()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-      'op_reloaded'
+      'op_reloaded',
     )
     expect(screen.queryByTestId('checkout-ending-plan')).not.toBeInTheDocument()
   })
@@ -1942,9 +2548,9 @@ describe('FullPageCheckoutView mount reconciliation', () => {
         duration: 'MONTHLY',
         tier: 'TEAM',
         price_cents: 66_500,
-        currency: 'usd'
+        currency: 'usd',
       },
-      summary: 'Team Monthly$665.00USD / mo'
+      summary: 'Team Monthly$665.00USD / mo',
     },
     {
       name: 'the per-month figure the server gives an annual plan',
@@ -1954,21 +2560,21 @@ describe('FullPageCheckoutView mount reconciliation', () => {
         tier: 'PRO',
         price_cents: 48_000,
         monthly_price_cents: 4_000,
-        currency: 'usd'
+        currency: 'usd',
       },
-      summary: 'Pro Yearly$40.00USD / mo'
+      summary: 'Pro Yearly$40.00USD / mo',
     },
     {
       name: 'no name or price where the server describes neither',
       plan: { slug: 'team_seats_legacy', duration: 'MONTHLY' },
-      summary: ''
-    }
+      summary: '',
+    },
   ])('summarizes a recovered payment with $name', async ({ plan, summary }) => {
     await renderCheckout({
       recover: {
         status: 'ok',
-        value: recoveredOn(plan, 'op_recovered')
-      }
+        value: recoveredOn(plan, 'op_recovered'),
+      },
     })
 
     await waitingStatus()
@@ -1981,20 +2587,20 @@ describe('FullPageCheckoutView mount reconciliation', () => {
       duration: 'MONTHLY',
       tier: 'TEAM',
       price_cents: 66_500,
-      currency: 'usd'
+      currency: 'usd',
     } as const
     const fake = await renderCheckout({
       recover: {
         status: 'ok',
-        value: recoveredOn(TEAM_MONTHLY, 'op_team')
-      }
+        value: recoveredOn(TEAM_MONTHLY, 'op_team'),
+      },
     })
     await waitingStatus()
 
     fake.publishOperation({
       ...succeededOperation('op_team'),
       phase: 'succeeded',
-      receipt: { plan: TEAM_MONTHLY }
+      receipt: { plan: TEAM_MONTHLY },
     })
 
     const plan = await screen.findByTestId('checkout-ending-plan')
@@ -2005,21 +2611,21 @@ describe('FullPageCheckoutView mount reconciliation', () => {
   it('names no plan on the ending when the server cannot describe the one the payment bought', async () => {
     const fake = await renderCheckout({
       plans: { status: 'ok', value: { plans: [planOf()] } },
-      recover: { status: 'ok', value: processingOperation('op_legacy') }
+      recover: { status: 'ok', value: processingOperation('op_legacy') },
     })
     await waitingStatus()
 
     fake.publishOperation({
       ...succeededOperation('op_legacy'),
       phase: 'succeeded',
-      receipt: { plan: { slug: 'creator_monthly', duration: 'MONTHLY' } }
+      receipt: { plan: { slug: 'creator_monthly', duration: 'MONTHLY' } },
     })
 
     await screen.findByRole('heading', { name: 'Already completed' })
     await capturePromisesFlushed()
     expect(screen.queryByTestId('checkout-ending-plan')).not.toBeInTheDocument()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-      'op_legacy'
+      'op_legacy',
     )
   })
 
@@ -2029,15 +2635,15 @@ describe('FullPageCheckoutView mount reconciliation', () => {
   }>([
     {
       name: 'an invoice awaiting payment',
-      serverPhase: 'awaiting_invoice_payment'
+      serverPhase: 'awaiting_invoice_payment',
     },
-    { name: 'a charge in progress', serverPhase: 'in_progress' }
+    { name: 'a charge in progress', serverPhase: 'in_progress' },
   ])('treats $name as money in flight', async ({ serverPhase }) => {
     await renderCheckout({
       recover: {
         status: 'ok',
-        value: { ...pendingOperation(), serverPhase }
-      }
+        value: { ...pendingOperation(), serverPhase },
+      },
     })
 
     expect(await waitingStatus()).toBeInTheDocument()
@@ -2050,9 +2656,9 @@ describe('FullPageCheckoutView mount reconciliation', () => {
         status: 'ok',
         value: {
           ...pendingOperation('op_parked'),
-          serverPhase: 'awaiting_payment_method'
-        }
-      }
+          serverPhase: 'awaiting_payment_method',
+        },
+      },
     })
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -2068,15 +2674,17 @@ describe('FullPageCheckoutView mount reconciliation', () => {
     await renderCheckout({
       recover: {
         status: 'ok',
-        value: failedOperation('insufficient_funds', 'op_declined_elsewhere')
-      }
+        value: failedOperation('insufficient_funds', 'op_declined_elsewhere'),
+      },
     })
 
     const card = await screen.findByRole('alert')
     expect(card).toHaveTextContent('Payment declined')
     expect(card).toHaveTextContent('Reported issue: Insufficient funds')
     expect(
-      screen.getByRole('link', { name: 'Contact support' }).getAttribute('href')
+      screen
+        .getByRole('link', { name: 'Contact support' })
+        .getAttribute('href'),
     ).toContain('op_declined_elsewhere')
     expect(form.mounts).toBe(1)
   })
@@ -2084,14 +2692,14 @@ describe('FullPageCheckoutView mount reconciliation', () => {
   it('lands on Already completed for a payment the server already settled when the quote refuses this link again', async () => {
     await renderCheckout({
       recover: { status: 'ok', value: succeededOperation('op_done') },
-      preview: { status: 'ok', value: previewOf({ allowed: false }) }
+      preview: { status: 'ok', value: previewOf({ allowed: false }) },
     })
 
     expect(
-      await screen.findByRole('heading', { name: 'Already completed' })
+      await screen.findByRole('heading', { name: 'Already completed' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-      'op_done'
+      'op_done',
     )
     expect(form.mounts).toBe(0)
   })
@@ -2101,35 +2709,35 @@ describe('FullPageCheckoutView mount reconciliation', () => {
       recover: { status: 'ok', value: succeededOperation('op_done') },
       preview: refusedQuote(
         'TRANSITION_NOT_ALLOWED',
-        'the selected plan is already the current plan'
-      )
+        'the selected plan is already the current plan',
+      ),
     })
 
     expect(
-      await screen.findByRole('heading', { name: 'Already completed' })
+      await screen.findByRole('heading', { name: 'Already completed' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-      'op_done'
+      'op_done',
     )
   })
 
   it('opens the form over a settled payment when the quote still sells this link', async () => {
     await renderCheckout({
-      recover: { status: 'ok', value: succeededOperation('op_done') }
+      recover: { status: 'ok', value: succeededOperation('op_done') },
     })
 
     expect(
-      await screen.findByText('Subscribe to Creator Plan · Acme Team')
+      await screen.findByText('Subscribe to Creator Plan · Acme Team'),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', { name: 'Already completed' })
+      screen.queryByRole('heading', { name: 'Already completed' }),
     ).not.toBeInTheDocument()
     expect(form.mounts).toBe(1)
   })
 
   it('resolves a fresh capture, on its card, when the money it arrived on declines', async () => {
     const fake = await renderCheckout({
-      recover: { status: 'ok', value: pendingOperation('op_awaited') }
+      recover: { status: 'ok', value: pendingOperation('op_awaited') },
     })
     await waitingStatus()
 
@@ -2154,24 +2762,24 @@ describe('FullPageCheckoutView mount reconciliation', () => {
 
   it('says so instead of a form when the recovery itself fails, without claiming nothing was charged, and Try again resolves again in place', async () => {
     const fake = await renderCheckout({
-      recover: { status: 'error', code: 'REQUEST_FAILED' }
+      recover: { status: 'error', code: 'REQUEST_FAILED' },
     })
 
     expect(
       await screen.findByRole('heading', {
-        name: "Couldn't load your checkout"
-      })
+        name: "Couldn't load your checkout",
+      }),
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        "We couldn't check your recent payments, so checkout can't open yet. Try again, or contact support if this keeps happening."
-      )
+        "We couldn't check your recent payments, so checkout can't open yet. Try again, or contact support if this keeps happening.",
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText(/Nothing has been charged/)
+      screen.queryByText(/Nothing has been charged/),
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-      'REQUEST_FAILED'
+      'REQUEST_FAILED',
     )
     expect(form.mounts).toBe(0)
 
@@ -2179,7 +2787,7 @@ describe('FullPageCheckoutView mount reconciliation', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
     expect(
-      await screen.findByText('Subscribe to Creator Plan · Acme Team')
+      await screen.findByText('Subscribe to Creator Plan · Acme Team'),
     ).toBeInTheDocument()
     expect(fake.recover).toHaveBeenCalledTimes(2)
     expect(fake.previewSubscribe).toHaveBeenCalledTimes(2)
@@ -2188,32 +2796,32 @@ describe('FullPageCheckoutView mount reconciliation', () => {
 
   it('renders Payment in progress for a capture the bank is still settling, then follows it to a card-less success', async () => {
     const fake = await renderCheckout({
-      recover: { status: 'ok', value: settlingOperation('op_bank') }
+      recover: { status: 'ok', value: settlingOperation('op_bank') },
     })
 
     expect(
-      await screen.findByRole('heading', { name: 'Payment in progress' })
+      await screen.findByRole('heading', { name: 'Payment in progress' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-      'op_bank'
+      'op_bank',
     )
     expect(screen.getByRole('link', { name: 'Contact support' })).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: 'Close' })
+      screen.queryByRole('button', { name: 'Close' }),
     ).not.toBeInTheDocument()
     expect(form.mounts).toBe(0)
 
     fake.publishOperation({
       ...settlingOperation('op_bank'),
-      authenticationState: 'succeeded'
+      authenticationState: 'succeeded',
     })
     expect(
-      await screen.findByRole('heading', { name: 'Payment received' })
+      await screen.findByRole('heading', { name: 'Payment received' }),
     ).toBeInTheDocument()
 
     fake.publishOperation(succeededOperation('op_bank'))
     expect(
-      await screen.findByRole('heading', { name: "You're all set" })
+      await screen.findByRole('heading', { name: "You're all set" }),
     ).toBeInTheDocument()
     expect(fake.subscribe).not.toHaveBeenCalled()
   })
@@ -2222,32 +2830,32 @@ describe('FullPageCheckoutView mount reconciliation', () => {
     {
       name: 'a settling capture keeps Payment in progress',
       watched: settlingOperation('op_lapsed'),
-      heading: 'Payment in progress'
+      heading: 'Payment in progress',
     },
     {
       name: 'money still being verified says it could not confirm',
       watched: pendingOperation('op_lapsed'),
-      heading: "We couldn't confirm your payment"
-    }
+      heading: "We couldn't confirm your payment",
+    },
   ])(
     'follows a watch whose poll budget ran out afresh: $name',
     async ({ watched, heading }) => {
       const fake = await renderCheckout({
-        recover: { status: 'ok', value: watched }
+        recover: { status: 'ok', value: watched },
       })
       await waitFor(() => expect(fake.recover).toHaveBeenCalledOnce())
 
       fake.publishOperation({
         ...succeededOperation('op_lapsed'),
-        phase: 'timed_out'
+        phase: 'timed_out',
       })
 
       expect(
-        await screen.findByRole('heading', { name: heading })
+        await screen.findByRole('heading', { name: heading }),
       ).toBeInTheDocument()
       await waitFor(() => expect(fake.recover).toHaveBeenCalledTimes(2))
       expect(form.mounts).toBe(0)
-    }
+    },
   )
 })
 
@@ -2289,12 +2897,12 @@ describe('FullPageCheckoutView re-reconciliation', () => {
 
   it('lets the newest reconciliation win over a slower, older one', async () => {
     let answerFirst: (
-      result: BillingResult<BillingOperationState | undefined>
+      result: BillingResult<BillingOperationState | undefined>,
     ) => void = () => {}
     const fake = await renderCheckout({}, (fake) =>
       fake.recover.mockImplementationOnce(
-        () => new Promise((resolve) => (answerFirst = resolve))
-      )
+        () => new Promise((resolve) => (answerFirst = resolve)),
+      ),
     )
     await waitFor(() => expect(fake.recover).toHaveBeenCalledOnce())
     fake.recover.mockImplementationOnce(async () => {
@@ -2333,14 +2941,14 @@ describe('FullPageCheckoutView re-reconciliation', () => {
     siblings.nudge({
       workspaceId: 'ws-team',
       operationId: 'op_claimed_by_notice',
-      kind: 'settled'
+      kind: 'settled',
     })
 
     expect(
-      await screen.findByRole('heading', { name: 'Already completed' })
+      await screen.findByRole('heading', { name: 'Already completed' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-      'op_from_server'
+      'op_from_server',
     )
     expect(fake.recover).toHaveBeenCalledTimes(2)
   })
@@ -2349,21 +2957,21 @@ describe('FullPageCheckoutView re-reconciliation', () => {
     const fake = await payReady({
       subscribe: {
         status: 'ok',
-        value: { phase: 'succeeded', operation: succeededOperation('op_mine') }
-      }
+        value: { phase: 'succeeded', operation: succeededOperation('op_mine') },
+      },
     })
     fake.subscribe.mockImplementationOnce(async () => {
       fake.publishOperation(pendingOperation('op_mine'))
       await nextTick()
       fake.publishOperation({
         ...pendingOperation('op_mine'),
-        serverPhase: 'in_progress'
+        serverPhase: 'in_progress',
       })
       await nextTick()
       fake.publishOperation(succeededOperation('op_mine'))
       return {
         status: 'ok',
-        value: { phase: 'succeeded', operation: succeededOperation('op_mine') }
+        value: { phase: 'succeeded', operation: succeededOperation('op_mine') },
       }
     })
 
@@ -2372,13 +2980,13 @@ describe('FullPageCheckoutView re-reconciliation', () => {
     await screen.findByRole('heading', { name: "You're all set" })
     expect(siblings.published).toEqual([
       { workspaceId: 'ws-team', operationId: 'op_mine', kind: 'started' },
-      { workspaceId: 'ws-team', operationId: 'op_mine', kind: 'settled' }
+      { workspaceId: 'ws-team', operationId: 'op_mine', kind: 'settled' },
     ])
   })
 
   it('never announces an operation it only heard about', async () => {
     const fake = await renderCheckout({
-      recover: { status: 'ok', value: pendingOperation('op_theirs') }
+      recover: { status: 'ok', value: pendingOperation('op_theirs') },
     })
     await waitingStatus()
 
@@ -2397,22 +3005,22 @@ describe("FullPageCheckoutView over this tab's own payment", () => {
 
   const awaited = <T extends BillingOperationState>(operation: T): T => ({
     ...operation,
-    awaitedHere: true
+    awaitedHere: true,
   })
   const couldNotConfirm = (id: string): BillingOperationState => ({
     ...awaited(succeededOperation(id)),
-    phase: 'reconciliation_needed'
+    phase: 'reconciliation_needed',
   })
   const RECEIPT_PLAN = {
     slug: 'pro_monthly',
     duration: 'MONTHLY',
     tier: 'PRO',
     price_cents: 5000,
-    currency: 'usd'
+    currency: 'usd',
   } as const
   const withReceipt = (
     operation: BillingOperationState,
-    receipt: BillingOperationReceipt
+    receipt: BillingOperationReceipt,
   ): BillingOperationState => ({ ...operation, phase: 'succeeded', receipt })
   const mineOnPro = () =>
     withReceipt(awaited(succeededOperation('op_mine')), { plan: RECEIPT_PLAN })
@@ -2426,17 +3034,17 @@ describe("FullPageCheckoutView over this tab's own payment", () => {
 
   it('ends on Checkout not available, never a dead form, when the quote refuses a link nothing here paid', async () => {
     await renderCheckout({
-      preview: { status: 'ok', value: previewOf({ allowed: false }) }
+      preview: { status: 'ok', value: previewOf({ allowed: false }) },
     })
 
     expect(
-      await screen.findByRole('heading', { name: 'Checkout not available' })
+      await screen.findByRole('heading', { name: 'Checkout not available' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
-      'UNSPECIFIED'
+      'UNSPECIFIED',
     )
     expect(
-      screen.queryByRole('button', { name: 'Pay and subscribe' })
+      screen.queryByRole('button', { name: 'Pay and subscribe' }),
     ).not.toBeInTheDocument()
     expect(form.mounts).toBe(0)
   })
@@ -2444,11 +3052,11 @@ describe("FullPageCheckoutView over this tab's own payment", () => {
   it('is Success, naming the plan the server reports for it, for its own payment that went through while it was on a provider page', async () => {
     await renderCheckout({
       recover: { status: 'ok', value: mineOnPro() },
-      preview: { status: 'ok', value: previewOf({ allowed: false }) }
+      preview: { status: 'ok', value: previewOf({ allowed: false }) },
     })
 
     expect(
-      await screen.findByRole('heading', { name: "You're all set" })
+      await screen.findByRole('heading', { name: "You're all set" }),
     ).toBeInTheDocument()
     const plan = await screen.findByTestId('checkout-ending-plan')
     expect(plan).toHaveTextContent('Pro')
@@ -2460,19 +3068,19 @@ describe("FullPageCheckoutView over this tab's own payment", () => {
   it('keeps re-reading a payment it could not confirm, and resolves forward to Success when it settles', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const fake = await renderCheckout({
-      recover: { status: 'ok', value: couldNotConfirm('op_mine') }
+      recover: { status: 'ok', value: couldNotConfirm('op_mine') },
     })
     expect(
       await screen.findByRole('heading', {
-        name: "We couldn't confirm your payment"
-      })
+        name: "We couldn't confirm your payment",
+      }),
     ).toBeInTheDocument()
     expect(fake.recover).toHaveBeenCalledOnce()
 
     vi.advanceTimersByTime(OPERATION_POLL_TIMING.parkedMs)
     await waitFor(() => expect(fake.recover).toHaveBeenCalledTimes(2))
     expect(
-      screen.getByRole('heading', { name: "We couldn't confirm your payment" })
+      screen.getByRole('heading', { name: "We couldn't confirm your payment" }),
     ).toBeInTheDocument()
 
     fake.recover.mockImplementationOnce(async () => {
@@ -2482,10 +3090,10 @@ describe("FullPageCheckoutView over this tab's own payment", () => {
     vi.advanceTimersByTime(OPERATION_POLL_TIMING.parkedMs)
 
     expect(
-      await screen.findByRole('heading', { name: "You're all set" })
+      await screen.findByRole('heading', { name: "You're all set" }),
     ).toBeInTheDocument()
     expect(await screen.findByTestId('checkout-ending-plan')).toHaveTextContent(
-      'Pro'
+      'Pro',
     )
     expect(fake.subscribe).not.toHaveBeenCalled()
   })
@@ -2496,18 +3104,18 @@ describe("FullPageCheckoutView over this tab's own payment", () => {
         status: 'ok',
         value: withReceipt(succeededOperation('op_done'), {
           plan: RECEIPT_PLAN,
-          creditsAdded: 10_000
-        })
+          creditsAdded: 10_000,
+        }),
       },
-      preview: { status: 'ok', value: previewOf({ allowed: false }) }
+      preview: { status: 'ok', value: previewOf({ allowed: false }) },
     })
 
     expect(
-      await screen.findByRole('heading', { name: 'Already completed' })
+      await screen.findByRole('heading', { name: 'Already completed' }),
     ).toBeInTheDocument()
     const plan = await screen.findByTestId('checkout-ending-plan')
     expect(plan).toHaveTextContent(
-      'Pro Monthly$50.00 USD / mo10,000 credits added'
+      'Pro Monthly$50.00 USD / mo10,000 credits added',
     )
     expect(screen.queryByTestId('checkout-ending-code')).not.toBeInTheDocument()
   })
@@ -2516,38 +3124,38 @@ describe("FullPageCheckoutView over this tab's own payment", () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const landing = withReceipt(awaited(succeededOperation('op_mine')), {
       amountChargedCents: 5000,
-      plan: RECEIPT_PLAN
+      plan: RECEIPT_PLAN,
     })
     const fake = await renderCheckout({
       recover: { status: 'ok', value: landing },
-      preview: { status: 'ok', value: previewOf({ allowed: false }) }
+      preview: { status: 'ok', value: previewOf({ allowed: false }) },
     })
 
     expect(
-      await screen.findByRole('heading', { name: 'Payment received' })
+      await screen.findByRole('heading', { name: 'Payment received' }),
     ).toBeInTheDocument()
     await waitFor(() =>
       expect(screen.getByTestId('checkout-ending-receipt')).toHaveTextContent(
-        'Payment$50.00Credits addedAdding…PlanPro'
-      )
+        'Payment$50.00Credits addedAdding…PlanPro',
+      ),
     )
 
     const landed = withReceipt(landing, {
       amountChargedCents: 5000,
       creditsAdded: 10_000,
-      plan: RECEIPT_PLAN
+      plan: RECEIPT_PLAN,
     })
     fake.recover.mockImplementation(async () => ({
       status: 'ok',
-      value: landed
+      value: landed,
     }))
     vi.advanceTimersByTime(OPERATION_POLL_TIMING.parkedMs)
 
     expect(
-      await screen.findByRole('heading', { name: "You're all set" })
+      await screen.findByRole('heading', { name: "You're all set" }),
     ).toBeInTheDocument()
     expect(await screen.findByTestId('checkout-ending-plan')).toHaveTextContent(
-      '10,000 credits added'
+      '10,000 credits added',
     )
     const reads = fake.recover.mock.calls.length
     vi.advanceTimersByTime(OPERATION_POLL_TIMING.parkedMs * 3)
@@ -2557,12 +3165,12 @@ describe("FullPageCheckoutView over this tab's own payment", () => {
 
 const challengedOperation = (
   id: string,
-  status: 'required' | 'in_progress'
+  status: 'required' | 'in_progress',
 ): PendingBillingOperation => ({
   ...pendingOperation(id),
   cancelable: true,
   authenticationState: 'requires_action',
-  challenge: { clientSecret: 'cs', status }
+  challenge: { clientSecret: 'cs', status },
 })
 
 const PHASE_A = 'Nothing has been charged yet.'
@@ -2589,7 +3197,7 @@ describe('FullPageCheckoutView payment authentication', () => {
 
   it.for([
     { methodType: 'alipay', reported: [['op_3ds', 'redirect', 'alipay']] },
-    { methodType: 'card', reported: [] }
+    { methodType: 'card', reported: [] },
   ])(
     'reports the challenge a $methodType Pay drives as a redirect only when it finishes on another site',
     async ({ methodType, reported }) => {
@@ -2598,22 +3206,22 @@ describe('FullPageCheckoutView payment authentication', () => {
       fake.publishOperation(challengedOperation('op_3ds', 'required'))
 
       await waitFor(() =>
-        expect(fake.reportChallengeStarted).toHaveBeenCalledWith('op_3ds')
+        expect(fake.reportChallengeStarted).toHaveBeenCalledWith('op_3ds'),
       )
       expect(fake.reportHostedStepOpened.mock.calls).toEqual(reported)
-    }
+    },
   )
 
   it('keeps an unfinished signup locked when the exact operation has no cancel claim', async () => {
     const fake = await payHeld()
     fake.publishOperation({
       ...challengedOperation('op_no_cancel_claim', 'required'),
-      cancelable: undefined
+      cancelable: undefined,
     })
 
     await waitFor(() => expect(form.locked()).toBe(true))
     expect(
-      screen.queryByRole('button', { name: 'Cancel payment' })
+      screen.queryByRole('button', { name: 'Cancel payment' }),
     ).not.toBeInTheDocument()
     expect(fake.subscribe).toHaveBeenCalledOnce()
     expect(fake.cancelOperation).not.toHaveBeenCalled()
@@ -2624,20 +3232,20 @@ describe('FullPageCheckoutView payment authentication', () => {
     const fake = await payReady()
     fake.subscribe.mockImplementation(() => new Promise(() => {}))
     fake.cancelOperation.mockImplementation(
-      () => new Promise((resolve) => (answer = resolve))
+      () => new Promise((resolve) => (answer = resolve)),
     )
     form.emit('confirm', 'ctoken_1')
     fake.publishOperation(challengedOperation('op_3ds', 'required'))
     const mounts = form.mounts
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Cancel payment' })
+      await screen.findByRole('button', { name: 'Cancel payment' }),
     )
     await userEvent.click(screen.getByRole('button', { name: 'Canceling…' }))
 
     expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith(
       'op_3ds',
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
     answer({ status: 'canceled' })
 
@@ -2652,7 +3260,7 @@ describe('FullPageCheckoutView payment authentication', () => {
     const operation = {
       ...challengedOperation('op_closed', 'in_progress'),
       authenticationState: 'failed_retryable',
-      challenge: { clientSecret: 'cs', status: 'failed' }
+      challenge: { clientSecret: 'cs', status: 'failed' },
     } satisfies PendingBillingOperation
     fake.cancelOperation.mockResolvedValue({ status: 'cancel_requested' })
 
@@ -2672,7 +3280,7 @@ describe('FullPageCheckoutView payment authentication', () => {
 
       expect(fake.subscribe).toHaveBeenCalledTimes(2)
       expect(fake.subscribe).toHaveBeenLastCalledWith(
-        expect.objectContaining({ confirmation_token: 'ctoken_after_cancel' })
+        expect.objectContaining({ confirmation_token: 'ctoken_after_cancel' }),
       )
     } finally {
       vi.useRealTimers()
@@ -2683,7 +3291,7 @@ describe('FullPageCheckoutView payment authentication', () => {
     'lets the customer retry cancellation while keeping Pay locked when the exact operation is %s',
     async (status) => {
       const fake = await payReady({
-        cancelOperation: { status: 'cancel_requested' }
+        cancelOperation: { status: 'cancel_requested' },
       })
       fake.subscribe.mockImplementation(() => new Promise(() => {}))
       form.emit('confirm', 'ctoken_1')
@@ -2691,10 +3299,10 @@ describe('FullPageCheckoutView payment authentication', () => {
       fake.publishOperation(operation)
       fake.recover.mockResolvedValue({
         status: 'ok',
-        value: status === 'missing' ? undefined : operation
+        value: status === 'missing' ? undefined : operation,
       })
       const cancel = await screen.findByRole('button', {
-        name: 'Cancel payment'
+        name: 'Cancel payment',
       })
 
       vi.useFakeTimers({ toFake: ['setTimeout'] })
@@ -2703,16 +3311,16 @@ describe('FullPageCheckoutView payment authentication', () => {
           .setup({ advanceTimers: vi.advanceTimersByTime })
           .click(cancel)
         expect(
-          screen.getByRole('button', { name: 'Canceling…' })
+          screen.getByRole('button', { name: 'Canceling…' }),
         ).toBeDisabled()
         await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs * 15)
         expect(
-          screen.getByRole('button', { name: 'Cancel payment' })
+          screen.getByRole('button', { name: 'Cancel payment' }),
         ).toBeEnabled()
         expect(form.locked()).toBe(true)
         expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith(
           'op_3ds',
-          expect.any(AbortSignal)
+          expect.any(AbortSignal),
         )
         const reads = fake.recover.mock.calls.length
         await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs * 15)
@@ -2720,30 +3328,30 @@ describe('FullPageCheckoutView payment authentication', () => {
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   it('keeps a parked payment locked after reloading during a cancellation', async () => {
     const payment: PendingBillingOperation = {
       ...pendingOperation('op_cancel_reload'),
       serverPhase: 'awaiting_payment_method',
-      cancelable: true
+      cancelable: true,
     }
     const first = await payHeld()
     first.cancelOperation.mockResolvedValue({ status: 'cancel_requested' })
     first.publishOperation(challengedOperation(payment.id, 'required'))
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Cancel payment' })
+      await screen.findByRole('button', { name: 'Cancel payment' }),
     )
     expect(first.cancelOperation).toHaveBeenCalledOnce()
     cleanup()
 
     const second = await renderCheckout({
-      recover: { status: 'ok', value: { ...payment, cancelable: false } }
+      recover: { status: 'ok', value: { ...payment, cancelable: false } },
     })
     await waitFor(() => expect(form.locked()).toBe(true))
     expect(
-      screen.getByRole('button', { name: 'Pay and subscribe' })
+      screen.getByRole('button', { name: 'Pay and subscribe' }),
     ).toBeDisabled()
     expect(second.subscribe).not.toHaveBeenCalled()
   })
@@ -2763,7 +3371,7 @@ describe('FullPageCheckoutView payment authentication', () => {
       await vi.advanceTimersByTimeAsync(30_000)
 
       expect(
-        screen.getByRole('button', { name: 'Cancel payment' })
+        screen.getByRole('button', { name: 'Cancel payment' }),
       ).toBeEnabled()
       expect(form.locked()).toBe(true)
       expect(fake.subscribe).toHaveBeenCalledOnce()
@@ -2775,15 +3383,15 @@ describe('FullPageCheckoutView payment authentication', () => {
   it('keeps the form clear when the canceled Pay answers after cancellation settles', async () => {
     let settlePay: (result: SubscriptionCommandResult) => void = () => {}
     const fake = await payReady({
-      cancelOperation: { status: 'cancel_requested' }
+      cancelOperation: { status: 'cancel_requested' },
     })
     fake.subscribe.mockImplementation(
-      () => new Promise((resolve) => (settlePay = resolve))
+      () => new Promise((resolve) => (settlePay = resolve)),
     )
     form.emit('confirm', 'ctoken_1')
     fake.publishOperation(challengedOperation('op_3ds', 'required'))
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Cancel payment' })
+      await screen.findByRole('button', { name: 'Cancel payment' }),
     )
     expect(screen.getByRole('button', { name: 'Canceling…' })).toBeDisabled()
 
@@ -2803,11 +3411,11 @@ describe('FullPageCheckoutView payment authentication', () => {
         value: {
           ...hostedPendingOperation(
             'https://invoice.stripe.example/i/signup',
-            'op_invoice'
+            'op_invoice',
           ),
-          cancelable: true
-        }
-      }
+          cancelable: true,
+        },
+      },
     })
 
     await waitingStatus()
@@ -2824,15 +3432,15 @@ describe('FullPageCheckoutView payment authentication', () => {
     fake.publishOperation(challengedOperation('op_3ds', 'required'))
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Cancel payment' })
+      await screen.findByRole('button', { name: 'Cancel payment' }),
     )
 
     expect(
-      await screen.findByRole('button', { name: 'Cancel payment' })
+      await screen.findByRole('button', { name: 'Cancel payment' }),
     ).toBeEnabled()
     expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith(
       'op_3ds',
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
     expect(footnote()).toHaveTextContent(PHASE_A)
   })
@@ -2841,7 +3449,7 @@ describe('FullPageCheckoutView payment authentication', () => {
     let settlePay: (result: SubscriptionCommandResult) => void = () => {}
     const fake = await payReady()
     fake.subscribe.mockImplementation(
-      () => new Promise((resolve) => (settlePay = resolve))
+      () => new Promise((resolve) => (settlePay = resolve)),
     )
     fake.cancelOperation.mockRejectedValue(new Error('wake failed'))
     form.emit('confirm', 'ctoken_1')
@@ -2849,18 +3457,18 @@ describe('FullPageCheckoutView payment authentication', () => {
     const reads = fake.recover.mock.calls.length
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Cancel payment' })
+      await screen.findByRole('button', { name: 'Cancel payment' }),
     )
 
     expect(
-      await screen.findByRole('button', { name: 'Cancel payment' })
+      await screen.findByRole('button', { name: 'Cancel payment' }),
     ).toBeEnabled()
     expect(fake.recover.mock.calls.length).toBeGreaterThan(reads)
 
     settlePay({ status: 'ok', value: { phase: 'succeeded' } })
 
     expect(
-      await screen.findByRole('heading', { name: "You're all set" })
+      await screen.findByRole('heading', { name: "You're all set" }),
     ).toBeInTheDocument()
   })
 
@@ -2877,18 +3485,18 @@ describe('FullPageCheckoutView payment authentication', () => {
     expect(payButton()).toHaveAttribute('aria-busy', 'true')
     expect(form.locked()).toBe(true)
     expect(
-      screen.queryByRole('button', { name: 'Back' })
+      screen.queryByRole('button', { name: 'Back' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Cancel payment' })
+      screen.queryByRole('button', { name: 'Cancel payment' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Continue verification' })
+      screen.queryByRole('button', { name: 'Continue verification' }),
     ).not.toBeInTheDocument()
 
     fake.publishOperation({
       ...processingOperation('op_3ds'),
-      customerActionSeen: true
+      customerActionSeen: true,
     })
 
     await waitFor(() => expect(footnote()).toHaveTextContent(PHASE_B))
@@ -2897,13 +3505,13 @@ describe('FullPageCheckoutView payment authentication', () => {
     fake.publishOperation(succeededOperation('op_3ds'))
 
     expect(
-      await screen.findByRole('heading', { name: "You're all set" })
+      await screen.findByRole('heading', { name: "You're all set" }),
     ).toBeInTheDocument()
   })
 
   it('makes the payment tabs inert while its own Pay is in flight', async () => {
     const fake = await renderQuoted({
-      paymentMethods: { status: 'ok', value: [VISA] }
+      paymentMethods: { status: 'ok', value: [VISA] },
     })
     fake.subscribe.mockImplementation(() => new Promise(() => {}))
     expect(screen.getByRole('tablist')).not.toHaveAttribute('inert')
@@ -2911,7 +3519,7 @@ describe('FullPageCheckoutView payment authentication', () => {
     await userEvent.click(payButton())
 
     await waitFor(() =>
-      expect(screen.getByRole('tablist')).toHaveAttribute('inert')
+      expect(screen.getByRole('tablist')).toHaveAttribute('inert'),
     )
   })
 
@@ -2923,7 +3531,7 @@ describe('FullPageCheckoutView payment authentication', () => {
     fake.publishOperation({
       ...pendingOperation('op_3ds'),
       authenticationState: 'failed_retryable',
-      challenge: { clientSecret: 'cs', status: 'failed' }
+      challenge: { clientSecret: 'cs', status: 'failed' },
     })
 
     const alert = await screen.findByRole('alert')
@@ -2938,7 +3546,7 @@ describe('FullPageCheckoutView payment authentication', () => {
 
     await waitFor(() => expect(fake.subscribe).toHaveBeenCalledTimes(2))
     expect(fake.subscribe.mock.calls[1][0]).toMatchObject({
-      confirmation_token: 'ctoken_2'
+      confirmation_token: 'ctoken_2',
     })
   })
 
@@ -2952,14 +3560,14 @@ describe('FullPageCheckoutView payment authentication', () => {
       name: 'an Alipay Pay names where it is going, even over a challenge',
       methodType: 'alipay',
       sent: ALIPAY,
-      challenged: ALIPAY
+      challenged: ALIPAY,
     },
     {
       name: 'a card Pay claims no phase until the bank asks for a challenge',
       methodType: 'card',
       sent: '',
-      challenged: PHASE_A
-    }
+      challenged: PHASE_A,
+    },
   ])('$name', async ({ methodType, sent, challenged }) => {
     const fake = await payHeld(methodType)
 
@@ -2986,7 +3594,7 @@ describe('FullPageCheckoutView payment authentication', () => {
 
     fake.publishOperation({
       ...processingOperation('op_card'),
-      customerActionSeen: true
+      customerActionSeen: true,
     })
 
     await waitFor(() => expect(footnote()).toHaveTextContent(PHASE_B))
@@ -2996,18 +3604,18 @@ describe('FullPageCheckoutView payment authentication', () => {
     const fake = await renderCheckout({
       recover: {
         status: 'ok',
-        value: challengedOperation('op_reload', 'required')
-      }
+        value: challengedOperation('op_reload', 'required'),
+      },
     })
 
     await waitFor(() => expect(footnote()).toHaveTextContent(PHASE_A))
     await waitFor(() =>
       expect(fake.reportChallengeStarted).toHaveBeenCalledExactlyOnceWith(
-        'op_reload'
-      )
+        'op_reload',
+      ),
     )
     expect(
-      screen.queryByRole('button', { name: 'Back' })
+      screen.queryByRole('button', { name: 'Back' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancel payment' })).toBeEnabled()
     await capturePromisesFlushed()
@@ -3015,17 +3623,17 @@ describe('FullPageCheckoutView payment authentication', () => {
     fake.reportChallengeSettled.mockClear()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Complete verification' })
+      screen.getByRole('button', { name: 'Complete verification' }),
     )
 
     expect(fake.reportChallengeStarted).toHaveBeenCalledExactlyOnceWith(
-      'op_reload'
+      'op_reload',
     )
     await waitFor(() =>
       expect(fake.reportChallengeSettled).toHaveBeenCalledExactlyOnceWith(
         'op_reload',
-        'completed'
-      )
+        'completed',
+      ),
     )
     expect(fake.subscribe).not.toHaveBeenCalled()
   })
@@ -3038,27 +3646,27 @@ describe('FullPageCheckoutView payment authentication', () => {
     const fake = await renderCheckout({
       recover: {
         status: 'ok',
-        value: challengedOperation('op_reload', 'required')
-      }
+        value: challengedOperation('op_reload', 'required'),
+      },
     })
     await waitFor(() => expect(nextStep.asked).toBe(1))
     await waitFor(() => expect(form.locked()).toBe(true))
 
     expect(footnote()).toHaveTextContent(PHASE_A)
     expect(screen.getByTestId('checkout-waiting')).not.toHaveAttribute(
-      'aria-busy'
+      'aria-busy',
     )
     expect(payButton()).toHaveAttribute('aria-busy', 'true')
     expect(
-      screen.queryByRole('button', { name: 'Complete verification' })
+      screen.queryByRole('button', { name: 'Complete verification' }),
     ).not.toBeInTheDocument()
 
     answer(false)
 
     await waitFor(() =>
       expect(fake.reportChallengeStarted).toHaveBeenCalledExactlyOnceWith(
-        'op_reload'
-      )
+        'op_reload',
+      ),
     )
   })
 
@@ -3068,23 +3676,23 @@ describe('FullPageCheckoutView payment authentication', () => {
       const fake = await renderCheckout({
         recover: {
           status: 'ok',
-          value: challengedOperation('op_reload', 'required')
-        }
+          value: challengedOperation('op_reload', 'required'),
+        },
       })
       await waitFor(() =>
-        expect(fake.reportChallengeStarted).toHaveBeenCalledOnce()
+        expect(fake.reportChallengeStarted).toHaveBeenCalledOnce(),
       )
       await capturePromisesFlushed()
 
       expect(footnote()).toHaveTextContent(PHASE_A)
       expect(
-        screen.getByRole('button', { name: 'Complete verification' })
+        screen.getByRole('button', { name: 'Complete verification' }),
       ).toBeInTheDocument()
       expect(
-        screen.queryByText("The payment form couldn't load")
+        screen.queryByText("The payment form couldn't load"),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Try again' })
+        screen.queryByRole('button', { name: 'Try again' }),
       ).not.toBeInTheDocument()
     } finally {
       stripeKey.value = 'pk_test_example'
@@ -3093,12 +3701,12 @@ describe('FullPageCheckoutView payment authentication', () => {
 
   it("keeps the phase over a failed Add new tab when another tab's payment is in flight", async () => {
     const fake = await renderQuoted({
-      paymentMethods: { status: 'ok', value: [VISA] }
+      paymentMethods: { status: 'ok', value: [VISA] },
     })
     reportPhase({
       phase: 'payment_element_failed',
       element: 'payment',
-      element_phase: 'mount'
+      element_phase: 'mount',
     })
     await userEvent.click(tab('Add new payment'))
 
@@ -3108,7 +3716,7 @@ describe('FullPageCheckoutView payment authentication', () => {
     expect(footnote()).toHaveTextContent(PHASE_B)
     expect(payButton()).toBeDisabled()
     expect(
-      screen.queryByRole('button', { name: 'Try again' })
+      screen.queryByRole('button', { name: 'Try again' }),
     ).not.toBeInTheDocument()
   })
 
@@ -3117,11 +3725,11 @@ describe('FullPageCheckoutView payment authentication', () => {
       {
         recover: {
           status: 'ok',
-          value: challengedOperation('op_reload', 'required')
-        }
+          value: challengedOperation('op_reload', 'required'),
+        },
       },
       (fake) =>
-        fake.previewSubscribe.mockImplementation(() => new Promise(() => {}))
+        fake.previewSubscribe.mockImplementation(() => new Promise(() => {})),
     )
     await waitFor(() => expect(footnote()).toHaveTextContent(PHASE_A))
 
@@ -3132,7 +3740,7 @@ describe('FullPageCheckoutView payment authentication', () => {
       expect(block).not.toContainElement(footnote())
     }
     expect(screen.getByTestId('checkout-waiting')).not.toHaveAttribute(
-      'aria-busy'
+      'aria-busy',
     )
   })
 
@@ -3158,16 +3766,16 @@ describe('FullPageCheckoutView payment authentication', () => {
     {
       name: 'a challenge Stripe finishes on another site, such as Alipay',
       operation: challengedOperation('op_away', 'required'),
-      opens: 'challenge'
+      opens: 'challenge',
     },
     {
       name: "a bank's hosted page",
       operation: {
         ...hostedPendingOperation('https://pay.test/3ds', 'op_away'),
-        authenticationState: 'requires_action'
+        authenticationState: 'requires_action',
       },
-      opens: 'page'
-    }
+      opens: 'page',
+    },
   ])(
     'never sends a customer back to $name on arrival: Complete verification does, on a click',
     async ({ operation, opens }) => {
@@ -3176,7 +3784,7 @@ describe('FullPageCheckoutView payment authentication', () => {
         .spyOn(window.location, 'assign')
         .mockImplementation(() => {})
       const fake = await renderCheckout({
-        recover: { status: 'ok', value: operation }
+        recover: { status: 'ok', value: operation },
       })
 
       await waitFor(() => expect(form.locked()).toBe(true))
@@ -3186,17 +3794,17 @@ describe('FullPageCheckoutView payment authentication', () => {
       expect(assign).not.toHaveBeenCalled()
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Complete verification' })
+        screen.getByRole('button', { name: 'Complete verification' }),
       )
 
       if (opens === 'challenge')
         expect(fake.reportChallengeStarted).toHaveBeenCalledExactlyOnceWith(
-          'op_away'
+          'op_away',
         )
       else
         expect(assign).toHaveBeenCalledExactlyOnceWith('https://pay.test/3ds')
       expect(fake.subscribe).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('opens nothing when reconciliation replaces the challenge while Stripe is still saying where it runs', async () => {
@@ -3210,14 +3818,14 @@ describe('FullPageCheckoutView payment authentication', () => {
     const fake = await renderCheckout({
       recover: {
         status: 'ok',
-        value: challengedOperation('op_embedded', 'required')
-      }
+        value: challengedOperation('op_embedded', 'required'),
+      },
     })
     await waitFor(() => expect(nextStep.asked).toBe(1))
 
     const hosted: PendingBillingOperation = {
       ...hostedPendingOperation('https://pay.test/3ds', 'op_hosted'),
-      authenticationState: 'requires_action'
+      authenticationState: 'requires_action',
     }
     fake.recover.mockImplementationOnce(async () => {
       fake.publishOperation(hosted)
@@ -3226,7 +3834,7 @@ describe('FullPageCheckoutView payment authentication', () => {
     siblings.nudge({
       workspaceId: 'ws-team',
       operationId: 'op_hosted',
-      kind: 'started'
+      kind: 'started',
     })
     await waitFor(() => expect(fake.recover).toHaveBeenCalledTimes(2))
     await capturePromisesFlushed()
@@ -3237,7 +3845,7 @@ describe('FullPageCheckoutView payment authentication', () => {
     expect(assign).not.toHaveBeenCalled()
     expect(fake.reportChallengeStarted).not.toHaveBeenCalled()
     expect(
-      screen.getByRole('button', { name: 'Complete verification' })
+      screen.getByRole('button', { name: 'Complete verification' }),
     ).toBeInTheDocument()
   })
 
@@ -3254,7 +3862,7 @@ const LAUNCH20_QUOTE = previewOf({
   quote_id: 'q_promo',
   amount_due_cents: 2240,
   promotion_code: 'LAUNCH20',
-  discounts: [{ kind: 'promotion', code: 'LAUNCH20', amount_off_cents: 560 }]
+  discounts: [{ kind: 'promotion', code: 'LAUNCH20', amount_off_cents: 560 }],
 })
 
 function refusedWith(serverCode: string): PreviewSubscribeResult {
@@ -3262,13 +3870,13 @@ function refusedWith(serverCode: string): PreviewSubscribeResult {
     status: 'error',
     code: 'REQUEST_FAILED',
     httpStatus: 400,
-    serverCode: readBillingErrorCode({ code: serverCode, message: 'refused' })
+    serverCode: readBillingErrorCode({ code: serverCode, message: 'refused' }),
   }
 }
 
 function quotesByCode(
   fake: FakeBillingClient,
-  launch20: PreviewSubscribeResult = { status: 'ok', value: LAUNCH20_QUOTE }
+  launch20: PreviewSubscribeResult = { status: 'ok', value: LAUNCH20_QUOTE },
 ) {
   fake.previewSubscribe.mockImplementation(async ({ promotionCode }) => {
     if (promotionCode === undefined)
@@ -3304,14 +3912,14 @@ describe('FullPageCheckoutView promo codes', () => {
     expect(screen.getByText('−$5.60')).toBeInTheDocument()
     expect(screen.getAllByText('$22.40')).toHaveLength(2)
     expect(
-      screen.getByRole('button', { name: 'Remove LAUNCH20' })
+      screen.getByRole('button', { name: 'Remove LAUNCH20' }),
     ).toBeEnabled()
     expect(
-      screen.queryByRole('button', { name: 'Add promo code' })
+      screen.queryByRole('button', { name: 'Add promo code' }),
     ).not.toBeInTheDocument()
     expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
       expect.objectContaining({ promotionCode: 'launch20' }),
-      expect.anything()
+      expect.anything(),
     )
 
     await waitFor(() => expect(payButton()).toBeEnabled())
@@ -3320,9 +3928,9 @@ describe('FullPageCheckoutView promo codes', () => {
       expect(fake.subscribe).toHaveBeenCalledWith(
         expect.objectContaining({
           promotion_code: 'LAUNCH20',
-          quote_id: 'q_promo'
-        })
-      )
+          quote_id: 'q_promo',
+        }),
+      ),
     )
   })
 
@@ -3333,17 +3941,17 @@ describe('FullPageCheckoutView promo codes', () => {
     await screen.findByText('−$5.60')
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Remove LAUNCH20' })
+      screen.getByRole('button', { name: 'Remove LAUNCH20' }),
     )
 
     expect(
-      await screen.findByRole('button', { name: 'Add promo code' })
+      await screen.findByRole('button', { name: 'Add promo code' }),
     ).toBeInTheDocument()
     expect(screen.queryByText('−$5.60')).not.toBeInTheDocument()
     expect(screen.getAllByText('$28.00')).toHaveLength(2)
     expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
       expect.not.objectContaining({ promotionCode: expect.anything() }),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -3354,7 +3962,7 @@ describe('FullPageCheckoutView promo codes', () => {
     await enterCode('NOPE')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "This code isn't valid."
+      "This code isn't valid.",
     )
     expect(promoField()).toHaveValue('NOPE')
     expect(promoField()).toHaveAttribute('aria-invalid', 'true')
@@ -3366,7 +3974,7 @@ describe('FullPageCheckoutView promo codes', () => {
     const fake = await renderCheckout(
       {},
       quotesByCode,
-      `${CHECKOUT_PATH}&promo=LAUNCH20`
+      `${CHECKOUT_PATH}&promo=LAUNCH20`,
     )
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
 
@@ -3375,7 +3983,7 @@ describe('FullPageCheckoutView promo codes', () => {
     expect(fake.previewSubscribe).toHaveBeenCalledOnce()
     expect(fake.previewSubscribe).toHaveBeenCalledWith(
       expect.not.objectContaining({ promotionCode: expect.anything() }),
-      expect.anything()
+      expect.anything(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
@@ -3388,8 +3996,8 @@ describe('FullPageCheckoutView promo codes', () => {
       amount_due_cents: 2240,
       promotion_code: 'SPRING27',
       discounts: [
-        { kind: 'promotion', code: 'SPRING27', amount_off_cents: 560 }
-      ]
+        { kind: 'promotion', code: 'SPRING27', amount_off_cents: 560 },
+      ],
     })
 
     function quotesWithCampaign(fake: FakeBillingClient) {
@@ -3409,7 +4017,7 @@ describe('FullPageCheckoutView promo codes', () => {
     beforeEach(() => {
       vi.mocked(awaitServedPromotion).mockResolvedValue({
         promotionCode: 'SPRING27',
-        autoApply: true
+        autoApply: true,
       })
     })
 
@@ -3420,7 +4028,7 @@ describe('FullPageCheckoutView promo codes', () => {
       expect(await screen.findByText('−$5.60')).toBeInTheDocument()
       expect(screen.getAllByText('$22.40')).toHaveLength(2)
       expect(
-        screen.getByRole('button', { name: 'Remove SPRING27' })
+        screen.getByRole('button', { name: 'Remove SPRING27' }),
       ).toBeEnabled()
 
       reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -3430,9 +4038,9 @@ describe('FullPageCheckoutView promo codes', () => {
         expect(fake.subscribe).toHaveBeenCalledWith(
           expect.objectContaining({
             promotion_code: 'SPRING27',
-            quote_id: 'q_campaign'
-          })
-        )
+            quote_id: 'q_campaign',
+          }),
+        ),
       )
     })
 
@@ -3440,7 +4048,7 @@ describe('FullPageCheckoutView promo codes', () => {
       const fake = await renderCheckout(
         {},
         quotesWithCampaign,
-        `${CHECKOUT_PATH}&promo=LAUNCH20`
+        `${CHECKOUT_PATH}&promo=LAUNCH20`,
       )
       await screen.findByText('Subscribe to Creator Plan · Acme Team')
       reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -3455,7 +4063,7 @@ describe('FullPageCheckoutView promo codes', () => {
       await renderCheckout({}, quotesWithCampaign, CAMPAIGN_PATH)
       await screen.findByText('−$5.60')
       await userEvent.click(
-        screen.getByRole('button', { name: 'Remove SPRING27' })
+        screen.getByRole('button', { name: 'Remove SPRING27' }),
       )
       await screen.findByRole('button', { name: 'Add promo code' })
       cleanup()
@@ -3463,25 +4071,25 @@ describe('FullPageCheckoutView promo codes', () => {
       const reloaded = await renderCheckout(
         {},
         quotesWithCampaign,
-        CAMPAIGN_PATH
+        CAMPAIGN_PATH,
       )
       await screen.findByText('Subscribe to Creator Plan · Acme Team')
       reportPhase({ phase: 'payment_element_ready', element: 'payment' })
       await waitFor(() => expect(payButton()).toBeEnabled())
 
       expect(
-        screen.getByRole('button', { name: 'Add promo code' })
+        screen.getByRole('button', { name: 'Add promo code' }),
       ).toBeInTheDocument()
       expect(screen.queryByText('−$5.60')).not.toBeInTheDocument()
 
       form.emit('confirm', 'ctoken_1')
       await waitFor(() =>
         expect(reloaded.subscribe).toHaveBeenCalledWith(
-          expect.objectContaining({ quote_id: 'q_1' })
-        )
+          expect.objectContaining({ quote_id: 'q_1' }),
+        ),
       )
       expect(reloaded.subscribe).toHaveBeenCalledWith(
-        expect.not.objectContaining({ promotion_code: expect.anything() })
+        expect.not.objectContaining({ promotion_code: expect.anything() }),
       )
       expect(reloaded.previewSubscribe).toHaveBeenCalledOnce()
     })
@@ -3490,7 +4098,7 @@ describe('FullPageCheckoutView promo codes', () => {
       await renderCheckout({}, quotesWithCampaign, CAMPAIGN_PATH)
       await screen.findByText('−$5.60')
       await userEvent.click(
-        screen.getByRole('button', { name: 'Remove SPRING27' })
+        screen.getByRole('button', { name: 'Remove SPRING27' }),
       )
       await screen.findByRole('button', { name: 'Add promo code' })
       cleanup()
@@ -3498,7 +4106,7 @@ describe('FullPageCheckoutView promo codes', () => {
       await renderCheckout(
         {},
         quotesWithCampaign,
-        `${CHECKOUT_PATH}&promo=LAUNCH20`
+        `${CHECKOUT_PATH}&promo=LAUNCH20`,
       )
       await screen.findByText('Subscribe to Creator Plan · Acme Team')
 
@@ -3508,7 +4116,7 @@ describe('FullPageCheckoutView promo codes', () => {
     it('reports to error tracking when the automatic Apply could not be checked', async () => {
       vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
         clientToken: 'pub',
-        applicationId: 'app'
+        applicationId: 'app',
       })
       await renderCheckout(
         {},
@@ -3516,38 +4124,38 @@ describe('FullPageCheckoutView promo codes', () => {
           fake.previewSubscribe.mockImplementation(async ({ promotionCode }) =>
             promotionCode === undefined
               ? { status: 'ok', value: previewOf({ quote_id: 'q_1' }) }
-              : { status: 'error', code: 'REQUEST_FAILED' }
+              : { status: 'error', code: 'REQUEST_FAILED' },
           ),
-        CAMPAIGN_PATH
+        CAMPAIGN_PATH,
       )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        "We couldn't check this code. Try again."
+        "We couldn't check this code. Try again.",
       )
       await waitFor(() =>
         expect(datadogRum.addError).toHaveBeenCalledWith(
           expect.objectContaining({ name: 'promo_auto_apply_unchecked' }),
           expect.objectContaining({
             error_type: 'promo_auto_apply_unchecked',
-            ui_mode: 'full_page'
-          })
-        )
+            ui_mode: 'full_page',
+          }),
+        ),
       )
       expect(
-        JSON.stringify(vi.mocked(datadogRum.addError).mock.calls)
+        JSON.stringify(vi.mocked(datadogRum.addError).mock.calls),
       ).not.toMatch(/spring27/i)
     })
 
     it('does not report a failed manual Apply as the automatic one when the promotion answers late', async () => {
       vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
         clientToken: 'pub',
-        applicationId: 'app'
+        applicationId: 'app',
       })
       let answerFlag: (promotion: ServedPromotion | null) => void = () => {}
       vi.mocked(awaitServedPromotion).mockReturnValue(
         new Promise((resolve) => {
           answerFlag = resolve
-        })
+        }),
       )
       const fake = await renderCheckout(
         {},
@@ -3555,9 +4163,9 @@ describe('FullPageCheckoutView promo codes', () => {
           fake.previewSubscribe.mockImplementation(async ({ promotionCode }) =>
             promotionCode === undefined
               ? { status: 'ok', value: previewOf({ quote_id: 'q_1' }) }
-              : { status: 'error', code: 'REQUEST_FAILED' }
+              : { status: 'error', code: 'REQUEST_FAILED' },
           ),
-        CAMPAIGN_PATH
+        CAMPAIGN_PATH,
       )
       await screen.findByText('Subscribe to Creator Plan · Acme Team')
       await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
@@ -3566,7 +4174,7 @@ describe('FullPageCheckoutView promo codes', () => {
       answerFlag({ promotionCode: 'SPRING27', autoApply: true })
       await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
       await waitFor(() =>
-        expect(fake.previewSubscribe).toHaveBeenCalledTimes(3)
+        expect(fake.previewSubscribe).toHaveBeenCalledTimes(3),
       )
 
       expect(datadogRum.addError).not.toHaveBeenCalled()
@@ -3579,14 +4187,14 @@ describe('FullPageCheckoutView promo codes', () => {
           fake.previewSubscribe.mockImplementation(async ({ promotionCode }) =>
             promotionCode === undefined
               ? { status: 'ok', value: previewOf({ quote_id: 'q_1' }) }
-              : refusedWith('PROMOTION_CODE_INVALID')
+              : refusedWith('PROMOTION_CODE_INVALID'),
           ),
-        CAMPAIGN_PATH
+        CAMPAIGN_PATH,
       )
       await screen.findByText('Subscribe to Creator Plan · Acme Team')
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        "This code isn't valid."
+        "This code isn't valid.",
       )
       expect(promoField()).toHaveValue('SPRING27')
       expect(screen.getAllByText('$28.00')).toHaveLength(2)
@@ -3600,7 +4208,7 @@ describe('FullPageCheckoutView promo codes', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
     await screen.findByText('−$5.60')
     await userEvent.click(
-      screen.getByRole('button', { name: 'Remove LAUNCH20' })
+      screen.getByRole('button', { name: 'Remove LAUNCH20' }),
     )
     await screen.findByRole('button', { name: 'Add promo code' })
     cleanup()
@@ -3615,7 +4223,7 @@ describe('FullPageCheckoutView promo codes', () => {
     const fake = await renderCheckout(
       {},
       quotesByCode,
-      `${CHECKOUT_PATH}&promo=LAUNCH20`
+      `${CHECKOUT_PATH}&promo=LAUNCH20`,
     )
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -3625,7 +4233,7 @@ describe('FullPageCheckoutView promo codes', () => {
 
     expect(await screen.findByText('−$5.60')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Remove LAUNCH20' })
+      screen.getByRole('button', { name: 'Remove LAUNCH20' }),
     ).toBeEnabled()
     expect(fake.subscribe).not.toHaveBeenCalled()
 
@@ -3635,9 +4243,9 @@ describe('FullPageCheckoutView promo codes', () => {
       expect(fake.subscribe).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           promotion_code: 'LAUNCH20',
-          quote_id: 'q_promo'
-        })
-      )
+          quote_id: 'q_promo',
+        }),
+      ),
     )
   })
 
@@ -3653,8 +4261,8 @@ describe('FullPageCheckoutView promo codes', () => {
 
     await waitFor(() =>
       expect(fake.subscribe).toHaveBeenCalledExactlyOnceWith(
-        expect.not.objectContaining({ promotion_code: expect.anything() })
-      )
+        expect.not.objectContaining({ promotion_code: expect.anything() }),
+      ),
     )
   })
 
@@ -3662,20 +4270,20 @@ describe('FullPageCheckoutView promo codes', () => {
     const fake = await renderCheckout(
       {},
       quotesByCode,
-      `${CHECKOUT_PATH}&promo=SAVE%2020`
+      `${CHECKOUT_PATH}&promo=SAVE%2020`,
     )
 
     expect(
-      await screen.findByText('Subscribe to Creator Plan · Acme Team')
+      await screen.findByText('Subscribe to Creator Plan · Acme Team'),
     ).toBeInTheDocument()
     expect(promoField()).toHaveValue('SAVE 20')
     expect(promoField()).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('alert')).toHaveTextContent(
-      "This code isn't valid."
+      "This code isn't valid.",
     )
     expect(fake.previewSubscribe).toHaveBeenCalledExactlyOnceWith(
       expect.not.objectContaining({ promotionCode: expect.anything() }),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -3684,23 +4292,23 @@ describe('FullPageCheckoutView promo codes', () => {
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Close promo code' })
+      screen.getByRole('button', { name: 'Close promo code' }),
     )
 
     expect(
-      screen.getByRole('button', { name: 'Add promo code' })
+      screen.getByRole('button', { name: 'Add promo code' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('textbox', { name: 'Promo code' })
+      screen.queryByRole('textbox', { name: 'Promo code' }),
     ).not.toBeInTheDocument()
   })
 
   it('a code that lapsed before Pay: back to capture, chip gone, the expired card instead of a decline', async () => {
     const fake = await renderCheckout(
       {
-        subscribe: { status: 'error', code: 'QUOTE_STALE' }
+        subscribe: { status: 'error', code: 'QUOTE_STALE' },
       },
-      quotesByCode
+      quotesByCode,
     )
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -3713,17 +4321,17 @@ describe('FullPageCheckoutView promo codes', () => {
     const card = await screen.findByRole('alert')
     expect(card).toHaveTextContent('Your promo code expired')
     expect(card).toHaveTextContent(
-      'The LAUNCH20 code expired, so the total was updated. Review the new total before paying. You have not been charged.'
+      'The LAUNCH20 code expired, so the total was updated. Review the new total before paying. You have not been charged.',
     )
     expect(card).not.toHaveTextContent('declined')
     expect(
-      screen.queryByRole('button', { name: 'Remove LAUNCH20' })
+      screen.queryByRole('button', { name: 'Remove LAUNCH20' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add promo code' })).toBeEnabled()
     expect(screen.getAllByText('$28.00')).toHaveLength(2)
     expect(payButton()).toBeEnabled()
     expect(
-      screen.queryByRole('link', { name: 'Contact support' })
+      screen.queryByRole('link', { name: 'Contact support' }),
     ).not.toBeInTheDocument()
   })
 
@@ -3739,10 +4347,10 @@ describe('FullPageCheckoutView promo codes', () => {
                 status: 'ok',
                 value: {
                   phase: 'failed',
-                  operation: failedOperation('card_declined')
-                }
+                  operation: failedOperation('card_declined'),
+                },
               })
-          })
+          }),
       )
     })
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
@@ -3753,15 +4361,15 @@ describe('FullPageCheckoutView promo codes', () => {
 
     await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
     expect(
-      screen.getByRole('button', { name: 'Add promo code' })
+      screen.getByRole('button', { name: 'Add promo code' }),
     ).toBeDisabled()
 
     settle()
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Add promo code' })
-      ).toBeEnabled()
+        screen.getByRole('button', { name: 'Add promo code' }),
+      ).toBeEnabled(),
     )
   })
 
@@ -3772,7 +4380,7 @@ describe('FullPageCheckoutView promo codes', () => {
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
     await waitFor(() => expect(payButton()).toBeEnabled())
     fake.previewSubscribe.mockImplementationOnce(
-      () => new Promise((resolve) => (answer = resolve))
+      () => new Promise((resolve) => (answer = resolve)),
     )
 
     await enterCode('LAUNCH20')
@@ -3799,17 +4407,17 @@ describe('FullPageCheckoutView promo codes', () => {
     fake.publishOperation(failedOperation('card_declined', 'op_watched'))
 
     await waitFor(() =>
-      expect(screen.queryByTestId('checkout-waiting')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('checkout-waiting')).not.toBeInTheDocument(),
     )
     await screen.findByRole('button', { name: 'Remove LAUNCH20' })
     expect(screen.queryByText('Payment declined')).not.toBeInTheDocument()
     expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
       expect.objectContaining({ promotionCode: 'LAUNCH20' }),
-      expect.anything()
+      expect.anything(),
     )
     expect(screen.getByText('−$5.60')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Remove LAUNCH20' })
+      screen.getByRole('button', { name: 'Remove LAUNCH20' }),
     ).toBeEnabled()
   })
 
@@ -3820,7 +4428,7 @@ describe('FullPageCheckoutView promo codes', () => {
     await screen.findByText('−$5.60')
     fake.recover.mockImplementationOnce(async () => ({
       status: 'ok',
-      value: pendingOperation('op_watched')
+      value: pendingOperation('op_watched'),
     }))
     window.dispatchEvent(pageShow(true))
     await screen.findByTestId('checkout-waiting')
@@ -3832,10 +4440,10 @@ describe('FullPageCheckoutView promo codes', () => {
     const card = await screen.findByRole('alert')
     expect(card).toHaveTextContent('Your promo code expired')
     expect(card).toHaveTextContent(
-      'The LAUNCH20 code expired, so the total was updated.'
+      'The LAUNCH20 code expired, so the total was updated.',
     )
     expect(
-      screen.queryByRole('button', { name: 'Remove LAUNCH20' })
+      screen.queryByRole('button', { name: 'Remove LAUNCH20' }),
     ).not.toBeInTheDocument()
     expect(screen.getAllByText('$28.00')).toHaveLength(2)
   })
@@ -3847,12 +4455,12 @@ describe('FullPageCheckoutView promo codes', () => {
           status: 'ok',
           value: previewOf({
             transition_type: 'downgrade',
-            is_immediate: false
-          })
-        }
+            is_immediate: false,
+          }),
+        },
       },
       () => {},
-      `${CHECKOUT_PATH}&promo=LAUNCH20`
+      `${CHECKOUT_PATH}&promo=LAUNCH20`,
     )
     await screen.findByText(/Switch to Creator Plan/)
     await waitFor(() => expect(confirmButton('Confirm change')).toBeEnabled())
@@ -3862,7 +4470,7 @@ describe('FullPageCheckoutView promo codes', () => {
     await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
     expect(fake.previewSubscribe).toHaveBeenCalledExactlyOnceWith(
       expect.not.objectContaining({ promotionCode: expect.anything() }),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -3875,16 +4483,16 @@ describe('FullPageCheckoutView promo codes', () => {
       current_plan: {
         ...previewOf().new_plan,
         slug: 'pro_monthly',
-        tier: 'PRO'
-      }
+        tier: 'PRO',
+      },
     })
     const fake = await renderCheckout({
-      preview: { status: 'ok', value: scheduled }
+      preview: { status: 'ok', value: scheduled },
     })
     fake.subscribe.mockImplementationOnce(async () => {
       fake.previewSubscribe.mockResolvedValue({
         status: 'ok',
-        value: previewOf({ quote_id: 'q_fresh' })
+        value: previewOf({ quote_id: 'q_fresh' }),
       })
       fake.publishOperation(pendingOperation('op_mine'))
       await nextTick()
@@ -3898,26 +4506,26 @@ describe('FullPageCheckoutView promo codes', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Your plan change is scheduled'
-      })
+        name: 'Your plan change is scheduled',
+      }),
     ).toBeInTheDocument()
     await waitFor(() => expect(fake.previewSubscribe).toHaveBeenCalledTimes(2))
     expect(
       screen.getByText(
-        "Your plan for Acme Team changes to Creator on November 4, 2026. You'll keep Pro until then."
-      )
+        "Your plan for Acme Team changes to Creator on November 4, 2026. You'll keep Pro until then.",
+      ),
     ).toBeInTheDocument()
   })
 
   it('a Pay over a code it could not check tries Apply again, then waits for a second Pay', async () => {
     const fake = await renderCheckout({}, (scripted) =>
-      quotesByCode(scripted, { status: 'error', code: 'REQUEST_FAILED' })
+      quotesByCode(scripted, { status: 'error', code: 'REQUEST_FAILED' }),
     )
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
     await enterCode('LAUNCH20')
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "We couldn't check this code. Try again."
+      "We couldn't check this code. Try again.",
     )
     quotesByCode(fake)
     await waitFor(() => expect(payButton()).toBeEnabled())
@@ -3933,9 +4541,9 @@ describe('FullPageCheckoutView promo codes', () => {
       expect(fake.subscribe).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           promotion_code: 'LAUNCH20',
-          quote_id: 'q_promo'
-        })
-      )
+          quote_id: 'q_promo',
+        }),
+      ),
     )
   })
 
@@ -3947,18 +4555,18 @@ describe('FullPageCheckoutView promo codes', () => {
     {
       name: 'applying a code',
       applied: false,
-      change: () => enterCode('LAUNCH20')
+      change: () => enterCode('LAUNCH20'),
     },
     {
       name: 'removing a code',
       applied: true,
       change: async () => {
         await userEvent.click(
-          screen.getByRole('button', { name: 'Remove LAUNCH20' })
+          screen.getByRole('button', { name: 'Remove LAUNCH20' }),
         )
         await screen.findByRole('button', { name: 'Add promo code' })
-      }
-    }
+      },
+    },
   ])(
     '553-9297: $name re-prices the plan, so the keep-subscription tick is asked again',
     async ({ applied, change }) => {
@@ -3973,8 +4581,8 @@ describe('FullPageCheckoutView promo codes', () => {
             scheduled_change: null,
             ended_at: null,
             team_credit_stop: null,
-            cancel_at: '2026-07-28T00:00:00.000Z'
-          }
+            cancel_at: '2026-07-28T00:00:00.000Z',
+          },
         },
         (scripted) => {
           scripted.previewSubscribe.mockImplementation(
@@ -3983,10 +4591,10 @@ describe('FullPageCheckoutView promo codes', () => {
               value:
                 promotionCode === undefined
                   ? previewOf({ ...kept, transition_type: 'upgrade' })
-                  : { ...LAUNCH20_QUOTE, ...kept, transition_type: 'upgrade' }
-            })
+                  : { ...LAUNCH20_QUOTE, ...kept, transition_type: 'upgrade' },
+            }),
           )
-        }
+        },
       )
       await screen.findByText('Upgrade to Creator Plan · Acme Team')
       if (applied) {
@@ -3995,8 +4603,8 @@ describe('FullPageCheckoutView promo codes', () => {
       }
       await userEvent.click(
         screen.getByRole('checkbox', {
-          name: 'Keep my subscription and renew it'
-        })
+          name: 'Keep my subscription and renew it',
+        }),
       )
 
       await change()
@@ -4004,26 +4612,26 @@ describe('FullPageCheckoutView promo codes', () => {
       await waitFor(() =>
         expect(
           screen.getByRole('checkbox', {
-            name: 'Keep my subscription and renew it'
-          })
-        ).not.toBeChecked()
+            name: 'Keep my subscription and renew it',
+          }),
+        ).not.toBeChecked(),
       )
       await userEvent.click(confirmButton('Confirm upgrade'))
       expect(fake.subscribe).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('offers no promo entry on a change that charges nothing today', async () => {
     await renderCheckout({
       preview: {
         status: 'ok',
-        value: previewOf({ transition_type: 'downgrade', is_immediate: false })
-      }
+        value: previewOf({ transition_type: 'downgrade', is_immediate: false }),
+      },
     })
     await screen.findByText(/Switch to Creator Plan/)
 
     expect(
-      screen.queryByRole('button', { name: 'Add promo code' })
+      screen.queryByRole('button', { name: 'Add promo code' }),
     ).not.toBeInTheDocument()
   })
 })
@@ -4035,7 +4643,7 @@ describe('FullPageCheckoutView restoring a code this page applied', () => {
 
   async function applyThenReload(
     arrangeReload: (fake: FakeBillingClient) => void = quotesByCode,
-    reloadPath = CHECKOUT_PATH
+    reloadPath = CHECKOUT_PATH,
   ) {
     await renderCheckout({}, quotesByCode)
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
@@ -4051,17 +4659,17 @@ describe('FullPageCheckoutView restoring a code this page applied', () => {
     expect(await screen.findByText('−$5.60')).toBeInTheDocument()
     expect(screen.getAllByText('$22.40')).toHaveLength(2)
     expect(
-      screen.getByRole('button', { name: 'Remove LAUNCH20' })
+      screen.getByRole('button', { name: 'Remove LAUNCH20' }),
     ).toBeEnabled()
     expect(fake.previewSubscribe).toHaveBeenCalledWith(
       expect.objectContaining({ promotionCode: 'LAUNCH20' }),
-      expect.anything()
+      expect.anything(),
     )
   })
 
   it('shows the expired card when the server refuses the restored code', async () => {
     await applyThenReload((fake) =>
-      quotesByCode(fake, refusedWith('PROMOTION_CODE_INVALID'))
+      quotesByCode(fake, refusedWith('PROMOTION_CODE_INVALID')),
     )
 
     const card = await screen.findByRole('alert')
@@ -4075,7 +4683,7 @@ describe('FullPageCheckoutView restoring a code this page applied', () => {
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
     expect(fake.previewSubscribe).toHaveBeenCalledExactlyOnceWith(
       expect.not.objectContaining({ promotionCode: expect.anything() }),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -4084,7 +4692,7 @@ describe('FullPageCheckoutView restoring a code this page applied', () => {
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
     await enterCode('LAUNCH20')
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Remove LAUNCH20' })
+      await screen.findByRole('button', { name: 'Remove LAUNCH20' }),
     )
     await screen.findByRole('button', { name: 'Add promo code' })
     cleanup()
@@ -4094,20 +4702,20 @@ describe('FullPageCheckoutView restoring a code this page applied', () => {
 
     expect(fake.previewSubscribe).toHaveBeenCalledExactlyOnceWith(
       expect.not.objectContaining({ promotionCode: expect.anything() }),
-      expect.anything()
+      expect.anything(),
     )
   })
 
   it('gives a checkout for another plan nothing', async () => {
     const fake = await applyThenReload(
       quotesByCode,
-      CHECKOUT_PATH.replace('creator_monthly', 'pro_monthly')
+      CHECKOUT_PATH.replace('creator_monthly', 'pro_monthly'),
     )
     await waitFor(() => expect(fake.previewSubscribe).toHaveBeenCalled())
 
     expect(fake.previewSubscribe).not.toHaveBeenCalledWith(
       expect.objectContaining({ promotionCode: expect.anything() }),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -4118,11 +4726,11 @@ describe('FullPageCheckoutView restoring a code this page applied', () => {
           status: 'ok',
           value: {
             phase: 'succeeded',
-            operation: succeededOperation('op_mine')
-          }
-        }
+            operation: succeededOperation('op_mine'),
+          },
+        },
       },
-      quotesByCode
+      quotesByCode,
     )
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -4138,7 +4746,7 @@ describe('FullPageCheckoutView restoring a code this page applied', () => {
 
     expect(fake.previewSubscribe).toHaveBeenCalledExactlyOnceWith(
       expect.not.objectContaining({ promotionCode: expect.anything() }),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -4176,7 +4784,7 @@ describe('FullPageCheckoutView attempt telemetry', () => {
     checkout_ui: 'full_page',
     billing_client: 'sdk',
     billing_surface: 'billing_web',
-    product: 'comfyui'
+    product: 'comfyui',
   }
 
   const SETTLED: FakeBillingClientOptions['subscribe'] = {
@@ -4184,21 +4792,21 @@ describe('FullPageCheckoutView attempt telemetry', () => {
     value: {
       phase: 'succeeded',
       operation: succeededOperation('op_1'),
-      issuedStatus: 'subscribed'
-    }
+      issuedStatus: 'subscribed',
+    },
   }
 
   const phaseOf = (stage: string, outcome: string) => ({
     ...ATTEMPT,
     stage,
-    outcome
+    outcome,
   })
 
   async function readyToPay(options: FakeBillingClientOptions) {
     const fake = await renderCheckout(
       options,
       undefined,
-      `${CHECKOUT_PATH}&source=subscribe_now_button`
+      `${CHECKOUT_PATH}&source=subscribe_now_button`,
     )
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -4210,7 +4818,7 @@ describe('FullPageCheckoutView attempt telemetry', () => {
     form.mounts = 0
     vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
       clientToken: 'pub',
-      applicationId: 'app'
+      applicationId: 'app',
     })
   })
 
@@ -4225,8 +4833,8 @@ describe('FullPageCheckoutView attempt telemetry', () => {
       terminal: {
         stage: 'succeeded',
         outcome: 'success',
-        billing_op_id: 'op_1'
-      }
+        billing_op_id: 'op_1',
+      },
     },
     {
       name: 'a decline',
@@ -4234,16 +4842,16 @@ describe('FullPageCheckoutView attempt telemetry', () => {
         status: 'ok',
         value: {
           phase: 'failed',
-          operation: failedOperation('insufficient_funds', 'op_declined')
-        }
+          operation: failedOperation('insufficient_funds', 'op_declined'),
+        },
       },
       terminal: {
         stage: 'failed',
         outcome: 'failure',
         failure_category: 'provider_decline',
         decline_reason: 'insufficient_funds',
-        billing_op_id: 'op_declined'
-      }
+        billing_op_id: 'op_declined',
+      },
     },
     {
       name: 'a server error before any operation exists',
@@ -4251,41 +4859,41 @@ describe('FullPageCheckoutView attempt telemetry', () => {
       terminal: {
         stage: 'failed',
         outcome: 'failure',
-        failure_category: 'api_rejected'
-      }
-    }
+        failure_category: 'api_rejected',
+      },
+    },
   ])('reports $name as one intent, one start and one terminal', async (row) => {
     await readyToPay({ subscribe: row.subscribe })
 
     form.emit('confirm', 'ctoken_1')
 
     await waitFor(() =>
-      expect(reportedBillingEvents('subscription_checkout')).toHaveLength(3)
+      expect(reportedBillingEvents('subscription_checkout')).toHaveLength(3),
     )
     expect(reportedBillingEvents('subscription_checkout')).toEqual([
       {
         name: 'billing.subscription_checkout.intent',
-        context: phaseOf('intent', 'pending')
+        context: phaseOf('intent', 'pending'),
       },
       {
         name: 'billing.subscription_checkout.started',
-        context: phaseOf('started', 'pending')
+        context: phaseOf('started', 'pending'),
       },
       {
         name: `billing.subscription_checkout.${row.terminal.stage}`,
         context: {
           ...ATTEMPT,
           ...row.terminal,
-          duration_ms: expect.any(Number)
-        }
-      }
+          duration_ms: expect.any(Number),
+        },
+      },
     ])
   })
 
   it('reports no attempt for a payment this page only recovers', async () => {
     await renderCheckout({
       recover: { status: 'ok', value: succeededOperation('op_done') },
-      preview: { status: 'ok', value: previewOf({ allowed: false }) }
+      preview: { status: 'ok', value: previewOf({ allowed: false }) },
     })
 
     await screen.findByRole('heading', { name: 'Already completed' })
@@ -4297,7 +4905,7 @@ describe('FullPageCheckoutView attempt telemetry', () => {
     const fake = await readyToPay({ subscribe: SETTLED })
     fake.subscribe.mockResolvedValueOnce({
       status: 'error',
-      code: 'REQUEST_FAILED'
+      code: 'REQUEST_FAILED',
     })
 
     form.emit('confirm', 'ctoken_1')
@@ -4307,15 +4915,15 @@ describe('FullPageCheckoutView attempt telemetry', () => {
 
     await waitFor(() =>
       expect(
-        reportedBillingEvents('subscription_checkout').map(({ name }) => name)
+        reportedBillingEvents('subscription_checkout').map(({ name }) => name),
       ).toEqual([
         'billing.subscription_checkout.intent',
         'billing.subscription_checkout.started',
         'billing.subscription_checkout.failed',
         'billing.subscription_checkout.intent',
         'billing.subscription_checkout.started',
-        'billing.subscription_checkout.succeeded'
-      ])
+        'billing.subscription_checkout.succeeded',
+      ]),
     )
   })
 })
@@ -4336,39 +4944,71 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
       name: 'an upgrade charged today',
       preview: { transition_type: 'upgrade' },
       eyebrow: 'Upgrade to Creator Plan · Acme Team',
-      cta: 'Confirm upgrade'
+      cta: 'Confirm upgrade',
     },
     {
       name: 'a switch to yearly charged today',
       preview: { transition_type: 'duration_change' },
       eyebrow: 'Switch to Creator Plan · Acme Team',
-      cta: 'Confirm change'
+      cta: 'Confirm change',
     },
     {
       name: 'a downgrade scheduled for period end',
       preview: {
         transition_type: 'downgrade',
         is_immediate: false,
-        cost_today_cents: 0
+        cost_today_cents: 0,
       },
       eyebrow: 'Switch to Creator Plan · Acme Team',
-      cta: 'Confirm change'
-    }
+      cta: 'Confirm change',
+    },
   ]
 
   async function renderPlanChange(
     preview: Partial<SubscriptionPreview>,
     eyebrow: string,
-    options: FakeBillingClientOptions = {}
+    options: FakeBillingClientOptions = {},
   ) {
     const fake = await renderCheckout({
       preview: { status: 'ok', value: previewOf(preview) },
       paymentMethods: { status: 'ok', value: [VISA, MASTERCARD] },
-      ...options
+      ...options,
     })
     await screen.findByText(eyebrow)
     return fake
   }
+
+  it('requires a current address quote for a taxed upgrade with a saved card', async () => {
+    const upgrade = previewOf({
+      transition_type: 'upgrade',
+      automatic_tax: true,
+      payment_method_configuration_id: 'pmc_test',
+    })
+    const fake = await renderPlanChange(
+      upgrade,
+      'Upgrade to Creator Plan · Acme Team',
+    )
+    expect(confirmButton('Confirm upgrade')).toBeDisabled()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: {
+        ...upgrade,
+        quote_id: 'upgrade_tax',
+        quote_version: 2,
+        tax_cents: 173,
+        amount_due_cents: 2973,
+      },
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    expect(await screen.findByText('$1.73')).toBeVisible()
+    await userEvent.click(confirmButton('Confirm upgrade'))
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+    expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
+      saved_payment_method_id: 'pm_mastercard',
+      quote_id: 'upgrade_tax',
+      quote_version: 2,
+    })
+  })
 
   it.for(PLAN_CHANGES)(
     'opens $name on Saved with the default card, and $cta sends it with the return URL',
@@ -4384,16 +5024,16 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
       const request = fake.subscribe.mock.calls[0][0]
       expect(request).toMatchObject({
         saved_payment_method_id: 'pm_mastercard',
-        return_url: expect.stringContaining('/checkout')
+        return_url: expect.stringContaining('/checkout'),
       })
       expect(request).not.toHaveProperty('confirmation_token')
-    }
+    },
   )
 
   it('sends another saved card picked for the upgrade', async () => {
     const fake = await renderPlanChange(
       { transition_type: 'upgrade' },
-      'Upgrade to Creator Plan · Acme Team'
+      'Upgrade to Creator Plan · Acme Team',
     )
 
     await userEvent.click(savedPicker())
@@ -4402,14 +5042,14 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
 
     await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
     expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
-      saved_payment_method_id: 'pm_visa'
+      saved_payment_method_id: 'pm_visa',
     })
   })
 
   it('sends a new card typed under Add new payment with the return URL', async () => {
     const fake = await renderPlanChange(
       { transition_type: 'upgrade' },
-      'Upgrade to Creator Plan · Acme Team'
+      'Upgrade to Creator Plan · Acme Team',
     )
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
 
@@ -4420,7 +5060,7 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
     const request = fake.subscribe.mock.calls[0][0]
     expect(request).toMatchObject({
       confirmation_token: 'ctoken_new',
-      return_url: expect.stringContaining('/checkout')
+      return_url: expect.stringContaining('/checkout'),
     })
     expect(request).not.toHaveProperty('saved_payment_method_id')
   })
@@ -4428,7 +5068,7 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
   it('holds the tabs while a new card is still turning into a token, so Saved cannot be switched to under it', async () => {
     await renderPlanChange(
       { transition_type: 'upgrade' },
-      'Upgrade to Creator Plan · Acme Team'
+      'Upgrade to Creator Plan · Acme Team',
     )
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
     await userEvent.click(tab('Add new payment'))
@@ -4445,7 +5085,7 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
   it('releases the tabs when the card form fails mid-token, so Saved is still chosen and paid', async () => {
     const fake = await renderPlanChange(
       { transition_type: 'upgrade' },
-      'Upgrade to Creator Plan · Acme Team'
+      'Upgrade to Creator Plan · Acme Team',
     )
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
     await userEvent.click(tab('Add new payment'))
@@ -4455,7 +5095,7 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
     reportPhase({
       phase: 'payment_element_failed',
       element: 'payment',
-      element_phase: 'update'
+      element_phase: 'update',
     })
     await nextTick()
 
@@ -4465,7 +5105,7 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
 
     await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
     expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
-      saved_payment_method_id: 'pm_mastercard'
+      saved_payment_method_id: 'pm_mastercard',
     })
   })
 
@@ -4478,23 +5118,23 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
           status: 'ok',
           value: {
             phase: 'failed',
-            operation: failedOperation('card_declined', 'op_declined')
-          }
-        }
-      }
+            operation: failedOperation('card_declined', 'op_declined'),
+          },
+        },
+      },
     )
 
     await userEvent.click(confirmButton('Confirm upgrade'))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Payment declined'
+      'Payment declined',
     )
     expect(tab('Saved')).toHaveAttribute('aria-selected', 'true')
     await waitFor(() => expect(confirmButton('Confirm upgrade')).toBeEnabled())
 
     fake.subscribe.mockResolvedValueOnce({
       status: 'ok',
-      value: { phase: 'succeeded' }
+      value: { phase: 'succeeded' },
     })
     await userEvent.click(savedPicker())
     await userEvent.click(await screen.findByRole('option', { name: /4242/ }))
@@ -4502,10 +5142,10 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
 
     await waitFor(() => expect(fake.subscribe).toHaveBeenCalledTimes(2))
     expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
-      saved_payment_method_id: 'pm_mastercard'
+      saved_payment_method_id: 'pm_mastercard',
     })
     expect(fake.subscribe.mock.calls[1][0]).toMatchObject({
-      saved_payment_method_id: 'pm_visa'
+      saved_payment_method_id: 'pm_visa',
     })
   })
 })

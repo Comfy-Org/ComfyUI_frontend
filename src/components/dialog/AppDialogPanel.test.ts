@@ -10,16 +10,16 @@ it('leaves closing to the caller and updates its accessible label with the local
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: { g: { close: 'Close' } }, fr: { g: { close: 'Fermer' } } }
+    messages: { en: { g: { close: 'Close' } }, fr: { g: { close: 'Fermer' } } },
   })
   const onClose = vi.fn()
   const { rerender } = render(AppDialogPanel, {
     slots: { title: 'Workspace', default: 'Settings', footer: 'Save' },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 
   expect(
-    screen.queryByRole('button', { name: 'Close' })
+    screen.queryByRole('button', { name: 'Close' }),
   ).not.toBeInTheDocument()
   expect(screen.getByText('Workspace')).toBeVisible()
   expect(screen.getByText('Settings')).toBeVisible()

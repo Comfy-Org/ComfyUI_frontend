@@ -3,7 +3,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
 import {
   PERSONAL_WORKSPACE_NAME,
-  TEAM_WORKSPACE_NAME
+  TEAM_WORKSPACE_NAME,
 } from '@e2e/fixtures/data/workspaceSwitcher'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { workspaceSwitcherTest as test } from '@e2e/fixtures/workspaceSwitcherFixture'
@@ -24,7 +24,7 @@ test.describe('Cloud workspace deep link', { tag: '@cloud' }, () => {
 
     await page.getByRole('button', { name: 'Current user' }).click()
     await expect(page.getByTestId('workspace-switcher-trigger')).toContainText(
-      TEAM_WORKSPACE_NAME
+      TEAM_WORKSPACE_NAME,
     )
     expect(new URL(page.url()).searchParams.has('workspace')).toBe(false)
   })
@@ -33,37 +33,37 @@ test.describe('Cloud workspace deep link', { tag: '@cloud' }, () => {
     test.use({ initialUrl: '/?workspace=ws-not-a-member' })
 
     test('stays on the active workspace and explains why', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
 
       await expect(
-        comfyPage.toast.withText(`You're still in ${PERSONAL_WORKSPACE_NAME}`)
+        comfyPage.toast.withText(`You're still in ${PERSONAL_WORKSPACE_NAME}`),
       ).toBeVisible()
       expect(new URL(page.url()).searchParams.has('workspace')).toBe(false)
 
       await page.getByRole('button', { name: 'Current user' }).click()
       await expect(
-        page.getByTestId('workspace-switcher-trigger')
+        page.getByTestId('workspace-switcher-trigger'),
       ).toContainText(PERSONAL_WORKSPACE_NAME)
     })
   })
 
   test('stays on the active workspace and explains why for an invalid link', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
     await page.goto(
       new URL(
         '/?workspace=ws-team&workspace=ws-personal',
-        comfyPage.url
-      ).toString()
+        comfyPage.url,
+      ).toString(),
     )
     await comfyPage.waitForAppReady()
 
     await expect(
-      comfyPage.toast.withText(`You're still in ${PERSONAL_WORKSPACE_NAME}`)
+      comfyPage.toast.withText(`You're still in ${PERSONAL_WORKSPACE_NAME}`),
     ).toBeVisible()
     expect(new URL(page.url()).searchParams.has('workspace')).toBe(false)
   })
@@ -74,19 +74,19 @@ test.describe('Cloud workspace deep link', { tag: '@cloud' }, () => {
     await expect(comfyPage.toast.visibleToasts).toHaveCount(0)
     await page.getByRole('button', { name: 'Current user' }).click()
     await expect(page.getByTestId('workspace-switcher-trigger')).toContainText(
-      PERSONAL_WORKSPACE_NAME
+      PERSONAL_WORKSPACE_NAME,
     )
   })
 
   test('opens Settings on the requested workspace from a combined deep link', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.slow()
     const page = comfyPage.page
 
     await gotoAndWaitThroughSwitch(
       comfyPage,
-      '/?workspace=ws-team&settings=plan-credits'
+      '/?workspace=ws-team&settings=plan-credits',
     )
 
     const dialog = page.getByTestId(TestIds.dialogs.settings)
@@ -98,7 +98,7 @@ test.describe('Cloud workspace deep link', { tag: '@cloud' }, () => {
     await dialog.getByLabel('Close').click()
     await page.getByRole('button', { name: 'Current user' }).click()
     await expect(page.getByTestId('workspace-switcher-trigger')).toContainText(
-      TEAM_WORKSPACE_NAME
+      TEAM_WORKSPACE_NAME,
     )
   })
 })

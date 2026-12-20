@@ -5,7 +5,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
 import {
   getAssetOutputCount,
-  getTotalAssetOutputCount
+  getTotalAssetOutputCount,
 } from '@/platform/assets/utils/outputAssetCountUtil'
 import { findLastIndex } from '@/utils/arrayUtil'
 
@@ -45,7 +45,7 @@ export function useAssetSelection() {
   function toggleAssetSelection(
     asset: AssetItem,
     index: number,
-    allAssets: AssetItem[]
+    allAssets: AssetItem[],
   ) {
     if (!asset.id || index < 0 || index >= allAssets.length) {
       console.warn('Invalid asset selection parameters')
@@ -59,7 +59,7 @@ export function useAssetSelection() {
   function handleAssetClick(
     asset: AssetItem,
     index: number,
-    allAssets: AssetItem[]
+    allAssets: AssetItem[],
   ) {
     if (!asset.id || index < 0 || index >= allAssets.length) {
       console.warn('Invalid asset selection parameters')
@@ -108,7 +108,7 @@ export function useAssetSelection() {
     selectionStore.setSelection(ids)
     const selected = new Set(ids)
     const anchorIndex = findLastIndex(allAssets, (asset) =>
-      selected.has(asset.id)
+      selected.has(asset.id),
     )
     setAnchor(anchorIndex, anchorIndex >= 0 ? allAssets[anchorIndex].id : null)
   }
@@ -186,6 +186,6 @@ export function useAssetSelection() {
     deactivate,
 
     shiftKey,
-    cmdOrCtrlKey
+    cmdOrCtrlKey,
   }
 }

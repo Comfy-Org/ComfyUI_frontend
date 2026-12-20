@@ -9,7 +9,7 @@ import BatchNavigation from './BatchNavigation.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { batch: { index: '{current} / {total}' } } }
+  messages: { en: { batch: { index: '{current} / {total}' } } },
 })
 
 function renderBatch(count: number, initialIndex = 0) {
@@ -17,10 +17,10 @@ function renderBatch(count: number, initialIndex = 0) {
   const Harness = defineComponent({
     components: { BatchNavigation },
     setup: () => ({ index, count }),
-    template: '<BatchNavigation v-model="index" :count="count" />'
+    template: '<BatchNavigation v-model="index" :count="count" />',
   })
   const utils = render(Harness, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...utils, index }
 }

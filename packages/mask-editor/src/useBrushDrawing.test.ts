@@ -14,7 +14,7 @@ vi.mock(import('./useGPUResources'), () => {
     minX: Infinity,
     minY: Infinity,
     maxX: -Infinity,
-    maxY: -Infinity
+    maxY: -Infinity,
   })
   const hasRenderer = ref(false)
   const previewCanvas = ref<HTMLCanvasElement | null>(null)
@@ -39,22 +39,22 @@ vi.mock(import('./useGPUResources'), () => {
       clearGPU: vi.fn(),
       destroy: vi.fn(),
       initGPUResources: vi.fn().mockResolvedValue(undefined),
-      initPreviewCanvas: vi.fn()
-    })
+      initPreviewCanvas: vi.fn(),
+    }),
   }
 })
 
 vi.mock<unknown>(import('./useCoordinateTransform'), () => ({
   useCoordinateTransform: () => ({
-    screenToCanvas: vi.fn(({ x, y }: { x: number; y: number }) => ({ x, y }))
-  })
+    screenToCanvas: vi.fn(({ x, y }: { x: number; y: number }) => ({ x, y })),
+  }),
 }))
 
 vi.mock(import('./useBrushAdjustment'), () => ({
   useBrushAdjustment: () => ({
     startBrushAdjustment: vi.fn(),
-    handleBrushAdjustment: vi.fn()
-  })
+    handleBrushAdjustment: vi.fn(),
+  }),
 }))
 
 import { useGPUResources } from './useGPUResources'
@@ -63,14 +63,14 @@ import { useBrushDrawing } from './useBrushDrawing'
 function makePointerEvent(
   x: number,
   y: number,
-  opts: { buttons?: number; shiftKey?: boolean } = {}
+  opts: { buttons?: number; shiftKey?: boolean } = {},
 ): PointerEvent {
   return {
     offsetX: x,
     offsetY: y,
     buttons: opts.buttons ?? 1,
     shiftKey: opts.shiftKey ?? false,
-    preventDefault: vi.fn()
+    preventDefault: vi.fn(),
   } as unknown as PointerEvent
 }
 
@@ -84,7 +84,7 @@ function makeMockCtx(): CanvasRenderingContext2D {
     fillStyle: '',
     drawImage: vi.fn(),
     createRadialGradient: vi.fn(() => gradient),
-    globalCompositeOperation: 'source-over'
+    globalCompositeOperation: 'source-over',
   } as unknown as CanvasRenderingContext2D
 }
 
@@ -102,7 +102,7 @@ beforeEach(() => {
     hardness: 0.9,
     opacity: 1,
     stepSize: 5,
-    type: BrushShape.Arc
+    type: BrushShape.Arc,
   }
   saveStateSpy = vi
     .spyOn(mockStoreDef.canvasHistory, 'saveState')
@@ -112,7 +112,7 @@ beforeEach(() => {
     getContext: vi.fn().mockImplementation(() => mockStoreDef.rgbCtx),
     width: 200,
     height: 200,
-    style: { opacity: '' }
+    style: { opacity: '' },
   } as unknown as HTMLCanvasElement
 
   mockStoreDef.maskCanvas = mockCanvas
@@ -130,7 +130,7 @@ beforeEach(() => {
     minX: Infinity,
     minY: Infinity,
     maxX: -Infinity,
-    maxY: -Infinity
+    maxY: -Infinity,
   }
 })
 
@@ -151,7 +151,7 @@ describe('startDrawing', () => {
     const { startDrawing } = setup()
     await startDrawing(makePointerEvent(50, 50))
     expect(mockStoreDef.maskCtx!.globalCompositeOperation).toBe(
-      'destination-out'
+      'destination-out',
     )
   })
 
@@ -165,7 +165,7 @@ describe('startDrawing', () => {
     const { startDrawing } = setup()
     await startDrawing(makePointerEvent(50, 50, { buttons: 2 }))
     expect(mockStoreDef.maskCtx!.globalCompositeOperation).toBe(
-      'destination-out'
+      'destination-out',
     )
   })
 })
@@ -177,7 +177,7 @@ describe('startDrawing error handling', () => {
     await startDrawing(makePointerEvent(50, 50))
     expect(console.error).toHaveBeenCalledWith(
       '[useBrushDrawing] Failed to start drawing:',
-      expect.any(Error)
+      expect.any(Error),
     )
     expect(mockStoreDef.maskCtx).toBeNull()
   })
@@ -190,7 +190,7 @@ describe('startDrawing shift+click', () => {
     await startDrawing(makePointerEvent(100, 50, { shiftKey: true }))
     expect(
       (mockStoreDef.maskCtx as unknown as ReturnType<typeof makeMockCtx>)
-        .beginPath
+        .beginPath,
     ).toHaveBeenCalled()
   })
 })
@@ -220,7 +220,7 @@ describe('handleDrawing', () => {
     await startDrawing(makePointerEvent(50, 50))
     await handleDrawing(makePointerEvent(55, 55))
     expect(mockStoreDef.maskCtx!.globalCompositeOperation).toBe(
-      'destination-out'
+      'destination-out',
     )
     vi.restoreAllMocks()
   })
@@ -234,7 +234,7 @@ describe('handleDrawing', () => {
     await startDrawing(makePointerEvent(50, 50))
     await handleDrawing(makePointerEvent(55, 55, { buttons: 2 }))
     expect(mockStoreDef.maskCtx!.globalCompositeOperation).toBe(
-      'destination-out'
+      'destination-out',
     )
     vi.restoreAllMocks()
   })
@@ -247,7 +247,7 @@ describe('drawEnd canvas visibility', () => {
       getContext: vi.fn().mockImplementation(() => mockStoreDef.rgbCtx),
       width: 200,
       height: 200,
-      style: { opacity: '' }
+      style: { opacity: '' },
     } as unknown as HTMLCanvasElement
     mockStoreDef.rgbCanvas = mockRgbCanvas
     const { startDrawing, drawEnd } = setup()
@@ -259,7 +259,7 @@ describe('drawEnd canvas visibility', () => {
   it('restores preview canvas opacity to 1 after drawEnd', async () => {
     const gpu = useGPUResources()
     const mockPreviewCanvas = {
-      style: { opacity: '' }
+      style: { opacity: '' },
     } as unknown as HTMLCanvasElement
     gpu.previewCanvas.value = mockPreviewCanvas
     const { startDrawing, drawEnd } = setup()
@@ -300,7 +300,7 @@ describe('drawEnd', () => {
       getContext: vi.fn().mockImplementation(() => mockStoreDef.maskCtx),
       width: 200,
       height: 200,
-      style: { opacity: '' }
+      style: { opacity: '' },
     } as unknown as HTMLCanvasElement
     mockStoreDef.maskCanvas = mockMaskCanvas
     const { startDrawing, drawEnd } = setup()

@@ -19,7 +19,7 @@ function pack(id: string, name: string): SkillPack {
     body: '',
     body_hash: '',
     created_at: '',
-    updated_at: ''
+    updated_at: '',
   }
 }
 
@@ -48,12 +48,12 @@ function renderReference({
   builtinLoadFailed = false,
   builtinRoutesAvailable = true,
   builtinCatalogRequested = false,
-  description = 'Original description'
+  description = 'Original description',
 }: ReferenceSetup) {
   Object.assign(useSkillPacksStore(), {
     flagsEnabled,
     catalogConfirmed,
-    packs
+    packs,
   })
   Object.assign(useBuiltinSkillsStore(), {
     skills: builtinSkills,
@@ -61,14 +61,14 @@ function renderReference({
     catalogConfirmed: builtinCatalogConfirmed,
     loadFailed: builtinLoadFailed,
     routesAvailable: builtinRoutesAvailable,
-    catalogRequested: builtinCatalogRequested
+    catalogRequested: builtinCatalogRequested,
   })
   render(CatalogSkillReference, {
     props: {
       skill: { name: 'old-name', description },
-      scope
+      scope,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return screen.getByTestId('skill-reference')
 }
@@ -77,7 +77,7 @@ const sameName = pack('current-id', 'old-name')
 const renamed = pack('current-id', 'new-name')
 const builtinSameName: BuiltinSkill = {
   name: 'old-name',
-  description: 'Built-in description'
+  description: 'Built-in description',
 }
 
 it.for([
@@ -85,77 +85,77 @@ it.for([
     when: 'the catalog has its name',
     packs: [sameName],
     expected: 'available',
-    accessibleDescription: 'Original description'
+    accessibleDescription: 'Original description',
   },
   {
     when: 'it has no description',
     packs: [sameName],
     description: '',
     expected: 'available',
-    accessibleDescription: ''
+    accessibleDescription: '',
   },
   {
     when: 'its skill was renamed',
     packs: [renamed],
     expected: 'unavailable',
-    accessibleDescription: 'Not available'
+    accessibleDescription: 'Not available',
   },
   {
     when: 'the catalog lacks its name',
     expected: 'unavailable',
-    accessibleDescription: 'Not available'
+    accessibleDescription: 'Not available',
   },
   {
     when: 'the catalog is unconfirmed',
     catalogConfirmed: false,
     expected: 'checking',
-    accessibleDescription: 'Original description'
+    accessibleDescription: 'Original description',
   },
   {
     when: 'skills are disabled',
     flagsEnabled: false,
     expected: 'checking',
-    accessibleDescription: 'Original description'
+    accessibleDescription: 'Original description',
   },
   {
     when: 'the catalog belongs to another scope',
     scope: 'another-workspace',
     expected: 'checking',
-    accessibleDescription: 'Original description'
+    accessibleDescription: 'Original description',
   },
   {
     when: 'a built-in skill matches its name',
     builtinSkills: [builtinSameName],
     builtinCatalogConfirmed: true,
     expected: 'available',
-    accessibleDescription: 'Original description'
+    accessibleDescription: 'Original description',
   },
   {
     when: 'built-in skills are still loading',
     builtinLoading: true,
     builtinCatalogRequested: true,
     expected: 'checking',
-    accessibleDescription: 'Original description'
+    accessibleDescription: 'Original description',
   },
   {
     when: 'built-in skills failed to load',
     builtinLoadFailed: true,
     builtinCatalogRequested: true,
     expected: 'checking',
-    accessibleDescription: 'Original description'
+    accessibleDescription: 'Original description',
   },
   {
     when: 'built-in skills are unavailable on an older backend',
     builtinRoutesAvailable: false,
     expected: 'unavailable',
-    accessibleDescription: 'Not available'
+    accessibleDescription: 'Not available',
   },
   {
     when: 'both user and built-in catalogs are confirmed without its name',
     builtinCatalogConfirmed: true,
     expected: 'unavailable',
-    accessibleDescription: 'Not available'
-  }
+    accessibleDescription: 'Not available',
+  },
 ])('shows a reference as $expected when $when', (scenario) => {
   const reference = renderReference(scenario)
   expect(reference).toHaveTextContent(/^\/old-name$/)
@@ -167,7 +167,7 @@ it('stays available when a user deletes a shadowing pack for a built-in skill', 
   const reference = renderReference({
     packs: [sameName],
     builtinSkills: [builtinSameName],
-    builtinCatalogConfirmed: true
+    builtinCatalogConfirmed: true,
   })
   expect(reference).toHaveAccessibleDescription('Original description')
   useSkillPacksStore().packs = []
@@ -187,15 +187,15 @@ it.for([
   {
     packs: [sameName],
     description: 'Original description',
-    tooltips: ['Original description']
+    tooltips: ['Original description'],
   },
   {
     packs: [],
     description: 'Original description',
-    tooltips: ['Not available']
+    tooltips: ['Not available'],
   },
   { packs: [sameName], description: '', tooltips: [] },
-  { packs: [], description: '', tooltips: ['Not available'] }
+  { packs: [], description: '', tooltips: ['Not available'] },
 ])(
   'shows $tooltips on hover of a reference described as "$description"',
   async ({ packs, description, tooltips }) => {
@@ -203,7 +203,7 @@ it.for([
     await userEvent.hover(reference)
     await waitFor(() => expect(reference).toHaveAttribute('data-state', 'open'))
     expect(
-      screen.queryAllByRole('tooltip').map((tooltip) => tooltip.textContent)
+      screen.queryAllByRole('tooltip').map((tooltip) => tooltip.textContent),
     ).toEqual(tooltips)
-  }
+  },
 )

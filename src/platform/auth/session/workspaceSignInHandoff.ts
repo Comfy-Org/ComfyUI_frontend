@@ -4,7 +4,7 @@ import {
   awaitWithAbort,
   combineAbortSignals,
   createTimeoutSignal,
-  throwIfAborted
+  throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
 import { zDesktopLoginCodeExchangeResponse } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -31,7 +31,7 @@ const FIREBASE_TIMEOUT_MS = 10_000
 
 const zWorkspaceReply = z.discriminatedUnion('type', [
   z.object({ type: z.literal(CODE_MESSAGE), code: z.string().min(1) }),
-  z.object({ type: z.literal(FAILED_MESSAGE) })
+  z.object({ type: z.literal(FAILED_MESSAGE) }),
 ])
 
 let requested = false
@@ -59,7 +59,7 @@ export function workspaceSsoReturnTo(path: string, email?: string): string {
   const nonce = globalThis.crypto.randomUUID()
   const result = safeSessionStorage.setItem(
     SSO_RETURN_KEY,
-    JSON.stringify({ nonce, email: email?.trim().toLowerCase() })
+    JSON.stringify({ nonce, email: email?.trim().toLowerCase() }),
   )
   if (result !== 'ok') return returnPath
   const url = new URL(returnPath, globalThis.location.origin)
@@ -93,7 +93,7 @@ export function isWorkspaceSsoReturn(nonce: unknown): boolean {
 export function settleWorkspaceSsoReturn(
   nonce: unknown,
   ssoError: unknown,
-  user: WebSession['user'] | undefined
+  user: WebSession['user'] | undefined,
 ): void {
   const attempt = matchingWorkspaceSsoReturn(nonce)
   if (!attempt) return
@@ -169,7 +169,7 @@ function requestCode(
   workspace: Window,
   workspaceOrigin: string,
   challenge: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<string | null> {
   return new Promise((resolve) => {
     const finish = (code: string | null) => {
@@ -191,7 +191,7 @@ function requestCode(
     try {
       workspace.postMessage(
         { type: REQUEST_MESSAGE, code_challenge: challenge },
-        workspaceOrigin
+        workspaceOrigin,
       )
     } catch {
       finish(null)
@@ -202,7 +202,7 @@ function requestCode(
 async function exchangeForCustomToken(
   code: string,
   verifier: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<string | null> {
   const timeout = createTimeoutSignal(EXCHANGE_TIMEOUT_MS)
   const reportFailure = (reason: 'network' | 'server') => {
@@ -211,7 +211,7 @@ async function exchangeForCustomToken(
       surface: 'auth',
       errorType: 'auth_workspace_handoff_exchange_failed',
       level: 'warning',
-      tags: { reason }
+      tags: { reason },
     })
   }
   const response = await fetch(
@@ -220,8 +220,8 @@ async function exchangeForCustomToken(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, code_verifier: verifier }),
-      signal: combineAbortSignals([signal, timeout])
-    }
+      signal: combineAbortSignals([signal, timeout]),
+    },
   ).catch(() => null)
   if (!response?.ok) {
     if (!response || response.status >= 500) {
@@ -241,20 +241,20 @@ async function exchangeForCustomToken(
 type CustomTokenLogin = (
   token: string,
   signal: AbortSignal,
-  onPromoting: () => void
+  onPromoting: () => void,
 ) => Promise<{ user: { uid: string } }>
 
 async function signInWith(
   login: CustomTokenLogin,
   token: string,
-  handoff: ActiveHandoff
+  handoff: ActiveHandoff,
 ): Promise<string | null> {
   const handoffSignal = handoff.controller.signal
   const deadline = new AbortController()
   const timer = setTimeout(() => {
     if (handoff.promoting) promotion.value = 'stalled'
     deadline.abort(
-      new DOMException('Firebase sign-in timed out', 'TimeoutError')
+      new DOMException('Firebase sign-in timed out', 'TimeoutError'),
     )
   }, FIREBASE_TIMEOUT_MS)
   const signal = combineAbortSignals([handoffSignal, deadline.signal])
@@ -265,7 +265,7 @@ async function signInWith(
     }
     const { user } = await awaitWithAbort(
       login(token, signal, onPromoting),
-      signal
+      signal,
     )
     return user.uid
   } catch (error) {
@@ -273,7 +273,7 @@ async function signInWith(
     reportError(error, {
       surface: 'auth',
       errorType: 'auth_workspace_handoff_sign_in_failed',
-      level: 'warning'
+      level: 'warning',
     })
     return null
   } finally {
@@ -283,7 +283,7 @@ async function signInWith(
 
 async function signInFromWorkspace(
   login: CustomTokenLogin,
-  handoff: ActiveHandoff
+  handoff: ActiveHandoff,
 ): Promise<string | null> {
   const { signal } = handoff.controller
   const workspace: Window | null = globalThis.opener
@@ -297,7 +297,7 @@ async function signInFromWorkspace(
       workspace,
       workspaceOrigin,
       pkce.challenge,
-      signal
+      signal,
     )
     const token =
       code && (await exchangeForCustomToken(code, pkce.verifier, signal))
@@ -315,20 +315,20 @@ export type SignInHandoff =
   | { kind: 'signed_in'; uid: string }
 
 export async function redeemSignInHandoff(
-  login: CustomTokenLogin
+  login: CustomTokenLogin,
 ): Promise<SignInHandoff> {
   if (!requested) return { kind: 'none' }
   requested = false
   const handoff: ActiveHandoff = {
     controller: new AbortController(),
-    promoting: false
+    promoting: false,
   }
   activeHandoff = handoff
   const { signal } = handoff.controller
   try {
     const uid = await awaitWithAbort(
       signInFromWorkspace(login, handoff),
-      signal
+      signal,
     )
     return uid && !signal.aborted
       ? { kind: 'signed_in', uid }
@@ -338,7 +338,7 @@ export async function redeemSignInHandoff(
       reportError(error, {
         surface: 'auth',
         errorType: 'auth_workspace_handoff_failed',
-        level: 'warning'
+        level: 'warning',
       })
     }
     return { kind: 'failed' }

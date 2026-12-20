@@ -12,26 +12,26 @@ import { useWorkspaceUrlLoader as createWorkspaceUrlLoader } from './useWorkspac
 const preservedQueryMocks = vi.hoisted(() => ({
   clearPreservedQuery: vi.fn(),
   hydratePreservedQuery: vi.fn(),
-  mergePreservedQueryIntoQuery: vi.fn()
+  mergePreservedQueryIntoQuery: vi.fn(),
 }))
 
 vi.mock(
   import('@/platform/navigation/preservedQueryManager'),
-  () => preservedQueryMocks
+  () => preservedQueryMocks,
 )
 
 const mockRouteQuery = vi.hoisted(() => ({
-  value: {} as Record<string, unknown>
+  value: {} as Record<string, unknown>,
 }))
 const mockRouterReplace = vi.hoisted(() => vi.fn(async () => undefined))
 
 vi.mock<unknown>(import('vue-router'), () => ({
   useRoute: () => ({
-    query: mockRouteQuery.value
+    query: mockRouteQuery.value,
   }),
   useRouter: () => ({
-    replace: mockRouterReplace
-  })
+    replace: mockRouterReplace,
+  }),
 }))
 
 const apps: App<Element>[] = []
@@ -43,8 +43,8 @@ function useWorkspaceUrlLoader(): ReturnType<typeof createWorkspaceUrlLoader> {
       setup() {
         result = createWorkspaceUrlLoader()
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(
     createI18n({
@@ -54,11 +54,11 @@ function useWorkspaceUrlLoader(): ReturnType<typeof createWorkspaceUrlLoader> {
         en: {
           workspace: {
             deepLinkStayed:
-              "Couldn't open that workspace. You're still in {workspaceName}."
-          }
-        }
-      }
-    })
+              "Couldn't open that workspace. You're still in {workspaceName}.",
+          },
+        },
+      },
+    }),
   )
   app.mount(document.createElement('div'))
   apps.push(app)
@@ -76,7 +76,7 @@ const activeWorkspace = {
   type: 'personal' as const,
   role: 'owner' as const,
   created_at: '2026-01-01T00:00:00Z',
-  joined_at: '2026-01-01T00:00:00Z'
+  joined_at: '2026-01-01T00:00:00Z',
 }
 
 describe('useWorkspaceUrlLoader', () => {
@@ -105,11 +105,11 @@ describe('useWorkspaceUrlLoader', () => {
     await loadWorkspaceFromUrl()
 
     expect(mockRouterReplace).toHaveBeenCalledWith({
-      query: { other: 'param' }
+      query: { other: 'param' },
     })
     expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
       'workspace-2',
-      undefined
+      undefined,
     )
     expect(useToast().toasts).toEqual([])
   })
@@ -124,7 +124,7 @@ describe('useWorkspaceUrlLoader', () => {
       async () => {
         callOrder.push('switch')
         return true
-      }
+      },
     )
 
     const { loadWorkspaceFromUrl } = useWorkspaceUrlLoader()
@@ -143,14 +143,14 @@ describe('useWorkspaceUrlLoader', () => {
 
     expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
       'workspace-2',
-      undefined
+      undefined,
     )
   })
 
   it('stays on the active workspace and shows a toast when the switch is refused', async () => {
     mockRouteQuery.value = { workspace: 'workspace-2' }
     vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockRejectedValue(
-      new Error('Workspace not found or access denied')
+      new Error('Workspace not found or access denied'),
     )
 
     const { loadWorkspaceFromUrl } = useWorkspaceUrlLoader()
@@ -158,13 +158,13 @@ describe('useWorkspaceUrlLoader', () => {
 
     expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
     expect(useToast().info).toHaveBeenCalledWith(
-      "Couldn't open that workspace. You're still in Home Base."
+      "Couldn't open that workspace. You're still in Home Base.",
     )
   })
 
   it('stays on the active workspace and shows a toast for an invalid link', async () => {
     mockRouteQuery.value = fromAny<Record<string, string>, unknown>({
-      workspace: ['workspace-2', 'workspace-3']
+      workspace: ['workspace-2', 'workspace-3'],
     })
 
     const { loadWorkspaceFromUrl } = useWorkspaceUrlLoader()
@@ -173,7 +173,7 @@ describe('useWorkspaceUrlLoader', () => {
     expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
     expect(useTeamWorkspaceStore().switchWorkspace).not.toHaveBeenCalled()
     expect(useToast().info).toHaveBeenCalledWith(
-      "Couldn't open that workspace. You're still in Home Base."
+      "Couldn't open that workspace. You're still in Home Base.",
     )
   })
 
@@ -186,13 +186,13 @@ describe('useWorkspaceUrlLoader', () => {
     expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
     expect(useTeamWorkspaceStore().switchWorkspace).not.toHaveBeenCalled()
     expect(useToast().info).toHaveBeenCalledWith(
-      "Couldn't open that workspace. You're still in Home Base."
+      "Couldn't open that workspace. You're still in Home Base.",
     )
   })
 
   it('treats a repeated link with one bare entry as invalid', async () => {
     mockRouteQuery.value = fromAny<Record<string, string>, unknown>({
-      workspace: [null, 'workspace-2']
+      workspace: [null, 'workspace-2'],
     })
 
     const { loadWorkspaceFromUrl } = useWorkspaceUrlLoader()
@@ -201,14 +201,14 @@ describe('useWorkspaceUrlLoader', () => {
     expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
     expect(useTeamWorkspaceStore().switchWorkspace).not.toHaveBeenCalled()
     expect(useToast().info).toHaveBeenCalledWith(
-      "Couldn't open that workspace. You're still in Home Base."
+      "Couldn't open that workspace. You're still in Home Base.",
     )
   })
 
   it('treats a joined stash value from a repeated login-redirect link as invalid', async () => {
     mockRouteQuery.value = {}
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
-      workspace: 'workspace-2,workspace-3'
+      workspace: 'workspace-2,workspace-3',
     })
 
     const { loadWorkspaceFromUrl } = useWorkspaceUrlLoader()
@@ -217,7 +217,7 @@ describe('useWorkspaceUrlLoader', () => {
     expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
     expect(useTeamWorkspaceStore().switchWorkspace).not.toHaveBeenCalled()
     expect(useToast().info).toHaveBeenCalledWith(
-      "Couldn't open that workspace. You're still in Home Base."
+      "Couldn't open that workspace. You're still in Home Base.",
     )
   })
 
@@ -235,39 +235,39 @@ describe('useWorkspaceUrlLoader', () => {
   it('restores the link after a login redirect via the preserved query', async () => {
     mockRouteQuery.value = {}
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
-      workspace: 'workspace-2'
+      workspace: 'workspace-2',
     })
 
     const { loadWorkspaceFromUrl } = useWorkspaceUrlLoader()
     await loadWorkspaceFromUrl()
 
     expect(preservedQueryMocks.hydratePreservedQuery).toHaveBeenCalledWith(
-      'workspace'
+      'workspace',
     )
     expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
       'workspace-2',
-      undefined
+      undefined,
     )
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-      'workspace'
+      'workspace',
     )
   })
 
   it('runs before the caller can read settings/pricing from the same URL', async () => {
     mockRouteQuery.value = {
       settings: 'plan-credits',
-      workspace: 'workspace-2'
+      workspace: 'workspace-2',
     }
 
     const { loadWorkspaceFromUrl } = useWorkspaceUrlLoader()
     await loadWorkspaceFromUrl()
 
     expect(mockRouterReplace).toHaveBeenCalledWith({
-      query: { settings: 'plan-credits' }
+      query: { settings: 'plan-credits' },
     })
     expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
       'workspace-2',
-      undefined
+      undefined,
     )
   })
 })

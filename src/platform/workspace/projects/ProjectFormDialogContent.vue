@@ -113,6 +113,13 @@
           </template>
         </SingleSelect>
       </div>
+
+      <ProjectCustomBuildField
+        v-if="!project"
+        v-model="addBuild"
+        :own-builds-only="runOn === OWN"
+        :disabled="saving"
+      />
     </fieldset>
 
     <template #footer>
@@ -141,7 +148,7 @@ import type {
   Project,
   ProjectCapabilities,
   ProjectMemberInput,
-  UpdateProjectRequest
+  UpdateProjectRequest,
 } from '@comfyorg/ingest-types'
 import {
   computed,
@@ -149,7 +156,7 @@ import {
   onMounted,
   ref,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -162,6 +169,7 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import ProjectCustomBuildField from '@/platform/workspace/projects/ProjectCustomBuildField.vue'
 import ProjectFrozenNotice from '@/platform/workspace/projects/ProjectFrozenNotice.vue'
 import ProjectLimitNotice from '@/platform/workspace/projects/ProjectLimitNotice.vue'
 import ProjectMembersField from '@/platform/workspace/projects/ProjectMembersField.vue'
@@ -172,12 +180,13 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   trackProjectActionRefused,
-  trackProjectCreated
+  trackProjectCreated,
 } from '@/platform/workspace/projects/projectsTelemetry'
 import {
   MAX_UNTITLED_ATTEMPTS,
-  nextUntitledNumber
+  nextUntitledNumber,
 } from '@/platform/workspace/projects/untitledProjectName'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
@@ -188,17 +197,17 @@ const IME_KEY_CODE = 229
 const ERROR_ID = 'project-form-error'
 const CREATOR_CAPABILITIES: ProjectCapabilities = {
   can_edit: true,
-  can_change_run_on: true
+  can_change_run_on: true,
 }
 const FROZEN_CAPABILITIES: ProjectCapabilities = {
   can_edit: false,
-  can_change_run_on: false
+  can_change_run_on: false,
 }
 const BLOCKING_FAILURES: ProjectFailure['kind'][] = [
   'project_frozen',
   'limit_reached',
   'not_available',
-  'permission_denied'
+  'permission_denied',
 ]
 const SHARED = 'shared'
 const OWN = 'own'
@@ -213,6 +222,7 @@ const toast = useToast()
 const dialogStore = useDialogStore()
 const projectsStore = useProjectsStore()
 const workspaceStore = useTeamWorkspaceStore()
+const frames = usePlatformFrameStore()
 const { userDisplayName, userEmail, resolvedUserInfo } = useCurrentUser()
 
 const nameInput = useTemplateRef<InstanceType<typeof Input>>('nameInput')
@@ -221,9 +231,10 @@ const membersField = useTemplateRef('membersField')
 const name = ref(project?.name ?? '')
 const description = ref(project?.description ?? '')
 const runOn = ref<typeof SHARED | typeof OWN>(
-  project?.shared_cloud_allowed === false ? OWN : SHARED
+  project?.shared_cloud_allowed === false ? OWN : SHARED,
 )
 const members = ref<ProjectMemberInput[]>([])
+const addBuild = ref(false)
 const saving = ref(false)
 const ownersNoteShown = ref(true)
 const failure = ref<ProjectFailure | null>(null)
@@ -237,61 +248,62 @@ const currentUserId = computed(() => resolvedUserInfo.value?.id)
 const limitMaxActive = computed(() =>
   failure.value?.kind === 'limit_reached' && failure.value.maxActive
     ? failure.value.maxActive
-    : projectsStore.quota?.max_active
+    : projectsStore.quota?.max_active,
 )
 const nameErrorShown = computed(
   () =>
     failure.value?.kind === 'name_taken' ||
-    failure.value?.kind === 'invalid_request'
+    failure.value?.kind === 'invalid_request',
 )
 
 const candidates = computed(() =>
-  workspaceStore.members.filter(({ id }) => id !== currentUserId.value)
+  workspaceStore.members.filter(({ id }) => id !== currentUserId.value),
 )
 
 watch(
   () => [workspaceStore.membersLoaded, candidates.value] as const,
   ([loaded]) => {
     if (loaded) dropMembers((id) => !candidateIds.value.has(id))
-  }
+  },
 )
 
 const candidateIds = computed(
-  () => new Set(candidates.value.map(({ id }) => id))
+  () => new Set(candidates.value.map(({ id }) => id)),
 )
 
 const isFrozen = computed(
   () =>
     project !== undefined &&
-    (!project.writable || failure.value?.kind === 'project_frozen')
+    (!project.writable || failure.value?.kind === 'project_frozen'),
 )
 const isBlocked = computed(
-  () => failure.value !== null && BLOCKING_FAILURES.includes(failure.value.kind)
+  () =>
+    failure.value !== null && BLOCKING_FAILURES.includes(failure.value.kind),
 )
 const capabilities = ref(project?.capabilities ?? CREATOR_CAPABILITIES)
 const changes = computed<UpdateProjectRequest>(() => ({
   ...(name.value.trim() !== project?.name.trim() && {
-    name: name.value.trim()
+    name: name.value.trim(),
   }),
   ...(description.value.trim() !== (project?.description ?? '').trim() && {
-    description: description.value.trim()
+    description: description.value.trim(),
   }),
   ...((runOn.value === SHARED) !==
     (project?.shared_cloud_allowed !== false) && {
-    shared_cloud_allowed: runOn.value === SHARED
-  })
+    shared_cloud_allowed: runOn.value === SHARED,
+  }),
 }))
 const canSubmit = computed(
   () =>
     !isBlocked.value &&
     !saving.value &&
     (project === undefined ||
-      (name.value.trim() !== '' && Object.keys(changes.value).length > 0))
+      (name.value.trim() !== '' && Object.keys(changes.value).length > 0)),
 )
 
 const runOnOptions = computed(() => [
   { name: t('projects.form.runOnShared'), value: SHARED },
-  { name: t('projects.form.runOnOwn'), value: OWN }
+  { name: t('projects.form.runOnOwn'), value: OWN },
 ])
 
 const failureMessage = computed(() => {
@@ -322,7 +334,7 @@ function dropMembers(shouldDrop: (userId: string) => boolean) {
 function notWorkspaceMemberMessage(): string {
   return departedNames.value.length > 0
     ? t('projects.errors.notWorkspaceMember', {
-        names: departedNames.value.join(', ')
+        names: departedNames.value.join(', '),
       })
     : t('projects.errors.notWorkspaceMemberUnknown')
 }
@@ -330,7 +342,7 @@ function notWorkspaceMemberMessage(): string {
 function dropDepartedMembers(userIds: string[]) {
   const gone = new Set(userIds)
   departedNames.value = workspaceStore.members.flatMap((member) =>
-    gone.has(member.id) ? member.name : []
+    gone.has(member.id) ? member.name : [],
   )
   dropMembers((id) => gone.has(id))
   void workspaceStore.fetchMembers().catch(() => [])
@@ -355,8 +367,8 @@ function createPayload(projectName: string) {
     description: description.value.trim(),
     shared_cloud_allowed: runOn.value === SHARED,
     members: members.value.filter(
-      ({ user_id }) => user_id !== currentUserId.value
-    )
+      ({ user_id }) => user_id !== currentUserId.value,
+    ),
   }
 }
 
@@ -402,7 +414,7 @@ async function submit() {
   failure.value = null
   const nameLeftDefault = name.value.trim() === ''
   const memberCount = members.value.filter(
-    ({ user_id }) => user_id !== currentUserId.value
+    ({ user_id }) => user_id !== currentUserId.value,
   ).length
   const outcome = await saveProject()
   saving.value = false
@@ -410,7 +422,7 @@ async function submit() {
     trackProjectCreated({
       outcome: outcome.ok ? 'succeeded' : 'failed',
       nameLeftDefault,
-      memberCount
+      memberCount,
     })
   }
   if (!outcome.ok) {
@@ -425,14 +437,26 @@ async function submit() {
   }
   onSaved?.(outcome.project)
   toast.success(
-    project ? t('projects.edit.saved') : t('projects.create.created')
+    project ? t('projects.edit.saved') : t('projects.create.created'),
   )
   const abandoned = disposed
   if (!abandoned) close()
-  if (!project && !abandoned) await switchIntoCreated(outcome.project.id)
+  if (!project && !abandoned) await continueIntoCreated(outcome.project.id)
 }
 
-async function switchIntoCreated(projectId: string) {
+async function continueIntoCreated(projectId: string) {
+  const outcome = await switchIntoCreated(projectId)
+  if (!addBuild.value || outcome === 'failed') return
+  const opened =
+    outcome === 'switched' &&
+    frames.isAvailable() &&
+    frames.open({ step: 'new', projectId }, 'set_up')
+  if (!opened) toast.info(t('projects.create.buildNotAdded'))
+}
+
+async function switchIntoCreated(
+  projectId: string,
+): Promise<ProjectSwitchOutcome> {
   const switchStore = useProjectSwitchStore()
   const reachable =
     projectsStore.available &&
@@ -442,13 +466,14 @@ async function switchIntoCreated(projectId: string) {
     ? await switchStore.switchToOutcome(projectId).catch(switchFailure)
     : 'failed'
   if (outcome === 'failed') toast.error(t('projects.create.switchFailed'))
+  return outcome
 }
 
 function switchFailure(cause: unknown): ProjectSwitchOutcome {
   if (isAbortError(cause)) return 'stayed'
   reportError(cause, {
     errorType: 'failure_switching_to_created_project',
-    surface: 'workspace'
+    surface: 'workspace',
   })
   return 'failed'
 }

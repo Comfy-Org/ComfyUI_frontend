@@ -32,13 +32,13 @@ enum ManagerRoute {
   REBOOT = 'manager/reboot',
   IS_LEGACY_MANAGER_UI = 'manager/is_legacy_manager_ui',
   TASK_HISTORY = 'manager/queue/history',
-  QUEUE_TASK = 'manager/queue/task'
+  QUEUE_TASK = 'manager/queue/task',
 }
 
 const managerApiClient = axios.create({
   headers: {
-    'Content-Type': 'application/json'
-  }
+    'Content-Type': 'application/json',
+  },
 })
 
 managerApiClient.interceptors.request.use((config) => {
@@ -58,7 +58,7 @@ export const useComfyManagerService = () => {
   const handleRequestError = (
     err: unknown,
     context: string,
-    routeSpecificErrors?: Record<number, string>
+    routeSpecificErrors?: Record<number, string>,
   ) => {
     if (isAbortError(err)) return
 
@@ -87,7 +87,7 @@ export const useComfyManagerService = () => {
     options: {
       errorContext: string
       routeSpecificErrors?: Record<number, string>
-    }
+    },
   ): Promise<T | null> => {
     const { errorContext, routeSpecificErrors } = options
 
@@ -113,12 +113,12 @@ export const useComfyManagerService = () => {
   const startQueue = async (signal?: AbortSignal) => {
     const errorContext = 'Starting ComfyUI-Manager job queue'
     const routeSpecificErrors = {
-      403: GENERIC_SECURITY_ERR_MSG
+      403: GENERIC_SECURITY_ERR_MSG,
     }
 
     return executeRequest<string>(
       () => managerApiClient.post(ManagerRoute.START_QUEUE, null, { signal }),
-      { errorContext, routeSpecificErrors }
+      { errorContext, routeSpecificErrors },
     )
   }
 
@@ -129,9 +129,9 @@ export const useComfyManagerService = () => {
       () =>
         managerApiClient.get(ManagerRoute.QUEUE_STATUS, {
           params: client_id ? { client_id } : undefined,
-          signal
+          signal,
         }),
-      { errorContext }
+      { errorContext },
     )
   }
 
@@ -140,7 +140,7 @@ export const useComfyManagerService = () => {
 
     return executeRequest<InstalledPacksResponse>(
       () => managerApiClient.get(ManagerRoute.LIST_INSTALLED, { signal }),
-      { errorContext }
+      { errorContext },
     )
   }
 
@@ -149,13 +149,13 @@ export const useComfyManagerService = () => {
 
     return executeRequest<Record<string, unknown>>(
       () => managerApiClient.get(ManagerRoute.IMPORT_FAIL_INFO, { signal }),
-      { errorContext }
+      { errorContext },
     )
   }
 
   const getImportFailInfoBulk = async (
     params: components['schemas']['ImportFailInfoBulkRequest'] = {},
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const errorContext = 'Fetching bulk import failure information'
 
@@ -166,9 +166,9 @@ export const useComfyManagerService = () => {
     return executeRequest<components['schemas']['ImportFailInfoBulkResponse']>(
       () =>
         managerApiClient.post(ManagerRoute.IMPORT_FAIL_INFO_BULK, params, {
-          signal
+          signal,
         }),
-      { errorContext }
+      { errorContext },
     )
   }
 
@@ -176,31 +176,31 @@ export const useComfyManagerService = () => {
     kind: QueueTaskItem['kind'],
     params: QueueTaskItem['params'],
     ui_id?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const task: QueueTaskItem = {
       kind,
       params,
       ui_id: ui_id || uuidv4(),
-      client_id: api.clientId ?? api.initialClientId ?? 'unknown'
+      client_id: api.clientId ?? api.initialClientId ?? 'unknown',
     }
 
     const errorContext = `Queueing ${task.kind} task`
     const routeSpecificErrors = {
       403: GENERIC_SECURITY_ERR_MSG,
-      404: `Not Found: Task could not be queued`
+      404: `Not Found: Task could not be queued`,
     }
 
     return executeRequest<string>(
       () => managerApiClient.post(ManagerRoute.QUEUE_TASK, task, { signal }),
-      { errorContext, routeSpecificErrors }
+      { errorContext, routeSpecificErrors },
     )
   }
 
   const installPack = async (
     params: InstallPackParams,
     ui_id?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     return queueTask('install', params, ui_id, signal)
   }
@@ -208,7 +208,7 @@ export const useComfyManagerService = () => {
   const uninstallPack = async (
     params: components['schemas']['UninstallPackParams'],
     ui_id?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     return queueTask('uninstall', params, ui_id, signal)
   }
@@ -216,7 +216,7 @@ export const useComfyManagerService = () => {
   const disablePack = async (
     params: components['schemas']['DisablePackParams'],
     ui_id?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     return queueTask('disable', params, ui_id, signal)
   }
@@ -224,7 +224,7 @@ export const useComfyManagerService = () => {
   const enablePack = async (
     params: components['schemas']['EnablePackParams'],
     ui_id?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     return queueTask('enable', params, ui_id, signal)
   }
@@ -232,7 +232,7 @@ export const useComfyManagerService = () => {
   const updatePack = async (
     params: components['schemas']['UpdatePackParams'],
     ui_id?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     return queueTask('update', params, ui_id, signal)
   }
@@ -240,66 +240,66 @@ export const useComfyManagerService = () => {
   const updateAllPacks = async (
     params: UpdateAllPacksParams = {},
     ui_id?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const errorContext = 'Updating all packs'
     const routeSpecificErrors = {
       403: 'Forbidden: To use this action, a security_level of `middle or below` is required',
-      401: 'Unauthorized: ComfyUI-Manager job queue is busy'
+      401: 'Unauthorized: ComfyUI-Manager job queue is busy',
     }
 
     const queryParams = {
       mode: params.mode,
       client_id: api.clientId ?? api.initialClientId ?? 'unknown',
-      ui_id: ui_id || uuidv4()
+      ui_id: ui_id || uuidv4(),
     }
 
     return executeRequest<string>(
       () =>
         managerApiClient.post(ManagerRoute.UPDATE_ALL, null, {
           params: queryParams,
-          signal
+          signal,
         }),
-      { errorContext, routeSpecificErrors }
+      { errorContext, routeSpecificErrors },
     )
   }
 
   const updateComfyUI = async (
     params: UpdateComfyUIParams = { is_stable: true },
     ui_id?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const errorContext = 'Updating ComfyUI'
     const routeSpecificErrors = {
       400: 'Bad Request: Missing required parameters',
-      403: 'Forbidden: To use this action, a security_level of `middle or below` is required'
+      403: 'Forbidden: To use this action, a security_level of `middle or below` is required',
     }
 
     const queryParams = {
       client_id: api.clientId ?? api.initialClientId ?? 'unknown',
       ui_id: ui_id || uuidv4(),
-      ...params
+      ...params,
     }
 
     return executeRequest<string>(
       () =>
         managerApiClient.post(ManagerRoute.UPDATE_COMFYUI, null, {
           params: queryParams,
-          signal
+          signal,
         }),
-      { errorContext, routeSpecificErrors }
+      { errorContext, routeSpecificErrors },
     )
   }
 
   const rebootComfyUI = async (signal?: AbortSignal) => {
     const errorContext = 'Rebooting ComfyUI'
     const routeSpecificErrors = {
-      403: 'Forbidden: Rebooting ComfyUI requires security_level of middle or below'
+      403: 'Forbidden: Rebooting ComfyUI requires security_level of middle or below',
     }
 
     return executeRequest<null>(
       () => managerApiClient.post(ManagerRoute.REBOOT, null, { signal }),
-      { errorContext, routeSpecificErrors }
+      { errorContext, routeSpecificErrors },
     )
   }
 
@@ -308,7 +308,7 @@ export const useComfyManagerService = () => {
 
     return executeRequest<{ is_legacy_manager_ui: boolean }>(
       () => managerApiClient.get(ManagerRoute.IS_LEGACY_MANAGER_UI, { signal }),
-      { errorContext }
+      { errorContext },
     )
   }
 
@@ -319,7 +319,7 @@ export const useComfyManagerService = () => {
       client_id?: string
       offset?: number
     } = {},
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const errorContext = 'Getting ComfyUI-Manager task history'
 
@@ -327,9 +327,9 @@ export const useComfyManagerService = () => {
       () =>
         managerApiClient.get(ManagerRoute.TASK_HISTORY, {
           params: options,
-          signal
+          signal,
         }),
-      { errorContext }
+      { errorContext },
     )
   }
 
@@ -353,6 +353,6 @@ export const useComfyManagerService = () => {
 
     updateComfyUI,
     rebootComfyUI,
-    isLegacyManagerUI
+    isLegacyManagerUI,
   }
 }

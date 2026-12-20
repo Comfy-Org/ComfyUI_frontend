@@ -15,7 +15,7 @@ import { createAgentEventSource } from './services/agent/agentEventSource'
 import { captureOutgoingCredentialForHandoff } from './services/agent/agentOwnerHandoff'
 import type {
   AgentIdentityDeps,
-  ResolvedAgentIdentity
+  ResolvedAgentIdentity,
 } from './services/agent/agentIdentity'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
 
@@ -30,7 +30,7 @@ export interface AgentPageSession {
 export type SocketIdentity = readonly [
   account: string | null,
   workspace: string | null,
-  hostWorkspace: string | null
+  hostWorkspace: string | null,
 ]
 
 export type SocketIdentitySource = () => SocketIdentity
@@ -39,18 +39,18 @@ export function toSocketIdentity(
   accountId: string | null | undefined,
   apiKeyUserId: string | null | undefined,
   workspaceId: string | null | undefined,
-  hostWorkspaceId: string | null | undefined
+  hostWorkspaceId: string | null | undefined,
 ): SocketIdentity {
   return [
     accountId ?? apiKeyUserId ?? null,
     workspaceId ?? null,
-    hostWorkspaceId ?? null
+    hostWorkspaceId ?? null,
   ]
 }
 
 export function needsReauthentication(
   [account, workspace, hostWorkspace]: SocketIdentity,
-  [wasAccount, wasWorkspace, wasHostWorkspace]: SocketIdentity
+  [wasAccount, wasWorkspace, wasHostWorkspace]: SocketIdentity,
 ): boolean {
   if (
     account === wasAccount &&
@@ -75,7 +75,7 @@ let session: PageSessionInternals | null = null
 function create(readIdentity: SocketIdentitySource): PageSessionInternals {
   assert(
     session === null,
-    'minted a second agent event source while one already exists for this page — the page session owns exactly one event source and one doc-frame transport for the page lifetime, see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Decision 2'
+    'minted a second agent event source while one already exists for this page — the page session owns exactly one event source and one doc-frame transport for the page lifetime, see docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md Decision 2',
   )
   const listeners = new Set<() => void>()
   const agentIdentity = shallowRef<ResolvedAgentIdentity | null>(null)
@@ -90,8 +90,8 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
           surface: 'agent',
           errorType: 'failure_opening_agent_socket',
           level: 'warning',
-          tags: { failure }
-        })
+          tags: { failure },
+        }),
     })
     const docTransport = createAgentDocFrameTransport(events)
     const userId = computed(() => {
@@ -110,7 +110,7 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
         captureOutgoingCredentialForHandoff()
         agentIdentity.value?.reset()
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
     watch(identity, (next, previous) => {
       identityResetPending = false
@@ -122,7 +122,7 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
   })
   assert(
     built !== undefined,
-    'the agent page session scope was already stopped before it built the transport — see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Stage 1a'
+    'the agent page session scope was already stopped before it built the transport — see docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md Stage 1a',
   )
   const { events, docTransport, userId } = built
 
@@ -138,7 +138,7 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
       if (agentIdentity.value !== null) return
       agentIdentity.value = resolveAgentIdentity({
         ...deps,
-        onSocketOpen: (listener) => docTransport.onSocketOpen(listener)
+        onSocketOpen: (listener) => docTransport.onSocketOpen(listener),
       })
     },
     stop() {
@@ -147,12 +147,12 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
       agentIdentity.value?.stop()
       agentIdentity.value = null
       docTransport.destroy()
-    }
+    },
   }
 }
 
 export function useAgentPageSession(
-  readIdentity: SocketIdentitySource
+  readIdentity: SocketIdentitySource,
 ): AgentPageSession {
   session ??= create(readIdentity)
   return session

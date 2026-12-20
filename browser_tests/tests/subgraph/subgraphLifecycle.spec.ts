@@ -15,15 +15,15 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
     { tag: ['@vue-nodes'] },
     () => {
       test('Deleting the promoted source removes the exterior promoted widget', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-with-promoted-text-widget'
+          'subgraphs/subgraph-with-promoted-text-widget',
         )
 
         const subgraphNode = comfyPage.vueNodes.getNodeLocator('11')
         const promotedTextarea = subgraphNode.getByRole('textbox', {
-          name: 'text'
+          name: 'text',
         })
         await expect(promotedTextarea).toBeVisible()
 
@@ -37,18 +37,18 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
         await expect(
           comfyPage.vueNodes
             .getNodeLocator('11')
-            .getByRole('textbox', { name: 'text' })
+            .getByRole('textbox', { name: 'text' }),
         ).toHaveCount(0)
       })
-    }
+    },
   )
 
   test.describe('Unpack/Remove Cleanup for Pseudo-Preview Targets', () => {
     test('Unpacking the preview subgraph clears promoted preview state and DOM', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-preview-node'
+        'subgraphs/subgraph-with-preview-node',
       )
 
       await expect
@@ -73,10 +73,10 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
     })
 
     test('Removing the preview subgraph clears promoted preview state and DOM', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-preview-node'
+        'subgraphs/subgraph-with-preview-node',
       )
 
       await expect
@@ -123,7 +123,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
           restore: () => {
             graph.onNodeRemoved = originalNodeRemoved
             canvas.onSelectionChange = originalSelectionChange
-          }
+          },
         }
       })
     }
@@ -131,7 +131,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
     type DeferredHandlers = Awaited<ReturnType<typeof deferLegacyHandlers>>
 
     async function leaveRemovedHostInStaleSelection(
-      comfyPage: ComfyPage
+      comfyPage: ComfyPage,
     ): Promise<DeferredHandlers> {
       return await comfyPage.page.evaluateHandle(() => {
         const canvas = window.app!.canvas
@@ -146,7 +146,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
           },
           restore: () => {
             canvas.onSelectionChange = original
-          }
+          },
         }
       })
     }
@@ -179,7 +179,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
         stop: () => {
           comfyPage.page.off('pageerror', onPageError)
           comfyPage.page.off('console', onConsoleMessage)
-        }
+        },
       }
     }
 
@@ -202,7 +202,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
       options: {
         defer: (comfyPage: ComfyPage) => Promise<DeferredHandlers>
         duringWindow?: (comfyPage: ComfyPage) => Promise<void>
-      }
+      },
     ): Promise<string[]> {
       const subgraphNode =
         comfyPage.vueNodes.getNodeByTitle(SUBGRAPH_NODE_TITLE)
@@ -226,7 +226,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
 
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
+        'subgraphs/subgraph-with-promoted-text-widget',
       )
       const subgraphNode =
         comfyPage.vueNodes.getNodeByTitle(SUBGRAPH_NODE_TITLE)
@@ -236,83 +236,83 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
         await comfyPage.vueNodes.getFixtureByTitle(SUBGRAPH_NODE_TITLE)
       await fixture.header.click()
       await expect(
-        comfyPage.page.getByTestId(TestIds.propertiesPanel.root)
+        comfyPage.page.getByTestId(TestIds.propertiesPanel.root),
       ).toBeVisible()
       await comfyPage.nextFrame()
     })
 
     test('unpack does not surface NullGraphError on the LGraphNode render path', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nullGraphErrors = await unpackAndCaptureNullGraphErrors(comfyPage, {
-        defer: deferLegacyHandlers
+        defer: deferLegacyHandlers,
       })
       expect(
         nullGraphErrors,
-        'LGraphNode render path: detach race must not surface NullGraphError'
+        'LGraphNode render path: detach race must not surface NullGraphError',
       ).toEqual([])
     })
 
     test('unpack does not surface NullGraphError from the TabSubgraphInputs panel', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nullGraphErrors = await unpackAndCaptureNullGraphErrors(comfyPage, {
-        defer: deferLegacyHandlers
+        defer: deferLegacyHandlers,
       })
       expect(
         nullGraphErrors,
-        'TabSubgraphInputs panel: detach race must not surface NullGraphError'
+        'TabSubgraphInputs panel: detach race must not surface NullGraphError',
       ).toEqual([])
     })
 
     test('unpack with subgraph editor open does not surface NullGraphError from the SubgraphEditor panel', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.getByTestId(TestIds.subgraphEditor.toggle).click()
       await comfyPage.nextFrame()
 
       const nullGraphErrors = await unpackAndCaptureNullGraphErrors(comfyPage, {
-        defer: deferLegacyHandlers
+        defer: deferLegacyHandlers,
       })
       expect(
         nullGraphErrors,
-        'SubgraphEditor panel: detach race must not surface NullGraphError'
+        'SubgraphEditor panel: detach race must not surface NullGraphError',
       ).toEqual([])
     })
 
     test('reopening the right side panel after unpack does not surface NullGraphError', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nullGraphErrors = await unpackAndCaptureNullGraphErrors(comfyPage, {
         defer: leaveRemovedHostInStaleSelection,
-        duringWindow: reopenPropertiesPanel
+        duringWindow: reopenPropertiesPanel,
       })
       expect(
         nullGraphErrors,
-        'TabSubgraphInputs remount: stale selection must not surface NullGraphError'
+        'TabSubgraphInputs remount: stale selection must not surface NullGraphError',
       ).toEqual([])
     })
 
     test('reopening the right side panel with the subgraph editor open does not surface NullGraphError', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.getByTestId(TestIds.subgraphEditor.toggle).click()
       await comfyPage.nextFrame()
 
       const nullGraphErrors = await unpackAndCaptureNullGraphErrors(comfyPage, {
         defer: leaveRemovedHostInStaleSelection,
-        duringWindow: reopenPropertiesPanel
+        duringWindow: reopenPropertiesPanel,
       })
       expect(
         nullGraphErrors,
-        'SubgraphEditor remount: stale selection must not surface NullGraphError'
+        'SubgraphEditor remount: stale selection must not surface NullGraphError',
       ).toEqual([])
     })
   })
 
   for (const renderer of [
     { name: 'LiteGraph', tag: ['@slow', '@ui'] },
-    { name: 'Vue', tag: ['@slow', '@ui', '@vue-nodes'] }
+    { name: 'Vue', tag: ['@slow', '@ui', '@vue-nodes'] },
   ]) {
     test.describe(
       `${renderer.name} host persistence`,
@@ -320,15 +320,15 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
       () => {
         for (const scenario of [
           { survivorName: 'copy', removedName: 'original' },
-          { survivorName: 'original', removedName: 'copy' }
+          { survivorName: 'original', removedName: 'copy' },
         ] as const) {
           test(`the ${scenario.survivorName} remains editable after deleting the ${scenario.removedName} and reopening`, async ({
-            comfyPage
+            comfyPage,
           }) => {
             test.slow()
             await comfyPage.workflow.setupWorkflowsDirectory({})
             await comfyPage.workflow.loadWorkflow(
-              'subgraphs/subgraph-with-promoted-text-widget'
+              'subgraphs/subgraph-with-promoted-text-widget',
             )
             const original = await comfyPage.nodeOps.getNodeRefById('11')
             const originalValue = 'original host value'
@@ -348,7 +348,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
               await removed.expectExists(false)
               await survivor.expectPromotedTextWidgetValue(
                 'text',
-                survivorValue
+                survivorValue,
               )
             })
 
@@ -360,21 +360,21 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
               const savedWorkflow =
                 await comfyPage.workflow.saveWorkflow(workflowName)
               comfyPage.subgraph.expectHostIds(savedWorkflow, [
-                String(survivor.id)
+                String(survivor.id),
               ])
               await comfyPage.subgraph.expectPersistedHostIds(workflowName, [
-                String(survivor.id)
+                String(survivor.id),
               ])
               await comfyPage.workflow.reloadAndOpenPersistedWorkflow(
-                workflowName
+                workflowName,
               )
               await survivor.expectPromotedTextWidgetValue(
                 'text',
-                survivorValue
+                survivorValue,
               )
               await survivor.fillPromotedTextWidget(
                 'text',
-                `${survivorValue} edited after reopen`
+                `${survivorValue} edited after reopen`,
               )
             })
 
@@ -382,7 +382,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
               await comfyPage.subgraph.enterSubgraph(survivor)
               const inner = await comfyPage.nodeOps.getNodeRefByType(
                 'CLIPTextEncode',
-                true
+                true,
               )
               const originalPosition = await inner.getPosition()
               await inner.dragBy({ x: 40, y: 20 })
@@ -392,7 +392,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
             })
           })
         }
-      }
+      },
     )
   }
 })

@@ -5,7 +5,7 @@ import type { ModelNodeProvider } from '@/stores/modelToNodeStore'
 export function startModelLoaderDrag(
   provider: ModelNodeProvider,
   filename: string,
-  source: NodeAddSource = 'sidebar_drag'
+  source: NodeAddSource = 'sidebar_drag',
 ) {
   const widgetValues = provider.key
     ? [{ selector: provider.key, value: filename }]

@@ -8,7 +8,7 @@ import {
   isValidSemver,
   parseRequirementsVersion,
   parseTargetBranchOverride,
-  resolveTargetVersion
+  resolveTargetVersion,
 } from './resolve-comfyui-release'
 
 describe('parseRequirementsVersion', () => {
@@ -30,7 +30,7 @@ describe('parseRequirementsVersion', () => {
 
   it('parses a pinned == version', () => {
     const file = writeRequirements(
-      'torch\ncomfyui-frontend-package==1.45.20\nnumpy'
+      'torch\ncomfyui-frontend-package==1.45.20\nnumpy',
     )
     expect(parseRequirementsVersion(file)).toBe('1.45.20')
   })
@@ -78,7 +78,7 @@ describe('parseTargetBranchOverride', () => {
     expect(parseTargetBranchOverride('core/1.47')).toEqual({
       major: 1,
       minor: 47,
-      branch: 'core/1.47'
+      branch: 'core/1.47',
     })
   })
 
@@ -86,7 +86,7 @@ describe('parseTargetBranchOverride', () => {
     expect(parseTargetBranchOverride('core/2.0')).toEqual({
       major: 2,
       minor: 0,
-      branch: 'core/2.0'
+      branch: 'core/2.0',
     })
   })
 
@@ -128,12 +128,12 @@ describe('resolveTargetVersion', () => {
         ...line,
         latestPatchTag: 'v1.48.7',
         hasPendingCommits: true,
-        branchVersion: '1.48.8'
-      })
+        branchVersion: '1.48.8',
+      }),
     ).toEqual({
       targetVersion: '1.48.8',
       pendingBump: true,
-      needsRelease: false
+      needsRelease: false,
     })
   })
 
@@ -143,12 +143,12 @@ describe('resolveTargetVersion', () => {
         ...line,
         latestPatchTag: 'v1.48.7',
         hasPendingCommits: true,
-        branchVersion: '1.48.7'
-      })
+        branchVersion: '1.48.7',
+      }),
     ).toEqual({
       targetVersion: '1.48.8',
       pendingBump: false,
-      needsRelease: true
+      needsRelease: true,
     })
   })
 
@@ -158,12 +158,12 @@ describe('resolveTargetVersion', () => {
         ...line,
         latestPatchTag: 'v1.48.7',
         hasPendingCommits: false,
-        branchVersion: '1.48.7'
-      })
+        branchVersion: '1.48.7',
+      }),
     ).toEqual({
       targetVersion: '1.48.7',
       pendingBump: false,
-      needsRelease: false
+      needsRelease: false,
     })
   })
 
@@ -173,12 +173,12 @@ describe('resolveTargetVersion', () => {
         ...line,
         latestPatchTag: null,
         hasPendingCommits: true,
-        branchVersion: '1.48.0'
-      })
+        branchVersion: '1.48.0',
+      }),
     ).toEqual({
       targetVersion: '1.48.0',
       pendingBump: true,
-      needsRelease: false
+      needsRelease: false,
     })
   })
 
@@ -188,12 +188,12 @@ describe('resolveTargetVersion', () => {
         ...line,
         latestPatchTag: 'v1.48.7',
         hasPendingCommits: true,
-        branchVersion: null
-      })
+        branchVersion: null,
+      }),
     ).toEqual({
       targetVersion: '1.48.8',
       pendingBump: false,
-      needsRelease: true
+      needsRelease: true,
     })
   })
 
@@ -203,12 +203,12 @@ describe('resolveTargetVersion', () => {
         ...line,
         latestPatchTag: 'v1.48.7',
         hasPendingCommits: true,
-        branchVersion: '1.48.6'
-      })
+        branchVersion: '1.48.6',
+      }),
     ).toEqual({
       targetVersion: '1.48.8',
       pendingBump: false,
-      needsRelease: true
+      needsRelease: true,
     })
   })
 
@@ -220,13 +220,13 @@ describe('resolveTargetVersion', () => {
           ...line,
           latestPatchTag: 'v1.48.7',
           hasPendingCommits: true,
-          branchVersion
-        })
+          branchVersion,
+        }),
       ).toEqual({
         targetVersion: '1.48.8',
         pendingBump: false,
-        needsRelease: true
+        needsRelease: true,
       })
-    }
+    },
   )
 })

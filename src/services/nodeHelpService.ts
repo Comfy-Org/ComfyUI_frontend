@@ -20,7 +20,7 @@ class NodeHelpService {
 
   private async fetchCustomNodeHelp(
     node: ComfyNodeDefImpl,
-    locale: string
+    locale: string,
   ): Promise<string> {
     const customNodeName = extractCustomNodeName(node.python_module)
     let lastError: string | undefined
@@ -43,7 +43,7 @@ class NodeHelpService {
 
   private async fetchCoreNodeHelp(
     node: ComfyNodeDefImpl,
-    locale: string
+    locale: string,
   ): Promise<string> {
     const mdUrl = `/docs/${node.name}/${locale}.md`
     const doc = await this.tryFetchMarkdown(mdUrl)
@@ -55,7 +55,7 @@ class NodeHelpService {
   }
 
   private async tryFetchMarkdown(
-    path: string
+    path: string,
   ): Promise<{ text: string | null; errorText?: string }> {
     const res = await fetch(api.fileURL(path))
 

@@ -15,7 +15,7 @@ const LINT_STAGED_MISSING_ASSERTION = [
   '   ,-[browser_tests/tests/foo.spec.ts:11:3]',
   '',
   'Found 0 warnings and 1 error.',
-  'husky - pre-commit script failed (code 1)'
+  'husky - pre-commit script failed (code 1)',
 ].join('\n')
 
 const LINT_STAGED_TS_ERROR_OTHER_FILE = [
@@ -23,7 +23,7 @@ const LINT_STAGED_TS_ERROR_OTHER_FILE = [
   '$ vue-tsc --project browser_tests/tsconfig.json',
   "browser_tests/tests/stray.spec.ts(3,18): error TS6133: 'expect' is declared but its value is never read.",
   '[ELIFECYCLE] Command failed with exit code 2.',
-  'husky - pre-commit script failed (code 1)'
+  'husky - pre-commit script failed (code 1)',
 ].join('\n')
 
 describe('createPr', () => {
@@ -54,7 +54,7 @@ describe('createPr', () => {
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      run: runMock
+      run: runMock,
     })
 
     expect(result.success).toBe(false)
@@ -80,12 +80,12 @@ describe('createPr', () => {
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      run: runMock
+      run: runMock,
     })
 
     expect(result.success).toBe(false)
     expect(consoleLines.join('\n')).toContain(
-      'Add at least one `await expect(...)` call'
+      'Add at least one `await expect(...)` call',
     )
   })
 
@@ -106,7 +106,7 @@ describe('createPr', () => {
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      run: runMock
+      run: runMock,
     })
 
     expect(result.success).toBe(false)
@@ -139,7 +139,7 @@ describe('createPr', () => {
       testName: 'foo',
       description: 'desc',
       cwd: '/repo',
-      run: runMock
+      run: runMock,
     })
 
     const stashPushIndex = calls.findIndex((c) => c.startsWith('stash push'))
@@ -170,7 +170,7 @@ describe('createPr', () => {
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      run: runMock
+      run: runMock,
     })
 
     expect(calls.some((c) => c.startsWith('stash pop'))).toBe(false)
@@ -197,7 +197,7 @@ describe('createPr', () => {
       testName: 'foo',
       description: 'desc',
       cwd: '/repo',
-      run: runMock
+      run: runMock,
     })
 
     const stashPush = calls.find((c) => c.startsWith('stash push'))
@@ -218,7 +218,7 @@ describe('createPr', () => {
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      run: runMock
+      run: runMock,
     })
 
     expect(result.success).toBe(false)
@@ -244,7 +244,7 @@ describe('createPr', () => {
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      run: runMock
+      run: runMock,
     })
 
     expect(result.success).toBe(true)
@@ -272,7 +272,7 @@ describe('createPr', () => {
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      run: runMock
+      run: runMock,
     })
 
     expect(result.success).toBe(true)
@@ -301,7 +301,7 @@ describe('createPr', () => {
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      run: runMock
+      run: runMock,
     })
 
     expect(result.success).toBe(true)
@@ -329,7 +329,7 @@ describe('createPr', () => {
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      run: runMock
+      run: runMock,
     })
 
     expect(calls.some((c) => c.startsWith('ls-remote'))).toBe(false)
@@ -354,7 +354,7 @@ describe('createPr', () => {
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      run: runMock
+      run: runMock,
     })
 
     expect(result.originalBranch).toBe('feature/in-progress')

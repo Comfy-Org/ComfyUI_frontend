@@ -18,7 +18,7 @@ async function retrieveIntent(provider: Stripe, clientSecret: string) {
 }
 
 export function createStripeChallengePort(
-  publishableKey: string
+  publishableKey: string,
 ): CheckoutChallengePort {
   const stripe = loadStripe(publishableKey).catch(() => null)
   return {
@@ -41,12 +41,12 @@ export function createStripeChallengePort(
       if (!provider) return true
       const intent = await retrieveIntent(provider, clientSecret)
       return intent?.next_action?.type !== IN_PAGE_NEXT_ACTION
-    }
+    },
   }
 }
 
 export function createDeferredStripeChallengePort(
-  getPublishableKey: () => string | undefined | Promise<string | undefined>
+  getPublishableKey: () => string | undefined | Promise<string | undefined>,
 ): CheckoutChallengePort {
   let cached: { key: string; port: CheckoutChallengePort } | undefined
 
@@ -56,7 +56,7 @@ export function createDeferredStripeChallengePort(
     if (cached?.key !== publishableKey) {
       cached = {
         key: publishableKey,
-        port: createStripeChallengePort(publishableKey)
+        port: createStripeChallengePort(publishableKey),
       }
     }
     return cached.port
@@ -72,6 +72,6 @@ export function createDeferredStripeChallengePort(
     leavesPage: async (clientSecret) => {
       const port = await current()
       return port === undefined ? true : port.leavesPage(clientSecret)
-    }
+    },
   }
 }
