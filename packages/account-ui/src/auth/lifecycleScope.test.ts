@@ -13,7 +13,7 @@ describe('createLifecycleScope', () => {
 
     expect(
       setup,
-      'a module singleton must install its listeners once, not per caller'
+      'a module singleton must install its listeners once, not per caller',
     ).toHaveBeenCalledOnce()
   })
 
@@ -31,7 +31,7 @@ describe('createLifecycleScope', () => {
 
     expect(
       seen,
-      'a disposed scope must not keep reacting to its sources'
+      'a disposed scope must not keep reacting to its sources',
     ).toEqual([1])
   })
 
@@ -45,7 +45,7 @@ describe('createLifecycleScope', () => {
 
     expect(
       setup,
-      'stop reopens the latch, so a later start must run setup again'
+      'stop reopens the latch, so a later start must run setup again',
     ).toHaveBeenCalledTimes(2)
   })
 
@@ -56,13 +56,13 @@ describe('createLifecycleScope', () => {
     expect(() =>
       lifecycle.start(() => {
         throw new Error('install failed')
-      })
+      }),
     ).toThrow('install failed')
     lifecycle.start(good)
 
     expect(
       good,
-      'a synchronous install failure disposes its scope and reopens the latch, so the next start still installs'
+      'a synchronous install failure disposes its scope and reopens the latch, so the next start still installs',
     ).toHaveBeenCalledOnce()
   })
 

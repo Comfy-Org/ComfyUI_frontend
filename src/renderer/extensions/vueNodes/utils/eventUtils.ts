@@ -5,7 +5,7 @@ import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 export function augmentToCanvasPointerEvent(
   e: PointerEvent,
   node: LGraphNode,
-  canvas: LGraphCanvas
+  canvas: LGraphCanvas,
 ): asserts e is CanvasPointerEvent {
   canvas.adjustMouseEvent(e)
   canvas.graph_mouse[0] = e.offsetX + node.pos[0]

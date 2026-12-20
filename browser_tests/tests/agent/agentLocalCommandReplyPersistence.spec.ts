@@ -12,13 +12,13 @@ test.describe(
     annotation: {
       type: 'source',
       description:
-        'https://linear.app/comfyorg/issue/BE-24631/agent-on-cloud-remaining-ways-the-reply-filter-breaks-commands-users'
-    }
+        'https://linear.app/comfyorg/issue/BE-24631/agent-on-cloud-remaining-ways-the-reply-filter-breaks-commands-users',
+    },
   },
   () => {
     test('keeps exact server reply text through streaming and history hydration', async ({
       agentPanel,
-      promptHistory
+      promptHistory,
     }) => {
       const replyText = [
         'Run these on your own machine:',
@@ -28,7 +28,7 @@ test.describe(
         '- `huggingface-cli download black-forest-labs/FLUX.1-dev`',
         '- Use `flux-2-klein-9B.safetensors`.',
         '- Use `flux1-dev-Q4_K_M.gguf`.',
-        '- Keep the `non-turbo` variant.'
+        '- Keep the `non-turbo` variant.',
       ].join('\n')
       const renderedReplyText = [
         'Run these on your own machine:',
@@ -37,7 +37,7 @@ test.describe(
         'huggingface-cli download black-forest-labs/FLUX.1-dev',
         'Use flux-2-klein-9B.safetensors.',
         'Use flux1-dev-Q4_K_M.gguf.',
-        'Keep the non-turbo variant.'
+        'Keep the non-turbo variant.',
       ].join(' ')
 
       await test.step('receive a reply with commands for the user machine', async () => {
@@ -45,7 +45,7 @@ test.describe(
         await agentPanel.sendMessage('Show me the local setup commands.')
         await expect.poll(() => promptHistory.requests.length).toBe(1)
         await agentPanel.expectUserMessages([
-          'Show me the local setup commands.'
+          'Show me the local setup commands.',
         ])
         await promptHistory.streamLatestTurn(replyText)
       })
@@ -56,28 +56,28 @@ test.describe(
         const reply = replies.first()
         await expect(reply).toBeVisible()
         await expect(reply).toHaveText(renderedReplyText, {
-          useInnerText: true
+          useInnerText: true,
         })
         await expect(
-          reply.getByText('cd ~/ComfyUI/models', { exact: true })
+          reply.getByText('cd ~/ComfyUI/models', { exact: true }),
         ).toBeVisible()
         await expect(
-          reply.getByText('comfy node install x', { exact: true })
+          reply.getByText('comfy node install x', { exact: true }),
         ).toBeVisible()
         await expect(
           reply.getByText(
             'huggingface-cli download black-forest-labs/FLUX.1-dev',
-            { exact: true }
-          )
+            { exact: true },
+          ),
         ).toBeVisible()
         await expect(
-          reply.getByText('flux-2-klein-9B.safetensors', { exact: true })
+          reply.getByText('flux-2-klein-9B.safetensors', { exact: true }),
         ).toBeVisible()
         await expect(
-          reply.getByText('flux1-dev-Q4_K_M.gguf', { exact: true })
+          reply.getByText('flux1-dev-Q4_K_M.gguf', { exact: true }),
         ).toBeVisible()
         await expect(
-          reply.getByText('non-turbo', { exact: true })
+          reply.getByText('non-turbo', { exact: true }),
         ).toBeVisible()
       })
 
@@ -85,13 +85,13 @@ test.describe(
         await promptHistory.persistAndFinishLatestTurn(replyText, 0)
         await agentPanel.expectTurnSettled()
         await expect(
-          agentPanel.root.getByTestId('markdown-stream')
+          agentPanel.root.getByTestId('markdown-stream'),
         ).toHaveCount(1)
         await expect(agentPanel.root.getByTestId('markdown-stream')).toHaveText(
           renderedReplyText,
           {
-            useInnerText: true
-          }
+            useInnerText: true,
+          },
         )
       })
 
@@ -109,30 +109,30 @@ test.describe(
         const reply = replies.first()
         await expect(reply).toBeVisible()
         await expect(reply).toHaveText(renderedReplyText, {
-          useInnerText: true
+          useInnerText: true,
         })
         await expect(
-          reply.getByText('cd ~/ComfyUI/models', { exact: true })
+          reply.getByText('cd ~/ComfyUI/models', { exact: true }),
         ).toBeVisible()
         await expect(
-          reply.getByText('comfy node install x', { exact: true })
+          reply.getByText('comfy node install x', { exact: true }),
         ).toBeVisible()
         await expect(
           reply.getByText(
             'huggingface-cli download black-forest-labs/FLUX.1-dev',
-            { exact: true }
-          )
+            { exact: true },
+          ),
         ).toBeVisible()
         await expect(
-          reply.getByText('flux-2-klein-9B.safetensors', { exact: true })
+          reply.getByText('flux-2-klein-9B.safetensors', { exact: true }),
         ).toBeVisible()
         await expect(
-          reply.getByText('flux1-dev-Q4_K_M.gguf', { exact: true })
+          reply.getByText('flux1-dev-Q4_K_M.gguf', { exact: true }),
         ).toBeVisible()
         await expect(
-          reply.getByText('non-turbo', { exact: true })
+          reply.getByText('non-turbo', { exact: true }),
         ).toBeVisible()
       })
     })
-  }
+  },
 )

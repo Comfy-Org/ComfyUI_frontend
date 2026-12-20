@@ -2,7 +2,7 @@ import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import {
   assert,
@@ -10,7 +10,7 @@ import {
   describe,
   expect,
   it,
-  onTestFinished
+  onTestFinished,
 } from 'vitest'
 import * as Y from 'yjs'
 
@@ -18,12 +18,12 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -86,8 +86,8 @@ const CATALOG: WidgetCatalog = {
     'interior-node': { widget_order: ['value', 'detail'] },
     source: { widget_order: [] },
     'dual-output': { widget_order: [] },
-    'flaky-configure': { widget_order: [] }
-  }
+    'flaky-configure': { widget_order: [] },
+  },
 }
 
 function operation(id: string, version: number, payload: GraphOperation): Op {
@@ -96,7 +96,7 @@ function operation(id: string, version: number, payload: GraphOperation): Op {
     actor: 'agent:test',
     base_version: version,
     stamp: [version, 'agent:test'],
-    ...payload
+    ...payload,
   }
 }
 
@@ -109,7 +109,7 @@ function workflow(options: WorkflowOptions = {}): WorkflowJSON {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({
     rootGraph: graph,
-    inputs: [{ name: 'value', type: 'NUMBER' }]
+    inputs: [{ name: 'value', type: 'NUMBER' }],
   })
   graph.subgraphs.set(subgraph.id, subgraph)
   const interior = LiteGraph.createNode('interior-node')!
@@ -147,7 +147,7 @@ function startFollower(options: WorkflowOptions = {}) {
   const update = Y.encodeStateAsUpdate(hostDoc)
   follower.applyRemoteUpdate(update)
   expect(
-    adapter.applyFrame({ workflowId: 'workflow', seq: 1, update })
+    adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
   ).toMatchObject({ applied: true })
   const instance = graph.getNodeById(toNodeId(1)) as SubgraphNode
   expect(instance).toBeInstanceOf(SubgraphNode)
@@ -158,7 +158,7 @@ function startFollower(options: WorkflowOptions = {}) {
 function deliver(
   state: ReturnType<typeof startFollower>,
   payload: GraphOperation,
-  seq: number
+  seq: number,
 ) {
   const vector = Y.encodeStateVector(state.hostDoc)
   const id = `op-${seq}`
@@ -172,8 +172,8 @@ function deliver(
       seq: seq + 1,
       update,
       actor: 'agent:test',
-      opIds: [id]
-    })
+      opIds: [id],
+    }),
   ).toMatchObject({ applied: true })
 }
 
@@ -182,7 +182,7 @@ function forwardDefinitionEdit(
   widget: string,
   value: unknown,
   seq: number,
-  interiorType?: string
+  interiorType?: string,
 ) {
   const vector = Y.encodeStateVector(state.hostDoc)
   state.hostDoc.transact(() => {
@@ -200,12 +200,12 @@ function forwardDefinitionEdit(
   const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
   state.follower.applyRemoteUpdate(update)
   expect(
-    state.adapter.applyFrame({ workflowId: 'workflow', seq: seq + 1, update })
+    state.adapter.applyFrame({ workflowId: 'workflow', seq: seq + 1, update }),
   ).toMatchObject({ applied: true })
 }
 
 function interiorDelete(
-  state: ReturnType<typeof startFollower>
+  state: ReturnType<typeof startFollower>,
 ): GraphOperation {
   const removedLinks: string[] = []
   state.hostDoc.getMap<Y.Map<unknown>>('definitions').forEach((definition) => {
@@ -221,7 +221,7 @@ function interiorDelete(
     op: 'delete_node',
     path: ['1'],
     node_id: 7,
-    removed_links: removedLinks
+    removed_links: removedLinks,
   }
 }
 
@@ -231,7 +231,7 @@ function peerNode(id: number, pos: [number, number]) {
     type: 'source',
     pos,
     inputs: [],
-    outputs: [{ name: 'value', type: 'NUMBER', links: [] }]
+    outputs: [{ name: 'value', type: 'NUMBER', links: [] }],
   }
 }
 
@@ -242,7 +242,7 @@ function peerAdd(id: number, pos: [number, number]): GraphOperation {
     node_id: id,
     class_type: 'source',
     pos,
-    node: peerNode(id, pos)
+    node: peerNode(id, pos),
   }
 }
 
@@ -254,13 +254,13 @@ function interiorOf(state: ReturnType<typeof startFollower>) {
 
 function interiorWidgets(state: ReturnType<typeof startFollower>) {
   return Object.fromEntries(
-    (interiorOf(state).widgets ?? []).map((w) => [w.name, w.value])
+    (interiorOf(state).widgets ?? []).map((w) => [w.name, w.value]),
   )
 }
 
 function surfaceWidgets(state: ReturnType<typeof startFollower>) {
   return Object.fromEntries(
-    state.instance.widgets.map((w) => [w.name, w.value])
+    state.instance.widgets.map((w) => [w.name, w.value]),
   )
 }
 
@@ -268,7 +268,7 @@ function storedSurfaceWidgets(state: ReturnType<typeof startFollower>) {
   return Object.fromEntries(
     useWidgetValueStore()
       .getNodeWidgets(graphScopeOf(state.graph).rootGraphId, toNodeId(1))
-      .map((w) => [w.name, w.value])
+      .map((w) => [w.name, w.value]),
   )
 }
 
@@ -291,9 +291,9 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         widget: 'value',
         value: 42,
         path: ['1', '7'],
-        inner_widget: 'value'
+        inner_widget: 'value',
       },
-      1
+      1,
     )
 
     expect(interiorWidgets(state)).toEqual({ value: 42, detail: 10 })
@@ -311,15 +311,15 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         widget: 'detail',
         value: 99,
         path: ['1', '7'],
-        inner_widget: 'detail'
+        inner_widget: 'detail',
       },
-      1
+      1,
     )
 
     expect(interiorWidgets(state)).toEqual({ value: 1, detail: 99 })
     expect(surfaceWidgets(state)).toEqual({ value: HOST_INITIAL_VALUE })
     expect(storedSurfaceWidgets(state)).toEqual({
-      value: HOST_INITIAL_VALUE
+      value: HOST_INITIAL_VALUE,
     })
   })
 
@@ -335,10 +335,10 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         promoted: {
           instance_path: [1],
           value_index: 0,
-          host_widgets_values: [HOST_INITIAL_VALUE]
-        }
+          host_widgets_values: [HOST_INITIAL_VALUE],
+        },
       },
-      1
+      1,
     )
 
     expect(surfaceWidgets(state)).toEqual({ value: 42 })
@@ -356,9 +356,9 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         widget: 'detail',
         value: 99,
         path: ['1', '7'],
-        inner_widget: 'detail'
+        inner_widget: 'detail',
       },
-      1
+      1,
     )
     deliver(
       state,
@@ -368,9 +368,9 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         widget: 'value',
         value: 42,
         path: ['1', '7'],
-        inner_widget: 'value'
+        inner_widget: 'value',
       },
-      2
+      2,
     )
 
     const serialized = state.graph.serialize()
@@ -391,9 +391,9 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         widget: 'detail',
         value: 77,
         path: ['1', '7'],
-        inner_widget: 'detail'
+        inner_widget: 'detail',
       },
-      1
+      1,
     )
 
     expect(interiorWidgets(state)).toEqual({ value: 1, detail: 77 })
@@ -413,16 +413,16 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
           widget: 'detail',
           value: 88,
           path: ['1', '7'],
-          inner_widget: 'detail'
-        })
+          inner_widget: 'detail',
+        }),
       ],
-      CATALOG
+      CATALOG,
     )
     expect(result.outcomes).toEqual([{ op_id: 'op-fresh', outcome: 'applied' }])
     const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
     state.follower.applyRemoteUpdate(update)
     expect(
-      fresh.applyFrame({ workflowId: 'workflow', seq: 9, update })
+      fresh.applyFrame({ workflowId: 'workflow', seq: 9, update }),
     ).toMatchObject({ applied: true })
 
     expect(interiorWidgets(state)).toEqual({ value: 1, detail: 88 })
@@ -449,14 +449,14 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         node_id: 50,
         class_type: 'source',
         pos: [0, 0],
-        node: { id: 50, type: 'source', pos: [0, 0], inputs: [], outputs: [] }
+        node: { id: 50, type: 'source', pos: [0, 0], inputs: [], outputs: [] },
       },
-      1
+      1,
     )
     deliver(
       state,
       { op: 'delete_node', path: ['1'], node_id: 50, removed_links: [] },
-      2
+      2,
     )
 
     expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
@@ -482,10 +482,10 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
           pos: [0, 0],
           inputs: [],
           outputs: [],
-          widgets_values: [1, 10]
-        }
+          widgets_values: [1, 10],
+        },
       },
-      1
+      1,
     )
     deliver(
       state,
@@ -495,15 +495,15 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         widget: 'value',
         value: 42,
         path: ['1', String(id)],
-        inner_widget: 'value'
+        inner_widget: 'value',
       },
-      2
+      2,
     )
     expect(interiorWidgets(state)).toEqual({ value: 1, detail: 10 })
     deliver(
       state,
       { op: 'delete_node', path: ['1'], node_id: id, removed_links: [] },
-      3
+      3,
     )
     expect(state.instance.subgraph.getNodeById(id)).toBe(original)
   })
@@ -526,7 +526,7 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(interiorWidgets(state)).toEqual({ value: 42, detail: 10 })
     expect(surfaceWidgets(state)).toEqual({ value: 42 })
     expect(second.widgets.map((w) => [w.name, w.value])).toEqual([
-      ['value', 42]
+      ['value', 42],
     ])
   })
 
@@ -540,11 +540,11 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
         message:
-          'Subgraph interior node 7 is LoadBackgroundRemovalModel in the document but interior-node on the canvas'
+          'Subgraph interior node 7 is LoadBackgroundRemovalModel in the document but interior-node on the canvas',
       }),
       expect.objectContaining({
-        errorType: 'agent_graph_interior_type_mismatch'
-      })
+        errorType: 'agent_graph_interior_type_mismatch',
+      }),
     )
   })
 
@@ -573,9 +573,9 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         from_slot: 0,
         to_node: 7,
         to_slot: 1,
-        link_type: 'NUMBER'
+        link_type: 'NUMBER',
       },
-      2
+      2,
     )
 
     const interior = interiorOf(state)
@@ -634,9 +634,9 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         from_slot: 0,
         to_node: 1,
         to_slot: 0,
-        link_type: 'NUMBER'
+        link_type: 'NUMBER',
       },
-      1
+      1,
     )
     deliver(state, peerAdd(50, [0, 0]), 2)
     deliver(
@@ -649,15 +649,15 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         from_slot: 0,
         to_node: 7,
         to_slot: 1,
-        link_type: 'NUMBER'
+        link_type: 'NUMBER',
       },
-      3
+      3,
     )
 
     const linkId = interiorOf(state).inputs[1].link
     assert.exists(linkId)
     expect(state.instance.subgraph.links.get(linkId)?.origin_id).toBe(
-      toNodeId(50)
+      toNodeId(50),
     )
     expect(state.graph.links.get(toLinkId(2))?.target_id).toBe(toNodeId(1))
   })
@@ -679,11 +679,11 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
           inputs: [],
           outputs: [
             { name: 'image', type: 'NUMBER', links: [] },
-            { name: 'image', type: 'NUMBER', links: [] }
-          ]
-        }
+            { name: 'image', type: 'NUMBER', links: [] },
+          ],
+        },
       },
-      1
+      1,
     )
     deliver(
       state,
@@ -695,9 +695,9 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         from_slot: 1,
         to_node: 7,
         to_slot: 1,
-        link_type: 'NUMBER'
+        link_type: 'NUMBER',
       },
-      2
+      2,
     )
 
     const linkId = interiorOf(state).inputs[1].link
@@ -720,9 +720,9 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         from_slot: 0,
         to_node: 7,
         to_slot: 1,
-        link_type: 'NUMBER'
+        link_type: 'NUMBER',
       },
-      2
+      2,
     )
 
     expect(interior.inputs[1].name).toBe('other')
@@ -735,9 +735,9 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
       state,
       {
         ...peerAdd(50, [0, 0]),
-        node: { ...peerNode(50, [0, 0]), mode: 4, title: 'Peer source' }
+        node: { ...peerNode(50, [0, 0]), mode: 4, title: 'Peer source' },
       } as GraphOperation,
-      1
+      1,
     )
 
     const built = state.instance.subgraph.getNodeById(toNodeId(50))
@@ -766,10 +766,10 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     const result = applyOps(
       state.hostDoc,
       [operation('op-broken', 1, peerAdd(50, [0, 0]))],
-      CATALOG
+      CATALOG,
     )
     expect(result.outcomes).toEqual([
-      { op_id: 'op-broken', outcome: 'applied' }
+      { op_id: 'op-broken', outcome: 'applied' },
     ])
     state.hostDoc.transact(() => {
       state.hostDoc
@@ -788,15 +788,15 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
       seq: 2,
       update,
       actor: 'agent:test',
-      opIds: ['op-broken']
+      opIds: ['op-broken'],
     })
 
     expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Cannot read document interior node 50'
+        message: 'Cannot read document interior node 50',
       }),
-      expect.objectContaining({ errorType: 'agent_graph_apply_failed' })
+      expect.objectContaining({ errorType: 'agent_graph_apply_failed' }),
     )
   })
 
@@ -816,10 +816,10 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
           pos: [0, 0],
           inputs: [],
           outputs: [],
-          widgets_values: [5, 'six']
-        }
+          widgets_values: [5, 'six'],
+        },
       },
-      1
+      1,
     )
 
     const built = state.instance.subgraph.getNodeById(toNodeId(50))
@@ -844,10 +844,10 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
           type: 'flaky-configure',
           pos: [0, 0],
           inputs: [],
-          outputs: [{ name: 'value', type: 'NUMBER', links: [] }]
-        }
+          outputs: [{ name: 'value', type: 'NUMBER', links: [] }],
+        },
       },
-      1
+      1,
     )
     deliver(
       state,
@@ -859,24 +859,24 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         from_slot: 0,
         to_node: 7,
         to_slot: 1,
-        link_type: 'NUMBER'
+        link_type: 'NUMBER',
       },
-      2
+      2,
     )
     expect(state.adapter.hasPendingFailure('workflow')).toBe(true)
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Cannot configure document interior node 50'
+        message: 'Cannot configure document interior node 50',
       }),
-      expect.objectContaining({ errorType: 'agent_graph_apply_failed' })
+      expect.objectContaining({ errorType: 'agent_graph_apply_failed' }),
     )
 
     expect(state.adapter.retryFailed('workflow')).toMatchObject({
-      failureCount: 0
+      failureCount: 0,
     })
 
     const built = state.instance.subgraph.nodes.filter(
-      (node): node is FlakyConfigureNode => node instanceof FlakyConfigureNode
+      (node): node is FlakyConfigureNode => node instanceof FlakyConfigureNode,
     )
     expect(built).toHaveLength(1)
     expect(built[0].initialized).toBe(true)
@@ -884,12 +884,12 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     const linkId = interiorOf(state).inputs[1].link
     assert.exists(linkId)
     expect(state.instance.subgraph.links.get(linkId)?.origin_id).toBe(
-      built[0].id
+      built[0].id,
     )
     expect(
       [...state.instance.subgraph.links.values()].filter(
-        (link) => link.origin_id === built[0].id
-      )
+        (link) => link.origin_id === built[0].id,
+      ),
     ).toHaveLength(1)
     expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
   })

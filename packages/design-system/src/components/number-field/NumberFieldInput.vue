@@ -15,7 +15,7 @@ const { class: className } = defineProps<{
     :class="
       cn(
         'min-w-0 flex-1 border-none bg-transparent text-center text-base focus-visible:outline-none',
-        className
+        className,
       )
     "
   />

@@ -8,7 +8,7 @@ import type { AgentRunModePreference } from '@/workbench/extensions/agent/schema
 import {
   agentTest as test,
   bootAgentApp,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
@@ -64,9 +64,9 @@ const nodeDef: ComfyNodeDef = {
                   left: int(0),
                   top: int(0),
                   right: int(0),
-                  bottom: int(0)
-                }
-              }
+                  bottom: int(0),
+                },
+              },
             },
             {
               key: PAD_BY,
@@ -74,13 +74,13 @@ const nodeDef: ComfyNodeDef = {
                 required: {
                   multiplier: [
                     'FLOAT',
-                    { default: 1, min: 1, max: 8, step: 0.01 }
-                  ]
-                }
-              }
-            }
-          ]
-        }
+                    { default: 1, min: 1, max: 8, step: 0.01 },
+                  ],
+                },
+              },
+            },
+          ],
+        },
       ],
       padding_style: [
         'COMFY_DYNAMICCOMBO_V3',
@@ -91,17 +91,17 @@ const nodeDef: ComfyNodeDef = {
               inputs: {
                 required: {
                   color: ['COLOR', { default: '#000000' }],
-                  feathering: int(0)
-                }
-              }
+                  feathering: int(0),
+                },
+              },
             },
-            { key: 'mirror image', inputs: { required: {} } }
-          ]
-        }
-      ]
-    }
+            { key: 'mirror image', inputs: { required: {} } },
+          ],
+        },
+      ],
+    },
   },
-  input_order: { required: ['padding_type', 'padding_style'] }
+  input_order: { required: ['padding_type', 'padding_style'] },
 }
 
 const catalog: WidgetCatalog = {
@@ -117,20 +117,20 @@ const catalog: WidgetCatalog = {
                 'padding_type.left',
                 'padding_type.top',
                 'padding_type.right',
-                'padding_type.bottom'
+                'padding_type.bottom',
               ],
               defaults: {
                 'padding_type.left': 0,
                 'padding_type.top': 0,
                 'padding_type.right': 0,
-                'padding_type.bottom': 0
-              }
+                'padding_type.bottom': 0,
+              },
             },
             [PAD_BY]: {
               widgets: ['padding_type.multiplier'],
-              defaults: { 'padding_type.multiplier': 1 }
-            }
-          }
+              defaults: { 'padding_type.multiplier': 1 },
+            },
+          },
         },
         padding_style: {
           default: 'color',
@@ -139,15 +139,15 @@ const catalog: WidgetCatalog = {
               widgets: ['padding_style.color', 'padding_style.feathering'],
               defaults: {
                 'padding_style.color': '#000000',
-                'padding_style.feathering': 0
-              }
+                'padding_style.feathering': 0,
+              },
             },
-            'mirror image': { widgets: [], defaults: {} }
-          }
-        }
-      }
-    }
-  }
+            'mirror image': { widgets: [], defaults: {} },
+          },
+        },
+      },
+    },
+  },
 }
 
 const seed: WorkflowJSON = {
@@ -156,12 +156,12 @@ const seed: WorkflowJSON = {
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 function addPadImage(
   size: [number, number],
-  widgetsValues: unknown[]
+  widgetsValues: unknown[],
 ): RecordedGraphOperation {
   return {
     op: 'add_node',
@@ -179,14 +179,14 @@ function addPadImage(
       inputs: [],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
       properties: {},
-      widgets_values: widgetsValues
-    }
+      widgets_values: widgetsValues,
+    },
   }
 }
 
 async function bootWithAgentHost(page: Page) {
   await page.route('**/api/object_info', (route) =>
-    route.fulfill(jsonRoute({ [NODE_TYPE]: nodeDef }))
+    route.fulfill(jsonRoute({ [NODE_TYPE]: nodeDef })),
   )
 
   const host = new HostDoc(WORKFLOW_ID, seed, catalog)
@@ -195,14 +195,14 @@ async function bootWithAgentHost(page: Page) {
 
   const threadList = emptyAgentThreadList()
   await page.route('**/api/agent/threads?*', (route) =>
-    route.fulfill(jsonRoute(threadList))
+    route.fulfill(jsonRoute(threadList)),
   )
   const runModePreference: AgentRunModePreference = {
     mode: 'ask_approval',
-    credit_limit: null
+    credit_limit: null,
   }
   await page.route('**/api/agent/run-mode', (route) =>
-    route.fulfill(jsonRoute(runModePreference))
+    route.fulfill(jsonRoute(runModePreference)),
   )
   await page.route('**/api/agent/threads/*/messages', (route) => {
     if (route.request().method() !== 'POST') return route.fulfill(jsonRoute([]))
@@ -212,8 +212,8 @@ async function bootWithAgentHost(page: Page) {
       body: JSON.stringify({
         thread_id: THREAD_ID,
         message_id: MESSAGE_ID,
-        workflow_id: WORKFLOW_ID
-      })
+        workflow_id: WORKFLOW_ID,
+      }),
     })
   })
 
@@ -221,8 +221,8 @@ async function bootWithAgentHost(page: Page) {
     objectInfo: 'server',
     settings: {
       'Comfy.VueNodes.Enabled': true,
-      'Comfy.Graph.CanvasInfo': false
-    }
+      'Comfy.Graph.CanvasInfo': false,
+    },
   })
 
   await mockWorkflowPersistence(page, WORKFLOW_ID)
@@ -257,47 +257,47 @@ test.describe(
               op: 'set_widget',
               node_id: NODE_ID,
               widget: 'padding_style.color',
-              value: FILL
-            }
-          ])
+              value: FILL,
+            },
+          ]),
         )
       })
 
       const node = vueNodes.getNodeLocator(String(NODE_ID))
       await expect(node).toBeVisible()
       await expect(
-        node.getByRole('combobox', { name: 'padding_type' })
+        node.getByRole('combobox', { name: 'padding_type' }),
       ).toContainText(PAD_BY)
       await expect(
-        node.getByRole('spinbutton', { name: 'multiplier' })
+        node.getByRole('spinbutton', { name: 'multiplier' }),
       ).toHaveValue('1.50')
       await expect(
-        node.getByRole('combobox', { name: 'padding_style' })
+        node.getByRole('combobox', { name: 'padding_style' }),
       ).toContainText('color')
       await expect(
-        node.getByRole('button', { name: 'color', exact: true })
+        node.getByRole('button', { name: 'color', exact: true }),
       ).toContainText(FILL)
     })
 
     test('keeps the height the Agent gave a node created on a non-default padding style', async ({
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
       const { host, hostSocket, vueNodes } = await bootWithAgentHost(page)
 
       await test.step('the Agent adds a tall Pad Image set to mirror image', async () => {
         hostSocket.send(
-          host.apply([addPadImage([300, 600], [PAD_BY, 1.5, 'mirror image'])])
+          host.apply([addPadImage([300, 600], [PAD_BY, 1.5, 'mirror image'])]),
         )
       })
 
       const node = vueNodes.getNodeLocator(String(NODE_ID))
       await expect(
-        node.getByRole('combobox', { name: 'padding_style' })
+        node.getByRole('combobox', { name: 'padding_style' }),
       ).toContainText('mirror image')
       await expect
         .poll(async () => (await node.boundingBox())?.height ?? 0)
         .toBeGreaterThan(500)
     })
-  }
+  },
 )

@@ -7,8 +7,8 @@ describe('readBillingErrorMessage', () => {
     expect(
       readBillingErrorMessage({
         code: 'SUBSCRIPTION_CHANGE_IN_PROGRESS',
-        message: 'a subscription change is already in progress'
-      })
+        message: 'a subscription change is already in progress',
+      }),
     ).toBe('a subscription change is already in progress')
   })
 
@@ -16,15 +16,15 @@ describe('readBillingErrorMessage', () => {
     expect(
       readBillingErrorMessage({
         code: 'SUBSCRIPTION_CHANGE_IN_PROGRESS',
-        message: '  a subscription change is already in progress \n'
-      })
+        message: '  a subscription change is already in progress \n',
+      }),
     ).toBe('a subscription change is already in progress')
   })
 
   it.for([
     { name: 'a body that is not an ErrorResponse', body: { error: 'nope' } },
     { name: 'an empty message', body: { code: 'X', message: '' } },
-    { name: 'a whitespace message', body: { code: 'X', message: ' \t\n' } }
+    { name: 'a whitespace message', body: { code: 'X', message: ' \t\n' } },
   ])('yields nothing for $name', ({ body }) => {
     expect(readBillingErrorMessage(body)).toBeUndefined()
   })

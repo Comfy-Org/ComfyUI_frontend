@@ -44,13 +44,13 @@ export function usePartitionedBadges(nodeData: NodeState) {
       if (row.kind === 'credits') {
         credits.push({
           text: row.text,
-          cssIcon: 'icon-[lucide--coins] order-first bg-credit'
+          cssIcon: 'icon-[lucide--coins] order-first bg-credit',
         })
         continue
       }
       if (nodeDef?.isCoreNode && row.part === 'source') continue
       core.push({
-        text: row.part === 'lifecycle' ? trim(row.text, ['[', ']']) : row.text
+        text: row.part === 'lifecycle' ? trim(row.text, ['[', ']']) : row.text,
       })
     }
 
@@ -61,16 +61,16 @@ export function usePartitionedBadges(nodeData: NodeState) {
               text: '',
               cssIcon: cn(
                 'icon-[comfy--comfy-c] size-3',
-                isComfyCloudNode && 'text-brand-yellow'
-              )
-            }
+                isComfyCloudNode && 'text-brand-yellow',
+              ),
+            },
           ]
         : []
     const groups: NodeBadgeGroup[] = [
       { kind: 'core', badges: core },
       { kind: 'source', badges: source },
       { kind: 'extension', badges: extension },
-      { kind: 'credits', badges: credits }
+      { kind: 'credits', badges: credits },
     ]
 
     return { groups: groups.filter((group) => group.badges.length > 0) }

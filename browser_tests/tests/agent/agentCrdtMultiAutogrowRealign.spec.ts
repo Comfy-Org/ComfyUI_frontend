@@ -5,11 +5,11 @@ import {
   SENTINEL_HEIGHT,
   SENTINEL_PROMPT,
   SENTINEL_WIDTH,
-  agentMultiAutogrowRealignTest as test
+  agentMultiAutogrowRealignTest as test,
 } from '@e2e/fixtures/agentMultiAutogrowRealignFixture'
 import {
   SOURCE_NODE_ID,
-  TARGET_ID
+  TARGET_ID,
 } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
 
 test.describe(
@@ -17,7 +17,7 @@ test.describe(
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
     test('keeps every link and scalar under its named slot across a reconcile and a resubscribe', async ({
-      realign
+      realign,
     }) => {
       test.setTimeout(90_000)
 
@@ -43,7 +43,7 @@ test.describe(
     })
 
     test('serializes and restores named links from the saved workflow response', async ({
-      realign
+      realign,
     }) => {
       test.setTimeout(120_000)
 
@@ -53,7 +53,7 @@ test.describe(
         expect(saved.widgetValues).toEqual([
           SENTINEL_PROMPT,
           SENTINEL_WIDTH,
-          SENTINEL_HEIGHT
+          SENTINEL_HEIGHT,
         ])
         expect(saved.linkTargets).toEqual(realign.expectedSavedLinkTargets())
         realign.corruptSavedContentPrompt(CORRUPTED_PROMPT)
@@ -72,7 +72,7 @@ test.describe(
     })
 
     test('applies each remote widget value only to its named field', async ({
-      realign
+      realign,
     }) => {
       realign.applyRemoteWidget('width', SENTINEL_WIDTH)
 
@@ -88,7 +88,7 @@ test.describe(
     })
 
     test('queues every connected node that is visible on the canvas', async ({
-      realign
+      realign,
     }) => {
       await expect(realign.sourceNode).toBeVisible()
       await expect(realign.targetNode).toBeVisible()
@@ -96,8 +96,8 @@ test.describe(
       const submittedPrompt = await realign.submitAndReadPrompt()
       expect(Object.keys(submittedPrompt).sort()).toEqual([
         String(SOURCE_NODE_ID),
-        TARGET_ID
+        TARGET_ID,
       ])
     })
-  }
+  },
 )

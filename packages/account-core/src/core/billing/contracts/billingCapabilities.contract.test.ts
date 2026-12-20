@@ -2,7 +2,7 @@ import { zBillingCapabilitiesResponse } from '@comfyorg/ingest-types/zod'
 import type {
   zBillingCapabilities,
   zBillingCapabilityRolloutDefaults,
-  zBillingCapabilityScope
+  zBillingCapabilityScope,
 } from '@comfyorg/ingest-types/zod'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
@@ -45,12 +45,12 @@ function capabilities(): Capabilities {
     can_set_hard_caps: false,
     can_subscribe_self_serve: true,
     can_top_up: true,
-    can_upgrade: true
+    can_upgrade: true,
   }
 }
 
 function capabilitiesBody(
-  overrides: Partial<CapabilitiesResponseBody> = {}
+  overrides: Partial<CapabilitiesResponseBody> = {},
 ): CapabilitiesResponseBody {
   return {
     auto_top_up_enabled: false,
@@ -62,9 +62,9 @@ function capabilitiesBody(
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
+      can_top_up: false,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -127,41 +127,41 @@ expectTypeOf<CapabilitiesResponse['revision']>().toEqualTypeOf<bigint>()
 describe('billing capabilities contract', () => {
   it('accepts the body the capabilities endpoint returns', () => {
     expect(
-      zBillingCapabilitiesResponse.safeParse(capabilitiesBody())
+      zBillingCapabilitiesResponse.safeParse(capabilitiesBody()),
     ).toMatchObject({ success: true })
   })
 
   it('requires a datetime expiry, which the reader re-decodes leniently as a plain string', () => {
     expect(
       zBillingCapabilitiesResponse.safeParse(
-        capabilitiesBody({ expires_at: 'not-a-date' })
-      ).success
+        capabilitiesBody({ expires_at: 'not-a-date' }),
+      ).success,
     ).toBe(false)
   })
 
   it('bounds the revision to the safe range the reader reads it back as a number over', () => {
     const safe = { ...capabilitiesBody(), revision: Number.MAX_SAFE_INTEGER }
     const unsafe = capabilitiesBody({
-      revision: BigInt(Number.MAX_SAFE_INTEGER) + 1n
+      revision: BigInt(Number.MAX_SAFE_INTEGER) + 1n,
     })
 
     expect(zBillingCapabilitiesResponse.safeParse(safe)).toMatchObject({
-      success: true
+      success: true,
     })
     expect(zBillingCapabilitiesResponse.safeParse(unsafe).success).toBe(false)
   })
 
   it('rejects an unrecognised denied reason, which the reader therefore decodes leniently off the raw body', () => {
     const known = capabilitiesBody({
-      denied_reasons: { can_subscribe_self_serve: 'not_workspace_owner' }
+      denied_reasons: { can_subscribe_self_serve: 'not_workspace_owner' },
     })
     const unknown = {
       ...capabilitiesBody(),
-      denied_reasons: { can_subscribe_self_serve: 'something_new' }
+      denied_reasons: { can_subscribe_self_serve: 'something_new' },
     }
 
     expect(zBillingCapabilitiesResponse.safeParse(known)).toMatchObject({
-      success: true
+      success: true,
     })
     expect(zBillingCapabilitiesResponse.safeParse(unknown).success).toBe(false)
   })

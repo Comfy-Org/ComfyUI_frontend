@@ -14,7 +14,7 @@ const {
   onDragOver,
   onDragDrop,
   dropIndicator,
-  forceHovered = false
+  forceHovered = false,
 } = defineProps<{
   onDragOver?: (e: DragEvent) => boolean
   onDragDrop?: (e: DragEvent) => Promise<boolean> | boolean
@@ -33,7 +33,7 @@ const mediaType = computed(() => dropIndicator?.mediaType ?? 'image')
 // Video's native controls and AudioPreviewPlayer's buttons are invalid
 // markup nested inside a <button> — render a <div> instead once one is shown.
 const hasPlayableMedia = computed(
-  () => mediaType.value !== 'image' && !!dropIndicator?.mediaUrl
+  () => mediaType.value !== 'image' && !!dropIndicator?.mediaUrl,
 )
 
 const dropZoneRef = ref<HTMLElement | null>(null)
@@ -68,14 +68,14 @@ const { isOverDropZone } = useDropZone(dropZoneRef, {
   },
   onLeave: () => {
     canAcceptDrop.value = false
-  }
+  },
 })
 
 const isHovered = computed(
-  () => forceHovered || (canAcceptDrop.value && isOverDropZone.value)
+  () => forceHovered || (canAcceptDrop.value && isOverDropZone.value),
 )
 const indicatorTag = computed(() =>
-  dropIndicator?.onClick && !hasPlayableMedia.value ? 'button' : 'div'
+  dropIndicator?.onClick && !hasPlayableMedia.value ? 'button' : 'div',
 )
 </script>
 <template>
@@ -99,7 +99,7 @@ const indicatorTag = computed(() =>
         :class="
           cn(
             'm-3 block h-25 resize-y appearance-none overflow-hidden rounded-lg border border-border bg-transparent p-1 text-left text-muted-foreground transition-colors',
-            indicatorTag === 'button' && 'cursor-pointer'
+            indicatorTag === 'button' && 'cursor-pointer',
           )
         "
         @pointerdown="onPointerDown"

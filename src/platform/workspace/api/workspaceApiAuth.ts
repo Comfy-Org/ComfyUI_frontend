@@ -1,6 +1,6 @@
 import {
   attachUnifiedRemintInterceptor,
-  cloudRetryPolicy
+  cloudRetryPolicy,
 } from '@/platform/auth/unified/remintRetry'
 import { setIngestApiAuth } from '@/platform/remote/ingest/ingestApi'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
@@ -14,6 +14,6 @@ export function installWorkspaceApiAuth(): void {
     attachRetryInterceptor: (client) => {
       attachRetryableStatusRetry(client, { policy: cloudRetryPolicy() })
       attachUnifiedRemintInterceptor(client)
-    }
+    },
   })
 }

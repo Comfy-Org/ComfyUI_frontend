@@ -142,13 +142,13 @@ const FAKE_STRIPE_JS = `
 `
 
 export async function installFakeStripe(
-  context: BrowserContext
+  context: BrowserContext,
 ): Promise<void> {
   await context.route('https://js.stripe.com/**', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/javascript',
-      body: FAKE_STRIPE_JS
-    })
+      body: FAKE_STRIPE_JS,
+    }),
   )
 }

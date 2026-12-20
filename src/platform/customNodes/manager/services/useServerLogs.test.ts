@@ -37,8 +37,8 @@ describe('useServerLogs', () => {
     await vi.waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(error, {
         surface: 'platform',
-        errorType: 'failure_starting_server_log_stream'
-      })
+        errorType: 'failure_starting_server_log_stream',
+      }),
     )
   })
 
@@ -67,7 +67,7 @@ describe('useServerLogs', () => {
     expect(useEventListener).toHaveBeenCalledWith(
       api,
       'logs',
-      expect.any(Function)
+      expect.any(Function),
     )
   })
 
@@ -79,9 +79,9 @@ describe('useServerLogs', () => {
     const message: LogsWsMessage = {
       entries: [
         { t: '00:00:00', m: 'Log message 1' },
-        { t: '00:00:00', m: 'Log message 2' }
+        { t: '00:00:00', m: 'Log message 2' },
       ],
-      size: { cols: 80, row: 24 }
+      size: { cols: 80, row: 24 },
     }
 
     api.dispatchCustomEvent('logs', message)
@@ -92,7 +92,7 @@ describe('useServerLogs', () => {
 
   it('should use the message filter if provided', async () => {
     const { logs, startListening } = useServerLogs({
-      messageFilter: (msg) => msg !== 'remove me'
+      messageFilter: (msg) => msg !== 'remove me',
     })
 
     await startListening()
@@ -101,9 +101,9 @@ describe('useServerLogs', () => {
       entries: [
         { t: '00:00:00', m: 'Log message 1 dont remove me' },
         { t: '00:00:00', m: 'remove me' },
-        { t: '00:00:00', m: '' }
+        { t: '00:00:00', m: '' },
       ],
-      size: { cols: 80, row: 24 }
+      size: { cols: 80, row: 24 },
     }
 
     api.dispatchCustomEvent('logs', message)
@@ -119,7 +119,7 @@ describe('useServerLogs', () => {
         ? new Promise<void>((resolve) => {
             resolveSubscription = resolve
           })
-        : Promise.resolve()
+        : Promise.resolve(),
     )
     const { logs, startListening, stopListening } = useServerLogs()
 
@@ -130,7 +130,7 @@ describe('useServerLogs', () => {
 
     api.dispatchCustomEvent('logs', {
       entries: [{ t: '00:00:00', m: 'late message' }],
-      size: { cols: 80, row: 24 }
+      size: { cols: 80, row: 24 },
     })
 
     expect(logs.value).toEqual([])

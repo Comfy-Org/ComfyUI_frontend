@@ -11,8 +11,8 @@ test.describe(
     annotation: {
       type: 'source',
       description:
-        'https://linear.app/comfyorg/issue/PM-1236/clarify-and-defer-the-run-permissions-notice'
-    }
+        'https://linear.app/comfyorg/issue/PM-1236/clarify-and-defer-the-run-permissions-notice',
+    },
   },
   () => {
     test.beforeEach(async ({ page }) => {
@@ -21,7 +21,7 @@ test.describe(
 
     test('appears only after the user focuses the composer', async ({
       agentComposerPanel,
-      page
+      page,
     }, testInfo) => {
       const notice = agentComposerPanel.root
         .getByRole('note')
@@ -29,7 +29,7 @@ test.describe(
 
       await expect(
         notice,
-        'no notice synchronously after the targetless panel opens'
+        'no notice synchronously after the targetless panel opens',
       ).toHaveCount(0)
 
       await test.step('idle 1500ms past the 500ms deferral without touching the composer', async () => {
@@ -38,12 +38,12 @@ test.describe(
 
       await expect(
         notice,
-        'elapsed time alone never reveals the notice'
+        'elapsed time alone never reveals the notice',
       ).toHaveCount(0)
 
       await testInfo.attach('before-composer-focus', {
         body: await agentComposerPanel.root.screenshot(),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await agentComposerPanel.composer.focus()
@@ -51,8 +51,8 @@ test.describe(
       await expect(notice).toHaveText(enMessages.agent.runNotice)
       await testInfo.attach('after-composer-focus', {
         body: await agentComposerPanel.root.screenshot(),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
     })
-  }
+  },
 )

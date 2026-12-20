@@ -12,7 +12,7 @@
         'flex h-8 shrink-0 items-center justify-center',
         'px-2.5',
         tabStateVariants({ active: isActive }),
-        props.class
+        props.class,
       )
     "
     @click="handleClick"

@@ -170,26 +170,26 @@ const loading = ref(false)
 const workspaceName = ref('')
 
 const ownedTeamWorkspaces = computed(() =>
-  sharedWorkspaces.value.filter((w) => w.role === 'owner')
+  sharedWorkspaces.value.filter((w) => w.role === 'owner'),
 )
 
 const tierLabels = computed(
   () =>
     new Map(
       ownedTeamWorkspaces.value.map(
-        (w) => [w.id, getTierLabel(billingState.getSummary(w))] as const
-      )
-    )
+        (w) => [w.id, getTierLabel(billingState.getSummary(w))] as const,
+      ),
+    ),
 )
 
 const subtitle = computed(() =>
   ownedTeamWorkspaces.value.length > 0
     ? t('teamWorkspacesDialog.subtitle')
-    : t('teamWorkspacesDialog.subtitleNoWorkspaces')
+    : t('teamWorkspacesDialog.subtitleNoWorkspaces'),
 )
 
 const showNameError = computed(
-  () => workspaceName.value.length > 0 && !isValidName.value
+  () => workspaceName.value.length > 0 && !isValidName.value,
 )
 
 const isValidName = computed(() => {
@@ -207,7 +207,7 @@ async function handleSwitch(workspaceId: string) {
     dialogStore.closeDialog({ key: DIALOG_KEY })
   } catch (error) {
     toast.error(t('workspaceSwitcher.failedToSwitch'), {
-      description: getErrorMessage(error) ?? t('g.unknownError')
+      description: getErrorMessage(error) ?? t('g.unknownError'),
     })
   }
 }
@@ -221,7 +221,7 @@ async function onCreate() {
       await workspaceStore.createWorkspace(name)
     } catch (error) {
       toast.error(t('workspacePanel.toast.failedToCreateWorkspace'), {
-        description: getErrorMessage(error) ?? t('g.unknownError')
+        description: getErrorMessage(error) ?? t('g.unknownError'),
       })
       return
     }
@@ -229,7 +229,7 @@ async function onCreate() {
       await onConfirm?.(name)
     } catch (error) {
       toast.error(t('teamWorkspacesDialog.confirmCallbackFailed'), {
-        description: getErrorMessage(error) ?? t('g.unknownError')
+        description: getErrorMessage(error) ?? t('g.unknownError'),
       })
     }
     dialogStore.closeDialog({ key: DIALOG_KEY })

@@ -15,19 +15,19 @@ describe('finishFiniteAnimations', () => {
     {
       name: 'waits for a running finite animation',
       start: (element: Element) => element.animate(FRAMES, { duration: 20 }),
-      playStateAfterWait: 'finished'
+      playStateAfterWait: 'finished',
     },
     {
       name: 'does not wait for a paused animation',
       start: startPaused,
-      playStateAfterWait: 'paused'
+      playStateAfterWait: 'paused',
     },
     {
       name: 'does not wait for an infinite animation',
       start: (element: Element) =>
         element.animate(FRAMES, { duration: 20, iterations: Infinity }),
-      playStateAfterWait: 'running'
-    }
+      playStateAfterWait: 'running',
+    },
   ])('$name', async ({ start, playStateAfterWait }) => {
     const element = document.createElement('div')
     const animation = start(element)

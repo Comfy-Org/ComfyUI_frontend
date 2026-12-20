@@ -7,13 +7,13 @@ import type { NamedValuesShadowDiffResult } from './namedValuesShadowDiff'
 import {
   beginNamedValuesShadowDiffLoad,
   endNamedValuesShadowDiffLoad,
-  reportNamedValuesShadowDiff
+  reportNamedValuesShadowDiff,
 } from './namedValuesShadowDiffTelemetry'
 
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/platform/workflowErrors/nodeReplacement/cnrIdUtil'), () => ({
-  getCnrIdFromNode: vi.fn()
+  getCnrIdFromNode: vi.fn(),
 }))
 
 function fakeNode(className: string): LGraphNode {
@@ -26,10 +26,10 @@ describe('reportNamedValuesShadowDiff', () => {
   it('does nothing when there is no diff to report', () => {
     reportNamedValuesShadowDiff(fakeNode('KSampler'), null)
     expect(
-      useTelemetry()?.trackNamedValuesShadowDiffMismatch
+      useTelemetry()?.trackNamedValuesShadowDiffMismatch,
     ).not.toHaveBeenCalled()
     expect(
-      useTelemetry()?.trackNamedValuesShadowDiffSummary
+      useTelemetry()?.trackNamedValuesShadowDiffSummary,
     ).not.toHaveBeenCalled()
   })
 
@@ -37,12 +37,12 @@ describe('reportNamedValuesShadowDiff', () => {
     vi.mocked(getCnrIdFromNode).mockReturnValue('comfy-core')
     const diff: NamedValuesShadowDiffResult = {
       mismatchWidgetCount: 2,
-      checkedWidgetCount: 3
+      checkedWidgetCount: 3,
     }
     reportNamedValuesShadowDiff(fakeNode('KSampler'), diff)
 
     expect(
-      useTelemetry()?.trackNamedValuesShadowDiffMismatch
+      useTelemetry()?.trackNamedValuesShadowDiffMismatch,
     ).not.toHaveBeenCalled()
   })
 })
@@ -54,24 +54,24 @@ describe('named values shadow diff load aggregation', () => {
     beginNamedValuesShadowDiffLoad()
     reportNamedValuesShadowDiff(fakeNode('KSampler'), {
       mismatchWidgetCount: 1,
-      checkedWidgetCount: 2
+      checkedWidgetCount: 2,
     })
     reportNamedValuesShadowDiff(fakeNode('CheckpointLoader'), {
       mismatchWidgetCount: 0,
-      checkedWidgetCount: 2
+      checkedWidgetCount: 2,
     })
     endNamedValuesShadowDiffLoad()
 
     expect(
-      useTelemetry()?.trackNamedValuesShadowDiffSummary
+      useTelemetry()?.trackNamedValuesShadowDiffSummary,
     ).toHaveBeenCalledExactlyOnceWith({
       total_nodes_checked: 2,
       nodes_with_mismatch: 1,
       distinct_node_types: ['KSampler'],
-      distinct_pack_ids: []
+      distinct_pack_ids: [],
     })
     expect(
-      useTelemetry()?.trackNamedValuesShadowDiffMismatch
+      useTelemetry()?.trackNamedValuesShadowDiffMismatch,
     ).not.toHaveBeenCalled()
   })
 
@@ -81,12 +81,12 @@ describe('named values shadow diff load aggregation', () => {
     beginNamedValuesShadowDiffLoad()
     reportNamedValuesShadowDiff(fakeNode('KSampler'), {
       mismatchWidgetCount: 1,
-      checkedWidgetCount: 2
+      checkedWidgetCount: 2,
     })
     endNamedValuesShadowDiffLoad()
 
     expect(
-      useTelemetry()?.trackNamedValuesShadowDiffSummary
+      useTelemetry()?.trackNamedValuesShadowDiffSummary,
     ).not.toHaveBeenCalled()
   })
 
@@ -97,7 +97,7 @@ describe('named values shadow diff load aggregation', () => {
     endNamedValuesShadowDiffLoad()
 
     expect(
-      useTelemetry()?.trackNamedValuesShadowDiffSummary
+      useTelemetry()?.trackNamedValuesShadowDiffSummary,
     ).not.toHaveBeenCalled()
   })
 
@@ -108,23 +108,23 @@ describe('named values shadow diff load aggregation', () => {
     beginNamedValuesShadowDiffLoad()
     reportNamedValuesShadowDiff(fakeNode('SubgraphInnerNode'), {
       mismatchWidgetCount: 0,
-      checkedWidgetCount: 1
+      checkedWidgetCount: 1,
     })
     endNamedValuesShadowDiffLoad()
     expect(
-      useTelemetry()?.trackNamedValuesShadowDiffSummary
+      useTelemetry()?.trackNamedValuesShadowDiffSummary,
     ).not.toHaveBeenCalled()
 
     reportNamedValuesShadowDiff(fakeNode('RootNode'), {
       mismatchWidgetCount: 0,
-      checkedWidgetCount: 1
+      checkedWidgetCount: 1,
     })
     endNamedValuesShadowDiffLoad()
 
     expect(
-      useTelemetry()?.trackNamedValuesShadowDiffSummary
+      useTelemetry()?.trackNamedValuesShadowDiffSummary,
     ).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ total_nodes_checked: 2 })
+      expect.objectContaining({ total_nodes_checked: 2 }),
     )
   })
 })

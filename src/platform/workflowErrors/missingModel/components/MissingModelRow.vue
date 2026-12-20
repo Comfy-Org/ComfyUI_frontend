@@ -5,7 +5,7 @@
       :class="
         cn(
           'flex min-h-8 items-center gap-1',
-          selectionEmphasisClass(highlighted)
+          selectionEmphasisClass(highlighted),
         )
       "
     >
@@ -28,7 +28,7 @@
           :class="
             cn(
               'icon-[lucide--chevron-right] text-muted-foreground transition-transform duration-200',
-              expanded && 'rotate-90'
+              expanded && 'rotate-90',
             )
           "
         />
@@ -140,7 +140,7 @@
                 ? 'rightSidePanel.missingModels.openHuggingFaceRepoDesktop'
                 : 'rightSidePanel.missingModels.openHuggingFaceRepoNewTab',
               { model: model.name },
-              { escapeParameter: false }
+              { escapeParameter: false },
             )
           "
           @click="handleOpenGatedRepo"
@@ -157,7 +157,7 @@
             t(
               'rightSidePanel.missingModels.downloadModel',
               { model: model.name },
-              { escapeParameter: false }
+              { escapeParameter: false },
             )
           "
           :aria-describedby="
@@ -179,7 +179,7 @@
             t(
               'rightSidePanel.missingModels.retryDownloadModel',
               { model: model.name },
-              { escapeParameter: false }
+              { escapeParameter: false },
             )
           "
           :title="t('rightSidePanel.missingModels.downloadFailedHint')"
@@ -202,7 +202,7 @@
                   ? 'rightSidePanel.missingModels.resumeDownloadModel'
                   : 'rightSidePanel.missingModels.pauseDownloadModel',
                 { model: model.name },
-                { escapeParameter: false }
+                { escapeParameter: false },
               )
             "
             @click="toggleHostDownloadPause"
@@ -226,7 +226,7 @@
               t(
                 'rightSidePanel.missingModels.cancelDownloadModel',
                 { model: model.name },
-                { escapeParameter: false }
+                { escapeParameter: false },
               )
             "
             @click="cancelHostDownload"
@@ -318,14 +318,14 @@
               t(
                 'rightSidePanel.missingModels.useReplacement',
                 { model: replacement },
-                { escapeParameter: false }
+                { escapeParameter: false },
               )
             "
             @click="
               replaceModelOnNodes(
                 model.name,
                 model.referencingNodes,
-                replacement
+                replacement,
               )
             "
           >
@@ -341,7 +341,7 @@
         :class="
           cn(
             'm-0 list-none p-0',
-            (hasMultipleReferences || isUnknownCategory) && 'pl-5'
+            (hasMultipleReferences || isUnknownCategory) && 'pl-5',
           )
         "
       >
@@ -384,7 +384,7 @@ import {
   onMounted,
   useId,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
@@ -401,7 +401,7 @@ import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
 import {
   useMissingModelInteractions,
   getModelStateKey,
-  getNodeDisplayLabel
+  getNodeDisplayLabel,
 } from '@/platform/workflowErrors/missingModel/composables/useMissingModelInteractions'
 import { useMissingModelDownload } from '@/platform/workflowErrors/missingModel/composables/useMissingModelDownload'
 import { formatDownloadedBytes } from '@/platform/workflowErrors/missingModel/missingModelDownloadProgress'
@@ -415,7 +415,7 @@ import { buildMissingModelErrorContext } from '@/platform/workflowErrors/panel/b
 import {
   isModelDownloadable,
   isTrustedHuggingFaceUrl,
-  toBrowsableUrl
+  toBrowsableUrl,
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { formatSize } from '@/utils/formatUtil'
 
@@ -424,7 +424,7 @@ const {
   directory,
   isAssetSupported,
   canCloudImport = true,
-  highlighted
+  highlighted,
 } = defineProps<{
   model: MissingModelViewModel
   directory: string | null
@@ -442,7 +442,7 @@ const { t } = useI18n()
 const { copyToClipboard } = useCopyToClipboard()
 
 const modelKey = computed(() =>
-  getModelStateKey(model.name, directory, isAssetSupported)
+  getModelStateKey(model.name, directory, isAssetSupported),
 )
 
 const downloadStatus = computed(() => getDownloadStatus(modelKey.value))
@@ -450,13 +450,13 @@ const isUnknownCategory = computed(() => directory === null)
 const isDownloadActive = computed(
   () =>
     downloadStatus.value?.status === 'running' ||
-    downloadStatus.value?.status === 'created'
+    downloadStatus.value?.status === 'created',
 )
 const isCloudImportDownloadActive = computed(
-  () => isCloud && canCloudImport && isDownloadActive.value
+  () => isCloud && canCloudImport && isDownloadActive.value,
 )
 const cloudImportProgressPercent = computed(() =>
-  Math.round((downloadStatus.value?.progress ?? 0) * 100)
+  Math.round((downloadStatus.value?.progress ?? 0) * 100),
 )
 const replacementsLabelId = useId()
 const hasMultipleReferences = computed(() => model.referencingNodes.length > 1)
@@ -464,12 +464,12 @@ const primaryReference = computed(() => model.referencingNodes[0])
 const hasModelLabelControl = computed(
   () =>
     hasMultipleReferences.value ||
-    (!isUnknownCategory.value && !!primaryReference.value)
+    (!isUnknownCategory.value && !!primaryReference.value),
 )
 const linkLabel = computed(() =>
   model.representative.url
     ? t('rightSidePanel.missingModels.copyUrl')
-    : t('rightSidePanel.missingModels.copyModelName')
+    : t('rightSidePanel.missingModels.copyModelName'),
 )
 
 const store = useMissingModelStore()
@@ -481,18 +481,18 @@ const {
   gatedRepoUrlFor,
   prefetchModelMetadata,
   downloadMissingModel,
-  openModelAccessPage
+  openModelAccessPage,
 } = useMissingModelDownload()
 
 const expanded = computed(
   () =>
     store.modelExpandState[modelKey.value] ??
-    (isUnknownCategory.value && hasMultipleReferences.value)
+    (isUnknownCategory.value && hasMultipleReferences.value),
 )
 const showReferenceList = computed(
   () =>
     (isUnknownCategory.value && model.referencingNodes.length === 1) ||
-    (hasMultipleReferences.value && expanded.value)
+    (hasMultipleReferences.value && expanded.value),
 )
 
 const displayModelName = computed(() => {
@@ -513,7 +513,7 @@ const downloadable = computed(() => {
     isModelDownloadable({
       name: rep.name,
       url: rep.url,
-      directory: rep.directory
+      directory: rep.directory,
     })
   )
 })
@@ -528,12 +528,12 @@ const hostDownloadModel = computed(() => {
 const hostDownloadState = computed(() =>
   hostDownloadModel.value
     ? missingModelDownloadStore.stateFor(hostDownloadModel.value)
-    : { status: 'idle' as const }
+    : { status: 'idle' as const },
 )
 const isHostDownloadPaused = computed(
   () =>
     hostDownloadState.value.status === 'downloading' &&
-    hostDownloadState.value.paused
+    hostDownloadState.value.paused,
 )
 const canToggleHostPause = computed(() => {
   const target = hostDownloadModel.value
@@ -550,8 +550,8 @@ const canCancel = computed(
     !!hostDownloadModel.value &&
     missingModelDownloadStore.canControl(
       hostDownloadModel.value,
-      'cancelDownload'
-    )
+      'cancelDownload',
+    ),
 )
 
 function cancelHostDownload() {
@@ -580,7 +580,7 @@ const gatedRepoUrl = computed(() => {
   return repoUrl && isTrustedHuggingFaceUrl(repoUrl) ? repoUrl : undefined
 })
 const showGatedRepoAction = computed(
-  () => showDownloadAction.value && !!gatedRepoUrl.value
+  () => showDownloadAction.value && !!gatedRepoUrl.value,
 )
 
 const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
@@ -590,15 +590,15 @@ const showAskAgentAction = computed(
     canAskAgent.value &&
     !showImportAction.value &&
     !showDownloadAction.value &&
-    !model.replacements?.length
+    !model.replacements?.length,
 )
 
 const askAgentLabel = computed(() =>
   t(
     'rightSidePanel.askAgentAbout',
     { title: model.name },
-    { escapeParameter: false }
-  )
+    { escapeParameter: false },
+  ),
 )
 
 function handleAskAgent() {
@@ -619,10 +619,10 @@ const downloadSizeLabel = computed(() => {
   return size ? formatSize(size) : undefined
 })
 const modelTypeLabel = computed(
-  () => directory ?? t('rightSidePanel.missingModels.unknownCategory')
+  () => directory ?? t('rightSidePanel.missingModels.unknownCategory'),
 )
 const modelMetadataLabel = computed(() =>
-  [modelTypeLabel.value, downloadSizeLabel.value].filter(Boolean).join(' · ')
+  [modelTypeLabel.value, downloadSizeLabel.value].filter(Boolean).join(' · '),
 )
 
 const missingModelUploadContext = computed<
@@ -637,8 +637,8 @@ const missingModelUploadContext = computed<
     replacementTargets: model.referencingNodes.map((ref) => ({
       nodeId: String(ref.nodeId),
       nodeLabel: getNodeDisplayLabel(ref.nodeId, model.representative.nodeType),
-      widgetName: ref.widgetName
-    }))
+      widgetName: ref.widgetName,
+    })),
   }
 })
 
@@ -650,7 +650,7 @@ const { showUploadDialog } = useModelUpload(
       handleLibrarySelect()
     }
   },
-  () => missingModelUploadContext.value
+  () => missingModelUploadContext.value,
 )
 
 onMounted(() => {
@@ -668,7 +668,7 @@ function handleDownload() {
     downloadMissingModel({
       name: rep.name,
       url: rep.url,
-      directory: rep.directory
+      directory: rep.directory,
     })
   } else {
     console.warn('[MissingModelRow] Cannot download: missing url or directory')
@@ -696,7 +696,7 @@ const {
   confirmLibrarySelect,
   replaceModelOnNodes,
   getDownloadStatus,
-  handleUploadedModelImport
+  handleUploadedModelImport,
 } = useMissingModelInteractions()
 
 function handleToggleExpand() {
@@ -722,7 +722,7 @@ watch(
     }
     handleLibrarySelect()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(isCloudImportDownloadActive, async (isActive, wasActive) => {
@@ -739,7 +739,7 @@ function handleLibrarySelect() {
     modelKey.value,
     model.name,
     model.referencingNodes,
-    directory
+    directory,
   )
 }
 </script>

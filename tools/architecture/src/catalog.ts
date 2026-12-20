@@ -22,7 +22,7 @@ function ownersOf(filename: string, rules: CodeownersRule[]): string[] {
     rules.findLast(({ pattern }) =>
       pattern.endsWith('/')
         ? filename.startsWith(pattern)
-        : filename === pattern
+        : filename === pattern,
     )?.owners ?? []
   )
 }
@@ -34,22 +34,22 @@ export function importEdges(dot: string): ImportEdge[] {
   const labels = new Map(
     [...dot.matchAll(/^\s*(n\d+) \[label="([^"]+)"/gm)].map(([, id, label]) => [
       id,
-      label
-    ])
+      label,
+    ]),
   )
   return [...dot.matchAll(/^\s*(n\d+) -> (n\d+);/gm)].flatMap(
     ([, from, to]) => {
       const fromFile = labels.get(from)
       const toFile = labels.get(to)
       return fromFile && toFile ? [[fromFile, toFile] as const] : []
-    }
+    },
   )
 }
 
 function observedDependencies(
   record: DomainRecord,
   claims: ArchitectureConfiguration['claims'],
-  imports: ImportEdge[]
+  imports: ImportEdge[],
 ) {
   const counts = new Map<string, number>()
   for (const [from, to] of imports) {
@@ -69,10 +69,10 @@ export function buildCatalog(
     exceptions,
     records,
     sourceFiles,
-    unclassifiedFiles
+    unclassifiedFiles,
   }: ArchitectureConfiguration,
   codeowners: CodeownersRule[],
-  imports: ImportEdge[]
+  imports: ImportEdge[],
 ) {
   const claimed = [...claims]
   return {
@@ -87,17 +87,17 @@ export function buildCatalog(
           ...new Set(
             claimed
               .filter(([, claim]) => claim.module === module)
-              .flatMap(([file]) => ownersOf(file, codeowners))
-          )
-        ].sort()
-      }))
+              .flatMap(([file]) => ownersOf(file, codeowners)),
+          ),
+        ].sort(),
+      })),
     })),
     exceptions,
     coverage: {
       total: sourceFiles.length,
       classified: sourceFiles.length - unclassifiedFiles.length,
       unclassified: unclassifiedFiles.length,
-      unclassifiedFiles
-    }
+      unclassifiedFiles,
+    },
   }
 }

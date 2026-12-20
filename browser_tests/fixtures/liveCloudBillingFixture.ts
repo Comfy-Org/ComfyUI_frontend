@@ -13,5 +13,5 @@ export const liveCloudBillingFixture = base.extend<{
   comfyPage: async ({ page, request }, use) => {
     await signInToLiveCloud(page)
     await use(new ComfyPage(page, request))
-  }
+  },
 })

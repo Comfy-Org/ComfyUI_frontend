@@ -11,7 +11,7 @@ function makeAsset(overrides: Partial<AssetMeta> = {}): AssetMeta {
     tags: [],
     kind: 'text',
     src: 'http://example.com/result.txt',
-    ...overrides
+    ...overrides,
   } as AssetMeta
 }
 
@@ -30,8 +30,8 @@ describe('MediaTextTop', () => {
 
     render(MediaTextTop, {
       props: {
-        asset: makeAsset({ preview_url: 'http://server/preview.txt' })
-      }
+        asset: makeAsset({ preview_url: 'http://server/preview.txt' }),
+      },
     })
 
     expect(await screen.findByText('preview text')).toBeInTheDocument()

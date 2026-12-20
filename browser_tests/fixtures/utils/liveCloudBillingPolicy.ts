@@ -3,7 +3,7 @@ import type { LiveCloudBillingConfig } from '@e2e/fixtures/utils/liveCloudBillin
 export function getLiveCloudDestinationViolation(
   url: URL,
   origins: ReadonlySet<string>,
-  isNavigationRequest: boolean
+  isNavigationRequest: boolean,
 ): string | undefined {
   if (origins.has(url.origin)) return
   if (
@@ -22,7 +22,7 @@ const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS']
 function isBackgroundWrite(
   url: URL,
   method: string,
-  appOrigin?: string
+  appOrigin?: string,
 ): boolean {
   if (method.toUpperCase() !== 'POST') return false
   const { hostname, pathname } = url
@@ -43,7 +43,7 @@ function isBackgroundWrite(
 export function getBlockedWriteViolation(
   url: URL,
   method: string,
-  appOrigin?: string
+  appOrigin?: string,
 ): string {
   const destination = `${url.origin}${url.pathname}`
   return isBackgroundWrite(url, method, appOrigin)
@@ -69,13 +69,13 @@ export function isLiveCloudMutationAllowed(
   config: Pick<
     LiveCloudBillingConfig,
     'PLAYWRIGHT_SETUP_API_URL' | 'customerOrigin'
-  >
+  >,
 ): boolean {
   if (SAFE_METHODS.includes(method)) return true
   if (method !== 'POST') return false
   if (url.origin === 'https://identitytoolkit.googleapis.com') {
     return ['/v1/accounts:signInWithPassword', '/v1/accounts:lookup'].includes(
-      url.pathname
+      url.pathname,
     )
   }
   if (url.origin === 'https://securetoken.googleapis.com') {
@@ -87,7 +87,7 @@ export function isLiveCloudMutationAllowed(
   return (
     url.origin === config.PLAYWRIGHT_SETUP_API_URL &&
     ['/api/auth/token', '/api/auth/session', '/api/auth/sso/discover'].includes(
-      url.pathname
+      url.pathname,
     )
   )
 }

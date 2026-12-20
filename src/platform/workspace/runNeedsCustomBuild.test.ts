@@ -13,7 +13,7 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import {
   isWorkflowNeedsDeploymentDialogOpen,
-  openWorkflowNeedsDeploymentDialog
+  openWorkflowNeedsDeploymentDialog,
 } from '@/platform/workspace/openCustomDeploymentDialog'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
@@ -30,17 +30,17 @@ const needsDeployment = ref(true)
 function hold(
   intent: WorkflowQueueIntent | undefined = { trigger_source: 'button' },
   queueNodeIds?: NodeExecutionId[],
-  submittedNodeIds: string[] = ['1', MISSING_NODE_ID]
+  submittedNodeIds: string[] = ['1', MISSING_NODE_ID],
 ) {
   return heldForCustomBuild(intent, queueNodeIds, (nodeId) =>
-    nodeId === undefined ? true : submittedNodeIds.includes(nodeId)
+    nodeId === undefined ? true : submittedNodeIds.includes(nodeId),
   )
 }
 
 beforeEach(() => {
   needsDeployment.value = true
   vi.mocked(useWorkflowNeedsDeployment).mockReturnValue(
-    computed(() => needsDeployment.value)
+    computed(() => needsDeployment.value),
   )
   const graph = markRaw(new LGraph())
   graph.id = ROOT
@@ -50,8 +50,8 @@ beforeEach(() => {
       type: 'rgthree.Seed',
       nodeId: MISSING_NODE_ID,
       cnrId: 'rgthree-comfy',
-      isReplaceable: false
-    }
+      isReplaceable: false,
+    },
   ])
   vi.mocked(isWorkflowNeedsDeploymentDialogOpen).mockReturnValue(false)
   vi.mocked(openWorkflowNeedsDeploymentDialog).mockResolvedValue(true)
@@ -70,9 +70,9 @@ describe('heldForCustomBuild', () => {
     (triggerSource) => {
       expect(hold({ trigger_source: triggerSource })).toBe(true)
       expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
-        'run_button'
+        'run_button',
       )
-    }
+    },
   )
 
   it.for(['auto_queue', 'unknown', undefined] as const)(
@@ -82,24 +82,24 @@ describe('heldForCustomBuild', () => {
         heldForCustomBuild(
           triggerSource ? { trigger_source: triggerSource } : undefined,
           undefined,
-          () => true
-        )
+          () => true,
+        ),
       ).toBe(false)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('lets a run of selected outputs through', () => {
     expect(
       hold({ trigger_source: 'keybinding' }, [
-        createNodeExecutionId([toNodeId(4)])
-      ])
+        createNodeExecutionId([toNodeId(4)]),
+      ]),
     ).toBe(false)
   })
 
   it('lets the run through when the missing node is not among the nodes sent', () => {
     expect(hold({ trigger_source: 'button' }, undefined, ['1', '5'])).toBe(
-      false
+      false,
     )
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
@@ -145,8 +145,8 @@ describe('heldForCustomBuild', () => {
     expect(reportError).toHaveBeenCalledWith(
       failure,
       expect.objectContaining({
-        errorType: 'error_offering_custom_deployment'
-      })
+        errorType: 'error_offering_custom_deployment',
+      }),
     )
   })
 })

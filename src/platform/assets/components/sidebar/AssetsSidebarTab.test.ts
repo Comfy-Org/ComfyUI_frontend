@@ -5,7 +5,7 @@ import {
   render,
   screen,
   waitFor,
-  within
+  within,
 } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -38,8 +38,8 @@ beforeEach(() => {
   Object.assign(store, {
     outputAssets: mockPagedList<AssetItem>({
       items: [folderAsset],
-      loadMore: vi.fn(async () => false)
-    })
+      loadMore: vi.fn(async () => false),
+    }),
   })
   vi.spyOn(store.inputAssets, 'loadNew').mockResolvedValue(undefined)
   vi.spyOn(store.inputAssets, 'loadMore').mockResolvedValue(false)
@@ -55,8 +55,8 @@ const folderAsset = {
     jobId: 'multi-output-job',
     nodeId: '1',
     subfolder: '',
-    outputCount: 2
-  }
+    outputCount: 2,
+  },
 }
 
 vi.mock<unknown>(
@@ -64,9 +64,9 @@ vi.mock<unknown>(
   async () => {
     const { ref } = await import('vue')
     return {
-      useAssetGridSelection: () => ({ marqueeStyle: ref(null) })
+      useAssetGridSelection: () => ({ marqueeStyle: ref(null) }),
     }
-  }
+  },
 )
 
 vi.mock<unknown>(
@@ -88,10 +88,10 @@ vi.mock<unknown>(
         getOutputCount: vi.fn(() => 2),
         getTotalOutputCount: vi.fn(() => 0),
         activate: vi.fn(),
-        deactivate: vi.fn()
-      }))
+        deactivate: vi.fn(),
+      })),
     }
-  }
+  },
 )
 
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
@@ -114,17 +114,17 @@ const i18n = createI18n({
           'Everyone with access to this project can see media uploaded or generated here.',
         assetOpenError: "Couldn't open this item",
         errors: {
-          unknown: 'Something went wrong. Try again.'
-        }
+          unknown: 'Something went wrong. Try again.',
+        },
       },
       sideToolbar: {
         backToAssets: 'Back to all assets',
         closeSidebar: 'Close sidebar',
         mediaAssets: { title: 'Media Assets' },
-        labels: { generated: 'Generated', imported: 'Imported' }
-      }
-    }
-  }
+        labels: { generated: 'Generated', imported: 'Imported' },
+      },
+    },
+  },
 })
 
 const sidebarTabTemplateStub = {
@@ -136,7 +136,7 @@ const sidebarTabTemplateStub = {
       <div data-testid="folder-controls"><slot name="header" /></div>
       <slot name="body" />
     </section>
-  `
+  `,
 }
 
 const assetsGridStub = {
@@ -155,12 +155,12 @@ const assetsGridStub = {
         <li v-for="asset in pagedItems(assets)" :key="asset.id">{{ asset.name }}</li>
       </ul>
     </div>
-  `
+  `,
 }
 
 const mediaLightboxStub = {
   props: ['allGalleryItems', 'activeIndex'],
-  template: `<div data-testid="lightbox-url" :data-display-name="String(allGalleryItems[activeIndex]?.filenameIsDisplayName)">{{ allGalleryItems[activeIndex]?.url }}</div>`
+  template: `<div data-testid="lightbox-url" :data-display-name="String(allGalleryItems[activeIndex]?.filenameIsDisplayName)">{{ allGalleryItems[activeIndex]?.url }}</div>`,
 }
 
 const assetDetailsModalStub = {
@@ -168,14 +168,14 @@ const assetDetailsModalStub = {
   emits: ['openControls', 'delete'],
   template: `<div data-testid="details-modal-asset">{{ asset?.name }}</div>
     <button v-if="asset" @click="$emit('openControls', asset)">Controls</button>
-    <button v-if="asset" @click="$emit('delete', asset)">Delete</button>`
+    <button v-if="asset" @click="$emit('delete', asset)">Delete</button>`,
 }
 
 function renderTab({
   realTemplate = false,
   realList = false,
   sortable = false,
-  realModal = false
+  realModal = false,
 } = {}) {
   return render(AssetsSidebarTab, {
     global: {
@@ -188,13 +188,13 @@ function renderTab({
           ? {
               emits: ['update:viewMode'],
               template:
-                "<button @click=\"$emit('update:viewMode', 'list')\">List view</button>"
+                "<button @click=\"$emit('update:viewMode', 'list')\">List view</button>",
             }
           : sortable
             ? {
                 emits: ['update:sortBy'],
                 template:
-                  "<button @click=\"$emit('update:sortBy', 'oldest')\">Oldest first</button>"
+                  "<button @click=\"$emit('update:sortBy', 'oldest')\">Oldest first</button>",
               }
             : true,
         VirtualGrid: {
@@ -204,13 +204,13 @@ function renderTab({
               <slot v-for="item in items" :key="item.key" name="item" :item="item" />
               <button :disabled="!canLoadMore" @click="onLoadMore()">Load more</button>
             </div>
-          `
+          `,
         },
         MediaAssetSelectionBar: true,
         MediaLightbox: mediaLightboxStub,
-        ...(realModal ? {} : { AssetDetailsModal: assetDetailsModalStub })
-      }
-    }
+        ...(realModal ? {} : { AssetDetailsModal: assetDetailsModalStub }),
+      },
+    },
   })
 }
 
@@ -227,7 +227,7 @@ it('keeps pagination mounted when more assets can be loaded', () => {
 describe('AssetsSidebarTab folder navigation', () => {
   it('does not page global history from a completed folder list and resumes paging after leaving', async () => {
     onTestFinished(() =>
-      localStorage.removeItem('Comfy.Assets.Sidebar.ViewMode')
+      localStorage.removeItem('Comfy.Assets.Sidebar.ViewMode'),
     )
     const { outputAssets } = useAssetsStore()
     outputAssets.hasMore = true
@@ -235,7 +235,7 @@ describe('AssetsSidebarTab folder navigation', () => {
     renderTab({ realList: true })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await userEvent.click(screen.getByRole('button', { name: 'List view' }))
 
@@ -244,7 +244,7 @@ describe('AssetsSidebarTab folder navigation', () => {
     expect(outputAssets.loadMore).not.toHaveBeenCalled()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Back to all assets' })
+      screen.getByRole('button', { name: 'Back to all assets' }),
     )
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
     expect(outputAssets.loadMore).toHaveBeenCalledOnce()
@@ -254,28 +254,28 @@ describe('AssetsSidebarTab folder navigation', () => {
     vi.mocked(resolveOutputAssetItems).mockResolvedValue([folderAsset])
     renderTab()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
 
     const folderTitle = screen.getByTestId('folder-title')
     const backButton = within(folderTitle).getByRole('button', {
-      name: 'Back to all assets'
+      name: 'Back to all assets',
     })
     within(folderTitle).getByRole('button', {
-      name: 'Copy Job ID'
+      name: 'Copy Job ID',
     })
     const jobId = within(folderTitle).getByText('multi-output-job')
 
     expect(backButton).not.toHaveTextContent(/\S/)
     expect(jobId).toBeVisible()
     expect(screen.getByTestId('folder-controls')).not.toHaveTextContent(
-      'Back to all assets'
+      'Back to all assets',
     )
 
     await userEvent.click(backButton)
     expect(screen.getByText('Media Assets')).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: 'Back to all assets' })
+      screen.queryByRole('button', { name: 'Back to all assets' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByText('multi-output-job')).not.toBeInTheDocument()
   })
@@ -283,7 +283,7 @@ describe('AssetsSidebarTab folder navigation', () => {
   const siblingOutput = {
     ...folderAsset,
     id: 'multi-output-b',
-    name: 'multi-output-b.png'
+    name: 'multi-output-b.png',
   }
 
   function shownAssetNames() {
@@ -300,7 +300,7 @@ describe('AssetsSidebarTab folder navigation', () => {
 
   async function deleteFirstOutputInsideFolder({
     assetsEnabled = true,
-    outcome = 'success'
+    outcome = 'success',
   }: { assetsEnabled?: boolean; outcome?: DeleteOutcome } = {}) {
     if (assetsEnabled) {
       localStorage.setItem('ff:assets', 'true')
@@ -308,35 +308,37 @@ describe('AssetsSidebarTab folder navigation', () => {
     }
     vi.mocked(resolveOutputAssetItems).mockResolvedValue([
       folderAsset,
-      siblingOutput
+      siblingOutput,
     ])
     vi.mocked(
-      useMediaAssetActions().deleteAssetsWithOutcome
+      useMediaAssetActions().deleteAssetsWithOutcome,
     ).mockImplementationOnce(async (_, onDeleted) => {
       if (outcome === 'success')
         onDeleted?.(
           new Set([
-            assetsEnabled ? folderAsset.id : folderAsset.user_metadata.jobId
-          ])
+            assetsEnabled ? folderAsset.id : folderAsset.user_metadata.jobId,
+          ]),
         )
       return outcome
     })
     renderTab()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await waitFor(() =>
       expect(shownAssetNames()).toEqual([
         'multi-output.png',
-        'multi-output-b.png'
-      ])
+        'multi-output-b.png',
+      ]),
     )
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.delete',
+      }),
     )
   }
 
@@ -344,10 +346,10 @@ describe('AssetsSidebarTab folder navigation', () => {
     await deleteFirstOutputInsideFolder()
 
     expect(
-      useMediaAssetActions().deleteAssetsWithOutcome
+      useMediaAssetActions().deleteAssetsWithOutcome,
     ).toHaveBeenCalledExactlyOnceWith([folderAsset], expect.any(Function))
     await waitFor(() =>
-      expect(shownAssetNames()).toEqual(['multi-output-b.png'])
+      expect(shownAssetNames()).toEqual(['multi-output-b.png']),
     )
   })
 
@@ -360,7 +362,7 @@ describe('AssetsSidebarTab folder navigation', () => {
       vi.mocked(resolveOutputAssetItems).mockReturnValueOnce(
         new Promise((resolve) => {
           finishLoad = resolve
-        })
+        }),
       )
       let finishDelete!: () => void
       const pending = new Promise<void>((resolve) => {
@@ -377,8 +379,8 @@ describe('AssetsSidebarTab folder navigation', () => {
       await fireEvent.contextMenu(folder)
       await userEvent.click(
         await screen.findByRole('menuitem', {
-          name: 'mediaAsset.actions.delete'
-        })
+          name: 'mediaAsset.actions.delete',
+        }),
       )
       expect(remove).toHaveBeenCalledOnce()
       await userEvent.click(folder)
@@ -392,7 +394,7 @@ describe('AssetsSidebarTab folder navigation', () => {
       await pending
       if (order === 'after') finishLoad(children)
       await waitFor(() => expect(shownAssetNames()).toEqual([folderAsset.name]))
-    }
+    },
   )
 
   it('keeps only the failed output after a partial bulk deletion', async () => {
@@ -400,12 +402,12 @@ describe('AssetsSidebarTab folder navigation', () => {
     onTestFinished(() => localStorage.removeItem('ff:assets'))
     vi.mocked(resolveOutputAssetItems).mockResolvedValue([
       folderAsset,
-      siblingOutput
+      siblingOutput,
     ])
     vi.mocked(useAssetSelection).mockReturnValueOnce({
       ...useAssetSelection(),
       isSelected: vi.fn(() => true),
-      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets)
+      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets),
     })
     const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
     remove.mockImplementationOnce(async (_, onDeleted) => {
@@ -417,19 +419,19 @@ describe('AssetsSidebarTab folder navigation', () => {
     await userEvent.click(folder)
     await waitFor(() => expect(shownAssetNames()).toHaveLength(2))
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: 'mediaAsset.selection.deleteSelectedAll'
-      })
+        name: 'mediaAsset.selection.deleteSelectedAll',
+      }),
     )
     expect(remove).toHaveBeenCalledWith(
       [folderAsset, siblingOutput],
-      expect.any(Function)
+      expect.any(Function),
     )
     await waitFor(() =>
-      expect(shownAssetNames()).toEqual(['multi-output-b.png'])
+      expect(shownAssetNames()).toEqual(['multi-output-b.png']),
     )
   })
 
@@ -441,9 +443,9 @@ describe('AssetsSidebarTab folder navigation', () => {
 
       expect(shownAssetNames()).toEqual([
         'multi-output.png',
-        'multi-output-b.png'
+        'multi-output-b.png',
       ])
-    }
+    },
   )
 
   it('leaves the folder when the delete removed the whole job', async () => {
@@ -451,15 +453,15 @@ describe('AssetsSidebarTab folder navigation', () => {
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: 'Back to all assets' })
-      ).not.toBeInTheDocument()
+        screen.queryByRole('button', { name: 'Back to all assets' }),
+      ).not.toBeInTheDocument(),
     )
   })
 })
 
 it('gives the lightbox a playable URL for a video without a preview_url', async () => {
   useAssetsStore().outputAssets.items = [
-    { ...folderAsset, id: 'clip', name: 'clip.mp4' }
+    { ...folderAsset, id: 'clip', name: 'clip.mp4' },
   ]
   renderTab()
 
@@ -471,7 +473,7 @@ it('gives the lightbox a playable URL for a video without a preview_url', async 
 it('opens a 3D asset through a URL that names its file when the assets API is on', async () => {
   distribution.isCloud = true
   useAssetsStore().outputAssets.items = [
-    { ...folderAsset, id: 'mesh', name: 'mesh.glb' }
+    { ...folderAsset, id: 'mesh', name: 'mesh.glb' },
   ]
   renderTab()
 
@@ -479,28 +481,28 @@ it('opens a 3D asset through a URL that names its file when the assets API is on
 
   const { modelUrl } = useDialogStore().dialogStack.at(-1)?.contentProps ?? {}
   expect(
-    new URL(String(modelUrl), location.href).searchParams.get('filename')
+    new URL(String(modelUrl), location.href).searchParams.get('filename'),
   ).toBe('mesh.glb')
 })
 
 it.for([
   { isCloud: true, expected: 'true' },
-  { isCloud: false, expected: 'false' }
+  { isCloud: false, expected: 'false' },
 ])(
   'marks the lightbox item filename as a display name only on Cloud ($isCloud)',
   async ({ isCloud, expected }) => {
     distribution.isCloud = isCloud
     useAssetsStore().outputAssets.items = [
-      { ...folderAsset, id: 'clip', name: 'clip.mp4' }
+      { ...folderAsset, id: 'clip', name: 'clip.mp4' },
     ]
     renderTab()
 
     await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
 
     expect(
-      screen.getByTestId('lightbox-url').getAttribute('data-display-name')
+      screen.getByTestId('lightbox-url').getAttribute('data-display-name'),
     ).toBe(expected)
-  }
+  },
 )
 
 it('shows the sidebar close button when mounted as a sidebar tab', () => {
@@ -516,24 +518,24 @@ describe('AssetsSidebarTab context menu', () => {
         ...folderAsset,
         name: 'sky.exr',
         loader_path: 'renders/sky.exr',
-        preview_url: '/api/assets/sky-preview/content'
-      }
+        preview_url: '/api/assets/sky-preview/content',
+      },
     ]
     renderTab()
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: 'mediaAsset.actions.inspect'
-      })
+        name: 'mediaAsset.actions.inspect',
+      }),
     )
 
     expect(openHdrViewer).toHaveBeenCalledWith(
       expect.stringMatching(
-        /\/view\?filename=sky\.exr&type=output&subfolder=renders$/
-      )
+        /\/view\?filename=sky\.exr&type=output&subfolder=renders$/,
+      ),
     )
   })
 
@@ -543,12 +545,12 @@ describe('AssetsSidebarTab context menu', () => {
     renderTab()
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: 'mediaAsset.actions.insertAsNodeInWorkflow'
-      })
+        name: 'mediaAsset.actions.insertAsNodeInWorkflow',
+      }),
     )
 
     expect(useMediaAssetActions().addWorkflow).toHaveBeenCalledWith(asset)
@@ -556,36 +558,36 @@ describe('AssetsSidebarTab context menu', () => {
 
   it('does not offer insertion for an unloadable file', async () => {
     useAssetsStore().outputAssets.items = [
-      { ...folderAsset, name: 'result.txt' }
+      { ...folderAsset, name: 'result.txt' },
     ]
     renderTab()
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await screen.findByRole('menu')
 
     expect(
       screen.queryByRole('menuitem', {
-        name: 'mediaAsset.actions.insertAsNodeInWorkflow'
-      })
+        name: 'mediaAsset.actions.insertAsNodeInWorkflow',
+      }),
     ).not.toBeInTheDocument()
   })
 
   it('downloads grouped outputs through the multi-asset download action', async () => {
     renderTab()
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
 
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: 'mediaAsset.actions.download'
-      })
+        name: 'mediaAsset.actions.download',
+      }),
     )
 
     expect(useMediaAssetActions().downloadAssets).toHaveBeenCalledWith([
-      folderAsset
+      folderAsset,
     ])
   })
 
@@ -594,25 +596,27 @@ describe('AssetsSidebarTab context menu', () => {
     async (event) => {
       renderTab()
       await fireEvent.contextMenu(
-        screen.getByRole('button', { name: 'Enter output folder' })
+        screen.getByRole('button', { name: 'Enter output folder' }),
       )
       await screen.findByRole('menu')
 
       await fireEvent[event](
-        screen.getByRole('heading', { name: 'Media Assets' })
+        screen.getByRole('heading', { name: 'Media Assets' }),
       )
 
       await waitFor(() =>
-        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
       )
-    }
+    },
   )
 
   function readMenuEntries(menu: HTMLElement): string[] {
     const separators = new Set(within(menu).queryAllByRole('separator'))
     return [...within(menu).queryAllByRole('menuitem'), ...separators]
       .sort((a, b) =>
-        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
       )
       .map((el) => (separators.has(el) ? '---' : el.textContent.trim()))
   }
@@ -622,7 +626,7 @@ describe('AssetsSidebarTab context menu', () => {
     vi.mocked(useAssetSelection).mockReturnValue({
       ...base,
       isSelected: vi.fn((id: string) => selected.some((a) => a.id === id)),
-      getSelectedAssets: vi.fn(() => selected)
+      getSelectedAssets: vi.fn(() => selected),
     })
   }
 
@@ -634,7 +638,7 @@ describe('AssetsSidebarTab context menu', () => {
     renderTab()
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     const menu = await screen.findByRole('menu')
 
@@ -645,7 +649,7 @@ describe('AssetsSidebarTab context menu', () => {
       'mediaAsset.selection.exportWorkflowAll',
       'mediaAsset.selection.downloadSelectedAll',
       '---',
-      'mediaAsset.selection.deleteSelectedAll'
+      'mediaAsset.selection.deleteSelectedAll',
     ])
   })
 
@@ -654,26 +658,26 @@ describe('AssetsSidebarTab context menu', () => {
       ...folderAsset,
       id: 'in-1',
       name: 'first.png',
-      tags: ['input']
+      tags: ['input'],
     }
     const second: AssetItem = {
       ...folderAsset,
       id: 'in-2',
       name: 'second.png',
-      tags: ['input']
+      tags: ['input'],
     }
     Object.assign(useAssetsStore(), {
       inputAssets: mockPagedList<AssetItem>({
         items: [first, second],
-        loadMore: vi.fn(async () => false)
-      })
+        loadMore: vi.fn(async () => false),
+      }),
     })
     mockBulkSelection([first, second])
     renderTab()
 
     await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     const menu = await screen.findByRole('menu')
 
@@ -682,7 +686,7 @@ describe('AssetsSidebarTab context menu', () => {
       'mediaAsset.selection.insertAllAssetsAsNodes',
       'mediaAsset.selection.openWorkflowAll',
       'mediaAsset.selection.exportWorkflowAll',
-      'mediaAsset.selection.downloadSelectedAll'
+      'mediaAsset.selection.downloadSelectedAll',
     ])
   })
 })
@@ -692,7 +696,7 @@ describe('AssetsSidebarTab tab panel', () => {
     renderTab()
 
     expect(
-      screen.getByRole('tabpanel', { name: 'Generated' })
+      screen.getByRole('tabpanel', { name: 'Generated' }),
     ).toContainElement(screen.getByTestId('assets-grid'))
 
     await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
@@ -705,7 +709,7 @@ describe('AssetsSidebarTab tab panel', () => {
 
     expect(screen.getByRole('tabpanel', { name: 'Generated' })).toHaveAttribute(
       'tabindex',
-      '0'
+      '0',
     )
   })
 })
@@ -730,7 +734,7 @@ describe('AssetsSidebarTab asset details modal', () => {
     await openFirstAsset('photo.png')
 
     expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
-      'photo.png'
+      'photo.png',
     )
     expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
   })
@@ -748,20 +752,20 @@ describe('AssetsSidebarTab asset details modal', () => {
           assets: isOldestFirst && isFirstPage ? [oldest] : [],
           total: 2,
           has_more: isOldestFirst && isFirstPage,
-          ...(isOldestFirst && isFirstPage && { next_cursor: 'page-2' })
-        })
+          ...(isOldestFirst && isFirstPage && { next_cursor: 'page-2' }),
+        }),
       )
     })
     renderTab({ sortable: true })
 
     await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
     await vi.waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Zoom' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Zoom' })).toBeVisible(),
     )
     await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
 
     expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
-      'oldest.png'
+      'oldest.png',
     )
     await vi.waitFor(() =>
       expect(
@@ -770,15 +774,15 @@ describe('AssetsSidebarTab asset details modal', () => {
           .filter(({ searchParams }) => searchParams.get('after') === 'page-2')
           .map(({ searchParams }) => [
             searchParams.get('sort'),
-            searchParams.get('order')
-          ])
-      ).toEqual([['created_at', 'asc']])
+            searchParams.get('order'),
+          ]),
+      ).toEqual([['created_at', 'asc']]),
     )
   })
 
   it.for([
     { job_id: '11111111-1111-4111-8111-111111111111', copyJobIdItems: 1 },
-    { job_id: undefined, copyJobIdItems: 0 }
+    { job_id: undefined, copyJobIdItems: 0 },
   ])(
     'offers Delete for a preview listed as its own card, and Copy job ID when it has a job ($job_id)',
     async ({ job_id, copyJobIdItems }) => {
@@ -788,32 +792,32 @@ describe('AssetsSidebarTab asset details modal', () => {
         tags: ['temp'],
         name: 'preview.png',
         job_id,
-        user_metadata: undefined
+        user_metadata: undefined,
       }
       vi.spyOn(api, 'fetchApi').mockImplementation(async () =>
-        Response.json({ assets: [preview], total: 1, has_more: false })
+        Response.json({ assets: [preview], total: 1, has_more: false }),
       )
       renderTab({ sortable: true })
       await userEvent.click(
-        screen.getByRole('button', { name: 'Oldest first' })
+        screen.getByRole('button', { name: 'Oldest first' }),
       )
       expect(await screen.findByText('preview.png')).toBeVisible()
 
       await fireEvent.contextMenu(
-        screen.getByRole('button', { name: 'Enter output folder' })
+        screen.getByRole('button', { name: 'Enter output folder' }),
       )
 
       expect(
         await screen.findByRole('menuitem', {
-          name: 'mediaAsset.actions.delete'
-        })
+          name: 'mediaAsset.actions.delete',
+        }),
       ).toBeVisible()
       expect(
         screen.queryAllByRole('menuitem', {
-          name: 'mediaAsset.actions.copyJobId'
-        })
+          name: 'mediaAsset.actions.copyJobId',
+        }),
       ).toHaveLength(copyJobIdItems)
-    }
+    },
   )
 
   it('loads the other tab once, in the selected order', async () => {
@@ -821,7 +825,7 @@ describe('AssetsSidebarTab asset details modal', () => {
     const fetchApi = vi
       .spyOn(api, 'fetchApi')
       .mockImplementation(async () =>
-        Response.json({ assets: [], total: 0, has_more: false })
+        Response.json({ assets: [], total: 0, has_more: false }),
       )
     renderTab({ sortable: true, realTemplate: true })
     await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
@@ -831,10 +835,10 @@ describe('AssetsSidebarTab asset details modal', () => {
 
     await vi.waitFor(() => expect(fetchApi).toHaveBeenCalled())
     const requests = fetchApi.mock.calls.map(
-      ([url]) => new URL(url, 'http://localhost').searchParams
+      ([url]) => new URL(url, 'http://localhost').searchParams,
     )
     expect(
-      requests.map((params) => [params.get('tags_any'), params.get('order')])
+      requests.map((params) => [params.get('tags_any'), params.get('order')]),
     ).toEqual([['input', 'asc']])
   })
 
@@ -843,7 +847,7 @@ describe('AssetsSidebarTab asset details modal', () => {
     const { outputAssets } = useAssetsStore()
     outputAssets.hasMore = true
     outputAssets.items = [
-      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' },
     ]
     renderTab({ sortable: true })
     await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
@@ -851,7 +855,7 @@ describe('AssetsSidebarTab asset details modal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
 
     expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
-      'photo.png'
+      'photo.png',
     )
     expect(outputAssets.loadMore).not.toHaveBeenCalled()
   })
@@ -861,17 +865,17 @@ describe('AssetsSidebarTab asset details modal', () => {
     const { outputAssets } = useAssetsStore()
     outputAssets.hasMore = true
     vi.mocked(resolveOutputAssetItems).mockResolvedValue([
-      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' },
     ])
     renderTab()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
 
     expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
-      'photo.png'
+      'photo.png',
     )
     expect(outputAssets.loadMore).not.toHaveBeenCalled()
   })
@@ -882,21 +886,21 @@ describe('AssetsSidebarTab asset details modal', () => {
     outputAssets.hasMore = true
     let fail: (loaded: false) => void = () => {}
     vi.mocked(outputAssets.loadMore).mockReturnValueOnce(
-      new Promise((resolve) => (fail = resolve))
+      new Promise((resolve) => (fail = resolve)),
     )
     outputAssets.items = [
-      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' },
     ]
     renderTab({ realModal: true })
 
     await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
     expect(
-      await screen.findByRole('status', { name: 'assetDetails.loadingMore' })
+      await screen.findByRole('status', { name: 'assetDetails.loadingMore' }),
     ).toBeVisible()
 
     fail(false)
     await userEvent.click(
-      await screen.findByRole('button', { name: 'assetDetails.loadMoreRetry' })
+      await screen.findByRole('button', { name: 'assetDetails.loadMoreRetry' }),
     )
 
     expect(outputAssets.loadMore).toHaveBeenCalledTimes(2)
@@ -907,7 +911,7 @@ describe('AssetsSidebarTab asset details modal', () => {
     const { outputAssets } = useAssetsStore()
     outputAssets.hasMore = true
     outputAssets.items = [
-      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' },
     ]
 
     renderTab()
@@ -921,7 +925,7 @@ describe('AssetsSidebarTab asset details modal', () => {
       const { outputAssets } = useAssetsStore()
       const invalidate = vi.spyOn(outputAssets, 'invalidate')
       vi.mocked(
-        useMediaAssetActions().deleteAssetsWithOutcome
+        useMediaAssetActions().deleteAssetsWithOutcome,
       ).mockImplementation(async () => {
         if (dropsFromList) outputAssets.items = []
         return 'success'
@@ -954,14 +958,14 @@ describe('AssetsSidebarTab asset details modal', () => {
       enableFlags('assets', 'asset_management')
       vi.mocked(resolveOutputAssetItems).mockResolvedValue([
         { ...folderAsset, id: 'a', name: 'a.png' },
-        { ...folderAsset, id: 'b', name: 'b.png' }
+        { ...folderAsset, id: 'b', name: 'b.png' },
       ])
       vi.mocked(
-        useMediaAssetActions().deleteAssetsWithOutcome
+        useMediaAssetActions().deleteAssetsWithOutcome,
       ).mockResolvedValue(outcome)
       renderTab()
       await userEvent.click(
-        screen.getByRole('button', { name: 'Enter output folder' })
+        screen.getByRole('button', { name: 'Enter output folder' }),
       )
       await userEvent.click(screen.getAllByRole('button', { name: 'Zoom' })[0])
 
@@ -973,8 +977,8 @@ describe('AssetsSidebarTab asset details modal', () => {
 
       await waitFor(() =>
         expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
-          'b.png'
-        )
+          'b.png',
+        ),
       )
     })
 
@@ -984,12 +988,12 @@ describe('AssetsSidebarTab asset details modal', () => {
         await deleteFirstOfTwo(outcome)
 
         expect(
-          useMediaAssetActions().deleteAssetsWithOutcome
+          useMediaAssetActions().deleteAssetsWithOutcome,
         ).toHaveBeenCalledOnce()
         expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
-          'a.png'
+          'a.png',
         )
-      }
+      },
     )
   })
 
@@ -997,7 +1001,7 @@ describe('AssetsSidebarTab asset details modal', () => {
     enableFlags('assets', 'asset_management')
     const invalidate = vi.spyOn(useAssetsStore().outputAssets, 'invalidate')
     vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome).mockResolvedValue(
-      'warning'
+      'warning',
     )
     await openFirstAsset('photo.png')
     invalidate.mockClear()
@@ -1006,7 +1010,7 @@ describe('AssetsSidebarTab asset details modal', () => {
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith())
     expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
-      'photo.png'
+      'photo.png',
     )
   })
 
@@ -1041,7 +1045,7 @@ describe('AssetsSidebarTab asset details modal', () => {
     await openFirstAsset('sky.exr')
 
     expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
-      'sky.exr'
+      'sky.exr',
     )
     expect(openHdrViewer).not.toHaveBeenCalled()
 
@@ -1060,13 +1064,13 @@ describe('AssetsSidebarTab asset details modal', () => {
 
     await nextTick()
     expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
-      'photo.png'
+      'photo.png',
     )
 
     outputAssets.isLoading = false
 
     await waitFor(() =>
-      expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
+      expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement(),
     )
   })
 
@@ -1107,7 +1111,7 @@ describe('AssetsSidebarTab project assets', () => {
 
     const notice = screen.getByRole('note')
     expect(notice).toHaveTextContent(
-      'Everyone with access to this project can see media uploaded or generated here.'
+      'Everyone with access to this project can see media uploaded or generated here.',
     )
     expect(within(notice).queryByRole('button')).not.toBeInTheDocument()
   })
@@ -1122,7 +1126,7 @@ describe('AssetsSidebarTab project assets', () => {
   it('keeps notice hidden and asset open unchanged when projects are unavailable', async () => {
     const fetchSpy = vi.spyOn(api, 'fetchApi')
     useAssetsStore().outputAssets.items = [
-      { ...folderAsset, id: 'clip', name: 'clip.mp4' }
+      { ...folderAsset, id: 'clip', name: 'clip.mp4' },
     ]
     renderTab()
 
@@ -1134,8 +1138,8 @@ describe('AssetsSidebarTab project assets', () => {
     expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
     expect(
       useDialogStore().dialogStack.some(
-        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
-      )
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY,
+      ),
     ).toBe(false)
   })
 
@@ -1150,20 +1154,20 @@ describe('AssetsSidebarTab project assets', () => {
         ...folderAsset,
         id: 'missing-asset',
         name: 'missing.png',
-        user_metadata: { assetId: 'missing-asset' }
-      }
+        user_metadata: { assetId: 'missing-asset' },
+      },
     ]
     renderTab()
 
     await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
 
     await waitFor(() =>
-      expect(fetchSpy).toHaveBeenCalledWith('/assets/missing-asset')
+      expect(fetchSpy).toHaveBeenCalledWith('/assets/missing-asset'),
     )
     expect(
       useDialogStore().dialogStack.some(
-        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
-      )
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY,
+      ),
     ).toBe(true)
     expect(toastError).not.toHaveBeenCalled()
     expect(screen.getByTestId('lightbox-url').textContent).toBe('')
@@ -1173,15 +1177,15 @@ describe('AssetsSidebarTab project assets', () => {
     await selectNonDefaultProject()
     const toastError = vi.spyOn(useToast(), 'error')
     vi.spyOn(api, 'fetchApi').mockResolvedValueOnce(
-      new Response(null, { status: 500 })
+      new Response(null, { status: 500 }),
     )
     useAssetsStore().outputAssets.items = [
       {
         ...folderAsset,
         id: 'server-error-asset',
         name: 'broken.png',
-        user_metadata: { assetId: 'server-error-asset' }
-      }
+        user_metadata: { assetId: 'server-error-asset' },
+      },
     ]
     renderTab()
 
@@ -1191,17 +1195,17 @@ describe('AssetsSidebarTab project assets', () => {
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'assets',
         errorType: 'error_loading_project_asset',
-        context: { status: 500 }
-      })
+        context: { status: 500 },
+      }),
     )
     expect(toastError).toHaveBeenCalledWith("Couldn't open this item", {
-      description: 'Something went wrong. Try again.'
+      description: 'Something went wrong. Try again.',
     })
     expect(screen.getByTestId('lightbox-url').textContent).toBe('')
     expect(
       useDialogStore().dialogStack.some(
-        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
-      )
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY,
+      ),
     ).toBe(false)
   })
 
@@ -1215,8 +1219,8 @@ describe('AssetsSidebarTab project assets', () => {
         ...folderAsset,
         id: 'network-error-asset',
         name: 'offline.png',
-        user_metadata: { assetId: 'network-error-asset' }
-      }
+        user_metadata: { assetId: 'network-error-asset' },
+      },
     ]
     renderTab()
 
@@ -1225,17 +1229,17 @@ describe('AssetsSidebarTab project assets', () => {
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(networkError, {
         surface: 'assets',
-        errorType: 'error_loading_project_asset'
-      })
+        errorType: 'error_loading_project_asset',
+      }),
     )
     expect(toastError).toHaveBeenCalledWith("Couldn't open this item", {
-      description: 'Something went wrong. Try again.'
+      description: 'Something went wrong. Try again.',
     })
     expect(screen.getByTestId('lightbox-url').textContent).toBe('')
     expect(
       useDialogStore().dialogStack.some(
-        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
-      )
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY,
+      ),
     ).toBe(false)
   })
 
@@ -1250,8 +1254,8 @@ describe('AssetsSidebarTab project assets', () => {
         ...folderAsset,
         id: 'aborted-asset',
         name: 'aborted.png',
-        user_metadata: { assetId: 'aborted-asset' }
-      }
+        user_metadata: { assetId: 'aborted-asset' },
+      },
     ]
     renderTab()
     vi.mocked(reportError).mockClear()
@@ -1259,15 +1263,15 @@ describe('AssetsSidebarTab project assets', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
 
     await waitFor(() =>
-      expect(fetchSpy).toHaveBeenCalledWith('/assets/aborted-asset')
+      expect(fetchSpy).toHaveBeenCalledWith('/assets/aborted-asset'),
     )
     expect(reportError).not.toHaveBeenCalled()
     expect(toastError).not.toHaveBeenCalled()
     expect(screen.getByTestId('lightbox-url').textContent).toBe('')
     expect(
       useDialogStore().dialogStack.some(
-        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
-      )
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY,
+      ),
     ).toBe(false)
   })
 
@@ -1281,21 +1285,21 @@ describe('AssetsSidebarTab project assets', () => {
         ...folderAsset,
         id: 'present-asset',
         name: 'present.png',
-        user_metadata: { assetId: 'present-asset' }
-      }
+        user_metadata: { assetId: 'present-asset' },
+      },
     ]
     renderTab()
 
     await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
 
     await waitFor(() =>
-      expect(fetchSpy).toHaveBeenCalledWith('/assets/present-asset')
+      expect(fetchSpy).toHaveBeenCalledWith('/assets/present-asset'),
     )
     expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
     expect(
       useDialogStore().dialogStack.some(
-        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
-      )
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY,
+      ),
     ).toBe(false)
   })
 
@@ -1303,7 +1307,7 @@ describe('AssetsSidebarTab project assets', () => {
     await selectDefaultProject()
     const fetchSpy = vi.spyOn(api, 'fetchApi')
     useAssetsStore().outputAssets.items = [
-      { ...folderAsset, id: 'default-asset', name: 'default.png' }
+      { ...folderAsset, id: 'default-asset', name: 'default.png' },
     ]
     renderTab()
 
@@ -1315,7 +1319,7 @@ describe('AssetsSidebarTab project assets', () => {
 
   it('renders assets created by another user returned by the server without client-side owner filtering', async () => {
     onTestFinished(() =>
-      localStorage.removeItem('Comfy.Assets.Sidebar.ViewMode')
+      localStorage.removeItem('Comfy.Assets.Sidebar.ViewMode'),
     )
     await selectNonDefaultProject()
     useAssetsStore().outputAssets.items = [
@@ -1326,7 +1330,7 @@ describe('AssetsSidebarTab project assets', () => {
         updated_at: '2026-01-02T00:00:00Z',
         project_id: 'proj-studio',
         tags: ['output'],
-        user_metadata: { created_by: 'u-alice' }
+        user_metadata: { created_by: 'u-alice' },
       },
       {
         id: 'teammate-asset',
@@ -1335,8 +1339,8 @@ describe('AssetsSidebarTab project assets', () => {
         updated_at: '2026-01-01T00:00:00Z',
         project_id: 'proj-studio',
         tags: ['output'],
-        user_metadata: { created_by: 'u-bob' }
-      }
+        user_metadata: { created_by: 'u-bob' },
+      },
     ]
     renderTab({ realList: true })
 
@@ -1348,13 +1352,13 @@ describe('AssetsSidebarTab project assets', () => {
 
   it.for([
     ['shows', true],
-    ['hides', false]
+    ['hides', false],
   ] as const)(
     '%s Delete for a job-history output whose can_delete is %s',
     async ([, canDelete]) => {
       distribution.isCloud = false
       vi.mocked(projectsApi.list).mockResolvedValueOnce(
-        listProjectsByRole.editor
+        listProjectsByRole.editor,
       )
       const projectsStore = useProjectsStore()
       await projectsStore.load()
@@ -1362,41 +1366,44 @@ describe('AssetsSidebarTab project assets', () => {
       useAssetsStore().outputAssets.items = [
         {
           ...folderAsset,
-          user_metadata: { ...folderAsset.user_metadata, can_delete: canDelete }
-        }
+          user_metadata: {
+            ...folderAsset.user_metadata,
+            can_delete: canDelete,
+          },
+        },
       ]
       renderTab()
 
       await fireEvent.contextMenu(
-        screen.getByRole('button', { name: 'Enter output folder' })
+        screen.getByRole('button', { name: 'Enter output folder' }),
       )
       await screen.findByRole('menuitem', {
-        name: 'mediaAsset.actions.copyJobId'
+        name: 'mediaAsset.actions.copyJobId',
       })
       expect(
         screen.queryByRole('menuitem', {
-          name: 'mediaAsset.actions.delete'
-        }) !== null
+          name: 'mediaAsset.actions.delete',
+        }) !== null,
       ).toBe(canDelete)
-    }
+    },
   )
 
   it.for([
     ['keeps', 'the parent drops off the page', undefined, true],
-    ['hides', 'the refreshed parent denies it', false, false]
+    ['hides', 'the refreshed parent denies it', false, false],
   ] as const)(
     '%s Delete on a history folder child when %s',
     async ([, , refreshed, expected]) => {
       distribution.isCloud = false
       vi.mocked(projectsApi.list).mockResolvedValueOnce(
-        listProjectsByRole.editor
+        listProjectsByRole.editor,
       )
       const projectsStore = useProjectsStore()
       await projectsStore.load()
       projectsStore.select('proj-studio')
       const parent = {
         ...folderAsset,
-        user_metadata: { ...folderAsset.user_metadata, can_delete: true }
+        user_metadata: { ...folderAsset.user_metadata, can_delete: true },
       }
       const assetsStore = useAssetsStore()
       assetsStore.outputAssets.items = [parent]
@@ -1407,13 +1414,13 @@ describe('AssetsSidebarTab project assets', () => {
           user_metadata: {
             jobId: 'multi-output-job',
             nodeId: '1',
-            subfolder: ''
-          }
-        }
+            subfolder: '',
+          },
+        },
       ])
       renderTab()
       await userEvent.click(
-        screen.getByRole('button', { name: 'Enter output folder' })
+        screen.getByRole('button', { name: 'Enter output folder' }),
       )
       await waitFor(() => expect(resolveOutputAssetItems).toHaveBeenCalled())
 
@@ -1425,24 +1432,24 @@ describe('AssetsSidebarTab project assets', () => {
                 ...parent,
                 user_metadata: {
                   ...parent.user_metadata,
-                  can_delete: refreshed
-                }
-              }
+                  can_delete: refreshed,
+                },
+              },
             ]
       await nextTick()
 
       await fireEvent.contextMenu(
-        screen.getByRole('button', { name: 'Enter output folder' })
+        screen.getByRole('button', { name: 'Enter output folder' }),
       )
       await screen.findByRole('menuitem', {
-        name: 'mediaAsset.actions.copyJobId'
+        name: 'mediaAsset.actions.copyJobId',
       })
       expect(
         screen.queryByRole('menuitem', {
-          name: 'mediaAsset.actions.delete'
-        }) !== null
+          name: 'mediaAsset.actions.delete',
+        }) !== null,
       ).toBe(expected)
-    }
+    },
   )
 
   it('ignores can_delete in user_metadata when the Assets API is on', async () => {
@@ -1454,19 +1461,19 @@ describe('AssetsSidebarTab project assets', () => {
       {
         ...folderAsset,
         can_modify: false,
-        user_metadata: { ...folderAsset.user_metadata, can_delete: true }
-      }
+        user_metadata: { ...folderAsset.user_metadata, can_delete: true },
+      },
     ]
     renderTab()
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await screen.findByRole('menuitem', {
-      name: 'mediaAsset.actions.copyJobId'
+      name: 'mediaAsset.actions.copyJobId',
     })
     expect(
-      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' }),
     ).toBeNull()
   })
 
@@ -1479,27 +1486,33 @@ describe('AssetsSidebarTab project assets', () => {
     useAssetsStore().outputAssets.items = [
       {
         ...folderAsset,
-        user_metadata: { ...folderAsset.user_metadata, can_delete: true }
-      }
+        user_metadata: { ...folderAsset.user_metadata, can_delete: true },
+      },
     ]
     vi.mocked(resolveOutputAssetItems).mockResolvedValue([
       {
         ...folderAsset,
         id: 'multi-output-child',
-        user_metadata: { jobId: 'multi-output-job', nodeId: '1', subfolder: '' }
-      }
+        user_metadata: {
+          jobId: 'multi-output-job',
+          nodeId: '1',
+          subfolder: '',
+        },
+      },
     ])
     renderTab()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await waitFor(() => expect(resolveOutputAssetItems).toHaveBeenCalled())
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     expect(
-      await screen.findByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.delete',
+      }),
     ).toBeVisible()
   })
 
@@ -1513,12 +1526,12 @@ describe('AssetsSidebarTab project assets', () => {
     renderTab()
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     expect(
       await screen.findByRole('menuitem', {
-        name: 'mediaAsset.actions.delete'
-      })
+        name: 'mediaAsset.actions.delete',
+      }),
     ).toBeVisible()
 
     assetsStore.outputAssets.items = [{ ...folderAsset, can_modify: false }]
@@ -1526,8 +1539,8 @@ describe('AssetsSidebarTab project assets', () => {
 
     expect(
       screen.queryByRole('menuitem', {
-        name: 'mediaAsset.actions.delete'
-      })
+        name: 'mediaAsset.actions.delete',
+      }),
     ).toBeNull()
   })
 
@@ -1537,35 +1550,35 @@ describe('AssetsSidebarTab project assets', () => {
       listProjectsByRole.editor,
       'proj-studio',
       true,
-      true
+      true,
     ],
     [
       'editor on another member asset',
       listProjectsByRole.editor,
       'proj-studio',
       false,
-      false
+      false,
     ],
     [
       'project admin on another member asset',
       listProjectsByRole.projectAdmin,
       'proj-studio',
       true,
-      true
+      true,
     ],
     [
       'viewer with explicit can_modify true overrides read-only project',
       listProjectsByRole.viewer,
       'proj-studio',
       true,
-      true
+      true,
     ],
     [
       'default project on own asset',
       listProjectsByRole.editor,
       'proj-default',
       true,
-      true
+      true,
     ],
     ['projects off honors explicit can_modify false', null, null, false, false],
     [
@@ -1573,8 +1586,8 @@ describe('AssetsSidebarTab project assets', () => {
       null,
       null,
       undefined,
-      true
-    ]
+      true,
+    ],
   ] as const)(
     'gates single-asset context menu Delete by can_modify for %s',
     async ([, response, projectId, canModify, expected]) => {
@@ -1585,19 +1598,19 @@ describe('AssetsSidebarTab project assets', () => {
         projectsStore.select(projectId)
       }
       useAssetsStore().outputAssets.items = [
-        { ...folderAsset, can_modify: canModify }
+        { ...folderAsset, can_modify: canModify },
       ]
       renderTab()
 
       await fireEvent.contextMenu(
-        screen.getByRole('button', { name: 'Enter output folder' })
+        screen.getByRole('button', { name: 'Enter output folder' }),
       )
 
       const deleteItem = screen.queryByRole('menuitem', {
-        name: 'mediaAsset.actions.delete'
+        name: 'mediaAsset.actions.delete',
       })
       expect(deleteItem !== null).toBe(expected)
-    }
+    },
   )
 
   it('updates folder children Delete visibility when parent can_modify refreshes without re-resolving', async () => {
@@ -1609,7 +1622,7 @@ describe('AssetsSidebarTab project assets', () => {
     const child = {
       ...folderAsset,
       id: 'child-1',
-      name: 'child-output.png'
+      name: 'child-output.png',
     }
     vi.mocked(resolveOutputAssetItems).mockResolvedValueOnce([child])
     const assetsStore = useAssetsStore()
@@ -1617,27 +1630,27 @@ describe('AssetsSidebarTab project assets', () => {
     renderTab()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     expect(resolveOutputAssetItems).toHaveBeenCalledTimes(1)
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     expect(
-      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' }),
     ).toBeNull()
 
     assetsStore.outputAssets.items = [{ ...parent, can_modify: true }]
     await nextTick()
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     expect(
       await screen.findByRole('menuitem', {
-        name: 'mediaAsset.actions.delete'
-      })
+        name: 'mediaAsset.actions.delete',
+      }),
     ).toBeVisible()
     expect(resolveOutputAssetItems).toHaveBeenCalledTimes(1)
   })
@@ -1651,20 +1664,20 @@ describe('AssetsSidebarTab project assets', () => {
     const child = {
       ...folderAsset,
       id: 'child-in-flight',
-      name: 'child-in-flight.png'
+      name: 'child-in-flight.png',
     }
     let resolveChildren!: (items: AssetItem[]) => void
     vi.mocked(resolveOutputAssetItems).mockReturnValueOnce(
       new Promise<AssetItem[]>((resolve) => {
         resolveChildren = resolve
-      })
+      }),
     )
     const assetsStore = useAssetsStore()
     assetsStore.outputAssets.items = [parent]
     renderTab()
 
     const entering = userEvent.click(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await waitFor(() => expect(resolveOutputAssetItems).toHaveBeenCalled())
     assetsStore.outputAssets.items = [{ ...parent, can_modify: true }]
@@ -1673,12 +1686,12 @@ describe('AssetsSidebarTab project assets', () => {
     await nextTick()
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     expect(
       await screen.findByRole('menuitem', {
-        name: 'mediaAsset.actions.delete'
-      })
+        name: 'mediaAsset.actions.delete',
+      }),
     ).toBeVisible()
   })
 
@@ -1691,7 +1704,7 @@ describe('AssetsSidebarTab project assets', () => {
     const child = {
       ...folderAsset,
       id: 'child-open-menu',
-      name: 'child-open.png'
+      name: 'child-open.png',
     }
     vi.mocked(resolveOutputAssetItems).mockResolvedValueOnce([child])
     const assetsStore = useAssetsStore()
@@ -1699,22 +1712,22 @@ describe('AssetsSidebarTab project assets', () => {
     renderTab()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     expect(
       await screen.findByRole('menuitem', {
-        name: 'mediaAsset.actions.delete'
-      })
+        name: 'mediaAsset.actions.delete',
+      }),
     ).toBeVisible()
 
     assetsStore.outputAssets.items = [{ ...parent, can_modify: false }]
     await nextTick()
 
     expect(
-      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' }),
     ).toBeNull()
   })
 
@@ -1727,13 +1740,13 @@ describe('AssetsSidebarTab project assets', () => {
       ...folderAsset,
       id: 'bulk-1',
       name: 'bulk-1.png',
-      can_modify: true
+      can_modify: true,
     }
     const second = {
       ...folderAsset,
       id: 'bulk-2',
       name: 'bulk-2.png',
-      can_modify: true
+      can_modify: true,
     }
     const assetsStore = useAssetsStore()
     assetsStore.outputAssets.items = [first, second]
@@ -1741,17 +1754,17 @@ describe('AssetsSidebarTab project assets', () => {
     vi.mocked(useAssetSelection).mockReturnValueOnce({
       ...selectionMock,
       isSelected: vi.fn(() => true),
-      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets)
+      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets),
     })
     renderTab()
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     expect(
       await screen.findByRole('menuitem', {
-        name: 'mediaAsset.selection.deleteSelectedAll'
-      })
+        name: 'mediaAsset.selection.deleteSelectedAll',
+      }),
     ).toBeVisible()
 
     assetsStore.outputAssets.items = [first, { ...second, can_modify: false }]
@@ -1759,8 +1772,8 @@ describe('AssetsSidebarTab project assets', () => {
 
     expect(
       screen.queryByRole('menuitem', {
-        name: 'mediaAsset.selection.deleteSelectedAll'
-      })
+        name: 'mediaAsset.selection.deleteSelectedAll',
+      }),
     ).toBeNull()
   })
 
@@ -1773,7 +1786,7 @@ describe('AssetsSidebarTab project assets', () => {
     const child = {
       ...folderAsset,
       id: 'child-disappeared-parent',
-      name: 'child-gone.png'
+      name: 'child-gone.png',
     }
     vi.mocked(resolveOutputAssetItems).mockResolvedValueOnce([child])
     const assetsStore = useAssetsStore()
@@ -1781,7 +1794,7 @@ describe('AssetsSidebarTab project assets', () => {
     renderTab()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     assetsStore.outputAssets.items = [{ ...parent, can_modify: false }]
     await nextTick()
@@ -1789,10 +1802,10 @@ describe('AssetsSidebarTab project assets', () => {
     await nextTick()
 
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     expect(
-      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' }),
     ).toBeNull()
   })
 
@@ -1806,21 +1819,21 @@ describe('AssetsSidebarTab project assets', () => {
       ...folderAsset,
       id: 'child-explicit-denied',
       name: 'child-explicit.png',
-      can_modify: false
+      can_modify: false,
     }
     vi.mocked(resolveOutputAssetItems).mockResolvedValueOnce([child])
     useAssetsStore().outputAssets.items = [parent]
     renderTab()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
     await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
+      screen.getByRole('button', { name: 'Enter output folder' }),
     )
 
     expect(
-      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' }),
     ).toBeNull()
   })
 })

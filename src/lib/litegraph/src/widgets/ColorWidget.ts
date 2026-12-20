@@ -84,7 +84,7 @@ export class ColorWidget
         this.setValue(value, { e, node, canvas })
         canvas.setDirty(true)
       },
-      { once: true }
+      { once: true },
     )
 
     // Wait for next frame else Chrome doesn't render the color picker at the mouse

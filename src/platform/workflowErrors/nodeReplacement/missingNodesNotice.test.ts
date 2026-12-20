@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import {
   setMissingNodesNotice,
-  showMissingNodesNotice
+  showMissingNodesNotice,
 } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'

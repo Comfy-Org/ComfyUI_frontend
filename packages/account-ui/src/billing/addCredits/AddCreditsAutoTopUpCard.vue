@@ -115,7 +115,7 @@ import type {
   AutoTopUpField,
   AutoTopUpFormInput,
   AutoTopUpFormValues,
-  AutoTopUpRules
+  AutoTopUpRules,
 } from '@comfyorg/account-core/billing'
 import { eachTopUpAtLeastCents } from '@comfyorg/account-core/billing'
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
@@ -127,13 +127,13 @@ import AddCreditsBillingLink from './AddCreditsBillingLink.vue'
 import type {
   AddCreditsBillingLinkTarget,
   AddCreditsFormat,
-  AddCreditsUi
+  AddCreditsUi,
 } from './addCreditsPresentation'
 import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
 import {
   BILLING_TOKEN,
   autoTopUpConsentParts,
-  autoTopUpFieldMessage
+  autoTopUpFieldMessage,
 } from './addCreditsPresentation'
 
 const {
@@ -147,7 +147,7 @@ const {
   locked,
   translate,
   format,
-  ui
+  ui,
 } = defineProps<{
   rules: AutoTopUpRules
   defaultCard: AutoTopUpDefaultCard | null
@@ -180,16 +180,16 @@ const targetHint = computed(() => {
     ? undefined
     : translate('autoTopUp.targetHint', {
         target: format.count(values.targetCredits),
-        amount: format.money(cents)
+        amount: format.money(cents),
       })
 })
 
 const consentMax = computed(() =>
-  format.dollars(values.budgetCents ?? rules.maxMonthlyBudgetCents)
+  format.dollars(values.budgetCents ?? rules.maxMonthlyBudgetCents),
 )
 
 const consent = computed(() =>
-  autoTopUpConsentParts(defaultCard, consentMax.value, translate)
+  autoTopUpConsentParts(defaultCard, consentMax.value, translate),
 )
 
 function messageFor(field: AutoTopUpField): string | undefined {

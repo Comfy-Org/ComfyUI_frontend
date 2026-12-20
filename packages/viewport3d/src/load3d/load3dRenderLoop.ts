@@ -10,7 +10,7 @@ export type RenderLoopHandle = {
 
 export function startRenderLoop({
   tick,
-  isActive
+  isActive,
 }: RenderLoopOptions): RenderLoopHandle {
   let frameId: number | null = null
   let stopped = false
@@ -35,6 +35,6 @@ export function startRenderLoop({
     wake() {
       if (stopped || frameId !== null) return
       frameId = requestAnimationFrame(loop)
-    }
+    },
   }
 }

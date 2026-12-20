@@ -4,13 +4,13 @@ import { createI18n } from 'vue-i18n'
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type {
   JobState,
-  BuildJobDisplayCtx
+  BuildJobDisplayCtx,
 } from '@/platform/queue/presentation/queueDisplay'
 import {
   buildJobDisplay,
   iconForJobState,
   jobStateFromTask,
-  withDeploymentBuildName
+  withDeploymentBuildName,
 } from '@/platform/queue/presentation/queueDisplay'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
@@ -19,14 +19,14 @@ type PreviewOutput = NonNullable<QueueDisplayTask['previewOutput']>
 
 function createJob(
   status: JobListItem['status'],
-  overrides: Partial<JobListItem> = {}
+  overrides: Partial<JobListItem> = {},
 ): JobListItem {
   return {
     id: 'job-123456',
     status,
     create_time: 1_710_000_000_000,
     priority: 12,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -36,7 +36,7 @@ function createTask({
   createTime = 1_710_000_000_000,
   executionTime,
   executionTimeInSeconds,
-  previewOutput
+  previewOutput,
 }: {
   job?: Partial<JobListItem>
   jobId?: string
@@ -51,12 +51,12 @@ function createTask({
     createTime,
     executionTime,
     executionTimeInSeconds,
-    previewOutput
+    previewOutput,
   } as QueueDisplayTask
 }
 
 function createCtx(
-  overrides: Partial<BuildJobDisplayCtx> = {}
+  overrides: Partial<BuildJobDisplayCtx> = {},
 ): BuildJobDisplayCtx {
   return {
     t: (key, values) => {
@@ -70,7 +70,7 @@ function createCtx(
     locale: 'en-US',
     formatClockTimeFn: (ts, locale) => `${locale}:${ts}`,
     isActive: false,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -81,7 +81,7 @@ describe('iconForJobState', () => {
     ['running', 'icon-[lucide--zap]'],
     ['completed', 'icon-[lucide--check-check]'],
     ['failed', 'icon-[lucide--alert-circle]'],
-    ['cancelled', 'icon-[lucide--circle-slash]']
+    ['cancelled', 'icon-[lucide--circle-slash]'],
   ])('maps %s to its icon', ([state, icon]) => {
     expect(iconForJobState(state)).toBe(icon)
   })
@@ -96,7 +96,7 @@ describe('jobStateFromTask', () => {
 
   it.for<{ status: JobListItem['status']; state: JobState }>([
     { status: 'failed', state: 'failed' },
-    { status: 'cancelled', state: 'cancelled' }
+    { status: 'cancelled', state: 'cancelled' },
   ])('maps a $status job to the $state state', ({ status, state }) => {
     const task = new TaskItemImpl(createJob(status, { id: 'done-1' }))
 
@@ -111,22 +111,22 @@ describe('buildJobDisplay', () => {
     { reason: 'api_key_cap_exceeded', secondary: 'queue.heldBudgetUsedUp' },
     {
       reason: 'budget_check_unavailable',
-      secondary: 'queue.heldBudgetCheckUnavailable'
+      secondary: 'queue.heldBudgetCheckUnavailable',
     },
-    { reason: 'something_new', secondary: '' }
+    { reason: 'something_new', secondary: '' },
   ])('shows a held job as on hold for $reason', ({ reason, secondary }) => {
     const task = createTask({
       job: {
         status: 'held_budget',
-        budget_hold: { reason, can_resume: false }
-      }
+        budget_hold: { reason, can_resume: false },
+      },
     })
 
     expect(buildJobDisplay(task, 'held', createCtx())).toEqual({
       iconName: 'icon-[lucide--circle-pause]',
       primary: 'queue.onHold',
       secondary,
-      showClear: false
+      showClear: false,
     })
   })
 
@@ -135,13 +135,13 @@ describe('buildJobDisplay', () => {
       buildJobDisplay(
         createTask(),
         'pending',
-        createCtx({ showAddedHint: true })
-      )
+        createCtx({ showAddedHint: true }),
+      ),
     ).toEqual({
       iconName: 'icon-[lucide--check]',
       primary: 'queue.jobAddedToQueue',
       secondary: 'en-US:1710000000000',
-      showClear: true
+      showClear: true,
     })
   })
 
@@ -151,17 +151,17 @@ describe('buildJobDisplay', () => {
         iconName: 'icon-[lucide--loader-circle]',
         primary: 'queue.inQueue',
         secondary: 'en-US:1710000000000',
-        showClear: true
-      }
+        showClear: true,
+      },
     )
 
     expect(
-      buildJobDisplay(createTask(), 'initialization', createCtx())
+      buildJobDisplay(createTask(), 'initialization', createCtx()),
     ).toMatchObject({
       iconName: 'icon-[lucide--server-crash]',
       primary: 'queue.initializingAlmostReady',
       secondary: 'en-US:1710000000000',
-      showClear: true
+      showClear: true,
     })
   })
 
@@ -174,15 +174,15 @@ describe('buildJobDisplay', () => {
           isActive: true,
           totalPercent: 42.7,
           currentNodePercent: -10,
-          currentNodeName: 'KSampler'
-        })
-      )
+          currentNodeName: 'KSampler',
+        }),
+      ),
     ).toEqual({
       iconName: 'icon-[lucide--zap]',
       primary: 'sideToolbar.queueProgressOverlay.total(percent=43%)',
       secondary:
         'KSampler sideToolbar.queueProgressOverlay.colonPercent(percent=0%)',
-      showClear: true
+      showClear: true,
     })
   })
 
@@ -191,13 +191,13 @@ describe('buildJobDisplay', () => {
       buildJobDisplay(
         createTask({ job: { status: 'in_progress' } }),
         'running',
-        createCtx()
-      )
+        createCtx(),
+      ),
     ).toEqual({
       iconName: 'icon-[lucide--zap]',
       primary: 'g.running',
       secondary: '',
-      showClear: true
+      showClear: true,
     })
   })
 
@@ -206,7 +206,7 @@ describe('buildJobDisplay', () => {
       buildJobDisplay(
         createTask({
           job: {
-            status: 'completed'
+            status: 'completed',
           },
           executionTimeInSeconds: 3.51,
           previewOutput: {
@@ -215,18 +215,18 @@ describe('buildJobDisplay', () => {
             type: 'output',
             nodeId: '0',
             mediaType: 'images',
-            url: '/api/view?filename=preview.png&type=output&subfolder='
-          }
+            url: '/api/view?filename=preview.png&type=output&subfolder=',
+          },
         }),
         'completed',
-        createCtx()
-      )
+        createCtx(),
+      ),
     ).toEqual({
       iconName: 'icon-[lucide--check-check]',
       iconImageUrl: '/api/view?filename=preview.png&type=output&subfolder=',
       primary: 'preview.png',
       secondary: '3.51s',
-      showClear: false
+      showClear: false,
     })
   })
 
@@ -235,19 +235,19 @@ describe('buildJobDisplay', () => {
       buildJobDisplay(
         createTask({
           job: {
-            status: 'completed'
+            status: 'completed',
           },
           executionTime: 64_000,
-          executionTimeInSeconds: 64
+          executionTimeInSeconds: 64,
         }),
         'completed',
-        createCtx({ isCloud: true })
-      )
+        createCtx({ isCloud: true }),
+      ),
     ).toMatchObject({
       iconName: 'icon-[lucide--check-check]',
       primary: 'queue.completedIn(duration=1m 4s)',
       secondary: '64.00s',
-      showClear: false
+      showClear: false,
     })
   })
 
@@ -257,17 +257,17 @@ describe('buildJobDisplay', () => {
         createTask({
           job: {
             status: 'completed',
-            priority: 42
-          }
+            priority: 42,
+          },
         }),
         'completed',
-        createCtx()
-      )
+        createCtx(),
+      ),
     ).toMatchObject({
       iconName: 'icon-[lucide--check-check]',
       primary: 'g.job #42',
       secondary: '',
-      showClear: false
+      showClear: false,
     })
   })
 
@@ -276,7 +276,7 @@ describe('buildJobDisplay', () => {
       iconName: 'icon-[lucide--alert-circle]',
       primary: 'g.failed',
       secondary: 'g.failed',
-      showClear: true
+      showClear: true,
     })
   })
 
@@ -285,7 +285,7 @@ describe('buildJobDisplay', () => {
       iconName: 'icon-[lucide--circle-slash]',
       primary: 'g.cancelled',
       secondary: 'en-US:1710000000000',
-      showClear: true
+      showClear: true,
     })
   })
 })
@@ -296,21 +296,21 @@ describe('buildJobDisplay while a model downloads', () => {
     index: 1,
     count: 1,
     bytesDownloaded: 52428800,
-    bytesTotal: 152043520
+    bytesTotal: 152043520,
   }
 
   it('names the file and its size so far of the whole', () => {
     const display = buildJobDisplay(
       createTask(),
       'running',
-      createCtx({ modelDownload: download })
+      createCtx({ modelDownload: download }),
     )
 
     expect(display).toEqual({
       iconName: 'icon-[lucide--download]',
       primary: 'queue.downloadingModel(name=my_style_v2.safetensors)',
       secondary: 'queue.downloadedOfTotal(downloaded=50 MB,total=145 MB)',
-      showClear: true
+      showClear: true,
     })
   })
 
@@ -319,12 +319,12 @@ describe('buildJobDisplay while a model downloads', () => {
       createTask(),
       'pending',
       createCtx({
-        modelDownload: { ...download, index: 2, count: 3, bytesTotal: null }
-      })
+        modelDownload: { ...download, index: 2, count: 3, bytesTotal: null },
+      }),
     )
 
     expect(display.primary).toBe(
-      'queue.downloadingModelOf(name=my_style_v2.safetensors,index=2,count=3)'
+      'queue.downloadingModelOf(name=my_style_v2.safetensors,index=2,count=3)',
     )
     expect(display.secondary).toBe('50 MB')
   })
@@ -336,34 +336,34 @@ describe('withDeploymentBuildName', () => {
     release_id: 'rel-flux-3',
     name: 'production',
     build_name: 'Flux Studio',
-    release_version: 3
+    release_version: 3,
   }
 
   it('ends the queued time with the Build name', () => {
     const task = createTask({
-      job: { status: 'pending', deployment: onFluxStudio }
+      job: { status: 'pending', deployment: onFluxStudio },
     })
 
     expect(
       withDeploymentBuildName(
         buildJobDisplay(task, 'pending', createCtx()).secondary,
         task,
-        createCtx().t
-      )
+        createCtx().t,
+      ),
     ).toBe('queue.onBuild(detail=en-US:1710000000000,build=Flux Studio)')
   })
 
   it('shows the Build name alone when the row has no other detail', () => {
     const task = createTask({
-      job: { status: 'in_progress', deployment: onFluxStudio }
+      job: { status: 'in_progress', deployment: onFluxStudio },
     })
 
     expect(
       withDeploymentBuildName(
         buildJobDisplay(task, 'running', createCtx()).secondary,
         task,
-        createCtx().t
-      )
+        createCtx().t,
+      ),
     ).toBe('Flux Studio')
   })
 
@@ -371,37 +371,40 @@ describe('withDeploymentBuildName', () => {
     const task = createTask({
       job: {
         status: 'pending',
-        deployment: { ...onFluxStudio, build_name: undefined }
-      }
+        deployment: { ...onFluxStudio, build_name: undefined },
+      },
     })
 
     expect(
       withDeploymentBuildName(
         buildJobDisplay(task, 'pending', createCtx()).secondary,
         task,
-        createCtx().t
-      )
+        createCtx().t,
+      ),
     ).toBe('queue.onBuild(detail=en-US:1710000000000,build=production)')
   })
 
   it.for([
     ['a blank Build name', { build_name: '  ' }],
     ['a null Build name', { build_name: null }],
-    ['a malformed release version', { build_name: null, release_version: 'v3' }]
+    [
+      'a malformed release version',
+      { build_name: null, release_version: 'v3' },
+    ],
   ])('falls back to the deployment name for %s', ([, override]) => {
     const task = createTask({
       job: {
         status: 'pending',
-        deployment: { ...onFluxStudio, ...(override as object) }
-      }
+        deployment: { ...onFluxStudio, ...(override as object) },
+      },
     })
 
     expect(
       withDeploymentBuildName(
         buildJobDisplay(task, 'pending', createCtx()).secondary,
         task,
-        createCtx().t
-      )
+        createCtx().t,
+      ),
     ).toBe('queue.onBuild(detail=en-US:1710000000000,build=production)')
   })
 
@@ -412,8 +415,8 @@ describe('withDeploymentBuildName', () => {
       withDeploymentBuildName(
         buildJobDisplay(task, 'pending', createCtx()).secondary,
         task,
-        createCtx().t
-      )
+        createCtx().t,
+      ),
     ).toBe('en-US:1710000000000')
   })
 
@@ -421,16 +424,16 @@ describe('withDeploymentBuildName', () => {
     const task = createTask({
       job: {
         status: 'pending',
-        deployment: { deployment_id: 'dep-flux', release_id: 'rel-flux-3' }
-      }
+        deployment: { deployment_id: 'dep-flux', release_id: 'rel-flux-3' },
+      },
     })
 
     expect(
       withDeploymentBuildName(
         buildJobDisplay(task, 'pending', createCtx()).secondary,
         task,
-        createCtx().t
-      )
+        createCtx().t,
+      ),
     ).toBe('en-US:1710000000000')
   })
 
@@ -439,14 +442,14 @@ describe('withDeploymentBuildName', () => {
       legacy: false,
       locale: 'en',
       escapeParameter: true,
-      messages: { en: { queue: { onBuild: '{detail} · {build}' } } }
+      messages: { en: { queue: { onBuild: '{detail} · {build}' } } },
     }).global
     const task = createTask({
-      job: { status: 'pending', deployment: onFluxStudio }
+      job: { status: 'pending', deployment: onFluxStudio },
     })
 
     expect(withDeploymentBuildName('Pass 1/2 <b>', task, t)).toBe(
-      'Pass 1/2 <b> · Flux Studio'
+      'Pass 1/2 <b> · Flux Studio',
     )
   })
 })

@@ -73,12 +73,12 @@ async function onSave() {
     dialogStore.closeDialog({ key: 'edit-workspace' })
     toast.success(t('workspacePanel.toast.workspaceUpdated.title'), {
       description: t('workspacePanel.toast.workspaceUpdated.message'),
-      duration: 5000
+      duration: 5000,
     })
   } catch (error) {
     console.error('[EditWorkspaceDialog] Failed to update workspace:', error)
     toast.error(t('workspacePanel.toast.failedToUpdateWorkspace'), {
-      description: getErrorMessage(error) ?? t('g.unknownError')
+      description: getErrorMessage(error) ?? t('g.unknownError'),
     })
   } finally {
     loading.value = false

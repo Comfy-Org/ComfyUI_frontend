@@ -3,7 +3,7 @@ import { extractLayerState } from '@comfyorg/layer-editor/persistence/compositor
 import { setCompositorWidgetValue } from '@/renderer/extensions/layerEditor/compositor/compositorWidgets'
 import {
   getCompositorInputsFingerprint,
-  setCompositorPreviewOverride
+  setCompositorPreviewOverride,
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
 import type { SceneNode } from '@comfyorg/layer-editor/node'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -26,7 +26,7 @@ export interface CompositorPreviewSession {
 
 export function saveCompositorLayerState(
   session: CompositorLayerStateSession,
-  node: LGraphNode
+  node: LGraphNode,
 ): boolean {
   try {
     const layerState = extractLayerState(
@@ -34,11 +34,11 @@ export function saveCompositorLayerState(
       session.layers.value,
       session.layerFlips,
       getCompositorInputsFingerprint(node),
-      session.inputLayerIds()
+      session.inputLayerIds(),
     )
     if (!layerState.inputs) {
       console.warn(
-        '[Compositor] no inputs fingerprint; layer state would be unrestorable'
+        '[Compositor] no inputs fingerprint; layer state would be unrestorable',
       )
       return false
     }
@@ -52,7 +52,7 @@ export function saveCompositorLayerState(
 
 export async function saveCompositorPreview(
   session: CompositorPreviewSession,
-  node: LGraphNode
+  node: LGraphNode,
 ): Promise<void> {
   try {
     session.editor.render()

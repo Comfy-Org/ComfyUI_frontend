@@ -4,7 +4,7 @@ import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   agentTest as test,
-  FUNDS_UNAVAILABLE_MESSAGE
+  FUNDS_UNAVAILABLE_MESSAGE,
 } from '@e2e/tests/agent/agentPanelMocks'
 
 test.describe(
@@ -17,7 +17,7 @@ test.describe(
 
     async function rejectOneSend({
       agentPanel,
-      postedMessages
+      postedMessages,
     }: {
       agentPanel: AgentPanel
       postedMessages: string[]
@@ -27,7 +27,7 @@ test.describe(
       await agentPanel.composer.fill(prompt)
       await agentPanel.composer.press('Enter')
       await expect(agentPanel.pendingSendError).toContainText(
-        FUNDS_UNAVAILABLE_MESSAGE
+        FUNDS_UNAVAILABLE_MESSAGE,
       )
       await expect(agentPanel.composer).toHaveText('')
       await expect(agentPanel.retryPendingButton).toBeDisabled()
@@ -37,7 +37,7 @@ test.describe(
 
     test('disables Retry while Retry-After holds and leaves the composer free', async ({
       agentPanel,
-      postedMessages
+      postedMessages,
     }) => {
       await rejectOneSend({ agentPanel, postedMessages })
 
@@ -52,7 +52,7 @@ test.describe(
 
     test('allows sending a new prompt from the composer while the failed message waits', async ({
       agentPanel,
-      postedMessages
+      postedMessages,
     }) => {
       await rejectOneSend({ agentPanel, postedMessages })
 
@@ -63,7 +63,7 @@ test.describe(
 
       await expect.poll(() => postedMessages).toHaveLength(2)
       expect(
-        zAgentPostMessageRequest.parse(JSON.parse(postedMessages[1]))
+        zAgentPostMessageRequest.parse(JSON.parse(postedMessages[1])),
       ).toMatchObject({ content: followUp })
       await expect(agentPanel.composer).toHaveText('')
       await expect(agentPanel.userMessageBubbles).toHaveText([prompt, followUp])
@@ -75,7 +75,7 @@ test.describe(
       test('enables Retry after the delay and retries the failed message once', async ({
         agentPanel,
         page,
-        postedMessages
+        postedMessages,
       }) => {
         await page.clock.install()
         await agentPanel.open()
@@ -84,7 +84,7 @@ test.describe(
         await agentPanel.composer.fill(prompt)
         await agentPanel.composer.press('Enter')
         await expect(agentPanel.pendingSendError).toContainText(
-          FUNDS_UNAVAILABLE_MESSAGE
+          FUNDS_UNAVAILABLE_MESSAGE,
         )
         await expect(agentPanel.composer).toHaveText('')
         await expect(agentPanel.retryPendingButton).toBeDisabled()
@@ -100,5 +100,5 @@ test.describe(
         await expect(agentPanel.userMessageBubbles).toHaveText([prompt])
       })
     })
-  }
+  },
 )

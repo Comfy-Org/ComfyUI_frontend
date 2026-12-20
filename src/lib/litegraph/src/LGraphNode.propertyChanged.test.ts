@@ -43,38 +43,38 @@ describe('LGraphNode shell-state change events', () => {
         nodeId: node.id,
         property: 'title',
         oldValue: 'Test Node',
-        newValue: 'New Title'
+        newValue: 'New Title',
       },
       {
         nodeId: node.id,
         property: 'mode',
         oldValue: LGraphEventMode.ALWAYS,
-        newValue: LGraphEventMode.NEVER
+        newValue: LGraphEventMode.NEVER,
       },
       {
         nodeId: node.id,
         property: 'color',
         oldValue: undefined,
-        newValue: '#123456'
+        newValue: '#123456',
       },
       {
         nodeId: node.id,
         property: 'bgcolor',
         oldValue: undefined,
-        newValue: '#654321'
+        newValue: '#654321',
       },
       {
         nodeId: node.id,
         property: 'shape',
         oldValue: undefined,
-        newValue: RenderShape.ROUND
+        newValue: RenderShape.ROUND,
       },
       {
         nodeId: node.id,
         property: 'showAdvanced',
         oldValue: undefined,
-        newValue: true
-      }
+        newValue: true,
+      },
     ])
   })
 

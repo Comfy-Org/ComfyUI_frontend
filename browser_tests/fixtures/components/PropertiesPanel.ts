@@ -21,14 +21,14 @@ export class PropertiesPanel {
     this.panelTitle = this.root.locator('h3')
     this.searchBox = this.root.getByPlaceholder(/^Search/)
     this.toggleButton = page.getByRole('button', {
-      name: 'Toggle properties panel'
+      name: 'Toggle properties panel',
     })
     this.closeButton = this.root.getByRole('button', {
-      name: 'Toggle properties panel'
+      name: 'Toggle properties panel',
     })
     this.expandAllButton = this.root.getByRole('button', { name: 'Expand all' })
     this.collapseAllButton = this.root.getByRole('button', {
-      name: 'Collapse all'
+      name: 'Collapse all',
     })
     this.errorsTab = this.root.getByTestId(TestIds.propertiesPanel.errorsTab)
     this.titleEditor = new TitleEditor(this.root)
@@ -97,11 +97,11 @@ export class PropertiesPanel {
   /** Drag the widget row at `fromIndex` down onto the row at `toIndex`. */
   async dragSectionWidgetRow(
     fromIndex: number,
-    toIndex: number
+    toIndex: number,
   ): Promise<void> {
     await expect(this.sectionWidgetsList).toHaveAttribute(
       'data-draggable-ready',
-      'true'
+      'true',
     )
 
     const rows = this.sectionWidgetRows
@@ -121,7 +121,7 @@ export class PropertiesPanel {
     try {
       await expect(rows.nth(fromIndex)).toHaveClass(/\bis-draggable\b/)
       await mouse.move(to.x + to.width / 2, dropY, {
-        steps: 20
+        steps: 20,
       })
       await expect
         .poll(async () => {
@@ -152,7 +152,7 @@ export class PropertiesPanel {
   async renameParameterLabel(
     currentLabel: string,
     nextLabel: string,
-    defaultLabel: string
+    defaultLabel: string,
   ): Promise<void> {
     await this.root
       .getByRole('tab', { name: 'Parameters', exact: true })
@@ -166,17 +166,17 @@ export class PropertiesPanel {
 
   async clearParameterLabel(
     currentLabel: string,
-    defaultLabel: string
+    defaultLabel: string,
   ): Promise<void> {
     await this.root.getByText(currentLabel, { exact: true }).click()
     const labelInput = this.root.getByPlaceholder(defaultLabel, { exact: true })
     await labelInput.clear()
     await labelInput.press('Enter')
     await expect(
-      this.root.getByText(defaultLabel, { exact: true })
+      this.root.getByText(defaultLabel, { exact: true }),
     ).toBeVisible()
     await expect(
-      this.root.getByText(currentLabel, { exact: true })
+      this.root.getByText(currentLabel, { exact: true }),
     ).toHaveCount(0)
   }
 

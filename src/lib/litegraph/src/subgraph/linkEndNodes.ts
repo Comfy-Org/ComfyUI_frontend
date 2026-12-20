@@ -2,13 +2,13 @@ import type {
   LGraph,
   LGraphNode,
   SubgraphInputNode,
-  SubgraphOutputNode
+  SubgraphOutputNode,
 } from '@comfyorg/graph-model/entityRegistry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 
 import { isSubgraph } from './subgraphTypeGuards'
@@ -18,7 +18,7 @@ export type SourceNode = LGraphNode | SubgraphInputNode
 
 /** Whether a link source is a subgraph's input node rather than a node. */
 export function isSubgraphInputNode(
-  node: Pick<SourceNode, 'id'>
+  node: Pick<SourceNode, 'id'>,
 ): node is SubgraphInputNode {
   return node.id === SUBGRAPH_INPUT_ID
 }
@@ -26,7 +26,7 @@ export function isSubgraphInputNode(
 /** The node or subgraph input node that links with origin `id` leave from. */
 export function sourceNodeById(
   graph: LGraph,
-  id: NodeId
+  id: NodeId,
 ): SourceNode | undefined {
   return id === SUBGRAPH_INPUT_ID && isSubgraph(graph)
     ? graph.inputNode
@@ -43,7 +43,7 @@ export type TargetNode = LGraphNode | SubgraphOutputNode
 
 /** Whether a link target is a subgraph's output node rather than a node. */
 export function isSubgraphOutputNode(
-  node: Pick<TargetNode, 'id'>
+  node: Pick<TargetNode, 'id'>,
 ): node is SubgraphOutputNode {
   return node.id === SUBGRAPH_OUTPUT_ID
 }
@@ -51,7 +51,7 @@ export function isSubgraphOutputNode(
 /** The node or subgraph output node that links with target `id` arrive at. */
 export function targetNodeById(
   graph: LGraph,
-  id: NodeId
+  id: NodeId,
 ): TargetNode | undefined {
   return id === SUBGRAPH_OUTPUT_ID && isSubgraph(graph)
     ? graph.outputNode

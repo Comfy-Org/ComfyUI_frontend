@@ -117,7 +117,7 @@ import { toFiniteNumber } from '@/platform/billing/api/customerEventParams'
 import type { AuditLog } from '@/platform/billing/api/customerEventsService'
 import {
   EventType,
-  useCustomerEventsService
+  useCustomerEventsService,
 } from '@/platform/billing/api/customerEventsService'
 
 const { t } = useI18n()
@@ -141,13 +141,13 @@ const routingPending = computed(() => !shouldUseWorkspaceBilling.value)
 const pagination = ref({
   page: 1,
   limit: 7,
-  total: 0
+  total: 0,
 })
 
 const showMemberColumn = computed(
   () =>
     flags.billingNewUxEnabled &&
-    events.value.some((e) => e.member_display_name || e.member_email)
+    events.value.some((e) => e.member_display_name || e.member_email),
 )
 
 function memberLabel(event: ActivityEvent) {
@@ -180,14 +180,14 @@ const loadEvents = async () => {
   try {
     const params = {
       page: pagination.value.page,
-      limit: pagination.value.limit
+      limit: pagination.value.limit,
     }
     const response = await readWorkspaceBillingEvents(params)
 
     // Completion telemetry must run even when a mid-checkout route flip
     // supersedes this load.
     const completedTopup = usePendingTopup().consumeCompletedTopup(
-      response?.events
+      response?.events,
     )
     if (completedTopup) {
       const telemetry = useTelemetry()
@@ -196,7 +196,7 @@ const loadEvents = async () => {
         operation: 'topup',
         stage: 'succeeded',
         outcome: 'success',
-        duration_ms: Date.now() - completedTopup.startedAtMs
+        duration_ms: Date.now() - completedTopup.startedAtMs,
       })
     }
 
@@ -272,7 +272,7 @@ watch(
   [
     shouldUseWorkspaceBilling,
     () => workspaceStore.activeWorkspaceId,
-    workspaceInitSettled
+    workspaceInitSettled,
   ],
   ([, workspaceId], previous) => {
     if (previous !== undefined && previous[1] !== workspaceId) {
@@ -282,10 +282,10 @@ watch(
       console.error('Error loading events:', error)
     })
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 defineExpose({
-  refresh
+  refresh,
 })
 </script>

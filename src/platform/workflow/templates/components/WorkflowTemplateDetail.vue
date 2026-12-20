@@ -7,7 +7,7 @@ import WorkflowTemplateDetailGroup from '@/platform/workflow/templates/component
 import Button from '@comfyorg/design-system/button/Button'
 import type {
   TemplateDetailGroup,
-  TemplateAssetSetup
+  TemplateAssetSetup,
 } from '@/platform/workflow/templates/types/templateDetail'
 
 const {
@@ -17,7 +17,7 @@ const {
   cloudUrl,
   isPartnerNode = false,
   openPending = false,
-  assetSetup
+  assetSetup,
 } = defineProps<{
   title: string
   description: string
@@ -49,7 +49,7 @@ const downloadAssetsAndOpenLabel = computed(() => {
 })
 
 defineExpose({
-  focus: () => detailRoot.value?.focus()
+  focus: () => detailRoot.value?.focus(),
 })
 </script>
 
@@ -82,7 +82,7 @@ defineExpose({
                 t(
                   isPartnerNode
                     ? 'templateWorkflows.detail.partnerNodeTitle'
-                    : 'templateWorkflows.detail.cloudUpsellTitle'
+                    : 'templateWorkflows.detail.cloudUpsellTitle',
                 )
               }}
             </h3>
@@ -91,7 +91,7 @@ defineExpose({
                 t(
                   isPartnerNode
                     ? 'templateWorkflows.detail.partnerNodeDescription'
-                    : 'templateWorkflows.detail.cloudUpsellDescription'
+                    : 'templateWorkflows.detail.cloudUpsellDescription',
                 )
               }}
             </p>

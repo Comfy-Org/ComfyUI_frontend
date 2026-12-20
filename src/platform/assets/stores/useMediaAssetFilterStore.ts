@@ -9,6 +9,6 @@ export const useMediaAssetFilterStore = defineStore('mediaAssetFilter', () => {
 
   return {
     mediaTypeFilters,
-    dateFilter
+    dateFilter,
   }
 })

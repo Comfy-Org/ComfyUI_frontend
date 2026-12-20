@@ -5,7 +5,7 @@ import {
   AGENT_NODE_IDS,
   addFiveLoadImageNodes,
   addLoadImageNode,
-  deleteNode
+  deleteNode,
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
 
@@ -16,7 +16,7 @@ test.describe(
     test.describe.configure({ timeout: 60_000 })
 
     test('GOLDEN PATH: "add 5 load image nodes" puts five nodes on the canvas', async ({
-      page
+      page,
     }) => {
       const agent = new AgentRemoteApplyHarness(page)
       await agent.setUp()
@@ -44,7 +44,7 @@ test.describe(
     })
 
     test('GOLDEN PATH: a node the agent reports deleting is gone from the canvas', async ({
-      page
+      page,
     }) => {
       const agent = new AgentRemoteApplyHarness(page)
       await agent.setUp()
@@ -76,7 +76,7 @@ test.describe(
     })
 
     test('a reconnect replays the delta instead of duplicating the graph', async ({
-      page
+      page,
     }) => {
       const agent = new AgentRemoteApplyHarness(page)
       await agent.setUp()
@@ -103,5 +103,5 @@ test.describe(
         await expect(agent.node(nodeId)).toHaveCount(1)
       }
     })
-  }
+  },
 )

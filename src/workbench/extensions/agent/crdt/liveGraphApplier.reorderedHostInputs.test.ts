@@ -7,7 +7,7 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -16,7 +16,7 @@ import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import { LiveGraphApplier } from './liveGraphApplier'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 const HOST_ID = 108
@@ -27,13 +27,13 @@ function buildHost() {
     rootGraph: graph,
     inputs: [
       { name: 'seed', type: 'INT' },
-      { name: 'steps', type: 'INT' }
-    ]
+      { name: 'steps', type: 'INT' },
+    ],
   })
   const interior = new LGraphNode('Interior')
   for (const [name, value] of [
     ['seed', 1],
-    ['steps', 20]
+    ['steps', 20],
   ] as const) {
     const input = interior.addInput(name, 'INT')
     input.widget = { name }
@@ -62,22 +62,22 @@ function mintHostDoc(host: SubgraphNode) {
             name,
             type: 'INT',
             link: null,
-            widget: { name }
+            widget: { name },
           })),
-          widgets_values: [1, 20]
-        }
+          widgets_values: [1, 20],
+        },
       ],
       links: [],
-      definitions: { subgraphs: [host.subgraph.asSerialisable()] }
+      definitions: { subgraphs: [host.subgraph.asSerialisable()] },
     },
-    { types: {} }
+    { types: {} },
   )
 }
 
 function applyHostArray(
   graph: LGraph,
   minted: ReturnType<typeof mintHostDoc>,
-  values: number[]
+  values: number[],
 ) {
   const { doc, collector } = minted
   collector.take()
@@ -89,7 +89,7 @@ function applyHostArray(
   return new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
     doc,
     collector.take(),
-    { actor: 'agent:test', opIds: ['op-1'] }
+    { actor: 'agent:test', opIds: ['op-1'] },
   )
 }
 
@@ -108,7 +108,7 @@ function reorderLive(host: SubgraphNode, names: string[]) {
       const widget = host.widgets.find((candidate) => candidate.name === name)
       if (!widget) throw new Error(`host has no widget ${name}`)
       return widget
-    })
+    }),
   )
 }
 
@@ -117,7 +117,7 @@ describe('LiveGraphApplier host value array after a local input reorder (FRONT-5
     const { graph, host } = buildHost()
     const minted = mintHostDoc(host)
     expect(readDocPromotedWidgets(minted.doc, String(HOST_ID))).toMatchObject({
-      promotedNames: ['seed', 'steps']
+      promotedNames: ['seed', 'steps'],
     })
     reorderLive(host, ['steps', 'seed'])
     expect(promotedOrder(host)).toEqual(['steps', 'seed'])

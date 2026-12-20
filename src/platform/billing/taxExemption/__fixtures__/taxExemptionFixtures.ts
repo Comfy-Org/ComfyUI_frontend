@@ -1,10 +1,10 @@
 import type {
   TaxExemptionPort,
-  TaxExemptionStatus
+  TaxExemptionStatus,
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 import {
   parseTaxExemption,
-  parseTaxExemptionUpload
+  parseTaxExemptionUpload,
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 
 export const FIXTURE_WORKSPACE_ID = 'ws-studio'
@@ -27,12 +27,12 @@ export const taxExemptionBodies = {
     ...certificate,
     can_upload: false,
     status: 'under_review',
-    submitted_at: '2027-01-05T17:00:00Z'
+    submitted_at: '2027-01-05T17:00:00Z',
   },
   needs_changes: {
     ...certificate,
     status: 'needs_changes',
-    reason: FIXTURE_NEEDS_CHANGES_REASON
+    reason: FIXTURE_NEEDS_CHANGES_REASON,
   },
   declined: { ...certificate, can_upload: false, status: 'declined' },
   approved: {
@@ -40,9 +40,9 @@ export const taxExemptionBodies = {
     can_upload: false,
     status: 'approved',
     effective_from: '2027-01-12',
-    effective_to: '2028-01-11'
+    effective_to: '2028-01-11',
   },
-  expired: { ...certificate, status: 'expired', effective_to: '2028-01-11' }
+  expired: { ...certificate, status: 'expired', effective_to: '2028-01-11' },
 } as const satisfies Record<TaxExemptionStatus, object>
 
 interface FixtureOptions {
@@ -55,8 +55,8 @@ export function fixtureTaxExemptionPort(
   status: TaxExemptionStatus | 'unavailable',
   {
     served: overrides = {},
-    upload = { status: 200, body: taxExemptionBodies.under_review }
-  }: FixtureOptions = {}
+    upload = { status: 200, body: taxExemptionBodies.under_review },
+  }: FixtureOptions = {},
 ): TaxExemptionPort {
   return {
     async read(workspaceId) {
@@ -68,6 +68,6 @@ export function fixtureTaxExemptionPort(
     },
     async upload(workspaceId) {
       return parseTaxExemptionUpload(upload.status, upload.body, workspaceId)
-    }
+    },
   }
 }

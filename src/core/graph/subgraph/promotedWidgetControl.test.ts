@@ -8,7 +8,7 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
@@ -23,14 +23,14 @@ class SeedNode extends LGraphNode {
     const seed = this.addWidget('number', 'seed', 1, () => {}, {
       min: 0,
       max: 1_000_000,
-      step2: 1
+      step2: 1,
     })
     const control = this.addWidget(
       'combo',
       'control_after_generate',
       controlMode,
       () => {},
-      { values: ['fixed', 'increment', 'decrement', 'randomize'] }
+      { values: ['fixed', 'increment', 'decrement', 'randomize'] },
     )
     control[IS_CONTROL_WIDGET] = true
     control.beforeQueued = () => {}
@@ -72,7 +72,7 @@ describe('applyPromotedWidgetControl', () => {
     onTestFinished(
       onGraphIntent((event) => {
         if (event.type === 'set_widget') seen.push(isAutomaticWidgetWrite())
-      })
+      }),
     )
 
     applyPromotedWidgetControl(host, 'afterQueued')

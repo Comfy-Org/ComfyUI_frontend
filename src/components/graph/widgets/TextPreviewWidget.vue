@@ -49,7 +49,7 @@ const formattedText = computed(() => {
     (_m, label, url) => {
       tokens.push({ label: String(label), url: String(url) })
       return `__LNK${tokens.length - 1}__`
-    }
+    },
   )
 
   // Escape HTML-significant characters BEFORE linkifying so bracket-delimited
@@ -75,7 +75,7 @@ const formattedText = computed(() => {
   // tag (img, script, iframe, etc.) to keep the v-html trust boundary tight.
   return DOMPurify.sanitize(html, {
     ALLOWED_TAGS: ['a', 'br'],
-    ALLOWED_ATTR: ['href', 'target', 'rel']
+    ALLOWED_ATTR: ['href', 'target', 'rel'],
   })
 })
 </script>

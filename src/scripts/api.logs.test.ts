@@ -11,19 +11,19 @@ describe('api.getLogs', () => {
     {
       name: 'local JSON string',
       data: '2026-09-15T12:34:56 - ready\n',
-      expected: '2026-09-15T12:34:56 - ready\n'
+      expected: '2026-09-15T12:34:56 - ready\n',
     },
     {
       name: 'cloud JSON array',
       data: [{ level: 'info', message: 'System is running normally' }],
       expected:
-        '[\n  {\n    "level": "info",\n    "message": "System is running normally"\n  }\n]'
+        '[\n  {\n    "level": "info",\n    "message": "System is running normally"\n  }\n]',
     },
     {
       name: 'empty response body',
       data: undefined,
-      expected: ''
-    }
+      expected: '',
+    },
   ])('returns text for $name', async ({ data, expected }) => {
     vi.mocked(axios.get).mockResolvedValueOnce({ data })
 
@@ -40,7 +40,7 @@ describe('api.subscribeLogs', () => {
     expect(axios.patch).toHaveBeenCalledWith(
       expect.stringContaining('/logs/subscribe'),
       expect.objectContaining({ enabled: true }),
-      { timeout: FETCH_RESPONSE_HEADERS_TIMEOUT_MS }
+      { timeout: FETCH_RESPONSE_HEADERS_TIMEOUT_MS },
     )
   })
 })

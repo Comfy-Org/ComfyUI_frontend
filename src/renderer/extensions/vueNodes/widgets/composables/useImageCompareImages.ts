@@ -18,7 +18,7 @@ const NO_IMAGES: readonly string[] = []
 
 export function useImageCompareImages(
   node: ComputedRef<LGraphNode | null | undefined>,
-  renderedNodeId: NodeId
+  renderedNodeId: NodeId,
 ): {
   beforeImages: ComputedRef<readonly string[]>
   afterImages: ComputedRef<readonly string[]>
@@ -44,12 +44,12 @@ export function useImageCompareImages(
   function sideImages(inputName: string, outputKey: string) {
     const upstream = upstreamImages(inputName)
     return computed<readonly string[]>(() =>
-      upstream.value?.length ? upstream.value : savedImages(outputKey)
+      upstream.value?.length ? upstream.value : savedImages(outputKey),
     )
   }
 
   return {
     beforeImages: sideImages(BEFORE_INPUT, BEFORE_OUTPUT),
-    afterImages: sideImages(AFTER_INPUT, AFTER_OUTPUT)
+    afterImages: sideImages(AFTER_INPUT, AFTER_OUTPUT),
   }
 }

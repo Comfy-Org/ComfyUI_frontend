@@ -14,7 +14,7 @@ export const useInstalledPacks = (options: UseNodePacksOptions = {}) => {
   const lastFetchedIds = ref<string>('')
 
   const installedPackIds = computed(() =>
-    Array.from(comfyManagerStore.installedPacksIds)
+    Array.from(comfyManagerStore.installedPacksIds),
   )
 
   const { startFetch, cleanup, error, isLoading, nodePacks, isReady } =
@@ -63,7 +63,7 @@ export const useInstalledPacks = (options: UseNodePacksOptions = {}) => {
       if (id) {
         result.push({
           id,
-          version: pack.ver
+          version: pack.ver,
         })
       }
     }
@@ -78,6 +78,6 @@ export const useInstalledPacks = (options: UseNodePacksOptions = {}) => {
     installedPacks: nodePacks,
     installedPacksWithVersions,
     startFetchInstalled,
-    filterInstalledPack
+    filterInstalledPack,
   }
 }

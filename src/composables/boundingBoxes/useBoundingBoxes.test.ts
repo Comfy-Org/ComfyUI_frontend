@@ -8,7 +8,7 @@ import {
   nextTick,
   reactive,
   ref,
-  shallowRef
+  shallowRef,
 } from 'vue'
 
 import { isBoundingBox } from './boundingBoxesUtil'
@@ -23,7 +23,7 @@ const appState = vi.hoisted(() => ({
   graphId: 'graph-0',
   canvasGraphId: 'graph-0',
   canvasNode: null as MockNode | null,
-  rootGraphEvents: new EventTarget()
+  rootGraphEvents: new EventTarget(),
 }))
 const incomingBoxes = shallowRef<BoundingBox[] | undefined>()
 const backgroundUrl = shallowRef<string | undefined>()
@@ -38,18 +38,18 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
       return {
         id: appState.graphId,
         subgraphs: new Map(),
-        getNodeById: () => appState.node
+        getNodeById: () => appState.node,
       }
     },
     canvas: {
       get graph() {
         return {
           id: appState.canvasGraphId,
-          getNodeById: () => appState.canvasNode ?? appState.node
+          getNodeById: () => appState.canvasNode ?? appState.node,
         }
-      }
-    }
-  }
+      },
+    },
+  },
 }))
 
 vi.mock(
@@ -58,9 +58,9 @@ vi.mock(
     useBoundingBoxesSources: () => ({
       incomingBoxes: computed(() => incomingBoxes.value),
       backgroundUrl: computed(() => backgroundUrl.value),
-      backgroundConnected: computed(() => backgroundConnected.value)
-    })
-  })
+      backgroundConnected: computed(() => backgroundConnected.value),
+    }),
+  }),
 )
 
 const ctx = {
@@ -82,7 +82,7 @@ const ctx = {
   font: '',
   fillStyle: '',
   strokeStyle: '',
-  lineWidth: 0
+  lineWidth: 0,
 } as unknown as CanvasRenderingContext2D
 
 function makeCanvas(): HTMLCanvasElement {
@@ -99,7 +99,7 @@ function makeCanvas(): HTMLCanvasElement {
     height: 100,
     x: 0,
     y: 0,
-    toJSON: () => ({})
+    toJSON: () => ({}),
   })
   el.focus = () => {}
   el.setPointerCapture = () => {}
@@ -117,8 +117,8 @@ function makeNode(): MockNode {
       { name: 'width', value: 512 },
       { name: 'height', value: 512 },
       { name: 'bboxes', type: 'boundingboxes', value: [] },
-      { name: 'last_incoming', value: [] }
-    ]
+      { name: 'last_incoming', value: [] },
+    ],
   }
 }
 
@@ -132,7 +132,7 @@ const setLastIncomingOf = (node: MockNode, value: BoundingBox[]) => {
 const pe = (
   clientX: number,
   clientY: number,
-  over: Partial<PointerEvent> = {}
+  over: Partial<PointerEvent> = {},
 ) =>
   ({
     button: 0,
@@ -142,7 +142,7 @@ const pe = (
     pointerId: 1,
     preventDefault: () => {},
     stopPropagation: () => {},
-    ...over
+    ...over,
   }) as unknown as PointerEvent
 
 const flush = async () => {
@@ -170,7 +170,7 @@ function bboxesWidget(name: string): WidgetId {
 function setup(
   initial: unknown = [],
   widgetId: WidgetId = bboxesWidget('bboxes'),
-  maxBoxes?: number
+  maxBoxes?: number,
 ) {
   let captured: Captured | undefined
   const Harness = defineComponent({
@@ -183,11 +183,11 @@ function setup(
         inlineEditorEl,
         modelValue,
         widgetId,
-        maxBoxes
+        maxBoxes,
       })
       captured = { canvasEl, modelValue, ...api }
       return () => h('div')
-    }
+    },
   })
   render(Harness)
   captured!.canvasEl.value = makeCanvas()
@@ -200,7 +200,7 @@ const box = (over: Partial<BoundingBox> = {}): BoundingBox => ({
   width: 256,
   height: 256,
   metadata: { type: 'obj', text: '', desc: '', palette: ['#ff0000'] },
-  ...over
+  ...over,
 })
 
 let graphCounter = 0
@@ -240,13 +240,13 @@ describe('useBoundingBoxes initialization', () => {
     const c = setup()
     expect(c.containedCanvasStyle.value).toEqual({
       aspectRatio: '1024 / 512',
-      width: 'min(100cqw, 100cqh * 1024 / 512)'
+      width: 'min(100cqw, 100cqh * 1024 / 512)',
     })
   })
 
   it.for([
     ['an object', { x: 0, y: 0, width: 10, height: 10 }],
-    ['a string', '[{"x":0}]']
+    ['a string', '[{"x":0}]'],
   ])('opens empty and keeps a saved value that is %s', ([, saved]) => {
     const c = setup(saved)
     expect(c.hasRegions.value).toBe(false)
@@ -377,7 +377,7 @@ describe('useBoundingBoxes region editing', () => {
     c.onCanvasKeyDown({
       key: 'Delete',
       preventDefault: () => {},
-      stopPropagation: () => {}
+      stopPropagation: () => {},
     } as unknown as KeyboardEvent)
     await flush()
     expect(modelBoxes(c)).toHaveLength(0)
@@ -438,7 +438,7 @@ describe('useBoundingBoxes node history', () => {
     expect(modelBoxes(c)[0]).toMatchObject({
       x: 102,
       width: 512,
-      metadata: { type: 'obj' }
+      metadata: { type: 'obj' },
     })
   })
 
@@ -474,7 +474,7 @@ describe('useBoundingBoxes node history', () => {
     c.onCanvasKeyDown({
       key: 'Delete',
       preventDefault: () => {},
-      stopPropagation: () => {}
+      stopPropagation: () => {},
     } as unknown as KeyboardEvent)
     await flush()
     expect(c.canRedo.value).toBe(false)
@@ -580,7 +580,7 @@ describe('useBoundingBoxes inline editor', () => {
       expect(() => c.onDoubleClick(pe(90, 90))).not.toThrow()
       await flush()
       expect(c.inlineEditor.value).toBeNull()
-    }
+    },
   )
 
   it('closes the inline editor on Escape', async () => {
@@ -880,18 +880,18 @@ describe('useBoundingBoxes max boxes', () => {
   it.for([
     { existing: 1, maxBoxes: 2, expected: 2 },
     { existing: 1, maxBoxes: 1, expected: 1 },
-    { existing: 2, maxBoxes: 1, expected: 1 }
+    { existing: 2, maxBoxes: 1, expected: 1 },
   ])(
     'leaves $expected boxes after drawing with $existing of $maxBoxes',
     async ({ existing, maxBoxes, expected }) => {
       const c = setup(
         Array.from({ length: existing }, () => box()),
         bboxesWidget('bboxes'),
-        maxBoxes
+        maxBoxes,
       )
       await drawInEmptyArea(c)
       expect(modelBoxes(c)).toHaveLength(expected)
-    }
+    },
   )
 
   it('still moves an existing box at the limit', async () => {
@@ -907,7 +907,7 @@ describe('useBoundingBoxes max boxes', () => {
   it.for([
     { maxBoxes: 1, x: 80, cursor: 'not-allowed' },
     { maxBoxes: 1, x: 30, cursor: 'crosshair' },
-    { maxBoxes: 2, x: 80, cursor: 'crosshair' }
+    { maxBoxes: 2, x: 80, cursor: 'crosshair' },
   ])(
     'shows a $cursor cursor at x=$x with a limit of $maxBoxes',
     async ({ maxBoxes, x, cursor }) => {
@@ -915,7 +915,7 @@ describe('useBoundingBoxes max boxes', () => {
       c.onCanvasPointerMove(pe(x, x))
       await flush()
       expect(c.canvasCursor.value).toBe(cursor)
-    }
+    },
   )
 
   function numbered(count: number) {
