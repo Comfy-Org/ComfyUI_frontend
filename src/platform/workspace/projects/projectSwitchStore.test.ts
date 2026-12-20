@@ -1,9 +1,13 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { union } from 'es-toolkit'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  createCanvas,
+  keyEvent,
+} from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
@@ -782,39 +786,56 @@ describe('useProjectSwitchStore', () => {
     )
   })
 
+  function installCanvas() {
+    const canvas = createCanvas(new LGraph())
+    const app = useApp()
+    const previousCanvas = app.canvas
+    app.canvas = canvas
+    onTestFinished(() => {
+      app.canvas = previousCanvas
+      canvas.unbindEvents()
+      canvas.canvas.remove()
+    })
+    return canvas
+  }
+
   it.for([{ initialReadOnly: false }, { initialReadOnly: true }])(
     'locks canvas editing during a delayed switch and restores read_only=$initialReadOnly',
     async ({ initialReadOnly }) => {
-      const canvas = fromPartial<LGraphCanvas>({ read_only: initialReadOnly })
-      const app = useApp()
-      const previousCanvas = app.canvas
-      app.canvas = canvas
-      try {
-        const projectSwitch = await loadedSwitch()
+      const canvas = installCanvas()
+      canvas.read_only = initialReadOnly
+      const projectSwitch = await loadedSwitch()
 
-        let finishSync!: () => void
-        vi.mocked(useWorkflowStore().syncWorkflows).mockImplementationOnce(
-          () =>
-            new Promise<void>((resolve) => {
-              finishSync = resolve
-            }),
-        )
+      let finishSync!: () => void
+      vi.mocked(useWorkflowStore().syncWorkflows).mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishSync = resolve
+          }),
+      )
 
-        const switching = projectSwitch.switchTo('proj-studio')
-        await vi.waitFor(() => expect(finishSync).toBeTypeOf('function'))
+      const switching = projectSwitch.switchTo('proj-studio')
+      await vi.waitFor(() => expect(finishSync).toBeTypeOf('function'))
 
-        expect(projectSwitch.isSwitching).toBe(true)
-        expect(canvas.read_only).toBe(true)
+      expect(projectSwitch.isSwitching).toBe(true)
+      expect(canvas.read_only).toBe(true)
 
-        finishSync()
-        expect(await switching).toBe(true)
-        expect(projectSwitch.isSwitching).toBe(false)
-        expect(canvas.read_only).toBe(initialReadOnly)
-      } finally {
-        app.canvas = previousCanvas
-      }
+      finishSync()
+      expect(await switching).toBe(true)
+      expect(projectSwitch.isSwitching).toBe(false)
+      expect(canvas.read_only).toBe(initialReadOnly)
     },
   )
+
+  it('restores editing when Space is released after a project switch', async () => {
+    const canvas = installCanvas()
+    const projectSwitch = await loadedSwitch()
+    canvas.processKey(keyEvent('keydown', ' '))
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+    expect(canvas.read_only).toBe(true)
+    canvas.processKey(keyEvent('keyup', ' '))
+    expect(canvas.read_only).toBe(false)
+  })
 
   it('does nothing and writes no per-project keys when Projects is unavailable', async () => {
     vi.mocked(projectsApi.list).mockRejectedValueOnce(

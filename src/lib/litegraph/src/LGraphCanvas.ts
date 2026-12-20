@@ -752,9 +752,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   private _spaceKeyHeld: {
     draggingCanvas: boolean
-    readOnly: boolean
+    release: () => void
     linkPanWindow?: Window
   } | null = null
+  private readonly _readOnlyHolds = new Set<symbol>()
+  private _requestedReadOnly = false
 
   // #region Legacy accessors
   /** @deprecated @inheritdoc {@link LGraphCanvasState.readOnly} */
@@ -763,9 +765,20 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   set read_only(value: boolean) {
-    if (this._spaceKeyHeld) this._spaceKeyHeld.readOnly = value
-    if (this._dragZoomStart) this._dragZoomStart.readOnly = value
-    this._setReadOnly(value)
+    this._requestedReadOnly = value
+    if (!this._readOnlyHolds.size) this._setReadOnly(value)
+  }
+
+  holdReadOnly(): () => void {
+    const hold = Symbol()
+    if (!this._readOnlyHolds.size) this._requestedReadOnly = this.read_only
+    this._readOnlyHolds.add(hold)
+    this._setReadOnly(true)
+    return () => {
+      if (this._readOnlyHolds.delete(hold) && !this._readOnlyHolds.size) {
+        this._setReadOnly(this._requestedReadOnly)
+      }
+    }
   }
 
   private _setReadOnly(value: boolean): void {
@@ -1264,11 +1277,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /** If true, enable drag zoom. Ctrl+Shift+Drag Up/Down: zoom canvas. */
   dragZoomEnabled: boolean = false
-  /** The start position of the drag zoom and original read-only state. */
   private _dragZoomStart: {
     pos: Point
     scale: number
-    readOnly: boolean
+    release: () => void
   } | null = null
 
   /** If true, enable live selection during drag. Nodes are selected/deselected in real-time. */
@@ -1373,6 +1385,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     // @deprecated Workaround: Keep until connecting_links is removed.
     this.linkConnector.events.addEventListener('reset', () => {
+      this._stopLinkPanListener()
       this._updateSubgraphInputDragType(undefined)
       if (this.state.ghostNodeId == null) {
         this._autoPan?.stop()
@@ -2052,7 +2065,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
    * unbinds mouse events from the canvas
    */
   unbindEvents(): void {
-    this._releaseLinkPan()
+    this._releaseSpacePan()
     this.ds.stopAnimation()
     const wasBlocked = this._ghostPlacementBlocked
     this._ghostPlacementBlocked = true
@@ -2356,9 +2369,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this._dragZoomStart = {
         pos: [e.x, e.y],
         scale: this.ds.scale,
-        readOnly: this._spaceKeyHeld?.readOnly ?? this.read_only,
+        release: this.holdReadOnly(),
       }
-      this._setReadOnly(true)
       return
     }
 
@@ -3214,7 +3226,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const start = this._dragZoomStart
     if (!start) return
     this._dragZoomStart = null
-    if (!this._spaceKeyHeld) this._setReadOnly(start.readOnly)
+    start.release()
   }
 
   /**
@@ -3981,12 +3993,19 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this._releaseSpacePan()
   }
 
+  private _stopLinkPanListener(): void {
+    const held = this._spaceKeyHeld
+    if (!held?.linkPanWindow) return
+    held.linkPanWindow.removeEventListener('blur', this._releaseLinkPan, true)
+    delete held.linkPanWindow
+  }
+
   private _releaseSpacePan(): void {
     const held = this._spaceKeyHeld
     if (!held) return
+    this._stopLinkPanListener()
     this._spaceKeyHeld = null
-    held.linkPanWindow?.removeEventListener('blur', this._releaseLinkPan)
-    if (!this._dragZoomStart) this._setReadOnly(held.readOnly)
+    held.release()
   }
 
   processKey(e: KeyboardEvent): void {
@@ -4019,7 +4038,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (e.key === ' ') {
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
-          readOnly: this._dragZoomStart?.readOnly ?? this.read_only,
+          release: this.holdReadOnly(),
         }
         if (
           hasLinkPress(this.linkConnector) &&
@@ -4027,9 +4046,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         ) {
           const view = this.getCanvasWindow()
           this._spaceKeyHeld.linkPanWindow = view
-          view.addEventListener('blur', this._releaseLinkPan)
+          view.addEventListener('blur', this._releaseLinkPan, true)
         }
-        this._setReadOnly(true)
         this._autoPan?.stop()
         this.dragging_canvas =
           this.pointer.isDown || !!this.linkConnector.renderLinks.length

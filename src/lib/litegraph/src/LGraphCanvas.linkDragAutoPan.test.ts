@@ -215,6 +215,26 @@ describe('LGraphCanvas link drag auto-pan', () => {
     expect(canvas.read_only).toBe(false)
   })
 
+  it('leaves an ordinary Space pan alone after the link press finishes', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.pointer.reset()
+    canvas.processMouseDown(
+      new PointerEvent('pointerdown', {
+        button: 0,
+        buttons: 1,
+        clientX: 400,
+        clientY: 300,
+        isPrimary: true,
+      }),
+    )
+    expect(canvas.dragging_canvas).toBe(true)
+    window.dispatchEvent(new Event('blur'))
+    expect(canvas.dragging_canvas).toBe(true)
+    expect(canvas.read_only).toBe(true)
+    space('keyup')
+  })
+
   it('preserves a lock applied during zoom before Space starts', () => {
     dragLinkTo(300, 300)
     startZoom()

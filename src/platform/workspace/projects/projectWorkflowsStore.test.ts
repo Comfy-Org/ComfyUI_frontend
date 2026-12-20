@@ -163,6 +163,12 @@ function confirmEveryDialog() {
     })
 }
 
+function mockProjectCanvas() {
+  vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+    fromPartial({ read_only: false, holdReadOnly: () => vi.fn() }),
+  )
+}
+
 function createPersistenceTestHarness(
   store: ReturnType<typeof useWorkflowStore>,
   { createBlankOnEmpty = false } = {},
@@ -180,9 +186,7 @@ function createPersistenceTestHarness(
   vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
     fromPartial({ serialize: () => currentGraph }),
   )
-  vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-    fromPartial({ read_only: false }),
-  )
+  mockProjectCanvas()
   vi.spyOn(app, 'loadGraphData').mockImplementation(
     async (_graphData, _clean, _restoreView, workflow) => {
       if (typeof workflow === 'object' && workflow !== null) {
@@ -1490,9 +1494,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => currentSerializedGraph }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -1608,9 +1610,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -1687,9 +1687,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => currentSerializedGraph }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -1807,9 +1805,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => currentSerializedGraph }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -1921,9 +1917,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -2105,9 +2099,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -2166,9 +2158,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -2261,9 +2251,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => currentSerializedGraph }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -2507,9 +2495,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => currentSerializedGraph }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -2601,9 +2587,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -2738,9 +2722,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -2825,9 +2807,7 @@ describe('project workflows panel integration', () => {
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
       fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
         if (typeof workflow === 'object' && workflow !== null) {
@@ -3211,9 +3191,7 @@ describe('project workflows panel integration', () => {
     })
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(mockGraph)
     vi.spyOn(useApp(), 'rootGraphOrUndefined', 'get').mockReturnValue(mockGraph)
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(useDialogStore(), 'showDialog').mockImplementation(({ props }) => {
       if (
         props &&
@@ -3281,9 +3259,7 @@ describe('project workflows panel integration', () => {
     })
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(mockGraph)
     vi.spyOn(useApp(), 'rootGraphOrUndefined', 'get').mockReturnValue(mockGraph)
-    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false }),
-    )
+    mockProjectCanvas()
     vi.spyOn(useDialogStore(), 'showDialog').mockImplementation(({ props }) => {
       if (
         props &&
