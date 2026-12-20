@@ -9,7 +9,8 @@ Comments are not allowed in this repository except machine instructions with
 no prose after them (`oxlint-disable-next-line`, `@ts-expect-error`,
 `fallow-ignore-next-line`, `@vitest-environment`, `@deprecated`, `/*!` licence
 notices; the full list is `MACHINE_INSTRUCTIONS` in
-`tools/oxlint-plugins/noComments.ts`). `comfy/no-comments` (oxlint) and
+`tools/oxlint-plugins/noComments.ts`). A `@ts-expect-error` in a test keeps
+the compiler error it asserts after it. `comfy/no-comments` (oxlint) and
 `template-comments/no-template-comments` (ESLint) enforce it. The comments
 that remain are counted in `oxlint-suppressions.json`; this procedure shrinks
 that baseline.
@@ -53,7 +54,8 @@ pnpm exec tsx scripts/comment-purge.ts list <path>... > /tmp/comments.tsv
 ```
 
 Each row is `file<TAB>line<TAB>"comment text"`. Pass directories or files.
-Generated files are skipped.
+It skips files that `.oxlintrc.json` ignores or where an override turns
+`comfy/no-comments` off.
 
 ## 2. Classify every comment
 

@@ -2,14 +2,14 @@ import { expect } from '@playwright/test'
 import type {
   AgentMessage,
   AgentRunMode,
-  AgentThreadListResponse
+  AgentThreadListResponse,
 } from '@comfyorg/ingest-types'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -18,7 +18,7 @@ import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 test.describe(
   'Agent reply asset download trust boundary',
   {
-    tag: ['@cloud', '@ui']
+    tag: ['@cloud', '@ui'],
   },
   () => {
     let cookieByAsset: Map<string, string | null>
@@ -31,7 +31,7 @@ test.describe(
       const urls = [
         '/api/view?filename=trusted.png',
         '/api/system_stats?filename=untrusted.png',
-        'https://evil.example/api/view?filename=hostile.png'
+        'https://evil.example/api/view?filename=hostile.png',
       ]
       const messages: AgentMessage[] = [
         {
@@ -41,8 +41,8 @@ test.describe(
           seq: 1,
           role: 'assistant',
           status: 'complete',
-          content: { text: urls.map((url) => `![Asset](${url})`).join('\n\n') }
-        }
+          content: { text: urls.map((url) => `![Asset](${url})`).join('\n\n') },
+        },
       ]
       const threads: AgentThreadListResponse = {
         threads: [
@@ -55,67 +55,67 @@ test.describe(
             status: 'active',
             title: 'Reply assets',
             updated_at: '2026-09-01T00:00:00Z',
-            workflow_id: ''
-          }
+            workflow_id: '',
+          },
         ],
-        pagination: { has_more: false, limit: 100, offset: 0, total: 1 }
+        pagination: { has_more: false, limit: 100, offset: 0, total: 1 },
       }
       const runMode: AgentRunMode = { mode: 'ask_approval', credit_limit: null }
       await page.route('**/api/experiment/models', (route) =>
-        route.fulfill(jsonRoute([]))
+        route.fulfill(jsonRoute([])),
       )
       await page.route('**/api/agent/threads?*', (route) =>
-        route.fulfill(jsonRoute(threads))
+        route.fulfill(jsonRoute(threads)),
       )
       await page.route('**/api/agent/run-mode', (route) =>
-        route.fulfill(jsonRoute(runMode))
+        route.fulfill(jsonRoute(runMode)),
       )
       await page.route(`**/api/agent/threads/${threadId}/messages`, (route) =>
-        route.fulfill(jsonRoute(messages))
+        route.fulfill(jsonRoute(messages)),
       )
       await page.addInitScript(({ key, id }) => localStorage.setItem(key, id), {
         key: StorageKeys.agentThread(agentStorageScope()),
-        id: threadId
+        id: threadId,
       })
       cookieByAsset = new Map<string, string | null>()
       downloads = []
       page.on('download', (download) =>
-        downloads.push(download.suggestedFilename())
+        downloads.push(download.suggestedFilename()),
       )
       await page.context().addCookies([
         {
           name: 'session',
           value: 'test-session',
-          url: new URL(page.url()).origin
-        }
+          url: new URL(page.url()).origin,
+        },
       ])
       await page.route(
         /\/api\/(view|system_stats)\?filename=(trusted|untrusted|hostile)\.png/,
         async (route) => {
           if (route.request().resourceType() === 'fetch') {
             const asset = new URL(route.request().url()).searchParams.get(
-              'filename'
+              'filename',
             )
             if (asset) {
               cookieByAsset.set(
                 asset,
-                await route.request().headerValue('cookie')
+                await route.request().headerValue('cookie'),
               )
             }
           }
           await route.fulfill({ body: 'asset', contentType: 'image/png' })
-        }
+        },
       )
       await page.reload()
     })
 
     test('keeps authentication on the trusted view route only', async ({
-      page
+      page,
     }) => {
       const panel = await new AgentPanel(page).open()
       const downloadButton = panel.getByRole('button', {
         name: enMessages.agent.downloadAssets,
-        exact: true
+        exact: true,
       })
       await expect(downloadButton).toBeVisible()
       await downloadButton.click()
@@ -127,11 +127,11 @@ test.describe(
       expect([...cookieByAsset.keys()].sort()).toEqual([
         'hostile.png',
         'trusted.png',
-        'untrusted.png'
+        'untrusted.png',
       ])
       expect(cookieByAsset.get('trusted.png')).toContain('session=test-session')
       expect(cookieByAsset.get('untrusted.png')).toBeNull()
       expect(cookieByAsset.get('hostile.png')).toBeNull()
     })
-  }
+  },
 )

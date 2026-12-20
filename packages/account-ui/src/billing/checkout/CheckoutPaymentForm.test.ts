@@ -13,7 +13,7 @@ const StripeFormStub = defineComponent({
   props: {
     isLoading: Boolean,
     verificationPending: Boolean,
-    canSubmit: Boolean
+    canSubmit: Boolean,
   },
   emits: ['phase'],
   setup(props, { emit, slots }) {
@@ -23,10 +23,10 @@ const StripeFormStub = defineComponent({
         slots.submit?.({
           disabled: !props.canSubmit || props.verificationPending,
           loading: props.isLoading,
-          verificationPending: props.verificationPending
-        })
+          verificationPending: props.verificationPending,
+        }),
       ])
-  }
+  },
 })
 
 function renderForm(props: Record<string, unknown> = {}) {
@@ -37,9 +37,9 @@ function renderForm(props: Record<string, unknown> = {}) {
       currency: 'usd',
       copy: checkoutCopy.payment,
       submitLabel: 'Pay and subscribe',
-      ...props
+      ...props,
     },
-    global: { stubs: { StripePaymentForm: StripeFormStub } }
+    global: { stubs: { StripePaymentForm: StripeFormStub } },
   })
 }
 
@@ -47,14 +47,14 @@ describe('CheckoutPaymentForm', () => {
   it('renders the pay action into the form through its submit slot', () => {
     renderForm()
     expect(
-      screen.getByRole('button', { name: 'Pay and subscribe' })
+      screen.getByRole('button', { name: 'Pay and subscribe' }),
     ).toHaveProperty('type', 'submit')
   })
 
   it('steps the pay action back while a verification is pending', () => {
     renderForm({ verificationPending: true })
     expect(
-      screen.getByRole('button', { name: 'Pay and subscribe' })
+      screen.getByRole('button', { name: 'Pay and subscribe' }),
     ).toHaveProperty('disabled', true)
   })
 
@@ -64,7 +64,7 @@ describe('CheckoutPaymentForm', () => {
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
     expect(onPhase).toHaveBeenCalledWith({
       phase: 'payment_element_ready',
-      element: 'payment'
+      element: 'payment',
     })
   })
 })

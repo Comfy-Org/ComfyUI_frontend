@@ -51,13 +51,13 @@ function getDynamicCSSRulesWithStroke(icon, strokeWidth) {
   const iconSet = resolveIconSet(prefix)
   if (!iconSet) {
     throw new Error(
-      `Cannot load icon set for "${prefix}". Install "@iconify-json/${prefix}" as dev dependency?`
+      `Cannot load icon set for "${prefix}". Install "@iconify-json/${prefix}" as dev dependency?`,
     )
   }
   const generated = getIconsCSSData(iconSet, [name], {
     iconSelector: '.icon',
     customise: (content) =>
-      content.replace(STROKE_WIDTH_ATTR_RE, `stroke-width="${strokeWidth}"`)
+      content.replace(STROKE_WIDTH_ATTR_RE, `stroke-width="${strokeWidth}"`),
   })
   if (generated.css.length !== 1) {
     throw new Error(`Cannot find "${icon}". Bad icon name?`)
@@ -67,7 +67,7 @@ function getDynamicCSSRulesWithStroke(icon, strokeWidth) {
     ...generated.css[0].rules,
     width: SIZE,
     height: SIZE,
-    'flex-shrink': '0'
+    'flex-shrink': '0',
   }
 }
 
@@ -81,7 +81,7 @@ export default plugin(({ matchComponents }) => {
           if (err instanceof InvalidIconProbeError) return {}
           throw err
         }
-      }
+      },
     })
   }
 })

@@ -1,7 +1,7 @@
 export function isMenuDismissalClick(
   event: Event,
   shownFrom: EventTarget | null,
-  dismissingPress: Node | null
+  dismissingPress: Node | null,
 ) {
   const control = event.currentTarget
   return (
@@ -26,6 +26,6 @@ export function getMenuAnchorPosition(event: Event) {
 
   return {
     x: rect?.left ?? 0,
-    y: rect?.top ?? 0
+    y: rect?.top ?? 0,
   }
 }

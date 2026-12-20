@@ -11,11 +11,11 @@ import type {
   BillingHttpResponse,
   BillingRequest,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from '#/core/billing/billingContracts'
 
 export function credential(
-  overrides: Partial<AccountCredential> = {}
+  overrides: Partial<AccountCredential> = {},
 ): AccountCredential {
   return {
     token: 'workspace-jwt',
@@ -24,7 +24,7 @@ export function credential(
     workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
     role: 'owner',
     permissions: ['workspace:read'],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -32,7 +32,7 @@ export function authenticated(session: AccountCredential): SessionSnapshot {
   return {
     phase: 'authenticated',
     user: { uid: session.uid, getIdToken: async () => 'id-token' },
-    session
+    session,
   }
 }
 
@@ -45,22 +45,22 @@ export type SessionFake = Pick<SessionClient, 'getSnapshot' | 'subscribe'>
 
 export function httpOk(
   body: unknown,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
 ): BillingResult<BillingHttpResponse> {
   return {
     status: 'ok',
     value: {
       httpStatus: 200,
       body,
-      header: (name) => headers[name] ?? null
-    }
+      header: (name) => headers[name] ?? null,
+    },
   }
 }
 
 export function httpStatus(status: number): BillingResult<BillingHttpResponse> {
   return {
     status: 'ok',
-    value: { httpStatus: status, body: {}, header: () => null }
+    value: { httpStatus: status, body: {}, header: () => null },
   }
 }
 

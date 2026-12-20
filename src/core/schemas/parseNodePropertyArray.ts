@@ -11,7 +11,7 @@ import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 export function parseNodePropertyArray<T>(
   property: NodeProperty | undefined,
   schema: z.ZodType<T[]>,
-  contextName: string
+  contextName: string,
 ): T[] {
   if (property === undefined) return []
 

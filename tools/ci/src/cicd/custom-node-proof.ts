@@ -4,7 +4,7 @@ import {
   appendFileSync,
   readFileSync,
   readdirSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
 import { isMainModule } from '../isMainModule'
@@ -17,32 +17,32 @@ const PROOFS = {
     testIdentity:
       'S1: every enrolled registered node mounts on the canvas renderer',
     failurePattern:
-      'ImpactInt: instance is missing declared input \\"value\\" \\(litegraph\\)'
+      'ImpactInt: instance is missing declared input \\"value\\" \\(litegraph\\)',
   },
   '2': {
     witness: 'comfyui-impact-pack',
     testIdentity:
       'S2: every enrolled registered node mounts on the DOM renderer',
-    failurePattern: 'ImpactInt: Vue mounts 0 of 1 widgets'
+    failurePattern: 'ImpactInt: Vue mounts 0 of 1 widgets',
   },
   '3': {
     witness: 'comfyui-impact-pack',
     testIdentity:
       'S3: enrolled registered-node save/reload outcomes match exact contracts',
     failurePattern:
-      'ImpactInt: widgets_values \\[1\\] -> \\[0\\] on set-values reload'
+      'ImpactInt: widgets_values \\[1\\] -> \\[0\\] on set-values reload',
   },
   '9': {
     witness: 'comfyui-videohelpersuite',
     testIdentity: 'S9: calibrated model-free node corpus executes',
-    failurePattern: 'DETECTION PROOF \\(row 9\\): pack node runtime failure'
+    failurePattern: 'DETECTION PROOF \\(row 9\\): pack node runtime failure',
   },
   '15': {
     witness: 'ComfyUI-Impact-Pack',
     testIdentity: 'Curated workflow execution: completes without error',
     failurePattern:
-      'ComfyUI-Impact-Pack/impact_primitives_run\\.json 2: output hash changed'
-  }
+      'ComfyUI-Impact-Pack/impact_primitives_run\\.json 2: output hash changed',
+  },
 } as const
 
 type ProofRow = keyof typeof PROOFS
@@ -74,7 +74,7 @@ export function assertNoCommittedSourceTierSwitch(cwd?: string): void {
   const result = spawnSync(
     'git',
     ['grep', '-n', SOURCE_TIER_SWITCH, '--', 'src/'],
-    { encoding: 'utf8', cwd }
+    { encoding: 'utf8', cwd },
   )
   if (result.status === 1) return
   if (result.status === 0)
@@ -89,7 +89,7 @@ function actionOutputs(values: Record<string, string>): void {
     path,
     Object.entries(values)
       .map(([key, value]) => `${key}=${value}\n`)
-      .join('')
+      .join(''),
   )
 }
 
@@ -127,7 +127,7 @@ export function proofIdentity(input: {
     `expected_failure_regex=${proof.failurePattern}`,
     'workers=1',
     'retries=0',
-    ''
+    '',
   ].join('\n')
 }
 
@@ -137,11 +137,11 @@ function mutateSource(row: ProofRow): void {
     'browser_tests',
     'tests',
     'customNodes',
-    'detection-proof'
+    'detection-proof',
   )
   const prefix = `row-${row.padStart(2, '0')}-`
   const matches = readdirSync(directory).filter(
-    (entry) => entry.startsWith(prefix) && entry.endsWith('.patch')
+    (entry) => entry.startsWith(prefix) && entry.endsWith('.patch'),
   )
   if (matches.length !== 1)
     throw new Error(`expected one patch for S${row}, found ${matches.length}`)
@@ -159,7 +159,7 @@ function mutateExecution(): void {
     'custom_nodes',
     'comfyui-videohelpersuite',
     'videohelpersuite',
-    'nodes.py'
+    'nodes.py',
   )
   writeFileSync(path, mutateExecutionSource(readFileSync(path, 'utf8')))
   actionOutputs({ path, digest: digest(path) })
@@ -170,7 +170,7 @@ function writeIdentity(row: ProofRow): void {
     row,
     sha: output('git', ['rev-parse', 'HEAD']),
     mutationPath: process.env.MUTATION_PATH ?? '',
-    mutationDigest: process.env.MUTATION_DIGEST ?? ''
+    mutationDigest: process.env.MUTATION_DIGEST ?? '',
   })
   writeFileSync('tier-isolation-proof-identity.txt', contents)
   process.stdout.write(contents)
@@ -190,7 +190,7 @@ if (isMainModule(import.meta.url)) {
     main()
   } catch (error) {
     console.error(
-      `::error::${error instanceof Error ? error.message : String(error)}`
+      `::error::${error instanceof Error ? error.message : String(error)}`,
     )
     process.exitCode = 1
   }

@@ -11,7 +11,7 @@
           tabStyles,
           'z-10 box-border w-1/2 rounded-none pt-9 pb-3',
           errorColorClass,
-          errorRadiusClass
+          errorRadiusClass,
         )
       "
       @pointerup="snapshotDragOnPointerUp"
@@ -28,7 +28,7 @@
         cn(
           tabStyles,
           '-ml-5 box-border w-[calc(50%+20px)] rounded-none bg-node-header pt-9 pb-3 pl-5 text-inherit',
-          enterRadiusClass
+          enterRadiusClass,
         )
       "
       :style="headerColorStyle"
@@ -57,7 +57,7 @@
           tabStyles,
           'z-10 box-border w-1/2 rounded-none pt-9 pb-3',
           errorColorClass,
-          errorRadiusClass
+          errorRadiusClass,
         )
       "
       @pointerup="snapshotDragOnPointerUp"
@@ -74,7 +74,7 @@
         cn(
           tabStyles,
           '-ml-5 box-border w-[calc(50%+20px)] rounded-none bg-node-header pt-9 pb-3 pl-5 text-inherit',
-          enterRadiusClass
+          enterRadiusClass,
         )
       "
       :style="headerColorStyle"
@@ -107,7 +107,7 @@
         tabStyles,
         'box-border rounded-none pt-9 pb-3',
         errorColorClass,
-        footerRadiusClass
+        footerRadiusClass,
       )
     "
     @pointerup="snapshotDragOnPointerUp"
@@ -129,7 +129,7 @@
         'box-border w-full rounded-none bg-node-header text-inherit',
         hasAnyError && '-mx-1 -mb-1 w-[calc(100%+8px)]',
         hasAnyError ? 'pt-9 pb-3' : 'pt-8 pb-3',
-        footerRadiusClass
+        footerRadiusClass,
       )
     "
     :style="headerColorStyle"
@@ -152,7 +152,7 @@
         'box-border w-full rounded-none bg-node-header text-inherit',
         hasAnyError && '-mx-1 -mb-1 w-[calc(100%+8px)]',
         hasAnyError ? 'pt-9 pb-3' : 'pt-8 pb-3',
-        footerRadiusClass
+        footerRadiusClass,
       )
     "
     :style="headerColorStyle"
@@ -181,12 +181,13 @@ import Button from '@comfyorg/design-system/button/Button'
 import { RenderShape } from '@/lib/litegraph/src/litegraph'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { cn } from '@comfyorg/tailwind-utils'
+import type { NodeErrorSeverity } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
 
 const { t } = useI18n()
 
 interface Props {
   isSubgraph: boolean
-  errorSeverity: 'none' | 'missing' | 'error'
+  errorSeverity: NodeErrorSeverity
   showErrorsTabEnabled: boolean
   showAdvancedInputsButton?: boolean
   showAdvancedState?: boolean
@@ -201,7 +202,7 @@ const {
   showAdvancedInputsButton,
   showAdvancedState,
   headerColor,
-  shape
+  shape,
 } = defineProps<Props>()
 
 const emit = defineEmits<{
@@ -212,12 +213,12 @@ const emit = defineEmits<{
 
 const hasAnyError = computed(() => errorSeverity !== 'none')
 const errorLabel = computed(() =>
-  t(errorSeverity === 'missing' ? 'rightSidePanel.errors' : 'g.error')
+  t(errorSeverity === 'error' ? 'g.error' : 'rightSidePanel.errors'),
 )
 const errorColorClass = computed(() =>
-  errorSeverity === 'missing'
+  errorSeverity !== 'error'
     ? 'bg-warning text-warning-foreground hover:bg-warning/90'
-    : 'bg-destructive text-white hover:bg-destructive/90'
+    : 'bg-destructive text-white hover:bg-destructive/90',
 )
 
 let suppressNextClick = false
@@ -227,7 +228,7 @@ function snapshotDragOnPointerUp() {
 }
 
 function emitIfNotDragged(
-  name: 'enterSubgraph' | 'openErrors' | 'toggleAdvanced'
+  name: 'enterSubgraph' | 'openErrors' | 'toggleAdvanced',
 ) {
   const wasDrag = suppressNextClick
   suppressNextClick = false
@@ -239,7 +240,7 @@ function emitIfNotDragged(
 
 function getBottomRadius(
   nodeShape: RenderShape | undefined,
-  corners: 'both' | 'right' = 'both'
+  corners: 'both' | 'right' = 'both',
 ): string {
   if (nodeShape === RenderShape.BOX) return ''
   return nodeShape === RenderShape.CARD || corners === 'right'
@@ -257,10 +258,10 @@ const tabStyles = 'pointer-events-auto h-11 font-normal'
 const footerWrapperBase = 'isolate -z-1 -mt-5 box-border flex'
 const errorWrapperStyles = cn(
   footerWrapperBase,
-  '-mx-1 -mb-2 w-[calc(100%+8px)] pb-1'
+  '-mx-1 -mb-2 w-[calc(100%+8px)] pb-1',
 )
 
 const headerColorStyle = computed(() =>
-  headerColor ? { backgroundColor: headerColor } : undefined
+  headerColor ? { backgroundColor: headerColor } : undefined,
 )
 </script>

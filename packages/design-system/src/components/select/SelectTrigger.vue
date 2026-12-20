@@ -41,7 +41,7 @@ const {
         'data-placeholder:text-muted-foreground',
         'disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-secondary',
         '[&>span]:truncate',
-        className
+        className,
       )
     "
   >

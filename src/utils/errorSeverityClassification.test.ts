@@ -4,7 +4,7 @@ import type { MissingModelCandidate } from '@/platform/workflowErrors/missingMod
 import {
   nodeError,
   runtimeError,
-  validationError
+  validationError,
 } from '@/utils/__tests__/nodeErrorHelpers'
 
 import { createUnnormalisableModelErrorFixture } from '@/platform/workflowErrors/panel/__tests__/absorptionFixtures'
@@ -19,7 +19,7 @@ function classify(overrides: Partial<ErrorSeverityInput> = {}) {
     missingModels: null,
     missingMedia: null,
     hasMissingNodes: false,
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -30,9 +30,9 @@ describe('classifyPanelErrors', () => {
         promptError: {
           type: 'prompt_no_outputs',
           message: 'No outputs',
-          details: ''
-        }
-      }).hasBlockingError
+          details: '',
+        },
+      }).hasBlockingError,
     ).toBe(true)
   })
 
@@ -42,10 +42,10 @@ describe('classifyPanelErrors', () => {
         promptError: {
           type: 'missing_node_type',
           message: 'Missing node',
-          details: ''
+          details: '',
         },
-        hasMissingNodes: true
-      }).hasBlockingError
+        hasMissingNodes: true,
+      }).hasBlockingError,
     ).toBe(false)
   })
 
@@ -56,16 +56,16 @@ describe('classifyPanelErrors', () => {
       widgetName: 'ckpt_name',
       isAssetSupported: false,
       name: 'missing.safetensors',
-      isMissing: true
+      isMissing: true,
     } satisfies MissingModelCandidate
 
     expect(
       classify({
         nodeErrors: {
-          '1': nodeError([validationError('value_not_in_list', 'ckpt_name')])
+          '1': nodeError([validationError('value_not_in_list', 'ckpt_name')]),
         },
-        missingModels: [missingModel]
-      }).hasBlockingError
+        missingModels: [missingModel],
+      }).hasBlockingError,
     ).toBe(false)
   })
 
@@ -73,9 +73,11 @@ describe('classifyPanelErrors', () => {
     expect(
       classify({
         nodeErrors: {
-          '1': nodeError([validationError('value_not_in_list', 'other_widget')])
-        }
-      }).hasBlockingError
+          '1': nodeError([
+            validationError('value_not_in_list', 'other_widget'),
+          ]),
+        },
+      }).hasBlockingError,
     ).toBe(true)
   })
 
@@ -90,7 +92,7 @@ describe('classifyPanelErrors', () => {
 
   it('classifies an execution error with an unnormalisable node id as blocking', () => {
     const classification = classify({
-      executionError: runtimeError('not::a-node')
+      executionError: runtimeError('not::a-node'),
     })
 
     expect(classification.executionError?.nodeId).toBeNull()

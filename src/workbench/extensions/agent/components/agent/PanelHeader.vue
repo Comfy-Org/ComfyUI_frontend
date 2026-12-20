@@ -19,10 +19,10 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const sizeToggleIcon = computed(() =>
-  isMaximized ? 'icon-[lucide--minimize-2]' : 'icon-[lucide--maximize-2]'
+  isMaximized ? 'icon-[lucide--minimize-2]' : 'icon-[lucide--maximize-2]',
 )
 const sizeToggleLabel = computed(() =>
-  isMaximized ? t('agent.minimize') : t('agent.maximize')
+  isMaximized ? t('agent.minimize') : t('agent.maximize'),
 )
 </script>
 

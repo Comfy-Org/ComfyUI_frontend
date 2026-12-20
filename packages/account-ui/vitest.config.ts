@@ -5,13 +5,13 @@ import { defineConfig } from 'vitest/config'
 const TEST_SYSTEM_TIME = Date.parse('2024-06-15T12:00:00Z')
 
 const consoleSetup = fileURLToPath(
-  new URL('../../vitest.console.setup.ts', import.meta.url)
+  new URL('../../vitest.console.setup.ts', import.meta.url),
 )
 const networkSetup = fileURLToPath(
-  new URL('../../vitest.network.setup.ts', import.meta.url)
+  new URL('../../vitest.network.setup.ts', import.meta.url),
 )
 const timerSetup = fileURLToPath(
-  new URL('../../vitest.timer.setup.ts', import.meta.url)
+  new URL('../../vitest.timer.setup.ts', import.meta.url),
 )
 
 export default defineConfig({
@@ -24,9 +24,9 @@ export default defineConfig({
         settings: {
           disableIframePageLoading: true,
           disableCSSFileLoading: true,
-          disableJavaScriptFileLoading: true
-        }
-      }
+          disableJavaScriptFileLoading: true,
+        },
+      },
     },
     include: ['src/**/*.{test,spec}.ts'],
     mockReset: true,
@@ -41,7 +41,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      include: ['src/**']
-    }
-  }
+      include: ['src/**'],
+    },
+  },
 })

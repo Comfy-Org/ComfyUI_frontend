@@ -3,7 +3,7 @@ import axios from 'axios'
 import type { AccountDeletionBlocker } from '@comfyorg/ingest-types'
 import {
   zAccountDeletionBlockedError,
-  zAccountDeletionEligibility
+  zAccountDeletionEligibility,
 } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -11,7 +11,7 @@ import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
 import {
   ingestApiClient,
   requestAuth,
-  requireIngestApiAuth
+  requireIngestApiAuth,
 } from '@/platform/remote/ingest/ingestApi'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
@@ -45,13 +45,13 @@ export async function readAccountDeletionEligibility(): Promise<EligibilityRead>
   try {
     const response = await ingestApiClient.get<unknown>(
       ingestApiUrl('/user/deletion'),
-      await requestAuth()
+      await requestAuth(),
     )
     const facts = zAccountDeletionEligibility.safeParse(response.data)
     if (!facts.success) {
       reportError(new Error('Malformed account deletion eligibility'), {
         surface: 'auth',
-        errorType: 'account_deletion_eligibility_malformed'
+        errorType: 'account_deletion_eligibility_malformed',
       })
       return { ok: false }
     }
@@ -59,15 +59,15 @@ export async function readAccountDeletionEligibility(): Promise<EligibilityRead>
       ok: true,
       canDelete: receiveServerFact(
         'can_delete_account',
-        facts.data.can_delete_account
+        facts.data.can_delete_account,
       ),
-      blockers: facts.data.blockers
+      blockers: facts.data.blockers,
     }
   } catch (err) {
     reportError(withoutRequest(err, 'Account deletion eligibility failed'), {
       surface: 'auth',
       errorType: 'account_deletion_eligibility_failed',
-      context: axios.isAxiosError(err) ? { status: err.response?.status } : {}
+      context: axios.isAxiosError(err) ? { status: err.response?.status } : {},
     })
     return { ok: false }
   }
@@ -75,27 +75,27 @@ export async function readAccountDeletionEligibility(): Promise<EligibilityRead>
 
 /** Asks ingest to delete the signed-in account with a recent Firebase ID token. */
 export async function requestAccountDeletion(
-  confirmEmail: string
+  confirmEmail: string,
 ): Promise<DeletionRequestOutcome> {
   try {
     const headers = await requireIngestApiAuth().getFirebaseAuthHeader()
     await ingestApiClient.post(
       ingestApiUrl('/user/deletion'),
       { confirm_email: confirmEmail },
-      { headers, __skipUnifiedRemint: true }
+      { headers, __skipUnifiedRemint: true },
     )
     return { status: 'requested' }
   } catch (err) {
     if (!axios.isAxiosError(err)) {
       reportError(err, {
         surface: 'auth',
-        errorType: 'account_deletion_request_failed'
+        errorType: 'account_deletion_request_failed',
       })
       return { status: 'failed', message: String(err) }
     }
     const data: unknown = err.response?.data
     const { code, message } = errorResponseFromBody(data, err.message)
-    if (code === RECENT_SIGN_IN_REQUIRED) {
+    if (code === RECENT_SIGN_IN_REQUIRED || err.response?.status === 401) {
       return { status: 'recent_sign_in_required' }
     }
     if (code === EMAIL_MISMATCH) return { status: 'email_mismatch' }
@@ -106,7 +106,7 @@ export async function requestAccountDeletion(
     reportError(new Error('Account deletion request failed'), {
       surface: 'auth',
       errorType: 'account_deletion_request_failed',
-      context: { status: err.response?.status, code }
+      context: { status: err.response?.status, reason: code },
     })
     return { status: 'failed', message }
   }

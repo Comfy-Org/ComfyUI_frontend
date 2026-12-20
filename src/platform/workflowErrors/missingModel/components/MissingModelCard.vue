@@ -102,13 +102,13 @@ const MODEL_TYPE_SORT_ORDER = [
   'loras',
   'vae',
   'text_encoders',
-  'diffusion_models'
+  'diffusion_models',
 ] as const
 
 const {
   missingModelGroups,
   highlightedNodeIds,
-  onDeployment = false
+  onDeployment = false,
 } = defineProps<{
   missingModelGroups: MissingModelGroup[]
   /** Execution node ids to emphasize (current canvas selection). */
@@ -127,7 +127,7 @@ const {
   downloadableModels,
   gatedModelCount,
   downloadAllLabel,
-  downloadAllModels
+  downloadAllModels,
 } = useDownloadAllMissingModels(() => missingModelGroups)
 
 const sortedModelRows = computed(() =>
@@ -137,22 +137,22 @@ const sortedModelRows = computed(() =>
         key: getModelRowKey(group, model, index),
         model,
         directory: group.directory,
-        isAssetSupported: group.isAssetSupported
-      }))
+        isAssetSupported: group.isAssetSupported,
+      })),
     )
-    .sort((a, b) => compareModelRows(a, b))
+    .sort((a, b) => compareModelRows(a, b)),
 )
 
 const importableModelRows = computed(() =>
   sortedModelRows.value.filter(
-    (row) => onDeployment || !isCloud || canCloudImport(row)
-  )
+    (row) => onDeployment || !isCloud || canCloudImport(row),
+  ),
 )
 
 const unsupportedModelRows = computed(() =>
   isCloud && !onDeployment
     ? sortedModelRows.value.filter((row) => !canCloudImport(row))
-    : []
+    : [],
 )
 
 const showGatedModelsHint = computed(() => gatedModelCount.value > 0)
@@ -166,24 +166,24 @@ watch(showGatedModelsHint, (isVisible, wasVisible) => {
   if (wasVisible) return
 
   gatedModelsAnnouncement.value = `${t(
-    'rightSidePanel.missingModels.gatedModelsHintLabel'
+    'rightSidePanel.missingModels.gatedModelsHintLabel',
   )} ${t(
     'rightSidePanel.missingModels.gatedModelsHint',
-    gatedModelCount.value
+    gatedModelCount.value,
   )}`
 })
 
 function getModelRowKey(
   group: MissingModelGroup,
   model: MissingModelGroup['models'][number],
-  index: number
+  index: number,
 ) {
   const supportKey = group.isAssetSupported ? 'supported' : 'unsupported'
   return [
     supportKey,
     group.directory ?? '__unknown__',
     model.name,
-    String(index)
+    String(index),
   ].join('::')
 }
 
@@ -198,7 +198,7 @@ function compareModelRows(a: MissingModelRowEntry, b: MissingModelRowEntry) {
 function getModelTypeSortIndex(directory: string | null) {
   if (directory === null) return Number.MAX_SAFE_INTEGER
   const index = MODEL_TYPE_SORT_ORDER.indexOf(
-    directory as (typeof MODEL_TYPE_SORT_ORDER)[number]
+    directory as (typeof MODEL_TYPE_SORT_ORDER)[number],
   )
   return index === -1 ? MODEL_TYPE_SORT_ORDER.length : index
 }
@@ -210,7 +210,7 @@ function canCloudImport(row: MissingModelRowEntry) {
 function isRowHighlighted(row: MissingModelRowEntry) {
   if (!highlightedNodeIds?.size) return false
   return row.model.referencingNodes.some((ref) =>
-    highlightedNodeIds.has(String(ref.nodeId))
+    highlightedNodeIds.has(String(ref.nodeId)),
   )
 }
 </script>

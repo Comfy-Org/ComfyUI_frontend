@@ -20,7 +20,7 @@
                   'max-h-[min(64rem,calc(100dvh-3rem))]',
                   // fallow-ignore-next-line css-token-drift
                   'min-h-[min(12rem,calc(100dvh-3rem))]',
-                  'max-w-180'
+                  'max-w-180',
                 ]
               : isPreinstall
                 ? [
@@ -28,15 +28,15 @@
                     'max-h-[min(32.5rem,calc(100dvh-3rem))]',
                     // fallow-ignore-next-line css-token-drift
                     'min-h-[min(12rem,calc(100dvh-3rem))]',
-                    'max-w-180'
+                    'max-w-180',
                   ]
                 : [
                     'inset-6 m-auto size-auto max-w-280 translate-none',
                     // fallow-ignore-next-line css-token-drift
                     'max-h-[min(64rem,calc(100dvh-3rem))]',
                     // fallow-ignore-next-line css-token-drift
-                    'min-h-[min(12rem,calc(100dvh-3rem))]'
-                  ]
+                    'min-h-[min(12rem,calc(100dvh-3rem))]',
+                  ],
           )
         "
         :style="fittedHeight"
@@ -112,13 +112,13 @@ import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { customDeploymentCreateUrl } from '@/platform/workspace/customDeploymentPitch'
 import {
   PLATFORM_FRAME_SANDBOX,
-  usePlatformFrameStore
+  usePlatformFrameStore,
 } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   platformLinkRel,
-  platformSurfaceLink
+  platformSurfaceLink,
 } from '@/platform/workspace/utils/platformLink'
 
 const store = usePlatformFrameStore()
@@ -130,19 +130,20 @@ const {
   isSignedOut,
   isUnanswered,
   isHidden,
-  followsBuild
+  followsBuild,
 } = storeToRefs(store)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const { t } = useI18n()
 const isPreinstall = computed(
-  () => session.value?.request.step === 'preinstall' && !session.value.shownStep
+  () =>
+    session.value?.request.step === 'preinstall' && !session.value.shownStep,
 )
 const fitsContentHeight = computed(
   () =>
     isLimitShown.value ||
     isPreinstall.value ||
     followsBuild.value ||
-    session.value?.request.step === 'update'
+    session.value?.request.step === 'update',
 )
 const PREINSTALL_OPENING_HEIGHT = '12rem'
 const fittedHeight = computed(() => {
@@ -158,14 +159,14 @@ const fittedHeight = computed(() => {
 const title = computed(() =>
   isPreinstall.value
     ? t('platformFrame.preinstallTitle')
-    : t('platformFrame.title')
+    : t('platformFrame.title'),
 )
 const platformUrl = computed(() => {
   const deploymentId = session.value?.request.deploymentId
   if (!deploymentId) return customDeploymentCreateUrl('custom-deployment-card')
   return platformSurfaceLink(
     `/profile/deployments/${encodeURIComponent(deploymentId)}`,
-    'custom-deployment-card'
+    'custom-deployment-card',
   )
 })
 
@@ -175,7 +176,7 @@ watch(
     const frameWindow = element?.contentWindow
     if (frameWindow) store.attach(frameWindow)
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 watch(
@@ -183,12 +184,12 @@ watch(
   (resumable) => {
     if (resumable) store.followListed()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
   () => pickStore.deployments,
-  () => store.followListed()
+  () => store.followListed(),
 )
 
 function dismissWhenClosed(open: boolean) {

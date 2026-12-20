@@ -8,7 +8,7 @@ function note(
   id: number,
   pos: [number, number],
   size: [number, number],
-  text: string
+  text: string,
 ) {
   return {
     id,
@@ -21,7 +21,7 @@ function note(
     inputs: [],
     outputs: [],
     properties: {},
-    widgets_values: [text]
+    widgets_values: [text],
   }
 }
 
@@ -32,11 +32,11 @@ export const EXISTING_NODES = [note(1, [0, 180], [400, 300], 'Existing node A')]
 const existingBodyBottom = EXISTING_NODES[0].pos[1] + EXISTING_NODES[0].size[1]
 
 export const INCOMING_NODES = [
-  note(42, [0, existingBodyBottom + BODY_GAP_PX], [400, 200], 'Agent node')
+  note(42, [0, existingBodyBottom + BODY_GAP_PX], [400, 200], 'Agent node'),
 ]
 
 export const TITLE_BAR_CATALOG: WidgetCatalog = {
-  types: { MarkdownNote: { widget_order: ['text'] } }
+  types: { MarkdownNote: { widget_order: ['text'] } },
 }
 
 export const INSERT_INCOMING_OPS = [
@@ -46,6 +46,6 @@ export const INSERT_INCOMING_OPS = [
     base_version: 1,
     stamp: [1, 'agent:e2e:turn-1'],
     op: 'insert_workflow',
-    workflow: { nodes: INCOMING_NODES, links: [] }
-  }
+    workflow: { nodes: INCOMING_NODES, links: [] },
+  },
 ] satisfies Op[]

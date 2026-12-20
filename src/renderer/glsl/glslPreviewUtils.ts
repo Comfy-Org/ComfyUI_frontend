@@ -23,7 +23,7 @@ export function clampResolution(w: number, h: number): [number, number] {
 export function getInputNodeThroughSubgraphBoundary(
   node: LGraphNode,
   slot: number,
-  ownerSubgraphNode: LGraphNode
+  ownerSubgraphNode: LGraphNode,
 ): LGraphNode | null {
   const graph = node.graph
   if (!graph) return null
@@ -36,7 +36,7 @@ export function getInputNodeThroughSubgraphBoundary(
   const outerLink = inputLink(
     outerGraph,
     ownerSubgraphNode.id,
-    link.origin_slot
+    link.origin_slot,
   )
   return outerLink ? outerGraph.getNodeById(outerLink.origin_id) : null
 }

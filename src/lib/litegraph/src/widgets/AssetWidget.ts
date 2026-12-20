@@ -37,7 +37,7 @@ export class AssetWidget
 
   override drawWidget(
     ctx: CanvasRenderingContext2D,
-    options: DrawWidgetOptions
+    options: DrawWidgetOptions,
   ) {
     const { width, showText = true } = options
     // Store original context attributes

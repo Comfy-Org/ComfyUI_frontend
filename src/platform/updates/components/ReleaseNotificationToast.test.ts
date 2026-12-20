@@ -1,7 +1,7 @@
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 beforeEach(() => {
   Object.assign(useReleaseStore(), {
-    recentRelease: null as ReleaseNote | null
+    recentRelease: null as ReleaseNote | null,
   })
   Object.assign(useReleaseStore(), { shouldShowToast: false })
   vi.mocked(useReleaseStore().handleSkipRelease).mockResolvedValue(undefined)
@@ -38,17 +38,17 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   isNightly: false,
   get isDesktop() {
     return mockData.isDesktop
-  }
+  },
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 vi.mock(import('@/utils/markdownRendererUtil'), () => ({
-  renderMarkdownToHtml: vi.fn((content: string) => `<div>${content}</div>`)
+  renderMarkdownToHtml: vi.fn((content: string) => `<div>${content}</div>`),
 }))
 
 vi.mock(import('@/composables/useErrorHandling'))
@@ -57,7 +57,7 @@ const delivery = vi.hoisted(() => ({
   slotFree: true,
   confirmShown: vi.fn(),
   dismiss: vi.fn(),
-  stop: vi.fn()
+  stop: vi.fn(),
 }))
 
 vi.mock(import('@/platform/messaging/updateToastDelivery'), async () => {
@@ -68,8 +68,8 @@ vi.mock(import('@/platform/messaging/updateToastDelivery'), async () => {
       confirmShown: delivery.confirmShown,
       dismiss: delivery.dismiss,
       stop: delivery.stop,
-      allowed: computed(() => (delivery.slotFree ? toValue(wanted) : null))
-    }))
+      allowed: computed(() => (delivery.slotFree ? toValue(wanted) : null)),
+    })),
   }
 })
 
@@ -86,10 +86,10 @@ describe('ReleaseNotificationToast', () => {
         plugins: [i18n],
         stubs: {
           'i-lucide-rocket': true,
-          'i-lucide-external-link': true
-        }
+          'i-lucide-external-link': true,
+        },
       },
-      props
+      props,
     })
   }
 
@@ -104,14 +104,14 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     const { container } = renderComponent()
     /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
     expect(
-      container.querySelector('.icon-\\[lucide--rocket\\]')
+      container.querySelector('.icon-\\[lucide--rocket\\]'),
     ).toBeInTheDocument()
     /* oxlint-enable testing-library/no-container, testing-library/no-node-access */
   })
@@ -120,8 +120,8 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     renderComponent()
@@ -136,8 +136,8 @@ describe('ReleaseNotificationToast', () => {
         version: '1.2.3',
         content: '# Test Release',
         published_at: '2023-12-01T00:00:00Z',
-        attention: 'high'
-      } satisfies ReleaseNote
+        attention: 'high',
+      } satisfies ReleaseNote,
     })
 
     const { rerender } = renderComponent({ isVisible: false })
@@ -147,7 +147,7 @@ describe('ReleaseNotificationToast', () => {
     await rerender({ isVisible: true })
     expect(screen.getByText('1.2.3')).toBeInTheDocument()
     expect(
-      useReleaseStore().reportSurfaceShown
+      useReleaseStore().reportSurfaceShown,
     ).toHaveBeenCalledExactlyOnceWith('release_toast', '1.2.3')
   })
 
@@ -156,8 +156,8 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     renderComponent()
@@ -171,8 +171,8 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     renderComponent()
@@ -185,8 +185,8 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     renderComponent()
@@ -200,8 +200,8 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     renderComponent()
@@ -216,14 +216,14 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     const mockWindowOpen = vi.fn()
     Object.defineProperty(window, 'open', {
       value: mockWindowOpen,
-      writable: true
+      writable: true,
     })
 
     renderComponent()
@@ -233,7 +233,7 @@ describe('ReleaseNotificationToast', () => {
 
     expect(mockWindowOpen).toHaveBeenCalledWith(
       'https://docs.comfy.org/installation/update_comfyui?utm_source=comfyui_local&utm_medium=product&utm_campaign=release_notification',
-      '_blank'
+      '_blank',
     )
   })
 
@@ -242,8 +242,8 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     vi.mocked(useCommandStore().execute).mockResolvedValueOnce(undefined)
@@ -251,7 +251,7 @@ describe('ReleaseNotificationToast', () => {
     const mockWindowOpen = vi.fn()
     Object.defineProperty(window, 'open', {
       value: mockWindowOpen,
-      writable: true
+      writable: true,
     })
 
     renderComponent()
@@ -260,7 +260,7 @@ describe('ReleaseNotificationToast', () => {
     await user.click(screen.getByRole('button', { name: /update/i }))
 
     expect(useCommandStore().execute).toHaveBeenCalledWith(
-      'Comfy-Desktop.CheckForUpdates'
+      'Comfy-Desktop.CheckForUpdates',
     )
     expect(mockWindowOpen).not.toHaveBeenCalled()
     expect(useErrorHandling().toastErrorHandler).not.toHaveBeenCalled()
@@ -271,8 +271,8 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     const error = new Error('Command Comfy-Desktop.CheckForUpdates not found')
@@ -281,7 +281,7 @@ describe('ReleaseNotificationToast', () => {
     const mockWindowOpen = vi.fn()
     Object.defineProperty(window, 'open', {
       value: mockWindowOpen,
-      writable: true
+      writable: true,
     })
 
     renderComponent()
@@ -291,14 +291,41 @@ describe('ReleaseNotificationToast', () => {
 
     expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(error)
     expect(mockWindowOpen).not.toHaveBeenCalled()
+    expect(delivery.dismiss).toHaveBeenCalledOnce()
+  })
+
+  it('records a dismissal, not an expiry, while the desktop updater is still open', async () => {
+    mockData.isDesktop = true
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        project: 'comfyui',
+        version: '1.2.3',
+        content: '# Test Release',
+        published_at: '2023-12-01T00:00:00Z',
+        attention: 'high',
+      } satisfies ReleaseNote,
+    })
+    vi.mocked(useCommandStore().execute).mockReturnValueOnce(
+      new Promise<void>(() => {}),
+    )
+
+    renderComponent()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    await user.click(screen.getByRole('button', { name: /update/i }))
+
+    expect(delivery.dismiss).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+    expect(screen.queryByText('New update is out!')).not.toBeInTheDocument()
   })
 
   it('calls handleShowChangelog when learn more link is clicked', async () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     renderComponent()
@@ -308,7 +335,7 @@ describe('ReleaseNotificationToast', () => {
 
     expect(useReleaseStore().handleShowChangelog).toHaveBeenCalledWith(
       '1.2.3',
-      'release_toast'
+      'release_toast',
     )
   })
 
@@ -316,8 +343,8 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     renderComponent()
@@ -325,24 +352,24 @@ describe('ReleaseNotificationToast', () => {
     const learnMoreLink = screen.getByRole('link', { name: /what's new/i })
     expect(learnMoreLink).toHaveAttribute(
       'href',
-      expect.stringContaining('docs.comfy.org/changelog')
+      expect.stringContaining('docs.comfy.org/changelog'),
     )
   })
 
   it('removes title from markdown content for toast display', async () => {
     const mockMarkdownRendererModule = (await vi.importMock(
-      '@/utils/markdownRendererUtil'
+      '@/utils/markdownRendererUtil',
     )) as { renderMarkdownToHtml: ReturnType<typeof vi.fn> }
     const mockMarkdownRenderer = vi.mocked(
-      mockMarkdownRendererModule.renderMarkdownToHtml
+      mockMarkdownRendererModule.renderMarkdownToHtml,
     )
     mockMarkdownRenderer.mockReturnValue('<div>Content without title</div>')
 
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release Title\n\nSome content'
-      } as ReleaseNote
+        content: '# Test Release Title\n\nSome content',
+      } as ReleaseNote,
     })
 
     renderComponent()
@@ -363,8 +390,8 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: ''
-      } as ReleaseNote
+        content: '',
+      } as ReleaseNote,
     })
 
     renderComponent()
@@ -376,8 +403,8 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     renderComponent()
@@ -396,9 +423,9 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
+        content: '# Test Release',
       } as ReleaseNote,
-      shouldShowToast: false
+      shouldShowToast: false,
     })
 
     const { rerender } = renderComponent({ isVisible: true })
@@ -427,8 +454,8 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })

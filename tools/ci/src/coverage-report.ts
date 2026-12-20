@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 
 import {
   COVERAGE_METADATA_FILE,
-  readCoverageMetadata
+  readCoverageMetadata,
 } from './coverage-metadata'
 
 import { renderPrReportSection } from './cicd/pr-report-section'
@@ -26,8 +26,8 @@ if (!existsSync(lcovPath)) {
     renderPrReportSection({
       icon: '🔬',
       title: 'E2E Coverage',
-      status: '⚠️ No coverage data found — check the CI workflow logs'
-    }) + '\n'
+      status: '⚠️ No coverage data found — check the CI workflow logs',
+    }) + '\n',
   )
   process.exit(0)
 }
@@ -57,7 +57,7 @@ for (const line of lcov.split('\n')) {
       fnf: 0,
       fnh: 0,
       brf: 0,
-      brh: 0
+      brh: 0,
     }
     rec.lf = n
     fileRecords.set(currentFile, rec)
@@ -69,7 +69,7 @@ for (const line of lcov.split('\n')) {
       fnf: 0,
       fnh: 0,
       brf: 0,
-      brh: 0
+      brh: 0,
     }
     rec.lh = n
     fileRecords.set(currentFile, rec)
@@ -126,30 +126,30 @@ function bar(covered: number, total: number): string {
 const lines: string[] = []
 const notice: string[] = []
 const metadata = readCoverageMetadata(
-  join(dirname(lcovPath), COVERAGE_METADATA_FILE)
+  join(dirname(lcovPath), COVERAGE_METADATA_FILE),
 )
 if (!metadata) {
   notice.push(
     '> [!NOTE]',
-    '> Shard completeness could not be verified for this run, so these totals may not be comparable with a whole merge. Check the coverage workflow logs and re-run collection before using these totals for comparison.'
+    '> Shard completeness could not be verified for this run, so these totals may not be comparable with a whole merge. Check the coverage workflow logs and re-run collection before using these totals for comparison.',
   )
 } else if (!metadata.complete) {
   notice.push(
     '> [!NOTE]',
-    '> The shard matrix did not pass, so these totals cannot be confirmed comparable with a whole merge. Fix the failing shards and re-run coverage before using these totals for comparison.'
+    '> The shard matrix did not pass, so these totals cannot be confirmed comparable with a whole merge. Fix the failing shards and re-run coverage before using these totals for comparison.',
   )
 }
 
 lines.push('| Metric | Covered | Total | Pct | |')
 lines.push('|---|--:|--:|--:|---|')
 lines.push(
-  `| Lines | ${coveredLines} | ${totalLines} | ${pct(coveredLines, totalLines)} | ${bar(coveredLines, totalLines)} |`
+  `| Lines | ${coveredLines} | ${totalLines} | ${pct(coveredLines, totalLines)} | ${bar(coveredLines, totalLines)} |`,
 )
 lines.push(
-  `| Functions | ${coveredFunctions} | ${totalFunctions} | ${pct(coveredFunctions, totalFunctions)} | ${bar(coveredFunctions, totalFunctions)} |`
+  `| Functions | ${coveredFunctions} | ${totalFunctions} | ${pct(coveredFunctions, totalFunctions)} | ${bar(coveredFunctions, totalFunctions)} |`,
 )
 lines.push(
-  `| Branches | ${coveredBranches} | ${totalBranches} | ${pct(coveredBranches, totalBranches)} | ${bar(coveredBranches, totalBranches)} |`
+  `| Branches | ${coveredBranches} | ${totalBranches} | ${pct(coveredBranches, totalBranches)} | ${bar(coveredBranches, totalBranches)} |`,
 )
 
 const uncovered: UncoveredFile[] = [...fileStats.entries()]
@@ -157,7 +157,7 @@ const uncovered: UncoveredFile[] = [...fileStats.entries()]
   .map(([file, s]) => ({
     file: file.replace(/^.*\/src\//, 'src/'),
     pct: s.lines > 0 ? (s.covered / s.lines) * 100 : 100,
-    missed: s.lines - s.covered
+    missed: s.lines - s.covered,
   }))
   .filter((f) => f.missed > 0)
   .sort((a, b) => b.missed - a.missed)
@@ -189,6 +189,6 @@ process.stdout.write(
     status: linesStatus,
     notice: notice.join('\n'),
     summary: 'Coverage totals',
-    body: lines.join('\n')
-  }) + '\n'
+    body: lines.join('\n'),
+  }) + '\n',
 )

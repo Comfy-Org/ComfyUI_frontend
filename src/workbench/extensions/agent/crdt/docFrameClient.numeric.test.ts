@@ -9,8 +9,8 @@ const updateFrame = (seq: unknown) => ({
     workflow_id: 'wf-1',
     seq,
     lineage_seq: 1,
-    update_b64: encodeBase64(new Uint8Array([1]))
-  }
+    update_b64: encodeBase64(new Uint8Array([1])),
+  },
 })
 
 const awarenessFrame = (expiresAt: unknown) => ({
@@ -19,13 +19,13 @@ const awarenessFrame = (expiresAt: unknown) => ({
     v: 1,
     workflow_id: 'wf-1',
     actor: 'human:user:tab-a',
-    expires_at: expiresAt
-  }
+    expires_at: expiresAt,
+  },
 })
 
 const sequencedFrame = (
   type: 'doc_subscribed' | 'doc_reset',
-  seq: unknown
+  seq: unknown,
 ) => ({
   type,
   data: {
@@ -33,14 +33,14 @@ const sequencedFrame = (
     workflow_id: 'wf-1',
     seq,
     ...(type === 'doc_subscribed' && { ok: true }),
-    ...(type === 'doc_reset' && { lineage_seq: seq })
-  }
+    ...(type === 'doc_reset' && { lineage_seq: seq }),
+  },
 })
 
 function unsequencedSubscribedFrame() {
   return {
     type: 'doc_subscribed',
-    data: { v: 1, workflow_id: 'wf-1', ok: true }
+    data: { v: 1, workflow_id: 'wf-1', ok: true },
   }
 }
 
@@ -52,8 +52,8 @@ const docOpsResultFrame = (seq?: unknown) => ({
     ok: true,
     applied: [],
     skipped: [],
-    ...(seq !== undefined && { seq })
-  }
+    ...(seq !== undefined && { seq }),
+  },
 })
 
 describe('doc frame numeric domains', () => {
@@ -61,14 +61,14 @@ describe('doc frame numeric domains', () => {
     'rejects an invalid doc_update seq: %s',
     (seq) => {
       expect(parseServerDocFrame(updateFrame(seq))).toBeNull()
-    }
+    },
   )
 
   it.for([-1, 1.5, Number.POSITIVE_INFINITY, Number.NaN])(
     'rejects an invalid awareness expiry: %s',
     (expiresAt) => {
       expect(parseServerDocFrame(awarenessFrame(expiresAt))).toBeNull()
-    }
+    },
   )
 
   describe('doc_reset seq', () => {
@@ -76,12 +76,12 @@ describe('doc frame numeric domains', () => {
       'rejects an invalid value: %s',
       (seq) => {
         expect(parseServerDocFrame(sequencedFrame('doc_reset', seq))).toBeNull()
-      }
+      },
     )
 
     it('accepts zero', () => {
       expect(
-        parseServerDocFrame(sequencedFrame('doc_reset', 0))?.data
+        parseServerDocFrame(sequencedFrame('doc_reset', 0))?.data,
       ).toMatchObject({ seq: 0 })
     })
   })
@@ -97,19 +97,19 @@ describe('doc frame numeric domains', () => {
               v: 1,
               workflow_id: 'wf-1',
               seq: 43,
-              lineage_seq: lineageSeq
-            }
-          })
+              lineage_seq: lineageSeq,
+            },
+          }),
         ).toBeNull()
-      }
+      },
     )
 
     it('rejects a reset event with no lineage_seq at all, rather than falling back to seq', () => {
       expect(
         parseServerDocFrame({
           type: 'doc_reset',
-          data: { v: 1, workflow_id: 'wf-1', seq: 43 }
-        })
+          data: { v: 1, workflow_id: 'wf-1', seq: 43 },
+        }),
       ).toBeNull()
     })
 
@@ -117,8 +117,8 @@ describe('doc frame numeric domains', () => {
       expect(
         parseServerDocFrame({
           type: 'doc_reset',
-          data: { v: 1, workflow_id: 'wf-1', seq: 43, lineage_seq: 0 }
-        })?.data
+          data: { v: 1, workflow_id: 'wf-1', seq: 43, lineage_seq: 0 },
+        })?.data,
       ).toMatchObject({ seq: 43, lineageSeq: 0 })
     })
   })
@@ -127,19 +127,19 @@ describe('doc frame numeric domains', () => {
     'omits an invalid doc_subscribed seq while preserving the ack: %s',
     (seq) => {
       expect(
-        parseServerDocFrame(sequencedFrame('doc_subscribed', seq))
+        parseServerDocFrame(sequencedFrame('doc_subscribed', seq)),
       ).toEqual({
         type: 'doc_subscribed',
-        data: { workflowId: 'wf-1', ok: true, lineageSeq: 0 }
+        data: { workflowId: 'wf-1', ok: true, lineageSeq: 0 },
       })
-    }
+    },
   )
 
   it('accepts doc_subscribed without seq', () => {
     const frame = parseServerDocFrame(unsequencedSubscribedFrame())
     expect(frame).toEqual({
       type: 'doc_subscribed',
-      data: { workflowId: 'wf-1', ok: true, lineageSeq: 0 }
+      data: { workflowId: 'wf-1', ok: true, lineageSeq: 0 },
     })
     expect(frame?.data).not.toHaveProperty('seq')
   })
@@ -153,31 +153,31 @@ describe('doc frame numeric domains', () => {
           workflowId: 'wf-1',
           ok: true,
           applied: [],
-          skipped: []
-        }
+          skipped: [],
+        },
       })
-    }
+    },
   )
 
   it('accepts a valid doc_ops_result seq', () => {
     expect(parseServerDocFrame(docOpsResultFrame(0))?.data).toMatchObject({
-      seq: 0
+      seq: 0,
     })
   })
 
   it('accepts doc_ops_result without seq', () => {
     expect(parseServerDocFrame(docOpsResultFrame())?.data).not.toHaveProperty(
-      'seq'
+      'seq',
     )
   })
 
   it('accepts finite non-negative integer sequence and expiry values', () => {
     expect(parseServerDocFrame(updateFrame(0))?.data).toMatchObject({
       seq: 0,
-      lineageSeq: 1
+      lineageSeq: 1,
     })
     expect(parseServerDocFrame(awarenessFrame(0))?.data).toMatchObject({
-      expiresAt: 0
+      expiresAt: 0,
     })
   })
 })

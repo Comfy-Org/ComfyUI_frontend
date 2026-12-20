@@ -22,12 +22,12 @@ function mountPanel() {
     props: {
       entries: [],
       historyGroups: { recent: [], workflows: [] },
-      greeting: { variant: 'C', canvas: 'empty' }
+      greeting: { variant: 'C', canvas: 'empty' },
     },
     global: {
       plugins: [i18n],
-      directives: { tooltip: {} }
-    }
+      directives: { tooltip: {} },
+    },
   })
 }
 
@@ -35,7 +35,7 @@ describe('Greeting prefill focus and animation', () => {
   it('preserves the focused composer button when a prefill arrives', async () => {
     const view = mountPanel()
     const control = screen.getByRole('button', {
-      name: enMessages.agent.addToPrompt
+      name: enMessages.agent.addToPrompt,
     })
     control.focus()
     expect(control).toHaveFocus()
@@ -43,8 +43,8 @@ describe('Greeting prefill focus and animation', () => {
     await view.rerender({ greeting: { variant: 'C', canvas: 'workflow' } })
     await waitFor(() =>
       expect(screen.getByRole('textbox')).toHaveTextContent(
-        'Help me improve this workflow'
-      )
+        'Help me improve this workflow',
+      ),
     )
     await nextTick()
 
@@ -64,7 +64,7 @@ describe('Greeting prefill focus and animation', () => {
   it('preserves canvas focus when the first workflow triggers a prefill', async () => {
     const view = mountPanel()
     render({
-      template: '<canvas tabindex="0" aria-label="Workflow canvas" />'
+      template: '<canvas tabindex="0" aria-label="Workflow canvas" />',
     })
     const canvas = screen.getByLabelText('Workflow canvas')
     canvas.focus()
@@ -73,8 +73,8 @@ describe('Greeting prefill focus and animation', () => {
     await view.rerender({ greeting: { variant: 'C', canvas: 'workflow' } })
     await waitFor(() =>
       expect(screen.getByRole('textbox')).toHaveTextContent(
-        'Help me improve this workflow'
-      )
+        'Help me improve this workflow',
+      ),
     )
     await nextTick()
 
@@ -83,7 +83,7 @@ describe('Greeting prefill focus and animation', () => {
 
   it.for([
     { action: 'types', edit: () => userEvent.keyboard('!') },
-    { action: 'pastes', edit: () => userEvent.paste('!') }
+    { action: 'pastes', edit: () => userEvent.paste('!') },
   ])(
     'renders the prefill fade and stops it when the user $action',
     async ({ edit }) => {
@@ -94,7 +94,7 @@ describe('Greeting prefill focus and animation', () => {
       const animatedEditor = screen.getByTestId('composer-editor')
       expect(animatedEditor).toHaveClass('agent-talk-fade')
       expect(animatedEditor.style.getPropertyValue('--talk-delay')).toMatch(
-        /^\d+ms$/
+        /^\d+ms$/,
       )
 
       await edit()
@@ -102,16 +102,16 @@ describe('Greeting prefill focus and animation', () => {
       expect(editor).toHaveTextContent('Help me improve this workflow!')
       expect(animatedEditor).not.toHaveClass('agent-talk-fade')
       expect(animatedEditor.style.getPropertyValue('--talk-delay')).toBe('')
-    }
+    },
   )
 
   it('honors a focus change while the prefill waits for rendering', async () => {
     const composer = ref<InstanceType<typeof Composer>>()
     render(
       defineComponent({
-        setup: () => () => h(Composer, { ref: composer })
+        setup: () => () => h(Composer, { ref: composer }),
       }),
-      { global: { plugins: [i18n] } }
+      { global: { plugins: [i18n] } },
     )
     render({ template: '<button>Outside action</button>' })
     useAgentComposerStore().prefillGreeting('Help me improve this workflow')

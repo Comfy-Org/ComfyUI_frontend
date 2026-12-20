@@ -232,9 +232,9 @@ When working from a TDD or design doc, record each decision that passes the test
 
 Write an ADR only when the decision is hard to reverse, would surprise a reader of the code, and came from a real trade-off between alternatives. Each ADR records one decision in a page or less. Once accepted, an ADR is not extended; a changed decision gets a new ADR, and the old one gains an `Amended by` or `Superseded` link. Constraints that fail that test (invariants, external limits, ordering rules) go in the owning domain's `docs/architecture/domains/notes/<domain-id>.md`, which is edited along with the code.
 
-ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-<NNNN>-descriptive-title.md`: as many upper-case tags as the name needs to be descriptive and no more, ordered broad-to-narrow, the first naming the subsystem that owns the invariant (a compound term such as `SERVER-FACTS` counts as one), then the next unused four-digit sequence number. Each ADR opens with `# ADR-<IDENTIFIER>: Title`, a `Date: YYYY-MM-DD` line, and a `## Status` section (`Proposed`, `Accepted`, `Rejected`, `Deprecated`, or `Superseded`). `pnpm adr:check` enforces the filename, heading, date, status, and identifier uniqueness. There is no index file; list the directory to find ADRs.
+ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-descriptive-title.md`: as many upper-case tags as the name needs to be descriptive and no more, ordered broad-to-narrow, the first naming the subsystem that owns the invariant (a compound term such as `SERVER-FACTS` counts as one), then a lowercase title slug. The filename stem is the ADR's identifier, as in `ADR-API-SERVER-FACTS-server-facts-are-rendered-not-derived`. Add a four-digit sequence number after the tags only when two ADRs would otherwise share tags and slug, and then number both. Each ADR opens with `# ADR-<IDENTIFIER>: Title`, a `Date: YYYY-MM-DD` line, and a `## Status` section (`Proposed`, `Accepted`, `Rejected`, `Deprecated`, or `Superseded`). `pnpm adr:check` enforces the filename, the heading matching the stem, the date, the status, and numbers only where names collide. There is no index file; list the directory to find ADRs.
 
-### Entity Architecture Constraints (ADR-CRDT-LAYOUT-0003 + ADR-ECS-0008)
+### Entity Architecture Constraints (ADR-ECS-entity-data-lives-in-dedicated-stores-as-plain-data)
 
 1. **Command pattern for durable layout mutations**: Persistent node, group, and reroute geometry changes must flow through serializable `LayoutOperation` objects rather than direct property access. Transient renderer measurements remain outside that command stream. Do not generalize layout command coverage to all ECS mutations; non-layout stores currently expose direct actions, and graph operations still coordinate imperative class callbacks.
 2. **Dedicated stores over instance state**: Entity data lives in dedicated Pinia stores keyed by each concern's established ID type. Most entity IDs are branded numbers; node IDs may be numbers or strings, graph IDs are UUID strings, and scoped concerns may use composite string keys such as `WidgetId` (`graphId:nodeId:name`, see `packages/graph-model/src/widgetId.ts`). Prefer a focused store to a single unified registry. Do not add new instance properties/methods to entity classes for data that belongs in a store. Do not use OOP inheritance for entity modeling.
@@ -249,7 +249,7 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-<NNNN>-descriptive-title.md`: as 
   `isCloud`. Local UI state (loading, in-flight, form validity) may only
   disable the control, never grant it. A missing fact is a backend ticket plus
   `pendingServerFact('BE-xxxx', expr)`, never another field. See
-  `docs/adr/API-SERVER-FACTS-0042-server-facts-are-rendered-not-derived.md`
+  `docs/adr/API-SERVER-FACTS-server-facts-are-rendered-not-derived.md`
 - NEVER change the `@comfyorg/comfy-multi-player` pin in `pnpm-workspace.yaml` by hand. Cloud opens the
   `sync-multiplayer-pin-*` PR that moves it
 - NEVER approve or merge any PR that changes the `@comfyorg/comfy-multi-player` pin, manual or automated, unless its
@@ -285,6 +285,8 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-<NNNN>-descriptive-title.md`: as 
   - Tool directives (`eslint-disable-next-line`, `@ts-expect-error`,
     `fallow-ignore`, `@vitest-environment`) are machine instructions, and the
     suppression rules above govern them. Never append a prose reason to one.
+    The exception is `@ts-expect-error` in a test, which names the compiler
+    error it asserts.
   - Rationale, history, ticket links, workarounds, TODOs, and "why" belong in
     the commit message, the PR description, an issue, or an ADR. They never go
     in a code comment.
@@ -313,7 +315,7 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-<NNNN>-descriptive-title.md`: as 
   - Each raw sink reaches one console, so the failure reads as zero in the other
 - NEVER call PostHog's `capture` directly or rename a live event
   - Add new events to `TelemetryEvents` as `domain:object_verb`, past tense, plus one line in `packages/telemetry/event-names.baseline.json`
-  - Renames and removals need the `posthog-event-change` label; see `docs/adr/TELEMETRY-EVENTS-0079-posthog-event-naming.md`
+  - Renames and removals need the `posthog-event-change` label; see `docs/adr/TELEMETRY-EVENTS-posthog-event-naming.md`
 - NEVER use the `dark:` tailwind variant
   - Instead use a semantic value from the `style.css` theme
     - e.g. `bg-node-component-surface`

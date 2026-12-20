@@ -31,7 +31,7 @@
             useCustomUp
               ? 'icon-[lucide--compass]'
               : 'icon-[lucide--rotate-ccw]',
-            'size-5 text-foreground'
+            'size-5 text-foreground',
           )
         "
       />

@@ -5,7 +5,7 @@ import type {
   BillingPlansResponse,
   BillingStatusResponse,
   ErrorResponse,
-  PreviewSubscribeResponse
+  PreviewSubscribeResponse,
 } from '@comfyorg/ingest-types'
 import type { BillingOperationPointer } from '@comfyorg/account-core/billing'
 
@@ -15,7 +15,7 @@ import type { PendingSubscriptionCheckout } from '@/platform/billing/utils/pendi
 import {
   cloudAppExpect,
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
@@ -37,10 +37,10 @@ const PENDING_CHECKOUT_STORAGE_KEY = 'comfy:pending-subscription-checkout'
 const RECOVERY_OPERATION_ID = 'op-e2e-recover'
 
 const BOOT_FEATURES = {
-  billing_control_enabled: true
+  billing_control_enabled: true,
 } satisfies RemoteConfig
 const BOOT_SETTINGS = {
-  'Comfy.TutorialCompleted': true
+  'Comfy.TutorialCompleted': true,
 }
 
 // ownerUid matches the mocked Firebase uid (CloudAuthHelper) and workspaceId
@@ -52,8 +52,8 @@ const PENDING_CREATOR_CHECKOUT = {
   selection: {
     planMode: 'personal',
     tierKey: 'creator',
-    billingCycle: 'yearly'
-  }
+    billingCycle: 'yearly',
+  },
 } satisfies Omit<PendingSubscriptionCheckout, 'attemptedAt'>
 
 const CREATOR_ANNUAL_PLAN = createPlan({
@@ -62,7 +62,7 @@ const CREATOR_ANNUAL_PLAN = createPlan({
   duration: 'ANNUAL',
   priceCents: 33_600,
   monthlyCredits: 7_400,
-  maxSeats: 5
+  maxSeats: 5,
 })
 
 const ACTIVE_STANDARD_STATUS = {
@@ -79,7 +79,7 @@ const ACTIVE_STANDARD_STATUS = {
   scheduled_change: null,
   next_charge: null,
   max_seats: 1,
-  occupied_seats: 1
+  occupied_seats: 1,
 } satisfies BillingStatusResponse
 
 const NEW_CREATOR_SUBSCRIPTION = {
@@ -91,7 +91,7 @@ const NEW_CREATOR_SUBSCRIPTION = {
   cost_next_period_cents: 33_600,
   credits_today_cents: CREATOR_ANNUAL_PLAN.credits_cents,
   credits_next_period_cents: CREATOR_ANNUAL_PLAN.credits_cents,
-  new_plan: CREATOR_ANNUAL_PLAN
+  new_plan: CREATOR_ANNUAL_PLAN,
 } satisfies PreviewSubscribeResponse
 
 const FAILED_RECOVERY_OPERATION = {
@@ -99,21 +99,21 @@ const FAILED_RECOVERY_OPERATION = {
   status: 'failed',
   error_message: 'Payment was not completed',
   started_at: '2026-07-20T00:00:00Z',
-  completed_at: '2026-07-20T00:00:01Z'
+  completed_at: '2026-07-20T00:00:01Z',
 } satisfies BillingOpStatusResponse
 
 const SUCCEEDED_RECOVERY_OPERATION = {
   id: RECOVERY_OPERATION_ID,
   status: 'succeeded',
   started_at: '2026-07-20T00:00:00Z',
-  completed_at: '2026-07-20T00:00:01Z'
+  completed_at: '2026-07-20T00:00:01Z',
 } satisfies BillingOpStatusResponse
 
 const PENDING_RECOVERY_OPERATION = {
   id: RECOVERY_OPERATION_ID,
   status: 'pending',
   action_url: 'https://pay.stripe.example/authorize/op-e2e-recover',
-  started_at: '2026-07-20T00:00:00Z'
+  started_at: '2026-07-20T00:00:00Z',
 } satisfies BillingOpStatusResponse
 
 // The recovery loader runs at the tail of GraphCanvas onMounted, so the boot
@@ -144,7 +144,7 @@ async function mockGraphBootExtras(page: Page) {
 async function setupCloudApp(page: Page) {
   await mockCloudBoot(page, {
     features: BOOT_FEATURES,
-    settings: BOOT_SETTINGS
+    settings: BOOT_SETTINGS,
   })
   await mockGraphBootExtras(page)
   await mockBilling(page)
@@ -154,13 +154,13 @@ async function setupCloudApp(page: Page) {
 
 async function seedPendingCheckout(
   page: Page,
-  entry: Omit<PendingSubscriptionCheckout, 'attemptedAt'>
+  entry: Omit<PendingSubscriptionCheckout, 'attemptedAt'>,
 ) {
   const sdkPointer = {
     operationId: entry.operationId,
     kind: 'subscription',
     presentation: 'hosted',
-    awaited: true
+    awaited: true,
   } satisfies Omit<BillingOperationPointer, 'attemptStartedAt'>
   await page.addInitScript(
     ({ key, seeded, sdkKey, sdkSeeded }) => {
@@ -168,15 +168,15 @@ async function seedPendingCheckout(
       sessionStorage.setItem(key, JSON.stringify({ ...seeded, attemptedAt }))
       sessionStorage.setItem(
         sdkKey,
-        JSON.stringify({ ...sdkSeeded, attemptStartedAt: attemptedAt })
+        JSON.stringify({ ...sdkSeeded, attemptStartedAt: attemptedAt }),
       )
     },
     {
       key: PENDING_CHECKOUT_STORAGE_KEY,
       seeded: entry,
       sdkKey: `comfy:billing:operation:${entry.ownerUid}:${entry.workspaceId}`,
-      sdkSeeded: sdkPointer
-    }
+      sdkSeeded: sdkPointer,
+    },
   )
 }
 
@@ -189,7 +189,7 @@ function refuseNewTabs(page: Page) {
 function readPendingCheckout(page: Page) {
   return page.evaluate(
     (key) => sessionStorage.getItem(key),
-    PENDING_CHECKOUT_STORAGE_KEY
+    PENDING_CHECKOUT_STORAGE_KEY,
   )
 }
 
@@ -223,7 +223,7 @@ function graphReadyHeartbeatSeen(page: Page) {
   return page.evaluate(
     () =>
       (window as unknown as { __graphReadyHeartbeat?: boolean })
-        .__graphReadyHeartbeat === true
+        .__graphReadyHeartbeat === true,
   )
 }
 
@@ -232,33 +232,33 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
     test.use({ billingNewUx: false })
 
     test('reopens checkout for the attempted plan when reconciliation fails', async ({
-      page
+      page,
     }) => {
       const subscribeRequests: Request[] = []
       const operationPollRequests: Request[] = []
       await seedPendingCheckout(page, PENDING_CREATOR_CHECKOUT)
       await setupCloudApp(page)
       await page.route('**/api/billing/status', (route) =>
-        route.fulfill(jsonRoute(ACTIVE_STANDARD_STATUS))
+        route.fulfill(jsonRoute(ACTIVE_STANDARD_STATUS)),
       )
       await page.route('**/api/billing/plans', (route) =>
         route.fulfill(
           jsonRoute({
-            plans: [CREATOR_ANNUAL_PLAN]
-          } satisfies BillingPlansResponse)
-        )
+            plans: [CREATOR_ANNUAL_PLAN],
+          } satisfies BillingPlansResponse),
+        ),
       )
       await page.route('**/api/billing/preview-subscribe', (route) =>
-        route.fulfill(jsonRoute(NEW_CREATOR_SUBSCRIPTION))
+        route.fulfill(jsonRoute(NEW_CREATOR_SUBSCRIPTION)),
       )
       await page.route('**/api/billing/subscribe', (route) => {
         subscribeRequests.push(route.request())
         return route.fulfill({
           ...jsonRoute({
             code: 'unexpected_subscribe',
-            message: 'Recovered checkouts must not auto-subscribe'
+            message: 'Recovered checkouts must not auto-subscribe',
           } satisfies ErrorResponse),
-          status: 500
+          status: 500,
         })
       })
       await page.route(
@@ -266,7 +266,7 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
         (route) => {
           operationPollRequests.push(route.request())
           return route.fulfill(jsonRoute(FAILED_RECOVERY_OPERATION))
-        }
+        },
       )
 
       await page.goto(APP_URL)
@@ -274,10 +274,12 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
       await cloudAppExpect(confirmPaymentHeading(page)).toBeVisible()
       const checkoutDialog = page.getByRole('dialog')
       await expect(
-        checkoutDialog.getByRole('button', { name: 'Subscribe to Creator' })
+        checkoutDialog.getByRole('button', { name: 'Subscribe to Creator' }),
       ).toBeVisible()
       await expect(
-        checkoutDialog.getByText('$336 Billed yearly').filter({ visible: true })
+        checkoutDialog
+          .getByText('$336 Billed yearly')
+          .filter({ visible: true }),
       ).toBeVisible()
       expect(operationPollRequests.length).toBeGreaterThan(0)
       expect(subscribeRequests).toHaveLength(0)
@@ -289,38 +291,38 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
     test.use({ billingNewUx: true })
 
     test('says the checkout did not finish and links to the Plans page when reconciliation fails', async ({
-      page
+      page,
     }) => {
       await seedPendingCheckout(page, PENDING_CREATOR_CHECKOUT)
       await refuseNewTabs(page)
       await setupCloudApp(page)
       await page.route('**/api/billing/status', (route) =>
-        route.fulfill(jsonRoute(ACTIVE_STANDARD_STATUS))
+        route.fulfill(jsonRoute(ACTIVE_STANDARD_STATUS)),
       )
       await page.route('**/api/billing/plans', (route) =>
         route.fulfill(
           jsonRoute({
-            plans: [CREATOR_ANNUAL_PLAN]
-          } satisfies BillingPlansResponse)
-        )
+            plans: [CREATOR_ANNUAL_PLAN],
+          } satisfies BillingPlansResponse),
+        ),
       )
       await page.route(`**/api/billing/ops/${RECOVERY_OPERATION_ID}`, (route) =>
-        route.fulfill(jsonRoute(FAILED_RECOVERY_OPERATION))
+        route.fulfill(jsonRoute(FAILED_RECOVERY_OPERATION)),
       )
 
       await page.goto(APP_URL)
 
       const plansDialog = page.getByTestId('platform-plans-link-dialog')
       await cloudAppExpect(
-        plansDialog.getByText("Your checkout didn't finish")
+        plansDialog.getByText("Your checkout didn't finish"),
       ).toBeVisible()
       await expect(
         plansDialog.getByText(
-          'Open the Plans page to try again. Your browser blocked it from opening on its own.'
-        )
+          'Open the Plans page to try again. Your browser blocked it from opening on its own.',
+        ),
       ).toBeVisible()
       await expect(
-        plansDialog.getByRole('link', { name: 'Open Plans page' })
+        plansDialog.getByRole('link', { name: 'Open Plans page' }),
       ).toHaveAttribute('href', /\/profile\/billing\/plans/)
       await expect(confirmPaymentHeading(page)).toBeHidden()
       await expect.poll(() => readPendingCheckout(page)).toBeNull()
@@ -345,12 +347,12 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
     await expect.poll(() => readPendingCheckout(page)).toBeNull()
     await expect(confirmPaymentHeading(page)).toBeHidden()
     await expect(
-      page.getByRole('heading', { name: 'Choose a Plan' })
+      page.getByRole('heading', { name: 'Choose a Plan' }),
     ).toBeHidden()
   })
 
   test('finishes booting while the recovered operation stays pending', async ({
-    page
+    page,
   }) => {
     const operationPollRequests: Request[] = []
     await seedPendingCheckout(page, PENDING_CREATOR_CHECKOUT)
@@ -371,16 +373,16 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
     expect(await readPendingCheckout(page)).not.toBeNull()
     await expect(confirmPaymentHeading(page)).toBeHidden()
     await expect(
-      page.getByRole('heading', { name: 'Choose a Plan' })
+      page.getByRole('heading', { name: 'Choose a Plan' }),
     ).toBeHidden()
   })
 
   test('drops an entry for another user without reconciling', async ({
-    page
+    page,
   }) => {
     await seedPendingCheckout(page, {
       ...PENDING_CREATOR_CHECKOUT,
-      ownerUid: 'someone-else'
+      ownerUid: 'someone-else',
     })
     await setupCloudApp(page)
     const operationPollRequests = trackBillingOpRequests(page)
@@ -392,7 +394,7 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
     expect(operationPollRequests).toHaveLength(0)
     await expect(confirmPaymentHeading(page)).toBeHidden()
     await expect(
-      page.getByRole('heading', { name: 'Choose a Plan' })
+      page.getByRole('heading', { name: 'Choose a Plan' }),
     ).toBeHidden()
   })
 })

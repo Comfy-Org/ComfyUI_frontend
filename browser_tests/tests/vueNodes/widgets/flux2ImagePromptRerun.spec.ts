@@ -3,7 +3,7 @@ import type { Locator } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
@@ -44,16 +44,16 @@ async function finishGeneration(
   comfyPage: ComfyPage,
   exec: ExecutionHelper,
   jobId: string,
-  nodeId: string
+  nodeId: string,
 ) {
   exec.executed(jobId, nodeId, {
-    images: [{ filename: 'example.png', subfolder: '', type: 'input' }]
+    images: [{ filename: 'example.png', subfolder: '', type: 'input' }],
   })
   exec.executing(jobId, null)
   exec.executionSuccess(jobId)
   exec.status(0)
   await expect(
-    getNode(comfyPage).getByRole('img', { name: 'View image 1 of 1' })
+    getNode(comfyPage).getByRole('img', { name: 'View image 1 of 1' }),
   ).toBeVisible()
 }
 
@@ -61,7 +61,7 @@ async function finishGeneration(
 async function runGeneration(
   comfyPage: ComfyPage,
   exec: ExecutionHelper,
-  nodeId: string
+  nodeId: string,
 ) {
   const jobId = await startGeneration(exec, nodeId)
   await finishGeneration(comfyPage, exec, jobId, nodeId)
@@ -71,7 +71,7 @@ async function runGeneration(
 function readPromptWidget(comfyPage: ComfyPage) {
   return comfyPage.page.evaluate(() => {
     const node = window.app!.graph.nodes.find(
-      (n) => n.type === 'Flux2ImageNode'
+      (n) => n.type === 'Flux2ImageNode',
     )
     if (!node) throw new Error('Flux2ImageNode is not on the graph')
     const root = document.getElementById('vue-app') as unknown as {
@@ -82,7 +82,7 @@ function readPromptWidget(comfyPage: ComfyPage) {
       }
     }
     const store = root.__vue_app__.config.globalProperties.$pinia._s.get(
-      'widgetValue'
+      'widgetValue',
     ) as {
       getNodeWidgetIds: (graphId: string, nodeId: number | string) => string[]
       getWidget: (id: string) => { type: string; value: unknown } | undefined
@@ -102,7 +102,7 @@ function readPromptWidget(comfyPage: ComfyPage) {
       storeHasProgressText: store.getWidget(progressTextId) !== undefined,
       autogrowInputs: node.inputs
         .map((input) => input.name)
-        .filter((name) => name.startsWith('model.images.'))
+        .filter((name) => name.startsWith('model.images.')),
     }
   })
 }
@@ -118,7 +118,7 @@ test.describe(
 
     test('hypothesis A: prompt widget keeps its registered type through two generations', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const exec = new ExecutionHelper(comfyPage, ws)
@@ -132,13 +132,13 @@ test.describe(
       expect(after).toMatchObject({
         storeType: 'customtext',
         liteWidgetType: 'customtext',
-        storeValue: PROMPT
+        storeValue: PROMPT,
       })
     })
 
     test('hypothesis B: prompt stays in node.widgets and the widget order through two generations', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const exec = new ExecutionHelper(comfyPage, ws)
@@ -155,7 +155,7 @@ test.describe(
 
     test('progress text shows while the node runs and is removed when the generation completes', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const exec = new ExecutionHelper(comfyPage, ws)
@@ -170,7 +170,7 @@ test.describe(
       await expect(progressText).toBeHidden()
       expect(await readPromptWidget(comfyPage)).toMatchObject({
         liteWidgetNames: expect.not.arrayContaining(['$$node-text-preview']),
-        storeHasProgressText: false
+        storeHasProgressText: false,
       })
     })
 
@@ -186,27 +186,27 @@ test.describe(
         const promptBox = getPromptBox(comfyPage)
         await expect(promptBox).toBeVisible()
         await expectElementScreenshot(node, 'flux2-prompt-before-runs.png', {
-          maxDiffPixels: 10
+          maxDiffPixels: 10,
         })
 
         await runGeneration(comfyPage, exec, nodeId)
         await expect(promptBox).toBeVisible()
         await expectElementScreenshot(node, 'flux2-prompt-after-run-1.png', {
-          maxDiffPixels: 10
+          maxDiffPixels: 10,
         })
 
         await runGeneration(comfyPage, exec, nodeId)
         await expect(promptBox).toBeVisible()
         await expect(promptBox).toHaveValue(PROMPT)
         await expectElementScreenshot(node, 'flux2-prompt-after-run-2.png', {
-          maxDiffPixels: 10
+          maxDiffPixels: 10,
         })
-      }
+      },
     )
 
     test('hypothesis D: prompt text box keeps its height after two generations', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const exec = new ExecutionHelper(comfyPage, ws)
@@ -225,7 +225,7 @@ test.describe(
 
     test('resized authored height survives removal and restoration of output previews', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       await comfyPage.page.setViewportSize({ width: 1440, height: 1200 })
       const ws = await getWebSocket()
@@ -234,7 +234,7 @@ test.describe(
       const node = await comfyPage.vueNodes.getFixtureByTitle(NODE_TITLE)
       const savedSize = async () =>
         (await comfyPage.workflow.getExportedWorkflow()).nodes.find(
-          (entry) => String(entry.id) === nodeId
+          (entry) => String(entry.id) === nodeId,
         )?.size
       const initialSize = await savedSize()
       expect(initialSize).toBeDefined()
@@ -260,7 +260,7 @@ test.describe(
         await comfyPage.workflow.waitForDraftIndexUpdatedSince(beforeResize)
         await comfyPage.workflow.reloadAndWaitForApp()
         await expect(
-          getNode(comfyPage).getByRole('img', { name: 'View image 1 of 1' })
+          getNode(comfyPage).getByRole('img', { name: 'View image 1 of 1' }),
         ).toBeHidden()
         await expect
           .poll(async () => (await node.boundingBox())?.height)
@@ -273,7 +273,7 @@ test.describe(
         await runGeneration(
           comfyPage,
           new ExecutionHelper(comfyPage, restoredWs),
-          nodeId
+          nodeId,
         )
         await expect
           .poll(async () => (await node.boundingBox())?.height)
@@ -282,7 +282,7 @@ test.describe(
         await expect(getPromptBox(comfyPage)).toHaveValue(PROMPT)
       })
     })
-  }
+  },
 )
 
 test(
@@ -297,11 +297,11 @@ test(
     exec.progressText(
       jobId,
       nodeId,
-      'Read [[documentation|https://example.com]] or https://example.org'
+      'Read [[documentation|https://example.com]] or https://example.org',
     )
     const links = comfyPage.page.getByRole('link')
     await expect(links).toHaveText(['documentation', 'https://example.org'])
     await expect(links.nth(0)).toHaveCSS('text-decoration-line', 'underline')
     await expect(links.nth(1)).toHaveCSS('text-decoration-line', 'underline')
-  }
+  },
 )

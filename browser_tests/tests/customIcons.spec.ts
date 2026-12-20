@@ -7,11 +7,11 @@ async function verifyCustomIconSvg(iconElement: Locator) {
   await expect
     .poll(async () => {
       const svgVariable = await iconElement.evaluate((element) =>
-        getComputedStyle(element).getPropertyValue('--svg')
+        getComputedStyle(element).getPropertyValue('--svg'),
       )
       if (!svgVariable) return null
       const dataUrlMatch = svgVariable.match(
-        /url\("data:image\/svg\+xml,([^"]+)"\)/
+        /url\("data:image\/svg\+xml,([^"]+)"\)/,
       )
       if (!dataUrlMatch) return null
       return decodeURIComponent(dataUrlMatch[1])
@@ -23,7 +23,7 @@ test.describe('Custom Icons', { tag: '@settings' }, () => {
   test('sidebar tab icons use custom SVGs', async ({ comfyPage }) => {
     // Find the icon in the sidebar
     const icon = comfyPage.page.locator(
-      '.icon-\\[comfy--ai-model\\].side-bar-button-icon'
+      '.icon-\\[comfy--ai-model\\].side-bar-button-icon',
     )
     await expect(icon).toBeVisible()
 
@@ -32,7 +32,7 @@ test.describe('Custom Icons', { tag: '@settings' }, () => {
   })
 
   test('Browse Templates menu item uses custom template icon', async ({
-    comfyPage
+    comfyPage,
   }) => {
     // Open the topbar menu
     await comfyPage.menu.topbar.openTopbarMenu()

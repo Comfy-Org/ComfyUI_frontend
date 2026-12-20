@@ -1,8 +1,9 @@
 import path from 'node:path'
 
 import { RuleTester } from 'oxlint/plugins-dev'
-import { beforeAll, describe, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
+import type { Rule } from './astTypes'
 import { noComments } from './noComments'
 import { publishedTypeScope } from './publishedTypes.ts'
 
@@ -19,7 +20,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-comments', noComments, {
   valid: [
     {
@@ -56,7 +57,7 @@ switch (f) {
   default:
     h()
 }
-`
+`,
     },
     {
       name: 'legal comments that a licence requires',
@@ -66,7 +67,7 @@ switch (f) {
 */
 /** @license Apache-2.0 */
 export const a = 1
-`
+`,
     },
     {
       name: 'JSDoc type annotations in a JavaScript file',
@@ -91,7 +92,7 @@ function identity(value) {}
  * @param {string} [name='guest']
  * @returns {void}
  */
-`
+`,
     },
     {
       name: 'JSDoc on exports of a file that ships in the published types',
@@ -108,7 +109,7 @@ const holder = { size: 1 }
 /** Size shared by every group. */
 const { size } = holder
 export { size }
-`
+`,
     },
     {
       name: 'JSDoc in an ambient block of a file the types build includes',
@@ -119,8 +120,15 @@ export { size }
     __skipStatusRetry?: boolean
   }
 }
-`
-    }
+`,
+    },
+    {
+      name: '@ts-expect-error naming the compiler error a test asserts',
+      filename: 'widget.test.ts',
+      code: `// @ts-expect-error string is not assignable to number
+const a: number = 'x'
+`,
+    },
   ],
   invalid: [
     {
@@ -135,8 +143,8 @@ const c = 3
       errors: [
         { messageId: 'line' },
         { messageId: 'block' },
-        { messageId: 'block' }
-      ]
+        { messageId: 'block' },
+      ],
     },
     {
       name: 'machine instructions with prose appended',
@@ -160,8 +168,8 @@ const legacy = 1
         { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
-        { messageId: 'instructionWithProse' }
-      ]
+        { messageId: 'instructionWithProse' },
+      ],
     },
     {
       name: 'JSDoc on exported declarations and their public members',
@@ -181,10 +189,6 @@ export interface D {
   /** Member of an exported interface. */
   value: number
 }
-declare global {
-  /** Global augmentation. */
-  interface Window { x: number }
-}
 /** Documented and preceded by a directive. */
 // oxlint-disable-next-line no-var
 export var e = 1
@@ -193,7 +197,7 @@ export type F =
   /** Arm of an exported union. */
   | 'auto'
 `,
-      errors: Array.from({ length: 9 }, () => ({ messageId: 'exportedJsdoc' }))
+      errors: Array.from({ length: 8 }, () => ({ messageId: 'exportedJsdoc' })),
     },
     {
       name: 'JSDoc on non-exported, private, and local symbols',
@@ -217,7 +221,7 @@ export const g = () => ({
 /** Dangling JSDoc before an import. */
 import { i } from './i'
 `,
-      errors: Array.from({ length: 6 }, () => ({ messageId: 'jsdoc' }))
+      errors: Array.from({ length: 6 }, () => ({ messageId: 'jsdoc' })),
     },
     {
       name: 'other comments in a file that ships in the published types',
@@ -241,8 +245,8 @@ export const d = Number(/** Seed before rounding. */ 1.5)
         { messageId: 'jsdoc' },
         { messageId: 'line' },
         { messageId: 'block' },
-        { messageId: 'jsdoc' }
-      ]
+        { messageId: 'jsdoc' },
+      ],
     },
     {
       name: 'exported JSDoc outside the ambient block of a file the types build includes',
@@ -255,7 +259,7 @@ export const d = Number(/** Seed before rounding. */ 1.5)
 /** Retry budget shared by every request. */
 export declare const retryBudget: number
 `,
-      errors: [{ messageId: 'exportedJsdoc' }]
+      errors: [{ messageId: 'exportedJsdoc' }],
     },
     {
       name: 'exported JSDoc in a file outside the published types',
@@ -265,14 +269,14 @@ export const bounding = [0, 0, 0, 0]
 /** @deprecated Use {@link bounding}. */
 export const box = bounding
 `,
-      errors: [{ messageId: 'exportedJsdoc' }]
+      errors: [{ messageId: 'exportedJsdoc' }],
     },
     {
       name: 'JSDoc type annotations are documentation in a TypeScript file',
       code: `/** @type {string} */
 const a = ''
 `,
-      errors: [{ messageId: 'jsdoc' }]
+      errors: [{ messageId: 'jsdoc' }],
     },
     {
       name: 'a directive name with a suffix is prose, not a directive',
@@ -281,7 +285,7 @@ const a = 1
 // @ts-expect-error-free zone
 const b = 2
 `,
-      errors: [{ messageId: 'line' }, { messageId: 'line' }]
+      errors: [{ messageId: 'line' }, { messageId: 'line' }],
     },
     {
       name: 'prose beside JSDoc type annotations in a JavaScript file',
@@ -297,15 +301,62 @@ function b(value) {}
 `,
       errors: [
         { messageId: 'instructionWithProse' },
-        { messageId: 'instructionWithProse' }
-      ]
+        { messageId: 'instructionWithProse' },
+      ],
+    },
+    {
+      name: '@ts-expect-error with prose outside a test file',
+      filename: 'widget.ts',
+      code: `// @ts-expect-error string is not assignable to number
+const a: number = 'x'
+`,
+      errors: [{ messageId: 'instructionWithProse' }],
     },
     {
       name: 'eslint config words in a line comment are prose',
       code: `// global may arrive asynchronously
 const a = 1
 `,
-      errors: [{ messageId: 'line' }]
+      errors: [{ messageId: 'line' }],
+    },
+  ],
+})
+
+const reportsInAmbientBlockOutsidePublishedTypes: Rule = {
+  meta: noComments.meta,
+  create(context) {
+    const reported: unknown[] = []
+    const recordingContext: typeof context = Object.create(context, {
+      report: {
+        value: (descriptor: { messageId?: string }) =>
+          reported.push(descriptor.messageId),
+      },
+    })
+    const visitors = noComments.create!(recordingContext)
+    return {
+      Program(node) {
+        visitors.Program?.(node)
+        expect(reported).toEqual(['exportedJsdoc'])
+      },
     }
-  ]
+  },
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: 'ts' } },
+}).run('no-comments-ambient', reportsInAmbientBlockOutsidePublishedTypes, {
+  valid: [
+    {
+      name: 'JSDoc in an ambient block of a file outside the published types is reported',
+      filename: repoFile('src/utils/linkFixer.ts'),
+      code: `declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Sends once, skipping the shared retry. */
+    __skipStatusRetry?: boolean
+  }
+}
+`,
+    },
+  ],
+  invalid: [],
 })

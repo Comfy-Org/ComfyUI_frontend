@@ -16,7 +16,7 @@ export interface SettledBox {
  */
 export async function settledBox(
   target: Locator,
-  frames: number
+  frames: number,
 ): Promise<SettledBox> {
   return target.evaluate(
     (element, frameCount: number) =>
@@ -29,7 +29,7 @@ export async function settledBox(
           drift = Math.max(
             drift,
             Math.abs(now.x - first.x),
-            Math.abs(now.y - first.y)
+            Math.abs(now.y - first.y),
           )
           remaining -= 1
           if (remaining > 0) {
@@ -41,12 +41,12 @@ export async function settledBox(
             y: now.y,
             width: now.width,
             height: now.height,
-            drift
+            drift,
           })
         }
         requestAnimationFrame(sample)
       }),
-    frames
+    frames,
   )
 }
 

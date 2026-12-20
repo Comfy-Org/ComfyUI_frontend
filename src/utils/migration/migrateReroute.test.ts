@@ -18,11 +18,11 @@ describe('migrateReroute', () => {
       'branching.json',
       'single_connected.json',
       'floating.json',
-      'floating_branch.json'
+      'floating_branch.json',
     ])('should correctly migrate %s', async (fileName) => {
       // Load the legacy workflow
       const legacyWorkflow = loadWorkflow(
-        `__fixtures__/reroute/legacy/${fileName}`
+        `__fixtures__/reroute/legacy/${fileName}`,
       )
 
       // Migrate the workflow
@@ -30,7 +30,7 @@ describe('migrateReroute', () => {
 
       // Compare with snapshot
       await expect(
-        JSON.stringify(migratedWorkflow, null, 2)
+        JSON.stringify(migratedWorkflow, null, 2),
       ).toMatchFileSnapshot(`__fixtures__/reroute/native/${fileName}`)
     })
   })

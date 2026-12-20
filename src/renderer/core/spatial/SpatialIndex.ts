@@ -6,7 +6,7 @@
  */
 import {
   PERFORMANCE_CONFIG,
-  QUADTREE_CONFIG
+  QUADTREE_CONFIG,
 } from '@/renderer/core/layout/constants'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeId } from '@/renderer/core/layout/types'
@@ -34,8 +34,8 @@ export class SpatialIndexManager<TId extends string | number = NodeId> {
       bounds ?? QUADTREE_CONFIG.DEFAULT_BOUNDS,
       {
         maxDepth: QUADTREE_CONFIG.MAX_DEPTH,
-        maxItemsPerNode: QUADTREE_CONFIG.MAX_ITEMS_PER_NODE
-      }
+        maxItemsPerNode: QUADTREE_CONFIG.MAX_ITEMS_PER_NODE,
+      },
     )
     this.queryCache = new Map()
   }
@@ -124,7 +124,7 @@ export class SpatialIndexManager<TId extends string | number = NodeId> {
     return {
       quadTreeInfo: this.quadTree.getDebugInfo(),
       cacheSize: this.cacheSize,
-      cacheEntries: this.queryCache.size
+      cacheEntries: this.queryCache.size,
     }
   }
 
@@ -150,7 +150,7 @@ export class SpatialIndexManager<TId extends string | number = NodeId> {
 
     this.queryCache.set(key, {
       result,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     })
     this.cacheSize++
   }

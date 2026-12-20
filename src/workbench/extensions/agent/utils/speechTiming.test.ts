@@ -6,7 +6,7 @@ describe('splitWords', () => {
   it.for([
     { text: 'Hello Jo,', words: ['Hello', 'Jo,'] },
     { text: '  spaced   out \n text ', words: ['spaced', 'out', 'text'] },
-    { text: '', words: [] }
+    { text: '', words: [] },
   ])('splits "$text" into words', ({ text, words }) => {
     expect(splitWords(text)).toEqual(words)
   })
@@ -18,11 +18,11 @@ describe('speechTiming', () => {
       speechTiming([
         { text: 'Hello Jo,' },
         { text: 'Ask a question.', pauseBeforeMs: 250 },
-        { text: 'Shows you first.', pauseBeforeMs: 150 }
-      ])
+        { text: 'Shows you first.', pauseBeforeMs: 150 },
+      ]),
     ).toEqual({
       starts: [0, 2 * WORD_STAGGER_MS + 250, 5 * WORD_STAGGER_MS + 400],
-      next: 8 * WORD_STAGGER_MS + 400
+      next: 8 * WORD_STAGGER_MS + 400,
     })
   })
 

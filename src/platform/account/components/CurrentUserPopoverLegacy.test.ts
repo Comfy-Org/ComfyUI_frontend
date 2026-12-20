@@ -14,7 +14,7 @@ import { formatCreditsFromCents } from '@/base/credits/comfyCredits'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type {
   BalanceInfo,
-  SubscriptionInfo
+  SubscriptionInfo,
 } from '@/platform/billing/composables/types'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -27,7 +27,7 @@ const originalWindowOpen = window.open
 beforeEach(() => {
   const billing = vi.mocked(useBillingContext())
   billing.canAccessSubscriptionFeatures = computed(
-    () => mockCanAccessSubscriptionFeatures.value
+    () => mockCanAccessSubscriptionFeatures.value,
   )
   billing.tier = computed(() => mockTier.value)
   billing.subscription = computed(() => mockSubscription.value)
@@ -50,7 +50,7 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 
 function makeSubscription(
-  overrides: Partial<SubscriptionInfo> = {}
+  overrides: Partial<SubscriptionInfo> = {},
 ): SubscriptionInfo {
   return {
     isActive: true,
@@ -63,7 +63,7 @@ function makeSubscription(
     isCancelled: false,
     hasFunds: true,
     agentHasFunds: true,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -80,7 +80,7 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
 vi.mock(import('@/base/credits/comfyCredits'), () => ({
-  formatCreditsFromCents: vi.fn(({ cents }) => (cents / 100).toString())
+  formatCreditsFromCents: vi.fn(({ cents }) => (cents / 100).toString()),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -88,7 +88,7 @@ vi.mock(import('@comfyorg/telemetry'))
 describe('CurrentUserPopoverLegacy', () => {
   beforeEach(() => {
     useCurrentUser().userPhotoUrl = computed(
-      () => 'https://example.com/avatar.jpg'
+      () => 'https://example.com/avatar.jpg',
     )
     useCurrentUser().userDisplayName = computed(() => 'Test User')
     useCurrentUser().userEmail = computed(() => 'test@example.com')
@@ -98,7 +98,7 @@ describe('CurrentUserPopoverLegacy', () => {
     mockBalance.value = {
       amountMicros: 100_000,
       effectiveBalanceMicros: 100_000,
-      currency: 'usd'
+      currency: 'usd',
     }
     mockIsLoading.value = false
   })
@@ -107,7 +107,7 @@ describe('CurrentUserPopoverLegacy', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: enMessages }
+      messages: { en: enMessages },
     })
     const onClose = vi.fn()
     const user = userEvent.setup()
@@ -120,12 +120,12 @@ describe('CurrentUserPopoverLegacy', () => {
       global: {
         plugins: [i18n, getActivePinia()!],
         stubs: {
-          Divider: true
-        }
+          Divider: true,
+        },
       },
       props: {
-        onClose
-      }
+        onClose,
+      },
     })
 
     return { user, onClose }
@@ -154,8 +154,8 @@ describe('CurrentUserPopoverLegacy', () => {
       expect(reportError).toHaveBeenCalledWith(failure, {
         surface: 'billing',
         errorType: 'error_refreshing_balance',
-        level: 'warning'
-      })
+        level: 'warning',
+      }),
     )
     expect(reportError).toHaveBeenCalledOnce()
   })
@@ -193,8 +193,8 @@ describe('CurrentUserPopoverLegacy', () => {
       locale: 'en',
       numberOptions: {
         minimumFractionDigits: 0,
-        maximumFractionDigits: 2
-      }
+        maximumFractionDigits: 2,
+      },
     })
 
     expect(screen.getByText('1000')).toBeInTheDocument()
@@ -220,11 +220,11 @@ describe('CurrentUserPopoverLegacy', () => {
       const { user } = renderComponent()
 
       const helpButton = screen.getByRole('button', {
-        name: /We've unified payments across Comfy/
+        name: /We've unified payments across Comfy/,
       })
       await user.hover(helpButton)
       expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-        enMessages.credits.unified.tooltip.replace(/\s+/g, ' ')
+        enMessages.credits.unified.tooltip.replace(/\s+/g, ' '),
       )
     })
   })
@@ -240,15 +240,16 @@ describe('CurrentUserPopoverLegacy', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('calls logout function and emits close event when logout item is clicked', async () => {
+  it('closes the menu while sign-out is in progress', async () => {
+    vi.mocked(useCurrentUser().handleSignOut).mockReturnValue(
+      new Promise(() => {}),
+    )
     const { user, onClose } = renderComponent()
-
-    expect(screen.getByTestId('logout-menu-item')).toBeInTheDocument()
 
     await user.click(screen.getByTestId('logout-menu-item'))
 
-    expect(useCurrentUser().handleSignOut).toHaveBeenCalled()
-    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(useCurrentUser().handleSignOut).toHaveBeenCalledOnce()
+    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('opens API pricing docs and emits close event when partner nodes item is clicked', async () => {
@@ -260,25 +261,25 @@ describe('CurrentUserPopoverLegacy', () => {
 
     expect(window.open).toHaveBeenCalledWith(
       'https://docs.comfy.org/tutorials/partner-nodes/pricing?utm_source=comfyui_local&utm_medium=product&utm_campaign=user_menu',
-      '_blank'
+      '_blank',
     )
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it.for([
     { canTopUp: true, canSubscribeSelfServe: false, visible: true },
-    { canTopUp: false, canSubscribeSelfServe: true, visible: false }
+    { canTopUp: false, canSubscribeSelfServe: true, visible: false },
   ])(
     'renders add-credits from can_top_up alone ($canTopUp, subscribe $canSubscribeSelfServe)',
     ({ canTopUp, canSubscribeSelfServe, visible }) => {
       useBillingCapabilities().canTopUp = computed(() => canTopUp)
       useBillingCapabilities().canSubscribeSelfServe = computed(
-        () => canSubscribeSelfServe
+        () => canSubscribeSelfServe,
       )
       renderComponent()
 
       expect(screen.queryByTestId('add-credits-button') !== null).toBe(visible)
-    }
+    },
   )
 
   it('opens top-up dialog and emits close event when top-up button is clicked', async () => {
@@ -289,7 +290,7 @@ describe('CurrentUserPopoverLegacy', () => {
     await user.click(screen.getByTestId('add-credits-button'))
 
     expect(
-      useBillingDialogs().showTopUpCreditsDialog
+      useBillingDialogs().showTopUpCreditsDialog,
     ).toHaveBeenCalledExactlyOnceWith({ source: 'avatar_menu_plans' })
     expect(onClose).toHaveBeenCalledTimes(1)
   })
@@ -311,7 +312,7 @@ describe('CurrentUserPopoverLegacy', () => {
       mockBalance.value = {
         amountMicros: 200_000,
         effectiveBalanceMicros: 150_000,
-        currency: 'usd'
+        currency: 'usd',
       }
 
       renderComponent()
@@ -321,8 +322,8 @@ describe('CurrentUserPopoverLegacy', () => {
         locale: 'en',
         numberOptions: {
           minimumFractionDigits: 0,
-          maximumFractionDigits: 2
-        }
+          maximumFractionDigits: 2,
+        },
       })
       expect(screen.getByText('1500')).toBeInTheDocument()
     })
@@ -331,7 +332,7 @@ describe('CurrentUserPopoverLegacy', () => {
       mockBalance.value = {
         amountMicros: 100_000,
         effectiveBalanceMicros: 0,
-        currency: 'usd'
+        currency: 'usd',
       }
 
       renderComponent()
@@ -341,8 +342,8 @@ describe('CurrentUserPopoverLegacy', () => {
         locale: 'en',
         numberOptions: {
           minimumFractionDigits: 0,
-          maximumFractionDigits: 2
-        }
+          maximumFractionDigits: 2,
+        },
       })
       expect(screen.getByText('0')).toBeInTheDocument()
     })
@@ -351,7 +352,7 @@ describe('CurrentUserPopoverLegacy', () => {
       mockBalance.value = {
         amountMicros: 0,
         effectiveBalanceMicros: -50_000,
-        currency: 'usd'
+        currency: 'usd',
       }
 
       renderComponent()
@@ -361,8 +362,8 @@ describe('CurrentUserPopoverLegacy', () => {
         locale: 'en',
         numberOptions: {
           minimumFractionDigits: 0,
-          maximumFractionDigits: 2
-        }
+          maximumFractionDigits: 2,
+        },
       })
       expect(screen.getByText('-500')).toBeInTheDocument()
     })
@@ -370,7 +371,7 @@ describe('CurrentUserPopoverLegacy', () => {
     it('falls back to amountMicros when effectiveBalanceMicros is missing', () => {
       mockBalance.value = {
         amountMicros: 100_000,
-        currency: 'usd'
+        currency: 'usd',
       }
 
       renderComponent()
@@ -380,8 +381,8 @@ describe('CurrentUserPopoverLegacy', () => {
         locale: 'en',
         numberOptions: {
           minimumFractionDigits: 0,
-          maximumFractionDigits: 2
-        }
+          maximumFractionDigits: 2,
+        },
       })
       expect(screen.getByText('1000')).toBeInTheDocument()
     })
@@ -393,10 +394,10 @@ describe('CurrentUserPopoverLegacy', () => {
       renderComponent()
 
       expect(
-        screen.getByTestId('credits-balance-unavailable')
+        screen.getByTestId('credits-balance-unavailable'),
       ).toHaveTextContent('—')
       expect(
-        screen.getByText("Couldn't load your balance.")
+        screen.getByText("Couldn't load your balance."),
       ).toBeInTheDocument()
       expect(screen.queryByText('0')).not.toBeInTheDocument()
     })
@@ -407,7 +408,7 @@ describe('CurrentUserPopoverLegacy', () => {
       renderComponent()
 
       expect(
-        screen.queryByTestId('credits-balance-unavailable')
+        screen.queryByTestId('credits-balance-unavailable'),
       ).not.toBeInTheDocument()
     })
 
@@ -417,7 +418,7 @@ describe('CurrentUserPopoverLegacy', () => {
       renderComponent()
 
       expect(
-        screen.queryByTestId('credits-balance-unavailable')
+        screen.queryByTestId('credits-balance-unavailable'),
       ).not.toBeInTheDocument()
       expect(screen.getByText('0')).toBeInTheDocument()
     })
@@ -429,7 +430,7 @@ describe('CurrentUserPopoverLegacy', () => {
       subscriptionTier: null,
       members: [],
       pendingInvites: [],
-      ...overrides
+      ...overrides,
     })
 
     const readyWorkspaceState = {
@@ -441,15 +442,15 @@ describe('CurrentUserPopoverLegacy', () => {
           id: 'ws-personal',
           name: 'Personal Workspace',
           type: 'personal',
-          role: 'owner'
+          role: 'owner',
         }),
         workspace({
           id: 'ws-team',
           name: 'Team Comfy',
           type: 'team',
-          role: 'member'
-        })
-      ]
+          role: 'member',
+        }),
+      ],
     }
 
     it('stays hidden while the workspace store is not hydrated', () => {
@@ -465,11 +466,11 @@ describe('CurrentUserPopoverLegacy', () => {
           initState,
           activeWorkspaceId: null,
           isFetchingWorkspaces: false,
-          workspaces: []
+          workspaces: [],
         })
 
         expect(screen.queryByTestId('workspace-switcher-trigger')).toBeNull()
-      }
+      },
     )
 
     it('shows the trigger and opens the switcher once the store is ready', async () => {
@@ -503,13 +504,13 @@ describe('CurrentUserPopoverLegacy', () => {
 
     it('closes the keyboard-opened workspace name tooltip on Escape', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        workspaceName: 'Personal Workspace'
+        workspaceName: 'Personal Workspace',
       })
       const { user } = renderComponent(readyWorkspaceState)
 
       screen.getByTestId('workspace-switcher-trigger').focus()
       expect(await screen.findByRole('tooltip')).toHaveTextContent(
-        'Personal Workspace'
+        'Personal Workspace',
       )
 
       await user.keyboard('{Escape}')
@@ -521,11 +522,11 @@ describe('CurrentUserPopoverLegacy', () => {
       useBillingCapabilities().canTopUp = computed(() => false)
       renderComponent({
         ...readyWorkspaceState,
-        activeWorkspaceId: 'ws-team'
+        activeWorkspaceId: 'ws-team',
       })
 
       expect(screen.getByTestId('manage-plan-menu-item')).toHaveTextContent(
-        enMessages.credits.credits
+        enMessages.credits.credits,
       )
       expect(screen.queryByTestId('add-credits-button')).toBeNull()
     })

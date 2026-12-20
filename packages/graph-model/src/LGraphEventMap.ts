@@ -3,7 +3,7 @@ import type {
   LGraphNode,
   LLink,
   ResolvedConnection,
-  Subgraph
+  Subgraph,
 } from './entityRegistry'
 
 import type { SerializedNodeId } from './nodeId'
@@ -14,7 +14,7 @@ import type { NodeSlotType } from './globalEnums'
 import type {
   ExportedSubgraph,
   ISerialisedGraph,
-  SerialisableGraph
+  SerialisableGraph,
 } from './serialisation'
 
 export interface LGraphEventMap {

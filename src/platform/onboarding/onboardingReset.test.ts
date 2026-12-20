@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   isFirstRunReplayRequested,
-  isSurveyReplayRequested
+  isSurveyReplayRequested,
 } from '@/platform/onboarding/onboardingReplay'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -18,7 +18,7 @@ const OWNER_ID = 'account-a'
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mocks.isCloud
-  }
+  },
 }))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/platform/auth/firebaseIdentity'), { spy: true })
@@ -54,7 +54,7 @@ describe('resetOnboardingState', () => {
 
     expect(api.storeSetting).not.toHaveBeenCalledWith(
       'onboarding_survey',
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -70,7 +70,7 @@ describe('resetOnboardingState', () => {
 
     await expect(resetOnboardingState()).resolves.toEqual({
       status: 'failed',
-      cause: 'Failed to clear seen onboarding tours: 401'
+      cause: 'Failed to clear seen onboarding tours: 401',
     })
   })
 
@@ -80,7 +80,7 @@ describe('resetOnboardingState', () => {
     await expect(resetOnboardingState()).resolves.toEqual({
       status: 'failed',
       cause:
-        'No signed-in account, so the onboarding replay cannot be requested'
+        'No signed-in account, so the onboarding replay cannot be requested',
     })
 
     expect(storeSetting).not.toHaveBeenCalled()
@@ -91,7 +91,7 @@ describe('resetOnboardingState', () => {
     storeSetting.mockResolvedValue(response(500))
 
     await expect(resetOnboardingState()).resolves.toMatchObject({
-      status: 'failed'
+      status: 'failed',
     })
 
     expect(isSurveyReplayRequested(OWNER_ID)).toBe(false)
@@ -111,12 +111,12 @@ describe('resetOnboardingState', () => {
 
   it('requests no replay when the write never reaches the server', async () => {
     storeSetting.mockRejectedValue(
-      new DOMException('Fetch timeout', 'TimeoutError')
+      new DOMException('Fetch timeout', 'TimeoutError'),
     )
 
     await expect(resetOnboardingState()).resolves.toMatchObject({
       status: 'failed',
-      cause: expect.objectContaining({ message: 'Fetch timeout' })
+      cause: expect.objectContaining({ message: 'Fetch timeout' }),
     })
 
     expect(isSurveyReplayRequested(OWNER_ID)).toBe(false)
@@ -128,7 +128,7 @@ describe('resetOnboardingState', () => {
 
     await expect(resetOnboardingState()).resolves.toEqual({
       status: 'failed',
-      cause: expect.stringContaining('Session storage is unavailable')
+      cause: expect.stringContaining('Session storage is unavailable'),
     })
     expect(api.storeSetting).not.toHaveBeenCalled()
   })
@@ -140,7 +140,7 @@ describe('resetOnboardingState', () => {
 
     await expect(resetOnboardingState()).resolves.toEqual({
       status: 'failed',
-      cause: expect.stringContaining('Session storage is unavailable')
+      cause: expect.stringContaining('Session storage is unavailable'),
     })
   })
 })

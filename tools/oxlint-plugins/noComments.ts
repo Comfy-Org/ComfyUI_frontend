@@ -28,6 +28,7 @@ interface Instruction {
   readonly pattern: RegExp
   readonly blockOnly?: boolean
   readonly javaScriptOnly?: boolean
+  readonly testOnly?: boolean
 }
 
 const DIRECTIVE_END = String.raw`(?![\w-])`
@@ -40,48 +41,53 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'oxlint/eslint directive',
     pattern: new RegExp(
-      String.raw`^(?:ox|es)lint-(?:disable(?:-next-line|-line)?|enable)${DIRECTIVE_END}${RULE_LIST}`
-    )
+      String.raw`^(?:ox|es)lint-(?:disable(?:-next-line|-line)?|enable)${DIRECTIVE_END}${RULE_LIST}`,
+    ),
   },
   {
     name: 'eslint config comment',
     pattern: new RegExp(
-      String.raw`^(?:eslint|eslint-env|globals?|exported)\s+${CONFIG_ENTRY}(?:\s*,\s*${CONFIG_ENTRY})*`
+      String.raw`^(?:eslint|eslint-env|globals?|exported)\s+${CONFIG_ENTRY}(?:\s*,\s*${CONFIG_ENTRY})*`,
     ),
-    blockOnly: true
+    blockOnly: true,
+  },
+  {
+    name: '@ts-expect-error naming the compiler error a test asserts',
+    pattern: /^@ts-expect-error(?![\w-])[^\n]*$/,
+    testOnly: true,
   },
   {
     name: '@ts- directive',
-    pattern: /^@ts-(?:expect-error|ignore|nocheck|check)(?![\w-])/
+    pattern: /^@ts-(?:expect-error|ignore|nocheck|check)(?![\w-])/,
   },
   {
     name: 'triple-slash directive',
-    pattern: /^\/\s*<(?:reference|amd-module|amd-dependency)\b[^>]*\/>/
+    pattern: /^\/\s*<(?:reference|amd-module|amd-dependency)\b[^>]*\/>/,
   },
   {
     name: 'fallow-ignore',
     pattern: new RegExp(
-      String.raw`^fallow-ignore(?:-next-line|-line|-file)?${DIRECTIVE_END}${RULE_LIST}`
-    )
+      String.raw`^fallow-ignore(?:-next-line|-line|-file)?${DIRECTIVE_END}${RULE_LIST}`,
+    ),
   },
   {
     name: '@vitest-environment',
-    pattern: /^@(?:vitest|jest)-environment\s+[\w-]+/
+    pattern: /^@(?:vitest|jest)-environment\s+[\w-]+/,
   },
   {
     name: '@vitest-environment-options',
-    pattern: /^@vitest-environment-options\s+\{[^]*\}$/
+    pattern: /^@vitest-environment-options\s+\{[^]*\}$/,
   },
   { name: 'no-fallthrough marker', pattern: /^falls?\s?through$/ },
   {
     name: 'coverage ignore',
     pattern:
-      /^(?:c8|v8|istanbul)\s+ignore(?:\s+(?:next|start|stop|else|if|file))?(?:\s+\d+)?/
+      /^(?:c8|v8|istanbul)\s+ignore(?:\s+(?:next|start|stop|else|if|file))?(?:\s+\d+)?/,
   },
   {
     name: 'bundler annotation',
     pattern:
-      /^(?:[#@]__PURE__|[#@]__NO_SIDE_EFFECTS__|@vite-ignore|webpack[A-Z]\w*:\s*(?:"[^"]*"|'[^']*'|\S+))/
+      /^(?:[#@]__PURE__|[#@]__NO_SIDE_EFFECTS__|@vite-ignore|webpack[A-Z]\w*:\s*(?:"[^"]*"|'[^']*'|\S+))/,
   },
   { name: 'formatter ignore', pattern: /^(?:prettier|oxfmt)-ignore(?![\w-])/ },
   { name: 'knip JSDoc tag', pattern: /^@knip\w+$/ },
@@ -89,18 +95,19 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'legal comment',
     pattern: /^(?:!|@license\b|@preserve\b)[^]*$/,
-    blockOnly: true
+    blockOnly: true,
   },
   {
     name: 'JSDoc type annotation in a JavaScript file',
     pattern:
       /^(?:(?:@(?:param|typedef|template)\s+\{(?:[^{}\n]|\{(?:[^{}\n]|\{[^{}\n]*\})*\})*\}(?:\s+(?:\[[^\]\n]*\]|[\w.]+(?:\[\][\w.]*)*))?|@(?:type|satisfies|returns?)\s+\{(?:[^{}\n]|\{(?:[^{}\n]|\{[^{}\n]*\})*\})*\}|@template\s+\w+(?:\s*,\s*\w+)*|@callback\s+\w+)\s*)+/,
-    javaScriptOnly: true
-  }
+    javaScriptOnly: true,
+  },
 ]
 
 const JAVASCRIPT_FILE = /\.(?:js|mjs|cjs|jsx)$/
 const DECLARATION_FILE = /\.d\.[cm]?ts$/
+const TEST_FILE = /\.test\.tsx?$/
 
 function isJsdoc(comment: ScriptComment): boolean {
   return (
@@ -124,7 +131,7 @@ function commentText(comment: ScriptComment): string {
     .trim()
 }
 
-export function laterLines(text: string): string[] {
+function laterLines(text: string): string[] {
   return text
     .split('\n')
     .slice(1)
@@ -133,13 +140,14 @@ export function laterLines(text: string): string[] {
 
 function matchInstruction(
   comment: ScriptComment,
-  filename: string
+  filename: string,
 ): CommentClass | null {
   const text = commentText(comment)
   const instructions = MACHINE_INSTRUCTIONS.filter(
-    ({ blockOnly, javaScriptOnly }) =>
+    ({ blockOnly, javaScriptOnly, testOnly }) =>
       !(blockOnly && comment.type !== 'Block') &&
-      !(javaScriptOnly && !JAVASCRIPT_FILE.test(filename))
+      !(javaScriptOnly && !JAVASCRIPT_FILE.test(filename)) &&
+      !(testOnly && !TEST_FILE.test(filename)),
   )
   for (const instruction of instructions) {
     const match = instruction.pattern.exec(text)
@@ -150,7 +158,7 @@ function matchInstruction(
   }
   const later = laterLines(text)
   return instructions.some(({ pattern }) =>
-    later.some((line) => pattern.test(line))
+    later.some((line) => pattern.test(line)),
   )
     ? { kind: 'instructionWithProse' }
     : null
@@ -158,7 +166,33 @@ function matchInstruction(
 
 interface SourceCodeLike {
   readonly text: string
-  getNodeByRangeIndex(index: number): AnyNode | null
+  readonly ast: AnyNode
+}
+
+function isNode(value: unknown): value is AnyNode {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'type' in value &&
+    typeof value.type === 'string' &&
+    'range' in value &&
+    Array.isArray(value.range)
+  )
+}
+
+const NON_CHILD_KEYS = new Set(['parent', 'tokens', 'comments'])
+
+function childNodes(node: AnyNode): AnyNode[] {
+  return Object.entries(node).flatMap(([key, value]) =>
+    NON_CHILD_KEYS.has(key) ? [] : [value].flat().filter(isNode),
+  )
+}
+
+function deepestNodeAt(node: AnyNode, index: number): AnyNode {
+  const child = childNodes(node).find(
+    ({ range }) => range[0] <= index && index < range[1],
+  )
+  return child ? deepestNodeAt(child, index) : node
 }
 
 const UNION_OPERATORS = new Set(['|', '&'])
@@ -171,7 +205,7 @@ function nextCodeIndex(text: string, index: number): number {
 function documentedCodeIndex(
   text: string,
   index: number,
-  commentsByStart: ReadonlyMap<number, ScriptComment>
+  commentsByStart: ReadonlyMap<number, ScriptComment>,
 ): number {
   const next = nextCodeIndex(text, index)
   const comment = commentsByStart.get(next)
@@ -201,29 +235,29 @@ function outermostAtStart(node: AnyNode): AnyNode {
 function documentedNode(
   sourceCode: SourceCodeLike,
   comment: ScriptComment,
-  commentsByStart: ReadonlyMap<number, ScriptComment>
+  commentsByStart: ReadonlyMap<number, ScriptComment>,
 ): AnyNode | null {
   const index = documentedCodeIndex(
     sourceCode.text,
     comment.range[1],
-    commentsByStart
+    commentsByStart,
   )
-  const node = sourceCode.getNodeByRangeIndex(index)
-  if (!node) return null
-  const outermost = outermostAtStart(node)
+  const { range } = sourceCode.ast
+  if (index < range[0] || index >= range[1]) return null
+  const outermost = outermostAtStart(deepestNodeAt(sourceCode.ast, index))
   return outermost.range[0] === index ? outermost : null
 }
 
 const FUNCTION_TYPES = new Set([
   'ArrowFunctionExpression',
   'FunctionDeclaration',
-  'FunctionExpression'
+  'FunctionExpression',
 ])
 
 const EXPORT_TYPES = new Set([
   'ExportNamedDeclaration',
   'ExportDefaultDeclaration',
-  'TSExportAssignment'
+  'TSExportAssignment',
 ])
 
 const SCOPE_TYPES = new Set(['BlockStatement', 'StaticBlock'])
@@ -237,12 +271,12 @@ function bindingNames(pattern: AnyNode): string[] {
     case 'ObjectPattern':
       return pattern.properties.flatMap((property) =>
         bindingNames(
-          property.type === 'RestElement' ? property.argument : property.value
-        )
+          property.type === 'RestElement' ? property.argument : property.value,
+        ),
       )
     case 'ArrayPattern':
       return pattern.elements.flatMap((element) =>
-        element ? bindingNames(element) : []
+        element ? bindingNames(element) : [],
       )
     case 'AssignmentPattern':
       return bindingNames(pattern.left)
@@ -256,7 +290,7 @@ function bindingNames(pattern: AnyNode): string[] {
 function declaredNames(statement: AnyNode): string[] {
   if (statement.type === 'VariableDeclaration') {
     return statement.declarations.flatMap((declarator) =>
-      bindingNames(declarator.id)
+      bindingNames(declarator.id),
     )
   }
   if (
@@ -309,7 +343,7 @@ function isFunctionBody(parent: AnyNode, node: AnyNode): boolean {
 
 function isExportedTopLevel(
   statement: AnyNode,
-  exports: ModuleExports
+  exports: ModuleExports,
 ): boolean {
   return (
     exports.globalScript ||
@@ -319,7 +353,7 @@ function isExportedTopLevel(
 
 function parentVerdict(
   node: AnyNode,
-  exports: ModuleExports
+  exports: ModuleExports,
 ): boolean | undefined {
   const { parent } = node
   if (!parent || isFunctionBody(parent, node)) return false
@@ -330,7 +364,7 @@ function parentVerdict(
 
 function exportVerdict(
   node: AnyNode,
-  exports: ModuleExports
+  exports: ModuleExports,
 ): boolean | undefined {
   if (isExportBoundary(node)) return true
   if (isPrivateScope(node)) return false
@@ -357,7 +391,7 @@ function defaultExportValue(statement: Statement): AnyNode | undefined {
 function localSpecifierNames(statement: Statement): string[] {
   if (statement.type !== 'ExportNamedDeclaration' || statement.source) return []
   return statement.specifiers.flatMap((specifier) =>
-    specifier.local.type === 'Identifier' ? [specifier.local.name] : []
+    specifier.local.type === 'Identifier' ? [specifier.local.name] : [],
   )
 }
 
@@ -372,11 +406,11 @@ function moduleExports(program: AnyNode, filename: string): ModuleExports {
   if (program.type !== 'Program')
     return { names: new Set(), globalScript: false }
   const isModule = program.body.some((statement) =>
-    MODULE_STATEMENT_TYPES.has(statement.type)
+    MODULE_STATEMENT_TYPES.has(statement.type),
   )
   return {
     names: new Set(program.body.flatMap(exportedNamesOf)),
-    globalScript: !isModule && DECLARATION_FILE.test(filename)
+    globalScript: !isModule && DECLARATION_FILE.test(filename),
   }
 }
 
@@ -396,16 +430,15 @@ function isPublishedTypeDoc(node: AnyNode, filename: string): boolean {
 
 function classifyComments(
   sourceCode: SourceCodeLike & {
-    readonly ast: AnyNode
     getAllComments(): readonly ScriptComment[]
   },
-  filename: string
+  filename: string,
 ): { comment: ScriptComment; class: CommentClass }[] {
   const comments = sourceCode
     .getAllComments()
     .filter((comment) => comment.type !== 'Shebang')
   const commentsByStart = new Map(
-    comments.map((comment) => [comment.range[0], comment])
+    comments.map((comment) => [comment.range[0], comment]),
   )
   const exports = moduleExports(sourceCode.ast, filename)
   return comments.map((comment) => {
@@ -426,7 +459,7 @@ function classifyComments(
     }
     return {
       comment,
-      class: instruction ?? { kind: exported ? 'exportedJsdoc' : 'jsdoc' }
+      class: instruction ?? { kind: exported ? 'exportedJsdoc' : 'jsdoc' },
     }
   })
 }
@@ -439,7 +472,7 @@ export const noComments: Rule = {
     type: 'suggestion',
     docs: {
       description:
-        'Allow only machine-instruction comments; see the no-comment policy in AGENTS.md'
+        'Allow only machine-instruction comments; see the no-comment policy in AGENTS.md',
     },
     schema: [],
     messages: {
@@ -448,22 +481,22 @@ export const noComments: Rule = {
       exportedJsdoc: `Delete this JSDoc, even on an exported API. ${MOVE_IT}`,
       jsdoc: `Delete this JSDoc on a non-exported symbol. ${MOVE_IT}`,
       instructionWithProse:
-        'Keep the machine instruction and delete the prose after it. Put the reason in the commit message or PR description.'
-    }
+        'Keep the machine instruction and delete the prose after it. Put the reason in the commit message or PR description.',
+    },
   },
   create(context) {
     return {
       Program() {
         for (const entry of classifyComments(
           context.sourceCode,
-          context.filename
+          context.filename,
         )) {
           const { kind } = entry.class
           if (kind === 'machineInstruction' || kind === 'publishedTypeJsdoc')
             continue
           context.report({ loc: entry.comment.loc, messageId: kind })
         }
-      }
+      },
     }
-  }
+  },
 }

@@ -27,7 +27,7 @@ export function useReconnectingNotification() {
       toast.error(t('g.reconnecting'), { id: reconnectingToastId })
     },
     toastDelayMs,
-    { immediate: false }
+    { immediate: false },
   )
 
   const { start: startGracePeriod } = useTimeoutFn(
@@ -35,7 +35,7 @@ export function useReconnectingNotification() {
       toastDelayMs.value = RECONNECT_TOAST_DELAY_MS
     },
     VISIBILITY_REGAINED_GRACE_MS,
-    { immediate: false }
+    { immediate: false },
   )
 
   const visibility = useDocumentVisibility()
@@ -69,7 +69,7 @@ export function useReconnectingNotification() {
     toast.dismiss(reconnectingToastId)
     toast.error(t('g.sessionRevoked'), {
       id: sessionRevokedToastId,
-      action: { label: t('auth.signOut.signOut'), onClick: handleSignOut }
+      action: { label: t('auth.signOut.signOut'), onClick: handleSignOut },
     })
   }
 

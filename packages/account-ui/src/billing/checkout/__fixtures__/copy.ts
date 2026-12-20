@@ -1,7 +1,7 @@
 import type {
   CheckoutCopy,
   CheckoutInviteCopy,
-  CheckoutSuccessCopy
+  CheckoutSuccessCopy,
 } from '#/billing/checkout/checkoutCopy'
 import type { CheckoutPlan } from '#/billing/checkout/checkoutQuote'
 
@@ -62,24 +62,24 @@ export const checkoutCopy: CheckoutCopy = {
       durationChangeBody:
         'Your {plan} was set to end on {date}. Annual billing charges {amount} today and renews.',
       durationChangeBodyMonthly:
-        'Your {plan} was set to end on {date}. Monthly billing charges {amount} today and renews.'
+        'Your {plan} was set to end on {date}. Monthly billing charges {amount} today and renews.',
     },
     confirmButton: 'Confirm & reactivate',
     confirmButtonWithCharge: (amount) =>
       `Confirm & reactivate — ${amount} today`,
-    checkboxLabel: (amount) => `I understand I'll be charged ${amount} today`
+    checkboxLabel: (amount) => `I understand I'll be charged ${amount} today`,
   },
   savedMethod: {
     savedPaymentMethod: 'Payment method',
     changePaymentMethod: 'Change',
     addNewPaymentMethod: 'Add new payment method',
     alipay: 'Alipay',
-    selectLabel: 'Select payment method'
+    selectLabel: 'Select payment method',
   },
   terms: {
     agreement: 'By continuing, you agree to the {terms} and {privacy}.',
     terms: 'Terms',
-    privacyPolicy: 'Privacy Policy'
+    privacyPolicy: 'Privacy Policy',
   },
   payment: {
     paymentMethod: 'Payment method',
@@ -87,8 +87,8 @@ export const checkoutCopy: CheckoutCopy = {
     billingAddress: 'Billing address',
     alipayRenewalNote: 'Alipay renews too.',
     unavailable: 'Payment options are unavailable.',
-    genericError: 'Error'
-  }
+    genericError: 'Error',
+  },
 }
 
 export const successCopy: CheckoutSuccessCopy = {
@@ -101,21 +101,21 @@ export const successCopy: CheckoutSuccessCopy = {
   perYear: '/ year',
   promoApplied: (code) => `${code} applied.`,
   promoRenews: (amount, date) => `Renews at ${amount} on ${date}`,
-  close: 'Close'
+  close: 'Close',
 }
 
 export const creatorPlan: CheckoutPlan = {
   name: 'Creator',
   monthlyPriceUsd: { monthly: 35, yearly: 28 },
   monthlyCredits: 7400,
-  pricedByQuote: true
+  pricedByQuote: true,
 }
 
 export const teamPlan: CheckoutPlan = {
   name: 'Team',
   monthlyPriceUsd: { monthly: 1330, yearly: 1330 },
   monthlyCredits: 147_700,
-  pricedByQuote: false
+  pricedByQuote: false,
 }
 
 export const inviteCopy: CheckoutInviteCopy = {
@@ -133,5 +133,9 @@ export const inviteCopy: CheckoutInviteCopy = {
     count === 1
       ? `An invite was sent to ${emails}`
       : `Invites were sent to ${emails}`,
-  failedCount: (count) => `Couldn't send ${count} invite(s). Try again.`
+  alreadyInvitedOrMember: (emails, count) =>
+    count === 1
+      ? `${emails} is already a member or has a pending invite.`
+      : `${emails} are already members or have pending invites.`,
+  failedCount: (count) => `Couldn't send ${count} invite(s). Try again.`,
 }

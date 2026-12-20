@@ -3,7 +3,7 @@ import type {
   LGraphGroup,
   LGraphNode,
   Subgraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
 
 import type { LGraphButton } from '@/lib/litegraph/src/LGraphButton'

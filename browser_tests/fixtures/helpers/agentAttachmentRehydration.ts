@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 
 import type {
   AgentMessage,
-  AgentPostMessageRequest
+  AgentPostMessageRequest,
 } from '@comfyorg/ingest-types'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -25,7 +25,7 @@ interface DroppedLibraryAsset {
 export async function dropLibraryAsset(
   page: Page,
   panel: Locator,
-  asset: DroppedLibraryAsset
+  asset: DroppedLibraryAsset,
 ): Promise<void> {
   const dataTransfer = await page.evaluateHandle(
     ({ mime, displayName, ref, kind }) => {
@@ -38,21 +38,21 @@ export async function dropLibraryAsset(
           subfolder: '',
           type: 'output',
           attachment_ref: ref,
-          media_kind: kind
-        })
+          media_kind: kind,
+        }),
       )
       return transfer
     },
-    { mime: MIME_ASSET_INFO, ...asset }
+    { mime: MIME_ASSET_INFO, ...asset },
   )
   await panel.dispatchEvent('drop', {
-    dataTransfer
+    dataTransfer,
   })
   await dataTransfer.dispose()
 }
 
 export function resolvedImageRefs(
-  posted: AgentPostMessageRequest
+  posted: AgentPostMessageRequest,
 ): Record<string, unknown> {
   return {
     text: posted.content,
@@ -60,15 +60,15 @@ export function resolvedImageRefs(
     attachment_refs: (posted.attachments ?? []).map((name) => ({
       name,
       id: 'asset-rehydrated',
-      kind: 'image'
-    }))
+      kind: 'image',
+    })),
   }
 }
 
 export async function serveHistory(
   page: Page,
   requests: AgentPostMessageRequest[],
-  content: (posted: AgentPostMessageRequest) => Record<string, unknown>
+  content: (posted: AgentPostMessageRequest) => Record<string, unknown>,
 ): Promise<void> {
   await page.route('**/api/agent/threads/*/messages', (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
@@ -84,7 +84,7 @@ export async function serveHistory(
         seq: 1,
         role: 'user',
         status: 'complete',
-        content: content(posted)
+        content: content(posted),
       },
       {
         id: turnId,
@@ -93,8 +93,8 @@ export async function serveHistory(
         seq: 2,
         role: 'assistant',
         status: 'complete',
-        content: { text: 'Looks good.' }
-      }
+        content: { text: 'Looks good.' },
+      },
     ]
     return route.fulfill(jsonRoute(messages))
   })
@@ -104,7 +104,7 @@ export async function openAgentPanel(page: Page): Promise<Locator> {
   await page
     .getByRole('button', {
       name: enMessages.sideToolbar.newBlankWorkflow,
-      exact: true
+      exact: true,
     })
     .click()
   const agentPanel = new AgentPanel(page)
@@ -120,7 +120,7 @@ export async function sendTurn(panel: Locator, prompt: string): Promise<void> {
 
 export async function reopenAfterReload(
   panel: Locator,
-  page: Page
+  page: Page,
 ): Promise<Locator> {
   await panel
     .getByRole('button', { name: enMessages.agent.stop, exact: true })
@@ -129,7 +129,7 @@ export async function reopenAfterReload(
   await expect(page.getByTestId('integrated-tab-bar-actions')).toHaveAttribute(
     'data-agent-gate-settled',
     'true',
-    { timeout: 30_000 }
+    { timeout: 30_000 },
   )
   const reopened = page.locator('#agent-panel-root')
   await expect(reopened).toBeVisible({ timeout: 30_000 })

@@ -7,17 +7,17 @@ import { projectBillingStatus } from './billingStatusView'
 const CURRENT_STOP = {
   id: 'team_200',
   credits_monthly: 20_000n,
-  stop_usd: 200n
+  stop_usd: 200n,
 }
 const SCHEDULED_STOP = {
   id: 'team_500',
   credits_monthly: 50_000n,
-  stop_usd: 500n
+  stop_usd: 500n,
 }
 const SCHEDULED_CHANGE = {
   effective_at: '2026-10-01T00:00:00.000Z',
   plan_slug: 'team_monthly',
-  team_credit_stop: SCHEDULED_STOP
+  team_credit_stop: SCHEDULED_STOP,
 }
 const TOO_LARGE = BigInt(Number.MAX_SAFE_INTEGER) + 1n
 
@@ -30,7 +30,7 @@ const DECODED: BillingStatusData = {
   occupied_seats: 2,
   subscription_tier: 'TEAM',
   team_credit_stop: CURRENT_STOP,
-  scheduled_change: SCHEDULED_CHANGE
+  scheduled_change: SCHEDULED_CHANGE,
 }
 
 describe('projectBillingStatus', () => {
@@ -40,12 +40,12 @@ describe('projectBillingStatus', () => {
     expect(projected?.team_credit_stop).toStrictEqual({
       id: 'team_200',
       credits_monthly: 20_000,
-      stop_usd: 200
+      stop_usd: 200,
     })
     expect(projected?.scheduled_change?.team_credit_stop).toStrictEqual({
       id: 'team_500',
       credits_monthly: 50_000,
-      stop_usd: 500
+      stop_usd: 500,
     })
     expect(projected?.scheduled_change?.plan_slug).toBe('team_monthly')
   })
@@ -55,15 +55,15 @@ describe('projectBillingStatus', () => {
       field: 'current credits_monthly',
       status: {
         ...DECODED,
-        team_credit_stop: { ...CURRENT_STOP, credits_monthly: TOO_LARGE }
-      }
+        team_credit_stop: { ...CURRENT_STOP, credits_monthly: TOO_LARGE },
+      },
     },
     {
       field: 'current stop_usd',
       status: {
         ...DECODED,
-        team_credit_stop: { ...CURRENT_STOP, stop_usd: TOO_LARGE }
-      }
+        team_credit_stop: { ...CURRENT_STOP, stop_usd: TOO_LARGE },
+      },
     },
     {
       field: 'scheduled credits_monthly',
@@ -71,9 +71,9 @@ describe('projectBillingStatus', () => {
         ...DECODED,
         scheduled_change: {
           ...SCHEDULED_CHANGE,
-          team_credit_stop: { ...SCHEDULED_STOP, credits_monthly: TOO_LARGE }
-        }
-      }
+          team_credit_stop: { ...SCHEDULED_STOP, credits_monthly: TOO_LARGE },
+        },
+      },
     },
     {
       field: 'scheduled stop_usd',
@@ -81,40 +81,32 @@ describe('projectBillingStatus', () => {
         ...DECODED,
         scheduled_change: {
           ...SCHEDULED_CHANGE,
-          team_credit_stop: { ...SCHEDULED_STOP, stop_usd: TOO_LARGE }
-        }
-      }
-    }
+          team_credit_stop: { ...SCHEDULED_STOP, stop_usd: TOO_LARGE },
+        },
+      },
+    },
   ])(
     'refuses a $field a number cannot hold exactly instead of rounding it',
     ({ status }) => {
       expect(projectBillingStatus(status)).toBeUndefined()
-    }
+    },
   )
 
   it('reads the renewal invoice amount back as a number', () => {
-    const invoice = {
-      hosted_invoice_url: 'https://invoice.stripe.com/i/test',
-      amount_due: 5000n,
-      currency: 'usd'
-    }
+    const invoice = { amount_due: 5000n, currency: 'usd' }
 
     expect(
       projectBillingStatus({ ...DECODED, renewal_invoice: invoice })
-        ?.renewal_invoice
+        ?.renewal_invoice,
     ).toStrictEqual({ ...invoice, amount_due: 5000 })
   })
 
   it('drops only a renewal invoice whose amount a number cannot hold exactly', () => {
-    const invoice = {
-      hosted_invoice_url: 'https://invoice.stripe.com/i/test',
-      amount_due: TOO_LARGE,
-      currency: 'usd'
-    }
+    const invoice = { amount_due: TOO_LARGE, currency: 'usd' }
 
     const projected = projectBillingStatus({
       ...DECODED,
-      renewal_invoice: invoice
+      renewal_invoice: invoice,
     })
     expect(projected).toBeDefined()
     expect(projected?.renewal_invoice).toBeUndefined()
@@ -125,7 +117,7 @@ describe('projectBillingStatus', () => {
 
     expect(
       projectBillingStatus({ ...DECODED, period_credit_grant: grant })
-        ?.period_credit_grant
+        ?.period_credit_grant,
     ).toStrictEqual({ state: 'amount', credits: 21_100 })
   })
 
@@ -134,11 +126,12 @@ describe('projectBillingStatus', () => {
       amount: 3100n,
       currency: 'usd',
       date: '2026-12-01T00:00:00.000Z',
-      reflects_scheduled_change: false
+      reflects_scheduled_change: false,
     }
 
     expect(
-      projectBillingStatus({ ...DECODED, next_charge: nextCharge })?.next_charge
+      projectBillingStatus({ ...DECODED, next_charge: nextCharge })
+        ?.next_charge,
     ).toStrictEqual({ ...nextCharge, amount: 3100 })
   })
 
@@ -149,8 +142,8 @@ describe('projectBillingStatus', () => {
         amount: TOO_LARGE,
         currency: 'usd',
         date: '2026-12-01T00:00:00.000Z',
-        reflects_scheduled_change: false
-      }
+        reflects_scheduled_change: false,
+      },
     })
 
     expect(projected).toBeDefined()
@@ -168,7 +161,7 @@ describe('projectBillingStatus', () => {
   it('drops only a period credit grant whose credits a number cannot hold exactly', () => {
     const projected = projectBillingStatus({
       ...DECODED,
-      period_credit_grant: { state: 'amount', credits: TOO_LARGE }
+      period_credit_grant: { state: 'amount', credits: TOO_LARGE },
     })
 
     expect(projected).toBeDefined()
@@ -179,7 +172,7 @@ describe('projectBillingStatus', () => {
     const plain: BillingStatusData = {
       ...DECODED,
       team_credit_stop: null,
-      scheduled_change: null
+      scheduled_change: null,
     }
 
     expect(projectBillingStatus(plain)).toStrictEqual(plain)

@@ -9,7 +9,7 @@ import {
   nextTick,
   onScopeDispose,
   reactive,
-  shallowRef
+  shallowRef,
 } from 'vue'
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -29,7 +29,7 @@ const state = vi.hoisted(() => ({
   layout: null as ReturnType<typeof shallowRef<NodeLayout | null>> | null,
   layoutReads: vi.fn(),
   canvasOffset: { left: 0, top: 0 },
-  releaseBounds: vi.fn()
+  releaseBounds: vi.fn(),
 }))
 
 function graph(id: string) {
@@ -39,8 +39,8 @@ function graph(id: string) {
     getNodeById: (nodeId: unknown) =>
       fromPartial<Litegraph.LGraphNode>({
         constructor: {},
-        collapsed: state.collapsed.has(String(nodeId))
-      })
+        collapsed: state.collapsed.has(String(nodeId)),
+      }),
   })
 }
 
@@ -62,7 +62,7 @@ beforeEach(() => {
     (graphId, nodeId) => {
       state.layoutReads(graphId, nodeId)
       return computed(() => state.layout?.value ?? null)
-    }
+    },
   )
   vi.mocked(VueUse.useElementBounding).mockImplementation(() => {
     onScopeDispose(state.releaseBounds)
@@ -75,12 +75,12 @@ beforeEach(() => {
       width: computed(() => 0),
       x: computed(() => 0),
       y: computed(() => 0),
-      update: vi.fn()
+      update: vi.fn(),
     }
   })
   useCanvasStore().canvas = fromPartial({
     graph: graph('root'),
-    canvas: document.createElement('canvas')
+    canvas: document.createElement('canvas'),
   })
   useCanvasStore().currentGraph = useCanvasStore().canvas!.graph
 })
@@ -103,7 +103,7 @@ describe('canvasNodeTarget', () => {
 
     expect(
       state.releaseBounds,
-      'nothing here runs from a component, so unreleased observers outlive every tour'
+      'nothing here runs from a component, so unreleased observers outlive every tour',
     ).toHaveBeenCalledTimes(1)
   })
 
@@ -113,7 +113,7 @@ describe('canvasNodeTarget', () => {
 
     expect(
       canvasNodeTarget(toNodeId(6)).getRect(),
-      'layout holds the body box, but the node renders its title above it'
+      'layout holds the body box, but the node renders its title above it',
     ).toEqual(new DOMRect(100, 200 - TITLE_HEIGHT, 80, 40 + TITLE_HEIGHT))
   })
 
@@ -125,14 +125,14 @@ describe('canvasNodeTarget', () => {
 
     expect(
       canvasNodeTarget(toNodeId(6)).getRect(),
-      'the ring has to land on the node wherever the camera puts it'
+      'the ring has to land on the node wherever the camera puts it',
     ).toEqual(
       new DOMRect(
         (100 + 10) * 2 + 5,
         (200 - TITLE_HEIGHT + 20) * 2 + 7,
         80 * 2,
-        (40 + TITLE_HEIGHT) * 2
-      )
+        (40 + TITLE_HEIGHT) * 2,
+      ),
     )
   })
 
@@ -143,7 +143,7 @@ describe('canvasNodeTarget', () => {
 
     expect(
       canvasNodeTarget(nodeId).getRect(),
-      'a step must wait for its target rather than spotlight nothing'
+      'a step must wait for its target rather than spotlight nothing',
     ).toBeNull()
     expect(state.layoutReads).toHaveBeenCalledWith(rootGraphId, nodeId)
   })
@@ -158,7 +158,7 @@ describe('canvasNodeTarget', () => {
 
     expect(
       target.getRect(),
-      'node ids are graph-local, so id 6 elsewhere is a different node'
+      'node ids are graph-local, so id 6 elsewhere is a different node',
     ).toBeNull()
   })
 
@@ -169,7 +169,7 @@ describe('canvasNodeTarget', () => {
 
     expect(
       canvasNodeTarget(toNodeId(6)).getRect(),
-      'a collapsed node hides the widget the card asks the user to use'
+      'a collapsed node hides the widget the card asks the user to use',
     ).toBeNull()
   })
 
@@ -183,7 +183,7 @@ describe('canvasNodeTarget', () => {
 
     expect(
       notify,
-      'a node moved or resized under a still camera leaves the ring behind'
+      'a node moved or resized under a still camera leaves the ring behind',
     ).toHaveBeenCalled()
     scope.stop()
   })
@@ -197,7 +197,7 @@ describe('canvasNodeTarget', () => {
 
     expect(
       notify,
-      'the canvas offset changes without the camera moving'
+      'the canvas offset changes without the camera moving',
     ).toHaveBeenCalled()
     scope.stop()
   })
@@ -212,7 +212,7 @@ describe('canvasNodeTarget', () => {
 
     expect(
       notify,
-      'a node the camera carries moves with nothing to announce it'
+      'a node the camera carries moves with nothing to announce it',
     ).toHaveBeenCalled()
     scope.stop()
   })
@@ -230,7 +230,7 @@ describe('canvasNodeTarget', () => {
 
     expect(
       notify,
-      'a subscription outliving its step repositions a card that is gone'
+      'a subscription outliving its step repositions a card that is gone',
     ).not.toHaveBeenCalled()
     scope.stop()
   })

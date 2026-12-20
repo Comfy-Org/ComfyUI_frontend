@@ -3,7 +3,7 @@ import { isModelDownloadable } from '@/platform/workflowErrors/missingModel/miss
 import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 
 export function toDownloadableModel(
-  model: MissingModelGroup['models'][number]
+  model: MissingModelGroup['models'][number],
 ): ModelWithUrl | null {
   const { name, url, directory } = model.representative
   if (!url || !directory) return null
@@ -13,9 +13,9 @@ export function toDownloadableModel(
 }
 
 export function getDownloadableModels(
-  groups: MissingModelGroup[]
+  groups: MissingModelGroup[],
 ): ModelWithUrl[] {
   return groups.flatMap((group) =>
-    group.models.flatMap((model) => toDownloadableModel(model) ?? [])
+    group.models.flatMap((model) => toDownloadableModel(model) ?? []),
   )
 }

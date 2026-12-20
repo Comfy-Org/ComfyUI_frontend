@@ -44,7 +44,7 @@ import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
 
 import {
   saveAskBeforeCloudCheck,
-  skipsCloudCheckQuestion
+  skipsCloudCheckQuestion,
 } from '@/platform/openOnCloud/cloudCheckConsent'
 import DeploySetupCard from '@/platform/openOnCloud/components/DeploySetupCard.vue'
 import RunOnCloudCard from '@/platform/openOnCloud/components/RunOnCloudCard.vue'
@@ -85,8 +85,8 @@ function startCheck(trigger: 'button' | 'remembered', dontAskAgain = false) {
       source: 'cloud_button',
       trigger,
       dont_ask_again: dontAskAgain,
-      correlation_id: correlationId
-    }
+      correlation_id: correlationId,
+    },
   })
   if (dontAskAgain) void saveAskBeforeCloudCheck(false)
 }
@@ -125,10 +125,10 @@ const missingRows = computed(() =>
   check.value.phase === 'answered' && check.value.verdict.kind === 'missing'
     ? cloudGapRows(check.value.verdict.gaps, (nodeType) =>
         extractCustomNodeName(
-          nodeDefStore.nodeDefsByName[nodeType]?.python_module
-        )
+          nodeDefStore.nodeDefsByName[nodeType]?.python_module,
+        ),
       )
-    : []
+    : [],
 )
 watch([owner, uploadModels], ([currentOwner, models]) => {
   if (uploadBatch && (uploadBatch.owner !== currentOwner || !models))
@@ -136,7 +136,7 @@ watch([owner, uploadModels], ([currentOwner, models]) => {
 })
 
 function dialogShownEvent(
-  shown: Exclude<RunOnCloudModalState, { kind: 'checking' }>
+  shown: Exclude<RunOnCloudModalState, { kind: 'checking' }>,
 ): RunOnCloudTelemetryEvent {
   const name = 'app:run_on_cloud_dialog_shown'
   const source = 'cloud_button'
@@ -150,13 +150,13 @@ function dialogShownEvent(
           source,
           correlation_id,
           asks_to_sign_in: shown.asksToSignIn,
-          unchecked_input_count: shown.uncheckedInputs.length
-        }
+          unchecked_input_count: shown.uncheckedInputs.length,
+        },
       }
     case 'deploySetup':
       return {
         name,
-        properties: { state: 'deploy_setup', source, correlation_id }
+        properties: { state: 'deploy_setup', source, correlation_id },
       }
     case 'missingModels':
       return {
@@ -165,8 +165,8 @@ function dialogShownEvent(
           state: 'missing_models',
           source,
           correlation_id,
-          missing_model_count: shown.models.length
-        }
+          missing_model_count: shown.models.length,
+        },
       }
   }
 }
@@ -186,8 +186,8 @@ function trackConsentShown() {
     properties: {
       state: 'consent',
       source: 'cloud_button',
-      correlation_id: correlationId
-    }
+      correlation_id: correlationId,
+    },
   })
 }
 
@@ -201,7 +201,7 @@ watch(
     }
     if (!startsWithoutAsking) trackConsentShown()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 type ClosedProperties = Extract<
@@ -212,7 +212,7 @@ type ClosedProperties = Extract<
 const SHOWN_STATE = {
   ready: 'ready',
   deploySetup: 'deploy_setup',
-  missingModels: 'missing_models'
+  missingModels: 'missing_models',
 } as const satisfies Record<
   Exclude<RunOnCloudModalState['kind'], 'checking'>,
   ClosedProperties['state']
@@ -242,8 +242,8 @@ onBeforeUnmount(() => {
       source: 'cloud_button',
       state: closedState(),
       outcome,
-      correlation_id: correlationId
-    }
+      correlation_id: correlationId,
+    },
   })
 })
 </script>

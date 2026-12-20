@@ -6,7 +6,7 @@ import { getLiftedErrorSource } from '@/core/graph/subgraph/liftNodeErrorsToBoun
 import type { LiftedErrorExtraInfo } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
 import {
   isImageNotLoadedValidationError,
-  isMissingNodePromptError
+  isMissingNodePromptError,
 } from '@/utils/executionErrorUtil'
 import type { NodeValidationError } from '@/utils/executionErrorUtil'
 
@@ -20,7 +20,7 @@ function normalizePath(value: string): string {
 
 function matchesReceivedValue(
   receivedValue: unknown,
-  candidateName: string
+  candidateName: string,
 ): boolean {
   if (receivedValue == null) return false
 
@@ -36,7 +36,7 @@ function isEligibleValidationError(error: NodeValidationError): boolean {
 function matchesErrorNodeId(
   candidateNodeIds: readonly (string | number | null | undefined)[],
   liftedSource: LiftedErrorExtraInfo | null,
-  nodeId: NodeExecutionId
+  nodeId: NodeExecutionId,
 ): boolean {
   const errorNodeIds = [nodeId, liftedSource?.source_execution_id]
     .filter((id) => id != null)
@@ -44,7 +44,7 @@ function matchesErrorNodeId(
 
   return candidateNodeIds.some(
     (candidateId) =>
-      candidateId != null && errorNodeIds.includes(String(candidateId))
+      candidateId != null && errorNodeIds.includes(String(candidateId)),
   )
 }
 
@@ -52,7 +52,7 @@ function matchesErrorInputName(
   candidateNodeIds: readonly (string | number | null | undefined)[],
   candidateInputName: string,
   errorInputName: string | undefined,
-  liftedSource: LiftedErrorExtraInfo | null
+  liftedSource: LiftedErrorExtraInfo | null,
 ): boolean {
   if (candidateInputName === errorInputName) return true
   if (!liftedSource) return false
@@ -60,7 +60,7 @@ function matchesErrorInputName(
   return (
     candidateInputName === liftedSource.source_input_name &&
     candidateNodeIds.some(
-      (id) => id != null && String(id) === liftedSource.source_execution_id
+      (id) => id != null && String(id) === liftedSource.source_execution_id,
     )
   )
 }
@@ -68,7 +68,7 @@ function matchesErrorInputName(
 function matchesPromotedSource(
   source: PromotedWidgetExecutionSource,
   error: NodeValidationError,
-  nodeId: NodeExecutionId
+  nodeId: NodeExecutionId,
 ): boolean {
   if (String(source.executionId) !== String(nodeId)) return false
   return source.widgetName === error.extra_info?.input_name
@@ -81,14 +81,14 @@ function matchesCandidate(
   isMissing: boolean | undefined,
   error: NodeValidationError,
   nodeId: NodeExecutionId,
-  promotedSources: readonly PromotedWidgetExecutionSource[] = []
+  promotedSources: readonly PromotedWidgetExecutionSource[] = [],
 ): boolean {
   if (isMissing !== true) return false
   // Checked before the host-identity gate: an unlifted interior error never
   // carries the host id the candidate is keyed by.
   if (
     promotedSources.some((source) =>
-      matchesPromotedSource(source, error, nodeId)
+      matchesPromotedSource(source, error, nodeId),
     )
   ) {
     return true
@@ -104,7 +104,7 @@ function matchesCandidate(
       candidateNodeIds,
       candidateInputName,
       error.extra_info?.input_name,
-      liftedSource
+      liftedSource,
     )
   ) {
     return true
@@ -118,7 +118,7 @@ function matchesCandidate(
 function matchesMissingModel(
   candidate: MissingModelCandidate,
   error: NodeValidationError,
-  nodeId: NodeExecutionId
+  nodeId: NodeExecutionId,
 ): boolean {
   return matchesCandidate(
     [candidate.sourceExecutionId, candidate.nodeId],
@@ -127,14 +127,14 @@ function matchesMissingModel(
     candidate.isMissing,
     error,
     nodeId,
-    candidate.promotedSources
+    candidate.promotedSources,
   )
 }
 
 function matchesMissingMedia(
   candidate: MissingMediaCandidate,
   error: NodeValidationError,
-  nodeId: NodeExecutionId
+  nodeId: NodeExecutionId,
 ): boolean {
   return matchesCandidate(
     [candidate.nodeId],
@@ -143,7 +143,7 @@ function matchesMissingMedia(
     candidate.isMissing,
     error,
     nodeId,
-    candidate.promotedSources
+    candidate.promotedSources,
   )
 }
 
@@ -151,20 +151,20 @@ export function classifyValidationErrorAbsorption(
   missingModels: readonly MissingModelCandidate[] | null,
   missingMedia: readonly MissingMediaCandidate[] | null,
   error: NodeValidationError,
-  nodeId: NodeExecutionId
+  nodeId: NodeExecutionId,
 ): MissingResourceAbsorption | null {
   if (!isEligibleValidationError(error)) return null
 
   if (
     missingModels?.some((candidate) =>
-      matchesMissingModel(candidate, error, nodeId)
+      matchesMissingModel(candidate, error, nodeId),
     )
   ) {
     return 'missing_model'
   }
   if (
     missingMedia?.some((candidate) =>
-      matchesMissingMedia(candidate, error, nodeId)
+      matchesMissingMedia(candidate, error, nodeId),
     )
   ) {
     return 'missing_media'
@@ -174,7 +174,7 @@ export function classifyValidationErrorAbsorption(
 
 export function isMissingNodePromptErrorAbsorbed(
   promptError: PromptError | null,
-  hasMissingNodes: boolean
+  hasMissingNodes: boolean,
 ): boolean {
   return isMissingNodePromptError(promptError) && hasMissingNodes
 }

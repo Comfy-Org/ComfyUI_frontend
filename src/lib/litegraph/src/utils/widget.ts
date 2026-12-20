@@ -3,7 +3,7 @@ import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import type {
   WidgetRenderer,
-  WidgetRenderState
+  WidgetRenderState,
 } from '@/stores/widgetValueStore'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
@@ -34,7 +34,7 @@ function localeNumberSymbols(locale: string) {
     minusSign: symbol('minusSign') ?? '-',
     bidiMarks: parts
       .filter((part) => part.type === 'literal')
-      .map((part) => part.value)
+      .map((part) => part.value),
   }
 }
 
@@ -45,17 +45,17 @@ function escapeForCharacterClass(chars: string) {
 function resolveSeparators(
   numberToken: string,
   decimals: ReadonlySet<string>,
-  groups: ReadonlySet<string>
+  groups: ReadonlySet<string>,
 ) {
   const chars = Array.from(numberToken)
   const decimalIndex = findLastIndex(
     chars,
     (char) =>
-      decimals.has(char) && chars.indexOf(char) === chars.lastIndexOf(char)
+      decimals.has(char) && chars.indexOf(char) === chars.lastIndexOf(char),
   )
   return chars
     .map((char, index) =>
-      index === decimalIndex ? '.' : groups.has(char) ? '' : char
+      index === decimalIndex ? '.' : groups.has(char) ? '' : char,
     )
     .join('')
 }
@@ -64,20 +64,20 @@ function toAsciiNumber(input: string, locales: readonly string[]) {
   const symbols = locales.map(localeNumberSymbols)
   const decimals = new Set(['.', ...symbols.map(({ decimal }) => decimal)])
   const groups = new Set(
-    symbols.flatMap(({ group }) => (group === undefined ? [] : [group]))
+    symbols.flatMap(({ group }) => (group === undefined ? [] : [group])),
   )
   const replacements = new Map(
     symbols.flatMap(({ digits, minusSign, bidiMarks }) => [
       ...digits.map<[string, string]>((digit, value) => [digit, `${value}`]),
       ...bidiMarks.map<[string, string]>((mark) => [mark, '']),
-      [minusSign, '-'] satisfies [string, string]
-    ])
+      [minusSign, '-'] satisfies [string, string],
+    ]),
   )
   const separators = escapeForCharacterClass([...decimals, ...groups].join(''))
   return Array.from(input, (char) => replacements.get(char) ?? char)
     .join('')
     .replace(new RegExp(`[\\d${separators}]+`, 'gu'), (numberToken) =>
-      resolveSeparators(numberToken, decimals, groups)
+      resolveSeparators(numberToken, decimals, groups),
     )
 }
 
@@ -89,7 +89,7 @@ function toAsciiNumber(input: string, locales: readonly string[]) {
  */
 export function evaluateInput(
   rawInput: string,
-  locales: readonly string[] = navigator.languages
+  locales: readonly string[] = navigator.languages,
 ): number | undefined {
   const input = toAsciiNumber(rawInput, locales)
   if (input.trim() === '' && rawInput.trim() !== '') return undefined
@@ -105,7 +105,7 @@ export function evaluateInput(
 
 export function findComboValueIndex(
   values: readonly (string | number)[],
-  currentValue: string | number
+  currentValue: string | number,
 ): number {
   const exactIndex = values.indexOf(currentValue)
   return exactIndex === -1
@@ -114,7 +114,7 @@ export function findComboValueIndex(
 }
 
 export function getWidgetIds(
-  widgets: readonly { readonly widgetId?: WidgetId }[]
+  widgets: readonly { readonly widgetId?: WidgetId }[],
 ): WidgetId[] {
   return widgets
     .map((widget) => widget.widgetId)
@@ -145,7 +145,7 @@ function prefersDOMElement(widget: Readonly<IBaseWidget>): boolean {
 
 /** The renderer a live widget demands over the one registered for its type, if any. */
 export function widgetRenderer(
-  widget: Readonly<IBaseWidget>
+  widget: Readonly<IBaseWidget>,
 ): WidgetRenderer | undefined {
   if (prefersDOMElement(widget)) return 'dom'
   if (!isDOMBackedWidget(widget) && typeof widget.draw === 'function')
@@ -156,10 +156,10 @@ export function widgetRenderer(
 /** The id of the control-after-generate widget linked to a widget, if any. */
 export function controlWidgetId(
   widget: Readonly<IBaseWidget>,
-  id: WidgetId | undefined
+  id: WidgetId | undefined,
 ): WidgetId | undefined {
   const control = widget.linkedWidgets?.find(
-    (linked) => linked[IS_CONTROL_WIDGET]
+    (linked) => linked[IS_CONTROL_WIDGET],
   )
   if (!control || !id) return undefined
   const { graphId, nodeId } = parseWidgetId(id)
@@ -168,27 +168,27 @@ export function controlWidgetId(
 
 export function deriveWidgetRenderState(
   widget: Readonly<IBaseWidget>,
-  id: WidgetId | undefined
+  id: WidgetId | undefined,
 ): WidgetRenderState {
   return {
     control: controlWidgetId(widget, id),
     isDOMWidget: isDOMBackedWidget(widget),
     renderer: widgetRenderer(widget),
-    tooltip: widget.tooltip
+    tooltip: widget.tooltip,
   }
 }
 
 export function resolveNodeRootGraphId(
   node: Pick<LGraphNode, 'graph'>,
-  fallbackGraphId: UUID
+  fallbackGraphId: UUID,
 ): UUID
 export function resolveNodeRootGraphId(
   node: Pick<LGraphNode, 'graph'>,
-  fallbackGraphId?: UUID
+  fallbackGraphId?: UUID,
 ): UUID | undefined
 export function resolveNodeRootGraphId(
   node: Pick<LGraphNode, 'graph'>,
-  fallbackGraphId?: UUID
+  fallbackGraphId?: UUID,
 ): UUID | undefined {
   return node.graph?.rootGraph.id ?? fallbackGraphId
 }

@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   fetchModelMetadata: vi.fn<typeof MissingModelDownload.fetchModelMetadata>(),
   isTrustedHuggingFaceUrl:
     vi.fn<typeof MissingModelDownload.isTrustedHuggingFaceUrl>(),
-  openGatedRepoPage: vi.fn<typeof MissingModelDownload.openGatedRepoPage>()
+  openGatedRepoPage: vi.fn<typeof MissingModelDownload.openGatedRepoPage>(),
 }))
 
 vi.mock(
@@ -18,8 +18,8 @@ vi.mock(
     hostReportsModelDownloadProgress: () => false,
     fetchModelMetadata: mocks.fetchModelMetadata,
     isTrustedHuggingFaceUrl: mocks.isTrustedHuggingFaceUrl,
-    openGatedRepoPage: mocks.openGatedRepoPage
-  })
+    openGatedRepoPage: mocks.openGatedRepoPage,
+  }),
 )
 
 import { useMissingModelDownload } from './useMissingModelDownload'
@@ -34,14 +34,14 @@ describe('useMissingModelDownload', () => {
     mocks.isTrustedHuggingFaceUrl.mockImplementation((url) => url === repoUrl)
     mocks.fetchModelMetadata.mockResolvedValue({
       fileSize: null,
-      gatedRepoUrl: null
+      gatedRepoUrl: null,
     })
   })
 
   it('exposes fetched file metadata to components', async () => {
     mocks.fetchModelMetadata.mockResolvedValueOnce({
       fileSize: 1024,
-      gatedRepoUrl: null
+      gatedRepoUrl: null,
     })
 
     const { fileSizeFor, prefetchModelMetadata } = useMissingModelDownload()
@@ -53,7 +53,7 @@ describe('useMissingModelDownload', () => {
   it('exposes fetched gated repository metadata to components', async () => {
     mocks.fetchModelMetadata.mockResolvedValueOnce({
       fileSize: null,
-      gatedRepoUrl: repoUrl
+      gatedRepoUrl: repoUrl,
     })
 
     const { gatedRepoUrlFor, prefetchModelMetadata } = useMissingModelDownload()
@@ -82,13 +82,13 @@ describe('useMissingModelDownload', () => {
     const model = {
       name: 'model.safetensors',
       url: downloadUrl,
-      directory: 'checkpoints'
+      directory: 'checkpoints',
     }
 
     useMissingModelDownload().downloadMissingModel(model)
 
     expect(mocks.downloadModel).toHaveBeenCalledWith(model, {
-      checkpoints: ['/models/checkpoints']
+      checkpoints: ['/models/checkpoints'],
     })
   })
 
@@ -108,7 +108,7 @@ describe('useMissingModelDownload', () => {
     const openModelAccessPage = vi.fn().mockResolvedValue(false)
     window.__comfyDesktop2 = {
       isRemote: () => false,
-      openModelAccessPage
+      openModelAccessPage,
     }
 
     await useMissingModelDownload().openModelAccessPage(repoUrl)
@@ -121,14 +121,14 @@ describe('useMissingModelDownload', () => {
     const error = new Error('Desktop bridge unavailable')
     window.__comfyDesktop2 = {
       isRemote: () => false,
-      openModelAccessPage: vi.fn().mockRejectedValue(error)
+      openModelAccessPage: vi.fn().mockRejectedValue(error),
     }
 
     await useMissingModelDownload().openModelAccessPage(repoUrl)
 
     expect(console.error).toHaveBeenCalledWith(
       'Failed to open model access page in Desktop:',
-      error
+      error,
     )
     expect(mocks.openGatedRepoPage).toHaveBeenCalledWith(repoUrl)
   })
@@ -137,10 +137,10 @@ describe('useMissingModelDownload', () => {
     const openModelAccessPage = vi.fn().mockResolvedValue(true)
     window.__comfyDesktop2 = {
       isRemote: () => false,
-      openModelAccessPage
+      openModelAccessPage,
     }
     await useMissingModelDownload().openModelAccessPage(
-      'https://example.com/org/model'
+      'https://example.com/org/model',
     )
 
     expect(openModelAccessPage).not.toHaveBeenCalled()

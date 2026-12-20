@@ -11,7 +11,7 @@ import { createUuidv4 } from '@/utils/uuid'
 
 // Mock the layout mutations module
 vi.mock(import('@/renderer/core/layout/operations/layoutMutations'), () => ({
-  useLayoutMutations: vi.fn()
+  useLayoutMutations: vi.fn(),
 }))
 
 const CURRENT_GRAPH = fromPartial<LGraph>({ id: createUuidv4() })
@@ -25,8 +25,8 @@ describe('useNodeZIndex', () => {
 
     mockedUseLayoutMutations.mockReturnValue(
       fromPartial({
-        setNodeOrder: mockSetNodeOrder
-      })
+        setNodeOrder: mockSetNodeOrder,
+      }),
     )
 
     const { bringNodeToFront } = useNodeZIndex()
@@ -37,7 +37,7 @@ describe('useNodeZIndex', () => {
     expect(mockSetNodeOrder).toHaveBeenCalledWith(
       CURRENT_GRAPH,
       'node1',
-      'front'
+      'front',
     )
   })
 })

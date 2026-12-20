@@ -11,14 +11,14 @@ test.describe('Subgraph Operations', { tag: ['@slow', '@subgraph'] }, () => {
 
   for (const renderer of [
     { name: 'LiteGraph', tag: '@ui' },
-    { name: 'Vue', tag: ['@ui', '@vue-nodes'] }
+    { name: 'Vue', tag: ['@ui', '@vue-nodes'] },
   ]) {
     test.describe(
       `${renderer.name} malformed unpack`,
       { tag: renderer.tag },
       () => {
         test('rejects a missing target slot atomically and keeps the canvas responsive', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
           const host = await comfyPage.nodeOps.getNodeRefById('2')
@@ -28,7 +28,7 @@ test.describe('Subgraph Operations', { tag: ['@slow', '@subgraph'] }, () => {
               if (!host?.isSubgraphNode())
                 throw new Error('Expected subgraph host 2')
               const link = [...host.subgraph.links.values()].find(
-                ({ target_id }) => target_id !== subgraphOutputId
+                ({ target_id }) => target_id !== subgraphOutputId,
               )
               if (!link) throw new Error('Expected an interior node link')
               const target = host.subgraph.getNodeById(link.target_id)
@@ -36,7 +36,7 @@ test.describe('Subgraph Operations', { tag: ['@slow', '@subgraph'] }, () => {
               link.target_slot = target.inputs.length
               return JSON.stringify(window.app!.rootGraph.serialize())
             },
-            [toNodeId(2), SUBGRAPH_OUTPUT_ID] as const
+            [toNodeId(2), SUBGRAPH_OUTPUT_ID] as const,
           )
           const consoleErrors = collectConsoleErrors(comfyPage.page)
           try {
@@ -51,8 +51,8 @@ test.describe('Subgraph Operations', { tag: ['@slow', '@subgraph'] }, () => {
               await expect
                 .poll(() =>
                   comfyPage.page.evaluate(() =>
-                    JSON.stringify(window.app!.rootGraph.serialize())
-                  )
+                    JSON.stringify(window.app!.rootGraph.serialize()),
+                  ),
                 )
                 .toBe(before)
             })
@@ -72,17 +72,17 @@ test.describe('Subgraph Operations', { tag: ['@slow', '@subgraph'] }, () => {
               const reportedErrors = () =>
                 consoleErrors.errors.filter((error) =>
                   error.includes(
-                    '[Reported error]: error_unpacking_subgraph_link'
-                  )
+                    '[Reported error]: error_unpacking_subgraph_link',
+                  ),
                 )
               await expect.poll(reportedErrors).toHaveLength(1)
               expect(reportedErrors()[0]).toContain(
-                'Cannot unpack subgraph: unresolvable inner link'
+                'Cannot unpack subgraph: unresolvable inner link',
               )
               expect(
                 consoleErrors.errors.filter((error) =>
-                  error.startsWith('Uncaught page error:')
-                )
+                  error.startsWith('Uncaught page error:'),
+                ),
               ).toEqual([])
               await expect(comfyPage.toast.toastErrors).toHaveCount(1)
             })
@@ -90,13 +90,13 @@ test.describe('Subgraph Operations', { tag: ['@slow', '@subgraph'] }, () => {
             consoleErrors.stop()
           }
         })
-      }
+      },
     )
   }
 
   test.describe('Subgraph Clipboard Operations', () => {
     test('Can copy and paste nodes inside a subgraph', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -110,7 +110,7 @@ test.describe('Subgraph Operations', { tag: ['@slow', '@subgraph'] }, () => {
           comfyPage.page.evaluate(() => {
             const nodes = window.app!.canvas.graph!.nodes
             return nodes.at(0)?.id ?? null
-          })
+          }),
         )
         .not.toBeNull()
 
@@ -134,7 +134,7 @@ test.describe('Subgraph Operations', { tag: ['@slow', '@subgraph'] }, () => {
 
   test.describe('Subgraph History Operations', () => {
     test('Can undo and redo operations inside a subgraph', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -163,7 +163,7 @@ test.describe('Subgraph Operations', { tag: ['@slow', '@subgraph'] }, () => {
 
     for (const renderer of [
       { name: 'LiteGraph', tag: '@ui' },
-      { name: 'Vue', tag: ['@ui', '@vue-nodes'] }
+      { name: 'Vue', tag: ['@ui', '@vue-nodes'] },
     ]) {
       test.describe(`${renderer.name} renderer`, { tag: renderer.tag }, () => {
         test('root node movement is undoable', async ({ comfyPage }) => {

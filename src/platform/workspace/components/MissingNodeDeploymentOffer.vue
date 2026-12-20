@@ -32,7 +32,7 @@
       >
         {{
           t('rightSidePanel.missingNodePacks.andMore', {
-            count: offer.choices.length - NAMED
+            count: offer.choices.length - NAMED,
           })
         }}
       </Button>

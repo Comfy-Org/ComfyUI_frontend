@@ -3,14 +3,14 @@ import type {
   Project,
   WorkflowListResponse,
   WorkflowResponse,
-  WorkflowVersionContentResponse
+  WorkflowVersionContentResponse,
 } from '@comfyorg/ingest-types'
 import type { Route } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import {
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { PROJECTS_AVAILABLE } from '@e2e/fixtures/data/cloudProjects'
@@ -31,20 +31,20 @@ const STUDIO_PROJECT: Project = {
   capabilities: { can_change_run_on: true, can_edit: true },
   permissions: { 'project.workflow': 'write' },
   create_time: '2026-01-01T00:00:00Z',
-  update_time: '2026-01-01T00:00:00Z'
+  update_time: '2026-01-01T00:00:00Z',
 }
 
 const EMPTY_PROJECT: Project = {
   ...STUDIO_PROJECT,
   id: 'proj-empty',
-  name: 'Autumn campaign'
+  name: 'Autumn campaign',
 }
 
 const PROJECTS_LIST: ListProjectsResponse = {
   ...PROJECTS_AVAILABLE,
   projects: [PROJECTS_AVAILABLE.projects[0], STUDIO_PROJECT, EMPTY_PROJECT],
   projects_in_use: true,
-  quota: { active: 2, max_active: 25, can_create: true }
+  quota: { active: 2, max_active: 25, can_create: true },
 }
 
 const STUDIO_WORKFLOW: WorkflowResponse = {
@@ -55,7 +55,7 @@ const STUDIO_WORKFLOW: WorkflowResponse = {
   created_at: '2026-01-01T00:00:00Z',
   created_by: 'u-alice',
   delete_restorable: true,
-  updated_at: '2026-01-02T00:00:00Z'
+  updated_at: '2026-01-02T00:00:00Z',
 }
 
 const STUDIO_WORKFLOW_CONTENT: WorkflowVersionContentResponse = {
@@ -73,14 +73,14 @@ const STUDIO_WORKFLOW_CONTENT: WorkflowVersionContentResponse = {
     groups: [],
     config: {},
     extra: {},
-    version: 0.4
-  }
+    version: 0.4,
+  },
 }
 
 function handleStudioWorkflowRequest(
   route: Route,
   method: string,
-  pathname: string
+  pathname: string,
 ) {
   if (method === 'GET' && pathname.endsWith('/api/workflows/wf-studio-1')) {
     return route.fulfill(jsonRoute(STUDIO_WORKFLOW))
@@ -97,8 +97,8 @@ function handleStudioWorkflowRequest(
       contentType: 'application/json',
       body: JSON.stringify({
         code: 'permission_denied',
-        message: 'Viewer cannot delete workflows'
-      })
+        message: 'Viewer cannot delete workflows',
+      }),
     })
   }
   return route.fulfill({ status: 404, body: '' })
@@ -110,10 +110,10 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
   })
 
   test('reads userdata in default project and /api/workflows in non-default projects', async ({
-    page
+    page,
   }) => {
     await page.route('**/api/projects', (route) =>
-      route.fulfill(jsonRoute(PROJECTS_LIST))
+      route.fulfill(jsonRoute(PROJECTS_LIST)),
     )
 
     await page.route('**/api/userdata**', (route) => {
@@ -124,9 +124,9 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
             {
               path: 'default-only-flow.json',
               modified: 1700000000000,
-              size: 128
-            }
-          ])
+              size: 128,
+            },
+          ]),
         )
       }
       return route.fulfill({ status: 404, body: '' })
@@ -145,7 +145,7 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
       workflowRequests.push({
         method: req.method(),
         path: url.pathname,
-        projectId
+        projectId,
       })
 
       if (req.method() === 'GET' && url.pathname.endsWith('/api/workflows')) {
@@ -156,8 +156,8 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
             has_more: false,
             limit: 100,
             offset: 0,
-            total: rows.length
-          }
+            total: rows.length,
+          },
         }
         return route.fulfill(jsonRoute(body))
       }
@@ -177,7 +177,7 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
       (res) =>
         res.url().includes('/api/workflows') &&
         res.request().method() === 'GET' &&
-        res.request().headers()['x-comfy-project-id'] === 'proj-studio'
+        res.request().headers()['x-comfy-project-id'] === 'proj-studio',
     )
     await page.getByTestId('project-switcher-trigger').click()
     await page.getByRole('menuitemradio', { name: 'Studio' }).click()
@@ -187,13 +187,13 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
     await expect(sidebar.getByText('default-only-flow')).toHaveCount(0)
 
     const contentFetch = page.waitForResponse((res) =>
-      res.url().includes('/api/workflows/wf-studio-1/content')
+      res.url().includes('/api/workflows/wf-studio-1/content'),
     )
     await sidebar.getByText('studio-campaign').click()
     await contentFetch
 
     const openCalls = workflowRequests.filter((r) =>
-      r.path.includes('/wf-studio-1')
+      r.path.includes('/wf-studio-1'),
     )
     expect(openCalls.every((r) => r.projectId === null)).toBe(true)
 
@@ -202,15 +202,15 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
     const deleteDialog = page.getByRole('dialog', { name: 'Delete workflow?' })
     await expect(deleteDialog).toBeVisible()
     await expect(
-      deleteDialog.getByText('Are you sure you want to delete this workflow?')
+      deleteDialog.getByText('Are you sure you want to delete this workflow?'),
     ).toBeVisible()
     await expect(deleteDialog.getByRole('listitem')).toHaveText(
-      'studio-campaign'
+      'studio-campaign',
     )
     await expect(
       deleteDialog.getByText(
-        "You can contact support to restore it within 30 days. After that, it's permanently deleted."
-      )
+        "You can contact support to restore it within 30 days. After that, it's permanently deleted.",
+      ),
     ).toBeVisible()
     await deleteDialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(deleteDialog).toBeHidden()
@@ -222,14 +222,14 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
     await deleteDialog.getByRole('button', { name: 'Delete workflow' }).click()
 
     await expect(
-      page.getByRole('region', { name: /Notifications/ })
+      page.getByRole('region', { name: /Notifications/ }),
     ).toContainText('permission_denied')
 
     const emptyList = page.waitForResponse(
       (res) =>
         res.url().includes('/api/workflows') &&
         res.request().method() === 'GET' &&
-        res.request().headers()['x-comfy-project-id'] === 'proj-empty'
+        res.request().headers()['x-comfy-project-id'] === 'proj-empty',
     )
     await page.getByTestId('project-switcher-trigger').click()
     await page.getByRole('menuitemradio', { name: 'Autumn campaign' }).click()
@@ -239,13 +239,13 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
   })
 
   test('opens a non-default project workflow from ?project= and ?workflowId= without calling sidebar-file', async ({
-    page
+    page,
   }) => {
     const topbar = new Topbar(page)
     const sidebarFileRequests: string[] = []
 
     await page.route('**/api/projects', (route) =>
-      route.fulfill(jsonRoute(PROJECTS_LIST))
+      route.fulfill(jsonRoute(PROJECTS_LIST)),
     )
     await page.route('**/api/workflows**', (route) => {
       const req = route.request()
@@ -262,8 +262,8 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
             has_more: false,
             limit: 100,
             offset: 0,
-            total: rows.length
-          }
+            total: rows.length,
+          },
         }
         return route.fulfill(jsonRoute(body))
       }
@@ -274,7 +274,7 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
     await waitForCloudApp(page)
 
     await expect(page.getByTestId('project-switcher-trigger')).toContainText(
-      'Studio'
+      'Studio',
     )
     await expect(topbar.getActiveTab()).toContainText('studio-campaign')
     await expect
@@ -282,7 +282,7 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
         const url = new URL(page.url())
         return {
           project: url.searchParams.get('project'),
-          workflowId: url.searchParams.get('workflowId')
+          workflowId: url.searchParams.get('workflowId'),
         }
       })
       .toEqual({ project: null, workflowId: null })
@@ -290,12 +290,12 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
   })
 
   test('shows the project not-found toast when ?project= names an unknown project', async ({
-    page
+    page,
   }) => {
     const contentRequests: string[] = []
 
     await page.route('**/api/projects', (route) =>
-      route.fulfill(jsonRoute(PROJECTS_LIST))
+      route.fulfill(jsonRoute(PROJECTS_LIST)),
     )
     await page.route('**/api/workflows**', (route) => {
       const url = new URL(route.request().url())
@@ -308,8 +308,8 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
       return route.fulfill(
         jsonRoute({
           data: [],
-          pagination: { has_more: false, limit: 100, offset: 0, total: 0 }
-        })
+          pagination: { has_more: false, limit: 100, offset: 0, total: 0 },
+        }),
       )
     })
 
@@ -317,16 +317,16 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
     await waitForCloudApp(page)
 
     await expect(
-      page.getByRole('region', { name: /Notifications/ })
+      page.getByRole('region', { name: /Notifications/ }),
     ).toContainText(
-      "This project can't be found. It may have been removed, or you may no longer have access."
+      "This project can't be found. It may have been removed, or you may no longer have access.",
     )
     await expect
       .poll(() => {
         const url = new URL(page.url())
         return {
           project: url.searchParams.get('project'),
-          workflowId: url.searchParams.get('workflowId')
+          workflowId: url.searchParams.get('workflowId'),
         }
       })
       .toEqual({ project: null, workflowId: null })

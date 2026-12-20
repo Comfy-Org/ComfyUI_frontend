@@ -11,7 +11,7 @@
             :class="
               cn(
                 bottomPanelStore.bottomPanelTabs.length === 1 &&
-                  'pointer-events-none data-[state=active]:bg-transparent data-[state=active]:text-muted-foreground'
+                  'pointer-events-none data-[state=active]:bg-transparent data-[state=active]:text-muted-foreground',
               )
             "
           >

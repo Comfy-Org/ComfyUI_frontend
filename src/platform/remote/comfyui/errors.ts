@@ -60,12 +60,12 @@ function usableText(body: string, fallbackMessage: string): string {
  */
 export function errorResponseFromBody(
   body: unknown,
-  fallbackMessage: string
+  fallbackMessage: string,
 ): ErrorResponse {
   if (typeof body === 'string') {
     return {
       code: UNKNOWN_ERROR_CODE,
-      message: usableText(body, fallbackMessage)
+      message: usableText(body, fallbackMessage),
     }
   }
   const record: Record<PropertyKey, unknown> = isPlainObject(body) ? body : {}
@@ -102,7 +102,7 @@ function parseJsonOrText(text: string): unknown {
  * `UNKNOWN_ERROR` code.
  */
 export async function parseErrorResponse(
-  response: Response
+  response: Response,
 ): Promise<ErrorResponse> {
   const fallbackMessage = response.statusText || `HTTP ${response.status}`
   const text = await response.text().catch((err: unknown) => {

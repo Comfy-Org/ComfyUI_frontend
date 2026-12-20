@@ -56,7 +56,7 @@ import {
   PopoverContent,
   PopoverPortal,
   PopoverRoot,
-  PopoverTrigger
+  PopoverTrigger,
 } from 'reka-ui'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -66,7 +66,7 @@ import Slider from '@comfyorg/design-system/slider/Slider'
 import SelectionGapHandles from '@/components/graph/selectionGrid/SelectionGapHandles.vue'
 import {
   MAX_TIDY_GAP,
-  MIN_TIDY_GAP
+  MIN_TIDY_GAP,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
 import { useTidySession } from '@/components/graph/selectionGrid/useTidySession'
@@ -118,7 +118,7 @@ onBeforeUnmount(() => {
 })
 
 function keepOpenForToolboxAndHandles(
-  event: FocusOutsideEvent | PointerDownOutsideEvent
+  event: FocusOutsideEvent | PointerDownOutsideEvent,
 ) {
   const { target } = event.detail.originalEvent
   if (

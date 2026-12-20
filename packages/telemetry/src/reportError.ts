@@ -59,7 +59,7 @@ const NO_DELIVERY: DeliveryState = {
   sentry: false,
   datadog: false,
   desktop: false,
-  desktopDeclined: false
+  desktopDeclined: false,
 }
 const pendingReports: PendingReport[] = []
 const MAX_PENDING_REPORTS = 25
@@ -73,18 +73,18 @@ function liveDatadogRum(): DatadogRum | undefined {
   return rum?.getInitConfiguration() ? rum : undefined
 }
 const definedEntriesOf = <V>(
-  values: Record<string, V> | undefined
+  values: Record<string, V> | undefined,
 ): Record<string, Exclude<V, undefined>> =>
   Object.fromEntries(
     Object.entries(values ?? {}).filter(
       (entry): entry is [string, Exclude<V, undefined>] =>
-        entry[1] !== undefined
-    )
+        entry[1] !== undefined,
+    ),
   )
 const RESERVED_TAG_KEYS = new Set(['error_type', 'level', 'surface'])
 let dispatching = false
 const definedTagsOf = (
-  tags: ReportErrorOptions['tags']
+  tags: ReportErrorOptions['tags'],
 ): Record<string, string | number | boolean> =>
   Object.fromEntries(
     Object.entries(tags ?? {}).filter(
@@ -96,15 +96,15 @@ const definedTagsOf = (
             typeof value === 'number' ||
             typeof value === 'boolean')
         )
-      }
-    )
+      },
+    ),
   )
 type DesktopCaptureException = (
   error: {
     message: string
     stack?: string
   },
-  properties: ComfyDesktop2TelemetryProperties
+  properties: ComfyDesktop2TelemetryProperties,
 ) => void
 function desktopExceptionSink(): DesktopCaptureException | undefined {
   if (!dependencies?.isHostTelemetryEnabled()) return
@@ -130,7 +130,7 @@ function dispatchToDesktop(
   errorType: string,
   surface: Surface,
   tags: Record<string, string | number | boolean>,
-  level?: ReportErrorOptions['level']
+  level?: ReportErrorOptions['level'],
 ): boolean {
   try {
     const capture = desktopExceptionSink()
@@ -138,7 +138,7 @@ function dispatchToDesktop(
     capture(
       {
         message: error.message,
-        ...(error.stack ? { stack: error.stack } : {})
+        ...(error.stack ? { stack: error.stack } : {}),
       },
       {
         ...tags,
@@ -147,15 +147,15 @@ function dispatchToDesktop(
         ...(level ? { level } : {}),
         ...(dependencies?.frontendVersion
           ? { frontend_version: dependencies.frontendVersion }
-          : {})
-      }
+          : {}),
+      },
     )
     return true
   } catch (reporterFailure) {
     console.error(
       '[reportError] Desktop delivery failed',
       reporterFailure,
-      error
+      error,
     )
     return false
   }
@@ -167,7 +167,7 @@ function dispatchToSentry(
   tags: Record<string, string | number | boolean>,
   context: Record<string, unknown>,
   level: ReportErrorOptions['level'],
-  fingerprint: ReportErrorOptions['fingerprint']
+  fingerprint: ReportErrorOptions['fingerprint'],
 ): boolean {
   if (!dependencies) return false
   try {
@@ -175,14 +175,14 @@ function dispatchToSentry(
       tags: { ...tags, error_type: errorType, surface },
       extra: context,
       level,
-      ...(fingerprint ? { fingerprint } : {})
+      ...(fingerprint ? { fingerprint } : {}),
     })
     return true
   } catch (reporterFailure) {
     console.error(
       '[reportError] Sentry delivery failed',
       reporterFailure,
-      error
+      error,
     )
     return false
   }
@@ -194,35 +194,35 @@ function dispatchToDatadog(
   surface: Surface,
   tags: Record<string, string | number | boolean>,
   context: Record<string, unknown>,
-  level: ReportErrorOptions['level']
+  level: ReportErrorOptions['level'],
 ): boolean {
   try {
     const redactedCause = redactTelemetryValues({ cause: error.cause })?.cause
     const datadogError = Object.assign(new Error(error.message), error, {
       name: errorType,
       stack: error.stack,
-      cause: redactedCause
+      cause: redactedCause,
     })
     datadogRum.addError(datadogError, {
       ...context,
       ...tags,
       error_type: errorType,
       surface,
-      ...(level ? { level } : {})
+      ...(level ? { level } : {}),
     })
     return true
   } catch (reporterFailure) {
     console.error(
       '[reportError] Datadog delivery failed',
       reporterFailure,
-      error
+      error,
     )
     return false
   }
 }
 function isSentryDeliverySatisfied(
   errorType: string,
-  sentryMode: SentryReportingMode
+  sentryMode: SentryReportingMode,
 ): boolean {
   if (sentryMode === 'never') return true
   return (
@@ -233,20 +233,20 @@ function isSentryDeliverySatisfied(
 function dispatch(
   error: Error,
   options: ReportErrorOptions,
-  alreadyDelivered: DeliveryState = NO_DELIVERY
+  alreadyDelivered: DeliveryState = NO_DELIVERY,
 ): DeliveryState {
   const {
     errorType,
     surface,
     level,
     fingerprint,
-    sentryMode = 'always'
+    sentryMode = 'always',
   } = options
   const context = definedEntriesOf(options.context)
   const tags = definedTagsOf(options.tags)
   const sentryDeliverySatisfied = isSentryDeliverySatisfied(
     errorType,
-    sentryMode
+    sentryMode,
   )
   const sentryLive =
     !alreadyDelivered.sentry &&
@@ -265,7 +265,7 @@ function dispatch(
         tags,
         context,
         level,
-        fingerprint
+        fingerprint,
       )
       if (sentryDelivered && sentryMode === 'once_per_page') {
         sentryErrorTypesDeliveredOnce.add(errorType)
@@ -279,7 +279,7 @@ function dispatch(
         surface,
         tags,
         context,
-        level
+        level,
       )
     }
   } finally {
@@ -296,7 +296,7 @@ function dispatch(
     sentry: sentryDelivered,
     datadog: datadogDelivered,
     desktop: desktopDelivered,
-    desktopDeclined
+    desktopDeclined,
   }
 }
 function isSentryExcluded({ options }: PendingReport): boolean {
@@ -313,7 +313,7 @@ function enqueuePendingReport(report: PendingReport): void {
 }
 function isPending(
   delivered: DeliveryState,
-  { sentryMode = 'always' }: ReportErrorOptions
+  { sentryMode = 'always' }: ReportErrorOptions,
 ): boolean {
   if (dependencies?.isCloud()) return !delivered.sentry || !delivered.datadog
   if (sentryMode === 'never') {
@@ -358,7 +358,7 @@ export function flushErrorReports(): void {
 function logReport(
   cause: unknown,
   options: ReportErrorOptions,
-  suffix = ''
+  suffix = '',
 ): void {
   if (options.logToConsole === false) return
   const log = options.level === 'warning' ? console.warn : console.error
@@ -367,14 +367,14 @@ function logReport(
 const BROWSER_OUT_OF_MEMORY = 'out of memory'
 function withBrowserLevel(
   cause: unknown,
-  options: ReportErrorOptions
+  options: ReportErrorOptions,
 ): ReportErrorOptions {
   if (cause !== BROWSER_OUT_OF_MEMORY) return options
   return { ...options, level: 'warning' }
 }
 export function reportError(
   cause: unknown,
-  reportOptions: ReportErrorOptions
+  reportOptions: ReportErrorOptions,
 ): void {
   const options = withBrowserLevel(cause, reportOptions)
   try {

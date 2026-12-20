@@ -12,7 +12,7 @@ const i18n = createI18n({
   messages: { en: enMessages },
   missingWarn: false,
   fallbackWarn: false,
-  escapeParameter: true
+  escapeParameter: true,
 })
 
 describe('UploadModelProgress', () => {
@@ -24,16 +24,16 @@ describe('UploadModelProgress', () => {
           importedModelType: 'loras',
           importedModelTypeLabel: 'LoRA/Custom',
           requiredModelType: 'Ultralytics/bbox',
-          requiredModelTypeLabel: 'Ultralytics/bbox'
-        }
+          requiredModelTypeLabel: 'Ultralytics/bbox',
+        },
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     expect(
-      screen.getByText('This model cannot resolve the missing model.')
+      screen.getByText('This model cannot resolve the missing model.'),
     ).toBeInTheDocument()
     expect(screen.getByText('LoRA/Custom')).toBeInTheDocument()
     expect(screen.getAllByText('Ultralytics/bbox').length).toBeGreaterThan(0)
@@ -43,7 +43,7 @@ describe('UploadModelProgress', () => {
           element?.textContent ===
           'Try importing a different Ultralytics/bbox model that this node can use.'
         )
-      })
+      }),
     ).toBeInTheDocument()
   })
 
@@ -53,12 +53,12 @@ describe('UploadModelProgress', () => {
         result: 'error',
         typeMismatch: {
           requiredModelType: 'checkpoints',
-          requiredModelTypeLabel: 'Checkpoint'
-        }
+          requiredModelTypeLabel: 'Checkpoint',
+        },
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     expect(screen.getByText('another model type')).toBeInTheDocument()
@@ -68,7 +68,7 @@ describe('UploadModelProgress', () => {
           element?.textContent ===
           'This file is already imported as another model type.'
         )
-      })
+      }),
     ).toBeInTheDocument()
   })
 })

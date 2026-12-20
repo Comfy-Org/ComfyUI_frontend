@@ -27,8 +27,8 @@ const CancellationSurveyStep = defineComponent({
     experimentVariant: { type: String, default: undefined },
     onExit: {
       type: Function as PropType<(exit: CancellationSurveyExit) => void>,
-      required: true
-    }
+      required: true,
+    },
   },
   setup(props) {
     return () =>
@@ -37,18 +37,22 @@ const CancellationSurveyStep = defineComponent({
         h(
           'button',
           { onClick: () => props.onExit('continue_cancelling') },
-          'Survey continue'
+          'Survey continue',
         ),
-        h('button', { onClick: () => props.onExit('keep_plan') }, 'Survey keep')
+        h(
+          'button',
+          { onClick: () => props.onExit('keep_plan') },
+          'Survey keep',
+        ),
       ])
-  }
+  },
 })
 
 const outcomes: RetentionOfferOutcome[] = [
   'continueToCancel',
   'retained',
   'pending',
-  'dismissed'
+  'dismissed',
 ]
 
 const RetentionOfferStep = defineComponent({
@@ -57,42 +61,42 @@ const RetentionOfferStep = defineComponent({
     workspaceId: { type: String, required: true },
     onDecide: {
       type: Function as PropType<(outcome: RetentionOfferOutcome) => void>,
-      required: true
-    }
+      required: true,
+    },
   },
   setup(props) {
     return () =>
       h('div', [
         h('p', `Offer ${props.sessionId} for ${props.workspaceId}`),
         ...outcomes.map((outcome) =>
-          h('button', { onClick: () => props.onDecide(outcome) }, outcome)
-        )
+          h('button', { onClick: () => props.onDecide(outcome) }, outcome),
+        ),
       ])
-  }
+  },
 })
 
 const CancelSubscriptionDialogContent = defineComponent({
   props: {
     cancelAt: { type: String, default: undefined },
-    flowAlreadyOpened: { type: Boolean, default: false }
+    flowAlreadyOpened: { type: Boolean, default: false },
   },
   setup(props) {
     return () =>
       h(
         'p',
-        `Confirm until ${props.cancelAt}, opened: ${props.flowAlreadyOpened}`
+        `Confirm until ${props.cancelAt}, opened: ${props.flowAlreadyOpened}`,
       )
-  }
+  },
 })
 
 const offer = {
   id: 'save_30_next_3_v1',
   percent_off: 30,
-  duration_in_months: 3
+  duration_in_months: 3,
 }
 
 function retentionFlow(
-  overrides: Partial<RetentionFlowResponse> = {}
+  overrides: Partial<RetentionFlowResponse> = {},
 ): RetentionFlowResponse {
   return {
     session_id: 'session-1',
@@ -101,15 +105,15 @@ function retentionFlow(
       currency: 'usd',
       unit_amount: 10000,
       quantity: 1,
-      period_end: 2_000_000_000
+      period_end: 2_000_000_000,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
 function renderFlow({
   surveyId,
-  flow = null
+  flow = null,
 }: { surveyId?: string; flow?: RetentionFlowResponse | null } = {}) {
   const result = render(CancellationFlowDialogContent, {
     props: {
@@ -117,22 +121,22 @@ function renderFlow({
       surveyId,
       flow,
       workspaceId: 'workspace-1',
-      isScopeCurrent: () => true
+      isScopeCurrent: () => true,
     },
     global: {
       plugins: [
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
+          messages: { en: enMessages },
+        }),
       ],
       stubs: {
         CancellationSurveyStep,
         RetentionOfferStep,
-        CancelSubscriptionDialogContent
-      }
-    }
+        CancelSubscriptionDialogContent,
+      },
+    },
   })
   return { ...result, user: userEvent.setup() }
 }
@@ -153,33 +157,33 @@ describe('CancellationFlowDialogContent', () => {
   it('asks the survey first, with the experiment arm, then shows the offer', async () => {
     const { user } = renderFlow({
       surveyId: 'survey-1',
-      flow: retentionFlow({ experiment_variant: offer.id, offer })
+      flow: retentionFlow({ experiment_variant: offer.id, offer }),
     })
 
     expect(
-      screen.getByText('Survey survey-1 (save_30_next_3_v1)')
+      screen.getByText('Survey survey-1 (save_30_next_3_v1)'),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Survey continue' }))
 
     expect(
-      screen.getByText('Offer session-1 for workspace-1')
+      screen.getByText('Offer session-1 for workspace-1'),
     ).toBeInTheDocument()
   })
 
   it.for([
     {
       name: 'the control arm',
-      flow: retentionFlow({ experiment_variant: 'control' })
+      flow: retentionFlow({ experiment_variant: 'control' }),
     },
-    { name: 'no retention session', flow: null }
+    { name: 'no retention session', flow: null },
   ])('goes from the survey to the confirmation for $name', async ({ flow }) => {
     const { user } = renderFlow({ surveyId: 'survey-1', flow })
 
     await user.click(screen.getByRole('button', { name: 'Survey continue' }))
 
     expect(
-      screen.getByText('Confirm until 2026-11-12T00:00:00Z, opened: true')
+      screen.getByText('Confirm until 2026-11-12T00:00:00Z, opened: true'),
     ).toBeInTheDocument()
   })
 
@@ -187,13 +191,13 @@ describe('CancellationFlowDialogContent', () => {
     {
       name: 'the offer',
       flow: retentionFlow({ experiment_variant: offer.id, offer }),
-      shown: 'Offer session-1 for workspace-1'
+      shown: 'Offer session-1 for workspace-1',
     },
     {
       name: 'the confirmation',
       flow: null,
-      shown: 'Confirm until 2026-11-12T00:00:00Z, opened: true'
-    }
+      shown: 'Confirm until 2026-11-12T00:00:00Z, opened: true',
+    },
   ])('starts at $name when no survey is configured', ({ flow, shown }) => {
     renderFlow({ flow })
 
@@ -204,18 +208,18 @@ describe('CancellationFlowDialogContent', () => {
     {
       name: 'a retention session',
       flow: retentionFlow({ experiment_variant: 'control' }),
-      recorded: [[{ session_id: 'session-1', event: 'flow_opened' }]]
+      recorded: [[{ session_id: 'session-1', event: 'flow_opened' }]],
     },
-    { name: 'no retention session', flow: null, recorded: [] }
+    { name: 'no retention session', flow: null, recorded: [] },
   ])(
     'records the opened flow with the server for $name',
     ({ flow, recorded }) => {
       renderFlow({ surveyId: 'survey-1', flow })
 
       expect(vi.mocked(billingApi.recordRetentionFlowEvent).mock.calls).toEqual(
-        recorded
+        recorded,
       )
-    }
+    },
   )
 
   it('reports the flow as opened once, and abandoned when the plan is kept from the survey', async () => {
@@ -226,29 +230,33 @@ describe('CancellationFlowDialogContent', () => {
     unmount()
 
     expect(closeDialog).toHaveBeenCalledExactlyOnceWith({
-      key: 'cancel-subscription'
+      key: 'cancel-subscription',
     })
     expect(cancelStages()).toEqual(['flow_opened', 'abandoned'])
     expect(
       vi
         .mocked(useTelemetry()!.trackBillingEvent)
-        .mock.calls.map(([event]) => [event.operation, event.stage])
+        .mock.calls.map(([event]) => [event.operation, event.stage]),
     ).toEqual([
       ['cancel', 'intent'],
-      ['cancel', 'abandoned']
+      ['cancel', 'abandoned'],
     ])
   })
 
   it.for([
     { outcome: 'retained', stages: ['flow_opened'], toast: false },
     { outcome: 'pending', stages: ['flow_opened'], toast: true },
-    { outcome: 'dismissed', stages: ['flow_opened', 'abandoned'], toast: false }
+    {
+      outcome: 'dismissed',
+      stages: ['flow_opened', 'abandoned'],
+      toast: false,
+    },
   ] as const)(
     'closes on a $outcome offer',
     async ({ outcome, stages, toast }) => {
       const closeDialog = vi.spyOn(useDialogStore(), 'closeDialog')
       const { user, unmount } = renderFlow({
-        flow: retentionFlow({ experiment_variant: offer.id, offer })
+        flow: retentionFlow({ experiment_variant: offer.id, offer }),
       })
 
       await user.click(screen.getByRole('button', { name: outcome }))
@@ -257,18 +265,18 @@ describe('CancellationFlowDialogContent', () => {
       expect(closeDialog).toHaveBeenCalledOnce()
       expect(cancelStages()).toEqual(stages)
       expect(useToast().toasts.length > 0).toBe(toast)
-    }
+    },
   )
 
   it('leaves abandonment to the confirmation once the owner continues cancelling', async () => {
     const { user, unmount } = renderFlow({
-      flow: retentionFlow({ experiment_variant: offer.id, offer })
+      flow: retentionFlow({ experiment_variant: offer.id, offer }),
     })
 
     await user.click(screen.getByRole('button', { name: 'continueToCancel' }))
 
     expect(
-      screen.getByText('Confirm until 2026-11-12T00:00:00Z, opened: true')
+      screen.getByText('Confirm until 2026-11-12T00:00:00Z, opened: true'),
     ).toBeInTheDocument()
 
     unmount()

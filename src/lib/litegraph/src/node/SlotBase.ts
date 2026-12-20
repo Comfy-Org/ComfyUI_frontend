@@ -3,13 +3,13 @@ import type {
   CanvasColour,
   DefaultConnectionColors,
   INodeSlot,
-  ISlotType
+  ISlotType,
 } from '@comfyorg/graph-model/interfaces'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type {
   LinkDirection,
-  RenderShape
+  RenderShape,
 } from '@comfyorg/graph-model/globalEnums'
 
 /** Base class for all input & output slots. */
@@ -29,7 +29,7 @@ export abstract class SlotBase implements INodeSlot {
   widget?: INodeInputSlot['widget']
   hasErrors?: boolean
 
-  /** The centre point of the slot. */
+  /** The center point of the slot. */
   abstract pos?: Point
   readonly boundingRect: Rectangle
 

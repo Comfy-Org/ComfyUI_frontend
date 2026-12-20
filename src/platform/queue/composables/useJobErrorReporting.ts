@@ -13,7 +13,7 @@ export type JobErrorDialogService = {
     options?: {
       reportType?: string
       [key: string]: unknown
-    }
+    },
   ) => void
 }
 
@@ -26,7 +26,7 @@ type UseJobErrorReportingOptions = {
 export const useJobErrorReporting = ({
   taskForJob,
   copyToClipboard,
-  dialog
+  dialog,
 }: UseJobErrorReportingOptions) => {
   const errorMessageValue = computed(() => taskForJob.value?.errorMessage ?? '')
 
@@ -45,7 +45,7 @@ export const useJobErrorReporting = ({
 
     if (errorMessageValue.value) {
       dialog.showErrorDialog(new Error(errorMessageValue.value), {
-        reportType: 'queueJobError'
+        reportType: 'queueJobError',
       })
     }
   }
@@ -53,6 +53,6 @@ export const useJobErrorReporting = ({
   return {
     errorMessageValue,
     copyErrorMessage,
-    reportJobError
+    reportJobError,
   }
 }

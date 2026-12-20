@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   loadedEvent,
-  reduceDeploymentPick
+  reduceDeploymentPick,
 } from '@/platform/workspace/deploymentPickState'
 import { openDeployCustomNodesDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -16,7 +16,7 @@ import { NEW_DEPLOYMENT_FROM_NODES } from './platformFrameWaysIn'
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org',
 }))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
@@ -25,11 +25,11 @@ vi.mock(import('firebase/auth'))
 vi.mock(
   import('@/platform/workspace/composables/waitForDeploymentPick'),
   () => ({
-    waitForDeploymentListing: vi.fn(async () => {})
-  })
+    waitForDeploymentListing: vi.fn(async () => {}),
+  }),
 )
 vi.mock(import('@/platform/workspace/openCustomDeploymentDialog'), () => ({
-  openDeployCustomNodesDialog: vi.fn(async () => true)
+  openDeployCustomNodesDialog: vi.fn(async () => true),
 }))
 
 type WorkspaceDeployment = ReturnType<
@@ -44,7 +44,7 @@ const deployment: WorkspaceDeployment = {
   release_version: 3,
   status: 'ready',
   can_start: false,
-  created_at: '2026-10-01T00:00:00Z'
+  created_at: '2026-10-01T00:00:00Z',
 }
 
 function listing(items: WorkspaceDeployment[], picked: string | null = null) {
@@ -52,11 +52,12 @@ function listing(items: WorkspaceDeployment[], picked: string | null = null) {
     { phase: 'idle' },
     loadedEvent({
       builds_visible: true,
+      pick_required: false,
       items,
       ...(picked
         ? { picked_deployment_id: picked, pick_source: 'browser' as const }
-        : {})
-    })
+        : {}),
+    }),
   )
 }
 
@@ -65,14 +66,14 @@ function framedAt(): Record<string, string> | null {
   if (!url) return null
   return Object.fromEntries(
     [...new URL(url).searchParams].filter(([key]) =>
-      ['step', 'start', 'deployment'].includes(key)
-    )
+      ['step', 'start', 'deployment'].includes(key),
+    ),
   )
 }
 
 function flagOn(on: boolean) {
   Object.assign(useFeatureFlags().flags, {
-    customDeploymentsEditorEnabled: on
+    customDeploymentsEditorEnabled: on,
   })
 }
 
@@ -112,13 +113,13 @@ describe('openCloudExtensions', () => {
 
     expect(framedAt()).toBeNull()
     expect(openDeployCustomNodesDialog).toHaveBeenCalledExactlyOnceWith(
-      NEW_DEPLOYMENT_FROM_NODES
+      NEW_DEPLOYMENT_FROM_NODES,
     )
   })
 
   it.for([
     { label: 'on a deployment', items: [deployment], picked: 'dep-1' },
-    { label: 'on Comfy Cloud', items: [], picked: null }
+    { label: 'on Comfy Cloud', items: [], picked: null },
   ])(
     "shows today's dialog $label with the flag off",
     async ({ items, picked }) => {
@@ -129,7 +130,7 @@ describe('openCloudExtensions', () => {
 
       expect(framedAt()).toBeNull()
       expect(openDeployCustomNodesDialog).toHaveBeenCalledExactlyOnceWith()
-    }
+    },
   )
 
   it('leaves Extensions to its survey when the workspace cannot see deployments', async () => {

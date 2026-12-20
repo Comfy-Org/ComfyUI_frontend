@@ -1,6 +1,7 @@
+import assert from 'node:assert/strict'
 import type {
   PromptResponse,
-  UploadImageResponse
+  UploadImageResponse,
 } from '@comfyorg/ingest-types'
 import { expect } from '@playwright/test'
 import type { Locator, Page, Request } from '@playwright/test'
@@ -16,8 +17,8 @@ function denyCameraAccess(page: Page): Promise<void> {
       configurable: true,
       value: {
         getUserMedia: () =>
-          Promise.reject(new Error('Permission denied by test'))
-      }
+          Promise.reject(new Error('Permission denied by test')),
+      },
     })
   })
 }
@@ -26,7 +27,7 @@ function holdCameraAccess(page: Page): Promise<void> {
   return page.evaluate(() => {
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
-      value: { getUserMedia: () => new Promise(() => {}) }
+      value: { getUserMedia: () => new Promise(() => {}) },
     })
   })
 }
@@ -35,14 +36,14 @@ function denyAccessInInsecureContext(page: Page): Promise<void> {
   return page.evaluate(() => {
     Object.defineProperty(window, 'isSecureContext', {
       configurable: true,
-      value: false
+      value: false,
     })
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
       value: {
         getUserMedia: () =>
-          Promise.reject(new Error('Insecure context rejection'))
-      }
+          Promise.reject(new Error('Insecure context rejection')),
+      },
     })
   })
 }
@@ -51,7 +52,7 @@ async function parseMultipartRequest(request: Request): Promise<FormData> {
   const body = request.postDataBuffer()
   if (!body) throw new Error('request has no body')
   return new Response(new Uint8Array(body), {
-    headers: { 'content-type': request.headers()['content-type'] ?? '' }
+    headers: { 'content-type': request.headers()['content-type'] ?? '' },
   }).formData()
 }
 
@@ -65,27 +66,27 @@ async function captureUploadsDuringQueue(page: Page): Promise<Request[]> {
   const uploadResponse: UploadImageResponse = {
     name: 'captured.png',
     subfolder: 'webcam',
-    type: 'temp'
+    type: 'temp',
   }
   const promptResponse: PromptResponse = {
     prompt_id: 'test',
     number: 1,
-    node_errors: {}
+    node_errors: {},
   }
   await page.route('**/upload/image', (route) => {
     uploadRequests.push(route.request())
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(uploadResponse)
+      body: JSON.stringify(uploadResponse),
     })
   })
   await page.route('**/api/prompt', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(promptResponse)
-    })
+      body: JSON.stringify(promptResponse),
+    }),
   )
   return uploadRequests
 }
@@ -105,17 +106,17 @@ class WebcamCaptureFixture {
     this.node = vueNodes.getNodeByTitle(NODE_TITLE)
     this.captureButton = this.node.getByRole('button', {
       name: 'capture',
-      exact: true
+      exact: true,
     })
     this.waitingButton = this.node.getByRole('button', {
       name: 'waiting for camera...',
-      exact: true
+      exact: true,
     })
     this.errorMessage = this.node.getByText('Unable to load webcam')
     this.widthInput = vueNodes.getWidgetByName(NODE_TITLE, 'width')
     this.heightInput = vueNodes.getWidgetByName(NODE_TITLE, 'height')
     this.captureOnQueueToggle = this.node.getByRole('switch', {
-      name: 'capture_on_queue'
+      name: 'capture_on_queue',
     })
     this.previewImage = this.node.locator('img[src^="data:image/png"]').first()
   }
@@ -129,9 +130,9 @@ test.use({
   launchOptions: {
     args: [
       '--use-fake-device-for-media-stream',
-      '--use-fake-ui-for-media-stream'
-    ]
-  }
+      '--use-fake-ui-for-media-stream',
+    ],
+  },
 })
 
 test.describe(
@@ -139,7 +140,7 @@ test.describe(
   { tag: ['@widget', '@canvas', '@vue-nodes'] },
   () => {
     test('enables the capture button once the stream is ready', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
       const webcam = new WebcamCaptureFixture(comfyPage)
@@ -150,7 +151,7 @@ test.describe(
     })
 
     test('auto-populates width and height from the video stream', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
       const webcam = new WebcamCaptureFixture(comfyPage)
@@ -164,7 +165,7 @@ test.describe(
     })
 
     test('shows the waiting state while the permission prompt is pending', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await holdCameraAccess(comfyPage.page)
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
@@ -176,7 +177,7 @@ test.describe(
     })
 
     test('surfaces the underlying rejection reason when denied', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await denyCameraAccess(comfyPage.page)
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
@@ -184,21 +185,21 @@ test.describe(
 
       await expect(webcam.errorMessage).toBeVisible()
       await expect(
-        webcam.errorMessage.filter({ hasText: 'Permission denied by test' })
+        webcam.errorMessage.filter({ hasText: 'Permission denied by test' }),
       ).toBeVisible()
       await expect(webcam.waitingButton).toBeDisabled()
       await expect(webcam.captureButton).toBeHidden()
     })
 
     test('auto-captures and uploads a frame when queued with capture-on-queue', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
       const webcam = new WebcamCaptureFixture(comfyPage)
       await webcam.waitForStreamReady()
       await expect(
         webcam.captureOnQueueToggle,
-        'workflow asset ships with capture_on_queue enabled'
+        'workflow asset ships with capture_on_queue enabled',
       ).toBeChecked()
 
       const uploads = await captureUploadsDuringQueue(comfyPage.page)
@@ -212,7 +213,7 @@ test.describe(
     })
 
     test('renders a preview image inside the node after clicking capture', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
       const webcam = new WebcamCaptureFixture(comfyPage)
@@ -224,7 +225,7 @@ test.describe(
     })
 
     test('re-clicking capture replaces the preview with a fresh frame', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
       const webcam = new WebcamCaptureFixture(comfyPage)
@@ -245,7 +246,7 @@ test.describe(
     })
 
     test('uploads the manually captured frame when queued with capture-on-queue off', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
       const webcam = new WebcamCaptureFixture(comfyPage)
@@ -253,7 +254,7 @@ test.describe(
       await webcam.captureOnQueueToggle.click()
       await expect(
         webcam.captureOnQueueToggle,
-        'precondition: capture_on_queue toggled off'
+        'precondition: capture_on_queue toggled off',
       ).not.toBeChecked()
 
       await webcam.captureButton.click()
@@ -264,39 +265,38 @@ test.describe(
       await expect.poll(() => uploads.length).toBeGreaterThan(0)
       const form = await parseMultipartRequest(uploads[0])
       const uploaded = form.get('image')
-      if (!(uploaded instanceof Blob))
-        throw new Error('uploaded image is not a Blob')
+      assert(uploaded instanceof Blob, 'uploaded image is not a Blob')
       const uploadedBase64 = Buffer.from(await uploaded.arrayBuffer()).toString(
-        'base64'
+        'base64',
       )
       await expect(webcam.previewImage).toHaveAttribute(
         'src',
-        `data:image/png;base64,${uploadedBase64}`
+        `data:image/png;base64,${uploadedBase64}`,
       )
     })
 
     test('explains the secure-context requirement on insecure origins', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await denyAccessInInsecureContext(comfyPage.page)
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
       const webcam = new WebcamCaptureFixture(comfyPage)
 
       await expect(
-        webcam.errorMessage.filter({ hasText: 'secure context is required' })
+        webcam.errorMessage.filter({ hasText: 'secure context is required' }),
       ).toBeVisible()
       await expect(
-        webcam.errorMessage.filter({ hasText: 'Insecure context rejection' })
+        webcam.errorMessage.filter({ hasText: 'Insecure context rejection' }),
       ).toBeVisible()
     })
 
     test('preserves user-set width and height across stream ready', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture', {
         nodes: {
-          1: { widgets_values: [null, 123, 456, true] }
-        }
+          1: { widgets_values: [null, 123, 456, true] },
+        },
       })
       const webcam = new WebcamCaptureFixture(comfyPage)
       await webcam.waitForStreamReady()
@@ -306,24 +306,24 @@ test.describe(
     })
 
     test('surfaces an error toast when the upload fails', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
       const webcam = new WebcamCaptureFixture(comfyPage)
       await webcam.waitForStreamReady()
 
       await comfyPage.page.route('**/upload/image', (route) =>
-        route.fulfill({ status: 500, body: 'Server exploded' })
+        route.fulfill({ status: 500, body: 'Server exploded' }),
       )
       await comfyPage.runButton.click()
 
       await expect(
-        comfyPage.toast.withText('Error uploading camera image').first()
+        comfyPage.toast.withText('Error uploading camera image').first(),
       ).toBeVisible()
     })
 
     test('alerts the user when queued with no captured image', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
       const webcam = new WebcamCaptureFixture(comfyPage)
@@ -331,7 +331,7 @@ test.describe(
       await webcam.captureOnQueueToggle.click()
       await expect(
         webcam.captureOnQueueToggle,
-        'precondition: capture_on_queue toggled off'
+        'precondition: capture_on_queue toggled off',
       ).not.toBeChecked()
 
       let uploadCalled = false
@@ -343,9 +343,9 @@ test.describe(
       await comfyPage.runButton.click()
 
       await expect(
-        comfyPage.toast.withText('No webcam image captured').first()
+        comfyPage.toast.withText('No webcam image captured').first(),
       ).toBeVisible()
       expect(uploadCalled).toBe(false)
     })
-  }
+  },
 )

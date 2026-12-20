@@ -3,7 +3,7 @@ import type {
   LLink,
   LinkConnector,
   SubgraphInput,
-  SubgraphOutput
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
 
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -14,11 +14,11 @@ import { SUBGRAPH_OUTPUT_ID } from '@/lib/litegraph/src/constants'
 import type {
   DefaultConnectionColors,
   ISlotType,
-  Positionable
+  Positionable,
 } from '@comfyorg/graph-model/interfaces'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
 import type { SubgraphIO } from '@comfyorg/graph-model/serialisation'
@@ -48,7 +48,7 @@ export class SubgraphOutputNode
 
   protected override dragNewLink(
     linkConnector: LinkConnector,
-    slot: SubgraphOutput
+    slot: SubgraphOutput,
   ): void {
     linkConnector.dragNewFromSubgraphOutput(this.subgraph, this, slot)
   }
@@ -66,7 +66,7 @@ export class SubgraphOutputNode
   canConnectTo(
     outputNode: NodeLike,
     fromSlot: SubgraphOutput,
-    output: INodeOutputSlot | SubgraphIO
+    output: INodeOutputSlot | SubgraphIO,
   ): boolean {
     return outputNode.canConnectTo(this, fromSlot, output)
   }
@@ -75,7 +75,7 @@ export class SubgraphOutputNode
     slot: number,
     target_node: LGraphNode,
     target_slotType: ISlotType,
-    optsIn?: { afterRerouteId?: RerouteId }
+    optsIn?: { afterRerouteId?: RerouteId },
   ): LLink | undefined {
     const outputSlot = target_node.findOutputByType(target_slotType)
     if (!outputSlot) return
@@ -83,7 +83,7 @@ export class SubgraphOutputNode
     return this.slots[slot].connect(
       outputSlot.slot,
       target_node,
-      optsIn?.afterRerouteId
+      optsIn?.afterRerouteId,
     )
   }
 
@@ -91,7 +91,7 @@ export class SubgraphOutputNode
     return findFreeSlotOfType(
       this.slots,
       type,
-      (slot) => slot.linkIds.length > 0
+      (slot) => slot.linkIds.length > 0,
     )?.slot
   }
 
@@ -103,7 +103,7 @@ export class SubgraphOutputNode
       | INodeOutputSlot
       | SubgraphInput
       | SubgraphOutput,
-    editorAlpha?: number
+    editorAlpha?: number,
   ): void {
     const { roundedRadius } = SubgraphIONodeBase
     const transform = ctx.getTransform()
@@ -128,7 +128,7 @@ export class SubgraphOutputNode
       roundedRadius,
       Math.PI,
       Math.PI * 0.5,
-      true
+      true,
     )
     ctx.stroke()
 

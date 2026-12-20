@@ -9,15 +9,15 @@ import {
   rankByRelevanceThenUsage,
   searchTemplates,
   termFuzziness,
-  tokenize
+  tokenize,
 } from './templateSearch'
 import type { SearchableTemplate } from './templateSearch'
 
 const buildTemplate = (
-  overrides: Partial<SearchableTemplate> & { name: string }
+  overrides: Partial<SearchableTemplate> & { name: string },
 ): SearchableTemplate => ({
   description: '',
-  ...overrides
+  ...overrides,
 })
 
 describe('tokenize', () => {
@@ -27,7 +27,7 @@ describe('tokenize', () => {
       'video',
       'ltx2',
       '3',
-      't2v'
+      't2v',
     ])
   })
 
@@ -47,7 +47,7 @@ describe('tokenize', () => {
       '大',
       '图像',
       '像放',
-      '放大'
+      '放大',
     ])
   })
 
@@ -109,7 +109,7 @@ describe('expandAbbreviation', () => {
     'constructor',
     '__proto__',
     'constructor2image',
-    'image2constructor'
+    'image2constructor',
   ])('does not expand %s, which names an Object.prototype member', (token) => {
     expect(expandAbbreviation(token)).toBeNull()
   })
@@ -133,7 +133,7 @@ describe('searchTemplates', () => {
     const index = buildIndex([
       buildTemplate({ name: 'decimate', title: 'Alpha Mesh' }),
       buildTemplate({ name: 'decimate', title: 'Beta Mesh' }),
-      buildTemplate({ name: 'h3', title: 'MiniMax H3 Video' })
+      buildTemplate({ name: 'h3', title: 'MiniMax H3 Video' }),
     ])
     expect(searchTemplates(index, 'alpha')).toEqual(['decimate'])
     expect(searchTemplates(index, 'beta')).toEqual([])
@@ -148,34 +148,34 @@ describe('searchTemplates', () => {
   it('drops any-word matches when every term must match', () => {
     const index = buildIndex([
       buildTemplate({ name: 'flux', title: 'Flux Dev' }),
-      buildTemplate({ name: 'drama', title: 'Fish Audio Drama' })
+      buildTemplate({ name: 'drama', title: 'Fish Audio Drama' }),
     ])
     expect(searchTemplates(index, 'flux drama')).not.toEqual([])
     expect(searchTemplates(index, 'flux drama', { everyTerm: true })).toEqual(
-      []
+      [],
     )
     expect(searchTemplates(index, 'flux dev', { everyTerm: true })).toEqual([
-      'flux'
+      'flux',
     ])
   })
 
   it('matches a versioned word typed without a space when every term must match', () => {
     const index = buildIndex([
       buildTemplate({ name: 'wan22', title: 'Wan 2.2 Image to Video' }),
-      buildTemplate({ name: 'wan21', title: 'Wan 2.1 Text to Video' })
+      buildTemplate({ name: 'wan21', title: 'Wan 2.1 Text to Video' }),
     ])
     expect(searchTemplates(index, 'wan2.2', { everyTerm: true })).toEqual([
-      'wan22'
+      'wan22',
     ])
     expect(searchTemplates(index, 'wan2.2 video', { everyTerm: true })).toEqual(
-      ['wan22']
+      ['wan22'],
     )
   })
 
   it('matches a prefix ("vid" → "video")', () => {
     const index = buildIndex([
       buildTemplate({ name: 'video', title: 'Video Generator' }),
-      buildTemplate({ name: 'audio', title: 'Audio Studio' })
+      buildTemplate({ name: 'audio', title: 'Audio Studio' }),
     ])
     expect(searchTemplates(index, 'vid')).toContain('video')
     expect(searchTemplates(index, 'vid')).not.toContain('audio')
@@ -186,8 +186,8 @@ describe('searchTemplates', () => {
       buildTemplate({
         name: 'cn',
         title: 'Union ControlNet',
-        tags: ['ControlNet']
-      })
+        tags: ['ControlNet'],
+      }),
     ])
     expect(searchTemplates(index, 'contorlnet')).toContain('cn')
   })
@@ -198,8 +198,8 @@ describe('searchTemplates', () => {
       buildTemplate({
         name: 'junk',
         title: 'Anime Text to Image',
-        description: 'configure CFG scale and steps'
-      })
+        description: 'configure CFG scale and steps',
+      }),
     ])
     expect(searchTemplates(index, 'upscale')).toContain('real')
     expect(searchTemplates(index, 'upscale')).not.toContain('junk')
@@ -208,7 +208,7 @@ describe('searchTemplates', () => {
   it('matches a CJK term inside an unspaced CJK title', () => {
     const index = buildIndex([
       buildTemplate({ name: 'zh_upscale', title: '图像放大' }), // "image upscale"
-      buildTemplate({ name: 'zh_video', title: '视频补帧' }) // "video interpolation"
+      buildTemplate({ name: 'zh_video', title: '视频补帧' }), // "video interpolation"
     ])
     // 放大 = "upscale"
     expect(searchTemplates(index, '放大')).toContain('zh_upscale')
@@ -227,9 +227,9 @@ describe('searchTemplates', () => {
         name: 'both',
         title: 'Flux Upscale',
         models: ['Flux'],
-        tags: ['Upscale']
+        tags: ['Upscale'],
       }),
-      buildTemplate({ name: 'flux_only', title: 'Flux Text to Image' })
+      buildTemplate({ name: 'flux_only', title: 'Flux Text to Image' }),
     ])
     expect(searchTemplates(index, 'flux upscale')[0]).toBe('both')
   })
@@ -237,7 +237,7 @@ describe('searchTemplates', () => {
   it('breaks a near-tie by higher usage', () => {
     const index = buildIndex([
       buildTemplate({ name: 'low', title: 'Alpha Upscale', usage: 1 }),
-      buildTemplate({ name: 'high', title: 'Beta Upscale', usage: 5000 })
+      buildTemplate({ name: 'high', title: 'Beta Upscale', usage: 5000 }),
     ])
     expect(searchTemplates(index, 'upscale')[0]).toBe('high')
   })
@@ -249,8 +249,8 @@ describe('searchTemplates', () => {
         name: 'weak',
         title: 'Portrait',
         description: 'has an outpaint option somewhere',
-        usage: 9000
-      })
+        usage: 9000,
+      }),
     ])
     expect(searchTemplates(index, 'outpaint')[0]).toBe('exact')
   })
@@ -258,7 +258,7 @@ describe('searchTemplates', () => {
   it('deduplicates literal and expansion matches, keeping the literal first', () => {
     const index = buildIndex([
       buildTemplate({ name: 'literal', title: 'Wan T2V', tags: ['T2V'] }),
-      buildTemplate({ name: 'expanded', title: 'Text to Video Studio' })
+      buildTemplate({ name: 'expanded', title: 'Text to Video Studio' }),
     ])
     const results = searchTemplates(index, 't2v')
     expect(results[0]).toBe('literal')
@@ -272,8 +272,8 @@ describe('searchTemplates', () => {
         title: 'raw',
         localizedTitle: 'aquarela',
         description: 'raw',
-        localizedDescription: 'pintura'
-      })
+        localizedDescription: 'pintura',
+      }),
     ])
     expect(searchTemplates(index, 'aquarela')).toEqual(['localized'])
     expect(searchTemplates(index, 'pintura')).toEqual(['localized'])
@@ -289,13 +289,13 @@ describe('searchTemplates', () => {
       buildTemplate({
         name: 'text_to_image',
         title: 'Qwen Text to Image',
-        tags: ['Text to Image']
+        tags: ['Text to Image'],
       }),
       buildTemplate({
         name: 'image_edit',
         title: 'Qwen Image Edit',
-        tags: ['Image Edit']
-      })
+        tags: ['Image Edit'],
+      }),
     ])
     expect(searchTemplates(index, 'img2img')[0]).toBe('image_edit')
   })
@@ -305,22 +305,22 @@ describe('searchTemplates', () => {
       buildTemplate({
         name: 'in_description',
         title: 'Something Else',
-        description: 'mentions upscale in passing'
+        description: 'mentions upscale in passing',
       }),
       buildTemplate({ name: 'in_tag', title: 'Something', tags: ['Upscale'] }),
-      buildTemplate({ name: 'in_title', title: 'Upscale Studio' })
+      buildTemplate({ name: 'in_title', title: 'Upscale Studio' }),
     ])
     expect(searchTemplates(index, 'upscale')).toEqual([
       'in_title',
       'in_tag',
-      'in_description'
+      'in_description',
     ])
   })
 
   it('ranks an exact title above a title with extra words', () => {
     const index = buildIndex([
       buildTemplate({ name: 'with_extra', title: 'ControlNet Guidance' }),
-      buildTemplate({ name: 'exact', title: 'ControlNet' })
+      buildTemplate({ name: 'exact', title: 'ControlNet' }),
     ])
     expect(searchTemplates(index, 'controlnet')[0]).toBe('exact')
   })
@@ -334,7 +334,7 @@ describe('rankByRelevanceThenUsage', () => {
     id: string,
     score: number,
     usage: number,
-    searchRank: number
+    searchRank: number,
   ): SearchResult =>
     ({ id, score, usage, searchRank }) as unknown as SearchResult
 
@@ -352,13 +352,13 @@ describe('rankByRelevanceThenUsage', () => {
     for (const permutation of [
       [c, b, a],
       [b, a, c],
-      [c, a, b]
+      [c, a, b],
     ]) {
       expect(
         order(permutation),
         `an intransitive score cluster must resolve to one order, but input order ${permutation
           .map((h) => h.id)
-          .join('')} did not`
+          .join('')} did not`,
       ).toEqual(expected)
     }
   })
@@ -369,11 +369,11 @@ describe('rankByRelevanceThenUsage', () => {
     const weak = hit('weak', 0.5, 9000)
 
     const ids = rankByRelevanceThenUsage([weak, strong, nearStrong]).map(
-      (h) => h.id
+      (h) => h.id,
     )
     expect(
       ids,
-      "near leads on usage inside strong's band; weak stays last on score"
+      "near leads on usage inside strong's band; weak stays last on score",
     ).toEqual(['near', 'strong', 'weak'])
   })
 
@@ -383,7 +383,7 @@ describe('rankByRelevanceThenUsage', () => {
 
     expect(rankByRelevanceThenUsage([best, curated]).map((h) => h.id)).toEqual([
       'curated',
-      'best'
+      'best',
     ])
   })
 
@@ -392,7 +392,7 @@ describe('rankByRelevanceThenUsage', () => {
     const weakButCurated = curatedHit('weak', 0.4, 0, 1_000_000)
 
     expect(
-      rankByRelevanceThenUsage([weakButCurated, strong]).map((h) => h.id)
+      rankByRelevanceThenUsage([weakButCurated, strong]).map((h) => h.id),
     ).toEqual(['strong', 'weak'])
   })
 
@@ -402,7 +402,7 @@ describe('rankByRelevanceThenUsage', () => {
     expect(rankByRelevanceThenUsage(hits).map((h) => h.id)).toEqual([
       'a',
       'b',
-      'c'
+      'c',
     ])
   })
 
@@ -412,7 +412,7 @@ describe('rankByRelevanceThenUsage', () => {
 
     expect(
       rankByRelevanceThenUsage([unset, zero]).map((h) => h.id),
-      'a demoting zero would drop `zero` a bucket and let `unset` win on score'
+      'a demoting zero would drop `zero` a bucket and let `unset` win on score',
     ).toEqual(['zero', 'unset'])
   })
 })

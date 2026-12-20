@@ -29,7 +29,7 @@ const TRACE = [
   'Search nodes',
   THINKING_ROUND_2,
   'Add node',
-  THINKING_FINAL
+  THINKING_FINAL,
 ]
 
 test.describe.configure({ timeout: 120_000 })
@@ -42,20 +42,20 @@ test(
     annotation: [
       {
         type: 'source',
-        description: 'https://linear.app/comfyorg/issue/PM-717'
+        description: 'https://linear.app/comfyorg/issue/PM-717',
       },
       {
         type: 'source',
-        description: 'https://linear.app/comfyorg/issue/FRONT-3803'
-      }
-    ]
+        description: 'https://linear.app/comfyorg/issue/FRONT-3803',
+      },
+    ],
   },
   async ({ page, promptHistory }) => {
     await new AgentPanel(page).open()
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
     const panel = page.locator('#agent-panel-root')
@@ -91,7 +91,7 @@ test(
           role: 'user',
           status: 'complete',
           workflow_id: request.workflow_id,
-          content: { text: request.content }
+          content: { text: request.content },
         },
         {
           id: turnId,
@@ -105,7 +105,7 @@ test(
             thinking: [
               { text: THINKING_ROUND_1, tool_call_id: 'call-1' },
               { text: THINKING_ROUND_2, tool_call_id: 'call-2' },
-              { text: THINKING_FINAL }
+              { text: THINKING_FINAL },
             ],
             tool_calls: [
               {
@@ -113,18 +113,18 @@ test(
                 tool_call_id: 'call-1',
                 tool_name: 'search_nodes',
                 status: 'success',
-                duration_ms: 420
+                duration_ms: 420,
               },
               {
                 id: 'call-2',
                 tool_call_id: 'call-2',
                 tool_name: 'add_node',
                 status: 'success',
-                duration_ms: 180
-              }
-            ]
-          }
-        }
+                duration_ms: 180,
+              },
+            ],
+          },
+        },
       ]
       return route.fulfill(jsonRoute(messages))
     })
@@ -137,20 +137,20 @@ test(
 
     await page.reload()
     await expect(
-      page.getByTestId('integrated-tab-bar-actions')
+      page.getByTestId('integrated-tab-bar-actions'),
     ).toHaveAttribute('data-agent-gate-settled', 'true', { timeout: 30_000 })
     const reopenedPanel = page.locator('#agent-panel-root')
     await expect(reopenedPanel).toBeVisible({ timeout: 30_000 })
 
     const summary = reopenedPanel.getByRole('button', {
-      name: new RegExp(`^${enMessages.agent.worked}(?: for .+)?$`)
+      name: new RegExp(`^${enMessages.agent.worked}(?: for .+)?$`),
     })
     await expect(summary).toBeVisible({ timeout: 10_000 })
     await expect(
-      reopenedPanel.getByText(enMessages.agent.workedNotConfirmedOnCanvas)
+      reopenedPanel.getByText(enMessages.agent.workedNotConfirmedOnCanvas),
     ).toHaveCount(0)
     await expect(
-      reopenedPanel.getByTestId('agent-canvas-unconfirmed')
+      reopenedPanel.getByTestId('agent-canvas-unconfirmed'),
     ).toHaveCount(0)
     await expect(summary).toHaveAttribute('aria-expanded', 'false')
     await expect(reopenedPanel.getByText('Search nodes')).toBeHidden()
@@ -168,7 +168,7 @@ test(
       .click()
     await expect(summary).toHaveCount(0)
     await expect(reopenedPanel.getByTestId('user-message-bubble')).toHaveCount(
-      0
+      0,
     )
     await reopenedPanel
       .getByRole('button', { name: enMessages.agent.showChatHistory })
@@ -185,11 +185,11 @@ test(
       .toBe(restoredThreadId)
     await expect(summary).toHaveAttribute('aria-expanded', 'false')
     await expect(reopenedPanel.getByTestId('user-message-bubble')).toHaveText(
-      'find a node for me'
+      'find a node for me',
     )
     await summary.click()
     await expect(reopenedPanel.getByText('Search nodes')).toBeVisible()
     await expect(reopenedPanel.getByText('Add node')).toBeVisible()
     await expect(reopenedPanel.getByRole('listitem')).toHaveText(TRACE)
-  }
+  },
 )

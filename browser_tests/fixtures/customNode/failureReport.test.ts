@@ -4,19 +4,19 @@ import { failureSummary } from '@e2e/fixtures/customNode/failureReport'
 describe('failureSummary', () => {
   it('keeps an empty failure label concise', () => {
     expect(failureSummary('tier failures', [], 'tier-failures.json')).toBe(
-      'tier failures'
+      'tier failures',
     )
   })
 
   it('shows only the first line of the first ten failures', () => {
     const failures = Array.from(
       { length: 12 },
-      (_, index) => `failure ${index + 1}\nlarge nested detail`
+      (_, index) => `failure ${index + 1}\nlarge nested detail`,
     )
     const summary = failureSummary(
       'Example-Pack tier failures',
       failures,
-      'tier-failures.json'
+      'tier-failures.json',
     )
     expect(summary).toContain('12 failure(s); first 10')
     expect(summary).toContain('1. failure 1')
