@@ -1125,7 +1125,9 @@ describe('AgentPanelRoot first-use experience', () => {
     expect(await freeUseNotice()).toBeInTheDocument()
     paywallAgentScopedHasFunds.value = false
     await waitFor(() =>
-      expect(screen.queryByRole('note', { name: 'Free use notice' })).toBeNull()
+      expect(
+        screen.queryByRole('note', { name: 'Free use notice' }),
+      ).toBeNull(),
     )
   })
 
@@ -1204,7 +1206,7 @@ describe('AgentPanelRoot entitlement facts', () => {
 
     useAgentConversationStore().recordPaywall(
       toTurnId('server-denial'),
-      'retry'
+      'retry',
     )
 
     expect(await findInlinePaywallButton('Add credits')).toBeInTheDocument()
@@ -1221,10 +1223,10 @@ describe('AgentPanelRoot entitlement facts', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Ask' }))
 
     expect(
-      screen.getByRole('menuitemradio', { name: /Ask before a workflow runs/ })
+      screen.getByRole('menuitemradio', { name: /Ask before a workflow runs/ }),
     ).not.toHaveAttribute('data-disabled')
     expect(
-      screen.getByRole('menuitemradio', { name: /Auto-run without approval/ })
+      screen.getByRole('menuitemradio', { name: /Auto-run without approval/ }),
     ).not.toHaveAttribute('data-disabled')
   })
 
@@ -1233,10 +1235,10 @@ describe('AgentPanelRoot entitlement facts', () => {
     async (exhausted) => {
       vi.mocked(resolveAgentPaywallPresentation).mockReturnValue({
         kind: 'subscribed',
-        showUpgrade: false
+        showUpgrade: false,
       })
       vi.mocked(pendingServerFact).mockReturnValue(
-        receiveServerFact('agent.entitlement.credits_exhausted', exhausted)
+        receiveServerFact('agent.entitlement.credits_exhausted', exhausted),
       )
       paywallHasFunds.value = exhausted
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -1244,17 +1246,17 @@ describe('AgentPanelRoot entitlement facts', () => {
       await screen.findByRole('textbox')
 
       expect(
-        screen.queryByTestId('agent-credits-exhausted-paywall') !== null
+        screen.queryByTestId('agent-credits-exhausted-paywall') !== null,
       ).toBe(exhausted)
-    }
+    },
   )
 
   it('renders the pending CTA fact despite contradictory billing capabilities', async () => {
     vi.mocked(resolveAgentPaywallPresentation).mockReturnValue(
       receiveServerFact('agent.entitlement.paywall', {
         kind: 'subscribed' as const,
-        showUpgrade: true
-      })
+        showUpgrade: true,
+      }),
     )
     paywallWorkspace.role = 'member'
     paywallBilling.tier = 'ENTERPRISE'
@@ -2322,10 +2324,10 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
     'renders the credit transition from the pending fact=%s alone',
     async (eligible) => {
       vi.mocked(resolveAgentPaywallPresentation).mockReturnValue({
-        kind: 'unavailable'
+        kind: 'unavailable',
       })
       vi.mocked(pendingServerFact).mockReturnValue(
-        receiveServerFact('agent.entitlement.credit_transition', eligible)
+        receiveServerFact('agent.entitlement.credit_transition', eligible),
       )
       paywallBilling.isActive = !eligible
       observeAgentScopedFunds(true)
@@ -2335,7 +2337,7 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
       await nextTick()
 
       expect(screen.queryByTestId(NOTICE) !== null).toBe(eligible)
-    }
+    },
   )
 
   it('shows only after the Agent-scoped balance changes from available to exhausted', async () => {
