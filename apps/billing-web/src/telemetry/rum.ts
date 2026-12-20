@@ -1,7 +1,3 @@
-import type { RumEvent } from '@datadog/browser-rum'
-// oxlint-disable-next-line no-restricted-imports -- billing web's telemetry layer owns the RUM sink that reportBillingWebError() and billing events go through
-import { datadogRum } from '@datadog/browser-rum'
-
 import type { DeployEnv } from '@comfyorg/shared-frontend-utils/telemetry'
 import {
   COMFY_RUM_APPLICATION,
@@ -11,6 +7,9 @@ import {
   REPORTED_ERROR_PREFIX,
   stripUrlQuery,
 } from '@comfyorg/shared-frontend-utils/telemetry'
+import type { RumEvent } from '@datadog/browser-rum'
+// oxlint-disable-next-line no-restricted-imports -- billing web's telemetry layer owns the RUM sink that reportBillingWebError() and billing events go through
+import { datadogRum } from '@datadog/browser-rum'
 
 import type { BillingWebEnv } from '@/config/env'
 import { resolveHostEnv } from '@/config/env'

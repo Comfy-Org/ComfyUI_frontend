@@ -1,22 +1,21 @@
+import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
 import type {
   AgentThreadListResponse,
   PaginationInfo,
 } from '@comfyorg/ingest-types'
+import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
-import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
 import * as authRejection from '@/platform/auth/authRejection'
 import { api } from '@/scripts/api'
-
-import { withAgentAuth } from './agentAuth'
-import { rememberPreviousCredentialForHandoff } from './agentOwnerHandoff'
-import { describeAgentRequestFailure } from './agentRequestFailure'
-
 import type {
   AgentThreadSummary,
   CloudWorkflowEntry,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+
+import { withAgentAuth } from './agentAuth'
+import { rememberPreviousCredentialForHandoff } from './agentOwnerHandoff'
+import { describeAgentRequestFailure } from './agentRequestFailure'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('./agentAuth'))

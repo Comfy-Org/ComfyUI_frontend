@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -8,7 +9,7 @@ import {
   vi,
 } from 'vitest'
 import { effectScope } from 'vue'
-import { useCopy } from './useCopy'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   copyToCanvasClipboard,
@@ -16,21 +17,22 @@ import {
   forgetCanvasCopy,
   isCurrentCanvasCopy,
 } from '@/core/graph/clipboard/canvasClipboard'
-import { serializeItems } from '@/core/graph/clipboard/graphTransfer'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   CANVAS_CLIPBOARD_ID_KEY,
   CANVAS_CLIPBOARD_KEY,
   readClipboardStorage,
 } from '@/core/graph/clipboard/clipboardStorage'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { serializeItems } from '@/core/graph/clipboard/graphTransfer'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
-import { fromPartial } from '@total-typescript/shoehorn'
+
+import { useCopy } from './useCopy'
 
 const copyMocks = {
   canvas: {

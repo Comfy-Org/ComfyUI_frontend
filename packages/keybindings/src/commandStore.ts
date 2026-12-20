@@ -1,8 +1,8 @@
+import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
+import { EDITABLE_INTERACTION_MODE } from '@comfyorg/graph-model/CanvasInteractionMode'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
-import { EDITABLE_INTERACTION_MODE } from '@comfyorg/graph-model/CanvasInteractionMode'
 import type { KeybindingImpl } from './keybinding'
 import { useKeybindingStore } from './keybindingStore'
 

@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { agentConsentAccountSwitchTest as test } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
 import { closePanelInAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Startup consent card after an account switch',

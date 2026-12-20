@@ -1,10 +1,9 @@
-import { defineStore } from 'pinia'
-import { ref } from 'vue'
-
 import {
   recommendedScore,
   templateFreshness,
 } from '@comfyorg/shared-frontend-utils/templateRanking'
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
 
 export const useTemplateRankingStore = defineStore('templateRanking', () => {
   const largestUsageScore = ref<number>()

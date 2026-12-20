@@ -1,9 +1,6 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
 import type { BillingEventsResponse } from '@comfyorg/ingest-types'
-
-import { mockCloudComfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
+import { mockCloudComfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   DEFAULT_TEAM_MEMBERS,
   INACTIVE_TEAM_BILLING_STATUS,
@@ -15,6 +12,8 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expectPlatformPlansOpened } from '@e2e/fixtures/utils/platformPlans'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 

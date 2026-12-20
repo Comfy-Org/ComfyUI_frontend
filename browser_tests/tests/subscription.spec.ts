@@ -1,6 +1,4 @@
-import { expect } from '@playwright/test'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
 import {
   createSubscriptionHelper,
   withActiveSubscription,
@@ -9,7 +7,9 @@ import {
   withUnsubscribed,
 } from '@e2e/fixtures/helpers/SubscriptionHelper'
 import type { SubscriptionHelper } from '@e2e/fixtures/helpers/SubscriptionHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
 import { expectPlatformPlansOpened } from '@e2e/fixtures/utils/platformPlans'
+import { expect } from '@playwright/test'
 
 function createSubscriptionTest(
   ...defaultOps: Parameters<typeof createSubscriptionHelper>[1][]

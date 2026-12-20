@@ -1,10 +1,10 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import type { PromptError } from '@comfyorg/api-client/types'
+import { getWorkflowMode } from '@comfyorg/graph-model/appMode'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { getWorkflowMode } from '@comfyorg/graph-model/appMode'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { normalizeExecutionTriggerSource } from '@comfyorg/telemetry/types'
@@ -23,11 +23,13 @@ import {
   isGraphLoading,
 } from '@/core/graph/graphLoadState'
 import { applyPromotedWidgetControl } from '@/core/graph/subgraph/promotedWidgetControl'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { t } from '@/i18n'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
 import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToken'
 import { partnerRunGateBlocksAutoQueue } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   showBudgetCheckUnavailableDialog,
   showOwnerBudgetRefusalDialog,
@@ -36,6 +38,11 @@ import {
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
+import {
+  currentProjectId,
+  isAbortError,
+  isProjectChangedAbort,
+} from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   forwardDesktopRunImageOutput,
@@ -46,10 +53,10 @@ import {
   canObserveVisibleRunImage,
   runImageOutput,
 } from '@/platform/telemetry/runImageOutput'
-import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import type { RunImageOutputAttempt } from '@/platform/telemetry/runImageOutput'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
+import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
 import { promptBuildErrorFingerprint } from '@/platform/workflow/execution/promptBuildErrorFingerprint'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -64,25 +71,18 @@ import {
   servedRunRefusal,
   withRefusalReason,
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
-import {
-  currentProjectId,
-  isAbortError,
-  isProjectChangedAbort,
-} from '@/platform/remote/ingest/selectedProject'
 import { rescanAndSurfaceMissingNodes } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
+import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
 import {
   handledReleaseChange,
   loadedReleaseId,
 } from '@/platform/workspace/loadedRelease'
-import { projectWorkflowRunIds } from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
 import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
+import { projectWorkflowRunIds } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -91,9 +91,9 @@ import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import {
   collectAllNodes,
-  forEachNode,
   getExecutionIdByNode,
   isExecutionPathActive,
+  mapUniqueNodes,
 } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
@@ -504,14 +504,14 @@ export class QueueSubmission {
             }
           }
 
-          const queuedNodes = collectAllNodes(queueingGraph)
+          const queuedNodes = mapUniqueNodes(queueingGraph, (node) => node)
 
-          forEachNode(queueingGraph, (node) => {
+          for (const node of queuedNodes) {
             for (const widget of node.widgets ?? []) {
               widget.beforeQueued?.({ isPartialExecution })
             }
             applyPromotedWidgetControl(node, 'beforeQueued')
-          })
+          }
 
           const queuedWorkflow = useWorkspaceStore().workflow
             .activeWorkflow as ComfyWorkflow

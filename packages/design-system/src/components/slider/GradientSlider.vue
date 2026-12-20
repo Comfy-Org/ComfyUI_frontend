@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { SliderRoot, SliderThumb } from 'reka-ui'
 import { computed, ref } from 'vue'
 
 import type { ColorStop } from './gradients'
 import { interpolateStops, stopsToGradient } from './gradients'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   stops,

@@ -1,13 +1,13 @@
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
+
 import {
   LGraphCanvas,
   LiteGraph,
   LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-
 import { useApp } from '@/scripts/appInstance'
 import { ComfyWidgets } from '@/scripts/widgets'
 import type { ComfyExtension } from '@/types/comfy'
-import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 
 export const noteNodeExtension: ComfyExtension = {
   name: 'Comfy.NoteNode',

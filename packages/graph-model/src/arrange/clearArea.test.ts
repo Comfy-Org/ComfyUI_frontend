@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import type { Bounds, Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+import { describe, expect, it } from 'vitest'
 
 import { nearestClearOffset } from './clearArea'
 

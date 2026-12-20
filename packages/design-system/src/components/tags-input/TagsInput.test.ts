@@ -1,13 +1,12 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-import { h, nextTick } from 'vue'
-
 import TagsInput from '@comfyorg/design-system/tags-input/TagsInput'
 import TagsInputInput from '@comfyorg/design-system/tags-input/TagsInputInput'
 import TagsInputItem from '@comfyorg/design-system/tags-input/TagsInputItem'
 import TagsInputItemDelete from '@comfyorg/design-system/tags-input/TagsInputItemDelete'
 import TagsInputItemText from '@comfyorg/design-system/tags-input/TagsInputItemText'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { h, nextTick } from 'vue'
 
 describe('TagsInput', () => {
   function renderTagsInput(props = {}, slots = {}) {

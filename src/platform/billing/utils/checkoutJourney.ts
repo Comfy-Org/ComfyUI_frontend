@@ -10,8 +10,8 @@ import {
   isBillingSource,
   isContractIdentifier,
 } from '@comfyorg/billing-contract'
-
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { paymentIntentSourceForJourneyEntry } from '@/platform/billing/utils/paymentIntentSource'
 

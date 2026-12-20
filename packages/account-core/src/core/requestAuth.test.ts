@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { fakeWebSessionUser } from '#/testing'
+
 import type {
   RequestAuthorization,
   RequestPrincipal,

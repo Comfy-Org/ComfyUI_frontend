@@ -1,3 +1,4 @@
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { noop } from 'es-toolkit'
 import {
@@ -12,11 +13,6 @@ import {
 import { effectScope, markRaw } from 'vue'
 import type { EffectScope } from 'vue'
 
-import {
-  resizableSelection,
-  useSelectionResizeSession,
-} from './useSelectionResizeSession'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type {
   LGraph,
   LGraphCanvas,
@@ -35,6 +31,11 @@ import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSiz
 import type { NodeResizeContract } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
+
+import {
+  resizableSelection,
+  useSelectionResizeSession,
+} from './useSelectionResizeSession'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/scripts/api'))

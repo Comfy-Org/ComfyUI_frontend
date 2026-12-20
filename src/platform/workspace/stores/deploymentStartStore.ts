@@ -1,10 +1,10 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   budgetCapRefusalMessage,
   ownerBudgetRefusal,

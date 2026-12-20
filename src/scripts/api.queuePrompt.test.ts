@@ -1,8 +1,8 @@
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { api } from '@/scripts/api'
 
 function promptResponse() {

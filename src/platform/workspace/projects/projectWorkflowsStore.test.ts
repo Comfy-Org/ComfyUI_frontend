@@ -5,6 +5,7 @@ import type {
 } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
 import {
   afterEach,
   assert,
@@ -15,15 +16,12 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-
-import { getActivePinia } from 'pinia'
 import { createApp, defineComponent, nextTick } from 'vue'
 
-import { i18n } from '@/i18n'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
-import { useDialogStore } from '@/stores/dialogStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { i18n } from '@/i18n'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
@@ -44,9 +42,10 @@ import { useWorkflowPersistenceV2 } from '@/platform/workflow/persistence/compos
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { checkpointWorkflowRecovery } from '@/platform/workflow/persistence/workflowRecovery'
-import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   clearUnrecoveredDraftPaths,
   isUnrecoveredDraftPath,
@@ -63,12 +62,12 @@ import {
   formatProjectWorkflowError,
   projectWorkflowsApi,
 } from '@/platform/workspace/projects/projectWorkflowsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { defaultGraph } from '@/scripts/defaultGraph'
+import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/scripts/api'))

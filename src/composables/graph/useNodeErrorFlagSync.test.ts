@@ -1,3 +1,4 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -6,12 +7,11 @@ import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 function stepsTooBig(nodeId: string | number) {
   return {

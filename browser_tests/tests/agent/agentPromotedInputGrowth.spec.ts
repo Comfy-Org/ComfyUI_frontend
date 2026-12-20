@@ -1,7 +1,3 @@
-import type { Locator } from '@playwright/test'
-import { isPlainObject } from 'es-toolkit'
-
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import promotedWorkflow from '@e2e/assets/subgraphs/subgraph-promoted-int-text-with-primitives.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -11,9 +7,12 @@ import {
   mockAgentTurnApi,
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Locator } from '@playwright/test'
+import { isPlainObject } from 'es-toolkit'
 
 const WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
