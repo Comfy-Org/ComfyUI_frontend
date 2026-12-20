@@ -1,5 +1,5 @@
-import type { SerializedNodeId } from './nodeId'
 import type { NodeSlotType } from './globalEnums'
+import type { SerializedNodeId } from './nodeId'
 
 interface NodePropertyChangedEvent {
   type: 'node:property:changed'

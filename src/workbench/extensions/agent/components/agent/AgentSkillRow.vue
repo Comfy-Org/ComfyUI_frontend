@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import { computed, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { SkillPack } from '@/platform/skills/types'
 

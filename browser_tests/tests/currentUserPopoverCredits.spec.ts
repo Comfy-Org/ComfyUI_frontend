@@ -1,20 +1,20 @@
-import { expect } from '@playwright/test'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { BillingStatusResponse } from '@comfyorg/billing-core'
-import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
-import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
-import type { operations } from '@/types/comfyRegistryTypes'
-import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { NewTabStartScreen } from '@e2e/fixtures/components/NewTabStartScreen'
+import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
   mockWorkspaceList,
   workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
-import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
+
+import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
+import type { operations } from '@/types/comfyRegistryTypes'
 
 type CustomerBalanceResponse = NonNullable<
   operations['GetCustomerBalance']['responses']['200']['content']['application/json']

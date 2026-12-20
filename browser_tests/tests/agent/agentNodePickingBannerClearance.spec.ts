@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { expect } from '@playwright/test'
 
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent node selection mode framing',

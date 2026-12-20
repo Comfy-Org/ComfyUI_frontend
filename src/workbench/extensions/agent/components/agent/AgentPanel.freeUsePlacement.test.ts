@@ -1,11 +1,11 @@
-import { render, screen, within } from '@testing-library/vue'
+import type { AgentFreeUseNoticeMetadata } from '@comfyorg/telemetry/types'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
-import type { AgentFreeUseNoticeMetadata } from '@comfyorg/telemetry/types'
-
 import type { FreeUseVariant } from '@/workbench/extensions/agent/experiments/freeUsePlacement'
+
 import AgentPanel from './AgentPanel.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 

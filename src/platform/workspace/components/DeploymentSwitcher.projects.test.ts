@@ -1,31 +1,30 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
-import { render, screen, waitFor } from '@testing-library/vue'
+import type { Project } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { Project } from '@comfyorg/ingest-types'
-import type {
-  WorkspaceDeployment,
-  WorkspaceDeploymentList,
-} from '@/platform/workspace/api/workspaceApi'
-import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
-
-import enMessages from '@/locales/en/main.json'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useSettingStore } from '@/platform/settings/settingStore'
+import enMessages from '@/locales/en/main.json'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import type {
+  WorkspaceDeployment,
+  WorkspaceDeploymentList,
+} from '@/platform/workspace/api/workspaceApi'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
-import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 

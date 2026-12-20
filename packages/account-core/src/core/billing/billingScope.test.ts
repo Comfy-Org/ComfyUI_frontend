@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { SessionClient, SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
+
 import type { BillingScope, BillingScopeSource } from './billingScope'
 import {
   createBillingScopeTracker,

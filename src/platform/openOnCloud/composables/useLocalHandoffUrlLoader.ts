@@ -1,3 +1,6 @@
+import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -9,18 +12,15 @@ import {
   mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import { takeDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowHandoff'
 import {
   LOCAL_HANDOFF_PARAM,
   isLocalOrigin,
   localHandoffReady,
   zLocalHandoffWorkflow,
 } from '@/platform/openOnCloud/localHandoffProtocol'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { useApp } from '@/scripts/appInstance'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
-import { takeDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowHandoff'
 
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.LOCAL_HANDOFF
 const HANDOFF_WAIT_MS = 60_000

@@ -8826,7 +8826,7 @@ export type LineageCapture = {
 } | null
 
 /**
- * Copies of the same file with the same owner and sources ("N copies of the same upload"). Carries no owner id.
+ * Copies of the same file with the same owner, sources and edit ("N copies of the same upload"). Carries no owner id.
  */
 export type LineageGroup = {
   asset_ids: Array<string>
@@ -8867,7 +8867,7 @@ export type LineageInput = {
    */
   digest: string | null
   /**
-   * Readable candidate records, newest first, grouped as one card per set of copies with the same owner and sources. Hidden records are never listed or counted.
+   * The first 10 readable candidate records, newest first, grouped as one card per set of copies with the same owner, sources and edit. Hidden records are never listed or counted. Empty, with `truncated` true, once the call's budget for looking up sources is spent.
    */
   groups: Array<LineageGroup>
   /**
@@ -8896,7 +8896,7 @@ export type LineageInput = {
    */
   state: string
   /**
-   * True when `groups` is not every readable match: the scan stopped at its candidate cap or the page is full. Page on with `GET /api/assets/{id}/lineage/sources` and `slot_ref`.
+   * True when `groups` is not every readable match: the scan stopped at its candidate cap, more than 10 records matched, or the call's source budget ran out. Page on with `GET /api/assets/{id}/lineage/sources` and `slot_ref`.
    */
   truncated: boolean
   /**
@@ -10824,6 +10824,14 @@ export type PromptRequest = {
    * UUID identifying the cloud workflow entity to associate with this job
    */
   workflow_id?: string
+  /**
+   * Path of the saved workflow file the editor ran, such as
+   * `workflows/folder/name.json`, for a workflow outside any project.
+   * Reserved: the server will link the job to a saved workflow only after
+   * its own name and content checks. Currently ignored and never stored.
+   *
+   */
+  workflow_path?: string
   /**
    * UUID identifying the workflow version to associate with this job
    */
@@ -16568,9 +16576,9 @@ export type GetAssetLineageErrors = {
    */
   404: ErrorResponse
   /**
-   * `not_implemented`: lineage reads are not served yet.
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
    */
-  501: ErrorResponse
+  429: ErrorResponse
 }
 
 export type GetAssetLineageError =
@@ -16633,9 +16641,9 @@ export type GetAssetLineageSourcesErrors = {
    */
   422: ErrorResponse
   /**
-   * `not_implemented`: lineage reads are not served yet.
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
    */
-  501: ErrorResponse
+  429: ErrorResponse
 }
 
 export type GetAssetLineageSourcesError =
@@ -23391,9 +23399,9 @@ export type GetJobInputsErrors = {
    */
   404: ErrorResponse
   /**
-   * `not_implemented`: lineage reads are not served yet.
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
    */
-  501: ErrorResponse
+  429: ErrorResponse
 }
 
 export type GetJobInputsError = GetJobInputsErrors[keyof GetJobInputsErrors]

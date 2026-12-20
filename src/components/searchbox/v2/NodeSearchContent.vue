@@ -147,6 +147,8 @@
 </template>
 
 <script setup lang="ts">
+import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
+import { cn } from '@comfyorg/tailwind-utils'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/vue-virtual'
 import type { Range } from '@tanstack/vue-virtual'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
@@ -154,33 +156,31 @@ import { uniq } from 'es-toolkit'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
 import NodeSearchAgentOption from '@/components/searchbox/v2/NodeSearchAgentOption.vue'
-import NodeSearchFilterBar from '@/components/searchbox/v2/NodeSearchFilterBar.vue'
 import NodeSearchCategorySidebar, {
   DEFAULT_CATEGORY,
 } from '@/components/searchbox/v2/NodeSearchCategorySidebar.vue'
+import NodeSearchFilterBar from '@/components/searchbox/v2/NodeSearchFilterBar.vue'
 import NodeSearchInput from '@/components/searchbox/v2/NodeSearchInput.vue'
 import NodeSearchListItem from '@/components/searchbox/v2/NodeSearchListItem.vue'
 import { RootCategory } from '@/components/searchbox/v2/rootCategories'
 import type { RootCategoryId } from '@/components/searchbox/v2/rootCategories'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type {
+  OptionFilter,
+  OptionFilterWithValue,
+} from '@/platform/searchRanking/rankedSearch'
 import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   BLUEPRINT_CATEGORY,
   isCustomNode,
   isEssentialNode,
   NodeSourceType,
 } from '@/types/nodeSource'
-import type {
-  OptionFilter,
-  OptionFilterWithValue,
-} from '@/platform/searchRanking/rankedSearch'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const RESULT_ROW_HEIGHT_REM = 3.5
 const resultRowHeightPx =

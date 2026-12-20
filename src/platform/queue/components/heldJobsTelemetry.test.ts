@@ -1,12 +1,11 @@
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { setTelemetryRegistry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 
 import {
   heldJobsReason,

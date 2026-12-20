@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, useId, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref, useId, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 

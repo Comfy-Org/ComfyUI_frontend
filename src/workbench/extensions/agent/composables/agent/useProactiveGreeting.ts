@@ -1,9 +1,9 @@
 import type { AgentUsageStatusResponse } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   ProactiveGreetingEnrolledMetadata,
   ProactiveGreetingTelemetryContext,
 } from '@comfyorg/telemetry/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 
 import type {

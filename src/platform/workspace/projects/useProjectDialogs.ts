@@ -2,15 +2,16 @@ import type { Project } from '@comfyorg/ingest-types'
 
 import CopyToProjectDialogContent from '@/platform/workspace/projects/CopyToProjectDialogContent.vue'
 import ProjectCreateBlockedDialogContent from '@/platform/workspace/projects/ProjectCreateBlockedDialogContent.vue'
-import ProjectFormDialogContent from '@/platform/workspace/projects/ProjectFormDialogContent.vue'
-import ProjectItemNotFoundDialogContent from '@/platform/workspace/projects/ProjectItemNotFoundDialogContent.vue'
 import {
   COPY_TO_PROJECT_DIALOG_KEY,
   PROJECT_CREATE_BLOCKED_DIALOG_KEY,
   PROJECT_FORM_DIALOG_KEY,
   PROJECT_ITEM_NOT_FOUND_DIALOG_KEY,
 } from '@/platform/workspace/projects/projectDialogKeys'
+import ProjectFormDialogContent from '@/platform/workspace/projects/ProjectFormDialogContent.vue'
+import ProjectItemNotFoundDialogContent from '@/platform/workspace/projects/ProjectItemNotFoundDialogContent.vue'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackCreateBlockedShown } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDialogStore } from '@/stores/dialogStore'
 
 export function useProjectDialogs() {
@@ -34,6 +35,7 @@ export function useProjectDialogs() {
     const entry = projectsStore.createEntry
     if (entry === 'hidden') return
     if (entry === 'allowed') return showProjectFormDialog(undefined, onSaved)
+    trackCreateBlockedShown(entry)
     dialogStore.showDialog({
       key: PROJECT_CREATE_BLOCKED_DIALOG_KEY,
       component: ProjectCreateBlockedDialogContent,

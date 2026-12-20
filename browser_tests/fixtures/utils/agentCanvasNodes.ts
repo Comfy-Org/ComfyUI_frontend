@@ -1,6 +1,5 @@
-import type { Page } from '@playwright/test'
-
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import type { Page } from '@playwright/test'
 
 /** Adds the given registered node types to the canvas, left to right. */
 export async function addCanvasNodes(

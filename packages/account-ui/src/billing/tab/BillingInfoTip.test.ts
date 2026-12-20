@@ -1,10 +1,9 @@
 import '@testing-library/jest-dom/vitest'
-import { render, screen } from '@testing-library/vue'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
-
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 
 import BillingInfoTip from './BillingInfoTip.vue'
 
