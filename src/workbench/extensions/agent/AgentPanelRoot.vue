@@ -60,6 +60,7 @@ import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
 import { findLast } from '@/utils/arrayUtil'
+import { markDropEventHandled } from '@/utils/eventUtils'
 import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import {
   entryPointAskDistribution,
@@ -2361,6 +2362,12 @@ function onPanelDragOver(event: DragEvent): void {
   if (isAttachableDrag(event)) event.preventDefault()
 }
 
+function claimPanelDrop(event: DragEvent): void {
+  event.preventDefault()
+  event.stopPropagation()
+  markDropEventHandled(event)
+}
+
 async function onPanelDrop(event: DragEvent): Promise<void> {
   clearAssetDrag()
   if (hostFenced.value) {
@@ -2369,14 +2376,14 @@ async function onPanelDrop(event: DragEvent): Promise<void> {
     return
   }
   if ((event.dataTransfer?.files.length ?? 0) === 0 && isAssetDrag(event)) {
-    event.preventDefault()
+    claimPanelDrop(event)
     if (await attachments.attachDroppedAsset(event.dataTransfer))
       useTelemetry()?.trackAgentAttachButtonClicked({ method: 'drag_drop' })
     return
   }
   const files = Array.from(event.dataTransfer?.files ?? [])
   if (files.length === 0) return
-  event.preventDefault()
+  claimPanelDrop(event)
   if (await attachments.addFiles(files))
     useTelemetry()?.trackAgentAttachButtonClicked({ method: 'drag_drop' })
 }
