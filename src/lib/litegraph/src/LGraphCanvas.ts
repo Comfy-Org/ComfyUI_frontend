@@ -2038,6 +2038,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
    * unbinds mouse events from the canvas
    */
   unbindEvents(): void {
+    this._interruptSpacePan()
     this.ds.stopAnimation()
     const wasBlocked = this._ghostPlacementBlocked
     this._ghostPlacementBlocked = true
@@ -3957,17 +3958,27 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return
   }
 
-  /**
-   * process a key event
-   */
+  private readonly _interruptSpacePan = () => {
+    if (!this._spaceKeyHeld) return
+    this.dragging_canvas = false
+    this._releaseSpacePan()
+  }
+
+  private _releaseSpacePan(): void {
+    const held = this._spaceKeyHeld
+    if (!held) return
+    this._spaceKeyHeld = null
+    this.getCanvasWindow().removeEventListener('blur', this._interruptSpacePan)
+    this.read_only = held.readOnly
+  }
+
   processKey(e: KeyboardEvent): void {
     this._shiftDown = e.shiftKey
 
     if (e.type == 'keyup' && e.key === ' ') {
       const held = this._spaceKeyHeld
-      this._spaceKeyHeld = null
       if (held) {
-        this.read_only = held.readOnly
+        this._releaseSpacePan()
         this.dragging_canvas = held.draggingCanvas && this.pointer.isDown
         if (
           this.pointer.isDown &&
@@ -3993,6 +4004,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           draggingCanvas: this.dragging_canvas,
           readOnly: this.read_only,
         }
+        this.getCanvasWindow().addEventListener('blur', this._interruptSpacePan)
         this.read_only = true
         this._autoPan?.stop()
         this.dragging_canvas =

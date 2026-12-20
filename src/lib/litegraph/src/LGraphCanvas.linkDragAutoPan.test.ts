@@ -169,6 +169,32 @@ describe('LGraphCanvas link drag auto-pan', () => {
     )
   })
 
+  it.for([false, true])(
+    'ends Space panning on blur and restores read_only=%s without a keyup',
+    (readOnly) => {
+      dragLinkTo(300, 300)
+      canvas.read_only = readOnly
+      space('keydown')
+      expect(canvas.dragging_canvas).toBe(true)
+
+      window.dispatchEvent(new Event('blur'))
+      const offset = [...canvas.ds.offset]
+      canvas.processMouseMove(
+        new PointerEvent('pointermove', {
+          buttons: 0,
+          clientX: 350,
+          clientY: 320,
+          isPrimary: true,
+        }),
+      )
+
+      expect([...canvas.ds.offset]).toEqual(offset)
+      expect(canvas.dragging_canvas).toBe(false)
+      expect(canvas.read_only).toBe(readOnly)
+      expect(canvas.linkConnector.isConnecting).toBe(false)
+    },
+  )
+
   it('cancels the link and stops auto-pan when the window loses focus', () => {
     dragLinkTo(5, 300)
     expect(canvas.linkConnector.isConnecting).toBe(true)
