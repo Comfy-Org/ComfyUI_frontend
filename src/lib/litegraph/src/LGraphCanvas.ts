@@ -2160,9 +2160,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       pointer,
       linkConnector,
       (upEvent) => linkConnector.dropLinks(graph, upEvent),
-      () => {
-        this._autoPan?.stop()
-        this._autoPan = null
+      {
+        started: !startDrag,
+        cleanup: () => {
+          this._autoPan?.stop()
+          this._autoPan = null
+        },
       },
     )
 
@@ -2176,7 +2179,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       },
     })
     pointer.onDragStart = () => {
-      startDrag?.()
+      if (!linkConnector.isConnecting) startDrag?.()
       if (this._spaceKeyHeld) return
       this._autoPan?.updatePointer(this.mouse[0], this.mouse[1])
       this._autoPan?.start()
@@ -2564,6 +2567,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           e.shiftKey &&
           target.side === 'output' &&
           canStartLinkDrag(linkConnector) &&
+          !linkConnector.isConnecting &&
           moveBadgeLinks(linkConnector, graph, [link])
         )
           return this._linkConnectorDrop()
@@ -2581,6 +2585,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           e.shiftKey &&
           target.side === 'output' &&
           canStartLinkDrag(linkConnector) &&
+          !linkConnector.isConnecting &&
           moveBadgeLinks(linkConnector, graph, target.links)
         )
           return this._linkConnectorDrop()
@@ -2635,7 +2640,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       case 'link': {
         if (e.shiftKey) {
-          if (!canStartLinkDrag(linkConnector)) return
+          if (!canStartLinkDrag(linkConnector) || linkConnector.isConnecting)
+            return
           linkConnector.dragFromLinkSegment(graph, target.segment)
           this._linkConnectorDrop()
           return

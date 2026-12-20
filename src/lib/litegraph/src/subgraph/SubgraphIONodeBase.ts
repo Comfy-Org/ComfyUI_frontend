@@ -190,7 +190,9 @@ export abstract class SubgraphIONodeBase<
       return
     }
     if (!canStartLinkDrag(linkConnector)) return 'blocked'
-    pointer.onDragStart = () => this.dragNewLink(linkConnector, slot)
+    pointer.onDragStart = () => {
+      if (!linkConnector.isConnecting) this.dragNewLink(linkConnector, slot)
+    }
     bindLinkDrag(pointer, linkConnector, (eUp) =>
       linkConnector.dropLinks(this.subgraph, eUp),
     )

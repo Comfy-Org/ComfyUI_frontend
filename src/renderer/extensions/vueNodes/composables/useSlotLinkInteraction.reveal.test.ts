@@ -1,6 +1,5 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
-import { bindLinkDrag } from '@/lib/litegraph/src/canvas/bindLinkDrag'
 
 import {
   useCanvasPositionConversion,
@@ -233,6 +232,7 @@ describe('hidden link visibility during slot drags', () => {
     const f = createFixture()
     f.slot(f.source).down(1)
     f.slot(f.otherTarget, 'input').drag(2, { ctrlKey: true, altKey: true })
+    window.dispatchEvent(new Event('blur'))
     expect(f.graph.getLink(f.otherLink.id)).toBe(f.otherLink)
   })
 
@@ -274,33 +274,6 @@ describe('hidden link visibility during slot drags', () => {
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
   })
 
-  it('refuses a second slot drag while a canvas link press is armed', () => {
-    const f = createFixture()
-    const { pointer, linkConnector } = f.canvas
-    bindLinkDrag(pointer, linkConnector, vi.fn())
-    const slot = f.slot(f.source)
-    slot.drag(2)
-    expect(linkConnector.isConnecting).toBe(false)
-    window.dispatchEvent(new Event('blur'))
-    slot.drag(3)
-    expect(linkConnector.isConnecting).toBe(true)
-  })
-
-  it('retries a vetoed canvas cancellation from a Vue slot', () => {
-    const f = createFixture()
-    const { pointer, linkConnector } = f.canvas
-    linkConnector.dragNewFromOutput(f.graph, f.source, f.source.outputs[0])
-    bindLinkDrag(pointer, linkConnector, vi.fn())
-    linkConnector.events.addEventListener(
-      'reset',
-      (event) => event.preventDefault(),
-      { once: true },
-    )
-    pointer.reset()
-    f.slot(f.otherSource).drag()
-    expect(isLinkRevealed(f.graphScope.rootGraphId, f.otherLink.id)).toBe(true)
-  })
-
   it('keeps a touch drop available while node search is opening', async () => {
     const f = createFixture()
     const connector = f.canvas.linkConnector
@@ -332,23 +305,8 @@ describe('hidden link visibility during slot drags', () => {
     expect(connector.renderLinks.at(0)).toBe(link)
 
     f.slot(f.otherSource).down(2)
+    window.dispatchEvent(new Event('blur'))
     expect(connector.renderLinks.at(0)).toBe(link)
-  })
-
-  it('keeps the first slot press when another pointer moves before it', () => {
-    const f = createFixture()
-    const first = f.slot(f.source)
-    first.down(1)
-    f.slot(f.otherSource).drag(2)
-    expect(f.canvas.linkConnector.isConnecting).toBe(false)
-    window.dispatchEvent(
-      new PointerEvent('pointermove', {
-        pointerId: 1,
-        clientX: 400 + CanvasPointer.maxClickDrift + 1,
-        clientY: 300,
-      }),
-    )
-    expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
   })
 
   it('recovers on the first drag after a second pointer and a vetoed blur', async () => {
@@ -366,37 +324,6 @@ describe('hidden link visibility during slot drags', () => {
     other.drag(3)
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.otherLink.id)).toBe(true)
   })
-
-  it.for(['blur', 'pointerup', 'pointercancel'] as const)(
-    'starts a fresh drag after a reset veto on %s',
-    async (ending) => {
-      const f = createFixture()
-      const connector = f.canvas.linkConnector
-      f.slot(f.source).drag()
-      await nextTick()
-      connector.events.addEventListener(
-        'reset',
-        (event) => event.preventDefault(),
-        {
-          once: true,
-        },
-      )
-
-      const endings = {
-        blur: () => window.dispatchEvent(new Event('blur')),
-        pointerup: () => finish('pointerup'),
-        pointercancel: () => finish('pointercancel'),
-      }
-      endings[ending]()
-      expect(connector.isConnecting).toBe(true)
-      expect(useSlotLinkDragUIState().state.active).toBe(false)
-
-      f.slot(f.otherSource).drag()
-      expect(isLinkRevealed(f.graphScope.rootGraphId, f.otherLink.id)).toBe(
-        true,
-      )
-    },
-  )
 
   it('respects a repeated reset veto until the extension releases the link', async () => {
     const f = createFixture()

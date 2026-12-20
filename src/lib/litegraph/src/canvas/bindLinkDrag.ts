@@ -13,7 +13,8 @@ export function canStartLinkDrag(connector: LinkConnector): boolean {
   if (linkPresses.has(connector)) return false
   if (!connector.isConnecting) return true
   const pending = connector.renderLinks.at(0)
-  if (pending && interruptedLinks.has(pending)) connector.reset(true)
+  if (!pending || !interruptedLinks.has(pending)) return true
+  connector.reset(true)
   return !connector.isConnecting
 }
 
@@ -22,30 +23,33 @@ export function canDisconnectInput(connector: LinkConnector): boolean {
   return canStartLinkDrag(connector)
 }
 
-export function trackLinkPress(connector: LinkConnector, reset: () => void) {
-  let canvasDrop: Event | undefined
-  connector.events.addEventListener('dropped-on-canvas', recordDrop)
-  linkPresses.set(connector, {})
-  return finish
+export function trackLinkPress(
+  connector: LinkConnector,
+  reset: () => void,
+  { started = false }: { started?: boolean } = {},
+) {
+  const pending =
+    !started && connector.isConnecting ? connector.renderLinks.at(0) : undefined
+  const press: { onBlur?: () => void } = {}
+  linkPresses.set(connector, press)
+  let blurred = false
+  return { blur, finish }
 
-  function recordDrop(event: Event) {
-    canvasDrop = event
+  function blur() {
+    blurred = true
+    press.onBlur?.()
   }
 
   function finish() {
-    connector.events.removeEventListener('dropped-on-canvas', recordDrop)
+    linkPresses.delete(connector)
     const interrupted =
-      !canvasDrop?.defaultPrevented && connector.isConnecting
+      blurred && connector.isConnecting
         ? connector.renderLinks.at(0)
         : undefined
-    try {
-      reset()
-      if (interrupted && connector.renderLinks[0] === interrupted) {
-        interruptedLinks.add(interrupted)
-      }
-    } finally {
-      linkPresses.delete(connector)
-    }
+    if (interrupted && interrupted === pending) return
+    reset()
+    if (interrupted && connector.renderLinks[0] === interrupted)
+      interruptedLinks.add(interrupted)
   }
 }
 
@@ -53,22 +57,24 @@ export function bindLinkDrag(
   pointer: CanvasPointer,
   connector: LinkConnector,
   drop: NonNullable<CanvasPointer['onDragEnd']>,
-  cleanup?: () => void,
+  { cleanup, started }: { cleanup?: () => void; started?: boolean } = {},
 ): void {
   const canvasWindow = pointer.element.ownerDocument.defaultView
-  const finish = trackLinkPress(connector, () => connector.reset(true))
+  const press = trackLinkPress(connector, () => connector.reset(true), {
+    started,
+  })
   canvasWindow?.addEventListener('blur', cancelDrag)
   pointer.onDragEnd = drop
   pointer.finally = finalize
 
   function cancelDrag() {
-    getLinkPress(connector)?.onBlur?.()
+    press.blur()
     pointer.reset()
   }
 
   function finalize() {
     canvasWindow?.removeEventListener('blur', cancelDrag)
     cleanup?.()
-    finish()
+    press.finish()
   }
 }

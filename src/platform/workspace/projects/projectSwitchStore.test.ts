@@ -1,10 +1,20 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { union } from 'es-toolkit'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
+  addNode,
+  pointerEvent,
   createCanvas,
   keyEvent,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
@@ -827,13 +837,24 @@ describe('useProjectSwitchStore', () => {
     },
   )
 
-  it('restores editing when Space is released after a project switch', async () => {
+  it('restores editing when a Space-panned link drag blurs after a project switch', async () => {
     const canvas = installCanvas()
     const projectSwitch = await loadedSwitch()
+    const graph = canvas.graph
+    assert.exists(graph)
+    const node = addNode(graph, 'Source', 20, 40)
+    node.addOutput('value', 'number')
+    node.updateArea()
+    canvas.visible_nodes = [node]
+    const [x, y] = node.getOutputPos(0)
+    canvas.processMouseDown(pointerEvent('pointerdown', x, y))
+    canvas.processMouseMove(pointerEvent('pointermove', 400, 300))
+    expect(canvas.linkConnector.isConnecting).toBe(true)
     canvas.processKey(keyEvent('keydown', ' '))
     expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
     expect(canvas.read_only).toBe(true)
-    canvas.processKey(keyEvent('keyup', ' '))
+    window.dispatchEvent(new Event('blur'))
+    expect(canvas.linkConnector.isConnecting).toBe(false)
     expect(canvas.read_only).toBe(false)
   })
 

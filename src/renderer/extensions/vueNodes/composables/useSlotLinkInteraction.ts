@@ -10,7 +10,6 @@ import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import {
   canDisconnectInput,
   canStartLinkDrag,
-  getLinkPress,
   trackLinkPress,
 } from '@/lib/litegraph/src/canvas/bindLinkDrag'
 import type { GestureState } from '@/lib/litegraph/src/canvas/reduceGesture'
@@ -179,7 +178,7 @@ export function useSlotLinkInteraction({
   const conversion = useSharedCanvasPositionConversion()
   const pointerSession = createPointerSession()
   let activeAdapter: LinkConnectorAdapter | null = null
-  let finishLinkPress: ReturnType<typeof trackLinkPress> | undefined
+  let linkPress: ReturnType<typeof trackLinkPress> | undefined
   let autoPan: AutoPanController | null = null
   let press: SlotPress | null = null
   let gesture: GestureState = idleGesture
@@ -368,8 +367,8 @@ export function useSlotLinkInteraction({
     autoPan?.stop()
     autoPan = null
     if (press) clearCanvasPointerHistory(press.pointerId)
-    finishLinkPress?.()
-    finishLinkPress = undefined
+    linkPress?.finish()
+    linkPress = undefined
     pointerSession.clear()
     press = null
     gesture = idleGesture
@@ -787,7 +786,7 @@ export function useSlotLinkInteraction({
       resolvedNode?.disconnectInput(index, true)
     }
     if (!canStartLinkDrag(linkConnector)) return
-    finishLinkPress = trackLinkPress(linkConnector, () => adapter.reset())
+    linkPress = trackLinkPress(linkConnector, () => adapter.reset())
     activeAdapter = adapter
     raf.cancel()
     dragContext.reset()
@@ -929,7 +928,7 @@ export function useSlotLinkInteraction({
         capture: true,
       }),
       useEventListener('blur', () => {
-        getLinkPress(linkConnector)?.onBlur?.()
+        linkPress?.blur()
         cleanupInteraction()
         canvas.setDirty(true, true)
       }),
