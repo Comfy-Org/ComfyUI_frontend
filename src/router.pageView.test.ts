@@ -33,6 +33,17 @@ describe('router page views', () => {
     expect(trackPageView).toHaveBeenCalledTimes(3)
   })
 
+  it('does not count reordered equivalent query keys as a page view', async () => {
+    const trackPageView = useTelemetry()?.trackPageView
+    const router = await createAppRouter()
+    onTestFinished(() => router.options.history.destroy())
+    vi.spyOn(useUserStore(), 'initialize').mockResolvedValue()
+
+    await router.push('/?a=1&b=2#graph-a')
+    await router.push('/?b=2&a=1#graph-b')
+    expect(trackPageView).toHaveBeenCalledTimes(1)
+  })
+
   it('does not count aborted navigation as a page view', async () => {
     const trackPageView = useTelemetry()?.trackPageView
     const router = await createAppRouter()

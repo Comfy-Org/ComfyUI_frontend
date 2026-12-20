@@ -83,6 +83,17 @@ function getBasePath(): string {
   return window.location.pathname
 }
 
+/** Query string with keys sorted, so equivalent queries compare equal. Array values keep their order. */
+function queryFingerprint(query: LocationQueryRaw): string {
+  return stringifyQuery(
+    Object.fromEntries(
+      Object.keys(query)
+        .sort()
+        .map((key) => [key, query[key]]),
+    ),
+  )
+}
+
 function trackPageView(): void {
   useTelemetry()?.trackPageView(document.title, {
     path: window.location.href,
@@ -151,7 +162,7 @@ export async function createAppRouter(): Promise<Router> {
     if (
       from !== START_LOCATION &&
       to.path === from.path &&
-      stringifyQuery(to.query) === stringifyQuery(from.query)
+      queryFingerprint(to.query) === queryFingerprint(from.query)
     )
       return
     trackPageView()
