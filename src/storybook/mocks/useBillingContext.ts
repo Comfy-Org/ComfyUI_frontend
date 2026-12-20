@@ -25,7 +25,7 @@ const defaultState: BillingContextMockState = {
   subscriptionState: null,
   renewalDate: null,
   maxSeats: null,
-  occupiedSeats: null
+  occupiedSeats: null,
 }
 
 const state = ref<BillingContextMockState>({ ...defaultState })
@@ -52,11 +52,11 @@ export function useBillingContext(): BillingContext {
     error: ref<string | null>(null),
     balanceReadFailed: computed(() => false),
     canAccessSubscriptionFeatures: computed(
-      () => state.value.canAccessSubscriptionFeatures
+      () => state.value.canAccessSubscriptionFeatures,
     ),
     canRunWorkflows: computed(() => state.value.canAccessSubscriptionFeatures),
     showsSubscribeToRunPrompt: computed(
-      () => !state.value.canAccessSubscriptionFeatures
+      () => !state.value.canAccessSubscriptionFeatures,
     ),
     isFreeTier: computed(() => false),
     isLegacyTeamPlan: computed(() => false),
@@ -81,6 +81,6 @@ export function useBillingContext(): BillingContext {
     resubscribe: async () => {},
     topup: async () => {},
     fetchPlans: async () => {},
-    whenRoutingKnown: async () => true
+    whenRoutingKnown: async () => true,
   }
 }

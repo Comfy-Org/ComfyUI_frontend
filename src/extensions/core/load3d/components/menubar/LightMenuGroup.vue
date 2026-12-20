@@ -44,7 +44,7 @@ import { useI18n } from 'vue-i18n'
 
 import {
   actionClass,
-  formPanelClass
+  formPanelClass,
 } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import { usePopoverExclusivity } from '@/extensions/core/load3d/components/menubar/usePopoverExclusivity'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
@@ -68,32 +68,32 @@ const intensityOpen = usePopoverExclusivity()('light-intensity')
 
 const settingStore = useSettingStore()
 const lightIntensityMinimum = settingStore.get(
-  'Comfy.Load3D.LightIntensityMinimum'
+  'Comfy.Load3D.LightIntensityMinimum',
 )
 const lightIntensityMaximum = settingStore.get(
-  'Comfy.Load3D.LightIntensityMaximum'
+  'Comfy.Load3D.LightIntensityMaximum',
 )
 const lightAdjustmentIncrement = settingStore.get(
-  'Comfy.Load3D.LightAdjustmentIncrement'
+  'Comfy.Load3D.LightAdjustmentIncrement',
 )
 
 const usesHdriIntensity = computed(
-  () => !!config.value?.hdri?.hdriPath?.length && !!config.value?.hdri?.enabled
+  () => !!config.value?.hdri?.hdriPath?.length && !!config.value?.hdri?.enabled,
 )
 
 const sliderMin = computed(() =>
-  usesHdriIntensity.value ? 0 : lightIntensityMinimum
+  usesHdriIntensity.value ? 0 : lightIntensityMinimum,
 )
 const sliderMax = computed(() =>
-  usesHdriIntensity.value ? 5 : lightIntensityMaximum
+  usesHdriIntensity.value ? 5 : lightIntensityMaximum,
 )
 const sliderStep = computed(() =>
-  usesHdriIntensity.value ? 0.1 : lightAdjustmentIncrement
+  usesHdriIntensity.value ? 0.1 : lightAdjustmentIncrement,
 )
 const sliderValue = computed(() =>
   usesHdriIntensity.value
     ? (config.value?.hdri?.intensity ?? 1)
-    : (config.value?.intensity ?? lightIntensityMinimum)
+    : (config.value?.intensity ?? lightIntensityMinimum),
 )
 
 function onIntensityUpdate(value?: number[]) {

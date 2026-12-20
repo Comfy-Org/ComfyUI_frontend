@@ -20,7 +20,7 @@
           :class="{
             'sidebar-left': sidebarLocation === 'left',
             'sidebar-right': sidebarLocation === 'right',
-            'small-sidebar': isSmall
+            'small-sidebar': isSmall,
           }"
         >
           <HelpCenterMenuContent @close="closeHelpCenter" />
@@ -42,7 +42,7 @@
       :class="{
         'sidebar-left': sidebarLocation === 'left',
         'sidebar-right': sidebarLocation === 'right',
-        'small-sidebar': isSmall
+        'small-sidebar': isSmall,
       }"
       @whats-new-dismissed="handleWhatsNewDismissed"
     />
@@ -71,7 +71,7 @@ const {
   isHelpCenterVisible,
   sidebarLocation,
   closeHelpCenter,
-  handleWhatsNewDismissed
+  handleWhatsNewDismissed,
 } = useHelpCenter()
 </script>
 

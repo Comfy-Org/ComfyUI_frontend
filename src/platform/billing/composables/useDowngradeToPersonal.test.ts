@@ -1,7 +1,7 @@
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { getActivePinia } from 'pinia'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
@@ -19,7 +19,7 @@ import { billingOperation } from './billingOperationTestUtils'
 import {
   ReactivationAmountChangedError,
   ReactivationConfirmationRequiredError,
-  useDowngradeToPersonal
+  useDowngradeToPersonal,
 } from './useDowngradeToPersonal'
 
 const mockSubscription = ref<{ isCancelled: boolean } | null>(null)
@@ -29,8 +29,8 @@ const mockPreviewSubscribe = vi.hoisted(() => vi.fn())
 const mockPermissions = vi.hoisted(() => ({
   value: {
     canManageSubscription: true,
-    canDowngradeToPersonal: true
-  }
+    canDowngradeToPersonal: true,
+  },
 }))
 
 let workspaceStore: ReturnType<typeof useTeamWorkspaceStore> & {
@@ -54,18 +54,18 @@ const mockMembers = {
         members,
         pendingInvites: [],
         membersLoaded: true,
-        pendingInvitesLoaded: true
-      }
+        pendingInvitesLoaded: true,
+      },
     ]
     workspaceStore.activeWorkspaceId = 'workspace-one'
-  }
+  },
 }
 
 vi.mock(import('@/platform/billing/composables/useBillingUI'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
-  isDesktop: false
+  isDesktop: false,
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
@@ -79,13 +79,13 @@ vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/i18n'))
 
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.test'
+  getComfyPlatformBaseUrl: () => 'https://platform.test',
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
 
 function createMember(
-  overrides: Partial<WorkspaceMember> = {}
+  overrides: Partial<WorkspaceMember> = {},
 ): WorkspaceMember {
   return {
     id: 'member-1',
@@ -94,7 +94,7 @@ function createMember(
     joinDate: new Date('2025-01-15'),
     role: 'member',
     isOriginalOwner: false,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -109,19 +109,19 @@ function teamWithOwnerAnd(...memberIds: string[]) {
       id: 'owner',
       role: 'owner',
       email: 'owner@example.com',
-      isOriginalOwner: true
+      isOriginalOwner: true,
     }),
-    ...memberIds.map((id) => createMember({ id, email: `${id}@example.com` }))
+    ...memberIds.map((id) => createMember({ id, email: `${id}@example.com` })),
   ]
 }
 
 beforeEach(() => {
   vi.mocked(t).mockImplementation((key: unknown, params?: unknown) =>
-    params ? `${String(key)} ${JSON.stringify(params)}` : String(key)
+    params ? `${String(key)} ${JSON.stringify(params)}` : String(key),
   )
   useCurrentUser().userEmail = computed(() => null)
   vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
-    billingOperation()
+    billingOperation(),
   )
 })
 
@@ -136,8 +136,8 @@ describe('useDowngradeToPersonal', () => {
       ...mockPermissions.value,
       canManageSubscription: receiveServerFact(
         'can_manage_subscription',
-        mockPermissions.value.canManageSubscription
-      )
+        mockPermissions.value.canManageSubscription,
+      ),
     }))
     const billingContext = useBillingContext()
     vi.mocked(useBillingContext).mockReturnValue(billingContext)
@@ -154,9 +154,9 @@ describe('useDowngradeToPersonal', () => {
             endDate: null,
             hasFunds: true,
             agentHasFunds: true,
-            ...mockSubscription.value
+            ...mockSubscription.value,
           }
-        : null
+        : null,
     )
     billingContext.isInitialized = mockIsInitialized
     const pinia = getActivePinia()!
@@ -167,16 +167,16 @@ describe('useDowngradeToPersonal', () => {
     mockSubscription.value = { isCancelled: false }
     mockIsInitialized.value = true
     mockPreviewSubscribe.mockResolvedValue({
-      allowed: true
+      allowed: true,
     })
     vi.mocked(useBillingContext().fetchStatus).mockResolvedValue(undefined)
     vi.mocked(useBillingContext().subscribe).mockResolvedValue({
       billing_op_id: 'op-1',
-      status: 'subscribed'
+      status: 'subscribed',
     })
     mockPermissions.value = {
       canManageSubscription: true,
-      canDowngradeToPersonal: true
+      canDowngradeToPersonal: true,
     }
     useBillingCapabilities().canDowngradeToPersonal = computed(() => true)
     windowOpen = vi.spyOn(window, 'open').mockReturnValue({} as Window)
@@ -189,14 +189,14 @@ describe('useDowngradeToPersonal', () => {
         createMember({
           id: 'promoted-owner',
           role: 'owner',
-          isOriginalOwner: false
+          isOriginalOwner: false,
         }),
-        createMember({ id: 'member', role: 'member', isOriginalOwner: false })
+        createMember({ id: 'member', role: 'member', isOriginalOwner: false }),
       ]
       const { removableMembers, hasOtherMembers } = useDowngradeToPersonal()
       expect(removableMembers.value.map((m) => m.id)).toEqual([
         'promoted-owner',
-        'member'
+        'member',
       ])
       expect(hasOtherMembers.value).toBe(true)
     })
@@ -217,7 +217,7 @@ describe('useDowngradeToPersonal', () => {
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.notAllowed'
+        'subscription.downgrade.notAllowed',
       )
       expect(mockPreviewSubscribe).not.toHaveBeenCalled()
       expect(workspaceStore.removeMember).not.toHaveBeenCalled()
@@ -229,14 +229,14 @@ describe('useDowngradeToPersonal', () => {
         createMember({
           id: 'owner',
           role: 'owner',
-          email: 'owner@example.com'
+          email: 'owner@example.com',
         }),
-        createMember({ id: 'm1', email: 'm1@example.com' })
+        createMember({ id: 'm1', email: 'm1@example.com' }),
       ]
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.notAllowed'
+        'subscription.downgrade.notAllowed',
       )
       expect(mockPreviewSubscribe).not.toHaveBeenCalled()
       expect(workspaceStore.removeMember).not.toHaveBeenCalled()
@@ -250,7 +250,7 @@ describe('useDowngradeToPersonal', () => {
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.notAllowed'
+        'subscription.downgrade.notAllowed',
       )
       expect(mockPreviewSubscribe).not.toHaveBeenCalled()
       expect(workspaceStore.removeMember).not.toHaveBeenCalled()
@@ -260,7 +260,7 @@ describe('useDowngradeToPersonal', () => {
     it('stops before member removal when downgrade access is revoked during preview', async () => {
       const canDowngradeToPersonal = ref(true)
       useBillingCapabilities().canDowngradeToPersonal = computed(
-        () => canDowngradeToPersonal.value
+        () => canDowngradeToPersonal.value,
       )
 
       mockMembers.value = teamWithOwnerAnd('m1')
@@ -272,7 +272,7 @@ describe('useDowngradeToPersonal', () => {
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.notAllowed'
+        'subscription.downgrade.notAllowed',
       )
       expect(workspaceStore.removeMember).not.toHaveBeenCalled()
       expect(useBillingContext().subscribe).not.toHaveBeenCalled()
@@ -281,7 +281,7 @@ describe('useDowngradeToPersonal', () => {
     it('stops before submit when downgrade access is revoked during member removal', async () => {
       const canDowngradeToPersonal = ref(true)
       useBillingCapabilities().canDowngradeToPersonal = computed(
-        () => canDowngradeToPersonal.value
+        () => canDowngradeToPersonal.value,
       )
 
       mockMembers.value = teamWithOwnerAnd('m1', 'm2')
@@ -292,7 +292,7 @@ describe('useDowngradeToPersonal', () => {
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.notAllowed'
+        'subscription.downgrade.notAllowed',
       )
       expect(workspaceStore.removeMember).toHaveBeenCalledOnce()
       expect(useBillingContext().subscribe).not.toHaveBeenCalled()
@@ -314,8 +314,8 @@ describe('useDowngradeToPersonal', () => {
           returnUrl: 'https://platform.test/payment/success',
           cancelUrl: 'https://platform.test/payment/failed',
           confirmReactivation: false,
-          attemptStartedAt: expect.any(Number)
-        }
+          attemptStartedAt: expect.any(Number),
+        },
       )
     })
 
@@ -324,12 +324,12 @@ describe('useDowngradeToPersonal', () => {
       mockMembers.value = teamWithOwnerAnd('m1', 'm2')
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
-        transition_type: 'downgrade'
+        transition_type: 'downgrade',
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.reactivationConfirmationRequired'
+        'subscription.downgrade.reactivationConfirmationRequired',
       )
       expect(workspaceStore.removeMember).not.toHaveBeenCalled()
       expect(useBillingContext().subscribe).not.toHaveBeenCalled()
@@ -341,7 +341,7 @@ describe('useDowngradeToPersonal', () => {
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 1500
+        cost_today_cents: 1500,
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
@@ -354,8 +354,8 @@ describe('useDowngradeToPersonal', () => {
           returnUrl: 'https://platform.test/payment/success',
           cancelUrl: 'https://platform.test/payment/failed',
           confirmReactivation: true,
-          attemptStartedAt: expect.any(Number)
-        }
+          attemptStartedAt: expect.any(Number),
+        },
       )
     })
 
@@ -365,12 +365,12 @@ describe('useDowngradeToPersonal', () => {
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 2000
+        cost_today_cents: 2000,
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(
-        downgradeToPersonal('founder-monthly', true, 1500)
+        downgradeToPersonal('founder-monthly', true, 1500),
       ).rejects.toThrow('subscription.downgrade.reactivationAmountChanged')
       expect(workspaceStore.removeMember).not.toHaveBeenCalled()
       expect(useBillingContext().subscribe).not.toHaveBeenCalled()
@@ -385,12 +385,12 @@ describe('useDowngradeToPersonal', () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
-        transition_type: 'downgrade'
+        transition_type: 'downgrade',
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.reactivationConfirmationRequired'
+        'subscription.downgrade.reactivationConfirmationRequired',
       )
       expect(useBillingContext().fetchStatus).toHaveBeenCalled()
       expect(workspaceStore.removeMember).not.toHaveBeenCalled()
@@ -404,24 +404,24 @@ describe('useDowngradeToPersonal', () => {
         allowed: true,
         transition_type: 'downgrade',
         cost_today_cents: 1500,
-        proration_at: '2026-07-30T00:00:00Z'
+        proration_at: '2026-07-30T00:00:00Z',
       })
       vi.mocked(useBillingContext().subscribe).mockRejectedValueOnce(
         Object.assign(new Error('reactivation confirmation required'), {
-          code: 'REACTIVATION_CONFIRMATION_REQUIRED'
-        })
+          code: 'REACTIVATION_CONFIRMATION_REQUIRED',
+        }),
       )
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        ReactivationConfirmationRequiredError
+        ReactivationConfirmationRequiredError,
       )
       expect(useBillingContext().subscribe).toHaveBeenCalledWith(
         'founder-monthly',
         expect.objectContaining({
           confirmReactivation: false,
-          prorationAt: '2026-07-30T00:00:00Z'
-        })
+          prorationAt: '2026-07-30T00:00:00Z',
+        }),
       )
       expect(workspaceStore.removeMember).toHaveBeenCalledWith('m1')
     })
@@ -431,12 +431,12 @@ describe('useDowngradeToPersonal', () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
-        transition_type: 'downgrade'
+        transition_type: 'downgrade',
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.reactivationConfirmationRequired'
+        'subscription.downgrade.reactivationConfirmationRequired',
       )
       expect(workspaceStore.removeMember).not.toHaveBeenCalled()
       expect(useBillingContext().subscribe).not.toHaveBeenCalled()
@@ -447,7 +447,7 @@ describe('useDowngradeToPersonal', () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
-        transition_type: 'new_subscription'
+        transition_type: 'new_subscription',
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
@@ -460,8 +460,8 @@ describe('useDowngradeToPersonal', () => {
           returnUrl: 'https://platform.test/payment/success',
           cancelUrl: 'https://platform.test/payment/failed',
           confirmReactivation: false,
-          attemptStartedAt: expect.any(Number)
-        }
+          attemptStartedAt: expect.any(Number),
+        },
       )
     })
 
@@ -471,7 +471,7 @@ describe('useDowngradeToPersonal', () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
-        transition_type: 'downgrade'
+        transition_type: 'downgrade',
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
@@ -484,14 +484,14 @@ describe('useDowngradeToPersonal', () => {
           returnUrl: 'https://platform.test/payment/success',
           cancelUrl: 'https://platform.test/payment/failed',
           confirmReactivation: false,
-          attemptStartedAt: expect.any(Number)
-        }
+          attemptStartedAt: expect.any(Number),
+        },
       )
     })
 
     it('never removes the original owner', async () => {
       mockMembers.value = [
-        createMember({ id: 'me', role: 'owner', isOriginalOwner: true })
+        createMember({ id: 'me', role: 'owner', isOriginalOwner: true }),
       ]
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
@@ -521,7 +521,7 @@ describe('useDowngradeToPersonal', () => {
           ) {
             calls.push(`${event.operation}-start`)
           }
-        }
+        },
       )
       vi.mocked(useBillingContext().subscribe).mockImplementation(() => {
         calls.push('subscribe')
@@ -536,7 +536,7 @@ describe('useDowngradeToPersonal', () => {
         'remove',
         'subscription_checkout-start',
         'operation-start',
-        'subscribe'
+        'subscribe',
       ])
     })
 
@@ -559,13 +559,13 @@ describe('useDowngradeToPersonal', () => {
           seat_summary: {
             seat_count: 1,
             total_cost_cents: 33_600,
-            total_credits_cents: 7_400
-          }
-        }
+            total_credits_cents: 7_400,
+          },
+        },
       }
       const response = {
         billing_op_id: 'existing-downgrade',
-        status: 'subscribed' as const
+        status: 'subscribed' as const,
       }
       mockPreviewSubscribe.mockResolvedValue(preview)
       vi.mocked(useBillingContext().subscribe).mockResolvedValue(response)
@@ -582,7 +582,7 @@ describe('useDowngradeToPersonal', () => {
         member_removal_count: 0,
         member_removal_failures: 0,
         target_tier: 'creator',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
 
@@ -590,12 +590,12 @@ describe('useDowngradeToPersonal', () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       mockPreviewSubscribe.mockResolvedValue({
         allowed: false,
-        reason: 'Outstanding balance'
+        reason: 'Outstanding balance',
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'Outstanding balance'
+        'Outstanding balance',
       )
       expect(workspaceStore.removeMember).not.toHaveBeenCalled()
       expect(useBillingContext().subscribe).not.toHaveBeenCalled()
@@ -606,7 +606,7 @@ describe('useDowngradeToPersonal', () => {
       vi.mocked(useBillingContext().subscribe).mockResolvedValue({
         billing_op_id: 'op-2',
         status: 'needs_payment_method',
-        payment_method_url: 'https://pay.test/method'
+        payment_method_url: 'https://pay.test/method',
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
@@ -614,7 +614,7 @@ describe('useDowngradeToPersonal', () => {
 
       expect(windowOpen).toHaveBeenCalledWith(
         'https://pay.test/method',
-        '_blank'
+        '_blank',
       )
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
         'op-2',
@@ -627,22 +627,22 @@ describe('useDowngradeToPersonal', () => {
             memberRemovalCount: 1,
             memberRemovalFailures: 0,
             targetTier: undefined,
-            startedAt: expect.any(Number)
+            startedAt: expect.any(Number),
           },
-          attemptStartedAt: expect.any(Number)
-        }
+          attemptStartedAt: expect.any(Number),
+        },
       )
     })
 
     it('falls back to the generic message when the transition is disallowed without a reason', async () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       mockPreviewSubscribe.mockResolvedValue({
-        allowed: false
+        allowed: false,
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.notAllowed'
+        'subscription.downgrade.notAllowed',
       )
     })
 
@@ -651,13 +651,13 @@ describe('useDowngradeToPersonal', () => {
       vi.mocked(useBillingContext().subscribe).mockResolvedValue({
         billing_op_id: 'op-5',
         status: 'needs_payment_method',
-        payment_method_url: 'https://pay.test/method'
+        payment_method_url: 'https://pay.test/method',
       })
       windowOpen.mockReturnValue(null)
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.paymentPageBlocked'
+        'subscription.downgrade.paymentPageBlocked',
       )
       expect(useBillingOperationStore().startOperation).not.toHaveBeenCalled()
     })
@@ -666,12 +666,12 @@ describe('useDowngradeToPersonal', () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       vi.mocked(useBillingContext().subscribe).mockResolvedValue({
         billing_op_id: 'op-3',
-        status: 'needs_payment_method'
+        status: 'needs_payment_method',
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.paymentMethodRequired'
+        'subscription.downgrade.paymentMethodRequired',
       )
       expect(useBillingOperationStore().startOperation).not.toHaveBeenCalled()
     })
@@ -680,7 +680,7 @@ describe('useDowngradeToPersonal', () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       vi.mocked(useBillingContext().subscribe).mockResolvedValue({
         billing_op_id: 'op-4',
-        status: 'pending_payment'
+        status: 'pending_payment',
       })
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
@@ -689,7 +689,7 @@ describe('useDowngradeToPersonal', () => {
       expect(windowOpen).not.toHaveBeenCalled()
       expect(
         useBillingOperationStore().startOperation,
-        'a rail subscribe settles before returning, so this pending_payment came off the legacy transport and needs its only poller here'
+        'a rail subscribe settles before returning, so this pending_payment came off the legacy transport and needs its only poller here',
       ).toHaveBeenCalledOnce()
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
         'op-4',
@@ -702,13 +702,13 @@ describe('useDowngradeToPersonal', () => {
             memberRemovalCount: 1,
             memberRemovalFailures: 0,
             targetTier: undefined,
-            startedAt: expect.any(Number)
+            startedAt: expect.any(Number),
           },
-          attemptStartedAt: expect.any(Number)
-        }
+          attemptStartedAt: expect.any(Number),
+        },
       )
       expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ stage: 'succeeded' })
+        expect.objectContaining({ stage: 'succeeded' }),
       )
     })
 
@@ -718,7 +718,7 @@ describe('useDowngradeToPersonal', () => {
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        /^subscription\.downgrade\.failed$/
+        /^subscription\.downgrade\.failed$/,
       )
     })
 
@@ -728,7 +728,7 @@ describe('useDowngradeToPersonal', () => {
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'subscription.downgrade.failedAfterMemberRemoval'
+        'subscription.downgrade.failedAfterMemberRemoval',
       )
       expect(workspaceStore.removeMember).toHaveBeenCalledWith('m1')
     })
@@ -738,36 +738,36 @@ describe('useDowngradeToPersonal', () => {
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 1500
+        cost_today_cents: 1500,
       })
       vi.mocked(useBillingContext().subscribe).mockRejectedValueOnce(
         Object.assign(new Error('reactivation confirmation required'), {
-          code: 'REACTIVATION_CONFIRMATION_REQUIRED'
-        })
+          code: 'REACTIVATION_CONFIRMATION_REQUIRED',
+        }),
       )
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        ReactivationConfirmationRequiredError
+        ReactivationConfirmationRequiredError,
       )
 
       mockMembers.value = teamWithOwnerAnd()
       mockSubscription.value = { isCancelled: true }
       vi.mocked(useBillingContext().subscribe).mockResolvedValueOnce(undefined)
       await expect(
-        downgradeToPersonal('founder-monthly', true, 1500)
+        downgradeToPersonal('founder-monthly', true, 1500),
       ).rejects.toThrow('subscription.downgrade.failedAfterMemberRemoval')
     })
 
     it('surfaces which member failed and skips the plan change', async () => {
       mockMembers.value = teamWithOwnerAnd('m1', 'm2')
       vi.mocked(workspaceStore.removeMember).mockImplementation((id: string) =>
-        id === 'm2' ? Promise.reject(new Error('network')) : Promise.resolve()
+        id === 'm2' ? Promise.reject(new Error('network')) : Promise.resolve(),
       )
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'm2@example.com'
+        'm2@example.com',
       )
       expect(workspaceStore.removeMember).toHaveBeenCalledWith('m1')
       expect(useBillingContext().subscribe).not.toHaveBeenCalled()
@@ -788,17 +788,17 @@ describe('useDowngradeToPersonal', () => {
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 1500
+        cost_today_cents: 1500,
       })
       vi.mocked(useBillingContext().subscribe).mockRejectedValueOnce(
         Object.assign(new Error('reactivation confirmation required'), {
-          code: 'REACTIVATION_CONFIRMATION_REQUIRED'
-        })
+          code: 'REACTIVATION_CONFIRMATION_REQUIRED',
+        }),
       )
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        ReactivationConfirmationRequiredError
+        ReactivationConfirmationRequiredError,
       )
       await downgradeToPersonal('founder-monthly', true, 1500)
 
@@ -808,15 +808,15 @@ describe('useDowngradeToPersonal', () => {
         'operation.started',
         'downgrade_to_personal.succeeded',
         'subscription_checkout.succeeded',
-        'operation.succeeded'
+        'operation.succeeded',
       ])
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           operation: 'downgrade_to_personal',
           stage: 'succeeded',
           member_removal_count: 1,
-          duration_ms: expect.any(Number)
-        })
+          duration_ms: expect.any(Number),
+        }),
       )
     })
 
@@ -825,17 +825,17 @@ describe('useDowngradeToPersonal', () => {
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 1500
+        cost_today_cents: 1500,
       })
       vi.mocked(useBillingContext().subscribe).mockRejectedValueOnce(
         Object.assign(new Error('reactivation confirmation required'), {
-          code: 'REACTIVATION_CONFIRMATION_REQUIRED'
-        })
+          code: 'REACTIVATION_CONFIRMATION_REQUIRED',
+        }),
       )
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        ReactivationConfirmationRequiredError
+        ReactivationConfirmationRequiredError,
       )
 
       mockMembers.value = teamWithOwnerAnd()
@@ -843,10 +843,10 @@ describe('useDowngradeToPersonal', () => {
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 2000
+        cost_today_cents: 2000,
       })
       await expect(
-        downgradeToPersonal('founder-monthly', true, 1500)
+        downgradeToPersonal('founder-monthly', true, 1500),
       ).rejects.toThrow(ReactivationAmountChangedError)
       await downgradeToPersonal('founder-monthly', true, 2000)
 
@@ -856,7 +856,7 @@ describe('useDowngradeToPersonal', () => {
         'operation.started',
         'downgrade_to_personal.succeeded',
         'subscription_checkout.succeeded',
-        'operation.succeeded'
+        'operation.succeeded',
       ])
       expect(workspaceStore.removeMember).toHaveBeenCalledTimes(1)
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
@@ -864,8 +864,8 @@ describe('useDowngradeToPersonal', () => {
           operation: 'downgrade_to_personal',
           stage: 'succeeded',
           member_removal_count: 1,
-          duration_ms: expect.any(Number)
-        })
+          duration_ms: expect.any(Number),
+        }),
       )
     })
 
@@ -873,14 +873,14 @@ describe('useDowngradeToPersonal', () => {
       expect.objectContaining({
         operation,
         stage,
-        payment_intent_source: 'team_members_panel'
-      })
+        payment_intent_source: 'team_members_panel',
+      }),
     ]
 
     it('reports the surface the downgrade started from on every event of a completed downgrade', async () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       const { downgradeToPersonal } = useDowngradeToPersonal({
-        paymentIntentSource: 'team_members_panel'
+        paymentIntentSource: 'team_members_panel',
       })
 
       await downgradeToPersonal('founder-monthly')
@@ -891,29 +891,29 @@ describe('useDowngradeToPersonal', () => {
         fromTeamMembersPanel('operation', 'started'),
         fromTeamMembersPanel('downgrade_to_personal', 'succeeded'),
         fromTeamMembersPanel('subscription_checkout', 'succeeded'),
-        fromTeamMembersPanel('operation', 'succeeded')
+        fromTeamMembersPanel('operation', 'succeeded'),
       ])
     })
 
     it('names the client that runs the downgrade on its own operation events', async () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       const { downgradeToPersonal } = useDowngradeToPersonal({
-        paymentIntentSource: 'team_members_panel'
+        paymentIntentSource: 'team_members_panel',
       })
 
       await downgradeToPersonal('founder-monthly')
 
       const trackBillingEvent = useTelemetry()?.trackBillingEvent
-      if (!trackBillingEvent) throw new Error('telemetry not mocked')
+      assert.exists(trackBillingEvent, 'telemetry not mocked')
       expect(
         vi
           .mocked(trackBillingEvent)
           .mock.calls.map(([event]) => event)
           .filter((event) => event.operation === 'operation')
-          .map((event) => [event.stage, event.billing_client])
+          .map((event) => [event.stage, event.billing_client]),
       ).toEqual([
         ['started', 'legacy'],
-        ['succeeded', 'legacy']
+        ['succeeded', 'legacy'],
       ])
     })
 
@@ -921,14 +921,14 @@ describe('useDowngradeToPersonal', () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       mockPreviewSubscribe.mockRejectedValue('boom')
       const { downgradeToPersonal } = useDowngradeToPersonal({
-        paymentIntentSource: 'team_members_panel'
+        paymentIntentSource: 'team_members_panel',
       })
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toBe('boom')
 
       expect(vi.mocked(useTelemetry()!.trackBillingEvent).mock.calls).toEqual([
         fromTeamMembersPanel('downgrade_to_personal', 'started'),
-        fromTeamMembersPanel('downgrade_to_personal', 'failed')
+        fromTeamMembersPanel('downgrade_to_personal', 'failed'),
       ])
     })
 
@@ -936,10 +936,10 @@ describe('useDowngradeToPersonal', () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       vi.mocked(useBillingContext().subscribe).mockResolvedValue({
         billing_op_id: 'op-5',
-        status: 'pending_payment'
+        status: 'pending_payment',
       })
       const { downgradeToPersonal } = useDowngradeToPersonal({
-        paymentIntentSource: 'team_members_panel'
+        paymentIntentSource: 'team_members_panel',
       })
 
       await downgradeToPersonal('founder-monthly')
@@ -947,7 +947,7 @@ describe('useDowngradeToPersonal', () => {
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
         'op-5',
         'subscription',
-        expect.objectContaining({ paymentIntentSource: 'team_members_panel' })
+        expect.objectContaining({ paymentIntentSource: 'team_members_panel' }),
       )
     })
 
@@ -962,19 +962,19 @@ describe('useDowngradeToPersonal', () => {
         stage: 'started',
         outcome: 'pending',
         member_removal_count: 2,
-        member_removal_failures: 0
+        member_removal_failures: 0,
       })
     })
 
     it('tracks a failed outcome without the member email', async () => {
       mockMembers.value = teamWithOwnerAnd('m1', 'm2')
       vi.mocked(workspaceStore.removeMember).mockImplementation((id: string) =>
-        id === 'm2' ? Promise.reject(new Error('network')) : Promise.resolve()
+        id === 'm2' ? Promise.reject(new Error('network')) : Promise.resolve(),
       )
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'm2@example.com'
+        'm2@example.com',
       )
 
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
@@ -986,10 +986,10 @@ describe('useDowngradeToPersonal', () => {
         target_tier: undefined,
         failure_category: 'unknown',
         error_code: 'member_removal_failed',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
       expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ stage: 'succeeded' })
+        expect.objectContaining({ stage: 'succeeded' }),
       )
     })
 
@@ -1008,19 +1008,19 @@ describe('useDowngradeToPersonal', () => {
         member_removal_failures: 0,
         target_tier: undefined,
         failure_category: 'unknown',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
 
     it('categorizes an uncaught previewSubscribe failure via the shared classifier', async () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       mockPreviewSubscribe.mockRejectedValue(
-        new WorkspaceApiError('offline', 502)
+        new WorkspaceApiError('offline', 502),
       )
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'offline'
+        'offline',
       )
 
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
@@ -1031,7 +1031,7 @@ describe('useDowngradeToPersonal', () => {
         member_removal_failures: 0,
         target_tier: undefined,
         failure_category: 'api_rejected',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
 
@@ -1041,7 +1041,7 @@ describe('useDowngradeToPersonal', () => {
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'offline'
+        'offline',
       )
 
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
@@ -1052,19 +1052,19 @@ describe('useDowngradeToPersonal', () => {
         member_removal_failures: 0,
         target_tier: undefined,
         failure_category: 'network',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
 
     it('categorizes a member-removal failure via the shared classifier', async () => {
       mockMembers.value = teamWithOwnerAnd('m1')
       vi.mocked(workspaceStore.removeMember).mockRejectedValue(
-        new WorkspaceApiError('rejected', 400)
+        new WorkspaceApiError('rejected', 400),
       )
       const { downgradeToPersonal } = useDowngradeToPersonal()
 
       await expect(downgradeToPersonal('founder-monthly')).rejects.toThrow(
-        'm1@example.com'
+        'm1@example.com',
       )
 
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
@@ -1076,7 +1076,7 @@ describe('useDowngradeToPersonal', () => {
         target_tier: undefined,
         failure_category: 'api_rejected',
         error_code: 'member_removal_failed',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
   })
@@ -1087,7 +1087,7 @@ describe('useDowngradeToPersonal', () => {
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 0
+        cost_today_cents: 0,
       })
       const { previewDowngrade } = useDowngradeToPersonal()
 
@@ -1102,7 +1102,7 @@ describe('useDowngradeToPersonal', () => {
       mockIsInitialized.value = true
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
-        transition_type: 'downgrade'
+        transition_type: 'downgrade',
       })
       const { previewDowngrade } = useDowngradeToPersonal()
 
@@ -1116,7 +1116,7 @@ describe('useDowngradeToPersonal', () => {
       mockIsInitialized.value = false
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
-        transition_type: 'downgrade'
+        transition_type: 'downgrade',
       })
       const { previewDowngrade } = useDowngradeToPersonal()
 
@@ -1130,7 +1130,7 @@ describe('useDowngradeToPersonal', () => {
       mockIsInitialized.value = false
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
-        transition_type: 'downgrade'
+        transition_type: 'downgrade',
       })
       const { previewDowngrade } = useDowngradeToPersonal()
 
@@ -1143,12 +1143,12 @@ describe('useDowngradeToPersonal', () => {
       mockSubscription.value = { isCancelled: true }
       mockPreviewSubscribe.mockResolvedValue({
         allowed: false,
-        reason: 'Outstanding balance'
+        reason: 'Outstanding balance',
       })
       const { previewDowngrade } = useDowngradeToPersonal()
 
       await expect(previewDowngrade('founder-monthly')).rejects.toThrow(
-        'Outstanding balance'
+        'Outstanding balance',
       )
     })
 
@@ -1160,7 +1160,7 @@ describe('useDowngradeToPersonal', () => {
       })
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
-        transition_type: 'downgrade'
+        transition_type: 'downgrade',
       })
       const { previewDowngrade } = useDowngradeToPersonal()
 
@@ -1189,13 +1189,13 @@ describe('useDowngradeToPersonal', () => {
     it('rejects a member without fetching workspace members', async () => {
       mockPermissions.value = {
         canManageSubscription: false,
-        canDowngradeToPersonal: false
+        canDowngradeToPersonal: false,
       }
       useBillingCapabilities().canDowngradeToPersonal = computed(() => false)
       const { refreshMembers } = useDowngradeToPersonal()
 
       await expect(refreshMembers()).rejects.toThrow(
-        'subscription.downgrade.notAllowed'
+        'subscription.downgrade.notAllowed',
       )
       expect(workspaceStore.fetchMembers).not.toHaveBeenCalled()
     })
@@ -1206,7 +1206,7 @@ describe('useDowngradeToPersonal', () => {
       const { refreshMembers } = useDowngradeToPersonal()
 
       await expect(refreshMembers()).rejects.toThrow(
-        'subscription.downgrade.notAllowed'
+        'subscription.downgrade.notAllowed',
       )
       expect(workspaceStore.fetchMembers).toHaveBeenCalledOnce()
     })

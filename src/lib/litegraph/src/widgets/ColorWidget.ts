@@ -75,7 +75,7 @@ export class ColorWidget
         this.setValue(value, { e, node, canvas })
         canvas.setDirty(true)
       },
-      { once: true }
+      { once: true },
     )
 
     requestAnimationFrame(() => input.click())

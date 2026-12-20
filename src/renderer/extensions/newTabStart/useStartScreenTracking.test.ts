@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   NewTabAction,
-  NewTabActionDetails
+  NewTabActionDetails,
 } from '@comfyorg/telemetry/types'
 
 import { useStartScreenTracking } from './useStartScreenTracking'
@@ -12,7 +12,7 @@ vi.mock(import('@comfyorg/telemetry'))
 
 const telemetry = {
   trackNewTabScreenShown: vi.fn(),
-  trackNewTabAction: vi.fn()
+  trackNewTabAction: vi.fn(),
 }
 
 beforeEach(() => {
@@ -38,24 +38,24 @@ describe('useStartScreenTracking', () => {
     expect(telemetry.trackNewTabScreenShown.mock.calls).toEqual([
       [{ has_recents: false, is_return: false }],
       [{ has_recents: true, is_return: false }],
-      [{ has_recents: true, is_return: true }]
+      [{ has_recents: true, is_return: true }],
     ])
     expect(telemetry.trackNewTabAction).toHaveBeenCalledWith({
       action: 'templates',
-      has_recents: true
+      has_recents: true,
     })
   })
 
   it.for<{ action: NewTabAction; details: NewTabActionDetails }>([
     { action: 'agent_sent', details: { already_consented: false } },
-    { action: 'recent', details: { position: 2, is_open_tab: true } }
+    { action: 'recent', details: { position: 2, is_open_tab: true } },
   ])('forwards action details for $action', ({ action, details }) => {
     useStartScreenTracking({ hasRecents: () => true }).action(action, details)
 
     expect(telemetry.trackNewTabAction).toHaveBeenCalledWith({
       action,
       ...details,
-      has_recents: true
+      has_recents: true,
     })
   })
 
@@ -77,7 +77,7 @@ describe('useStartScreenTracking', () => {
       'search_opened',
       'search_abandoned',
       'search_opened',
-      'search_abandoned'
+      'search_abandoned',
     ])
   })
 
@@ -86,7 +86,7 @@ describe('useStartScreenTracking', () => {
     'search_ask_agent',
     'agent_sent',
     'recent',
-    'popular_template'
+    'popular_template',
   ] as const)('does not abandon a search that ended in %s', (picked) => {
     const tracking = useStartScreenTracking({ hasRecents: () => true })
 

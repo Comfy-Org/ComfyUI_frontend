@@ -17,12 +17,12 @@ vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(
   import('@/platform/cloud/onboarding/composables/usePostAuthRedirect'),
   () => ({
-    usePostAuthRedirect: () => ({ onAuthSuccess: vi.fn() })
-  })
+    usePostAuthRedirect: () => ({ onAuthSuccess: vi.fn() }),
+  }),
 )
 
 vi.mock(import('@comfyorg/account-core/webviewDetection'), () => ({
-  isEmbeddedWebView: () => false
+  isEmbeddedWebView: () => false,
 }))
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -41,10 +41,10 @@ const inChina = vi.hoisted(() => ({
   },
   reject(error: Error) {
     this.pending = Promise.reject(error)
-  }
+  },
 }))
 vi.mock(import('@comfyorg/account-ui/auth/regionProbe'), () => ({
-  isInChina: () => inChina.pending ?? Promise.resolve(inChina.value)
+  isInChina: () => inChina.pending ?? Promise.resolve(inChina.value),
 }))
 
 const freeTier = vi.hoisted(() => ({ value: false }))
@@ -52,9 +52,9 @@ vi.mock<unknown>(
   import('@/platform/cloud/onboarding/composables/useFreeTierOnboarding'),
   () => ({
     useFreeTierOnboarding: () => ({
-      isFreeTierEnabled: { value: freeTier.value }
-    })
-  })
+      isFreeTierEnabled: { value: freeTier.value },
+    }),
+  }),
 )
 
 const MESSAGES = {
@@ -64,9 +64,9 @@ const MESSAGES = {
       signIn: 'Sign in',
       signUpWithGoogle: 'Sign up with Google',
       signUpWithGithub: 'Sign up with GitHub',
-      regionRestrictionChina: 'Email sign-up is unavailable in your region.'
-    }
-  }
+      regionRestrictionChina: 'Email sign-up is unavailable in your region.',
+    },
+  },
 }
 
 const SignUpFormStub = defineComponent({
@@ -76,7 +76,7 @@ const SignUpFormStub = defineComponent({
     <form data-testid="signup-form" @submit.prevent="$emit('submit', { email, password: 'hunter22' }, 'turnstile-token')">
       <input v-model="email" aria-label="Sign-up email" />
       <button type="submit">Create account</button>
-    </form>`
+    </form>`,
 })
 
 async function renderSignupView(url = '/cloud/signup') {
@@ -86,14 +86,14 @@ async function renderSignupView(url = '/cloud/signup') {
       {
         path: '/cloud/signup',
         name: 'cloud-signup',
-        component: CloudSignupView
+        component: CloudSignupView,
       },
       {
         path: '/cloud/login',
         name: 'cloud-login',
-        component: { template: '<div />' }
-      }
-    ]
+        component: { template: '<div />' },
+      },
+    ],
   })
   await router.push(url)
   await router.isReady()
@@ -101,10 +101,10 @@ async function renderSignupView(url = '/cloud/signup') {
     global: {
       plugins: [
         router,
-        createI18n({ legacy: false, locale: 'en', messages: { en: MESSAGES } })
+        createI18n({ legacy: false, locale: 'en', messages: { en: MESSAGES } }),
       ],
-      stubs: { SignUpForm: SignUpFormStub }
-    }
+      stubs: { SignUpForm: SignUpFormStub },
+    },
   })
 }
 
@@ -117,13 +117,13 @@ beforeEach(() => {
 describe('CloudSignupView', () => {
   it('carries the incoming query onto the sign-in link', async () => {
     await renderSignupView(
-      '/cloud/signup?previousFullPath=%2Ffoo%3Fx%3D1&switchAccount=1&oauth_request_id=abc'
+      '/cloud/signup?previousFullPath=%2Ffoo%3Fx%3D1&switchAccount=1&oauth_request_id=abc',
     )
 
     expect(
-      screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')
+      screen.getByRole('link', { name: 'Sign in' }).getAttribute('href'),
     ).toBe(
-      '/cloud/login?previousFullPath=/foo?x=1&switchAccount=1&oauth_request_id=abc'
+      '/cloud/login?previousFullPath=/foo?x=1&switchAccount=1&oauth_request_id=abc',
     )
   })
 
@@ -136,7 +136,7 @@ describe('CloudSignupView', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('Email sign-up is unavailable in your region.')
+        screen.getByText('Email sign-up is unavailable in your region.'),
       ).toBeInTheDocument()
     })
     expect(screen.queryByTestId('signup-form')).not.toBeInTheDocument()
@@ -152,7 +152,7 @@ describe('CloudSignupView', () => {
       expect(screen.getByTestId('signup-form')).toBeInTheDocument()
     })
     expect(
-      screen.queryByText('Email sign-up is unavailable in your region.')
+      screen.queryByText('Email sign-up is unavailable in your region.'),
     ).not.toBeInTheDocument()
   })
 
@@ -191,13 +191,13 @@ describe('CloudSignupView', () => {
     vi.useFakeTimers()
     try {
       const user = (await import('@testing-library/user-event')).default.setup({
-        advanceTimers: vi.advanceTimersByTime
+        advanceTimers: vi.advanceTimersByTime,
       })
       inChina.hang()
       await renderSignupView()
 
       await user.click(
-        screen.getByRole('button', { name: 'Use email instead' })
+        screen.getByRole('button', { name: 'Use email instead' }),
       )
       expect(screen.getByTestId('region-check-pending')).toBeInTheDocument()
 
@@ -205,7 +205,7 @@ describe('CloudSignupView', () => {
 
       expect(
         screen.queryByTestId('signup-form'),
-        'a caller-side fallback deciding "not in China" on detection\'s behalf would resurrect the submit race this view exists to close'
+        'a caller-side fallback deciding "not in China" on detection\'s behalf would resurrect the submit race this view exists to close',
       ).not.toBeInTheDocument()
       expect(screen.getByTestId('region-check-pending')).toBeInTheDocument()
     } finally {
@@ -229,7 +229,7 @@ describe('CloudSignupView', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('Email sign-up is unavailable in your region.')
+        screen.getByText('Email sign-up is unavailable in your region.'),
       ).toBeInTheDocument()
     })
     expect(screen.queryByTestId('signup-form')).not.toBeInTheDocument()
@@ -238,7 +238,7 @@ describe('CloudSignupView', () => {
   it.for([
     ['pending', null],
     ['inside China', true],
-    ['outside China', false]
+    ['outside China', false],
   ] as const)('offers social sign-up %s', async ([, resolved]) => {
     if (resolved === null) {
       inChina.defer()
@@ -248,10 +248,10 @@ describe('CloudSignupView', () => {
     await renderSignupView()
 
     expect(
-      screen.getByRole('button', { name: 'Sign up with Google' })
+      screen.getByRole('button', { name: 'Sign up with Google' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Sign up with GitHub' })
+      screen.getByRole('button', { name: 'Sign up with GitHub' }),
     ).toBeInTheDocument()
   })
 })
@@ -266,7 +266,7 @@ describe('CloudSignupView SSO', () => {
 
   const discoverReplies = (body: unknown, status = 200) =>
     respondToFetch('/api/auth/sso/discover', () =>
-      Response.json(body, { status })
+      Response.json(body, { status }),
     )
 
   async function signUpWithEmail(email: string) {
@@ -286,8 +286,8 @@ describe('CloudSignupView SSO', () => {
       expect(useAuthActions().signUpWithEmail).toHaveBeenCalledWith(
         'ada@acme.com',
         'hunter22',
-        'turnstile-token'
-      )
+        'turnstile-token',
+      ),
     )
     expect(fetch).not.toHaveBeenCalled()
     expect(assign).not.toHaveBeenCalled()
@@ -318,8 +318,8 @@ describe('CloudSignupView SSO', () => {
       expect(useAuthActions().signUpWithEmail).toHaveBeenCalledWith(
         'ada@acme.com',
         'hunter22',
-        'turnstile-token'
-      )
+        'turnstile-token',
+      ),
     )
     expect(assign).not.toHaveBeenCalled()
   })
@@ -335,8 +335,8 @@ describe('CloudSignupView SSO', () => {
       expect(useAuthActions().signUpWithEmail).toHaveBeenCalledWith(
         'ada@example.com',
         'hunter22',
-        'turnstile-token'
-      )
+        'turnstile-token',
+      ),
     )
     expect(fetch).toHaveBeenCalledOnce()
     expect(assign).not.toHaveBeenCalled()

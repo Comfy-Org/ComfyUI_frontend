@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import type { DefineLocaleMessage } from 'vue-i18n'
 
 import type * as I18nModule from './i18n'
 
@@ -29,7 +30,7 @@ async function importI18nModule() {
 }
 
 vi.mock<unknown>(import('./locales/en/main.json'), () => ({
-  default: { welcome: 'Welcome', enOnly: 'English only' }
+  default: { welcome: 'Welcome', enOnly: 'English only' },
 }))
 const enNodeDefsMock = vi.hoisted<Record<string, unknown>>(() => ({}))
 
@@ -43,41 +44,41 @@ function restoreEnNodeDefsMock() {
       display_name: 'KSampler (bundled)',
       inputs: {
         seed: { name: 'seed (bundled)', tooltip: 'Seed tooltip (bundled)' },
-        syntax: { name: "50{'%'} {'@'}", tooltip: "50{'%'} {'@'}" }
+        syntax: { name: "50{'%'} {'@'}", tooltip: "50{'%'} {'@'}" },
       },
       outputs: {
-        0: { name: 'LATENT (bundled)', tooltip: 'Latent tooltip (bundled)' }
-      }
-    }
+        0: { name: 'LATENT (bundled)', tooltip: 'Latent tooltip (bundled)' },
+      },
+    },
   })
 }
 
 vi.mock<unknown>(import('./locales/en/nodeDefs.json'), () => ({
-  default: enNodeDefsMock
+  default: enNodeDefsMock,
 }))
 vi.mock<unknown>(import('./locales/en/commands.json'), () => ({
-  default: { save: 'Save' }
+  default: { save: 'Save' },
 }))
 vi.mock<unknown>(import('./locales/en/settings.json'), () => ({
-  default: { theme: 'Theme' }
+  default: { theme: 'Theme' },
 }))
 
 vi.mock<unknown>(import('./locales/zh/main.json'), () => ({
-  default: { welcome: '欢迎' }
+  default: { welcome: '欢迎' },
 }))
 vi.mock<unknown>(import('./locales/zh/nodeDefs.json'), () => ({
   default: {
     testNode: '测试节点',
     KSampler: {
-      inputs: { seed: { name: '种子', tooltip: '种子提示' } }
-    }
-  }
+      inputs: { seed: { name: '种子', tooltip: '种子提示' } },
+    },
+  },
 }))
 vi.mock<unknown>(import('./locales/zh/commands.json'), () => ({
-  default: { save: '保存' }
+  default: { save: '保存' },
 }))
 vi.mock<unknown>(import('./locales/zh/settings.json'), () => ({
-  default: { theme: '主题' }
+  default: { theme: '主题' },
 }))
 
 describe('i18n', () => {
@@ -92,15 +93,12 @@ describe('i18n', () => {
       mergeCustomNodesI18n({
         en: {
           customNode: {
-            title: 'Custom Node Title'
-          }
-        }
+            title: 'Custom Node Title',
+          },
+        },
       })
 
-      const messages = i18n.global.getLocaleMessage('en') as Record<
-        string,
-        unknown
-      >
+      const messages = i18n.global.getLocaleMessage<DefineLocaleMessage>('en')
       expect(messages.customNode).toEqual({ title: 'Custom Node Title' })
     })
 
@@ -108,15 +106,12 @@ describe('i18n', () => {
       mergeCustomNodesI18n({
         zh: {
           customNode: {
-            title: '自定义节点标题'
-          }
-        }
+            title: '自定义节点标题',
+          },
+        },
       })
 
-      const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
-        string,
-        unknown
-      >
+      const zhMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('zh')
       expect(zhMessages.customNode).toBeUndefined()
     })
 
@@ -124,17 +119,14 @@ describe('i18n', () => {
       mergeCustomNodesI18n({
         zh: {
           customNode: {
-            title: '自定义节点标题'
-          }
-        }
+            title: '自定义节点标题',
+          },
+        },
       })
 
       await loadLocale('zh')
 
-      const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
-        string,
-        unknown
-      >
+      const zhMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('zh')
       expect(zhMessages.welcome).toBe('欢迎')
       expect(zhMessages.customNode).toEqual({ title: '自定义节点标题' })
     })
@@ -143,50 +135,41 @@ describe('i18n', () => {
       mergeCustomNodesI18n({
         zh: {
           customNode: {
-            title: '自定义节点标题'
+            title: '自定义节点标题',
           },
           settingsCategories: {
-            Hotkeys: '快捷键'
-          }
-        }
+            Hotkeys: '快捷键',
+          },
+        },
       })
 
       await loadLocale('zh')
 
-      const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
-        string,
-        unknown
-      >
+      const zhMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('zh')
       expect(zhMessages.customNode).toEqual({ title: '自定义节点标题' })
       expect(zhMessages.settingsCategories).toEqual({ Hotkeys: '快捷键' })
 
       expect(zhMessages.welcome).toBe('欢迎')
       expect(zhMessages.nodeDefs).toEqual(
-        expect.objectContaining({ testNode: '测试节点' })
+        expect.objectContaining({ testNode: '测试节点' }),
       )
     })
 
     it('should handle multiple locales in custom nodes i18n data', async () => {
       mergeCustomNodesI18n({
         en: {
-          customPlugin: { name: 'Easy Use' }
+          customPlugin: { name: 'Easy Use' },
         },
         zh: {
-          customPlugin: { name: '简单使用' }
-        }
+          customPlugin: { name: '简单使用' },
+        },
       })
 
-      const enMessages = i18n.global.getLocaleMessage('en') as Record<
-        string,
-        unknown
-      >
+      const enMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('en')
       expect(enMessages.customPlugin).toEqual({ name: 'Easy Use' })
 
       await loadLocale('zh')
-      const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
-        string,
-        unknown
-      >
+      const zhMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('zh')
       expect(zhMessages.customPlugin).toEqual({ name: '简单使用' })
     })
 
@@ -195,19 +178,16 @@ describe('i18n', () => {
       await importI18nModule()
 
       mergeCustomNodesI18n({
-        zh: { plugin1: { name: '插件1' } }
+        zh: { plugin1: { name: '插件1' } },
       })
 
       mergeCustomNodesI18n({
-        zh: { plugin2: { name: '插件2' } }
+        zh: { plugin2: { name: '插件2' } },
       })
 
       await loadLocale('zh')
 
-      const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
-        string,
-        unknown
-      >
+      const zhMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('zh')
       expect(zhMessages.plugin2).toEqual({ name: '插件2' })
       expect(zhMessages.plugin1).toBeUndefined()
     })
@@ -217,13 +197,13 @@ describe('i18n', () => {
     const backend = (
       name: string,
       display_name?: string,
-      description?: string
+      description?: string,
     ) => setBackendNodeText([{ name, display_name, description }])
 
     describe('precedence', () => {
       it('en: custom-node translation beats backend and bundled', () => {
         mergeCustomNodesI18n({
-          en: { nodeDefs: { KSampler: { display_name: 'Custom EN' } } }
+          en: { nodeDefs: { KSampler: { display_name: 'Custom EN' } } },
         })
         backend('KSampler', 'Backend Name')
 
@@ -234,7 +214,7 @@ describe('i18n', () => {
         backend('KSampler', 'KSampler (renamed)')
 
         expect(resolveNodeDefText('display_name', 'KSampler')).toBe(
-          'KSampler (renamed)'
+          'KSampler (renamed)',
         )
       })
 
@@ -242,7 +222,7 @@ describe('i18n', () => {
         setBackendNodeText([])
 
         expect(resolveNodeDefText('display_name', 'KSampler')).toBe(
-          'KSampler (bundled)'
+          'KSampler (bundled)',
         )
       })
 
@@ -257,7 +237,7 @@ describe('i18n', () => {
         backend('testNode', 'Backend Name')
 
         expect(resolveNodeDefText('display_name', 'testNode2')).toBe(
-          'testNode2'
+          'testNode2',
         )
         expect(te('nodeDefs.testNode', 'zh')).toBe(true)
       })
@@ -267,7 +247,7 @@ describe('i18n', () => {
         backend('KSampler', 'KSampler (renamed)')
 
         expect(resolveNodeDefText('display_name', 'KSampler')).toBe(
-          'KSampler (renamed)'
+          'KSampler (renamed)',
         )
       })
     })
@@ -279,7 +259,7 @@ describe('i18n', () => {
         ['Regex Replace (\\$1)'],
         ['C:\\@home'],
         ['Save to D:\\\\output'],
-        ["Weird {name} @ 100% | $x '"]
+        ["Weird {name} @ 100% | $x '"],
       ])('renders %j verbatim without compiling it', ([raw]) => {
         backend('SyntaxNode', raw)
 
@@ -296,7 +276,7 @@ describe('i18n', () => {
     describe('key resolution', () => {
       it('resolves dotted node names against the normalized key', () => {
         mergeCustomNodesI18n({
-          en: { nodeDefs: { my_node: { display_name: 'Flat Key' } } }
+          en: { nodeDefs: { my_node: { display_name: 'Flat Key' } } },
         })
 
         expect(resolveNodeDefText('display_name', 'my.node')).toBe('Flat Key')
@@ -304,7 +284,7 @@ describe('i18n', () => {
 
       it('resolves the legacy nested shape hand-written locales use', () => {
         mergeCustomNodesI18n({
-          en: { nodeDefs: { my: { node: { display_name: 'Nested Key' } } } }
+          en: { nodeDefs: { my: { node: { display_name: 'Nested Key' } } } },
         })
 
         expect(resolveNodeDefText('display_name', 'my.node')).toBe('Nested Key')
@@ -314,13 +294,13 @@ describe('i18n', () => {
         mergeCustomNodesI18n({
           en: {
             nodeDefs: {
-              EscapedNode: { display_name: "50{'%'} {'@'} {'|'}" }
-            }
-          }
+              EscapedNode: { display_name: "50{'%'} {'@'} {'|'}" },
+            },
+          },
         })
 
         expect(resolveNodeDefText('display_name', 'EscapedNode')).toBe(
-          '50% @ |'
+          '50% @ |',
         )
       })
     })
@@ -329,13 +309,13 @@ describe('i18n', () => {
       it('drops entries the backend no longer sends', () => {
         backend('Ephemeral', 'First Name')
         expect(resolveNodeDefText('display_name', 'Ephemeral')).toBe(
-          'First Name'
+          'First Name',
         )
 
         setBackendNodeText([{ name: 'Ephemeral' }])
 
         expect(resolveNodeDefText('display_name', 'Ephemeral')).toBe(
-          'Ephemeral'
+          'Ephemeral',
         )
       })
 
@@ -344,8 +324,8 @@ describe('i18n', () => {
           setBackendNodeText([
             { name: 'Bad', display_name: 42 },
             { name: 7, display_name: 'x' },
-            { name: 'Empty', display_name: '' }
-          ])
+            { name: 'Empty', display_name: '' },
+          ]),
         ).not.toThrow()
 
         expect(resolveNodeDefText('display_name', 'Bad')).toBe('Bad')
@@ -358,7 +338,7 @@ describe('i18n', () => {
         backend('KSampler', undefined, 'Live description')
 
         expect(resolveNodeDefText('description', 'KSampler')).toBe(
-          'Live description'
+          'Live description',
         )
       })
 
@@ -374,37 +354,37 @@ describe('i18n', () => {
     describe('precedence', () => {
       it.for([
         { field: 'name', slot: 'seed', backend: 'Live Seed' },
-        { field: 'tooltip', slot: 0, backend: 'Live tooltip' }
+        { field: 'tooltip', slot: 0, backend: 'Live tooltip' },
       ] as const)(
         'en: live $field for slot $slot beats the bundled snapshot',
         ({ field, slot, backend }) => {
           expect(resolveNodeDefSlotText(field, 'KSampler', slot, backend)).toBe(
-            backend
+            backend,
           )
-        }
+        },
       )
 
       it.for([
         {
           field: 'tooltip',
           slot: 'seed',
-          expected: 'Seed tooltip (bundled)'
+          expected: 'Seed tooltip (bundled)',
         },
         {
           field: 'name',
           slot: 0,
-          expected: 'LATENT (bundled)'
-        }
+          expected: 'LATENT (bundled)',
+        },
       ] as const)(
         'en: bundled $field for slot $slot is used without backend text',
         ({ field, slot, expected }) => {
           expect(resolveNodeDefSlotText(field, 'KSampler', slot)).toBe(expected)
-        }
+        },
       )
 
       it('en: falls back to the caller fallback when nothing supplies text', () => {
         expect(
-          resolveNodeDefSlotText('name', 'Unknown', 'seed', undefined, 'seed')
+          resolveNodeDefSlotText('name', 'Unknown', 'seed', undefined, 'seed'),
         ).toBe('seed')
         expect(resolveNodeDefSlotText('tooltip', 'Unknown', 0)).toBe('')
       })
@@ -413,13 +393,13 @@ describe('i18n', () => {
         mergeCustomNodesI18n({
           en: {
             nodeDefs: {
-              KSampler: { inputs: { seed: { name: 'Custom Seed' } } }
-            }
-          }
+              KSampler: { inputs: { seed: { name: 'Custom Seed' } } },
+            },
+          },
         })
 
         expect(
-          resolveNodeDefSlotText('name', 'KSampler', 'seed', 'Live Seed')
+          resolveNodeDefSlotText('name', 'KSampler', 'seed', 'Live Seed'),
         ).toBe('Custom Seed')
       })
 
@@ -427,10 +407,10 @@ describe('i18n', () => {
         await setActiveLocale('zh')
 
         expect(
-          resolveNodeDefSlotText('name', 'KSampler', 'seed', 'Live Seed')
+          resolveNodeDefSlotText('name', 'KSampler', 'seed', 'Live Seed'),
         ).toBe('种子')
         expect(
-          resolveNodeDefSlotText('tooltip', 'KSampler', 'seed', 'Live tooltip')
+          resolveNodeDefSlotText('tooltip', 'KSampler', 'seed', 'Live tooltip'),
         ).toBe('种子提示')
       })
 
@@ -438,7 +418,7 @@ describe('i18n', () => {
         await setActiveLocale('zh')
 
         expect(
-          resolveNodeDefSlotText('name', 'KSampler', 0, 'Live Latent')
+          resolveNodeDefSlotText('name', 'KSampler', 0, 'Live Latent'),
         ).toBe('Live Latent')
       })
     })
@@ -446,10 +426,10 @@ describe('i18n', () => {
     describe('raw / compiled split', () => {
       it('compiles a bundled name but returns a bundled tooltip uncompiled', () => {
         expect(resolveNodeDefSlotText('name', 'KSampler', 'syntax')).toBe(
-          '50% @'
+          '50% @',
         )
         expect(resolveNodeDefSlotText('tooltip', 'KSampler', 'syntax')).toBe(
-          "50{'%'} {'@'}"
+          "50{'%'} {'@'}",
         )
       })
 
@@ -457,7 +437,7 @@ describe('i18n', () => {
         const raw = "Mask {'@'} 100% | D:\\output"
 
         expect(resolveNodeDefSlotText('tooltip', 'KSampler', 'seed', raw)).toBe(
-          raw
+          raw,
         )
       })
     })
@@ -467,13 +447,13 @@ describe('i18n', () => {
         mergeCustomNodesI18n({
           en: {
             nodeDefs: {
-              KSampler: { inputs: { a_b: { name: 'Dotted Input' } } }
-            }
-          }
+              KSampler: { inputs: { a_b: { name: 'Dotted Input' } } },
+            },
+          },
         })
 
         expect(resolveNodeDefSlotText('name', 'KSampler', 'a.b', 'Live')).toBe(
-          'Dotted Input'
+          'Dotted Input',
         )
       })
 
@@ -481,13 +461,13 @@ describe('i18n', () => {
         mergeCustomNodesI18n({
           en: {
             nodeDefs: {
-              my: { node: { inputs: { seed: { name: 'Nested Seed' } } } }
-            }
-          }
+              my: { node: { inputs: { seed: { name: 'Nested Seed' } } } },
+            },
+          },
         })
 
         expect(resolveNodeDefSlotText('name', 'my.node', 'seed', 'Live')).toBe(
-          'Nested Seed'
+          'Nested Seed',
         )
       })
     })
@@ -500,8 +480,8 @@ describe('i18n', () => {
         expect.objectContaining({
           commands: expect.any(Object),
           nodeDefs: expect.any(Object),
-          settings: expect.any(Object)
-        })
+          settings: expect.any(Object),
+        }),
       )
     })
 

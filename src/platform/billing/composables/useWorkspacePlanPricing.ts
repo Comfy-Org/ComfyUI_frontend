@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import {
   toTierKey,
-  getTierPrice
+  getTierPrice,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 import { formatUsdCents } from '@/utils/numberUtil'
@@ -29,7 +29,7 @@ export function useWorkspacePlanPricing() {
     () =>
       !subscription.value?.duration &&
       tierKey.value !== 'free' &&
-      tierKey.value !== 'founder'
+      tierKey.value !== 'founder',
   )
 
   const subscribedStop = computed(() => {
@@ -44,7 +44,7 @@ export function useWorkspacePlanPricing() {
     () =>
       !!currentTeamCreditStop.value &&
       !!teamCreditStops.value &&
-      subscribedStop.value === null
+      subscribedStop.value === null,
   )
 
   const teamMonthlyCostCents = computed(() => {
@@ -63,13 +63,13 @@ export function useWorkspacePlanPricing() {
   const priceUnitLabel = computed(() =>
     teamMonthlyCostCents.value !== null || !isTeamPlan.value
       ? t('subscription.usdPerMonth')
-      : t('subscription.usdPerMonthPerMember')
+      : t('subscription.usdPerMonthPerMember'),
   )
 
   watch(hasStaleCreditStop, (isStale) => {
     if (isStale) {
       console.warn(
-        `Subscribed credit stop "${currentTeamCreditStop.value?.id}" not found in the resolved ladder; falling back to per-member pricing.`
+        `Subscribed credit stop "${currentTeamCreditStop.value?.id}" not found in the resolved ladder; falling back to per-member pricing.`,
       )
     }
   })
@@ -77,6 +77,6 @@ export function useWorkspacePlanPricing() {
   return {
     isPriceCycleUnknown,
     displayPrice,
-    priceUnitLabel
+    priceUnitLabel,
   }
 }

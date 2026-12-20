@@ -5,5 +5,5 @@ export const WidgetInputBaseClass = cn([
   'not-disabled:text-foreground',
   '[[readonly]]:bg-input/50',
   'border-none',
-  'rounded-md'
+  'rounded-md',
 ])

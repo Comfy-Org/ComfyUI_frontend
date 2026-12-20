@@ -12,6 +12,6 @@ describe('createCanvasInteractionMode', () => {
       useCanvasStore().isPickingNodes = picking
 
       expect(mode.isSelectOnly()).toBe(picking)
-    }
+    },
   )
 })

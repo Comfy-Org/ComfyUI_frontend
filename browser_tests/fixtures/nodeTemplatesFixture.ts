@@ -11,12 +11,12 @@ export const nodeTemplatesFixture = comfyPageFixture.extend<{
     const userData = new UserDataHelper(
       comfyPage.request,
       comfyPage.id,
-      comfyPage.url
+      comfyPage.url,
     )
     const helper = new NodeTemplatesHelper(comfyPage, userData)
     await helper.reset()
     if (storedTemplates.length) await helper.store(storedTemplates)
     await comfyPage.workflow.reloadAndWaitForApp()
     await use(helper)
-  }
+  },
 })

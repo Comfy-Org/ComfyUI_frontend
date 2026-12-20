@@ -10,7 +10,7 @@ import { resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const Preview3d = defineAsyncComponent(
-  () => import('@/renderer/extensions/linearMode/Preview3d.vue')
+  () => import('@/renderer/extensions/linearMode/Preview3d.vue'),
 )
 
 defineOptions({ inheritAttrs: false })
@@ -23,12 +23,12 @@ const { output } = defineProps<{
 const attrs = useAttrs()
 const mediaType = computed(() => getMediaType(output))
 const outputLabel = computed(
-  () => output.display_name?.trim() || output.filename
+  () => output.display_name?.trim() || output.filename,
 )
 const { textContent } = useTextFileContent(() =>
   mediaType.value === 'text'
     ? { content: output.content, url: resultItemUrl(output) }
-    : undefined
+    : undefined,
 )
 const src = computed(() => resultItemUrl(output))
 </script>
@@ -48,7 +48,7 @@ const src = computed(() => resultItemUrl(output))
       :class="
         cn(
           'flex-1 object-contain md:p-3 md:contain-size',
-          attrs.class as string
+          attrs.class as string,
         )
       "
     />
@@ -65,7 +65,7 @@ const src = computed(() => resultItemUrl(output))
       :class="
         cn(
           'm-auto my-12 size-full max-w-2xl scroll-shadows-secondary overflow-y-auto rounded-lg bg-secondary p-4 whitespace-pre-wrap',
-          attrs.class as string
+          attrs.class as string,
         )
       "
       v-text="textContent"

@@ -25,14 +25,14 @@ const saveNodeTypes = new Set([
   'VAESave',
   'ModelSave',
   'LoraSave',
-  'SaveLatent'
+  'SaveLatent',
 ])
 
 export const saveImageExtraOutputExtension: ComfyExtension = {
   name: 'Comfy.SaveImageExtraOutput',
   async beforeRegisterNodeDef(
     nodeType: typeof LGraphNode,
-    nodeData: ComfyNodeDef
+    nodeData: ComfyNodeDef,
   ) {
     if (saveNodeTypes.has(nodeData.name)) {
       const onNodeCreated = nodeType.prototype.onNodeCreated
@@ -63,5 +63,5 @@ export const saveImageExtraOutputExtension: ComfyExtension = {
         return r
       }
     }
-  }
+  },
 }

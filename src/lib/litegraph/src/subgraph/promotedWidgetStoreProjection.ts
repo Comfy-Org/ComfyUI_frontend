@@ -5,7 +5,7 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 export function createPromotedWidgetStoreProjection(
   input: INodeInputSlot,
-  id: WidgetId
+  id: WidgetId,
 ): IBaseWidget {
   const store = useWidgetValueStore()
   const widget: IBaseWidget = {
@@ -51,12 +51,12 @@ export function createPromotedWidgetStoreProjection(
     },
     callback(next) {
       store.setValue(id, next)
-    }
+    },
   }
   Object.defineProperty(widget, 'widgetId', {
     value: id,
     enumerable: false,
-    configurable: true
+    configurable: true,
   })
   return widget
 }

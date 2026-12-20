@@ -16,8 +16,8 @@ vi.mock(
   () => ({
     getConflictMessage: vi.fn((conflict) => {
       return `${conflict.type}: ${conflict.current_value} vs ${conflict.required_value}`
-    })
-  })
+    }),
+  }),
 )
 
 const mockConflictData = ref<ConflictDetectionResult[]>([])
@@ -27,9 +27,9 @@ vi.mock<unknown>(
 
   () => ({
     useConflictDetection: () => ({
-      conflictedPackages: computed(() => mockConflictData.value)
-    })
-  })
+      conflictedPackages: computed(() => mockConflictData.value),
+    }),
+  }),
 )
 
 describe('NodeConflictDialogContent', () => {
@@ -45,13 +45,13 @@ describe('NodeConflictDialogContent', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: enMessages }
+      messages: { en: enMessages },
     })
     const result = render(NodeConflictDialogContent, {
       props,
       global: {
-        plugins: [pinia, i18n]
-      }
+        plugins: [pinia, i18n],
+      },
     })
     return { ...result, user }
   }
@@ -66,14 +66,14 @@ describe('NodeConflictDialogContent', () => {
         {
           type: 'os',
           current_value: 'macOS',
-          required_value: 'Windows'
+          required_value: 'Windows',
         },
         {
           type: 'accelerator',
           current_value: 'Metal',
-          required_value: 'CUDA'
-        }
-      ]
+          required_value: 'CUDA',
+        },
+      ],
     },
     {
       package_id: 'Package2',
@@ -84,9 +84,9 @@ describe('NodeConflictDialogContent', () => {
         {
           type: 'banned',
           current_value: 'installed',
-          required_value: 'not_banned'
-        }
-      ]
+          required_value: 'not_banned',
+        },
+      ],
     },
     {
       package_id: 'Package3',
@@ -97,10 +97,10 @@ describe('NodeConflictDialogContent', () => {
         {
           type: 'import_failed',
           current_value: 'installed',
-          required_value: 'ModuleNotFoundError: No module named "example"'
-        }
-      ]
-    }
+          required_value: 'ModuleNotFoundError: No module named "example"',
+        },
+      ],
+    },
   ]
 
   describe('rendering', () => {
@@ -128,27 +128,27 @@ describe('NodeConflictDialogContent', () => {
 
     it('should show description when showAfterWhatsNew is true', () => {
       const { container } = renderComponent({
-        showAfterWhatsNew: true
+        showAfterWhatsNew: true,
       })
 
       expect(container.textContent).toContain(
-        "We've detected conflicts between some of your extensions"
+        "We've detected conflicts between some of your extensions",
       )
       expect(container.textContent).toContain(
-        'the conflicting extensions will be disabled automatically'
+        'the conflicting extensions will be disabled automatically',
       )
     })
 
     it('should not show description when showAfterWhatsNew is false', () => {
       const { container } = renderComponent({
-        showAfterWhatsNew: false
+        showAfterWhatsNew: false,
       })
 
       expect(container.textContent).not.toContain(
-        "We've detected conflicts between some of your extensions"
+        "We've detected conflicts between some of your extensions",
       )
       expect(container.textContent).not.toContain(
-        'the conflicting extensions will be disabled automatically'
+        'the conflicting extensions will be disabled automatically',
       )
     })
 
@@ -159,7 +159,7 @@ describe('NodeConflictDialogContent', () => {
 
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const sections = container.querySelectorAll(
-        '.w-full.flex.flex-col.bg-background'
+        '.w-full.flex.flex-col.bg-background',
       )
 
       expect(sections[0].textContent).toContain('1')
@@ -179,24 +179,24 @@ describe('NodeConflictDialogContent', () => {
       const { container, user } = renderComponent()
 
       const importFailedHeader = screen.getAllByTestId(
-        'conflict-dialog-panel-toggle'
+        'conflict-dialog-panel-toggle',
       )[0]
 
       expect(
-        screen.queryByTestId('conflict-dialog-panel-expanded')
+        screen.queryByTestId('conflict-dialog-panel-expanded'),
       ).not.toBeInTheDocument()
 
       await user.click(importFailedHeader)
 
       const expandedContent = screen.getByTestId(
-        'conflict-dialog-panel-expanded'
+        'conflict-dialog-panel-expanded',
       )
       expect(expandedContent).toBeInTheDocument()
       expect(expandedContent.textContent).toContain('Test Package 3')
 
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const chevronIcon = container.querySelector(
-        '[data-testid="conflict-dialog-panel-toggle"] i'
+        '[data-testid="conflict-dialog-panel-toggle"] i',
       )
       expect(chevronIcon).toHaveClass('icon-[lucide--chevron-down]')
     })
@@ -205,7 +205,7 @@ describe('NodeConflictDialogContent', () => {
       const { user } = renderComponent()
 
       const conflictsHeader = screen.getAllByTestId(
-        'conflict-dialog-panel-toggle'
+        'conflict-dialog-panel-toggle',
       )[1]
 
       await user.click(conflictsHeader)
@@ -218,13 +218,13 @@ describe('NodeConflictDialogContent', () => {
       const { user } = renderComponent()
 
       const extensionsHeader = screen.getAllByTestId(
-        'conflict-dialog-panel-toggle'
+        'conflict-dialog-panel-toggle',
       )[2]
 
       await user.click(extensionsHeader)
 
       const expandedContent = screen.getByTestId(
-        'conflict-dialog-panel-expanded'
+        'conflict-dialog-panel-expanded',
       )
       expect(expandedContent).toBeInTheDocument()
       expect(expandedContent.textContent).toContain('Test Package 1')
@@ -239,12 +239,12 @@ describe('NodeConflictDialogContent', () => {
 
       await user.click(toggles[0])
       expect(
-        screen.getByTestId('conflict-dialog-panel-expanded').textContent
+        screen.getByTestId('conflict-dialog-panel-expanded').textContent,
       ).toContain('Test Package 3')
 
       await user.click(toggles[1])
       const expandedPanels = screen.getAllByTestId(
-        'conflict-dialog-panel-expanded'
+        'conflict-dialog-panel-expanded',
       )
       expect(expandedPanels).toHaveLength(1)
       expect(expandedPanels[0].textContent).not.toContain('Test Package 3')
@@ -252,7 +252,7 @@ describe('NodeConflictDialogContent', () => {
 
       await user.click(toggles[2])
       const expandedAfterExt = screen.getAllByTestId(
-        'conflict-dialog-panel-expanded'
+        'conflict-dialog-panel-expanded',
       )
       expect(expandedAfterExt).toHaveLength(1)
       expect(expandedAfterExt[0].textContent).toContain('Test Package 1')
@@ -270,7 +270,7 @@ describe('NodeConflictDialogContent', () => {
       const { user } = renderComponent()
 
       const conflictsHeader = screen.getAllByTestId(
-        'conflict-dialog-panel-toggle'
+        'conflict-dialog-panel-toggle',
       )[1]
       await user.click(conflictsHeader)
 
@@ -282,12 +282,12 @@ describe('NodeConflictDialogContent', () => {
       const { user } = renderComponent()
 
       const importFailedHeader = screen.getAllByTestId(
-        'conflict-dialog-panel-toggle'
+        'conflict-dialog-panel-toggle',
       )[0]
       await user.click(importFailedHeader)
 
       const importFailedItems = screen.getAllByLabelText(
-        /Import failed package:/
+        /Import failed package:/,
       )
       expect(importFailedItems).toHaveLength(1)
       expect(importFailedItems[0].textContent).toContain('Test Package 3')
@@ -297,7 +297,7 @@ describe('NodeConflictDialogContent', () => {
       const { container, user } = renderComponent()
 
       const extensionsHeader = screen.getAllByTestId(
-        'conflict-dialog-panel-toggle'
+        'conflict-dialog-panel-toggle',
       )[2]
       await user.click(extensionsHeader)
 
@@ -339,7 +339,7 @@ describe('NodeConflictDialogContent', () => {
 
         // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
         const scrollableContainer = container.querySelector(
-          '[class*="max-h-"][class*="overflow-y-auto"][class*="scrollbar-hide"]'
+          '[class*="max-h-"][class*="overflow-y-auto"][class*="scrollbar-hide"]',
         )
         expect(scrollableContainer).toBeInTheDocument()
 
@@ -381,7 +381,7 @@ describe('NodeConflictDialogContent', () => {
       const { user } = renderComponent()
 
       const conflictsHeader = screen.getAllByTestId(
-        'conflict-dialog-panel-toggle'
+        'conflict-dialog-panel-toggle',
       )[1]
       await user.click(conflictsHeader)
 
@@ -398,12 +398,12 @@ describe('NodeConflictDialogContent', () => {
       const { user } = renderComponent()
 
       const importFailedHeader = screen.getAllByTestId(
-        'conflict-dialog-panel-toggle'
+        'conflict-dialog-panel-toggle',
       )[0]
       await user.click(importFailedHeader)
 
       const importFailedItems = screen.getAllByLabelText(
-        /Import failed package:/
+        /Import failed package:/,
       )
       expect(importFailedItems).toHaveLength(1)
       expect(importFailedItems[0].textContent).toContain('Test Package 3')

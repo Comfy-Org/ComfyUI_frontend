@@ -18,12 +18,12 @@ const CATALOG_ENTRY = /^[ \t]+['"]?([^'":\s]+)['"]?:[ \t]*['"]?([^'"#\s]+)/gm
 const CATALOG_RESOLVED_FIELDS = [
   'dependencies',
   'peerDependencies',
-  'optionalDependencies'
+  'optionalDependencies',
 ]
 const UNPUBLISHED_MANIFEST_FIELDS = new Set([
   'version',
   'scripts',
-  'devDependencies'
+  'devDependencies',
 ])
 
 type Package = (typeof SDK_PACKAGES)[number] | 'ingest-types'
@@ -43,7 +43,7 @@ interface PlanOptions {
 export function releaseVersion(
   name: Package,
   current: string,
-  open?: string
+  open?: string,
 ): string {
   const next =
     name === 'ingest-types'
@@ -80,13 +80,13 @@ export function schemaDefinitions(zodGen: string): Map<string, string> {
         .replace(LITERAL_OR_SPACE, (_space, literal?: string) => literal ?? ' ')
         .trim()
       return [match[1], body]
-    })
+    }),
   )
 }
 
 function closure(
   definitions: Map<string, string>,
-  roots: Iterable<string>
+  roots: Iterable<string>,
 ): Set<string> {
   const seen = new Set<string>()
   const pending = [...roots]
@@ -106,13 +106,13 @@ function closure(
 export function changedSchemas(
   released: string,
   current: string,
-  roots: Iterable<string>
+  roots: Iterable<string>,
 ): string[] {
   const before = schemaDefinitions(released)
   const after = schemaDefinitions(current)
   const reachable = new Set([
     ...closure(before, roots),
-    ...closure(after, roots)
+    ...closure(after, roots),
   ])
   return [...reachable]
     .filter((name) => before.get(name) !== after.get(name))
@@ -132,7 +132,7 @@ function npmVersions(name: Package): Set<string> {
     const json = execFileSync(
       'npm',
       ['view', `@comfyorg/${name}`, 'versions', '--json'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     )
     return new Set([JSON.parse(json)].flat())
   } catch (error) {
@@ -146,7 +146,7 @@ function versionCommit(
   root: string,
   manifest: string,
   version: string,
-  from: string
+  from: string,
 ): string {
   const commit = git(
     root,
@@ -156,7 +156,7 @@ function versionCommit(
     `-S"version": "${version}"`,
     from,
     '--',
-    manifest
+    manifest,
   ).trim()
   if (!commit) throw new Error(`No commit set ${manifest} to ${version}`)
   return commit
@@ -165,7 +165,7 @@ function versionCommit(
 function releasedCommit(
   root: string,
   name: Package,
-  published: ReadonlySet<string>
+  published: ReadonlySet<string>,
 ): string | undefined {
   if (published.size === 0) return undefined
   const manifest = `packages/${name}/package.json`
@@ -187,7 +187,7 @@ function releasedCommit(
 function changedSourceFiles(
   root: string,
   name: Package,
-  since: string
+  since: string,
 ): string[] {
   return git(
     root,
@@ -196,7 +196,7 @@ function changedSourceFiles(
     since,
     'HEAD',
     '--',
-    `packages/${name}/src`
+    `packages/${name}/src`,
   )
     .split('\n')
     .filter((file) => file && !TEST_FILE.test(file))
@@ -205,13 +205,13 @@ function changedSourceFiles(
 export function catalogRanges(workspaceYaml: string): Map<string, string> {
   const block = /^catalog:\n((?:[ \t]+.*\n?)*)/m.exec(workspaceYaml)?.[1] ?? ''
   return new Map(
-    [...block.matchAll(CATALOG_ENTRY)].map(([, name, range]) => [name, range])
+    [...block.matchAll(CATALOG_ENTRY)].map(([, name, range]) => [name, range]),
   )
 }
 
 function withCatalogResolved(
   manifest: Record<string, unknown>,
-  catalog: Map<string, string>
+  catalog: Map<string, string>,
 ): Record<string, unknown> {
   const resolved = { ...manifest }
   for (const field of CATALOG_RESOLVED_FIELDS) {
@@ -220,8 +220,8 @@ function withCatalogResolved(
     resolved[field] = Object.fromEntries(
       Object.entries(ranges).map(([name, range]) => [
         name,
-        range === 'catalog:' ? (catalog.get(name) ?? range) : range
-      ])
+        range === 'catalog:' ? (catalog.get(name) ?? range) : range,
+      ]),
     )
   }
   return resolved
@@ -231,21 +231,21 @@ export function changedManifestFields(
   released: string,
   current: string,
   releasedWorkspace = '',
-  currentWorkspace = ''
+  currentWorkspace = '',
 ): string[] {
   const before = withCatalogResolved(
     JSON.parse(released),
-    catalogRanges(releasedWorkspace)
+    catalogRanges(releasedWorkspace),
   )
   const after = withCatalogResolved(
     JSON.parse(current),
-    catalogRanges(currentWorkspace)
+    catalogRanges(currentWorkspace),
   )
   return [...new Set([...Object.keys(before), ...Object.keys(after)])]
     .filter(
       (field) =>
         !UNPUBLISHED_MANIFEST_FIELDS.has(field) &&
-        JSON.stringify(before[field]) !== JSON.stringify(after[field])
+        JSON.stringify(before[field]) !== JSON.stringify(after[field]),
     )
     .sort()
 }
@@ -255,19 +255,19 @@ function sdkSources(root: string): string[] {
     git(root, 'ls-files', `packages/${name}/src`)
       .split('\n')
       .filter((file) => file.endsWith('.ts') && !TEST_FILE.test(file))
-      .map((file) => read(root, file))
+      .map((file) => read(root, file)),
   )
 }
 
 export function isReleaseMerge(root: string = process.cwd()): boolean {
   const manifests = new Set(
     (['ingest-types', ...SDK_PACKAGES] as const).map(
-      (name) => `packages/${name}/package.json`
-    )
+      (name) => `packages/${name}/package.json`,
+    ),
   )
   const withoutVersion = (ref: string, file: string) => {
     const { version: _, ...rest } = JSON.parse(
-      git(root, 'show', `${ref}:${file}`)
+      git(root, 'show', `${ref}:${file}`),
     )
     return JSON.stringify(rest)
   }
@@ -280,7 +280,7 @@ export function isReleaseMerge(root: string = process.cwd()): boolean {
       files.every(
         (file) =>
           manifests.has(file) &&
-          withoutVersion('HEAD^', file) === withoutVersion('HEAD', file)
+          withoutVersion('HEAD^', file) === withoutVersion('HEAD', file),
       )
     )
   } catch {
@@ -291,7 +291,7 @@ export function isReleaseMerge(root: string = process.cwd()): boolean {
 export function planRelease({
   root = process.cwd(),
   publishedVersions = npmVersions,
-  releaseRef
+  releaseRef,
 }: PlanOptions = {}): ReleaseReason[] {
   if (isReleaseMerge(root)) return []
   const plan: ReleaseReason[] = []
@@ -307,9 +307,9 @@ export function planRelease({
       version: releaseVersion(
         name,
         JSON.parse(read(root, manifest)).version,
-        open && JSON.parse(open).version
+        open && JSON.parse(open).version,
       ),
-      reasons
+      reasons,
     })
   }
 
@@ -319,7 +319,7 @@ export function planRelease({
     : changedSchemas(
         git(root, 'show', `${ingestReleased}:${INGEST_ZOD}`),
         read(root, INGEST_ZOD),
-        referencedSchemas(sdkSources(root))
+        referencedSchemas(sdkSources(root)),
       )
   if (schemas.length > 0) release('ingest-types', schemas)
 
@@ -336,8 +336,8 @@ export function planRelease({
         git(root, 'show', `${since}:${manifest}`),
         read(root, manifest),
         git(root, 'show', `${since}:${WORKSPACE}`),
-        read(root, WORKSPACE)
-      ).map((field) => `${manifest}#${field}`)
+        read(root, WORKSPACE),
+      ).map((field) => `${manifest}#${field}`),
     ]
     if (reasons.length > 0) release(name, reasons)
   }
@@ -346,14 +346,14 @@ export function planRelease({
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const plan = planRelease({
-    releaseRef: process.env.SDK_RELEASE_REF || undefined
+    releaseRef: process.env.SDK_RELEASE_REF || undefined,
   })
   const summary = JSON.stringify(plan)
   console.log(summary)
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `plan=${summary}\nskipped=${isReleaseMerge()}\n`
+      `plan=${summary}\nskipped=${isReleaseMerge()}\n`,
     )
   }
 }

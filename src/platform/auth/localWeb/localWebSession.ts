@@ -3,19 +3,19 @@ import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { startDesktopHostSession } from '@/platform/auth/desktopHost/desktopHostSession'
 import type {
   FailedSignIn,
-  LocalWebAuthEnvironment
+  LocalWebAuthEnvironment,
 } from '@/platform/auth/localWeb/localWebAuthBridge'
 import { createLocalWebAuthBridge } from '@/platform/auth/localWeb/localWebAuthBridge'
 import { createStorageTokenStore } from '@/platform/auth/localWeb/localWebTokenStore'
 import {
   safeLocalStorage,
-  safeSessionStorage
+  safeSessionStorage,
 } from '@/base/storage/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set([
   '127.0.0.1',
-  'localhost'
+  'localhost',
 ])
 
 const REFRESH_LOCK_NAME = 'Comfy.LocalWebSignIn.Refresh'
@@ -25,7 +25,7 @@ function reportSignInFailure(failure: FailedSignIn): void {
   reportError(new Error(`local web sign-in failed: ${failure.reason}`), {
     errorType: 'local_web_sign_in_failed',
     surface: 'auth',
-    context: { reason: failure.reason, oauthError: failure.error }
+    context: { reason: failure.reason, oauthError: failure.error },
   })
 }
 
@@ -40,7 +40,7 @@ interface SignInFailureNotices {
 
 function browserEnvironment({
   onPopupBlocked,
-  onSignInFailed
+  onSignInFailed,
 }: SignInFailureNotices): LocalWebAuthEnvironment {
   return {
     issuer: getComfyCloudBaseUrl(),
@@ -62,7 +62,7 @@ function browserEnvironment({
       reportSignInFailure(failure)
       if (failure.reason === 'popup-blocked') onPopupBlocked()
       else onSignInFailed()
-    }
+    },
   }
 }
 
@@ -70,7 +70,7 @@ export type LocalWebSessionStart = 'off' | 'started' | 'sign-in-failed'
 
 export async function startLocalWebSession(
   notices: SignInFailureNotices,
-  env: LocalWebAuthEnvironment = browserEnvironment(notices)
+  env: LocalWebAuthEnvironment = browserEnvironment(notices),
 ): Promise<LocalWebSessionStart> {
   if (!useFeatureFlags().flags.localWebSsoEnabled) return 'off'
   if (!LOOPBACK_HOSTNAMES.has(new URL(env.pageUrl()).hostname)) return 'off'

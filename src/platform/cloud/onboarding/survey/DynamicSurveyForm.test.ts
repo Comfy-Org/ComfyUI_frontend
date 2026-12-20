@@ -16,18 +16,18 @@ const renderForm = (survey: OnboardingSurvey) =>
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
+          messages: { en: enMessages },
+        }),
+      ],
     },
-    props: { survey }
+    props: { survey },
   })
 
 const clickOption = (user: ReturnType<typeof userEvent.setup>, label: string) =>
   user.click(screen.getByText(label))
 
 const firstSubmitPayload = (
-  emitted: Record<string, unknown[]>
+  emitted: Record<string, unknown[]>,
 ): Record<string, unknown> | undefined =>
   (emitted.submit[0] as [Record<string, unknown>] | undefined)?.[0]
 
@@ -41,8 +41,8 @@ const twoStepSurvey: OnboardingSurvey = {
       required: true,
       options: [
         { value: 'images', label: 'Images' },
-        { value: 'video', label: 'Video' }
-      ]
+        { value: 'video', label: 'Video' },
+      ],
     },
     {
       id: 'making',
@@ -51,10 +51,10 @@ const twoStepSurvey: OnboardingSurvey = {
       required: true,
       options: [
         { value: 'a', label: 'Making A' },
-        { value: 'b', label: 'Making B' }
-      ]
-    }
-  ]
+        { value: 'b', label: 'Making B' },
+      ],
+    },
+  ],
 }
 
 const branchedSurvey: OnboardingSurvey = {
@@ -67,8 +67,8 @@ const branchedSurvey: OnboardingSurvey = {
       required: true,
       options: [
         { value: 'workflows', label: 'Workflows' },
-        { value: 'images', label: 'Images' }
-      ]
+        { value: 'images', label: 'Images' },
+      ],
     },
     {
       id: 'focus',
@@ -76,9 +76,9 @@ const branchedSurvey: OnboardingSurvey = {
       label: 'What are you building?',
       required: true,
       showWhen: { field: 'intent', equals: 'workflows' },
-      options: [{ value: 'custom_nodes', label: 'Custom nodes' }]
-    }
-  ]
+      options: [{ value: 'custom_nodes', label: 'Custom nodes' }],
+    },
+  ],
 }
 
 describe('DynamicSurveyForm', () => {
@@ -90,7 +90,7 @@ describe('DynamicSurveyForm', () => {
     expect(screen.getByText('What do you want to make?')).toBeVisible()
     expect(screen.getByText('Images')).toBeInTheDocument()
     expect(screen.getAllByRole('button')).toHaveLength(
-      firstField.options!.length
+      firstField.options!.length,
     )
   })
 
@@ -101,7 +101,7 @@ describe('DynamicSurveyForm', () => {
     await clickOption(user, 'Images')
 
     expect(
-      await screen.findByText('Pick everything that applies')
+      await screen.findByText('Pick everything that applies'),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
   })
@@ -126,7 +126,7 @@ describe('DynamicSurveyForm', () => {
 
     await clickOption(user, 'Images')
     expect(
-      await screen.findByText('Pick everything that applies')
+      await screen.findByText('Pick everything that applies'),
     ).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Back' }))
@@ -144,7 +144,7 @@ describe('DynamicSurveyForm', () => {
     const next = await screen.findByRole('button', { name: 'Next' })
     await user.click(next)
     expect(
-      await screen.findByText('Pick everything that applies')
+      await screen.findByText('Pick everything that applies'),
     ).toBeVisible()
   })
 
@@ -161,8 +161,8 @@ describe('DynamicSurveyForm', () => {
     await waitFor(() =>
       expect(firstSubmitPayload(emitted())).toEqual({
         intent: 'workflows',
-        focus: 'custom_nodes'
-      })
+        focus: 'custom_nodes',
+      }),
     )
   })
 
@@ -178,8 +178,8 @@ describe('DynamicSurveyForm', () => {
     await waitFor(() =>
       expect(firstSubmitPayload(emitted())).toEqual({
         intent: 'images',
-        focus: ''
-      })
+        focus: '',
+      }),
     )
   })
 
@@ -197,10 +197,10 @@ describe('DynamicSurveyForm', () => {
           otherFieldId: 'sourceOther',
           options: [
             { value: 'search', label: 'Web search' },
-            { value: 'other', label: 'Somewhere else' }
-          ]
-        }
-      ]
+            { value: 'other', label: 'Somewhere else' },
+          ],
+        },
+      ],
     }
     const { emitted } = renderForm(otherSurvey)
 
@@ -210,13 +210,13 @@ describe('DynamicSurveyForm', () => {
 
     await user.type(
       await screen.findByPlaceholderText('Where did you find us?'),
-      'A newsletter'
+      'A newsletter',
     )
     await waitFor(() => expect(submit).toBeEnabled())
 
     await user.click(submit)
     await waitFor(() =>
-      expect(firstSubmitPayload(emitted())).toEqual({ source: 'A newsletter' })
+      expect(firstSubmitPayload(emitted())).toEqual({ source: 'A newsletter' }),
     )
   })
 
@@ -234,10 +234,10 @@ describe('DynamicSurveyForm', () => {
           otherFieldId: 'sourceOther',
           options: [
             { value: 'search', label: 'Web search' },
-            { value: 'other', label: 'Somewhere else' }
-          ]
-        }
-      ]
+            { value: 'other', label: 'Somewhere else' },
+          ],
+        },
+      ],
     }
     renderForm(otherSurvey)
 
@@ -246,7 +246,7 @@ describe('DynamicSurveyForm', () => {
     await user.type(input, 'x')
     await user.clear(input)
     expect(
-      await screen.findByText('Please describe your answer.')
+      await screen.findByText('Please describe your answer.'),
     ).toBeVisible()
   })
 
@@ -260,19 +260,19 @@ describe('DynamicSurveyForm', () => {
           type: 'multi',
           label: 'Pick everything that applies',
           required: true,
-          options: [{ value: 'a', label: 'Making A' }]
-        }
-      ]
+          options: [{ value: 'a', label: 'Making A' }],
+        },
+      ],
     })
 
     expect(
-      screen.queryByText('Please select at least one option.')
+      screen.queryByText('Please select at least one option.'),
     ).not.toBeInTheDocument()
 
     await user.click(screen.getByText('Making A'))
     await user.click(screen.getByText('Making A'))
     expect(
-      await screen.findByText('Please select at least one option.')
+      await screen.findByText('Please select at least one option.'),
     ).toBeVisible()
   })
 
@@ -287,17 +287,17 @@ describe('DynamicSurveyForm', () => {
           label: 'Optional question?',
           options: [
             { value: 'a', label: 'A' },
-            { value: 'b', label: 'B' }
-          ]
+            { value: 'b', label: 'B' },
+          ],
         },
         {
           id: 'q2',
           type: 'single',
           label: 'Required question?',
           required: true,
-          options: [{ value: 'c', label: 'C' }]
-        }
-      ]
+          options: [{ value: 'c', label: 'C' }],
+        },
+      ],
     })
 
     const next = screen.getByRole('button', { name: 'Next' })
@@ -315,22 +315,22 @@ describe('DynamicSurveyForm', () => {
           createI18n({
             legacy: false,
             locale: 'en',
-            messages: { en: enMessages }
-          })
-        ]
+            messages: { en: enMessages },
+          }),
+        ],
       },
-      props: { survey: twoStepSurvey }
+      props: { survey: twoStepSurvey },
     })
 
     await clickOption(user, 'Images')
     expect(
-      await screen.findByText('Pick everything that applies')
+      await screen.findByText('Pick everything that applies'),
     ).toBeVisible()
 
     await rerender({ survey: branchedSurvey })
     expect(await screen.findByText('What do you want to make?')).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: 'Back' })
+      screen.queryByRole('button', { name: 'Back' }),
     ).not.toBeInTheDocument()
   })
 
@@ -342,9 +342,9 @@ describe('DynamicSurveyForm', () => {
             legacy: false,
             locale: 'ko',
             fallbackLocale: 'en',
-            messages: { en: enMessages, ko: { g: { next: '다음' } } }
-          })
-        ]
+            messages: { en: enMessages, ko: { g: { next: '다음' } } },
+          }),
+        ],
       },
       props: {
         survey: {
@@ -357,12 +357,12 @@ describe('DynamicSurveyForm', () => {
               required: true,
               options: [
                 { value: 'images', label: { en: 'Images', ko: '이미지' } },
-                { value: 'video', label: { en: 'Video' } }
-              ]
-            }
-          ]
-        }
-      }
+                { value: 'video', label: { en: 'Video' } },
+              ],
+            },
+          ],
+        },
+      },
     })
 
     expect(screen.getByText('무엇을 만들 건가요?')).toBeVisible()

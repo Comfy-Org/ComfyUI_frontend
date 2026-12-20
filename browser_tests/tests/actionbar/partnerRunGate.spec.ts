@@ -17,7 +17,7 @@ const PARTNER_NODE_DISPLAY_NAME = 'Flux 1.1 [pro] Ultra Image'
 
 test.describe('Partner nodes run gate (local, signed out)', () => {
   test('replaces Run with "Sign in to run" and opens the partner sign-in dialog', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
@@ -26,12 +26,12 @@ test.describe('Partner nodes run gate (local, signed out)', () => {
     await comfyPage.workflow.loadWorkflow(PARTNER_WORKFLOW)
 
     const signInButton = page.getByTestId(
-      TestIds.partnerNodes.signInToRunButton
+      TestIds.partnerNodes.signInToRunButton,
     )
     await expect(signInButton).toBeVisible()
     await expect(page.getByTestId(TestIds.topbar.queueButton)).toHaveCount(0)
     await expect(
-      page.getByTestId(TestIds.partnerNodes.runGateCaption)
+      page.getByTestId(TestIds.partnerNodes.runGateCaption),
     ).toContainText('Partner nodes require an account')
 
     await signInButton.click()
@@ -49,7 +49,7 @@ test.describe('Partner nodes run gate (local, signed out)', () => {
   })
 
   test('does not auto-queue a gated graph when Run (on change) is already active', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
@@ -60,7 +60,7 @@ test.describe('Partner nodes run gate (local, signed out)', () => {
 
     await comfyPage.workflow.loadWorkflow(PARTNER_WORKFLOW)
     await expect(
-      page.getByTestId(TestIds.partnerNodes.signInToRunButton)
+      page.getByTestId(TestIds.partnerNodes.signInToRunButton),
     ).toBeVisible()
 
     await page.evaluate(() => {
@@ -72,7 +72,7 @@ test.describe('Partner nodes run gate (local, signed out)', () => {
 
     const changed = await page.evaluate(() => {
       const node = window.app!.graph._nodes.find(
-        (n) => n.widgets && n.widgets.length > 0
+        (n) => n.widgets && n.widgets.length > 0,
       )
       const widget = node?.widgets?.[0]
       if (!widget) return false
@@ -112,7 +112,7 @@ apiKeyAuthFixture.describe('Partner nodes run gate (local, API key)', () => {
       await comfyPage.nextFrame()
 
       const signInButton = page.getByTestId(
-        TestIds.partnerNodes.signInToRunButton
+        TestIds.partnerNodes.signInToRunButton,
       )
       await expect(page.getByTestId(TestIds.topbar.queueButton)).toBeVisible()
       await expect(signInButton).toHaveCount(0)
@@ -121,13 +121,13 @@ apiKeyAuthFixture.describe('Partner nodes run gate (local, API key)', () => {
         (response) =>
           response.request().method() === 'POST' &&
           response.url().endsWith('/customers') &&
-          response.status() === 201
+          response.status() === 201,
       )
       releaseValidation()
       await validationResponse
       await comfyPage.nextFrame()
       await expect(page.getByTestId(TestIds.topbar.queueButton)).toBeVisible()
       await expect(signInButton).toHaveCount(0)
-    }
+    },
   )
 })

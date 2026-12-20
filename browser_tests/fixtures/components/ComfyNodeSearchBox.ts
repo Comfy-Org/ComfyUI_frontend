@@ -8,7 +8,7 @@ class ComfyNodeSearchFilterSelectionPanel {
   constructor(public readonly page: Page) {
     this.root = page.getByRole('dialog', { name: 'Add node filter condition' })
     this.header = this.root.getByRole('heading', {
-      name: 'Add node filter condition'
+      name: 'Add node filter condition',
     })
   }
 
@@ -44,12 +44,12 @@ export class ComfyNodeSearchBox {
 
   constructor(public readonly page: Page) {
     this.input = page.locator(
-      '.comfy-vue-node-search-container input[type="text"]'
+      '.comfy-vue-node-search-container input[type="text"]',
     )
     this.resultsListbox = page.getByRole('listbox')
     this.resultOptions = this.resultsListbox.getByRole('option')
     this.filterButton = page.locator(
-      '.comfy-vue-node-search-container .filter-button'
+      '.comfy-vue-node-search-container .filter-button',
     )
     this.filterChips = page.getByTestId('node-search-filter-chip')
     this.filterSelectionPanel = new ComfyNodeSearchFilterSelectionPanel(page)
@@ -57,7 +57,7 @@ export class ComfyNodeSearchBox {
 
   async fillAndSelectFirstNode(
     nodeName: string,
-    options?: { suggestionIndex?: number; exact?: boolean }
+    options?: { suggestionIndex?: number; exact?: boolean },
   ) {
     await this.input.waitFor({ state: 'visible' })
     await this.input.fill(nodeName)

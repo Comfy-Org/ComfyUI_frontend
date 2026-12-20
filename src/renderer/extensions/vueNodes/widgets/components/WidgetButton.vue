@@ -20,14 +20,14 @@ import {
   widgetLabel,
   widgetLive,
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { invokeButtonWidgetCallback } from '@/renderer/extensions/vueNodes/widgets/utils/invokeButtonWidgetCallback'
 import { useApp } from '@/scripts/appInstance'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   BADGE_EXCLUDED_PROPS,
-  filterWidgetProps
+  filterWidgetProps,
 } from '@/utils/widgetPropFilter'
 
 const { widgetId } = defineProps<{
@@ -39,7 +39,7 @@ const options = computed(() => widgetOptions(widgetId))
 const BUTTON_EXCLUDED_PROPS = [...BADGE_EXCLUDED_PROPS, 'iconClass'] as const
 
 const filteredProps = computed(() =>
-  filterWidgetProps(options.value, BUTTON_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, BUTTON_EXCLUDED_PROPS),
 )
 
 const handleClick = (click: MouseEvent) => {

@@ -8,16 +8,16 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type {
   AgentMessages,
-  TurnId
+  TurnId,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   toTurnId,
   zAgentMessages,
-  zAgentWsEvent
+  zAgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   AgentChatEvent,
-  CanvasSyncEvidence
+  CanvasSyncEvidence,
 } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { askIdOf } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
@@ -31,18 +31,18 @@ const chat = (raw: unknown): AgentChatEvent => zAgentWsEvent.parse(raw)
 const thinking = (id: string, delta: string): AgentChatEvent =>
   chat({
     type: 'agent_thinking',
-    data: { delta, message_id: id, thread_id: 'th' }
+    data: { delta, message_id: id, thread_id: 'th' },
   })
 const delta = (id: string, text: string): AgentChatEvent =>
   chat({
     type: 'agent_message_delta',
-    data: { delta: text, message_id: id, thread_id: 'th' }
+    data: { delta: text, message_id: id, thread_id: 'th' },
   })
 const toolCall = (
   id: string,
   name: string,
   status: string,
-  correlation?: { workflow_id: string; op_ids: string[] }
+  correlation?: { workflow_id: string; op_ids: string[] },
 ): AgentChatEvent =>
   chat({
     type: 'agent_tool_call',
@@ -52,22 +52,22 @@ const toolCall = (
       status,
       ...correlation,
       message_id: id,
-      thread_id: 'th'
-    }
+      thread_id: 'th',
+    },
   })
 const liveCanvasEvidence = (
   workflowId: string,
-  opIds: readonly string[] = []
+  opIds: readonly string[] = [],
 ): CanvasSyncEvidence => ({ workflowId, opIds, isLive: true })
 const done = (id: string): AgentChatEvent =>
   chat({
     type: 'agent_message_done',
-    data: { message_id: id, thread_id: 'th', usage: null }
+    data: { message_id: id, thread_id: 'th', usage: null },
   })
 const runApproval = (
   id: string,
   askId: string,
-  overrides: Record<string, unknown> = {}
+  overrides: Record<string, unknown> = {},
 ): AgentChatEvent =>
   chat({
     type: 'agent_ask',
@@ -79,13 +79,13 @@ const runApproval = (
       prompt: 'Run workflow?',
       options: [
         { id: 'run', label: 'Run' },
-        { id: 'cancel', label: 'Cancel' }
+        { id: 'cancel', label: 'Cancel' },
       ],
       min_selections: 1,
       max_selections: 1,
       allow_other: false,
-      ...overrides
-    }
+      ...overrides,
+    },
   })
 const askResolved = (id: string, askId: string): AgentChatEvent =>
   chat({
@@ -95,8 +95,8 @@ const askResolved = (id: string, askId: string): AgentChatEvent =>
       thread_id: 'th',
       ask_id: askId,
       status: 'answered',
-      selected: ['run']
-    }
+      selected: ['run'],
+    },
   })
 
 const T1 = 't1' as TurnId
@@ -107,7 +107,7 @@ const historyRow = (
   role: 'user' | 'assistant',
   turnId: string,
   text: string,
-  id: string = `row-${seq}`
+  id: string = `row-${seq}`,
 ): AgentMessages[number] => ({
   id,
   thread_id: 'th',
@@ -115,13 +115,13 @@ const historyRow = (
   role,
   status: 'complete',
   turn_id: turnId,
-  content: { text }
+  content: { text },
 })
 
 const parkedApprovalTranscript = (threadId: string): AgentMessages => [
   {
     ...historyRow(1, 'user', 'turn-1', 'Run it', 'user-message-1'),
-    thread_id: threadId
+    thread_id: threadId,
   },
   zAgentMessages.parse([
     {
@@ -139,41 +139,41 @@ const parkedApprovalTranscript = (threadId: string): AgentMessages => [
         prompt: 'Run workflow?',
         options: [
           { id: 'run', label: 'Run' },
-          { id: 'cancel', label: 'Cancel' }
+          { id: 'cancel', label: 'Cancel' },
         ],
         min_selections: 1,
         max_selections: 1,
-        allow_other: false
-      }
-    }
-  ])[0]
+        allow_other: false,
+      },
+    },
+  ])[0],
 ]
 
 const activeTab = (
   workflowId: string,
   id?: string,
-  threadId = 'th'
+  threadId = 'th',
 ): AgentChatEvent =>
   chat({
     type: 'agent_active_tab',
-    data: { workflow_id: workflowId, message_id: id, thread_id: threadId }
+    data: { workflow_id: workflowId, message_id: id, thread_id: threadId },
   })
 
 type ConversationStore = ReturnType<typeof useAgentConversationStore>
 
 const tabLinkIds = (store: ReturnType<typeof useAgentConversationStore>) =>
   store.messages.flatMap((m) =>
-    m.parts.flatMap((p) => (p.type === 'tabLink' ? [p.workflowId] : []))
+    m.parts.flatMap((p) => (p.type === 'tabLink' ? [p.workflowId] : [])),
   )
 
 const partTexts = (store: ReturnType<typeof useAgentConversationStore>) =>
   store.messages.flatMap((m) =>
-    m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : []))
+    m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])),
   )
 
 function messageTexts(
   store: ReturnType<typeof useAgentConversationStore>,
-  id: TurnId
+  id: TurnId,
 ): string[] | undefined {
   return store.messages
     .find((m) => m.id === id)
@@ -192,16 +192,16 @@ describe('useAgentConversationStore', () => {
         data: {
           message_id: id,
           thread_id: 'th',
-          usage: { charge_micro_usd: chargeMicroUsd }
-        }
+          usage: { charge_micro_usd: chargeMicroUsd },
+        },
       })
     const settledTurn = (
       turnId: string,
       assistantRowId: string,
-      seq = 1
+      seq = 1,
     ): AgentMessages => [
       historyRow(seq, 'user', turnId, 'Add a KSampler node.', `user-${seq}`),
-      historyRow(seq + 1, 'assistant', turnId, 'Done.', assistantRowId)
+      historyRow(seq + 1, 'assistant', turnId, 'Done.', assistantRowId),
     ]
 
     it('keeps the served charge when the same thread rehydrates', () => {
@@ -228,14 +228,14 @@ describe('useAgentConversationStore', () => {
 
       store.hydrate([
         ...settledTurn(TURN_A, ROW_A),
-        ...settledTurn(TURN_B, ROW_B, 3)
+        ...settledTurn(TURN_B, ROW_B, 3),
       ])
 
       expect(
-        store.messages.find((message) => message.id === TURN_A)?.creditsUsed
+        store.messages.find((message) => message.id === TURN_A)?.creditsUsed,
       ).toBeCloseTo(1.274)
       expect(
-        store.messages.find((message) => message.id === TURN_B)?.creditsUsed
+        store.messages.find((message) => message.id === TURN_B)?.creditsUsed,
       ).toBeUndefined()
     })
 
@@ -251,7 +251,7 @@ describe('useAgentConversationStore', () => {
       store.hydrate(settledTurn(TURN_A, ROW_A))
 
       expect(
-        store.messages.find((message) => message.id === TURN_A)?.creditsUsed
+        store.messages.find((message) => message.id === TURN_A)?.creditsUsed,
       ).toBeCloseTo(1.274)
     })
   })
@@ -262,13 +262,13 @@ describe('useAgentConversationStore', () => {
     watch(
       () => [store.status, store.activeTurnId] as const,
       ([status, turnId]) => observations.push([status, turnId]),
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
 
     store.startTurn(T1)
 
     expect(observations.filter(([status]) => status !== 'idle')).toEqual([
-      ['streaming', T1]
+      ['streaming', T1],
     ])
   })
 
@@ -346,12 +346,12 @@ describe('useAgentConversationStore', () => {
         wait_seconds: 0,
         limit: 4,
         thread_id: 'th',
-        message_id: T1
-      }
+        message_id: T1,
+      },
     })
 
     const activeAssistant = store.entries.find(
-      (entry) => entry.role === 'assistant'
+      (entry) => entry.role === 'assistant',
     )
     expect(activeAssistant?.waitHint).toBeUndefined()
 
@@ -359,14 +359,14 @@ describe('useAgentConversationStore', () => {
     store.hydrate([])
     store.resumeBackgroundTurn()
     const restoredAssistant = store.entries.find(
-      (entry) => entry.role === 'assistant'
+      (entry) => entry.role === 'assistant',
     )
     expect(restoredAssistant?.waitHint).toEqual({
       messageId: T1,
       reason: 'turn_user_full',
       position: 0,
       limit: 4,
-      episode: 1
+      episode: 1,
     })
   })
 
@@ -384,8 +384,8 @@ describe('useAgentConversationStore', () => {
         wait_seconds: 0,
         limit: 4,
         thread_id: 'th',
-        message_id: T1
-      }
+        message_id: T1,
+      },
     })
     store.stashActiveTurn()
 
@@ -394,13 +394,13 @@ describe('useAgentConversationStore', () => {
       {
         ...historyRow(2, 'assistant', 'server-turn-1', '', T1),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     store.resumeBackgroundTurn()
 
     const restoredAssistant = store.entries.find(
-      (entry) => entry.role === 'assistant'
+      (entry) => entry.role === 'assistant',
     )
     expect(restoredAssistant?.id).toBe('server-turn-1')
     expect(restoredAssistant?.waitHint?.messageId).toBe(T1)
@@ -413,8 +413,8 @@ describe('useAgentConversationStore', () => {
       {
         ...historyRow(2, 'assistant', 'server-turn-1', '', T1),
         content: {},
-        status: 'streaming' as const
-      }
+        status: 'streaming' as const,
+      },
     ]
     const waitFrame = () => ({
       type: 'agent_turn_status' as const,
@@ -425,12 +425,12 @@ describe('useAgentConversationStore', () => {
         wait_seconds: 0,
         limit: 4,
         thread_id: 'th',
-        message_id: T1
-      }
+        message_id: T1,
+      },
     })
     const activeWaitEpisode = () => {
       const assistant = store.entries.find(
-        (entry) => entry.role === 'assistant'
+        (entry) => entry.role === 'assistant',
       )
       return assistant?.role === 'assistant'
         ? assistant.waitHint?.episode
@@ -467,8 +467,8 @@ describe('useAgentConversationStore', () => {
       {
         ...historyRow(2, 'assistant', 'server-turn-1', '', T1),
         content: {},
-        status: 'streaming' as const
-      }
+        status: 'streaming' as const,
+      },
     ]
     const waitFrame = () => ({
       type: 'agent_turn_status' as const,
@@ -479,12 +479,12 @@ describe('useAgentConversationStore', () => {
         wait_seconds: 0,
         limit: 4,
         thread_id: 'th',
-        message_id: T1
-      }
+        message_id: T1,
+      },
     })
     const activeWaitEpisode = () => {
       const assistant = store.entries.find(
-        (entry) => entry.role === 'assistant'
+        (entry) => entry.role === 'assistant',
       )
       return assistant?.role === 'assistant'
         ? assistant.waitHint?.episode
@@ -521,8 +521,8 @@ describe('useAgentConversationStore', () => {
       {
         ...historyRow(2, 'assistant', serverTurnId, '', turnId),
         content: {},
-        status: 'streaming' as const
-      }
+        status: 'streaming' as const,
+      },
     ]
     const waitFrame = (turnId: TurnId) => ({
       type: 'agent_turn_status' as const,
@@ -533,12 +533,12 @@ describe('useAgentConversationStore', () => {
         wait_seconds: 0,
         limit: 4,
         thread_id: 'th',
-        message_id: turnId
-      }
+        message_id: turnId,
+      },
     })
     const activeWaitEpisode = () => {
       const assistant = store.entries.find(
-        (entry) => entry.role === 'assistant'
+        (entry) => entry.role === 'assistant',
       )
       return assistant?.role === 'assistant'
         ? assistant.waitHint?.episode
@@ -665,11 +665,11 @@ describe('useAgentConversationStore', () => {
     store.startTurn(T1)
     store.ingest(toolCall('t1', 'add_node', 'success'))
     expect(
-      store.messages[0].parts.find((part) => part.type === 'tool')
+      store.messages[0].parts.find((part) => part.type === 'tool'),
     ).toMatchObject({
       type: 'tool',
       name: 'add_node',
-      ok: true
+      ok: true,
     })
   })
 
@@ -696,8 +696,8 @@ describe('useAgentConversationStore', () => {
     store.ingest(
       toolCall('t1', 'add_node', 'success', {
         workflow_id: workflowId,
-        op_ids: ['op-add']
-      })
+        op_ids: ['op-add'],
+      }),
     )
     store.ingest(activeTab(laterWorkflowId, 't1'))
     store.ingest(done('t1'))
@@ -705,18 +705,18 @@ describe('useAgentConversationStore', () => {
     expect(store.messages[0].streaming).toBe(false)
     expect(store.messages[0].parts).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ type: 'tool', state: 'streaming' })
-      ])
+        expect.objectContaining({ type: 'tool', state: 'streaming' }),
+      ]),
     )
 
     store.notifyCanvasCaughtUp(
-      liveCanvasEvidence(workflowId.toUpperCase(), ['op-add'])
+      liveCanvasEvidence(workflowId.toUpperCase(), ['op-add']),
     )
 
     expect(store.messages[0].parts).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ type: 'tool', state: 'done' })
-      ])
+        expect.objectContaining({ type: 'tool', state: 'done' }),
+      ]),
     )
   })
 
@@ -725,7 +725,7 @@ describe('useAgentConversationStore', () => {
     let outcomeCount = 0
     store.setCanvasSyncGate(
       () => 'awaiting',
-      () => outcomeCount
+      () => outcomeCount,
     )
     store.startTurn(T1)
 
@@ -734,22 +734,22 @@ describe('useAgentConversationStore', () => {
     store.ingest(toolCall('t1', 'add_node', 'success'))
 
     expect(
-      store.messages[0].parts.find((part) => part.type === 'tool')
+      store.messages[0].parts.find((part) => part.type === 'tool'),
     ).toMatchObject({
       type: 'tool',
-      state: 'done'
+      state: 'done',
     })
   })
 
   it.for([
     {
       mismatch: 'workflow',
-      evidence: liveCanvasEvidence('different-workflow', ['op-add'])
+      evidence: liveCanvasEvidence('different-workflow', ['op-add']),
     },
     {
       mismatch: 'operation',
-      evidence: liveCanvasEvidence('workflow', ['different-op'])
-    }
+      evidence: liveCanvasEvidence('workflow', ['different-op']),
+    },
   ])(
     'keeps a held tool call waiting when the $mismatch does not match',
     ({ evidence }) => {
@@ -759,16 +759,16 @@ describe('useAgentConversationStore', () => {
       store.ingest(
         toolCall('t1', 'add_node', 'success', {
           workflow_id: 'workflow',
-          op_ids: ['op-add']
-        })
+          op_ids: ['op-add'],
+        }),
       )
 
       store.notifyCanvasCaughtUp(evidence)
 
       expect(
-        store.messages[0].parts.find((part) => part.type === 'tool')
+        store.messages[0].parts.find((part) => part.type === 'tool'),
       ).toMatchObject({ state: 'streaming' })
-    }
+    },
   )
 
   it('keeps the newest inactive retirement when live asks fill the history', () => {
@@ -783,7 +783,7 @@ describe('useAgentConversationStore', () => {
         { status: 'retired' },
         'th-A',
         true,
-        liveTurnId
+        liveTurnId,
       )
     }
 
@@ -804,7 +804,7 @@ describe('useAgentConversationStore', () => {
     ({ scope }) => {
       const store = useAgentConversationStore()
       const [row] = parkedApprovalTranscript('th-A').filter(
-        (message) => message.role === 'assistant'
+        (message) => message.role === 'assistant',
       )
       store.setThreadId('th-A')
       if (scope === 'background') {
@@ -813,14 +813,14 @@ describe('useAgentConversationStore', () => {
       }
       store.hydrate([
         { ...row, id: 'earlier-row' },
-        { ...row, id: 'latest-row', seq: row.seq + 1, pending_ask: undefined }
+        { ...row, id: 'latest-row', seq: row.seq + 1, pending_ask: undefined },
       ])
       store.retireAsk(
         'earlier-ask',
         { status: 'retired' },
         'th-A',
         true,
-        toTurnId('earlier-row')
+        toTurnId('earlier-row'),
       )
 
       if (scope === 'background') {
@@ -832,7 +832,7 @@ describe('useAgentConversationStore', () => {
         store.retireAsk(`inactive-ask-${index}`, { status: 'retired' }, 'th-A')
 
       expect(store.isAskRetired('earlier-ask', 'th-A')).toBe(true)
-    }
+    },
   )
 
   it('keeps the retirement timer when answer reporting is awaiting a frame', () => {
@@ -881,7 +881,7 @@ describe('useAgentConversationStore', () => {
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   it('keeps an unresolved answer marker when its retired session cannot report', () => {
@@ -896,7 +896,7 @@ describe('useAgentConversationStore', () => {
       vi.advanceTimersByTime(60_000)
 
       expect(store.asksAwaitingResolution()).toEqual([
-        { askId: 'turn-1:call-1', kind: 'accepted', owner: 'th-A' }
+        { askId: 'turn-1:call-1', kind: 'accepted', owner: 'th-A' },
       ])
     } finally {
       vi.useRealTimers()
@@ -949,7 +949,7 @@ describe('useAgentConversationStore', () => {
       store.markAskAwaitingResolution(
         'turn-1:call-1',
         'accepted',
-        firstReporter
+        firstReporter,
       )
       vi.advanceTimersByTime(10_000)
 
@@ -957,7 +957,7 @@ describe('useAgentConversationStore', () => {
       store.markAskAwaitingResolution(
         'turn-1:call-1',
         'accepted',
-        successorReporter
+        successorReporter,
       )
       vi.advanceTimersByTime(5_000)
 
@@ -982,7 +982,7 @@ describe('useAgentConversationStore', () => {
       vi.advanceTimersByTime(60_000)
 
       expect(store.asksAwaitingResolution()).toEqual([
-        { askId: 'turn-1:call-1', kind: 'accepted', owner: 'th-A' }
+        { askId: 'turn-1:call-1', kind: 'accepted', owner: 'th-A' },
       ])
       expect(store.isAskRetired('turn-1:call-1', 'th-A')).toBe(true)
     } finally {
@@ -1008,16 +1008,16 @@ describe('useAgentConversationStore', () => {
     store.notifyCanvasCaughtUp()
 
     expect(
-      store.messages[0].parts.find((part) => part.type === 'tool')
+      store.messages[0].parts.find((part) => part.type === 'tool'),
     ).toMatchObject({
       type: 'tool',
-      state: 'done'
+      state: 'done',
     })
     expect(
-      store.messages[1].parts.find((part) => part.type === 'tool')
+      store.messages[1].parts.find((part) => part.type === 'tool'),
     ).toMatchObject({
       type: 'tool',
-      state: 'done'
+      state: 'done',
     })
   })
 
@@ -1029,20 +1029,20 @@ describe('useAgentConversationStore', () => {
     store.ingest(
       toolCall('t1', 'add_node', 'success', {
         workflow_id: workflowId,
-        op_ids: ['op-add']
-      })
+        op_ids: ['op-add'],
+      }),
     )
     expect(
-      store.messages[0].parts.find((part) => part.type === 'tool')
+      store.messages[0].parts.find((part) => part.type === 'tool'),
     ).toMatchObject({ state: 'streaming' })
 
     store.abortActiveTurn()
 
     expect(
-      store.messages[0].parts.find((part) => part.type === 'tool')
+      store.messages[0].parts.find((part) => part.type === 'tool'),
     ).toMatchObject({
       state: 'done',
-      ok: true
+      ok: true,
     })
   })
 
@@ -1058,14 +1058,14 @@ describe('useAgentConversationStore', () => {
       historyRow(2, 'assistant', 'turn-a', 'partial', 't1'),
       {
         ...historyRow(3, 'assistant', 'turn-a', '', 't2'),
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     store.resumeBackgroundTurn()
 
     expect(store.activeTurnId).toBe('t1')
     expect(store.messages.filter((message) => message.streaming)).toHaveLength(
-      1
+      1,
     )
     expect(store.messages[0].id).toBe('turn-a')
   })
@@ -1081,8 +1081,8 @@ describe('useAgentConversationStore', () => {
       {
         ...historyRow(2, 'assistant', 'turn-a', '', 't1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     store.startTurn(T2)
     store.ingest(delta('t2', 'newer'))
@@ -1095,7 +1095,7 @@ describe('useAgentConversationStore', () => {
     const newer = store.messages.find((message) => message.id === 't2')
     expect(newer?.streaming).toBe(false)
     expect(
-      newer?.parts.flatMap((part) => (part.type === 'text' ? [part.text] : []))
+      newer?.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
     ).toEqual(['newer and more'])
   })
 
@@ -1111,8 +1111,8 @@ describe('useAgentConversationStore', () => {
       {
         ...historyRow(2, 'assistant', 'turn-a', '', 't1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     store.startTurn(T2)
     store.ingest(delta('t2', 'newer'))
@@ -1127,7 +1127,7 @@ describe('useAgentConversationStore', () => {
 
     expect(store.messages.find((m) => m.id === 'turn-a')?.streaming).toBe(false)
     expect(messageTexts(store, 'turn-a' as TurnId)).toEqual([
-      'older and complete'
+      'older and complete',
     ])
     expect(store.messages.find((m) => m.id === 't2')?.streaming).toBe(false)
     expect(messageTexts(store, T2)).toEqual(['newer'])
@@ -1136,8 +1136,8 @@ describe('useAgentConversationStore', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        tags: expect.objectContaining({ reason: 'settled-turn' })
-      })
+        tags: expect.objectContaining({ reason: 'settled-turn' }),
+      }),
     )
   })
 
@@ -1154,8 +1154,8 @@ describe('useAgentConversationStore', () => {
       {
         ...historyRow(2, 'assistant', 'turn-a', '', 't1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     store.startTurn(T2)
     store.recordUser(T2, 'second')
@@ -1171,7 +1171,7 @@ describe('useAgentConversationStore', () => {
       'user:turn-a',
       'assistant:turn-a',
       'user:t2',
-      'assistant:t2'
+      'assistant:t2',
     ])
     expect(messageTexts(store, 'turn-a' as TurnId)).toEqual(['older'])
     expect(messageTexts(store, T2)).toEqual(['newer'])
@@ -1191,7 +1191,7 @@ describe('useAgentConversationStore', () => {
     store.setThreadId('th')
     store.hydrate([
       historyRow(1, 'user', 'turn-a', 'earlier', 'u1'),
-      historyRow(2, 'assistant', 'turn-a', 'reply', 'a1')
+      historyRow(2, 'assistant', 'turn-a', 'reply', 'a1'),
     ])
     store.resumeBackgroundTurn()
 
@@ -1223,7 +1223,7 @@ describe('useAgentConversationStore', () => {
       'assistant:t1',
       'assistant:t2',
       'user:t1',
-      'user:t2'
+      'user:t2',
     ])
     expect(messageTexts(store, T1)).toEqual(['first'])
     expect(messageTexts(store, T2)).toEqual(['second'])
@@ -1275,8 +1275,8 @@ describe('useAgentConversationStore', () => {
       historyRow(1, 'user', 'turn-a', 'go', 'u1'),
       {
         ...historyRow(2, 'assistant', 'turn-a', '', 't3'),
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     expect(store.activeTurnId).toBe('t3')
     store.ingest(done('t3'))
@@ -1299,13 +1299,13 @@ describe('useAgentConversationStore', () => {
     store.stashActiveTurn()
     store.ingest(done('t1'))
     expect(
-      store.messages[0].parts.find((part) => part.type === 'tool')
+      store.messages[0].parts.find((part) => part.type === 'tool'),
     ).toMatchObject({ state: 'streaming' })
 
     store.resumeBackgroundTurn()
 
     expect(
-      store.messages[0].parts.find((part) => part.type === 'tool')
+      store.messages[0].parts.find((part) => part.type === 'tool'),
     ).toMatchObject({ state: 'done' })
   })
 
@@ -1318,7 +1318,7 @@ describe('useAgentConversationStore', () => {
 
     store.hydrate([
       historyRow(1, 'user', 't1', 'go'),
-      historyRow(2, 'assistant', 't1', 'authoritative reply', 't1')
+      historyRow(2, 'assistant', 't1', 'authoritative reply', 't1'),
     ])
 
     vi.advanceTimersByTime(30_000)
@@ -1337,7 +1337,7 @@ describe('useAgentConversationStore', () => {
 
     store.hydrate([
       historyRow(1, 'user', 't1', 'go'),
-      historyRow(2, 'assistant', 't1', 'authoritative reply', 't1')
+      historyRow(2, 'assistant', 't1', 'authoritative reply', 't1'),
     ])
     store.resumeBackgroundTurn()
 
@@ -1355,7 +1355,7 @@ describe('useAgentConversationStore', () => {
     store.ingest(toolCall('t1', 'add_node', 'success'))
 
     expect(
-      store.messages[0].parts.find((part) => part.type === 'tool')
+      store.messages[0].parts.find((part) => part.type === 'tool'),
     ).toMatchObject({ state: 'streaming' })
   })
 
@@ -1378,19 +1378,19 @@ describe('useAgentConversationStore', () => {
             kind: 'run_approval',
             context: {
               workflow_id: 'workflow-1',
-              workflow_name: 'Portrait workflow'
+              workflow_name: 'Portrait workflow',
             },
             prompt: 'Run workflow “Portrait workflow”?',
             options: [
               { id: 'run', label: 'Run' },
-              { id: 'cancel', label: 'Cancel' }
+              { id: 'cancel', label: 'Cancel' },
             ],
             min_selections: 1,
             max_selections: 1,
-            allow_other: false
-          }
-        }
-      ])[0]
+            allow_other: false,
+          },
+        },
+      ])[0],
     ])
 
     expect(store.activeTurnId).toBe('assistant-message-1')
@@ -1399,14 +1399,14 @@ describe('useAgentConversationStore', () => {
       type: 'runApproval',
       askId: 'turn-1:call-1',
       workflowId: 'workflow-1',
-      workflowName: 'Portrait workflow'
+      workflowName: 'Portrait workflow',
     })
 
     store.ingest(askResolved('assistant-message-1', 'turn-1:call-1'))
     store.ingest(delta('assistant-message-1', 'Running now.'))
 
     expect(
-      store.messages[0].parts.some((part) => part.type === 'runApproval')
+      store.messages[0].parts.some((part) => part.type === 'runApproval'),
     ).toBe(false)
     expect(partTexts(store)).toContain('Running now.')
     expect(store.isStreaming).toBe(true)
@@ -1423,11 +1423,11 @@ describe('useAgentConversationStore', () => {
       prompt: 'Which style?',
       options: [
         { id: 'oil', label: 'Oil' },
-        { id: 'ink', label: 'Ink' }
+        { id: 'ink', label: 'Ink' },
       ],
       min_selections: 1,
       max_selections: 1,
-      allow_other: true
+      allow_other: true,
     }
     const askUserTranscript = (): AgentMessages => [
       historyRow(1, 'user', 'turn-1', 'Paint it', 'user-message-1'),
@@ -1439,15 +1439,15 @@ describe('useAgentConversationStore', () => {
           role: 'assistant',
           status: 'streaming',
           turn_id: 'turn-1',
-          pending_ask: pendingAskUser
-        }
-      ])[0]
+          pending_ask: pendingAskUser,
+        },
+      ])[0],
     ]
     const askUserCards = (
-      store: ReturnType<typeof useAgentConversationStore>
+      store: ReturnType<typeof useAgentConversationStore>,
     ) =>
       store.messages.flatMap((message) =>
-        message.parts.filter((part) => part.type === 'askUser')
+        message.parts.filter((part) => part.type === 'askUser'),
       )
 
     it('restores a pending question as the live turn', () => {
@@ -1458,7 +1458,7 @@ describe('useAgentConversationStore', () => {
       expect(store.activeTurnId).toBe('assistant-message-1')
       expect(store.isStreaming).toBe(true)
       expect(askUserCards(store)).toEqual([
-        expect.objectContaining({ askId: 'turn-1:call-1' })
+        expect.objectContaining({ askId: 'turn-1:call-1' }),
       ])
     })
 
@@ -1470,8 +1470,8 @@ describe('useAgentConversationStore', () => {
       store.ingest(
         chat({
           type: 'agent_ask',
-          data: { ...pendingAskUser, thread_id: 'th' }
-        })
+          data: { ...pendingAskUser, thread_id: 'th' },
+        }),
       )
 
       expect(askUserCards(store)).toHaveLength(1)
@@ -1490,15 +1490,15 @@ describe('useAgentConversationStore', () => {
             thread_id: 'th',
             ask_id: 'turn-1:call-1',
             status: 'answered',
-            selected: ['ink']
-          }
-        })
+            selected: ['ink'],
+          },
+        }),
       )
 
       expect(askUserCards(store)).toEqual([
         expect.objectContaining({
-          resolution: { status: 'answered', selected: ['ink'] }
-        })
+          resolution: { status: 'answered', selected: ['ink'] },
+        }),
       ])
       expect(store.isStreaming).toBe(true)
     })
@@ -1512,7 +1512,7 @@ describe('useAgentConversationStore', () => {
           ...pendingAskUser,
           ask_id: 'turn-1:call-2',
           kind,
-          thread_id: 'th'
+          thread_id: 'th',
         }
         store.hydrate(askUserTranscript())
         store.ingest(chat({ type: 'agent_ask', data: ask }))
@@ -1521,9 +1521,9 @@ describe('useAgentConversationStore', () => {
         store.ingest(chat({ type: 'agent_ask', data: ask }))
 
         expect(
-          store.messages.flatMap((message) => message.parts.map(askIdOf))
+          store.messages.flatMap((message) => message.parts.map(askIdOf)),
         ).not.toContain('turn-1:call-2')
-      }
+      },
     )
 
     it('keeps the server answer through a later commit and refetch', () => {
@@ -1534,19 +1534,19 @@ describe('useAgentConversationStore', () => {
       store.retireAsk(
         'turn-1:call-1',
         { status: 'answered', selected: ['ink'] },
-        'th'
+        'th',
       )
 
       store.commitAsk('turn-1:call-1', 'th', {
         status: 'answered',
-        selected: []
+        selected: [],
       })
       store.hydrate(askUserTranscript())
 
       expect(askUserCards(store)).toEqual([
         expect.objectContaining({
-          resolution: { status: 'answered', selected: ['ink'] }
-        })
+          resolution: { status: 'answered', selected: ['ink'] },
+        }),
       ])
     })
 
@@ -1569,7 +1569,7 @@ describe('useAgentConversationStore', () => {
 
       store.settleTurn(
         { threadId: 'th', messageId: 'assistant-message-1' as TurnId },
-        undefined
+        undefined,
       )
 
       expect(store.submittedAskAnswer('turn-1:call-1')).toBeUndefined()
@@ -1586,11 +1586,11 @@ describe('useAgentConversationStore', () => {
 
         store.settleTurn(
           { threadId: 'th', messageId: 'assistant-message-1' as TurnId },
-          undefined
+          undefined,
         )
 
         expect(store.submittedAskAnswer('turn-1:call-1')).toEqual({
-          selected: ['oil']
+          selected: ['oil'],
         })
         vi.advanceTimersByTime(60_000)
         expect(store.submittedAskAnswer('turn-1:call-1')).toBeUndefined()
@@ -1612,7 +1612,7 @@ describe('useAgentConversationStore', () => {
         vi.advanceTimersByTime(60_000)
 
         expect(store.submittedAskAnswer('turn-1:call-1')).toEqual({
-          selected: ['photo']
+          selected: ['photo'],
         })
       } finally {
         vi.useRealTimers()
@@ -1637,41 +1637,41 @@ describe('useAgentConversationStore', () => {
               kind: 'delete_approval',
               options: [
                 { id: 'delete', label: 'Delete' },
-                { id: 'keep', label: 'Keep' }
+                { id: 'keep', label: 'Keep' },
               ],
               allow_other: false,
-              context: { action: 'delete_nodes', nodes: [{ id: '12' }] }
-            }
-          }
-        ])[0]
+              context: { action: 'delete_nodes', nodes: [{ id: '12' }] },
+            },
+          },
+        ])[0],
       ]
       store.hydrate(deleteTranscript())
       store.retireAsk('turn-1:call-1', { status: 'retired' }, 'th', false)
       store.confirmAskPending('turn-1:call-1', 'th')
       expect(
         store.messages.flatMap((message) =>
-          message.parts.filter((part) => part.type === 'deleteApproval')
-        )
+          message.parts.filter((part) => part.type === 'deleteApproval'),
+        ),
       ).toEqual([
-        expect.not.objectContaining({ resolution: expect.anything() })
+        expect.not.objectContaining({ resolution: expect.anything() }),
       ])
       store.retireAsk(
         'turn-1:call-1',
         { status: 'answered', selected: ['keep'] },
-        'th'
+        'th',
       )
 
       store.hydrate(deleteTranscript())
 
       expect(
         store.messages.flatMap((message) =>
-          message.parts.filter((part) => part.type === 'deleteApproval')
-        )
+          message.parts.filter((part) => part.type === 'deleteApproval'),
+        ),
       ).toEqual([
         expect.objectContaining({
           askId: 'turn-1:call-1',
-          resolution: { status: 'answered', selected: ['keep'] }
-        })
+          resolution: { status: 'answered', selected: ['keep'] },
+        }),
       ])
     })
 
@@ -1682,7 +1682,7 @@ describe('useAgentConversationStore', () => {
       store.retireAsk('turn-1:call-1', {
         status: 'answered',
         selected: [],
-        otherText: 'watercolor'
+        otherText: 'watercolor',
       })
 
       store.hydrate(askUserTranscript())
@@ -1693,9 +1693,9 @@ describe('useAgentConversationStore', () => {
           resolution: {
             status: 'answered',
             selected: [],
-            otherText: 'watercolor'
-          }
-        })
+            otherText: 'watercolor',
+          },
+        }),
       ])
       expect(store.activeTurnId).toBe('assistant-message-1')
     })
@@ -1703,14 +1703,14 @@ describe('useAgentConversationStore', () => {
     it('keeps a background question answered and its tab working after a stale refetch', () => {
       const workflow = fromPartial<LoadedComfyWorkflow>({
         path: 'workflows/a.json',
-        instanceId: 'workflow-a'
+        instanceId: 'workflow-a',
       })
       useWorkflowStore().attachWorkflow(workflow, 0)
       const store = useAgentConversationStore()
       store.setThreadId('th')
       store.setTurnTabResolver(() => ({
         status: 'known',
-        workflowInstanceId: workflow.instanceId
+        workflowInstanceId: workflow.instanceId,
       }))
       store.hydrate(askUserTranscript())
       store.stashActiveTurn()
@@ -1719,10 +1719,10 @@ describe('useAgentConversationStore', () => {
       store.retireAsk(
         'turn-1:call-1',
         { status: 'answered', selected: [], otherText: 'watercolor' },
-        'th'
+        'th',
       )
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/a.json', awaitingApproval: false }
+        { path: 'workflows/a.json', awaitingApproval: false },
       ])
 
       store.setThreadId('th')
@@ -1731,8 +1731,8 @@ describe('useAgentConversationStore', () => {
       store.ingest(
         chat({
           type: 'agent_ask',
-          data: { ...pendingAskUser, thread_id: 'th' }
-        })
+          data: { ...pendingAskUser, thread_id: 'th' },
+        }),
       )
 
       expect(store.messages).toHaveLength(1)
@@ -1742,14 +1742,14 @@ describe('useAgentConversationStore', () => {
           resolution: {
             status: 'answered',
             selected: [],
-            otherText: 'watercolor'
-          }
-        })
+            otherText: 'watercolor',
+          },
+        }),
       ])
       expect(store.activeTurnId).toBe('assistant-message-1')
       expect(store.isStreaming).toBe(true)
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/a.json', awaitingApproval: false }
+        { path: 'workflows/a.json', awaitingApproval: false },
       ])
 
       store.ingest(done('assistant-message-1'))
@@ -1780,14 +1780,14 @@ describe('useAgentConversationStore', () => {
             prompt: 'Run workflow?',
             options: [
               { id: 'run', label: 'Run' },
-              { id: 'cancel', label: 'Cancel' }
+              { id: 'cancel', label: 'Cancel' },
             ],
             min_selections: 1,
             max_selections: 1,
-            allow_other: false
-          }
-        }
-      ])[0]
+            allow_other: false,
+          },
+        },
+      ])[0],
     ]
     store.hydrate(parkedTranscript)
     store.retireAsk('turn-1:call-1', { status: 'retired' })
@@ -1798,9 +1798,9 @@ describe('useAgentConversationStore', () => {
     expect(
       store.messages.some((message) =>
         message.parts.some(
-          (part) => (part as { type: string }).type === 'runApproval'
-        )
-      )
+          (part) => (part as { type: string }).type === 'runApproval',
+        ),
+      ),
     ).toBe(false)
     expect(store.activeTurnId).toBe('assistant-message-1')
     store.ingest(delta('assistant-message-1', 'Running it now.'))
@@ -1809,7 +1809,7 @@ describe('useAgentConversationStore', () => {
 
   it.for([
     ['before the response lands', 'response'],
-    ['before the resolution grace expires', 'watchdog']
+    ['before the resolution grace expires', 'watchdog'],
   ] as const)(
     'retires a card on its own thread when the user switches away %s',
     ([, timing]) => {
@@ -1836,14 +1836,14 @@ describe('useAgentConversationStore', () => {
         expect(
           store.messages.some((message) =>
             message.parts.some(
-              (part) => (part as { type: string }).type === 'runApproval'
-            )
-          )
+              (part) => (part as { type: string }).type === 'runApproval',
+            ),
+          ),
         ).toBe(false)
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   it('retireAsk drops a card that ingest can no longer route a resolution to', () => {
@@ -1867,20 +1867,20 @@ describe('useAgentConversationStore', () => {
             prompt: 'Run workflow?',
             options: [
               { id: 'run', label: 'Run' },
-              { id: 'cancel', label: 'Cancel' }
+              { id: 'cancel', label: 'Cancel' },
             ],
             min_selections: 1,
             max_selections: 1,
-            allow_other: false
-          }
-        }
-      ])[0]
+            allow_other: false,
+          },
+        },
+      ])[0],
     ])
     const hasCard = () =>
       store.messages.some((message) =>
         message.parts.some(
-          (part) => (part as { type: string }).type === 'runApproval'
-        )
+          (part) => (part as { type: string }).type === 'runApproval',
+        ),
       )
 
     store.abortActiveTurn()
@@ -1893,7 +1893,7 @@ describe('useAgentConversationStore', () => {
     expect(hasCard()).toBe(false)
     expect(store.entries.map((entry) => entry.role)).toEqual([
       'user',
-      'assistant'
+      'assistant',
     ])
   })
 
@@ -1909,7 +1909,7 @@ describe('useAgentConversationStore', () => {
     if (assistant.role === 'assistant') {
       expect(assistant.streaming).toBe(false)
       expect(assistant.parts).toEqual([
-        { type: 'notice', level: 'error', text: 'send failed' }
+        { type: 'notice', level: 'error', text: 'send failed' },
       ])
     }
     expect(store.activeTurnId).toBeNull()
@@ -1976,10 +1976,10 @@ describe('useAgentConversationStore', () => {
     expect(store.isAskRetired('turn-1:call-1', 'th')).toBe(true)
     expect(
       store.messages.flatMap((message) =>
-        message.parts.filter((part) => part.type === 'askUser')
-      )
+        message.parts.filter((part) => part.type === 'askUser'),
+      ),
     ).toEqual([
-      expect.objectContaining({ resolution: { status: 'unconfirmed' } })
+      expect.objectContaining({ resolution: { status: 'unconfirmed' } }),
     ])
   })
 
@@ -2006,7 +2006,7 @@ describe('useAgentConversationStore', () => {
 
     store.settleTurn(
       { threadId: 'th', messageId: 'stale' as TurnId },
-      undefined
+      undefined,
     )
 
     expect(store.submittedAskAnswer('ask-1')).toEqual({ selected: ['run'] })
@@ -2089,16 +2089,16 @@ describe('useAgentConversationStore', () => {
       undefined,
       [
         { id: 'wf-1', name: 'Workflow 1' },
-        { id: 'wf-2', name: 'Workflow 2' }
-      ]
+        { id: 'wf-2', name: 'Workflow 2' },
+      ],
     ])
 
     expect(store.entries[0]).toMatchObject({
       role: 'user',
       workflowReferences: [
         { id: 'wf-1', name: 'Workflow 1' },
-        { id: 'wf-2', name: 'Workflow 2' }
-      ]
+        { id: 'wf-2', name: 'Workflow 2' },
+      ],
     })
   })
 
@@ -2107,7 +2107,7 @@ describe('useAgentConversationStore', () => {
     const store = useAgentConversationStore()
     store.startTurn(T1)
     store.recordUser(T1, 'with picture', [
-      { name: 'a.png', previewUrl: 'blob:a' }
+      { name: 'a.png', previewUrl: 'blob:a' },
     ])
     store.reset()
     expect(revoke).toHaveBeenCalledWith('blob:a')
@@ -2119,8 +2119,8 @@ describe('useAgentConversationStore', () => {
     expect(revoke).toHaveBeenCalledWith('blob:b')
     expect(
       store.entries.every(
-        (entry) => entry.role !== 'user' || entry.attachments === undefined
-      )
+        (entry) => entry.role !== 'user' || entry.attachments === undefined,
+      ),
     ).toBe(true)
     revoke.mockRestore()
   })
@@ -2134,14 +2134,14 @@ describe('useAgentConversationStore', () => {
       user.content = {
         text: 'use this',
         attachments: [storageRef],
-        attachment_refs: [{ name: storageRef, kind: 'image' }]
+        attachment_refs: [{ name: storageRef, kind: 'image' }],
       }
       return [user, historyRow(2, 'assistant', turn, 'Done')]
     }
 
     store.setThreadId('thread-a')
     store.recordUser(T1, 'use this', [
-      { name: 'Beach photo.png', ref: storageRef, previewUrl: 'blob:beach' }
+      { name: 'Beach photo.png', ref: storageRef, previewUrl: 'blob:beach' },
     ])
     store.hydrate(history('turn-a'))
 
@@ -2152,16 +2152,16 @@ describe('useAgentConversationStore', () => {
         {
           name: 'Beach photo.png',
           ref: storageRef,
-          kind: 'image'
-        }
-      ]
+          kind: 'image',
+        },
+      ],
     })
 
     store.setThreadId('thread-b')
     store.hydrate(history('turn-b'))
     expect(store.entries[0]).toMatchObject({
       role: 'user',
-      attachments: [{ name: storageRef, ref: storageRef, kind: 'image' }]
+      attachments: [{ name: storageRef, ref: storageRef, kind: 'image' }],
     })
   })
 
@@ -2176,9 +2176,9 @@ describe('useAgentConversationStore', () => {
         {
           name: storageRef,
           display_name: 'first.png',
-          kind: 'image'
-        }
-      ]
+          kind: 'image',
+        },
+      ],
     }
 
     store.setThreadId('thread-a')
@@ -2187,7 +2187,7 @@ describe('useAgentConversationStore', () => {
 
     expect(store.entries[0]).toMatchObject({
       role: 'user',
-      attachments: [{ name: 'first.png', ref: storageRef, kind: 'image' }]
+      attachments: [{ name: 'first.png', ref: storageRef, kind: 'image' }],
     })
   })
 
@@ -2198,12 +2198,12 @@ describe('useAgentConversationStore', () => {
     user.content = {
       text: 'use this',
       attachments: [storageRef],
-      attachment_refs: [{ name: storageRef, kind: 'image' }]
+      attachment_refs: [{ name: storageRef, kind: 'image' }],
     }
 
     store.setThreadId('thread-a')
     store.recordUser(T1, 'use this', [
-      { name: 'Beach photo.png', ref: storageRef }
+      { name: 'Beach photo.png', ref: storageRef },
     ])
     store.reset()
     store.setThreadId('thread-a')
@@ -2211,7 +2211,7 @@ describe('useAgentConversationStore', () => {
 
     expect(store.entries[0]).toMatchObject({
       role: 'user',
-      attachments: [{ name: storageRef, ref: storageRef, kind: 'image' }]
+      attachments: [{ name: storageRef, ref: storageRef, kind: 'image' }],
     })
   })
 
@@ -2271,8 +2271,8 @@ describe('useAgentConversationStore', () => {
       historyRow(1, 'user', 'turn-a', 'go'),
       {
         ...historyRow(2, 'assistant', 'turn-a', '', 't1'),
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
 
     expect(store.activeTurnId).toBeNull()
@@ -2284,7 +2284,7 @@ describe('useAgentConversationStore', () => {
 
     expect(store.isStreaming).toBe(false)
     expect(
-      store.entries.filter((entry) => entry.role === 'assistant')
+      store.entries.filter((entry) => entry.role === 'assistant'),
     ).toHaveLength(1)
   })
 
@@ -2304,8 +2304,8 @@ describe('useAgentConversationStore', () => {
       historyRow(2, 'assistant', 't1', 'partial', 'older-row'),
       {
         ...historyRow(3, 'assistant', 't1', '', 'newest-row'),
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
 
     expect(store.activeTurnId).toBeNull()
@@ -2331,7 +2331,7 @@ describe('useAgentConversationStore', () => {
       historyRow(1, 'user', 'turn-a', 'go'),
       historyRow(2, 'assistant', 'turn-a', 'older reply'),
       historyRow(3, 'user', 'turn-b', 'different'),
-      historyRow(4, 'assistant', 'turn-b', 'other reply')
+      historyRow(4, 'assistant', 'turn-b', 'other reply'),
     ])
     store.resumeBackgroundTurn()
 
@@ -2345,14 +2345,14 @@ describe('useAgentConversationStore', () => {
       historyRow(4, 'assistant', 'turn-b', 'Second reply'),
       historyRow(2, 'assistant', 'turn-a', 'First reply'),
       historyRow(1, 'user', 'turn-a', 'First prompt'),
-      historyRow(3, 'user', 'turn-b', 'Second prompt')
+      historyRow(3, 'user', 'turn-b', 'Second prompt'),
     ])
 
     expect(store.entries.map((entry) => entry.id)).toEqual([
       'turn-a',
       'turn-a',
       'turn-b',
-      'turn-b'
+      'turn-b',
     ])
     expect(partTexts(store)).toEqual(['First reply', 'Second reply'])
   })
@@ -2362,8 +2362,8 @@ describe('useAgentConversationStore', () => {
     user.content = {
       text: 'Compare these',
       workflow_references: [
-        { workflow_id: 'wf-reference', name: 'Reference workflow' }
-      ]
+        { workflow_id: 'wf-reference', name: 'Reference workflow' },
+      ],
     }
     const store = useAgentConversationStore()
 
@@ -2371,7 +2371,7 @@ describe('useAgentConversationStore', () => {
 
     expect(store.entries[0]).toMatchObject({
       role: 'user',
-      workflowReferences: [{ id: 'wf-reference', name: 'Reference workflow' }]
+      workflowReferences: [{ id: 'wf-reference', name: 'Reference workflow' }],
     })
   })
 
@@ -2381,8 +2381,8 @@ describe('useAgentConversationStore', () => {
       text: 'check this image',
       attachments: ['ComfyUI_00002_.png'],
       attachment_refs: [
-        { name: 'ComfyUI_00002_.png', id: 'asset-1', kind: 'image' }
-      ]
+        { name: 'ComfyUI_00002_.png', id: 'asset-1', kind: 'image' },
+      ],
     }
     const store = useAgentConversationStore()
 
@@ -2390,7 +2390,7 @@ describe('useAgentConversationStore', () => {
 
     expect(store.entries[0]).toMatchObject({
       role: 'user',
-      attachments: [{ name: 'ComfyUI_00002_.png', ref: 'ComfyUI_00002_.png' }]
+      attachments: [{ name: 'ComfyUI_00002_.png', ref: 'ComfyUI_00002_.png' }],
     })
   })
 
@@ -2403,9 +2403,9 @@ describe('useAgentConversationStore', () => {
           id: 'audit-1',
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
-          status: 'success'
-        }
-      ]
+          status: 'success',
+        },
+      ],
     }
     const store = useAgentConversationStore()
 
@@ -2416,7 +2416,7 @@ describe('useAgentConversationStore', () => {
       callId: 'call-1',
       name: 'search_nodes',
       state: 'done',
-      ok: true
+      ok: true,
     })
   })
 
@@ -2430,21 +2430,21 @@ describe('useAgentConversationStore', () => {
           id: 'audit-a',
           tool_call_id: 'call-a',
           tool_name: 'search_nodes',
-          status: 'success'
-        }
-      ]
+          status: 'success',
+        },
+      ],
     }
     const threadA = [
       historyRow(1, 'user', 'turn-a', 'Find a node'),
-      threadAAssistant
+      threadAAssistant,
     ]
     const threadB = [
       historyRow(1, 'user', 'turn-b', 'Just chat'),
-      historyRow(2, 'assistant', 'turn-b', 'Done B')
+      historyRow(2, 'assistant', 'turn-b', 'Done B'),
     ]
     const hasToolPart = () =>
       store.messages.some((message) =>
-        message.parts.some((part) => part.type === 'tool')
+        message.parts.some((part) => part.type === 'tool'),
       )
 
     store.hydrate(threadA)
@@ -2461,14 +2461,14 @@ describe('useAgentConversationStore', () => {
     const store = useAgentConversationStore()
     const firstRows = [
       historyRow(1, 'user', 'turn-a', 'Prompt', 'user-row-v1'),
-      historyRow(2, 'assistant', 'turn-a', 'Reply', 'assistant-row-v1')
+      historyRow(2, 'assistant', 'turn-a', 'Reply', 'assistant-row-v1'),
     ]
 
     store.hydrate(firstRows)
     const firstMessage = store.messages[0]
     store.hydrate([
       historyRow(1, 'user', 'turn-a', 'Prompt', 'user-row-v2'),
-      historyRow(2, 'assistant', 'turn-a', 'Reply', 'assistant-row-v2')
+      historyRow(2, 'assistant', 'turn-a', 'Reply', 'assistant-row-v2'),
     ])
 
     expect(store.messages[0].id).toBe(firstMessage.id)
@@ -2485,7 +2485,7 @@ describe('useAgentConversationStore', () => {
 
     store.hydrate([
       historyRow(1, 'user', 'turn-a', 'go'),
-      historyRow(2, 'assistant', 'turn-a', 'first reply')
+      historyRow(2, 'assistant', 'turn-a', 'first reply'),
     ])
     store.resumeBackgroundTurn()
 
@@ -2506,7 +2506,7 @@ describe('useAgentConversationStore', () => {
 
     store.hydrate([
       historyRow(1, 'user', 'server-turn', 'go'),
-      historyRow(2, 'assistant', 'server-turn', 'persisted reply', 't1')
+      historyRow(2, 'assistant', 'server-turn', 'persisted reply', 't1'),
     ])
     store.resumeBackgroundTurn()
 
@@ -2527,8 +2527,8 @@ describe('useAgentConversationStore', () => {
       historyRow(1, 'user', 'server-turn', 'go', 'user-row'),
       {
         ...historyRow(2, 'assistant', 'server-turn', '', 'snapshot-row'),
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     store.resumeBackgroundTurn()
 
@@ -2550,8 +2550,8 @@ describe('useAgentConversationStore', () => {
       historyRow(1, 'user', 'server-turn', 'go'),
       {
         ...historyRow(2, 'assistant', 'server-turn', '', 't1'),
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     store.resumeBackgroundTurn()
 
@@ -2574,8 +2574,8 @@ describe('useAgentConversationStore', () => {
       historyRow(1, 'user', 'server-turn', 'go'),
       {
         ...historyRow(2, 'assistant', 'server-turn', '', 't1'),
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     store.ingest(done('t1'))
     store.resumeBackgroundTurn()
@@ -2601,8 +2601,8 @@ describe('useAgentConversationStore', () => {
       user,
       {
         ...historyRow(2, 'assistant', 'server-turn', '', 't1'),
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     store.ingest(delta('t1', ' during'))
     store.resumeBackgroundTurn()
@@ -2610,13 +2610,13 @@ describe('useAgentConversationStore', () => {
 
     expect(store.liveTurns()).toEqual([{ threadId: 'th', messageId: T1 }])
     expect(store.liveTurnMessageId({ threadId: 'th', messageId: T1 })).toBe(
-      'server-turn'
+      'server-turn',
     )
     expect(store.messages.map((message) => message.id)).toEqual(['server-turn'])
     expect(partTexts(store)).toEqual(['before during after'])
     expect(store.entries[0]).toMatchObject({
       role: 'user',
-      attachments: [{ name: 'input.png', ref: 'input.png' }]
+      attachments: [{ name: 'input.png', ref: 'input.png' }],
     })
     store.ingest(done('t1'))
     expect(store.isStreaming).toBe(false)
@@ -2628,14 +2628,14 @@ describe('useAgentConversationStore', () => {
       name: 'the displayed turn',
       turn: { threadId: 'th-front', messageId: T1 },
       askId: 'front-ask',
-      otherAskId: 'back-ask'
+      otherAskId: 'back-ask',
     },
     {
       name: 'a stashed background turn',
       turn: { threadId: 'th-back', messageId: T2 },
       askId: 'back-ask',
-      otherAskId: 'front-ask'
-    }
+      otherAskId: 'front-ask',
+    },
   ])(
     'reads back the approval showing on $name, and only that one',
     ({ turn, askId, otherAskId }) => {
@@ -2654,7 +2654,7 @@ describe('useAgentConversationStore', () => {
       expect(store.isApprovalShown(turn, askId)).toBe(true)
       expect(store.isApprovalShown(turn, otherAskId)).toBe(false)
       expect(store.isApprovalShown(turn, 'never-delivered')).toBe(false)
-    }
+    },
   )
 
   it('stops reporting an approval once its turn has settled', () => {
@@ -2667,7 +2667,7 @@ describe('useAgentConversationStore', () => {
     expect(store.isApprovalShown(turn, 'ask-1')).toBe(true)
 
     store.settleTurn(turn, [
-      { type: 'text', text: 'persisted final', state: 'done' }
+      { type: 'text', text: 'persisted final', state: 'done' },
     ])
 
     expect(store.isApprovalShown(turn, 'ask-1')).toBe(false)
@@ -2677,13 +2677,13 @@ describe('useAgentConversationStore', () => {
     {
       name: 'the displayed turn',
       settled: { threadId: 'th-front', messageId: T1 },
-      stillLive: [{ threadId: 'th-back', messageId: T2 }]
+      stillLive: [{ threadId: 'th-back', messageId: T2 }],
     },
     {
       name: 'a stashed background turn',
       settled: { threadId: 'th-back', messageId: T2 },
-      stillLive: [{ threadId: 'th-front', messageId: T1 }]
-    }
+      stillLive: [{ threadId: 'th-front', messageId: T1 }],
+    },
   ])(
     'settling $name twice leaves one terminal message and the other turn live',
     ({ settled, stillLive }) => {
@@ -2703,8 +2703,8 @@ describe('useAgentConversationStore', () => {
         {
           type: 'text' as const,
           text: 'persisted final',
-          state: 'done' as const
-        }
+          state: 'done' as const,
+        },
       ]
       store.settleTurn(settled, persistedParts)
       store.settleTurn(settled, persistedParts)
@@ -2715,12 +2715,12 @@ describe('useAgentConversationStore', () => {
       const message = store.messages.find((m) => m.id === settled.messageId)
       expect(message?.streaming).toBe(false)
       expect(message?.parts).toEqual([
-        { type: 'text', text: 'persisted final', state: 'done' }
+        { type: 'text', text: 'persisted final', state: 'done' },
       ])
       expect(
-        store.messages.filter((m) => m.id === settled.messageId)
+        store.messages.filter((m) => m.id === settled.messageId),
       ).toHaveLength(1)
-    }
+    },
   )
 
   describe('reconciling a snapshot-restored turn settled on the socket', () => {
@@ -2735,24 +2735,24 @@ describe('useAgentConversationStore', () => {
           seq: 2,
           role: 'assistant',
           status: 'streaming',
-          turn_id: SNAPSHOT_TURN_ID
-        }
+          turn_id: SNAPSHOT_TURN_ID,
+        },
       ])
     const storedTool = (): AssistantMessage['parts'][number] => ({
       type: 'tool',
       callId: 'call-add_node',
       name: 'add_node',
       state: 'done',
-      ok: true
+      ok: true,
     })
     const storedParts = (): AssistantMessage['parts'] => [
       { type: 'thinking', text: 'before the reload', state: 'done' },
       storedTool(),
       { type: 'thinking', text: 'after the reload', state: 'done' },
-      { type: 'text', text: 'Added it.', state: 'done' }
+      { type: 'text', text: 'Added it.', state: 'done' },
     ]
     const reconciledParts = (
-      store: ConversationStore
+      store: ConversationStore,
     ): AssistantMessage['parts'] | undefined =>
       store.messages.find((message) => message.id === SNAPSHOT_TURN_ID)?.parts
     const restoredAndSettled = () => {
@@ -2772,7 +2772,7 @@ describe('useAgentConversationStore', () => {
 
       store.reconcileSettledTurn(
         { threadId: 'th', messageId: SNAPSHOT_ROW_ID },
-        storedParts()
+        storedParts(),
       )
 
       const message = store.messages.find((m) => m.id === SNAPSHOT_TURN_ID)
@@ -2786,25 +2786,25 @@ describe('useAgentConversationStore', () => {
       store.reconcileSettledTurn(turn, storedParts())
 
       store.reconcileSettledTurn(turn, [
-        { type: 'text', text: 'a later read', state: 'done' }
+        { type: 'text', text: 'a later read', state: 'done' },
       ])
 
       expect(
-        store.messages.find((m) => m.id === SNAPSHOT_TURN_ID)?.parts
+        store.messages.find((m) => m.id === SNAPSHOT_TURN_ID)?.parts,
       ).toEqual(storedParts())
     })
 
     it.for([
       {
         reason: 'is longer than the stored copy',
-        live: 'after the reload continues'
+        live: 'after the reload continues',
       },
       { reason: 'is a suffix of the stored copy', live: ' reload' },
       {
         reason: 'is missing from the stored row',
-        live: 'a round the row dropped'
+        live: 'a round the row dropped',
       },
-      { reason: 'repeats an earlier stored round', live: 'before the reload' }
+      { reason: 'repeats an earlier stored round', live: 'before the reload' },
     ])(
       'renders the stored thinking when the live round $reason',
       ({ live }) => {
@@ -2816,11 +2816,11 @@ describe('useAgentConversationStore', () => {
 
         store.reconcileSettledTurn(
           { threadId: 'th', messageId: SNAPSHOT_ROW_ID },
-          storedParts()
+          storedParts(),
         )
 
         expect(reconciledParts(store)).toEqual(storedParts())
-      }
+      },
     )
 
     it('renders the stored thinking when the row keys the live call differently', () => {
@@ -2839,14 +2839,14 @@ describe('useAgentConversationStore', () => {
           callId: 'row-fallback-id',
           name: 'save',
           state: 'done',
-          ok: true
+          ok: true,
         },
-        { type: 'text', text: 'Saved it.', state: 'done' }
+        { type: 'text', text: 'Saved it.', state: 'done' },
       ]
 
       store.reconcileSettledTurn(
         { threadId: 'th', messageId: SNAPSHOT_ROW_ID },
-        persisted
+        persisted,
       )
 
       expect(reconciledParts(store)).toEqual(persisted)
@@ -2857,13 +2857,13 @@ describe('useAgentConversationStore', () => {
 
       store.reconcileSettledTurn(
         { threadId: 'th', messageId: SNAPSHOT_ROW_ID },
-        [storedTool(), { type: 'text', text: 'Added it.', state: 'done' }]
+        [storedTool(), { type: 'text', text: 'Added it.', state: 'done' }],
       )
 
       expect(reconciledParts(store)).toEqual([
         storedTool(),
         { type: 'thinking', text: 'after the reload', state: 'done' },
-        { type: 'text', text: 'Added it.', state: 'done' }
+        { type: 'text', text: 'Added it.', state: 'done' },
       ])
     })
 
@@ -2877,7 +2877,7 @@ describe('useAgentConversationStore', () => {
 
       store.reconcileSettledTurn(
         { threadId: 'th', messageId: SNAPSHOT_ROW_ID },
-        storedParts()
+        storedParts(),
       )
 
       expect(reconciledParts(store)?.map((part) => part.type)).toEqual([
@@ -2885,7 +2885,7 @@ describe('useAgentConversationStore', () => {
         'tool',
         'thinking',
         'tabLink',
-        'text'
+        'text',
       ])
     })
 
@@ -2907,29 +2907,29 @@ describe('useAgentConversationStore', () => {
             callId: 'call-save',
             name: 'save',
             state: 'done',
-            ok: true
+            ok: true,
           },
           {
             type: 'tool',
             callId: 'call-connect',
             name: 'connect',
             state: 'done',
-            ok: true
+            ok: true,
           },
           {
             type: 'tool',
             callId: 'call-run',
             name: 'run',
             state: 'done',
-            ok: true
-          }
-        ]
+            ok: true,
+          },
+        ],
       )
 
       expect(
         reconciledParts(store)?.map((part) =>
-          part.type === 'tool' ? part.name : part.type
-        )
+          part.type === 'tool' ? part.name : part.type,
+        ),
       ).toEqual(['add_node', 'save', 'connect', 'run', 'tabLink'])
     })
 
@@ -2942,8 +2942,8 @@ describe('useAgentConversationStore', () => {
       store.ingest(
         toolCall(SNAPSHOT_ROW_ID, 'add_node', 'success', {
           workflow_id: workflowId,
-          op_ids: ['op-add']
-        })
+          op_ids: ['op-add'],
+        }),
       )
       store.ingest(done(SNAPSHOT_ROW_ID))
       store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
@@ -2957,14 +2957,14 @@ describe('useAgentConversationStore', () => {
             name: 'add_node',
             state: 'done',
             ok: true,
-            canvasConfirmed: false
+            canvasConfirmed: false,
           },
-          { type: 'text', text: 'Added it.', state: 'done' }
-        ]
+          { type: 'text', text: 'Added it.', state: 'done' },
+        ],
       )
 
       expect(
-        reconciledParts(store)?.find((part) => part.type === 'tool')
+        reconciledParts(store)?.find((part) => part.type === 'tool'),
       ).toMatchObject({ callId: 'row-fallback-id', canvasConfirmed: true })
     })
 
@@ -2976,7 +2976,7 @@ describe('useAgentConversationStore', () => {
 
       store.settleTurn(
         { threadId: 'th', messageId: SNAPSHOT_ROW_ID },
-        storedParts()
+        storedParts(),
       )
 
       expect(reconciledParts(store)).toEqual(storedParts())
@@ -2991,7 +2991,7 @@ describe('useAgentConversationStore', () => {
 
       store.settleTurn(
         { threadId: 'th', messageId: SNAPSHOT_ROW_ID },
-        storedParts()
+        storedParts(),
       )
 
       expect(reconciledParts(store)?.map((part) => part.type)).toEqual([
@@ -2999,7 +2999,7 @@ describe('useAgentConversationStore', () => {
         'tool',
         'thinking',
         'tabLink',
-        'text'
+        'text',
       ])
     })
 
@@ -3012,8 +3012,8 @@ describe('useAgentConversationStore', () => {
       store.ingest(
         toolCall(SNAPSHOT_ROW_ID, 'add_node', 'success', {
           workflow_id: workflowId,
-          op_ids: ['op-add']
-        })
+          op_ids: ['op-add'],
+        }),
       )
       store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
 
@@ -3024,13 +3024,13 @@ describe('useAgentConversationStore', () => {
           name: 'add_node',
           state: 'done',
           ok: true,
-          canvasConfirmed: false
+          canvasConfirmed: false,
         },
-        { type: 'text', text: 'Added it.', state: 'done' }
+        { type: 'text', text: 'Added it.', state: 'done' },
       ])
 
       expect(
-        reconciledParts(store)?.find((part) => part.type === 'tool')
+        reconciledParts(store)?.find((part) => part.type === 'tool'),
       ).toMatchObject({ callId: 'row-fallback-id', canvasConfirmed: true })
     })
 
@@ -3051,8 +3051,8 @@ describe('useAgentConversationStore', () => {
       store.ingest(
         toolCall(SNAPSHOT_ROW_ID, 'add_node', 'success', {
           workflow_id: verdictWorkflowId,
-          op_ids: ['op-add']
-        })
+          op_ids: ['op-add'],
+        }),
       )
       return store
     }
@@ -3062,22 +3062,22 @@ describe('useAgentConversationStore', () => {
 
     it.for([
       { through: 'socket', settle: settleBySocket },
-      { through: 'recovery read', settle: settleByRecoveryRead }
+      { through: 'recovery read', settle: settleByRecoveryRead },
     ])(
       'keeps an observed canvas edit confirmed when the $through settles the turn',
       ({ settle }) => {
         const store = liveCanvasEdit('awaiting')
         store.notifyCanvasCaughtUp(
-          liveCanvasEvidence(verdictWorkflowId, ['op-add'])
+          liveCanvasEvidence(verdictWorkflowId, ['op-add']),
         )
 
         settle(store)
 
         expect(settledTool(store)).toMatchObject({
           callId: 'call-add_node',
-          canvasConfirmed: true
+          canvasConfirmed: true,
         })
-      }
+      },
     )
 
     it.for([
@@ -3085,13 +3085,13 @@ describe('useAgentConversationStore', () => {
       {
         gate: 'unavailable',
         through: 'recovery read',
-        settle: settleByRecoveryRead
+        settle: settleByRecoveryRead,
       },
       {
         gate: 'awaiting',
         through: 'recovery read',
-        settle: settleByRecoveryRead
-      }
+        settle: settleByRecoveryRead,
+      },
     ] as const)(
       'keeps an unobserved canvas edit unconfirmed ($gate) when the $through settles the turn',
       ({ gate, settle }) => {
@@ -3101,9 +3101,9 @@ describe('useAgentConversationStore', () => {
 
         expect(settledTool(store)).toMatchObject({
           callId: 'call-add_node',
-          canvasConfirmed: false
+          canvasConfirmed: false,
         })
-      }
+      },
     )
 
     it('does not move a live canvas verdict onto a different stored tool', () => {
@@ -3119,12 +3119,12 @@ describe('useAgentConversationStore', () => {
           callId: 'row-fallback-id',
           name: 'search_nodes',
           state: 'done',
-          ok: true
-        }
+          ok: true,
+        },
       ])
 
       expect(
-        reconciledParts(store)?.find((part) => part.type === 'tool')
+        reconciledParts(store)?.find((part) => part.type === 'tool'),
       ).not.toHaveProperty('canvasConfirmed')
     })
 
@@ -3140,8 +3140,8 @@ describe('useAgentConversationStore', () => {
             workflow_id: workflowId,
             op_ids: [`op-${n}`],
             message_id: SNAPSHOT_ROW_ID,
-            thread_id: 'th'
-          }
+            thread_id: 'th',
+          },
         })
       }
       const store = useAgentConversationStore()
@@ -3152,7 +3152,7 @@ describe('useAgentConversationStore', () => {
       store.ingest(liveAddNode(2))
       store.ingest(liveAddNode(3))
       store.notifyCanvasCaughtUp(
-        liveCanvasEvidence(workflowId, ['op-1', 'op-3'])
+        liveCanvasEvidence(workflowId, ['op-1', 'op-3']),
       )
       function stored(callId: string): AssistantMessage['parts'][number] {
         return {
@@ -3160,17 +3160,17 @@ describe('useAgentConversationStore', () => {
           callId,
           name: 'add_node',
           state: 'done',
-          ok: true
+          ok: true,
         }
       }
 
       store.settleTurn({ threadId: 'th', messageId: SNAPSHOT_ROW_ID }, [
         stored('row-1'),
-        stored('row-3')
+        stored('row-3'),
       ])
 
       expect(
-        reconciledParts(store)?.filter((part) => part.type === 'tool')
+        reconciledParts(store)?.filter((part) => part.type === 'tool'),
       ).toEqual([stored('row-1'), stored('row-3')])
     })
 
@@ -3185,8 +3185,8 @@ describe('useAgentConversationStore', () => {
       store.ingest(
         toolCall(SNAPSHOT_ROW_ID, 'add_node', 'success', {
           workflow_id: workflowId,
-          op_ids: ['op-add']
-        })
+          op_ids: ['op-add'],
+        }),
       )
       store.ingest(done(SNAPSHOT_ROW_ID))
       expect(settled).toEqual([])
@@ -3197,18 +3197,18 @@ describe('useAgentConversationStore', () => {
       store.reconcileSettledTurn(
         { threadId: 'th', messageId: SNAPSHOT_ROW_ID },
         storedParts().map((part) =>
-          part.type === 'tool' ? { ...part, canvasConfirmed: false } : part
-        )
+          part.type === 'tool' ? { ...part, canvasConfirmed: false } : part,
+        ),
       )
 
       expect(
         store.messages
           .find((message) => message.id === SNAPSHOT_TURN_ID)
-          ?.parts.find((part) => part.type === 'tool')
+          ?.parts.find((part) => part.type === 'tool'),
       ).toMatchObject({
         callId: 'call-add_node',
         ok: true,
-        canvasConfirmed: true
+        canvasConfirmed: true,
       })
     })
 
@@ -3216,8 +3216,8 @@ describe('useAgentConversationStore', () => {
       { through: 'reset', leave: (store: ConversationStore) => store.reset() },
       {
         through: 'hydrate',
-        leave: (store: ConversationStore) => store.hydrate([])
-      }
+        leave: (store: ConversationStore) => store.hydrate([]),
+      },
     ])(
       'does not announce a held turn when the thread is left through $through',
       ({ leave }) => {
@@ -3231,15 +3231,15 @@ describe('useAgentConversationStore', () => {
         store.ingest(
           toolCall(SNAPSHOT_ROW_ID, 'add_node', 'success', {
             workflow_id: workflowId,
-            op_ids: ['op-add']
-          })
+            op_ids: ['op-add'],
+          }),
         )
         store.ingest(done(SNAPSHOT_ROW_ID))
 
         leave(store)
 
         expect(settled).toEqual([])
-      }
+      },
     )
 
     it('keeps the reconciled row when a late ask retirement follows a stale held tool call', () => {
@@ -3253,8 +3253,8 @@ describe('useAgentConversationStore', () => {
       store.ingest(
         toolCall(SNAPSHOT_ROW_ID, 'add_node', 'success', {
           workflow_id: workflowId,
-          op_ids: ['op-add']
-        })
+          op_ids: ['op-add'],
+        }),
       )
       store.ingest(runApproval(SNAPSHOT_ROW_ID, 'turn-7:call-1'))
       store.ingest(done(SNAPSHOT_ROW_ID))
@@ -3264,15 +3264,15 @@ describe('useAgentConversationStore', () => {
       expect(settled).toEqual([SNAPSHOT_ROW_ID])
       store.reconcileSettledTurn(
         { threadId: 'th', messageId: SNAPSHOT_ROW_ID },
-        storedParts()
+        storedParts(),
       )
 
       store.retireAsk('turn-7:call-1', { status: 'retired' })
 
       expect(reconciledParts(store)).toEqual(
         storedParts().map((part) =>
-          part.type === 'tool' ? { ...part, canvasConfirmed: false } : part
-        )
+          part.type === 'tool' ? { ...part, canvasConfirmed: false } : part,
+        ),
       )
     })
 
@@ -3285,8 +3285,8 @@ describe('useAgentConversationStore', () => {
       store.ingest(
         toolCall(SNAPSHOT_ROW_ID, 'add_node', 'success', {
           workflow_id: workflowId,
-          op_ids: ['op-add']
-        })
+          op_ids: ['op-add'],
+        }),
       )
       store.ingest(done(SNAPSHOT_ROW_ID))
       expect(settled).toEqual([SNAPSHOT_ROW_ID])
@@ -3296,14 +3296,14 @@ describe('useAgentConversationStore', () => {
       expect(settled).toEqual([SNAPSHOT_ROW_ID, SNAPSHOT_ROW_ID])
       store.reconcileSettledTurn(
         { threadId: 'th', messageId: SNAPSHOT_ROW_ID },
-        storedParts()
+        storedParts(),
       )
 
       expect(reconciledParts(store)?.map((part) => part.type)).toEqual([
         'thinking',
         'tool',
         'thinking',
-        'text'
+        'text',
       ])
     })
 
@@ -3318,8 +3318,8 @@ describe('useAgentConversationStore', () => {
       store.ingest(
         toolCall(SNAPSHOT_ROW_ID, 'add_node', 'success', {
           workflow_id: workflowId,
-          op_ids: ['op-add']
-        })
+          op_ids: ['op-add'],
+        }),
       )
       store.ingest(done(SNAPSHOT_ROW_ID))
 
@@ -3340,7 +3340,7 @@ describe('useAgentConversationStore', () => {
       expect(settled).toEqual([])
 
       store.reconcileSettledTurn({ threadId: 'th', messageId: T1 }, [
-        { type: 'text', text: 'persisted reply', state: 'done' }
+        { type: 'text', text: 'persisted reply', state: 'done' },
       ])
 
       expect(messageTexts(store, T1)).toEqual(['local reply'])
@@ -3354,11 +3354,11 @@ describe('useAgentConversationStore', () => {
 
       store.reconcileSettledTurn(
         { threadId: 'th', messageId: SNAPSHOT_ROW_ID },
-        storedParts()
+        storedParts(),
       )
 
       expect(
-        store.messages.find((m) => m.id === SNAPSHOT_TURN_ID)?.parts
+        store.messages.find((m) => m.id === SNAPSHOT_TURN_ID)?.parts,
       ).toEqual([])
     })
   })
@@ -3371,10 +3371,10 @@ describe('useAgentConversationStore', () => {
         callId: 'call-add_node',
         name: 'add_node',
         state: 'done',
-        ok: true
+        ok: true,
       },
       { type: 'thinking', text: 'round two', state: 'done' },
-      { type: 'text', text: 'Added it.', state: 'done' }
+      { type: 'text', text: 'Added it.', state: 'done' },
     ]
     const missedToolCallThenSettled = () => {
       const store = useAgentConversationStore()
@@ -3401,7 +3401,7 @@ describe('useAgentConversationStore', () => {
 
       store.reconcileSettledTurn(
         { threadId: 'th', messageId: T1 },
-        storedParts()
+        storedParts(),
       )
 
       expect(store.messages[0].parts).toEqual(storedParts())
@@ -3422,22 +3422,22 @@ describe('useAgentConversationStore', () => {
           callId: 'call-add_node',
           name: 'add_node',
           state: 'done',
-          ok: true
+          ok: true,
         },
         {
           type: 'tool',
           callId: 'call-save',
           name: 'save',
           state: 'done',
-          ok: true
+          ok: true,
         },
-        { type: 'text', text: 'Saved it.', state: 'done' }
+        { type: 'text', text: 'Saved it.', state: 'done' },
       ])
 
       expect(
         store.messages[0].parts.map((part) =>
-          part.type === 'tool' ? part.name : part.type
-        )
+          part.type === 'tool' ? part.name : part.type,
+        ),
       ).toEqual(['tabLink', 'add_node', 'save', 'text'])
     })
 
@@ -3457,28 +3457,28 @@ describe('useAgentConversationStore', () => {
           callId: 'call-add_node',
           name: 'add_node',
           state: 'done',
-          ok: true
+          ok: true,
         },
         {
           type: 'tool',
           callId: 'call-connect',
           name: 'connect',
           state: 'done',
-          ok: true
+          ok: true,
         },
         {
           type: 'tool',
           callId: 'call-save',
           name: 'save',
           state: 'done',
-          ok: true
-        }
+          ok: true,
+        },
       ])
 
       expect(
         store.messages[0].parts.map((part) =>
-          part.type === 'tool' ? part.name : part.type
-        )
+          part.type === 'tool' ? part.name : part.type,
+        ),
       ).toEqual(['add_node', 'connect', 'save', 'tabLink'])
     })
 
@@ -3492,26 +3492,26 @@ describe('useAgentConversationStore', () => {
       store.ingest(
         toolCall('t1', 'add_node', 'success', {
           workflow_id: workflowId,
-          op_ids: ['op-add']
-        })
+          op_ids: ['op-add'],
+        }),
       )
       store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
       store.ingest(done('t1'))
       return store
     }
     const storedAddNode = (
-      callId: string
+      callId: string,
     ): AssistantMessage['parts'][number] => ({
       type: 'tool',
       callId,
       name: 'add_node',
       state: 'done',
       ok: true,
-      canvasConfirmed: false
+      canvasConfirmed: false,
     })
     const canvasVerdicts = (store: ConversationStore) =>
       store.messages[0].parts.flatMap((part) =>
-        part.type === 'tool' ? [part.canvasConfirmed] : []
+        part.type === 'tool' ? [part.canvasConfirmed] : [],
       )
 
     it('keeps a live canvas confirmation on the stored call with the same id when an earlier call was missed', () => {
@@ -3519,7 +3519,7 @@ describe('useAgentConversationStore', () => {
 
       store.reconcileSettledTurn({ threadId: 'th', messageId: T1 }, [
         storedAddNode('call-missed'),
-        storedAddNode('call-add_node')
+        storedAddNode('call-add_node'),
       ])
 
       expect(canvasVerdicts(store)).toEqual([false, true])
@@ -3530,7 +3530,7 @@ describe('useAgentConversationStore', () => {
 
       store.reconcileSettledTurn({ threadId: 'th', messageId: T1 }, [
         storedAddNode('row-1'),
-        storedAddNode('row-2')
+        storedAddNode('row-2'),
       ])
 
       expect(canvasVerdicts(store)).toEqual([false, false])
@@ -3551,28 +3551,28 @@ describe('useAgentConversationStore', () => {
           callId: 'call-add_node',
           name: 'add_node',
           state: 'done',
-          ok: true
+          ok: true,
         },
         {
           type: 'tool',
           callId: 'call-connect',
           name: 'connect',
           state: 'done',
-          ok: true
+          ok: true,
         },
         {
           type: 'tool',
           callId: 'call-save',
           name: 'save',
           state: 'done',
-          ok: true
-        }
+          ok: true,
+        },
       ])
 
       expect(
         store.messages[0].parts.map((part) =>
-          part.type === 'tool' ? part.name : part.type
-        )
+          part.type === 'tool' ? part.name : part.type,
+        ),
       ).toEqual(['add_node', 'connect', 'save', 'tabLink'])
     })
 
@@ -3605,16 +3605,16 @@ describe('useAgentConversationStore', () => {
         callId: 'call-add_node',
         name: 'add_node',
         state: 'done',
-        ok: true
+        ok: true,
       },
-      { type: 'text', text: 'after', state: 'done' }
+      { type: 'text', text: 'after', state: 'done' },
     ])
 
     expect(store.messages[0].parts.map((part) => part.type)).toEqual([
       'text',
       'tabLink',
       'tool',
-      'text'
+      'text',
     ])
   })
 
@@ -3633,15 +3633,15 @@ describe('useAgentConversationStore', () => {
         callId: 'call-run_workflow',
         name: 'run_workflow',
         state: 'done',
-        ok: true
+        ok: true,
       },
       {
         type: 'tool',
         callId: 'call-add_node',
         name: 'add_node',
         state: 'done',
-        ok: true
-      }
+        ok: true,
+      },
     ])
 
     expect(store.messages[0].parts).toEqual([
@@ -3651,7 +3651,7 @@ describe('useAgentConversationStore', () => {
         name: 'run_workflow',
         state: 'done',
         ok: true,
-        startedAtMs: 5_678
+        startedAtMs: 5_678,
       },
       {
         type: 'tool',
@@ -3659,8 +3659,8 @@ describe('useAgentConversationStore', () => {
         name: 'add_node',
         state: 'done',
         ok: true,
-        startedAtMs: 1_234
-      }
+        startedAtMs: 1_234,
+      },
     ])
   })
 
@@ -3675,7 +3675,7 @@ describe('useAgentConversationStore', () => {
 
     expect(store.messages[0].parts).toMatchObject([
       { type: 'text', text: 'partial', state: 'done' },
-      { type: 'tool', name: 'add_node', state: 'done' }
+      { type: 'tool', name: 'add_node', state: 'done' },
     ])
     expect(store.messages[0].parts[1]).not.toHaveProperty('ok')
   })
@@ -3687,8 +3687,8 @@ describe('useAgentConversationStore', () => {
     store.ingest(
       chat({
         type: 'agent_message_draft',
-        data: { text: 'provisional', message_id: 't1', thread_id: 'th' }
-      })
+        data: { text: 'provisional', message_id: 't1', thread_id: 'th' },
+      }),
     )
 
     store.settleTurn({ threadId: 'th', messageId: T1 }, undefined)
@@ -3706,8 +3706,8 @@ describe('useAgentConversationStore', () => {
     store.ingest(
       toolCall('t1', 'add_node', 'success', {
         workflow_id: workflowId,
-        op_ids: ['op-add']
-      })
+        op_ids: ['op-add'],
+      }),
     )
     store.ingest(activeTab(laterWorkflowId, 't1'))
     store.stashActiveTurn()
@@ -3720,9 +3720,9 @@ describe('useAgentConversationStore', () => {
           type: 'tool',
           name: 'add_node',
           state: 'streaming',
-          ok: true
-        })
-      ])
+          ok: true,
+        }),
+      ]),
     )
     store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
     expect(store.messages[0].parts).toEqual(
@@ -3731,9 +3731,9 @@ describe('useAgentConversationStore', () => {
           type: 'tool',
           name: 'add_node',
           state: 'done',
-          ok: true
-        })
-      ])
+          ok: true,
+        }),
+      ]),
     )
   })
 
@@ -3745,9 +3745,9 @@ describe('useAgentConversationStore', () => {
     {
       name: 'a persisted reply',
       persisted: [{ type: 'text', text: 'done', state: 'done' }],
-      kept: ['askUser', 'text']
+      kept: ['askUser', 'text'],
     },
-    { name: 'an empty terminal row', persisted: undefined, kept: ['askUser'] }
+    { name: 'an empty terminal row', persisted: undefined, kept: ['askUser'] },
   ])(
     'keeps an answered question but drops pending questions, delete approvals and stand-ins when $name settles the turn',
     ({ persisted, kept }) => {
@@ -3761,13 +3761,13 @@ describe('useAgentConversationStore', () => {
         options: [{ id: 'oil', label: 'Oil' }],
         min_selections: 1,
         max_selections: 1,
-        allow_other: false
+        allow_other: false,
       }
       store.ingest(
         chat({
           type: 'agent_ask',
-          data: { ...ask, ask_id: 'q-0', kind: 'ask_user' }
-        })
+          data: { ...ask, ask_id: 'q-0', kind: 'ask_user' },
+        }),
       )
       store.ingest(
         chat({
@@ -3777,21 +3777,21 @@ describe('useAgentConversationStore', () => {
             thread_id: 'th',
             ask_id: 'q-0',
             status: 'answered',
-            selected: ['oil']
-          }
-        })
+            selected: ['oil'],
+          },
+        }),
       )
       store.ingest(
         chat({
           type: 'agent_ask',
-          data: { ...ask, ask_id: 'q-1', kind: 'ask_user' }
-        })
+          data: { ...ask, ask_id: 'q-1', kind: 'ask_user' },
+        }),
       )
       store.ingest(
         chat({
           type: 'agent_ask',
-          data: { ...ask, ask_id: 'q-2', kind: 'something_new' }
-        })
+          data: { ...ask, ask_id: 'q-2', kind: 'something_new' },
+        }),
       )
       store.ingest(
         chat({
@@ -3802,26 +3802,26 @@ describe('useAgentConversationStore', () => {
             kind: 'delete_approval',
             options: [
               { id: 'delete', label: 'Delete' },
-              { id: 'keep', label: 'Keep' }
+              { id: 'keep', label: 'Keep' },
             ],
             context: {
               action: 'delete_nodes',
-              nodes: [{ id: '12', type: 'KSampler' }]
-            }
-          }
-        })
+              nodes: [{ id: '12', type: 'KSampler' }],
+            },
+          },
+        }),
       )
       expect(store.messages[0].parts.map((part) => part.type)).toEqual([
         'askUser',
         'askUser',
         'askUnavailable',
-        'deleteApproval'
+        'deleteApproval',
       ])
 
       store.settleTurn({ threadId: 'th', messageId: T1 }, persisted)
 
       expect(store.messages[0].parts.map((part) => part.type)).toEqual(kept)
-    }
+    },
   )
 
   it.for([
@@ -3829,17 +3829,17 @@ describe('useAgentConversationStore', () => {
       name: 'persisted thinking replaces the streamed thinking',
       persisted: [
         { type: 'thinking', text: 'planning the whole turn', state: 'done' },
-        { type: 'text', text: 'done', state: 'done' }
+        { type: 'text', text: 'done', state: 'done' },
       ] satisfies AssistantMessage['parts'],
-      expected: ['planning the whole turn', 'done']
+      expected: ['planning the whole turn', 'done'],
     },
     {
       name: 'a row without thinking keeps the streamed thinking',
       persisted: [
-        { type: 'text', text: 'done', state: 'done' }
+        { type: 'text', text: 'done', state: 'done' },
       ] satisfies AssistantMessage['parts'],
-      expected: ['planning', 'done']
-    }
+      expected: ['planning', 'done'],
+    },
   ])('settles a recovered turn so $name', ({ persisted, expected }) => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
@@ -3850,8 +3850,10 @@ describe('useAgentConversationStore', () => {
 
     expect(
       store.messages[0].parts.map((part) =>
-        part.type === 'thinking' || part.type === 'text' ? part.text : part.type
-      )
+        part.type === 'thinking' || part.type === 'text'
+          ? part.text
+          : part.type,
+      ),
     ).toEqual(expected)
   })
 
@@ -3864,13 +3866,13 @@ describe('useAgentConversationStore', () => {
     store.ingest(delta('t1', 'after'))
 
     store.settleTurn({ threadId: 'th', messageId: T1 }, [
-      { type: 'text', text: 'beforeafter', state: 'done' }
+      { type: 'text', text: 'beforeafter', state: 'done' },
     ])
 
     expect(store.messages[0].parts).toMatchObject([
       { type: 'text', text: 'before' },
       { type: 'tabLink', workflowId: 'wf-1' },
-      { type: 'text', text: 'after' }
+      { type: 'text', text: 'after' },
     ])
   })
 
@@ -3884,14 +3886,14 @@ describe('useAgentConversationStore', () => {
     store.ingest(delta('t1', 'after'))
 
     store.settleTurn({ threadId: 'th', messageId: T1 }, [
-      { type: 'text', text: 'beforeafter', state: 'done' }
+      { type: 'text', text: 'beforeafter', state: 'done' },
     ])
 
     expect(store.messages[0].parts).toMatchObject([
       { type: 'text', text: 'before' },
       { type: 'tabLink', workflowId: 'wf-1' },
       { type: 'tabLink', workflowId: 'wf-2' },
-      { type: 'text', text: 'after' }
+      { type: 'text', text: 'after' },
     ])
   })
 
@@ -3902,14 +3904,14 @@ describe('useAgentConversationStore', () => {
 
     expect(store.entries).toMatchObject([{ role: 'user', text: 'subscribe' }])
     expect(store.messages[0].parts).toEqual([
-      { type: 'paywall', message: undefined }
+      { type: 'paywall', message: undefined },
     ])
 
     store.recordPaywall(T2, 'continue')
     expect(store.entries.map((entry) => entry.role)).toEqual([
       'user',
       'user',
-      'assistant'
+      'assistant',
     ])
   })
   describe('a dropped approval ask is reported', () => {
@@ -3920,7 +3922,7 @@ describe('useAgentConversationStore', () => {
       { departedBy: 'abort', depart: (store) => store.abortActiveTurn() },
       {
         departedBy: 'panel-teardown',
-        depart: (store) => store.abortActiveTurn('panel-teardown')
+        depart: (store) => store.abortActiveTurn('panel-teardown'),
       },
       { departedBy: 'hydrate', depart: (store) => store.hydrate([]) },
       {
@@ -3928,9 +3930,9 @@ describe('useAgentConversationStore', () => {
         depart: (store) => {
           store.stashActiveTurn()
           store.dropBackgroundTurns()
-        }
+        },
       },
-      { departedBy: 'settled', depart: (store) => store.ingest(done('t1')) }
+      { departedBy: 'settled', depart: (store) => store.ingest(done('t1')) },
     ])(
       'says which ask was lost, how its turn left ($departedBy) and how long ago',
       ({ departedBy, depart }) => {
@@ -3949,12 +3951,12 @@ describe('useAgentConversationStore', () => {
             tags: expect.objectContaining({ departed_by: departedBy }),
             context: expect.objectContaining({
               askId: 'turn-1:call-1',
-              msSinceTurnDeparted: 10_000
-            })
-          })
+              msSinceTurnDeparted: 10_000,
+            }),
+          }),
         )
         vi.useRealTimers()
-      }
+      },
     )
 
     it('reports once when a lost approval later reaches the user', () => {
@@ -3976,15 +3978,15 @@ describe('useAgentConversationStore', () => {
           errorType: 'agent_undeliverable_approval_ask_shown',
           level: 'warning',
           tags: { reason: 'no-live-turn' },
-          context: { askId: 'turn-1:call-1', msSinceLost: 4_000 }
-        })
+          context: { askId: 'turn-1:call-1', msSinceLost: 4_000 },
+        }),
       )
       vi.useRealTimers()
     })
 
     function lose(
       store: ReturnType<typeof useAgentConversationStore>,
-      overrides: Record<string, unknown> = {}
+      overrides: Record<string, unknown> = {},
     ) {
       store.setThreadId('th')
       store.startTurn(T1)
@@ -4003,8 +4005,8 @@ describe('useAgentConversationStore', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_undeliverable_approval_ask_shown'
-        })
+          errorType: 'agent_undeliverable_approval_ask_shown',
+        }),
       )
     })
 
@@ -4050,8 +4052,8 @@ describe('useAgentConversationStore', () => {
 
       expect(
         store.messages.some((message) =>
-          message.parts.some((part) => part.type === 'runApproval')
-        )
+          message.parts.some((part) => part.type === 'runApproval'),
+        ),
       ).toBe(false)
       expect(reportError).toHaveBeenCalledTimes(1)
       expect(reportError).toHaveBeenCalledWith(
@@ -4061,9 +4063,9 @@ describe('useAgentConversationStore', () => {
           level: 'warning',
           tags: expect.objectContaining({
             reason: 'no-live-turn',
-            ask_kind: 'run_approval'
-          })
-        })
+            ask_kind: 'run_approval',
+          }),
+        }),
       )
     })
 
@@ -4078,8 +4080,8 @@ describe('useAgentConversationStore', () => {
       expect(store.messages[0].parts).toContainEqual(
         expect.objectContaining({
           type: 'runApproval',
-          askId: 'turn-1:call-1'
-        })
+          askId: 'turn-1:call-1',
+        }),
       )
       expect(reportError).not.toHaveBeenCalled()
     })
@@ -4109,9 +4111,9 @@ describe('useAgentConversationStore', () => {
           ...runApproval('t1', 'turn-1:call-1'),
           data: {
             ...runApproval('t1', 'turn-1:call-1').data,
-            thread_id: 'another-thread'
-          }
-        })
+            thread_id: 'another-thread',
+          },
+        }),
       )
 
       expect(reportError).not.toHaveBeenCalled()
@@ -4156,8 +4158,8 @@ describe('useAgentConversationStore', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          tags: expect.objectContaining({ reason: 'no-live-turn' })
-        })
+          tags: expect.objectContaining({ reason: 'no-live-turn' }),
+        }),
       )
     })
 
@@ -4175,8 +4177,8 @@ describe('useAgentConversationStore', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          tags: expect.objectContaining({ reason: 'settled-turn' })
-        })
+          tags: expect.objectContaining({ reason: 'settled-turn' }),
+        }),
       )
     })
 
@@ -4192,8 +4194,8 @@ describe('useAgentConversationStore', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          tags: expect.objectContaining({ reason: 'no-live-turn' })
-        })
+          tags: expect.objectContaining({ reason: 'no-live-turn' }),
+        }),
       )
     })
 
@@ -4210,8 +4212,8 @@ describe('useAgentConversationStore', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          tags: expect.objectContaining({ reason: 'settled-turn' })
-        })
+          tags: expect.objectContaining({ reason: 'settled-turn' }),
+        }),
       )
     })
 
@@ -4227,8 +4229,8 @@ describe('useAgentConversationStore', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          tags: expect.objectContaining({ reason: 'settled-turn' })
-        })
+          tags: expect.objectContaining({ reason: 'settled-turn' }),
+        }),
       )
     })
 
@@ -4243,8 +4245,8 @@ describe('useAgentConversationStore', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          tags: expect.objectContaining({ reason: 'settled-turn' })
-        })
+          tags: expect.objectContaining({ reason: 'settled-turn' }),
+        }),
       )
     })
 
@@ -4259,8 +4261,8 @@ describe('useAgentConversationStore', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          tags: expect.objectContaining({ reason: 'settled-turn' })
-        })
+          tags: expect.objectContaining({ reason: 'settled-turn' }),
+        }),
       )
     })
 
@@ -4276,8 +4278,8 @@ describe('useAgentConversationStore', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          tags: expect.objectContaining({ reason: 'no-live-turn' })
-        })
+          tags: expect.objectContaining({ reason: 'no-live-turn' }),
+        }),
       )
     })
 
@@ -4293,16 +4295,16 @@ describe('useAgentConversationStore', () => {
           ...runApproval('t1', 'turn-1:call-1'),
           data: {
             ...runApproval('t1', 'turn-1:call-1').data,
-            thread_id: 'original-thread'
-          }
-        })
+            thread_id: 'original-thread',
+          },
+        }),
       )
 
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          tags: expect.objectContaining({ reason: 'no-live-turn' })
-        })
+          tags: expect.objectContaining({ reason: 'no-live-turn' }),
+        }),
       )
     })
 
@@ -4310,13 +4312,13 @@ describe('useAgentConversationStore', () => {
       const store = useAgentConversationStore()
       const tab = fromPartial<LoadedComfyWorkflow>({
         path: 'workflows/a.json',
-        instanceId: 'workflows/a.json'
+        instanceId: 'workflows/a.json',
       })
       useWorkflowStore().attachWorkflow(tab, 0)
       store.setThreadId('th')
       store.setTurnTabResolver(() => ({
         status: 'known',
-        workflowInstanceId: 'workflows/a.json'
+        workflowInstanceId: 'workflows/a.json',
       }))
       store.startTurn(T1)
       store.ingest(delta('t1', 'building your workflow'))
@@ -4324,7 +4326,7 @@ describe('useAgentConversationStore', () => {
       store.ingest(runApproval('t1', 'turn-1:call-1', { kind: 'pick_a_model' }))
 
       expect(
-        store.messages[0].parts.some((part) => part.type === 'runApproval')
+        store.messages[0].parts.some((part) => part.type === 'runApproval'),
       ).toBe(false)
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
@@ -4332,12 +4334,12 @@ describe('useAgentConversationStore', () => {
           errorType: 'failure_delivering_agent_approval_ask',
           tags: expect.objectContaining({
             reason: 'unknown-kind',
-            ask_kind: 'unknown'
-          })
-        })
+            ask_kind: 'unknown',
+          }),
+        }),
       )
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/a.json', awaitingApproval: false }
+        { path: 'workflows/a.json', awaitingApproval: false },
       ])
       expect(store.awaitingApproval).toBe(false)
     })
@@ -4350,7 +4352,7 @@ describe('useAgentConversationStore', () => {
       const tab = fromPartial<LoadedComfyWorkflow>({ path, instanceId: path })
       tab.unload = vi.fn()
       tab.rename = vi.fn(async (newPath: string) =>
-        Object.assign(tab, { path: newPath })
+        Object.assign(tab, { path: newPath }),
       )
       const workflowStore = useWorkflowStore()
       workflowStore.attachWorkflow(tab, workflowStore.openWorkflows.length)
@@ -4390,7 +4392,7 @@ describe('useAgentConversationStore', () => {
       const store = storeWithTurnOn(knownTab('workflows/a.json'), true)
       expect(store.activeTurnTabPath).toBeNull()
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/a.json', awaitingApproval: false }
+        { path: 'workflows/a.json', awaitingApproval: false },
       ])
 
       store.setThreadId('th')
@@ -4399,7 +4401,7 @@ describe('useAgentConversationStore', () => {
 
       expect(store.activeTurnTabPath).toBe('workflows/a.json')
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/a.json', awaitingApproval: false }
+        { path: 'workflows/a.json', awaitingApproval: false },
       ])
     })
 
@@ -4411,32 +4413,32 @@ describe('useAgentConversationStore', () => {
         ending: 'its done frame',
         open: (store: Store) => store.ingest(done('t1')),
         background: (store: Store) => store.ingest(done('t1')),
-        completes: true
+        completes: true,
       },
       {
         ending: 'a completed recovery',
         open: recovered('completed'),
         background: recovered('completed'),
-        completes: true
+        completes: true,
       },
       {
         ending: 'a failed recovery',
         open: recovered('failed'),
         background: recovered('failed'),
-        completes: false
+        completes: false,
       },
       {
         ending: 'a malformed done frame',
         open: (store: Store) => store.abortActiveTurn(),
         background: (store: Store) => store.settleBackgroundTurn(T1),
-        completes: false
+        completes: false,
       },
       {
         ending: 'the session stopping',
         open: (store: Store) => store.abortActiveTurn(),
         background: (store: Store) => store.dropBackgroundTurns(),
-        completes: false
-      }
+        completes: false,
+      },
     ]
 
     it.for(
@@ -4444,16 +4446,16 @@ describe('useAgentConversationStore', () => {
         (['open', 'background'] as const).map((chat) => ({
           ...row,
           chat,
-          end: row[chat]
-        }))
-      )
+          end: row[chat],
+        })),
+      ),
     )(
       'ends a $chat turn through $ending (completed: $completes)',
       ({ chat, end, completes }) => {
         openTab('workflows/a.json')
         const store = storeWithTurnOn(
           knownTab('workflows/a.json'),
-          chat === 'background'
+          chat === 'background',
         )
         const completed = completedTabs(store)
 
@@ -4461,7 +4463,7 @@ describe('useAgentConversationStore', () => {
 
         expect(store.turnTabs).toEqual([])
         expect(completed).toEqual(completes ? ['workflows/a.json'] : [])
-      }
+      },
     )
 
     it('keeps a known tab when a refetch re-adopts the same live turn', () => {
@@ -4474,8 +4476,8 @@ describe('useAgentConversationStore', () => {
         historyRow(1, 'user', 'turn-1', 'go', 'u1'),
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 't1'),
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
 
       expect(store.activeTurnId).toBe(T1)
@@ -4501,24 +4503,24 @@ describe('useAgentConversationStore', () => {
 
         store.ingest(runApproval('t1', 'ask-1'))
         expect(store.turnTabs).toEqual([
-          { path: 'workflows/a.json', awaitingApproval: true }
+          { path: 'workflows/a.json', awaitingApproval: true },
         ])
 
         store.setAskAnswering('ask-1', true)
         expect(store.turnTabs).toEqual([
-          { path: 'workflows/a.json', awaitingApproval: false }
+          { path: 'workflows/a.json', awaitingApproval: false },
         ])
 
         store.setAskAnswering('ask-1', false)
         expect(store.turnTabs).toEqual([
-          { path: 'workflows/a.json', awaitingApproval: true }
+          { path: 'workflows/a.json', awaitingApproval: true },
         ])
 
         store.retireAsk('ask-1', { status: 'retired' }, 'th')
         expect(store.turnTabs).toEqual([
-          { path: 'workflows/a.json', awaitingApproval: false }
+          { path: 'workflows/a.json', awaitingApproval: false },
         ])
-      }
+      },
     )
 
     it.for([false, true])(
@@ -4536,7 +4538,7 @@ describe('useAgentConversationStore', () => {
         store.setAskAnswering('ask-1', false)
         store.retireAsk('ask-1', { status: 'retired' }, 'th')
         expect(store.pendingAskIds).toEqual([])
-      }
+      },
     )
 
     it('lists a background question again when recovery confirms it is still pending', () => {
@@ -4548,9 +4550,9 @@ describe('useAgentConversationStore', () => {
           prompt: 'Allow network access to github.com?',
           options: [
             { id: 'allow', label: 'Allow' },
-            { id: 'deny', label: 'Deny' }
-          ]
-        })
+            { id: 'deny', label: 'Deny' },
+          ],
+        }),
       )
       store.retireAsk('ask-1', { status: 'retired' }, 'th', false)
       expect(store.pendingAskIds).toEqual([])
@@ -4569,9 +4571,9 @@ describe('useAgentConversationStore', () => {
           prompt: 'Allow network access to github.com?',
           options: [
             { id: 'allow', label: 'Allow' },
-            { id: 'deny', label: 'Deny' }
-          ]
-        }
+            { id: 'deny', label: 'Deny' },
+          ],
+        },
       },
       {
         kind: 'ask_user',
@@ -4581,9 +4583,9 @@ describe('useAgentConversationStore', () => {
           prompt: 'Allow network access to github.com?',
           options: [
             { id: 'allow', label: 'Allow' },
-            { id: 'deny', label: 'Deny' }
-          ]
-        }
+            { id: 'deny', label: 'Deny' },
+          ],
+        },
       },
       {
         kind: 'delete_approval',
@@ -4593,14 +4595,14 @@ describe('useAgentConversationStore', () => {
           prompt: 'Delete 1 node you added?',
           options: [
             { id: 'delete', label: 'Delete' },
-            { id: 'keep', label: 'Keep' }
+            { id: 'keep', label: 'Keep' },
           ],
           context: {
             action: 'delete_nodes',
-            nodes: [{ id: '7', title: 'Load Video' }]
-          }
-        }
-      }
+            nodes: [{ id: '7', title: 'Load Video' }],
+          },
+        },
+      },
     ]
 
     it.for(pendingAsks)(
@@ -4611,21 +4613,21 @@ describe('useAgentConversationStore', () => {
 
         store.ingest(runApproval('t1', 'ask-1', overrides))
         expect(store.turnTabs).toEqual([
-          { path: 'workflows/a.json', awaitingApproval: true }
+          { path: 'workflows/a.json', awaitingApproval: true },
         ])
         expect(store.awaitingApproval).toBe(true)
 
         store.setAskAnswering('ask-1', true)
         expect(store.awaitingApproval).toBe(false)
         expect(store.turnTabs).toEqual([
-          { path: 'workflows/a.json', awaitingApproval: false }
+          { path: 'workflows/a.json', awaitingApproval: false },
         ])
-      }
+      },
     )
 
     it.for([
       { turn: 'live', stashed: false },
-      { turn: 'stashed', stashed: true }
+      { turn: 'stashed', stashed: true },
     ])(
       'stops awaiting approval when the asking turn ends ($turn turn)',
       ({ stashed }) => {
@@ -4636,7 +4638,7 @@ describe('useAgentConversationStore', () => {
         store.ingest(done('t1'))
 
         expect(store.awaitingApproval).toBe(false)
-      }
+      },
     )
 
     it('keeps awaiting approval while an earlier background chat still waits', () => {
@@ -4660,7 +4662,7 @@ describe('useAgentConversationStore', () => {
 
     it.for([
       { turn: 'live', stashed: false },
-      { turn: 'stashed', stashed: true }
+      { turn: 'stashed', stashed: true },
     ])(
       'awaits approval for a turn whose tab is not open ($turn turn)',
       ({ stashed }) => {
@@ -4673,7 +4675,7 @@ describe('useAgentConversationStore', () => {
 
         store.retireAsk('ask-1', { status: 'retired' }, 'th')
         expect(store.awaitingApproval).toBe(false)
-      }
+      },
     )
 
     it.for([false, true])(
@@ -4692,7 +4694,7 @@ describe('useAgentConversationStore', () => {
 
         await workflowStore.closeWorkflow(other)
         expect(spinningPaths(store)).toEqual([])
-      }
+      },
     )
 
     const adoptions: { tab: TurnTab; before: string[]; after: string[] }[] = [
@@ -4700,20 +4702,20 @@ describe('useAgentConversationStore', () => {
       {
         tab: { status: 'guessed', workflowInstanceId: 'workflows/a.json' },
         before: ['workflows/a.json'],
-        after: ['workflows/b.json']
+        after: ['workflows/b.json'],
       },
       {
         tab: { status: 'known', workflowInstanceId: 'workflows/a.json' },
         before: ['workflows/a.json'],
-        after: ['workflows/a.json']
+        after: ['workflows/a.json'],
       },
-      { tab: { status: 'none' }, before: [], after: [] }
+      { tab: { status: 'none' }, before: [], after: [] },
     ]
 
     it.for(
       adoptions.flatMap((row) =>
-        [false, true].map((stashed) => ({ ...row, stashed }))
-      )
+        [false, true].map((stashed) => ({ ...row, stashed })),
+      ),
     )(
       "adopts the thread's workflow tab for a $tab.status tab (stashed: $stashed)",
       ({ tab, before, after, stashed }) => {
@@ -4725,7 +4727,7 @@ describe('useAgentConversationStore', () => {
         store.adoptThreadTab('th', 'workflows/b.json')
 
         expect(spinningPaths(store)).toEqual(after)
-      }
+      },
     )
   })
 
@@ -4740,7 +4742,7 @@ describe('useAgentConversationStore', () => {
         text: 'hello blank',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
 
       expect(store.hasSendingPendingSend).toBe(true)
@@ -4750,8 +4752,8 @@ describe('useAgentConversationStore', () => {
           id: 'cm-blank',
           role: 'user',
           text: 'hello blank',
-          pending: { clientMessageId: 'cm-blank', status: 'sending' }
-        }
+          pending: { clientMessageId: 'cm-blank', status: 'sending' },
+        },
       ])
 
       store.reset()
@@ -4763,16 +4765,16 @@ describe('useAgentConversationStore', () => {
       expect(
         store.failPendingSend('cm-blank', {
           kind: 'network',
-          message: 'offline'
-        })
+          message: 'offline',
+        }),
       ).toBe(true)
       expect(store.hasSendingForOrigin(blankOrigin)).toBe(false)
       expect(store.getPendingSend('cm-blank')).toMatchObject({
         status: 'failed',
-        failure: { kind: 'network', message: 'offline' }
+        failure: { kind: 'network', message: 'offline' },
       })
       expect(store.takePendingSend('cm-blank')?.clientMessageId).toBe(
-        'cm-blank'
+        'cm-blank',
       )
       expect(store.getPendingSend('cm-blank')).toBeUndefined()
     })
@@ -4786,7 +4788,7 @@ describe('useAgentConversationStore', () => {
         ['cm-certain', 'ws-a'],
         ['cm-uncertain', 'ws-a'],
         ['cm-sending', 'ws-a'],
-        ['cm-other-workspace', 'ws-b']
+        ['cm-other-workspace', 'ws-b'],
       ] as const) {
         store.startPendingSend({
           clientMessageId,
@@ -4794,21 +4796,21 @@ describe('useAgentConversationStore', () => {
           attachments: [],
           tags: [],
           workflowReferences: [],
-          workspaceId
+          workspaceId,
         })
       }
       store.failPendingSend('cm-certain', {
         kind: 'request',
-        message: 'Rejected'
+        message: 'Rejected',
       })
       store.failPendingSend('cm-uncertain', {
         kind: 'network',
         message: 'Connection lost',
-        uncertain: true
+        uncertain: true,
       })
       store.failPendingSend('cm-other-workspace', {
         kind: 'request',
-        message: 'Rejected'
+        message: 'Rejected',
       })
 
       const boundEvents: Array<{
@@ -4824,29 +4826,29 @@ describe('useAgentConversationStore', () => {
         blankOrigin.kind === 'blank' ? blankOrigin.blankChatId : '',
         'th-accepted',
         toTurnId('turn-accepted'),
-        'ws-a'
+        'ws-a',
       )
 
       expect(boundEvents).toEqual([
         {
           clientMessageIds: ['cm-certain'],
           threadId: 'th-accepted',
-          acceptedTurnId: 'turn-accepted'
-        }
+          acceptedTurnId: 'turn-accepted',
+        },
       ])
 
       expect(store.getPendingSend('cm-certain')).toMatchObject({
         origin: { kind: 'thread', threadId: 'th-accepted' },
         precedesThreadTranscript: true,
-        knownTurnIdsAtSend: new Set(['turn-accepted'])
+        knownTurnIdsAtSend: new Set(['turn-accepted']),
       })
       for (const clientMessageId of [
         'cm-uncertain',
         'cm-sending',
-        'cm-other-workspace'
+        'cm-other-workspace',
       ]) {
         expect(store.getPendingSend(clientMessageId)?.origin).toEqual(
-          blankOrigin
+          blankOrigin,
         )
       }
 
@@ -4858,26 +4860,26 @@ describe('useAgentConversationStore', () => {
           'assistant',
           'turn-accepted',
           'Response',
-          'assistant-accepted'
-        )
+          'assistant-accepted',
+        ),
       ])
       expect(store.entries.map(({ id }) => id)).toEqual([
         'cm-certain',
         'turn-accepted',
-        'turn-accepted'
+        'turn-accepted',
       ])
 
       const retried = store.retryPendingSend('cm-certain', 'cm-certain-retry')
       expect(retried).toMatchObject({
         clientMessageId: 'cm-certain-retry',
         status: 'sending',
-        knownTurnIdsAtSend: new Set(['turn-accepted'])
+        knownTurnIdsAtSend: new Set(['turn-accepted']),
       })
       expect(retried?.precedesThreadTranscript).toBeUndefined()
       expect(store.entries.map(({ id }) => id)).toEqual([
         'turn-accepted',
         'turn-accepted',
-        'cm-certain-retry'
+        'cm-certain-retry',
       ])
     })
 
@@ -4891,28 +4893,28 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        workspaceId: 'ws-a'
+        workspaceId: 'ws-a',
       })
       store.failPendingSend('cm-certain-bg', {
         kind: 'request',
-        message: 'Rejected'
+        message: 'Rejected',
       })
 
       store.setThreadId('th-other')
       store.hydrate([
         historyRow(1, 'user', 'turn-other', 'Other prompt', 'u-other'),
-        historyRow(2, 'assistant', 'turn-other', 'Other reply', 'a-other')
+        historyRow(2, 'assistant', 'turn-other', 'Other reply', 'a-other'),
       ])
 
       store.bindCertainBlankChatFailures(
         blankOrigin.kind === 'blank' ? blankOrigin.blankChatId : '',
         'th-adopted-bg',
         toTurnId('turn-adopted'),
-        'ws-a'
+        'ws-a',
       )
 
       expect(store.getPendingSend('cm-certain-bg')?.knownTurnIdsAtSend).toEqual(
-        new Set(['turn-adopted'])
+        new Set(['turn-adopted']),
       )
     })
 
@@ -4927,11 +4929,11 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        workspaceId: 'ws-a'
+        workspaceId: 'ws-a',
       })
       store.failPendingSend('cm-before', {
         kind: 'request',
-        message: 'Rejected earlier'
+        message: 'Rejected earlier',
       })
 
       store.startPendingSend({
@@ -4940,7 +4942,7 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        workspaceId: 'ws-a'
+        workspaceId: 'ws-a',
       })
 
       store.startPendingSend({
@@ -4949,11 +4951,11 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        workspaceId: 'ws-a'
+        workspaceId: 'ws-a',
       })
       store.failPendingSend('cm-after', {
         kind: 'request',
-        message: 'A message is already being sent'
+        message: 'A message is already being sent',
       })
 
       const taken = store.takePendingSend('cm-accepted')
@@ -4963,14 +4965,14 @@ describe('useAgentConversationStore', () => {
         'th-ordered',
         toTurnId('turn-accepted'),
         'ws-a',
-        taken?.createdOrder
+        taken?.createdOrder,
       )
 
       expect(store.getPendingSend('cm-before')?.precedesThreadTranscript).toBe(
-        true
+        true,
       )
       expect(
-        store.getPendingSend('cm-after')?.precedesThreadTranscript
+        store.getPendingSend('cm-after')?.precedesThreadTranscript,
       ).toBeUndefined()
 
       store.setThreadId('th-ordered')
@@ -4980,21 +4982,21 @@ describe('useAgentConversationStore', () => {
           'user',
           'turn-accepted',
           'Accepted starter',
-          'user-accepted'
+          'user-accepted',
         ),
         historyRow(
           2,
           'assistant',
           'turn-accepted',
           'Response',
-          'assistant-accepted'
-        )
+          'assistant-accepted',
+        ),
       ])
       expect(store.entries.map(({ id }) => id)).toEqual([
         'cm-before',
         'turn-accepted',
         'turn-accepted',
-        'cm-after'
+        'cm-after',
       ])
     })
 
@@ -5005,7 +5007,7 @@ describe('useAgentConversationStore', () => {
 
       for (const [id, text] of [
         ['cm-fail-1', 'First failure'],
-        ['cm-fail-2', 'Second failure']
+        ['cm-fail-2', 'Second failure'],
       ] as const) {
         store.startPendingSend({
           clientMessageId: id,
@@ -5013,11 +5015,11 @@ describe('useAgentConversationStore', () => {
           attachments: [],
           tags: [],
           workflowReferences: [],
-          workspaceId: 'ws-a'
+          workspaceId: 'ws-a',
         })
         store.failPendingSend(id, {
           kind: 'request',
-          message: 'Rejected'
+          message: 'Rejected',
         })
       }
 
@@ -5027,7 +5029,7 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        workspaceId: 'ws-a'
+        workspaceId: 'ws-a',
       })
       store.takePendingSend('cm-starter')
 
@@ -5045,15 +5047,15 @@ describe('useAgentConversationStore', () => {
         'th-batch',
         toTurnId('turn-starter'),
         'ws-a',
-        accepted.createdOrder
+        accepted.createdOrder,
       )
 
       expect(boundEvents).toEqual([
         {
           clientMessageIds: ['cm-fail-1', 'cm-fail-2'],
           threadId: 'th-batch',
-          acceptedTurnId: 'turn-starter'
-        }
+          acceptedTurnId: 'turn-starter',
+        },
       ])
 
       store.setThreadId('th-batch')
@@ -5063,30 +5065,30 @@ describe('useAgentConversationStore', () => {
           'user',
           'turn-starter',
           'Accepted starter',
-          'user-starter'
+          'user-starter',
         ),
         historyRow(
           2,
           'assistant',
           'turn-starter',
           'Response',
-          'assistant-starter'
-        )
+          'assistant-starter',
+        ),
       ])
       expect(store.entries.map(({ id }) => id)).toEqual([
         'cm-fail-1',
         'cm-fail-2',
         'turn-starter',
-        'turn-starter'
+        'turn-starter',
       ])
 
       expect(store.takePendingSend('cm-fail-1')?.clientMessageId).toBe(
-        'cm-fail-1'
+        'cm-fail-1',
       )
       expect(store.entries.map(({ id }) => id)).toEqual([
         'cm-fail-2',
         'turn-starter',
-        'turn-starter'
+        'turn-starter',
       ])
     })
 
@@ -5100,13 +5102,13 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        tab: { status: 'unknown' }
+        tab: { status: 'unknown' },
       })
 
       expect(store.threadId).toBeNull()
       expect(store.entries).toEqual([])
       expect(store.liveTurns()).toEqual([
-        { threadId: 'th-bg', messageId: turnId }
+        { threadId: 'th-bg', messageId: turnId },
       ])
 
       store.setThreadId('th-bg')
@@ -5119,13 +5121,13 @@ describe('useAgentConversationStore', () => {
           role: 'user',
           content: { text: 'Build background' },
           status: 'complete',
-          created_at: '2026-11-18T00:00:00Z'
-        }
+          created_at: '2026-11-18T00:00:00Z',
+        },
       ])
       store.resumeBackgroundTurn()
 
       expect(
-        store.entries.filter((entry) => entry.role === 'user')
+        store.entries.filter((entry) => entry.role === 'user'),
       ).toHaveLength(1)
       expect(store.activeTurnId).toBe(turnId)
     })
@@ -5138,34 +5140,34 @@ describe('useAgentConversationStore', () => {
         text: 'first',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.startPendingSend({
         clientMessageId: 'cm-2',
         text: 'second',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       vi.useFakeTimers()
       vi.setSystemTime(1_700_000_000_000)
       try {
         store.failPendingSend('cm-1', {
           kind: 'paywall',
-          message: 'no credits'
+          message: 'no credits',
         })
         store.failPendingSend('cm-2', {
           kind: 'retry_after',
           message: 'wait',
-          retryAfterSeconds: 10
+          retryAfterSeconds: 10,
         })
 
         expect(store.entries[0]).toMatchObject({
           id: 'cm-1',
-          pending: { paywallResolved: false }
+          pending: { paywallResolved: false },
         })
         expect(store.getPendingSend('cm-2')?.failure?.retryAtMs).toBe(
-          1_700_000_010_000
+          1_700_000_010_000,
         )
       } finally {
         vi.useRealTimers()
@@ -5174,19 +5176,19 @@ describe('useAgentConversationStore', () => {
       store.resolvePaywalls()
       expect(store.entries[0]).toMatchObject({
         id: 'cm-1',
-        pending: { paywallResolved: true }
+        pending: { paywallResolved: true },
       })
 
       const retried = store.retryPendingSend('cm-1', 'cm-1-retry')
       expect(retried).toMatchObject({
         clientMessageId: 'cm-1-retry',
-        status: 'sending'
+        status: 'sending',
       })
       expect(retried?.failure).toBeUndefined()
       expect(store.getPendingSend('cm-1')).toBeUndefined()
       expect(store.entries.map((entry) => entry.id)).toEqual([
         'cm-1-retry',
-        'cm-2'
+        'cm-2',
       ])
     })
 
@@ -5197,7 +5199,7 @@ describe('useAgentConversationStore', () => {
         threadId: 'th',
         turnId,
         text: 'Background prompt',
-        tab: { status: 'unknown' }
+        tab: { status: 'unknown' },
       })
       store.ingest(delta('msg-bg', 'Background reply'))
       store.ingest(done('msg-bg'))
@@ -5208,8 +5210,8 @@ describe('useAgentConversationStore', () => {
         {
           ...historyRow(2, 'assistant', 'msg-bg', '', 'msg-bg'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
       store.resumeBackgroundTurn()
 
@@ -5219,8 +5221,8 @@ describe('useAgentConversationStore', () => {
           role: 'assistant',
           id: 'msg-bg',
           streaming: false,
-          parts: [{ type: 'text', text: 'Background reply', state: 'done' }]
-        }
+          parts: [{ type: 'text', text: 'Background reply', state: 'done' }],
+        },
       ])
     })
 
@@ -5232,16 +5234,16 @@ describe('useAgentConversationStore', () => {
         text: 'paywall prompt',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-pay', {
         kind: 'paywall',
-        message: 'no credits'
+        message: 'no credits',
       })
       store.resolvePaywalls()
       expect(store.entries[0]).toMatchObject({
         id: 'cm-pay',
-        pending: { paywallResolved: true }
+        pending: { paywallResolved: true },
       })
 
       store.reset()
@@ -5250,17 +5252,17 @@ describe('useAgentConversationStore', () => {
 
       expect(store.entries[0]).toMatchObject({
         id: 'cm-pay',
-        pending: { paywallResolved: true }
+        pending: { paywallResolved: true },
       })
 
       store.retryPendingSend('cm-pay', 'cm-pay-retry')
       store.failPendingSend('cm-pay-retry', {
         kind: 'paywall',
-        message: 'still out'
+        message: 'still out',
       })
       expect(store.entries[0]).toMatchObject({
         id: 'cm-pay-retry',
-        pending: { paywallResolved: false }
+        pending: { paywallResolved: false },
       })
     })
 
@@ -5272,7 +5274,7 @@ describe('useAgentConversationStore', () => {
         text: 'Tag prompt',
         attachments: [{ name: 'ref.png', kind: 'image' }],
         tags: ['KSampler #1'],
-        tab: { status: 'unknown' }
+        tab: { status: 'unknown' },
       })
 
       store.setThreadId('th')
@@ -5281,8 +5283,8 @@ describe('useAgentConversationStore', () => {
         {
           ...historyRow(2, 'assistant', 'msg-bg-meta', '', 'msg-bg-meta'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
       store.resumeBackgroundTurn()
 
@@ -5290,7 +5292,7 @@ describe('useAgentConversationStore', () => {
         role: 'user',
         text: 'Tag prompt',
         attachments: [{ name: 'ref.png', kind: 'image' }],
-        tags: ['KSampler #1']
+        tags: ['KSampler #1'],
       })
     })
 
@@ -5304,11 +5306,11 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        workspaceId: 'ws-a'
+        workspaceId: 'ws-a',
       })
       store.failPendingSend('cm-ws-a-blank', {
         kind: 'network',
-        message: 'Failed'
+        message: 'Failed',
       })
       store.setThreadId('th-ws-a')
       store.startPendingSend({
@@ -5317,11 +5319,11 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        workspaceId: 'ws-a'
+        workspaceId: 'ws-a',
       })
       store.failPendingSend('cm-ws-a-thread', {
         kind: 'network',
-        message: 'Failed'
+        message: 'Failed',
       })
       store.startPendingSend({
         clientMessageId: 'cm-ws-a-in-flight',
@@ -5329,11 +5331,11 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        workspaceId: 'ws-a'
+        workspaceId: 'ws-a',
       })
       store.markPendingSendStopped(
         { kind: 'thread', threadId: 'th-ws-a' },
-        'button'
+        'button',
       )
       store.startPendingSend({
         clientMessageId: 'cm-ws-b-held',
@@ -5341,11 +5343,11 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        workspaceId: 'ws-a'
+        workspaceId: 'ws-a',
       })
       store.failPendingSend('cm-ws-b-held', {
         kind: 'network',
-        message: 'Failed'
+        message: 'Failed',
       })
       store.startPendingSend({
         clientMessageId: 'cm-ws-b-stay',
@@ -5353,16 +5355,16 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        workspaceId: 'ws-b'
+        workspaceId: 'ws-b',
       })
       store.failPendingSend('cm-ws-b-stay', {
         kind: 'network',
-        message: 'Failed'
+        message: 'Failed',
       })
 
       const dropped = store.discardPendingSendsOutsideWorkspace(
         'ws-b',
-        'cm-ws-b-held'
+        'cm-ws-b-held',
       )
 
       expect(dropped).toEqual(['cm-ws-a-blank', 'cm-ws-a-thread'])
@@ -5371,7 +5373,7 @@ describe('useAgentConversationStore', () => {
       expect(store.getPendingSend('cm-ws-a-thread')).toBeUndefined()
       expect(store.getPendingSend('cm-ws-a-in-flight')).toMatchObject({
         status: 'sending',
-        stopRequested: { method: 'button' }
+        stopRequested: { method: 'button' },
       })
       expect(store.getPendingSend('cm-ws-b-held')).toBeDefined()
       expect(store.getPendingSend('cm-ws-b-stay')).toBeDefined()
@@ -5382,23 +5384,23 @@ describe('useAgentConversationStore', () => {
       let outcomeCount = 1
       store.setCanvasSyncGate(
         () => 'awaiting',
-        () => outcomeCount
+        () => outcomeCount,
       )
       store.startPendingSend({
         clientMessageId: 'cm-canvas',
         text: 'Canvas send',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       expect(
-        store.getPendingSend('cm-canvas')?.canvasOutcomeAtStart
+        store.getPendingSend('cm-canvas')?.canvasOutcomeAtStart,
       ).toBeUndefined()
 
       store.notifyCanvasCaughtUp({
         workflowId: 'wf-before',
         opIds: ['op-before'],
-        isLive: true
+        isLive: true,
       })
       expect(store.getPendingSend('cm-canvas')?.canvasEvidence).toBeUndefined()
 
@@ -5409,16 +5411,16 @@ describe('useAgentConversationStore', () => {
       store.notifyCanvasCaughtUp({
         workflowId: 'wf-live',
         opIds: ['op-live'],
-        isLive: true
+        isLive: true,
       })
       expect(store.getPendingSend('cm-canvas')?.canvasEvidence).toEqual([
-        { workflowId: 'wf-live', opIds: ['op-live'], isLive: true }
+        { workflowId: 'wf-live', opIds: ['op-live'], isLive: true },
       ])
 
       store.reset()
       expect(store.getPendingSend('cm-canvas')?.canvasOutcomeAtStart).toBe(4)
       expect(store.getPendingSend('cm-canvas')?.canvasEvidence).toEqual([
-        { workflowId: 'wf-live', opIds: ['op-live'], isLive: true }
+        { workflowId: 'wf-live', opIds: ['op-live'], isLive: true },
       ])
     })
 
@@ -5426,12 +5428,12 @@ describe('useAgentConversationStore', () => {
       const store = useAgentConversationStore()
       const reconciled: string[][] = []
       const sub = store.onPendingSendsReconciled((ids) =>
-        reconciled.push([...ids])
+        reconciled.push([...ids]),
       )
       store.setThreadId('th-dup')
       store.hydrate([
         historyRow(1, 'user', 'turn-1', 'Repeat prompt', 'u-1'),
-        historyRow(2, 'assistant', 'turn-1', 'First reply', 'a-1')
+        historyRow(2, 'assistant', 'turn-1', 'First reply', 'a-1'),
       ])
 
       store.startPendingSend({
@@ -5439,34 +5441,34 @@ describe('useAgentConversationStore', () => {
         text: 'Repeat prompt',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-uncertain', {
         kind: 'request',
         message: 'uncertain',
         retryable: false,
-        uncertain: true
+        uncertain: true,
       })
 
       store.hydrate([
         historyRow(1, 'user', 'turn-1', 'Repeat prompt', 'u-1'),
-        historyRow(2, 'assistant', 'turn-1', 'First reply', 'a-1')
+        historyRow(2, 'assistant', 'turn-1', 'First reply', 'a-1'),
       ])
       expect(reconciled).toEqual([])
       expect(
-        store.entries.filter((entry) => entry.role === 'user')
+        store.entries.filter((entry) => entry.role === 'user'),
       ).toHaveLength(2)
 
       store.hydrate([
         historyRow(1, 'user', 'turn-1', 'Repeat prompt', 'u-1'),
         historyRow(2, 'assistant', 'turn-1', 'First reply', 'a-1'),
         historyRow(3, 'user', 'turn-2', 'Repeat prompt', 'u-2'),
-        historyRow(4, 'assistant', 'turn-2', 'Second reply', 'a-2')
+        historyRow(4, 'assistant', 'turn-2', 'Second reply', 'a-2'),
       ])
       expect(reconciled).toEqual([['cm-uncertain']])
       expect(store.getPendingSend('cm-uncertain')).toBeUndefined()
       expect(
-        store.entries.filter((entry) => entry.role === 'user')
+        store.entries.filter((entry) => entry.role === 'user'),
       ).toHaveLength(2)
       sub.off()
     })
@@ -5481,37 +5483,37 @@ describe('useAgentConversationStore', () => {
         text: 'Same text',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-first', {
         kind: 'request',
         message: 'uncertain',
         retryable: false,
-        uncertain: true
+        uncertain: true,
       })
       store.startPendingSend({
         clientMessageId: 'cm-second',
         text: 'Same text',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-second', {
         kind: 'request',
         message: 'uncertain',
         retryable: false,
-        uncertain: true
+        uncertain: true,
       })
 
       store.hydrate([
         historyRow(1, 'user', 'turn-1', 'Same text', 'u-1'),
-        historyRow(2, 'assistant', 'turn-1', 'Reply', 'a-1')
+        historyRow(2, 'assistant', 'turn-1', 'Reply', 'a-1'),
       ])
 
       expect(store.getPendingSend('cm-first')).toBeUndefined()
       expect(store.getPendingSend('cm-second')).toBeDefined()
       expect(
-        store.entries.filter((entry) => entry.role === 'user')
+        store.entries.filter((entry) => entry.role === 'user'),
       ).toHaveLength(2)
     })
 
@@ -5525,12 +5527,12 @@ describe('useAgentConversationStore', () => {
         text: 'Rejected prompt',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-403', {
         kind: 'request',
         message: 'Forbidden',
-        retryable: false
+        retryable: false,
       })
       store.startPendingSend({
         clientMessageId: 'cm-offscreen',
@@ -5538,24 +5540,24 @@ describe('useAgentConversationStore', () => {
         text: 'Other thread prompt',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-offscreen', {
         kind: 'request',
         message: 'uncertain',
         retryable: false,
-        uncertain: true
+        uncertain: true,
       })
 
       store.hydrate([
         historyRow(1, 'user', 'turn-1', 'Rejected prompt', 'u-1'),
-        historyRow(2, 'assistant', 'turn-1', 'Reply', 'a-1')
+        historyRow(2, 'assistant', 'turn-1', 'Reply', 'a-1'),
       ])
       expect(store.getPendingSend('cm-403')).toBeDefined()
 
       store.setThreadId('th-other')
       store.hydrate([
-        historyRow(1, 'user', 'turn-old', 'Other thread prompt', 'u-old')
+        historyRow(1, 'user', 'turn-old', 'Other thread prompt', 'u-old'),
       ])
       expect(store.getPendingSend('cm-offscreen')).toBeDefined()
     })
@@ -5571,14 +5573,14 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [
-          { id: 'wf-current', name: 'Current', textOffset: 0 }
-        ]
+          { id: 'wf-current', name: 'Current', textOffset: 0 },
+        ],
       })
       store.failPendingSend('cm-wf-chip', {
         kind: 'request',
         message: 'uncertain',
         retryable: false,
-        uncertain: true
+        uncertain: true,
       })
 
       store.hydrate([
@@ -5587,12 +5589,12 @@ describe('useAgentConversationStore', () => {
           'user',
           'turn-chip',
           '[Current](workflow://wf-current) make it blue',
-          'u-chip'
-        )
+          'u-chip',
+        ),
       ])
       expect(store.getPendingSend('cm-wf-chip')).toBeUndefined()
       expect(
-        store.entries.filter((entry) => entry.role === 'user')
+        store.entries.filter((entry) => entry.role === 'user'),
       ).toHaveLength(1)
     })
 
@@ -5602,7 +5604,7 @@ describe('useAgentConversationStore', () => {
       expect(store.activeBlankChatId).toBe('blank:tab-a')
       expect(store.currentOrigin()).toEqual({
         kind: 'blank',
-        blankChatId: 'blank:tab-a'
+        blankChatId: 'blank:tab-a',
       })
 
       store.startPendingSend({
@@ -5610,7 +5612,7 @@ describe('useAgentConversationStore', () => {
         text: 'still sending',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.startPendingSend({
         clientMessageId: 'cm-failed',
@@ -5618,11 +5620,11 @@ describe('useAgentConversationStore', () => {
         text: 'failed',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-failed', {
         kind: 'network',
-        message: 'offline'
+        message: 'offline',
       })
       store.startPendingSend({
         clientMessageId: 'cm-failed-other-ws',
@@ -5631,11 +5633,11 @@ describe('useAgentConversationStore', () => {
         text: 'failed in workspace b',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-failed-other-ws', {
         kind: 'network',
-        message: 'offline'
+        message: 'offline',
       })
       store.startPendingSend({
         clientMessageId: 'cm-failed-b',
@@ -5644,27 +5646,27 @@ describe('useAgentConversationStore', () => {
         text: 'failed on tab b',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-failed-b', {
         kind: 'network',
-        message: 'offline'
+        message: 'offline',
       })
 
       expect(
         store.hasPendingSendForOrigin({
           kind: 'blank',
-          blankChatId: 'blank:tab-a'
-        })
+          blankChatId: 'blank:tab-a',
+        }),
       ).toBe(true)
       expect(
         store.discardFailedPendingSends(
           {
             kind: 'blank',
-            blankChatId: 'blank:tab-a'
+            blankChatId: 'blank:tab-a',
           },
-          'ws-a'
-        )
+          'ws-a',
+        ),
       ).toEqual(['cm-failed'])
       expect(store.getPendingSend('cm-failed')).toBeUndefined()
       expect(store.getPendingSend('cm-sending')).toBeDefined()
@@ -5683,7 +5685,7 @@ describe('useAgentConversationStore', () => {
         .mockImplementation(() => {})
       const store = useAgentConversationStore()
       const attachments = [
-        { name: 'cat.png', ref: 'cat.png', previewUrl: 'blob:stashed-cat' }
+        { name: 'cat.png', ref: 'cat.png', previewUrl: 'blob:stashed-cat' },
       ]
       const tags = ['KSampler']
       const workflowReferences = [{ id: 'wf-ref', name: 'Ref', textOffset: 0 }]
@@ -5694,7 +5696,7 @@ describe('useAgentConversationStore', () => {
         'use this node',
         attachments,
         tags,
-        workflowReferences
+        workflowReferences,
       )
       store.startTurn(T1)
       store.stashActiveTurn()
@@ -5713,7 +5715,7 @@ describe('useAgentConversationStore', () => {
         text: 'use this node',
         attachments,
         tags,
-        workflowReferences
+        workflowReferences,
       })
 
       store.stashActiveTurn()
@@ -5736,13 +5738,13 @@ describe('useAgentConversationStore', () => {
         'with image',
         [{ name: 'cat.png', ref: 'cat.png', previewUrl: 'blob:persisted-cat' }],
         [],
-        []
+        [],
       )
       store.startTurn(T1)
       store.stashActiveTurn()
       store.ingest({
         type: 'agent_message_done',
-        data: { thread_id: 'th-retire', message_id: T1 }
+        data: { thread_id: 'th-retire', message_id: T1 },
       })
       store.reset('blank:other')
       expect(revoke).not.toHaveBeenCalledWith('blob:persisted-cat')
@@ -5758,8 +5760,8 @@ describe('useAgentConversationStore', () => {
           status: 'complete',
           content: {
             text: 'with image',
-            attachments: [{ filename: 'cat.png', type: 'input' }]
-          }
+            attachments: [{ filename: 'cat.png', type: 'input' }],
+          },
         },
         {
           id: T1,
@@ -5768,8 +5770,8 @@ describe('useAgentConversationStore', () => {
           seq: 2,
           role: 'assistant',
           status: 'complete',
-          content: { text: 'done' }
-        }
+          content: { text: 'done' },
+        },
       ])
       store.resumeBackgroundTurn()
 
@@ -5781,11 +5783,11 @@ describe('useAgentConversationStore', () => {
       const workflowStore = useWorkflowStore()
       const tabA = fromPartial<LoadedComfyWorkflow>({
         instanceId: 'inst-a',
-        path: 'workflows/a.json'
+        path: 'workflows/a.json',
       })
       tabA.unload = vi.fn()
       tabA.rename = vi.fn(async (newPath: string) =>
-        Object.assign(tabA, { path: newPath })
+        Object.assign(tabA, { path: newPath }),
       )
       workflowStore.attachWorkflow(tabA, 0)
 
@@ -5797,26 +5799,26 @@ describe('useAgentConversationStore', () => {
         tags: [],
         workflowReferences: [],
         targetTabPath: 'workflows/a.json',
-        tab: { status: 'known', workflowInstanceId: 'inst-a' }
+        tab: { status: 'known', workflowInstanceId: 'inst-a' },
       })
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/a.json', awaitingApproval: false }
+        { path: 'workflows/a.json', awaitingApproval: false },
       ])
 
       await workflowStore.renameWorkflow(tabA, 'workflows/a-saved.json')
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/a-saved.json', awaitingApproval: false }
+        { path: 'workflows/a-saved.json', awaitingApproval: false },
       ])
 
       store.failPendingSend('cm-tab', {
         kind: 'network',
-        message: 'offline'
+        message: 'offline',
       })
       expect(store.turnTabs).toEqual([])
 
       store.retryPendingSend('cm-tab', 'cm-tab-retry')
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/a-saved.json', awaitingApproval: false }
+        { path: 'workflows/a-saved.json', awaitingApproval: false },
       ])
 
       store.takePendingSend('cm-tab-retry')
@@ -5827,7 +5829,7 @@ describe('useAgentConversationStore', () => {
       const workflowStore = useWorkflowStore()
       const tabA = fromPartial<LoadedComfyWorkflow>({
         instanceId: 'inst-path',
-        path: 'workflows/path.json'
+        path: 'workflows/path.json',
       })
       tabA.unload = vi.fn()
       workflowStore.attachWorkflow(tabA, 0)
@@ -5839,10 +5841,10 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        targetTabPath: 'workflows/path.json'
+        targetTabPath: 'workflows/path.json',
       })
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/path.json', awaitingApproval: false }
+        { path: 'workflows/path.json', awaitingApproval: false },
       ])
 
       await workflowStore.closeWorkflow(tabA)
@@ -5853,11 +5855,11 @@ describe('useAgentConversationStore', () => {
       const workflowStore = useWorkflowStore()
       const tabA = fromPartial<LoadedComfyWorkflow>({
         instanceId: 'inst-id-only',
-        path: 'workflows/original.json'
+        path: 'workflows/original.json',
       })
       tabA.unload = vi.fn()
       tabA.rename = vi.fn(async (newPath: string) =>
-        Object.assign(tabA, { path: newPath })
+        Object.assign(tabA, { path: newPath }),
       )
       workflowStore.attachWorkflow(tabA, 0)
 
@@ -5869,15 +5871,15 @@ describe('useAgentConversationStore', () => {
         tags: [],
         workflowReferences: [],
         targetTabPath: 'workflows/stale.json',
-        targetTabInstanceId: 'inst-id-only'
+        targetTabInstanceId: 'inst-id-only',
       })
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/original.json', awaitingApproval: false }
+        { path: 'workflows/original.json', awaitingApproval: false },
       ])
 
       await workflowStore.renameWorkflow(tabA, 'workflows/renamed.json')
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/renamed.json', awaitingApproval: false }
+        { path: 'workflows/renamed.json', awaitingApproval: false },
       ])
     })
 
@@ -5885,14 +5887,14 @@ describe('useAgentConversationStore', () => {
       const workflowStore = useWorkflowStore()
       const tabA = fromPartial<LoadedComfyWorkflow>({
         instanceId: 'inst-dup',
-        path: 'workflows/dup.json'
+        path: 'workflows/dup.json',
       })
       workflowStore.attachWorkflow(tabA, 0)
 
       const store = useAgentConversationStore()
       store.setTurnTabResolver(() => ({
         status: 'known',
-        workflowInstanceId: 'inst-dup'
+        workflowInstanceId: 'inst-dup',
       }))
       store.setThreadId('th-dup')
       store.startTurn(T1)
@@ -5903,16 +5905,16 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        tab: { status: 'known', workflowInstanceId: 'inst-dup' }
+        tab: { status: 'known', workflowInstanceId: 'inst-dup' },
       })
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/dup.json', awaitingApproval: true }
+        { path: 'workflows/dup.json', awaitingApproval: true },
       ])
     })
 
     function fillKnownChatCache(
       store: ReturnType<typeof useAgentConversationStore>,
-      count: number
+      count: number,
     ): void {
       for (let i = 1; i <= count; i += 1) {
         const id = `th-other-${i}`
@@ -5920,8 +5922,8 @@ describe('useAgentConversationStore', () => {
         const history: AgentMessages = [
           {
             ...historyRow(1, 'user', `turn-${i}`, `Prompt ${i}`, `u-${i}`),
-            thread_id: id
-          }
+            thread_id: id,
+          },
         ]
         store.hydrate(history)
         store.recordHydratedChat(id, history)
@@ -5931,13 +5933,13 @@ describe('useAgentConversationStore', () => {
     it('skips a chat with a live turn during known-chat eviction and keeps its stream and tab spinner intact', () => {
       const liveWorkflow = fromPartial<LoadedComfyWorkflow>({
         path: 'workflows/live.json',
-        instanceId: 'workflow-live'
+        instanceId: 'workflow-live',
       })
       useWorkflowStore().attachWorkflow(liveWorkflow, 0)
       const store = useAgentConversationStore()
       store.setTurnTabResolver(() => ({
         status: 'known',
-        workflowInstanceId: liveWorkflow.instanceId
+        workflowInstanceId: liveWorkflow.instanceId,
       }))
 
       store.setThreadId('th-live')
@@ -5949,7 +5951,7 @@ describe('useAgentConversationStore', () => {
         turnId: liveTurnId,
         createdHere: true,
         workflowId: 'wf-live',
-        text: 'Keep streaming'
+        text: 'Keep streaming',
       })
       store.ingest(delta('msg-live', 'First part'))
       store.stashActiveTurn()
@@ -5960,7 +5962,7 @@ describe('useAgentConversationStore', () => {
       expect(store.isKnownChat('th-other-1')).toBe(false)
       expect(store.isKnownChat('th-other-13')).toBe(true)
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/live.json', awaitingApproval: false }
+        { path: 'workflows/live.json', awaitingApproval: false },
       ])
 
       store.ingest(
@@ -5969,18 +5971,18 @@ describe('useAgentConversationStore', () => {
           data: {
             thread_id: 'th-live',
             message_id: 'msg-live',
-            delta: ' + still alive'
-          }
-        })
+            delta: ' + still alive',
+          },
+        }),
       )
       store.setThreadId('th-live')
       expect(store.hydrateKnownChat('th-live')).toBe(true)
       expect(store.isStreaming).toBe(true)
       expect(store.messages[0].parts).toEqual([
-        { type: 'text', text: 'First part + still alive', state: 'streaming' }
+        { type: 'text', text: 'First part + still alive', state: 'streaming' },
       ])
       expect(store.turnTabs).toEqual([
-        { path: 'workflows/live.json', awaitingApproval: false }
+        { path: 'workflows/live.json', awaitingApproval: false },
       ])
     })
 
@@ -5994,7 +5996,7 @@ describe('useAgentConversationStore', () => {
         threadId: 'th',
         turnId: T1,
         createdHere: true,
-        text: 'First prompt'
+        text: 'First prompt',
       })
       store.stashActiveTurn()
 
@@ -6002,7 +6004,7 @@ describe('useAgentConversationStore', () => {
       expect(store.hydrateKnownChat('th')).toBe(true)
       const resumedSnapshot = store.messages[0]
       expect(resumedSnapshot.parts).toEqual([
-        { type: 'text', text: 'Initial', state: 'streaming' }
+        { type: 'text', text: 'Initial', state: 'streaming' },
       ])
 
       store.ingest(delta('t1', ' + uncommitted'))
@@ -6011,7 +6013,7 @@ describe('useAgentConversationStore', () => {
       store.reset()
 
       expect(resumedSnapshot.parts).toEqual([
-        { type: 'text', text: 'Initial', state: 'streaming' }
+        { type: 'text', text: 'Initial', state: 'streaming' },
       ])
 
       store.setThreadId('th')
@@ -6020,7 +6022,7 @@ describe('useAgentConversationStore', () => {
       expect(store.messages[0].parts).not.toBe(resumedSnapshot.parts)
       expect(store.messages[0].streaming).toBe(false)
       expect(store.messages[0].parts).toEqual([
-        { type: 'text', text: 'Initial', state: 'streaming' }
+        { type: 'text', text: 'Initial', state: 'streaming' },
       ])
     })
 
@@ -6034,13 +6036,13 @@ describe('useAgentConversationStore', () => {
         threadId: 'th',
         turnId: T1,
         createdHere: true,
-        text: 'Run tool'
+        text: 'Run tool',
       })
       store.ingest(
         toolCall('t1', 'add_node', 'success', {
           workflow_id: 'wf',
-          op_ids: ['op-1']
-        })
+          op_ids: ['op-1'],
+        }),
       )
       store.ingest(delta('t1', 'Done'))
       store.ingest(runApproval('t1', 'ask-settled'))
@@ -6049,7 +6051,7 @@ describe('useAgentConversationStore', () => {
       store.notifyCanvasCaughtUp(liveCanvasEvidence('wf', ['op-1']))
       const activeAfterPublish = store.messages[0]
       const textPart = activeAfterPublish.parts.find(
-        (part) => part.type === 'text'
+        (part) => part.type === 'text',
       )
       assert.exists(textPart)
       expect(textPart.text).toBe('Done')
@@ -6057,7 +6059,7 @@ describe('useAgentConversationStore', () => {
       activeAfterPublish.parts.push({
         type: 'text',
         text: 'extra',
-        state: 'done'
+        state: 'done',
       })
 
       store.reset()
@@ -6071,10 +6073,10 @@ describe('useAgentConversationStore', () => {
           type: 'tool',
           name: 'add_node',
           state: 'done',
-          canvasConfirmed: true
+          canvasConfirmed: true,
         },
         { type: 'text', text: 'Done', state: 'done' },
-        { type: 'runApproval', askId: 'ask-settled' }
+        { type: 'runApproval', askId: 'ask-settled' },
       ])
 
       store.reset()
@@ -6084,21 +6086,21 @@ describe('useAgentConversationStore', () => {
           type: 'tool',
           name: 'add_node',
           state: 'done',
-          canvasConfirmed: true
+          canvasConfirmed: true,
         },
         { type: 'text', text: 'Done', state: 'done' },
-        { type: 'runApproval', askId: 'ask-settled' }
+        { type: 'runApproval', askId: 'ask-settled' },
       ])
 
       const hydratedTextPart = hydrated.parts.find(
-        (part) => part.type === 'text'
+        (part) => part.type === 'text',
       )
       assert.exists(hydratedTextPart)
       hydratedTextPart.text = 'mutated-after-hydrate'
       hydrated.parts.push({
         type: 'text',
         text: 'hydrated-extra',
-        state: 'done'
+        state: 'done',
       })
 
       store.setThreadId('th')
@@ -6110,9 +6112,9 @@ describe('useAgentConversationStore', () => {
           type: 'tool',
           name: 'add_node',
           state: 'done',
-          canvasConfirmed: true
+          canvasConfirmed: true,
         },
-        { type: 'text', text: 'Done', state: 'done' }
+        { type: 'text', text: 'Done', state: 'done' },
       ])
     })
 
@@ -6128,7 +6130,7 @@ describe('useAgentConversationStore', () => {
         threadId: 'th-multi',
         turnId: firstTurn,
         createdHere: true,
-        text: 'First live prompt'
+        text: 'First live prompt',
       })
       store.ingest(delta('msg-first', 'First partial'))
       store.stashActiveTurn()
@@ -6139,7 +6141,7 @@ describe('useAgentConversationStore', () => {
         threadId: 'th-multi',
         turnId: secondTurn,
         createdHere: false,
-        text: 'Second live prompt'
+        text: 'Second live prompt',
       })
       store.ingest(delta('msg-second', 'Second partial'))
       store.stashActiveTurn()
@@ -6149,7 +6151,7 @@ describe('useAgentConversationStore', () => {
       expect(store.activeTurnId).toBe(secondTurn)
       expect(store.liveTurns().map((turn) => turn.messageId)).toEqual([
         secondTurn,
-        firstTurn
+        firstTurn,
       ])
 
       store.ingest(
@@ -6158,25 +6160,25 @@ describe('useAgentConversationStore', () => {
           data: {
             thread_id: 'th-multi',
             message_id: 'msg-first',
-            delta: ' + continued'
-          }
-        })
+            delta: ' + continued',
+          },
+        }),
       )
       store.ingest(
         chat({
           type: 'agent_message_done',
-          data: { thread_id: 'th-multi', message_id: 'msg-first' }
-        })
+          data: { thread_id: 'th-multi', message_id: 'msg-first' },
+        }),
       )
 
       expect(store.liveTurns().map((turn) => turn.messageId)).toEqual([
-        secondTurn
+        secondTurn,
       ])
       store.stashActiveTurn()
       store.setThreadId('th-multi')
       expect(store.hydrateKnownChat('th-multi')).toBe(true)
       expect(store.messages[0].parts).toEqual([
-        { type: 'text', text: 'First partial + continued', state: 'done' }
+        { type: 'text', text: 'First partial + continued', state: 'done' },
       ])
       expect(store.activeTurnId).toBe(secondTurn)
     })
@@ -6191,8 +6193,8 @@ describe('useAgentConversationStore', () => {
         {
           name: 'cat.png',
           ref: 'cat.png',
-          previewUrl: 'blob:known-bg-cat'
-        }
+          previewUrl: 'blob:known-bg-cat',
+        },
       ]
 
       store.setThreadId('th-known-bg')
@@ -6203,14 +6205,14 @@ describe('useAgentConversationStore', () => {
         turnId,
         createdHere: true,
         text: 'check this image',
-        attachments
+        attachments,
       })
       store.stashActiveTurn()
       store.ingest(
         chat({
           type: 'agent_message_done',
-          data: { thread_id: 'th-known-bg', message_id: turnId }
-        })
+          data: { thread_id: 'th-known-bg', message_id: turnId },
+        }),
       )
       store.reset('blank:other')
       expect(revoke).not.toHaveBeenCalledWith('blob:known-bg-cat')
@@ -6220,7 +6222,9 @@ describe('useAgentConversationStore', () => {
       expect(revoke).not.toHaveBeenCalledWith('blob:known-bg-cat')
       const userEntry = store.entries.find((entry) => entry.role === 'user')
       expect(
-        userEntry?.role === 'user' ? userEntry.attachments?.[0]?.previewUrl : ''
+        userEntry?.role === 'user'
+          ? userEntry.attachments?.[0]?.previewUrl
+          : '',
       ).toBe('blob:known-bg-cat')
 
       const result = store.reconcileKnownChat(
@@ -6233,7 +6237,7 @@ describe('useAgentConversationStore', () => {
             seq: 1,
             role: 'user',
             status: 'complete',
-            content: { text: 'check this image' }
+            content: { text: 'check this image' },
           },
           {
             id: turnId,
@@ -6242,10 +6246,10 @@ describe('useAgentConversationStore', () => {
             seq: 2,
             role: 'assistant',
             status: 'complete',
-            content: { text: 'done' }
-          }
+            content: { text: 'done' },
+          },
         ],
-        true
+        true,
       )
       expect(result.status).toBe('applied')
       expect(revoke).toHaveBeenCalledWith('blob:known-bg-cat')
@@ -6265,7 +6269,7 @@ describe('useAgentConversationStore', () => {
           threadId,
           turnId,
           createdHere: true,
-          text: `Prompt ${i}`
+          text: `Prompt ${i}`,
         })
         store.ingest(
           chat({
@@ -6273,9 +6277,9 @@ describe('useAgentConversationStore', () => {
             data: {
               thread_id: threadId,
               message_id: turnId,
-              delta: `Part ${i}`
-            }
-          })
+              delta: `Part ${i}`,
+            },
+          }),
         )
         store.stashActiveTurn()
       }
@@ -6291,16 +6295,16 @@ describe('useAgentConversationStore', () => {
           data: {
             thread_id: 'th-live-1',
             message_id: 'msg-live-1',
-            delta: ' + more'
-          }
-        })
+            delta: ' + more',
+          },
+        }),
       )
       store.setThreadId('th-live-1')
       store.hydrate([])
       store.resumeBackgroundTurn()
       expect(store.activeTurnId).toBe(toTurnId('msg-live-1'))
       expect(store.messages[0].parts).toEqual([
-        { type: 'text', text: 'Part 1 + more', state: 'streaming' }
+        { type: 'text', text: 'Part 1 + more', state: 'streaming' },
       ])
     })
 
@@ -6315,13 +6319,13 @@ describe('useAgentConversationStore', () => {
         threadId: 'th-alias',
         turnId: firstTurn,
         createdHere: true,
-        text: 'Repeat'
+        text: 'Repeat',
       })
       store.ingest(
         chat({
           type: 'agent_message_done',
-          data: { thread_id: 'th-alias', message_id: firstTurn }
-        })
+          data: { thread_id: 'th-alias', message_id: firstTurn },
+        }),
       )
 
       store.startPendingSend({
@@ -6333,12 +6337,12 @@ describe('useAgentConversationStore', () => {
         sentAttachments: [],
         sentTags: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-repeat-2', {
         kind: 'network',
         message: 'Network error',
-        uncertain: true
+        uncertain: true,
       })
 
       store.setThreadId('th-other')
@@ -6350,7 +6354,7 @@ describe('useAgentConversationStore', () => {
           seq: 1,
           role: 'user',
           status: 'complete',
-          content: { text: 'Repeat' }
+          content: { text: 'Repeat' },
         },
         {
           id: 'msg-1',
@@ -6359,11 +6363,11 @@ describe('useAgentConversationStore', () => {
           seq: 2,
           role: 'assistant',
           status: 'complete',
-          content: { text: 'First reply' }
-        }
+          content: { text: 'First reply' },
+        },
       ]
       expect(
-        store.reconcileKnownChat('th-alias', warmHistory, false).status
+        store.reconcileKnownChat('th-alias', warmHistory, false).status,
       ).toBe('applied')
 
       store.setThreadId('th-alias')
@@ -6379,7 +6383,7 @@ describe('useAgentConversationStore', () => {
           seq: 3,
           role: 'user',
           status: 'complete',
-          content: { text: 'Repeat' }
+          content: { text: 'Repeat' },
         },
         {
           id: 'msg-2',
@@ -6388,11 +6392,11 @@ describe('useAgentConversationStore', () => {
           seq: 4,
           role: 'assistant',
           status: 'complete',
-          content: { text: 'Second reply' }
-        }
+          content: { text: 'Second reply' },
+        },
       ]
       expect(
-        store.reconcileKnownChat('th-alias', secondHistory, true).status
+        store.reconcileKnownChat('th-alias', secondHistory, true).status,
       ).toBe('applied')
       expect(store.getPendingSend('cm-repeat-2')).toBeUndefined()
     })
@@ -6408,13 +6412,13 @@ describe('useAgentConversationStore', () => {
         threadId: 'th-post-alias',
         turnId: firstTurn,
         createdHere: true,
-        text: 'Repeat'
+        text: 'Repeat',
       })
       store.ingest(
         chat({
           type: 'agent_message_done',
-          data: { thread_id: 'th-post-alias', message_id: firstTurn }
-        })
+          data: { thread_id: 'th-post-alias', message_id: firstTurn },
+        }),
       )
 
       const firstHistory: AgentMessages = [
@@ -6425,7 +6429,7 @@ describe('useAgentConversationStore', () => {
           seq: 1,
           role: 'user',
           status: 'complete',
-          content: { text: 'Repeat' }
+          content: { text: 'Repeat' },
         },
         {
           id: 'msg-1',
@@ -6434,11 +6438,11 @@ describe('useAgentConversationStore', () => {
           seq: 2,
           role: 'assistant',
           status: 'complete',
-          content: { text: 'First reply' }
-        }
+          content: { text: 'First reply' },
+        },
       ]
       expect(
-        store.reconcileKnownChat('th-post-alias', firstHistory, true).status
+        store.reconcileKnownChat('th-post-alias', firstHistory, true).status,
       ).toBe('applied')
 
       store.startPendingSend({
@@ -6450,12 +6454,12 @@ describe('useAgentConversationStore', () => {
         sentAttachments: [],
         sentTags: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-after-reconcile', {
         kind: 'network',
         message: 'Network error',
-        uncertain: true
+        uncertain: true,
       })
 
       store.setThreadId('th-other')
@@ -6473,7 +6477,7 @@ describe('useAgentConversationStore', () => {
           seq: 3,
           role: 'user',
           status: 'complete',
-          content: { text: 'Repeat' }
+          content: { text: 'Repeat' },
         },
         {
           id: 'msg-2',
@@ -6482,11 +6486,11 @@ describe('useAgentConversationStore', () => {
           seq: 4,
           role: 'assistant',
           status: 'complete',
-          content: { text: 'Second reply' }
-        }
+          content: { text: 'Second reply' },
+        },
       ]
       expect(
-        store.reconcileKnownChat('th-post-alias', secondHistory, true).status
+        store.reconcileKnownChat('th-post-alias', secondHistory, true).status,
       ).toBe('applied')
       expect(store.getPendingSend('cm-after-reconcile')).toBeUndefined()
     })
@@ -6505,11 +6509,11 @@ describe('useAgentConversationStore', () => {
         sentAttachments: [],
         sentTags: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-early-fail', {
         kind: 'request',
-        message: 'Temporary error'
+        message: 'Temporary error',
       })
 
       store.recordUser(firstTurn, 'Repeat')
@@ -6518,13 +6522,13 @@ describe('useAgentConversationStore', () => {
         threadId: 'th-retry-alias',
         turnId: firstTurn,
         createdHere: true,
-        text: 'Repeat'
+        text: 'Repeat',
       })
       store.ingest(
         chat({
           type: 'agent_message_done',
-          data: { thread_id: 'th-retry-alias', message_id: firstTurn }
-        })
+          data: { thread_id: 'th-retry-alias', message_id: firstTurn },
+        }),
       )
 
       const firstHistory: AgentMessages = [
@@ -6535,7 +6539,7 @@ describe('useAgentConversationStore', () => {
           seq: 1,
           role: 'user',
           status: 'complete',
-          content: { text: 'Repeat' }
+          content: { text: 'Repeat' },
         },
         {
           id: 'msg-1',
@@ -6544,20 +6548,20 @@ describe('useAgentConversationStore', () => {
           seq: 2,
           role: 'assistant',
           status: 'complete',
-          content: { text: 'First reply' }
-        }
+          content: { text: 'First reply' },
+        },
       ]
       expect(
-        store.reconcileKnownChat('th-retry-alias', firstHistory, true).status
+        store.reconcileKnownChat('th-retry-alias', firstHistory, true).status,
       ).toBe('applied')
 
       expect(
-        store.retryPendingSend('cm-early-fail', 'cm-retry-1')
+        store.retryPendingSend('cm-early-fail', 'cm-retry-1'),
       ).toBeDefined()
       store.failPendingSend('cm-retry-1', {
         kind: 'network',
         message: 'Network error',
-        uncertain: true
+        uncertain: true,
       })
 
       store.setThreadId('th-other')
@@ -6575,7 +6579,7 @@ describe('useAgentConversationStore', () => {
           seq: 3,
           role: 'user',
           status: 'complete',
-          content: { text: 'Repeat' }
+          content: { text: 'Repeat' },
         },
         {
           id: 'msg-2',
@@ -6584,11 +6588,11 @@ describe('useAgentConversationStore', () => {
           seq: 4,
           role: 'assistant',
           status: 'complete',
-          content: { text: 'Retry reply' }
-        }
+          content: { text: 'Retry reply' },
+        },
       ]
       expect(
-        store.reconcileKnownChat('th-retry-alias', secondHistory, true).status
+        store.reconcileKnownChat('th-retry-alias', secondHistory, true).status,
       ).toBe('applied')
       expect(store.getPendingSend('cm-retry-1')).toBeUndefined()
     })
@@ -6606,9 +6610,9 @@ describe('useAgentConversationStore', () => {
           data: {
             thread_id: 'th-display',
             message_id: ackId,
-            delta: 'Part 1'
-          }
-        })
+            delta: 'Part 1',
+          },
+        }),
       )
       store.stashActiveTurn()
 
@@ -6623,7 +6627,7 @@ describe('useAgentConversationStore', () => {
           seq: 1,
           role: 'user',
           status: 'complete',
-          content: { text: 'Streaming prompt' }
+          content: { text: 'Streaming prompt' },
         },
         {
           id: ackId,
@@ -6632,8 +6636,8 @@ describe('useAgentConversationStore', () => {
           seq: 2,
           role: 'assistant',
           status: 'streaming',
-          content: { text: 'Part 1' }
-        }
+          content: { text: 'Part 1' },
+        },
       ]
       store.setThreadId('th-display')
       store.hydrate(coldHistory)
@@ -6651,7 +6655,7 @@ describe('useAgentConversationStore', () => {
       expect(
         store.entries
           .filter((entry) => entry.role === 'user')
-          .map((entry) => entry.text)
+          .map((entry) => entry.text),
       ).toEqual(['Streaming prompt'])
 
       store.ingest(
@@ -6660,17 +6664,17 @@ describe('useAgentConversationStore', () => {
           data: {
             thread_id: 'th-display',
             message_id: ackId,
-            delta: ' + live'
-          }
-        })
+            delta: ' + live',
+          },
+        }),
       )
       expect(
         store.entries
           .filter((entry) => entry.role === 'user')
-          .map((entry) => entry.text)
+          .map((entry) => entry.text),
       ).toEqual(['Streaming prompt'])
       expect(store.messages[0].parts).toEqual([
-        { type: 'text', text: 'Part 1 + live', state: 'streaming' }
+        { type: 'text', text: 'Part 1 + live', state: 'streaming' },
       ])
     })
 
@@ -6683,7 +6687,7 @@ describe('useAgentConversationStore', () => {
       workflowStore.attachWorkflow(tabOther, 1)
       store.setTurnTabResolver(() => ({
         status: 'known',
-        workflowInstanceId: tabDeleted.instanceId
+        workflowInstanceId: tabDeleted.instanceId,
       }))
 
       store.setThreadId('th-deleted')
@@ -6694,7 +6698,7 @@ describe('useAgentConversationStore', () => {
         text: 'pending on deleted',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.startPendingSend({
         clientMessageId: 'cm-blank',
@@ -6702,11 +6706,11 @@ describe('useAgentConversationStore', () => {
         text: 'pending on blank',
         attachments: [],
         tags: [],
-        workflowReferences: []
+        workflowReferences: [],
       })
       store.failPendingSend('cm-blank', {
         kind: 'request',
-        message: 'failed'
+        message: 'failed',
       })
       store.startBackgroundTurn({
         threadId: 'th-other',
@@ -6715,7 +6719,7 @@ describe('useAgentConversationStore', () => {
         attachments: [],
         tags: [],
         workflowReferences: [],
-        tab: { status: 'known', workflowInstanceId: tabOther.instanceId }
+        tab: { status: 'known', workflowInstanceId: tabOther.instanceId },
       })
 
       expect(store.turnTabs).toHaveLength(2)
@@ -6726,10 +6730,10 @@ describe('useAgentConversationStore', () => {
       expect(store.getPendingSend('cm-deleted')).toBeUndefined()
       expect(store.getPendingSend('cm-blank')).toBeDefined()
       expect(store.liveTurns()).toEqual([
-        { threadId: 'th-other', messageId: toTurnId('msg-other') }
+        { threadId: 'th-other', messageId: toTurnId('msg-other') },
       ])
       expect(store.turnTabs).toEqual([
-        { path: tabOther.path, awaitingApproval: false }
+        { path: tabOther.path, awaitingApproval: false },
       ])
 
       expect(store.dropTurnsForThread('th-other')).toEqual([])
@@ -6745,7 +6749,7 @@ describe('useAgentConversationStore', () => {
         turnId: toTurnId('msg-1'),
         createdHere: true,
         workflowId: 'wf-first',
-        text: 'hello'
+        text: 'hello',
       })
       expect(store.latestWorkflowId).toBe('wf-first')
 
@@ -6764,7 +6768,7 @@ describe('useAgentConversationStore', () => {
         turnId: toTurnId('msg-1'),
         createdHere: true,
         workflowId: 'wf-draft',
-        text: 'first'
+        text: 'first',
       })
 
       let observedKnown: string | undefined
@@ -6773,7 +6777,7 @@ describe('useAgentConversationStore', () => {
         () => {
           observedKnown = store.recallKnownChat('th-migrate')?.latestWorkflowId
         },
-        { flush: 'sync' }
+        { flush: 'sync' },
       )
       try {
         store.recordAcceptedTurn({
@@ -6781,7 +6785,7 @@ describe('useAgentConversationStore', () => {
           turnId: toTurnId('msg-2'),
           createdHere: false,
           workflowId: 'wf-saved',
-          text: 'second'
+          text: 'second',
         })
       } finally {
         stop()
@@ -6790,7 +6794,7 @@ describe('useAgentConversationStore', () => {
       expect(observedKnown).toBe('wf-saved')
       expect(store.latestWorkflowId).toBe('wf-saved')
       expect(store.recallKnownChat('th-migrate')?.latestWorkflowId).toBe(
-        'wf-saved'
+        'wf-saved',
       )
     })
 
@@ -6801,7 +6805,7 @@ describe('useAgentConversationStore', () => {
         threadId: 'th-active-tab',
         turnId: toTurnId('msg-1'),
         createdHere: true,
-        text: 'build in alpha'
+        text: 'build in alpha',
       })
 
       let observedKnown: string | undefined
@@ -6811,7 +6815,7 @@ describe('useAgentConversationStore', () => {
           observedKnown =
             store.recallKnownChat('th-active-tab')?.latestWorkflowId
         },
-        { flush: 'sync' }
+        { flush: 'sync' },
       )
       try {
         store.recordThreadWorkflow('th-active-tab', 'wf-alpha')
@@ -6822,14 +6826,14 @@ describe('useAgentConversationStore', () => {
       expect(observedKnown).toBe('wf-alpha')
       expect(store.latestWorkflowId).toBe('wf-alpha')
       expect(store.recallKnownChat('th-active-tab')?.latestWorkflowId).toBe(
-        'wf-alpha'
+        'wf-alpha',
       )
 
       store.setThreadId('th-other')
       store.recordThreadWorkflow('th-active-tab', 'wf-beta')
       expect(store.latestWorkflowId).toBeUndefined()
       expect(store.recallKnownChat('th-active-tab')?.latestWorkflowId).toBe(
-        'wf-beta'
+        'wf-beta',
       )
     })
   })

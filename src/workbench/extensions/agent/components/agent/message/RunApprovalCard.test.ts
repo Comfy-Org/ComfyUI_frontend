@@ -9,7 +9,7 @@ import type { ApiNodeCostEstimate } from '@comfyorg/shared-frontend-utils/nodePr
 import { i18n } from '@/i18n'
 import {
   agentBoundWorkflowActiveKey,
-  agentBoundWorkflowIdKey
+  agentBoundWorkflowIdKey,
 } from '@/workbench/extensions/agent/components/agent/agentBoundWorkflowId'
 import type { RunCostEstimateState } from '@/workbench/extensions/agent/composables/useRunCostEstimate'
 
@@ -22,14 +22,14 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(
   import('@/workbench/extensions/agent/composables/useRunCostEstimate'),
   () => ({
-    useRunCostEstimate: () => estimateState
-  })
+    useRunCostEstimate: () => estimateState,
+  }),
 )
 
 const BOUND_WORKFLOW_ID = 'wf-1'
 
 function costEstimate(
-  overrides: Partial<ApiNodeCostEstimate> = {}
+  overrides: Partial<ApiNodeCostEstimate> = {},
 ): ApiNodeCostEstimate {
   return {
     minUsd: 0,
@@ -42,7 +42,7 @@ function costEstimate(
     coverage: 'none',
     isLowerBound: false,
     approximate: false,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -53,16 +53,16 @@ function renderCard(next: RunCostEstimateState) {
       part: {
         type: 'runApproval' as const,
         askId: 'ask-1',
-        workflowId: BOUND_WORKFLOW_ID
-      }
+        workflowId: BOUND_WORKFLOW_ID,
+      },
     },
     global: {
       plugins: [i18n],
       provide: {
         [agentBoundWorkflowIdKey as symbol]: ref(BOUND_WORKFLOW_ID),
-        [agentBoundWorkflowActiveKey as symbol]: ref(true)
-      }
-    }
+        [agentBoundWorkflowActiveKey as symbol]: ref(true),
+      },
+    },
   })
 }
 
@@ -77,12 +77,12 @@ describe('RunApprovalCard cost estimate', () => {
         minUsd: 1,
         maxUsd: 1,
         pricedCount: 2,
-        coverage: 'complete'
-      })
+        coverage: 'complete',
+      }),
     })
 
     await waitFor(() =>
-      expect(costLine()).toHaveTextContent('at least 211 credits')
+      expect(costLine()).toHaveTextContent('at least 211 credits'),
     )
   })
 
@@ -93,12 +93,12 @@ describe('RunApprovalCard cost estimate', () => {
         minUsd: 1,
         maxUsd: 2,
         pricedCount: 1,
-        coverage: 'complete'
-      })
+        coverage: 'complete',
+      }),
     })
 
     await waitFor(() =>
-      expect(costLine()).toHaveTextContent('at least 211-422 credits')
+      expect(costLine()).toHaveTextContent('at least 211-422 credits'),
     )
   })
 
@@ -117,17 +117,17 @@ describe('RunApprovalCard cost estimate', () => {
               unit: 'per 1K tokens',
               minUsd: 0.002,
               maxUsd: 0.002,
-              approximate: false
-            }
-          }
+              approximate: false,
+            },
+          },
         ],
         coverage: 'partial',
-        isLowerBound: true
-      })
+        isLowerBound: true,
+      }),
     })
 
     await waitFor(() =>
-      expect(costLine()).toHaveTextContent('at least 211 credits')
+      expect(costLine()).toHaveTextContent('at least 211 credits'),
     )
   })
 
@@ -138,15 +138,15 @@ describe('RunApprovalCard cost estimate', () => {
         unpriced: [
           {
             nodeType: 'OpenAIChat',
-            price: { basis: 'unpriced', reason: 'descriptive' }
-          }
+            price: { basis: 'unpriced', reason: 'descriptive' },
+          },
         ],
-        coverage: 'none'
-      })
+        coverage: 'none',
+      }),
     })
 
     expect(
-      screen.getByText('Comfy Agent wants to run this workflow.')
+      screen.getByText('Comfy Agent wants to run this workflow.'),
     ).toBeInTheDocument()
     expect(card()).toHaveAttribute('data-cost-estimate', 'available')
     expect(costLine()).toBeNull()
@@ -156,7 +156,7 @@ describe('RunApprovalCard cost estimate', () => {
     renderCard({ status: 'available', estimate: costEstimate() })
 
     expect(
-      screen.getByText('Comfy Agent wants to run this workflow.')
+      screen.getByText('Comfy Agent wants to run this workflow.'),
     ).toBeInTheDocument()
     expect(costLine()).toBeNull()
   })
@@ -190,12 +190,12 @@ describe('RunApprovalCard cost estimate telemetry', () => {
         unpriced: [
           {
             nodeType: 'OpenAIChat',
-            price: { basis: 'unpriced', reason: 'descriptive' }
-          }
+            price: { basis: 'unpriced', reason: 'descriptive' },
+          },
         ],
         coverage: 'partial',
-        isLowerBound: true
-      })
+        isLowerBound: true,
+      }),
     })
     await waitFor(() => expect(costLine()).not.toBeNull())
 
@@ -204,13 +204,13 @@ describe('RunApprovalCard cost estimate telemetry', () => {
       estimate: costEstimate({
         minCredits: 40,
         maxCredits: 40,
-        pricedCount: 3
-      })
+        pricedCount: 3,
+      }),
     }
     await nextTick()
 
     expect(
-      useTelemetry()!.trackAgentRunCostEstimateShown
+      useTelemetry()!.trackAgentRunCostEstimateShown,
     ).toHaveBeenCalledOnce()
     expect(useTelemetry()!.trackAgentRunCostEstimateShown).toHaveBeenCalledWith(
       {
@@ -223,41 +223,41 @@ describe('RunApprovalCard cost estimate telemetry', () => {
         unpriced_count: 1,
         coverage: 'partial',
         is_lower_bound: true,
-        approximate: false
-      }
+        approximate: false,
+      },
     )
   })
 
   it('reports once the estimate arrives after the card opens', async () => {
     renderCard({ status: 'idle' })
     expect(
-      useTelemetry()!.trackAgentRunCostEstimateShown
+      useTelemetry()!.trackAgentRunCostEstimateShown,
     ).not.toHaveBeenCalled()
 
     estimateState.value = {
       status: 'available',
-      estimate: costEstimate({ minCredits: 5, maxCredits: 5, pricedCount: 1 })
+      estimate: costEstimate({ minCredits: 5, maxCredits: 5, pricedCount: 1 }),
     }
     await nextTick()
 
     expect(
-      useTelemetry()!.trackAgentRunCostEstimateShown
+      useTelemetry()!.trackAgentRunCostEstimateShown,
     ).toHaveBeenCalledOnce()
   })
 
   it.for([
     {
       label: 'nothing is priceable',
-      state: { status: 'available', estimate: costEstimate() }
+      state: { status: 'available', estimate: costEstimate() },
     },
-    { label: 'estimation failed', state: { status: 'unavailable' } }
+    { label: 'estimation failed', state: { status: 'unavailable' } },
   ] as { label: string; state: RunCostEstimateState }[])(
     'reports nothing when $label',
     ({ state }) => {
       renderCard(state)
       expect(
-        useTelemetry()!.trackAgentRunCostEstimateShown
+        useTelemetry()!.trackAgentRunCostEstimateShown,
       ).not.toHaveBeenCalled()
-    }
+    },
   )
 })

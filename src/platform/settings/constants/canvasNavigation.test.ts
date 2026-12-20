@@ -22,7 +22,7 @@ const presetForMode = (mode: unknown) =>
 
 const overrideDefaults = () => ({
   [LEFT]: resolveDefaultValue(settingById(LEFT)),
-  [WHEEL]: resolveDefaultValue(settingById(WHEEL))
+  [WHEEL]: resolveDefaultValue(settingById(WHEEL)),
 })
 
 describe('CANVAS_NAVIGATION_PRESETS', () => {

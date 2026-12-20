@@ -1,7 +1,7 @@
 import type { ExchangeTokenRequest } from '@comfyorg/ingest-types'
 import {
   zErrorResponse,
-  zExchangeTokenResponse
+  zExchangeTokenResponse,
 } from '@comfyorg/ingest-types/zod'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -22,7 +22,7 @@ type PartnerNodeMintRequest = ExchangeTokenRequest & {
 const zPartnerNodeTokenResponse = zExchangeTokenResponse.pick({
   token: true,
   expires_at: true,
-  workspace: true
+  workspace: true,
 })
 
 export interface PartnerNodeTokenTarget {
@@ -61,7 +61,7 @@ type MintOutcome =
 
 export function createPartnerNodeTokenSource({
   apiUrl,
-  now = () => Date.now()
+  now = () => Date.now(),
 }: PartnerNodeTokenSourceDeps) {
   const minted = new Map<string, MintedPartnerNodeToken>()
   const inFlight = new Map<string, Promise<string | undefined>>()
@@ -76,7 +76,7 @@ export function createPartnerNodeTokenSource({
 
     const body: PartnerNodeMintRequest = {
       workspace_id: target.workspaceId,
-      resource: PARTNER_NODE_RESOURCE
+      resource: PARTNER_NODE_RESOURCE,
     }
     let response: Response
     try {
@@ -84,9 +84,9 @@ export function createPartnerNodeTokenSource({
         method: 'POST',
         headers: {
           Authorization: `Bearer ${credential}`,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
       })
     } catch {
       return { ok: false, reason: 'network' }
@@ -116,7 +116,7 @@ export function createPartnerNodeTokenSource({
     try {
       response = await fetch(apiUrl(PARTNER_NODE_REVOKE_ROUTE), {
         method: 'POST',
-        headers: { Authorization: `Bearer ${bearer}` }
+        headers: { Authorization: `Bearer ${bearer}` },
       })
     } catch {
       return { ok: false, reason: 'network' }
@@ -128,7 +128,7 @@ export function createPartnerNodeTokenSource({
   }
 
   function reportRevokeFailure(
-    outcome: Exclude<RevokeOutcome, { ok: true }>
+    outcome: Exclude<RevokeOutcome, { ok: true }>,
   ): void {
     reportError(new Error('Partner-node session revoke failed'), {
       surface: 'auth',
@@ -137,7 +137,7 @@ export function createPartnerNodeTokenSource({
       tags:
         outcome.reason === 'http'
           ? { reason: outcome.reason, status: outcome.status }
-          : { reason: outcome.reason }
+          : { reason: outcome.reason },
     })
   }
 
@@ -166,7 +166,7 @@ export function createPartnerNodeTokenSource({
   }
 
   function tokenFor(
-    target: PartnerNodeTokenTarget
+    target: PartnerNodeTokenTarget,
   ): Promise<string | undefined> {
     const key = keyOf(target)
     const reusable = reusableToken(key)
@@ -181,7 +181,7 @@ export function createPartnerNodeTokenSource({
           surface: 'auth',
           errorType: 'failure_minting_partner_node_token',
           level: 'warning',
-          tags: { reason: outcome.reason, status: outcome.status }
+          tags: { reason: outcome.reason, status: outcome.status },
         })
         return undefined
       }
@@ -192,7 +192,7 @@ export function createPartnerNodeTokenSource({
       minted.set(key, {
         ownerUid: target.ownerUid,
         token: outcome.token,
-        expiresAt: outcome.expiresAt
+        expiresAt: outcome.expiresAt,
       })
       return outcome.token
     })

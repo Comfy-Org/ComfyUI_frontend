@@ -8,7 +8,7 @@ export interface ShapeClassVariants {
 
 export function shapeVariantClass(
   shape: RenderShape | undefined,
-  variants: ShapeClassVariants
+  variants: ShapeClassVariants,
 ): string {
   switch (shape) {
     case RenderShape.BOX:

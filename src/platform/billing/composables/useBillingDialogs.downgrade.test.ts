@@ -16,14 +16,14 @@ const useDowngradeToPersonal = vi.hoisted(() => vi.fn())
 
 const {
   ReactivationConfirmationRequiredError,
-  ReactivationAmountChangedError
+  ReactivationAmountChangedError,
 } = vi.hoisted(() => {
   class ReactivationConfirmationRequiredError extends Error {
     constructor(
       public preview: Pick<
         PreviewSubscribeResponse,
         'cost_today_cents' | 'project_change'
-      >
+      >,
     ) {
       super('reactivation confirmation required')
     }
@@ -35,7 +35,7 @@ const {
   }
   return {
     ReactivationConfirmationRequiredError,
-    ReactivationAmountChangedError
+    ReactivationAmountChangedError,
   }
 })
 
@@ -48,7 +48,7 @@ beforeEach(() => {
     hasOtherMembers,
     refreshMembers,
     previewDowngrade,
-    downgradeToPersonal
+    downgradeToPersonal,
   })
   const billing = useBillingContext()
   billing.canAccessSubscriptionFeatures = computed(() => true)
@@ -58,7 +58,7 @@ beforeEach(() => {
 })
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  isCloud: false,
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -68,13 +68,13 @@ vi.mock<unknown>(
   () => ({
     useDowngradeToPersonal,
     ReactivationConfirmationRequiredError,
-    ReactivationAmountChangedError
-  })
+    ReactivationAmountChangedError,
+  }),
 )
 
 vi.mock<unknown>(
   import('@/platform/billing/components/dialogs/DowngradeRemoveMembersDialogContent.vue'),
-  () => ({ default: { name: 'DowngradeRemoveMembersDialogContent' } })
+  () => ({ default: { name: 'DowngradeRemoveMembersDialogContent' } }),
 )
 
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -87,9 +87,9 @@ describe('showDowngradeToPersonalDialog', () => {
       preview: {
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 0
+        cost_today_cents: 0,
       },
-      requiresReactivationConfirmation: false
+      requiresReactivationConfirmation: false,
     })
     downgradeToPersonal.mockResolvedValue(undefined)
   })
@@ -117,23 +117,23 @@ describe('showDowngradeToPersonalDialog', () => {
   it('hands the surface the downgrade was started from to the downgrade', async () => {
     await useBillingDialogs().showDowngradeToPersonalDialog({
       ...options,
-      paymentIntentSource: 'team_members_panel'
+      paymentIntentSource: 'team_members_panel',
     })
 
     expect(useDowngradeToPersonal).toHaveBeenCalledExactlyOnceWith({
-      paymentIntentSource: 'team_members_panel'
+      paymentIntentSource: 'team_members_panel',
     })
   })
 
   it('returns the downgrade result from the no-members fast path', async () => {
     const result = {
       preview: { allowed: true, transition_type: 'downgrade' },
-      response: { billing_op_id: 'op-1', status: 'subscribed' }
+      response: { billing_op_id: 'op-1', status: 'subscribed' },
     }
     downgradeToPersonal.mockResolvedValue(result)
 
     await expect(
-      useBillingDialogs().showDowngradeToPersonalDialog(options)
+      useBillingDialogs().showDowngradeToPersonalDialog(options),
     ).resolves.toStrictEqual(result)
   })
 
@@ -143,15 +143,15 @@ describe('showDowngradeToPersonalDialog', () => {
     const resultPromise =
       useBillingDialogs().showDowngradeToPersonalDialog(options)
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
+      expect(useDialogStore().showDialog).toHaveBeenCalledOnce(),
     )
 
     expect(downgradeToPersonal).not.toHaveBeenCalled()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'downgrade-remove-members'
+      key: 'downgrade-remove-members',
     })
     const [args] = vi.mocked(
-      useDialogStore().showDialog<Component, typeof DowngradeContent>
+      useDialogStore().showDialog<Component, typeof DowngradeContent>,
     ).mock.calls[0]
     assert(args.props)
     expect(args.key).toBe('downgrade-remove-members')
@@ -171,20 +171,20 @@ describe('showDowngradeToPersonalDialog', () => {
       preview: {
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 1500
+        cost_today_cents: 1500,
       },
-      requiresReactivationConfirmation: true
+      requiresReactivationConfirmation: true,
     })
 
     const resultPromise =
       useBillingDialogs().showDowngradeToPersonalDialog(options)
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
+      expect(useDialogStore().showDialog).toHaveBeenCalledOnce(),
     )
 
     expect(downgradeToPersonal).not.toHaveBeenCalled()
     const [args] = vi.mocked(
-      useDialogStore().showDialog<Component, typeof DowngradeContent>
+      useDialogStore().showDialog<Component, typeof DowngradeContent>,
     ).mock.calls[0]
     assert(args.props)
     expect(args.props.requiresRemoval).toBe(false)
@@ -199,27 +199,27 @@ describe('showDowngradeToPersonalDialog', () => {
   it('shows the confirm dialog with the frozen projects even with no other members', async () => {
     const projectChange = {
       freezes_projects: [{ id: 'p1', name: 'Marketing' }],
-      over_project_limit: false
+      over_project_limit: false,
     }
     previewDowngrade.mockResolvedValue({
       preview: {
         allowed: true,
         transition_type: 'downgrade',
         cost_today_cents: 0,
-        project_change: projectChange
+        project_change: projectChange,
       },
-      requiresReactivationConfirmation: false
+      requiresReactivationConfirmation: false,
     })
 
     const resultPromise =
       useBillingDialogs().showDowngradeToPersonalDialog(options)
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
+      expect(useDialogStore().showDialog).toHaveBeenCalledOnce(),
     )
 
     expect(downgradeToPersonal).not.toHaveBeenCalled()
     const [args] = vi.mocked(
-      useDialogStore().showDialog<Component, typeof DowngradeContent>
+      useDialogStore().showDialog<Component, typeof DowngradeContent>,
     ).mock.calls[0]
     assert(args.props)
     expect(args.props.projectChange).toStrictEqual(projectChange)
@@ -232,7 +232,7 @@ describe('showDowngradeToPersonalDialog', () => {
   it('returns the downgrade result after member confirmation', async () => {
     const result = {
       preview: { allowed: true, transition_type: 'downgrade' },
-      response: { billing_op_id: 'op-1', status: 'subscribed' }
+      response: { billing_op_id: 'op-1', status: 'subscribed' },
     }
     hasOtherMembers.value = true
     downgradeToPersonal.mockResolvedValue(result)
@@ -240,10 +240,10 @@ describe('showDowngradeToPersonalDialog', () => {
     const resultPromise =
       useBillingDialogs().showDowngradeToPersonalDialog(options)
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
+      expect(useDialogStore().showDialog).toHaveBeenCalledOnce(),
     )
     const [args] = vi.mocked(
-      useDialogStore().showDialog<Component, typeof DowngradeContent>
+      useDialogStore().showDialog<Component, typeof DowngradeContent>,
     ).mock.calls[0]
     assert(args.props)
 
@@ -253,7 +253,7 @@ describe('showDowngradeToPersonalDialog', () => {
     expect(downgradeToPersonal).toHaveBeenCalledWith(
       'standard-monthly',
       false,
-      0
+      0,
     )
     await expect(resultPromise).resolves.toStrictEqual(result)
   })
@@ -264,18 +264,18 @@ describe('showDowngradeToPersonalDialog', () => {
       preview: {
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 1500
+        cost_today_cents: 1500,
       },
-      requiresReactivationConfirmation: true
+      requiresReactivationConfirmation: true,
     })
 
     const resultPromise =
       useBillingDialogs().showDowngradeToPersonalDialog(options)
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
+      expect(useDialogStore().showDialog).toHaveBeenCalledOnce(),
     )
     const [args] = vi.mocked(
-      useDialogStore().showDialog<Component, typeof DowngradeContent>
+      useDialogStore().showDialog<Component, typeof DowngradeContent>,
     ).mock.calls[0]
     assert(args.props)
 
@@ -285,7 +285,7 @@ describe('showDowngradeToPersonalDialog', () => {
     expect(downgradeToPersonal).toHaveBeenCalledWith(
       'standard-monthly',
       true,
-      1500
+      1500,
     )
     await resultPromise
   })
@@ -296,43 +296,43 @@ describe('showDowngradeToPersonalDialog', () => {
       preview: {
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 0
+        cost_today_cents: 0,
       },
-      requiresReactivationConfirmation: false
+      requiresReactivationConfirmation: false,
     })
     downgradeToPersonal.mockRejectedValueOnce(
       new ReactivationConfirmationRequiredError({
         cost_today_cents: 1500,
         project_change: {
           freezes_projects: [{ id: 'proj-studio', name: 'Studio' }],
-          over_project_limit: false
-        }
-      })
+          over_project_limit: false,
+        },
+      }),
     )
     const result = {
       preview: { allowed: true, transition_type: 'downgrade' },
-      response: { billing_op_id: 'op-retry', status: 'subscribed' }
+      response: { billing_op_id: 'op-retry', status: 'subscribed' },
     }
     downgradeToPersonal.mockResolvedValueOnce(result)
 
     const resultPromise =
       useBillingDialogs().showDowngradeToPersonalDialog(options)
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
+      expect(useDialogStore().showDialog).toHaveBeenCalledOnce(),
     )
     const [args] = vi.mocked(
-      useDialogStore().showDialog<Component, typeof DowngradeContent>
+      useDialogStore().showDialog<Component, typeof DowngradeContent>,
     ).mock.calls[0]
     assert(args.props)
     assert(typeof args.props.onConfirm === 'function')
     expect(
       args.props.requiresReactivation,
-      'not cancelled at open time; the subscription is cancelled before confirm, which the fresh preview in downgradeToPersonal catches'
+      'not cancelled at open time; the subscription is cancelled before confirm, which the fresh preview in downgradeToPersonal catches',
     ).toBe(false)
     expect(args.props.chargeCents).toBe(0)
 
     await expect(
-      args.props.onConfirm('standard-monthly', false)
+      args.props.onConfirm('standard-monthly', false),
     ).rejects.toThrow(ReactivationConfirmationRequiredError)
 
     expect(useDialogStore().updateDialog).toHaveBeenCalledWith({
@@ -342,15 +342,15 @@ describe('showDowngradeToPersonalDialog', () => {
         chargeCents: 1500,
         projectChange: {
           freezes_projects: [{ id: 'proj-studio', name: 'Studio' }],
-          over_project_limit: false
-        }
-      }
+          over_project_limit: false,
+        },
+      },
     })
     expect(downgradeToPersonal).toHaveBeenNthCalledWith(
       1,
       'standard-monthly',
       false,
-      0
+      0,
     )
 
     await args.props.onConfirm('standard-monthly', true)
@@ -359,7 +359,7 @@ describe('showDowngradeToPersonalDialog', () => {
       2,
       'standard-monthly',
       true,
-      1500
+      1500,
     )
     await expect(resultPromise).resolves.toStrictEqual(result)
   })
@@ -370,44 +370,44 @@ describe('showDowngradeToPersonalDialog', () => {
       preview: {
         allowed: true,
         transition_type: 'downgrade',
-        cost_today_cents: 1500
+        cost_today_cents: 1500,
       },
-      requiresReactivationConfirmation: true
+      requiresReactivationConfirmation: true,
     })
     downgradeToPersonal.mockRejectedValueOnce(
-      new ReactivationAmountChangedError({ cost_today_cents: 2000 })
+      new ReactivationAmountChangedError({ cost_today_cents: 2000 }),
     )
     const result = {
       preview: { allowed: true, transition_type: 'downgrade' },
-      response: { billing_op_id: 'op-retry-amount', status: 'subscribed' }
+      response: { billing_op_id: 'op-retry-amount', status: 'subscribed' },
     }
     downgradeToPersonal.mockResolvedValueOnce(result)
 
     const resultPromise =
       useBillingDialogs().showDowngradeToPersonalDialog(options)
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
+      expect(useDialogStore().showDialog).toHaveBeenCalledOnce(),
     )
     const [args] = vi.mocked(
-      useDialogStore().showDialog<Component, typeof DowngradeContent>
+      useDialogStore().showDialog<Component, typeof DowngradeContent>,
     ).mock.calls[0]
     assert(args.props)
     assert(typeof args.props.onConfirm === 'function')
     expect(args.props.chargeCents).toBe(1500)
 
     await expect(
-      args.props.onConfirm('standard-monthly', true)
+      args.props.onConfirm('standard-monthly', true),
     ).rejects.toThrow(ReactivationAmountChangedError)
 
     expect(useDialogStore().updateDialog).toHaveBeenCalledWith({
       key: 'downgrade-remove-members',
-      contentProps: { requiresReactivation: true, chargeCents: 2000 }
+      contentProps: { requiresReactivation: true, chargeCents: 2000 },
     })
     expect(downgradeToPersonal).toHaveBeenNthCalledWith(
       1,
       'standard-monthly',
       true,
-      1500
+      1500,
     )
 
     await args.props.onConfirm('standard-monthly', true)
@@ -416,7 +416,7 @@ describe('showDowngradeToPersonalDialog', () => {
       2,
       'standard-monthly',
       true,
-      2000
+      2000,
     )
     await expect(resultPromise).resolves.toStrictEqual(result)
   })
@@ -427,7 +427,7 @@ describe('showDowngradeToPersonalDialog', () => {
     const resultPromise =
       useBillingDialogs().showDowngradeToPersonalDialog(options)
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
+      expect(useDialogStore().showDialog).toHaveBeenCalledOnce(),
     )
 
     useDialogStore().dialogStack = []
@@ -444,8 +444,8 @@ describe('showDowngradeToPersonalDialog', () => {
       expect.objectContaining({
         description: 'Outstanding balance',
         kind: 'error',
-        title: 'subscription.downgrade.failed'
-      })
+        title: 'subscription.downgrade.failed',
+      }),
     ])
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
   })
@@ -460,8 +460,8 @@ describe('showDowngradeToPersonalDialog', () => {
       expect.objectContaining({
         description: 'network',
         kind: 'error',
-        title: 'subscription.downgrade.failed'
-      })
+        title: 'subscription.downgrade.failed',
+      }),
     ])
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
     expect(downgradeToPersonal).not.toHaveBeenCalled()
@@ -476,8 +476,8 @@ describe('showDowngradeToPersonalDialog', () => {
       expect.objectContaining({
         description: 'Outstanding balance',
         kind: 'error',
-        title: 'subscription.downgrade.failed'
-      })
+        title: 'subscription.downgrade.failed',
+      }),
     ])
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
     expect(downgradeToPersonal).not.toHaveBeenCalled()

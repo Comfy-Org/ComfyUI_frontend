@@ -28,7 +28,7 @@ type WidgetFormSuppression =
   | 'duplicate_widget_name'
 
 const UNREPORTED: ReadonlySet<WidgetFormSuppression> = new Set([
-  'no_value_widgets'
+  'no_value_widgets',
 ])
 
 type SuppressedWidgetFormVerdict = {
@@ -42,7 +42,7 @@ export type WidgetFormVerdict =
   | SuppressedWidgetFormVerdict
 
 const ADR =
-  'docs/adr/WIDGET-SERIALIZATION-0047-agent-wire-widget-form-is-proven-not-derived.md'
+  'docs/adr/WIDGET-SERIALIZATION-agent-wire-widget-form-is-proven-not-derived.md'
 
 const INVARIANT_MESSAGES: Partial<Record<WidgetFormSuppression, string>> = {
   order_names_unserialized_widget:
@@ -53,7 +53,7 @@ const INVARIANT_MESSAGES: Partial<Record<WidgetFormSuppression, string>> = {
     `see ${ADR}`,
   hook_changed_serialized_widgets:
     'Agent widget form invariant 3: the extension serialize hook changed which live value widgets reach the Agent wire, so the form no longer describes the values sent — ' +
-    `see ${ADR}`
+    `see ${ADR}`,
 }
 
 const UNDECLARED_FORM_MESSAGE =
@@ -61,7 +61,7 @@ const UNDECLARED_FORM_MESSAGE =
 
 const UNSUPPORTED_VALUE_DEPENDENT_INPUT_TYPES = new Set([
   'COMFY_AUTOGROW_V3',
-  'COMFY_DYNAMICGROUP_V3'
+  'COMFY_DYNAMICGROUP_V3',
 ])
 
 export interface WidgetFormSuppressionTally {
@@ -109,7 +109,7 @@ function firstReport(nodeType: string, reason: WidgetFormSuppression): boolean {
 
 function suppressed(
   reason: WidgetFormSuppression,
-  detail?: Record<string, unknown>
+  detail?: Record<string, unknown>,
 ): SuppressedWidgetFormVerdict {
   return detail
     ? { declared: false, reason, detail }
@@ -124,7 +124,7 @@ function sameNames(left: readonly string[], right: readonly string[]): boolean {
 
 export function isValueWidget(
   widget: IBaseWidget | undefined,
-  stored?: WidgetState
+  stored?: WidgetState,
 ): boolean {
   if (!widget && !stored) return false
   const { type = stored?.type, serialize = stored?.serialize } = widget ?? {}
@@ -133,7 +133,7 @@ export function isValueWidget(
 
 export function valueWidgetsOnly(
   node: LGraphNode,
-  named: object
+  named: object,
 ): Record<string, unknown> {
   const filtered: Record<string, unknown> = Object.create(null)
   const rootGraphId = node.graph?.rootGraph.id
@@ -144,14 +144,14 @@ export function valueWidgetsOnly(
       : undefined
     const carriesValue = node.widgets?.some(
       (candidate) =>
-        candidate.name === name && isReplicatedValueWidget(candidate, stored)
+        candidate.name === name && isReplicatedValueWidget(candidate, stored),
     )
     if (carriesValue)
       Object.defineProperty(filtered, name, {
         value,
         writable: true,
         enumerable: true,
-        configurable: true
+        configurable: true,
       })
   }
   return filtered
@@ -159,7 +159,7 @@ export function valueWidgetsOnly(
 
 export function replicatedWidgetValues(
   node: LGraphNode,
-  named: object
+  named: object,
 ): Record<string, unknown> {
   const values = valueWidgetsOnly(node, named)
   const rootGraphId = node.graph?.rootGraph.id
@@ -178,7 +178,7 @@ export function replicatedWidgetValues(
       value: widget.value,
       writable: true,
       enumerable: true,
-      configurable: true
+      configurable: true,
     })
   }
   return values
@@ -194,7 +194,7 @@ interface FormProof {
 function formProof(
   node: LGraphNode,
   values: Record<string, unknown>,
-  _serialized: SerializedWidgetValues
+  _serialized: SerializedWidgetValues,
 ): FormProof {
   const live = node.widgets ?? []
   const rootGraphId = node.graph?.rootGraph.id
@@ -203,7 +203,7 @@ function formProof(
     .filter((widget) => {
       const stored = rootGraphId
         ? widgetValueStore.getWidget(
-            widgetId(rootGraphId, node.id, widget.name)
+            widgetId(rootGraphId, node.id, widget.name),
           )
         : undefined
       return isReplicatedValueWidget(widget, stored)
@@ -213,21 +213,21 @@ function formProof(
     liveNames: live.map((widget) => widget.name),
     valueWidgetNames,
     valueNames: Object.keys(values),
-    order: valueWidgetNames.filter((name) => Object.hasOwn(values, name))
+    order: valueWidgetNames.filter((name) => Object.hasOwn(values, name)),
   }
 }
 
 type FormProbe = (proof: FormProof) => WidgetFormVerdict | undefined
 
-const hookKeptTheSerialisedWidgets: FormProbe = ({
+const hookKeptTheSerializedWidgets: FormProbe = ({
   valueNames,
-  valueWidgetNames
+  valueWidgetNames,
 }) =>
   sameNames(valueNames, valueWidgetNames)
     ? undefined
     : suppressed('hook_changed_serialized_widgets', {
         wire: valueNames,
-        live: valueWidgetNames
+        live: valueWidgetNames,
       })
 
 const everyValueHasALiveWidget: FormProbe = ({ valueNames, liveNames }) => {
@@ -237,9 +237,9 @@ const everyValueHasALiveWidget: FormProbe = ({ valueNames, liveNames }) => {
     : undefined
 }
 
-const orderNamesSerialisedWidgets: FormProbe = ({
+const orderNamesSerializedWidgets: FormProbe = ({
   order,
-  valueWidgetNames
+  valueWidgetNames,
 }) => {
   const unserialized = order.filter((name) => !valueWidgetNames.includes(name))
   return unserialized.length
@@ -266,16 +266,16 @@ const orderIsAddressable: FormProbe = ({ order }) => {
 
 const FORM_PROBES: readonly FormProbe[] = [
   everyValueHasALiveWidget,
-  orderNamesSerialisedWidgets,
+  orderNamesSerializedWidgets,
   declaredKeysAgree,
-  hookKeptTheSerialisedWidgets,
-  orderIsAddressable
+  hookKeptTheSerializedWidgets,
+  orderIsAddressable,
 ]
 
 export function classifyWidgetValuesForm(
   node: LGraphNode,
   values: Record<string, unknown>,
-  serialized: SerializedWidgetValues
+  serialized: SerializedWidgetValues,
 ): WidgetFormVerdict {
   if (layoutDependsOnUnsupportedValues(node))
     return suppressed('value_dependent_layout')
@@ -320,7 +320,7 @@ export function widgetValuesFormVerdict(node: LGraphNode): WidgetFormVerdict {
   const verdict = classifyWidgetValuesForm(
     node,
     replicatedWidgetValues(node, named),
-    serialized
+    serialized,
   )
   if (!verdict.declared) record(node.type, verdict.reason)
   return verdict
@@ -329,7 +329,7 @@ export function widgetValuesFormVerdict(node: LGraphNode): WidgetFormVerdict {
 export function provenWidgetValuesForm(
   node: LGraphNode,
   values: Record<string, unknown>,
-  serialized: SerializedWidgetValues
+  serialized: SerializedWidgetValues,
 ): WidgetValuesForm | undefined {
   const verdict = classifyWidgetValuesForm(node, values, serialized)
   if (verdict.declared) return verdict.form
@@ -353,7 +353,7 @@ export function provenWidgetValuesForm(
       level: 'warning',
       tags: { node_type: nodeType, reason: verdict.reason },
       fingerprint: ['agent_widget_form_undeclared', verdict.reason, nodeType],
-      context: { adr: ADR, ...verdict.detail }
+      context: { adr: ADR, ...verdict.detail },
     })
   }
 

@@ -48,7 +48,7 @@ async function tryUpdate() {
   try {
     await managerStore.updatePack.call({
       id: nodePack.id,
-      version: 'nightly'
+      version: 'nightly',
     })
     managerStore.updatePack.clear()
   } catch (error) {

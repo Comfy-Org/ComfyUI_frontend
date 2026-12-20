@@ -4,7 +4,7 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   getOrderedInputSpecs,
-  sortWidgetValuesByInputOrder
+  sortWidgetValuesByInputOrder,
 } from '@/workbench/utils/nodeDefOrderingUtil'
 
 describe('nodeDefOrderingUtil', () => {
@@ -21,9 +21,9 @@ describe('nodeDefOrderingUtil', () => {
           required: {
             image: ['IMAGE', {}],
             seed: ['INT', { default: 0 }],
-            steps: ['INT', { default: 20 }]
-          }
-        }
+            steps: ['INT', { default: 20 }],
+          },
+        },
       }
 
       const nodeDefImpl = new ComfyNodeDefImpl(nodeDef)
@@ -45,12 +45,12 @@ describe('nodeDefOrderingUtil', () => {
           required: {
             image: ['IMAGE', {}],
             seed: ['INT', { default: 0 }],
-            steps: ['INT', { default: 20 }]
-          }
+            steps: ['INT', { default: 20 }],
+          },
         },
         input_order: {
-          required: ['steps', 'seed', 'image']
-        }
+          required: ['steps', 'seed', 'image'],
+        },
       }
 
       const nodeDefImpl = new ComfyNodeDefImpl(nodeDef)
@@ -72,12 +72,12 @@ describe('nodeDefOrderingUtil', () => {
           required: {
             image: ['IMAGE', {}],
             seed: ['INT', { default: 0 }],
-            steps: ['INT', { default: 20 }]
-          }
+            steps: ['INT', { default: 20 }],
+          },
         },
         input_order: {
-          required: ['steps', 'nonexistent', 'seed']
-        }
+          required: ['steps', 'nonexistent', 'seed'],
+        },
       }
 
       const nodeDefImpl = new ComfyNodeDefImpl(nodeDef)
@@ -100,12 +100,12 @@ describe('nodeDefOrderingUtil', () => {
             image: ['IMAGE', {}],
             seed: ['INT', { default: 0 }],
             steps: ['INT', { default: 20 }],
-            cfg: ['FLOAT', { default: 7.0 }]
-          }
+            cfg: ['FLOAT', { default: 7.0 }],
+          },
         },
         input_order: {
-          required: ['steps', 'seed']
-        }
+          required: ['steps', 'seed'],
+        },
       }
 
       const nodeDefImpl = new ComfyNodeDefImpl(nodeDef)
@@ -126,17 +126,17 @@ describe('nodeDefOrderingUtil', () => {
         input: {
           required: {
             image: ['IMAGE', {}],
-            seed: ['INT', { default: 0 }]
+            seed: ['INT', { default: 0 }],
           },
           optional: {
             mask: ['MASK', {}],
-            strength: ['FLOAT', { default: 1.0 }]
-          }
+            strength: ['FLOAT', { default: 1.0 }],
+          },
         },
         input_order: {
           required: ['seed', 'image'],
-          optional: ['strength', 'mask']
-        }
+          optional: ['strength', 'mask'],
+        },
       }
 
       const nodeDefImpl = new ComfyNodeDefImpl(nodeDef)
@@ -168,8 +168,8 @@ describe('nodeDefOrderingUtil', () => {
             sampler_name: [['euler', 'euler_cfg_pp'], {}],
             scheduler: [['simple', 'sgm_uniform'], {}],
             seed: ['INT', { default: 0, min: 0, max: Number.MAX_SAFE_INTEGER }],
-            steps: ['INT', { default: 20, min: 1, max: 10000 }]
-          }
+            steps: ['INT', { default: 20, min: 1, max: 10000 }],
+          },
         },
         input_order: {
           required: [
@@ -182,9 +182,9 @@ describe('nodeDefOrderingUtil', () => {
             'positive',
             'negative',
             'latent_image',
-            'denoise'
-          ]
-        }
+            'denoise',
+          ],
+        },
       }
 
       const nodeDefImpl = new ComfyNodeDefImpl(kSamplerDefBackendA)
@@ -201,7 +201,7 @@ describe('nodeDefOrderingUtil', () => {
         'positive',
         'negative',
         'latent_image',
-        'denoise'
+        'denoise',
       ])
     })
   })
@@ -215,7 +215,7 @@ describe('nodeDefOrderingUtil', () => {
       const result = sortWidgetValuesByInputOrder(
         widgetValues,
         currentWidgetOrder,
-        correctOrder
+        correctOrder,
       )
 
       expect(result).toEqual(['model_ref', 1, 5, 0])
@@ -229,7 +229,7 @@ describe('nodeDefOrderingUtil', () => {
       const result = sortWidgetValuesByInputOrder(
         widgetValues,
         currentWidgetOrder,
-        inputOrder
+        inputOrder,
       )
 
       expect(result).toEqual([2, 4, 1, 3])
@@ -243,7 +243,7 @@ describe('nodeDefOrderingUtil', () => {
       const result = sortWidgetValuesByInputOrder(
         widgetValues,
         currentWidgetOrder,
-        inputOrder
+        inputOrder,
       )
 
       expect(result).toEqual([3, 1, 2, 4, 5])
@@ -257,7 +257,7 @@ describe('nodeDefOrderingUtil', () => {
       const result = sortWidgetValuesByInputOrder(
         widgetValues,
         currentWidgetOrder,
-        inputOrder
+        inputOrder,
       )
 
       expect(result).toEqual([1, 2, 3])

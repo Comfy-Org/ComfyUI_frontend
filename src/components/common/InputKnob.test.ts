@@ -11,12 +11,12 @@ describe('InputKnob', () => {
   it('disables both the knob and the number field', () => {
     render(InputKnob, {
       props: { modelValue: 5, disabled: true, ariaLabel: 'Strength' },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByRole('slider', { name: 'Strength' })).toHaveAttribute(
       'aria-disabled',
-      'true'
+      'true',
     )
     expect(screen.getByRole('spinbutton', { name: 'Strength' })).toBeDisabled()
   })
@@ -25,7 +25,7 @@ describe('InputKnob', () => {
     const user = userEvent.setup()
     const { emitted } = render(InputKnob, {
       props: { modelValue: 5, min: 0, max: 10, step: 0, ariaLabel: 'Strength' },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     const field = screen.getByRole('spinbutton', { name: 'Strength' })
 

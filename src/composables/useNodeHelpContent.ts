@@ -8,7 +8,7 @@ import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 import { getNodeHelpBaseUrl } from '@/workbench/utils/nodeHelpUtil'
 
 export function useNodeHelpContent(
-  nodeRef: MaybeRefOrGetter<ComfyNodeDefImpl | null>
+  nodeRef: MaybeRefOrGetter<ComfyNodeDefImpl | null>,
 ) {
   const { locale } = useI18n()
 
@@ -38,7 +38,7 @@ export function useNodeHelpContent(
         isLoading.value = true
         const request = (currentRequest = nodeHelpService.fetchNodeHelp(
           node,
-          locale.value || 'en'
+          locale.value || 'en',
         ))
 
         try {
@@ -57,7 +57,7 @@ export function useNodeHelpContent(
         }
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -65,6 +65,6 @@ export function useNodeHelpContent(
     isLoading,
     error,
     baseUrl,
-    renderedHelpHtml
+    renderedHelpHtml,
   }
 }

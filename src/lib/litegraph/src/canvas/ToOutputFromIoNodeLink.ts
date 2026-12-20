@@ -3,7 +3,7 @@ import type {
   LLink,
   Reroute,
   SubgraphOutput,
-  SubgraphOutputNode
+  SubgraphOutputNode,
 } from '@comfyorg/graph-model/entityRegistry'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
@@ -37,12 +37,12 @@ export class ToOutputFromIoNodeLink implements RenderLink {
     readonly fromSlot: SubgraphOutput,
     readonly fromReroute?: Reroute,
     public dragDirection: LinkDirection = LinkDirection.CENTER,
-    existingLink?: LLink
+    existingLink?: LLink,
   ) {
     const inputIndex = node.slots.indexOf(fromSlot)
     if (inputIndex === -1 && fromSlot !== node.emptySlot) {
       throw new Error(
-        `Creating render link for node [${this.node.id}] failed: Slot index not found.`
+        `Creating render link for node [${this.node.id}] failed: Slot index not found.`,
       )
     }
 
@@ -51,7 +51,7 @@ export class ToOutputFromIoNodeLink implements RenderLink {
     this.presentation = existingLink
       ? useLinkPresentationStore().getPresentation(
           graphScopeOf(node.subgraph),
-          existingLink.id
+          existingLink.id,
         )
       : undefined
   }
@@ -62,7 +62,7 @@ export class ToOutputFromIoNodeLink implements RenderLink {
 
   canConnectToOutput(
     outputNode: NodeLike,
-    output: INodeOutputSlot | SubgraphIO
+    output: INodeOutputSlot | SubgraphIO,
   ): boolean {
     return this.node.canConnectTo(outputNode, this.fromSlot, output)
   }
@@ -75,7 +75,7 @@ export class ToOutputFromIoNodeLink implements RenderLink {
   connectToOutput(
     node: LGraphNode,
     output: INodeOutputSlot,
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ) {
     const { fromSlot, fromReroute } = this
 
@@ -83,7 +83,7 @@ export class ToOutputFromIoNodeLink implements RenderLink {
     transferLinkPresentation(
       graphScopeOf(this.node.subgraph),
       this.presentation,
-      newLink?.id
+      newLink?.id,
     )
     events.dispatch('link-created', newLink)
   }
@@ -96,7 +96,7 @@ export class ToOutputFromIoNodeLink implements RenderLink {
     reroute: Reroute,
     outputNode: LGraphNode,
     output: INodeOutputSlot,
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ): void {
     const { fromSlot } = this
 
@@ -104,7 +104,7 @@ export class ToOutputFromIoNodeLink implements RenderLink {
     transferLinkPresentation(
       graphScopeOf(this.node.subgraph),
       this.presentation,
-      newLink?.id
+      newLink?.id,
     )
     events.dispatch('link-created', newLink)
   }

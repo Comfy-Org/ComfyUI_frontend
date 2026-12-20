@@ -18,7 +18,7 @@ type Spawner = (
   command: string,
   args: string[],
   cwd: string,
-  timeout: number
+  timeout: number,
 ) => Promise<SpawnResult>
 
 interface RefactorOptions {
@@ -40,7 +40,7 @@ function realSpawn(
   command: string,
   args: string[],
   cwd: string,
-  timeout: number
+  timeout: number,
 ): Promise<SpawnResult> {
   return new Promise((resolve) => {
     const child = nodeSpawn(command, args, { cwd, stdio: 'pipe' })
@@ -95,7 +95,7 @@ function buildPrompt(specPath: string): string {
     'their own lines:',
     SUMMARY_START,
     '(your summary here)',
-    SUMMARY_END
+    SUMMARY_END,
   ].join('\n')
 }
 
@@ -110,7 +110,7 @@ export function parseChangeSummary(stdout: string): string | undefined {
 }
 
 export async function runAgentRefactor(
-  options: RefactorOptions
+  options: RefactorOptions,
 ): Promise<RefactorResult> {
   const { adapter, specPath, projectRoot, onProgress } = options
   const spawn = options.spawn ?? realSpawn
@@ -121,7 +121,7 @@ export async function runAgentRefactor(
   const progressTimer = onProgress
     ? setInterval(
         () => onProgress(Date.now() - startedAt),
-        PROGRESS_INTERVAL_MS
+        PROGRESS_INTERVAL_MS,
       )
     : undefined
   progressTimer?.unref()

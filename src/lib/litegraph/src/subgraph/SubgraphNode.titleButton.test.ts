@@ -6,7 +6,7 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
 
 beforeEach(() => {
@@ -18,7 +18,7 @@ describe('SubgraphNode Title Button', () => {
     it('should automatically add enter_subgraph button', () => {
       const subgraph = createTestSubgraph({
         name: 'Test Subgraph',
-        inputs: [{ name: 'input', type: 'number' }]
+        inputs: [{ name: 'input', type: 'number' }],
       })
 
       const subgraphNode = createTestSubgraphNode(subgraph)
@@ -36,7 +36,7 @@ describe('SubgraphNode Title Button', () => {
 
       const customButton = subgraphNode.addTitleButton({
         name: 'custom_button',
-        text: 'C'
+        text: 'C',
       })
 
       expect(subgraphNode.title_buttons).toHaveLength(2)
@@ -48,7 +48,7 @@ describe('SubgraphNode Title Button', () => {
   describe('onTitleButtonClick', () => {
     it('should open subgraph when enter_subgraph button is clicked', () => {
       const subgraph = createTestSubgraph({
-        name: 'Test Subgraph'
+        name: 'Test Subgraph',
       })
 
       const subgraphNode = createTestSubgraphNode(subgraph)
@@ -56,7 +56,7 @@ describe('SubgraphNode Title Button', () => {
 
       const canvas = {
         openSubgraph: vi.fn(),
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       subgraphNode.onTitleButtonClick(enterButton, canvas)
@@ -71,12 +71,12 @@ describe('SubgraphNode Title Button', () => {
 
       const customButton = subgraphNode.addTitleButton({
         name: 'custom_button',
-        text: 'X'
+        text: 'X',
       })
 
       const canvas = {
         openSubgraph: vi.fn(),
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       subgraphNode.onTitleButtonClick(customButton, canvas)
@@ -86,8 +86,8 @@ describe('SubgraphNode Title Button', () => {
         'litegraph:node-title-button-clicked',
         {
           node: subgraphNode,
-          button: customButton
-        }
+          button: customButton,
+        },
       )
     })
   })
@@ -96,7 +96,7 @@ describe('SubgraphNode Title Button', () => {
     it('should expose button hit testing that canvas uses for click routing', () => {
       const subgraph = createTestSubgraph({
         name: 'Nested Subgraph',
-        nodeCount: 3
+        nodeCount: 3,
       })
 
       const subgraphNode = createTestSubgraphNode(subgraph)
@@ -114,22 +114,22 @@ describe('SubgraphNode Title Button', () => {
 
       const canvas = {
         ctx: {
-          measureText: vi.fn().mockReturnValue({ width: 25 })
+          measureText: vi.fn().mockReturnValue({ width: 25 }),
         } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D,
         openSubgraph: vi.fn(),
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       const clickPosRelativeToNode: [number, number] = [
         275 - subgraphNode.pos[0],
-        80 - subgraphNode.pos[1]
+        80 - subgraphNode.pos[1],
       ]
 
       expect(
         enterButton.isPointInside(
           clickPosRelativeToNode[0],
-          clickPosRelativeToNode[1]
-        )
+          clickPosRelativeToNode[1],
+        ),
       ).toBe(true)
 
       subgraphNode.onTitleButtonClick(enterButton, canvas)
@@ -155,8 +155,8 @@ describe('SubgraphNode Title Button', () => {
       expect(
         enterButton.isPointInside(
           bodyClickRelativeToNode[0],
-          bodyClickRelativeToNode[1]
-        )
+          bodyClickRelativeToNode[1],
+        ),
       ).toBe(false)
     })
 
@@ -178,14 +178,14 @@ describe('SubgraphNode Title Button', () => {
 
       const clickPosRelativeToNode: [number, number] = [
         275 - subgraphNode.pos[0],
-        80 - subgraphNode.pos[1]
+        80 - subgraphNode.pos[1],
       ]
 
       expect(
         enterButton.isPointInside(
           clickPosRelativeToNode[0],
-          clickPosRelativeToNode[1]
-        )
+          clickPosRelativeToNode[1],
+        ),
       ).toBe(true)
       expect(subgraphNode.flags.collapsed).toBe(true)
     })

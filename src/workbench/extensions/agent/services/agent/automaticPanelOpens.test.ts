@@ -5,7 +5,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   automaticActivationVisitsComplete,
   claimAutomaticActivationVisit,
-  endAutomaticActivationVisits
+  endAutomaticActivationVisits,
 } from './automaticPanelOpens'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -50,7 +50,7 @@ describe('endAutomaticActivationVisits', () => {
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(denied, {
       surface: 'agent',
-      errorType: 'agent_panel_auto_open_end_not_saved'
+      errorType: 'agent_panel_auto_open_end_not_saved',
     })
   })
 })

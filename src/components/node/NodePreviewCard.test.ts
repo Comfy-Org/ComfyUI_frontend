@@ -11,15 +11,15 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 vi.mock<unknown>(
   import('@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'),
 
   () => ({
-    default: { template: '<div data-testid="node-preview" />' }
-  })
+    default: { template: '<div data-testid="node-preview" />' },
+  }),
 )
 
 const i18n = createI18n({
@@ -29,10 +29,10 @@ const i18n = createI18n({
     en: {
       nodeHelpPage: {
         inputs: 'Inputs',
-        outputs: 'Outputs'
-      }
-    }
-  }
+        outputs: 'Outputs',
+      },
+    },
+  },
 })
 
 function buildNodeDef(): ComfyNodeDefImpl {
@@ -55,22 +55,22 @@ function buildNodeDef(): ComfyNodeDefImpl {
                   required: {
                     sync_mode: [
                       'COMBO',
-                      { options: ['bounce', 'cut_off'], default: 'bounce' }
-                    ]
+                      { options: ['bounce', 'cut_off'], default: 'bounce' },
+                    ],
                   },
-                  optional: {}
-                }
-              }
-            ]
-          }
-        ]
+                  optional: {},
+                },
+              },
+            ],
+          },
+        ],
       },
-      optional: {}
+      optional: {},
     },
     output: ['VIDEO'],
     output_is_list: [false],
     output_name: ['video'],
-    output_node: false
+    output_node: false,
   }
 
   return new ComfyNodeDefImpl(nodeDef)
@@ -79,11 +79,11 @@ function buildNodeDef(): ComfyNodeDefImpl {
 function renderComponent(nodeDef: ComfyNodeDefImpl = buildNodeDef()) {
   return render(NodePreviewCard, {
     global: {
-      plugins: [i18n]
+      plugins: [i18n],
     },
     props: {
-      nodeDef
-    }
+      nodeDef,
+    },
   })
 }
 
@@ -107,13 +107,13 @@ describe('NodePreviewCard', () => {
           required: {
             autogrow: ['COMFY_AUTOGROW_V3', undefined],
             group: ['COMFY_DYNAMICGROUP_V3', undefined],
-            match: ['COMFY_MATCHTYPE_V3', undefined]
-          }
+            match: ['COMFY_MATCHTYPE_V3', undefined],
+          },
         },
         output: [],
-        output_node: false
+        output_node: false,
       },
-      { validateInputs: true }
+      { validateInputs: true },
     )
 
     renderComponent(nodeDef)
@@ -134,7 +134,7 @@ describe('NodePreviewCard', () => {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     })
 
     renderComponent(nodeDefImpl)

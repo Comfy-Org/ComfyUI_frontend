@@ -9,7 +9,7 @@ export function createTestNode(
   graph: LGraph | Subgraph,
   inputs: ISlotType[] = [],
   outputs: ISlotType[] = [],
-  title?: string
+  title?: string,
 ): LGraphNode {
   const type = JSON.stringify({ inputs, outputs })
   if (!Object.hasOwn(LiteGraph.registered_node_types, type)) {

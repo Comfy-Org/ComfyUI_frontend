@@ -13,7 +13,7 @@ const {
   severity,
   removable,
   removeLabel,
-  class: customClass = ''
+  class: customClass = '',
 } = defineProps<
   {
     variant?: BadgeVariants['variant']

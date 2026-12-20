@@ -13,7 +13,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { computed, effectScope, nextTick, ref } from 'vue'
 
@@ -24,11 +24,11 @@ import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 import type {
   BillingStatusResponse,
-  SubscribeResponse
+  SubscribeResponse,
 } from '@comfyorg/billing-core'
 import {
   CancellationScopeChangedError,
-  useWorkspaceBilling
+  useWorkspaceBilling,
 } from '@/platform/billing/composables/useWorkspaceBilling'
 
 const mockWorkspaceApi = vi.hoisted(() => ({
@@ -40,20 +40,20 @@ const mockWorkspaceApi = vi.hoisted(() => ({
   getPaymentPortalUrl: vi.fn(),
   cancelSubscription: vi.fn(),
   resubscribe: vi.fn(),
-  createTopup: vi.fn()
+  createTopup: vi.fn(),
 }))
 
 const mockBillingPlans = vi.hoisted(() => ({
   plans: { value: [] as unknown[] },
   currentPlanSlug: { value: null as string | null },
   error: { value: null as string | null },
-  fetchPlans: vi.fn()
+  fetchPlans: vi.fn(),
 }))
 
 const mockReportError = vi.hoisted(() => vi.fn())
 
 vi.mock<unknown>(import('@/platform/billing/api/billingApi'), () => ({
-  billingApi: mockWorkspaceApi
+  billingApi: mockWorkspaceApi,
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
@@ -61,26 +61,26 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock<unknown>(
   import('@/platform/billing/subscription/composables/useBillingPlans'),
   () => ({
-    useBillingPlans: () => mockBillingPlans
-  })
+    useBillingPlans: () => mockBillingPlans,
+  }),
 )
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 const mockRail = vi.hoisted(() => ({
   enabled: false,
   subscriptionRouteAvailable: true,
   openPaymentPortal: vi.fn(),
-  cancelSubscription: vi.fn()
+  cancelSubscription: vi.fn(),
 }))
 
 vi.mock<unknown>(
   import('@/platform/billing/composables/useSubscriptionRail'),
   () => ({
-    useSubscriptionRail: () => (mockRail.enabled ? mockRail : null)
-  })
+    useSubscriptionRail: () => (mockRail.enabled ? mockRail : null),
+  }),
 )
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -89,7 +89,7 @@ vi.mock(import('firebase/auth'))
 vi.mock(import('@/composables/useFeatureFlags'), { spy: true })
 
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyCloudBaseUrl: () => 'https://testcloud.comfy.org'
+  getComfyCloudBaseUrl: () => 'https://testcloud.comfy.org',
 }))
 
 let scope: ReturnType<typeof effectScope> | undefined
@@ -126,7 +126,7 @@ const activeStatus = {
   subscription_tier: 'CREATOR' as const,
   subscription_duration: 'MONTHLY' as const,
   plan_slug: 'creator-monthly',
-  renewal_date: '2026-05-01T00:00:00Z'
+  renewal_date: '2026-05-01T00:00:00Z',
 }
 
 const freeStatus = {
@@ -137,12 +137,12 @@ const freeStatus = {
   team_credit_stop: null,
   scheduled_change: null,
   subscription_tier: 'FREE' as const,
-  plan_slug: 'free'
+  plan_slug: 'free',
 }
 
 const zeroBalance = {
   amount_micros: 0,
-  currency: 'USD'
+  currency: 'USD',
 }
 
 const positiveBalance = {
@@ -150,42 +150,42 @@ const positiveBalance = {
   currency: 'USD',
   effective_balance_micros: 5_000_000,
   prepaid_balance_micros: 3_000_000,
-  cloud_credit_balance_micros: 2_000_000
+  cloud_credit_balance_micros: 2_000_000,
 }
 
 const subscribeResponses = [
   {
     billing_op_id: 'op-subscribed',
-    status: 'subscribed'
+    status: 'subscribed',
   },
   {
     billing_op_id: 'op-needs-payment-method',
     status: 'needs_payment_method',
-    payment_method_url: 'https://billing.example/payment-method'
+    payment_method_url: 'https://billing.example/payment-method',
   },
   {
     billing_op_id: 'op-pending-payment',
-    status: 'pending_payment'
-  }
+    status: 'pending_payment',
+  },
 ] satisfies SubscribeResponse[]
 
 beforeEach(() => {
   vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(undefined)
   vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
-    billingOperation()
+    billingOperation(),
   )
 })
 
 beforeEach(() => {
   Object.assign(useTeamWorkspaceStore(), {
-    activeWorkspace: { id: 'workspace-1' }
+    activeWorkspace: { id: 'workspace-1' },
   })
 })
 
 describe('useWorkspaceBilling', () => {
   beforeEach(() => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspace: { id: 'workspace-1' }
+      activeWorkspace: { id: 'workspace-1' },
     })
     mockBillingPlans.plans.value = []
     mockBillingPlans.currentPlanSlug.value = null
@@ -233,7 +233,7 @@ describe('useWorkspaceBilling', () => {
         .mockResolvedValueOnce(zeroBalance)
         .mockResolvedValueOnce({
           amount_micros: 1_000_000,
-          currency: 'USD'
+          currency: 'USD',
         })
 
       const billing = setupBilling()
@@ -246,8 +246,8 @@ describe('useWorkspaceBilling', () => {
     it('does not ask for the balance when the member may not see it', async () => {
       Object.assign(useBillingCapabilities(), {
         canViewWorkspaceUsage: computed(() =>
-          receiveServerFact('can_view_workspace_usage', false)
-        )
+          receiveServerFact('can_view_workspace_usage', false),
+        ),
       })
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
 
@@ -265,15 +265,15 @@ describe('useWorkspaceBilling', () => {
         const canView = ref(true)
         Object.assign(useBillingCapabilities(), {
           canViewWorkspaceUsage: computed(() =>
-            receiveServerFact('can_view_workspace_usage', canView.value)
+            receiveServerFact('can_view_workspace_usage', canView.value),
           ),
           refresh: vi.fn(async () => {
             canView.value = false
-          })
+          }),
         })
         mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
         mockWorkspaceApi.getBillingBalance.mockRejectedValue(
-          new mockWorkspaceApiError('refused', 403, code)
+          new mockWorkspaceApiError('refused', 403, code),
         )
 
         const billing = setupBilling()
@@ -282,19 +282,19 @@ describe('useWorkspaceBilling', () => {
         expect(billing.balance.value).toBeNull()
         expect(billing.isInitialized.value).toBe(true)
         expect(billing.error.value).toBeNull()
-      }
+      },
     )
 
     it('stops loading when the capabilities hide a balance already in flight', async () => {
       const canView = ref(true)
       Object.assign(useBillingCapabilities(), {
         canViewWorkspaceUsage: computed(() =>
-          receiveServerFact('can_view_workspace_usage', canView.value)
-        )
+          receiveServerFact('can_view_workspace_usage', canView.value),
+        ),
       })
       let answer: (balance: typeof positiveBalance) => void = () => {}
       mockWorkspaceApi.getBillingBalance.mockReturnValue(
-        new Promise((resolve) => (answer = resolve))
+        new Promise((resolve) => (answer = resolve)),
       )
 
       const billing = setupBilling()
@@ -313,12 +313,12 @@ describe('useWorkspaceBilling', () => {
       const canView = ref(true)
       Object.assign(useBillingCapabilities(), {
         canViewWorkspaceUsage: computed(() =>
-          receiveServerFact('can_view_workspace_usage', canView.value)
-        )
+          receiveServerFact('can_view_workspace_usage', canView.value),
+        ),
       })
       let answer: (balance: typeof positiveBalance) => void = () => {}
       mockWorkspaceApi.getBillingBalance.mockReturnValue(
-        new Promise((resolve) => (answer = resolve))
+        new Promise((resolve) => (answer = resolve)),
       )
 
       const billing = setupBilling()
@@ -336,8 +336,8 @@ describe('useWorkspaceBilling', () => {
       const canView = ref(true)
       Object.assign(useBillingCapabilities(), {
         canViewWorkspaceUsage: computed(() =>
-          receiveServerFact('can_view_workspace_usage', canView.value)
-        )
+          receiveServerFact('can_view_workspace_usage', canView.value),
+        ),
       })
       mockWorkspaceApi.getBillingBalance.mockRejectedValue(new Error('offline'))
 
@@ -354,8 +354,8 @@ describe('useWorkspaceBilling', () => {
       const canView = ref(true)
       Object.assign(useBillingCapabilities(), {
         canViewWorkspaceUsage: computed(() =>
-          receiveServerFact('can_view_workspace_usage', canView.value)
-        )
+          receiveServerFact('can_view_workspace_usage', canView.value),
+        ),
       })
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
 
@@ -373,8 +373,8 @@ describe('useWorkspaceBilling', () => {
       Object.assign(useBillingCapabilities(), {
         hasResolvedCapabilities: computed(() => resolved.value),
         canViewWorkspaceUsage: computed(() =>
-          receiveServerFact('can_view_workspace_usage', resolved.value)
-        )
+          receiveServerFact('can_view_workspace_usage', resolved.value),
+        ),
       })
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
 
@@ -388,7 +388,7 @@ describe('useWorkspaceBilling', () => {
 
     it.for([
       { answer: false, requests: 0 },
-      { answer: true, requests: 1 }
+      { answer: true, requests: 1 },
     ])(
       'waits for the capabilities before reading the balance (can view: $answer)',
       async ({ answer, requests }) => {
@@ -398,13 +398,13 @@ describe('useWorkspaceBilling', () => {
           canViewWorkspaceUsage: computed(() =>
             receiveServerFact(
               'can_view_workspace_usage',
-              resolved.value && answer
-            )
+              resolved.value && answer,
+            ),
           ),
           initialize: vi.fn(async () => {
             expect(mockWorkspaceApi.getBillingBalance).not.toHaveBeenCalled()
             resolved.value = true
-          })
+          }),
         })
         mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
 
@@ -412,17 +412,17 @@ describe('useWorkspaceBilling', () => {
         await billing.fetchBalance()
 
         expect(mockWorkspaceApi.getBillingBalance).toHaveBeenCalledTimes(
-          requests
+          requests,
         )
         expect(billing.balance.value === null).toBe(!answer)
         expect(billing.isLoading.value).toBe(false)
-      }
+      },
     )
 
     it('still fails on a refused balance the capabilities allow', async () => {
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
       mockWorkspaceApi.getBillingBalance.mockRejectedValue(
-        new mockWorkspaceApiError('refused', 403, 'FORBIDDEN')
+        new mockWorkspaceApiError('refused', 403, 'FORBIDDEN'),
       )
 
       const billing = setupBilling()
@@ -433,7 +433,7 @@ describe('useWorkspaceBilling', () => {
 
     it('records an error message when initialization fails', async () => {
       mockWorkspaceApi.getBillingStatus.mockRejectedValue(
-        new Error('network down')
+        new Error('network down'),
       )
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
 
@@ -455,13 +455,13 @@ describe('useWorkspaceBilling', () => {
 
     it.for([
       { served: 'activating' as const, expected: 'activating' as const },
-      { served: undefined, expected: null }
+      { served: undefined, expected: null },
     ])(
       'renders subscription_state $served as $expected',
       async ({ served, expected }) => {
         mockWorkspaceApi.getBillingStatus.mockResolvedValue({
           ...activeStatus,
-          ...(served === undefined ? {} : { subscription_state: served })
+          ...(served === undefined ? {} : { subscription_state: served }),
         })
 
         const billing = setupBilling()
@@ -469,18 +469,18 @@ describe('useWorkspaceBilling', () => {
 
         expect(billing.subscriptionState.value).toBe(expected)
         expect(billing.subscription.value?.isActive).toBe(true)
-      }
+      },
     )
 
     it.for([
       { case: 'a recorded end', endedAt: '2026-05-20T00:00:00Z' },
-      { case: 'an unrecorded end', endedAt: null }
+      { case: 'an unrecorded end', endedAt: null },
     ])('passes the served ended_at through for $case', async ({ endedAt }) => {
       mockWorkspaceApi.getBillingStatus.mockResolvedValue({
         ...activeStatus,
         subscription_status: 'ended',
         subscription_state: 'ended',
-        ended_at: endedAt
+        ended_at: endedAt,
       })
 
       const billing = setupBilling()
@@ -496,7 +496,7 @@ describe('useWorkspaceBilling', () => {
         scoped_has_funds: { agent: false },
         billing_rail: 'stripe',
         subscription_status: 'canceled',
-        cancel_at: '2026-06-01T00:00:00Z'
+        cancel_at: '2026-06-01T00:00:00Z',
       })
 
       const billing = setupBilling()
@@ -512,7 +512,7 @@ describe('useWorkspaceBilling', () => {
         isCancelled: true,
         hasFunds: true,
         agentHasFunds: false,
-        agentScopedHasFunds: false
+        agentScopedHasFunds: false,
       })
       expect(billing.canAccessSubscriptionFeatures.value).toBe(true)
       expect(billing.isFreeTier.value).toBe(false)
@@ -522,7 +522,7 @@ describe('useWorkspaceBilling', () => {
       { sharedFunds: true, scopedAgentFunds: undefined, expected: true },
       { sharedFunds: false, scopedAgentFunds: undefined, expected: false },
       { sharedFunds: true, scopedAgentFunds: false, expected: false },
-      { sharedFunds: false, scopedAgentFunds: true, expected: true }
+      { sharedFunds: false, scopedAgentFunds: true, expected: true },
     ])(
       'maps shared=$sharedFunds and scoped Agent=$scopedAgentFunds to $expected',
       async ({ sharedFunds, scopedAgentFunds, expected }) => {
@@ -532,20 +532,20 @@ describe('useWorkspaceBilling', () => {
           scoped_effective_has_funds:
             scopedAgentFunds === undefined
               ? undefined
-              : { agent: scopedAgentFunds }
+              : { agent: scopedAgentFunds },
         })
 
         const billing = setupBilling()
         await billing.fetchStatus()
 
         expect(billing.subscription.value?.agentHasFunds).toBe(expected)
-      }
+      },
     )
 
     it.for([
       { scopedHasFunds: undefined, expected: undefined },
       { scopedHasFunds: { agent: true }, expected: true },
-      { scopedHasFunds: { agent: false }, expected: false }
+      { scopedHasFunds: { agent: false }, expected: false },
     ])(
       'maps scoped_has_funds $scopedHasFunds to the Agent-scoped balance $expected',
       async ({ scopedHasFunds, expected }) => {
@@ -553,14 +553,14 @@ describe('useWorkspaceBilling', () => {
           ...activeStatus,
           has_funds: true,
           scoped_effective_has_funds: { agent: true },
-          scoped_has_funds: scopedHasFunds
+          scoped_has_funds: scopedHasFunds,
         })
 
         const billing = setupBilling()
         await billing.fetchStatus()
 
         expect(billing.subscription.value?.agentScopedHasFunds).toBe(expected)
-      }
+      },
     )
 
     it('maps a scheduled plan change into subscription info', async () => {
@@ -570,19 +570,19 @@ describe('useWorkspaceBilling', () => {
         team_credit_stop: {
           id: 'team_2500',
           credits_monthly: 527_500,
-          stop_usd: 2500
-        }
+          stop_usd: 2500,
+        },
       }
       mockWorkspaceApi.getBillingStatus.mockResolvedValue({
         ...activeStatus,
-        scheduled_change: scheduledChange
+        scheduled_change: scheduledChange,
       } satisfies BillingStatusResponse)
 
       const billing = setupBilling()
       await billing.fetchStatus()
 
       expect(billing.subscription.value?.scheduledChange).toEqual(
-        scheduledChange
+        scheduledChange,
       )
     })
 
@@ -591,14 +591,14 @@ describe('useWorkspaceBilling', () => {
         ...activeStatus,
         billing_status: 'pending_payment',
         pending_billing_op_id: 'op-hosted',
-        pending_billing_op_type: 'subscription'
+        pending_billing_op_type: 'subscription',
       } satisfies BillingStatusResponse
 
       it('reports nothing adopted while no operation is pending', async () => {
         mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
 
         await expect(
-          setupBilling().readAndAdoptPendingOperation()
+          setupBilling().readAndAdoptPendingOperation(),
         ).resolves.toBe(false)
       })
 
@@ -606,13 +606,13 @@ describe('useWorkspaceBilling', () => {
         mockWorkspaceApi.getBillingStatus.mockResolvedValue(pendingStatus)
 
         await expect(
-          setupBilling().readAndAdoptPendingOperation()
+          setupBilling().readAndAdoptPendingOperation(),
         ).resolves.toBe(true)
         expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
           'op-hosted',
           'subscription',
           { resumed: true },
-          undefined
+          undefined,
         )
       })
 
@@ -622,13 +622,13 @@ describe('useWorkspaceBilling', () => {
           ...real,
           flags: new Proxy(real.flags, {
             get: (target, key) =>
-              key === 'billingSdkRailEnabled' || Reflect.get(target, key)
-          })
+              key === 'billingSdkRailEnabled' || Reflect.get(target, key),
+          }),
         })
         const sdk = useBillingSdkStore()
         vi.mocked(sdk.readStatus).mockResolvedValue({
           status: 'ok',
-          value: pendingStatus
+          value: pendingStatus,
         })
         vi.mocked(sdk.recover)
           .mockResolvedValueOnce(false)
@@ -636,7 +636,7 @@ describe('useWorkspaceBilling', () => {
         const billing = setupBilling()
 
         await expect(billing.readAndAdoptPendingOperation()).resolves.toBe(
-          false
+          false,
         )
         await expect(billing.readAndAdoptPendingOperation()).resolves.toBe(true)
         expect(useBillingOperationStore().startOperation).not.toHaveBeenCalled()
@@ -649,7 +649,7 @@ describe('useWorkspaceBilling', () => {
         ...activeStatus,
         billing_status: 'pending_payment',
         pending_billing_op_id: 'op-recovered',
-        action_url: actionUrl
+        action_url: actionUrl,
       } satisfies BillingStatusResponse)
 
       const billing = setupBilling()
@@ -659,7 +659,7 @@ describe('useWorkspaceBilling', () => {
         'op-recovered',
         'subscription',
         { resumed: true },
-        actionUrl
+        actionUrl,
       )
     })
 
@@ -670,7 +670,7 @@ describe('useWorkspaceBilling', () => {
         billing_status: 'pending_payment',
         pending_billing_op_id: 'op-sub',
         pending_billing_op_type: 'subscription',
-        action_url: actionUrl
+        action_url: actionUrl,
       } satisfies BillingStatusResponse)
 
       const billing = setupBilling()
@@ -680,7 +680,7 @@ describe('useWorkspaceBilling', () => {
         'op-sub',
         'subscription',
         { resumed: true },
-        actionUrl
+        actionUrl,
       )
       expect(mockReportError).not.toHaveBeenCalled()
     })
@@ -692,7 +692,7 @@ describe('useWorkspaceBilling', () => {
         billing_status: 'pending_payment',
         pending_billing_op_id: 'op-topup',
         pending_billing_op_type: 'topup',
-        action_url: actionUrl
+        action_url: actionUrl,
       } satisfies BillingStatusResponse)
 
       const billing = setupBilling()
@@ -702,7 +702,7 @@ describe('useWorkspaceBilling', () => {
         'op-topup',
         'topup',
         { resumed: true },
-        actionUrl
+        actionUrl,
       )
     })
 
@@ -711,7 +711,7 @@ describe('useWorkspaceBilling', () => {
         ...activeStatus,
         billing_status: 'pending_payment',
         pending_billing_op_id: 'op-future',
-        pending_billing_op_type: 'seat_change'
+        pending_billing_op_type: 'seat_change',
       })
 
       const billing = setupBilling()
@@ -719,21 +719,21 @@ describe('useWorkspaceBilling', () => {
 
       expect(mockReportError).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: expect.stringContaining('seat_change')
+          message: expect.stringContaining('seat_change'),
         }),
         {
           surface: 'workspace',
-          errorType: 'billing_unknown_resume_mode'
-        }
+          errorType: 'billing_unknown_resume_mode',
+        },
       )
       expect(
         useBillingOperationStore().startOperation,
-        'recovery is kept: a wrong panel clears on reload, but without it the customer has no way back to the payment page'
+        'recovery is kept: a wrong panel clears on reload, but without it the customer has no way back to the payment page',
       ).toHaveBeenCalledWith(
         'op-future',
         'subscription',
         { resumed: true },
-        undefined
+        undefined,
       )
     })
 
@@ -741,7 +741,7 @@ describe('useWorkspaceBilling', () => {
       mockWorkspaceApi.getBillingStatus.mockResolvedValue({
         ...activeStatus,
         billing_status: 'pending_payment',
-        pending_billing_op_id: 'op-recovered'
+        pending_billing_op_id: 'op-recovered',
       } satisfies BillingStatusResponse)
       vi.mocked(useBillingOperationStore().getOperation)
         .mockReturnValueOnce(undefined)
@@ -756,7 +756,7 @@ describe('useWorkspaceBilling', () => {
         'op-recovered',
         'subscription',
         { resumed: true },
-        undefined
+        undefined,
       )
     })
 
@@ -767,13 +767,13 @@ describe('useWorkspaceBilling', () => {
 
       const fetch = billing.fetchStatus()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: { id: 'workspace-2' }
+        activeWorkspace: { id: 'workspace-2' },
       })
       status.resolve({
         ...activeStatus,
         billing_status: 'pending_payment',
         pending_billing_op_id: 'op-workspace-1',
-        action_url: 'https://invoice.stripe.com/sensitive-token'
+        action_url: 'https://invoice.stripe.com/sensitive-token',
       })
       await fetch
 
@@ -784,7 +784,7 @@ describe('useWorkspaceBilling', () => {
     it("keeps a 'scheduled' subscription on the active treatment", async () => {
       mockWorkspaceApi.getBillingStatus.mockResolvedValue({
         ...activeStatus,
-        subscription_status: 'scheduled' as const
+        subscription_status: 'scheduled' as const,
       })
 
       const billing = setupBilling()
@@ -819,7 +819,7 @@ describe('useWorkspaceBilling', () => {
 
       const refreshedStatus = createDeferred<BillingStatusResponse>()
       mockWorkspaceApi.getBillingStatus.mockReturnValueOnce(
-        refreshedStatus.promise
+        refreshedStatus.promise,
       )
       const refresh = billing.fetchStatus()
 
@@ -829,14 +829,14 @@ describe('useWorkspaceBilling', () => {
       refreshedStatus.resolve({
         ...activeStatus,
         max_seats: 80,
-        occupied_seats: 75
+        occupied_seats: 75,
       })
       await refresh
       expect(billing.maxSeats.value).toBe(80)
       expect(billing.occupiedSeats.value).toBe(75)
 
       mockWorkspaceApi.getBillingStatus.mockRejectedValueOnce(
-        new Error('refresh failed')
+        new Error('refresh failed'),
       )
       await expect(billing.fetchStatus()).rejects.toThrow('refresh failed')
       expect(billing.maxSeats.value).toBe(80)
@@ -847,7 +847,7 @@ describe('useWorkspaceBilling', () => {
       mockWorkspaceApi.getBillingStatus.mockResolvedValueOnce({
         ...activeStatus,
         billing_rail: 'stripe',
-        scoped_has_funds: { agent: true }
+        scoped_has_funds: { agent: true },
       })
       const billing = setupBilling()
       await billing.fetchStatus()
@@ -856,13 +856,13 @@ describe('useWorkspaceBilling', () => {
       mockWorkspaceApi.getBillingStatus.mockReturnValueOnce(statusRead.promise)
       const refresh = billing.fetchStatus()
       expect(billing.subscription.value?.agentScopedHasFundsAuthoritative).toBe(
-        true
+        true,
       )
 
       statusRead.reject(new Error('status unavailable'))
       await expect(refresh).rejects.toThrow('status unavailable')
       expect(billing.subscription.value?.agentScopedHasFundsAuthoritative).toBe(
-        false
+        false,
       )
       expect(billing.subscription.value?.agentScopedHasFunds).toBe(true)
     })
@@ -876,7 +876,7 @@ describe('useWorkspaceBilling', () => {
         ...activeStatus,
         subscription_tier: 'PRO',
         max_seats: undefined,
-        occupied_seats: undefined
+        occupied_seats: undefined,
       })
 
       await billing.fetchStatus()
@@ -893,7 +893,7 @@ describe('useWorkspaceBilling', () => {
         .mockResolvedValueOnce({
           ...activeStatus,
           subscription_tier: 'PRO',
-          plan_slug: 'pro-monthly'
+          plan_slug: 'pro-monthly',
         })
       const billing = setupBilling()
 
@@ -909,11 +909,11 @@ describe('useWorkspaceBilling', () => {
       const teamStop = {
         id: 'team_2500',
         credits_monthly: 527_500,
-        stop_usd: 2500
+        stop_usd: 2500,
       }
       mockWorkspaceApi.getBillingStatus.mockResolvedValue({
         ...activeStatus,
-        team_credit_stop: teamStop
+        team_credit_stop: teamStop,
       } satisfies BillingStatusResponse)
 
       const billing = setupBilling()
@@ -935,20 +935,20 @@ describe('useWorkspaceBilling', () => {
   describe('fetchBalance / computed balance', () => {
     it.for([
       { field: 'pending_charges_cents', amount: 135.5 },
-      { field: 'pending_charges_micros', amount: 135 }
+      { field: 'pending_charges_micros', amount: 135 },
     ])(
       'keeps the pending charge amount from $field in cents',
       async ({ field, amount }) => {
         mockWorkspaceApi.getBillingBalance.mockResolvedValue({
           ...positiveBalance,
-          [field]: amount
+          [field]: amount,
         })
 
         const billing = setupBilling()
         await billing.fetchBalance()
 
         expect(billing.balance.value?.pendingChargesCents).toBe(amount)
-      }
+      },
     )
 
     it('maps balance response into balance info', async () => {
@@ -962,37 +962,37 @@ describe('useWorkspaceBilling', () => {
         currency: 'USD',
         effectiveBalanceMicros: 5_000_000,
         prepaidBalanceMicros: 3_000_000,
-        cloudCreditBalanceMicros: 2_000_000
+        cloudCreditBalanceMicros: 2_000_000,
       })
     })
 
     it.for([
       { served: true, expected: true },
-      { served: false, expected: false }
+      { served: false, expected: false },
     ])(
       'passes low_balance $served through as received',
       async ({ served, expected }) => {
         mockWorkspaceApi.getBillingBalance.mockResolvedValue({
           ...positiveBalance,
-          low_balance: served
+          low_balance: served,
         })
 
         const billing = setupBilling()
         await billing.fetchBalance()
 
         expect(billing.balance.value?.lowBalance).toBe(expected)
-      }
+      },
     )
 
     it.for([
       { case: 'served', served: 844.5 },
-      { case: 'omitted', served: undefined }
+      { case: 'omitted', served: undefined },
     ])(
       'passes the display plan balance through as received when $case',
       async ({ served }) => {
         mockWorkspaceApi.getBillingBalance.mockResolvedValue({
           ...positiveBalance,
-          cloud_credit_display_balance_cents: served
+          cloud_credit_display_balance_cents: served,
         })
 
         const billing = setupBilling()
@@ -1000,9 +1000,9 @@ describe('useWorkspaceBilling', () => {
 
         expect(billing.balance.value).toMatchObject({
           cloudCreditBalanceMicros: 2_000_000,
-          cloudCreditDisplayBalanceCents: served
+          cloudCreditDisplayBalanceCents: served,
         })
-      }
+      },
     )
 
     it('leaves low balance unset when the balance response omits it', async () => {
@@ -1017,7 +1017,7 @@ describe('useWorkspaceBilling', () => {
     it('passes the server-suggested top-up through as received', async () => {
       mockWorkspaceApi.getBillingBalance.mockResolvedValue({
         ...positiveBalance,
-        suggested_topup_amount_cents: 11_400
+        suggested_topup_amount_cents: 11_400,
       })
 
       const billing = setupBilling()
@@ -1028,7 +1028,7 @@ describe('useWorkspaceBilling', () => {
 
     it('sets error and rethrows when fetchBalance fails', async () => {
       mockWorkspaceApi.getBillingBalance.mockRejectedValue(
-        new Error('balance failed')
+        new Error('balance failed'),
       )
 
       const billing = setupBilling()
@@ -1100,13 +1100,13 @@ describe('useWorkspaceBilling', () => {
     it('settles a failed balance read quietly once the workspace changed', async () => {
       const balanceRead = createDeferred<typeof zeroBalance>()
       mockWorkspaceApi.getBillingBalance.mockReturnValueOnce(
-        balanceRead.promise
+        balanceRead.promise,
       )
       const billing = setupBilling()
 
       const read = billing.fetchBalance()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: { id: 'workspace-2' }
+        activeWorkspace: { id: 'workspace-2' },
       })
       balanceRead.reject(new Error('stale workspace balance failed'))
 
@@ -1117,13 +1117,13 @@ describe('useWorkspaceBilling', () => {
     it('does not keep a balance from a stale workspace response', async () => {
       const balanceRead = createDeferred<typeof zeroBalance>()
       mockWorkspaceApi.getBillingBalance.mockReturnValueOnce(
-        balanceRead.promise
+        balanceRead.promise,
       )
       const billing = setupBilling()
 
       const read = billing.fetchBalance()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: { id: 'workspace-2' }
+        activeWorkspace: { id: 'workspace-2' },
       })
       balanceRead.resolve(zeroBalance)
       await read
@@ -1139,7 +1139,7 @@ describe('useWorkspaceBilling', () => {
         mockWorkspaceApi.subscribe.mockResolvedValue(response)
         mockWorkspaceApi.getBillingStatus.mockReturnValue(new Promise(() => {}))
         mockWorkspaceApi.getBillingBalance.mockReturnValue(
-          new Promise(() => {})
+          new Promise(() => {}),
         )
 
         const billing = setupBilling()
@@ -1147,18 +1147,18 @@ describe('useWorkspaceBilling', () => {
         await expect(
           billing.subscribe('pro', {
             returnUrl: 'return',
-            cancelUrl: 'cancel'
-          })
+            cancelUrl: 'cancel',
+          }),
         ).resolves.toStrictEqual(response)
 
         expect(mockWorkspaceApi.subscribe).toHaveBeenCalledWith('pro', {
           returnUrl: 'return',
-          cancelUrl: 'cancel'
+          cancelUrl: 'cancel',
         })
         expect(mockWorkspaceApi.getBillingStatus).toHaveBeenCalledOnce()
         expect(mockWorkspaceApi.getBillingBalance).toHaveBeenCalledOnce()
         expect(billing.isLoading.value).toBe(true)
-      }
+      },
     )
 
     it.for(['status', 'balance'] as const)(
@@ -1166,7 +1166,7 @@ describe('useWorkspaceBilling', () => {
       async (rejectedResource) => {
         mockWorkspaceApi.subscribe.mockResolvedValue({
           billing_op_id: 'op-1',
-          status: 'subscribed'
+          status: 'subscribed',
         })
         const rejectedRequest =
           rejectedResource === 'status'
@@ -1188,21 +1188,21 @@ describe('useWorkspaceBilling', () => {
         try {
           await expect(billing.subscribe('pro')).resolves.toStrictEqual({
             billing_op_id: 'op-1',
-            status: 'subscribed'
+            status: 'subscribed',
           })
 
           await vi.waitFor(
             () => {
               expect(rejectedRequest).toHaveBeenCalledTimes(2)
             },
-            { timeout: 250 }
+            { timeout: 250 },
           )
           expect(successfulRequest).toHaveBeenCalledOnce()
         } finally {
           rejectedRequest.mockReset()
           successfulRequest.mockReset()
         }
-      }
+      },
     )
 
     it.for(['status', 'balance'] as const)(
@@ -1222,18 +1222,18 @@ describe('useWorkspaceBilling', () => {
             ? {
                 ...activeStatus,
                 subscription_tier: 'PRO',
-                plan_slug: 'pro-monthly'
+                plan_slug: 'pro-monthly',
               }
             : positiveBalance
         request
           .mockReturnValueOnce(olderRead.promise)
           .mockResolvedValueOnce(newerResponse)
         otherRequest.mockResolvedValue(
-          resource === 'status' ? positiveBalance : activeStatus
+          resource === 'status' ? positiveBalance : activeStatus,
         )
         mockWorkspaceApi.subscribe.mockResolvedValue({
           billing_op_id: 'op-1',
-          status: 'pending_payment'
+          status: 'pending_payment',
         })
         const billing = setupBilling()
 
@@ -1251,17 +1251,17 @@ describe('useWorkspaceBilling', () => {
         } else {
           expect(billing.balance.value?.amountMicros).toBe(5_000_000)
         }
-      }
+      },
     )
 
     it('preserves a final reconciliation error after the other resource recovers', async () => {
       const balanceRetry = createDeferred<typeof positiveBalance>()
       mockWorkspaceApi.subscribe.mockResolvedValue({
         billing_op_id: 'op-1',
-        status: 'subscribed'
+        status: 'subscribed',
       })
       mockWorkspaceApi.getBillingStatus.mockRejectedValue(
-        new Error('status unavailable')
+        new Error('status unavailable'),
       )
       mockWorkspaceApi.getBillingBalance
         .mockRejectedValueOnce(new Error('balance unavailable'))
@@ -1277,7 +1277,7 @@ describe('useWorkspaceBilling', () => {
 
       await vi.waitFor(() => {
         expect(billing.error.value).toBe(
-          'Subscription succeeded, but billing state refresh failed'
+          'Subscription succeeded, but billing state refresh failed',
         )
       })
     })
@@ -1314,7 +1314,7 @@ describe('useWorkspaceBilling', () => {
         cost_next_period_cents: 0,
         credits_today_cents: 0,
         credits_next_period_cents: 0,
-        new_plan: {}
+        new_plan: {},
       }
       mockWorkspaceApi.previewSubscribe.mockResolvedValue(preview)
 
@@ -1327,13 +1327,13 @@ describe('useWorkspaceBilling', () => {
 
     it('sets error and rethrows when preview fails', async () => {
       mockWorkspaceApi.previewSubscribe.mockRejectedValue(
-        new Error('preview failed')
+        new Error('preview failed'),
       )
 
       const billing = setupBilling()
 
       await expect(billing.previewSubscribe('pro')).rejects.toThrow(
-        'preview failed'
+        'preview failed',
       )
       expect(billing.error.value).toBe('preview failed')
     })
@@ -1354,7 +1354,7 @@ describe('useWorkspaceBilling', () => {
       Object.defineProperty(window, 'location', {
         configurable: true,
         writable: true,
-        value: { href: 'https://app.example/settings' }
+        value: { href: 'https://app.example/settings' },
       })
     })
 
@@ -1365,7 +1365,7 @@ describe('useWorkspaceBilling', () => {
       Object.defineProperty(window, 'location', {
         configurable: true,
         writable: true,
-        value: originalLocation
+        value: originalLocation,
       })
     })
 
@@ -1373,14 +1373,14 @@ describe('useWorkspaceBilling', () => {
       const { tab, open } = stubPortalTab()
 
       mockWorkspaceApi.getPaymentPortalUrl.mockResolvedValue({
-        url: 'https://billing.example/portal'
+        url: 'https://billing.example/portal',
       })
 
       const billing = setupBilling()
       await expect(billing.manageSubscription()).resolves.toEqual({ ok: true })
 
       expect(mockWorkspaceApi.getPaymentPortalUrl).toHaveBeenCalledWith(
-        'https://app.example/settings'
+        'https://app.example/settings',
       )
       expect(open).toHaveBeenCalledOnce()
       expect(tab.location.href).toBe('https://billing.example/portal')
@@ -1404,20 +1404,20 @@ describe('useWorkspaceBilling', () => {
 
     it.for([
       ['empty string', ''],
-      ['null', null]
+      ['null', null],
     ])(
       'closes the reserved tab and tells the customer when API returns %s url',
       async ([, url]) => {
         const { tab } = stubPortalTab()
 
         mockWorkspaceApi.getPaymentPortalUrl.mockResolvedValue({
-          url: url as string
+          url: url as string,
         })
 
         const billing = setupBilling()
         await expect(billing.manageSubscription()).resolves.toEqual({
           ok: false,
-          reason: 'missing_url'
+          reason: 'missing_url',
         })
 
         expect(tab.close).toHaveBeenCalledOnce()
@@ -1425,28 +1425,28 @@ describe('useWorkspaceBilling', () => {
         expect(useToast().toasts).toEqual([
           expect.objectContaining({
             kind: 'error',
-            description: "Couldn't open billing. Try again."
-          })
+            description: "Couldn't open billing. Try again.",
+          }),
         ])
-      }
+      },
     )
 
     it.for([
       { name: 'the legacy client', railEnabled: false },
-      { name: 'the SDK rail', railEnabled: true }
+      { name: 'the SDK rail', railEnabled: true },
     ])('closes the reserved tab when $name fails', async ({ railEnabled }) => {
       const { tab } = stubPortalTab()
       mockRail.enabled = railEnabled
       mockRail.openPaymentPortal.mockResolvedValue({
         status: 'error',
-        error: new Error('portal down')
+        error: new Error('portal down'),
       })
       mockWorkspaceApi.getPaymentPortalUrl.mockRejectedValue(
-        new Error('portal down')
+        new Error('portal down'),
       )
 
       await expect(setupBilling().manageSubscription()).rejects.toThrow(
-        'portal down'
+        'portal down',
       )
 
       expect(tab.close).toHaveBeenCalledOnce()
@@ -1454,7 +1454,7 @@ describe('useWorkspaceBilling', () => {
 
     it.for([
       ['the legacy client', false],
-      ['the SDK rail', true]
+      ['the SDK rail', true],
     ] as const)(
       'opens the hosted payment-methods route on %s',
       async ([, railEnabled]) => {
@@ -1467,21 +1467,21 @@ describe('useWorkspaceBilling', () => {
 
         const billing = setupBilling()
         await expect(billing.manageSubscription()).resolves.toEqual({
-          ok: true
+          ok: true,
         })
 
         expect(
           openSpy,
-          'the disowned-tab technique opens a blank tab and navigates its handle'
+          'the disowned-tab technique opens a blank tab and navigates its handle',
         ).toHaveBeenCalledWith('', '_blank')
         const link = new URL(tab.location.href)
         expect(`${link.origin}${link.pathname}`).toBe(
-          'https://billing.comfy.org/v1/payment-methods'
+          'https://billing.comfy.org/v1/payment-methods',
         )
         expect(Object.fromEntries(link.searchParams)).toEqual({
           product: 'comfyui',
           return_to: 'comfyui_workspace',
-          correlation_id: expect.stringMatching(/^[\w-]{1,128}$/)
+          correlation_id: expect.stringMatching(/^[\w-]{1,128}$/),
         })
         expect(mockWorkspaceApi.getPaymentPortalUrl).not.toHaveBeenCalled()
         expect(mockRail.openPaymentPortal).not.toHaveBeenCalled()
@@ -1490,28 +1490,28 @@ describe('useWorkspaceBilling', () => {
         onTestFinished(onBillingRefresh(refreshed))
         document.dispatchEvent(new Event('visibilitychange'))
         expect(refreshed.mock.calls).toEqual([['account']])
-      }
+      },
     )
 
     it.for([
       {
         name: 'the hosted tab on the legacy client',
         hosted: true,
-        railEnabled: false
+        railEnabled: false,
       },
       {
         name: 'the hosted tab on the SDK rail',
         hosted: true,
-        railEnabled: true
+        railEnabled: true,
       },
       { name: 'the SDK rail portal', hosted: false, railEnabled: true },
-      { name: 'the legacy portal', hosted: false, railEnabled: false }
+      { name: 'the legacy portal', hosted: false, railEnabled: false },
     ])(
       'tells the customer when $name is blocked and mints no portal session',
       async ({ hosted, railEnabled }) => {
         vi.stubGlobal(
           'open',
-          vi.fn(() => null)
+          vi.fn(() => null),
         )
         if (hosted) {
           vi.stubEnv('VITE_BILLING_WEB_URL', 'https://billing.comfy.org')
@@ -1520,15 +1520,15 @@ describe('useWorkspaceBilling', () => {
         mockRail.enabled = railEnabled
         mockRail.openPaymentPortal.mockResolvedValue({
           status: 'ok',
-          value: 'https://billing.example/sdk-portal'
+          value: 'https://billing.example/sdk-portal',
         })
         mockWorkspaceApi.getPaymentPortalUrl.mockResolvedValue({
-          url: 'https://billing.example/portal'
+          url: 'https://billing.example/portal',
         })
 
         await expect(setupBilling().manageSubscription()).resolves.toEqual({
           ok: false,
-          reason: 'blocked'
+          reason: 'blocked',
         })
 
         expect(mockRail.openPaymentPortal).not.toHaveBeenCalled()
@@ -1537,17 +1537,17 @@ describe('useWorkspaceBilling', () => {
           expect.objectContaining({
             kind: 'warning',
             description:
-              "Couldn't open the billing page. Allow pop-ups for this site and try again."
-          })
+              "Couldn't open the billing page. Allow pop-ups for this site and try again.",
+          }),
         ])
-      }
+      },
     )
 
     it('clears a failure from the previous attempt when the hosted route opens', async () => {
       stubPortalTab()
       localStorage.setItem('ff:hosted_billing_destination', '"billing_web"')
       mockWorkspaceApi.getPaymentPortalUrl.mockRejectedValue(
-        new Error('portal down')
+        new Error('portal down'),
       )
 
       const billing = setupBilling()
@@ -1565,14 +1565,14 @@ describe('useWorkspaceBilling', () => {
       mockRail.enabled = true
       mockRail.openPaymentPortal.mockResolvedValue({
         status: 'ok',
-        value: 'https://billing.example/sdk-portal'
+        value: 'https://billing.example/sdk-portal',
       })
 
       const billing = setupBilling()
       await billing.manageSubscription()
 
       expect(mockRail.openPaymentPortal).toHaveBeenCalledWith(
-        'https://app.example/settings'
+        'https://app.example/settings',
       )
       expect(tab.location.href).toBe('https://billing.example/sdk-portal')
       expect(mockWorkspaceApi.getPaymentPortalUrl).not.toHaveBeenCalled()
@@ -1580,7 +1580,7 @@ describe('useWorkspaceBilling', () => {
 
     it('records error when API call fails', async () => {
       mockWorkspaceApi.getPaymentPortalUrl.mockRejectedValue(
-        new Error('portal down')
+        new Error('portal down'),
       )
       const { tab } = stubPortalTab()
 
@@ -1594,7 +1594,7 @@ describe('useWorkspaceBilling', () => {
     it('re-reads billing state once when the tab regains visibility after opening the portal', async () => {
       stubPortalTab()
       mockWorkspaceApi.getPaymentPortalUrl.mockResolvedValue({
-        url: 'https://billing.example/portal'
+        url: 'https://billing.example/portal',
       })
 
       const billing = setupBilling()
@@ -1612,14 +1612,14 @@ describe('useWorkspaceBilling', () => {
       document.dispatchEvent(new Event('visibilitychange'))
       expect(
         mockWorkspaceApi.getBillingStatus,
-        'one-shot: a later tab switch must not refetch'
+        'one-shot: a later tab switch must not refetch',
       ).toHaveBeenCalledTimes(1)
     })
 
     it('re-reads billing state when focus returns without a visibility change', async () => {
       stubPortalTab()
       mockWorkspaceApi.getPaymentPortalUrl.mockResolvedValue({
-        url: 'https://billing.example/portal'
+        url: 'https://billing.example/portal',
       })
 
       const billing = setupBilling()
@@ -1641,7 +1641,7 @@ describe('useWorkspaceBilling', () => {
     it('ignores hidden transitions and refreshes on the visible return', async () => {
       stubPortalTab()
       mockWorkspaceApi.getPaymentPortalUrl.mockResolvedValue({
-        url: 'https://billing.example/portal'
+        url: 'https://billing.example/portal',
       })
       const visibilitySpy = vi.spyOn(document, 'visibilityState', 'get')
       visibilitySpy.mockReturnValue('hidden')
@@ -1661,7 +1661,7 @@ describe('useWorkspaceBilling', () => {
     it('replaces pending return listeners on repeated portal opens', async () => {
       stubPortalTab()
       mockWorkspaceApi.getPaymentPortalUrl.mockResolvedValue({
-        url: 'https://billing.example/portal'
+        url: 'https://billing.example/portal',
       })
 
       const billing = setupBilling()
@@ -1681,7 +1681,7 @@ describe('useWorkspaceBilling', () => {
     it('removes pending return listeners when its scope is disposed', async () => {
       stubPortalTab()
       mockWorkspaceApi.getPaymentPortalUrl.mockResolvedValue({
-        url: 'https://billing.example/portal'
+        url: 'https://billing.example/portal',
       })
 
       const billing = setupBilling()
@@ -1701,10 +1701,10 @@ describe('useWorkspaceBilling', () => {
     it('does not watch for a return when the portal window is blocked', async () => {
       vi.stubGlobal(
         'open',
-        vi.fn(() => null)
+        vi.fn(() => null),
       )
       mockWorkspaceApi.getPaymentPortalUrl.mockResolvedValue({
-        url: 'https://billing.example/portal'
+        url: 'https://billing.example/portal',
       })
 
       const billing = setupBilling()
@@ -1740,24 +1740,24 @@ describe('useWorkspaceBilling', () => {
       overrides: Partial<{
         status: 'pending' | 'succeeded' | 'failed' | 'timeout'
         errorMessage: string | null
-      }> = {}
+      }> = {},
     ) {
       return billingOperation({
         opId: 'op-cancel',
         type: 'cancel' as const,
         status: overrides.status ?? ('succeeded' as const),
         errorMessage: overrides.errorMessage ?? null,
-        startedAt: 0
+        startedAt: 0,
       })
     }
 
     it('drives the shared billing operation poller with a cancel op', async () => {
       mockWorkspaceApi.cancelSubscription.mockResolvedValue({
         billing_op_id: 'op-cancel',
-        cancel_at: '2026-06-01T00:00:00Z'
+        cancel_at: '2026-06-01T00:00:00Z',
       })
       vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
-        operation()
+        operation(),
       )
 
       const billing = setupBilling()
@@ -1767,8 +1767,8 @@ describe('useWorkspaceBilling', () => {
         'op-cancel',
         'cancel',
         {
-          attemptStartedAt: expect.any(Number)
-        }
+          attemptStartedAt: expect.any(Number),
+        },
       )
       expect(billing.error.value).toBeNull()
     })
@@ -1781,13 +1781,13 @@ describe('useWorkspaceBilling', () => {
 
       const pending = setupBilling().cancelSubscription(() => scopeIsCurrent)
       await vi.waitFor(() =>
-        expect(mockRail.cancelSubscription).toHaveBeenCalledOnce()
+        expect(mockRail.cancelSubscription).toHaveBeenCalledOnce(),
       )
       scopeIsCurrent = false
       deferredRail.resolve({ status: 'unavailable' })
 
       await expect(pending).rejects.toBeInstanceOf(
-        CancellationScopeChangedError
+        CancellationScopeChangedError,
       )
       expect(mockWorkspaceApi.cancelSubscription).not.toHaveBeenCalled()
     })
@@ -1795,19 +1795,19 @@ describe('useWorkspaceBilling', () => {
     it('throws the op error message when the cancel op fails', async () => {
       mockWorkspaceApi.cancelSubscription.mockResolvedValue({
         billing_op_id: 'op-fail',
-        cancel_at: '2026-06-01T00:00:00Z'
+        cancel_at: '2026-06-01T00:00:00Z',
       })
       vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
         operation({
           status: 'failed',
-          errorMessage: 'processor rejected'
-        })
+          errorMessage: 'processor rejected',
+        }),
       )
 
       const billing = setupBilling()
 
       await expect(billing.cancelSubscription()).rejects.toThrow(
-        'processor rejected'
+        'processor rejected',
       )
       expect(billing.error.value).toBe('processor rejected')
     })
@@ -1815,41 +1815,41 @@ describe('useWorkspaceBilling', () => {
     it('throws when the cancel op times out', async () => {
       mockWorkspaceApi.cancelSubscription.mockResolvedValue({
         billing_op_id: 'op-timeout',
-        cancel_at: '2026-06-01T00:00:00Z'
+        cancel_at: '2026-06-01T00:00:00Z',
       })
       vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
         operation({
           status: 'timeout',
-          errorMessage: 'billingOperation.cancelTimeout'
-        })
+          errorMessage: 'billingOperation.cancelTimeout',
+        }),
       )
 
       const billing = setupBilling()
 
       await expect(billing.cancelSubscription()).rejects.toThrow(
-        'billingOperation.cancelTimeout'
+        'billingOperation.cancelTimeout',
       )
     })
 
     it('falls back to a generic message when a non-success op omits errorMessage', async () => {
       mockWorkspaceApi.cancelSubscription.mockResolvedValue({
         billing_op_id: 'op-noerr',
-        cancel_at: '2026-06-01T00:00:00Z'
+        cancel_at: '2026-06-01T00:00:00Z',
       })
       vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
-        operation({ status: 'failed', errorMessage: null })
+        operation({ status: 'failed', errorMessage: null }),
       )
 
       const billing = setupBilling()
 
       await expect(billing.cancelSubscription()).rejects.toThrow(
-        'Failed to cancel subscription'
+        'Failed to cancel subscription',
       )
     })
 
     it('propagates the error and skips polling when the cancel API fails', async () => {
       mockWorkspaceApi.cancelSubscription.mockRejectedValue(
-        new Error('API down')
+        new Error('API down'),
       )
 
       const billing = setupBilling()
@@ -1861,21 +1861,21 @@ describe('useWorkspaceBilling', () => {
 
     it.for([
       { railEnabled: true, billingClient: 'sdk' },
-      { railEnabled: false, billingClient: 'legacy' }
+      { railEnabled: false, billingClient: 'legacy' },
     ])(
       'stamps the started event with the $billingClient client that will run the cancel',
       async ({ railEnabled, billingClient }) => {
         mockRail.enabled = railEnabled
         mockRail.cancelSubscription.mockResolvedValue({
           status: 'ok',
-          value: { operationObserved: true }
+          value: { operationObserved: true },
         })
         mockWorkspaceApi.cancelSubscription.mockResolvedValue({
           billing_op_id: 'op-cancel',
-          cancel_at: '2026-06-01T00:00:00Z'
+          cancel_at: '2026-06-01T00:00:00Z',
         })
         vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
-          operation()
+          operation(),
         )
 
         await setupBilling().cancelSubscription()
@@ -1885,20 +1885,20 @@ describe('useWorkspaceBilling', () => {
           stage: 'started',
           outcome: 'pending',
           operation_type: 'cancel',
-          billing_client: billingClient
+          billing_client: billingClient,
         })
-      }
+      },
     )
 
     it('fires billing telemetry directly when the initiating call fails before a billing_op_id exists', async () => {
       mockWorkspaceApi.cancelSubscription.mockRejectedValue(
-        new mockWorkspaceApiError('Upstream failure', 502)
+        new mockWorkspaceApiError('Upstream failure', 502),
       )
 
       const billing = setupBilling()
 
       await expect(billing.cancelSubscription()).rejects.toThrow(
-        'Upstream failure'
+        'Upstream failure',
       )
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
         operation: 'operation',
@@ -1907,42 +1907,42 @@ describe('useWorkspaceBilling', () => {
         operation_type: 'cancel',
         billing_client: 'legacy',
         failure_category: 'api_rejected',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
 
     it('categorizes a status-less initiating failure as network', async () => {
       mockWorkspaceApi.cancelSubscription.mockRejectedValue(
-        new mockWorkspaceApiError('Failed to fetch')
+        new mockWorkspaceApiError('Failed to fetch'),
       )
 
       const billing = setupBilling()
 
       await expect(billing.cancelSubscription()).rejects.toThrow()
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ failure_category: 'network' })
+        expect.objectContaining({ failure_category: 'network' }),
       )
     })
 
     it('does not duplicate telemetry for a poller failure once a billing_op_id exists', async () => {
       mockWorkspaceApi.cancelSubscription.mockResolvedValue({
         billing_op_id: 'op-fail',
-        cancel_at: '2026-06-01T00:00:00Z'
+        cancel_at: '2026-06-01T00:00:00Z',
       })
       vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
         operation({
           status: 'failed',
-          errorMessage: 'processor rejected'
-        })
+          errorMessage: 'processor rejected',
+        }),
       )
 
       const billing = setupBilling()
 
       await expect(billing.cancelSubscription()).rejects.toThrow(
-        'processor rejected'
+        'processor rejected',
       )
       expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ stage: 'failed' })
+        expect.objectContaining({ stage: 'failed' }),
       )
     })
 
@@ -1960,13 +1960,13 @@ describe('useWorkspaceBilling', () => {
         new mockWorkspaceApiError(
           'Subscription is already scheduled for cancellation',
           400,
-          'ALREADY_CANCELED'
-        )
+          'ALREADY_CANCELED',
+        ),
       )
       mockWorkspaceApi.getBillingStatus.mockResolvedValue({
         ...activeStatus,
         subscription_status: 'canceled',
-        cancel_at: '2026-06-01T00:00:00Z'
+        cancel_at: '2026-06-01T00:00:00Z',
       })
 
       const billing = setupBilling()
@@ -1975,20 +1975,20 @@ describe('useWorkspaceBilling', () => {
       expect(billing.error.value).toBeNull()
       expect(
         billing.subscription.value?.endDate,
-        'resyncing shows the cancellation the server already held instead of a failure'
+        'resyncing shows the cancellation the server already held instead of a failure',
       ).toBe('2026-06-01T00:00:00Z')
       expect(billing.subscription.value?.tier).toBe('CREATOR')
       expect(useBillingOperationStore().startOperation).not.toHaveBeenCalled()
       expect(billing.isLoading.value).toBe(false)
       expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ stage: 'failed' })
+        expect.objectContaining({ stage: 'failed' }),
       )
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
         operation: 'operation',
         stage: 'started',
         outcome: 'pending',
         operation_type: 'cancel',
-        billing_client: 'legacy'
+        billing_client: 'legacy',
       })
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
         operation: 'operation',
@@ -1996,16 +1996,16 @@ describe('useWorkspaceBilling', () => {
         outcome: 'success',
         operation_type: 'cancel',
         billing_client: 'legacy',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
 
     it('stays a success when the follow-up status read also fails', async () => {
       mockWorkspaceApi.cancelSubscription.mockRejectedValue(
-        new mockWorkspaceApiError('Already cancelled', 400, 'ALREADY_CANCELED')
+        new mockWorkspaceApiError('Already cancelled', 400, 'ALREADY_CANCELED'),
       )
       mockWorkspaceApi.getBillingStatus.mockRejectedValue(
-        new Error('status read failed')
+        new Error('status read failed'),
       )
 
       const billing = setupBilling()
@@ -2017,13 +2017,13 @@ describe('useWorkspaceBilling', () => {
 
     it('does not swallow a 5xx that happens to echo the code', async () => {
       mockWorkspaceApi.cancelSubscription.mockRejectedValue(
-        new mockWorkspaceApiError('Upstream failure', 500, 'ALREADY_CANCELED')
+        new mockWorkspaceApiError('Upstream failure', 500, 'ALREADY_CANCELED'),
       )
 
       const billing = setupBilling()
 
       await expect(billing.cancelSubscription()).rejects.toThrow(
-        'Upstream failure'
+        'Upstream failure',
       )
       expect(billing.error.value).toBe('Upstream failure')
     })
@@ -2033,14 +2033,14 @@ describe('useWorkspaceBilling', () => {
         new mockWorkspaceApiError(
           'No active subscription to cancel',
           400,
-          'NO_ACTIVE_SUBSCRIPTION'
-        )
+          'NO_ACTIVE_SUBSCRIPTION',
+        ),
       )
 
       const billing = setupBilling()
 
       await expect(billing.cancelSubscription()).rejects.toThrow(
-        'No active subscription to cancel'
+        'No active subscription to cancel',
       )
       expect(billing.error.value).toBe('No active subscription to cancel')
     })
@@ -2050,7 +2050,7 @@ describe('useWorkspaceBilling', () => {
     it('refreshes status and balance after a successful resubscribe', async () => {
       mockWorkspaceApi.resubscribe.mockResolvedValue({
         billing_op_id: 'op-resub',
-        status: 'active'
+        status: 'active',
       })
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
@@ -2070,7 +2070,7 @@ describe('useWorkspaceBilling', () => {
     it('waits for a pending resubscribe op to succeed before resolving', async () => {
       mockWorkspaceApi.resubscribe.mockResolvedValue({
         billing_op_id: 'op-resub-pending',
-        status: 'pending'
+        status: 'pending',
       })
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
@@ -2080,8 +2080,8 @@ describe('useWorkspaceBilling', () => {
           type: 'subscription',
           status: 'succeeded',
           errorMessage: null,
-          startedAt: 0
-        })
+          startedAt: 0,
+        }),
       )
 
       const billing = setupBilling()
@@ -2089,7 +2089,7 @@ describe('useWorkspaceBilling', () => {
 
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
         'op-resub-pending',
-        'subscription'
+        'subscription',
       )
       expect(billing.error.value).toBeNull()
     })
@@ -2097,7 +2097,7 @@ describe('useWorkspaceBilling', () => {
     it('throws when a pending resubscribe op fails', async () => {
       mockWorkspaceApi.resubscribe.mockResolvedValue({
         billing_op_id: 'op-resub-failed',
-        status: 'pending'
+        status: 'pending',
       })
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
@@ -2107,8 +2107,8 @@ describe('useWorkspaceBilling', () => {
           type: 'subscription',
           status: 'failed',
           errorMessage: 'card declined',
-          startedAt: 0
-        })
+          startedAt: 0,
+        }),
       )
 
       const billing = setupBilling()
@@ -2120,13 +2120,13 @@ describe('useWorkspaceBilling', () => {
     it('keeps the mutation successful when reconciliation fails', async () => {
       mockWorkspaceApi.resubscribe.mockResolvedValue({
         billing_op_id: 'op-resub',
-        status: 'active'
+        status: 'active',
       })
       mockWorkspaceApi.getBillingStatus.mockRejectedValue(
-        new Error('status unavailable')
+        new Error('status unavailable'),
       )
       mockWorkspaceApi.getBillingBalance.mockRejectedValue(
-        new Error('balance unavailable')
+        new Error('balance unavailable'),
       )
 
       const billing = setupBilling()
@@ -2139,7 +2139,7 @@ describe('useWorkspaceBilling', () => {
 
     it('sets error, rethrows, and skips the refresh when the API call fails', async () => {
       mockWorkspaceApi.resubscribe.mockRejectedValue(
-        new Error('reactivation failed')
+        new Error('reactivation failed'),
       )
 
       const billing = setupBilling()
@@ -2164,8 +2164,8 @@ describe('useWorkspaceBilling', () => {
         new mockWorkspaceApiError(
           'Subscription is not scheduled for cancellation',
           400,
-          'NOT_SCHEDULED_FOR_CANCELLATION'
-        )
+          'NOT_SCHEDULED_FOR_CANCELLATION',
+        ),
       )
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
 
@@ -2184,8 +2184,8 @@ describe('useWorkspaceBilling', () => {
         new mockWorkspaceApiError(
           'Not scheduled',
           400,
-          'NOT_SCHEDULED_FOR_CANCELLATION'
-        )
+          'NOT_SCHEDULED_FOR_CANCELLATION',
+        ),
       )
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
@@ -2201,11 +2201,11 @@ describe('useWorkspaceBilling', () => {
         new mockWorkspaceApiError(
           'Not scheduled',
           400,
-          'NOT_SCHEDULED_FOR_CANCELLATION'
-        )
+          'NOT_SCHEDULED_FOR_CANCELLATION',
+        ),
       )
       mockWorkspaceApi.getBillingStatus.mockRejectedValue(
-        new Error('status down')
+        new Error('status down'),
       )
       const balance = createDeferred<never>()
       mockWorkspaceApi.getBillingBalance.mockReturnValue(balance.promise)
@@ -2225,8 +2225,8 @@ describe('useWorkspaceBilling', () => {
         new mockWorkspaceApiError(
           'Not scheduled',
           400,
-          'NOT_SCHEDULED_FOR_CANCELLATION'
-        )
+          'NOT_SCHEDULED_FOR_CANCELLATION',
+        ),
       )
       mockWorkspaceApi.getBillingStatus.mockRejectedValue(new Error('down'))
       mockWorkspaceApi.getBillingBalance.mockRejectedValue(new Error('down'))
@@ -2243,7 +2243,7 @@ describe('useWorkspaceBilling', () => {
       billing_op_id: 'op-topup',
       topup_id: 'topup-1',
       status: 'completed' as const,
-      amount_cents: 500
+      amount_cents: 500,
     }
 
     it('returns the createTopup response without refreshing status or balance', async () => {
@@ -2254,12 +2254,12 @@ describe('useWorkspaceBilling', () => {
 
       expect(mockWorkspaceApi.createTopup).toHaveBeenCalledWith(
         500,
-        expect.any(String)
+        expect.any(String),
       )
       expect(result).toBe(topupResponse)
       await billing.topup(500)
       const keys = mockWorkspaceApi.createTopup.mock.calls.map(
-        (call) => call[1]
+        (call) => call[1],
       )
       expect(keys[0]).not.toBe(keys[1])
       expect(mockWorkspaceApi.getBillingStatus).not.toHaveBeenCalled()
@@ -2336,7 +2336,7 @@ describe('useWorkspaceBilling', () => {
     it('forwards undefined options when called with planSlug only', async () => {
       mockWorkspaceApi.subscribe.mockResolvedValue({
         billing_op_id: 'op-x',
-        status: 'subscribed'
+        status: 'subscribed',
       })
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
@@ -2350,7 +2350,7 @@ describe('useWorkspaceBilling', () => {
     it('forwards team_credit_stop options to the api', async () => {
       mockWorkspaceApi.subscribe.mockResolvedValue({
         billing_op_id: 'op-y',
-        status: 'needs_payment_method'
+        status: 'needs_payment_method',
       })
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
@@ -2358,12 +2358,12 @@ describe('useWorkspaceBilling', () => {
       const billing = setupBilling()
       await billing.subscribe('team_per_credit_annual', {
         teamCreditStopId: 'team_700',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(mockWorkspaceApi.subscribe).toHaveBeenCalledWith(
         'team_per_credit_annual',
-        { teamCreditStopId: 'team_700', billingCycle: 'yearly' }
+        { teamCreditStopId: 'team_700', billingCycle: 'yearly' },
       )
     })
   })
@@ -2379,7 +2379,7 @@ describe('useWorkspaceBilling', () => {
         cost_next_period_cents: 0,
         credits_today_cents: 0,
         credits_next_period_cents: 0,
-        new_plan: {}
+        new_plan: {},
       })
 
       const billing = setupBilling()

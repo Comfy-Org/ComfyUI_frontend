@@ -9,16 +9,16 @@ import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   startDesktopHostSession,
-  stopDesktopHostSession
+  stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 
 vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 vi.mock(import('@comfyorg/account-core/webviewDetection'), () => ({
-  isEmbeddedWebView: () => false
+  isEmbeddedWebView: () => false,
 }))
 vi.mock(import('@/platform/auth/signin/signInHostWhitelist'), () => ({
-  isHostWhitelisted: () => true
+  isHostWhitelisted: () => true,
 }))
 
 const inChina = vi.hoisted(() => ({
@@ -36,10 +36,10 @@ const inChina = vi.hoisted(() => ({
   },
   reject(error: Error) {
     this.pending = Promise.reject(error)
-  }
+  },
 }))
 vi.mock(import('@comfyorg/account-ui/auth/regionProbe'), () => ({
-  isInChina: () => inChina.pending ?? Promise.resolve(inChina.value)
+  isInChina: () => inChina.pending ?? Promise.resolve(inChina.value),
 }))
 
 const MESSAGES = {
@@ -57,7 +57,7 @@ const MESSAGES = {
       andText: 'and',
       privacyLink: 'Privacy Policy',
       questionsContactPrefix: 'Questions?',
-      insecureContextWarning: 'Insecure context'
+      insecureContextWarning: 'Insecure context',
     },
     signup: {
       title: 'Sign up',
@@ -65,18 +65,18 @@ const MESSAGES = {
       signIn: 'Sign in',
       signUpWithGoogle: 'Sign up with Google',
       signUpWithGithub: 'Sign up with GitHub',
-      regionRestrictionChina: 'Email sign-up is unavailable in your region.'
+      regionRestrictionChina: 'Email sign-up is unavailable in your region.',
     },
     apiKey: { helpText: 'Help', generateKey: 'Generate key' },
     sso: { continueWithSso: 'Continue with SSO' },
     desktopHost: {
       continueInBrowser: 'Finish signing in in your browser',
-      signInFailed: 'Sign-in did not finish'
+      signInFailed: 'Sign-in did not finish',
     },
-    reauthRequired: { title: 'Reauth', message: 'Reauth' }
+    reauthRequired: { title: 'Reauth', message: 'Reauth' },
   },
   g: { comfy: 'Comfy', close: 'Close' },
-  toastMessages: { useApiKeyTip: 'Tip' }
+  toastMessages: { useApiKeyTip: 'Tip' },
 }
 
 function renderSignInContent(onSuccess = vi.fn()) {
@@ -84,15 +84,15 @@ function renderSignInContent(onSuccess = vi.fn()) {
     props: { onSuccess },
     global: {
       plugins: [
-        createI18n({ legacy: false, locale: 'en', messages: { en: MESSAGES } })
+        createI18n({ legacy: false, locale: 'en', messages: { en: MESSAGES } }),
       ],
       stubs: {
         SignUpForm: { template: '<form data-testid="signup-form" />' },
         SignInForm: { template: '<form data-testid="signin-form" />' },
         ApiKeyForm: true,
-        Divider: true
-      }
-    }
+        Divider: true,
+      },
+    },
   })
 }
 
@@ -111,14 +111,14 @@ afterEach(() => stopDesktopHostSession())
 function desktopHostBridge(signInResult: DesktopHostAuthState) {
   return {
     getState: vi.fn(async (): Promise<DesktopHostAuthState> => ({
-      status: 'signed_out'
+      status: 'signed_out',
     })),
     getWorkspaceToken: vi.fn(async () => null),
     requestSignIn: vi.fn(async () => signInResult),
     signOut: vi.fn(async (): Promise<DesktopHostAuthState> => ({
-      status: 'signed_out'
+      status: 'signed_out',
     })),
-    onChanged: vi.fn(() => () => {})
+    onChanged: vi.fn(() => () => {}),
   }
 }
 
@@ -148,23 +148,23 @@ describe('SignInContent', () => {
           createI18n({
             legacy: false,
             locale: 'en',
-            messages: { en: MESSAGES }
-          })
+            messages: { en: MESSAGES },
+          }),
         ],
         stubs: {
           SignUpForm: true,
           SignInForm: true,
           ApiKeyForm: true,
-          Divider: true
-        }
-      }
+          Divider: true,
+        },
+      },
     })
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: /sign in with google/i }))
     const popup = vi.mocked(actions.signInWithGoogle).mock.calls[0]?.[0]?.popup
     vi.mocked(actions.signInWithGoogle).mockResolvedValueOnce({
-      user: { uid: 'u1' }
+      user: { uid: 'u1' },
     } as never)
 
     popup?.onResumed?.(Promise.resolve({ user: { uid: 'u1' } } as never))
@@ -176,16 +176,16 @@ describe('SignInContent', () => {
     renderSignInContent()
 
     expect(
-      screen.getByRole('link', { name: 'Terms of Service' })
+      screen.getByRole('link', { name: 'Terms of Service' }),
     ).toHaveAttribute(
       'href',
-      'https://comfy.org/terms-of-service/?utm_source=comfyui_local&utm_medium=product&utm_campaign=sign_in_dialog'
+      'https://comfy.org/terms-of-service/?utm_source=comfyui_local&utm_medium=product&utm_campaign=sign_in_dialog',
     )
     expect(
-      screen.getByRole('link', { name: 'Privacy Policy' })
+      screen.getByRole('link', { name: 'Privacy Policy' }),
     ).toHaveAttribute(
       'href',
-      'https://comfy.org/privacy-policy/?utm_source=comfyui_local&utm_medium=product&utm_campaign=sign_in_dialog'
+      'https://comfy.org/privacy-policy/?utm_source=comfyui_local&utm_medium=product&utm_campaign=sign_in_dialog',
     )
   })
 
@@ -194,7 +194,7 @@ describe('SignInContent', () => {
 
     const href = new URL(
       screen.getByRole('link', { name: 'Generate key' }).getAttribute('href') ??
-        ''
+        '',
     )
 
     expect(href.pathname).toBe('/profile/api-keys')
@@ -210,7 +210,7 @@ describe('SignInContent', () => {
     expect(screen.queryByTestId('signup-form')).not.toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: /Sign up with Google/ }),
-      'only email sign-up is gated on region; third-party auth never waits on the probe'
+      'only email sign-up is gated on region; third-party auth never waits on the probe',
     ).toBeInTheDocument()
 
     settle(false)
@@ -231,7 +231,7 @@ describe('SignInContent', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('Email sign-up is unavailable in your region.')
+        screen.getByText('Email sign-up is unavailable in your region.'),
       ).toBeInTheDocument()
     })
     expect(screen.queryByTestId('signup-form')).not.toBeInTheDocument()
@@ -245,7 +245,7 @@ describe('SignInContent', () => {
       expect(screen.getByTestId('signup-form')).toBeInTheDocument()
     })
     expect(
-      screen.queryByText('Email sign-up is unavailable in your region.')
+      screen.queryByText('Email sign-up is unavailable in your region.'),
     ).not.toBeInTheDocument()
   })
 
@@ -272,7 +272,7 @@ describe('SignInContent', () => {
 
       expect(
         screen.queryByTestId('signup-form'),
-        "no caller-side fallback may release the form on detection's behalf"
+        "no caller-side fallback may release the form on detection's behalf",
       ).not.toBeInTheDocument()
       expect(screen.getByTestId('region-check-pending')).toBeInTheDocument()
     } finally {
@@ -297,18 +297,18 @@ describe('SignInContent', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: /Sign up with Google/ })
+        screen.getByRole('button', { name: /Sign up with Google/ }),
       ).toBeInTheDocument()
     })
     expect(
-      screen.getByRole('button', { name: /Sign up with GitHub/ })
+      screen.getByRole('button', { name: /Sign up with GitHub/ }),
     ).toBeInTheDocument()
   })
 
   it('offers SSO through Comfy Desktop only when Desktop shares its session', async () => {
     const { unmount } = renderSignInContent()
     expect(
-      screen.queryByRole('button', { name: 'Continue with SSO' })
+      screen.queryByRole('button', { name: 'Continue with SSO' }),
     ).not.toBeInTheDocument()
     unmount()
 
@@ -316,7 +316,7 @@ describe('SignInContent', () => {
     renderSignInContent()
 
     expect(
-      screen.getByRole('button', { name: 'Continue with SSO' })
+      screen.getByRole('button', { name: 'Continue with SSO' }),
     ).toBeVisible()
   })
 
@@ -326,7 +326,7 @@ describe('SignInContent', () => {
       result: { status: 'signed_in', userId: 'sso-user' } as const,
       reportsSignInFailures: false,
       succeeded: true,
-      toasts: []
+      toasts: [],
     },
     {
       name: 'stays open when the sign-in does not finish',
@@ -334,23 +334,23 @@ describe('SignInContent', () => {
       reportsSignInFailures: false,
       succeeded: false,
       toasts: [
-        { duration: 6000, kind: 'error', title: 'Sign-in did not finish' }
-      ]
+        { duration: 6000, kind: 'error', title: 'Sign-in did not finish' },
+      ],
     },
     {
       name: 'leaves a failure to a session that reports its own',
       result: { status: 'signed_out' } as const,
       reportsSignInFailures: true,
       succeeded: false,
-      toasts: []
+      toasts: [],
     },
     {
       name: 'closes once a session that reports its own failures signs in',
       result: { status: 'signed_in', userId: 'sso-user' } as const,
       reportsSignInFailures: true,
       succeeded: true,
-      toasts: []
-    }
+      toasts: [],
+    },
   ])(
     'SSO through the host session $name',
     async ({ result, reportsSignInFailures, succeeded, toasts }) => {
@@ -361,20 +361,20 @@ describe('SignInContent', () => {
       renderSignInContent(onSuccess)
 
       await user.click(
-        screen.getByRole('button', { name: 'Continue with SSO' })
+        screen.getByRole('button', { name: 'Continue with SSO' }),
       )
 
       await waitFor(() => expect(bridge.requestSignIn).toHaveBeenCalledOnce())
       await waitFor(() =>
-        expect(onSuccess).toHaveBeenCalledTimes(succeeded ? 1 : 0)
+        expect(onSuccess).toHaveBeenCalledTimes(succeeded ? 1 : 0),
       )
       expect(
         useToast().toasts.map(({ duration, kind, title }) => ({
           duration,
           kind,
-          title
-        }))
+          title,
+        })),
       ).toEqual(toasts)
-    }
+    },
   )
 })

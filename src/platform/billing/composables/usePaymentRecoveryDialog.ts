@@ -3,6 +3,8 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentRecoverySurface } from '@comfyorg/telemetry/types'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { i18n } from '@/i18n'
 import type { BillingPortalOutcome } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
@@ -12,11 +14,18 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { useDialogService } from '@/services/dialogService'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useDialogStore } from '@/stores/dialogStore'
+import type { PaymentRecoveryAction } from '@/platform/billing/utils/paymentRecoveryChoices'
+import { formatInvoiceAmount } from '@/platform/billing/utils/invoiceAmount'
 
 const DIALOG_KEY = 'subscription-paused'
 
+type RecoveryDialogSurface = Extract<
+  PaymentRecoverySurface,
+  'paused_dialog' | 'plan_change_dialog'
+>
+
 const paymentPortalRequest = shallowRef<Promise<BillingPortalOutcome> | null>(
-  null
+  null,
 )
 
 export function isTopUpDeniedPastDue(denial: string | undefined): boolean {
@@ -32,22 +41,30 @@ export function usePaymentRecoveryDialog() {
     hasResolvedCapabilities,
     paymentRecoveryAvailable,
     runWorkflowsDenial,
-    refresh: refreshCapabilities
+    refresh: refreshCapabilities,
   } = useBillingCapabilities()
   const dialogService = useDialogService()
   const dialogStore = useDialogStore()
   const { toastErrorHandler } = useErrorHandling()
+  const { flags } = useFeatureFlags()
+
+  const payInvoiceAmount = computed(() => {
+    const invoice = flags.v1PaymentRecovery ? renewalInvoice.value : null
+    return invoice
+      ? formatInvoiceAmount(i18n.global.locale.value, invoice)
+      : null
+  })
 
   const isUpdatingPayment = computed(() => paymentPortalRequest.value !== null)
   const runDeniedPaymentPastDue = computed(
-    () => runWorkflowsDenial.value === 'payment_past_due'
+    () => runWorkflowsDenial.value === 'payment_past_due',
   )
   const paymentRecoveryLock = computed<'owner' | 'member' | null>(() =>
     paymentRecoveryAvailable.value
       ? 'owner'
       : runDeniedPaymentPastDue.value
         ? 'member'
-        : null
+        : null,
   )
 
   function closePaymentRecoveryDialog() {
@@ -57,7 +74,7 @@ export function usePaymentRecoveryDialog() {
   function showUpdatingPayment(isUpdatingPayment: boolean) {
     dialogStore.updateDialog({
       key: DIALOG_KEY,
-      contentProps: { isUpdatingPayment }
+      contentProps: { isUpdatingPayment },
     })
   }
 
@@ -67,7 +84,7 @@ export function usePaymentRecoveryDialog() {
     } catch (error) {
       reportError(error, {
         surface: 'billing',
-        errorType: 'payment_recovery_portal_failure'
+        errorType: 'payment_recovery_portal_failure',
       })
       toastErrorHandler(error)
       return { ok: false, reason: 'failed' }
@@ -91,14 +108,14 @@ export function usePaymentRecoveryDialog() {
       can_manage_billing: canManageBilling.value,
       renewal_invoice_available: statusRead.value
         ? renewalInvoice.value !== null
-        : null
+        : null,
     })
   }
 
   function reportShownWhile(
     surface: PaymentRecoverySurface,
     shown: MaybeRefOrGetter<boolean>,
-    open: MaybeRefOrGetter<boolean> = true
+    open: MaybeRefOrGetter<boolean> = true,
   ) {
     let reportedWorkspaceId: string | null | undefined
     watch(
@@ -107,7 +124,7 @@ export function usePaymentRecoveryDialog() {
           toValue(shown),
           toValue(open),
           hasResolvedCapabilities.value,
-          workspaceIdentity.activeWorkspaceId
+          workspaceIdentity.activeWorkspaceId,
         ] as const,
       ([visible, present, resolved, workspaceId]) => {
         if (!present) {
@@ -127,17 +144,18 @@ export function usePaymentRecoveryDialog() {
         reportedWorkspaceId = workspaceId
         reportShown(surface)
       },
-      { immediate: true }
+      { immediate: true },
     )
   }
 
   function updatePayment(
-    surface: PaymentRecoverySurface
+    surface: PaymentRecoverySurface,
+    action: PaymentRecoveryAction = 'update_payment',
   ): Promise<BillingPortalOutcome> {
     useTelemetry()?.trackPaymentRecoveryClicked({
       surface,
       workspace_id: workspaceIdentity.activeWorkspaceId,
-      action: 'update_payment'
+      action,
     })
     paymentPortalRequest.value ??= openPaymentPortal().finally(() => {
       paymentPortalRequest.value = null
@@ -145,35 +163,57 @@ export function usePaymentRecoveryDialog() {
     return paymentPortalRequest.value
   }
 
-  async function updatePaymentFromDialog(onPortalOpened?: () => void) {
-    const outcome = await updatePayment('paused_dialog')
+  async function updatePaymentFromDialog(
+    surface: RecoveryDialogSurface,
+    action: PaymentRecoveryAction,
+    onPortalOpened?: () => void,
+  ) {
+    const outcome = await updatePayment(surface, action)
     if (outcome.ok) onPortalOpened?.()
   }
 
-  function showPaymentRecoveryDialog(onPortalOpened?: () => void) {
-    if (!dialogStore.isDialogOpen(DIALOG_KEY)) reportShown('paused_dialog')
+  function showRecoveryDialog(
+    surface: RecoveryDialogSurface,
+    status: 'payment_failed' | 'outstanding_payment',
+    onPortalOpened?: () => void,
+  ) {
+    if (!dialogStore.isDialogOpen(DIALOG_KEY)) reportShown(surface)
     return dialogService.showLayoutDialog({
       key: DIALOG_KEY,
       component: SubscriptionPausedDialog,
       props: {
         canManage: canManageBilling.value,
-        status: 'payment_failed',
+        status,
         isUpdatingPayment: isUpdatingPayment.value,
+        payInvoiceAmount: payInvoiceAmount.value,
         onClose: closePaymentRecoveryDialog,
-        onUpdatePayment: () => updatePaymentFromDialog(onPortalOpened)
+        onUpdatePayment: () =>
+          updatePaymentFromDialog(surface, 'update_payment', onPortalOpened),
+        onPayInvoice: () =>
+          updatePaymentFromDialog(surface, 'pay_invoice', onPortalOpened),
       },
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
+  }
+
+  function showPaymentRecoveryDialog(onPortalOpened?: () => void) {
+    return showRecoveryDialog('paused_dialog', 'payment_failed', onPortalOpened)
+  }
+
+  function showPlanChangeRecoveryDialog() {
+    return showRecoveryDialog('plan_change_dialog', 'outstanding_payment')
   }
 
   return {
     showPaymentRecoveryDialog,
+    showPlanChangeRecoveryDialog,
     updatePayment,
     reportShownWhile,
     isUpdatingPayment,
+    payInvoiceAmount,
     paymentRecoveryLock,
-    refreshCapabilities
+    refreshCapabilities,
   }
 }

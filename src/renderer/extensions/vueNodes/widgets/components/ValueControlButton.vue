@@ -16,7 +16,7 @@ const iconMap: Record<ValueControlMode, string | null> = {
   randomize: 'icon-[lucide--shuffle]',
   increment: null,
   decrement: null,
-  'increment-wrap': 'icon-[lucide--repeat]'
+  'increment-wrap': 'icon-[lucide--repeat]',
 }
 
 const textMap: Record<ValueControlMode, string | null> = {
@@ -24,7 +24,7 @@ const textMap: Record<ValueControlMode, string | null> = {
   decrement: '-1',
   fixed: null,
   randomize: null,
-  'increment-wrap': null
+  'increment-wrap': null,
 }
 </script>
 
@@ -39,7 +39,7 @@ const textMap: Record<ValueControlMode, string | null> = {
         'h-full max-h-5 w-9 rounded-full',
         mode !== 'fixed'
           ? 'bg-foreground/10 hover:bg-foreground/20'
-          : 'bg-transparent'
+          : 'bg-transparent',
       )
     "
   >
@@ -50,7 +50,7 @@ const textMap: Record<ValueControlMode, string | null> = {
         cn(
           iconMap[mode] ?? '',
           'size-3.5',
-          mode === 'fixed' ? 'text-muted-foreground' : 'text-foreground'
+          mode === 'fixed' ? 'text-muted-foreground' : 'text-foreground',
         )
       "
     />

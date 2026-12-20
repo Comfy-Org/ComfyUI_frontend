@@ -7,7 +7,7 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type {
   BillingPlansResponse,
   BillingStatusResponse,
-  PreviewSubscribeResponse
+  PreviewSubscribeResponse,
 } from '@comfyorg/billing-core'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
@@ -22,7 +22,7 @@ import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
   mockWorkspaceList,
   mockWorkspaceTokenMint,
-  workspace
+  workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
@@ -43,7 +43,7 @@ const ACTIVE_BILLING_STATUS: BillingStatusResponse = {
   plan_slug: 'pro-monthly',
   billing_status: 'paid',
   renewal_date: '2099-02-20T12:00:00Z',
-  has_funds: true
+  has_funds: true,
 }
 
 const STANDARD_YEARLY_PLAN = createPlan({
@@ -51,7 +51,7 @@ const STANDARD_YEARLY_PLAN = createPlan({
   tier: 'STANDARD',
   duration: 'ANNUAL',
   priceCents: 16_000,
-  monthlyCredits: 4_200
+  monthlyCredits: 4_200,
 })
 
 const NEW_STANDARD_SUBSCRIPTION: PreviewSubscribeResponse = {
@@ -63,7 +63,7 @@ const NEW_STANDARD_SUBSCRIPTION: PreviewSubscribeResponse = {
   cost_next_period_cents: 16_000,
   credits_today_cents: STANDARD_YEARLY_PLAN.credits_cents,
   credits_next_period_cents: STANDARD_YEARLY_PLAN.credits_cents,
-  new_plan: STANDARD_YEARLY_PLAN
+  new_plan: STANDARD_YEARLY_PLAN,
 }
 
 interface CloudBootRequests {
@@ -77,23 +77,23 @@ async function mockCloudBoot(page: Page): Promise<CloudBootRequests> {
 
   await page.route('**/api/features', (r) =>
     r.fulfill(
-      jsonRoute({ billing_control_enabled: true } satisfies RemoteConfig)
-    )
+      jsonRoute({ billing_control_enabled: true } satisfies RemoteConfig),
+    ),
   )
   await page.route('**/api/system_stats', (r) =>
-    r.fulfill(jsonRoute(mockSystemStats))
+    r.fulfill(jsonRoute(mockSystemStats)),
   )
   await page.route('**/api/users', (r) =>
     r.fulfill(
       jsonRoute({
         storage: 'server',
         migrated: true,
-        users: { 'test-user-e2e': 'E2E Test User' }
-      })
-    )
+        users: { 'test-user-e2e': 'E2E Test User' },
+      }),
+    ),
   )
   await page.route('**/api/settings', (r) =>
-    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/userdata**', (r) => r.fulfill(jsonRoute([])))
   await page.route('**/api/extensions', (r) => r.fulfill(jsonRoute([])))
@@ -110,17 +110,17 @@ async function mockCloudBoot(page: Page): Promise<CloudBootRequests> {
     return r.fulfill(jsonRoute(ACTIVE_BILLING_STATUS))
   })
   await page.route('**/api/billing/balance', (r) =>
-    r.fulfill(jsonRoute({ amount_micros: 6000, currency: 'usd' }))
+    r.fulfill(jsonRoute({ amount_micros: 6000, currency: 'usd' })),
   )
   await page.route('**/api/billing/plans', (r) =>
-    r.fulfill(jsonRoute({ plans: [] }))
+    r.fulfill(jsonRoute({ plans: [] })),
   )
   await page.route('**/api/billing/capabilities', (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
     return r.fulfill(
       jsonRoute(
-        createWorkspaceBillingCapabilities(workspace('personal', 'owner'))
-      )
+        createWorkspaceBillingCapabilities(workspace('personal', 'owner')),
+      ),
     )
   })
   await page.route('**/api/billing/payment-portal', (r) => {
@@ -148,10 +148,10 @@ async function bootApp(page: Page, options: { blockPopups?: boolean } = {}) {
               },
               set href(destination: string) {
                 recordDestination(destination)
-              }
+              },
             }
           : Reflect.get(target, property),
-      set: () => true
+      set: () => true,
     })
     window.open = (url, _target, features) => {
       if (url) recordDestination(String(url))
@@ -161,7 +161,7 @@ async function bootApp(page: Page, options: { blockPopups?: boolean } = {}) {
   }, blockPopups)
   await page.goto(APP_URL)
   await page.waitForFunction(() => !!window.app?.extensionManager, null, {
-    timeout: 45_000
+    timeout: 45_000,
   })
 }
 
@@ -194,7 +194,7 @@ async function openedBillingEntry(page: Page) {
     route: `${origin}${pathname}`,
     query: Object.fromEntries(searchParams),
     carriesReadableJourney:
-      correlationId !== null && isContractIdentifier(correlationId)
+      correlationId !== null && isContractIdentifier(correlationId),
   }
 }
 
@@ -222,9 +222,9 @@ async function mockStandardPlan(page: Page): Promise<Request[]> {
   await page.route('**/api/billing/plans', (r) =>
     r.fulfill(
       jsonRoute({
-        plans: [STANDARD_YEARLY_PLAN]
-      } satisfies BillingPlansResponse)
-    )
+        plans: [STANDARD_YEARLY_PLAN],
+      } satisfies BillingPlansResponse),
+    ),
   )
   await page.route('**/api/billing/preview-subscribe', (r) => {
     previewRequests.push(r.request())
@@ -235,7 +235,7 @@ async function mockStandardPlan(page: Page): Promise<Request[]> {
 
 test.describe('Hosted billing destination (FE-2218)', { tag: '@cloud' }, () => {
   test('opens the provider portal while the destination is stripe', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const { portalRequests } = await mockCloudBoot(page)
@@ -249,13 +249,13 @@ test.describe('Hosted billing destination (FE-2218)', { tag: '@cloud' }, () => {
   })
 
   test('mints the billing-web payment-methods entry with the active workspace while the destination is billing_web', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const { portalRequests } = await mockCloudBoot(page)
     await bootApp(page)
     await new FeatureFlagHelper(page).setServerFlagsPersistent({
-      hosted_billing_destination: 'billing_web'
+      hosted_billing_destination: 'billing_web',
     })
 
     const content = await openPlanAndCredits(page)
@@ -268,22 +268,22 @@ test.describe('Hosted billing destination (FE-2218)', { tag: '@cloud' }, () => {
         query: {
           product: 'comfyui',
           return_to: 'comfyui_workspace',
-          workspace: 'ws-personal'
+          workspace: 'ws-personal',
         },
-        carriesReadableJourney: true
+        carriesReadableJourney: true,
       })
     expect(portalRequests).toHaveLength(0)
   })
 
   test('tells the customer and mints no portal session when the hosted payment-methods tab is blocked', async ({
     page,
-    toast
+    toast,
   }) => {
     test.setTimeout(60_000)
     const { portalRequests } = await mockCloudBoot(page)
     await bootApp(page, { blockPopups: true })
     await new FeatureFlagHelper(page).setServerFlagsPersistent({
-      hosted_billing_destination: 'billing_web'
+      hosted_billing_destination: 'billing_web',
     })
 
     const content = await openPlanAndCredits(page)
@@ -291,15 +291,15 @@ test.describe('Hosted billing destination (FE-2218)', { tag: '@cloud' }, () => {
 
     await expect(
       toast.withText(
-        "Couldn't open the billing page. Allow pop-ups for this site and try again."
-      )
+        "Couldn't open the billing page. Allow pop-ups for this site and try again.",
+      ),
     ).toBeVisible()
     expect(portalRequests).toHaveLength(0)
   })
 
   test('tells the customer and mints no portal session when the provider portal tab is blocked', async ({
     page,
-    toast
+    toast,
   }) => {
     test.setTimeout(60_000)
     const { portalRequests } = await mockCloudBoot(page)
@@ -310,20 +310,20 @@ test.describe('Hosted billing destination (FE-2218)', { tag: '@cloud' }, () => {
 
     await expect(
       toast.withText(
-        "Couldn't open the billing page. Allow pop-ups for this site and try again."
-      )
+        "Couldn't open the billing page. Allow pop-ups for this site and try again.",
+      ),
     ).toBeVisible()
     expect(portalRequests).toHaveLength(0)
   })
 
   test('refetches billing status when the hosted payment-methods tab regains focus', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const { statusRequests } = await mockCloudBoot(page)
     await bootApp(page)
     await new FeatureFlagHelper(page).setServerFlagsPersistent({
-      hosted_billing_destination: 'billing_web'
+      hosted_billing_destination: 'billing_web',
     })
 
     const content = await openPlanAndCredits(page)
@@ -335,9 +335,9 @@ test.describe('Hosted billing destination (FE-2218)', { tag: '@cloud' }, () => {
         query: {
           product: 'comfyui',
           return_to: 'comfyui_workspace',
-          workspace: 'ws-personal'
+          workspace: 'ws-personal',
         },
-        carriesReadableJourney: true
+        carriesReadableJourney: true,
       })
 
     const requestsBeforeReturn = statusRequests.length
@@ -353,14 +353,14 @@ test.describe('Hosted billing checkout handoff', { tag: '@cloud' }, () => {
   test.beforeEach(({ page }) => keepPricingTableInApp(page))
 
   test('opens the billing-web checkout entry with the selected plan and workspace while the destination is billing_web', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     await mockCloudBoot(page)
     const previewRequests = await mockStandardPlan(page)
     await bootApp(page)
     await new FeatureFlagHelper(page).setServerFlagsPersistent({
-      hosted_billing_destination: 'billing_web'
+      hosted_billing_destination: 'billing_web',
     })
 
     await openPricingFromPlanAndCredits(page)
@@ -376,23 +376,23 @@ test.describe('Hosted billing checkout handoff', { tag: '@cloud' }, () => {
           return_to: 'comfyui_workspace',
           plan: 'standard-yearly',
           workspace: 'ws-personal',
-          source: 'settings_billing_panel'
+          source: 'settings_billing_panel',
         },
-        carriesReadableJourney: true
+        carriesReadableJourney: true,
       })
     expect(previewRequests).toHaveLength(0)
     await expect(pricingDialog(page)).toHaveCount(0)
   })
 
   test('falls back to the embedded confirm step when the checkout tab is blocked', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     await mockCloudBoot(page)
     await mockStandardPlan(page)
     await bootApp(page, { blockPopups: true })
     await new FeatureFlagHelper(page).setServerFlagsPersistent({
-      hosted_billing_destination: 'billing_web'
+      hosted_billing_destination: 'billing_web',
     })
 
     await openPricingFromPlanAndCredits(page)
@@ -403,7 +403,7 @@ test.describe('Hosted billing checkout handoff', { tag: '@cloud' }, () => {
   })
 
   test('stays on the embedded confirm step and opens no tab while the destination is stripe', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     await mockCloudBoot(page)

@@ -2,7 +2,7 @@ import type { SubscriptionTier } from '@comfyorg/ingest-types'
 
 import type {
   AgentPaywallCta,
-  AgentPaywallReason
+  AgentPaywallReason,
 } from '@comfyorg/telemetry/types'
 import type { PlanCreditLine } from '@/platform/billing/topUpPlanCreditLine'
 import type { WorkspaceRole } from '@/platform/workspace/api/workspaceApi'
@@ -32,11 +32,11 @@ interface AgentPaywallPresentationInput {
 }
 
 export const DEFAULT_AGENT_PAYWALL_PRESENTATION = {
-  kind: 'unavailable'
+  kind: 'unavailable',
 } as const satisfies AgentPaywallPresentation
 
 export const UNRESOLVED_AGENT_PAYWALL_PRESENTATION = {
-  kind: 'unresolved'
+  kind: 'unresolved',
 } as const satisfies AgentPaywallPresentation
 
 const AGENT_PAYWALL_REASONS = {
@@ -46,11 +46,11 @@ const AGENT_PAYWALL_REASONS = {
   member: 'member_cannot_pay',
   salesManaged: 'sales_managed',
   unavailable: 'unknown',
-  unresolved: 'unknown'
+  unresolved: 'unknown',
 } satisfies Record<AgentPaywallPresentation['kind'], AgentPaywallReason>
 
 export function toAgentPaywallReason(
-  presentation: AgentPaywallPresentation
+  presentation: AgentPaywallPresentation,
 ): AgentPaywallReason {
   return AGENT_PAYWALL_REASONS[presentation.kind]
 }
@@ -58,7 +58,7 @@ export function toAgentPaywallReason(
 const AGENT_PAYWALL_CTAS = {
   addCredits: 'add_credits',
   subscribe: 'subscribe',
-  upgrade: 'upgrade'
+  upgrade: 'upgrade',
 } satisfies Record<AgentPaywallAction, AgentPaywallCta>
 
 export function toAgentPaywallCta(action: AgentPaywallAction): AgentPaywallCta {
@@ -77,14 +77,14 @@ const AGENT_PAYWALL_REMEDIATIONS = {
   member: undefined,
   salesManaged: undefined,
   unavailable: undefined,
-  unresolved: undefined
+  unresolved: undefined,
 } satisfies Record<
   AgentPaywallPresentation['kind'],
   AgentPaywallRemediation | undefined
 >
 
 export function toAgentPaywallRemediation(
-  presentation: AgentPaywallPresentation
+  presentation: AgentPaywallPresentation,
 ): AgentPaywallRemediation | undefined {
   return AGENT_PAYWALL_REMEDIATIONS[presentation.kind]
 }
@@ -95,7 +95,7 @@ export function resolveAgentPaywallPresentation({
   tier,
   canTopUp,
   canSubscribeSelfServe,
-  planCreditLine
+  planCreditLine,
 }: AgentPaywallPresentationInput): AgentPaywallPresentation {
   if (distribution === 'local') return { kind: 'local' }
   if (role === undefined) return DEFAULT_AGENT_PAYWALL_PRESENTATION
@@ -111,6 +111,6 @@ export function resolveAgentPaywallPresentation({
   return {
     kind: 'subscribed',
     showUpgrade:
-      canSubscribeSelfServe && (tier === 'STANDARD' || tier === 'CREATOR')
+      canSubscribeSelfServe && (tier === 'STANDARD' || tier === 'CREATOR'),
   }
 }

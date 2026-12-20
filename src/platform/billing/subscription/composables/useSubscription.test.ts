@@ -13,7 +13,7 @@ import type { BillingReadRail } from '@/platform/billing/composables/useBillingR
 import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
 import {
   PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
-  claimPendingCheckoutTerminal
+  claimPendingCheckoutTerminal,
 } from '@/platform/billing/subscription/utils/subscriptionCheckoutTracker'
 
 const {
@@ -28,7 +28,7 @@ const {
 
   mockLocalStorage,
   mockReportTelemetryError,
-  mockReportError
+  mockReportError,
 } = await vi.hoisted(async () => {
   const { ref } = await import('vue')
   const mockIsLoggedIn = ref(false)
@@ -43,14 +43,14 @@ const {
     mockReportError: vi.fn(),
     mockGetCheckoutAttribution: vi.fn(() => ({
       im_ref: 'impact-click-001',
-      utm_source: 'impact'
+      utm_source: 'impact',
     })),
     mockTelemetry: {
       trackSubscription: vi.fn(),
       trackMonthlySubscriptionSucceeded: vi.fn(),
       trackMonthlySubscriptionCancelled: vi.fn(),
       trackBeginCheckout: vi.fn(),
-      trackBillingEvent: vi.fn()
+      trackBillingEvent: vi.fn(),
     },
     mockLocalStorage: (() => {
       const store = new Map<string, string>()
@@ -68,9 +68,9 @@ const {
         }),
         __reset: () => {
           store.clear()
-        }
+        },
       }
-    })()
+    })(),
   }
 })
 
@@ -98,30 +98,30 @@ function useSubscriptionWithScope() {
 
 Object.defineProperty(window, 'localStorage', {
   value: mockLocalStorage,
-  writable: true
+  writable: true,
 })
 
 Object.defineProperty(globalThis, 'localStorage', {
   value: mockLocalStorage,
-  writable: true
+  writable: true,
 })
 
 vi.mock<unknown>(import('@/platform/auth/composables/useCurrentUser'), () => ({
-  useCurrentUser: vi.fn(() => mockCurrentUser)
+  useCurrentUser: vi.fn(() => mockCurrentUser),
 }))
 
 vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
-  useTelemetry: vi.fn(() => mockTelemetry)
+  useTelemetry: vi.fn(() => mockTelemetry),
 }))
 
 vi.mock<unknown>(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportTelemetryError
+  reportError: mockReportTelemetryError,
 }))
 
 vi.mock<unknown>(import('@/platform/auth/composables/useAuthActions'), () => ({
   useAuthActions: vi.fn(() => ({
-    reportError: mockReportError
-  }))
+    reportError: mockReportError,
+  })),
 }))
 
 vi.mock(import('@/composables/useErrorHandling'))
@@ -130,24 +130,24 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
   },
-  isDesktop: false
+  isDesktop: false,
 }))
 
 vi.mock<unknown>(
   import('@/platform/telemetry/utils/checkoutAttribution'),
   () => ({
-    getCheckoutAttribution: mockGetCheckoutAttribution
-  })
+    getCheckoutAttribution: mockGetCheckoutAttribution,
+  }),
 )
 
 vi.mock(import('@/platform/billing/api/billingApi'))
 
 const railState = vi.hoisted(() => ({
-  rail: null as Pick<BillingReadRail, 'readStatus'> | null
+  rail: null as Pick<BillingReadRail, 'readStatus'> | null,
 }))
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingReadRail'),
-  () => ({ useBillingReadRail: () => railState.rail })
+  () => ({ useBillingReadRail: () => railState.rail }),
 )
 
 vi.mock(import('@/services/dialogService'))
@@ -157,7 +157,7 @@ vi.mock(import('@comfyorg/api-client/webSessionFetch'), { spy: true })
 const mockReadStatus = vi.fn<BillingReadRail['readStatus']>()
 
 const buildStatus = (
-  overrides: Partial<BillingStatusResponse> = {}
+  overrides: Partial<BillingStatusResponse> = {},
 ): BillingStatusResponse => ({
   ended_at: null,
   is_active: true,
@@ -166,7 +166,7 @@ const buildStatus = (
   occupied_seats: 1,
   scheduled_change: null,
   team_credit_stop: null,
-  ...overrides
+  ...overrides,
 })
 
 const statusReadPaths = [
@@ -180,11 +180,11 @@ const statusReadPaths = [
     },
     fail: () => {
       mockGetBillingStatus.mockRejectedValue(
-        new Error('Subscription not found')
+        new Error('Subscription not found'),
       )
     },
     failure: 'Subscription not found',
-    idleReader: () => mockReadStatus
+    idleReader: () => mockReadStatus,
   },
   {
     reader: 'the SDK reader',
@@ -198,12 +198,12 @@ const statusReadPaths = [
       mockReadStatus.mockResolvedValue({
         status: 'error',
         code: 'ACCESS_DENIED',
-        httpStatus: 403
+        httpStatus: 403,
       })
     },
     failure: 'ACCESS_DENIED',
-    idleReader: () => mockGetBillingStatus
-  }
+    idleReader: () => mockGetBillingStatus,
+  },
 ]
 
 beforeEach(() => {
@@ -219,11 +219,11 @@ beforeEach(() => {
       }
     }
   vi.mocked(billingApi.getBillingStatus).mockImplementation(
-    mockGetBillingStatus
+    mockGetBillingStatus,
   )
   Object.assign(useAuthStore(), { isInitialized: true, userId: 'user-123' })
   vi.mocked(useAuthStore().getFirebaseAuthHeader).mockResolvedValue({
-    Authorization: 'Bearer test-token' as const
+    Authorization: 'Bearer test-token' as const,
   })
 })
 
@@ -248,23 +248,23 @@ describe('useSubscription', () => {
     mockIsCloud.value = true
     Object.assign(useAuthStore(), { isInitialized: true })
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-123'
+      activeWorkspaceId: 'workspace-123',
     })
     mockGetBillingStatus.mockResolvedValue({
       is_active: false,
       has_funds: false,
-      team_credit_stop: null
+      team_credit_stop: null,
     })
     window.__CONFIG__ = {
-      subscription_required: true
+      subscription_required: true,
     }
     vi.mocked(global.fetch).mockResolvedValue({
       ok: true,
       json: async () => ({
         is_active: false,
         subscription_id: '',
-        renewal_date: ''
-      })
+        renewal_date: '',
+      }),
     } as Response)
   })
 
@@ -275,7 +275,7 @@ describe('useSubscription', () => {
         has_funds: true,
         max_seats: 1,
         occupied_seats: 1,
-        renewal_date: '2025-11-16'
+        renewal_date: '2025-11-16',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -292,7 +292,7 @@ describe('useSubscription', () => {
         has_funds: true,
         max_seats: 1,
         occupied_seats: 1,
-        renewal_date: '2025-11-16'
+        renewal_date: '2025-11-16',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -307,7 +307,7 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockResolvedValue({
         is_active: true,
         has_funds: true,
-        renewal_date: '2025-11-16T12:00:00Z'
+        renewal_date: '2025-11-16T12:00:00Z',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -330,7 +330,7 @@ describe('useSubscription', () => {
         is_active: true,
         has_funds: true,
         subscription_tier: 'CREATOR',
-        renewal_date: '2025-11-16T12:00:00Z'
+        renewal_date: '2025-11-16T12:00:00Z',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -351,7 +351,7 @@ describe('useSubscription', () => {
         is_active: true,
         has_funds: true,
         subscription_tier: 'TEAM',
-        renewal_date: '2025-11-16T12:00:00Z'
+        renewal_date: '2025-11-16T12:00:00Z',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -366,7 +366,7 @@ describe('useSubscription', () => {
         is_active: true,
         has_funds: true,
         subscription_tier: 'ENTERPRISE',
-        renewal_date: '2025-11-16T12:00:00Z'
+        renewal_date: '2025-11-16T12:00:00Z',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -381,7 +381,7 @@ describe('useSubscription', () => {
         is_active: true,
         has_funds: true,
         subscription_tier: 'LEGACY_UNMAPPED',
-        renewal_date: '2025-11-16T12:00:00Z'
+        renewal_date: '2025-11-16T12:00:00Z',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -395,14 +395,17 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockResolvedValue({
         is_active: true,
         has_funds: true,
-        cancel_at: '2025-12-01T12:00:00Z'
+        cancel_at: '2025-12-01T12:00:00Z',
       })
 
-      const { isCancelled, formattedEndDate, fetchStatus } =
-        useSubscriptionWithScope()
+      const {
+        isCancelled: isCanceled,
+        formattedEndDate,
+        fetchStatus,
+      } = useSubscriptionWithScope()
       await fetchStatus()
 
-      expect(isCancelled.value).toBe(true)
+      expect(isCanceled.value).toBe(true)
       expect(formattedEndDate.value).toBe('Dec 1, 2025')
     })
   })
@@ -413,7 +416,7 @@ describe('useSubscription', () => {
       async (path) => {
         const status = buildStatus({
           renewal_date: '2025-11-16',
-          billing_rail: 'stripe'
+          billing_rail: 'stripe',
         })
         path.select()
         path.resolve(status)
@@ -426,9 +429,9 @@ describe('useSubscription', () => {
         expect(subscriptionStatus.value).toEqual(status)
         expect(
           path.idleReader(),
-          'one transport per read, or the panels read one thing and the rail settled another'
+          'one transport per read, or the panels read one thing and the rail settled another',
         ).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it.for(statusReadPaths)(
@@ -440,9 +443,9 @@ describe('useSubscription', () => {
         const { fetchStatus } = useSubscriptionWithScope()
 
         await expect(fetchStatus()).rejects.toThrow(
-          `Failed to fetch subscription status: ${path.failure}`
+          `Failed to fetch subscription status: ${path.failure}`,
         )
-      }
+      },
     )
 
     it('keeps the published status when a rail read is superseded', async () => {
@@ -454,7 +457,7 @@ describe('useSubscription', () => {
       railState.rail = { readStatus: mockReadStatus }
       mockReadStatus.mockResolvedValue({
         status: 'error',
-        code: 'SUPERSEDED'
+        code: 'SUPERSEDED',
       })
       await expect(fetchStatus()).resolves.toBeNull()
 
@@ -469,8 +472,8 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       railState.rail = { readStatus: mockReadStatus }
       mockReadStatus
@@ -480,8 +483,8 @@ describe('useSubscription', () => {
           value: buildStatus({
             is_active: false,
             has_funds: false,
-            renewal_date: ''
-          })
+            renewal_date: '',
+          }),
         })
       mockIsLoggedIn.value = true
 
@@ -499,15 +502,15 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       let resolveEvicted!: (status: BillingStatusResponse) => void
       mockGetBillingStatus
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolveEvicted = resolve
-          })
+          }),
         )
         .mockResolvedValueOnce(
           buildStatus({
@@ -515,8 +518,8 @@ describe('useSubscription', () => {
             has_funds: true,
             renewal_date: 'active',
             subscription_tier: 'STANDARD',
-            subscription_duration: 'MONTHLY'
-          })
+            subscription_duration: 'MONTHLY',
+          }),
         )
       mockIsLoggedIn.value = true
 
@@ -529,8 +532,8 @@ describe('useSubscription', () => {
         buildStatus({
           is_active: false,
           has_funds: false,
-          renewal_date: 'stale'
-        })
+          renewal_date: 'stale',
+        }),
       )
       await vi.advanceTimersByTimeAsync(0)
 
@@ -546,14 +549,14 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       let resolveEvicted!: (status: BillingStatusResponse) => void
       mockGetBillingStatus.mockReturnValueOnce(
         new Promise((resolve) => {
           resolveEvicted = resolve
-        })
+        }),
       )
       mockIsLoggedIn.value = true
 
@@ -562,13 +565,13 @@ describe('useSubscription', () => {
       resolveEvicted(
         buildStatus({
           is_active: true,
-          renewal_date: 'stale-without-replacement'
-        })
+          renewal_date: 'stale-without-replacement',
+        }),
       )
       await vi.advanceTimersByTimeAsync(0)
 
       expect(subscriptionStatus.value?.renewal_date).toBe(
-        'stale-without-replacement'
+        'stale-without-replacement',
       )
     })
 
@@ -582,11 +585,11 @@ describe('useSubscription', () => {
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolvePreviousAccount = resolve
-          })
+          }),
         )
         .mockResolvedValueOnce({
           is_active: false,
-          has_funds: false
+          has_funds: false,
         })
 
       const { subscriptionStatus, fetchStatus } = useSubscriptionWithScope()
@@ -594,7 +597,7 @@ describe('useSubscription', () => {
 
       Object.assign(useAuthStore(), { userId: 'user-456' })
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-456'
+        activeWorkspaceId: 'workspace-456',
       })
       const currentAccountRequest = fetchStatus()
       await currentAccountRequest
@@ -602,34 +605,33 @@ describe('useSubscription', () => {
       resolvePreviousAccount({
         is_active: true,
         has_funds: true,
-        billing_rail: 'stripe'
+        billing_rail: 'stripe',
       })
       await previousAccountRequest
 
       expect(mockGetBillingStatus).toHaveBeenCalledTimes(2)
       expect(subscriptionStatus.value).toEqual({
         is_active: false,
-        has_funds: false
+        has_funds: false,
       })
     })
 
-    it('drops the previous workspace renewal invoice link on a workspace switch', async () => {
+    it('drops the previous workspace renewal invoice on a workspace switch', async () => {
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
         billing_status: 'payment_failed',
         renewal_invoice: {
-          hosted_invoice_url: 'https://invoice.stripe.com/i/old',
           amount_due: 100,
-          currency: 'usd'
-        }
+          currency: 'usd',
+        },
       })
       const { subscriptionStatus, fetchStatus } = useSubscriptionWithScope()
       await fetchStatus()
       expect(subscriptionStatus.value?.renewal_invoice).toBeDefined()
 
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-456'
+        activeWorkspaceId: 'workspace-456',
       })
       await nextTick()
 
@@ -645,7 +647,7 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockReturnValue(
         new Promise((resolve) => {
           resolveStatus = resolve
-        })
+        }),
       )
       const { fetchStatus } = useSubscriptionWithScope()
 
@@ -662,10 +664,10 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockReturnValueOnce(
         new Promise((resolve) => {
           resolveStartup = resolve
-        })
+        }),
       )
       mockGetBillingStatus.mockResolvedValueOnce(
-        buildStatus({ is_active: true, renewal_date: 'after-consent' })
+        buildStatus({ is_active: true, renewal_date: 'after-consent' }),
       )
       const { fetchStatusDirect, subscriptionStatus } =
         useSubscriptionWithScope()
@@ -674,7 +676,7 @@ describe('useSubscription', () => {
       const fresh = fetchStatusDirect({ fresh: true })
       expect(mockGetBillingStatus).toHaveBeenCalledTimes(1)
       resolveStartup(
-        buildStatus({ is_active: true, renewal_date: 'before-consent' })
+        buildStatus({ is_active: true, renewal_date: 'before-consent' }),
       )
       await Promise.all([startup, fresh])
 
@@ -687,7 +689,7 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockReturnValueOnce(
         new Promise((resolve) => {
           resolveStartup = resolve
-        })
+        }),
       )
       mockGetBillingStatus.mockRejectedValueOnce(new Error('status down'))
       const { fetchStatusDirect, subscriptionStatus } =
@@ -696,7 +698,7 @@ describe('useSubscription', () => {
       const startup = fetchStatusDirect()
       const fresh = fetchStatusDirect({ fresh: true })
       resolveStartup(
-        buildStatus({ is_active: true, renewal_date: 'before-consent' })
+        buildStatus({ is_active: true, renewal_date: 'before-consent' }),
       )
       await startup
       await expect(fresh).rejects.toThrow('status down')
@@ -709,7 +711,7 @@ describe('useSubscription', () => {
         is_active: true,
         has_funds: true,
         max_seats: 1,
-        occupied_seats: 1
+        occupied_seats: 1,
       })
       const { fetchStatus, canAccessSubscriptionFeatures } =
         useSubscriptionWithScope()
@@ -732,11 +734,11 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockImplementation(
-        () => new Promise(() => undefined)
+        () => new Promise(() => undefined),
       )
       mockIsLoggedIn.value = true
 
@@ -745,7 +747,7 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       await vi.advanceTimersByTimeAsync(3_000)
 
@@ -760,11 +762,11 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockImplementation(
-        () => new Promise(() => undefined)
+        () => new Promise(() => undefined),
       )
       mockIsLoggedIn.value = true
 
@@ -784,13 +786,13 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -810,13 +812,13 @@ describe('useSubscription', () => {
           started_at_ms: Date.now() - 11 * 60 * 1000,
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -831,13 +833,13 @@ describe('useSubscription', () => {
           errorType: 'failure_completing_cloud_checkout',
           context: expect.objectContaining({
             checkout_attempt_id: 'attempt-timeout',
-            attempt_age_ms: expect.any(Number)
-          })
-        })
+            attempt_age_ms: expect.any(Number),
+          }),
+        }),
       )
       const [, options] = mockReportTelemetryError.mock.calls[0]
       expect(options.context.attempt_age_ms).toBeGreaterThanOrEqual(
-        10 * 60 * 1000
+        10 * 60 * 1000,
       )
     })
 
@@ -851,15 +853,15 @@ describe('useSubscription', () => {
           cycle: 'monthly',
           checkout_type: 'new',
           owner_id: 'user-previous',
-          workspace_id: 'workspace-123'
-        })
+          workspace_id: 'workspace-123',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: true,
         has_funds: true,
         renewal_date: '',
         subscription_tier: 'STANDARD',
-        subscription_duration: 'MONTHLY'
+        subscription_duration: 'MONTHLY',
       })
       mockIsLoggedIn.value = true
 
@@ -867,10 +869,10 @@ describe('useSubscription', () => {
       await vi.advanceTimersByTimeAsync(43_000)
 
       expect(
-        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
       ).not.toBeNull()
       expect(
-        mockTelemetry.trackMonthlySubscriptionSucceeded
+        mockTelemetry.trackMonthlySubscriptionSucceeded,
       ).not.toHaveBeenCalled()
       expect(mockReportTelemetryError).not.toHaveBeenCalled()
     })
@@ -883,15 +885,15 @@ describe('useSubscription', () => {
           started_at_ms: Date.now() - 11 * 60 * 1000,
           tier: 'pro',
           cycle: 'monthly',
-          checkout_type: 'change'
-        })
+          checkout_type: 'change',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: true,
         has_funds: true,
         renewal_date: '',
         subscription_tier: 'STANDARD',
-        subscription_duration: 'MONTHLY'
+        subscription_duration: 'MONTHLY',
       })
       mockIsLoggedIn.value = true
 
@@ -903,9 +905,9 @@ describe('useSubscription', () => {
         expect.objectContaining({
           errorType: 'failure_completing_cloud_checkout',
           context: expect.objectContaining({
-            checkout_attempt_id: 'attempt-plan-change-timeout'
-          })
-        })
+            checkout_attempt_id: 'attempt-plan-change-timeout',
+          }),
+        }),
       )
     })
 
@@ -917,13 +919,13 @@ describe('useSubscription', () => {
           started_at_ms: Date.now() - 11 * 60 * 1000,
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -939,8 +941,8 @@ describe('useSubscription', () => {
           outcome: 'failure',
           failure_category: 'poll_timeout',
           checkout_type: 'new',
-          checkout_attempt_id: 'attempt-funnel'
-        })
+          checkout_attempt_id: 'attempt-funnel',
+        }),
       )
     })
 
@@ -955,13 +957,13 @@ describe('useSubscription', () => {
           checkout_type: 'new',
           operation: 'resubscribe',
           resubscribe_source: 'pricing_dialog',
-          previous_cancel_at: '2025-11-16'
-        })
+          previous_cancel_at: '2025-11-16',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -974,7 +976,7 @@ describe('useSubscription', () => {
         outcome: 'failure',
         source: 'pricing_dialog',
         checkout_attempt_id: 'attempt-resubscribe-timeout',
-        failure_category: 'poll_timeout'
+        failure_category: 'poll_timeout',
       })
     })
 
@@ -986,13 +988,13 @@ describe('useSubscription', () => {
           started_at_ms: Date.now() - 11 * 60 * 1000,
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -1003,17 +1005,17 @@ describe('useSubscription', () => {
         has_funds: true,
         renewal_date: '',
         subscription_tier: 'STANDARD',
-        subscription_duration: 'MONTHLY'
+        subscription_duration: 'MONTHLY',
       })
       await fetchStatus()
 
       expect(
-        mockTelemetry.trackMonthlySubscriptionSucceeded
+        mockTelemetry.trackMonthlySubscriptionSucceeded,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
           checkout_attempt_id: 'attempt-late-success',
-          recovery_outcome: 'late_success'
-        })
+          recovery_outcome: 'late_success',
+        }),
       )
       expect(mockTelemetry.trackBillingEvent).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1021,11 +1023,11 @@ describe('useSubscription', () => {
           stage: 'succeeded',
           outcome: 'success',
           checkout_attempt_id: 'attempt-late-success',
-          recovery_outcome: 'late_success'
-        })
+          recovery_outcome: 'late_success',
+        }),
       )
       expect(
-        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
       ).toBeNull()
     })
 
@@ -1038,13 +1040,13 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -1063,9 +1065,9 @@ describe('useSubscription', () => {
         expect.objectContaining({
           errorType: 'failure_completing_cloud_checkout',
           context: expect.objectContaining({
-            checkout_attempt_id: 'attempt-wakeup'
-          })
-        })
+            checkout_attempt_id: 'attempt-wakeup',
+          }),
+        }),
       )
     })
 
@@ -1077,13 +1079,13 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -1104,15 +1106,15 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       let rejectRead!: (error: Error) => void
       mockGetBillingStatus.mockImplementation(
         () =>
           new Promise((_, reject) => {
             rejectRead = reject
-          })
+          }),
       )
       mockIsLoggedIn.value = true
 
@@ -1131,7 +1133,7 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockReturnValueOnce(
         new Promise((resolve) => {
           resolveRead = resolve
-        })
+        }),
       )
       mockIsLoggedIn.value = true
 
@@ -1143,7 +1145,7 @@ describe('useSubscription', () => {
 
       expect(subscriptionStatus.value).toBeNull()
       expect(
-        mockTelemetry.trackMonthlySubscriptionSucceeded
+        mockTelemetry.trackMonthlySubscriptionSucceeded,
       ).not.toHaveBeenCalled()
     })
 
@@ -1155,8 +1157,8 @@ describe('useSubscription', () => {
           started_at_ms: Date.now() - 11 * 60 * 1000,
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue(undefined)
       mockIsLoggedIn.value = true
@@ -1168,7 +1170,7 @@ describe('useSubscription', () => {
       await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
       expect(mockGetBillingStatus).toHaveBeenCalledTimes(10)
       expect(mockTelemetry.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ stage: 'timeout' })
+        expect.objectContaining({ stage: 'timeout' }),
       )
     })
 
@@ -1180,13 +1182,13 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -1210,13 +1212,13 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -1227,16 +1229,16 @@ describe('useSubscription', () => {
         has_funds: false,
         renewal_date: '',
         subscription_tier: 'STANDARD',
-        subscription_duration: 'MONTHLY'
+        subscription_duration: 'MONTHLY',
       })
       await vi.advanceTimersByTimeAsync(557_000)
 
       expect(mockReportTelemetryError).not.toHaveBeenCalled()
       expect(mockTelemetry.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ stage: 'failed' })
+        expect.objectContaining({ stage: 'failed' }),
       )
       expect(
-        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
       ).toBeNull()
     })
 
@@ -1248,20 +1250,20 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
       useSubscriptionWithScope()
       await vi.advanceTimersByTimeAsync(43_000)
       mockGetBillingStatus.mockImplementation(
-        () => new Promise(() => undefined)
+        () => new Promise(() => undefined),
       )
 
       await vi.advanceTimersByTimeAsync(557_000)
@@ -1271,23 +1273,23 @@ describe('useSubscription', () => {
 
       expect(
         mockReportTelemetryError.mock.calls.map(
-          ([, options]) => options.errorType
-        )
+          ([, options]) => options.errorType,
+        ),
       ).toEqual(expect.arrayContaining(['failure_recovering_cloud_checkout']))
       expect(
         mockReportTelemetryError.mock.calls.every(
           ([, options]) =>
-            options.errorType === 'failure_recovering_cloud_checkout'
-        )
+            options.errorType === 'failure_recovering_cloud_checkout',
+        ),
       ).toBe(true)
       expect(mockReportTelemetryError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
           errorType: 'failure_recovering_cloud_checkout',
           context: expect.objectContaining({
-            checkout_attempt_id: 'attempt-hung-deadline-refresh'
-          })
-        })
+            checkout_attempt_id: 'attempt-hung-deadline-refresh',
+          }),
+        }),
       )
     })
 
@@ -1299,13 +1301,13 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -1314,7 +1316,7 @@ describe('useSubscription', () => {
       await vi.advanceTimersByTimeAsync(556_000)
 
       mockGetBillingStatus.mockImplementation(
-        () => new Promise(() => undefined)
+        () => new Promise(() => undefined),
       )
       window.dispatchEvent(new Event('pageshow'))
       await vi.advanceTimersByTimeAsync(1_000)
@@ -1324,23 +1326,23 @@ describe('useSubscription', () => {
 
       expect(
         mockReportTelemetryError.mock.calls.map(
-          ([, options]) => options.errorType
-        )
+          ([, options]) => options.errorType,
+        ),
       ).toEqual(expect.arrayContaining(['failure_recovering_cloud_checkout']))
       expect(
         mockReportTelemetryError.mock.calls.every(
           ([, options]) =>
-            options.errorType === 'failure_recovering_cloud_checkout'
-        )
+            options.errorType === 'failure_recovering_cloud_checkout',
+        ),
       ).toBe(true)
       expect(mockReportTelemetryError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
           errorType: 'failure_recovering_cloud_checkout',
           context: expect.objectContaining({
-            checkout_attempt_id: 'attempt-hung-before-deadline'
-          })
-        })
+            checkout_attempt_id: 'attempt-hung-before-deadline',
+          }),
+        }),
       )
     })
 
@@ -1352,8 +1354,8 @@ describe('useSubscription', () => {
           started_at_ms: Date.now() - 11 * 60 * 1000,
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockRejectedValue(new Error('offline'))
       mockIsLoggedIn.value = true
@@ -1365,28 +1367,28 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       await vi.advanceTimersByTimeAsync(30_000)
 
       expect(mockReportTelemetryError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'failure_recovering_cloud_checkout'
-        })
+          errorType: 'failure_recovering_cloud_checkout',
+        }),
       )
       expect(mockTelemetry.trackBillingEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           operation: 'subscription_checkout',
           stage: 'failed',
           checkout_attempt_id: 'attempt-recovered-reachable',
-          failure_category: 'network'
-        })
+          failure_category: 'network',
+        }),
       )
       expect(
         mockReportTelemetryError.mock.calls.map(
-          ([, options]) => options.errorType
-        )
+          ([, options]) => options.errorType,
+        ),
       ).toEqual(['failure_recovering_cloud_checkout'])
     })
 
@@ -1398,8 +1400,8 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockRejectedValue(new Error('offline'))
       mockIsLoggedIn.value = true
@@ -1410,20 +1412,20 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       await fetchStatus()
       await vi.advanceTimersByTimeAsync(10 * 60 * 1000)
 
       expect(
         mockReportTelemetryError,
-        'with the deadline wake-up armed, only a plain status read from the billing UI observes billing is reachable'
+        'with the deadline wake-up armed, only a plain status read from the billing UI observes billing is reachable',
       ).toHaveBeenCalledOnce()
       expect(mockReportTelemetryError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'failure_completing_cloud_checkout'
-        })
+          errorType: 'failure_completing_cloud_checkout',
+        }),
       )
     })
 
@@ -1435,13 +1437,13 @@ describe('useSubscription', () => {
           started_at_ms: Date.now() - 11 * 60 * 1000,
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -1451,12 +1453,12 @@ describe('useSubscription', () => {
       expect(
         JSON.parse(
           localStorage.getItem(
-            'comfy.subscription.pending_checkout_terminal'
-          ) ?? 'null'
-        )
+            'comfy.subscription.pending_checkout_terminal',
+          ) ?? 'null',
+        ),
       ).toEqual({
         attempt_id: 'attempt-reload',
-        terminal: 'completion_missing'
+        terminal: 'completion_missing',
       })
 
       function reloadDroppingComposableStateButNotTheStoredAttempt() {
@@ -1479,8 +1481,8 @@ describe('useSubscription', () => {
           started_at_ms: Date.now() - 11 * 60 * 1000,
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockRejectedValue(new Error('offline'))
       mockIsLoggedIn.value = true
@@ -1493,8 +1495,8 @@ describe('useSubscription', () => {
       expect(mockReportTelemetryError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'failure_recovering_cloud_checkout'
-        })
+          errorType: 'failure_recovering_cloud_checkout',
+        }),
       )
     })
 
@@ -1506,13 +1508,13 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -1523,7 +1525,7 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockReturnValueOnce(
         new Promise((_, reject) => {
           rejectDeadlineRead = reject
-        })
+        }),
       )
       await vi.advanceTimersByTimeAsync(557_000)
       localStorage.setItem(
@@ -1533,15 +1535,15 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       rejectDeadlineRead(new Error('offline'))
       await vi.advanceTimersByTimeAsync(0)
 
       expect(mockReportTelemetryError).not.toHaveBeenCalled()
       expect(mockTelemetry.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ checkout_attempt_id: 'attempt-current' })
+        expect.objectContaining({ checkout_attempt_id: 'attempt-current' }),
       )
     })
 
@@ -1553,20 +1555,20 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       let resolveReplacedRead: (status: BillingStatusResponse) => void = () =>
         undefined
       mockGetBillingStatus.mockReturnValueOnce(
         new Promise((resolve) => {
           resolveReplacedRead = resolve
-        })
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
       mockIsLoggedIn.value = true
 
@@ -1579,28 +1581,28 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       window.dispatchEvent(
-        new Event('comfy:subscription-checkout-attempt-changed')
+        new Event('comfy:subscription-checkout-attempt-changed'),
       )
       resolveReplacedRead(
         buildStatus({
           subscription_tier: 'STANDARD',
-          subscription_duration: 'MONTHLY'
-        })
+          subscription_duration: 'MONTHLY',
+        }),
       )
       await vi.advanceTimersByTimeAsync(0)
 
       expect(
         JSON.parse(
           localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY) ??
-            'null'
-        )
+            'null',
+        ),
       ).toMatchObject({ attempt_id: 'attempt-current-success' })
       expect(
-        mockTelemetry.trackMonthlySubscriptionSucceeded
+        mockTelemetry.trackMonthlySubscriptionSucceeded,
       ).not.toHaveBeenCalled()
     })
 
@@ -1612,21 +1614,21 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockGetBillingStatus
         .mockResolvedValueOnce({
           is_active: false,
           has_funds: false,
-          renewal_date: ''
+          renewal_date: '',
         })
         .mockResolvedValue({
           is_active: true,
           has_funds: true,
           subscription_tier: 'STANDARD',
           subscription_duration: 'MONTHLY',
-          renewal_date: '2025-11-16'
+          renewal_date: '2025-11-16',
         })
       mockIsLoggedIn.value = true
 
@@ -1635,7 +1637,7 @@ describe('useSubscription', () => {
 
       expect(mockReportTelemetryError).not.toHaveBeenCalled()
       expect(
-        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
       ).toBeNull()
     })
 
@@ -1647,8 +1649,8 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'creator',
           cycle: 'yearly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
 
       mockGetBillingStatus.mockResolvedValue({
@@ -1656,7 +1658,7 @@ describe('useSubscription', () => {
         has_funds: true,
         subscription_tier: 'CREATOR',
         subscription_duration: 'ANNUAL',
-        renewal_date: '2025-11-16'
+        renewal_date: '2025-11-16',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -1664,7 +1666,7 @@ describe('useSubscription', () => {
 
       await vi.waitFor(() => {
         expect(
-          useTelemetry()?.trackMonthlySubscriptionSucceeded
+          useTelemetry()?.trackMonthlySubscriptionSucceeded,
         ).toHaveBeenCalledWith(
           expect.objectContaining({
             user_id: 'user-123',
@@ -1673,12 +1675,12 @@ describe('useSubscription', () => {
             cycle: 'yearly',
             checkout_type: 'new',
             value: 336,
-            currency: 'USD'
-          })
+            currency: 'USD',
+          }),
         )
       })
       expect(
-        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
       ).toBeNull()
     })
 
@@ -1692,8 +1694,8 @@ describe('useSubscription', () => {
           cycle: 'monthly',
           checkout_type: 'change',
           previous_tier: 'creator',
-          previous_cycle: 'monthly'
-        })
+          previous_cycle: 'monthly',
+        }),
       )
 
       mockGetBillingStatus.mockResolvedValue({
@@ -1701,7 +1703,7 @@ describe('useSubscription', () => {
         has_funds: true,
         subscription_tier: 'PRO',
         subscription_duration: 'MONTHLY',
-        renewal_date: '2025-11-16'
+        renewal_date: '2025-11-16',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -1709,7 +1711,7 @@ describe('useSubscription', () => {
 
       await vi.waitFor(() => {
         expect(
-          useTelemetry()?.trackMonthlySubscriptionSucceeded
+          useTelemetry()?.trackMonthlySubscriptionSucceeded,
         ).toHaveBeenCalledWith(
           expect.objectContaining({
             checkout_attempt_id: 'attempt-456',
@@ -1717,8 +1719,8 @@ describe('useSubscription', () => {
             cycle: 'monthly',
             checkout_type: 'change',
             previous_tier: 'creator',
-            value: 100
-          })
+            value: 100,
+          }),
         )
       })
     })
@@ -1734,8 +1736,8 @@ describe('useSubscription', () => {
           checkout_type: 'new',
           operation: 'resubscribe',
           resubscribe_source: 'pricing_dialog',
-          previous_cancel_at: '2025-11-16'
-        })
+          previous_cancel_at: '2025-11-16',
+        }),
       )
 
       mockGetBillingStatus.mockResolvedValue({
@@ -1743,7 +1745,7 @@ describe('useSubscription', () => {
         has_funds: true,
         subscription_tier: 'STANDARD',
         subscription_duration: 'MONTHLY',
-        renewal_date: '2025-11-16'
+        renewal_date: '2025-11-16',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -1755,7 +1757,7 @@ describe('useSubscription', () => {
           stage: 'succeeded',
           outcome: 'success',
           source: 'pricing_dialog',
-          checkout_attempt_id: 'attempt-789'
+          checkout_attempt_id: 'attempt-789',
         })
       })
     })
@@ -1771,8 +1773,8 @@ describe('useSubscription', () => {
           checkout_type: 'new',
           operation: 'resubscribe',
           resubscribe_source: 'pricing_dialog',
-          previous_cancel_at: '2025-11-16'
-        })
+          previous_cancel_at: '2025-11-16',
+        }),
       )
 
       mockGetBillingStatus.mockResolvedValue({
@@ -1781,7 +1783,7 @@ describe('useSubscription', () => {
         subscription_tier: 'STANDARD',
         subscription_duration: 'MONTHLY',
         cancel_at: '2025-11-16',
-        renewal_date: '2025-11-16'
+        renewal_date: '2025-11-16',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -1789,16 +1791,16 @@ describe('useSubscription', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       expect(
-        mockTelemetry.trackMonthlySubscriptionSucceeded
+        mockTelemetry.trackMonthlySubscriptionSucceeded,
       ).not.toHaveBeenCalled()
       expect(mockTelemetry.trackBillingEvent).not.toHaveBeenCalledWith(
         expect.objectContaining({
           operation: 'resubscribe',
-          stage: 'succeeded'
-        })
+          stage: 'succeeded',
+        }),
       )
       expect(
-        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+        localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
       ).not.toBeNull()
     })
 
@@ -1810,8 +1812,8 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
 
       mockGetBillingStatus.mockResolvedValue({
@@ -1819,7 +1821,7 @@ describe('useSubscription', () => {
         has_funds: true,
         subscription_tier: 'STANDARD',
         subscription_duration: 'MONTHLY',
-        renewal_date: '2025-11-16'
+        renewal_date: '2025-11-16',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -1827,17 +1829,17 @@ describe('useSubscription', () => {
 
       await vi.waitFor(() => {
         expect(
-          useTelemetry()?.trackMonthlySubscriptionSucceeded
+          useTelemetry()?.trackMonthlySubscriptionSucceeded,
         ).toHaveBeenCalled()
       })
       expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ operation: 'resubscribe' })
+        expect.objectContaining({ operation: 'resubscribe' }),
       )
     })
 
     async function confirmReportedCheckout(
       attempt: Record<string, unknown>,
-      activeStatus: Partial<BillingStatusResponse>
+      activeStatus: Partial<BillingStatusResponse>,
     ) {
       localStorage.setItem(
         PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
@@ -1846,20 +1848,20 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           checkout_type: 'new',
           start_reported: true,
-          ...attempt
-        })
+          ...attempt,
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: true,
         has_funds: true,
         renewal_date: '2025-11-16',
-        ...activeStatus
+        ...activeStatus,
       })
       useCurrentUser().isLoggedIn = computed(() => true)
       useSubscriptionWithScope()
       await vi.waitFor(() => {
         expect(
-          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
         ).toBeNull()
       })
     }
@@ -1869,9 +1871,9 @@ describe('useSubscription', () => {
         {
           tier: 'creator',
           cycle: 'yearly',
-          payment_intent_source: 'out_of_credits'
+          payment_intent_source: 'out_of_credits',
         },
-        { subscription_tier: 'CREATOR', subscription_duration: 'ANNUAL' }
+        { subscription_tier: 'CREATOR', subscription_duration: 'ANNUAL' },
       )
 
       expect(mockTelemetry.trackBillingEvent.mock.calls).toEqual([
@@ -1885,9 +1887,9 @@ describe('useSubscription', () => {
             cycle: 'yearly',
             checkout_type: 'new',
             payment_intent_source: 'out_of_credits',
-            duration_ms: expect.any(Number)
-          }
-        ]
+            duration_ms: expect.any(Number),
+          },
+        ],
       ])
     })
 
@@ -1896,13 +1898,13 @@ describe('useSubscription', () => {
         {
           tier: 'creator',
           cycle: 'yearly',
-          payment_intent_source: 'out_of_credits'
+          payment_intent_source: 'out_of_credits',
         },
-        { subscription_tier: 'CREATOR', subscription_duration: 'ANNUAL' }
+        { subscription_tier: 'CREATOR', subscription_duration: 'ANNUAL' },
       )
 
       expect(
-        mockTelemetry.trackMonthlySubscriptionSucceeded.mock.calls
+        mockTelemetry.trackMonthlySubscriptionSucceeded.mock.calls,
       ).toEqual([
         [
           {
@@ -1923,12 +1925,12 @@ describe('useSubscription', () => {
                   item_category: 'subscription',
                   item_variant: 'yearly',
                   price: 336,
-                  quantity: 1
-                }
-              ]
-            }
-          }
-        ]
+                  quantity: 1,
+                },
+              ],
+            },
+          },
+        ],
       ])
     })
 
@@ -1940,10 +1942,10 @@ describe('useSubscription', () => {
           tier: 'pro',
           cycle: 'monthly',
           checkout_type: 'change',
-          previous_tier: 'creator'
+          previous_tier: 'creator',
         },
         status: { subscription_tier: 'PRO', subscription_duration: 'MONTHLY' },
-        expectedEvents: []
+        expectedEvents: [],
       },
       {
         name: 'a resubscribe closes only its own funnel',
@@ -1954,11 +1956,11 @@ describe('useSubscription', () => {
           checkout_type: 'new',
           operation: 'resubscribe',
           resubscribe_source: 'pricing_dialog',
-          previous_cancel_at: '2025-11-16'
+          previous_cancel_at: '2025-11-16',
         },
         status: {
           subscription_tier: 'STANDARD',
-          subscription_duration: 'MONTHLY'
+          subscription_duration: 'MONTHLY',
         },
         expectedEvents: [
           [
@@ -1967,23 +1969,23 @@ describe('useSubscription', () => {
               stage: 'succeeded',
               outcome: 'success',
               source: 'pricing_dialog',
-              checkout_attempt_id: 'attempt-resubscribe'
-            }
-          ]
-        ]
-      }
+              checkout_attempt_id: 'attempt-resubscribe',
+            },
+          ],
+        ],
+      },
     ])(
       'reports a timely success to the funnel that opened it: $name',
       async ({ attempt, status, expectedEvents }) => {
         localStorage.setItem(
           PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
-          JSON.stringify({ ...attempt, started_at_ms: Date.now() })
+          JSON.stringify({ ...attempt, started_at_ms: Date.now() }),
         )
         mockGetBillingStatus.mockResolvedValue({
           is_active: true,
           has_funds: true,
           renewal_date: '2025-11-16',
-          ...status
+          ...status,
         })
 
         useCurrentUser().isLoggedIn = computed(() => true)
@@ -1991,13 +1993,13 @@ describe('useSubscription', () => {
 
         await vi.waitFor(() => {
           expect(
-            localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+            localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
           ).toBeNull()
         })
         expect(mockTelemetry.trackBillingEvent.mock.calls).toEqual(
-          expectedEvents
+          expectedEvents,
         )
-      }
+      },
     )
 
     it('still reports a late success for a plan change after its timeout', async () => {
@@ -2009,8 +2011,8 @@ describe('useSubscription', () => {
           tier: 'pro',
           cycle: 'monthly',
           checkout_type: 'change',
-          previous_tier: 'creator'
-        })
+          previous_tier: 'creator',
+        }),
       )
       claimPendingCheckoutTerminal('attempt-late-change', 'completion_missing')
       mockGetBillingStatus.mockResolvedValue({
@@ -2018,7 +2020,7 @@ describe('useSubscription', () => {
         has_funds: true,
         renewal_date: '2025-11-16',
         subscription_tier: 'PRO',
-        subscription_duration: 'MONTHLY'
+        subscription_duration: 'MONTHLY',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -2026,7 +2028,7 @@ describe('useSubscription', () => {
 
       await vi.waitFor(() => {
         expect(
-          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
         ).toBeNull()
       })
       expect(mockTelemetry.trackBillingEvent.mock.calls).toEqual([
@@ -2040,9 +2042,9 @@ describe('useSubscription', () => {
             cycle: 'monthly',
             checkout_type: 'change',
             recovery_outcome: 'late_success',
-            duration_ms: expect.any(Number)
-          }
-        ]
+            duration_ms: expect.any(Number),
+          },
+        ],
       ])
     })
 
@@ -2056,15 +2058,15 @@ describe('useSubscription', () => {
           cycle: 'monthly',
           checkout_type: 'change',
           previous_tier: 'creator',
-          start_reported: true
-        })
+          start_reported: true,
+        }),
       )
       mockGetBillingStatus.mockResolvedValue({
         is_active: true,
         has_funds: true,
         renewal_date: '2025-11-16',
         subscription_tier: 'PRO',
-        subscription_duration: 'MONTHLY'
+        subscription_duration: 'MONTHLY',
       })
 
       useCurrentUser().isLoggedIn = computed(() => true)
@@ -2072,7 +2074,7 @@ describe('useSubscription', () => {
 
       await vi.waitFor(() => {
         expect(
-          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
         ).toBeNull()
       })
       expect(mockTelemetry.trackBillingEvent.mock.calls).toEqual([
@@ -2085,9 +2087,9 @@ describe('useSubscription', () => {
             tier: 'pro',
             cycle: 'monthly',
             checkout_type: 'change',
-            duration_ms: expect.any(Number)
-          }
-        ]
+            duration_ms: expect.any(Number),
+          },
+        ],
       ])
       const [[succeeded]] = mockTelemetry.trackBillingEvent.mock.calls
       expect(succeeded.duration_ms).toBeGreaterThanOrEqual(90_000)
@@ -2103,7 +2105,7 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
 
       useSubscriptionWithScope()
@@ -2121,8 +2123,8 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
 
       document.dispatchEvent(new Event('visibilitychange'))
@@ -2137,7 +2139,7 @@ describe('useSubscription', () => {
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
-        renewal_date: ''
+        renewal_date: '',
       })
 
       const { fetchStatus } = useSubscriptionWithScope()
@@ -2148,8 +2150,8 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
 
       await fetchStatus()
@@ -2170,15 +2172,15 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
 
       useSubscriptionWithScope()
 
       await vi.waitFor(() => {
         expect(
-          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
         ).not.toBeNull()
       })
     })
@@ -2191,8 +2193,8 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
 
       useCurrentUser().isLoggedIn = computed(() => false)
@@ -2200,7 +2202,7 @@ describe('useSubscription', () => {
 
       await vi.waitFor(() => {
         expect(
-          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
         ).toBeNull()
       })
     })
@@ -2213,8 +2215,8 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       mockIsLoggedIn.value = true
       useSubscriptionWithScope()
@@ -2224,7 +2226,7 @@ describe('useSubscription', () => {
 
       await vi.waitFor(() => {
         expect(
-          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY)
+          localStorage.getItem(PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY),
         ).toBeNull()
       })
     })
@@ -2239,7 +2241,7 @@ describe('useSubscription', () => {
       mockReadStatus.mockImplementation(async () =>
         useTeamWorkspaceStore().activeWorkspaceId
           ? { status: 'ok', value: buildStatus() }
-          : { status: 'error', code: 'NOT_AUTHENTICATED' }
+          : { status: 'error', code: 'NOT_AUTHENTICATED' },
       )
       Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
     })
@@ -2259,7 +2261,7 @@ describe('useSubscription', () => {
       expect(isInitialized.value).toBe(false)
 
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-123'
+        activeWorkspaceId: 'workspace-123',
       })
       await flushPromises()
 
@@ -2277,16 +2279,16 @@ describe('useSubscription', () => {
           started_at_ms: Date.now(),
           tier: 'standard',
           cycle: 'monthly',
-          checkout_type: 'new'
-        })
+          checkout_type: 'new',
+        }),
       )
       let resolveRead!: (
-        result: Awaited<ReturnType<BillingReadRail['readStatus']>>
+        result: Awaited<ReturnType<BillingReadRail['readStatus']>>,
       ) => void
       mockReadStatus.mockReturnValue(
         new Promise((resolve) => {
           resolveRead = resolve
-        })
+        }),
       )
       Object.assign(useAuthStore(), { sessionUser: SESSION_USER })
       mockIsLoggedIn.value = true
@@ -2298,7 +2300,7 @@ describe('useSubscription', () => {
       expect(mockReadStatus).not.toHaveBeenCalled()
 
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-123'
+        activeWorkspaceId: 'workspace-123',
       })
       await flushPromises()
 
@@ -2362,7 +2364,7 @@ describe('useSubscription', () => {
         .spyOn(window, 'open')
         .mockImplementation(() => null)
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'ws-team-1'
+        activeWorkspaceId: 'ws-team-1',
       })
 
       const { handleViewUsageHistory } = useSubscriptionWithScope()
@@ -2370,7 +2372,7 @@ describe('useSubscription', () => {
 
       expect(windowOpenSpy).toHaveBeenCalledWith(
         'https://stagingplatform.comfy.org/profile/usage?utm_source=comfy_cloud&utm_medium=app&workspace=ws-team-1',
-        '_blank'
+        '_blank',
       )
 
       windowOpenSpy.mockRestore()
@@ -2386,7 +2388,7 @@ describe('useSubscription', () => {
 
       expect(windowOpenSpy).toHaveBeenCalledWith(
         'https://docs.comfy.org/?utm_source=comfy_cloud&utm_medium=product&utm_campaign=subscription_learn_more',
-        '_blank'
+        '_blank',
       )
 
       windowOpenSpy.mockRestore()

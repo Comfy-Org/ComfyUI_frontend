@@ -5,7 +5,7 @@ import { billingApi } from '@/platform/billing/api/billingApi'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {
   openPlatformBilling,
-  usePlatformHandoff
+  usePlatformHandoff,
 } from '@/platform/billing/composables/usePlatformHandoff'
 import { platformAutoTopUpPath } from '@/platform/billing/platformAutoTopUpPath'
 
@@ -14,14 +14,14 @@ export function useAutoTopUpSetupOffer() {
     useBillingCapabilities()
   const { href, track } = usePlatformHandoff(platformAutoTopUpPath('turn_on'), {
     target: 'auto_top_up',
-    action: 'turn_on'
+    action: 'turn_on',
   })
 
   function trackOffer(stage: 'viewed' | 'declined') {
     useTelemetry()?.trackBillingEvent({
       operation: 'auto_top_up_offer',
       stage,
-      outcome: 'pending'
+      outcome: 'pending',
     })
   }
 
@@ -29,7 +29,7 @@ export function useAutoTopUpSetupOffer() {
     const canSetUp = canSetUpAutoTopUp({
       autoTopUpEnabled: autoTopUpEnabled.value,
       canManageAutoTopUp: canManageAutoTopUp.value,
-      setup: autoTopUpSetup.value
+      setup: autoTopUpSetup.value,
     })
     if (!canSetUp) return null
     const settings = await billingApi.getBillingAutoReload()
@@ -41,6 +41,6 @@ export function useAutoTopUpSetupOffer() {
   return {
     setupUrl,
     open: () => openPlatformBilling(track),
-    trackDeclined: () => trackOffer('declined')
+    trackDeclined: () => trackOffer('declined'),
   }
 }

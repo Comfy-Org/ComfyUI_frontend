@@ -8,7 +8,7 @@ describe('FormSelectButton Core Component', () => {
   const renderComponent = (
     modelValue: string | null | undefined = null,
     options: unknown[] = [],
-    props: Record<string, unknown> = {}
+    props: Record<string, unknown> = {},
   ) => {
     return render(FormSelectButton, {
       props: {
@@ -18,15 +18,15 @@ describe('FormSelectButton Core Component', () => {
           | number
           | { label: string; value: string | number }
         )[],
-        ...props
-      }
+        ...props,
+      },
     })
   }
 
   const clickButton = async (buttonText: string) => {
     const buttons = screen.getAllByRole('button')
     const targetButton = buttons.find((button) =>
-      button.textContent.includes(buttonText)
+      button.textContent.includes(buttonText),
     )
 
     if (!targetButton) {
@@ -80,8 +80,8 @@ describe('FormSelectButton Core Component', () => {
             | number
             | { label: string; value: string | number }
           )[],
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('second')
@@ -123,8 +123,8 @@ describe('FormSelectButton Core Component', () => {
             | number
             | { label: string; value: string | number }
           )[],
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('20')
@@ -145,7 +145,7 @@ describe('FormSelectButton Core Component', () => {
     it('handles object array with label and value', () => {
       const options = [
         { label: 'First Option', value: 'first' },
-        { label: 'Second Option', value: 'second' }
+        { label: 'Second Option', value: 'second' },
       ]
       renderComponent('first', options)
 
@@ -158,7 +158,7 @@ describe('FormSelectButton Core Component', () => {
     it('emits object value when object option clicked', async () => {
       const options = [
         { label: 'Apple', value: 'apple_val' },
-        { label: 'Banana', value: 'banana_val' }
+        { label: 'Banana', value: 'banana_val' },
       ]
       const onUpdateModelValue = vi.fn()
       render(FormSelectButton, {
@@ -169,8 +169,8 @@ describe('FormSelectButton Core Component', () => {
             | number
             | { label: string; value: string | number }
           )[],
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('Banana')
@@ -182,7 +182,7 @@ describe('FormSelectButton Core Component', () => {
       const options = [
         { label: 'Small', value: 'sm' },
         { label: 'Medium', value: 'md' },
-        { label: 'Large', value: 'lg' }
+        { label: 'Large', value: 'lg' },
       ]
       renderComponent('md', options)
 
@@ -195,7 +195,7 @@ describe('FormSelectButton Core Component', () => {
     it('handles objects without value field', () => {
       const options = [
         { label: 'First', name: 'first_name' },
-        { label: 'Second', name: 'second_name' }
+        { label: 'Second', name: 'second_name' },
       ]
       renderComponent('first_name', options)
 
@@ -208,7 +208,7 @@ describe('FormSelectButton Core Component', () => {
     it('handles objects without label field', () => {
       const options = [
         { value: 'val1', name: 'Name 1' },
-        { value: 'val2', name: 'Name 2' }
+        { value: 'val2', name: 'Name 2' },
       ]
       renderComponent('val1', options)
 
@@ -222,7 +222,7 @@ describe('FormSelectButton Core Component', () => {
     it('uses custom optionLabel prop', () => {
       const options = [
         { title: 'First Item', value: 'first' },
-        { title: 'Second Item', value: 'second' }
+        { title: 'Second Item', value: 'second' },
       ]
       renderComponent('first', options, { optionLabel: 'title' })
 
@@ -234,7 +234,7 @@ describe('FormSelectButton Core Component', () => {
     it('uses custom optionValue prop', () => {
       const options = [
         { label: 'First', id: 'first_id' },
-        { label: 'Second', id: 'second_id' }
+        { label: 'Second', id: 'second_id' },
       ]
       renderComponent('first_id', options, { optionValue: 'id' })
 
@@ -246,7 +246,7 @@ describe('FormSelectButton Core Component', () => {
     it('emits custom optionValue when clicked', async () => {
       const options = [
         { label: 'First', id: 'first_id' },
-        { label: 'Second', id: 'second_id' }
+        { label: 'Second', id: 'second_id' },
       ]
       const onUpdateModelValue = vi.fn()
       render(FormSelectButton, {
@@ -258,8 +258,8 @@ describe('FormSelectButton Core Component', () => {
             | { label: string; value: string | number }
           )[],
           optionValue: 'id',
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('Second')
@@ -290,8 +290,8 @@ describe('FormSelectButton Core Component', () => {
             | { label: string; value: string | number }
           )[],
           disabled: true,
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('option2')
@@ -308,7 +308,7 @@ describe('FormSelectButton Core Component', () => {
       expect(
         screen
           .getAllByRole('button')
-          .map((button) => button.getAttribute('aria-pressed'))
+          .map((button) => button.getAttribute('aria-pressed')),
       ).toEqual(['false', 'false'])
     })
 
@@ -319,7 +319,7 @@ describe('FormSelectButton Core Component', () => {
       expect(
         screen
           .getAllByRole('button')
-          .map((button) => button.getAttribute('aria-pressed'))
+          .map((button) => button.getAttribute('aria-pressed')),
       ).toEqual(['false', 'false'])
     })
 
@@ -385,7 +385,7 @@ describe('FormSelectButton Core Component', () => {
       const mixedOptions: unknown[] = [
         'string',
         123,
-        { label: 'Object', value: 'obj' }
+        { label: 'Object', value: 'obj' },
       ]
       renderComponent('123', mixedOptions)
 
@@ -399,7 +399,7 @@ describe('FormSelectButton Core Component', () => {
         {},
         { randomProp: 'value' },
         { value: 'has_value' },
-        { label: 'has_label' }
+        { label: 'has_label' },
       ]
       renderComponent('has_value', incompleteOptions)
 
@@ -411,7 +411,7 @@ describe('FormSelectButton Core Component', () => {
     it('handles large number of options', () => {
       const manyOptions = Array.from(
         { length: 50 },
-        (_, i) => `Option ${i + 1}`
+        (_, i) => `Option ${i + 1}`,
       )
       renderComponent('Option 25', manyOptions)
 
@@ -423,7 +423,7 @@ describe('FormSelectButton Core Component', () => {
     it('fallback to index when all object properties are missing', () => {
       const problematicOptions = [
         { someRandomProp: 'random1' },
-        { anotherRandomProp: 'random2' }
+        { anotherRandomProp: 'random2' },
       ]
       renderComponent('0', problematicOptions)
 
@@ -437,7 +437,7 @@ describe('FormSelectButton Core Component', () => {
     it('prevents click events when disabled', async () => {
       const options = ['option1', 'option2']
       const { container } = renderComponent('option1', options, {
-        disabled: true
+        disabled: true,
       })
 
       const clickHandler = vi.fn()
@@ -460,8 +460,8 @@ describe('FormSelectButton Core Component', () => {
             | number
             | { label: string; value: string | number }
           )[],
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('option1')

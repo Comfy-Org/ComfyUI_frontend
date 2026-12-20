@@ -6,7 +6,7 @@ const BACKPORT_BRANCH_PATTERN = /^(?:.*\/)?backport-\d+-to-(.+)$/
 
 export function isBackportBranchForBase(
   headRef: string,
-  baseRef: string
+  baseRef: string,
 ): boolean {
   const match = BACKPORT_BRANCH_PATTERN.exec(headRef)
   if (!match) return false
@@ -26,7 +26,7 @@ export function planBackportLabels(prs: PullRequestSummary[]): number[] {
   const needsLabel = prs.filter(
     (pr) =>
       isBackportBranchForBase(pr.headRefName, pr.baseRefName) &&
-      !pr.labels.some((label) => label.name === BACKPORT_LABEL)
+      !pr.labels.some((label) => label.name === BACKPORT_LABEL),
   )
   return [...new Set(needsLabel.map((pr) => pr.number))].sort((a, b) => a - b)
 }

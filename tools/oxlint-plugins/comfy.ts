@@ -1,8 +1,9 @@
 import { preferArrayContaining } from './arrayContaining.ts'
+import { noBritishSpelling } from './britishSpelling.ts'
 import { noDuplicateIngestType } from './comfyIngestTypes.ts'
 import {
   noComfyPageSetupCall,
-  preferInitialSettings
+  preferInitialSettings,
 } from './comfyPageSetup.ts'
 import { useGlobalPinia } from './globalPinia.ts'
 import {
@@ -10,14 +11,16 @@ import {
   noRelativePackages,
   noRelativeParentPaths,
   noRestrictedPaths,
-  noUselessPathSegments
+  noUselessPathSegments,
 } from './importPaths.ts'
 import { noAppSingletonImport } from './noAppSingletonImport.ts'
 import { noComments } from './noComments.ts'
 import { noFloatingSettingWrite } from './noFloatingSettingWrite.ts'
 import { noDirectWebStorage } from './noDirectWebStorage.ts'
+import { noDirectErrorSinkCall } from './errorSinkCalls.ts'
 import { noNewErrorThrow } from './noNewErrorThrow.ts'
 import { noReexports } from './noReexports.ts'
+import { noConditionalTestLogic } from './conditionalTestLogic.ts'
 import { noThrowInExpectPoll } from './playwrightPoll.ts'
 import { noPositionalBooleanParams } from './positionalBoolean.ts'
 import {
@@ -35,7 +38,7 @@ import {
   noStaticallyDisabledTest,
   noUnitTestFilesInBrowserTests,
   noUnsafeErrorAssertion,
-  noVitestMockMethodNames
+  noVitestMockMethodNames,
 } from './restrictedSyntax.ts'
 import {
   noImportActual,
@@ -45,8 +48,9 @@ import {
   noRedundantConsoleSpy,
   noRedundantFetchStub,
   noRedundantLiteGraphCleanup,
-  noRedundantVitestCleanup
+  noRedundantVitestCleanup,
 } from './vitestCleanup.ts'
+import { tsExpectErrorAssertsCompilerError } from './tsExpectError.ts'
 import { noUnreadHoistedMockState } from './vitestHoisted.ts'
 import { noRenderInWatchEffect } from './watchEffectRendering.ts'
 
@@ -54,9 +58,12 @@ export default {
   meta: { name: 'comfy' },
   rules: {
     'no-app-singleton-import': noAppSingletonImport,
+    'no-british-spelling': noBritishSpelling,
     'no-comfy-page-setup-call': noComfyPageSetupCall,
     'no-comments': noComments,
+    'no-conditional-test-logic': noConditionalTestLogic,
     'no-deprecated-api-schema': noDeprecatedApiSchema,
+    'no-direct-error-sink-call': noDirectErrorSinkCall,
     'no-direct-selection-write': noDirectSelectionWrite,
     'no-direct-web-storage': noDirectWebStorage,
     'no-direct-transform-write': noDirectTransformWrite,
@@ -95,6 +102,7 @@ export default {
     'no-vitest-mock-method-names': noVitestMockMethodNames,
     'prefer-array-containing': preferArrayContaining,
     'prefer-initial-settings': preferInitialSettings,
-    'use-global-pinia': useGlobalPinia
-  }
+    'ts-expect-error-asserts-compiler-error': tsExpectErrorAssertsCompilerError,
+    'use-global-pinia': useGlobalPinia,
+  },
 }

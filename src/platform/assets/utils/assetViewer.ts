@@ -3,7 +3,7 @@ import { getAssetSubfolder } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   getMediaTypeFromFilename,
-  isHdrImageFilename
+  isHdrImageFilename,
 } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 import { getAssetInlineMediaUrl } from '@/platform/assets/utils/assetUrlUtil'
@@ -19,7 +19,7 @@ export type AssetViewerKind =
   | 'none'
 
 export function resolveAssetViewer(
-  asset: Pick<AssetItem, 'name'>
+  asset: Pick<AssetItem, 'name'>,
 ): AssetViewerKind {
   if (isHdrImageFilename(asset.name)) return 'hdr'
   const mediaType = getMediaTypeFromFilename(asset.name)
@@ -34,7 +34,7 @@ const DETAILS_MODAL_VIEWERS: readonly AssetViewerKind[] = [
   'audio',
   'text',
   'hdr',
-  '3d'
+  '3d',
 ]
 
 export function isHostedInDetailsModal(asset: Pick<AssetItem, 'name'>) {
@@ -50,6 +50,6 @@ export function assetToResultItem(asset: AssetItem): AugmentedResultItem {
     nodeId: '0',
     mediaType: mediaType === 'image' ? 'images' : mediaType,
     url: getAssetInlineMediaUrl(asset),
-    filenameIsDisplayName: isCloud
+    filenameIsDisplayName: isCloud,
   }
 }

@@ -13,7 +13,7 @@ export function useNodeTooltips(nodeType: MaybeRefOrGetter<string>) {
   const settingsStore = useSettingStore()
 
   const tooltipsEnabled = computed(() =>
-    settingsStore.get('Comfy.EnableTooltips')
+    settingsStore.get('Comfy.EnableTooltips'),
   )
 
   const findNodeDef = (type: string): ComfyNodeDefImpl | undefined =>
@@ -26,7 +26,7 @@ export function useNodeTooltips(nodeType: MaybeRefOrGetter<string>) {
     return resolveNodeDefText(
       'description',
       toValue(nodeType),
-      nodeDef.value.description || undefined
+      nodeDef.value.description || undefined,
     )
   })
 
@@ -36,12 +36,12 @@ export function useNodeTooltips(nodeType: MaybeRefOrGetter<string>) {
           'tooltip',
           toValue(nodeType),
           inputName,
-          nodeDef.value.inputs[inputName]?.tooltip
+          nodeDef.value.inputs[inputName]?.tooltip,
         )
       : ''
 
   const getInputSlotTooltip = (
-    slot: Pick<INodeSlot, 'localized_name' | 'name'>
+    slot: Pick<INodeSlot, 'localized_name' | 'name'>,
   ) => {
     if (!tooltipsEnabled.value) return ''
 
@@ -54,7 +54,7 @@ export function useNodeTooltips(nodeType: MaybeRefOrGetter<string>) {
 
   const getOutputSlotTooltip = (
     slot: Pick<INodeSlot, 'name' | 'shape'>,
-    slotIndex: number
+    slotIndex: number,
   ) => {
     if (!tooltipsEnabled.value) return ''
 
@@ -63,7 +63,7 @@ export function useNodeTooltips(nodeType: MaybeRefOrGetter<string>) {
           'tooltip',
           toValue(nodeType),
           slotIndex,
-          nodeDef.value.outputs[slotIndex]?.tooltip
+          nodeDef.value.outputs[slotIndex]?.tooltip,
         )
       : ''
     const text = description || `Output: ${slot.name || ''}`
@@ -74,7 +74,7 @@ export function useNodeTooltips(nodeType: MaybeRefOrGetter<string>) {
 
   const getWidgetTooltip = (
     widget: { name: string; tooltip?: string },
-    fullValue = ''
+    fullValue = '',
   ) => {
     if (!tooltipsEnabled.value) return ''
 
@@ -88,6 +88,6 @@ export function useNodeTooltips(nodeType: MaybeRefOrGetter<string>) {
     getNodeDescription,
     getInputSlotTooltip,
     getOutputSlotTooltip,
-    getWidgetTooltip
+    getWidgetTooltip,
   }
 }

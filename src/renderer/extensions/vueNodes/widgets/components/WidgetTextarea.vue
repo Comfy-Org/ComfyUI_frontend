@@ -4,7 +4,7 @@
       cn(
         'group relative flex size-full flex-col overflow-hidden rounded-md border-(length:--node-widget-border-width) border-node-border transition-all focus-within:ring focus-within:ring-ring',
         !options.disabled && (isReadOnly ? 'bg-input/50' : 'bg-input'),
-        borderStyle
+        borderStyle,
       )
     "
     :style="{ minHeight: `${textareaMinHeight()}px` }"
@@ -45,7 +45,7 @@
             :class="
               cn(
                 'size-3',
-                isCopied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+                isCopied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
               )
             "
           />
@@ -101,7 +101,7 @@ import {
   widgetLabel,
   widgetLinkedUpstream,
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { textareaMinHeight } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
@@ -112,7 +112,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   INPUT_EXCLUDED_PROPS,
-  filterWidgetProps
+  filterWidgetProps,
 } from '@/utils/widgetPropFilter'
 
 const actionButtonClass =
@@ -122,7 +122,7 @@ const {
   widgetId,
   nodeId,
   nodeTitle,
-  placeholder = ''
+  placeholder = '',
 } = defineProps<{
   widgetId: WidgetId
   nodeId?: NodeId
@@ -148,24 +148,24 @@ const { copyToClipboard } = useCopyToClipboard()
 const isCopied = refAutoReset(false, 2000)
 
 const filteredProps = computed(() =>
-  filterWidgetProps(options.value, INPUT_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, INPUT_EXCLUDED_PROPS),
 )
 
 const displayName = computed(
-  () => widgetLabel(widgetId) || widgetName(widgetId)
+  () => widgetLabel(widgetId) || widgetName(widgetId),
 )
 const { t, n } = useI18n()
 const characterCount = computed(() =>
   t(
     'textEditor.characterCount',
     { count: n(text.value.length) },
-    text.value.length
-  )
+    text.value.length,
+  ),
 )
 const id = useId()
 
 const isReadOnly = computed(() =>
-  Boolean(options.value.read_only || options.value.disabled)
+  Boolean(options.value.read_only || options.value.disabled),
 )
 
 function handleContextMenu(e: MouseEvent) {
@@ -178,7 +178,7 @@ function handleContextMenu(e: MouseEvent) {
 
 async function handleCopy() {
   isCopied.value = await copyToClipboard(text.value, {
-    toastOnSuccess: false
+    toastOnSuccess: false,
   })
 }
 
@@ -193,7 +193,7 @@ const canOpenPromptPanel = computed(
     !canvasStore.linearMode &&
     !isBuilderMode.value &&
     !promptPanelStore.isPanelHidden &&
-    propertiesPanelStore.isAvailable
+    propertiesPanelStore.isAvailable,
 )
 let closeTextEditor: (() => void) | undefined
 
@@ -203,7 +203,7 @@ function openPromptPanel(): boolean {
       ? undefined
       : canvasStore.currentGraph?.getNodeById(nodeId)
   const target = node?.widgets?.find(
-    ({ name }) => name === widgetName(widgetId)
+    ({ name }) => name === widgetName(widgetId),
   )
   if (!node || !target) return false
   const next = { node, widget: target }
@@ -227,8 +227,8 @@ function openTextEditor() {
     onEdit: (text) => (modelValue.value = text),
     textareaAttributes: () => ({
       ...omit(filteredProps.value, ['disabled']),
-      placeholder
-    })
+      placeholder,
+    }),
   })
 }
 

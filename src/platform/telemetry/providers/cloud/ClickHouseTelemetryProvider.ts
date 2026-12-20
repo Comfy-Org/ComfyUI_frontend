@@ -2,7 +2,7 @@ import { api } from '@/scripts/api'
 
 import type {
   TelemetryProvider,
-  WorkflowImportMetadata
+  WorkflowImportMetadata,
 } from '@comfyorg/telemetry/types'
 
 export class ClickHouseTelemetryProvider implements TelemetryProvider {
@@ -26,9 +26,9 @@ export class ClickHouseTelemetryProvider implements TelemetryProvider {
           event_data: {
             missing_class_types: metadata.missing_node_types,
             missing_count: metadata.missing_node_count,
-            source: metadata.open_source ?? 'unknown'
-          }
-        })
+            source: metadata.open_source ?? 'unknown',
+          },
+        }),
       })
       .catch(() => {})
   }

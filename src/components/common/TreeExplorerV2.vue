@@ -26,7 +26,7 @@
             @node-click="
               (
                 node: RenderedTreeExplorerNode<ComfyNodeDefImpl>,
-                e: MouseEvent
+                e: MouseEvent,
               ) => emit('nodeClick', node, e)
             "
           >
@@ -51,7 +51,7 @@ import {
   ContextMenuRoot,
   ContextMenuTrigger,
   TreeRoot,
-  TreeVirtualizer
+  TreeVirtualizer,
 } from 'reka-ui'
 import type { FlattenedItem } from 'reka-ui'
 import { computed, provide, ref, toValue } from 'vue'
@@ -74,18 +74,18 @@ const { showContextMenu = false } = defineProps<{
 }>()
 
 const expandedKeys = defineModel<string[]>('expandedKeys', {
-  default: () => []
+  default: () => [],
 })
 
 const emit = defineEmits<{
   nodeClick: [
     node: RenderedTreeExplorerNode<ComfyNodeDefImpl>,
-    event: MouseEvent
+    event: MouseEvent,
   ]
 }>()
 
 const contextMenuNode = ref<RenderedTreeExplorerNode<ComfyNodeDefImpl> | null>(
-  null
+  null,
 )
 provide(InjectKeyContextMenuNode, contextMenuNode)
 
@@ -100,7 +100,7 @@ const isCurrentNodeBookmarked = computed(() => {
 })
 
 const isCurrentNodeUserBlueprint = computed(() =>
-  subgraphStore.isUserBlueprint(contextMenuNode.value?.data?.name)
+  subgraphStore.isUserBlueprint(contextMenuNode.value?.data?.name),
 )
 
 const menuItems = computed<MenuItem[]>(() => {
@@ -112,26 +112,26 @@ const menuItems = computed<MenuItem[]>(() => {
       icon: isCurrentNodeBookmarked.value
         ? 'icon-[ph--star-fill]'
         : 'icon-[lucide--star]',
-      command: handleToggleBookmark
-    }
+      command: handleToggleBookmark,
+    },
   ]
   const hasDelete = isCurrentNodeUserBlueprint.value
   const hasPrecedingVisibleItem = precedingItems.some(
-    (item) => !item.separator && toValue(item.visible) !== false
+    (item) => !item.separator && toValue(item.visible) !== false,
   )
   return [
     ...precedingItems,
     {
       separator: true,
-      visible: hasDelete && hasPrecedingVisibleItem
+      visible: hasDelete && hasPrecedingVisibleItem,
     },
     {
       label: t('g.delete'),
       icon: 'icon-[lucide--trash-2]',
       visible: hasDelete,
       class: 'text-destructive',
-      command: handleDeleteBlueprint
-    }
+      command: handleDeleteBlueprint,
+    },
   ]
 })
 

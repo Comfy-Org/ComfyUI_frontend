@@ -2,7 +2,7 @@ import type {
   AgentAskFrame,
   AgentAskResolvedData,
   AgentAskResolvedFrame,
-  AgentPendingAskUser
+  AgentPendingAskUser,
 } from '@comfyorg/ingest-types'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -16,7 +16,7 @@ export const DELETE_APPROVAL_PROMPT = 'Delete the 2 nodes you added?'
 
 export const askTurnIds = {
   thread_id: ASK_THREAD_ID,
-  message_id: ASK_MESSAGE_ID
+  message_id: ASK_MESSAGE_ID,
 }
 
 export function askIdFor(call: string): string {
@@ -36,24 +36,24 @@ export function runApprovalAsk(): AgentAskFrame {
       kind: 'run_approval',
       context: {
         workflow_id: ASK_WORKFLOW_ID,
-        workflow_name: 'Unsaved Workflow'
+        workflow_name: 'Unsaved Workflow',
       },
       prompt: 'Run workflow “Unsaved Workflow”?',
       options: [
         { id: 'run', label: 'Run' },
-        { id: 'cancel', label: 'Cancel' }
+        { id: 'cancel', label: 'Cancel' },
       ],
       min_selections: 1,
       max_selections: 1,
-      allow_other: false
-    }
+      allow_other: false,
+    },
   }
 }
 
 export function askResolved(
   selected: string[],
   askId = RUN_ASK_ID,
-  outcome: Partial<Pick<AgentAskResolvedData, 'other_text'>> = {}
+  outcome: Partial<Pick<AgentAskResolvedData, 'other_text'>> = {},
 ): AgentAskResolvedFrame {
   return {
     type: 'agent_ask_resolved',
@@ -62,28 +62,28 @@ export function askResolved(
       ask_id: askId,
       status: 'answered',
       selected,
-      ...outcome
-    }
+      ...outcome,
+    },
   }
 }
 
-export function askCancelled(askId: string): AgentAskResolvedFrame {
+export function askCanceled(askId: string): AgentAskResolvedFrame {
   return {
     type: 'agent_ask_resolved',
-    data: { ...askTurnIds, ask_id: askId, status: 'cancelled', selected: null }
+    data: { ...askTurnIds, ask_id: askId, status: 'cancelled', selected: null },
   }
 }
 
 export function askExpired(askId = RUN_ASK_ID): AgentAskResolvedFrame {
   return {
     type: 'agent_ask_resolved',
-    data: { ...askTurnIds, ask_id: askId, status: 'expired', selected: null }
+    data: { ...askTurnIds, ask_id: askId, status: 'expired', selected: null },
   }
 }
 
 export function toolCall(
   name: string,
-  status: 'running' | 'success'
+  status: 'running' | 'success',
 ): AgentWsEvent {
   return {
     type: 'agent_tool_call',
@@ -92,8 +92,8 @@ export function toolCall(
       tool_name: name,
       status,
       ...(status === 'success' && { duration_ms: 1200 }),
-      ...askTurnIds
-    }
+      ...askTurnIds,
+    },
   }
 }
 
@@ -104,7 +104,7 @@ export function askUserQuestionFrame(
       AgentPendingAskUser,
       'prompt' | 'options' | 'min_selections' | 'max_selections' | 'allow_other'
     >
-  > = {}
+  > = {},
 ): AgentAskFrame {
   return {
     type: 'agent_ask',
@@ -116,25 +116,25 @@ export function askUserQuestionFrame(
       options: [
         { id: 'oil', label: 'Oil painting', description: 'Thick strokes' },
         { id: 'ink', label: 'Ink sketch' },
-        { id: 'pixel', label: 'Pixel art' }
+        { id: 'pixel', label: 'Pixel art' },
       ],
       min_selections: 1,
       max_selections: 2,
       allow_other: true,
-      ...ask
-    }
+      ...ask,
+    },
   }
 }
 
 export function singleChoiceQuestionFrame(
   askId: string,
-  prompt: string
+  prompt: string,
 ): AgentAskFrame {
   return askUserQuestionFrame(askId, {
     prompt,
     min_selections: 1,
     max_selections: 1,
-    allow_other: false
+    allow_other: false,
   })
 }
 
@@ -148,14 +148,14 @@ export function pausedAskFrame(askId: string): AgentAskFrame {
       context: {
         message: 'Paused until credits are added.',
         reason: 'no_funds',
-        recheck_after_seconds: 60
+        recheck_after_seconds: 60,
       },
       prompt: 'Paused until credits are added.',
       options: [{ id: 'resume', label: 'Resume' }],
       min_selections: 1,
       max_selections: 1,
-      allow_other: false
-    }
+      allow_other: false,
+    },
   }
 }
 
@@ -170,8 +170,8 @@ export function unknownKindAskFrame(askId: string): AgentAskFrame {
       options: [{ id: 'keep', label: 'Keep' }],
       min_selections: 1,
       max_selections: 1,
-      allow_other: false
-    }
+      allow_other: false,
+    },
   } as unknown as AgentAskFrame
 }
 
@@ -185,7 +185,7 @@ export function deleteApprovalFrame(askId: string): AgentAskFrame {
       prompt: DELETE_APPROVAL_PROMPT,
       options: [
         { id: 'delete', label: 'Delete' },
-        { id: 'keep', label: 'Keep' }
+        { id: 'keep', label: 'Keep' },
       ],
       min_selections: 1,
       max_selections: 1,
@@ -194,9 +194,9 @@ export function deleteApprovalFrame(askId: string): AgentAskFrame {
         action: 'delete_nodes',
         nodes: [
           { id: '12', type: 'KSampler', title: 'Hero sampler' },
-          { id: '13', type: 'VAEDecode' }
-        ]
-      }
-    }
+          { id: '13', type: 'VAEDecode' },
+        ],
+      },
+    },
   }
 }

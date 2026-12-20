@@ -36,12 +36,12 @@ async function openOnce(): Promise<boolean> {
 async function openFromError() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'error_tab_run_on_cloud_clicked',
-    element_group: 'errors_panel'
+    element_group: 'errors_panel',
   })
   if (await openOnce())
     useTelemetry()?.trackRunOnCloudEvent({
       name: 'app:run_on_cloud_dialog_shown',
-      properties: { state: 'deploy_setup', source: 'errors_panel' }
+      properties: { state: 'deploy_setup', source: 'errors_panel' },
     })
 }
 </script>

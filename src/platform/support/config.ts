@@ -11,7 +11,7 @@ const SUPPORT_FORM_URLS = {
   billing:
     'https://comfysupport.portal.usepylon.com/forms/billing-refund-issue',
   bug: 'https://comfysupport.portal.usepylon.com/forms/report-a-bug',
-  question: 'https://comfysupport.portal.usepylon.com/forms/question'
+  question: 'https://comfysupport.portal.usepylon.com/forms/question',
 } as const
 
 export type SupportForm = keyof typeof SUPPORT_FORM_URLS
@@ -38,7 +38,7 @@ export function buildFeedbackTypeformUrl(source: FeedbackSource): string {
 
 export function buildFeedbackHiddenFields(
   source: FeedbackSource,
-  extraTags: Record<string, string> = {}
+  extraTags: Record<string, string> = {},
 ): string {
   return Object.entries({ ...getFeedbackTags(source), ...extraTags })
     .map(([key, value]) => `${key}=${value.replace(/,/g, '\\,')}`)
@@ -47,7 +47,7 @@ export function buildFeedbackHiddenFields(
 
 export function buildSupportUrl(
   form: SupportForm,
-  identity?: { email?: string | null; userId?: string | null }
+  identity?: { email?: string | null; userId?: string | null },
 ): string {
   return buildSupportFormUrl(SUPPORT_FORM_URLS[form], identity)
 }

@@ -18,20 +18,20 @@ function renderOverlay() {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
   return render(LiteGraphCanvasSplitterOverlay, {
     global: {
       plugins: [i18n],
       stubs: {
         Splitter: { template: '<div><slot /></div>' },
-        SplitterPanel: { template: '<div><slot /></div>' }
-      }
+        SplitterPanel: { template: '<div><slot /></div>' },
+      },
     },
     slots: {
       'agent-panel': slotStub('agent-dock'),
-      'graph-canvas-panel': slotStub('workspace-content')
-    }
+      'graph-canvas-panel': slotStub('workspace-content'),
+    },
   })
 }
 

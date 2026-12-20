@@ -33,7 +33,7 @@ export const useAgentConsentIntroductionStore = defineStore(
       return (
         safeLocalStorage.setItem(
           `${RESPONDED_PREFIX}.${scope.value}`,
-          'true'
+          'true',
         ) === 'ok'
       )
     }
@@ -51,7 +51,7 @@ export const useAgentConsentIntroductionStore = defineStore(
       hasResponded,
       markResponded,
       canRecordResponse,
-      isContinuingSignIn
+      isContinuingSignIn,
     }
-  }
+  },
 )

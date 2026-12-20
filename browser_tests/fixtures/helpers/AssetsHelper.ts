@@ -3,16 +3,16 @@ import type {
   CreateAssetExportData,
   CreateAssetExportResponse,
   JobsListResponse,
-  ListAssetsResponse
+  ListAssetsResponse,
 } from '@comfyorg/ingest-types'
 
 import type {
   JobDetail,
-  RawJobListItem
+  RawJobListItem,
 } from '@comfyorg/api-client/jobs/jobTypes'
 import type {
   AssetDownloadWsMessage,
-  AssetExportWsMessage
+  AssetExportWsMessage,
 } from '@comfyorg/api-client/executionTypes'
 
 const jobsListRoutePattern = '**/api/jobs?*'
@@ -27,14 +27,14 @@ const DEFAULT_EXTENSION: Record<MediaKindFixture, string> = {
   images: 'png',
   video: 'mp4',
   audio: 'wav',
-  '3D': 'glb'
+  '3D': 'glb',
 }
 
 export function createMockJob(
   overrides: Partial<RawJobListItem> & {
     id: string
     mediaKind?: MediaKindFixture
-  }
+  },
 ): RawJobListItem {
   const { mediaKind, ...rest } = overrides
   const now = Date.now()
@@ -51,17 +51,17 @@ export function createMockJob(
       subfolder: '',
       type: 'output',
       nodeId: '1',
-      mediaType
+      mediaType,
     },
     outputs_count: 1,
     priority: 0,
-    ...rest
+    ...rest,
   }
 }
 
 export function createMockJobs(
   count: number,
-  baseOverrides?: Partial<RawJobListItem>
+  baseOverrides?: Partial<RawJobListItem>,
 ): RawJobListItem[] {
   const now = Date.now()
   return Array.from({ length: count }, (_, i) =>
@@ -75,10 +75,10 @@ export function createMockJobs(
         subfolder: '',
         type: 'output',
         nodeId: '1',
-        mediaType: 'images'
+        mediaType: 'images',
       },
-      ...baseOverrides
-    })
+      ...baseOverrides,
+    }),
   )
 }
 
@@ -160,13 +160,13 @@ export class AssetsHelper {
 
       if (statuses?.length) {
         filteredJobs = filteredJobs.filter((job) =>
-          statuses.includes(job.status)
+          statuses.includes(job.status),
         )
       }
 
       if (workflowId) {
         filteredJobs = filteredJobs.filter(
-          (job) => job.workflow_id === workflowId
+          (job) => job.workflow_id === workflowId,
         )
       }
 
@@ -194,8 +194,8 @@ export class AssetsHelper {
           offset,
           limit,
           total,
-          has_more: offset + visibleJobs.length < total
-        }
+          has_more: offset + visibleJobs.length < total,
+        },
       } satisfies {
         jobs: unknown[]
         pagination: JobsListResponse['pagination']
@@ -204,7 +204,7 @@ export class AssetsHelper {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(response)
+        body: JSON.stringify(response),
       })
     }
 
@@ -222,7 +222,7 @@ export class AssetsHelper {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(this.cloudAssetsResponse)
+        body: JSON.stringify(this.cloudAssetsResponse),
       })
     }
 
@@ -233,15 +233,15 @@ export class AssetsHelper {
     await this.mockCloudAssets({
       assets: [],
       total: 0,
-      has_more: false
+      has_more: false,
     })
   }
 
   async captureAssetExportRequests(
     response: CreateAssetExportResponse = {
       task_id: 'asset-export-task',
-      status: 'created'
-    }
+      status: 'created',
+    },
   ): Promise<CreateAssetExportData['body'][]> {
     this.assetExportRequests = []
     this.assetExportResponse = response
@@ -252,13 +252,13 @@ export class AssetsHelper {
 
     this.assetExportRouteHandler = async (route: Route) => {
       this.assetExportRequests.push(
-        route.request().postDataJSON() as CreateAssetExportData['body']
+        route.request().postDataJSON() as CreateAssetExportData['body'],
       )
 
       await route.fulfill({
         status: 202,
         contentType: 'application/json',
-        body: JSON.stringify(this.assetExportResponse)
+        body: JSON.stringify(this.assetExportResponse),
       })
     }
 
@@ -279,7 +279,7 @@ export class AssetsHelper {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(detail)
+        body: JSON.stringify(detail),
       })
     }
 
@@ -298,7 +298,7 @@ export class AssetsHelper {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(this.importedFiles)
+        body: JSON.stringify(this.importedFiles),
       })
     }
 
@@ -319,7 +319,7 @@ export class AssetsHelper {
       if (body.delete) {
         const idsToRemove = new Set(body.delete)
         this.generatedJobs = this.generatedJobs.filter(
-          (job) => !idsToRemove.has(job.id)
+          (job) => !idsToRemove.has(job.id),
         )
       }
 
@@ -349,7 +349,7 @@ export class AssetsHelper {
     if (this.cloudAssetsRouteHandler) {
       await this.page.unroute(
         assetsListRoutePattern,
-        this.cloudAssetsRouteHandler
+        this.cloudAssetsRouteHandler,
       )
       this.cloudAssetsRouteHandler = null
     }
@@ -357,7 +357,7 @@ export class AssetsHelper {
     if (this.assetExportRouteHandler) {
       await this.page.unroute(
         assetExportRoutePattern,
-        this.assetExportRouteHandler
+        this.assetExportRouteHandler,
       )
       this.assetExportRouteHandler = null
     }
@@ -365,7 +365,7 @@ export class AssetsHelper {
     if (this.inputFilesRouteHandler) {
       await this.page.unroute(
         inputFilesRoutePattern,
-        this.inputFilesRouteHandler
+        this.inputFilesRouteHandler,
       )
       this.inputFilesRouteHandler = null
     }
@@ -373,7 +373,7 @@ export class AssetsHelper {
     if (this.deleteHistoryRouteHandler) {
       await this.page.unroute(
         historyRoutePattern,
-        this.deleteHistoryRouteHandler
+        this.deleteHistoryRouteHandler,
       )
       this.deleteHistoryRouteHandler = null
     }

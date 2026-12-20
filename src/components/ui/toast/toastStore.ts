@@ -51,8 +51,8 @@ export const useToast = defineStore('toast', () => {
         id,
         instance: Symbol(),
         kind,
-        title
-      }
+        title,
+      },
     ]
     return id
   }
@@ -79,10 +79,10 @@ export const useToast = defineStore('toast', () => {
 
   function update(
     id: ToastId,
-    changes: Partial<Pick<Toast, 'title' | 'description'>>
+    changes: Partial<Pick<Toast, 'title' | 'description'>>,
   ) {
     toasts.value = toasts.value.map((toast) =>
-      toast.id === id ? { ...toast, ...changes } : toast
+      toast.id === id ? { ...toast, ...changes } : toast,
     )
   }
 
@@ -107,7 +107,7 @@ export const useToast = defineStore('toast', () => {
     holds.value = new Set([...holds.value, token])
     return () => {
       holds.value = new Set(
-        [...holds.value].filter((holder) => holder !== token)
+        [...holds.value].filter((holder) => holder !== token),
       )
     }
   }
@@ -130,6 +130,6 @@ export const useToast = defineStore('toast', () => {
     dismiss,
     close,
     takeClosedByUser,
-    dismissAll
+    dismissAll,
   }
 })

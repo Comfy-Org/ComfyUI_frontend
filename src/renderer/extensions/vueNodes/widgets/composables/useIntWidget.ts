@@ -1,7 +1,7 @@
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IColorWidgetOptions,
-  INumericWidget
+  INumericWidget,
 } from '@comfyorg/graph-model/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
@@ -24,13 +24,13 @@ function onValueChange(this: INumericWidget, v: number) {
 }
 
 export const _for_testing = {
-  onValueChange
+  onValueChange,
 }
 
 export const useIntWidget = () => {
   const widgetConstructor: ComfyWidgetConstructorV2 = (
     node: LGraphNode,
-    inputSpec: InputSpec
+    inputSpec: InputSpec,
   ) => {
     if (!isIntInputSpec(inputSpec)) {
       throw new Error(`Invalid input data: ${inputSpec}`)
@@ -56,7 +56,7 @@ export const useIntWidget = () => {
       /** @deprecated */
       step: step * 10,
       step2: step,
-      precision: 0
+      precision: 0,
     }
     if (display_type == 'color') options.format = 'int'
 
@@ -65,7 +65,7 @@ export const useIntWidget = () => {
       inputSpec.name,
       defaultValue,
       onValueChange,
-      options
+      options,
     )
 
     const controlAfterGenerate =
@@ -83,7 +83,7 @@ export const useIntWidget = () => {
         defaultType,
         undefined,
         undefined,
-        transformInputSpecV2ToV1(inputSpec)
+        transformInputSpecV2ToV1(inputSpec),
       )
       widget.linkedWidgets = [controlWidget]
     }

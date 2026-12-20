@@ -26,41 +26,37 @@ const tabs = computed(() => [
   {
     value: 'installation',
     label: t('manager.installationQueue'),
-    logs: comfyManagerStore.succeededTasksLogs
+    logs: comfyManagerStore.succeededTasksLogs,
   },
   {
     value: 'failed',
     label: t('manager.failed', {
-      count: comfyManagerStore.failedTasksIds.length
+      count: comfyManagerStore.failedTasksIds.length,
     }),
-    logs: comfyManagerStore.failedTasksLogs
-  }
+    logs: comfyManagerStore.failedTasksLogs,
+  },
 ])
 
 const visible = computed(() => comfyManagerStore.taskLogs.length > 0)
 
 const isInProgress = computed(
-  () => comfyManagerStore.isProcessingTasks || isRestarting.value
+  () => comfyManagerStore.isProcessingTasks || isRestarting.value,
 )
 const hasSuccessfulTasks = computed(
-  () => comfyManagerStore.succeededTasksIds.length > 0
+  () => comfyManagerStore.succeededTasksIds.length > 0,
 )
 
-const completedTasksCount = computed(() => {
-  return (
-    comfyManagerStore.succeededTasksIds.length +
-    comfyManagerStore.failedTasksIds.length
-  )
-})
+const completedTasksCount = computed(
+  () => Object.keys(comfyManagerStore.taskHistory).length,
+)
 
 const totalTasksCount = computed(() => {
-  const completedTasks = Object.keys(comfyManagerStore.taskHistory).length
   const taskQueue = comfyManagerStore.taskQueue
   const queuedTasks = taskQueue
     ? (taskQueue.running_queue?.length || 0) +
       (taskQueue.pending_queue?.length || 0)
     : 0
-  return completedTasks + queuedTasks
+  return completedTasksCount.value + queuedTasks
 })
 
 const currentTaskName = computed(() => {
@@ -89,14 +85,14 @@ const announcement = computed(() => {
 
 const sectionsContainerRef = ref<HTMLElement | null>(null)
 const { y: scrollY } = useScroll(sectionsContainerRef, {
-  eventListenerOptions: { passive: true }
+  eventListenerOptions: { passive: true },
 })
 
 const latestLogContainerRef = ref<HTMLElement | null>(null)
 const isUserScrolling = ref(false)
 const latestTaskLogLines = computed(
   () =>
-    tabs.value.find((tab) => tab.value === activeTab.value)?.logs.at(-1)?.logs
+    tabs.value.find((tab) => tab.value === activeTab.value)?.logs.at(-1)?.logs,
 )
 
 function setSectionsContainer(el: Element | ComponentPublicInstance | null) {
@@ -146,7 +142,7 @@ whenever(
     scrollContentToBottom()
     scrollLatestLogToBottom()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 whenever(() => !isExpanded.value, resetUserScrolling)
 
@@ -208,7 +204,7 @@ onBeforeUnmount(() => {
             class="scroll-container max-h-[450px] overflow-y-auto px-6 py-4"
             :style="{
               scrollbarWidth: 'thin',
-              scrollbarColor: 'rgba(156, 163, 175, 0.5) transparent'
+              scrollbarColor: 'rgba(156, 163, 175, 0.5) transparent',
             }"
           >
             <details
@@ -248,7 +244,7 @@ onBeforeUnmount(() => {
                 :class="
                   cn(
                     'h-64 overflow-y-auto rounded-lg bg-black',
-                    index === tab.logs.length - 1 && 'grow'
+                    index === tab.logs.length - 1 && 'grow',
                   )
                 "
                 @scroll="handleScroll"

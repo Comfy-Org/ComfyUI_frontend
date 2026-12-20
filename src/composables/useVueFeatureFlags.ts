@@ -21,14 +21,14 @@ function useVueFeatureFlagsIndividual() {
     () => {
       LiteGraph.vueNodesMode = shouldRenderVueNodes.value
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
-    shouldRenderVueNodes
+    shouldRenderVueNodes,
   }
 }
 
 export const useVueFeatureFlags = createSharedComposable(
-  useVueFeatureFlagsIndividual
+  useVueFeatureFlagsIndividual,
 )

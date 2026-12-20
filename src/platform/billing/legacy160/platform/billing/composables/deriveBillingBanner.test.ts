@@ -24,7 +24,7 @@ const funded: BillingBannerInputs = {
   topUpDeniedPastDue: false,
   runDeniedPastDue: false,
   unifiedBillingSettingsEnabled: false,
-  isActive: true
+  isActive: true,
 }
 
 function derive(overrides: Partial<BillingBannerInputs>, now?: number) {
@@ -39,7 +39,7 @@ describe('deriveBillingBanner', () => {
   describe('paused', () => {
     const paused: Partial<BillingBannerInputs> = {
       billingStatus: 'paused',
-      canAccessSubscriptionFeatures: false
+      canAccessSubscriptionFeatures: false,
     }
 
     it.for<{ name: string; inputs: Partial<BillingBannerInputs> }>([
@@ -48,20 +48,20 @@ describe('deriveBillingBanner', () => {
       { name: 'an ended plan', inputs: { isPlanEnded: true } },
       {
         name: 'an ending plan',
-        inputs: { isCancelled: true, endDate: '2026-08-01T00:00:00Z' }
+        inputs: { isCancelled: true, endDate: '2026-08-01T00:00:00Z' },
       },
       { name: 'a scheduled change', inputs: { hasScheduledChange: true } },
       {
         name: 'a known personal tier',
-        inputs: { isTeamPlan: false, isKnownPersonalTier: true }
+        inputs: { isTeamPlan: false, isKnownPersonalTier: true },
       },
       { name: 'an Enterprise plan', inputs: { isEnterprise: true } },
       { name: 'a member', inputs: { canManage: false } },
       {
         name: 'billing control rolled back',
-        inputs: { billingControlEnabled: false }
+        inputs: { billingControlEnabled: false },
       },
-      { name: 'a subscription not yet read', inputs: { isLoaded: false } }
+      { name: 'a subscription not yet read', inputs: { isLoaded: false } },
     ])('ranks paused above everything for $name', ({ inputs }) => {
       expect(derive({ ...paused, ...inputs })).toBe('paused')
     })
@@ -71,13 +71,13 @@ describe('deriveBillingBanner', () => {
         name: 'payment failed',
         inputs: {
           billingStatus: 'payment_failed',
-          canAccessSubscriptionFeatures: false
-        }
+          canAccessSubscriptionFeatures: false,
+        },
       },
       {
         name: 'inactive access with a paid status',
-        inputs: { billingStatus: 'paid', canAccessSubscriptionFeatures: false }
-      }
+        inputs: { billingStatus: 'paid', canAccessSubscriptionFeatures: false },
+      },
     ])('shows no paused banner for $name', ({ inputs }) => {
       expect(derive(inputs)).not.toBe('paused')
     })
@@ -86,25 +86,25 @@ describe('deriveBillingBanner', () => {
   describe('personal plan', () => {
     const personal: Partial<BillingBannerInputs> = {
       isTeamPlan: false,
-      isKnownPersonalTier: true
+      isKnownPersonalTier: true,
     }
     const endingSoon: Partial<BillingBannerInputs> = {
       isCancelled: true,
-      endDate: '2026-08-01T00:00:00Z'
+      endDate: '2026-08-01T00:00:00Z',
     }
     const terminal: Partial<BillingBannerInputs> = {
       isPlanTerminal: true,
-      canAccessSubscriptionFeatures: false
+      canAccessSubscriptionFeatures: false,
     }
 
     it.for([
       {
         name: 'out of credits',
         inputs: { hasFunds: false },
-        kind: 'outOfCredits'
+        kind: 'outOfCredits',
       },
       { name: 'an ending plan', inputs: endingSoon, kind: 'ending' },
-      { name: 'an ended plan', inputs: terminal, kind: 'planEnded' }
+      { name: 'an ended plan', inputs: terminal, kind: 'planEnded' },
     ] as const)('shows $name to a known personal tier', ({ inputs, kind }) => {
       expect(derive({ ...personal, ...inputs })).toBe(kind)
     })
@@ -112,43 +112,43 @@ describe('deriveBillingBanner', () => {
     it.for([
       { name: 'out of credits', inputs: { hasFunds: false } },
       { name: 'an ending plan', inputs: endingSoon },
-      { name: 'an ended plan', inputs: terminal }
+      { name: 'an ended plan', inputs: terminal },
     ])('fails closed on $name for an unrecognized tier', ({ inputs }) => {
       expect(
-        derive({ ...inputs, isTeamPlan: false, isKnownPersonalTier: false })
+        derive({ ...inputs, isTeamPlan: false, isKnownPersonalTier: false }),
       ).toBeNull()
     })
 
     it('keeps out of credits and ending behind billing control', () => {
       expect(
-        derive({ ...personal, hasFunds: false, billingControlEnabled: false })
+        derive({ ...personal, hasFunds: false, billingControlEnabled: false }),
       ).toBeNull()
       expect(
-        derive({ ...personal, ...endingSoon, billingControlEnabled: false })
+        derive({ ...personal, ...endingSoon, billingControlEnabled: false }),
       ).toBeNull()
     })
 
     it('ships plan ended without the billing control flag', () => {
       expect(
-        derive({ ...personal, ...terminal, billingControlEnabled: false })
+        derive({ ...personal, ...terminal, billingControlEnabled: false }),
       ).toBe('planEnded')
     })
 
     it('ranks plan ended above out of credits', () => {
       expect(derive({ ...personal, ...terminal, hasFunds: false })).toBe(
-        'planEnded'
+        'planEnded',
       )
     })
 
     it('stays hidden once plan ended is dismissed', () => {
       expect(
-        derive({ ...personal, ...terminal, planEndedDismissed: true })
+        derive({ ...personal, ...terminal, planEndedDismissed: true }),
       ).toBeNull()
     })
 
     it('hides out of credits once dismissed', () => {
       expect(
-        derive({ ...personal, hasFunds: false, outOfCreditsDismissed: true })
+        derive({ ...personal, hasFunds: false, outOfCreditsDismissed: true }),
       ).toBeNull()
     })
 
@@ -175,8 +175,8 @@ describe('deriveBillingBanner', () => {
         unifiedBillingSettingsEnabled: true,
         isActive: false,
         hasFunds: false,
-        topUpDeniedPastDue: true
-      })
+        topUpDeniedPastDue: true,
+      }),
     ).toBeNull()
   })
 
@@ -185,8 +185,8 @@ describe('deriveBillingBanner', () => {
       derive({
         unifiedBillingSettingsEnabled: true,
         isActive: true,
-        hasFunds: false
-      })
+        hasFunds: false,
+      }),
     ).toBe('outOfCredits')
   })
 
@@ -202,8 +202,8 @@ describe('deriveBillingBanner', () => {
     expect(
       derive({
         isCancelled: true,
-        endDate: '2026-08-01T00:00:00Z'
-      })
+        endDate: '2026-08-01T00:00:00Z',
+      }),
     ).toBe('ending')
   })
 
@@ -211,8 +211,8 @@ describe('deriveBillingBanner', () => {
     expect(
       derive({
         isCancelled: true,
-        endDate: null
-      })
+        endDate: null,
+      }),
     ).toBeNull()
   })
 
@@ -221,28 +221,28 @@ describe('deriveBillingBanner', () => {
       derive({
         isCancelled: true,
         endDate: '2026-08-01T00:00:00Z',
-        canManage: false
-      })
+        canManage: false,
+      }),
     ).toBe('ending')
   })
 
   describe('plan ended', () => {
     const ended: Partial<BillingBannerInputs> = {
       isPlanEnded: true,
-      canAccessSubscriptionFeatures: false
+      canAccessSubscriptionFeatures: false,
     }
 
     it('shows for team and Enterprise, owners and members alike', () => {
       expect(derive(ended)).toBe('planEnded')
       expect(derive({ ...ended, canManage: false })).toBe('planEnded')
       expect(derive({ ...ended, isTeamPlan: false, isEnterprise: true })).toBe(
-        'planEnded'
+        'planEnded',
       )
     })
 
     it('ships without the billing control flag', () => {
       expect(derive({ ...ended, billingControlEnabled: false })).toBe(
-        'planEnded'
+        'planEnded',
       )
     })
 
@@ -258,8 +258,8 @@ describe('deriveBillingBanner', () => {
   it('shows no banner for an inactive subscription (that is a run-lock modal)', () => {
     expect(
       derive({
-        canAccessSubscriptionFeatures: false
-      })
+        canAccessSubscriptionFeatures: false,
+      }),
     ).toBeNull()
   })
 
@@ -269,27 +269,27 @@ describe('deriveBillingBanner', () => {
       inputs: {
         canAccessSubscriptionFeatures: false,
         hasFunds: false,
-        runDeniedPastDue: true
+        runDeniedPastDue: true,
       },
-      expected: 'outOfCredits' as const
+      expected: 'outOfCredits' as const,
     },
     {
       name: 'past-due owner with no credits',
       inputs: {
         canAccessSubscriptionFeatures: false,
         hasFunds: false,
-        topUpDeniedPastDue: true
+        topUpDeniedPastDue: true,
       },
-      expected: 'outOfCredits' as const
+      expected: 'outOfCredits' as const,
     },
     {
       name: 'past-due workspace that still has credits',
       inputs: {
         canAccessSubscriptionFeatures: false,
         hasFunds: true,
-        topUpDeniedPastDue: true
+        topUpDeniedPastDue: true,
       },
-      expected: null
+      expected: null,
     },
     {
       name: 'past-due out of credits with billing control off',
@@ -297,9 +297,9 @@ describe('deriveBillingBanner', () => {
         canAccessSubscriptionFeatures: false,
         hasFunds: false,
         topUpDeniedPastDue: true,
-        billingControlEnabled: false
+        billingControlEnabled: false,
       },
-      expected: null
+      expected: null,
     },
     {
       name: 'dismissed past-due out of credits',
@@ -307,10 +307,10 @@ describe('deriveBillingBanner', () => {
         canAccessSubscriptionFeatures: false,
         hasFunds: false,
         topUpDeniedPastDue: true,
-        outOfCreditsDismissed: true
+        outOfCreditsDismissed: true,
       },
-      expected: null
-    }
+      expected: null,
+    },
   ])('derives $name as $expected', ({ inputs, expected }) => {
     expect(derive(inputs)).toBe(expected)
   })
@@ -325,7 +325,7 @@ describe('deriveBillingBanner', () => {
 
   it('hides a dismissed plan change banner', () => {
     expect(
-      derive({ hasScheduledChange: true, planChangeDismissed: true })
+      derive({ hasScheduledChange: true, planChangeDismissed: true }),
     ).toBeNull()
   })
 
@@ -334,8 +334,8 @@ describe('deriveBillingBanner', () => {
       derive({
         hasScheduledChange: true,
         isCancelled: true,
-        endDate: '2026-08-01T00:00:00Z'
-      })
+        endDate: '2026-08-01T00:00:00Z',
+      }),
     ).toBe('ending')
   })
 
@@ -345,14 +345,14 @@ describe('deriveBillingBanner', () => {
         hasScheduledChange: true,
         isCancelled: true,
         endDate: '2026-08-01T00:00:00Z',
-        canManage: false
-      })
+        canManage: false,
+      }),
     ).toBe('ending')
   })
 
   it('keeps out-of-credits ahead of a scheduled change', () => {
     expect(derive({ hasScheduledChange: true, hasFunds: false })).toBe(
-      'outOfCredits'
+      'outOfCredits',
     )
   })
 
@@ -365,15 +365,15 @@ describe('deriveBillingBanner', () => {
 
     const enterprise: Partial<BillingBannerInputs> = {
       isTeamPlan: false,
-      isEnterprise: true
+      isEnterprise: true,
     }
 
     it('stays quiet while the end date is beyond the notice window', () => {
       expect(
         derive(
           { ...enterprise, isCancelled: true, endDate: daysFromNow(30) },
-          NOW
-        )
+          NOW,
+        ),
       ).toBeNull()
     })
 
@@ -381,8 +381,8 @@ describe('deriveBillingBanner', () => {
       expect(
         derive(
           { ...enterprise, isCancelled: true, endDate: daysFromNow(10) },
-          NOW
-        )
+          NOW,
+        ),
       ).toBe('ending')
     })
 
@@ -390,8 +390,8 @@ describe('deriveBillingBanner', () => {
       expect(
         derive(
           { ...enterprise, isCancelled: true, endDate: daysFromNow(14) },
-          NOW
-        )
+          NOW,
+        ),
       ).toBe('ending')
     })
 
@@ -402,10 +402,10 @@ describe('deriveBillingBanner', () => {
             ...enterprise,
             isCancelled: true,
             endDate: daysFromNow(10),
-            canManage: false
+            canManage: false,
           },
-          NOW
-        )
+          NOW,
+        ),
       ).toBe('ending')
     })
 
@@ -420,11 +420,11 @@ describe('deriveBillingBanner', () => {
             ...enterprise,
             isCancelled: true,
             endDate: daysFromNow(-5),
-            canAccessSubscriptionFeatures: false
+            canAccessSubscriptionFeatures: false,
           },
-          NOW
+          NOW,
         ),
-        'the window is unbounded below, so lost access is the gate that keeps a stale payload from pinning a past-date banner'
+        'the window is unbounded below, so lost access is the gate that keeps a stale payload from pinning a past-date banner',
       ).toBeNull()
     })
 
@@ -439,13 +439,13 @@ describe('deriveBillingBanner', () => {
             ...enterprise,
             isTeamPlan: true,
             isCancelled: true,
-            endDate: daysFromNow(60)
+            endDate: daysFromNow(60),
           },
-          NOW
-        )
+          NOW,
+        ),
       ).toBeNull()
       expect(
-        derive({ ...enterprise, isTeamPlan: true, hasFunds: false }, NOW)
+        derive({ ...enterprise, isTeamPlan: true, hasFunds: false }, NOW),
       ).toBeNull()
     })
 
@@ -456,10 +456,10 @@ describe('deriveBillingBanner', () => {
             isTeamPlan: false,
             isEnterprise: false,
             isCancelled: true,
-            endDate: daysFromNow(10)
+            endDate: daysFromNow(10),
           },
-          NOW
-        )
+          NOW,
+        ),
       ).toBeNull()
     })
 
@@ -467,17 +467,17 @@ describe('deriveBillingBanner', () => {
       expect(
         derive(
           { ...enterprise, isCancelled: true, endDate: daysFromNow(10) },
-          NOW
-        )
+          NOW,
+        ),
       ).toBe('ending')
       expect(
-        derive({ ...enterprise, isCancelled: false, endDate: null }, NOW)
+        derive({ ...enterprise, isCancelled: false, endDate: null }, NOW),
       ).toBeNull()
     })
 
     it('never applies the window to a self-serve team cancellation', () => {
       expect(derive({ isCancelled: true, endDate: daysFromNow(60) }, NOW)).toBe(
-        'ending'
+        'ending',
       )
     })
   })

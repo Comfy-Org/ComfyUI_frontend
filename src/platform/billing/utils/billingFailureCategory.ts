@@ -6,7 +6,7 @@ import { AuthStoreError } from '@/platform/auth/stores/authStore'
 export class BillingFailureError extends Error {
   constructor(
     message: string,
-    public readonly failure: BillingTelemetryFailure
+    public readonly failure: BillingTelemetryFailure,
   ) {
     super(message)
     this.name = 'BillingFailureError'
@@ -17,7 +17,7 @@ export class PaymentPopupBlockedError extends BillingFailureError {
   constructor(message: string) {
     super(message, {
       failure_category: 'redirect',
-      error_code: 'payment_popup_blocked'
+      error_code: 'payment_popup_blocked',
     })
     this.name = 'PaymentPopupBlockedError'
   }
@@ -30,7 +30,7 @@ export function describeBillingFailure(err: unknown): BillingTelemetryFailure {
 }
 
 function categoryForReachedBackendOrNot(
-  status: number | undefined
+  status: number | undefined,
 ): BillingTelemetryFailure['failure_category'] {
   return status === undefined ? 'network' : 'api_rejected'
 }
@@ -42,7 +42,7 @@ function isFetchConnectivityTypeError(err: unknown): boolean {
 }
 
 export function categorizeBillingApiError(
-  err: unknown
+  err: unknown,
 ): BillingTelemetryFailure['failure_category'] {
   if (err instanceof BillingFailureError) return err.failure.failure_category
   if (err instanceof WorkspaceApiError) {

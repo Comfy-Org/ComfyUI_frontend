@@ -15,7 +15,7 @@ export type AuthSchemaMessageKey =
 
 export type AuthSchemaTranslate = (
   key: AuthSchemaMessageKey,
-  params?: Record<string, string | number>
+  params?: Record<string, string | number>,
 ) => string
 
 export const PASSWORD_RULES = {
@@ -24,7 +24,7 @@ export const PASSWORD_RULES = {
   uppercase: /[A-Z]/,
   lowercase: /[a-z]/,
   number: /\d/,
-  special: /[^A-Za-z0-9]/
+  special: /[^A-Za-z0-9]/,
 } as const
 
 export type PasswordRule =
@@ -35,7 +35,7 @@ export type PasswordRule =
   | 'special'
 
 export function passwordRuleChecks(
-  password: string
+  password: string,
 ): Readonly<Record<PasswordRule, boolean>> {
   return {
     length:
@@ -44,7 +44,7 @@ export function passwordRuleChecks(
     uppercase: PASSWORD_RULES.uppercase.test(password),
     lowercase: PASSWORD_RULES.lowercase.test(password),
     number: PASSWORD_RULES.number.test(password),
-    special: PASSWORD_RULES.special.test(password)
+    special: PASSWORD_RULES.special.test(password),
   }
 }
 
@@ -54,7 +54,7 @@ export function createAuthSchemas(t: AuthSchemaTranslate) {
       .string()
       .trim()
       .startsWith('comfyui-', t('validation.prefix', { prefix: 'comfyui-' }))
-      .length(72, t('validation.length', { length: 72 }))
+      .length(72, t('validation.length', { length: 72 })),
   })
 
   const signInSchema = z.object({
@@ -62,7 +62,7 @@ export function createAuthSchemas(t: AuthSchemaTranslate) {
       .string()
       .email(t('validation.invalidEmail'))
       .min(1, t('validation.required')),
-    password: z.string().min(1, t('validation.required'))
+    password: z.string().min(1, t('validation.required')),
   })
 
   const passwordSchema = z.object({
@@ -70,25 +70,25 @@ export function createAuthSchemas(t: AuthSchemaTranslate) {
       .string()
       .min(
         PASSWORD_RULES.minLength,
-        t('validation.minLength', { length: PASSWORD_RULES.minLength })
+        t('validation.minLength', { length: PASSWORD_RULES.minLength }),
       )
       .max(
         PASSWORD_RULES.maxLength,
-        t('validation.maxLength', { length: PASSWORD_RULES.maxLength })
+        t('validation.maxLength', { length: PASSWORD_RULES.maxLength }),
       )
       .regex(PASSWORD_RULES.uppercase, t('validation.password.uppercase'))
       .regex(PASSWORD_RULES.lowercase, t('validation.password.lowercase'))
       .regex(PASSWORD_RULES.number, t('validation.password.number'))
       .regex(PASSWORD_RULES.special, t('validation.password.special')),
-    confirmPassword: z.string().min(1, t('validation.required'))
+    confirmPassword: z.string().min(1, t('validation.required')),
   })
 
   const updatePasswordSchema = passwordSchema.refine(
     (data) => data.password === data.confirmPassword,
     {
       message: t('validation.password.match'),
-      path: ['confirmPassword']
-    }
+      path: ['confirmPassword'],
+    },
   )
 
   const signUpSchema = passwordSchema
@@ -96,11 +96,11 @@ export function createAuthSchemas(t: AuthSchemaTranslate) {
       email: z
         .string()
         .email(t('validation.invalidEmail'))
-        .min(1, t('validation.required'))
+        .min(1, t('validation.required')),
     })
     .refine((data) => data.password === data.confirmPassword, {
       message: t('validation.password.match'),
-      path: ['confirmPassword']
+      path: ['confirmPassword'],
     })
 
   return { apiKeySchema, signInSchema, updatePasswordSchema, signUpSchema }

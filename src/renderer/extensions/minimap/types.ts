@@ -2,7 +2,7 @@ import type {
   Size2D,
   MinBounds,
   Bounds,
-  PanZoom
+  PanZoom,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'

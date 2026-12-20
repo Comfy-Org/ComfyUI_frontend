@@ -6,7 +6,7 @@ import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   AgentTurnAccepted,
-  AgentWsEvent
+  AgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
@@ -19,7 +19,7 @@ import {
   GROUPED_HISTORY_NODE_DEFS,
   GROUPED_HISTORY_THREADS,
   GROUPED_HISTORY_WORKFLOWS,
-  createGroupedChatHistoryData
+  createGroupedChatHistoryData,
 } from '@e2e/fixtures/data/agent/chatHistoryGrouped'
 import { AgentWorkflowChatsMock } from '@e2e/fixtures/helpers/agentWorkflowChats'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -53,8 +53,8 @@ class GroupedChatHistoryHarness {
       ws.send(
         JSON.stringify({
           type: 'status',
-          data: { status: { exec_info: { queue_remaining: 0 } } }
-        })
+          data: { status: { exec_info: { queue_remaining: 0 } } },
+        }),
       )
     })
   }
@@ -66,13 +66,13 @@ class GroupedChatHistoryHarness {
       return this.acceptMessage(route)
     })
     await page.route('**/api/agent/run-mode', (route) =>
-      route.fulfill(jsonRoute(agentComposerRunMode))
+      route.fulfill(jsonRoute(agentComposerRunMode)),
     )
     await page.route('**/api/experiment/models', (route) =>
-      route.fulfill(jsonRoute([]))
+      route.fulfill(jsonRoute([])),
     )
     await page.route('**/api/internal/cloud_analytics', (route) =>
-      route.fulfill({ status: 204 })
+      route.fulfill({ status: 204 }),
     )
   }
 
@@ -102,7 +102,7 @@ class GroupedChatHistoryHarness {
         status: 'complete',
         seq: existing.length + 1,
         workflow_id: workflowId,
-        content: { text: body.content }
+        content: { text: body.content },
       },
       {
         id: messageId,
@@ -112,12 +112,12 @@ class GroupedChatHistoryHarness {
         status: 'streaming',
         seq: existing.length + 2,
         workflow_id: workflowId,
-        content: { text: '' }
-      }
+        content: { text: '' },
+      },
     ]
     if (isNewThread) {
       const createdAt = new Date(
-        this.baseNowMs - 10_000 + this.acceptedCount * 1_000
+        this.baseNowMs - 10_000 + this.acceptedCount * 1_000,
       ).toISOString()
       this.data.threads.unshift(
         agentThreadSummary(threadId, body.content, {
@@ -125,8 +125,8 @@ class GroupedChatHistoryHarness {
           workflow_id: workflowId ?? '',
           created_at: createdAt,
           updated_at: createdAt,
-          last_message_at: createdAt
-        })
+          last_message_at: createdAt,
+        }),
       )
     }
     this.lastAcceptedThreadId = threadId
@@ -134,7 +134,7 @@ class GroupedChatHistoryHarness {
     const accepted: AgentTurnAccepted = {
       message_id: messageId,
       thread_id: threadId,
-      workflow_id: workflowId
+      workflow_id: workflowId,
     }
     await route.fulfill({ ...jsonRoute(accepted), status: 202 })
   }
@@ -173,11 +173,11 @@ class GroupedChatHistoryHarness {
             groups: [],
             config: {},
             extra: {},
-            version: 0.4
+            version: 0.4,
           },
           true,
           true,
-          target
+          target,
         )
         const node = window.LiteGraph?.createNode('Note')
         if (!node) {
@@ -191,10 +191,10 @@ class GroupedChatHistoryHarness {
         }
         return loaded.filename
       },
-      { id: graphId, workflowName: name ?? null }
+      { id: graphId, workflowName: name ?? null },
     )
     await expect(
-      this.topbar.getWorkflowTab(tabName).and(this.topbar.getActiveTab())
+      this.topbar.getWorkflowTab(tabName).and(this.topbar.getActiveTab()),
     ).toBeVisible()
     await expect
       .poll(() =>
@@ -202,7 +202,7 @@ class GroupedChatHistoryHarness {
           const active = (window.app!.extensionManager as WorkspaceStore)
             .workflow.activeWorkflow
           return Boolean(active?.isTemporary && active.isModified)
-        })
+        }),
       )
       .toBe(true)
     return tabName
@@ -224,7 +224,7 @@ class GroupedChatHistoryHarness {
   async expectExpandedWorkflowGroupContainsOnly(
     groupName: string,
     expectedTitle: string,
-    absentTitles: readonly string[]
+    absentTitles: readonly string[],
   ): Promise<void> {
     const header = this.workflowHeader(groupName)
     await expect(header).toBeVisible()
@@ -232,11 +232,11 @@ class GroupedChatHistoryHarness {
 
     const content = await this.workflowGroupContent(groupName)
     await expect(
-      content.getByRole('button', { name: expectedTitle, exact: true })
+      content.getByRole('button', { name: expectedTitle, exact: true }),
     ).toBeVisible()
     for (const absentTitle of absentTitles) {
       await expect(
-        content.getByRole('button', { name: absentTitle, exact: true })
+        content.getByRole('button', { name: absentTitle, exact: true }),
       ).toHaveCount(0)
     }
 
@@ -247,7 +247,7 @@ class GroupedChatHistoryHarness {
     await header.click()
     await expect(header).toHaveAttribute('aria-expanded', 'true')
     await expect(
-      content.getByRole('button', { name: expectedTitle, exact: true })
+      content.getByRole('button', { name: expectedTitle, exact: true }),
     ).toBeVisible()
   }
 
@@ -268,13 +268,13 @@ class GroupedChatHistoryHarness {
     await this.topbar.closeWorkflowTab(name)
     const dialog = this.page.getByRole('dialog', {
       name: enMessages.sideToolbar.workflowTab.dirtyCloseTitle,
-      exact: true
+      exact: true,
     })
     await expect(dialog).toBeVisible()
     await dialog
       .getByRole('button', {
         name: enMessages.sideToolbar.workflowTab.dirtyCloseAnyway,
-        exact: true
+        exact: true,
       })
       .click()
     await expect(dialog).toBeHidden()
@@ -284,7 +284,7 @@ class GroupedChatHistoryHarness {
   async openHistory(): Promise<void> {
     await this.panel.historyButton.click()
     await expect(
-      this.panel.root.getByRole('heading', { name: enMessages.agent.history })
+      this.panel.root.getByRole('heading', { name: enMessages.agent.history }),
     ).toBeVisible()
   }
 
@@ -292,7 +292,7 @@ class GroupedChatHistoryHarness {
     await this.panel.root
       .getByRole('button', {
         name: enMessages.agent.backToPreviousChat,
-        exact: true
+        exact: true,
       })
       .click()
     await expect(this.panel.historyButton).toBeVisible()
@@ -300,12 +300,12 @@ class GroupedChatHistoryHarness {
 
   async openWorkflowFromHistory(
     threadTitle: string,
-    workflowName: string
+    workflowName: string,
   ): Promise<void> {
     await this.openHistory()
     const recentRow = this.panel.historyRecentRegion.getByRole('button', {
       name: threadTitle,
-      exact: true
+      exact: true,
     })
     if ((await recentRow.count()) > 0) {
       await recentRow.click()
@@ -324,21 +324,21 @@ class GroupedChatHistoryHarness {
   workflowHeader(name: string): Locator {
     return this.panel.historyWorkflowsRegion.getByRole('button', {
       name,
-      exact: true
+      exact: true,
     })
   }
 
   recentChatButton(title: string): Locator {
     return this.panel.historyRecentRegion.getByRole('button', {
       name: title,
-      exact: true
+      exact: true,
     })
   }
 
   workflowChatButton(title: string): Locator {
     return this.panel.historyWorkflowsRegion.getByRole('button', {
       name: title,
-      exact: true
+      exact: true,
     })
   }
 
@@ -366,18 +366,18 @@ class GroupedChatHistoryHarness {
         prompt: 'Run the updated portrait upscaler?',
         options: [
           { id: 'run', label: 'Run' },
-          { id: 'cancel', label: 'Cancel' }
+          { id: 'cancel', label: 'Cancel' },
         ],
         min_selections: 1,
         max_selections: 1,
-        allow_other: false
-      }
+        allow_other: false,
+      },
     }
     this.agentSocket.send(JSON.stringify(event))
     await expect(
       this.topbar
         .getWorkflowTab(GROUPED_HISTORY_WORKFLOWS.portrait.name)
-        .getByTestId(TestIds.topbar.workflowTabStatus)
+        .getByTestId(TestIds.topbar.workflowTabStatus),
     ).toHaveAttribute('data-status', 'waiting')
   }
 
@@ -389,12 +389,12 @@ class GroupedChatHistoryHarness {
     if (!messageId || !this.agentSocket)
       throw new Error(`No active turn for thread ${threadId}`)
     const assistant = this.data.transcripts[threadId]?.findLast(
-      (message) => message.role === 'assistant'
+      (message) => message.role === 'assistant',
     )
     if (assistant) assistant.status = 'complete'
     const event: AgentWsEvent = {
       type: 'agent_message_done',
-      data: { message_id: messageId, thread_id: threadId }
+      data: { message_id: messageId, thread_id: threadId },
     }
     this.agentSocket.send(JSON.stringify(event))
   }
@@ -411,10 +411,10 @@ class GroupedChatHistoryHarness {
         await route.fulfill(jsonRoute({ prompt_id: jobId, node_errors: {} }))
         promptResolved()
       },
-      { times: 1 }
+      { times: 1 },
     )
     await this.page.evaluate(() =>
-      window.app!.extensionManager.command.execute('Comfy.QueuePrompt')
+      window.app!.extensionManager.command.execute('Comfy.QueuePrompt'),
     )
     await prompted
   }
@@ -429,10 +429,10 @@ class GroupedChatHistoryHarness {
       executed: [],
       exception_type: 'RuntimeError',
       exception_message: 'Out of memory on white backdrop pass',
-      traceback: ['RuntimeError: Out of memory on white backdrop pass']
+      traceback: ['RuntimeError: Out of memory on white backdrop pass'],
     }
     this.comfySocket.send(
-      JSON.stringify({ type: 'execution_error', data: errorMessage })
+      JSON.stringify({ type: 'execution_error', data: errorMessage }),
     )
     const errorDialog = this.page.getByTestId(TestIds.dialogs.errorDialog)
     if (await errorDialog.isVisible()) {
@@ -447,14 +447,14 @@ class GroupedChatHistoryHarness {
   async openMixedWorkflowTabsWithStatuses(): Promise<void> {
     await this.openWorkflowFromHistory(
       GROUPED_HISTORY_THREADS.musicCurrent.title,
-      GROUPED_HISTORY_WORKFLOWS.music.name
+      GROUPED_HISTORY_WORKFLOWS.music.name,
     )
     await this.panel.sendMessage('Finish syncing beat markers')
     await expect(this.panel.stopButton).toBeVisible()
 
     await this.openWorkflowFromHistory(
       GROUPED_HISTORY_THREADS.logoCurrent.title,
-      GROUPED_HISTORY_WORKFLOWS.logo.name
+      GROUPED_HISTORY_WORKFLOWS.logo.name,
     )
     await this.panel.sendMessage('Keep refining bounce curve')
     await expect(this.panel.stopButton).toBeVisible()
@@ -463,31 +463,31 @@ class GroupedChatHistoryHarness {
     await expect(
       this.topbar
         .getWorkflowTab(GROUPED_HISTORY_WORKFLOWS.music.name)
-        .getByTestId(TestIds.topbar.workflowTabStatus)
+        .getByTestId(TestIds.topbar.workflowTabStatus),
     ).toHaveAttribute('data-status', 'unseen')
 
     const failedJobId = 'job-grouped-history-failed'
     await this.openWorkflowFromHistory(
       GROUPED_HISTORY_THREADS.productCurrent.title,
-      GROUPED_HISTORY_WORKFLOWS.product.name
+      GROUPED_HISTORY_WORKFLOWS.product.name,
     )
     await this.queueActiveWorkflowRun(failedJobId)
 
     await this.openWorkflowFromHistory(
       GROUPED_HISTORY_THREADS.portraitCurrent.title,
-      GROUPED_HISTORY_WORKFLOWS.portrait.name
+      GROUPED_HISTORY_WORKFLOWS.portrait.name,
     )
     await this.emitWorkflowRunError(failedJobId)
 
     await expect(
       this.topbar
         .getWorkflowTab(GROUPED_HISTORY_WORKFLOWS.product.name)
-        .getByTestId(TestIds.topbar.workflowTabStatus)
+        .getByTestId(TestIds.topbar.workflowTabStatus),
     ).toHaveAttribute('data-status', 'failed')
     await expect(
       this.topbar
         .getWorkflowTab(GROUPED_HISTORY_WORKFLOWS.logo.name)
-        .getByTestId(TestIds.topbar.workflowTabStatus)
+        .getByTestId(TestIds.topbar.workflowTabStatus),
     ).toHaveAttribute('data-status', 'busy')
 
     await this.sendWaitingApprovalOnCurrent('Apply lower denoise pass')
@@ -502,9 +502,9 @@ export const groupedHistoryTest = agentTest.extend<{
     await harness.install()
     await bootAgentApp(page, agentFlagEnabled, {
       objectInfo: GROUPED_HISTORY_NODE_DEFS,
-      beforeNavigate: (navPage) => harness.routeBeforeNavigate(navPage)
+      beforeNavigate: (navPage) => harness.routeBeforeNavigate(navPage),
     })
     await harness.panel.open(30_000)
     await use(harness)
-  }
+  },
 })

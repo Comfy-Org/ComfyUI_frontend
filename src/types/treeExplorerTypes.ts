@@ -24,30 +24,30 @@ export interface TreeExplorerNode<T = unknown> extends TreeNode<T> {
   getIconImage?: (this: TreeExplorerNode<T>) => string | undefined
   handleAddFolder?: (
     this: TreeExplorerNode<T>,
-    folderName: string
+    folderName: string,
   ) => void | Promise<void>
   handleClick?: (
     this: TreeExplorerNode<T>,
-    event: MouseEvent
+    event: MouseEvent,
   ) => void | Promise<void>
   handleDelete?: (this: TreeExplorerNode<T>) => void | Promise<void>
   handleDrop?: (
     this: TreeExplorerNode<T>,
-    data: TreeExplorerDragAndDropData<T>
+    data: TreeExplorerDragAndDropData<T>,
   ) => void | Promise<void>
   handleError?: (this: TreeExplorerNode<T>, error: unknown) => void
   handleRename?: (
     this: TreeExplorerNode<T>,
-    newName: string
+    newName: string,
   ) => void | Promise<void>
   renderDragPreview?: (
     this: TreeExplorerNode<T>,
-    container: HTMLElement
+    container: HTMLElement,
   ) => void | (() => void)
 }
 
 export interface RenderedTreeExplorerNode<
-  T = unknown
+  T = unknown,
 > extends TreeExplorerNode<T> {
   icon: string
   totalLeaves: number

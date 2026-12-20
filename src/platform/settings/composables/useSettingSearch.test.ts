@@ -20,21 +20,21 @@ describe('useSettingSearch', () => {
         name: 'Setting One',
         type: 'text',
         defaultValue: 'default',
-        category: ['Category', 'Basic']
+        category: ['Category', 'Basic'],
       },
       'Category.Setting2': {
         id: 'Category.Setting2' as SettingParams['id'],
         name: 'Setting Two',
         type: 'boolean',
         defaultValue: false,
-        category: ['Category', 'Advanced']
+        category: ['Category', 'Advanced'],
       },
       'Category.HiddenSetting': {
         id: 'Category.HiddenSetting' as SettingParams['id'],
         name: 'Hidden Setting',
         type: 'hidden',
         defaultValue: 'hidden',
-        category: ['Category', 'Basic']
+        category: ['Category', 'Basic'],
       },
       'Category.DeprecatedSetting': {
         id: 'Category.DeprecatedSetting' as SettingParams['id'],
@@ -42,7 +42,7 @@ describe('useSettingSearch', () => {
         type: 'text',
         defaultValue: 'deprecated',
         deprecated: true,
-        category: ['Category', 'Advanced']
+        category: ['Category', 'Advanced'],
       },
       'Other.Setting3': {
         id: 'Other.Setting3' as SettingParams['id'],
@@ -50,8 +50,8 @@ describe('useSettingSearch', () => {
         type: 'combo',
         options: ['option1', 'option2'],
         defaultValue: 'option1',
-        category: ['Other', 'SubCategory']
-      }
+        category: ['Other', 'SubCategory'],
+      },
     }
 
     mockSettingStore = useSettingStore()
@@ -106,7 +106,7 @@ describe('useSettingSearch', () => {
 
       search.filteredSettingIds.value = ['Category.Setting1', 'Other.Setting3']
       expect(search.searchResultsCategories.value).toEqual(
-        new Set(['Category', 'Other'])
+        new Set(['Category', 'Other']),
       )
     })
 
@@ -165,7 +165,7 @@ describe('useSettingSearch', () => {
       search.handleSearch('hidden')
 
       expect(search.filteredSettingIds.value).not.toContain(
-        'Category.HiddenSetting'
+        'Category.HiddenSetting',
       )
     })
 
@@ -175,7 +175,7 @@ describe('useSettingSearch', () => {
       search.handleSearch('deprecated')
 
       expect(search.filteredSettingIds.value).not.toContain(
-        'Category.DeprecatedSetting'
+        'Category.DeprecatedSetting',
       )
     })
 
@@ -197,14 +197,14 @@ describe('useSettingSearch', () => {
         expect.arrayContaining([
           'Category.Setting1',
           'Category.Setting2',
-          'Other.Setting3'
-        ])
+          'Other.Setting3',
+        ]),
       )
       expect(search.filteredSettingIds.value).not.toContain(
-        'Category.HiddenSetting'
+        'Category.HiddenSetting',
       )
       expect(search.filteredSettingIds.value).not.toContain(
-        'Category.DeprecatedSetting'
+        'Category.DeprecatedSetting',
       )
     })
 
@@ -218,8 +218,8 @@ describe('useSettingSearch', () => {
         expect.arrayContaining([
           'Category.Setting1',
           'Category.Setting2',
-          'Other.Setting3'
-        ])
+          'Other.Setting3',
+        ]),
       )
     })
 
@@ -236,7 +236,7 @@ describe('useSettingSearch', () => {
       search.handleSearch('translated category')
 
       expect(search.filteredSettingIds.value).toEqual(
-        expect.arrayContaining(['Category.Setting1', 'Category.Setting2'])
+        expect.arrayContaining(['Category.Setting1', 'Category.Setting2']),
       )
     })
   })
@@ -246,7 +246,7 @@ describe('useSettingSearch', () => {
       const search = useSettingSearch()
       search.filteredSettingIds.value = [
         'Category.Setting1',
-        'Category.Setting2'
+        'Category.Setting2',
       ]
 
       const results = search.getSearchResults(null)
@@ -255,13 +255,13 @@ describe('useSettingSearch', () => {
         {
           label: 'Basic',
           category: 'Category',
-          settings: [mockSettings['Category.Setting1']]
+          settings: [mockSettings['Category.Setting1']],
         },
         {
           label: 'Advanced',
           category: 'Category',
-          settings: [mockSettings['Category.Setting2']]
-        }
+          settings: [mockSettings['Category.Setting2']],
+        },
       ])
     })
 
@@ -275,8 +275,8 @@ describe('useSettingSearch', () => {
       expect(results).toEqual([
         {
           label: 'Basic',
-          settings: [mockSettings['Category.Setting1']]
-        }
+          settings: [mockSettings['Category.Setting1']],
+        },
       ])
     })
 
@@ -290,13 +290,13 @@ describe('useSettingSearch', () => {
         {
           label: 'Basic',
           category: 'Category',
-          settings: [mockSettings['Category.Setting1']]
+          settings: [mockSettings['Category.Setting1']],
         },
         {
           label: 'SubCategory',
           category: 'Other',
-          settings: [mockSettings['Other.Setting3']]
-        }
+          settings: [mockSettings['Other.Setting3']],
+        },
       ])
     })
 
@@ -306,21 +306,21 @@ describe('useSettingSearch', () => {
         name: 'Node source badge mode',
         type: 'combo',
         defaultValue: 'default',
-        category: ['LiteGraph', 'Node']
+        category: ['LiteGraph', 'Node'],
       }
       mockSettings['Comfy.BadgeSetting'] = {
         id: 'Comfy.BadgeSetting' as SettingParams['id'],
         name: 'Show API node pricing badge',
         type: 'boolean',
         defaultValue: true,
-        category: ['Comfy', 'API Nodes']
+        category: ['Comfy', 'API Nodes'],
       }
 
       const search = useSettingSearch()
       search.handleSearch('badge')
 
       expect(search.filteredSettingIds.value).toContain(
-        'LiteGraph.BadgeSetting'
+        'LiteGraph.BadgeSetting',
       )
       expect(search.filteredSettingIds.value).toContain('Comfy.BadgeSetting')
 
@@ -347,12 +347,12 @@ describe('useSettingSearch', () => {
         name: 'Setting Four',
         type: 'text',
         defaultValue: 'default',
-        category: ['Category', 'Basic']
+        category: ['Category', 'Basic'],
       }
 
       search.filteredSettingIds.value = [
         'Category.Setting1',
-        'Category.Setting4'
+        'Category.Setting4',
       ]
 
       const results = search.getSearchResults(null)
@@ -363,9 +363,9 @@ describe('useSettingSearch', () => {
           category: 'Category',
           settings: [
             mockSettings['Category.Setting1'],
-            mockSettings['Category.Setting4']
-          ]
-        }
+            mockSettings['Category.Setting4'],
+          ],
+        },
       ])
     })
   })
@@ -375,7 +375,7 @@ describe('useSettingSearch', () => {
       { key: 'keybinding', label: 'Keybinding' },
       { key: 'about', label: 'About' },
       { key: 'extension', label: 'Extension' },
-      { key: 'Comfy', label: 'Comfy' }
+      { key: 'Comfy', label: 'Comfy' },
     ]
 
     it('matches nav items by key', () => {
@@ -454,7 +454,7 @@ describe('useSettingSearch', () => {
         id: 'NoCategorySetting' as SettingParams['id'],
         name: 'No Category',
         type: 'text',
-        defaultValue: 'default'
+        defaultValue: 'default',
       }
 
       const search = useSettingSearch()
@@ -489,7 +489,7 @@ describe('useSettingSearch', () => {
       search.handleSearch('category')
 
       expect(search.filteredSettingIds.value).toEqual(
-        expect.arrayContaining(['Category.Setting1', 'Category.Setting2'])
+        expect.arrayContaining(['Category.Setting1', 'Category.Setting2']),
       )
     })
   })

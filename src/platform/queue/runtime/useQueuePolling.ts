@@ -18,7 +18,7 @@ export function useQueuePolling() {
       void queueStore.update()
     },
     delay,
-    { immediate: false }
+    { immediate: false },
   )
 
   function scheduleNextPoll() {
@@ -32,7 +32,7 @@ export function useQueuePolling() {
       delay.value = BASE_INTERVAL_MS
       scheduleNextPoll()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   watch(
@@ -40,6 +40,6 @@ export function useQueuePolling() {
     (loading, wasLoading) => {
       if (wasLoading && !loading) scheduleNextPoll()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 }

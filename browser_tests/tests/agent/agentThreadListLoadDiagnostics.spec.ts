@@ -17,21 +17,21 @@ test.describe(
         settings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
         beforeNavigate: async (page) => {
           await page.route('**/api/agent/threads?*', (route) =>
-            route.fulfill({ status: 401, body: '{"error":"unauthorized"}' })
+            route.fulfill({ status: 401, body: '{"error":"unauthorized"}' }),
           )
           await page.route('**/api/agent/run-mode', (route) =>
             route.fulfill(
-              jsonRoute({ mode: 'ask_approval', credit_limit: null })
-            )
+              jsonRoute({ mode: 'ask_approval', credit_limit: null }),
+            ),
           )
-        }
+        },
       })
     })
 
     test('reports one bounded auth failure for a refused thread-list load', async ({
       hostTelemetryWithoutBuildStamp,
       hostErrorReports,
-      page
+      page,
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -42,8 +42,8 @@ test.describe(
         .poll(() =>
           hostErrorReports.find(
             ({ properties }) =>
-              properties.error_type === 'agent_api_auth_rejected'
-          )
+              properties.error_type === 'agent_api_auth_rejected',
+          ),
         )
         .toMatchObject({
           properties: {
@@ -52,22 +52,22 @@ test.describe(
             operation: 'list_threads',
             request_path: '/agent/threads',
             request_status: 401,
-            request_error: 'AgentApiError'
-          }
+            request_error: 'AgentApiError',
+          },
         })
       expect(
         hostErrorReports.filter(
           ({ properties }) =>
-            properties.error_type === 'agent_thread_list_load_failed'
-        )
+            properties.error_type === 'agent_thread_list_load_failed',
+        ),
       ).toHaveLength(0)
 
       const properties = JSON.stringify([
         hostTelemetryWithoutBuildStamp.map(({ properties }) => properties),
-        hostErrorReports.map(({ properties }) => properties)
+        hostErrorReports.map(({ properties }) => properties),
       ])
       expect(properties).not.toContain('unauthorized')
       expect(properties).not.toContain('/api/agent/threads')
     })
-  }
+  },
 )

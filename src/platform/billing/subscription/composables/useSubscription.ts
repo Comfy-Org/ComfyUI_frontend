@@ -4,7 +4,7 @@ import {
   createSharedComposable,
   defaultDocument,
   defaultWindow,
-  useEventListener
+  useEventListener,
 } from '@vueuse/core'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
@@ -33,7 +33,7 @@ import {
   getPendingSubscriptionCheckoutAttempt,
   claimPendingCheckoutTerminal,
   getPendingCheckoutTerminal,
-  hasPendingSubscriptionCheckoutAttempt
+  hasPendingSubscriptionCheckoutAttempt,
 } from '@/platform/billing/subscription/utils/subscriptionCheckoutTracker'
 import type { BillingStatusReadOptions } from '@/platform/billing/composables/types'
 
@@ -47,14 +47,14 @@ const PENDING_CHECKOUT_DEADLINE_RETRY_DELAYS_MS = [
   30000,
   2 * 60 * 1000,
   5 * 60 * 1000,
-  10 * 60 * 1000
+  10 * 60 * 1000,
 ] as const
 
 type CheckoutScopeOwnership = 'unresolved' | 'matched' | 'mismatched'
 
 function compareCheckoutScopeStamp(
   stampedId: string | null | undefined,
-  currentId: string | null | undefined
+  currentId: string | null | undefined,
 ): CheckoutScopeOwnership {
   if (typeof stampedId !== 'string') return 'matched'
   if (!currentId) return 'unresolved'
@@ -69,9 +69,9 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number) {
       new Promise<never>((_, reject) => {
         timeoutId = setTimeout(
           () => reject(new Error('Billing status deadline refresh timed out')),
-          timeoutMs
+          timeoutMs,
         )
-      })
+      }),
     ])
   } finally {
     clearTimeout(timeoutId)
@@ -97,10 +97,10 @@ function useSubscriptionInternal() {
   const { isLoggedIn } = useCurrentUser()
 
   const awaitingSessionWorkspace = computed(
-    () => !!authStore.sessionUser && !workspaceStore.activeWorkspaceId
+    () => !!authStore.sessionUser && !workspaceStore.activeWorkspaceId,
   )
 
-  const isCancelled = computed(() => {
+  const isCanceled = computed(() => {
     return !!subscriptionStatus.value?.cancel_at
   })
 
@@ -112,7 +112,7 @@ function useSubscriptionInternal() {
     return renewalDate.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
-      year: 'numeric'
+      year: 'numeric',
     })
   })
 
@@ -124,22 +124,22 @@ function useSubscriptionInternal() {
     return endDate.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
-      year: 'numeric'
+      year: 'numeric',
     })
   })
 
   const subscriptionTier = computed(
-    () => subscriptionStatus.value?.subscription_tier ?? null
+    () => subscriptionStatus.value?.subscription_tier ?? null,
   )
 
   const isFreeTier = computed(() => subscriptionTier.value === 'FREE')
 
   const subscriptionDuration = computed(
-    () => subscriptionStatus.value?.subscription_duration ?? null
+    () => subscriptionStatus.value?.subscription_duration ?? null,
   )
 
   const isYearlySubscription = computed(
-    () => subscriptionDuration.value === 'ANNUAL'
+    () => subscriptionDuration.value === 'ANNUAL',
   )
 
   const subscriptionTierName = computed(() => {
@@ -165,7 +165,7 @@ function useSubscriptionInternal() {
   const IDLE_PENDING_CHECKOUT_SCHEDULE: PendingCheckoutSchedule = {
     timeoutId: null,
     retryRung: 0,
-    deadlineRung: 0
+    deadlineRung: 0,
   }
 
   let pendingCheckoutSchedule = IDLE_PENDING_CHECKOUT_SCHEDULE
@@ -219,7 +219,7 @@ function useSubscriptionInternal() {
     const attemptAgeMs = Date.now() - attempt.started_at_ms
     if (attemptAgeMs < PENDING_CHECKOUT_COMPLETION_DEADLINE_MS) {
       armMissingCheckoutCompletionWakeUp(
-        PENDING_CHECKOUT_COMPLETION_DEADLINE_MS - attemptAgeMs
+        PENDING_CHECKOUT_COMPLETION_DEADLINE_MS - attemptAgeMs,
       )
       return null
     }
@@ -235,7 +235,7 @@ function useSubscriptionInternal() {
     const { attemptAgeMs } = reportable
     const attempt = claimPendingCheckoutTerminal(
       attemptId,
-      'completion_missing'
+      'completion_missing',
     )
     if (!attempt) return false
 
@@ -252,10 +252,10 @@ function useSubscriptionInternal() {
           cycle: attempt.cycle,
           ...(attempt.operation
             ? { checkout_operation: attempt.operation }
-            : {})
+            : {}),
         },
-        level: 'warning'
-      }
+        level: 'warning',
+      },
     )
     telemetry?.trackBillingEvent({
       operation: 'subscription_checkout',
@@ -266,7 +266,7 @@ function useSubscriptionInternal() {
       tier: attempt.tier,
       cycle: attempt.cycle,
       checkout_type: attempt.checkout_type,
-      duration_ms: attemptAgeMs
+      duration_ms: attemptAgeMs,
     })
     if (attempt.operation === 'resubscribe') {
       telemetry?.trackBillingEvent({
@@ -278,14 +278,14 @@ function useSubscriptionInternal() {
         failure_category: 'poll_timeout',
         ...(attempt.payment_intent_source
           ? { payment_intent_source: attempt.payment_intent_source }
-          : {})
+          : {}),
       })
     }
     return true
   }
 
   const canSchedulePendingCheckoutRecovery = (
-    attempt: ReturnType<typeof getPendingSubscriptionCheckoutAttempt>
+    attempt: ReturnType<typeof getPendingSubscriptionCheckoutAttempt>,
   ) =>
     !(
       isDisposed ||
@@ -300,7 +300,7 @@ function useSubscriptionInternal() {
     if (!canSchedulePendingCheckoutRecovery(attempt) || !attempt) return
 
     const nextDelay = getPendingCheckoutRetryDelay(
-      pendingCheckoutSchedule.retryRung
+      pendingCheckoutSchedule.retryRung,
     )
 
     if (nextDelay === undefined) {
@@ -319,7 +319,7 @@ function useSubscriptionInternal() {
     armPendingCheckoutTimer(nextDelay, () => {
       pendingCheckoutSchedule = {
         ...pendingCheckoutSchedule,
-        retryRung: pendingCheckoutSchedule.retryRung + 1
+        retryRung: pendingCheckoutSchedule.retryRung + 1,
       }
       void recoverPendingSubscriptionCheckout('retry')
     })
@@ -331,7 +331,7 @@ function useSubscriptionInternal() {
     const owner = compareCheckoutScopeStamp(attempt.owner_id, authStore.userId)
     const workspace = compareCheckoutScopeStamp(
       attempt.workspace_id,
-      workspaceStore.activeWorkspaceId
+      workspaceStore.activeWorkspaceId,
     )
     if (owner === 'mismatched' || workspace === 'mismatched')
       return 'mismatched'
@@ -343,7 +343,7 @@ function useSubscriptionInternal() {
   const trackSubscriptionCheckoutSuccess = (
     metadata: SubscriptionSuccessMetadata,
     startReported: boolean,
-    startedAtMs: number
+    startedAtMs: number,
   ) => {
     if (!startReported && metadata.recovery_outcome !== 'late_success') return
     telemetry?.trackBillingEvent({
@@ -356,7 +356,7 @@ function useSubscriptionInternal() {
       checkout_type: metadata.checkout_type,
       payment_intent_source: metadata.payment_intent_source,
       recovery_outcome: metadata.recovery_outcome,
-      duration_ms: Date.now() - startedAtMs
+      duration_ms: Date.now() - startedAtMs,
     })
   }
 
@@ -369,12 +369,12 @@ function useSubscriptionInternal() {
       source: metadata.resubscribe_source ?? 'settings_billing_panel',
       checkout_attempt_id: metadata.checkout_attempt_id,
       payment_intent_source: metadata.payment_intent_source,
-      recovery_outcome: metadata.recovery_outcome
+      recovery_outcome: metadata.recovery_outcome,
     })
   }
 
   const syncPendingSubscriptionSuccess = (
-    statusData: BillingStatusResponse
+    statusData: BillingStatusResponse,
   ) => {
     const ownership = getPendingAttemptOwnership()
     if (ownership === 'mismatched') {
@@ -401,13 +401,13 @@ function useSubscriptionInternal() {
 
     telemetry?.trackMonthlySubscriptionSucceeded({
       ...(authStore.userId ? { user_id: authStore.userId } : {}),
-      ...metadata
+      ...metadata,
     })
 
     trackSubscriptionCheckoutSuccess(
       metadata,
       startReported === true,
-      startedAtMs
+      startedAtMs,
     )
 
     trackResubscribeSuccess(metadata)
@@ -417,7 +417,7 @@ function useSubscriptionInternal() {
 
   const fetchStatus = wrapWithErrorHandlingAsync(
     fetchSubscriptionStatus,
-    reportError
+    reportError,
   )
 
   const isSubscriptionEnabled = (): boolean =>
@@ -430,7 +430,7 @@ function useSubscriptionInternal() {
   const handleLearnMore = () => {
     window.open(
       productLink('https://docs.comfy.org', 'subscription_learn_more'),
-      '_blank'
+      '_blank',
     )
   }
 
@@ -456,11 +456,11 @@ function useSubscriptionInternal() {
   const handlePendingCheckoutRecoveryError = (
     source: PendingCheckoutRecoverySource,
     attemptId: string,
-    error: unknown
+    error: unknown,
   ) => {
     console.error(
       `[Subscription] Failed to recover pending checkout on ${source}:`,
-      error
+      error,
     )
     const attempt = getCurrentPendingCheckoutAttempt(attemptId)
     if (!attempt) return
@@ -479,12 +479,12 @@ function useSubscriptionInternal() {
     if (isDisposed) return
     const attempt = claimPendingCheckoutTerminal(
       attemptId,
-      'recovery_unreachable'
+      'recovery_unreachable',
     )
     if (!attempt) return
     reportTelemetryError(
       new Error(
-        'Pending subscription checkout recovery could not reach billing'
+        'Pending subscription checkout recovery could not reach billing',
       ),
       {
         errorType: 'failure_recovering_cloud_checkout',
@@ -494,10 +494,10 @@ function useSubscriptionInternal() {
           checkout_type: attempt.checkout_type,
           attempt_age_ms: Date.now() - attempt.started_at_ms,
           tier: attempt.tier,
-          cycle: attempt.cycle
+          cycle: attempt.cycle,
         },
-        level: 'warning'
-      }
+        level: 'warning',
+      },
     )
     telemetry?.trackBillingEvent({
       operation: 'subscription_checkout',
@@ -508,7 +508,7 @@ function useSubscriptionInternal() {
       tier: attempt.tier,
       cycle: attempt.cycle,
       checkout_type: attempt.checkout_type,
-      duration_ms: Date.now() - attempt.started_at_ms
+      duration_ms: Date.now() - attempt.started_at_ms,
     })
     if (attempt.operation === 'resubscribe') {
       telemetry?.trackBillingEvent({
@@ -517,14 +517,14 @@ function useSubscriptionInternal() {
         outcome: 'failure',
         source: attempt.resubscribe_source ?? 'settings_billing_panel',
         checkout_attempt_id: attempt.attempt_id,
-        failure_category: categorizeBillingApiError(error)
+        failure_category: categorizeBillingApiError(error),
       })
     }
   }
 
   const waitForActiveRecoveryAtDeadline = async (
     source: PendingCheckoutRecoverySource,
-    attemptId: string
+    attemptId: string,
   ): Promise<boolean> => {
     if (activePendingCheckoutRead?.attemptId !== attemptId) return false
     if (source !== 'deadline') return true
@@ -532,13 +532,13 @@ function useSubscriptionInternal() {
     try {
       const status = await withTimeout(
         activePendingCheckoutRead.promise,
-        PENDING_CHECKOUT_DEADLINE_REFRESH_TIMEOUT_MS
+        PENDING_CHECKOUT_DEADLINE_REFRESH_TIMEOUT_MS,
       )
       return status !== null
     } catch (error) {
       console.error(
         '[Subscription] Pending checkout recovery was still running at the deadline:',
-        error
+        error,
       )
       reportRecoveryUnreachable(attemptId, error)
       rearmBoundedDeadlineWakeUp()
@@ -553,7 +553,7 @@ function useSubscriptionInternal() {
     try {
       return await withTimeout(
         statusFetch,
-        PENDING_CHECKOUT_DEADLINE_REFRESH_TIMEOUT_MS
+        PENDING_CHECKOUT_DEADLINE_REFRESH_TIMEOUT_MS,
       )
     } catch (error) {
       clearInFlightStatusFetch(statusFetch)
@@ -569,7 +569,7 @@ function useSubscriptionInternal() {
     const delay = PENDING_CHECKOUT_DEADLINE_RETRY_DELAYS_MS[deadlineRung]
     pendingCheckoutSchedule = {
       ...pendingCheckoutSchedule,
-      deadlineRung: deadlineRung + 1
+      deadlineRung: deadlineRung + 1,
     }
     armMissingCheckoutCompletionWakeUp(delay)
   }
@@ -582,7 +582,7 @@ function useSubscriptionInternal() {
   }
 
   const handleEmptyPendingCheckoutStatus = (
-    source: PendingCheckoutRecoverySource
+    source: PendingCheckoutRecoverySource,
   ) => {
     if (source === 'deadline') {
       rearmBoundedDeadlineWakeUp()
@@ -592,7 +592,7 @@ function useSubscriptionInternal() {
   }
 
   const recoverPendingSubscriptionCheckout = async (
-    source: PendingCheckoutRecoverySource
+    source: PendingCheckoutRecoverySource,
   ) => {
     if (!canRecoverPendingCheckout()) {
       retryUnavailableDeadline(source)
@@ -613,11 +613,11 @@ function useSubscriptionInternal() {
 
   const joinActivePendingCheckoutRecovery = async (
     source: PendingCheckoutRecoverySource,
-    attemptId: string
+    attemptId: string,
   ) => {
     const didObserveStatus = await waitForActiveRecoveryAtDeadline(
       source,
-      attemptId
+      attemptId,
     )
     if (isDisposed || source !== 'deadline') return
     if (didObserveStatus) reportMissingCheckoutCompletion(attemptId)
@@ -626,7 +626,7 @@ function useSubscriptionInternal() {
 
   const runPendingCheckoutRecovery = async (
     source: PendingCheckoutRecoverySource,
-    attemptId: string
+    attemptId: string,
   ): Promise<boolean> => {
     try {
       const status = await fetchPendingCheckoutStatus(attemptId)
@@ -658,7 +658,7 @@ function useSubscriptionInternal() {
 
   const observeStatusScope = (
     ownerId: string | null,
-    workspaceId: string | null
+    workspaceId: string | null,
   ) => {
     const scope = `${ownerId ?? ''}\0${workspaceId ?? ''}`
     if (scope === observedStatusScope) return
@@ -667,7 +667,7 @@ function useSubscriptionInternal() {
     if (subscriptionStatus.value?.renewal_invoice) {
       subscriptionStatus.value = {
         ...subscriptionStatus.value,
-        renewal_invoice: undefined
+        renewal_invoice: undefined,
       }
     }
   }
@@ -677,11 +677,11 @@ function useSubscriptionInternal() {
       [
         authStore.userId,
         workspaceStore.activeWorkspaceId,
-        awaitingSessionWorkspace.value
+        awaitingSessionWorkspace.value,
       ] as const,
     (
       [ownerId, workspaceId],
-      [, , bootstrapWatcherReadsThisFirstSessionWorkspace]
+      [, , bootstrapWatcherReadsThisFirstSessionWorkspace],
     ) => {
       observeStatusScope(ownerId ?? null, workspaceId)
       if (bootstrapWatcherReadsThisFirstSessionWorkspace) return
@@ -692,11 +692,11 @@ function useSubscriptionInternal() {
       ) {
         void recoverPendingSubscriptionCheckout('retry')
       }
-    }
+    },
   )
 
   const clearInFlightStatusFetch = (
-    fetchPromise: Promise<BillingStatusResponse | null>
+    fetchPromise: Promise<BillingStatusResponse | null>,
   ) => {
     if (inFlightStatusRead?.promise === fetchPromise) inFlightStatusRead = null
   }
@@ -704,7 +704,7 @@ function useSubscriptionInternal() {
   const sharedStatusRead = (
     ownerId: string | null,
     workspaceId: string | null,
-    pendingAttemptId: string | null
+    pendingAttemptId: string | null,
   ): Promise<BillingStatusResponse | null> | null =>
     inFlightStatusRead?.ownerId === ownerId &&
     inFlightStatusRead.workspaceId === workspaceId &&
@@ -713,7 +713,7 @@ function useSubscriptionInternal() {
       : null
 
   function fetchSubscriptionStatus(
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ): Promise<BillingStatusResponse | null> {
     const ownerId = authStore.userId ?? null
     const workspaceId = workspaceStore.activeWorkspaceId
@@ -734,13 +734,13 @@ function useSubscriptionInternal() {
       ownerId,
       workspaceId,
       sequence,
-      scopeGeneration
+      scopeGeneration,
     )
     inFlightStatusRead = {
       promise: fetchPromise,
       ownerId,
       workspaceId,
-      pendingAttemptId
+      pendingAttemptId,
     }
     void fetchPromise
       .catch(() => undefined)
@@ -766,9 +766,9 @@ function useSubscriptionInternal() {
           : undefined
       throw new AuthStoreError(
         t('toastMessages.failedToFetchSubscription', {
-          error: error instanceof Error ? error.message : String(error)
+          error: error instanceof Error ? error.message : String(error),
         }),
-        status
+        status,
       )
     }
   }
@@ -777,7 +777,7 @@ function useSubscriptionInternal() {
     ownerId: string | null,
     workspaceId: string | null,
     sequence: number,
-    scopeGeneration: number
+    scopeGeneration: number,
   ): Promise<BillingStatusResponse | null> {
     if (!isCloud) return null
 
@@ -788,7 +788,7 @@ function useSubscriptionInternal() {
         ownerId,
         workspaceId,
         sequence,
-        scopeGeneration
+        scopeGeneration,
       )
     )
       return null
@@ -802,7 +802,7 @@ function useSubscriptionInternal() {
     ownerId: string | null,
     workspaceId: string | null,
     sequence: number,
-    scopeGeneration: number
+    scopeGeneration: number,
   ): statusData is BillingStatusResponse {
     return (
       !isDisposed &&
@@ -856,7 +856,7 @@ function useSubscriptionInternal() {
         authStore.isInitialized,
         isLoggedIn.value,
         authStore.userId,
-        awaitingSessionWorkspace.value
+        awaitingSessionWorkspace.value,
       ] as const,
     async ([authInitialized, loggedIn, , awaitingWorkspace]) => {
       if (!authInitialized) {
@@ -883,13 +883,13 @@ function useSubscriptionInternal() {
         isInitialized.value = true
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
     canAccessSubscriptionFeatures: canAccessSubscriptionFeatures,
     isInitialized,
-    isCancelled,
+    isCancelled: isCanceled,
     formattedRenewalDate,
     formattedEndDate,
     subscriptionTier,
@@ -904,7 +904,7 @@ function useSubscriptionInternal() {
     fetchStatus,
     fetchStatusDirect: fetchSubscriptionStatus,
     handleViewUsageHistory,
-    handleLearnMore
+    handleLearnMore,
   }
 }
 

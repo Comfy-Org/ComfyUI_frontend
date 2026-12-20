@@ -1,7 +1,7 @@
 import type {
   BillingClient,
   CheckoutEntryFlow,
-  SubscriptionCheckoutType
+  SubscriptionCheckoutType,
 } from '@comfyorg/account-core/billing'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -29,7 +29,7 @@ import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import type {
   Plan,
   PreviewSubscribeOptions,
-  PreviewSubscribeResponse
+  PreviewSubscribeResponse,
 } from '@comfyorg/billing-core'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { openHostedBillingTab } from '@/platform/billing/openHostedBillingTab'
@@ -37,7 +37,7 @@ import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 import type { SettledSubscribeResponse } from '@/platform/billing/sdk/subscriptionOperationView'
 import {
   SettledOperationError,
-  billingClientOf
+  billingClientOf,
 } from '@/platform/billing/sdk/subscriptionOperationView'
 import { readOnRail } from '@/platform/billing/composables/readOnRail'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -51,17 +51,17 @@ import {
   getActiveCheckoutJourney,
   resolveCheckoutAssignment,
   resolveCheckoutJourney,
-  resolveEntrySource
+  resolveEntrySource,
 } from '@/platform/billing/utils/checkoutJourney'
 import type { CheckoutJourneyRecord } from '@/platform/billing/utils/checkoutJourney'
 import {
   handOffCheckoutJourney,
   trackCheckoutJourneyPhase,
-  useCheckoutJourneyExit
+  useCheckoutJourneyExit,
 } from '@/platform/billing/utils/checkoutJourneyTelemetry'
 import {
   clearPendingSubscriptionCheckoutIfTerminal,
-  savePendingSubscriptionCheckout
+  savePendingSubscriptionCheckout,
 } from '@/platform/billing/utils/pendingSubscriptionCheckout'
 import { trackWorkspaceCheckoutStarted } from '@/platform/billing/utils/workspaceCheckoutTelemetry'
 import { openBillingUrl } from '@/platform/billing/billingTab'
@@ -88,7 +88,7 @@ const NO_MUTATION_LOCK = 0
 
 const BILLING_PORTAL_ORIGINS = new Set([
   'https://billing.stripe.com',
-  'https://checkout.comfy.org'
+  'https://checkout.comfy.org',
 ])
 
 function parseBillingPortalUrl(url: unknown): URL | null {
@@ -107,7 +107,7 @@ function armPaymentRecoveryReturnRefresh(): void {
   stopPaymentRecoveryReturnRefresh?.()
   const { fetchStatus } = useBillingContext()
   stopPaymentRecoveryReturnRefresh = registerRefreshOnReturn(() =>
-    Promise.allSettled([fetchStatus(), useBillingCapabilities().refresh()])
+    Promise.allSettled([fetchStatus(), useBillingCapabilities().refresh()]),
   )
 }
 
@@ -116,12 +116,12 @@ class ReactivationAmountChangedError extends Error {}
 export function findPlanSlug(
   plans: Plan[],
   tierKey: CheckoutTierKey,
-  billingCycle: BillingCycle
+  billingCycle: BillingCycle,
 ): string | null {
   const apiDuration = billingCycle === 'yearly' ? 'ANNUAL' : 'MONTHLY'
   const apiTier = tierKey.toUpperCase()
   const plan = plans.find(
-    (p) => p.tier === apiTier && p.duration === apiDuration
+    (p) => p.tier === apiTier && p.duration === apiDuration,
   )
   return plan?.slug ?? null
 }
@@ -133,8 +133,8 @@ export function useSubscriptionCheckout(
   paymentIntentSource?: PaymentIntentSource,
   {
     tierPlanType = 'personal',
-    rendersPastDueNotice = () => false
-  }: SubscriptionCheckoutOptions = {}
+    rendersPastDueNotice = () => false,
+  }: SubscriptionCheckoutOptions = {},
 ) {
   const { t } = useI18n()
   const toast = useToast()
@@ -146,7 +146,7 @@ export function useSubscriptionCheckout(
     fetchStatus,
     isTeamPlan,
     resubscribe,
-    subscription
+    subscription,
   } = useBillingContext()
   const { shouldUseWorkspaceBilling } = useBillingRouting()
   const { canSubscribeSelfServe, canChangeSeats, canDowngradeToPersonal } =
@@ -199,13 +199,13 @@ export function useSubscriptionCheckout(
     () =>
       activeCheckoutOperation.value?.actionUrl ??
       subscriptionRail?.subscriptionActionUrl ??
-      null
+      null,
   )
   const parkedCheckoutRecovery = computed(
-    () => activeCheckoutOperation.value?.phase === 'awaiting_payment_method'
+    () => activeCheckoutOperation.value?.phase === 'awaiting_payment_method',
   )
   const authenticationState = computed(
-    () => activeCheckoutOperation.value?.authenticationState ?? null
+    () => activeCheckoutOperation.value?.authenticationState ?? null,
   )
   const isPolling = computed(() => {
     const operation = activeCheckoutOperation.value
@@ -253,23 +253,23 @@ export function useSubscriptionCheckout(
       checkoutMutationOwner = NO_MUTATION_LOCK
   }
   const selectedTeamStop = computed(
-    () => selectedTeamCheckout.value?.stop ?? null
+    () => selectedTeamCheckout.value?.stop ?? null,
   )
   const isTeamCheckout = computed(() => selectedTeamCheckout.value !== null)
-  function isSubscriptionCancelled(): boolean {
+  function isSubscriptionCanceled(): boolean {
     return subscription.value?.isCancelled ?? false
   }
 
   function previewRequiresReactivation(
-    preview: PreviewSubscribeResponse | null | undefined
+    preview: PreviewSubscribeResponse | null | undefined,
   ): boolean {
     return (
-      preview?.requires_reactivation_confirmation ?? isSubscriptionCancelled()
+      preview?.requires_reactivation_confirmation ?? isSubscriptionCanceled()
     )
   }
 
   function hasQuoteIdentity(
-    preview: PreviewSubscribeResponse
+    preview: PreviewSubscribeResponse,
   ): preview is PreviewSubscribeResponse & {
     quote_id: string
     quote_version: number
@@ -290,7 +290,7 @@ export function useSubscriptionCheckout(
         lastEmittedPreviewRevision = revision
         trackCheckoutJourneyPhase(journey, {
           phase: 'preview_ready',
-          ...(revision !== undefined && { preview_revision: revision })
+          ...(revision !== undefined && { preview_revision: revision }),
         })
       }
     }
@@ -298,44 +298,44 @@ export function useSubscriptionCheckout(
   }
 
   function requiresReactivationConfirmation(): boolean {
-    return isSubscriptionCancelled() || reactivationRequired.value
+    return isSubscriptionCanceled() || reactivationRequired.value
   }
 
   function withCurrentPromotion(
-    options: PreviewSubscribeOptions = {}
+    options: PreviewSubscribeOptions = {},
   ): PreviewSubscribeOptions {
     const promotionCode = previewData.value?.promotion_code
     return {
       ...options,
-      ...(promotionCode && { promotionCode })
+      ...(promotionCode && { promotionCode }),
     }
   }
 
   function notifyReactivationConfirmationRequired(): void {
     toast.error(t('g.error'), {
-      description: t('subscription.preview.reactivation.confirmationRequired')
+      description: t('subscription.preview.reactivation.confirmationRequired'),
     })
   }
 
   function isExistingPlanPreview(
-    preview: PreviewSubscribeResponse | null | undefined
+    preview: PreviewSubscribeResponse | null | undefined,
   ): preview is PreviewSubscribeResponse & { allowed: true } {
     return !!preview?.allowed && preview.transition_type !== 'new_subscription'
   }
 
   function isFirstSubscriptionQuote(
-    preview: PreviewSubscribeResponse | null | undefined
+    preview: PreviewSubscribeResponse | null | undefined,
   ): preview is PreviewSubscribeResponse & { allowed: true } {
     return (
       !!preview?.allowed &&
       preview.transition_type === 'new_subscription' &&
-      !isSubscriptionCancelled() &&
+      !isSubscriptionCanceled() &&
       !previewRequiresReactivation(preview)
     )
   }
 
   function isReactivationCapablePreview(
-    preview: PreviewSubscribeResponse | null | undefined
+    preview: PreviewSubscribeResponse | null | undefined,
   ): preview is PreviewSubscribeResponse & { allowed: true } {
     return (
       isExistingPlanPreview(preview) &&
@@ -346,9 +346,9 @@ export function useSubscriptionCheckout(
 
   function isUsableTeamPreview(
     preview: PreviewSubscribeResponse | null | undefined,
-    checkoutType: SubscriptionCheckoutType
+    checkoutType: SubscriptionCheckoutType,
   ): preview is PreviewSubscribeResponse & { allowed: true } {
-    if (isSubscriptionCancelled()) return isReactivationCapablePreview(preview)
+    if (isSubscriptionCanceled()) return isReactivationCapablePreview(preview)
     return checkoutType === 'change'
       ? isExistingPlanPreview(preview)
       : Boolean(preview?.allowed)
@@ -356,7 +356,7 @@ export function useSubscriptionCheckout(
 
   function reactivationMaterialSnapshot(
     preview: PreviewSubscribeResponse,
-    ignoreTimeDerivedTodayValues = false
+    ignoreTimeDerivedTodayValues = false,
   ): string {
     type RuntimePlan = Omit<
       NonNullable<PreviewSubscribeResponse['new_plan']>,
@@ -378,7 +378,7 @@ export function useSubscriptionCheckout(
         seatSummary?.total_cost_cents,
         seatSummary?.total_credits_cents,
         plan.period_start,
-        plan.period_end
+        plan.period_end,
       ]
     }
 
@@ -391,18 +391,18 @@ export function useSubscriptionCheckout(
       ignoreTimeDerivedTodayValues ? null : preview.credits_today_cents,
       preview.credits_next_period_cents,
       planSnapshot(preview.current_plan),
-      planSnapshot(preview.new_plan)
+      planSnapshot(preview.new_plan),
     ])
   }
 
   async function assertReactivationAmountUnchanged(
     planSlug: string,
-    options?: PreviewSubscribeOptions
+    options?: PreviewSubscribeOptions,
   ): Promise<void> {
     const confirmedPreview = previewData.value
     const freshPreview = await previewSubscribe(
       planSlug,
-      withCurrentPromotion(options)
+      withCurrentPromotion(options),
     )
     if (!freshPreview?.allowed) {
       throw new Error(freshPreview?.reason || t('subscription.subscribeFailed'))
@@ -422,8 +422,8 @@ export function useSubscriptionCheckout(
           t(
             amountChanged
               ? 'subscription.preview.reactivation.amountChanged'
-              : 'subscription.preview.reactivation.confirmationRequired'
-          )
+              : 'subscription.preview.reactivation.confirmationRequired',
+          ),
         )
       }
       return
@@ -442,8 +442,8 @@ export function useSubscriptionCheckout(
         t(
           amountChanged
             ? 'subscription.preview.reactivation.amountChanged'
-            : 'subscription.preview.reactivation.confirmationRequired'
-        )
+            : 'subscription.preview.reactivation.confirmationRequired',
+        ),
       )
     }
   }
@@ -458,7 +458,7 @@ export function useSubscriptionCheckout(
   }
 
   async function readPaymentPortalUrl(
-    returnUrl: string
+    returnUrl: string,
   ): Promise<{ url: string; billingClient: BillingClient }> {
     if (subscriptionRail) {
       const outcome = await subscriptionRail.openPaymentPortal(returnUrl)
@@ -501,7 +501,7 @@ export function useSubscriptionCheckout(
     portalUrl: URL,
     portal: ReturnType<typeof createBillingPortalReporter>,
     billingClient: BillingClient,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): void {
     paymentRecoveryToasts.push(
       toast.warning(t('g.warning'), {
@@ -516,20 +516,20 @@ export function useSubscriptionCheckout(
               portal.blocked(billingClient)
             }
             armPaymentRecoveryReturnRefresh()
-          }
-        }
-      })
+          },
+        },
+      }),
     )
   }
 
   function reportRecoveryPortalFailure(
     refusal: unknown,
     portalError: unknown,
-    showsNotice: boolean
+    showsNotice: boolean,
   ): void {
     reportError(portalError, {
       surface: 'workspace',
-      errorType: 'billing_portal_open_failure'
+      errorType: 'billing_portal_open_failure',
     })
     if (showsNotice) return
     showSubscribeError(hasPaymentRecoveryCode(refusal) ? refusal : portalError)
@@ -537,7 +537,7 @@ export function useSubscriptionCheckout(
 
   async function recoverOutstandingPayment(
     error: unknown,
-    isCurrent: () => boolean = () => true
+    isCurrent: () => boolean = () => true,
   ) {
     if (!(await requiresPaymentRecovery(error)) || !isCurrent()) return null
 
@@ -558,8 +558,8 @@ export function useSubscriptionCheckout(
       if (!portalUrl) {
         throw new Error(
           t('toastMessages.failedToAccessBillingPortal', {
-            error: t('toastMessages.invalidBillingPortalUrl')
-          })
+            error: t('toastMessages.invalidBillingPortalUrl'),
+          }),
         )
       }
       if (openBillingUrl(portalUrl.href)) {
@@ -583,7 +583,7 @@ export function useSubscriptionCheckout(
   async function refreshExpiredProrationQuote(
     error: unknown,
     planSlug: string,
-    options?: PreviewSubscribeOptions
+    options?: PreviewSubscribeOptions,
   ): Promise<boolean> {
     if (!hasErrorCode(error, 'PRORATION_QUOTE_EXPIRED')) return false
 
@@ -591,7 +591,7 @@ export function useSubscriptionCheckout(
     try {
       freshPreview = await previewSubscribe(
         planSlug,
-        withCurrentPromotion(options)
+        withCurrentPromotion(options),
       )
     } catch (previewError) {
       if (!(await recoverOutstandingPayment(previewError))) {
@@ -602,7 +602,7 @@ export function useSubscriptionCheckout(
     if (!isReactivationCapablePreview(freshPreview)) {
       resetToPricing()
       toast.error(t('g.error'), {
-        description: t('subscription.preview.reactivation.unavailable')
+        description: t('subscription.preview.reactivation.unavailable'),
       })
       return true
     }
@@ -615,21 +615,21 @@ export function useSubscriptionCheckout(
       description: t(
         amountChanged
           ? 'subscription.preview.reactivation.amountChanged'
-          : 'subscription.preview.reactivation.confirmationRequired'
-      )
+          : 'subscription.preview.reactivation.confirmationRequired',
+      ),
     })
     return true
   }
 
   async function isStillBlockedAfterPreviewRefresh(
     planSlug: string,
-    options?: PreviewSubscribeOptions
+    options?: PreviewSubscribeOptions,
   ): Promise<boolean> {
     let freshPreview: PreviewSubscribeResponse | null = null
     try {
       freshPreview = await previewSubscribe(
         planSlug,
-        withCurrentPromotion(options)
+        withCurrentPromotion(options),
       )
     } catch (error) {
       const recovery = await recoverOutstandingPayment(error)
@@ -652,14 +652,14 @@ export function useSubscriptionCheckout(
       installPreview(freshPreview)
       if (!amountChanged) return false
       toast.error(t('g.error'), {
-        description: t('subscription.preview.reactivation.amountChanged')
+        description: t('subscription.preview.reactivation.amountChanged'),
       })
       return true
     }
     reactivationRequired.value = false
     resetToPricing()
     toast.error(t('g.error'), {
-      description: t('subscription.preview.reactivation.unavailable')
+      description: t('subscription.preview.reactivation.unavailable'),
     })
     return true
   }
@@ -687,13 +687,13 @@ export function useSubscriptionCheckout(
 
   async function showTeamToPersonalDowngrade(
     planSlug: string,
-    tierKey: CheckoutTierKey
+    tierKey: CheckoutTierKey,
   ): Promise<void> {
     const result =
       await useBillingDialogsAccess().showDowngradeToPersonalDialog({
         planName: t(`subscription.tiers.${tierKey}.name`),
         planSlug,
-        paymentIntentSource
+        paymentIntentSource,
       })
     if (!result) return
 
@@ -703,16 +703,16 @@ export function useSubscriptionCheckout(
       cycle: selectedBillingCycle.value,
       checkoutType: 'change',
       billingOpId: result.response.billing_op_id,
-      paymentIntentSource
+      paymentIntentSource,
     })
     await handleSubscribeResponse(
       result.response,
       {
         tier: tierKey,
         cycle: selectedBillingCycle.value,
-        checkoutType: 'change'
+        checkoutType: 'change',
       },
-      false
+      false,
     )
   }
 
@@ -734,7 +734,7 @@ export function useSubscriptionCheckout(
 
   function getApiPlanSlug(
     tierKey: CheckoutTierKey,
-    billingCycle: BillingCycle
+    billingCycle: BillingCycle,
   ): string | null {
     return findPlanSlug(plans.value, tierKey, billingCycle)
   }
@@ -761,7 +761,7 @@ export function useSubscriptionCheckout(
       outcome: 'pending',
       tier: payload.tierKey,
       cycle: payload.billingCycle,
-      payment_intent_source: paymentIntentSource
+      payment_intent_source: paymentIntentSource,
     })
     const { tierKey, billingCycle } = payload
 
@@ -780,7 +780,7 @@ export function useSubscriptionCheckout(
       }
       if (!planSlug) {
         toast.error(t('subscription.unableToSubscribe'), {
-          description: t('subscription.planNotAvailable')
+          description: t('subscription.planNotAvailable'),
         })
         return
       }
@@ -792,7 +792,7 @@ export function useSubscriptionCheckout(
         openHostedBillingTab('checkout', {
           plan: planSlug,
           source: paymentIntentSource,
-          journeyId: enteredJourney?.journey_id
+          journeyId: enteredJourney?.journey_id,
         })
       ) {
         handOffCheckoutJourney()
@@ -806,11 +806,11 @@ export function useSubscriptionCheckout(
         if (journey) {
           trackCheckoutJourneyPhase(journey, {
             phase: 'preview_failed',
-            failure_category: 'unknown'
+            failure_category: 'unknown',
           })
         }
         toast.error(t('subscription.unableToSubscribe'), {
-          description: response?.reason || t('subscription.planNotAvailable')
+          description: response?.reason || t('subscription.planNotAvailable'),
         })
         return
       }
@@ -826,12 +826,12 @@ export function useSubscriptionCheckout(
       if (journey) {
         trackCheckoutJourneyPhase(journey, {
           phase: 'preview_failed',
-          failure_category: categorizeBillingApiError(error)
+          failure_category: categorizeBillingApiError(error),
         })
       }
       toast.error(t('g.error'), {
         description:
-          getErrorMessage(error) ?? t('subscription.previewLoadFailed')
+          getErrorMessage(error) ?? t('subscription.previewLoadFailed'),
       })
     } finally {
       isLoadingPreview.value = false
@@ -854,19 +854,19 @@ export function useSubscriptionCheckout(
       tier: 'team',
       cycle: payload.billingCycle,
       checkout_type: checkoutType,
-      payment_intent_source: paymentIntentSource
+      payment_intent_source: paymentIntentSource,
     })
     const previewRequestId = ++teamPreviewRequestId
     reactivationRequired.value = false
     selectedTeamCheckout.value = {
       stop: payload.stop,
-      checkoutType
+      checkoutType,
     }
     selectedBillingCycle.value = payload.billingCycle
     selectedTierKey.value = null
     previewData.value = null
     const enteredJourney = enterCheckoutJourney(
-      `team:${payload.stop.id}:${payload.billingCycle}`
+      `team:${payload.stop.id}:${payload.billingCycle}`,
     )
 
     if (
@@ -875,7 +875,7 @@ export function useSubscriptionCheckout(
         plan: getTeamPlanSlug(payload.billingCycle),
         teamCreditStopId: payload.stop.id,
         source: paymentIntentSource,
-        journeyId: enteredJourney?.journey_id
+        journeyId: enteredJourney?.journey_id,
       })
     ) {
       handOffCheckoutJourney()
@@ -886,7 +886,7 @@ export function useSubscriptionCheckout(
     const teamCreditStopId = payload.stop.id
     if (!teamCreditStopId) {
       toast.error(t('subscription.teamPlan.name'), {
-        description: t('subscription.teamPlan.unavailable')
+        description: t('subscription.teamPlan.unavailable'),
       })
       resetToPricing()
       return
@@ -897,13 +897,13 @@ export function useSubscriptionCheckout(
     let previewError: unknown
     try {
       response = await previewSubscribe(getTeamPlanSlug(payload.billingCycle), {
-        teamCreditStopId
+        teamCreditStopId,
       })
     } catch (error) {
       previewError = error
       const recovery = await recoverOutstandingPayment(
         error,
-        () => previewRequestId === teamPreviewRequestId
+        () => previewRequestId === teamPreviewRequestId,
       )
       if (recovery === 'failed') {
         resetToPricing()
@@ -925,7 +925,7 @@ export function useSubscriptionCheckout(
     toast.error(t('subscription.teamPlan.name'), {
       description:
         getErrorMessage(previewError) ??
-        (response?.reason || t('subscription.subscribeFailed'))
+        (response?.reason || t('subscription.subscribeFailed')),
     })
     checkoutStep.value = 'pricing'
     selectedTeamCheckout.value = null
@@ -992,7 +992,7 @@ export function useSubscriptionCheckout(
       const attemptStartedAt = trackSubscriptionStarted({
         tier: tierKey,
         cycle: billingCycle,
-        checkoutType
+        checkoutType,
       })
       if (confirmReactivation && requiresReactivationConfirmation()) {
         await assertReactivationAmountUnchanged(planSlug)
@@ -1009,20 +1009,20 @@ export function useSubscriptionCheckout(
         prorationAt: previewData.value?.is_immediate
           ? previewData.value.proration_at
           : undefined,
-        attemptStartedAt
+        attemptStartedAt,
       }).finally(stopReleasing)
 
       if (response) {
         linkSubmittingJourneyToOperation(
           submittingJourney,
-          response.billing_op_id
+          response.billing_op_id,
         )
         trackWorkspaceCheckoutStarted({
           tier: tierKey,
           cycle: billingCycle,
           checkoutType,
           billingOpId: response.billing_op_id,
-          paymentIntentSource
+          paymentIntentSource,
         })
       }
       await handleSubscribeResponse(
@@ -1031,10 +1031,10 @@ export function useSubscriptionCheckout(
           tier: tierKey,
           cycle: billingCycle,
           checkoutType,
-          attemptStartedAt
+          attemptStartedAt,
         },
         true,
-        mutationToken
+        mutationToken,
       )
       activeCheckoutAttemptStartedAt = undefined
     } catch (error) {
@@ -1049,9 +1049,9 @@ export function useSubscriptionCheckout(
           tier: tierKey,
           cycle: billingCycle,
           checkoutType,
-          attemptStartedAt: activeCheckoutAttemptStartedAt
+          attemptStartedAt: activeCheckoutAttemptStartedAt,
         },
-        error
+        error,
       )
       activeCheckoutAttemptStartedAt = undefined
       if (await recoverOutstandingPayment(error)) return
@@ -1067,8 +1067,9 @@ export function useSubscriptionCheckout(
   function showSubscribeError(error: unknown) {
     attemptErrorToasts.push(
       toast.error(t('g.error'), {
-        description: getErrorMessage(error) ?? t('subscription.subscribeFailed')
-      })
+        description:
+          getErrorMessage(error) ?? t('subscription.subscribeFailed'),
+      }),
     )
   }
 
@@ -1104,7 +1105,7 @@ export function useSubscriptionCheckout(
       paymentIntentSource,
       intent: `${entrySource}:${intent}`,
       uiMode: 'hosted',
-      assignment: resolveCheckoutAssignment(api.getServerFeatures())
+      assignment: resolveCheckoutAssignment(api.getServerFeatures()),
     })
     if (resolved.status === 'blocked') return null
 
@@ -1116,7 +1117,7 @@ export function useSubscriptionCheckout(
 
   function linkSubmittingJourneyToOperation(
     submittingJourney: CheckoutJourneyRecord | null,
-    billingOpId: string
+    billingOpId: string,
   ): void {
     if (
       !submittingJourney ||
@@ -1128,13 +1129,13 @@ export function useSubscriptionCheckout(
     if (linked) {
       trackCheckoutJourneyPhase(linked, {
         phase: 'operation_linked',
-        billing_op_id: billingOpId
+        billing_op_id: billingOpId,
       })
     }
   }
 
   function trackSubscriptionStarted(
-    context: SubscriptionOutcomeContext
+    context: SubscriptionOutcomeContext,
   ): number | undefined {
     if (activeCheckoutAttemptStartedAt !== undefined) {
       return activeCheckoutAttemptStartedAt
@@ -1150,7 +1151,7 @@ export function useSubscriptionCheckout(
       tier: context.tier,
       cycle: context.cycle,
       checkout_type: context.checkoutType,
-      payment_intent_source: paymentIntentSource
+      payment_intent_source: paymentIntentSource,
     })
     telemetry?.trackBillingEvent({
       operation: 'operation',
@@ -1161,7 +1162,7 @@ export function useSubscriptionCheckout(
       tier: context.tier,
       cycle: context.cycle,
       checkout_type: context.checkoutType,
-      payment_intent_source: paymentIntentSource
+      payment_intent_source: paymentIntentSource,
     })
     return activeCheckoutAttemptStartedAt
   }
@@ -1169,7 +1170,7 @@ export function useSubscriptionCheckout(
   function trackSubscriptionFailure(
     context: SubscriptionOutcomeContext,
     error?: unknown,
-    errorCode?: 'missing_checkout_response'
+    errorCode?: 'missing_checkout_response',
   ) {
     if (context.attemptStartedAt === undefined) return
 
@@ -1187,7 +1188,7 @@ export function useSubscriptionCheckout(
       payment_intent_source: paymentIntentSource,
       failure_category: failureCategory,
       ...(errorCode && { error_code: errorCode }),
-      duration_ms: Date.now() - context.attemptStartedAt
+      duration_ms: Date.now() - context.attemptStartedAt,
     })
     if (error instanceof SettledOperationError) return
     telemetry?.trackBillingEvent({
@@ -1202,13 +1203,13 @@ export function useSubscriptionCheckout(
       payment_intent_source: paymentIntentSource,
       failure_category: failureCategory,
       ...(errorCode && { error_code: errorCode }),
-      duration_ms: Date.now() - context.attemptStartedAt
+      duration_ms: Date.now() - context.attemptStartedAt,
     })
   }
 
   function announceChargedSubscriptionInPlaceOfPoller() {
     toast.success(t('billingOperation.subscriptionSuccess'), {
-      duration: 5000
+      duration: 5000,
     })
   }
 
@@ -1216,7 +1217,7 @@ export function useSubscriptionCheckout(
     response: SettledSubscribeResponse | void,
     context: SubscriptionOutcomeContext,
     shouldTrackSubscriptionSuccess = true,
-    mutationToken = NO_MUTATION_LOCK
+    mutationToken = NO_MUTATION_LOCK,
   ): Promise<void> {
     if (!response) {
       trackSubscriptionFailure(context, undefined, 'missing_checkout_response')
@@ -1238,7 +1239,7 @@ export function useSubscriptionCheckout(
           checkout_type: context.checkoutType,
           payment_intent_source: paymentIntentSource,
           billing_op_id: response.billing_op_id,
-          duration_ms: durationMs
+          duration_ms: durationMs,
         })
         if (!response.operationObserved) {
           telemetry?.trackBillingEvent({
@@ -1252,7 +1253,7 @@ export function useSubscriptionCheckout(
             checkout_type: context.checkoutType,
             payment_intent_source: paymentIntentSource,
             billing_op_id: response.billing_op_id,
-            duration_ms: durationMs
+            duration_ms: durationMs,
           })
         }
         if (response.requiredPayment) {
@@ -1261,7 +1262,7 @@ export function useSubscriptionCheckout(
             cycle: context.cycle,
             checkout_type: context.checkoutType,
             payment_intent_source: paymentIntentSource,
-            billing_op_id: response.billing_op_id
+            billing_op_id: response.billing_op_id,
           })
         }
       }
@@ -1289,9 +1290,9 @@ export function useSubscriptionCheckout(
               onClick: () => {
                 if (activeCheckoutOperationId.value !== opId) return
                 window.open(paymentMethodUrl, '_blank')
-              }
-            }
-          })
+              },
+            },
+          }),
         )
       }
     }
@@ -1299,13 +1300,13 @@ export function useSubscriptionCheckout(
       response.billing_op_id,
       context,
       checkoutPaymentMethodUrl,
-      mutationToken
+      mutationToken,
     )
   }
 
   function savePendingCheckout(
     operationId: string,
-    context: SubscriptionOutcomeContext
+    context: SubscriptionOutcomeContext,
   ): void {
     const workspaceId = workspaceStore.activeWorkspaceId
     const ownerUid = useAuthStore().userId
@@ -1322,9 +1323,9 @@ export function useSubscriptionCheckout(
         selection: {
           planMode: 'team',
           teamCreditStopId,
-          billingCycle: context.cycle
+          billingCycle: context.cycle,
         },
-        attemptedAt
+        attemptedAt,
       })
       return
     }
@@ -1336,9 +1337,9 @@ export function useSubscriptionCheckout(
       selection: {
         planMode: 'personal',
         tierKey: context.tier,
-        billingCycle: context.cycle
+        billingCycle: context.cycle,
       },
-      attemptedAt
+      attemptedAt,
     })
   }
 
@@ -1346,7 +1347,7 @@ export function useSubscriptionCheckout(
     opId: string,
     context: SubscriptionOutcomeContext,
     paymentMethodUrl: string | undefined,
-    mutationToken: number
+    mutationToken: number,
   ) {
     activeCheckoutOperationId.value = opId
     const metadata = {
@@ -1355,12 +1356,12 @@ export function useSubscriptionCheckout(
       checkoutType: context.checkoutType,
       paymentIntentSource,
       attemptStartedAt: context.attemptStartedAt,
-      paymentMethodUrl
+      paymentMethodUrl,
     }
     const terminalOperation = billingOperationStore.startOperation(
       opId,
       'subscription',
-      metadata
+      metadata,
     )
     isSubscribing.value = false
     finishCheckoutMutation(mutationToken)
@@ -1385,7 +1386,7 @@ export function useSubscriptionCheckout(
         if (checkoutMutationOwner !== mutationToken) return
         activeCheckoutOperationId.value = operation.opId
         releaseSubmit(mutationToken)
-      }
+      },
     )
     return stop
   }
@@ -1411,7 +1412,7 @@ export function useSubscriptionCheckout(
     const teamCheckout = selectedTeamCheckout.value
     if (!teamCheckout.stop.id) {
       toast.error(t('subscription.teamPlan.name'), {
-        description: t('subscription.teamPlan.unavailable')
+        description: t('subscription.teamPlan.unavailable'),
       })
       finishCheckoutMutation(mutationToken)
       return
@@ -1426,18 +1427,18 @@ export function useSubscriptionCheckout(
       await fetchStatus()
       if (!confirmReactivation && requiresReactivationConfirmation()) {
         const blocked = await isStillBlockedAfterPreviewRefresh(planSlug, {
-          teamCreditStopId: stop.id
+          teamCreditStopId: stop.id,
         })
         if (blocked) return
       }
       const attemptStartedAt = trackSubscriptionStarted({
         tier: 'team',
         cycle: billingCycle,
-        checkoutType
+        checkoutType,
       })
       if (confirmReactivation && requiresReactivationConfirmation()) {
         await assertReactivationAmountUnchanged(planSlug, {
-          teamCreditStopId: stop.id
+          teamCreditStopId: stop.id,
         })
       }
       const submittingJourney = getActiveCheckoutJourney()
@@ -1454,20 +1455,20 @@ export function useSubscriptionCheckout(
         prorationAt: previewData.value?.is_immediate
           ? previewData.value.proration_at
           : undefined,
-        attemptStartedAt
+        attemptStartedAt,
       }).finally(stopReleasing)
 
       if (response) {
         linkSubmittingJourneyToOperation(
           submittingJourney,
-          response.billing_op_id
+          response.billing_op_id,
         )
         trackWorkspaceCheckoutStarted({
           tier: 'team',
           cycle: billingCycle,
           checkoutType,
           billingOpId: response.billing_op_id,
-          paymentIntentSource
+          paymentIntentSource,
         })
       }
       await handleSubscribeResponse(
@@ -1476,17 +1477,17 @@ export function useSubscriptionCheckout(
           tier: 'team',
           cycle: billingCycle,
           checkoutType,
-          attemptStartedAt
+          attemptStartedAt,
         },
         true,
-        mutationToken
+        mutationToken,
       )
       activeCheckoutAttemptStartedAt = undefined
     } catch (error) {
       if (
         hasErrorCode(error, 'REACTIVATION_CONFIRMATION_REQUIRED') &&
         (await isStillBlockedAfterPreviewRefresh(planSlug, {
-          teamCreditStopId: stop.id
+          teamCreditStopId: stop.id,
         }))
       ) {
         return
@@ -1496,15 +1497,15 @@ export function useSubscriptionCheckout(
           tier: 'team',
           cycle: billingCycle,
           checkoutType,
-          attemptStartedAt: activeCheckoutAttemptStartedAt
+          attemptStartedAt: activeCheckoutAttemptStartedAt,
         },
-        error
+        error,
       )
       activeCheckoutAttemptStartedAt = undefined
       if (await recoverOutstandingPayment(error)) return
       if (
         await refreshExpiredProrationQuote(error, planSlug, {
-          teamCreditStopId: stop.id
+          teamCreditStopId: stop.id,
         })
       )
         return
@@ -1528,14 +1529,14 @@ export function useSubscriptionCheckout(
 
     telemetry?.trackResubscribeClicked({
       source,
-      payment_intent_source: paymentIntentSource
+      payment_intent_source: paymentIntentSource,
     })
     telemetry?.trackBillingEvent({
       operation: 'resubscribe',
       stage: 'started',
       outcome: 'pending',
       source,
-      payment_intent_source: paymentIntentSource
+      payment_intent_source: paymentIntentSource,
     })
     isResubscribing.value = true
     try {
@@ -1547,7 +1548,7 @@ export function useSubscriptionCheckout(
           outcome: 'success',
           source,
           payment_intent_source: paymentIntentSource,
-          duration_ms: Date.now() - startedAt
+          duration_ms: Date.now() - startedAt,
         })
       }
       toast.success(t('subscription.resubscribeSuccess'), { duration: 5000 })
@@ -1561,12 +1562,12 @@ export function useSubscriptionCheckout(
         payment_intent_source: paymentIntentSource,
         failure_category: categorizeBillingApiError(error),
         ...(isWorkspaceResubscribe && {
-          duration_ms: Date.now() - startedAt
-        })
+          duration_ms: Date.now() - startedAt,
+        }),
       })
       toast.error(t('g.error'), {
         description:
-          getErrorMessage(error) ?? t('subscription.resubscribeFailed')
+          getErrorMessage(error) ?? t('subscription.resubscribeFailed'),
       })
     } finally {
       isResubscribing.value = false
@@ -1602,6 +1603,6 @@ export function useSubscriptionCheckout(
     handleAddCreditCard: handleSubscription,
     handleConfirmTransition: handleSubscription,
     handleTeamSubscribe: handleTeamSubscription,
-    handleResubscribe
+    handleResubscribe,
   }
 }

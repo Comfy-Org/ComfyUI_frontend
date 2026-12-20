@@ -4,7 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -34,7 +34,7 @@ describe('orderE2eCoverage', () => {
     const order = await orderE2eCoverage(
       { current: 'ancestor', baseline: null },
       HEAD,
-      always('ahead')
+      always('ahead'),
     )
 
     expect(order).toEqual({ usable: true, withheld: [] })
@@ -44,7 +44,7 @@ describe('orderE2eCoverage', () => {
     const order = await orderE2eCoverage(
       { current: HEAD, baseline: null },
       HEAD,
-      () => Promise.reject(new Error('no comparison should be needed'))
+      () => Promise.reject(new Error('no comparison should be needed')),
     )
 
     expect(order).toEqual({ usable: true, withheld: [] })
@@ -52,12 +52,12 @@ describe('orderE2eCoverage', () => {
 
   it.for<[relation: CommitRelation, description: string]>([
     ['behind', 'measured on a descendant'],
-    ['diverged', 'measured on a commit off this line']
+    ['diverged', 'measured on a commit off this line'],
   ])('withholds coverage %s (%s)', async ([relation]) => {
     const order = await orderE2eCoverage(
       { current: 'elsewhere', baseline: 'older' },
       HEAD,
-      always(relation)
+      always(relation),
     )
 
     expect(order.usable).toBe(false)
@@ -65,8 +65,8 @@ describe('orderE2eCoverage', () => {
       {
         target: 'current',
         reason:
-          'E2E coverage was measured on elsewhere, which this commit does not contain'
-      }
+          'E2E coverage was measured on elsewhere, which this commit does not contain',
+      },
     ])
   })
 
@@ -74,7 +74,7 @@ describe('orderE2eCoverage', () => {
     const order = await orderE2eCoverage(
       { current: 'elsewhere', baseline: null },
       HEAD,
-      always('unknown')
+      always('unknown'),
     )
 
     expect(order.usable).toBe(false)
@@ -82,8 +82,8 @@ describe('orderE2eCoverage', () => {
       {
         target: 'current',
         reason:
-          'E2E coverage at elsewhere could not be ordered against this commit'
-      }
+          'E2E coverage at elsewhere could not be ordered against this commit',
+      },
     ])
   })
 
@@ -91,14 +91,14 @@ describe('orderE2eCoverage', () => {
     const order = await orderE2eCoverage(
       { current: 'measured', baseline: 'older' },
       HEAD,
-      relating({ 'measured->head-sha': 'ahead', 'older->measured': 'unknown' })
+      relating({ 'measured->head-sha': 'ahead', 'older->measured': 'unknown' }),
     )
 
     expect(order.withheld).toEqual([
       {
         target: 'baseline',
-        reason: 'E2E baseline older could not be ordered against measured'
-      }
+        reason: 'E2E baseline older could not be ordered against measured',
+      },
     ])
   })
 
@@ -108,8 +108,8 @@ describe('orderE2eCoverage', () => {
       HEAD,
       relating({
         'measured->head-sha': 'ahead',
-        'measured->measured': 'identical'
-      })
+        'measured->measured': 'identical',
+      }),
     )
 
     expect(order).toEqual({ usable: true, withheld: [] })
@@ -119,15 +119,15 @@ describe('orderE2eCoverage', () => {
     const order = await orderE2eCoverage(
       { current: 'measured', baseline: 'newer' },
       HEAD,
-      relating({ 'measured->head-sha': 'ahead', 'newer->measured': 'behind' })
+      relating({ 'measured->head-sha': 'ahead', 'newer->measured': 'behind' }),
     )
 
     expect(order.usable).toBe(false)
     expect(order.withheld).toEqual([
       {
         target: 'baseline',
-        reason: 'E2E baseline newer is not behind measured'
-      }
+        reason: 'E2E baseline newer is not behind measured',
+      },
     ])
   })
 
@@ -135,7 +135,7 @@ describe('orderE2eCoverage', () => {
     const order = await orderE2eCoverage(
       { current: null, baseline: 'identified' },
       HEAD,
-      always('ahead')
+      always('ahead'),
     )
 
     expect(order.usable).toBe(false)
@@ -143,8 +143,8 @@ describe('orderE2eCoverage', () => {
       {
         target: 'baseline',
         reason:
-          'E2E coverage names no commit to order against baseline identified'
-      }
+          'E2E coverage names no commit to order against baseline identified',
+      },
     ])
   })
 
@@ -152,7 +152,7 @@ describe('orderE2eCoverage', () => {
     const order = await orderE2eCoverage(
       { current: null, baseline: null },
       HEAD,
-      always('ahead')
+      always('ahead'),
     )
 
     expect(order).toEqual({ usable: true, withheld: [] })
@@ -168,7 +168,7 @@ describe('coverage-e2e-order.ts', () => {
         mkdirSync(join(root, directory), { recursive: true })
         writeFileSync(
           join(root, directory, 'coverage-metadata.json'),
-          JSON.stringify({ complete: true, sourceSha })
+          JSON.stringify({ complete: true, sourceSha }),
         )
       },
       run() {
@@ -182,18 +182,18 @@ describe('coverage-e2e-order.ts', () => {
             GITHUB_TOKEN: '',
             GITHUB_REPOSITORY: 'o/r',
             HEAD_SHA: HEAD,
-            GITHUB_OUTPUT: output
-          }
+            GITHUB_OUTPUT: output,
+          },
         })
         return {
           status: result.status,
           output: `${result.stdout}${result.stderr}`,
-          kept: (directory: string) => existsSync(join(root, directory))
+          kept: (directory: string) => existsSync(join(root, directory)),
         }
       },
       [Symbol.dispose]() {
         rmSync(root, { recursive: true, force: true })
-      }
+      },
     }
   }
 

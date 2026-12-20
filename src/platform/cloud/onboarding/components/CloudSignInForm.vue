@@ -77,7 +77,7 @@ import AppPasswordInput from '@/components/common/AppPasswordInput.vue'
 import Message from '@comfyorg/design-system/message/Message'
 import {
   CLOUD_AUTH_FIELD_CLASS,
-  CLOUD_AUTH_LABEL_CLASS
+  CLOUD_AUTH_LABEL_CLASS,
 } from '@/platform/cloud/onboarding/constants/authClasses'
 import { signInSchema } from '@/platform/auth/signin/signInSchema'
 import type { SignInData } from '@/platform/auth/signin/signInSchema'
@@ -102,7 +102,7 @@ const emailInputId = 'cloud-sign-in-email'
 
 const { handleSubmit, meta } = useForm({
   validationSchema: signInSchema,
-  initialValues: { email: '', password: '' }
+  initialValues: { email: '', password: '' },
 })
 
 const onSubmit = handleSubmit((values) => emit('submit', values))

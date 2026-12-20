@@ -7,17 +7,17 @@ import { computed, nextTick } from 'vue'
 vi.mock(import('@/platform/billing/api/billingApi'))
 
 const railState = vi.hoisted(() => ({
-  rail: null as { readPlans: ReturnType<typeof vi.fn> } | null
+  rail: null as { readPlans: ReturnType<typeof vi.fn> } | null,
 }))
 const identityState = vi.hoisted(() => ({ userId: 'user-1' }))
 vi.mock<unknown>(import('@/platform/auth/composables/useCurrentUser'), () => ({
   useCurrentUser: () => ({
-    resolvedUserInfo: computed(() => ({ id: identityState.userId }))
-  })
+    resolvedUserInfo: computed(() => ({ id: identityState.userId })),
+  }),
 }))
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingReadRail'),
-  () => ({ useBillingReadRail: () => railState.rail })
+  () => ({ useBillingReadRail: () => railState.rail }),
 )
 
 const buildPlan = (overrides: Partial<Plan> = {}): Plan => ({
@@ -32,9 +32,9 @@ const buildPlan = (overrides: Partial<Plan> = {}): Plan => ({
   seat_summary: {
     seat_count: 1,
     total_cost_cents: 2000,
-    total_credits_cents: 4200
+    total_credits_cents: 4200,
   },
-  ...overrides
+  ...overrides,
 })
 
 const importUseBillingPlans = async () => {
@@ -42,7 +42,7 @@ const importUseBillingPlans = async () => {
     await Promise.all([
       import('@/platform/billing/subscription/composables/useBillingPlans'),
       import('@/platform/billing/api/billingApi'),
-      import('@comfyorg/telemetry/reportError')
+      import('@comfyorg/telemetry/reportError'),
     ])
   return { useBillingPlans, billingApi, reportError }
 }
@@ -52,7 +52,7 @@ describe('useBillingPlans', () => {
     vi.resetModules()
     railState.rail = null
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-1'
+      activeWorkspaceId: 'workspace-1',
     })
     identityState.userId = 'user-1'
   })
@@ -62,11 +62,11 @@ describe('useBillingPlans', () => {
       const { useBillingPlans, billingApi } = await importUseBillingPlans()
       const apiPlans = [
         buildPlan({ slug: 'standard-monthly', duration: 'MONTHLY' }),
-        buildPlan({ slug: 'creator-annual', duration: 'ANNUAL' })
+        buildPlan({ slug: 'creator-annual', duration: 'ANNUAL' }),
       ]
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
         current_plan_slug: 'standard-monthly',
-        plans: apiPlans
+        plans: apiPlans,
       })
 
       const { fetchPlans, plans, currentPlanSlug, error, isLoading } =
@@ -83,7 +83,7 @@ describe('useBillingPlans', () => {
     it('normalizes missing current_plan_slug to null', async () => {
       const { useBillingPlans, billingApi } = await importUseBillingPlans()
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
-        plans: [buildPlan()]
+        plans: [buildPlan()],
       })
 
       const { fetchPlans, currentPlanSlug } = useBillingPlans()
@@ -105,20 +105,20 @@ describe('useBillingPlans', () => {
               action: 'subscribe',
               list_price_cents: 70_000,
               price_cents: 66_500,
-              period_charge_cents: 66_500
+              period_charge_cents: 66_500,
             },
             yearly: {
               action: 'subscribe',
               list_price_cents: 70_000,
               price_cents: 63_000,
-              period_charge_cents: 756_000
-            }
-          }
-        ]
+              period_charge_cents: 756_000,
+            },
+          },
+        ],
       }
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
         plans: [buildPlan()],
-        team_credit_stops: stops
+        team_credit_stops: stops,
       })
 
       const { fetchPlans, teamCreditStops } = useBillingPlans()
@@ -132,17 +132,17 @@ describe('useBillingPlans', () => {
       const { useBillingPlans, billingApi } = await importUseBillingPlans()
       const cancelProjectChange = {
         freezes_projects: [{ id: 'p1', name: 'Marketing' }],
-        over_project_limit: false
+        over_project_limit: false,
       }
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
         plans: [buildPlan()],
-        cancel_project_change: cancelProjectChange
+        cancel_project_change: cancelProjectChange,
       })
 
       const {
         fetchPlans,
         cancelProjectChange: exposed,
-        catalogRevision
+        catalogRevision,
       } = useBillingPlans()
       const revisionBefore = catalogRevision.value
 
@@ -156,31 +156,31 @@ describe('useBillingPlans', () => {
       {
         name: 'a recognized recovery',
         recovery: { billing_op_id: 'op-signup', reason: 'payment_required' },
-        adopted: { billing_op_id: 'op-signup', reason: 'payment_required' }
+        adopted: { billing_op_id: 'op-signup', reason: 'payment_required' },
       },
       {
         name: 'an unrecognized recovery reason',
         recovery: Object.assign(
           { billing_op_id: 'op-signup', reason: 'payment_required' as const },
-          { reason: 'future_reason' }
+          { reason: 'future_reason' },
         ),
-        adopted: null
+        adopted: null,
       },
       {
         name: 'a recovery without an operation',
         recovery: Object.assign(
           { billing_op_id: 'op-signup', reason: 'payment_required' as const },
-          { billing_op_id: undefined }
+          { billing_op_id: undefined },
         ),
-        adopted: null
-      }
+        adopted: null,
+      },
     ] as const)(
       'adopts only a valid signup payment recovery: $name',
       async ({ recovery, adopted }) => {
         const { useBillingPlans, billingApi } = await importUseBillingPlans()
         vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
           plans: [buildPlan()],
-          subscription_payment_recovery: recovery
+          subscription_payment_recovery: recovery,
         })
 
         const { fetchPlans, plans, subscriptionPaymentRecovery } =
@@ -190,13 +190,13 @@ describe('useBillingPlans', () => {
 
         expect(subscriptionPaymentRecovery.value).toEqual(adopted)
         expect(plans.value).toHaveLength(1)
-      }
+      },
     )
 
     it('leaves teamCreditStops null when the response omits it', async () => {
       const { useBillingPlans, billingApi } = await importUseBillingPlans()
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
-        plans: [buildPlan()]
+        plans: [buildPlan()],
       })
 
       const { fetchPlans, teamCreditStops } = useBillingPlans()
@@ -213,7 +213,7 @@ describe('useBillingPlans', () => {
         () =>
           new Promise((resolve) => {
             resolveFetch = resolve
-          })
+          }),
       )
 
       const { fetchPlans, isLoading, plans } = useBillingPlans()
@@ -244,16 +244,16 @@ describe('useBillingPlans', () => {
           () =>
             new Promise((resolve) => {
               resolveFirst = resolve
-            })
+            }),
         )
         .mockResolvedValueOnce({
-          plans: [buildPlan({ slug: 'creator-monthly' })]
+          plans: [buildPlan({ slug: 'creator-monthly' })],
         })
       const { fetchPlans, plans } = useBillingPlans()
 
       const first = fetchPlans()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-2'
+        activeWorkspaceId: 'workspace-2',
       })
       const second = fetchPlans()
       await second
@@ -271,7 +271,7 @@ describe('useBillingPlans', () => {
         () =>
           new Promise((resolve) => {
             resolvers.push(resolve)
-          })
+          }),
       )
       const { fetchPlans } = useBillingPlans()
 
@@ -280,7 +280,7 @@ describe('useBillingPlans', () => {
         firstResolved = true
       })
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-2'
+        activeWorkspaceId: 'workspace-2',
       })
       const second = fetchPlans()
       resolvers[0]({ plans: [buildPlan({ slug: 'old-scope' })] })
@@ -299,17 +299,17 @@ describe('useBillingPlans', () => {
         () =>
           new Promise((resolve) => {
             resolvers.push(resolve)
-          })
+          }),
       )
       const { fetchPlans, plans } = useBillingPlans()
 
       const firstA = fetchPlans()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-2'
+        activeWorkspaceId: 'workspace-2',
       })
       const workspaceB = fetchPlans()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-1'
+        activeWorkspaceId: 'workspace-1',
       })
       const secondA = fetchPlans()
 
@@ -329,18 +329,18 @@ describe('useBillingPlans', () => {
         () =>
           new Promise((resolve) => {
             resolvers.push(resolve)
-          })
+          }),
       )
       const { fetchPlans, plans } = useBillingPlans()
 
       const pending = fetchPlans()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-2'
+        activeWorkspaceId: 'workspace-2',
       })
       resolvers[0]({ plans: [buildPlan({ slug: 'workspace-a' })] })
       await vi.waitFor(() => expect(resolvers).toHaveLength(2))
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-3'
+        activeWorkspaceId: 'workspace-3',
       })
       resolvers[1]({ plans: [buildPlan({ slug: 'workspace-b' })] })
       await vi.waitFor(() => expect(resolvers).toHaveLength(3))
@@ -358,22 +358,22 @@ describe('useBillingPlans', () => {
           () =>
             new Promise((resolve) => {
               resolveFirst = resolve
-            })
+            }),
         )
         .mockResolvedValueOnce({
-          plans: [buildPlan({ slug: 'creator-monthly' })]
+          plans: [buildPlan({ slug: 'creator-monthly' })],
         })
       const { fetchPlans, plans, error } = useBillingPlans()
 
       const first = fetchPlans()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-2'
+        activeWorkspaceId: 'workspace-2',
       })
       resolveFirst({ plans: [buildPlan()] })
       await first
 
       await vi.waitFor(() =>
-        expect(plans.value).toEqual([buildPlan({ slug: 'creator-monthly' })])
+        expect(plans.value).toEqual([buildPlan({ slug: 'creator-monthly' })]),
       )
       expect(billingApi.getBillingPlans).toHaveBeenCalledTimes(2)
       expect(error.value).toBeNull()
@@ -383,7 +383,7 @@ describe('useBillingPlans', () => {
       const { useBillingPlans, billingApi, reportError } =
         await importUseBillingPlans()
       vi.mocked(billingApi.getBillingPlans).mockRejectedValue(
-        new Error('network down')
+        new Error('network down'),
       )
 
       const { fetchPlans, error, isLoading, plans } = useBillingPlans()
@@ -402,9 +402,9 @@ describe('useBillingPlans', () => {
           has_cached_plans: false,
           has_team_credit_stops: false,
           operation: 'load',
-          outcome: 'failed'
+          outcome: 'failed',
         },
-        level: 'warning'
+        level: 'warning',
       })
     })
 
@@ -421,21 +421,21 @@ describe('useBillingPlans', () => {
               action: 'subscribe',
               list_price_cents: 70_000,
               price_cents: 66_500,
-              period_charge_cents: 66_500
+              period_charge_cents: 66_500,
             },
             yearly: {
               action: 'subscribe',
               list_price_cents: 70_000,
               price_cents: 63_000,
-              period_charge_cents: 756_000
-            }
-          }
-        ]
+              period_charge_cents: 756_000,
+            },
+          },
+        ],
       }
       vi.mocked(billingApi.getBillingPlans)
         .mockResolvedValueOnce({
           plans: [buildPlan()],
-          team_credit_stops: stops
+          team_credit_stops: stops,
         })
         .mockRejectedValueOnce(new Error('network down'))
 
@@ -450,9 +450,9 @@ describe('useBillingPlans', () => {
         expect.objectContaining({
           tags: expect.objectContaining({
             has_team_credit_stops: true,
-            outcome: 'recovered'
-          })
-        })
+            outcome: 'recovered',
+          }),
+        }),
       )
     })
 
@@ -471,7 +471,7 @@ describe('useBillingPlans', () => {
       const { useBillingPlans, billingApi, reportError } =
         await importUseBillingPlans()
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
-        plans: undefined
+        plans: undefined,
       } as never)
 
       const { fetchPlans, plans } = useBillingPlans()
@@ -482,8 +482,8 @@ describe('useBillingPlans', () => {
         expect.any(TypeError),
         expect.objectContaining({
           tags: expect.objectContaining({ outcome: 'failed' }),
-          level: 'warning'
-        })
+          level: 'warning',
+        }),
       )
     })
 
@@ -492,7 +492,7 @@ describe('useBillingPlans', () => {
         await importUseBillingPlans()
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
         plans: [buildPlan()],
-        team_credit_stops: { stops: { invalid: true } }
+        team_credit_stops: { stops: { invalid: true } },
       } as never)
 
       const { fetchPlans, teamCreditStops } = useBillingPlans()
@@ -503,8 +503,8 @@ describe('useBillingPlans', () => {
         expect.any(TypeError),
         expect.objectContaining({
           tags: expect.objectContaining({ outcome: 'failed' }),
-          level: 'warning'
-        })
+          level: 'warning',
+        }),
       )
     })
 
@@ -513,7 +513,7 @@ describe('useBillingPlans', () => {
         await importUseBillingPlans()
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
         plans: [buildPlan()],
-        team_credit_stops: null
+        team_credit_stops: null,
       } as never)
 
       const { fetchPlans, plans, teamCreditStops } = useBillingPlans()
@@ -528,13 +528,13 @@ describe('useBillingPlans', () => {
       const { useBillingPlans, billingApi } = await importUseBillingPlans()
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
         plans: [buildPlan()],
-        current_plan_slug: 'standard-monthly'
+        current_plan_slug: 'standard-monthly',
       })
       const { fetchPlans, plans, currentPlanSlug } = useBillingPlans()
       await fetchPlans()
 
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-2'
+        activeWorkspaceId: 'workspace-2',
       })
       await nextTick()
 
@@ -549,7 +549,7 @@ describe('useBillingPlans', () => {
         () =>
           new Promise((resolve) => {
             resolveRead = resolve
-          })
+          }),
       )
       const { fetchPlans } = useBillingPlans()
 
@@ -571,7 +571,7 @@ describe('useBillingPlans', () => {
 
       await fetchPlans()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-2'
+        activeWorkspaceId: 'workspace-2',
       })
       await fetchPlans()
 
@@ -581,10 +581,10 @@ describe('useBillingPlans', () => {
         expect.objectContaining({
           tags: expect.objectContaining({
             has_cached_plans: false,
-            outcome: 'failed'
+            outcome: 'failed',
           }),
-          level: 'warning'
-        })
+          level: 'warning',
+        }),
       )
     })
 
@@ -594,7 +594,7 @@ describe('useBillingPlans', () => {
       vi.mocked(billingApi.getBillingPlans)
         .mockResolvedValueOnce({ plans: [buildPlan()] })
         .mockResolvedValueOnce({
-          plans: [buildPlan({ slug: 'creator-monthly' })]
+          plans: [buildPlan({ slug: 'creator-monthly' })],
         })
       const { fetchPlans, plans } = useBillingPlans()
 
@@ -609,10 +609,10 @@ describe('useBillingPlans', () => {
     it('clears previous error state when a new fetch succeeds', async () => {
       const { useBillingPlans, billingApi } = await importUseBillingPlans()
       vi.mocked(billingApi.getBillingPlans).mockRejectedValueOnce(
-        new Error('first failure')
+        new Error('first failure'),
       )
       vi.mocked(billingApi.getBillingPlans).mockResolvedValueOnce({
-        plans: [buildPlan()]
+        plans: [buildPlan()],
       })
 
       const { fetchPlans, error } = useBillingPlans()
@@ -631,7 +631,7 @@ describe('useBillingPlans', () => {
       const apiPlans = [buildPlan()]
       const readPlans = vi.fn(async () => ({
         status: 'ok' as const,
-        value: { current_plan_slug: 'standard-monthly', plans: apiPlans }
+        value: { current_plan_slug: 'standard-monthly', plans: apiPlans },
       }))
       railState.rail = { readPlans }
 
@@ -650,12 +650,12 @@ describe('useBillingPlans', () => {
           .fn()
           .mockResolvedValueOnce({
             status: 'error' as const,
-            code: 'SUPERSEDED' as const
+            code: 'SUPERSEDED' as const,
           })
           .mockResolvedValueOnce({
             status: 'ok' as const,
-            value: { plans: [buildPlan({ slug: 'replacement' })] }
-          })
+            value: { plans: [buildPlan({ slug: 'replacement' })] },
+          }),
       }
 
       const { useBillingPlans } = await importUseBillingPlans()
@@ -674,16 +674,16 @@ describe('useBillingPlans', () => {
           .fn()
           .mockResolvedValueOnce({
             status: 'error' as const,
-            code: 'REQUEST_FAILED' as const
+            code: 'REQUEST_FAILED' as const,
           })
           .mockResolvedValueOnce({
             status: 'error' as const,
-            code: 'SUPERSEDED' as const
+            code: 'SUPERSEDED' as const,
           })
           .mockResolvedValue({
             status: 'error' as const,
-            code: 'SUPERSEDED' as const
-          })
+            code: 'SUPERSEDED' as const,
+          }),
       }
 
       const { useBillingPlans } = await importUseBillingPlans()
@@ -698,7 +698,7 @@ describe('useBillingPlans', () => {
       expect(plans.value).toEqual([])
       expect(
         error.value,
-        'a superseded read published no catalog, so it may not clear the explanation for the empty one on screen'
+        'a superseded read published no catalog, so it may not clear the explanation for the empty one on screen',
       ).toBe(reported)
       expect(railState.rail.readPlans).toHaveBeenCalledTimes(2)
     })
@@ -707,8 +707,8 @@ describe('useBillingPlans', () => {
       railState.rail = {
         readPlans: vi.fn(async () => ({
           status: 'error' as const,
-          code: 'REQUEST_FAILED' as const
-        }))
+          code: 'REQUEST_FAILED' as const,
+        })),
       }
 
       const { useBillingPlans, reportError } = await importUseBillingPlans()
@@ -720,12 +720,12 @@ describe('useBillingPlans', () => {
         expect.any(Error),
         expect.objectContaining({
           errorType: 'cloud_billing_plan_catalog_fallback',
-          tags: expect.objectContaining({ outcome: 'failed' })
-        })
+          tags: expect.objectContaining({ outcome: 'failed' }),
+        }),
       )
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ sentryMode: 'never' })
+        expect.objectContaining({ sentryMode: 'never' }),
       )
     })
 
@@ -733,8 +733,8 @@ describe('useBillingPlans', () => {
       railState.rail = {
         readPlans: vi.fn(async () => ({
           status: 'error' as const,
-          code: 'NOT_AUTHENTICATED' as const
-        }))
+          code: 'NOT_AUTHENTICATED' as const,
+        })),
       }
 
       const { useBillingPlans, reportError } = await importUseBillingPlans()
@@ -746,8 +746,8 @@ describe('useBillingPlans', () => {
         expect.any(Error),
         expect.objectContaining({
           errorType: 'cloud_billing_plan_catalog_fallback',
-          sentryMode: 'never'
-        })
+          sentryMode: 'never',
+        }),
       )
     })
   })
@@ -758,7 +758,7 @@ describe('useBillingPlans', () => {
       const plans = [
         buildPlan({ slug: 'a-monthly', duration: 'MONTHLY' }),
         buildPlan({ slug: 'b-annual', duration: 'ANNUAL' }),
-        buildPlan({ slug: 'c-monthly', duration: 'MONTHLY' })
+        buildPlan({ slug: 'c-monthly', duration: 'MONTHLY' }),
       ]
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({ plans })
 
@@ -768,7 +768,7 @@ describe('useBillingPlans', () => {
 
       expect(monthlyPlans.value.map((p) => p.slug)).toEqual([
         'a-monthly',
-        'c-monthly'
+        'c-monthly',
       ])
       expect(annualPlans.value.map((p) => p.slug)).toEqual(['b-annual'])
     })
@@ -787,7 +787,7 @@ describe('useBillingPlans', () => {
       const { useBillingPlans, billingApi } = await importUseBillingPlans()
       const plan = buildPlan({ slug: 'creator-annual' })
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
-        plans: [plan]
+        plans: [plan],
       })
 
       const { fetchPlans, getPlanBySlug } = useBillingPlans()
@@ -804,8 +804,8 @@ describe('useBillingPlans', () => {
         plans: [
           buildPlan({ slug: 'standard-monthly', tier: 'STANDARD' }),
           buildPlan({ slug: 'creator-monthly', tier: 'CREATOR' }),
-          buildPlan({ slug: 'creator-annual', tier: 'CREATOR' })
-        ]
+          buildPlan({ slug: 'creator-annual', tier: 'CREATOR' }),
+        ],
       })
 
       const { fetchPlans, getPlansForTier } = useBillingPlans()
@@ -814,7 +814,7 @@ describe('useBillingPlans', () => {
 
       expect(getPlansForTier('CREATOR').map((p) => p.slug)).toEqual([
         'creator-monthly',
-        'creator-annual'
+        'creator-annual',
       ])
       expect(getPlansForTier('PRO')).toEqual([])
     })
@@ -823,7 +823,7 @@ describe('useBillingPlans', () => {
       const { useBillingPlans, billingApi } = await importUseBillingPlans()
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
         current_plan_slug: 'standard-monthly',
-        plans: [buildPlan()]
+        plans: [buildPlan()],
       })
 
       const { fetchPlans, isCurrentPlan } = useBillingPlans()
@@ -842,7 +842,7 @@ describe('useBillingPlans', () => {
       const { useBillingPlans, billingApi } = await importUseBillingPlans()
       vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
         current_plan_slug: 'standard-monthly',
-        plans: [buildPlan()]
+        plans: [buildPlan()],
       })
 
       const first = useBillingPlans()

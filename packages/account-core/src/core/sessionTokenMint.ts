@@ -1,6 +1,6 @@
 import {
   zErrorResponse,
-  zExchangeTokenResponse
+  zExchangeTokenResponse,
 } from '@comfyorg/ingest-types/zod'
 
 import { COMFY_CLIENT } from './requestAuth'
@@ -10,14 +10,14 @@ import {
   clocksDivergedSince,
   clockSkewMs,
   deadlineAfter,
-  remainingMs
+  remainingMs,
 } from './serverClock'
 import { SSO_REQUIRED_SERVER_CODE } from './ssoRequired'
 import type {
   AccountCredential,
   WebSession,
   WebSessionErrorCode,
-  WebSessionFailure
+  WebSessionFailure,
 } from './sessionContracts'
 
 export interface SessionTokenMintOptions {
@@ -63,22 +63,22 @@ const STATUS_RULES: Partial<Record<number, StatusRule>> = {
     byServerCode: {
       session_expired: 'SESSION_EXPIRED',
       session_revoked: 'SESSION_REVOKED',
-      TOKEN_REVOKED: 'SESSION_REVOKED'
+      TOKEN_REVOKED: 'SESSION_REVOKED',
     },
-    fallback: 'NO_SESSION'
+    fallback: 'NO_SESSION',
   },
   403: {
     byServerCode: {
       csrf_invalid: 'CSRF_STALE',
       workspace_access_denied: 'WORKSPACE_ACCESS_DENIED',
-      [SSO_REQUIRED_SERVER_CODE]: 'SSO_REQUIRED'
+      [SSO_REQUIRED_SERVER_CODE]: 'SSO_REQUIRED',
     },
-    fallback: 'SESSION_REQUEST_REFUSED'
+    fallback: 'SESSION_REQUEST_REFUSED',
   },
   404: {
     byServerCode: { NOT_FOUND: 'WORKSPACE_ACCESS_DENIED' },
-    fallback: 'SESSION_REQUEST_REFUSED'
-  }
+    fallback: 'SESSION_REQUEST_REFUSED',
+  },
 }
 
 const zServerCode = zErrorResponse.pick({ code: true })
@@ -86,14 +86,14 @@ const zServerCode = zErrorResponse.pick({ code: true })
 function failure(
   code: WebSessionErrorCode,
   httpStatus?: number,
-  serverCode?: string
+  serverCode?: string,
 ): SessionTokenFailure {
   return {
     status: 'error',
     code,
     retryable: code === 'SESSION_UNAVAILABLE',
     ...(httpStatus === undefined ? {} : { httpStatus }),
-    ...(serverCode === undefined ? {} : { serverCode })
+    ...(serverCode === undefined ? {} : { serverCode }),
   }
 }
 
@@ -129,7 +129,7 @@ function codeFor(status: number, serverCode: string | undefined) {
 function classifyFailure(
   response: Response,
   body: unknown,
-  nowMs: number
+  nowMs: number,
 ): SessionTokenFailure {
   const { status } = response
   if (status === 429) return rateLimited(response, nowMs)
@@ -145,7 +145,7 @@ export function createSessionTokenMint({
   getSession,
   now = Date.now,
   refreshBufferMs = DEFAULT_REFRESH_BUFFER_MS,
-  timeoutMs
+  timeoutMs,
 }: SessionTokenMintOptions): SessionTokenMint {
   const tokenUrl = `${apiBaseUrl.replace(/\/+$/, '')}/auth/token`
   const cache = new Map<
@@ -169,7 +169,7 @@ export function createSessionTokenMint({
 
   async function request(
     session: WebSession,
-    workspaceId: string | undefined
+    workspaceId: string | undefined,
   ): Promise<SessionTokenResult> {
     const { signal, release } = timedSignal(undefined, timeoutMs)
     try {
@@ -182,12 +182,12 @@ export function createSessionTokenMint({
           'X-CSRF-Token': session.csrfToken,
           ...(workspaceId === undefined
             ? {}
-            : { 'X-Comfy-Workspace-ID': workspaceId })
+            : { 'X-Comfy-Workspace-ID': workspaceId }),
         },
         body: JSON.stringify(
-          workspaceId === undefined ? {} : { workspace_id: workspaceId }
+          workspaceId === undefined ? {} : { workspace_id: workspaceId },
         ),
-        signal
+        signal,
       })
       const headersAt = now()
       const headersAtMonotonic = performance.now()
@@ -199,8 +199,8 @@ export function createSessionTokenMint({
             deadlineAfter(
               serverExpiry + skewMs - headersAt,
               headersAt,
-              headersAtMonotonic
-            )
+              headersAtMonotonic,
+            ),
           )
         : classifyFailure(response, body, now() - skewMs)
     } catch {
@@ -214,11 +214,11 @@ export function createSessionTokenMint({
     session: WebSession,
     status: number,
     body: unknown,
-    expiryOf: (serverExpiry: number) => Deadline
+    expiryOf: (serverExpiry: number) => Deadline,
   ): SessionTokenResult {
     const parsed = zExchangeTokenResponse.safeParse(body)
     const expiry = expiryOf(
-      parsed.success ? Date.parse(parsed.data.expires_at) : Number.NaN
+      parsed.success ? Date.parse(parsed.data.expires_at) : Number.NaN,
     )
     if (
       !parsed.success ||
@@ -233,7 +233,7 @@ export function createSessionTokenMint({
       uid: session.user.id,
       workspace: parsed.data.workspace,
       role: parsed.data.role,
-      permissions: parsed.data.permissions
+      permissions: parsed.data.permissions,
     }
     expiries.set(credential, expiry)
     return { status: 'ok', credential }
@@ -242,7 +242,7 @@ export function createSessionTokenMint({
   function commit(
     workspaceId: string | undefined,
     generation: number,
-    result: SessionTokenResult
+    result: SessionTokenResult,
   ): void {
     if (generation !== ownerGeneration) return
     if (result.status === 'ok') {
@@ -255,7 +255,7 @@ export function createSessionTokenMint({
     if (result.retryAfterMs !== undefined) {
       rateLimit = {
         until: deadlineAfter(result.retryAfterMs, now()),
-        failure: result
+        failure: result,
       }
     }
   }
@@ -305,6 +305,6 @@ export function createSessionTokenMint({
       const result = await mint(workspaceId)
       if (result.status === 'ok') return result.credential.token
       throw new SessionTokenError(result)
-    }
+    },
   }
 }

@@ -83,14 +83,14 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import type {
   MaterialMode,
-  UpDirection
+  UpDirection,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
 const {
   materialModes = ['original', 'normal', 'wireframe'],
-  hasSkeleton = false
+  hasSkeleton = false,
 } = defineProps<{
   materialModes?: readonly MaterialMode[]
   hasSkeleton?: boolean
@@ -110,7 +110,7 @@ const upDirections: UpDirection[] = [
   '-y',
   '+y',
   '-z',
-  '+z'
+  '+z',
 ]
 
 function toggleUpDirection() {

@@ -15,7 +15,7 @@ import {
   SAVED_NAME,
   SERVED_MARKDOWN_HEADING,
   SERVED_NOTE_TEXT,
-  VIRTUAL_NODE_ADDS
+  VIRTUAL_NODE_ADDS,
 } from '@e2e/fixtures/data/agent/agentVirtualNoteNodes'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
@@ -28,14 +28,14 @@ test.describe(
     test.beforeEach(async ({ page }) => {
       const folders: ModelFolderInfo[] = []
       await page.route('**/api/experiment/models', (route) =>
-        route.fulfill(jsonRoute(folders))
+        route.fulfill(jsonRoute(folders)),
       )
       const jobs: JobsListResponse = {
         jobs: [],
-        pagination: { offset: 0, limit: 200, total: 0, has_more: false }
+        pagination: { offset: 0, limit: 200, total: 0, has_more: false },
       }
       await page.route('**/api/jobs?*', (route) =>
-        route.fulfill(jsonRoute(jobs))
+        route.fulfill(jsonRoute(jobs)),
       )
       const runMode: AgentRunMode = { mode: 'ask_approval', credit_limit: null }
       await page.route('**/api/agent/run-mode', (route) => {
@@ -46,30 +46,30 @@ test.describe(
 
     test('renders Note and MarkdownNote with their own text, and keeps both across a tab switch and a reload', async ({
       agentConversation,
-      page
+      page,
     }, testInfo) => {
       test.setTimeout(120_000)
       const { topbar, vueNodes } = agentConversation
       const noteText = () =>
         vueNodes.getNodeLocator(String(NOTE_ID)).getByLabel('text', {
-          exact: true
+          exact: true,
         })
       const markdownText = () =>
         vueNodes.getNodeLocator(String(MARKDOWN_ID)).getByLabel('text', {
-          exact: true
+          exact: true,
         })
 
       const expectBothNotes = async (
         note = NOTE_TEXT,
-        heading = MARKDOWN_HEADING
+        heading = MARKDOWN_HEADING,
       ) => {
         await expect(noteText()).toHaveValue(note)
         await expect(
           markdownText().getByRole('heading', {
             name: heading,
             level: 1,
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
         await expect(markdownText()).toContainText(MARKDOWN_BODY)
         await expect(markdownText()).not.toContainText(note)
@@ -102,13 +102,13 @@ test.describe(
           .nodes
         expect(savedNodes.find((node) => node.id === NOTE_ID)).toMatchObject({
           type: 'Note',
-          widgets_values: [NOTE_TEXT]
+          widgets_values: [NOTE_TEXT],
         })
         expect(
-          savedNodes.find((node) => node.id === MARKDOWN_ID)
+          savedNodes.find((node) => node.id === MARKDOWN_ID),
         ).toMatchObject({
           type: 'MarkdownNote',
-          widgets_values: [MARKDOWN_TEXT]
+          widgets_values: [MARKDOWN_TEXT],
         })
       })
 
@@ -117,20 +117,20 @@ test.describe(
         agentConversation.replaceInSavedWorkflow(NOTE_TEXT, SERVED_NOTE_TEXT)
         agentConversation.replaceInSavedWorkflow(
           MARKDOWN_HEADING,
-          SERVED_MARKDOWN_HEADING
+          SERVED_MARKDOWN_HEADING,
         )
         const restoredContent = page.waitForResponse(
           (response) =>
             response.request().method() === 'GET' &&
             decodeURIComponent(new URL(response.url()).pathname) ===
               `/api/userdata/workflows/${SAVED_NAME}.json`,
-          { timeout: 60_000 }
+          { timeout: 60_000 },
         )
         await page.reload({ waitUntil: 'domcontentloaded' })
         await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
         const topbar = new Topbar(page)
         await expect(topbar.getWorkflowTab(SAVED_NAME)).toBeVisible({
-          timeout: 30_000
+          timeout: 30_000,
         })
         await topbar.getWorkflowTab(SAVED_NAME).click()
         expect((await restoredContent).ok()).toBe(true)
@@ -139,9 +139,9 @@ test.describe(
         await page.screenshot({ path: afterPath })
         await testInfo.attach('after-reload', {
           path: afterPath,
-          contentType: 'image/png'
+          contentType: 'image/png',
         })
       })
     })
-  }
+  },
 )

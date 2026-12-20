@@ -1,6 +1,6 @@
 import type { LocationQueryRaw } from 'vue-router'
 
-const PAYMENT_PARAMS = ['topup', 'pricing']
+const PAYMENT_PARAMS = ['topup', 'pricing', 'settings']
 const PAYMENT_WORKSPACE_KEY = 'paymentLinkWorkspace'
 
 function readPaymentLinkWorkspace(): unknown {
@@ -26,7 +26,7 @@ export function rememberPaymentLinkWorkspace(query: LocationQueryRaw): void {
 }
 
 export function isPaymentLinkWorkspaceRefused(
-  activeWorkspaceId: string | undefined
+  activeWorkspaceId: string | undefined,
 ): boolean {
   const requested = readPaymentLinkWorkspace()
   return typeof requested === 'string' && requested !== activeWorkspaceId

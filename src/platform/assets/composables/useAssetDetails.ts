@@ -16,7 +16,7 @@ interface MoreAssets {
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
   isLoading: MaybeRefOrGetter<boolean> = false,
-  more?: MoreAssets
+  more?: MoreAssets,
 ) {
   const openAsset = shallowRef<AssetItem | null>(null)
   let lastIndex = -1
@@ -30,7 +30,7 @@ export function useAssetDetails(
   const asset = computed<AssetItem | undefined>(() =>
     index.value === -1
       ? (openAsset.value ?? undefined)
-      : toValue(assets)[index.value]
+      : toValue(assets)[index.value],
   )
 
   function neighbor(list: readonly AssetItem[]) {
@@ -42,7 +42,7 @@ export function useAssetDetails(
       index,
       () => toValue(assets).length,
       () => toValue(isLoading),
-      () => toValue(assets)[index.value]
+      () => toValue(assets)[index.value],
     ],
     ([current, length, loading]) => {
       if (!openAsset.value) return
@@ -61,7 +61,7 @@ export function useAssetDetails(
       }
       if (length === 0) close()
       else if (!heldThroughReload) show(neighbor(toValue(assets)))
-    }
+    },
   )
 
   const moreStatus = ref<MoreAssetsStatus>('idle')
@@ -87,7 +87,7 @@ export function useAssetDetails(
     } catch (error) {
       reportError(error, {
         surface: 'assets',
-        errorType: 'failure_loading_more_asset_details'
+        errorType: 'failure_loading_more_asset_details',
       })
     }
     if (current !== run) return 'superseded'
@@ -156,7 +156,7 @@ export function useAssetDetails(
         () => toValue(assets).length,
         () => toValue(more.hasMore),
         () => toValue(assets).at(-1)?.id,
-        () => toValue(isLoading)
+        () => toValue(isLoading),
       ],
       ([, , hasMore, last], [, , , lastBefore]) => {
         const hasStopped =
@@ -165,7 +165,7 @@ export function useAssetDetails(
         if (hasStopped && isHeld) return
         if (hasStopped) moreStatus.value = 'idle'
         void loadWhileNearEnd()
-      }
+      },
     )
     watch(openAsset, (open) => {
       if (!open) stopLoadingMore()
@@ -224,6 +224,6 @@ export function useAssetDetails(
     close,
     step,
     leave,
-    loadMore
+    loadMore,
   }
 }

@@ -48,20 +48,20 @@ export function boundsToEdges({
   x,
   y,
   width,
-  height
+  height,
 }: Readonly<Bounds>): RectEdges {
   return { left: x, top: y, right: x + width, bottom: y + height }
 }
 
 export function clipRectToBounds(
   rect: ReadOnlyRectEdges,
-  bounds: ReadOnlyRectEdges
+  bounds: ReadOnlyRectEdges,
 ): RectEdges {
   return {
     left: clamp(rect.left, bounds.left, bounds.right),
     top: clamp(rect.top, bounds.top, bounds.bottom),
     right: clamp(rect.right, bounds.left, bounds.right),
-    bottom: clamp(rect.bottom, bounds.top, bounds.bottom)
+    bottom: clamp(rect.bottom, bounds.top, bounds.bottom),
   }
 }
 
@@ -69,14 +69,14 @@ export function rectArea({
   left,
   right,
   top,
-  bottom
+  bottom,
 }: ReadOnlyRectEdges): number {
   return (right - left) * (bottom - top)
 }
 
 export function intersectRects(
   a: ReadOnlyRectEdges,
-  b: ReadOnlyRectEdges
+  b: ReadOnlyRectEdges,
 ): RectEdges | undefined {
   const rect = clipRectToBounds(a, b)
   if (rect.left < rect.right && rect.top < rect.bottom) return rect
@@ -84,7 +84,7 @@ export function intersectRects(
 
 export function subtractRect(
   rect: RectEdges,
-  cover: ReadOnlyRectEdges
+  cover: ReadOnlyRectEdges,
 ): RectEdges[] {
   const overlap = intersectRects(rect, cover)
   if (!overlap) return [rect]
@@ -130,7 +130,7 @@ export type CubicBezier = readonly [
   PointTuple,
   PointTuple,
   PointTuple,
-  PointTuple
+  PointTuple,
 ]
 
 export interface PanZoom {

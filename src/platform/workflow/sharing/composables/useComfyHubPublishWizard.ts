@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 
 import type {
   ComfyHubPublishFormData,
-  ExampleImage
+  ExampleImage,
 } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import type { PublishPrefill } from '@/platform/workflow/sharing/types/shareTypes'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -14,7 +14,7 @@ const PUBLISH_STEPS = [
   'describe',
   'examples',
   'finish',
-  'profileCreation'
+  'profileCreation',
 ] as const
 
 export type ComfyHubPublishStep = (typeof PUBLISH_STEPS)[number]
@@ -38,7 +38,7 @@ function createDefaultFormData(): ComfyHubPublishFormData {
     comparisonAfterUrl: null,
     exampleImages: [],
     tutorialUrl: '',
-    metadata: {}
+    metadata: {},
   }
 }
 
@@ -47,7 +47,7 @@ function createExampleImagesFromUrls(urls: string[]): ExampleImage[] {
 }
 
 function extractPrefillFromFormData(
-  formData: ComfyHubPublishFormData
+  formData: ComfyHubPublishFormData,
 ): PublishPrefill {
   return {
     name: formData.name || undefined,
@@ -64,13 +64,13 @@ function extractPrefillFromFormData(
       .filter((url) => !url.startsWith('blob:')),
     tutorialUrl: formData.tutorialUrl || undefined,
     metadata:
-      Object.keys(formData.metadata).length > 0 ? formData.metadata : undefined
+      Object.keys(formData.metadata).length > 0 ? formData.metadata : undefined,
   }
 }
 
 export function cachePublishPrefill(
   workflowPath: string,
-  formData: ComfyHubPublishFormData
+  formData: ComfyHubPublishFormData,
 ) {
   cachedPrefills.set(workflowPath, extractPrefillFromFormData(formData))
 }
@@ -92,7 +92,7 @@ export function useComfyHubPublishWizard() {
 
   const isLastStep = computed(() => stepper.isCurrent('finish'))
   const isProfileCreationStep = computed(() =>
-    stepper.isCurrent('profileCreation')
+    stepper.isCurrent('profileCreation'),
   )
 
   function openProfileCreationStep() {
@@ -158,7 +158,7 @@ export function useComfyHubPublishWizard() {
       metadata:
         Object.keys(current.metadata).length === 0 && prefill.metadata
           ? prefill.metadata
-          : current.metadata
+          : current.metadata,
     }
   }
 
@@ -174,6 +174,6 @@ export function useComfyHubPublishWizard() {
     goBack: stepper.goToPrevious,
     openProfileCreationStep,
     closeProfileCreationStep,
-    applyPrefill
+    applyPrefill,
   }
 }

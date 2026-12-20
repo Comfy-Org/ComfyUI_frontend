@@ -7,7 +7,7 @@ const SYNC_ERROR_RAW_MESSAGE_MAX_LENGTH = 200
 export function formatWorkflowSyncErrorDetail(
   translate: (key: string) => string,
   message: string | undefined,
-  code?: string
+  code?: string,
 ): string {
   const detail = translate(detailKey(code))
   if (!message || code === 'catalog_mismatch') return detail
@@ -34,17 +34,17 @@ const KNOWN_SYNC_ERROR_CODES: ReadonlySet<string> = new Set<
   'catalog_mismatch',
   'unsupported',
   'stale_client_schema',
-  'stale_host_schema'
+  'stale_host_schema',
 ])
 
 function isKnownSyncErrorCode(
-  code: string | undefined
+  code: string | undefined,
 ): code is Exclude<AgentWorkflowSyncErrorCode, 'other'> {
   return code !== undefined && KNOWN_SYNC_ERROR_CODES.has(code)
 }
 
 export function workflowSyncErrorTelemetryCode(
-  code: string | undefined
+  code: string | undefined,
 ): AgentWorkflowSyncErrorCode {
   return isKnownSyncErrorCode(code) ? code : 'other'
 }

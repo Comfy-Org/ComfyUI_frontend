@@ -14,7 +14,7 @@ export function syncHostUserIdWithFirebaseAuth(): WatchStopHandle | undefined {
   if (!telemetry) return
 
   safelyReportFirebaseAuthState(() =>
-    telemetry.reportFirebaseAuthState?.({ status: 'pending' })
+    telemetry.reportFirebaseAuthState?.({ status: 'pending' }),
   )
 
   const authStore = useAuthStore()
@@ -31,10 +31,10 @@ export function syncHostUserIdWithFirebaseAuth(): WatchStopHandle | undefined {
         telemetry.reportFirebaseAuthState?.(
           userId === null
             ? { status: 'signed_out' }
-            : { status: 'signed_in', userId }
-        )
+            : { status: 'signed_in', userId },
+        ),
       )
     },
-    { immediate: true }
+    { immediate: true },
   )
 }

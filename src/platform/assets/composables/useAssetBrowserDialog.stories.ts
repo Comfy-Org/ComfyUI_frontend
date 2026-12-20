@@ -15,7 +15,7 @@ const DialogDemoComponent = {
     const handleOpenDialog = (
       nodeType: string,
       inputName: string,
-      value = ''
+      value = '',
     ) => {
       currentNodeType.value = nodeType
       currentInputName.value = inputName
@@ -36,7 +36,7 @@ const DialogDemoComponent = {
       handleOpenDialog(
         'CheckpointLoaderSimple',
         'ckpt_name',
-        'realistic_vision_v5.safetensors'
+        'realistic_vision_v5.safetensors',
       )
     }
 
@@ -49,7 +49,7 @@ const DialogDemoComponent = {
       handleOpenWithCurrentValue,
       handleCloseDialog,
       handleAssetSelected,
-      mockAssets
+      mockAssets,
     }
   },
   template: `
@@ -126,7 +126,7 @@ const DialogDemoComponent = {
         </div>
       </div>
     </div>
-  `
+  `,
 }
 
 const meta: Meta = {
@@ -136,10 +136,10 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'Demonstrates the AssetBrowserModal functionality as used by the useAssetBrowserDialog composable.'
-      }
-    }
-  }
+          'Demonstrates the AssetBrowserModal functionality as used by the useAssetBrowserDialog composable.',
+      },
+    },
+  },
 }
 
 export default meta
@@ -188,14 +188,14 @@ export default {
           </div>
         </div>
       </div>
-    `
+    `,
   }),
   parameters: {
     docs: {
       description: {
         story:
-          'Complete demo showing both interactive functionality and code examples for using useAssetBrowserDialog to open the Asset Browser modal programmatically.'
-      }
-    }
-  }
+          'Complete demo showing both interactive functionality and code examples for using useAssetBrowserDialog to open the Asset Browser modal programmatically.',
+      },
+    },
+  },
 }

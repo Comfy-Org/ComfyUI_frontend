@@ -3,14 +3,14 @@ import { useToast } from '@/components/ui/toast/toastStore'
 
 export interface ErrorRecoveryStrategy<
   TArgs extends unknown[] = unknown[],
-  TReturn = unknown
+  TReturn = unknown,
 > {
   shouldHandle: (error: unknown) => boolean
 
   recover: (
     error: unknown,
     retry: (...args: TArgs) => Promise<TReturn> | TReturn,
-    args: TArgs
+    args: TArgs,
   ) => Promise<void>
 }
 
@@ -33,7 +33,7 @@ export function useErrorHandling() {
     <TArgs extends unknown[], TReturn>(
       action: (...args: TArgs) => TReturn,
       errorHandler?: (error: unknown) => void,
-      finallyHandler?: () => void
+      finallyHandler?: () => void,
     ) =>
     (...args: TArgs): TReturn | undefined => {
       try {
@@ -50,7 +50,7 @@ export function useErrorHandling() {
       action: (...args: TArgs) => Promise<TReturn> | TReturn,
       errorHandler?: (error: unknown) => void,
       finallyHandler?: () => void,
-      recoveryStrategies: ErrorRecoveryStrategy<TArgs, TReturn>[] = []
+      recoveryStrategies: ErrorRecoveryStrategy<TArgs, TReturn>[] = [],
     ) =>
     async (...args: TArgs): Promise<TReturn | undefined> => {
       try {
@@ -76,6 +76,6 @@ export function useErrorHandling() {
   return {
     wrapWithErrorHandling,
     wrapWithErrorHandlingAsync,
-    toastErrorHandler
+    toastErrorHandler,
   }
 }

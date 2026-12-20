@@ -15,6 +15,6 @@ export function parseToRgb(color: string): Rgb {
   return {
     r: Number(channels[1]),
     g: Number(channels[2]),
-    b: Number(channels[3])
+    b: Number(channels[3]),
   }
 }

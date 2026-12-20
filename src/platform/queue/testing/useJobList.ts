@@ -4,7 +4,7 @@ import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type {
   JobGroup,
   JobListItem,
-  JobSortMode
+  JobSortMode,
 } from '@/platform/queue/presentation/queueDisplay'
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
 
@@ -15,8 +15,8 @@ function buildGroupedJobItems(): JobGroup[] {
     {
       key: 'storybook',
       label: 'Storybook',
-      items: jobItems.value
-    }
+      items: jobItems.value,
+    },
   ]
 }
 
@@ -55,6 +55,6 @@ export function useJobList() {
     filteredTasks,
     jobItems,
     groupedJobItems,
-    currentNodeName
+    currentNodeName,
   }
 }

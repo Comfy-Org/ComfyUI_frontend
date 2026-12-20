@@ -4,11 +4,11 @@ import type {
   ExportedSubgraph,
   ExportedSubgraphInstance,
   ISlotType,
-  UUID
+  UUID,
 } from '@/lib/litegraph/src/litegraph'
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
@@ -18,7 +18,7 @@ import {
   LGraphNode,
   LiteGraph,
   SubgraphNode,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
 
 import { subgraphComplexPromotion1 } from './subgraphComplexPromotion1'
@@ -71,7 +71,7 @@ export function resetSubgraphFixtureState(): void {
 export function enableSubgraphNodeCreation(rootGraph: LGraph): () => void {
   const registrations = new Map<string, typeof LGraphNode>()
   const listener = (
-    e: CustomEvent<LGraphEventMap['subgraph-created']>
+    e: CustomEvent<LGraphEventMap['subgraph-created']>,
   ): void => {
     const { subgraph } = e.detail
     class TestSubgraphNode extends SubgraphNode {
@@ -85,7 +85,7 @@ export function enableSubgraphNodeCreation(rootGraph: LGraph): () => void {
           outputs: [],
           flags: {},
           mode: 0,
-          order: 0
+          order: 0,
         })
       }
     }
@@ -173,28 +173,28 @@ export interface EventCapture<TEventMap extends object> {
   clear: () => void
   cleanup: () => void
   getEventsByType: <K extends keyof TEventMap & string>(
-    type: K
+    type: K,
   ) => CapturedEvent<TEventMap[K]>[]
 }
 
 export function createTestSubgraph(
-  options: TestSubgraphOptions = {}
+  options: TestSubgraphOptions = {},
 ): Subgraph {
   if (options.rootGraph && options.rootGraphId) {
     throw new Error(
-      "Cannot specify both 'rootGraph' and 'rootGraphId'. Choose one."
+      "Cannot specify both 'rootGraph' and 'rootGraphId'. Choose one.",
     )
   }
 
   if (options.inputs && options.inputCount) {
     throw new Error(
-      `Cannot specify both 'inputs' array and 'inputCount'. Choose one approach.`
+      `Cannot specify both 'inputs' array and 'inputCount'. Choose one approach.`,
     )
   }
 
   if (options.outputs && options.outputCount) {
     throw new Error(
-      `Cannot specify both 'outputs' array and 'outputCount'. Choose one approach.`
+      `Cannot specify both 'outputs' array and 'outputCount'. Choose one approach.`,
     )
   }
   const rootGraph =
@@ -207,7 +207,7 @@ export function createTestSubgraph(
       lastNodeId: 0,
       lastLinkId: 0,
       lastGroupId: 0,
-      lastRerouteId: 0
+      lastRerouteId: 0,
     },
     nodes: [],
     links: [],
@@ -221,17 +221,17 @@ export function createTestSubgraph(
     inputNode: {
       id: SUBGRAPH_INPUT_ID,
       bounding: [10, 100, 150, 126],
-      pinned: false
+      pinned: false,
     },
     outputNode: {
       id: SUBGRAPH_OUTPUT_ID,
       bounding: [400, 100, 140, 126],
-      pinned: false
+      pinned: false,
     },
 
     inputs: [],
     outputs: [],
-    widgets: []
+    widgets: [],
   }
 
   const subgraph = new Subgraph(rootGraph, subgraphData)
@@ -268,7 +268,7 @@ export function createTestSubgraph(
 
 export function createTestSubgraphNode(
   subgraph: Subgraph,
-  options: TestSubgraphNodeOptions = {}
+  options: TestSubgraphNodeOptions = {},
 ): SubgraphNode {
   const parentGraph = options.parentGraph ?? subgraph.rootGraph
 
@@ -282,7 +282,7 @@ export function createTestSubgraphNode(
     properties: {},
     flags: {},
     mode: 0,
-    order: 0
+    order: 0,
   }
 
   const subgraphNode = new SubgraphNode(parentGraph, subgraph, instanceData)
@@ -307,7 +307,7 @@ export function registerTestSubgraphNodeTypes(rootGraph: LGraph): void {
           outputs: [],
           flags: {},
           order: 0,
-          mode: 0
+          mode: 0,
         })
       }
     }
@@ -322,11 +322,11 @@ export function createBoundaryLinkedSubgraph({
   boundaryName = 'seed',
   inputName = 'seed_input',
   hostTitle = 'Host Subgraph',
-  interiorType = 'InteriorNode'
+  interiorType = 'InteriorNode',
 }: BoundaryLinkedSubgraphOptions = {}): BoundaryLinkedSubgraphFixture {
   const subgraph = createTestSubgraph({
     rootGraph,
-    inputs: [{ name: boundaryName, type: '*' }]
+    inputs: [{ name: boundaryName, type: '*' }],
   })
   const host = createTestSubgraphNode(subgraph, { id: hostId })
   host.title = hostTitle
@@ -354,7 +354,7 @@ export function setupComplexPromotionFixture(): {
   cleanupComplexPromotionFixtureNodeType()
   LiteGraph.registerNodeType(
     FIXTURE_STRING_CONCAT_TYPE,
-    FixtureStringConcatenateNode
+    FixtureStringConcatenateNode,
   )
 
   for (const node of subgraphData.nodes as Array<{ type: string }>) {
@@ -374,7 +374,7 @@ export function setupComplexPromotionFixture(): {
   return {
     graph,
     subgraph,
-    hostNode
+    hostNode,
   }
 }
 
@@ -383,7 +383,7 @@ export function createNestedSubgraphs(options: NestedSubgraphOptions = {}) {
     depth = 2,
     nodesPerLevel = 2,
     inputsPerSubgraph = 1,
-    outputsPerSubgraph = 1
+    outputsPerSubgraph = 1,
   } = options
 
   const rootGraph = createTestRootGraph()
@@ -398,14 +398,14 @@ export function createNestedSubgraphs(options: NestedSubgraphOptions = {}) {
       name: `Level ${level} Subgraph`,
       nodeCount: nodesPerLevel,
       inputCount: inputsPerSubgraph,
-      outputCount: outputsPerSubgraph
+      outputCount: outputsPerSubgraph,
     })
 
     subgraphs.push(subgraph)
 
     const subgraphNode = createTestSubgraphNode(subgraph, {
       parentGraph: currentParent,
-      pos: [100 + level * 200, 100]
+      pos: [100 + level * 200, 100],
     })
 
     currentParent.add(subgraphNode)
@@ -419,13 +419,13 @@ export function createNestedSubgraphs(options: NestedSubgraphOptions = {}) {
     subgraphs,
     subgraphNodes,
     depth,
-    leafSubgraph: subgraphs.at(-1)
+    leafSubgraph: subgraphs.at(-1),
   }
 }
 
 export function assertSubgraphStructure(
   subgraph: Subgraph,
-  expected: SubgraphStructureExpectation
+  expected: SubgraphStructureExpectation,
 ): void {
   if (expected.inputCount !== undefined) {
     expect(subgraph.inputs.length).toBe(expected.inputCount)
@@ -456,7 +456,7 @@ export function assertSubgraphStructure(
 
 export function verifyEventSequence<T = unknown>(
   capturedEvents: CapturedEvent<T>[],
-  expectedSequence: string[]
+  expectedSequence: string[],
 ): void {
   expect(capturedEvents.length).toBe(expectedSequence.length)
 
@@ -466,13 +466,13 @@ export function verifyEventSequence<T = unknown>(
 
   for (let i = 1; i < capturedEvents.length; i++) {
     expect(capturedEvents[i].timestamp).toBeGreaterThanOrEqual(
-      capturedEvents[i - 1].timestamp
+      capturedEvents[i - 1].timestamp,
     )
   }
 }
 
 export function createTestSubgraphData(
-  overrides: Partial<ExportedSubgraph> = {}
+  overrides: Partial<ExportedSubgraph> = {},
 ): ExportedSubgraph {
   return {
     version: 1,
@@ -481,7 +481,7 @@ export function createTestSubgraphData(
       lastNodeId: 0,
       lastLinkId: 0,
       lastGroupId: 0,
-      lastRerouteId: 0
+      lastRerouteId: 0,
     },
     nodes: [],
     links: [],
@@ -495,25 +495,25 @@ export function createTestSubgraphData(
     inputNode: {
       id: SUBGRAPH_INPUT_ID,
       bounding: [10, 100, 150, 126],
-      pinned: false
+      pinned: false,
     },
     outputNode: {
       id: SUBGRAPH_OUTPUT_ID,
       bounding: [400, 100, 140, 126],
-      pinned: false
+      pinned: false,
     },
 
     inputs: [],
     outputs: [],
     widgets: [],
 
-    ...overrides
+    ...overrides,
   }
 }
 
 export function createEventCapture<TEventMap extends object = object>(
   eventTarget: EventTarget,
-  eventTypes: Array<keyof TEventMap & string>
+  eventTypes: Array<keyof TEventMap & string>,
 ): EventCapture<TEventMap> {
   const capturedEvents: CapturedEvent<TEventMap[keyof TEventMap]>[] = []
   const listeners: Array<() => void> = []
@@ -523,7 +523,7 @@ export function createEventCapture<TEventMap extends object = object>(
       capturedEvents.push({
         type: eventType,
         detail: (event as CustomEvent<TEventMap[typeof eventType]>).detail,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       })
     }
 
@@ -542,6 +542,6 @@ export function createEventCapture<TEventMap extends object = object>(
     getEventsByType: <K extends keyof TEventMap & string>(type: K) =>
       capturedEvents.filter((e) => e.type === type) as CapturedEvent<
         TEventMap[K]
-      >[]
+      >[],
   }
 }

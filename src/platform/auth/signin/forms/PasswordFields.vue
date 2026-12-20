@@ -69,6 +69,6 @@ const passwordRulesCopy = computed(() => ({
   uppercase: t('validation.password.uppercase'),
   lowercase: t('validation.password.lowercase'),
   number: t('validation.password.number'),
-  special: t('validation.password.special')
+  special: t('validation.password.special'),
 }))
 </script>

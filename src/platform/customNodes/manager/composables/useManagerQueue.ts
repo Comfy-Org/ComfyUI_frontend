@@ -26,7 +26,7 @@ const MANAGER_WS_TASK_STARTED_NAME = 'cm-task-started'
 export const useManagerQueue = (
   taskHistory: Ref<ManagerTaskHistory>,
   taskQueue: Ref<ManagerTaskQueue>,
-  installedPacks: Ref<Record<string, unknown>>
+  installedPacks: Ref<Record<string, unknown>>,
 ) => {
   const toast = useToast()
 
@@ -37,7 +37,7 @@ export const useManagerQueue = (
   const currentQueueLength = computed(
     () =>
       taskQueue.value.running_queue.length +
-      taskQueue.value.pending_queue.length
+      taskQueue.value.pending_queue.length,
   )
 
   const updateProcessingState = (): void => {
@@ -86,7 +86,7 @@ export const useManagerQueue = (
           toast.error(t('g.error'), { description: result })
         }
       }
-    }
+    },
   )
 
   const cleanupTaskStartedListener = useEventListener(
@@ -96,7 +96,7 @@ export const useManagerQueue = (
       if (event.type === MANAGER_WS_TASK_STARTED_NAME) {
         updateTaskState(event.detail.state)
       }
-    }
+    },
   )
 
   const cleanup = () => {
@@ -117,6 +117,6 @@ export const useManagerQueue = (
     currentQueueLength,
 
     updateTaskState,
-    cleanup
+    cleanup,
   }
 }

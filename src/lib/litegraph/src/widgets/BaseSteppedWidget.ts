@@ -4,7 +4,7 @@ import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
 
 export abstract class BaseSteppedWidget<
-  TWidget extends IBaseWidget = IBaseWidget
+  TWidget extends IBaseWidget = IBaseWidget,
 > extends BaseWidget<TWidget> {
   abstract canIncrement(): boolean
   abstract canDecrement(): boolean
@@ -34,7 +34,7 @@ export abstract class BaseSteppedWidget<
 
   override drawWidget(
     ctx: CanvasRenderingContext2D,
-    options: DrawWidgetOptions
+    options: DrawWidgetOptions,
   ) {
     const { fillStyle, strokeStyle, textAlign } = ctx
 

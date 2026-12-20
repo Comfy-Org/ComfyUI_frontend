@@ -5,7 +5,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 
 import {
   LOCAL_FREE_USE_PLACEMENT,
-  useFreeUsePlacement
+  useFreeUsePlacement,
 } from './freeUsePlacement'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -14,7 +14,7 @@ describe('useFreeUsePlacement', () => {
   beforeEach(() => {
     useRemoteConfigStore().acceptConfig(
       { 'agent-free-use-message-placement': 'near-composer' },
-      true
+      true,
     )
   })
 
@@ -28,7 +28,7 @@ describe('useFreeUsePlacement', () => {
     expect(telemetry.trackAgentFreeUseNotice).toHaveBeenCalledExactlyOnceWith({
       action: 'shown',
       placement: LOCAL_FREE_USE_PLACEMENT,
-      deployment: 'cloud'
+      deployment: 'cloud',
     })
   })
 
@@ -41,7 +41,7 @@ describe('useFreeUsePlacement', () => {
     reportNotice({ action: 'shown', placement: LOCAL_FREE_USE_PLACEMENT })
     reportNotice({
       action: 'learn_more_clicked',
-      placement: LOCAL_FREE_USE_PLACEMENT
+      placement: LOCAL_FREE_USE_PLACEMENT,
     })
 
     expect(telemetry.trackAgentFreeUseExposure).not.toHaveBeenCalled()
@@ -50,16 +50,16 @@ describe('useFreeUsePlacement', () => {
         {
           action: 'shown',
           placement: LOCAL_FREE_USE_PLACEMENT,
-          deployment: 'local'
-        }
+          deployment: 'local',
+        },
       ],
       [
         {
           action: 'learn_more_clicked',
           placement: LOCAL_FREE_USE_PLACEMENT,
-          deployment: 'local'
-        }
-      ]
+          deployment: 'local',
+        },
+      ],
     ])
   })
 })

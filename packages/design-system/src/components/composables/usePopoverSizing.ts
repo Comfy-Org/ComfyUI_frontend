@@ -7,7 +7,7 @@ interface PopoverSizeOptions {
 }
 
 export function usePopoverSizing(
-  options: PopoverSizeOptions
+  options: PopoverSizeOptions,
 ): ComputedRef<CSSProperties> {
   return computed(() => {
     const { minWidth, maxWidth } = options

@@ -12,7 +12,7 @@
         :class="
           cn(
             'block w-full rounded-sm bg-node',
-            display === 'histogram' ? 'aspect-3/2' : 'h-8'
+            display === 'histogram' ? 'aspect-3/2' : 'h-8',
           )
         "
       >
@@ -200,7 +200,7 @@ const {
   histogram,
   disabled = false,
   valueMin = 0,
-  valueMax = 1
+  valueMax = 1,
 } = defineProps<{
   display?: 'plain' | 'gradient' | 'histogram'
   gradientStops?: ColorStop[]
@@ -227,7 +227,7 @@ const { handleTrackPointerDown, startDrag } = useRangeEditor({
   valueMin: toRef(() => valueMin),
   valueMax: toRef(() => valueMax),
   showMidpoint: toRef(() => showMidpoint),
-  onEditEnd: () => emit('editEnd')
+  onEditEnd: () => emit('editEnd'),
 })
 
 function onTrackPointerDown(e: PointerEvent) {
@@ -242,18 +242,18 @@ function formatValue(v: number): string {
 }
 
 const minNorm = computed(() =>
-  normalize(modelValue.value.min, valueMin, valueMax)
+  normalize(modelValue.value.min, valueMin, valueMax),
 )
 const maxNorm = computed(() =>
-  normalize(modelValue.value.max, valueMin, valueMax)
+  normalize(modelValue.value.max, valueMin, valueMax),
 )
 
 const computedStops = computed(
   () =>
     gradientStops ?? [
       { offset: 0, color: [0, 0, 0] as const },
-      { offset: 1, color: [255, 255, 255] as const }
-    ]
+      { offset: 1, color: [255, 255, 255] as const },
+    ],
 )
 
 const midpointPercent = computed(() => {
@@ -268,10 +268,10 @@ const minValue = computed({
   set: (min) => {
     modelValue.value = {
       ...modelValue.value,
-      min: Math.min(clamp(min, valueMin, valueMax), modelValue.value.max)
+      min: Math.min(clamp(min, valueMin, valueMax), modelValue.value.max),
     }
     emit('editEnd', 'min')
-  }
+  },
 })
 
 const maxValue = computed({
@@ -279,10 +279,10 @@ const maxValue = computed({
   set: (max) => {
     modelValue.value = {
       ...modelValue.value,
-      max: Math.max(clamp(max, valueMin, valueMax), modelValue.value.min)
+      max: Math.max(clamp(max, valueMin, valueMax), modelValue.value.min),
     }
     emit('editEnd', 'max')
-  }
+  },
 })
 
 const midpointValue = computed({
@@ -297,10 +297,10 @@ const midpointValue = computed({
         : clamp(val, 0, 1)
     modelValue.value = { ...modelValue.value, midpoint: position }
     emit('editEnd', 'midpoint')
-  }
+  },
 })
 
 const histogramPath = computed(() =>
-  histogram ? histogramToPath(histogram) : ''
+  histogram ? histogramToPath(histogram) : '',
 )
 </script>

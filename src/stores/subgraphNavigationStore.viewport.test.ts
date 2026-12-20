@@ -11,11 +11,11 @@ import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import { app } from '@/scripts/app'
 import {
   useSubgraphNavigationStore,
-  VIEWPORT_CACHE_MAX_SIZE
+  VIEWPORT_CACHE_MAX_SIZE,
 } from '@/stores/subgraphNavigationStore'
 import {
   createTestCanvasElement,
-  setCanvasVisible
+  setCanvasVisible,
 } from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock<unknown>(import('@/scripts/app'), () => {
@@ -29,13 +29,13 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
       state: { scale: 1, offset: [0, 0] },
       fitToBounds: vi.fn(),
       visible_area: [0, 0, 1000, 1000],
-      computeVisibleArea: vi.fn()
+      computeVisibleArea: vi.fn(),
     },
     viewport: [0, 0, 1000, 1000],
     setDirty: vi.fn(),
     get empty() {
       return true
-    }
+    },
   }
 
   const mockGraph = {
@@ -46,7 +46,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
     id: 'root',
     get rootGraph() {
       return mockGraph
-    }
+    },
   }
 
   mockCanvas.graph = mockGraph
@@ -57,8 +57,8 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
       rootGraph: mockGraph,
       rootGraphOrUndefined: mockGraph,
       canvas: mockCanvas,
-      canvasOrUndefined: mockCanvas
-    }
+      canvasOrUndefined: mockCanvas,
+    },
   }
 })
 
@@ -99,21 +99,21 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       const workflowStore = useWorkflowStore()
 
       workflowStore.activeWorkflow = {
-        path: 'wfA.json'
+        path: 'wfA.json',
       } as typeof workflowStore.activeWorkflow
       mockCanvas.ds.state.scale = 2
       mockCanvas.ds.state.offset = [10, 20]
       store.saveViewport('root')
 
       workflowStore.activeWorkflow = {
-        path: 'wfB.json'
+        path: 'wfB.json',
       } as typeof workflowStore.activeWorkflow
       mockCanvas.ds.state.scale = 5
       mockCanvas.ds.state.offset = [99, 88]
       store.saveViewport('root')
 
       workflowStore.activeWorkflow = {
-        path: 'wfA.json'
+        path: 'wfA.json',
       } as typeof workflowStore.activeWorkflow
       store.restoreViewport('root')
 
@@ -132,7 +132,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
       expect(store.viewportCache.get(':root')).toEqual({
         scale: 2,
-        offset: [100, 200]
+        offset: [100, 200],
       })
     })
 
@@ -145,7 +145,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
       expect(store.viewportCache.get(':subgraph-123')).toEqual({
         scale: 1.5,
-        offset: [50, 75]
+        offset: [50, 75],
       })
     })
   })
@@ -228,7 +228,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       mockCanvas.subgraph = subgraphA
       store.viewportCache.set(`:${subgraphA.id}`, {
         scale: 3,
-        offset: [11, 22]
+        offset: [11, 22],
       })
       store.restoreViewport(subgraphA.id)
 
@@ -281,13 +281,13 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
         _nodes: [],
         nodes: [],
         subgraphs: new Map(),
-        getNodeById: vi.fn()
+        getNodeById: vi.fn(),
       } as Partial<LGraph> as LGraph
       const subgraph1 = {
         id: 'sub1',
         rootGraph: mockRootGraph,
         _nodes: [],
-        nodes: []
+        nodes: [],
       }
 
       mockCanvas.ds.state.scale = 2
@@ -298,7 +298,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
       expect(store.viewportCache.get(':root')).toEqual({
         scale: 2,
-        offset: [100, 100]
+        offset: [100, 100],
       })
 
       mockCanvas.ds.state.scale = 0.5
@@ -309,7 +309,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
       expect(store.viewportCache.get(':sub1')).toEqual({
         scale: 0.5,
-        offset: [-50, -50]
+        offset: [-50, -50],
       })
 
       expect(mockCanvas.ds.scale).toBe(2)
@@ -342,15 +342,15 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
       navigationStore.viewportCache.set(':root', {
         scale: 1,
-        offset: [0, 0]
+        offset: [0, 0],
       })
       navigationStore.viewportCache.set(':sub-1', {
         scale: 2,
-        offset: [100, 200]
+        offset: [100, 200],
       })
       navigationStore.viewportCache.set(':sub-2', {
         scale: 0.5,
-        offset: [-50, -75]
+        offset: [-50, -75],
       })
 
       navigationStore.restoreViewport('sub-1')
@@ -373,14 +373,14 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       for (let i = 0; i < overflowEntryCount; i++) {
         navigationStore.viewportCache.set(`:sub-${i}`, {
           scale: i + 1,
-          offset: [i * 10, i * 20]
+          offset: [i * 10, i * 20],
         })
       }
 
       expect(navigationStore.viewportCache.has(':sub-0')).toBe(false)
 
       expect(
-        navigationStore.viewportCache.has(`:sub-${overflowEntryCount - 1}`)
+        navigationStore.viewportCache.has(`:sub-${overflowEntryCount - 1}`),
       ).toBe(true)
 
       mockCanvas.ds.scale = 99

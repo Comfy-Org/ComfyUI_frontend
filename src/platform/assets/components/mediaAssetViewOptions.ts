@@ -1,11 +1,11 @@
 export const MEDIA_ASSET_GRID_MODE = {
   gridSmall: 'grid-small',
-  grid: 'grid'
+  grid: 'grid',
 } as const
 
 export const MEDIA_ASSET_VIEW_MODE = {
   list: 'list',
-  ...MEDIA_ASSET_GRID_MODE
+  ...MEDIA_ASSET_GRID_MODE,
 } as const
 
 export type MediaAssetGridMode =

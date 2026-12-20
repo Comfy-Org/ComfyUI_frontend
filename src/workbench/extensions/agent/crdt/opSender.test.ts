@@ -6,7 +6,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import type { Mock } from 'vitest'
 
@@ -20,11 +20,11 @@ import { createOpSender } from './opSender'
 import type { BatchOutcome, OpsResultView } from './opSender'
 
 const devLogState = vi.hoisted(() => ({
-  recordDevEvent: vi.fn()
+  recordDevEvent: vi.fn(),
 }))
 
 vi.mock(import('./crdtLog'), () => ({
-  recordDevEvent: devLogState.recordDevEvent
+  recordDevEvent: devLogState.recordDevEvent,
 }))
 
 const WORKFLOW = 'wf-1'
@@ -42,7 +42,7 @@ function nodeIdsOf(ops: ReadonlyArray<Op | DocOp>): unknown[] {
 function summarizeSettlement(outcome: BatchOutcome): SettlementSummary {
   return {
     state: outcome.state,
-    nodeIds: nodeIdsOf(outcome.ops)
+    nodeIds: nodeIdsOf(outcome.ops),
   }
 }
 
@@ -58,31 +58,31 @@ const detachListenerFailureCases = [
     (
       listener: Mock<SettlementListener>,
       _record: SettlementListener,
-      fail: SettlementListener
+      fail: SettlementListener,
     ) => listener.mockImplementationOnce(fail),
     [
       { state: 'undeliverable', nodeIds: [2] },
-      { state: 'undeliverable', nodeIds: [3] }
-    ]
+      { state: 'undeliverable', nodeIds: [3] },
+    ],
   ],
   [
     'queued',
     (
       listener: Mock<SettlementListener>,
       record: SettlementListener,
-      fail: SettlementListener
+      fail: SettlementListener,
     ) => listener.mockImplementationOnce(record).mockImplementationOnce(fail),
     [
       { state: 'unconfirmed', nodeIds: [1] },
-      { state: 'undeliverable', nodeIds: [3] }
-    ]
+      { state: 'undeliverable', nodeIds: [3] },
+    ],
   ],
   [
     'open',
     (
       listener: Mock<SettlementListener>,
       record: SettlementListener,
-      fail: SettlementListener
+      fail: SettlementListener,
     ) =>
       listener
         .mockImplementationOnce(record)
@@ -90,18 +90,18 @@ const detachListenerFailureCases = [
         .mockImplementationOnce(fail),
     [
       { state: 'unconfirmed', nodeIds: [1] },
-      { state: 'undeliverable', nodeIds: [2] }
-    ]
-  ]
+      { state: 'undeliverable', nodeIds: [2] },
+    ],
+  ],
 ] as const satisfies ReadonlyArray<
   readonly [
     string,
     (
       listener: Mock<SettlementListener>,
       record: SettlementListener,
-      fail: SettlementListener
+      fail: SettlementListener,
     ) => unknown,
-    readonly SettlementSummary[]
+    readonly SettlementSummary[],
   ]
 >
 
@@ -111,7 +111,7 @@ function addNode(id: number): AddNodeOperation {
     node_id: id,
     class_type: 'TestNode',
     pos: [0, 0],
-    node: { id, type: 'TestNode' }
+    node: { id, type: 'TestNode' },
   }
 }
 
@@ -129,8 +129,8 @@ function wireBytesOf(operation: GraphOperation, baseVersion: number): number {
       op_id: 'f'.repeat(32),
       actor: ACTOR,
       base_version: baseVersion,
-      stamp: [baseVersion, ACTOR]
-    })
+      stamp: [baseVersion, ACTOR],
+    }),
   ).length
 }
 
@@ -145,14 +145,14 @@ function paddedAddNode(id: number, bytes: number): AddNodeOperation {
 function batchBytesOf(ops: readonly DocOp[]): number {
   return ops.reduce(
     (total, op) => total + new TextEncoder().encode(JSON.stringify(op)).length,
-    0
+    0,
   )
 }
 
 function circularAddNode(id: number): AddNodeOperation {
   const operation = addNode(id)
   const node: AddNodeOperation['node'] & Record<string, unknown> = {
-    ...operation.node
+    ...operation.node,
   }
   node.circular = node
   operation.node = node
@@ -169,7 +169,7 @@ function clearDisguisedAddNode(id: number): AddNodeOperation {
 
 function enqueueNodeBacklog(
   sender: ReturnType<typeof createOpSender>,
-  count: number
+  count: number,
 ): void {
   for (let id = 0; id < count; id++) sender.enqueue([addNode(id)])
 }
@@ -186,7 +186,7 @@ function connect(linkId: number): GraphOperation {
     from_slot: 0,
     to_node: 2,
     to_slot: 0,
-    link_type: 'IMAGE'
+    link_type: 'IMAGE',
   }
 }
 
@@ -211,7 +211,7 @@ describe('createOpSender', () => {
     resultListener?.({
       ok: true,
       applied: last.ops.map((op) => op.op_id),
-      skipped: []
+      skipped: [],
     })
   }
 
@@ -253,7 +253,7 @@ describe('createOpSender', () => {
       actor: () => actor,
       baseVersion: () => observedSequence,
       observedCounter: () => observedCounter,
-      onBatchSettled: (outcome) => settleBatch(outcome)
+      onBatchSettled: (outcome) => settleBatch(outcome),
     })
   })
 
@@ -265,7 +265,7 @@ describe('createOpSender', () => {
     ['undeliverable', false, WORKFLOW, 3_000, 'detached'],
     ['undeliverable', true, null, 0, 'unbound'],
     ['unconfirmed', true, WORKFLOW, 0, 'detached'],
-    ['unacknowledged', true, WORKFLOW, 20_000, 'result_timeout']
+    ['unacknowledged', true, WORKFLOW, 20_000, 'result_timeout'],
   ] as const)(
     'reports %s exactly once with transport=%s, workflow=%s, elapsed=%s',
     ([state, available, workflow, elapsed, code]) => {
@@ -296,10 +296,10 @@ describe('createOpSender', () => {
           workflowId: workflow ?? undefined,
           opId: settled[0].ops[0].op_id,
           opIds: settled[0].ops.map((op) => op.op_id),
-          operations: ['add_node', 'add_node']
-        }
+          operations: ['add_node', 'add_node'],
+        },
       })
-    }
+    },
   )
 
   it('mints once and sends a doc_ops batch with the wire envelope', () => {
@@ -315,6 +315,15 @@ describe('createOpSender', () => {
       expect(op.base_version).toBe(41 + index)
       expect(op.stamp).toEqual([41 + index, ACTOR])
     }
+  })
+
+  it('returns the admitted ops with the op ids they are sent under', () => {
+    const admitted = sender.admit([addNode(1), addNode(2)])
+    sender.flush()
+
+    expect(admitted.map((op) => op.op_id)).toEqual(
+      sent[0].ops.map((op) => op.op_id),
+    )
   })
 
   it('orders a reconnect after its disconnect before the host sequence advances', () => {
@@ -348,11 +357,11 @@ describe('createOpSender', () => {
     expect(
       sender.pendingOps().map(({ workflowId, ops }) => ({
         workflowId,
-        versions: ops.map((op) => op.base_version)
-      }))
+        versions: ops.map((op) => op.base_version),
+      })),
     ).toEqual([
       { workflowId: 'wf-2', versions: [41] },
-      { workflowId: WORKFLOW, versions: [43] }
+      { workflowId: WORKFLOW, versions: [43] },
     ])
   })
 
@@ -367,10 +376,12 @@ describe('createOpSender', () => {
     sender.flush()
 
     expect(
-      sender.pendingOps().flatMap(({ ops }) => ops.map((op) => op.base_version))
+      sender
+        .pendingOps()
+        .flatMap(({ ops }) => ops.map((op) => op.base_version)),
     ).toEqual([41, 42])
     expect(settled.map(summarizeSettlement)).toEqual([
-      { state: 'undeliverable', nodeIds: [2] }
+      { state: 'undeliverable', nodeIds: [2] },
     ])
   })
 
@@ -384,12 +395,12 @@ describe('createOpSender', () => {
 
     const minted = sender.pendingOps().map(({ workflowId, ops }) => ({
       workflowId,
-      versions: ops.map((op) => op.base_version)
+      versions: ops.map((op) => op.base_version),
     }))
     expect(minted).toEqual([
       { workflowId: WORKFLOW, versions: [41] },
       { workflowId: 'wf-2', versions: [41] },
-      { workflowId: WORKFLOW, versions: [42] }
+      { workflowId: WORKFLOW, versions: [42] },
     ])
   })
 
@@ -406,12 +417,12 @@ describe('createOpSender', () => {
     expect(
       sender.pendingOps().map(({ workflowId, ops }) => ({
         workflowId,
-        versions: ops.map((op) => op.base_version)
-      }))
+        versions: ops.map((op) => op.base_version),
+      })),
     ).toEqual([
       { workflowId: WORKFLOW, versions: [41, 42] },
       { workflowId: 'wf-2', versions: [0] },
-      { workflowId: WORKFLOW, versions: [43] }
+      { workflowId: WORKFLOW, versions: [43] },
     ])
   })
 
@@ -421,7 +432,9 @@ describe('createOpSender', () => {
     sender.flush()
 
     expect(
-      sender.pendingOps().flatMap(({ ops }) => ops.map((op) => op.base_version))
+      sender
+        .pendingOps()
+        .flatMap(({ ops }) => ops.map((op) => op.base_version)),
     ).toEqual([41, 42, 43, 44])
   })
 
@@ -432,7 +445,9 @@ describe('createOpSender', () => {
     sender.flush()
 
     expect(
-      sender.pendingOps().flatMap(({ ops }) => ops.map((op) => op.base_version))
+      sender
+        .pendingOps()
+        .flatMap(({ ops }) => ops.map((op) => op.base_version)),
     ).toEqual([41, 90])
   })
 
@@ -469,7 +484,7 @@ describe('createOpSender', () => {
     expect(settled[0].state).toBe('acknowledged')
     expect(
       settled[0].state === 'acknowledged' &&
-        settled[0].ops.map((op) => op.op_id)
+        settled[0].ops.map((op) => op.op_id),
     ).toEqual(firstIds)
   })
 
@@ -485,7 +500,7 @@ describe('createOpSender', () => {
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'acknowledged',
       'undeliverable',
-      'undeliverable'
+      'undeliverable',
     ])
     expect(settled[1].ops[0].op_id).not.toBe(settled[2].ops[0].op_id)
   })
@@ -538,9 +553,9 @@ describe('createOpSender', () => {
       expect.objectContaining({
         context: expect.objectContaining({
           code: 'unbound',
-          workflowId: WORKFLOW
-        })
-      })
+          workflowId: WORKFLOW,
+        }),
+      }),
     )
   })
 
@@ -556,9 +571,9 @@ describe('createOpSender', () => {
         tags: expect.objectContaining({ reason: 'subscribe_refused' }),
         context: expect.objectContaining({
           code: 'unbound',
-          reason: 'subscribe_refused'
-        })
-      })
+          reason: 'subscribe_refused',
+        }),
+      }),
     )
   })
 
@@ -572,8 +587,11 @@ describe('createOpSender', () => {
       expect.any(Error),
       expect.objectContaining({
         tags: expect.not.objectContaining({ reason: expect.anything() }),
-        context: expect.objectContaining({ code: 'unbound', reason: undefined })
-      })
+        context: expect.objectContaining({
+          code: 'unbound',
+          reason: undefined,
+        }),
+      }),
     )
   })
 
@@ -585,11 +603,11 @@ describe('createOpSender', () => {
     expect(settled).toHaveLength(20_000)
     expect(settled[0].state).toBe('unconfirmed')
     expect(
-      settled.slice(1).every(({ state }) => state === 'undeliverable')
+      settled.slice(1).every(({ state }) => state === 'undeliverable'),
     ).toBe(true)
     expect(
       new Set(settled.flatMap((outcome) => outcome.ops.map((op) => op.op_id)))
-        .size
+        .size,
     ).toBe(20_000)
     expect(sender.pending()).toBe(0)
     expect(vi.getTimerCount()).toBe(0)
@@ -626,7 +644,7 @@ describe('createOpSender', () => {
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'unconfirmed',
       'undeliverable',
-      'undeliverable'
+      'undeliverable',
     ])
     expect(sent).toHaveLength(2)
     expect(sent[1].workflowId).toBe('wf-2')
@@ -647,7 +665,9 @@ describe('createOpSender', () => {
       .mock.calls.filter(([, options]) => options.tags?.code === 'unbound')
     expect(unboundReports).toHaveLength(3)
     expect(
-      unboundReports.every(([, options]) => options.tags?.reason === 'retarget')
+      unboundReports.every(
+        ([, options]) => options.tags?.reason === 'retarget',
+      ),
     ).toBe(true)
     expect(sent[1].workflowId).toBe('wf-2')
   })
@@ -668,8 +688,8 @@ describe('createOpSender', () => {
     expect(unboundReports).toHaveLength(3)
     expect(
       unboundReports.every(
-        ([, options]) => options.tags?.reason === 'subscribe_refused'
-      )
+        ([, options]) => options.tags?.reason === 'subscribe_refused',
+      ),
     ).toBe(true)
     expect(sender.pending()).toBe(1)
     expect(sent).toHaveLength(1)
@@ -757,7 +777,7 @@ describe('createOpSender', () => {
     transportUp = true
     sender.retryTransport()
     expect(sent.map((frame) => frame.ops.map((op) => op.op))).toEqual([
-      ['add_node']
+      ['add_node'],
     ])
     const [firstOpId] = sent[0].ops.map((op) => op.op_id)
     resultListener?.({
@@ -765,15 +785,15 @@ describe('createOpSender', () => {
       seq: 42,
       applied: [firstOpId],
       skipped: [],
-      workflowId: WORKFLOW
+      workflowId: WORKFLOW,
     })
 
     expect(settled).toEqual([
       {
         state: 'acknowledged',
         ops: expect.any(Array),
-        result: expect.any(Object)
-      }
+        result: expect.any(Object),
+      },
     ])
     expect(sent).toHaveLength(2)
     expect(sent[1].ops[0].op_id).not.toBe(firstOpId)
@@ -790,7 +810,7 @@ describe('createOpSender', () => {
 
     expect(sent).toHaveLength(0)
     expect(settled).toEqual([
-      expect.objectContaining({ state: 'undeliverable' })
+      expect.objectContaining({ state: 'undeliverable' }),
     ])
   })
 
@@ -802,7 +822,7 @@ describe('createOpSender', () => {
 
     expect(sender.pending()).toBe(0)
     expect(settled).toEqual([
-      expect.objectContaining({ state: 'undeliverable' })
+      expect.objectContaining({ state: 'undeliverable' }),
     ])
   })
 
@@ -813,7 +833,7 @@ describe('createOpSender', () => {
 
     expect(sent[0].ops[0]).toMatchObject({
       base_version: 91,
-      stamp: [91, ACTOR]
+      stamp: [91, ACTOR],
     })
   })
 
@@ -832,7 +852,7 @@ describe('createOpSender', () => {
     expect(sent[0].ops.map((op) => op.base_version)).toEqual([91, 92])
     expect(sent[0].ops.map((op) => op.stamp)).toEqual([
       [91, ACTOR],
-      [92, ACTOR]
+      [92, ACTOR],
     ])
   })
 
@@ -857,7 +877,7 @@ describe('createOpSender', () => {
     observedSequence = MINTED_COUNTER
     const operations = Array.from(
       { length: WIRE_MAX_OPS_PER_BATCH },
-      (_, index) => paddedAddNode(index + 1, CAP_FILLING_OP_BYTES)
+      (_, index) => paddedAddNode(index + 1, CAP_FILLING_OP_BYTES),
     )
     transportUp = false
     sender.enqueue(operations)
@@ -871,10 +891,10 @@ describe('createOpSender', () => {
     expect(sender.pending()).toBe(0)
     expect(sent[0].ops[0].base_version).toBe(LIFTED_COUNTER)
     expect(sent.flatMap(({ ops }) => ops.map((op) => op.op_id))).toHaveLength(
-      WIRE_MAX_OPS_PER_BATCH
+      WIRE_MAX_OPS_PER_BATCH,
     )
     expect(
-      Math.max(...sent.map(({ ops }) => batchBytesOf(ops)))
+      Math.max(...sent.map(({ ops }) => batchBytesOf(ops))),
     ).toBeLessThanOrEqual(WIRE_MAX_BATCH_BYTES)
   })
 
@@ -902,7 +922,7 @@ describe('createOpSender', () => {
     expect(sent[0].ops.map((op) => op.base_version)).toEqual([41, 42])
     expect(sent[0].ops.map((op) => op.stamp)).toEqual([
       [41, ACTOR],
-      [42, ACTOR]
+      [42, ACTOR],
     ])
   })
 
@@ -915,11 +935,11 @@ describe('createOpSender', () => {
 
       expect(sent).toEqual([])
       expect(settled.map(summarizeSettlement)).toEqual([
-        { state: 'undeliverable', nodeIds }
+        { state: 'undeliverable', nodeIds },
       ])
       expect(sender.pending()).toBe(0)
       expect(reportsOfType('failure_minting_agent_op_counter')).toEqual([
-        [expect.any(RangeError), expect.objectContaining({ surface: 'agent' })]
+        [expect.any(RangeError), expect.objectContaining({ surface: 'agent' })],
       ])
       expect(reportsOfType('failure_syncing_agent_edit_undeliverable')).toEqual(
         [
@@ -928,13 +948,13 @@ describe('createOpSender', () => {
             expect.objectContaining({
               context: expect.objectContaining({
                 code: 'counter_exhausted',
-                workflowId: WORKFLOW
-              })
-            })
-          ]
-        ]
+                workflowId: WORKFLOW,
+              }),
+            }),
+          ],
+        ],
       )
-    }
+    },
   )
 
   it('refuses the next admission after a batch has minted the highest safe counter', () => {
@@ -945,7 +965,7 @@ describe('createOpSender', () => {
 
     expect(sent).toHaveLength(1)
     expect(settled.map(summarizeSettlement)).toEqual([
-      { state: 'undeliverable', nodeIds: [3] }
+      { state: 'undeliverable', nodeIds: [3] },
     ])
   })
 
@@ -956,11 +976,11 @@ describe('createOpSender', () => {
     sender.enqueue([addNode(1), addNode(2), addNode(3)])
 
     expect(settled.map(summarizeSettlement)).toEqual([
-      { state: 'undeliverable', nodeIds: [1, 2, 3] }
+      { state: 'undeliverable', nodeIds: [1, 2, 3] },
     ])
     expect(reportsOfType('failure_minting_agent_op_counter')).toEqual([])
     expect(
-      reportsOfType('failure_syncing_agent_edit_undeliverable')[0][1]
+      reportsOfType('failure_syncing_agent_edit_undeliverable')[0][1],
     ).toMatchObject({ context: { code: 'unbound' } })
   })
 
@@ -981,7 +1001,7 @@ describe('createOpSender', () => {
 
     expect(sent[0].ops.map((op) => op.base_version)).toEqual([
       Number.MAX_SAFE_INTEGER - 1,
-      Number.MAX_SAFE_INTEGER
+      Number.MAX_SAFE_INTEGER,
     ])
   })
 
@@ -1038,7 +1058,7 @@ describe('createOpSender', () => {
     sender.abortIfUnbound()
 
     expect(settled).toEqual([
-      { state: 'undeliverable', ops: expect.any(Array) }
+      { state: 'undeliverable', ops: expect.any(Array) },
     ])
   })
 
@@ -1057,12 +1077,12 @@ describe('createOpSender', () => {
     vi.advanceTimersByTime(10_000)
     expect(sent).toHaveLength(2)
     expect(sent[1].ops.map((op) => op.op_id)).toEqual(
-      sent[0].ops.map((op) => op.op_id)
+      sent[0].ops.map((op) => op.op_id),
     )
 
     vi.advanceTimersByTime(10_000)
     expect(settled).toEqual([
-      { state: 'unacknowledged', ops: expect.any(Array) }
+      { state: 'unacknowledged', ops: expect.any(Array) },
     ])
   })
 
@@ -1106,7 +1126,7 @@ describe('createOpSender', () => {
       workflowId: WORKFLOW,
       ok: false,
       applied: [],
-      skipped: []
+      skipped: [],
     })
 
     expect(settled).toHaveLength(1)
@@ -1126,13 +1146,13 @@ describe('createOpSender', () => {
       workflowId: WORKFLOW,
       ok: false,
       applied: [],
-      skipped: []
+      skipped: [],
     })
     resultListener?.({
       workflowId: WORKFLOW,
       ok: false,
       applied: [],
-      skipped: []
+      skipped: [],
     })
     expect(settled).toHaveLength(1)
 
@@ -1140,12 +1160,12 @@ describe('createOpSender', () => {
       workflowId: 'wf-2',
       ok: false,
       applied: [],
-      skipped: []
+      skipped: [],
     })
 
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'unacknowledged',
-      'acknowledged'
+      'acknowledged',
     ])
   })
 
@@ -1154,7 +1174,7 @@ describe('createOpSender', () => {
     vi.advanceTimersByTime(10_000)
     vi.advanceTimersByTime(10_000)
     expect(settled).toEqual([
-      { state: 'unacknowledged', ops: expect.any(Array) }
+      { state: 'unacknowledged', ops: expect.any(Array) },
     ])
 
     sender.enqueue([addNode(2)])
@@ -1180,8 +1200,8 @@ describe('createOpSender', () => {
         index: 0,
         op_id: opId,
         code: 'opaque_widgets',
-        message: 'rejected'
-      }
+        message: 'rejected',
+      },
     })
 
     expect(settled).toHaveLength(1)
@@ -1199,8 +1219,8 @@ describe('createOpSender', () => {
         index: 0,
         op_id: 'ffff'.repeat(8),
         code: 'opaque_widgets',
-        message: 'rejected'
-      }
+        message: 'rejected',
+      },
     })
 
     expect(settled).toHaveLength(0)
@@ -1231,7 +1251,7 @@ describe('createOpSender', () => {
     expect(sent).toHaveLength(1)
     expect(settled.at(-1)).toMatchObject({
       state: 'undeliverable',
-      ops: [expect.objectContaining({ node_id: 2 })]
+      ops: [expect.objectContaining({ node_id: 2 })],
     })
   })
 
@@ -1279,12 +1299,12 @@ describe('createOpSender', () => {
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'unconfirmed',
       'undeliverable',
-      'undeliverable'
+      'undeliverable',
     ])
     expect(
       settled.map((outcome) =>
-        outcome.ops.map((op) => ('node_id' in op ? op.node_id : undefined))
-      )
+        outcome.ops.map((op) => ('node_id' in op ? op.node_id : undefined)),
+      ),
     ).toEqual([[1], [2], [3]])
   })
 
@@ -1310,7 +1330,7 @@ describe('createOpSender', () => {
       actor: () => ACTOR,
       baseVersion: () => 41,
       observedCounter: () => undefined,
-      onBatchSettled
+      onBatchSettled,
     })
     localSender.enqueue([addNode(1)])
     localSender.enqueue([addNode(2)])
@@ -1320,7 +1340,9 @@ describe('createOpSender', () => {
     expect(sent).toHaveLength(2)
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'failure_settling_agent_op_sender' })
+      expect.objectContaining({
+        errorType: 'failure_settling_agent_op_sender',
+      }),
     )
     ackInFlight()
     expect(localSettled).toHaveLength(1)
@@ -1344,7 +1366,7 @@ describe('createOpSender', () => {
       observedCounter: () => undefined,
       onBatchSettled: () => {
         throw new Error('listener boom')
-      }
+      },
     })
     localSender.enqueue([addNode(1)])
     localSender.enqueue([addNode(2)])
@@ -1373,7 +1395,7 @@ describe('createOpSender', () => {
       observedCounter: () => undefined,
       onBatchSettled: () => {
         throw new Error('listener boom')
-      }
+      },
     })
 
     localSender.enqueue([addNode(1)])
@@ -1414,7 +1436,7 @@ describe('createOpSender', () => {
       observedCounter: () => undefined,
       onBatchSettled: () => {
         if (shouldFail) throw new Error('listener boom')
-      }
+      },
     })
 
     localSender.enqueue([addNode(1)])
@@ -1449,14 +1471,16 @@ describe('createOpSender', () => {
       observedCounter: () => undefined,
       onBatchSettled: () => {
         throw new Error('listener boom')
-      }
+      },
     })
 
     expect(() => localSender.enqueue([addNode(1)])).not.toThrow()
     expect(localSender.pending()).toBe(0)
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'failure_settling_agent_op_sender' })
+      expect.objectContaining({
+        errorType: 'failure_settling_agent_op_sender',
+      }),
     )
     localSender.detach()
   })
@@ -1504,7 +1528,7 @@ describe('createOpSender', () => {
         actor: () => ACTOR,
         baseVersion: () => 41,
         observedCounter: () => undefined,
-        onBatchSettled
+        onBatchSettled,
       })
 
       localSender.enqueue([addNode(1)])
@@ -1516,16 +1540,16 @@ describe('createOpSender', () => {
 
       expect(localSettled.map(summarizeSettlement)).toEqual(expectedSurvivors)
       expect(
-        reportsOfType('failure_settling_agent_op_sender_detach')
+        reportsOfType('failure_settling_agent_op_sender_detach'),
       ).toHaveLength(1)
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'failure_settling_agent_op_sender_detach'
-        })
+          errorType: 'failure_settling_agent_op_sender_detach',
+        }),
       )
       expect(unsubscribed).toBe(true)
-    }
+    },
   )
 
   it('reports a systematically failing detach listener only once', () => {
@@ -1540,7 +1564,7 @@ describe('createOpSender', () => {
       observedCounter: () => undefined,
       onBatchSettled: () => {
         throw new Error('listener boom')
-      }
+      },
     })
     localSender.enqueue([addNode(1)])
     localSender.enqueue([addNode(2)])
@@ -1549,7 +1573,7 @@ describe('createOpSender', () => {
     localSender.detach()
 
     expect(
-      reportsOfType('failure_settling_agent_op_sender_detach')
+      reportsOfType('failure_settling_agent_op_sender_detach'),
     ).toHaveLength(1)
     expect(localUnsubscribe).toHaveBeenCalledOnce()
   })
@@ -1565,7 +1589,7 @@ describe('createOpSender', () => {
       observedCounter: () => undefined,
       onBatchSettled: () => {
         throw new Error('listener boom')
-      }
+      },
     })
     localSender.detach()
 
@@ -1573,13 +1597,13 @@ describe('createOpSender', () => {
     localSender.enqueue([addNode(2)])
 
     expect(
-      reportsOfType('failure_settling_agent_op_sender_detach')
+      reportsOfType('failure_settling_agent_op_sender_detach'),
     ).toHaveLength(1)
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_settling_agent_op_sender_detach'
-      })
+        errorType: 'failure_settling_agent_op_sender_detach',
+      }),
     )
   })
 
@@ -1587,11 +1611,11 @@ describe('createOpSender', () => {
     expect(() => sender.admit([circularAddNode(1)])).not.toThrow()
 
     expect(settled.map(summarizeSettlement)).toEqual([
-      { state: 'undeliverable', nodeIds: [1] }
+      { state: 'undeliverable', nodeIds: [1] },
     ])
     expect(sender.pending()).toBe(0)
     expect(reportsOfType('failure_serializing_agent_op_sender')).toEqual([
-      [expect.any(TypeError), expect.objectContaining({ surface: 'agent' })]
+      [expect.any(TypeError), expect.objectContaining({ surface: 'agent' })],
     ])
     expect(reportsOfType('failure_syncing_agent_edit_undeliverable')).toEqual([
       [
@@ -1599,10 +1623,10 @@ describe('createOpSender', () => {
         expect.objectContaining({
           context: expect.objectContaining({
             code: 'serialization_failed',
-            workflowId: WORKFLOW
-          })
-        })
-      ]
+            workflowId: WORKFLOW,
+          }),
+        }),
+      ],
     ])
 
     sender.detach()
@@ -1615,8 +1639,8 @@ describe('createOpSender', () => {
     { label: 'a cycle', malformed: circularAddNode },
     {
       label: 'a toJSON that rewrites it as clear',
-      malformed: clearDisguisedAddNode
-    }
+      malformed: clearDisguisedAddNode,
+    },
   ])(
     'sends the valid ops around an op with $label and rejects only that op',
     ({ malformed }) => {
@@ -1627,11 +1651,11 @@ describe('createOpSender', () => {
       expect(nodeIdsOf(sent[0].ops)).toEqual([1, 3])
       expect(sent[0].ops.map((op) => op.op)).toEqual(['add_node', 'add_node'])
       expect(settled.map(summarizeSettlement)).toEqual([
-        { state: 'undeliverable', nodeIds: [2] }
+        { state: 'undeliverable', nodeIds: [2] },
       ])
       ackInFlight()
       expect(sent).toHaveLength(1)
-    }
+    },
   )
 
   it.for([
@@ -1640,14 +1664,14 @@ describe('createOpSender', () => {
       label: 'throws',
       secondCall: (): unknown => {
         throw new Error('stateful toJSON')
-      }
-    }
+      },
+    },
   ])(
     'hands the transport the admission payload when a nested toJSON $label on its second call',
     ({ secondCall }) => {
       const operation = addNode(1)
       const node: AddNodeOperation['node'] & Record<string, unknown> = {
-        ...operation.node
+        ...operation.node,
       }
       let serializations = 0
       node.toJSON = () =>
@@ -1658,11 +1682,11 @@ describe('createOpSender', () => {
       const frame: unknown = JSON.parse(JSON.stringify(sent[0].ops))
 
       expect(frame).toEqual([
-        expect.objectContaining({ node: { id: 1, type: 'TestNode' } })
+        expect.objectContaining({ node: { id: 1, type: 'TestNode' } }),
       ])
       expect(reportError).not.toHaveBeenCalled()
       expect(settled).toHaveLength(0)
-    }
+    },
   )
 
   it('bounds repeated serialization failure telemetry for one sender', () => {
@@ -1701,7 +1725,7 @@ describe('createOpSender', () => {
   it('rejects an unserializable non-batchable op before transport', () => {
     const clear = {
       op: 'clear',
-      removed_nodes: [1]
+      removed_nodes: [1],
     } as GraphOperation & Record<string, unknown>
     clear.circular = clear
 
@@ -1730,7 +1754,7 @@ describe('createOpSender', () => {
         if (outcome.ops.some((op) => 'node_id' in op && op.node_id === 1))
           localSender.detach()
         throw new Error('listener boom')
-      }
+      },
     })
     localSender.admit([circularNode])
     workflow = 'wf-new'
@@ -1740,13 +1764,13 @@ describe('createOpSender', () => {
     expect(localSender.pending()).toBe(0)
     expect(localSettled.map(summarizeSettlement)).toEqual([
       { state: 'undeliverable', nodeIds: [1] },
-      { state: 'undeliverable', nodeIds: [2] }
+      { state: 'undeliverable', nodeIds: [2] },
     ])
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_settling_agent_op_sender_detach'
-      })
+        errorType: 'failure_settling_agent_op_sender_detach',
+      }),
     )
   })
 
@@ -1772,7 +1796,7 @@ describe('createOpSender', () => {
           localSender.admit([addNode(3)])
           workflow = 'wf-new'
         }
-      }
+      },
     })
     localSender.admit([circularNode])
     workflow = 'wf-new'
@@ -1783,11 +1807,11 @@ describe('createOpSender', () => {
     expect(sent).toHaveLength(1)
     expect(sent[0].workflowId).toBe('wf-new')
     expect(
-      sent[0].ops.map((op) => ('node_id' in op ? op.node_id : null))
+      sent[0].ops.map((op) => ('node_id' in op ? op.node_id : null)),
     ).toEqual([2])
     expect(localSettled.map(summarizeSettlement)).toEqual([
       { state: 'undeliverable', nodeIds: [1] },
-      { state: 'undeliverable', nodeIds: [3] }
+      { state: 'undeliverable', nodeIds: [3] },
     ])
     localSender.detach()
   })
@@ -1807,7 +1831,7 @@ describe('createOpSender', () => {
       onBatchSettled: (outcome) => {
         if (outcome.ops.some((op) => 'node_id' in op && op.node_id === 1))
           localSender.admit([addNode(3)])
-      }
+      },
     })
 
     localSender.admit([circularAddNode(1), addNode(2)])
@@ -1820,7 +1844,7 @@ describe('createOpSender', () => {
 
   it.for([
     { label: 'admits', reenter: 'admit' },
-    { label: 'enqueues', reenter: 'enqueue' }
+    { label: 'enqueues', reenter: 'enqueue' },
   ] as const)(
     'keeps mint order when a toJSON $label another op during admission',
     ({ reenter }) => {
@@ -1830,7 +1854,7 @@ describe('createOpSender', () => {
         toJSON() {
           sender[reenter]([addNode(2)])
           return { id: 1, type: 'TestNode' }
-        }
+        },
       }
 
       sender.admit([operation])
@@ -1839,7 +1863,7 @@ describe('createOpSender', () => {
       expect(sent).toHaveLength(1)
       expect(nodeIdsOf(sent[0].ops)).toEqual([1, 2])
       expect(sent[0].ops.map((op) => op.base_version)).toEqual([41, 42])
-    }
+    },
   )
 
   it('reads detachment after measurement, so a toJSON that detaches settles its op undeliverable', () => {
@@ -1852,7 +1876,7 @@ describe('createOpSender', () => {
       actor: () => ACTOR,
       baseVersion: () => 41,
       observedCounter: () => undefined,
-      onBatchSettled: (outcome) => localSettled.push(outcome)
+      onBatchSettled: (outcome) => localSettled.push(outcome),
     })
     const operation = addNode(1)
     operation.node = {
@@ -1860,7 +1884,7 @@ describe('createOpSender', () => {
       toJSON() {
         localSender.detach()
         return { id: 1, type: 'TestNode' }
-      }
+      },
     }
 
     localSender.admit([operation])
@@ -1868,7 +1892,7 @@ describe('createOpSender', () => {
 
     expect(localSender.pending()).toBe(0)
     expect(localSettled.map(summarizeSettlement)).toEqual([
-      { state: 'undeliverable', nodeIds: [1] }
+      { state: 'undeliverable', nodeIds: [1] },
     ])
   })
 
@@ -1881,11 +1905,11 @@ describe('createOpSender', () => {
         serializations++
         if (serializations >= 3) throw new Error('stateful toJSON failed')
         return { id: 0, type: 'TestNode' }
-      }
+      },
     }
     const circularNode = operations.at(-1)!
     const node: AddNodeOperation['node'] & Record<string, unknown> = {
-      ...circularNode.node
+      ...circularNode.node,
     }
     node.circular = node
     circularNode.node = node
@@ -1913,7 +1937,7 @@ describe('createOpSender', () => {
         if (outcome.ops.some((op) => 'node_id' in op && op.node_id === 2)) {
           localSender.detach()
         }
-      }
+      },
     })
 
     localSender.admit([addNode(1), circularAddNode(2), addNode(3)])
@@ -1922,7 +1946,7 @@ describe('createOpSender', () => {
     expect(localSender.pending()).toBe(0)
     expect(localSettled.map(summarizeSettlement)).toEqual([
       { state: 'undeliverable', nodeIds: [2] },
-      { state: 'undeliverable', nodeIds: [1, 3] }
+      { state: 'undeliverable', nodeIds: [1, 3] },
     ])
   })
 
@@ -1937,7 +1961,7 @@ describe('createOpSender', () => {
       actor: () => ACTOR,
       baseVersion: () => 41,
       observedCounter: () => undefined,
-      onBatchSettled: (outcome) => settled.push(outcome)
+      onBatchSettled: (outcome) => settled.push(outcome),
     })
     localSender.enqueue([addNode(1)])
 
@@ -1947,8 +1971,8 @@ describe('createOpSender', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_unsubscribing_agent_op_sender'
-      })
+        errorType: 'failure_unsubscribing_agent_op_sender',
+      }),
     )
   })
 
@@ -1964,23 +1988,25 @@ describe('createOpSender', () => {
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'unconfirmed',
       'undeliverable',
-      'undeliverable'
+      'undeliverable',
     ])
     expect(
       settled.map((outcome) =>
-        outcome.ops.map((op) => ('node_id' in op ? op.node_id : undefined))
-      )
+        outcome.ops.map((op) => ('node_id' in op ? op.node_id : undefined)),
+      ),
     ).toEqual([[1], [2], [3]])
     expect(sender.pending()).toBe(0)
     expect(
-      vi.mocked(reportError).mock.calls.map(([, options]) => options.context)
+      vi.mocked(reportError).mock.calls.map(([, options]) => options.context),
     ).toEqual([
       expect.objectContaining({ code: 'doc_reset', workflowId: WORKFLOW }),
       expect.objectContaining({ code: 'doc_reset', workflowId: WORKFLOW }),
-      expect.objectContaining({ code: 'doc_reset', workflowId: WORKFLOW })
+      expect.objectContaining({ code: 'doc_reset', workflowId: WORKFLOW }),
     ])
     expect(
-      vi.mocked(reportError).mock.calls.map(([, options]) => options.tags?.code)
+      vi
+        .mocked(reportError)
+        .mock.calls.map(([, options]) => options.tags?.code),
     ).toEqual(['doc_reset', 'doc_reset', 'doc_reset'])
 
     sender.enqueue([addNode(4)])
@@ -2001,7 +2027,7 @@ describe('createOpSender', () => {
 
     expect(settled.map((outcome) => outcome.state)).toEqual(['undeliverable'])
     expect(
-      settled[0].ops.map((op) => ('node_id' in op ? op.node_id : undefined))
+      settled[0].ops.map((op) => ('node_id' in op ? op.node_id : undefined)),
     ).toEqual([1, 2])
     expect(sender.pending()).toBe(1)
 
@@ -2035,8 +2061,8 @@ describe('createOpSender', () => {
     expect(reportError).toHaveBeenCalledTimes(3)
     expect(
       devLogState.recordDevEvent.mock.calls.filter(
-        ([event]) => event === 'human_ops_settled'
-      )
+        ([event]) => event === 'human_ops_settled',
+      ),
     ).toHaveLength(5)
   })
 
@@ -2054,7 +2080,7 @@ describe('createOpSender', () => {
         if (outcome.ops.some((op) => 'node_id' in op && op.node_id === 2))
           throw new Error('listener boom')
         localSettled.push(outcome)
-      }
+      },
     })
     localSender.enqueue([addNode(1)])
     localSender.enqueue([addNode(2)])
@@ -2064,13 +2090,13 @@ describe('createOpSender', () => {
 
     expect(localSettled.map(summarizeSettlement)).toEqual([
       { state: 'unconfirmed', nodeIds: [1] },
-      { state: 'undeliverable', nodeIds: [3] }
+      { state: 'undeliverable', nodeIds: [3] },
     ])
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_settling_agent_op_sender_abort'
-      })
+        errorType: 'failure_settling_agent_op_sender_abort',
+      }),
     )
   })
 
@@ -2081,15 +2107,15 @@ describe('createOpSender', () => {
 
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'unconfirmed',
-      'undeliverable'
+      'undeliverable',
     ])
     expect(
       settled.map((outcome) =>
-        outcome.ops.map((op) => ('node_id' in op ? op.node_id : undefined))
-      )
+        outcome.ops.map((op) => ('node_id' in op ? op.node_id : undefined)),
+      ),
     ).toEqual([
       Array.from({ length: 256 }, (_, index) => index),
-      Array.from({ length: 44 }, (_, index) => index + 256)
+      Array.from({ length: 44 }, (_, index) => index + 256),
     ])
   })
 
@@ -2123,7 +2149,7 @@ describe('createOpSender', () => {
     sender.enqueue([addNode(3)])
     expect(sent).toHaveLength(2)
     expect(
-      sent[1].ops.map((op) => ('node_id' in op ? op.node_id : undefined))
+      sent[1].ops.map((op) => ('node_id' in op ? op.node_id : undefined)),
     ).toEqual([2])
 
     resultListener?.({ ok: false, applied: [], skipped: [] })
@@ -2136,11 +2162,11 @@ describe('createOpSender', () => {
 
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'unconfirmed',
-      'acknowledged'
+      'acknowledged',
     ])
     expect(sent).toHaveLength(3)
     expect(
-      sent[2].ops.map((op) => ('node_id' in op ? op.node_id : undefined))
+      sent[2].ops.map((op) => ('node_id' in op ? op.node_id : undefined)),
     ).toEqual([3])
   })
 
@@ -2160,7 +2186,7 @@ describe('createOpSender', () => {
 
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'unconfirmed',
-      'acknowledged'
+      'acknowledged',
     ])
     expect(sender.pending()).toBe(0)
   })
@@ -2181,7 +2207,7 @@ describe('createOpSender', () => {
 
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'unconfirmed',
-      'acknowledged'
+      'acknowledged',
     ])
   })
 
@@ -2200,7 +2226,7 @@ describe('createOpSender', () => {
 
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'unconfirmed',
-      'acknowledged'
+      'acknowledged',
     ])
   })
 
@@ -2212,7 +2238,7 @@ describe('createOpSender', () => {
     expect(sent).toHaveLength(0)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       new Error('frame serialization failed'),
-      expect.objectContaining({ errorType: 'failure_sending_agent_human_ops' })
+      expect.objectContaining({ errorType: 'failure_sending_agent_human_ops' }),
     )
 
     vi.advanceTimersByTime(1_500)
@@ -2263,7 +2289,7 @@ describe('createOpSender', () => {
 
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'acknowledged',
-      'acknowledged'
+      'acknowledged',
     ])
     expect(sender.pending()).toBe(0)
   })
@@ -2338,7 +2364,7 @@ describe('createOpSender', () => {
 
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'acknowledged',
-      'acknowledged'
+      'acknowledged',
     ])
     expect(sender.pending()).toBe(1)
   })
@@ -2392,7 +2418,7 @@ describe('createOpSender', () => {
       expect(sent).toHaveLength(1)
       expect(settled.map((outcome) => outcome.state)).toEqual([
         'acknowledged',
-        'undeliverable'
+        'undeliverable',
       ])
     })
 
@@ -2422,7 +2448,7 @@ describe('createOpSender', () => {
 
       expect(sent).toHaveLength(2)
       expect(settled.map((outcome) => outcome.state)).toEqual([
-        'unacknowledged'
+        'unacknowledged',
       ])
     })
 
@@ -2437,7 +2463,7 @@ describe('createOpSender', () => {
       expect(sender.pending()).toBe(0)
       expect(settled.map((outcome) => outcome.state)).toEqual([
         'acknowledged',
-        'undeliverable'
+        'undeliverable',
       ])
     })
 
@@ -2461,16 +2487,16 @@ describe('createOpSender', () => {
       expect(sender.pendingOps()).toEqual([
         {
           workflowId: WORKFLOW,
-          ops: [expect.objectContaining({ op: 'add_node', node_id: 1 })]
+          ops: [expect.objectContaining({ op: 'add_node', node_id: 1 })],
         },
         {
           workflowId: WORKFLOW,
-          ops: [expect.objectContaining({ op: 'add_node', node_id: 2 })]
+          ops: [expect.objectContaining({ op: 'add_node', node_id: 2 })],
         },
         {
           workflowId: WORKFLOW,
-          ops: [expect.objectContaining({ op: 'add_node', node_id: 3 })]
-        }
+          ops: [expect.objectContaining({ op: 'add_node', node_id: 3 })],
+        },
       ])
 
       sender.flush()

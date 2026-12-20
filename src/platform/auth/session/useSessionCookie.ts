@@ -35,6 +35,6 @@ export const useSessionCookie = () => {
     createSession,
     createSessionOrThrow,
     sessionRequiresSso,
-    ensureSessionCookie
+    ensureSessionCookie,
   }
 }

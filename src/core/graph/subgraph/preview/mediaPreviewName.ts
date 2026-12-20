@@ -7,7 +7,7 @@ export const VIDEO_PREVIEW_WIDGET = 'video-preview'
 const MEDIA_PREVIEW_WIDGETS = new Set([
   CANVAS_IMAGE_PREVIEW_WIDGET,
   ANIM_PREVIEW_WIDGET,
-  VIDEO_PREVIEW_WIDGET
+  VIDEO_PREVIEW_WIDGET,
 ])
 
 export function isMediaPreviewWidgetName(name: string): boolean {
@@ -16,7 +16,7 @@ export function isMediaPreviewWidgetName(name: string): boolean {
 
 export function previewSourceName(
   node: LGraphNode | undefined,
-  name: string
+  name: string,
 ): string {
   if (node?.isSubgraphNode() || !isMediaPreviewWidgetName(name)) return name
   return CANVAS_IMAGE_PREVIEW_WIDGET

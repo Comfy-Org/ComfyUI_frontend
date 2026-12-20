@@ -141,7 +141,7 @@ import {
   FALLBACK_TEMPLATE_IDS,
   TUTORIAL_BADGE_ICON,
   resolveCuratedTemplates,
-  tutorialCards
+  tutorialCards,
 } from './tutorialCards'
 
 type TabValue = 'templates' | 'tutorials'
@@ -150,13 +150,13 @@ const tabs = [
   {
     value: 'templates' as const,
     labelKey: 'gettingStarted.tabs.templates',
-    icon: 'icon-[lucide--layout-template]'
+    icon: 'icon-[lucide--layout-template]',
   },
   {
     value: 'tutorials' as const,
     labelKey: 'gettingStarted.tabs.tutorials',
-    icon: 'icon-[lucide--tv-minimal-play]'
-  }
+    icon: 'icon-[lucide--tv-minimal-play]',
+  },
 ]
 
 const { t } = useI18n()
@@ -177,12 +177,13 @@ const resolvingCards = ref(false)
 const screenRef = useTemplateRef<HTMLElement>('screenRef')
 
 const cards = computed(() =>
-  resolveCuratedTemplates(templatesStore, CURATED_TEMPLATE_IDS.length)
+  resolveCuratedTemplates(templatesStore, CURATED_TEMPLATE_IDS.length),
 )
 
 const showCards = computed(
   () =>
-    templatesStore.isLoaded && (cards.value.length > 0 || !resolvingCards.value)
+    templatesStore.isLoaded &&
+    (cards.value.length > 0 || !resolvingCards.value),
 )
 
 async function resolveCards() {
@@ -190,7 +191,7 @@ async function resolveCards() {
   try {
     await templatesStore.resolveTemplatesByName([
       ...CURATED_TEMPLATE_IDS,
-      ...FALLBACK_TEMPLATE_IDS
+      ...FALLBACK_TEMPLATE_IDS,
     ])
     if (cards.value.length < CURATED_TEMPLATE_IDS.length)
       await templatesStore.resolvePopularTemplates(CURATED_TEMPLATE_IDS.length)
@@ -216,7 +217,7 @@ onMounted(() => {
 
 function tutorialThumbnail(
   id: TutorialCard['thumbnailTemplate'],
-  index: number
+  index: number,
 ) {
   const fallbacks = cards.value
   const template =

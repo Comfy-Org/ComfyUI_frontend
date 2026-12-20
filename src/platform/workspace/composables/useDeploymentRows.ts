@@ -15,23 +15,23 @@ import type { DeploymentRowLabels } from '@/platform/workspace/composables/useDe
 import {
   COMFY_CLOUD_ROW,
   deploymentStatusTone,
-  useDeploymentLabels
+  useDeploymentLabels,
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import type {
   DeploymentRowAction,
   DeploymentRowReason,
   DeploymentStart,
   DeploymentStartRefusal,
-  DeploymentStartRefused
+  DeploymentStartRefused,
 } from '@/platform/workspace/deploymentStartState'
 import {
   deploymentRowAction,
-  deploymentRowReason
+  deploymentRowReason,
 } from '@/platform/workspace/deploymentStartState'
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import {
   isInFlight,
-  isSupersededUpdate
+  isSupersededUpdate,
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -70,7 +70,7 @@ const SECTION_LABEL_KEYS: Record<DeploymentSectionKey, string> = {
   runOn: 'deploymentSwitcher.runOn',
   current: 'deploymentSwitcher.runningOn',
   compatible: 'deploymentSwitcher.compatibleEnvironments',
-  incompatible: 'deploymentSwitcher.incompatibleEnvironments'
+  incompatible: 'deploymentSwitcher.incompatibleEnvironments',
 }
 
 const ACTION_KEYS: Partial<
@@ -81,24 +81,24 @@ const ACTION_KEYS: Partial<
 > = {
   start: {
     label: 'deploymentSwitcher.start',
-    ariaLabel: 'deploymentSwitcher.startLabel'
+    ariaLabel: 'deploymentSwitcher.startLabel',
   },
   retry: {
     label: 'deploymentSwitcher.retry',
-    ariaLabel: 'deploymentSwitcher.retryLabel'
+    ariaLabel: 'deploymentSwitcher.retryLabel',
   },
   open: {
     label: 'deploymentSwitcher.start',
     ariaLabel: 'deploymentSwitcher.startOnPlatformLabel',
-    icon: 'icon-[lucide--arrow-up-right]'
-  }
+    icon: 'icon-[lucide--arrow-up-right]',
+  },
 }
 
 const FIX_KEYS: Record<DeploymentStartRefusal, string> = {
   noCredits: 'deploymentSwitcher.startFix.noCredits',
   tooManyRunning: 'deploymentSwitcher.startFix.tooManyRunning',
   unavailable: 'deploymentSwitcher.startFix.unavailable',
-  failed: 'deploymentSwitcher.startFix.failed'
+  failed: 'deploymentSwitcher.startFix.failed',
 }
 
 const REASON_KEYS: Record<DeploymentRowReason, string> = {
@@ -106,12 +106,12 @@ const REASON_KEYS: Record<DeploymentRowReason, string> = {
   failed: 'deploymentSwitcher.reason.failed',
   starting: 'deploymentSwitcher.reason.starting',
   startElsewhere: 'deploymentSwitcher.reason.startElsewhere',
-  notReady: 'deploymentSwitcher.reason.notReady'
+  notReady: 'deploymentSwitcher.reason.notReady',
 }
 
 export function followedUpdateOf(
   build: FollowedBuild | null,
-  deployment: WorkspaceDeployment
+  deployment: WorkspaceDeployment,
 ): FollowedBuild | null {
   if (
     !build ||
@@ -130,7 +130,7 @@ export function followedUpdateOf(
 
 export function sectionRows<Row extends MarkedRow>(
   rows: readonly Row[],
-  pickedValue: string
+  pickedValue: string,
 ): DeploymentSection<Row>[] {
   const [current, others] = partition(rows, (row) => row.value === pickedValue)
   const runs = (row: Row) => row.mark?.kind === 'runs'
@@ -143,13 +143,13 @@ export function sectionRows<Row extends MarkedRow>(
   const sections: DeploymentSection<Row>[] = [
     { key: 'current', rows: current },
     { key: 'compatible', rows: compatible },
-    { key: 'incompatible', rows: incompatible }
+    { key: 'incompatible', rows: incompatible },
   ]
   return sections.filter((section) => section.rows.length > 0)
 }
 
 export function useDeploymentRows(
-  canSetBudgets: MaybeRefOrGetter<boolean> = false
+  canSetBudgets: MaybeRefOrGetter<boolean> = false,
 ) {
   const { t, locale } = useI18n()
   const { flags } = useFeatureFlags()
@@ -158,7 +158,7 @@ export function useDeploymentRows(
     pickedDeployment,
     pickedDeploymentId,
     sharedCloudAllowed,
-    noPickReason
+    noPickReason,
   } = storeToRefs(useDeploymentPickStore())
   const { starts } = storeToRefs(useDeploymentStartStore())
   const { deploymentRowLabels, deploymentFullLabel } = useDeploymentLabels()
@@ -175,31 +175,31 @@ export function useDeploymentRows(
 
   function compatibilityNote(
     mark: DeploymentCompatibilityMark | null,
-    deployment: string
+    deployment: string,
   ): string | null {
     if (mark?.kind === 'missing') {
       return t(
         'deploymentSwitcher.missingNodesNamed',
         { deployment, nodes: nodeList(mark.nodeTypes) },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
     }
     if (mark?.kind !== 'unknown') return null
     return t(
       'deploymentSwitcher.notCheckedNamed',
       { deployment },
-      { escapeParameter: false }
+      { escapeParameter: false },
     )
   }
 
   function compatibilityAfterReason(
-    mark: DeploymentCompatibilityMark | null
+    mark: DeploymentCompatibilityMark | null,
   ): string | null {
     if (mark?.kind === 'missing') {
       return t(
         'deploymentSwitcher.missingNodesAfterReason',
         { nodes: nodeList(mark.nodeTypes) },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
     }
     if (mark?.kind !== 'unknown') return null
@@ -209,7 +209,7 @@ export function useDeploymentRows(
   function note(
     mark: DeploymentCompatibilityMark | null,
     label: string,
-    reason: string | null
+    reason: string | null,
   ): string | null {
     if (reason === null) return compatibilityNote(mark, label)
     const compatibility = compatibilityAfterReason(mark)
@@ -218,13 +218,13 @@ export function useDeploymentRows(
 
   function problemFor(
     label: string,
-    start: DeploymentStart | undefined
+    start: DeploymentStart | undefined,
   ): DeploymentStartProblem | null {
     if (start?.phase !== 'refused') return null
     return {
       summary: text('deploymentSwitcher.startFailed', label),
       message: start.message,
-      fix: fixFor(start)
+      fix: fixFor(start),
     }
   }
 
@@ -232,7 +232,7 @@ export function useDeploymentRows(
     return formatCredits({
       value,
       locale: locale.value,
-      numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+      numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 },
     })
   }
 
@@ -243,24 +243,26 @@ export function useDeploymentRows(
       const { owner } = line
       return t(
         ownerBudgetRefusalKey(owner.cap, {
-          canSetBudgets: toValue(canSetBudgets)
+          canSetBudgets: toValue(canSetBudgets),
         }),
         {
           spent: credits(owner.spentCredits),
           limit: credits(owner.limitCredits),
-          resetDate: formatResetDate(owner.resetsAt)
-        }
+          resetDate: formatResetDate(owner.resetsAt),
+        },
       )
     }
     return t(line.key, {
       resetDate:
-        line.resetsAt === undefined ? undefined : formatResetDate(line.resetsAt)
+        line.resetsAt === undefined
+          ? undefined
+          : formatResetDate(line.resetsAt),
     })
   }
 
   function actionFor(
     action: DeploymentRowAction,
-    label: string
+    label: string,
   ): Pick<
     DeploymentRow,
     'action' | 'actionLabel' | 'actionIcon' | 'ariaLabel'
@@ -271,14 +273,14 @@ export function useDeploymentRows(
         action,
         actionLabel: null,
         actionIcon: null,
-        ariaLabel: undefined
+        ariaLabel: undefined,
       }
     }
     return {
       action,
       actionLabel: t(keys.label),
       actionIcon: keys.icon ?? null,
-      ariaLabel: text(keys.ariaLabel, label)
+      ariaLabel: text(keys.ariaLabel, label),
     }
   }
 
@@ -289,7 +291,7 @@ export function useDeploymentRows(
       recommendedDeploymentId(
         deployments.value,
         markFor,
-        picked.deployment_id
+        picked.deployment_id,
       ) ?? (sharedCloudAllowed.value ? COMFY_CLOUD_ROW : null)
     )
   })
@@ -299,7 +301,7 @@ export function useDeploymentRows(
       actionLabel:
         value === recommendedValue.value
           ? t('deploymentSwitcher.workflowNeedsDeployment.switch')
-          : null
+          : null,
     }
   }
 
@@ -313,7 +315,7 @@ export function useDeploymentRows(
       ...actionFor('pick', label),
       ...switchOffer(COMFY_CLOUD_ROW),
       problem: null,
-      updatable: false
+      updatable: false,
     }
   }
 
@@ -323,7 +325,7 @@ export function useDeploymentRows(
     const mark = markFor(deployment.deployment_id)
     const start = starts.value.get(deployment.deployment_id)
     const action = deploymentRowAction(deployment, start, {
-      startOffered: flags.deploymentStartEnabled
+      startOffered: flags.deploymentStartEnabled,
     })
     const isStarting = start?.phase === 'requested'
     const followedBuild = start ? null : followedBuildOf(deployment)
@@ -345,19 +347,19 @@ export function useDeploymentRows(
       ...(isStarting
         ? {
             detail: t('deploymentSwitcher.status.starting'),
-            tone: 'pending' as const
+            tone: 'pending' as const,
           }
         : {}),
       mark,
       note: note(
         mark,
         label,
-        reason === null ? null : text(REASON_KEYS[reason], label)
+        reason === null ? null : text(REASON_KEYS[reason], label),
       ),
       ...actionFor(action, label),
       ...(action === 'pick' ? switchOffer(labels.value) : {}),
       problem: problemFor(label, start),
-      updatable: true
+      updatable: true,
     }
   }
 
@@ -365,12 +367,12 @@ export function useDeploymentRows(
     return t(
       build.stage === 'building'
         ? 'deploymentSwitcher.status.building'
-        : 'deploymentSwitcher.status.deploying'
+        : 'deploymentSwitcher.status.deploying',
     )
   }
 
   function followedBuildOf(
-    deployment: WorkspaceDeployment
+    deployment: WorkspaceDeployment,
   ): FollowedBuild | null {
     const build = frames.build
     if (
@@ -385,7 +387,7 @@ export function useDeploymentRows(
 
   function buildLabels(
     label: string,
-    build: FollowedBuild
+    build: FollowedBuild,
   ): Pick<DeploymentRow, 'detail' | 'tooltip' | 'tone'> {
     const detail = buildStage(build)
     return {
@@ -393,16 +395,16 @@ export function useDeploymentRows(
       tooltip: t(
         'deploymentSwitcher.labelWithDetail',
         { label, detail },
-        { escapeParameter: false }
+        { escapeParameter: false },
       ),
-      tone: 'pending'
+      tone: 'pending',
     }
   }
 
   function updateLabels(
     label: string,
     deployment: WorkspaceDeployment,
-    build: FollowedBuild
+    build: FollowedBuild,
   ): Pick<DeploymentRow, 'detail' | 'tooltip'> {
     const runsUnknownRelease =
       build.previousReleaseId !== null &&
@@ -414,15 +416,15 @@ export function useDeploymentRows(
         ? t('deploymentSwitcher.updatingTo', { next: build.version })
         : t('deploymentSwitcher.updatingVersion', {
             version: deployment.release_version,
-            next: build.version
+            next: build.version,
           })
     return {
       detail: t('deploymentSwitcher.status.updating'),
       tooltip: t(
         'deploymentSwitcher.labelWithDetail',
         { label, detail },
-        { escapeParameter: false }
-      )
+        { escapeParameter: false },
+      ),
     }
   }
 
@@ -431,7 +433,7 @@ export function useDeploymentRows(
     return deployments.value.find(
       (d) =>
         d.release_id === build.releaseId &&
-        d.deployment_name === build.deploymentName
+        d.deployment_name === build.deploymentName,
     )?.deployment_id
   }
 
@@ -443,7 +445,7 @@ export function useDeploymentRows(
 
   function unlistedBuildRow(
     build: FollowedBuild,
-    value: string
+    value: string,
   ): DeploymentRow {
     const label =
       build.deploymentName || t('deploymentSwitcher.newDeploymentName')
@@ -457,14 +459,14 @@ export function useDeploymentRows(
         build.stage === 'building'
           ? 'platformFrame.building'
           : 'platformFrame.deploying',
-        label
+        label,
       ),
       tone: 'pending',
       mark: null,
       note: text(REASON_KEYS.notReady, label),
       ...actionFor('none', label),
       problem: null,
-      updatable: true
+      updatable: true,
     }
   }
 
@@ -479,35 +481,35 @@ export function useDeploymentRows(
   const rows = computed(() => [
     ...(sharedCloudAllowed.value ? [cloudRow()] : []),
     ...deployments.value.map(deploymentRow),
-    ...unlistedBuildRows.value
+    ...unlistedBuildRows.value,
   ])
 
   const pickedValue = computed(() =>
     noPickReason.value !== null
       ? ''
-      : (pickedDeploymentId.value ?? COMFY_CLOUD_ROW)
+      : (pickedDeploymentId.value ?? COMFY_CLOUD_ROW),
   )
 
   const sections = computed(() =>
     sectionRows(rows.value, pickedValue.value).map((section) => ({
       ...section,
-      label: t(SECTION_LABEL_KEYS[section.key])
-    }))
+      label: t(SECTION_LABEL_KEYS[section.key]),
+    })),
   )
 
   const pickedRow = computed(() =>
     noPickReason.value === null && pickedDeployment.value
       ? deploymentRow(pickedDeployment.value)
-      : null
+      : null,
   )
   const isAnyStarting = computed(
     () =>
       isInFlight(frames.build) ||
-      rows.value.some((row) => row.tone === 'pending')
+      rows.value.some((row) => row.tone === 'pending'),
   )
 
   const listsDeployments = computed(
-    () => deployments.value.length > 0 || unlistedBuildRows.value.length > 0
+    () => deployments.value.length > 0 || unlistedBuildRows.value.length > 0,
   )
 
   return {
@@ -516,6 +518,6 @@ export function useDeploymentRows(
     pickedRow,
     isAnyStarting,
     buildingValue,
-    listsDeployments
+    listsDeployments,
   }
 }

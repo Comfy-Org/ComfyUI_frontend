@@ -5,11 +5,11 @@ export const ROUNDTRIP_VALUE_ALLOWED_INDICES_LITEGRAPH: Record<
   Record<string, string>
 > = {
   'ComfyUI-LTXVideo': {
-    LTXVSparseTrackEditor: '1'
+    LTXVSparseTrackEditor: '1',
   },
   'WhatDreamsCost-ComfyUI': {
-    LTXDirector: '3,4,5,7'
-  }
+    LTXDirector: '3,4,5,7',
+  },
 }
 
 export const ROUNDTRIP_VALUE_ALLOWED_INDICES_VUE: Record<
@@ -17,11 +17,11 @@ export const ROUNDTRIP_VALUE_ALLOWED_INDICES_VUE: Record<
   Record<string, string>
 > = {
   'ComfyUI-LTXVideo': {
-    LTXVSparseTrackEditor: '1'
+    LTXVSparseTrackEditor: '1',
   },
   'WhatDreamsCost-ComfyUI': {
-    LTXDirector: '3,4,5,7'
-  }
+    LTXDirector: '3,4,5,7',
+  },
 }
 
 export const ROUNDTRIP_VALUE_ALLOWED_KEYS_LITEGRAPH: Record<
@@ -50,42 +50,42 @@ export const ROUNDTRIP_INITIALIZATION_SIGNALS: Record<
     ImageTransformKJ: {
       predicate: 'widget-value',
       value: '{"fillColor":"#000000"}',
-      widget: 'bboxes'
-    }
+      widget: 'bboxes',
+    },
   },
   'WhatDreamsCost-ComfyUI': {
     LoadAudioUI: {
       property: '_initializing',
       predicate: 'equals',
-      value: false
-    }
+      value: false,
+    },
   },
   'comfyui-sam3': {
     SAM3VideoSegmentation: {
       inputs: ['positive_boxes', 'negative_boxes'],
-      predicate: 'inputs-absent'
-    }
+      predicate: 'inputs-absent',
+    },
   },
   'comfyui-itools': {
     iToolsPaintNode: {
       predicate: 'widget-count',
-      value: 33
-    }
-  }
+      value: 33,
+    },
+  },
 }
 
 export function initializationSignalsForTypes(
   signals: Record<string, RoundtripInitializationSignal>,
-  types: readonly string[]
+  types: readonly string[],
 ): Record<string, RoundtripInitializationSignal> {
   const typeSet = new Set(types)
   return Object.fromEntries(
-    Object.entries(signals).filter(([type]) => typeSet.has(type))
+    Object.entries(signals).filter(([type]) => typeSet.has(type)),
   )
 }
 
 function expectedInitializationValue(
-  signal: RoundtripInitializationSignal
+  signal: RoundtripInitializationSignal,
 ): string {
   if (signal.predicate === 'defined') return 'defined'
   if (signal.predicate === 'inputs-absent')
@@ -101,7 +101,7 @@ function expectedInitializationValue(
 export function pendingRoundtripInitializations(
   signals: Record<string, RoundtripInitializationSignal>,
   values: Record<string, unknown> | undefined,
-  vueNodesEnabled: boolean
+  vueNodesEnabled: boolean,
 ): string[] {
   return Object.entries(signals)
     .filter(([node, signal]) => {
@@ -121,22 +121,22 @@ export function pendingRoundtripInitializations(
     })
     .map(
       ([node, signal]) =>
-        `${node} (${vueNodesEnabled ? 'vue' : 'litegraph'}: expected ${expectedInitializationValue(signal)}, observed ${JSON.stringify(values?.[node])})`
+        `${node} (${vueNodesEnabled ? 'vue' : 'litegraph'}: expected ${expectedInitializationValue(signal)}, observed ${JSON.stringify(values?.[node])})`,
     )
 }
 
 export function pendingRestoredPreviewWidgets(
   requiredByNode: Record<string, string[]>,
-  observedByNode: Record<string, string[]>
+  observedByNode: Record<string, string[]>,
 ): string[] {
   return Object.entries(requiredByNode).flatMap(([node, required]) =>
     required.flatMap((widget) =>
       observedByNode[node]?.includes(widget)
         ? []
         : [
-            `${node}: expected ${widget} after reload, observed [${(observedByNode[node] ?? []).join(',')}]`
-          ]
-    )
+            `${node}: expected ${widget} after reload, observed [${(observedByNode[node] ?? []).join(',')}]`,
+          ],
+    ),
   )
 }
 
@@ -178,16 +178,16 @@ export const OUTPUT_TOPOLOGY_EXPECTATIONS_LITEGRAPH: Record<
     FL_VideoBatchSplitter: {
       before: 20,
       after: 4,
-      reason: 'pack JS trims the declared outputs to output_count on creation'
-    }
+      reason: 'pack JS trims the declared outputs to output_count on creation',
+    },
   },
   'WhatDreamsCost-ComfyUI': {
     MultiImageLoader: {
       before: 51,
       after: 1,
-      reason: 'pack JS trims unloaded image outputs on creation'
-    }
-  }
+      reason: 'pack JS trims unloaded image outputs on creation',
+    },
+  },
 }
 
 export const OUTPUT_TOPOLOGY_EXPECTATIONS_VUE: Record<
@@ -198,22 +198,22 @@ export const OUTPUT_TOPOLOGY_EXPECTATIONS_VUE: Record<
     FL_VideoBatchSplitter: {
       before: 20,
       after: 4,
-      reason: 'pack JS trims the declared outputs to output_count on creation'
-    }
+      reason: 'pack JS trims the declared outputs to output_count on creation',
+    },
   },
   'WhatDreamsCost-ComfyUI': {
     MultiImageLoader: {
       before: 51,
       after: 1,
-      reason: 'pack JS trims unloaded image outputs on creation'
-    }
-  }
+      reason: 'pack JS trims unloaded image outputs on creation',
+    },
+  },
 }
 
 export function matchesTopologyExpectation(
   expectation: TopologyExpectation | undefined,
   before: number,
-  after: number
+  after: number,
 ): boolean {
   if (expectation?.before !== before) return false
   return expectation.after === after
@@ -222,30 +222,30 @@ export function matchesTopologyExpectation(
 export function rendererLedgerFor<T>(
   vueNodesEnabled: boolean,
   litegraph: T,
-  vue: T
+  vue: T,
 ): T {
   return vueNodesEnabled ? vue : litegraph
 }
 
 export function staleValueDriftIndices(
   allowed: Partial<Record<string, number[]>>,
-  observed: Record<string, number[]>
+  observed: Record<string, number[]>,
 ): string[] {
   return Object.entries(allowed).flatMap(([node, indices]) =>
     (indices ?? [])
       .filter((index) => !observed[node]?.includes(index))
-      .map((index) => `${node}[${index}]`)
+      .map((index) => `${node}[${index}]`),
   )
 }
 
 export function staleValueDriftKeys(
   allowed: Partial<Record<string, string[]>>,
-  observed: Record<string, string[]>
+  observed: Record<string, string[]>,
 ): string[] {
   return Object.entries(allowed).flatMap(([node, keys]) =>
     (keys ?? [])
       .filter((key) => !observed[node]?.includes(key))
-      .map((key) => `${node}.${key}`)
+      .map((key) => `${node}.${key}`),
   )
 }
 
@@ -261,7 +261,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function declaredInputNamesForTypes(
   defs: Partial<Record<string, RawNodeDef>>,
-  types: readonly string[]
+  types: readonly string[],
 ): Record<string, string[]> {
   return Object.fromEntries(
     types.map((type) => {
@@ -271,15 +271,15 @@ export function declaredInputNamesForTypes(
         type,
         [
           ...Object.keys(def.input?.required ?? {}),
-          ...Object.keys(def.input?.optional ?? {})
-        ]
+          ...Object.keys(def.input?.optional ?? {}),
+        ],
       ]
-    })
+    }),
   )
 }
 
 export function serializedWidgetNames(
-  widgets: readonly { name: string; serialize?: boolean }[]
+  widgets: readonly { name: string; serialize?: boolean }[],
 ): string[] {
   return widgets
     .filter((widget) => widget.serialize !== false)
@@ -288,7 +288,7 @@ export function serializedWidgetNames(
 
 export function isWidgetValuesContainerSwap(
   before: unknown,
-  after: unknown
+  after: unknown,
 ): boolean {
   const isNamed = (value: unknown) =>
     typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -301,7 +301,7 @@ export function isWidgetValuesContainerSwap(
 export function namedWidgetValueDrifts(
   before: unknown,
   after: unknown,
-  names?: readonly string[]
+  names?: readonly string[],
 ): NamedWidgetValueDrift[] | null {
   if (!isRecord(before) || !isRecord(after)) return null
 

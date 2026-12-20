@@ -1,7 +1,7 @@
 import type {
   AddCreditsPendingTopup,
   BillingAuthenticationState,
-  HostedTopupCheckoutFailure
+  HostedTopupCheckoutFailure,
 } from '@comfyorg/account-core/billing'
 import { readBillingErrorCode } from '@comfyorg/account-core/billing'
 
@@ -16,7 +16,7 @@ interface PendingTopupOperation {
 
 export function addCreditsPendingTopup(
   operation: PendingTopupOperation | null | undefined,
-  processing: ProcessingTopupPayment | null
+  processing: ProcessingTopupPayment | null,
 ): AddCreditsPendingTopup | undefined {
   if (
     operation?.authenticationState === 'failed_retryable' ||
@@ -34,7 +34,7 @@ export function addCreditsPendingTopup(
 }
 
 export function topupCheckoutFailure(
-  error: unknown
+  error: unknown,
 ): HostedTopupCheckoutFailure {
   if (!(error instanceof WorkspaceApiError)) {
     return { status: 'error', code: 'REQUEST_FAILED' }
@@ -56,6 +56,6 @@ export function topupCheckoutFailure(
     ...(error.details === undefined ? {} : { details: error.details }),
     ...(error.retryAfterSeconds === undefined
       ? {}
-      : { retryAfterSeconds: error.retryAfterSeconds })
+      : { retryAfterSeconds: error.retryAfterSeconds }),
   }
 }

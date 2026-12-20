@@ -10,7 +10,7 @@ import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import {
   SUBSCRIBE_CATCHUP_GRACE_MS,
-  useAgentCrdtFollower
+  useAgentCrdtFollower,
 } from './useAgentCrdtFollower'
 
 function sentOp(raw: string): { type: unknown; op_id: string } {
@@ -44,21 +44,21 @@ it('surfaces a human add_node the doc host rejected instead of swallowing the re
     defineComponent({
       setup() {
         follower = useAgentCrdtFollower(ref<string | null>(WORKFLOW_ID), {
-          transport: agentSocket.transport
+          transport: agentSocket.transport,
         })
         return () => null
-      }
-    })
+      },
+    }),
   )
   onTestFinished(unmount)
   agentSocket.receive('doc_subscribed', {
     v: 1,
     workflow_id: WORKFLOW_ID,
     ok: true,
-    seq: 0
+    seq: 0,
   })
   expect(JSON.parse(send.mock.calls[0][0])).toMatchObject({
-    type: 'doc_subscribe'
+    type: 'doc_subscribe',
   })
 
   follower.enqueueHumanOperations([
@@ -74,9 +74,9 @@ it('surfaces a human add_node the doc host rejected instead of swallowing the re
         size: [300, 200],
         inputs: [],
         outputs: [],
-        widgets_values: { text: 'keep me' }
-      }
-    }
+        widgets_values: { text: 'keep me' },
+      },
+    },
   ])
   await vi.waitFor(() => expect(send.mock.calls.length).toBeGreaterThan(1))
   const { type, op_id } = sentOp(send.mock.calls[1][0])
@@ -93,8 +93,8 @@ it('surfaces a human add_node the doc host rejected instead of swallowing the re
       op_id,
       code: 'uncatalogued_widget_write',
       message:
-        'add_node(Note): named widgets_values for a class absent from the pinned catalog cannot be projected'
-    }
+        'add_node(Note): named widgets_values for a class absent from the pinned catalog cannot be projected',
+    },
   })
 
   expect(reportError).toHaveBeenCalledWith(
@@ -103,9 +103,9 @@ it('surfaces a human add_node the doc host rejected instead of swallowing the re
       context: expect.objectContaining({
         workflowId: WORKFLOW_ID,
         opId: op_id,
-        code: 'uncatalogued_widget_write'
-      })
-    })
+        code: 'uncatalogued_widget_write',
+      }),
+    }),
   )
 })
 
@@ -121,11 +121,11 @@ function mountBoundFollower() {
     defineComponent({
       setup() {
         follower = useAgentCrdtFollower(ref<string | null>(WORKFLOW_ID), {
-          transport: agentSocket.transport
+          transport: agentSocket.transport,
         })
         return () => null
-      }
-    })
+      },
+    }),
   )
   onTestFinished(unmount)
   const confirmSubscribe = () =>
@@ -133,7 +133,7 @@ function mountBoundFollower() {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 0
+      seq: 0,
     })
   confirmSubscribe()
   const sentFrames = (type: string) =>
@@ -161,8 +161,8 @@ function addNote(nodeId: number) {
       size: [300, 200],
       inputs: [],
       outputs: [],
-      widgets_values: { text: 'keep me' }
-    }
+      widgets_values: { text: 'keep me' },
+    },
   }
 }
 
@@ -181,7 +181,7 @@ it('surfaces an overwritten human add and resubscribes to the canonical document
     seq: 2,
     applied: [],
     skipped: [op_id],
-    lww_dropped: [op_id]
+    lww_dropped: [op_id],
   })
 
   expect(reportError).toHaveBeenCalledWith(
@@ -190,14 +190,14 @@ it('surfaces an overwritten human add and resubscribes to the canonical document
       context: expect.objectContaining({
         workflowId: WORKFLOW_ID,
         opId: op_id,
-        code: 'lww_dropped'
-      })
-    })
+        code: 'lww_dropped',
+      }),
+    }),
   )
   expect(send.mock.calls.map(([raw]) => JSON.parse(raw).type)).toEqual([
     'doc_subscribe',
     'doc_ops',
-    'doc_subscribe'
+    'doc_subscribe',
   ])
 })
 
@@ -219,14 +219,14 @@ it('keeps the next edit queued while the recovery subscribe cannot be sent', asy
     seq: 2,
     applied: [],
     skipped: [op_id],
-    lww_dropped: [op_id]
+    lww_dropped: [op_id],
   })
 
   expect(reportError).not.toHaveBeenCalledWith(
     expect.any(Error),
     expect.objectContaining({
-      tags: expect.objectContaining({ code: 'unbound' })
-    })
+      tags: expect.objectContaining({ code: 'unbound' }),
+    }),
   )
   expect(sentFrames('doc_ops')).toHaveLength(1)
 
@@ -259,7 +259,7 @@ it('refreshes and reports an edit whose resend is acknowledged only as a replay'
     ok: true,
     seq: 2,
     applied: [],
-    skipped: [op_id]
+    skipped: [op_id],
   })
 
   expect(reportError).toHaveBeenCalledWith(
@@ -268,9 +268,9 @@ it('refreshes and reports an edit whose resend is acknowledged only as a replay'
       context: expect.objectContaining({
         workflowId: WORKFLOW_ID,
         opId: op_id,
-        code: 'replayed_without_outcome'
-      })
-    })
+        code: 'replayed_without_outcome',
+      }),
+    }),
   )
   expect(sentFrames('doc_subscribe')).toHaveLength(subscribesBeforeResult + 1)
 })

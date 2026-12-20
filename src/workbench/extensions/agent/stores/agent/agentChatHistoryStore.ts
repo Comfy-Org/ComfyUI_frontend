@@ -6,7 +6,7 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
   getAccountStorageScope,
-  StorageKeys
+  StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
 
 export interface ChatSession {
@@ -33,12 +33,12 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
 
   const customTitles = useSafeLocalStorage<Partial<Record<string, string>>>(
     () => StorageKeys.agentChatTitles(getAccountStorageScope()),
-    {}
+    {},
   )
   const deletedIds = useSafeLocalStorage<string[]>(
     () => StorageKeys.agentDeletedThreads(getAccountStorageScope()),
     [],
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   const pendingDeletes = shallowReactive(new Map<string, string | undefined>())
   const committedDeletes = shallowReactive(new Set<string>())
@@ -55,15 +55,15 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
 
   const sessions = computed(() =>
     [...pendingServerSessions.value, ...serverSessions.value].filter(
-      (session) => !isSessionExcluded(session)
-    )
+      (session) => !isSessionExcluded(session),
+    ),
   )
 
   const titledSessions = computed(() =>
     sessions.value.map((session) => {
       const custom = customTitles.value[session.id]
       return custom === undefined ? session : { ...session, title: custom }
-    })
+    }),
   )
 
   function titleFor(id: string | null): string | undefined {
@@ -73,10 +73,10 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
   function sessionsFor(workflowId: string): ChatSession[] {
     return orderBy(
       titledSessions.value.filter(
-        (session) => session.workflowId === workflowId
+        (session) => session.workflowId === workflowId,
       ),
       [({ lastActivityAt }) => lastActivityAt ?? Number.NEGATIVE_INFINITY],
-      ['desc']
+      ['desc'],
     )
   }
 
@@ -89,7 +89,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
   function dropSessionFromMemory(id: string): void {
     serverSessions.value = serverSessions.value.filter((item) => item.id !== id)
     pendingServerSessions.value = pendingServerSessions.value.filter(
-      (item) => item.id !== id
+      (item) => item.id !== id,
     )
     const { [id]: _removed, ...rest } = customTitles.value
     customTitles.value = rest
@@ -106,13 +106,13 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
 
   function beginDelete(id: string): ChatDeleteSnapshot {
     const pendingSession = pendingServerSessions.value.find(
-      (item) => item.id === id
+      (item) => item.id === id,
     )
     const snapshot: ChatDeleteSnapshot = {
       session:
         pendingSession ?? serverSessions.value.find((item) => item.id === id),
       customTitle: customTitles.value[id],
-      pending: pendingSession !== undefined
+      pending: pendingSession !== undefined,
     }
     pendingDeletes.set(id, snapshot.session?.workflowId)
     dropSessionFromMemory(id)
@@ -121,7 +121,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
 
   function commitDelete(
     id: string,
-    { tombstone = false }: { tombstone?: boolean } = {}
+    { tombstone = false }: { tombstone?: boolean } = {},
   ): void {
     pendingDeletes.delete(id)
     if (tombstone) {
@@ -144,7 +144,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     if (snapshot.customTitle !== undefined) {
       customTitles.value = {
         ...customTitles.value,
-        [id]: snapshot.customTitle
+        [id]: snapshot.customTitle,
       }
     }
     if (
@@ -155,7 +155,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
       if (snapshot.pending) {
         pendingServerSessions.value = [
           snapshot.session,
-          ...pendingServerSessions.value
+          ...pendingServerSessions.value,
         ]
       } else {
         serverSessions.value = [snapshot.session, ...serverSessions.value]
@@ -166,7 +166,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
 
   function dropByWorkflow(workflowId: string): ChatSession[] {
     const dropped = sessions.value.filter(
-      (session) => session.workflowId === workflowId
+      (session) => session.workflowId === workflowId,
     )
     deletedWorkflowIds.add(workflowId)
     observedWorkflowNames.delete(workflowId)
@@ -179,10 +179,10 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     const droppedIds = new Set(dropped.map(({ id }) => id))
     for (const id of droppedIds) committedDeletes.add(id)
     serverSessions.value = serverSessions.value.filter(
-      (item) => !droppedIds.has(item.id)
+      (item) => !droppedIds.has(item.id),
     )
     pendingServerSessions.value = pendingServerSessions.value.filter(
-      (item) => !droppedIds.has(item.id)
+      (item) => !droppedIds.has(item.id),
     )
     const remainingTitles: Partial<Record<string, string>> = {}
     for (const [id, title] of Object.entries(customTitles.value)) {
@@ -197,7 +197,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     const listedIds = new Set(filtered.map((session) => session.id))
     serverSessions.value = filtered
     pendingServerSessions.value = pendingServerSessions.value.filter(
-      (session) => !isSessionExcluded(session) && !listedIds.has(session.id)
+      (session) => !isSessionExcluded(session) && !listedIds.has(session.id),
     )
   }
 
@@ -251,6 +251,6 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     setActive,
     isDeleted,
     rememberSession,
-    rememberWorkflowName
+    rememberWorkflowName,
   }
 })

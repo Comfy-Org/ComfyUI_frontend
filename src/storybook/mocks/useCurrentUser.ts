@@ -8,6 +8,6 @@ export function useCurrentUser() {
     resolvedUserInfo: ref({ id: 'user-ada' }),
     isAuthInitialized: computed(() => true),
     isLoggedIn: computed(() => true),
-    isApiKeyLogin: computed(() => false)
+    isApiKeyLogin: computed(() => false),
   }
 }

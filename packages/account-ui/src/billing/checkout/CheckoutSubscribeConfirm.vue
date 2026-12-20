@@ -24,6 +24,7 @@
           :locale
           :preview-data
           :billing-cycle
+          :tax
           :compact="usePaymentElement"
         />
         <CheckoutPromotionCode
@@ -45,7 +46,11 @@
     </div>
 
     <div :class="layout.footer">
+      <slot v-if="formUnavailable" name="payment-unavailable" />
+      <slot v-else name="before-payment" />
       <CheckoutSubscribeActions
+        :collect-address
+        :address-locked="Boolean(tax) && interactionLocked"
         :pay-action
         :copy
         :plan-name="plan.name"
@@ -64,6 +69,7 @@
         @add-credit-card="emit('addCreditCard')"
         @confirm-payment="(token, type) => emit('confirmPayment', token, type)"
         @submitting-change="stripeSubmissionPending = $event"
+        @billing-address-change="emit('billingAddressChange', $event)"
         @payment-phase="emit('paymentPhase', $event)"
       />
     </div>
@@ -71,16 +77,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type {
   BillingAuthenticationState,
   SavedPaymentMethod,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import type { StripePaymentPhase } from '#/billing/stripe/stripePaymentPhase'
+import type {
+  BillingAddressChange,
+  StripePaymentPhase,
+} from '#/billing/stripe/stripePaymentPhase'
 import CheckoutButton from './CheckoutButton.vue'
 import CheckoutPromotionCode from './CheckoutPromotionCode.vue'
 import CheckoutSavedMethods from './CheckoutSavedMethods.vue'
@@ -88,15 +97,20 @@ import CheckoutSubscribeActions from './CheckoutSubscribeActions.vue'
 import CheckoutSubscribeSummary from './CheckoutSubscribeSummary.vue'
 import CheckoutTitle from './CheckoutTitle.vue'
 import type { CheckoutCopy } from './checkoutCopy'
-import type { CheckoutBillingCycle, CheckoutPlan } from './checkoutQuote'
+import type {
+  CheckoutBillingCycle,
+  CheckoutPlan,
+  CheckoutTax,
+} from './checkoutQuote'
 import type { CheckoutPayAction } from './checkoutRecovery'
 import {
   isVerificationOffered,
-  isVerificationRecoveryActive
+  isVerificationRecoveryActive,
 } from './checkoutRecovery'
 
 const {
   plan,
+  tax,
   copy,
   locale,
   publishableKey,
@@ -114,9 +128,10 @@ const {
   quoteIsCurrent = false,
   isApplyingPromotionCode = false,
   embeddedCheckoutEnabled = false,
-  summaryReplaced = false
+  summaryReplaced = false,
 } = defineProps<{
   plan: CheckoutPlan
+  tax?: CheckoutTax
   copy: CheckoutCopy
   locale: string
   publishableKey: string
@@ -138,6 +153,7 @@ const {
 }>()
 
 const emit = defineEmits<{
+  billingAddressChange: [address: BillingAddressChange]
   addCreditCard: []
   confirmPayment: [confirmationToken: string, paymentMethodType: string]
   back: []
@@ -149,12 +165,12 @@ const emit = defineEmits<{
 
 const selectedSavedMethodId = defineModel<string | null>(
   'selectedSavedMethodId',
-  { default: null }
+  { default: null },
 )
 
 const captureMode = computed(() => usePaymentElement && !savedMethods?.length)
 const showSavedMethods = computed(
-  () => embeddedCheckoutEnabled && Boolean(savedMethods?.length)
+  () => embeddedCheckoutEnabled && Boolean(savedMethods?.length),
 )
 
 const layout = computed(() => {
@@ -163,64 +179,79 @@ const layout = computed(() => {
     root: cn(
       'mx-auto flex h-full min-h-0 max-w-[400px] flex-col items-stretch justify-between overflow-y-auto text-sm motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in motion-safe:slide-in-from-bottom-2',
       split &&
-        'xl:min-h-0 xl:w-full xl:max-w-none xl:flex-1 xl:flex-row xl:items-stretch xl:gap-0 xl:overflow-visible'
+        'xl:min-h-0 xl:w-full xl:max-w-none xl:flex-1 xl:flex-row xl:items-stretch xl:gap-0 xl:overflow-visible',
     ),
     summary: cn(
       split &&
         'xl:w-[42%] xl:shrink-0 xl:border-r xl:border-border/50 xl:bg-background xl:px-12 xl:py-10',
       split &&
-        'max-xl:-mx-4 max-xl:-mt-6 max-xl:rounded-t-2xl max-xl:bg-background max-xl:p-6'
+        'max-xl:-mx-4 max-xl:-mt-6 max-xl:rounded-t-2xl max-xl:bg-background max-xl:p-6',
     ),
     header: cn('mb-8 flex items-center gap-3', split && 'xl:mb-10'),
     title: cn(
       'm-0 flex-1 text-center text-xl font-semibold text-foreground lg:text-2xl',
       split &&
-        'xl:text-left xl:text-base xl:font-medium xl:text-muted-foreground'
+        'xl:text-left xl:text-base xl:font-medium xl:text-muted-foreground',
     ),
     footer: cn(
       'flex flex-col gap-2 pt-8 pb-4',
       split && 'xl:min-h-0 xl:min-w-0 xl:flex-1 xl:px-16 xl:py-10',
-      split && 'max-xl:px-2'
-    )
+      split && 'max-xl:px-2',
+    ),
   }
 })
 
 const amountDueCents = computed(() => previewData?.amount_due_cents ?? 0)
+const hasCurrency = computed(() => Boolean(previewData?.currency?.trim()))
+const collectAddress = computed(
+  () =>
+    Boolean(tax) &&
+    !tax?.formFailed &&
+    hasCurrency.value &&
+    (previewData?.amount_due_cents ?? -1) >= 0 &&
+    Boolean(previewData?.payment_method_configuration_id?.trim()),
+)
+const formUnavailable = computed(() => Boolean(tax) && !collectAddress.value)
 const quoteReady = computed(
   () =>
     amountDueCents.value > 0 &&
-    Boolean(previewData?.currency) &&
+    hasCurrency.value &&
     Boolean(previewData?.quote_id) &&
-    previewData?.quote_version !== undefined
+    previewData?.quote_version !== undefined,
 )
 const recoveryState = computed(() => ({
   actionUrl,
   authenticationState,
   reconciliationOperationId,
-  embeddedCheckoutEnabled
+  embeddedCheckoutEnabled,
 }))
 const verificationOffered = computed(() =>
-  isVerificationOffered(recoveryState.value)
+  isVerificationOffered(recoveryState.value),
 )
 const verificationRecoveryActive = computed(() =>
-  isVerificationRecoveryActive(recoveryState.value)
+  isVerificationRecoveryActive(recoveryState.value),
 )
 const quoteIsUsable = computed(() => !embeddedCheckoutEnabled || quoteIsCurrent)
 
 const stripeSubmissionPending = ref(false)
+watch(formUnavailable, (unavailable) => {
+  if (unavailable) stripeSubmissionPending.value = false
+})
 const interactionLocked = computed(
-  () => isLoading || isApplyingPromotionCode || stripeSubmissionPending.value
+  () => isLoading || isApplyingPromotionCode || stripeSubmissionPending.value,
 )
 const payAction = computed<CheckoutPayAction>(() => {
   if (parkedCheckoutRecovery) return 'parked'
-  if (captureMode.value) return quoteReady.value ? 'form' : 'pay'
+  if (captureMode.value)
+    return (tax ? collectAddress.value : quoteReady.value) ? 'form' : 'pay'
   return savedMethods?.length ? 'pay' : 'subscribe'
 })
 
 const payDisabled = computed(
   () =>
     interactionLocked.value ||
+    formUnavailable.value ||
     !quoteIsUsable.value ||
-    verificationRecoveryActive.value
+    verificationRecoveryActive.value,
 )
 </script>

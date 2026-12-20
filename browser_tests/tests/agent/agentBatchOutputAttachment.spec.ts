@@ -15,21 +15,21 @@ test(
   { tag: ['@cloud', '@agent', '@ui'] },
   async ({ page, promptHistory }) => {
     const droppedFilename = 'ComfyUI_00002_.png'
-    const correctPreviewPath = '/assets/asset-e2e-batch-output-2/content'
+    const correctPreviewPath = '/api/assets/asset-e2e-batch-output-2/content'
 
     await page.route(`**${correctPreviewPath}`, (route) =>
-      route.fulfill({ path: assetPath('image32x32.webp') })
+      route.fulfill({ path: assetPath('image32x32.webp') }),
     )
     await page.route(
       `**/view?filename=${droppedFilename}&type=input`,
-      (route) => route.fulfill({ path: assetPath('image64x64.webp') })
+      (route) => route.fulfill({ path: assetPath('image64x64.webp') }),
     )
 
     const panel = await new AgentPanel(page).open()
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
 
@@ -47,17 +47,17 @@ test(
               type: 'output',
               attachment_ref: filename,
               media_kind: 'image',
-              preview_url: previewUrl
-            })
+              preview_url: previewUrl,
+            }),
           )
           return dataTransfer
         },
         {
           mime: MIME_ASSET_INFO,
           filename: droppedFilename,
-          previewUrl: correctPreviewUrl
-        }
-      )
+          previewUrl: correctPreviewUrl,
+        },
+      ),
     })
 
     const composer = panel.getByRole('textbox', { name: AGENT_COMPOSER_LABEL })
@@ -77,11 +77,11 @@ test(
 
     await image.evaluate((el: HTMLImageElement) => el.decode())
     const naturalWidth = await image.evaluate(
-      (el: HTMLImageElement) => el.naturalWidth
+      (el: HTMLImageElement) => el.naturalWidth,
     )
     await bubble
       .locator('..')
       .screenshot({ path: 'test-results/batch-output-attachment.png' })
     expect(naturalWidth).toBe(32)
-  }
+  },
 )

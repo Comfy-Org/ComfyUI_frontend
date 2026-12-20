@@ -22,17 +22,17 @@ export class TemplatesDialog {
     this.resultsCount = this.root.getByText(/Showing.*of.*templates/i)
     this.mobileFiltersToggle = this.root.getByRole('button', {
       name: 'Filters',
-      exact: true
+      exact: true,
     })
     this.filterBar = this.root.getByTestId('template-filter-bar')
     this.clearFilters = this.filterBar.getByRole('button', {
-      name: /clear all filters/i
+      name: /clear all filters/i,
     })
   }
 
   filterByHeading(name: string): Locator {
     return this.root.filter({
-      has: this.page.getByRole('heading', { name, exact: true })
+      has: this.page.getByRole('heading', { name, exact: true }),
     })
   }
 

@@ -15,7 +15,7 @@ export function createGridStyle(options: GridOptions = {}): CSSProperties {
     maxWidth = '1fr',
     padding = '0',
     gap = '1rem',
-    columns
+    columns,
   } = options
 
   if (columns !== undefined && columns < 1) {
@@ -30,6 +30,6 @@ export function createGridStyle(options: GridOptions = {}): CSSProperties {
     display: 'grid',
     gridTemplateColumns,
     padding,
-    gap
+    gap,
   }
 }

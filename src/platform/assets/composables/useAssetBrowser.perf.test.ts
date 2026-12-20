@@ -19,8 +19,8 @@ function useAssetBrowser(...args: Parameters<typeof createAssetBrowser>) {
       setup() {
         result = createAssetBrowser(...args)
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(i18n)
   app.mount(document.createElement('div'))
@@ -43,7 +43,7 @@ function makeAsset(index: number): AssetItem {
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
     last_access_time: '2024-01-01T00:00:00Z',
-    is_immutable: false
+    is_immutable: false,
   }
 }
 
@@ -64,7 +64,7 @@ describe('useAssetBrowser - filter tab switching perf (FE-229)', () => {
       'all',
       'inputs',
       'outputs',
-      'all'
+      'all',
     ]
     expect(tabs).toHaveLength(TAB_SWITCHES)
 
@@ -86,7 +86,7 @@ describe('useAssetBrowser - filter tab switching perf (FE-229)', () => {
     const { selectedNavItem, filteredAssets } = useAssetBrowser(ref(assets))
 
     const firstAllSnapshot = new Map(
-      filteredAssets.value.map((item) => [item.id, item])
+      filteredAssets.value.map((item) => [item.id, item]),
     )
     await nextTick()
 
@@ -99,7 +99,7 @@ describe('useAssetBrowser - filter tab switching perf (FE-229)', () => {
     await nextTick()
 
     const reusedReferences = secondAll.filter(
-      (item) => firstAllSnapshot.get(item.id) === item
+      (item) => firstAllSnapshot.get(item.id) === item,
     ).length
 
     expect(reusedReferences).toBe(ASSET_COUNT)

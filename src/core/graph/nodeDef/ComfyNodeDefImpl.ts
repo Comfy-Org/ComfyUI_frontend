@@ -3,29 +3,25 @@ import { cloneDeep, uniq } from 'es-toolkit/compat'
 import { resolveNodeDefText } from '@/i18n'
 import {
   inputSpecInterpreter,
-  validatedInputSpecInterpreter
+  validatedInputSpecInterpreter,
 } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type {
   ComfyNodeDef as ComfyNodeDefV2,
   InputSpec as InputSpecV2,
-  OutputSpec as OutputSpecV2
+  OutputSpec as OutputSpecV2,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type {
   ComfyInputsSpec as ComfyInputSpecV1,
   ComfyNodeDef as ComfyNodeDefV1,
   ComfyOutputTypesSpec as ComfyOutputSpecV1,
-  PriceBadge
+  PriceBadge,
 } from '@comfyorg/object-info-parser'
 import { NODE_TO_ESSENTIALS_CATEGORY } from '@/constants/essentialsNodes'
-import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import { CORE_NODE_MODULES, getNodeSource } from '@/types/nodeSource'
 import type { NodeSource } from '@/types/nodeSource'
-import type { FuseSearchable, SearchAuxScore } from '@/utils/fuseUtil'
 
-export class ComfyNodeDefImpl
-  implements ComfyNodeDefV1, ComfyNodeDefV2, FuseSearchable
-{
+export class ComfyNodeDefImpl implements ComfyNodeDefV1, ComfyNodeDefV2 {
   readonly name: string
   category: string
   readonly main_category?: string
@@ -67,7 +63,7 @@ export class ComfyNodeDefImpl
   private static _migrateDefaultInput(nodeDef: ComfyNodeDefV1): ComfyNodeDefV1 {
     const usesDefaultInput = [
       ...Object.values(nodeDef.input?.required ?? {}),
-      ...Object.values(nodeDef.input?.optional ?? {})
+      ...Object.values(nodeDef.input?.optional ?? {}),
     ].some((spec) => spec[1]?.defaultInput)
     if (!usesDefaultInput) return { ...nodeDef, input: nodeDef.input ?? {} }
     const def = cloneDeep(nodeDef)
@@ -76,7 +72,7 @@ export class ComfyNodeDefImpl
       const inputOptions = spec[1]
       if (inputOptions && inputOptions.defaultInput) {
         console.warn(
-          `Use of defaultInput on required input ${nodeDef.python_module}:${nodeDef.name}:${name} is deprecated. Please drop the defaultInput option.`
+          `Use of defaultInput on required input ${nodeDef.python_module}:${nodeDef.name}:${name} is deprecated. Please drop the defaultInput option.`,
         )
       }
     }
@@ -84,7 +80,7 @@ export class ComfyNodeDefImpl
       const inputOptions = spec[1]
       if (inputOptions && inputOptions.defaultInput) {
         console.warn(
-          `Use of defaultInput on optional input ${nodeDef.python_module}:${nodeDef.name}:${name} is deprecated. Please use forceInput instead.`
+          `Use of defaultInput on optional input ${nodeDef.python_module}:${nodeDef.name}:${name} is deprecated. Please use forceInput instead.`,
         )
         inputOptions.forceInput = true
       }
@@ -94,7 +90,7 @@ export class ComfyNodeDefImpl
 
   constructor(
     def: ComfyNodeDefV1,
-    { validateInputs = false }: { validateInputs?: boolean } = {}
+    { validateInputs = false }: { validateInputs?: boolean } = {},
   ) {
     const obj = ComfyNodeDefImpl._migrateDefaultInput(def)
 
@@ -125,7 +121,7 @@ export class ComfyNodeDefImpl
       NODE_TO_ESSENTIALS_CATEGORY[obj.name] ?? obj.essentials_category
     this.isGlobal = obj.isGlobal
     this.isCoreNode = CORE_NODE_MODULES.includes(
-      this.python_module.split('.')[0]
+      this.python_module.split('.')[0],
     )
 
     const defV2 = transformNodeDefV1ToV2(obj)
@@ -137,14 +133,14 @@ export class ComfyNodeDefImpl
     const { collectSearchableInputTypes, collectSearchableOutputTypes } =
       validateInputs ? validatedInputSpecInterpreter : inputSpecInterpreter
     this.inputTypes = uniq(
-      Object.values(this.inputs).flatMap(collectSearchableInputTypes)
+      Object.values(this.inputs).flatMap(collectSearchableInputTypes),
     )
     this.outputTypes = uniq(
       collectSearchableOutputTypes(
         this.outputs,
         this.inputs,
-        obj.output_matchtypes
-      )
+        obj.output_matchtypes,
+      ),
     )
   }
 
@@ -152,7 +148,7 @@ export class ComfyNodeDefImpl
     return resolveNodeDefText(
       'display_name',
       this.name,
-      this.backendDisplayName
+      this.backendDisplayName,
     )
   }
 
@@ -166,12 +162,6 @@ export class ComfyNodeDefImpl
 
   get isDummyFolder(): boolean {
     return this.name === ''
-  }
-
-  postProcessSearchScores(scores: SearchAuxScore): SearchAuxScore {
-    const nodeFrequencyStore = useNodeFrequencyStore()
-    const nodeFrequency = nodeFrequencyStore.getNodeFrequencyByName(this.name)
-    return [scores[0], -nodeFrequency, ...scores.slice(1)]
   }
 
   get nodeLifeCycleBadgeText(): string {

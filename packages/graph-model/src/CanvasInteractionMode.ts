@@ -3,5 +3,5 @@ export interface CanvasInteractionModeReader {
 }
 
 export const EDITABLE_INTERACTION_MODE: CanvasInteractionModeReader = {
-  isSelectOnly: () => false
+  isSelectOnly: () => false,
 }

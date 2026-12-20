@@ -3,7 +3,7 @@ import type {
   Browser,
   BrowserContext,
   Locator,
-  Page
+  Page,
 } from '@playwright/test'
 import { chromium, expect } from '@playwright/test'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -30,7 +30,7 @@ function account(): Identity {
   delete process.env.SMOKE_UNIFIED_AUTH_TEST_PASSWORD
   if (!email || !password)
     throw new Error(
-      'Configure the site email variable and password secret in repository Actions settings'
+      'Configure the site email variable and password secret in repository Actions settings',
     )
   return { email, password }
 }
@@ -38,7 +38,7 @@ function account(): Identity {
 async function current(context: BrowserContext, site: Site) {
   const response = await context.request.get(site.origin + site.path, {
     maxRedirects: 0,
-    timeout: 15000
+    timeout: 15000,
   })
   if (!response.ok())
     throw new Error(site.origin + ' returned HTTP ' + response.status())
@@ -65,7 +65,7 @@ async function session(page: Page, api: string) {
     const response = await fetch(url, {
       credentials: 'include',
       cache: 'no-store',
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(15000),
     })
     const data: unknown = await response.json()
     if (!data || typeof data !== 'object')
@@ -84,7 +84,7 @@ async function session(page: Page, api: string) {
   }, api)
 }
 
-async function run(browser: Browser, site: Site, identity: Identity) {
+export async function run(browser: Browser, site: Site, identity: Identity) {
   const first = await browser.newContext()
   const restored = await browser.newContext()
   try {
@@ -128,7 +128,7 @@ async function signIn(page: Page, api: string, identity: Identity) {
   await expect
     .poll(() => observed.has('POST'), {
       timeout: 45000,
-      message: 'Shared session creation'
+      message: 'Shared session creation',
     })
     .toBe(true)
   const signed = await session(page, api)
@@ -140,10 +140,10 @@ async function restore(
   restored: BrowserContext,
   api: string,
   url: string,
-  identity: Identity
+  identity: Identity,
 ) {
   const cookies = (await first.cookies(api)).filter(
-    (c) => c.httpOnly && c.secure && c.name === '__Host-comfy_session'
+    (c) => c.httpOnly && c.secure && c.name === '__Host-comfy_session',
   )
   if (cookies.length !== 1)
     throw new Error('Missing secure Cloud session cookie')
@@ -164,7 +164,7 @@ async function signOut(other: Page, page: Page, api: string) {
   await expect
     .poll(() => ended.has('DELETE'), {
       timeout: 30000,
-      message: 'Shared logout'
+      message: 'Shared logout',
     })
     .toBe(true)
   await guest(other)
@@ -183,44 +183,61 @@ async function password(field: Locator, identity: Identity) {
 }
 
 let releaseAfter = 0
-const identity = account()
-const browser = await chromium.launch({
-  env: {
-    PATH: process.env.PATH ?? '',
-    HOME: process.env.HOME ?? '',
-    TMPDIR: process.env.TMPDIR || '/tmp'
+if (import.meta.main) await main()
+
+async function main() {
+  const identity = account()
+  const browser = await launchBrowser()
+  try {
+    const probe = await browser.newContext()
+    for (const site of sites()) {
+      await ready(probe, site)
+    }
+    await probe.close()
+    await checkSites(browser, identity)
+  } finally {
+    await browser.close()
+    if (releaseAfter > Date.now()) await delay(releaseAfter - Date.now())
   }
-})
-try {
-  const probe = await browser.newContext()
-  for (const site of sites()) {
-    await ready(probe, site)
-  }
-  await probe.close()
-  checks: for (let pass = 1; pass <= Number(REPETITIONS); pass++) {
+}
+
+function launchBrowser() {
+  return chromium.launch({
+    env: {
+      PATH: process.env.PATH ?? '',
+      HOME: process.env.HOME ?? '',
+      TMPDIR: process.env.TMPDIR || '/tmp',
+    },
+  })
+}
+
+async function checkSites(browser: Browser, identity: Identity) {
+  for (let pass = 1; pass <= Number(REPETITIONS); pass++) {
     for (const site of sites()) {
       log('Checking', site.origin, HEAD_SHA, 'run', pass)
       try {
         await run(browser, site, identity)
       } catch (error) {
-        const diagnostic = (
-          error instanceof Error ? error.message : 'Preview check failed'
-        ).split('\n')[0]
-        console.error(
-          diagnostic
-            .replaceAll(identity.email, '[account]')
-            .replaceAll(identity.password, '[redacted]')
-        )
+        reportFailure(error, identity)
         process.exitCode = 1
-        break checks
+        return
       }
       log('Passed', site.origin, 'run', pass)
     }
   }
-} finally {
-  await browser.close()
-  if (releaseAfter > Date.now()) await delay(releaseAfter - Date.now())
 }
+
+function reportFailure(error: unknown, identity: Identity) {
+  const diagnostic = (
+    error instanceof Error ? error.message : 'Preview check failed'
+  ).split('\n')[0]
+  console.error(
+    diagnostic
+      .replaceAll(identity.email, '[account]')
+      .replaceAll(identity.password, '[redacted]'),
+  )
+}
+
 function sites() {
   const origin = 'https://fe-pr-' + PR_NUMBER + '.testenvs.comfy.org'
   return [{ origin, path: '/', cloud: origin }]
@@ -230,7 +247,7 @@ async function matches(response: APIResponse) {
   const key = ['frontend-preview', HEAD_SHA, PR_NUMBER, '', ''].join('\n')
   const hash = await crypto.subtle.digest(
     'SHA-256',
-    new TextEncoder().encode(key)
+    new TextEncoder().encode(key),
   )
   return (
     version === HEAD_SHA ||
@@ -239,20 +256,34 @@ async function matches(response: APIResponse) {
 }
 async function guest(page: Page) {
   await expect(
-    page.getByRole('heading', { name: 'Log in to your account' })
-  ).toBeVisible({ timeout: 60000 })
+    page.getByTestId('cloud-login-title').or(
+      page.getByRole('heading', {
+        name: 'Log in to your account',
+        exact: true,
+      }),
+    ),
+  ).toBeVisible({
+    timeout: 60000,
+  })
 }
 async function form(page: Page) {
-  await page.getByRole('button', { name: 'Use email instead' }).click()
+  await page
+    .getByTestId('cloud-login-email')
+    .or(page.getByRole('button', { name: 'Use email instead', exact: true }))
+    .click()
 }
 async function submit(page: Page, identity: Identity) {
-  await page
-    .getByRole('textbox', { name: 'Email', exact: true })
-    .fill(identity.email)
-  await password(page.getByLabel('Password', { exact: true }), identity)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  const login = page
+    .locator('form')
+    .filter({ has: page.locator('input[autocomplete="current-password"]') })
+  await login.locator('input[autocomplete="email"]').fill(identity.email)
+  await password(
+    login.locator('input[autocomplete="current-password"]'),
+    identity,
+  )
+  await login.locator('button[type="submit"]').click()
   await expect(
-    page.getByTestId('current-user-button').filter({ visible: true })
+    page.getByTestId('current-user-button').filter({ visible: true }),
   ).toBeVisible({ timeout: 60000 })
 }
 async function signedIn(page: Page, email: string) {
@@ -263,7 +294,7 @@ async function signedIn(page: Page, email: string) {
   for (const name of [
     'Start with a blank canvas',
     'Skip for now',
-    'Close dialog'
+    'Close dialog',
   ]) {
     const action = page
       .getByRole('button', { name, exact: true })
@@ -275,7 +306,7 @@ async function signedIn(page: Page, email: string) {
         log('Dismiss', name)
         await action.click()
       },
-      { times: 1 }
+      { times: 1 },
     )
   }
   await page.waitForFunction(() => {
@@ -291,7 +322,7 @@ async function signedIn(page: Page, email: string) {
   await button.click({ trial: true })
   await button.click()
   await expect(
-    page.getByTestId('current-user-popover').getByText(email, { exact: true })
+    page.getByTestId('current-user-popover').getByText(email, { exact: true }),
   ).toBeVisible({ timeout: 20000 })
 }
 async function logout(page: Page) {

@@ -11,14 +11,14 @@ import DeleteWorkspaceDialogContent from './DeleteWorkspaceDialogContent.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderDialog() {
   const user = userEvent.setup()
   render(DeleteWorkspaceDialogContent, {
     props: { workspaceName: 'Team Comfy' },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return user
 }
@@ -27,7 +27,7 @@ describe('DeleteWorkspaceDialogContent', () => {
   beforeEach(() => {
     vi.stubGlobal('location', { reload: vi.fn() })
     vi.mocked(useTeamWorkspaceStore().deleteWorkspace).mockResolvedValue(
-      undefined
+      undefined,
     )
   })
 
@@ -37,8 +37,8 @@ describe('DeleteWorkspaceDialogContent', () => {
     expect(screen.getByText('Delete this workspace?')).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Delete "Team Comfy"? Any unused credits or unsaved assets will be lost. This action cannot be undone.'
-      )
+        'Delete "Team Comfy"? Any unused credits or unsaved assets will be lost. This action cannot be undone.',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -62,7 +62,7 @@ describe('DeleteWorkspaceDialogContent', () => {
 
   it('keeps the page when the server refuses', async () => {
     vi.mocked(useTeamWorkspaceStore().deleteWorkspace).mockRejectedValue(
-      new Error('NOT_ORIGINAL_OWNER')
+      new Error('NOT_ORIGINAL_OWNER'),
     )
     const user = renderDialog()
 

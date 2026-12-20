@@ -34,7 +34,7 @@ import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platfo
 import type { PlatformLinkSurface } from '@/platform/workspace/utils/platformLink'
 import {
   platformLinkRel,
-  platformSurfaceLink
+  platformSurfaceLink,
 } from '@/platform/workspace/utils/platformLink'
 
 const { build, surface } = defineProps<{
@@ -56,15 +56,15 @@ const label = computed(() =>
     build.stage !== 'building'
       ? 'rightSidePanel.deployingVersion'
       : 'rightSidePanel.buildingVersion',
-    { version: build.version }
-  )
+    { version: build.version },
+  ),
 )
 const timeLeft = computed(() =>
   progress.value.minutesLeft
     ? t('deploymentSwitcher.minutesLeft', {
-        count: progress.value.minutesLeft
+        count: progress.value.minutesLeft,
       })
-    : ''
+    : '',
 )
 const url = computed(() => {
   const path: `/${string}` =

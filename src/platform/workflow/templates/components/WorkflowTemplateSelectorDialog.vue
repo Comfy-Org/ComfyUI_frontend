@@ -69,7 +69,7 @@
         :class="
           cn(
             '@container/filters relative px-6',
-            hasActiveFilters ? 'pb-2' : 'pb-4'
+            hasActiveFilters ? 'pb-2' : 'pb-4',
           )
         "
         data-testid="template-filter-bar"
@@ -139,7 +139,7 @@
           >
             {{
               $t('templateWorkflows.filtersApplied', {
-                count: activeFilterCount
+                count: activeFilterCount,
               })
             }}
           </span>
@@ -193,7 +193,7 @@
           {{
             $t(
               'templateWorkflows.noResultsHint',
-              'Try adjusting your search or filters'
+              'Try adjusting your search or filters',
             )
           }}
         </p>
@@ -215,7 +215,7 @@
           :class="
             cn(
               '-mx-2 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2',
-              serverView?.refreshing && 'opacity-50'
+              serverView?.refreshing && 'opacity-50',
             )
           "
           :aria-busy="serverView?.refreshing"
@@ -269,7 +269,7 @@
                     :alt="
                       getTemplateTitle(
                         template,
-                        getEffectiveSourceModule(template)
+                        getEffectiveSourceModule(template),
                       )
                     "
                     :get-logo-url="workflowTemplatesStore.getLogoUrl"
@@ -333,14 +333,14 @@
                     :title="
                       getTemplateTitle(
                         template,
-                        getEffectiveSourceModule(template)
+                        getEffectiveSourceModule(template),
                       )
                     "
                   >
                     {{
                       getTemplateTitle(
                         template,
-                        getEffectiveSourceModule(template)
+                        getEffectiveSourceModule(template),
                       )
                     }}
                   </h3>
@@ -364,9 +364,9 @@
                               'templateWorkflows.moreTags',
                               {
                                 count: tags.hidden.length,
-                                tags: tags.hidden.join(', ')
+                                tags: tags.hidden.join(', '),
                               },
-                              { escapeParameter: false }
+                              { escapeParameter: false },
                             )
                           "
                           class="cursor-pointer rounded-sm border-none bg-transparent p-0 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
@@ -435,7 +435,7 @@
         {{
           $t('templateWorkflows.resultsCount', {
             count: serverView?.total ?? filteredCount,
-            total: serverView?.scopeTotal ?? totalCount
+            total: serverView?.scopeTotal ?? totalCount,
           })
         }}
       </div>
@@ -483,7 +483,7 @@ import {
   onMounted,
   provide,
   ref,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -524,13 +524,13 @@ import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import {
   TemplateDownloadAgentKey,
   templateDownloadAgentContext,
-  withModelSources
+  withModelSources,
 } from '@/platform/workflow/templates/utils/templateDownloadAgent'
 import type { FailedTemplateDownload } from '@/platform/workflow/templates/utils/templateDownloadAgent'
 import {
   downloadModel,
   isModelDownloadable,
-  modelDownloadNeedsFolderPaths
+  modelDownloadNeedsFolderPaths,
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -542,19 +542,19 @@ import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/
 import type { PreparedWorkflowTemplate } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import type {
   TemplateInfo,
-  TemplateTypeFilter
+  TemplateTypeFilter,
 } from '@comfyorg/api-client/templateTypes'
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
 import type {
   TemplateDetailGroup,
   TemplateDetailRow,
-  TemplateAssetSetup
+  TemplateAssetSetup,
 } from '@/platform/workflow/templates/types/templateDetail'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import {
   filterTemplatesByType,
   getTemplateTags,
-  isAppTemplate
+  isAppTemplate,
 } from '@/platform/workflow/templates/utils/templateDisplay'
 import { resolveTemplateModelMetadata } from '@/platform/workflow/templates/utils/templateModelMetadata'
 import { extractTemplateModelRequirementDetails } from '@/platform/workflow/templates/utils/templateModelRequirements'
@@ -564,21 +564,21 @@ import {
   deriveTemplateModelSetup,
   isModelDownloadCandidate,
   isModelRowComplete,
-  remainingModelDownloadTotal
+  remainingModelDownloadTotal,
 } from '@/platform/workflow/templates/utils/templateModelSetup'
 import type {
   TemplateModelSetupResult,
-  TemplateModelSetupRow
+  TemplateModelSetupRow,
 } from '@/platform/workflow/templates/utils/templateModelSetup'
 import {
   getPreparedSampleInputs,
   needsTemplateAssetSetup,
   offersTemplateAssetChoice,
-  resolvePreparedInputAssets
+  resolvePreparedInputAssets,
 } from '@/platform/workflow/templates/utils/templateAssetSetup'
 import type {
   NavGroupData,
-  NavItemData
+  NavItemData,
 } from '@comfyorg/design-system/lib/navigation/types'
 import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
 import { formatSize } from '@/utils/formatUtil'
@@ -589,7 +589,7 @@ const { t } = useI18n()
 const {
   onClose: originalOnClose,
   initialCategory = 'all',
-  initialTemplate
+  initialTemplate,
 } = defineProps<{
   onClose: () => void
   initialCategory?: string
@@ -608,12 +608,12 @@ const handleClose = () => {
   activeDetail.value?.modelSetup.rowDownloads.dispose()
   invalidateDetailWork()
   const timeSpentSeconds = Math.floor(
-    (Date.now() - sessionStartTime.value) / 1000
+    (Date.now() - sessionStartTime.value) / 1000,
   )
 
   useTelemetry()?.trackTemplateLibraryClosed({
     template_selected: templateWasSelected.value,
-    time_spent_seconds: timeSpentSeconds
+    time_spent_seconds: timeSpentSeconds,
   })
 
   originalOnClose()
@@ -630,7 +630,7 @@ const {
   getTemplateDescription,
   openPreparedWorkflowTemplate,
   prepareWorkflowTemplate,
-  discardPreparedWorkflowTemplate
+  discardPreparedWorkflowTemplate,
 } = useTemplateWorkflows()
 
 const getEffectiveSourceModule = (template: TemplateInfo) =>
@@ -656,7 +656,7 @@ const PLACEHOLDER_ID = /^placeholder:(all|basics|[123])$/
 
 const sidebarItems = computed(
   () =>
-    serverBrowse.navItems.value ?? workflowTemplatesStore.navGroupedTemplates
+    serverBrowse.navItems.value ?? workflowTemplatesStore.navGroupedTemplates,
 )
 
 const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
@@ -665,12 +665,12 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
       {
         id: 'placeholder:all',
         label: 'All Templates',
-        icon: 'icon-[lucide--layout-grid]'
+        icon: 'icon-[lucide--layout-grid]',
       },
       {
         id: 'placeholder:basics',
         label: 'Basics',
-        icon: 'icon-[lucide--graduation-cap]'
+        icon: 'icon-[lucide--graduation-cap]',
       },
       {
         title: 'Generation Type',
@@ -678,14 +678,14 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
           {
             id: 'placeholder:1',
             label: '...',
-            icon: 'icon-[lucide--loader-2]'
+            icon: 'icon-[lucide--loader-2]',
           },
           {
             id: 'placeholder:2',
             label: '...',
-            icon: 'icon-[lucide--loader-2]'
-          }
-        ]
+            icon: 'icon-[lucide--loader-2]',
+          },
+        ],
       },
       {
         title: 'Closed Source Models',
@@ -693,10 +693,10 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
           {
             id: 'placeholder:3',
             label: '...',
-            icon: 'icon-[lucide--loader-2]'
-          }
-        ]
-      }
+            icon: 'icon-[lucide--loader-2]',
+          },
+        ],
+      },
     ]
   }
   return sidebarItems.value
@@ -725,17 +725,17 @@ const typeTabs = computed<
   {
     value: 'nodeGraph',
     label: t('builderToolbar.nodeGraph'),
-    icon: 'icon-[comfy--workflow]'
+    icon: 'icon-[comfy--workflow]',
   },
   {
     value: 'apps',
     label: t('builderToolbar.app'),
-    icon: 'icon-[lucide--app-window]'
-  }
+    icon: 'icon-[lucide--app-window]',
+  },
 ])
 
 const typeFilteredTemplates = computed(() =>
-  filterTemplatesByType(navigationFilteredTemplates.value, selectedType.value)
+  filterTemplatesByType(navigationFilteredTemplates.value, selectedType.value),
 )
 
 const {
@@ -757,9 +757,9 @@ const {
   resetFilters,
   reportCatalogAnswer,
   holdUnanswered,
-  flushHeld
+  flushHeld,
 } = useTemplateFiltering(typeFilteredTemplates, {
-  telemetryMode: () => localTelemetryMode.value
+  telemetryMode: () => localTelemetryMode.value,
 })
 
 const searchInput = ref(searchQuery.value)
@@ -772,15 +772,15 @@ const serverBrowse = useServerTemplateBrowse(
     models: selectedModels,
     tags: selectedUseCases,
     runsOn: selectedRunsOn,
-    sort: sortSelection
+    sort: sortSelection,
   },
   {
     onAnswer: reportCatalogAnswer,
     onUnansweredFallback: (pending) => {
       holdUnanswered(pending)
       if (localTelemetryMode.value === 'send') flushHeld()
-    }
-  }
+    },
+  },
 )
 const serverView = serverBrowse.view
 
@@ -794,19 +794,19 @@ watch(searchQuery, (value) => {
 
 const askAgentPort = useAskAgentPort()
 const canAskAgentAboutSearch = computed(
-  () => askAgentPort.canAskAgent.value && searchQuery.value.trim() !== ''
+  () => askAgentPort.canAskAgent.value && searchQuery.value.trim() !== '',
 )
 
 function activeFilterDetails(): string | undefined {
   const lines = [
     ['Models', selectedModelObjects.value],
     ['Tasks', selectedUseCaseObjects.value],
-    ['Runs on', selectedRunsOnObjects.value]
+    ['Runs on', selectedRunsOnObjects.value],
   ] as const
   const details = lines
     .filter(([, options]) => options.length > 0)
     .map(
-      ([name, options]) => `${name}: ${options.map((o) => o.name).join(', ')}`
+      ([name, options]) => `${name}: ${options.map((o) => o.name).join(', ')}`,
     )
   return details.length > 0 ? details.join('\n') : undefined
 }
@@ -819,9 +819,9 @@ function askAgentAboutSearch(): void {
     buildEntryPointContext('template_search', {
       label: query,
       problems: [
-        { message: `Template search with no results: "${query}"`, details }
-      ]
-    })
+        { message: `Template search with no results: "${query}"`, details },
+      ],
+    }),
   )
 }
 const coordinateNavAndSort = (source: 'nav' | 'sort') => {
@@ -839,7 +839,7 @@ const coordinateNavAndSort = (source: 'nav' | 'sort') => {
 }
 
 watch(selectedNavItem, () => coordinateNavAndSort('nav'), {
-  immediate: selectedNavItem.value === 'popular'
+  immediate: selectedNavItem.value === 'popular',
 })
 watch(sortSelection, () => coordinateNavAndSort('sort'))
 
@@ -851,13 +851,13 @@ const selectedModelObjects = computed({
     toSelectOptions(
       serverView.value
         ? selectedModels.value.filter((model) =>
-            serverView.value?.models.includes(model)
+            serverView.value?.models.includes(model),
           )
-        : activeModels.value
+        : activeModels.value,
     ),
   set: (value: SelectOption[]) => {
     selectedModels.value = value.map((item) => item.value)
-  }
+  },
 })
 
 const selectedUseCaseObjects = computed({
@@ -865,31 +865,31 @@ const selectedUseCaseObjects = computed({
     toSelectOptions(
       serverView.value
         ? selectedUseCases.value.filter((useCase) =>
-            serverView.value?.tags.includes(useCase)
+            serverView.value?.tags.includes(useCase),
           )
-        : activeUseCases.value
+        : activeUseCases.value,
     ),
   set: (value: SelectOption[]) => {
     selectedUseCases.value = value.map((item) => item.value)
-  }
+  },
 })
 
 const selectedRunsOnObjects = computed({
   get: () => toSelectOptions(selectedRunsOn.value),
   set: (value: SelectOption[]) => {
     selectedRunsOn.value = value.map((item) => item.value)
-  }
+  },
 })
 
 const activeFilterCount = computed(
   () =>
     selectedModelObjects.value.length +
     selectedUseCaseObjects.value.length +
-    selectedRunsOnObjects.value.length
+    selectedRunsOnObjects.value.length,
 )
 
 const hasActiveFilters = computed(
-  () => activeFilterCount.value > 0 || hasActiveQuery.value
+  () => activeFilterCount.value > 0 || hasActiveQuery.value,
 )
 
 const mobileFiltersOpen = ref(false)
@@ -918,13 +918,13 @@ provide(TemplateDownloadAgentKey, {
         models.map(({ model }) => ({
           id: `model:${getModelFileKey(model)}`,
           url: model.url,
-          directory: model.directory
-        }))
-      )
+          directory: model.directory,
+        })),
+      ),
     )
     handleClose()
     void askAgentPort.askAgentAboutIssues(context)
-  }
+  },
 })
 const activeDetail = ref<{
   template: TemplateInfo
@@ -949,22 +949,22 @@ const modelSearchText = ref<string>('')
 const modelOptions = computed(() =>
   (serverView.value?.models ?? availableModels.value).map((model) => ({
     name: model,
-    value: model
-  }))
+    value: model,
+  })),
 )
 
 const useCaseOptions = computed(() =>
   (serverView.value?.tags ?? availableUseCases.value).map((useCase) => ({
     name: useCase,
-    value: useCase
-  }))
+    value: useCase,
+  })),
 )
 
 const runsOnOptions = computed(() =>
   (serverView.value?.runsOn ?? availableRunsOn.value).map((runsOn) => ({
     name: runsOn,
-    value: runsOn
-  }))
+    value: runsOn,
+  })),
 )
 
 const modelFilterLabel = computed(() => {
@@ -974,7 +974,7 @@ const modelFilterLabel = computed(() => {
     return selectedModelObjects.value[0].name
   } else {
     return t('templateWorkflows.modelsSelected', {
-      count: selectedModelObjects.value.length
+      count: selectedModelObjects.value.length,
     })
   }
 })
@@ -986,7 +986,7 @@ const useCaseFilterLabel = computed(() => {
     return selectedUseCaseObjects.value[0].name
   } else {
     return t('templateWorkflows.useCasesSelected', {
-      count: selectedUseCaseObjects.value.length
+      count: selectedUseCaseObjects.value.length,
     })
   }
 })
@@ -998,7 +998,7 @@ const runsOnFilterLabel = computed(() => {
     return selectedRunsOnObjects.value[0].name
   } else {
     return t('templateWorkflows.runsOnSelected', {
-      count: selectedRunsOnObjects.value.length
+      count: selectedRunsOnObjects.value.length,
     })
   }
 })
@@ -1008,30 +1008,30 @@ const sortOptions = computed(() => [
     ? [
         {
           name: t('templateWorkflows.sort.relevance', 'Relevance'),
-          value: 'relevance'
-        }
+          value: 'relevance',
+        },
       ]
     : []),
   {
     name: t('templateWorkflows.sort.recommended', 'Recommended'),
-    value: 'recommended'
+    value: 'recommended',
   },
   {
     name: t('templateWorkflows.sort.popular', 'Popular'),
-    value: 'popular'
+    value: 'popular',
   },
   { name: t('templateWorkflows.sort.newest', 'Newest'), value: 'newest' },
   {
     name: t(
       'templateWorkflows.sort.modelSizeLowToHigh',
-      'Model Size (Low to High)'
+      'Model Size (Low to High)',
     ),
-    value: 'model-size-low-to-high'
+    value: 'model-size-low-to-high',
   },
   {
     name: t('templateWorkflows.sort.alphabetical', 'Alphabetical (A-Z)'),
-    value: 'alphabetical'
-  }
+    value: 'alphabetical',
+  },
 ])
 
 const filterControlBindings = computed(() => ({
@@ -1061,7 +1061,7 @@ const filterControlBindings = computed(() => ({
   sortOptions: sortOptions.value,
   modelFilterLabel: modelFilterLabel.value,
   useCaseFilterLabel: useCaseFilterLabel.value,
-  runsOnFilterLabel: runsOnFilterLabel.value
+  runsOnFilterLabel: runsOnFilterLabel.value,
 }))
 
 const loadTrigger = ref<HTMLElement | null>(null)
@@ -1072,11 +1072,11 @@ const {
   isLoading: isLoadingMore,
   hasMoreItems: hasMoreTemplates,
   loadNextPage,
-  reset: resetPagination
+  reset: resetPagination,
 } = useLazyPagination(filteredTemplates, { itemsPerPage: 24 })
 
 const shownTemplates = computed(
-  () => serverView.value?.templates ?? filteredTemplates.value
+  () => serverView.value?.templates ?? filteredTemplates.value,
 )
 
 const displayTemplates = computed(() =>
@@ -1085,15 +1085,15 @@ const displayTemplates = computed(() =>
     : shouldUsePagination.value
       ? paginatedTemplates.value
       : filteredTemplates.value
-  ).map((template) => ({ template, tags: getTemplateTags(template) }))
+  ).map((template) => ({ template, tags: getTemplateTags(template) })),
 )
 
 const canLoadMoreTemplates = computed(() =>
-  serverView.value ? serverView.value.hasMore : hasMoreTemplates.value
+  serverView.value ? serverView.value.hasMore : hasMoreTemplates.value,
 )
 
 const loadingMoreTemplates = computed(
-  () => serverView.value?.loadingMore ?? isLoadingMore.value
+  () => serverView.value?.loadingMore ?? isLoadingMore.value,
 )
 
 useIntersectionObserver(loadTrigger, (entries) => {
@@ -1120,7 +1120,7 @@ watch(
     sortSelection,
     selectedModels,
     selectedUseCases,
-    selectedRunsOn
+    selectedRunsOn,
   ],
   () => {
     activeDetail.value?.modelSetup.rowDownloads.dispose()
@@ -1128,7 +1128,7 @@ watch(
     activeDetail.value = null
     resetPagination()
     templateListKey.value++
-  }
+  },
 )
 
 function releasePreparedDetail() {
@@ -1156,8 +1156,8 @@ function getModelDetailDescription(row: TemplateModelSetupRow): string {
       t(
         'templateWorkflows.detail.usedBy',
         { nodes: row.usedBy.join(', ') },
-        { escapeParameter: false }
-      )
+        { escapeParameter: false },
+      ),
     )
   }
   return parts.filter(Boolean).join(' · ')
@@ -1165,13 +1165,13 @@ function getModelDetailDescription(row: TemplateModelSetupRow): string {
 
 function toModelDetailRow(
   row: TemplateModelSetupRow,
-  rowDownloads: TemplateModelRowDownloads
+  rowDownloads: TemplateModelRowDownloads,
 ): TemplateDetailRow {
   const detailRow: TemplateDetailRow = {
     id: `model:${getModelFileKey(row.model)}`,
     kind: 'model',
     name: row.model.name,
-    description: getModelDetailDescription(row)
+    description: getModelDetailDescription(row),
   }
 
   switch (row.status) {
@@ -1180,8 +1180,8 @@ function toModelDetailRow(
         ...detailRow,
         status: {
           kind: 'installed',
-          label: t('templateWorkflows.detail.installed')
-        }
+          label: t('templateWorkflows.detail.installed'),
+        },
       }
     case 'replaced':
       return {
@@ -1191,9 +1191,9 @@ function toModelDetailRow(
           label: t(
             'templateWorkflows.detail.willUse',
             { model: row.replacement },
-            { escapeParameter: false }
-          )
-        }
+            { escapeParameter: false },
+          ),
+        },
       }
     case 'downloadable':
       return {
@@ -1201,8 +1201,8 @@ function toModelDetailRow(
         status: {
           kind: 'downloadable',
           label: t('templateWorkflows.detail.downloadModel'),
-          downloadState: rowDownloads.stateFor(row.model)
-        }
+          downloadState: rowDownloads.stateFor(row.model),
+        },
       }
     case 'manual':
       return {
@@ -1210,24 +1210,24 @@ function toModelDetailRow(
         status: {
           kind: 'manual',
           label: t('templateWorkflows.detail.getItManually'),
-          href: row.href
-        }
+          href: row.href,
+        },
       }
     case 'unavailable':
       return {
         ...detailRow,
         status: {
           kind: 'unavailable',
-          label: t('templateWorkflows.detail.unavailable')
-        }
+          label: t('templateWorkflows.detail.unavailable'),
+        },
       }
     case 'unknown':
       return {
         ...detailRow,
         status: {
           kind: 'unknown',
-          label: t('templateWorkflows.detail.unknown')
-        }
+          label: t('templateWorkflows.detail.unknown'),
+        },
       }
     default:
       return row satisfies never
@@ -1241,8 +1241,8 @@ function toInputDetailRow(asset: ComfyTemplateInputAsset): TemplateDetailRow {
     name: t(`templateWorkflows.detail.inputMediaTypes.${asset.mediaType}`),
     description: asset.filename,
     ...(asset.previewUrl && {
-      preview: { src: asset.previewUrl, mediaType: asset.mediaType }
-    })
+      preview: { src: asset.previewUrl, mediaType: asset.mediaType },
+    }),
   }
 }
 
@@ -1250,7 +1250,7 @@ function buildTemplateDetailGroups(
   setup: TemplateModelSetupResult,
   rowDownloads: TemplateModelRowDownloads,
   inputAssets: readonly ComfyTemplateInputAsset[],
-  sampleInputs: ReturnType<typeof getPreparedSampleInputs>
+  sampleInputs: ReturnType<typeof getPreparedSampleInputs>,
 ): readonly TemplateDetailGroup[] {
   const groups: TemplateDetailGroup[] = []
 
@@ -1259,9 +1259,9 @@ function buildTemplateDetailGroups(
       id: 'models',
       label: t('templateWorkflows.detail.models'),
       ...(setup.declarationTotal.isComplete && {
-        total: formatSize(setup.declarationTotal.bytes)
+        total: formatSize(setup.declarationTotal.bytes),
       }),
-      rows: setup.rows.map((row) => toModelDetailRow(row, rowDownloads))
+      rows: setup.rows.map((row) => toModelDetailRow(row, rowDownloads)),
     })
   }
 
@@ -1273,14 +1273,14 @@ function buildTemplateDetailGroups(
         id: `input:sample:${file}`,
         kind: 'input',
         name: file,
-        description: ''
-      }))
+        description: '',
+      })),
   ]
   if (inputRows.length > 0) {
     groups.push({
       id: 'input-assets',
       label: t('templateWorkflows.detail.inputAssets'),
-      rows: inputRows
+      rows: inputRows,
     })
   }
 
@@ -1295,7 +1295,7 @@ const activeDetailGroups = computed<readonly TemplateDetailGroup[]>(() => {
     detail.modelSetup.result,
     detail.modelSetup.rowDownloads,
     detail.inputAssets,
-    getPreparedSampleInputs(detail.prepared)
+    getPreparedSampleInputs(detail.prepared),
   )
 })
 
@@ -1305,7 +1305,7 @@ const activeDetailModelDownloadCandidates = computed<
   const setup = activeDetail.value?.modelSetup
   if (!setup || setup.pending) return []
   return setup.result.rows.filter((row) =>
-    isModelDownloadCandidate(row, setup.rowDownloads)
+    isModelDownloadCandidate(row, setup.rowDownloads),
   )
 })
 
@@ -1314,7 +1314,9 @@ const activeDetailHasInputDownloads = computed(() => {
   return Boolean(
     detail &&
     (getPreparedSampleInputs(detail.prepared, detail.inputAssets).length ||
-      detail.inputAssets.some(({ availability }) => availability === 'missing'))
+      detail.inputAssets.some(
+        ({ availability }) => availability === 'missing',
+      )),
   )
 })
 
@@ -1323,8 +1325,8 @@ const activeDetailModelRequirementsMet = computed(() => {
   return Boolean(
     setup &&
     setup.result.rows.every((row) =>
-      isModelRowComplete(row, setup.rowDownloads.stateFor)
-    )
+      isModelRowComplete(row, setup.rowDownloads.stateFor),
+    ),
   )
 })
 
@@ -1338,11 +1340,11 @@ const activeDetailAssetSetup = computed<TemplateAssetSetup | undefined>(() => {
 
   const total = remainingModelDownloadTotal(
     setup.result.rows,
-    setup.rowDownloads
+    setup.rowDownloads,
   )
   return {
     state: 'startable',
-    remainingSize: total.isComplete ? formatSize(total.bytes) : undefined
+    remainingSize: total.isComplete ? formatSize(total.bytes) : undefined,
   }
 })
 
@@ -1350,7 +1352,7 @@ function applyTemplateModelMetadata(
   generation: number,
   requirements: readonly TemplateModelRequirementDetail[],
   availability: readonly ResolvedTemplateModelAvailability[],
-  metadata: Awaited<ReturnType<typeof resolveTemplateModelMetadata>>
+  metadata: Awaited<ReturnType<typeof resolveTemplateModelMetadata>>,
 ) {
   if (metadata.status === 'aborted' || generation !== detailGeneration) return
   const setup = activeDetail.value?.modelSetup
@@ -1360,7 +1362,7 @@ function applyTemplateModelMetadata(
     requirements,
     availability,
     metadata,
-    { isDownloadable: isModelDownloadable }
+    { isDownloadable: isModelDownloadable },
   )
   setup.pending = false
 }
@@ -1368,7 +1370,7 @@ function applyTemplateModelMetadata(
 function handleTemplateModelMetadataError(
   error: unknown,
   generation: number,
-  controller: AbortController
+  controller: AbortController,
 ) {
   if (controller.signal.aborted || generation !== detailGeneration) return
   const setup = activeDetail.value?.modelSetup
@@ -1376,7 +1378,7 @@ function handleTemplateModelMetadataError(
   reportError(error, {
     surface: 'graph',
     errorType: 'workflow_template_model_metadata_failed',
-    level: 'warning'
+    level: 'warning',
   })
 }
 
@@ -1384,12 +1386,12 @@ async function updateTemplateModelMetadata(
   generation: number,
   controller: AbortController,
   requirements: readonly TemplateModelRequirementDetail[],
-  availability: readonly ResolvedTemplateModelAvailability[]
+  availability: readonly ResolvedTemplateModelAvailability[],
 ) {
   try {
     const metadata = await resolveTemplateModelMetadata(
       requirements.map(({ model }) => model),
-      { signal: controller.signal }
+      { signal: controller.signal },
     )
     applyTemplateModelMetadata(generation, requirements, availability, metadata)
   } catch (error) {
@@ -1405,7 +1407,7 @@ async function openPreparedTemplate(
   prepared: PreparedWorkflowTemplate,
   generation: number,
   downloadAssets: boolean,
-  inputAssets?: readonly ComfyTemplateInputAsset[]
+  inputAssets?: readonly ComfyTemplateInputAsset[],
 ): Promise<void> {
   if (openPending.value || generation !== detailGeneration) return
 
@@ -1413,7 +1415,7 @@ async function openPreparedTemplate(
   try {
     const result = await openPreparedWorkflowTemplate(prepared, {
       downloadAssets,
-      ...(inputAssets && { inputAssets })
+      ...(inputAssets && { inputAssets }),
     })
     if (result === 'not-started') return
 
@@ -1425,10 +1427,10 @@ async function openPreparedTemplate(
 }
 
 async function resolveTemplateAssetInventory(
-  prepared: PreparedWorkflowTemplate
+  prepared: PreparedWorkflowTemplate,
 ) {
   const requirements = extractTemplateModelRequirementDetails(
-    prepared.data.json
+    prepared.data.json,
   )
   const inputAssetsPromise = resolvePreparedInputAssets(prepared)
   const [availability, loadedFolderPaths, inputAssets] = await Promise.all([
@@ -1436,7 +1438,7 @@ async function resolveTemplateAssetInventory(
     requirements.length > 0 && modelDownloadNeedsFolderPaths()
       ? loadFolderPathsOnce()
       : Promise.resolve({}),
-    inputAssetsPromise
+    inputAssetsPromise,
   ])
   const folderPaths = loadedFolderPaths ?? {}
   return { requirements, availability, folderPaths, inputAssets }
@@ -1444,7 +1446,7 @@ async function resolveTemplateAssetInventory(
 
 function requestModelDownload(
   rowDownloads: TemplateModelRowDownloads,
-  model: ModelWithUrl
+  model: ModelWithUrl,
 ) {
   if (isSelfHostedBrowser()) downloadModel(model, {})
   else rowDownloads.request(model)
@@ -1453,7 +1455,7 @@ function requestModelDownload(
 async function showAssetSetupIfNeeded(
   template: TemplateInfo,
   prepared: PreparedWorkflowTemplate,
-  generation: number
+  generation: number,
 ): Promise<boolean> {
   if (!offersTemplateAssetChoice()) return false
 
@@ -1466,8 +1468,8 @@ async function showAssetSetupIfNeeded(
   const rowDownloads = useTemplateModelDownloads(
     { folderPaths },
     availability.flatMap(({ model, status }) =>
-      status === 'missing' ? [model] : []
-    )
+      status === 'missing' ? [model] : [],
+    ),
   )
   activeDetail.value = {
     template,
@@ -1478,11 +1480,11 @@ async function showAssetSetupIfNeeded(
         requirements,
         availability,
         { status: 'aborted' },
-        { isDownloadable: isModelDownloadable }
+        { isDownloadable: isModelDownloadable },
       ),
       pending: requirements.length > 0,
-      rowDownloads
-    }
+      rowDownloads,
+    },
   }
   const controller = new AbortController()
   modelMetadataController = controller
@@ -1495,7 +1497,7 @@ async function showAssetSetupIfNeeded(
       generation,
       controller,
       requirements,
-      availability
+      availability,
     )
   }
   return true
@@ -1504,7 +1506,7 @@ async function showAssetSetupIfNeeded(
 function handleTemplateSelectionError(
   error: unknown,
   prepared: PreparedWorkflowTemplate,
-  generation: number
+  generation: number,
 ) {
   const isCurrent =
     generation === detailGeneration &&
@@ -1515,10 +1517,10 @@ function handleTemplateSelectionError(
   preparedInFlight = null
   reportError(error, {
     surface: 'graph',
-    errorType: 'error_loading_template'
+    errorType: 'error_loading_template',
   })
   useToast().error(t('g.error'), {
-    description: t('templateWorkflows.error.loading')
+    description: t('templateWorkflows.error.loading'),
   })
 }
 
@@ -1532,7 +1534,7 @@ async function onLoadWorkflow(template: TemplateInfo, event?: MouseEvent) {
   listScrollTop = modalLayout.value?.getContentScrollTop() ?? 0
   const prepared = await prepareWorkflowTemplate(
     template.name,
-    getEffectiveSourceModule(template)
+    getEffectiveSourceModule(template),
   )
   if (!prepared) return
   preparedInFlight = prepared
@@ -1545,13 +1547,13 @@ async function onLoadWorkflow(template: TemplateInfo, event?: MouseEvent) {
     const didShowAssetSetup = await showAssetSetupIfNeeded(
       template,
       prepared,
-      generation
+      generation,
     )
     if (!didShowAssetSetup) {
       await openPreparedTemplate(
         prepared,
         generation,
-        !offersTemplateAssetChoice()
+        !offersTemplateAssetChoice(),
       )
     }
   } catch (error) {
@@ -1586,7 +1588,7 @@ function onDownloadModel(rowId: string) {
   const row = setup.result.rows.find(
     (candidate) =>
       candidate.status === 'downloadable' &&
-      `model:${getModelFileKey(candidate.model)}` === rowId
+      `model:${getModelFileKey(candidate.model)}` === rowId,
   )
   if (row?.status === 'downloadable')
     requestModelDownload(setup.rowDownloads, row.model)
@@ -1605,7 +1607,7 @@ async function onDownloadAssetsAndOpen() {
     detail.prepared,
     detailGeneration,
     true,
-    detail.inputAssets
+    detail.inputAssets,
   )
 }
 
@@ -1629,7 +1631,7 @@ const pageTitle = computed(() => {
   const navItem = navItems.value.find((item) =>
     'id' in item
       ? item.id === selectedNavItem.value
-      : item.items?.some((sub) => sub.id === selectedNavItem.value)
+      : item.items?.some((sub) => sub.id === selectedNavItem.value),
   )
 
   if (!navItem) {
@@ -1646,8 +1648,8 @@ const backToTemplatesLabel = computed(() =>
   t(
     'templateWorkflows.detail.backToTemplates',
     { category: pageTitle.value },
-    { escapeParameter: false }
-  )
+    { escapeParameter: false },
+  ),
 )
 
 const activeDetailTitle = computed(() => {
@@ -1665,7 +1667,7 @@ const activeDetailCloudUrl = computed(() => {
     detail.prepared.sourceModule !== 'default' ||
     (detail.template.includeOnDistributions?.length &&
       !detail.template.includeOnDistributions.includes(
-        TemplateIncludeOnDistributionEnum.Cloud
+        TemplateIncludeOnDistributionEnum.Cloud,
       ))
   ) {
     return undefined
@@ -1680,7 +1682,7 @@ function categoryForPlaceholder(placeholderId: string) {
   const basics =
     placeholderId === 'placeholder:basics'
       ? sidebarItems.value.find(
-          (item) => 'id' in item && item.id.startsWith('basics-')
+          (item) => 'id' in item && item.id.startsWith('basics-'),
         )
       : undefined
   return basics && 'id' in basics ? basics.id : 'all'
@@ -1690,19 +1692,19 @@ const { isLoading: isLoadingTemplates } = useAsyncState(
   async () => {
     await Promise.all([
       loadTemplates(),
-      workflowTemplatesStore.loadWorkflowTemplates()
+      workflowTemplatesStore.loadWorkflowTemplates(),
     ])
     return true
   },
   false,
-  { immediate: true }
+  { immediate: true },
 )
 
 const isLoading = computed(
   () =>
     isLoadingTemplates.value ||
     workflowTemplatesStore.loadingStaticTemplates ||
-    serverView.value?.firstLoad === true
+    serverView.value?.firstLoad === true,
 )
 
 const localTelemetryMode = computed<LocalTelemetryMode>(() => {
@@ -1723,11 +1725,11 @@ whenever(
     } else if (selected === initialCategory) {
       selectedNavItem.value = workflowTemplatesStore.resolveCategoryId(
         initialCategory,
-        sidebarItems.value
+        sidebarItems.value,
       )
     }
   },
-  { once: true }
+  { once: true },
 )
 
 onBeforeUnmount(() => {

@@ -8,7 +8,7 @@ import {
   isUnknownTier,
   hasEndingNoticeStarted,
   isWithinEnterpriseEndingNotice,
-  toTierKey
+  toTierKey,
 } from './tierPricing'
 
 describe('toTierKey', () => {
@@ -33,14 +33,14 @@ describe('toTierKey', () => {
     'returns null for the inherited property %s',
     (key) => {
       expect(toTierKey(key as IngestSubscriptionTier)).toBeNull()
-    }
+    },
   )
 
   it.for([[['FREE']], [{}], [null], [undefined], [42]])(
     'returns null for the non-string value %s',
     ([value]) => {
       expect(toTierKey(value as unknown as IngestSubscriptionTier)).toBeNull()
-    }
+    },
   )
 })
 
@@ -74,7 +74,7 @@ describe('isEnterprisePlanSlug', () => {
 describe('isUnknownTier', () => {
   it('flags only tiers outside the catalog and the workspace-level set', () => {
     expect(isUnknownTier('GALACTIC' as unknown as IngestSubscriptionTier)).toBe(
-      true
+      true,
     )
     expect(isUnknownTier('PRO')).toBe(false)
     expect(isUnknownTier('TEAM')).toBe(false)
@@ -88,7 +88,7 @@ describe('isSalesManagedTier', () => {
   it('covers Enterprise and unrecognised tiers, nothing else', () => {
     expect(isSalesManagedTier('ENTERPRISE')).toBe(true)
     expect(
-      isSalesManagedTier('GALACTIC' as unknown as IngestSubscriptionTier)
+      isSalesManagedTier('GALACTIC' as unknown as IngestSubscriptionTier),
     ).toBe(true)
     expect(isSalesManagedTier('PRO')).toBe(false)
     expect(isSalesManagedTier('TEAM')).toBe(false)
@@ -105,12 +105,12 @@ describe('hasEndingNoticeStarted', () => {
     { startsAt: '2026-08-01T00:00:00Z', started: true },
     { startsAt: null, started: false },
     { startsAt: undefined, started: false },
-    { startsAt: 'not-a-date', started: false }
+    { startsAt: 'not-a-date', started: false },
   ])(
     'reads a served start of $startsAt as started $started',
     ({ startsAt, started }) => {
       expect(hasEndingNoticeStarted(startsAt, NOW)).toBe(started)
-    }
+    },
   )
 })
 
@@ -123,7 +123,7 @@ describe('isWithinEnterpriseEndingNotice', () => {
     { endDate: '2026-09-01T12:00:00Z', within: true },
     { endDate: null, within: false },
     { endDate: undefined, within: false },
-    { endDate: 'not-a-date', within: false }
+    { endDate: 'not-a-date', within: false },
   ])('keeps the legacy 14-day window for $endDate', ({ endDate, within }) => {
     expect(isWithinEnterpriseEndingNotice(endDate, NOW)).toBe(within)
   })

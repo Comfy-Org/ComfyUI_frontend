@@ -11,24 +11,24 @@ export const useConflictDetectionStore = defineStore(
     const lastDetectionTime = ref<string | null>(null)
 
     const hasConflicts = computed(() =>
-      conflictedPackages.value.some((pkg) => pkg.has_conflict)
+      conflictedPackages.value.some((pkg) => pkg.has_conflict),
     )
 
     const getConflictsForPackageByID = computed(
       () => (packageId: string) =>
-        conflictedPackages.value.find((pkg) => pkg.package_id === packageId)
+        conflictedPackages.value.find((pkg) => pkg.package_id === packageId),
     )
 
     const bannedPackages = computed(() =>
       conflictedPackages.value.filter((pkg) =>
-        pkg.conflicts.some((conflict) => conflict.type === 'banned')
-      )
+        pkg.conflicts.some((conflict) => conflict.type === 'banned'),
+      ),
     )
 
     const securityPendingPackages = computed(() =>
       conflictedPackages.value.filter((pkg) =>
-        pkg.conflicts.some((conflict) => conflict.type === 'pending')
-      )
+        pkg.conflicts.some((conflict) => conflict.type === 'pending'),
+      ),
     )
 
     function setConflictedPackages(packages: ConflictDetectionResult[]) {
@@ -58,7 +58,7 @@ export const useConflictDetectionStore = defineStore(
       setConflictedPackages,
       clearConflicts,
       setDetecting,
-      setLastDetectionTime
+      setLastDetectionTime,
     }
-  }
+  },
 )

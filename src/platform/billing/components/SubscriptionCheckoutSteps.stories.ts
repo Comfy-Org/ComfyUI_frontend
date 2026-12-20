@@ -16,10 +16,10 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'The confirm, plan-change and success steps of the unified subscription dialog, driven by props. price_cents is the full billing-period total; yearly headlines divide it by 12.'
-      }
-    }
-  }
+          'The confirm, plan-change and success steps of the unified subscription dialog, driven by props. price_cents is the full billing-period total; yearly headlines divide it by 12.',
+      },
+    },
+  },
 }
 
 export default meta
@@ -33,7 +33,7 @@ function plan(
   tier: PreviewPlanInfo['tier'],
   duration: PreviewPlanInfo['duration'],
   priceCents: number,
-  periodEnd: string
+  periodEnd: string,
 ): PreviewPlanInfo {
   return {
     slug: `${tier.toLowerCase()}-${duration.toLowerCase()}`,
@@ -44,9 +44,9 @@ function plan(
     seat_summary: {
       seat_count: 1,
       total_cost_cents: priceCents,
-      total_credits_cents: 0
+      total_credits_cents: 0,
     },
-    period_end: periodEnd
+    period_end: periodEnd,
   }
 }
 
@@ -62,8 +62,8 @@ function transitionStory(previewData: PreviewSubscribeResponse): Story {
     render: () => ({
       components: { SubscriptionTransitionPreviewWorkspace },
       data: () => ({ previewData }),
-      template: `${shell}<SubscriptionTransitionPreviewWorkspace :preview-data="previewData" /></div>`
-    })
+      template: `${shell}<SubscriptionTransitionPreviewWorkspace :preview-data="previewData" /></div>`,
+    }),
   }
 }
 
@@ -80,21 +80,21 @@ export const ConfirmNewSubscription: Story = {
         cost_next_period_cents: 33_600,
         credits_today_cents: 0,
         credits_next_period_cents: 0,
-        new_plan: creatorAnnual
-      } satisfies PreviewSubscribeResponse
+        new_plan: creatorAnnual,
+      } satisfies PreviewSubscribeResponse,
     }),
-    template: `${shell}<SubscriptionAddPaymentPreviewWorkspace tier-key="creator" billing-cycle="yearly" :preview-data="previewData" /></div>`
-  })
+    template: `${shell}<SubscriptionAddPaymentPreviewWorkspace tier-key="creator" billing-cycle="yearly" :preview-data="previewData" /></div>`,
+  }),
 }
 
 export const ConfirmTeamSubscription: Story = {
   render: () => ({
     components: { SubscriptionAddPaymentPreviewWorkspace },
     data: () => ({
-      teamPlan: { usd: 700, credits: 147_700, discountedUsd: 630 }
+      teamPlan: { usd: 700, credits: 147_700, discountedUsd: 630 },
     }),
-    template: `${shell}<SubscriptionAddPaymentPreviewWorkspace :team-plan="teamPlan" billing-cycle="yearly" /></div>`
-  })
+    template: `${shell}<SubscriptionAddPaymentPreviewWorkspace :team-plan="teamPlan" billing-cycle="yearly" /></div>`,
+  }),
 }
 
 export const ChangeTeamCreditCommit: Story = {
@@ -105,7 +105,7 @@ export const ChangeTeamCreditCommit: Story = {
         id: 'team_1400',
         usd: 1400,
         credits: 295_400,
-        discountedUsd: 1295
+        discountedUsd: 1295,
       },
       previewData: {
         allowed: true,
@@ -117,11 +117,11 @@ export const ChangeTeamCreditCommit: Story = {
         credits_today_cents: 0,
         credits_next_period_cents: 0,
         current_plan: plan('PRO', 'MONTHLY', 70_000, NEXT_YEAR),
-        new_plan: plan('PRO', 'MONTHLY', 140_000, NEXT_YEAR)
-      } satisfies PreviewSubscribeResponse
+        new_plan: plan('PRO', 'MONTHLY', 140_000, NEXT_YEAR),
+      } satisfies PreviewSubscribeResponse,
     }),
-    template: `${shell}<SubscriptionTransitionPreviewWorkspace :team-plan="teamPlan" :preview-data="previewData" /></div>`
-  })
+    template: `${shell}<SubscriptionTransitionPreviewWorkspace :team-plan="teamPlan" :preview-data="previewData" /></div>`,
+  }),
 }
 
 export const UpgradeCadenceYearly: Story = transitionStory({
@@ -134,7 +134,7 @@ export const UpgradeCadenceYearly: Story = transitionStory({
   credits_today_cents: 0,
   credits_next_period_cents: 0,
   current_plan: creatorMonthly,
-  new_plan: creatorAnnual
+  new_plan: creatorAnnual,
 } satisfies PreviewSubscribeResponse)
 
 export const UpgradeTier: Story = transitionStory({
@@ -147,7 +147,7 @@ export const UpgradeTier: Story = transitionStory({
   credits_today_cents: 0,
   credits_next_period_cents: 0,
   current_plan: creatorMonthly,
-  new_plan: proMonthly
+  new_plan: proMonthly,
 } satisfies PreviewSubscribeResponse)
 
 export const DowngradeTier: Story = transitionStory({
@@ -160,7 +160,7 @@ export const DowngradeTier: Story = transitionStory({
   credits_today_cents: 0,
   credits_next_period_cents: 0,
   current_plan: proMonthly,
-  new_plan: creatorMonthly
+  new_plan: creatorMonthly,
 } satisfies PreviewSubscribeResponse)
 
 export const DowngradeCadenceMonthly: Story = transitionStory({
@@ -173,7 +173,7 @@ export const DowngradeCadenceMonthly: Story = transitionStory({
   credits_today_cents: 0,
   credits_next_period_cents: 0,
   current_plan: plan('CREATOR', 'ANNUAL', 33_600, PERIOD_END),
-  new_plan: creatorMonthly
+  new_plan: creatorMonthly,
 } satisfies PreviewSubscribeResponse)
 
 export const SuccessAllSet: Story = {
@@ -191,12 +191,12 @@ export const SuccessAllSet: Story = {
           cost_next_period_cents: 33_600,
           credits_today_cents: 0,
           credits_next_period_cents: 0,
-          new_plan: creatorAnnual
-        } satisfies PreviewSubscribeResponse
+          new_plan: creatorAnnual,
+        } satisfies PreviewSubscribeResponse,
       }),
-      template: `${shell}<SubscriptionSuccessWorkspace tier-key="creator" :preview-data="previewData" /></div>`
+      template: `${shell}<SubscriptionSuccessWorkspace tier-key="creator" :preview-data="previewData" /></div>`,
     }
-  }
+  },
 }
 
 export const TeamSuccessWithInvite: Story = {
@@ -205,9 +205,9 @@ export const TeamSuccessWithInvite: Story = {
     return {
       components: { SubscriptionSuccessWorkspace },
       data: () => ({
-        teamPlan: { usd: 700, credits: 147_700, discountedUsd: 630 }
+        teamPlan: { usd: 700, credits: 147_700, discountedUsd: 630 },
       }),
-      template: `${shell}<SubscriptionSuccessWorkspace :team-plan="teamPlan" /></div>`
+      template: `${shell}<SubscriptionSuccessWorkspace :team-plan="teamPlan" /></div>`,
     }
-  }
+  },
 }

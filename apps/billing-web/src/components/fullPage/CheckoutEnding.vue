@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import type { TopupPurchaseState } from '@comfyorg/account-core/billing'
 import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -10,7 +11,7 @@ import type { ScheduledChange } from '@/checkout/checkoutPage'
 import type {
   EndingKind,
   EndingScreen,
-  ReceiptRow
+  ReceiptRow,
 } from '@/checkout/endingScreen'
 import { endingReceipt } from '@/checkout/endingScreen'
 import { longDate } from '@/checkout/longDate'
@@ -43,13 +44,13 @@ const ENDINGS: Readonly<
     tone: 'done',
     primary: 'close',
     support: false,
-    closeFooter: true
+    closeFooter: true,
   },
   scheduled: {
     tone: 'done',
     primary: 'close',
     support: false,
-    closeFooter: true
+    closeFooter: true,
   },
   completed: { tone: 'done', primary: 'close', support: false },
   already_completed: { tone: 'done', primary: 'close', support: false },
@@ -62,15 +63,15 @@ const ENDINGS: Readonly<
   amount_above_limit: {
     tone: 'refused',
     primary: 'add_credits',
-    support: true
+    support: true,
   },
-  load_failed: { tone: 'refused', primary: 'retry', support: true }
+  load_failed: { tone: 'refused', primary: 'retry', support: true },
 }
 
 const ICON: Readonly<Record<Tone, string>> = {
   done: 'icon-[lucide--circle-check-big] text-success',
   waiting: 'icon-[lucide--clock] text-warning',
-  refused: 'icon-[lucide--circle-alert] text-muted-foreground'
+  refused: 'icon-[lucide--circle-alert] text-muted-foreground',
 }
 
 const {
@@ -78,12 +79,19 @@ const {
   workspace,
   plan,
   breakdown,
-  closesItself = false
+  activationOutcome,
+  activationUnconfirmed = false,
+  closesItself = false,
 } = defineProps<{
   screen: EndingScreen
   workspace: string
   plan?: EndingPlan
   breakdown?: SuccessBreakdown
+  activationUnconfirmed?: boolean
+  activationOutcome?: Pick<
+    TopupPurchaseState,
+    'autoTopUpActivation' | 'autoTopUpActivationReason'
+  >
   closesItself?: boolean
 }>()
 
@@ -103,11 +111,13 @@ const credits = (count: number) =>
 const money = (cents: number) => formatQuoteMoney(cents, 'usd', locale.value)
 
 const ending = computed(() => ENDINGS[screen.kind])
-const copyKey = computed(() =>
-  screen.kind === 'success' && screen.purchase === 'credits'
-    ? 'checkout.fullPage.ending.success_credits'
-    : `checkout.fullPage.ending.${screen.kind}`
-)
+const copyKey = computed(() => {
+  if (screen.kind === 'success' && screen.purchase === 'credits')
+    return 'checkout.fullPage.ending.success_credits'
+  if (screen.kind === 'unconfirmed' && screen.creditSupport)
+    return 'checkout.fullPage.ending.credit_support'
+  return `checkout.fullPage.ending.${screen.kind}`
+})
 const title = computed(() => {
   const added =
     screen.kind === 'success' && screen.purchase === 'credits'
@@ -127,28 +137,28 @@ const planName = (plan: ScheduledChange['plan']) =>
   namedPlan(
     { t, tierName: (tier) => coded('tier', tier) },
     plan,
-    plan.duration === 'ANNUAL'
+    plan.duration === 'ANNUAL',
   )
 const bodyParams = computed(() => {
   if (screen.kind === 'refused' && screen.copy === 'change_scheduled')
     return {
       workspace,
       plan: planName(screen.scheduled.plan),
-      date: longDate(screen.scheduled.effectiveAt, locale.value)
+      date: longDate(screen.scheduled.effectiveAt, locale.value),
     }
   if (screen.kind === 'scheduled')
     return {
       workspace,
       plan: planName(screen.change.plan),
       date: longDate(screen.change.effectiveAt, locale.value),
-      kept: planName(screen.kept)
+      kept: planName(screen.kept),
     }
   return { workspace }
 })
 const body = computed(
   () =>
     ('serverMessage' in screen ? screen.serverMessage : undefined) ??
-    t(bodyKey.value, bodyParams.value)
+    t(bodyKey.value, bodyParams.value),
 )
 const code = computed(() => ('code' in screen ? screen.code : undefined))
 const receipt = computed(() => endingReceipt(screen))
@@ -157,17 +167,22 @@ const showsCode = computed(
   () =>
     code.value !== undefined &&
     planCard.value === undefined &&
-    !receipt.value.rowsReplaceCode
+    !receipt.value.rowsReplaceCode,
 )
 const autoTopUpNote = computed(() => {
-  const activation =
-    'receipt' in screen ? screen.receipt?.autoTopUpActivation : undefined
-  return activation === 'pending' || activation === 'failed'
-    ? activation
-    : undefined
+  const outcome =
+    activationOutcome ?? ('receipt' in screen ? screen.receipt : undefined)
+  if (outcome?.autoTopUpActivation === 'failed')
+    return outcome.autoTopUpActivationReason === 'consent_changed'
+      ? 'consentChanged'
+      : 'failed'
+  const activation = outcome?.autoTopUpActivation
+  if (activation === 'pending' || activation === undefined)
+    return activationUnconfirmed ? 'unconfirmed' : activation
+  return undefined
 })
 const creditsAdded = computed(() =>
-  'receipt' in screen ? screen.receipt?.creditsAdded : undefined
+  'receipt' in screen ? screen.receipt?.creditsAdded : undefined,
 )
 
 const receiptRows = computed(() =>
@@ -176,7 +191,7 @@ const receiptRows = computed(() =>
     return value === undefined
       ? []
       : [{ kind: row.kind, label: t(`${R}.${row.kind}`), value }]
-  })
+  }),
 )
 
 function rowValue(row: ReceiptRow): string | undefined {
@@ -193,7 +208,11 @@ function rowValue(row: ReceiptRow): string | undefined {
   }
 }
 const supportLink = computed(() => supportLinkWithCode(code.value))
-const primary = computed(() => ending.value.primary)
+const primary = computed(() =>
+  screen.kind === 'refused' && screen.code === 'PURCHASE_NOT_PAYABLE_HERE'
+    ? 'add_credits'
+    : ending.value.primary,
+)
 
 function act() {
   if (primary.value === 'close') {
@@ -279,9 +298,9 @@ function act() {
           cn(
             buttonVariants({
               variant: primary === 'close' ? 'secondary' : 'inverted',
-              size: 'lg'
+              size: 'lg',
             }),
-            'w-full font-semibold'
+            'w-full font-semibold',
           )
         "
         @click="act"
@@ -299,7 +318,7 @@ function act() {
         :class="
           cn(
             buttonVariants({ variant: 'textonly', size: 'lg' }),
-            'w-full font-semibold no-underline'
+            'w-full font-semibold no-underline',
           )
         "
       >

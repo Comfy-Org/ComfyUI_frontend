@@ -42,7 +42,7 @@ export function useTemplateUrlLoader() {
 
   const withTemplateMode = (
     mode: string | undefined,
-    activation?: TemplateActivationOptions
+    activation?: TemplateActivationOptions,
   ): TemplateActivationOptions | undefined => {
     if (mode !== 'linear') return activation
     return {
@@ -52,13 +52,13 @@ export function useTemplateUrlLoader() {
         if (activation?.isCurrent?.() === false) return
         useTelemetry()?.trackEnterLinear({ source: 'template_url' })
         canvasStore.linearMode = true
-      }
+      },
     }
   }
 
   const loadTemplateFromUrl = async (
     deferCleanup = false,
-    activation?: TemplateActivationOptions
+    activation?: TemplateActivationOptions,
   ): Promise<{ id: string; source: string } | undefined> => {
     const templateParam = route.query.template
 
@@ -68,7 +68,7 @@ export function useTemplateUrlLoader() {
 
     if (!isValidParameter(templateParam)) {
       console.warn(
-        `[useTemplateUrlLoader] Invalid template parameter format: ${templateParam}`
+        `[useTemplateUrlLoader] Invalid template parameter format: ${templateParam}`,
       )
       return
     }
@@ -77,7 +77,7 @@ export function useTemplateUrlLoader() {
 
     if (!isValidParameter(sourceParam)) {
       console.warn(
-        `[useTemplateUrlLoader] Invalid source parameter format: ${sourceParam}`
+        `[useTemplateUrlLoader] Invalid source parameter format: ${sourceParam}`,
       )
       return
     }
@@ -89,14 +89,14 @@ export function useTemplateUrlLoader() {
       (typeof modeParam !== 'string' || !isValidParameter(modeParam))
     ) {
       console.warn(
-        `[useTemplateUrlLoader] Invalid mode parameter format: ${modeParam}`
+        `[useTemplateUrlLoader] Invalid mode parameter format: ${modeParam}`,
       )
       return
     }
 
     if (modeParam && !isSupportedMode(modeParam)) {
       console.warn(
-        `[useTemplateUrlLoader] Unsupported mode parameter: ${modeParam}. Supported modes: ${SUPPORTED_MODES.join(', ')}`
+        `[useTemplateUrlLoader] Unsupported mode parameter: ${modeParam}. Supported modes: ${SUPPORTED_MODES.join(', ')}`,
       )
     }
 
@@ -104,13 +104,13 @@ export function useTemplateUrlLoader() {
       await templateWorkflows.loadTemplates()
       if (sourceParam === 'default')
         await useWorkflowTemplatesStore().resolveTemplatesByName([
-          templateParam
+          templateParam,
         ])
 
       const result = await templateWorkflows.loadWorkflowTemplate(
         templateParam,
         sourceParam,
-        withTemplateMode(modeParam, activation)
+        withTemplateMode(modeParam, activation),
       )
 
       if (result !== 'loaded') return
@@ -119,10 +119,10 @@ export function useTemplateUrlLoader() {
     } catch (error) {
       console.error(
         '[useTemplateUrlLoader] Failed to load template from URL:',
-        error
+        error,
       )
       toast.error(t('g.error'), {
-        description: t('templateWorkflows.error.loading')
+        description: t('templateWorkflows.error.loading'),
       })
     } finally {
       if (!deferCleanup) void clearTemplateUrlIntent()
@@ -131,6 +131,6 @@ export function useTemplateUrlLoader() {
 
   return {
     loadTemplateFromUrl,
-    clearTemplateUrlIntent
+    clearTemplateUrlIntent,
   }
 }

@@ -11,7 +11,7 @@ export const useLightInfoWidget = (): ComfyWidgetConstructorV2 => {
       inputSpec.name,
       normalizeLightsValue(inputSpec.default),
       null,
-      { serialize: true, hideInPanel: true }
+      { serialize: true, hideInPanel: true },
     )
   }
 }

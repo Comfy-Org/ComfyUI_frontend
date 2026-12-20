@@ -6,7 +6,7 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { getCurrentNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import {
   createMockLGraph,
-  createMockLGraphNode
+  createMockLGraphNode,
 } from '@/utils/__tests__/litegraphTestUtils'
 
 import { createNode } from './createNode'
@@ -14,8 +14,8 @@ import { createNode } from './createNode'
 vi.mock(
   import('@/renderer/extensions/vueNodes/composables/useNodeZIndex'),
   () => ({
-    useNodeZIndex: () => ({ bringNodeToFront: vi.fn() })
-  })
+    useNodeZIndex: () => ({ bringNodeToFront: vi.fn() }),
+  }),
 )
 
 function canvasRecordingSource() {
@@ -25,12 +25,12 @@ function canvasRecordingSource() {
       seen.push(getCurrentNodeAddSource())
       return node
     }),
-    change: vi.fn()
+    change: vi.fn(),
   })
   const canvas = fromPartial<LGraphCanvas>({
     graph,
     graph_mouse: [10, 20],
-    selectOnly: false
+    selectOnly: false,
   })
   return { canvas, seen }
 }

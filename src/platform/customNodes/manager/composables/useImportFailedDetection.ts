@@ -6,14 +6,14 @@ import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comf
 import { useConflictDetectionStore } from '@/platform/customNodes/manager/stores/conflictDetectionStore'
 import type {
   ConflictDetail,
-  ConflictDetectionResult
+  ConflictDetectionResult,
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 
 function extractImportFailedConflicts(conflicts?: ConflictDetail[] | null) {
   if (!conflicts) return null
 
   const importFailedConflicts = conflicts.filter(
-    (item): item is ConflictDetail => item.type === 'import_failed'
+    (item): item is ConflictDetail => item.type === 'import_failed',
   )
 
   return importFailedConflicts.length > 0 ? importFailedConflicts : null
@@ -24,27 +24,27 @@ function createImportFailedDialog() {
 
   return (
     conflictedPackages: ConflictDetectionResult[] | null,
-    onClose?: () => void
+    onClose?: () => void,
   ) => {
     if (conflictedPackages && conflictedPackages.length > 0) {
       show({
         conflictedPackages,
         dialogComponentProps: {
-          onClose
-        }
+          onClose,
+        },
       })
     }
   }
 }
 
 export function useImportFailedDetection(
-  packageId?: string | ComputedRef<string> | null
+  packageId?: string | ComputedRef<string> | null,
 ) {
   const { isPackInstalled } = useComfyManagerStore()
   const { getConflictsForPackageByID } = useConflictDetectionStore()
 
   const isInstalled = computed(() =>
-    packageId ? isPackInstalled(unref(packageId)) : false
+    packageId ? isPackInstalled(unref(packageId)) : false,
   )
 
   const conflicts = computed(() => {
@@ -71,6 +71,6 @@ export function useImportFailedDetection(
         openDialog([conflicts.value], onClose)
       }
     },
-    isInstalled
+    isInstalled,
   }
 }

@@ -23,7 +23,7 @@ const zModelDownloadMessage = zModelDownloadData.pick({
   bytes_downloaded: true,
   bytes_total: true,
   progress: true,
-  prompt_id: true
+  prompt_id: true,
 })
 
 export const useJobModelDownloadStore = defineStore('jobModelDownload', () => {
@@ -46,7 +46,7 @@ export const useJobModelDownloadStore = defineStore('jobModelDownload', () => {
         reportError(parsed.error, {
           surface: 'platform',
           errorType: 'error_parsing_model_download_message',
-          level: 'warning'
+          level: 'warning',
         })
       }
       return
@@ -61,9 +61,9 @@ export const useJobModelDownloadStore = defineStore('jobModelDownload', () => {
             count: message.count,
             bytesDownloaded: message.bytes_downloaded,
             bytesTotal: message.bytes_total,
-            progress: message.progress
+            progress: message.progress,
           }
-        : undefined
+        : undefined,
     )
   }
 
@@ -85,7 +85,7 @@ export const useJobModelDownloadStore = defineStore('jobModelDownload', () => {
 
   function reconcileActiveJobs(activeJobIds: ReadonlySet<JobId>) {
     const ended = [...downloads.value.keys()].filter(
-      (jobId) => !activeJobIds.has(jobId)
+      (jobId) => !activeJobIds.has(jobId),
     )
     if (!ended.length) return
     const next = new Map(downloads.value)

@@ -3,7 +3,7 @@ import type {
   PointTuple as Point,
   ReadOnlyRect,
   ReadOnlyTypedArray,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { isInRectangle } from '@/lib/litegraph/src/measure'
 
@@ -18,7 +18,7 @@ export class Rectangle extends Float64Array {
     x: number = 0,
     y: number = 0,
     width: number = 0,
-    height: number = 0
+    height: number = 0,
   ) {
     super(4)
 
@@ -36,7 +36,7 @@ export class Rectangle extends Float64Array {
   static fromCentre(
     [x, y]: Readonly<Point>,
     width: number,
-    height = width
+    height = width,
   ): Rectangle {
     const left = x - width * 0.5
     const top = y - height * 0.5
@@ -51,7 +51,7 @@ export class Rectangle extends Float64Array {
 
   override subarray(
     begin: number = 0,
-    end?: number
+    end?: number,
   ): Float64Array<ArrayBuffer> {
     const byteOffset = begin << 3
     const length = end === undefined ? end : end - begin
@@ -216,7 +216,7 @@ export class Rectangle extends Float64Array {
   findContainingCorner(
     x: number,
     y: number,
-    cornerSize: number
+    cornerSize: number,
   ): CompassCorners | undefined {
     if (this.isInTopLeftCorner(x, y, cornerSize)) return 'NW'
     if (this.isInTopRightCorner(x, y, cornerSize)) return 'NE'
@@ -235,7 +235,7 @@ export class Rectangle extends Float64Array {
       this.right - cornerSize,
       this.y,
       cornerSize,
-      cornerSize
+      cornerSize,
     )
   }
 
@@ -246,7 +246,7 @@ export class Rectangle extends Float64Array {
       this.x,
       this.bottom - cornerSize,
       cornerSize,
-      cornerSize
+      cornerSize,
     )
   }
 
@@ -257,7 +257,7 @@ export class Rectangle extends Float64Array {
       this.right - cornerSize,
       this.bottom - cornerSize,
       cornerSize,
-      cornerSize
+      cornerSize,
     )
   }
 
@@ -272,7 +272,7 @@ export class Rectangle extends Float64Array {
       this.x,
       this.bottom - edgeSize,
       this.width,
-      edgeSize
+      edgeSize,
     )
   }
 
@@ -287,11 +287,11 @@ export class Rectangle extends Float64Array {
       this.right - edgeSize,
       this.y,
       edgeSize,
-      this.height
+      this.height,
     )
   }
 
-  /** @returns The centre point of this rectangle, as a new {@link Point}. */
+  /** @returns The center point of this rectangle, as a new {@link Point}. */
   getCentre(): Point {
     return [this.centreX, this.centreY]
   }
@@ -384,10 +384,10 @@ export class Rectangle extends Float64Array {
   }
 
   /** @internal */
-  _drawDebug(ctx: CanvasRenderingContext2D, colour = 'red') {
+  _drawDebug(ctx: CanvasRenderingContext2D, color = 'red') {
     const { strokeStyle, lineWidth } = ctx
     try {
-      ctx.strokeStyle = colour
+      ctx.strokeStyle = color
       ctx.lineWidth = 0.5
       ctx.beginPath()
       ctx.strokeRect(this[0], this[1], this[2], this[3])

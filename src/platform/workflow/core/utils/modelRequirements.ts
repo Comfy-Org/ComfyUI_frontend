@@ -11,7 +11,7 @@ type NodeModelMetadata = {
 }
 
 export function getModelFileKey(
-  model: Pick<DeclaredModelFile, 'name' | 'directory'>
+  model: Pick<DeclaredModelFile, 'name' | 'directory'>,
 ): string {
   return JSON.stringify([model.name, model.directory])
 }
@@ -25,7 +25,7 @@ function declaredModels(models: unknown): DeclaredModelFile[] {
 }
 
 export function getSelectedModelsMetadata(
-  node: NodeModelMetadata
+  node: NodeModelMetadata,
 ): DeclaredModelFile[] | undefined {
   const models = declaredModels(node.properties?.models)
   if (!models.length || !node.widgets_values) return
@@ -38,8 +38,8 @@ export function getSelectedModelsMetadata(
   const selectedNames = new Set(
     widgetValues.filter(
       (value): value is string =>
-        typeof value === 'string' && value.trim().length > 0
-    )
+        typeof value === 'string' && value.trim().length > 0,
+    ),
   )
 
   return models.filter((model) => selectedNames.has(model.name))
@@ -51,11 +51,12 @@ export function isInactiveWorkflowNodeMode(mode: number | undefined): boolean {
 
 export function isNodeAndAncestorsActive(
   node: FlattenableWorkflowNode,
-  nodesById: ReadonlyMap<string, FlattenableWorkflowNode>
+  nodesById: ReadonlyMap<string, FlattenableWorkflowNode>,
 ): boolean {
   if (isInactiveWorkflowNodeMode(node.mode)) return false
 
   return getParentExecutionIds(String(node.id)).every(
-    (ancestorId) => !isInactiveWorkflowNodeMode(nodesById.get(ancestorId)?.mode)
+    (ancestorId) =>
+      !isInactiveWorkflowNodeMode(nodesById.get(ancestorId)?.mode),
   )
 }
