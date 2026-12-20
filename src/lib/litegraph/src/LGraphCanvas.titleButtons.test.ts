@@ -11,7 +11,7 @@ import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 const GAP_BETWEEN_TITLE_BUTTONS = 2
 const DEFAULT_TITLE_BUTTON_HEIGHT = 20
 
-function buttonYCentredInTitleBar(): number {
+function buttonYCenteredInTitleBar(): number {
   const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
   return -titleHeight + (titleHeight - DEFAULT_TITLE_BUTTON_HEIGHT) / 2
 }
@@ -144,7 +144,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
       expect(draw1).toHaveBeenCalled()
       expect(draw2).toHaveBeenCalled()
 
-      const buttonY = buttonYCentredInTitleBar()
+      const buttonY = buttonYCenteredInTitleBar()
       const rightmostX = node.size[0] - 20
       expect(draw1).toHaveBeenCalledWith(ctx, rightmostX, buttonY)
       expect(draw2).toHaveBeenCalledWith(
@@ -209,7 +209,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       canvas.drawNode(node, ctx)
 
-      const buttonY = buttonYCentredInTitleBar()
+      const buttonY = buttonYCenteredInTitleBar()
       const firstX = node.size[0] - 15
       const secondX = firstX - GAP_BETWEEN_TITLE_BUTTONS - 15
       const thirdX = secondX - GAP_BETWEEN_TITLE_BUTTONS - 15
@@ -232,7 +232,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
       expect(drawSpy).toHaveBeenCalledWith(
         ctx,
         node.size[0] - 20,
-        buttonYCentredInTitleBar(),
+        buttonYCenteredInTitleBar(),
       )
     })
 
@@ -255,7 +255,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       canvas.drawNode(node, ctx)
 
-      const buttonY = buttonYCentredInTitleBar()
+      const buttonY = buttonYCenteredInTitleBar()
       const smallX = node.size[0] - 15
       expect(drawSmall).toHaveBeenCalledWith(ctx, smallX, buttonY)
 
@@ -284,7 +284,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
       expect(drawSpy).toHaveBeenCalledWith(
         ctx,
         300 - 20,
-        buttonYCentredInTitleBar(),
+        buttonYCenteredInTitleBar(),
       )
     })
 

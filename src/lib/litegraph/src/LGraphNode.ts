@@ -813,7 +813,7 @@ export class LGraphNode
   _collapsed_width?: number
   /**
    * Called once at the start of every frame.  Caller may change the values in {@link out}, which will be reflected in {@link boundingRect}.
-   * WARNING: Making changes to boundingRect via onBounding is poorly supported, and will likely result in strange behaviour.
+   * WARNING: Making changes to boundingRect via onBounding is poorly supported, and will likely result in strange behavior.
    */
   onBounding?(this: LGraphNode, out: Rect): void
   console?: string[]
@@ -1535,8 +1535,8 @@ export class LGraphNode
     })
     if (!node) return null
 
-    const unsharedSerialisation = LiteGraph.cloneObject(this.serialize())
-    const { inputs, outputs } = unsharedSerialisation
+    const unsharedSerialization = LiteGraph.cloneObject(this.serialize())
+    const { inputs, outputs } = unsharedSerialization
 
     if (inputs) {
       for (const input of inputs) {
@@ -1551,7 +1551,7 @@ export class LGraphNode
     }
 
     node.id = this.id
-    node.configure(unsharedSerialisation)
+    node.configure(unsharedSerialization)
 
     return node
   }
