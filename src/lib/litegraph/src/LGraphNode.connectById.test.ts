@@ -349,6 +349,24 @@ describe('LGraphNode.connect', () => {
       redirect: (): null => null,
       message: 'Connect: input slot unavailable',
     },
+    {
+      name: 'negative callback index',
+      slot: 0,
+      redirect: (): number => -1,
+      message: 'Connect: input slot unavailable',
+    },
+    {
+      name: 'fractional callback index',
+      slot: 0,
+      redirect: (): number => 0.5,
+      message: 'Connect: input slot unavailable',
+    },
+    {
+      name: 'NaN callback index',
+      slot: 0,
+      redirect: (): number => NaN,
+      message: 'Connect: input slot unavailable',
+    },
   ])(
     'reports an unavailable input ($name) once per graph without changing links',
     ({ slot, redirect, message }) => {
@@ -375,6 +393,38 @@ describe('LGraphNode.connect', () => {
       expect(target.getInputLink(0)).toBe(saved)
     },
   )
+
+  it('omits extension callback objects from refusal diagnostics', () => {
+    const { graph, source, target } = sourceAndTarget()
+    const saved = source.connect(0, target, 0)
+    assert.exists(saved)
+    Object.defineProperty(target, 'onBeforeConnectInput', {
+      value: () => ({ privateData: 'extension-private-marker' }),
+    })
+
+    expect(source.connect(0, target, 0)).toBeNull()
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('Connect: input slot unavailable'),
+      {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: {
+          graphId: graph.id,
+          sourceNodeId: source.id,
+          sourceNodeType: source.type,
+          requestedOutputSlot: 0,
+          targetNodeId: target.id,
+          targetNodeType: target.type,
+          requestedInputSlot: 0,
+          resolvedInputIndex: null,
+          inputCount: 1,
+        },
+      },
+    )
+    expect(graph.getLink(saved.id)).toBe(saved)
+    expect(target.getInputLink(0)).toBe(saved)
+  })
 
   it('budgets each slot refusal separately in each graph', () => {
     const first = sourceAndTarget()

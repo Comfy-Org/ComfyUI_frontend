@@ -50,10 +50,14 @@ export function connect(
     ? targetNode.onBeforeConnectInput(inputIndex, inputSlot)
     : inputIndex
 
-  if (
-    typeof targetIndex !== 'number' ||
-    targetIndex >= targetNode.inputs.length
-  ) {
+  const input =
+    typeof targetIndex === 'number' &&
+    Number.isInteger(targetIndex) &&
+    targetIndex >= 0
+      ? legacyArrayItem(targetNode.inputs, targetIndex)
+      : undefined
+
+  if (!input) {
     return refuseConnection(
       'Connect: input slot unavailable',
       {
@@ -64,14 +68,14 @@ export function connect(
         targetNodeId: targetNode.id,
         targetNodeType: targetNode.type,
         requestedInputSlot: inputSlot,
-        resolvedInputIndex: targetIndex,
+        resolvedInputIndex:
+          typeof targetIndex === 'number' ? targetIndex : null,
         inputCount: targetNode.inputs.length,
       },
       graph,
     )
   }
 
-  const input = targetNode.inputs[targetIndex]
   const output = legacyArrayItem(outputs, outputIndex)
 
   if (!output) return null
