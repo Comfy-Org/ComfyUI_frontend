@@ -35,6 +35,12 @@ ruleTester.run(
   <pre> x </pre>
   <!-- fallow-ignore-next-line css-token-drift -->
   <i class="icon-[lucide--x]" />
+  <div
+    :class="[
+      // fallow-ignore-next-line css-token-drift
+      'max-h-[min(64rem,calc(100dvh-3rem))]',
+    ]"
+  />
 </template>
 <script setup lang="ts">
 // script comments belong to comfy/no-comments
