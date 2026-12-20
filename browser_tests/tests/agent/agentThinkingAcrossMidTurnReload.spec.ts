@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   LATE_THINKING_EVENT,
   LATE_THINKING_TEXT,
@@ -7,6 +5,7 @@ import {
   TURN_THINKING_TEXT,
   agentTurnLockTest as test,
 } from '@e2e/fixtures/agentTurnLockFixture'
+import { expect } from '@playwright/test'
 
 test.describe.configure({ timeout: 180_000 })
 test.use({ connectWebSocketToServer: false })

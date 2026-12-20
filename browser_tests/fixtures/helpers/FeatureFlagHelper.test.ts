@@ -1,11 +1,10 @@
-import type { Page, Route } from '@playwright/test'
-import { describe, expect, it, vi } from 'vitest'
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import {
   drainPageFeatureMerges,
   FeatureFlagHelper,
 } from '@e2e/fixtures/helpers/FeatureFlagHelper'
+import type { Page, Route } from '@playwright/test'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi } from 'vitest'
 
 async function startMerge() {
   const handlers: ((route: Route) => Promise<void>)[] = []

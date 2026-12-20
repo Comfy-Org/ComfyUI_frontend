@@ -1,3 +1,8 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
@@ -8,11 +13,6 @@ import {
 import type { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { bypassInputIndex } from '@/lib/litegraph/src/node/bypassInputIndex'
 import { useLinkStore } from '@/stores/linkStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { ISlotType } from '@comfyorg/graph-model/interfaces'
-import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 
 /** A named slot of a node, entered through `hosts` (outermost first); resolution stops at an unknown host. */
 export interface InstanceSlot {

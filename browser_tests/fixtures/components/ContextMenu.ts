@@ -1,7 +1,7 @@
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import { expect } from '@playwright/test'
-import { escapeRegExp } from 'es-toolkit'
 import type { Locator, Page } from '@playwright/test'
+import { escapeRegExp } from 'es-toolkit'
 
 export class ContextMenu {
   public readonly ariaMenu: Locator

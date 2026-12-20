@@ -1,16 +1,15 @@
-import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
-
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import type { Keybinding } from '@comfyorg/keybindings/types'
+import type { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
+import { getSettingInfo } from '@comfyorg/settings-core/settingStore'
+import type { SettingParams, Settings } from '@comfyorg/settings-core/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { NodeBadgeMode } from '@/types/nodeSource'
-import type { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
-import { getSettingInfo } from '@comfyorg/settings-core/settingStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { SettingParams, Settings } from '@comfyorg/settings-core/types'
 import { api } from '@/scripts/api'
+import type { NodeBadgeMode } from '@/types/nodeSource'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))

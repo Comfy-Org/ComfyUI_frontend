@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 
 describe('extensionStore', () => {
   describe('registerExtension', () => {

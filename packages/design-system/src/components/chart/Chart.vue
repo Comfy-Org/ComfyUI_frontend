@@ -7,11 +7,10 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { ChartData } from 'chart.js'
 import { toRef, useTemplateRef } from 'vue'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { useChart } from './useChart'
 import type { SupportedChartType } from './useChart'

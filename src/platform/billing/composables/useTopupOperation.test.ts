@@ -1,21 +1,21 @@
+import type { CreateTopupResponse } from '@comfyorg/billing-core'
+import type { BillingSdk } from '@comfyorg/billing-core/sdk'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import type { CreateTopupResponse } from '@comfyorg/billing-core'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { billingApi } from '@/platform/billing/api/billingApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { billingOperation } from '@/platform/billing/composables/billingOperationTestUtils'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
 import {
   fakeBillingSdk,
   pendingTopup,
   serverCode,
   settledTopup,
 } from '@/platform/billing/sdk/billingSdkTestUtils'
-import type { BillingSdk } from '@comfyorg/billing-core/sdk'
-import { billingOperation } from '@/platform/billing/composables/billingOperationTestUtils'
-import { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
 import type { HostedCheckoutSession } from '@/platform/billing/sdk/topupOperationView'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 vi.mock(import('firebase/auth'))
 

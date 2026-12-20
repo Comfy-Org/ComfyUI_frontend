@@ -1,5 +1,6 @@
 import type { IComboWidget } from '@comfyorg/graph-model/widgets'
 import type { WorkspaceDeployment } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -15,16 +16,14 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { assetService } from '@/platform/assets/services/assetService'
 import type { WorkspaceLibraryModels } from '@/platform/assets/services/assetService'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-
-import { ComfyWidgets } from '@/scripts/widgets'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
+import { ComfyWidgets } from '@/scripts/widgets'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))

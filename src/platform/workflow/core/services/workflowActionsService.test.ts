@@ -1,11 +1,12 @@
-import { useDialogService } from '@/services/dialogService'
-import { useSettingStore } from '@/platform/settings/settingStore'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import * as utils from '@/scripts/utils'
-import { markGraphLoadFailurePresented } from '@/services/graphLoadFailure'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import * as utils from '@/scripts/utils'
+import { useDialogService } from '@/services/dialogService'
+import { markGraphLoadFailurePresented } from '@/services/graphLoadFailure'
+
 import { useWorkflowActionsService } from './workflowActionsService'
 
 vi.mock(import('@/services/dialogService'))

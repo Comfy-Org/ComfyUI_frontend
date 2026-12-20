@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import {
   agentSkillsScreenTest as test,
   BUDGET_409_MESSAGE,
   EXISTING_SKILL,
 } from '@e2e/fixtures/agentSkillsScreenFixture'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe(
   'Agent skills screen agent-first creation',

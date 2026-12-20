@@ -1,7 +1,7 @@
 import { render } from '@testing-library/vue'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { buildStructuredMenu } from '@/renderer/extensions/graphContextMenu/contextMenuConverter'
 import { useSelectionMenuOptions } from '@/renderer/extensions/graphContextMenu/useSelectionMenuOptions'

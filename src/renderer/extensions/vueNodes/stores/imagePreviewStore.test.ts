@@ -4,6 +4,7 @@ import type {
   DownscaleRequest,
   DownscaleResponse,
 } from '@/renderer/extensions/vueNodes/utils/downscaleImageMessages'
+
 import { useImagePreviewStore } from './imagePreviewStore'
 
 type WorkerBehavior = (worker: FakeWorker, request: DownscaleRequest) => void

@@ -3,15 +3,15 @@ import type {
   CheckoutJourneyTelemetryEvent,
 } from '@comfyorg/account-core/billing'
 import type { SsoTelemetryEvent } from '@comfyorg/account-core/telemetry'
-import { computed } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { DEFAULT_LIGHT_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
-import { useThemeStore } from '@/platform/theme/themeStore'
-
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
+import { DEFAULT_LIGHT_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
+
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useThemeStore } from '@/platform/theme/themeStore'
+
 import { DatadogRumTelemetryProvider } from './DatadogRumTelemetryProvider'
 
 const {

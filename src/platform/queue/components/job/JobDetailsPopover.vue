@@ -89,26 +89,26 @@
 </template>
 
 <script setup lang="ts">
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import Button from '@comfyorg/design-system/button/Button'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { isCloud } from '@/platform/distribution/types'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useDialogService } from '@/services/dialogService'
-import { useExecutionStore } from '@/stores/executionStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { formatClockTime } from '@/utils/dateTimeUtil'
-import { jobStateFromTask } from '@/platform/queue/presentation/queueDisplay'
-
-import { useAskAgentAboutJob } from './useAskAgentAboutJob'
 import { useJobErrorReporting } from '@/platform/queue/composables/useJobErrorReporting'
 import {
   formatElapsedTime,
   useQueueEstimates,
 } from '@/platform/queue/composables/useQueueEstimates'
+import { jobStateFromTask } from '@/platform/queue/presentation/queueDisplay'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useDialogService } from '@/services/dialogService'
+import { useExecutionStore } from '@/stores/executionStore'
+import { formatClockTime } from '@/utils/dateTimeUtil'
+
+import { useAskAgentAboutJob } from './useAskAgentAboutJob'
 
 const props = defineProps<{
   jobId: string

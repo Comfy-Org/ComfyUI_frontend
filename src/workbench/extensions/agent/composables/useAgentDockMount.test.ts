@@ -1,21 +1,21 @@
-import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
+import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
 import type { GlobalSetting } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { computed, nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, nextTick, ref } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type {
   BillingStatusReadOptions,
   SubscriptionInfo,
 } from '@/platform/billing/composables/types'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
+import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useAgentDockMount } from './useAgentDockMount'
 

@@ -1,21 +1,21 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { setImmediate } from 'node:timers/promises'
+
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
+import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   ingestApiClient,
   requestAuth,
 } from '@/platform/remote/ingest/ingestApi'
-import { getHostProactiveGreetingAdmission } from '@/platform/telemetry/hostProactiveGreeting'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-
-import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { getHostProactiveGreetingAdmission } from '@/platform/telemetry/hostProactiveGreeting'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import {
   resolveProactiveGreetingAssignment,

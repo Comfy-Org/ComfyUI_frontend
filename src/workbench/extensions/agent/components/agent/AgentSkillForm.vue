@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, useId } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Input from '@comfyorg/design-system/input/Input'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { computed, nextTick, onMounted, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useSkillDraft } from '@/platform/skills/composables/useSkillDraft'
 import { useSkillPackForm } from '@/platform/skills/composables/useSkillPackForm'

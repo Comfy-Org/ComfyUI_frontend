@@ -1,15 +1,13 @@
-import type { Page, Request, WebSocketRoute } from '@playwright/test'
-import { expect, mergeTests } from '@playwright/test'
-
 import type { NodeError } from '@comfyorg/api-client/types'
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
-
-import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import type { Page, Request, WebSocketRoute } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
 
 import type { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 

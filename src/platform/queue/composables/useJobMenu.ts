@@ -1,40 +1,40 @@
-import { computed } from 'vue'
-
-import { downloadFile } from '@/base/common/downloadUtil'
-import { useToast } from '@/components/ui/toast/toastStore'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import { trackHeldJobsEvent } from '@/platform/queue/components/heldJobsTelemetry'
-import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
-import { isActiveJobState } from '@/platform/queue/presentation/queueDisplay'
-import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
-import { useErrorHandling } from '@/composables/useErrorHandling'
-import { useJobErrorReporting } from '@/platform/queue/composables/useJobErrorReporting'
-import { st, t } from '@/i18n'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import {
-  openJobWorkflowInNewTab,
-  useAskAgentAboutJob,
-} from '@/platform/queue/components/job/useAskAgentAboutJob'
-import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import { downloadBlob } from '@/scripts/utils'
-import { useDialogService } from '@/services/dialogService'
-import { getJobWorkflow } from '@/platform/queue/services/jobOutputCache'
-import { useLitegraphService } from '@/services/litegraphService'
-import { useExecutionStore } from '@/stores/executionStore'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { resultItemUrl } from '@/utils/resultItemUrl'
 import {
   isAudioResult,
   isImageResult,
   isVideoResult,
 } from '@comfyorg/api-client/results/resultItem'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { computed } from 'vue'
+
+import { downloadFile } from '@/base/common/downloadUtil'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { st, t } from '@/i18n'
+import { trackHeldJobsEvent } from '@/platform/queue/components/heldJobsTelemetry'
+import {
+  openJobWorkflowInNewTab,
+  useAskAgentAboutJob,
+} from '@/platform/queue/components/job/useAskAgentAboutJob'
+import { useJobErrorReporting } from '@/platform/queue/composables/useJobErrorReporting'
+import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
+import { isActiveJobState } from '@/platform/queue/presentation/queueDisplay'
+import { getJobWorkflow } from '@/platform/queue/services/jobOutputCache'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { downloadBlob } from '@/scripts/utils'
+import { useDialogService } from '@/services/dialogService'
+import { useLitegraphService } from '@/services/litegraphService'
+import { useExecutionStore } from '@/stores/executionStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { appendJsonExt } from '@/utils/formatUtil'
+import { resultItemUrl } from '@/utils/resultItemUrl'
 import { isResultItemType } from '@/utils/typeGuardUtil'
 
 export function useJobMenu(

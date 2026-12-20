@@ -2,20 +2,20 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { isIssuesTabEnabled } from '@/platform/settings/missingWarningVisibility'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
-import { useErrorGroups } from '@/platform/workflowErrors/panel/useErrorGroups'
-import type {
-  MissingPackGroup,
-  SwapNodeGroup,
-} from '@/platform/workflowErrors/panel/useErrorGroups'
+import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
+import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 import {
   buildAllErrorContext,
   buildGroupErrorContext,
 } from '@/platform/workflowErrors/panel/buildAgentErrorContext'
 import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
-import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
-import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
+import { useErrorGroups } from '@/platform/workflowErrors/panel/useErrorGroups'
+import type {
+  MissingPackGroup,
+  SwapNodeGroup,
+} from '@/platform/workflowErrors/panel/useErrorGroups'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 type OverlayCopy = {
   title?: string
