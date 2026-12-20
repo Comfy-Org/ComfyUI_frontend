@@ -1,7 +1,7 @@
 import type { DeployToComfyApiDialogOptions } from '@/platform/workflow/deploy/composables/useDeployToComfyApiDialog'
 
 export async function openDeployToComfyApiDialog(
-  options?: DeployToComfyApiDialogOptions
+  options?: DeployToComfyApiDialogOptions,
 ) {
   const { useDeployToComfyApiDialog } =
     await import('@/platform/workflow/deploy/composables/useDeployToComfyApiDialog')

@@ -1,23 +1,24 @@
+import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
-import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowPacks as useSharedWorkflowPacks } from '@/platform/customNodes/manager/composables/nodePack/useWorkflowPacks'
 import { app } from '@/scripts/app'
 import { useComfyRegistryService } from '@/services/comfyRegistryService'
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { components } from '@/types/comfyRegistryTypes'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
-import { useWorkflowPacks as useSharedWorkflowPacks } from '@/platform/customNodes/manager/composables/nodePack/useWorkflowPacks'
 
 type NodePack = components['schemas']['Node']
 
 vi.mock(import('@/scripts/app'))
 
 vi.mock(import('@/services/comfyRegistryService'), () => ({
-  useComfyRegistryService: vi.fn()
+  useComfyRegistryService: vi.fn(),
 }))
 
 const mockUseComfyRegistryService = vi.mocked(useComfyRegistryService)
@@ -36,13 +37,13 @@ const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
 const makePackedNode = (cnrId: string): LGraphNode =>
   createMockLGraphNode({
     type: 'SomeNode',
-    properties: { cnr_id: cnrId }
+    properties: { cnr_id: cnrId },
   })
 
 function installEmptyRootGraph(): LGraph {
   const graph = fromPartial<LGraph>({
     nodes: [],
-    events: new CustomEventTarget<LGraphEventMap>()
+    events: new CustomEventTarget<LGraphEventMap>(),
   })
   vi.mocked(app).rootGraph = graph
   return graph
@@ -65,8 +66,8 @@ describe('useWorkflowPacks', () => {
     mockUseComfyRegistryService.mockReturnValue(
       fromPartial({
         listAllPacks: mockListAllPacks,
-        inferPackFromNodeName: mockInferPackFromNodeName
-      })
+        inferPackFromNodeName: mockInferPackFromNodeName,
+      }),
     )
 
     vi.mocked(app).rootGraphOrUndefined = undefined
@@ -75,7 +76,7 @@ describe('useWorkflowPacks', () => {
   it('resolves packs immediately when the root graph is already ready', async () => {
     finishSetup('pack-1')
     mockListAllPacks.mockResolvedValue({
-      nodes: [fromPartial<NodePack>({ id: 'pack-1', name: 'Pack 1' })]
+      nodes: [fromPartial<NodePack>({ id: 'pack-1', name: 'Pack 1' })],
     })
 
     const { startFetchWorkflowPacks, isReady, workflowPacks } =
@@ -84,11 +85,11 @@ describe('useWorkflowPacks', () => {
 
     expect(isReady.value).toBe(true)
     expect(workflowPacks.value).toEqual([
-      fromPartial<NodePack>({ id: 'pack-1', name: 'Pack 1' })
+      fromPartial<NodePack>({ id: 'pack-1', name: 'Pack 1' }),
     ])
     expect(mockListAllPacks).toHaveBeenCalledWith(
       { node_id: ['pack-1'] },
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -115,7 +116,7 @@ describe('useWorkflowPacks', () => {
     expect(isReady.value).toBe(false)
 
     mockListAllPacks.mockResolvedValue({
-      nodes: [fromPartial<NodePack>({ id: 'pack-1', name: 'Pack 1' })]
+      nodes: [fromPartial<NodePack>({ id: 'pack-1', name: 'Pack 1' })],
     })
 
     const graph = installEmptyRootGraph()
@@ -133,11 +134,11 @@ describe('useWorkflowPacks', () => {
 
     expect(isReady.value).toBe(true)
     expect(workflowPacks.value).toEqual([
-      fromPartial<NodePack>({ id: 'pack-1', name: 'Pack 1' })
+      fromPartial<NodePack>({ id: 'pack-1', name: 'Pack 1' }),
     ])
     expect(mockListAllPacks).toHaveBeenCalledWith(
       { node_id: ['pack-1'] },
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -157,18 +158,18 @@ describe('useWorkflowPacks', () => {
     mockInferPackFromNodeName.mockResolvedValue(
       fromPartial<NodePack>({
         id: 'pack-1',
-        latest_version: { version: '1.0.0' }
-      })
+        latest_version: { version: '1.0.0' },
+      }),
     )
     mockListAllPacks.mockResolvedValue({
-      nodes: [fromPartial<NodePack>({ id: 'pack-1', name: 'Pack 1' })]
+      nodes: [fromPartial<NodePack>({ id: 'pack-1', name: 'Pack 1' })],
     })
 
     vi.mocked(app).rootGraph = fromPartial<LGraph>({
       nodes: [
-        createMockLGraphNode({ type: 'UnregisteredNode', properties: {} })
+        createMockLGraphNode({ type: 'UnregisteredNode', properties: {} }),
       ],
-      events: new CustomEventTarget<LGraphEventMap>()
+      events: new CustomEventTarget<LGraphEventMap>(),
     })
 
     const { startFetchWorkflowPacks, isReady } = useWorkflowPacks()
@@ -177,7 +178,7 @@ describe('useWorkflowPacks', () => {
     expect(isReady.value).toBe(true)
     expect(mockInferPackFromNodeName).toHaveBeenCalledWith(
       'UnregisteredNode',
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -188,13 +189,13 @@ describe('useWorkflowPacks', () => {
 
     vi.spyOn(
       useComfyRegistryStore().inferPackFromNodeName,
-      'call'
+      'call',
     ).mockRejectedValue(new Error('registry down'))
 
     const graph = installEmptyRootGraph()
     await nextTick() // let `useEventListener` attach to the new graph.events
     graph.nodes.push(
-      createMockLGraphNode({ type: 'UnregisteredNode', properties: {} })
+      createMockLGraphNode({ type: 'UnregisteredNode', properties: {} }),
     )
     graph.events.dispatch('configured')
 
@@ -215,28 +216,28 @@ describe('useWorkflowPacks', () => {
       return Promise.resolve(
         fromPartial<NodePack>({
           id: 'pack-fast',
-          latest_version: { version: '1.0.0' }
-        })
+          latest_version: { version: '1.0.0' },
+        }),
       )
     })
     mockListAllPacks.mockImplementation(
       async (params: { node_id: string[] }) => ({
         nodes: params.node_id.map((id) =>
-          fromPartial<NodePack>({ id, name: id })
-        )
-      })
+          fromPartial<NodePack>({ id, name: id }),
+        ),
+      }),
     )
 
     vi.mocked(app).rootGraph = fromPartial<LGraph>({
       nodes: [createMockLGraphNode({ type: 'SlowNode', properties: {} })],
-      events: new CustomEventTarget<LGraphEventMap>()
+      events: new CustomEventTarget<LGraphEventMap>(),
     })
 
     const {
       startFetchWorkflowPacks,
       workflowPacks,
       isReady,
-      filterWorkflowPack
+      filterWorkflowPack,
     } = useWorkflowPacks()
 
     const callA = startFetchWorkflowPacks()
@@ -244,32 +245,55 @@ describe('useWorkflowPacks', () => {
 
     vi.mocked(app).rootGraph = fromPartial<LGraph>({
       nodes: [createMockLGraphNode({ type: 'FastNode', properties: {} })],
-      events: new CustomEventTarget<LGraphEventMap>()
+      events: new CustomEventTarget<LGraphEventMap>(),
     })
     await startFetchWorkflowPacks()
 
     expect(isReady.value).toBe(true)
     expect(workflowPacks.value).toEqual([
-      fromPartial<NodePack>({ id: 'pack-fast', name: 'pack-fast' })
+      fromPartial<NodePack>({ id: 'pack-fast', name: 'pack-fast' }),
     ])
 
     resolveSlowLookup?.(
       fromPartial<NodePack>({
         id: 'pack-slow',
-        latest_version: { version: '1.0.0' }
-      })
+        latest_version: { version: '1.0.0' },
+      }),
     )
     await callA
     await flushPromises()
 
     expect(workflowPacks.value).toEqual([
-      fromPartial<NodePack>({ id: 'pack-fast', name: 'pack-fast' })
+      fromPartial<NodePack>({ id: 'pack-fast', name: 'pack-fast' }),
     ])
     expect(
       filterWorkflowPack([
         fromPartial<NodePack>({ id: 'pack-fast' }),
-        fromPartial<NodePack>({ id: 'pack-slow' })
-      ])
+        fromPartial<NodePack>({ id: 'pack-slow' }),
+      ]),
     ).toEqual([fromPartial<NodePack>({ id: 'pack-fast' })])
+  })
+
+  it('reports only nodes with no local definition and no registry match as unresolved', async () => {
+    LiteGraph.registered_node_types.Note = fromPartial({})
+    onTestFinished(() => {
+      delete LiteGraph.registered_node_types.Note
+    })
+    const graph = installEmptyRootGraph()
+    graph.nodes.push(
+      createMockLGraphNode({ type: 'MysteryNode', properties: {} }),
+      createMockLGraphNode({ type: 'MysteryNode', properties: {} }),
+      createMockLGraphNode({
+        type: 'RetiredCoreNode',
+        properties: { cnr_id: 'comfy-core' },
+      }),
+      createMockLGraphNode({ type: 'Note', properties: {} }),
+      createMockLGraphNode({ type: 'constructor', properties: {} }),
+    )
+
+    const { startFetchWorkflowPacks, unresolvedNodeNames } = useWorkflowPacks()
+    await startFetchWorkflowPacks()
+
+    expect(unresolvedNodeNames.value).toEqual(['MysteryNode', 'constructor'])
   })
 })

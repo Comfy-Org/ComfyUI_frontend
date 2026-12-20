@@ -1,12 +1,12 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
-import type { AppModeHelper } from '@e2e/fixtures/helpers/AppModeHelper'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { AppModeHelper } from '@e2e/fixtures/helpers/AppModeHelper'
 import {
   saveCloseAndReopenInBuilder,
-  setupBuilder
+  setupBuilder,
 } from '@e2e/fixtures/utils/builderTestUtils'
 
 const WIDGETS = ['seed', 'steps', 'cfg']
@@ -14,7 +14,7 @@ const WIDGETS = ['seed', 'steps', 'cfg']
 async function saveCloseAndReopenAsApp(
   comfyPage: ComfyPage,
   appMode: AppModeHelper,
-  workflowName: string
+  workflowName: string,
 ) {
   await saveCloseAndReopenInBuilder(comfyPage, appMode, workflowName)
   await appMode.toggleAppMode()
@@ -22,7 +22,7 @@ async function saveCloseAndReopenAsApp(
 
 test.describe('Builder input reordering', { tag: '@ui' }, () => {
   test.use({
-    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true }
+    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true },
   })
 
   test('Drag first input to last position', async ({ comfyPage }) => {
@@ -36,14 +36,14 @@ test.describe('Builder input reordering', { tag: '@ui' }, () => {
     await expect(appMode.select.inputItemTitles).toHaveText([
       'steps',
       'cfg',
-      'seed'
+      'seed',
     ])
 
     await appMode.steps.goToPreview()
     await expect(appMode.select.previewWidgetLabels).toHaveText([
       'steps',
       'cfg',
-      'seed'
+      'seed',
     ])
   })
 
@@ -58,14 +58,14 @@ test.describe('Builder input reordering', { tag: '@ui' }, () => {
     await expect(appMode.select.inputItemTitles).toHaveText([
       'cfg',
       'seed',
-      'steps'
+      'steps',
     ])
 
     await appMode.steps.goToPreview()
     await expect(appMode.select.previewWidgetLabels).toHaveText([
       'cfg',
       'seed',
-      'steps'
+      'steps',
     ])
   })
 
@@ -80,19 +80,19 @@ test.describe('Builder input reordering', { tag: '@ui' }, () => {
     await expect(appMode.select.inputItemTitles).toHaveText([
       'steps',
       'seed',
-      'cfg'
+      'cfg',
     ])
 
     await appMode.steps.goToPreview()
     await expect(appMode.select.previewWidgetLabels).toHaveText([
       'steps',
       'seed',
-      'cfg'
+      'cfg',
     ])
   })
 
   test('Reorder in preview step reflects in app mode after save', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
     await setupBuilder(comfyPage, undefined, WIDGETS)
@@ -104,7 +104,7 @@ test.describe('Builder input reordering', { tag: '@ui' }, () => {
     await expect(appMode.select.previewWidgetLabels).toHaveText([
       'steps',
       'cfg',
-      'seed'
+      'seed',
     ])
 
     const workflowName = `${Date.now()} reorder-preview`
@@ -114,12 +114,12 @@ test.describe('Builder input reordering', { tag: '@ui' }, () => {
     await expect(appMode.select.previewWidgetLabels).toHaveText([
       'steps',
       'cfg',
-      'seed'
+      'seed',
     ])
   })
 
   test('Reorder inputs persists after save and reload', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
     await setupBuilder(comfyPage, undefined, WIDGETS)
@@ -129,7 +129,7 @@ test.describe('Builder input reordering', { tag: '@ui' }, () => {
     await expect(appMode.select.inputItemTitles).toHaveText([
       'steps',
       'cfg',
-      'seed'
+      'seed',
     ])
 
     const workflowName = `${Date.now()} reorder-persist`
@@ -139,12 +139,12 @@ test.describe('Builder input reordering', { tag: '@ui' }, () => {
     await expect(appMode.select.previewWidgetLabels).toHaveText([
       'steps',
       'cfg',
-      'seed'
+      'seed',
     ])
   })
 
   test('Reordering inputs in one app does not corrupt another app', async ({
-    comfyPage
+    comfyPage,
   }, testInfo) => {
     testInfo.setTimeout(45_000)
     const { appMode } = comfyPage
@@ -158,10 +158,10 @@ test.describe('Builder input reordering', { tag: '@ui' }, () => {
           extra: {
             linearData: {
               inputs: WIDGETS.map((widget) => ['3', widget]),
-              outputs: ['9']
-            }
-          }
-        }
+              outputs: ['9'],
+            },
+          },
+        },
       })
       await comfyPage.workflow.loadWorkflow('default', {
         fileName: 'linear-basic-app-2',
@@ -169,10 +169,10 @@ test.describe('Builder input reordering', { tag: '@ui' }, () => {
           extra: {
             linearData: {
               inputs: app2Widgets.map((widget) => ['3', widget]),
-              outputs: ['9']
-            }
-          }
-        }
+              outputs: ['9'],
+            },
+          },
+        },
       })
     })
 

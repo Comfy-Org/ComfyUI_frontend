@@ -1,9 +1,8 @@
+import PropertyNumberField from '@comfyorg/design-system/number-field/PropertyNumberField'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-
-import PropertyNumberField from '@comfyorg/design-system/number-field/PropertyNumberField'
 
 async function commitValue(value: string) {
   const input = screen.getByLabelText<HTMLInputElement>('X')
@@ -15,7 +14,7 @@ async function commitValue(value: string) {
 
 function renderField() {
   return render(PropertyNumberField, {
-    props: { label: 'X', value: 40, min: 0, max: 100 }
+    props: { label: 'X', value: 40, min: 0, max: 100 },
   })
 }
 

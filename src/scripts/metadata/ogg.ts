@@ -1,7 +1,8 @@
 import type {
   ComfyApiWorkflow,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
+
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
@@ -31,8 +32,8 @@ export async function getOggMetadata(file: File) {
       ...new Uint8Array(
         arrayBuffer,
         header.length,
-        Math.min(4096, arrayBuffer.byteLength - header.length)
-      )
+        Math.min(4096, arrayBuffer.byteLength - header.length),
+      ),
     )
     if (page.match('OggS\u0000')) oggs++
     header += page

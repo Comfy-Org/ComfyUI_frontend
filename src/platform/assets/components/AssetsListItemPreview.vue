@@ -47,7 +47,7 @@
         cn(
           iconName ?? 'icon-[lucide--image]',
           'text-muted-foreground',
-          iconClass
+          iconClass,
         )
       "
     />
@@ -55,8 +55,8 @@
 </template>
 
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
 import VideoPlayOverlay from '@comfyorg/design-system/media/VideoPlayOverlay'
+import { cn } from '@comfyorg/tailwind-utils'
 import { ref } from 'vue'
 
 const {
@@ -66,7 +66,7 @@ const {
   iconClass,
   isVideoPreview,
   videoSrc,
-  videoFailed
+  videoFailed,
 } = defineProps<{
   previewUrl?: string
   previewAlt: string

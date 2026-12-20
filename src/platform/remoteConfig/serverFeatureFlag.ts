@@ -40,8 +40,11 @@ export enum ServerFeatureFlag {
   WORKSPACE_BUDGETS_HARD_CAPS_ENABLED = 'workspace_budgets_hard_caps_enabled',
   BILLING_NEW_UX_ENABLED = 'billing_new_ux_enabled',
   BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED = 'billing_auto_top_up_at_checkout_enabled',
+  BILLING_ADDRESS_CORRECTION_ENABLED = 'billing_address_correction_enabled',
+  TAX_EXEMPTION_UPLOAD_ENABLED = 'tax_exemption_upload_enabled',
   V1_PAYMENT_RECOVERY = 'v1_payment_recovery',
   UNIFIED_BILLING_SETTINGS = 'unified_billing_settings',
+  AUTO_TOP_UP_TAX_NOTICE_ENABLED = 'auto_top_up_tax_notice_enabled',
   OAUTH_CONSENT_SWITCH_ACCOUNT_ENABLED = 'oauth_consent_switch_account_enabled',
   SIGNUP_TURNSTILE = 'signup_turnstile',
   SUPPORTS_MODEL_TYPE_TAGS = 'supports_model_type_tags',
@@ -50,5 +53,5 @@ export enum ServerFeatureFlag {
   ASSET_SEARCH = 'asset_search',
   AGENT_IN_APP_EXPERIENCE = 'agent-in-app-experience',
   AGENT_CRDT_DEBUG = 'Comfy.Agent.CrdtDebug',
-  AGENT = 'agent'
+  AGENT = 'agent',
 }

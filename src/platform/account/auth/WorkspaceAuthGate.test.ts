@@ -1,22 +1,12 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import type { WebSession } from '@comfyorg/account-core/webSession'
 import type {
   WebSessionRequestScope,
-  WebSessionRequests
+  WebSessionRequests,
 } from '@comfyorg/api-client/webSessionFetch'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
-import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
-import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   afterEach,
   beforeEach,
@@ -24,35 +14,41 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import WorkspaceAuthGate from '@/platform/account/auth/WorkspaceAuthGate.vue'
+import {
+  stubAccountIdentityPort,
+  stubFirebaseAuthHarness,
+} from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import {
   forgetPaymentLinkWorkspace,
-  isPaymentLinkWorkspaceRefused
+  isPaymentLinkWorkspaceRefused,
 } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import {
   clearPreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
+import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-
-import {
-  stubAccountIdentityPort,
-  stubFirebaseAuthHarness
-} from '@/platform/auth/__tests__/stubAccountIdentityPort'
-
-import WorkspaceAuthGate from '@/platform/account/auth/WorkspaceAuthGate.vue'
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 vi.mock(import('firebase/auth'), { spy: true })
 
@@ -75,14 +71,14 @@ function createDeferred<T>() {
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 const mockRefreshRemoteConfig = vi.fn()
 vi.mock(import('@/platform/remoteConfig/refreshRemoteConfig'), () => ({
-  refreshRemoteConfig: (options: unknown) => mockRefreshRemoteConfig(options)
+  refreshRemoteConfig: (options: unknown) => mockRefreshRemoteConfig(options),
 }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -93,7 +89,7 @@ const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 beforeEach(() => {
@@ -105,10 +101,10 @@ beforeEach(() => {
 beforeEach(() => {
   vi.mocked(useTeamWorkspaceStore().initialize).mockResolvedValue(undefined)
   vi.mocked(useTeamWorkspaceStore().resetForIdentityChange).mockImplementation(
-    () => {}
+    () => {},
   )
   vi.mocked(useApiKeyAuthStore().getApiKey).mockImplementation(() =>
-    useApiKeyAuthStore().isAuthenticated ? 'comfyui-test-key' : null
+    useApiKeyAuthStore().isAuthenticated ? 'comfyui-test-key' : null,
   )
 })
 
@@ -122,26 +118,26 @@ describe('WorkspaceAuthGate', () => {
     remoteConfigStore.acceptConfig(remoteConfigStore.config, true)
     Object.assign(useTeamWorkspaceStore(), {
       initState: 'uninitialized',
-      error: null
+      error: null,
     })
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-123'
+      activeWorkspaceId: 'workspace-123',
     })
     mockRefreshRemoteConfig.mockResolvedValue(undefined)
     vi.mocked(useBillingCapabilities().initialize).mockResolvedValue(undefined)
     vi.mocked(useTeamWorkspaceStore().initialize).mockImplementation(
       async () => {
         Object.assign(useTeamWorkspaceStore(), { initState: 'ready' })
-      }
+      },
     )
     vi.mocked(
-      useTeamWorkspaceStore().resetForIdentityChange
+      useTeamWorkspaceStore().resetForIdentityChange,
     ).mockImplementation(() => {
       Object.assign(useTeamWorkspaceStore(), { initState: 'uninitialized' })
     })
     vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockResolvedValue(true)
     vi.mocked(useWorkspaceAuthStore().getUnifiedToken).mockReturnValue(
-      'cloud-jwt'
+      'cloud-jwt',
     )
   })
 
@@ -150,7 +146,7 @@ describe('WorkspaceAuthGate', () => {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
 
   const createTestRouter = () =>
@@ -161,27 +157,27 @@ describe('WorkspaceAuthGate', () => {
         {
           name: 'cloud-login',
           path: '/cloud/login',
-          component: { template: '<div />' }
-        }
-      ]
+          component: { template: '<div />' },
+        },
+      ],
     })
 
   const mountComponent = (router = createTestRouter()) =>
     render(WorkspaceAuthGate, {
       global: { plugins: [i18n, router] },
       slots: {
-        default: '<div data-testid="slot-content">App Content</div>'
-      }
+        default: '<div data-testid="slot-content">App Content</div>',
+      },
     })
 
   it('keeps the editor closed until an accessible workspace is chosen', async () => {
     Object.assign(useAuthStore(), {
       isInitialized: true,
-      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' },
     })
     Object.assign(useTeamWorkspaceStore(), {
       workspaces: [{ id: 'workspace-123', name: 'My workspace' }],
-      canCreateWorkspace: true
+      canCreateWorkspace: true,
     })
     vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(false)
     const router = createTestRouter()
@@ -190,10 +186,10 @@ describe('WorkspaceAuthGate', () => {
     mountComponent(router)
 
     expect(
-      await screen.findByRole('heading', { name: 'Choose a workspace' })
+      await screen.findByRole('heading', { name: 'Choose a workspace' }),
     ).toBeVisible()
     expect(screen.getByTestId('open-cloud-account')).toHaveTextContent(
-      'workspace@example.com'
+      'workspace@example.com',
     )
     expect(screen.queryByTestId('slot-content')).toBeNull()
     expect(screen.queryByTestId('workspace-switcher-create')).toBeNull()
@@ -203,20 +199,20 @@ describe('WorkspaceAuthGate', () => {
     expect(
       mergePreservedQueryIntoQuery(
         PRESERVED_QUERY_NAMESPACES.WORKSPACE,
-        router.currentRoute.value.query
-      )
+        router.currentRoute.value.query,
+      ),
     ).toBeUndefined()
   })
 
   it('keeps the picker available when boot needs an explicit SSO workspace', async () => {
     Object.assign(useAuthStore(), {
       isInitialized: true,
-      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' },
     })
     const store = useTeamWorkspaceStore()
     Object.assign(store, {
       activeWorkspaceId: null,
-      workspaces: [{ id: 'sso-team', name: 'SSO team' }]
+      workspaces: [{ id: 'sso-team', name: 'SSO team' }],
     })
     vi.mocked(store.initialize).mockImplementationOnce(async () => {
       const error = new OpenCloudSsoChoiceRequired()
@@ -230,12 +226,12 @@ describe('WorkspaceAuthGate', () => {
     mountComponent(router)
 
     expect(
-      await screen.findByRole('heading', { name: 'Choose a workspace' })
+      await screen.findByRole('heading', { name: 'Choose a workspace' }),
     ).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: /SSO team/ }))
     expect(store.switchWorkspace).toHaveBeenCalledOnce()
     expect(router.currentRoute.value.query.workspace_open_target).toBe(
-      'sso-team'
+      'sso-team',
     )
     expect(screen.queryByTestId('slot-content')).toBeNull()
     expect(isPaymentLinkWorkspaceRefused('sso-team')).toBe(true)
@@ -244,14 +240,14 @@ describe('WorkspaceAuthGate', () => {
   it('shows the picker without a reload when boot already tried and refused the requested workspace', async () => {
     Object.assign(useAuthStore(), {
       isInitialized: true,
-      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' },
     })
     const workspaceStore = useTeamWorkspaceStore()
     Object.assign(workspaceStore, {
       workspaces: [
         { id: 'workspace-123', name: 'My workspace' },
-        { id: 'refused', name: 'Refused workspace' }
-      ]
+        { id: 'refused', name: 'Refused workspace' },
+      ],
     })
     vi.mocked(workspaceStore.wasOpenCloudWorkspaceRefused).mockReturnValue(true)
     const router = createTestRouter()
@@ -259,7 +255,7 @@ describe('WorkspaceAuthGate', () => {
     mountComponent(router)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Failed to switch workspace. Please try again.'
+      'Failed to switch workspace. Please try again.',
     )
     expect(workspaceStore.switchWorkspace).not.toHaveBeenCalled()
     expect(screen.queryByTestId('slot-content')).toBeNull()
@@ -267,18 +263,18 @@ describe('WorkspaceAuthGate', () => {
 
   it.for([
     { tab: 'the same tab', prepareReload: () => {} },
-    { tab: 'a fresh tab', prepareReload: forgetPaymentLinkWorkspace }
+    { tab: 'a fresh tab', prepareReload: forgetPaymentLinkWorkspace },
   ])(
     'keeps the billing workspace when a failed reload opens the picker in $tab',
     async ({ prepareReload }) => {
       onTestFinished(forgetPaymentLinkWorkspace)
       Object.assign(useAuthStore(), {
         isInitialized: true,
-        currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+        currentUser: { uid: 'user-123', email: 'workspace@example.com' },
       })
       const workspaceStore = useTeamWorkspaceStore()
       Object.assign(workspaceStore, {
-        workspaces: [{ id: 'fallback', name: 'Fallback workspace' }]
+        workspaces: [{ id: 'fallback', name: 'Fallback workspace' }],
       })
       const switchWorkspace = vi.mocked(useTeamWorkspaceStore().switchWorkspace)
       switchWorkspace.mockResolvedValue(true)
@@ -286,7 +282,7 @@ describe('WorkspaceAuthGate', () => {
       await router.push('/?workspace=other&workspace_open=1&pricing=1#graph')
       const firstLoad = mountComponent(router)
       await vi.waitFor(() =>
-        expect(switchWorkspace.mock.calls[0]?.[0]).toBe('other')
+        expect(switchWorkspace.mock.calls[0]?.[0]).toBe('other'),
       )
       const reloadPath = router.currentRoute.value.fullPath
       firstLoad.unmount()
@@ -298,19 +294,19 @@ describe('WorkspaceAuthGate', () => {
       const failedLoad = mountComponent(reloadedRouter)
 
       expect(
-        await screen.findByRole('heading', { name: 'Choose a workspace' })
+        await screen.findByRole('heading', { name: 'Choose a workspace' }),
       ).toBeVisible()
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Failed to switch workspace. Please try again.'
+        'Failed to switch workspace. Please try again.',
       )
       expect(switchWorkspace).toHaveBeenCalledOnce()
       expect(screen.queryByTestId('slot-content')).toBeNull()
 
       await userEvent.click(
-        screen.getByRole('button', { name: /Fallback workspace/ })
+        screen.getByRole('button', { name: /Fallback workspace/ }),
       )
       await vi.waitFor(() =>
-        expect(switchWorkspace.mock.calls[1]?.[0]).toBe('fallback')
+        expect(switchWorkspace.mock.calls[1]?.[0]).toBe('fallback'),
       )
       const fallbackPath = reloadedRouter.currentRoute.value.fullPath
       failedLoad.unmount()
@@ -323,23 +319,23 @@ describe('WorkspaceAuthGate', () => {
 
       expect(await screen.findByTestId('slot-content')).toBeInTheDocument()
       expect(fallbackRouter.currentRoute.value.fullPath).toBe(
-        '/?pricing=1#graph'
+        '/?pricing=1#graph',
       )
       expect(
-        mergePreservedQueryIntoQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE)
+        mergePreservedQueryIntoQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE),
       ).toBeUndefined()
       expect(isPaymentLinkWorkspaceRefused('fallback')).toBe(true)
       expect(isPaymentLinkWorkspaceRefused('other')).toBe(false)
-    }
+    },
   )
 
   it('explains a failed selection and lets the user retry from the picker', async () => {
     Object.assign(useAuthStore(), {
       isInitialized: true,
-      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' },
     })
     Object.assign(useTeamWorkspaceStore(), {
-      workspaces: [{ id: 'other', name: 'Other workspace' }]
+      workspaces: [{ id: 'other', name: 'Other workspace' }],
     })
     vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(false)
     const router = createTestRouter()
@@ -347,12 +343,12 @@ describe('WorkspaceAuthGate', () => {
     mountComponent(router)
 
     const otherWorkspace = await screen.findByRole('button', {
-      name: /Other workspace/
+      name: /Other workspace/,
     })
     await userEvent.click(otherWorkspace)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Failed to switch workspace. Please try again.'
+      'Failed to switch workspace. Please try again.',
     )
     expect(otherWorkspace).toBeEnabled()
     expect(screen.queryByTestId('slot-content')).toBeNull()
@@ -361,11 +357,11 @@ describe('WorkspaceAuthGate', () => {
   it('cancels a pending picker selection when sign-out starts', async () => {
     Object.assign(useAuthStore(), {
       isInitialized: true,
-      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' },
     })
     const workspaceStore = useTeamWorkspaceStore()
     Object.assign(workspaceStore, {
-      workspaces: [{ id: 'fallback', name: 'Fallback workspace' }]
+      workspaces: [{ id: 'fallback', name: 'Fallback workspace' }],
     })
     const logout = vi.mocked(useAuthActions().logout)
     const signOut = createDeferred<boolean>()
@@ -375,7 +371,7 @@ describe('WorkspaceAuthGate', () => {
     await router.push('/?workspace=original&workspace_open=switching')
     mountComponent(router)
     const fallback = await screen.findByRole('button', {
-      name: /Fallback workspace/
+      name: /Fallback workspace/,
     })
     const navigation = createDeferred<void>()
     const replace = router.replace
@@ -394,8 +390,8 @@ describe('WorkspaceAuthGate', () => {
     navigation.resolve()
     await vi.waitFor(() =>
       expect(router.currentRoute.value.query.workspace_open_target).toBe(
-        'fallback'
-      )
+        'fallback',
+      ),
     )
     await flushPromises()
     signOut.resolve(false)
@@ -407,11 +403,11 @@ describe('WorkspaceAuthGate', () => {
   it('retries the original workspace after signing out from the picker', async () => {
     Object.assign(useAuthStore(), {
       isInitialized: true,
-      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' },
     })
     const workspaceStore = useTeamWorkspaceStore()
     Object.assign(workspaceStore, {
-      workspaces: [{ id: 'fallback', name: 'Fallback workspace' }]
+      workspaces: [{ id: 'fallback', name: 'Fallback workspace' }],
     })
     const switchWorkspace = vi.mocked(workspaceStore.switchWorkspace)
     switchWorkspace.mockResolvedValue(false)
@@ -421,7 +417,7 @@ describe('WorkspaceAuthGate', () => {
     const firstLoad = mountComponent(router)
 
     await userEvent.click(
-      await screen.findByRole('button', { name: /Fallback workspace/ })
+      await screen.findByRole('button', { name: /Fallback workspace/ }),
     )
     expect(await screen.findByRole('alert')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Log Out' }))
@@ -433,7 +429,7 @@ describe('WorkspaceAuthGate', () => {
     expect(signInRoute.name).toBe('cloud-login')
     expect(signInRoute.query.switchAccount).toBe('true')
     expect(signInRoute.query.previousFullPath).toBe(
-      encodeURIComponent(initialPath)
+      encodeURIComponent(initialPath),
     )
     firstLoad.unmount()
 
@@ -444,7 +440,7 @@ describe('WorkspaceAuthGate', () => {
     mountComponent(nextRouter)
 
     await vi.waitFor(() =>
-      expect(switchWorkspace.mock.calls[0]?.[0]).toBe('original')
+      expect(switchWorkspace.mock.calls[0]?.[0]).toBe('original'),
     )
   })
 
@@ -477,7 +473,7 @@ describe('WorkspaceAuthGate', () => {
       mockIsCloud.value = false
       Object.assign(useAuthStore(), {
         isInitialized: true,
-        userId: 'host-user'
+        userId: 'host-user',
       })
       Object.assign(useTeamWorkspaceStore(), { initState: 'loading' })
 
@@ -622,7 +618,7 @@ describe('WorkspaceAuthGate', () => {
       await vi.advanceTimersByTimeAsync(16_001)
 
       expect(
-        screen.getByText("Couldn't load your workspace")
+        screen.getByText("Couldn't load your workspace"),
       ).toBeInTheDocument()
       expect(mockReportError).toHaveBeenCalledOnce()
     })
@@ -640,7 +636,7 @@ describe('WorkspaceAuthGate', () => {
 
       expect(mockRefreshRemoteConfig).toHaveBeenCalledWith({
         useAuth: true,
-        signal: expect.any(AbortSignal)
+        signal: expect.any(AbortSignal),
       })
     })
 
@@ -663,12 +659,12 @@ describe('WorkspaceAuthGate', () => {
 
     it('does not block app rendering on billing capabilities', async () => {
       vi.mocked(useBillingCapabilities().initialize).mockImplementationOnce(
-        () => new Promise<void>(() => {})
+        () => new Promise<void>(() => {}),
       )
 
       mountComponent()
       await vi.waitFor(() =>
-        expect(useBillingCapabilities().initialize).toHaveBeenCalledOnce()
+        expect(useBillingCapabilities().initialize).toHaveBeenCalledOnce(),
       )
 
       await flushPromises()
@@ -681,12 +677,12 @@ describe('WorkspaceAuthGate', () => {
         (signal) =>
           new Promise<void>((resolve) => {
             signal?.addEventListener('abort', () => resolve(), { once: true })
-          })
+          }),
       )
 
       const { unmount } = mountComponent()
       await vi.waitFor(() =>
-        expect(useBillingCapabilities().initialize).toHaveBeenCalledOnce()
+        expect(useBillingCapabilities().initialize).toHaveBeenCalledOnce(),
       )
       const signal = vi.mocked(useBillingCapabilities().initialize).mock
         .calls[0][0]
@@ -705,12 +701,12 @@ describe('WorkspaceAuthGate', () => {
         () =>
           new Promise<void>((resolve) => {
             resolveRefresh = resolve
-          })
+          }),
       )
 
       const { unmount } = mountComponent()
       await vi.waitFor(() =>
-        expect(mockRefreshRemoteConfig).toHaveBeenCalledOnce()
+        expect(mockRefreshRemoteConfig).toHaveBeenCalledOnce(),
       )
       const signal = mockRefreshRemoteConfig.mock.calls[0][0].signal
       unmount()
@@ -720,6 +716,35 @@ describe('WorkspaceAuthGate', () => {
       expect(signal.aborted).toBe(true)
       expect(useTeamWorkspaceStore().initialize).not.toHaveBeenCalled()
       expect(mockReportError).not.toHaveBeenCalled()
+    })
+
+    it.for(['//', '//?utm_source=share'])(
+      'renders the app when the page path is %s',
+      async (path) => {
+        const router = createRouter({
+          history: createMemoryHistory(),
+          routes: [{ path: '/:pathMatch(.*)*', component: WorkspaceAuthGate }],
+        })
+        await router.push(path)
+        expect(router.currentRoute.value.fullPath).toBe(path)
+        mountComponent(router)
+
+        expect(await screen.findByTestId('slot-content')).toBeInTheDocument()
+        expect(mockReportError).not.toHaveBeenCalled()
+      },
+    )
+
+    it('opens the requested workspace from a double-slash page path', async () => {
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: '/:pathMatch(.*)*', component: WorkspaceAuthGate }],
+      })
+      await router.push('//?workspace_open=1&workspace=workspace-123')
+      mountComponent(router)
+
+      expect(await screen.findByTestId('slot-content')).toBeInTheDocument()
+      expect(mockReportError).not.toHaveBeenCalled()
+      expect(router.currentRoute.value.query).toEqual({})
     })
 
     it('skips workspace init when store is already initialized', async () => {
@@ -738,13 +763,13 @@ describe('WorkspaceAuthGate', () => {
       {
         mode: 'after Firebase initializes',
         isInitialized: true,
-        user: { id: 'user-a' }
+        user: { id: 'user-a' },
       },
       {
         mode: 'with restored SSO while Firebase is pending',
         isInitialized: false,
-        user: { id: 'user-a', signInProvider: 'saml.workos' }
-      }
+        user: { id: 'user-a', signInProvider: 'saml.workos' },
+      },
     ])(
       'initializes the workspace without a unified token $mode',
       async ({ isInitialized, user }) => {
@@ -758,11 +783,11 @@ describe('WorkspaceAuthGate', () => {
         Object.assign(useCloudWebSessionStore(), {
           state: {
             phase: 'signed_in',
-            session: fromPartial<WebSession>({ user })
-          }
+            session: fromPartial<WebSession>({ user }),
+          },
         })
         vi.mocked(useWorkspaceAuthStore().getUnifiedToken).mockReturnValue(
-          undefined
+          undefined,
         )
 
         mountComponent()
@@ -770,12 +795,12 @@ describe('WorkspaceAuthGate', () => {
 
         expect(mockRefreshRemoteConfig).toHaveBeenCalledWith({
           useAuth: true,
-          signal: expect.any(AbortSignal)
+          signal: expect.any(AbortSignal),
         })
         expect(useWorkspaceAuthStore().mintAtLogin).not.toHaveBeenCalled()
         expect(useTeamWorkspaceStore().initialize).toHaveBeenCalled()
         expect(screen.getByTestId('slot-content')).toBeInTheDocument()
-      }
+      },
     )
   })
 
@@ -785,9 +810,9 @@ describe('WorkspaceAuthGate', () => {
         user: { id: 'user-a', email: 'a@example.com', emailVerified: true },
         csrfToken: 'csrf-1',
         expiresAt: Date.now() + 60 * 60_000,
-        absoluteExpiresAt: Date.now() + 24 * 60 * 60_000
+        absoluteExpiresAt: Date.now() + 24 * 60 * 60_000,
       },
-      epoch: 1
+      epoch: 1,
     }
     let sessionScope: WebSessionRequestScope | undefined
     let releaseRequests = () => {}
@@ -796,11 +821,11 @@ describe('WorkspaceAuthGate', () => {
       Object.assign(useAuthStore(), { isInitialized: true })
       Object.assign(useAuthStore(), { currentUser: { uid: 'user-a' } })
       vi.mocked(useWorkspaceAuthStore().getUnifiedToken).mockReturnValue(
-        undefined
+        undefined,
       )
       sessionScope = signedInScope
       releaseRequests = provideWebSessionRequests(
-        fromPartial<WebSessionRequests>({ scope: async () => sessionScope })
+        fromPartial<WebSessionRequests>({ scope: async () => sessionScope }),
       )
     })
 
@@ -820,7 +845,7 @@ describe('WorkspaceAuthGate', () => {
         async () => {
           sessionScope = signedInScope
           return false
-        }
+        },
       )
 
       mountComponent()
@@ -833,16 +858,16 @@ describe('WorkspaceAuthGate', () => {
       sessionScope = undefined
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockResolvedValue(true)
       vi.mocked(useWorkspaceAuthStore().getUnifiedToken).mockReturnValue(
-        'cloud-jwt'
+        'cloud-jwt',
       )
       vi.mocked(useTeamWorkspaceStore().initialize).mockImplementation(
         async () => {
           sessionScope = signedInScope
           vi.mocked(useWorkspaceAuthStore().getUnifiedToken).mockReturnValue(
-            undefined
+            undefined,
           )
           Object.assign(useTeamWorkspaceStore(), { initState: 'ready' })
-        }
+        },
       )
 
       mountComponent()
@@ -857,7 +882,7 @@ describe('WorkspaceAuthGate', () => {
       const pendingScope = new Promise<WebSessionRequestScope | undefined>(
         (resolve) => {
           settleScope = resolve
-        }
+        },
       )
       let lookupStarted = () => {}
       const lookupStarting = new Promise<void>((resolve) => {
@@ -868,8 +893,8 @@ describe('WorkspaceAuthGate', () => {
           scope: () => {
             lookupStarted()
             return pendingScope
-          }
-        })
+          },
+        }),
       )
 
       const { unmount } = mountComponent()
@@ -900,17 +925,17 @@ describe('WorkspaceAuthGate', () => {
       await flushPromises()
 
       expect(
-        screen.getByText("Couldn't load your workspace")
+        screen.getByText("Couldn't load your workspace"),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Try again' })
+        screen.getByRole('button', { name: 'Try again' }),
       ).toBeInTheDocument()
       expect(screen.getByRole('alert')).toHaveFocus()
       expect(splashLoader).not.toBeInTheDocument()
       expect(mockReportError).toHaveBeenCalledWith(error, {
         surface: 'auth',
         errorType: 'workspace_auth_gate_initialization_failure',
-        level: 'error'
+        level: 'error',
       })
     })
 
@@ -924,14 +949,14 @@ describe('WorkspaceAuthGate', () => {
       // Slot not yet rendered before timeout
       expect(screen.queryByTestId('slot-content')).not.toBeInTheDocument()
       expect(
-        screen.queryByText("Couldn't load your workspace")
+        screen.queryByText("Couldn't load your workspace"),
       ).not.toBeInTheDocument()
 
       // Advance past the 10 second timeout
       await vi.advanceTimersByTimeAsync(10_001)
 
       expect(
-        screen.getByText("Couldn't load your workspace")
+        screen.getByText("Couldn't load your workspace"),
       ).toBeInTheDocument()
     })
 
@@ -942,7 +967,7 @@ describe('WorkspaceAuthGate', () => {
       await flushPromises()
 
       expect(
-        screen.getByText("Couldn't load your workspace")
+        screen.getByText("Couldn't load your workspace"),
       ).toBeInTheDocument()
       expect(useTeamWorkspaceStore().initialize).not.toHaveBeenCalled()
     })
@@ -955,10 +980,10 @@ describe('WorkspaceAuthGate', () => {
       await flushPromises()
 
       expect(
-        screen.queryByRole('button', { name: 'Try again' })
+        screen.queryByRole('button', { name: 'Try again' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.getByText('Sign out and log in again to continue.')
+        screen.getByText('Sign out and log in again to continue.'),
       ).toBeInTheDocument()
 
       await user.click(screen.getByRole('button', { name: 'Log Out' }))
@@ -972,21 +997,21 @@ describe('WorkspaceAuthGate', () => {
       await flushPromises()
 
       expect(
-        screen.getByText("Couldn't load your workspace")
+        screen.getByText("Couldn't load your workspace"),
       ).toBeInTheDocument()
       expect(useTeamWorkspaceStore().initialize).not.toHaveBeenCalled()
     })
 
     it('shows a recoverable error when workspace store initialization fails', async () => {
       vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValue(
-        new Error('Workspace init failed')
+        new Error('Workspace init failed'),
       )
 
       mountComponent()
       await flushPromises()
 
       expect(
-        screen.getByText("Couldn't load your workspace")
+        screen.getByText("Couldn't load your workspace"),
       ).toBeInTheDocument()
     })
 
@@ -996,54 +1021,54 @@ describe('WorkspaceAuthGate', () => {
         sso: false,
         error: new NoWorkspaceAccessError('No workspaces available'),
         heading: "Couldn't load your workspace",
-        retry: false
+        retry: false,
       },
       {
         name: 'sso off, 403 no_workspace_access',
         sso: false,
         error: new NoWorkspaceAccessError('No workspace left', 403),
         heading: "Couldn't load your workspace",
-        retry: true
+        retry: true,
       },
       {
         name: 'sso on, empty list',
         sso: true,
         error: new NoWorkspaceAccessError('No workspaces available'),
         heading: "You don't have access to any workspace",
-        retry: false
+        retry: false,
       },
       {
         name: 'sso on, 403 no_workspace_access',
         sso: true,
         error: new NoWorkspaceAccessError('No workspace left', 403),
         heading: "You don't have access to any workspace",
-        retry: false
+        retry: false,
       },
       {
         name: 'sso on, any other failure',
         sso: true,
         error: new Error('Workspace init failed'),
         heading: "Couldn't load your workspace",
-        retry: true
+        retry: true,
       },
       {
         name: 'sso off, session revoked',
         sso: false,
         error: new SessionRevokedError(
-          'This session was signed out; sign in again'
+          'This session was signed out; sign in again',
         ),
         heading: "Couldn't load your workspace",
-        retry: false
+        retry: false,
       },
       {
         name: 'sso on, session revoked',
         sso: true,
         error: new SessionRevokedError(
-          'This session was signed out; sign in again'
+          'This session was signed out; sign in again',
         ),
         heading: "Couldn't load your workspace",
-        retry: false
-      }
+        retry: false,
+      },
     ])(
       '$name: shows "$heading" with sign-out',
       async ({ sso, error, heading, retry }) => {
@@ -1054,16 +1079,16 @@ describe('WorkspaceAuthGate', () => {
         await flushPromises()
 
         expect(
-          screen.getByRole('heading', { name: heading })
+          screen.getByRole('heading', { name: heading }),
         ).toBeInTheDocument()
         expect(
-          screen.queryByRole('button', { name: 'Try again' }) !== null
+          screen.queryByRole('button', { name: 'Try again' }) !== null,
         ).toBe(retry)
         expect(
-          screen.getByRole('button', { name: 'Log Out' })
+          screen.getByRole('button', { name: 'Log Out' }),
         ).toBeInTheDocument()
         expect(screen.queryByTestId('slot-content')).not.toBeInTheDocument()
-      }
+      },
     )
 
     it.for([
@@ -1072,22 +1097,22 @@ describe('WorkspaceAuthGate', () => {
         error: new SessionRevokedError('signed out'),
         report: {
           level: 'warning',
-          tags: { failure_code: 'SESSION_REVOKED', outcome: 'gave_up' }
-        }
+          tags: { failure_code: 'SESSION_REVOKED', outcome: 'gave_up' },
+        },
       },
       {
         name: 'a revoked sign-in',
         error: new SessionRevokedError('sign-in revoked', 'TOKEN_REVOKED'),
         report: {
           level: 'warning',
-          tags: { failure_code: 'TOKEN_REVOKED', outcome: 'gave_up' }
-        }
+          tags: { failure_code: 'TOKEN_REVOKED', outcome: 'gave_up' },
+        },
       },
       {
         name: 'any other failure',
         error: new Error('Workspace init failed'),
-        report: { level: 'error' }
-      }
+        report: { level: 'error' },
+      },
     ])('reports $name with $report', async ({ error, report }) => {
       vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValue(error)
 
@@ -1097,7 +1122,7 @@ describe('WorkspaceAuthGate', () => {
       expect(mockReportError).toHaveBeenCalledWith(error, {
         surface: 'auth',
         errorType: 'workspace_auth_gate_initialization_failure',
-        ...report
+        ...report,
       })
     })
 
@@ -1105,7 +1130,7 @@ describe('WorkspaceAuthGate', () => {
       const user = userEvent.setup()
       vi.mocked(useFeatureFlags().flags).ssoEnabled = true
       vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValue(
-        new NoWorkspaceAccessError('No workspaces available')
+        new NoWorkspaceAccessError('No workspaces available'),
       )
 
       mountComponent()
@@ -1117,14 +1142,14 @@ describe('WorkspaceAuthGate', () => {
 
     it('shows a recoverable error when workspace setup clears unified auth', async () => {
       vi.mocked(useWorkspaceAuthStore().getUnifiedToken).mockReturnValue(
-        undefined
+        undefined,
       )
 
       mountComponent()
       await flushPromises()
 
       expect(
-        screen.getByText("Couldn't load your workspace")
+        screen.getByText("Couldn't load your workspace"),
       ).toBeInTheDocument()
     })
 
@@ -1136,7 +1161,7 @@ describe('WorkspaceAuthGate', () => {
       await flushPromises()
 
       expect(
-        screen.getByText("Couldn't load your workspace")
+        screen.getByText("Couldn't load your workspace"),
       ).toBeInTheDocument()
     })
 
@@ -1169,7 +1194,7 @@ describe('WorkspaceAuthGate', () => {
           () =>
             new Promise<void>((resolve) => {
               resolveRetry = resolve
-            })
+            }),
         )
 
       mountComponent()
@@ -1178,7 +1203,7 @@ describe('WorkspaceAuthGate', () => {
 
       expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute(
         'aria-busy',
-        'true'
+        'true',
       )
 
       resolveRetry?.()
@@ -1193,7 +1218,7 @@ describe('WorkspaceAuthGate', () => {
           () =>
             new Promise<void>((resolve) => {
               resolveRetry = resolve
-            })
+            }),
         )
 
       mountComponent()

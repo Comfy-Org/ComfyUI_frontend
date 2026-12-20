@@ -1,11 +1,3 @@
-import type { Page, WebSocketRoute } from '@playwright/test'
-import type { ApplyOutcome } from '@comfyorg/comfy-multi-player'
-import type { AgentAskServerFrame } from '@comfyorg/ingest-types'
-
-import {
-  DOC_PROTOCOL_VERSION,
-  parseServerDocFrame
-} from '@/workbench/extensions/agent/crdt/docFrameClient'
 import type {
   ExecutedWsMessage,
   ExecutingWsMessage,
@@ -15,21 +7,35 @@ import type {
   ExecutionSuccessWsMessage,
   ProgressStateWsMessage,
   ProgressWsMessage,
-  StatusWsMessage
+  StatusWsMessage,
 } from '@comfyorg/api-client/executionTypes'
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
+import type { ApplyOutcome } from '@comfyorg/comfy-multi-player'
+import type { AgentAskServerFrame } from '@comfyorg/ingest-types'
 import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { isValidDocOpsBatch, parseWireOps } from '@e2e/fixtures/agentWireFrame'
 import type {
   ParsedWireBatch,
-  WireOpEnvelope
+  WireOpEnvelope,
 } from '@e2e/fixtures/agentWireFrame'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
+import type { Page, WebSocketRoute } from '@playwright/test'
 import { isPlainObject } from 'es-toolkit'
 
+import {
+  DOC_PROTOCOL_VERSION,
+  parseServerDocFrame,
+} from '@/workbench/extensions/agent/crdt/docFrameClient'
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+
 const SUBSCRIBE_TIMEOUT = 15_000
+
+declare global {
+  interface Window {
+    __agentFramesReceived?: number
+  }
+}
 /** The sid the fake ComfyUI reports on its first `status` frame. */
 export const COMFY_SOCKET_SID = '7d1f2e3a-4b5c-4d6e-8f90-1a2b3c4d5e6f'
 
@@ -86,7 +92,7 @@ interface ParsedClientDocFrame {
 }
 
 function docFrameEnvelope(
-  raw: string | Buffer
+  raw: string | Buffer,
 ): { type: string; data: Record<string, unknown> } | null {
   const frame: unknown = JSON.parse(raw.toString())
   if (!isPlainObject(frame)) return null
@@ -120,7 +126,7 @@ function opLabel(op: WireOpEnvelope): string {
 }
 
 function parseClientDocFrame(
-  raw: string | Buffer
+  raw: string | Buffer,
 ): ParsedClientDocFrame | null {
   const envelope = docFrameEnvelope(raw)
   if (!envelope) return null
@@ -133,7 +139,7 @@ function parseClientDocFrame(
     stateVector: stringOrNull(state_vector_b64),
     knownLineageSeq:
       typeof known_lineage_seq === 'number' ? known_lineage_seq : null,
-    opsResult: parseWireOps(ops)
+    opsResult: parseWireOps(ops),
   }
 }
 
@@ -153,10 +159,14 @@ export class AgentFollowerHostSocket {
   private comfyConnections = 0
   private connections = 0
   private unansweredHumanBatches = 0
+  private rejectedHumanBatches = 0
+  private holdRejections = false
+  private readonly heldRejections: HostFrame[] = []
+  private sentAgentFrames = 0
   private readonly subscribes = new Map<string, number>()
   private subscribeAnswer = (
     stateVector: string,
-    host: HostDoc
+    host: HostDoc,
   ): HostFrame[] => [host.subscribed(), host.catchUp(stateVector)]
   private readonly createdAt = Date.now()
   private readonly clientFrames: ClientDocFrame[] = []
@@ -178,7 +188,7 @@ export class AgentFollowerHostSocket {
     private readonly workflowId: string,
     host: HostDoc,
     private readonly humanOpsHost: HumanOpsHost = 'hold',
-    private readonly hostUpdateSink?: HostUpdateSink
+    private readonly hostUpdateSink?: HostUpdateSink,
   ) {
     this.hosts.set(workflowId, host)
   }
@@ -208,6 +218,21 @@ export class AgentFollowerHostSocket {
   }
 
   async install(): Promise<void> {
+    await this.page.addInitScript((source) => {
+      const pattern = new RegExp(source)
+      const NativeWebSocket = window.WebSocket
+      window.__agentFramesReceived = 0
+      window.WebSocket = class extends NativeWebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols)
+          if (!pattern.test(String(url))) return
+          this.addEventListener('message', () => {
+            window.__agentFramesReceived =
+              (window.__agentFramesReceived ?? 0) + 1
+          })
+        }
+      }
+    }, AGENT_SOCKET_URL.source)
     await this.page.routeWebSocket(/\/ws/, (socket) => {
       this.comfySocket = socket
       this.comfyConnections += 1
@@ -221,15 +246,15 @@ export class AgentFollowerHostSocket {
           type: 'status',
           data: {
             status: { exec_info: { queue_remaining: 0 } },
-            sid
-          }
-        })
+            sid,
+          },
+        }),
       )
       socket.send(
         JSON.stringify({
           type: 'feature_flags',
-          data: { agent: { state: 'ready' } }
-        })
+          data: { agent: { state: 'ready' } },
+        }),
       )
     })
     await this.page.routeWebSocket(AGENT_SOCKET_URL, (socket) => {
@@ -272,6 +297,16 @@ export class AgentFollowerHostSocket {
     if (!this.socket)
       throw new Error('the panel has not opened the agent socket yet')
     this.socket.send(JSON.stringify(frame))
+    this.sentAgentFrames += 1
+  }
+
+  /** Resolves once the page has handled every agent frame sent so far. */
+  async waitForDelivery(): Promise<void> {
+    const sent = this.sentAgentFrames
+    await this.page.waitForFunction(
+      (count) => (window.__agentFramesReceived ?? 0) >= count,
+      sent,
+    )
   }
 
   sendExecution(frame: ExecutionHostFrame): void {
@@ -295,10 +330,10 @@ export class AgentFollowerHostSocket {
         () =>
           reject(
             new Error(
-              `the follower never subscribed to workflow ${this.workflowId}`
-            )
+              `the follower never subscribed to workflow ${this.workflowId}`,
+            ),
           ),
-        SUBSCRIBE_TIMEOUT
+        SUBSCRIBE_TIMEOUT,
       )
     })
     try {
@@ -333,17 +368,17 @@ export class AgentFollowerHostSocket {
       baseVersions: ops.map((op) =>
         'base_version' in op && typeof op.base_version === 'number'
           ? op.base_version
-          : null
+          : null,
       ),
       writers: ops.map(claimedWriter),
       connection: this.connections,
-      comfyConnection: this.comfyConnections
+      comfyConnection: this.comfyConnections,
     })
   }
 
   private routeClientDocFrame(
     frame: ParsedClientDocFrame,
-    workflowId: string
+    workflowId: string,
   ): void {
     if (frame.type === 'doc_subscribe' && frame.stateVector !== null) {
       if (this.pausedSubscribes.has(workflowId)) {
@@ -358,13 +393,27 @@ export class AgentFollowerHostSocket {
 
   private receiveHumanOps(
     frame: ParsedClientDocFrame,
-    workflowId: string
+    workflowId: string,
   ): void {
     if (
       this.unansweredHumanBatches > 0 &&
       this.wouldAcceptHumanOps(frame, workflowId)
     ) {
       this.unansweredHumanBatches -= 1
+      return
+    }
+    if (
+      this.rejectedHumanBatches > 0 &&
+      this.wouldAcceptHumanOps(frame, workflowId) &&
+      frame.opsResult.ok
+    ) {
+      this.rejectedHumanBatches -= 1
+      const rejection = this.rejectedBatchResult(
+        workflowId,
+        frame.opsResult.ops,
+      )
+      if (this.holdRejections) this.heldRejections.push(rejection)
+      else this.send(rejection)
       return
     }
     if (this.humanOpsHost === 'apply') {
@@ -375,7 +424,7 @@ export class AgentFollowerHostSocket {
       this.heldBatches.push({
         workflowId,
         tab: frame.tab,
-        ops: frame.opsResult.ops
+        ops: frame.opsResult.ops,
       })
     }
   }
@@ -392,15 +441,32 @@ export class AgentFollowerHostSocket {
     this.judgeHumanOps(
       batch.workflowId,
       { ok: true, ops: batch.ops },
-      batch.tab
+      batch.tab,
     )
     return batch.ops
+  }
+
+  /** Judges held batches then `later` as one step; returns the update and unsent acks. */
+  judgeHeldClientOpsWith(later: RecordedGraphOperation[]): {
+    update: HostFrame
+    results: HostFrame[]
+  } {
+    const batches = this.heldBatches.splice(0)
+    if (batches.length === 0) throw new Error('No held client batch to judge')
+    const host = this.hosts.get(batches[0].workflowId)!
+    const { value: results, update } = host.coalesce(() => {
+      const judged = batches.map(({ ops }) => host.applyWire(ops))
+      host.apply(later)
+      return judged
+    })
+    for (const { outcomes } of results) this.humanOutcomes.push(...outcomes)
+    return { update, results: results.map(({ result }) => result) }
   }
 
   refuseSubscribes(
     reason = 'overloaded',
     times = Number.POSITIVE_INFINITY,
-    onLastRefusal?: () => void
+    onLastRefusal?: () => void,
   ): void {
     this.onLastRefusal = onLastRefusal
     this.refuseReason = reason
@@ -408,7 +474,7 @@ export class AgentFollowerHostSocket {
   }
 
   answerSubscribesWith(
-    answer: (stateVector: string, host: HostDoc) => HostFrame[]
+    answer: (stateVector: string, host: HostDoc) => HostFrame[],
   ): void {
     this.subscribeAnswer = answer
   }
@@ -425,7 +491,7 @@ export class AgentFollowerHostSocket {
       const refusal = host.subscribeRefused(this.refuseReason)
       this.send({
         ...refusal,
-        data: { ...refusal.data, code: this.refuseReason }
+        data: { ...refusal.data, code: this.refuseReason },
       })
       if (this.refusalsLeft === 0) this.onLastRefusal?.()
       this.resolveSubscribed?.()
@@ -450,9 +516,51 @@ export class AgentFollowerHostSocket {
     this.unansweredHumanBatches += count
   }
 
+  /**
+   * Refuses the next `count` well-formed human batches without applying them.
+   * With `held`, each refusal waits for {@link releaseRejections}.
+   */
+  rejectHumanBatches(count = 1, { held = false } = {}): void {
+    this.rejectedHumanBatches += count
+    this.holdRejections = held
+  }
+
+  /** Refusals {@link rejectHumanBatches} is holding back. */
+  heldRejectionCount(): number {
+    return this.heldRejections.length
+  }
+
+  /** Sends every held refusal, oldest first. */
+  releaseRejections(): void {
+    this.holdRejections = false
+    for (const rejection of this.heldRejections.splice(0)) this.send(rejection)
+  }
+
+  private rejectedBatchResult(
+    workflowId: string,
+    ops: WireOpEnvelope[],
+  ): HostFrame {
+    return {
+      type: 'doc_ops_result',
+      data: {
+        v: DOC_PROTOCOL_VERSION,
+        workflow_id: workflowId,
+        ok: false,
+        applied: [],
+        skipped: [],
+        failed: {
+          index: 0,
+          op_id: ops[0]?.op_id ?? '',
+          code: 'conflict',
+          message: 'the fake host refused this batch',
+        },
+      },
+    }
+  }
+
   private wouldAcceptHumanOps(
     { opsResult, tab }: ParsedClientDocFrame,
-    workflowId: string
+    workflowId: string,
   ) {
     return 'ops' in this.classifyHumanOps(workflowId, opsResult, tab)
   }
@@ -460,7 +568,7 @@ export class AgentFollowerHostSocket {
   private classifyHumanOps(
     workflowId: string,
     opsResult: ParsedWireBatch,
-    tab: string | null
+    tab: string | null,
   ): { ops: WireOpEnvelope[] } | { refusal: HostFrame } {
     if (!opsResult.ok || !tab || !isValidDocOpsBatch(opsResult.ops))
       return { refusal: this.invalidFrameResult(workflowId) }
@@ -472,7 +580,7 @@ export class AgentFollowerHostSocket {
   private judgeHumanOps(
     workflowId: string,
     opsResult: ParsedWireBatch,
-    tab: string | null
+    tab: string | null,
   ): void {
     const verdict = this.classifyHumanOps(workflowId, opsResult, tab)
     if ('refusal' in verdict) {
@@ -500,8 +608,8 @@ export class AgentFollowerHostSocket {
         applied: [],
         skipped: [],
         code: 'unknown_workflow',
-        message: 'the fake host does not serve this workflow'
-      }
+        message: 'the fake host does not serve this workflow',
+      },
     })
   }
 
@@ -513,8 +621,8 @@ export class AgentFollowerHostSocket {
         workflow_id: workflowId,
         ok: false,
         code: 'invalid_frame',
-        message: 'doc_ops frame was not structurally valid'
-      }
+        message: 'doc_ops frame was not structurally valid',
+      },
     }
   }
 
@@ -526,8 +634,8 @@ export class AgentFollowerHostSocket {
         workflow_id: workflowId,
         ok: false,
         code: 'forbidden',
-        message: 'op actor does not match the authenticated writer'
-      }
+        message: 'op actor does not match the authenticated writer',
+      },
     }
   }
 

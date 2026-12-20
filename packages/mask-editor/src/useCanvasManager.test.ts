@@ -10,7 +10,7 @@ let mockStore: ReturnType<typeof useMaskEditorStore>
 function createMockImage(width: number, height: number): HTMLImageElement {
   return {
     width,
-    height
+    height,
   } as HTMLImageElement
 }
 
@@ -22,12 +22,12 @@ describe('useCanvasManager', () => {
     mockImageData = {
       data: new Uint8ClampedArray(100 * 100 * 4),
       width: 100,
-      height: 100
+      height: 100,
     } as ImageData
 
     const partialImgCtx: Partial<CanvasRenderingContext2D> = {
       clearRect: vi.fn(),
-      drawImage: vi.fn()
+      drawImage: vi.fn(),
     }
     mockStore.imgCtx = partialImgCtx as CanvasRenderingContext2D
 
@@ -37,19 +37,19 @@ describe('useCanvasManager', () => {
       getImageData: vi.fn(() => mockImageData),
       putImageData: vi.fn(),
       globalCompositeOperation: 'source-over',
-      fillStyle: ''
+      fillStyle: '',
     }
     mockStore.maskCtx = partialMaskCtx as CanvasRenderingContext2D
 
     const partialRgbCtx: Partial<CanvasRenderingContext2D> = {
-      drawImage: vi.fn()
+      drawImage: vi.fn(),
     }
     mockStore.rgbCtx = partialRgbCtx as CanvasRenderingContext2D
 
     const partialImgCanvas: Partial<HTMLCanvasElement> = {
       getContext: vi.fn().mockImplementation(() => mockStore.imgCtx),
       width: 0,
-      height: 0
+      height: 0,
     }
     mockStore.imgCanvas = partialImgCanvas as HTMLCanvasElement
 
@@ -59,20 +59,20 @@ describe('useCanvasManager', () => {
       height: 0,
       style: {
         mixBlendMode: '',
-        opacity: ''
-      }
+        opacity: '',
+      },
     })
 
     mockStore.rgbCanvas = fromPartial<HTMLCanvasElement>({
       getContext: vi.fn().mockImplementation(() => mockStore.rgbCtx),
       width: 0,
-      height: 0
+      height: 0,
     })
 
     mockStore.canvasBackground = {
       style: {
-        backgroundColor: ''
-      } as Pick<CSSStyleDeclaration, 'backgroundColor'>
+        backgroundColor: '',
+      } as Pick<CSSStyleDeclaration, 'backgroundColor'>,
     } as HTMLElement
 
     Object.assign(mockStore, { maskColor: { r: 0, g: 0, b: 0 } })
@@ -83,7 +83,7 @@ describe('useCanvasManager', () => {
   describe('initializeImages', () => {
     it.for([
       { name: 'with paint', paintImage: new Image(1024, 768), paintCalls: 1 },
-      { name: 'without paint', paintImage: null, paintCalls: 0 }
+      { name: 'without paint', paintImage: null, paintCalls: 0 },
     ])(
       'initializes decoded images $name',
       async ({ paintImage, paintCalls }) => {
@@ -93,7 +93,7 @@ describe('useCanvasManager', () => {
         const result = await useCanvasManager().initializeImages(
           baseImage,
           maskImage,
-          paintImage
+          paintImage,
         )
 
         expect(result).toBe(baseImage)
@@ -102,30 +102,30 @@ describe('useCanvasManager', () => {
         expect(mockStore.maskCtx!.clearRect).toHaveBeenCalledWith(0, 0, 0, 0)
         expect(
           [mockStore.imgCanvas, mockStore.maskCanvas, mockStore.rgbCanvas].map(
-            (canvas) => [canvas?.width, canvas?.height]
-          )
+            (canvas) => [canvas?.width, canvas?.height],
+          ),
         ).toEqual([
           [1024, 768],
           [1024, 768],
-          [1024, 768]
+          [1024, 768],
         ])
         expect(mockStore.imgCtx!.drawImage).toHaveBeenCalledWith(
           baseImage,
           0,
           0,
           1024,
-          768
+          768,
         )
         expect(mockStore.maskCtx!.drawImage).toHaveBeenCalledWith(
           maskImage,
           0,
           0,
           1024,
-          768
+          768,
         )
         expect(mockStore.rgbCtx!.drawImage).toHaveBeenCalledTimes(paintCalls)
         expect(mockStore.maskCanvas!.style.opacity).toBe('0.8')
-      }
+      },
     )
 
     it.for(['imgCanvas', 'imgCtx', 'rgbCtx'] as const)(
@@ -136,13 +136,13 @@ describe('useCanvasManager', () => {
         mockStore[field] = null
 
         await expect(
-          useCanvasManager().initializeImages(new Image(3, 2), new Image(3, 2))
+          useCanvasManager().initializeImages(new Image(3, 2), new Image(3, 2)),
         ).rejects.toThrow('Canvas elements or contexts not available')
 
         expect(mockStore.image).toBe(previousImage)
         expect(mockStore.maskCanvas?.width).toBe(0)
         expect(mockStore.maskCanvas?.height).toBe(0)
-      }
+      },
     )
   })
 
@@ -176,7 +176,7 @@ describe('useCanvasManager', () => {
         0,
         0,
         512,
-        512
+        512,
       )
     })
 
@@ -194,7 +194,7 @@ describe('useCanvasManager', () => {
         0,
         0,
         512,
-        512
+        512,
       )
     })
 
@@ -231,7 +231,7 @@ describe('useCanvasManager', () => {
       const maskImage = createMockImage(512, 512)
 
       await expect(
-        manager.invalidateCanvas(origImage, maskImage, null)
+        manager.invalidateCanvas(origImage, maskImage, null),
       ).rejects.toThrow('Canvas elements or contexts not available')
     })
 
@@ -244,7 +244,7 @@ describe('useCanvasManager', () => {
       const maskImage = createMockImage(512, 512)
 
       await expect(
-        manager.invalidateCanvas(origImage, maskImage, null)
+        manager.invalidateCanvas(origImage, maskImage, null),
       ).rejects.toThrow('Canvas elements or contexts not available')
     })
   })
@@ -262,7 +262,7 @@ describe('useCanvasManager', () => {
       expect(mockStore.maskCanvas!.style.mixBlendMode).toBe('initial')
       expect(mockStore.maskCanvas!.style.opacity).toBe('0.8')
       expect(mockStore.canvasBackground!.style.backgroundColor).toBe(
-        'rgba(0,0,0,1)'
+        'rgba(0,0,0,1)',
       )
     })
 
@@ -277,7 +277,7 @@ describe('useCanvasManager', () => {
       expect(mockStore.maskCtx!.fillStyle).toBe('rgb(255, 255, 255)')
       expect(mockStore.maskCanvas!.style.mixBlendMode).toBe('initial')
       expect(mockStore.canvasBackground!.style.backgroundColor).toBe(
-        'rgba(255,255,255,1)'
+        'rgba(255,255,255,1)',
       )
     })
 
@@ -292,7 +292,7 @@ describe('useCanvasManager', () => {
       expect(mockStore.maskCanvas!.style.mixBlendMode).toBe('difference')
       expect(mockStore.maskCanvas!.style.opacity).toBe('1')
       expect(mockStore.canvasBackground!.style.backgroundColor).toBe(
-        'rgba(255,255,255,1)'
+        'rgba(255,255,255,1)',
       )
     })
 
@@ -314,7 +314,7 @@ describe('useCanvasManager', () => {
       expect(mockStore.maskCtx!.putImageData).toHaveBeenCalledWith(
         mockImageData,
         0,
-        0
+        0,
       )
     })
 

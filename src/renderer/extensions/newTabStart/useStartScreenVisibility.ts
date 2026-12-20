@@ -14,7 +14,7 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 export function isTabInUse({
   tabGraph,
   canvasGraph,
-  nodeCount
+  nodeCount,
 }: {
   tabGraph: object | null
   canvasGraph: object
@@ -31,7 +31,7 @@ export function isTabsOwnNewChat({
   target,
   threadId,
   activeBlankChatId,
-  tabBlankChatId
+  tabBlankChatId,
 }: {
   tab: object
   target: object | null
@@ -51,7 +51,7 @@ export function useDismissOnSend<Tab extends object>({
   userMessageCount,
   activeTab,
   showsChatOf,
-  dismiss
+  dismiss,
 }: {
   userMessageCount: Readonly<Ref<number>>
   activeTab: Readonly<Ref<Tab | null>>
@@ -79,7 +79,7 @@ function useRootGraphEmpty(onTabInUse: (tab: object) => void) {
       isTabInUse({
         tabGraph: tab.graph,
         canvasGraph: app.rootGraph,
-        nodeCount: app.rootGraph.nodes.length
+        nodeCount: app.rootGraph.nodes.length,
       })
     )
       onTabInUse(tab)
@@ -106,7 +106,7 @@ function useRootGraphEmpty(onTabInUse: (tab: object) => void) {
   watch(
     [() => useApp().rootGraphOrUndefined, () => workflowStore.activeWorkflow],
     attach,
-    { immediate: true }
+    { immediate: true },
   )
   onScopeDispose(() => detach?.())
 
@@ -127,7 +127,7 @@ export function useStartScreenVisibility() {
     userMessageCount: computed(
       () =>
         conversationStore.entries.filter((entry) => entry.role === 'user')
-          .length
+          .length,
     ),
     activeTab: computed(() => workflowStore.activeWorkflow),
     showsChatOf: (tab) =>
@@ -136,9 +136,9 @@ export function useStartScreenVisibility() {
         target: agentPanelStore.selectedWorkflow,
         threadId: conversationStore.threadId,
         activeBlankChatId: conversationStore.activeBlankChatId,
-        tabBlankChatId: conversationStore.blankChatIdForTab(tab.instanceId)
+        tabBlankChatId: conversationStore.blankChatIdForTab(tab.instanceId),
       }),
-    dismiss: (tab) => startStore.dismiss(tab)
+    dismiss: (tab) => startStore.dismiss(tab),
   })
 
   const visible = computed(
@@ -147,7 +147,7 @@ export function useStartScreenVisibility() {
       isRootGraphEmpty.value &&
       !isInSubgraph.value &&
       !linearMode.value &&
-      !isBuilderMode.value
+      !isBuilderMode.value,
   )
 
   return { visible }

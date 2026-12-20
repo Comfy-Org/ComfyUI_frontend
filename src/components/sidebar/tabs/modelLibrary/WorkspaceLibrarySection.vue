@@ -16,7 +16,7 @@
           :class="
             cn(
               'icon-[lucide--chevron-right] transition-transform motion-reduce:transition-none',
-              isOpen && 'rotate-90'
+              isOpen && 'rotate-90',
             )
           "
           aria-hidden="true"
@@ -76,17 +76,18 @@
 </template>
 
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onScopeDispose, ref, useId, watch } from 'vue'
 
-import Badge from '@comfyorg/design-system/badge/Badge'
-import Button from '@comfyorg/design-system/button/Button'
 import WorkspaceLibraryShelf from '@/components/sidebar/tabs/modelLibrary/WorkspaceLibraryShelf.vue'
 import { startModelLoaderDrag } from '@/composables/node/startModelLoaderDrag'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import {
   WORKER_MODEL_FOLDERS,
   deploymentDownloads,
-  useDeploymentLibraryModelsStore
+  useDeploymentLibraryModelsStore,
 } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
@@ -98,7 +99,7 @@ const listId = useId()
 const isOpen = ref(false)
 
 const folders = computed(() =>
-  [...WORKER_MODEL_FOLDERS].filter((folder) => deploymentDownloads(folder))
+  [...WORKER_MODEL_FOLDERS].filter((folder) => deploymentDownloads(folder)),
 )
 
 const libraryShelves = computed(() =>
@@ -106,20 +107,20 @@ const libraryShelves = computed(() =>
     .map((folder) => ({
       folder,
       names: library.namesIn(folder),
-      blocked: library.blockedIn(folder)
+      blocked: library.blockedIn(folder),
     }))
-    .filter((shelf) => shelf.names.length + shelf.blocked.length > 0)
+    .filter((shelf) => shelf.names.length + shelf.blocked.length > 0),
 )
 
 const shelves = computed(() => {
-  const search = searchQuery.toLocaleLowerCase()
-  if (!search) return libraryShelves.value
-  const matches = (name: string) => name.toLocaleLowerCase().includes(search)
+  const matchesQuery = createTermMatcher(searchQuery)
+  if (!matchesQuery) return libraryShelves.value
+  const matches = (name: string) => matchesQuery([name])
   return libraryShelves.value
     .map(({ folder, names, blocked }) => ({
       folder,
       names: names.filter(matches),
-      blocked: blocked.filter(matches)
+      blocked: blocked.filter(matches),
     }))
     .filter((shelf) => shelf.names.length + shelf.blocked.length > 0)
 })
@@ -127,26 +128,26 @@ const shelves = computed(() => {
 const emptyMessageKey = computed(() =>
   libraryShelves.value.length
     ? 'g.noResults'
-    : 'sideToolbar.workspaceLibrary.empty'
+    : 'sideToolbar.workspaceLibrary.empty',
 )
 
 const modelCount = computed(() =>
   folders.value.every((folder) => library.hasLoaded(folder))
     ? libraryShelves.value.reduce(
         (total, shelf) => total + shelf.names.length,
-        0
+        0,
       )
-    : 0
+    : 0,
 )
 
 const isLoading = computed(
   () =>
     !libraryShelves.value.length &&
-    folders.value.some((folder) => library.statusOf(folder) === 'loading')
+    folders.value.some((folder) => library.statusOf(folder) === 'loading'),
 )
 
 const failedFolders = computed(() =>
-  folders.value.filter((folder) => library.statusOf(folder) === 'error')
+  folders.value.filter((folder) => library.statusOf(folder) === 'error'),
 )
 
 function retry() {
@@ -167,7 +168,7 @@ watch(
     if (!open) return
     stops = watched.map((folder) => library.watchFolder(folder, () => {}))
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 onScopeDispose(stopWatching)
