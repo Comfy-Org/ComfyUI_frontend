@@ -91,13 +91,13 @@ watch(
   () => keybindingStore.currentPresetName,
   (name) => {
     selectedPreset.value = name
-  }
+  },
 )
 
 const showSaveButton = computed(
   () =>
     keybindingStore.currentPresetName !== 'default' &&
-    keybindingStore.isCurrentPresetModified
+    keybindingStore.isCurrentPresetModified,
 )
 
 async function handleSavePreset() {

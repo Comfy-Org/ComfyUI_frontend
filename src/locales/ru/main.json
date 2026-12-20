@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "другой тип модели",
     "missingModelImportWillReplace": "Этот импорт заменит {model} в:",
     "modelAssociatedWithLink": "Модель, связанная с предоставленной вами ссылкой:",
-    "modelAvailableInAllProjects": "Доступно во всех проектах этого рабочего пространства",
     "modelInfo": {
       "addBaseModel": "Добавить базовую модель...",
       "addTag": "Добавить тег...",

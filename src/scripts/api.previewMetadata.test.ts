@@ -14,7 +14,7 @@ class FakeWebSocket {
   addEventListener = vi.fn(
     (event: string, handler: (event: unknown) => void) => {
       this.handlers[event] = handler
-    }
+    },
   )
   close = vi.fn()
 
@@ -29,7 +29,7 @@ class FakeWebSocket {
 
 function previewFrame(
   metadata: Record<string, unknown>,
-  imageBytes: number[]
+  imageBytes: number[],
 ): ArrayBuffer {
   const json = new TextEncoder().encode(JSON.stringify(metadata))
   const buffer = new ArrayBuffer(8 + json.byteLength + imageBytes.length)
@@ -51,7 +51,7 @@ describe('ComfyApi type-4 preview metadata', () => {
     api = new ComfyApi({
       isCloud: false,
       featureFlagOverride: () => undefined,
-      onFreeMemory: () => {}
+      onFreeMemory: () => {},
     })
     await api.init()
   })
@@ -77,12 +77,12 @@ describe('ComfyApi type-4 preview metadata', () => {
     parent_node_id: '1',
     real_node_id: '1',
     prompt_id: 'job-1',
-    image_type: 'image/png'
+    image_type: 'image/png',
   }
 
   it('decodes the stamped workflow id onto the preview event', () => {
     expect(
-      dispatchedPreview({ ...baseMetadata, workflow_id: 'graph-7' })
+      dispatchedPreview({ ...baseMetadata, workflow_id: 'graph-7' }),
     ).toMatchObject({ jobId: 'job-1', workflowId: 'graph-7' })
   })
 

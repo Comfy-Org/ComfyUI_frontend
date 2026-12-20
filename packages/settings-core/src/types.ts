@@ -230,7 +230,7 @@ type SettingCustomRenderer = (
   name: string,
   setter: (v: unknown) => void,
   value: unknown,
-  attrs?: Record<string, unknown>
+  attrs?: Record<string, unknown>,
 ) => HTMLElement
 
 export interface SettingOption {

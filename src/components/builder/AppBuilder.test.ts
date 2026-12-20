@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { ChangeTracker } from '@/scripts/changeTracker'
@@ -26,7 +26,7 @@ const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
 describe('AppBuilder', () => {
   it.for([
     ['shown', true],
-    ['never', false]
+    ['never', false],
   ] as const)(
     'selects a widget with panel visibility %s: %s',
     async ([panelVisibility, selectable]) => {
@@ -36,13 +36,12 @@ describe('AppBuilder', () => {
         .mockReturnValue(createMockCanvasRenderingContext2D())
       const graph = new LGraph()
       const canvas = new LGraphCanvas(canvasElement, graph, {
-        skip_render: true
+        skip_render: true,
       })
       const node = new LGraphNode('Source', 'Source')
       const widget = node.addWidget('text', 'input', '', () => {})
       graph.add(node)
-      if (!widget.visibility)
-        throw new Error('Missing concrete widget visibility')
+      assert.exists(widget.visibility, 'Missing concrete widget visibility')
       widget.visibility.surfaces.panel = panelVisibility
       vi.spyOn(graph, 'getNodeOnPos').mockReturnValue(node)
       vi.spyOn(node, 'getWidgetOnPos').mockReturnValue(widget)
@@ -57,16 +56,16 @@ describe('AppBuilder', () => {
             DraggableList: true,
             IoItem: true,
             PropertiesAccordionItem: true,
-            TransformPane: true
-          }
-        }
+            TransformPane: true,
+          },
+        },
       })
 
       await userEvent.click(screen.getByTestId('builder-selection-overlay'))
 
       expect(useAppModeStore().selectedInputs).toEqual(
-        selectable ? [[widget.widgetId, widget.name, undefined]] : []
+        selectable ? [[widget.widgetId, widget.name, undefined]] : [],
       )
-    }
+    },
   )
 })

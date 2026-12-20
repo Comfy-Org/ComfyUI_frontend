@@ -25,7 +25,7 @@ import SidebarIcon from './SidebarIcon.vue'
 const settingStore = useSettingStore()
 
 const isSmall = computed(
-  () => settingStore.get('Comfy.Sidebar.Size') === 'small'
+  () => settingStore.get('Comfy.Sidebar.Size') === 'small',
 )
 
 /**
@@ -34,7 +34,7 @@ const isSmall = computed(
 const openTemplates = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'sidebar_templates_dialog_opened',
-    element_group: 'sidebar'
+    element_group: 'sidebar',
   })
   useWorkflowTemplateSelectorDialog().show('sidebar')
 }

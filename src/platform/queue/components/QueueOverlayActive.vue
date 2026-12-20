@@ -104,7 +104,7 @@ const {
   totalPercent,
   currentNodePercent,
   runningCount,
-  canInterruptAll = undefined
+  canInterruptAll = undefined,
 } = defineProps<{
   totalPercent: number
   currentNodePercent: number
@@ -128,6 +128,6 @@ const { canCancelQueue } = useProjectPermissions()
 const showInterruptAll = computed(() =>
   typeof canInterruptAll === 'boolean'
     ? canInterruptAll
-    : runningCount > 0 && canCancelQueue()
+    : runningCount > 0 && canCancelQueue(),
 )
 </script>

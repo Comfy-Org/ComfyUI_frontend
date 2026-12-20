@@ -8,7 +8,7 @@ import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixtu
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   dropAssets,
-  expectAssets
+  expectAssets,
 } from '@e2e/fixtures/utils/agentAttachmentHelpers'
 import type { ExpectedAssetPreview } from '@e2e/fixtures/utils/agentAttachmentHelpers'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -40,45 +40,45 @@ const firstImage = {
   kind: 'image',
   width: 64,
   height: 64,
-  visible: true
+  visible: true,
 } satisfies ExpectedAssetPreview
 const secondImage = {
   filename: 'ComfyUI_00003_.png',
   kind: 'image',
   width: 32,
   height: 32,
-  visible: true
+  visible: true,
 } satisfies ExpectedAssetPreview
 const video = {
   filename: 'ComfyUI_00004_.mp4',
   kind: 'video',
   width: 128,
   height: 128,
-  visible: true
+  visible: true,
 } satisfies ExpectedAssetPreview
 const references = [
   { name: firstImage.filename, id: 'asset-first', kind: 'image' },
-  { name: secondImage.filename, id: 'asset-second', kind: 'image' }
+  { name: secondImage.filename, id: 'asset-second', kind: 'image' },
 ]
 
 for (const scenario of [
   {
     name: 'one image from filenames',
     assets: [firstImage],
-    historyContent: { attachments: [firstImage.filename] }
+    historyContent: { attachments: [firstImage.filename] },
   },
   {
     name: 'two distinct images from filenames and references',
     assets: [firstImage, secondImage],
     historyContent: {
       attachments: [firstImage.filename, secondImage.filename],
-      attachment_refs: references
-    }
+      attachment_refs: references,
+    },
   },
   {
     name: 'two distinct images from references only',
     assets: [firstImage, secondImage],
-    historyContent: { attachment_refs: references }
+    historyContent: { attachment_refs: references },
   },
   {
     name: 'an image and video from references only',
@@ -86,10 +86,10 @@ for (const scenario of [
     historyContent: {
       attachment_refs: [
         references[0],
-        { name: video.filename, id: 'asset-video', kind: 'video' }
-      ]
-    }
-  }
+        { name: video.filename, id: 'asset-video', kind: 'video' },
+      ],
+    },
+  },
 ]) {
   test(
     `keeps ${scenario.name} after refresh and chat switching`,
@@ -100,19 +100,19 @@ for (const scenario of [
 
       await page.route(
         `**/view?filename=${firstImage.filename}&type=input*`,
-        (route) => route.fulfill({ path: assetPath('image64x64.webp') })
+        (route) => route.fulfill({ path: assetPath('image64x64.webp') }),
       )
       await page.route(
         `**/view?filename=${secondImage.filename}&type=input*`,
-        (route) => route.fulfill({ path: assetPath('image32x32.webp') })
+        (route) => route.fulfill({ path: assetPath('image32x32.webp') }),
       )
       await page.route(
         `**/view?filename=${video.filename}&type=input*`,
         (route) =>
           route.fulfill({
             path: assetPath('workflowInMedia/workflow.mp4'),
-            contentType: 'video/mp4'
-          })
+            contentType: 'video/mp4',
+          }),
       )
 
       // The real ingest API returns the message row's `content` map verbatim,
@@ -148,8 +148,8 @@ for (const scenario of [
             workflow_id: request.workflow_id,
             content: {
               text: request.content,
-              ...scenario.historyContent
-            }
+              ...scenario.historyContent,
+            },
           },
           {
             id: turnId,
@@ -158,8 +158,8 @@ for (const scenario of [
             seq: 2,
             role: 'assistant',
             status: 'complete',
-            content: { text: 'Looks good.' }
-          }
+            content: { text: 'Looks good.' },
+          },
         ]
         return route.fulfill(jsonRoute(messages))
       })
@@ -168,7 +168,7 @@ for (const scenario of [
       await page
         .getByRole('button', {
           name: enMessages.sideToolbar.newBlankWorkflow,
-          exact: true
+          exact: true,
         })
         .click()
 
@@ -178,7 +178,7 @@ for (const scenario of [
       await dropAssets(page, panel, scenario.assets)
 
       const composer = panel.getByRole('textbox', {
-        name: AGENT_COMPOSER_LABEL
+        name: AGENT_COMPOSER_LABEL,
       })
       await composer.pressSequentially('compare these attachments')
       await panel
@@ -198,21 +198,21 @@ for (const scenario of [
 
       await page.reload()
       await expect(
-        page.getByTestId('integrated-tab-bar-actions')
+        page.getByTestId('integrated-tab-bar-actions'),
       ).toHaveAttribute('data-agent-gate-settled', 'true', { timeout: 30_000 })
       const reopenedPanel = page.locator('#agent-panel-root')
       await expect(reopenedPanel).toBeVisible({ timeout: 30_000 })
 
       await expectAssets(reopenedPanel, scenario.assets)
       await reopenedPanel.screenshot({
-        path: testInfo.outputPath('after-reload.png')
+        path: testInfo.outputPath('after-reload.png'),
       })
 
       await reopenedPanel
         .getByRole('button', { name: enMessages.agent.newChat })
         .click()
       await expect(
-        reopenedPanel.getByTestId('user-message-bubble')
+        reopenedPanel.getByTestId('user-message-bubble'),
       ).toHaveCount(0)
       await expectAssets(reopenedPanel, [])
       await reopenedPanel
@@ -222,16 +222,16 @@ for (const scenario of [
         .getByRole('region', { name: enMessages.agent.historyRecent })
         .getByRole('button', {
           name: 'Inline reference round trip',
-          exact: true
+          exact: true,
         })
         .click()
       await expect(
-        reopenedPanel.getByTestId('user-message-bubble')
+        reopenedPanel.getByTestId('user-message-bubble'),
       ).toContainText('compare these attachments')
       await expectAssets(reopenedPanel, scenario.assets)
       await reopenedPanel.screenshot({
-        path: testInfo.outputPath('after-chat-switch.png')
+        path: testInfo.outputPath('after-chat-switch.png'),
       })
-    }
+    },
   )
 }

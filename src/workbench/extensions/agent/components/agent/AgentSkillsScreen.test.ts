@@ -8,7 +8,7 @@ import {
   listBuiltinSkills,
   listSkillPacks,
   publishSkillPack,
-  SkillPacksApiError
+  SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
@@ -29,7 +29,7 @@ function pack(name: string, description: string, body = 'Instructions') {
     body,
     body_hash: 'hash',
     created_at: '2026-10-06T00:00:00Z',
-    updated_at: '2026-10-06T00:00:00Z'
+    updated_at: '2026-10-06T00:00:00Z',
   } satisfies SkillPack
 }
 
@@ -84,11 +84,11 @@ function pendingSave() {
   vi.mocked(publishSkillPack).mockReturnValueOnce(
     new Promise<SkillPack>((resolve, reject) => {
       settle = { resolve, reject }
-    })
+    }),
   )
   return {
     resolve: (saved: SkillPack) => settle.resolve(saved),
-    reject: (error: Error) => settle.reject(error)
+    reject: (error: Error) => settle.reject(error),
   }
 }
 
@@ -102,7 +102,7 @@ describe('AgentSkillsScreen', () => {
     const { user, emitted } = mount()
 
     await user.click(
-      screen.getByRole('button', { name: 'Create with the agent' })
+      screen.getByRole('button', { name: 'Create with the agent' }),
     )
 
     expect(emitted().createWithAgent).toHaveLength(1)
@@ -112,10 +112,10 @@ describe('AgentSkillsScreen', () => {
     const { user, emitted } = mount()
 
     await user.click(
-      screen.getByRole('button', { name: 'Options for landscape' })
+      screen.getByRole('button', { name: 'Options for landscape' }),
     )
     await user.click(
-      await screen.findByRole('menuitem', { name: 'Edit with the agent' })
+      await screen.findByRole('menuitem', { name: 'Edit with the agent' }),
     )
 
     expect(emitted().editWithAgent).toEqual([[LANDSCAPE]])
@@ -133,11 +133,11 @@ describe('AgentSkillsScreen', () => {
       expect(name).toHaveValue('landscape')
       expect(name).toBeDisabled()
       expect(name).toHaveAccessibleDescription(
-        "The name can't be changed. To rename, delete this skill and add it again."
+        "The name can't be changed. To rename, delete this skill and add it again.",
       )
       expect(whenToUse).toHaveValue('Compose a landscape')
       expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue(
-        'Instructions'
+        'Instructions',
       )
       expect(screen.queryByRole('list')).toBeNull()
       await waitFor(() => expect(whenToUse).toHaveFocus())
@@ -149,13 +149,13 @@ describe('AgentSkillsScreen', () => {
       await openLandscapeForm(user)
       await waitFor(() =>
         expect(
-          screen.getByRole('textbox', { name: 'When to use' })
-        ).toHaveFocus()
+          screen.getByRole('textbox', { name: 'When to use' }),
+        ).toHaveFocus(),
       )
 
       await user.tab()
       expect(
-        screen.getByRole('textbox', { name: 'Instructions' })
+        screen.getByRole('textbox', { name: 'Instructions' }),
       ).toHaveFocus()
       await user.tab()
       expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
@@ -177,11 +177,11 @@ describe('AgentSkillsScreen', () => {
       expect(publishSkillPack).toHaveBeenCalledExactlyOnceWith({
         name: 'landscape',
         description: 'Compose a wide landscape',
-        body: 'Instructions'
+        body: 'Instructions',
       })
       expect(screen.queryByRole('textbox')).toBeNull()
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'landscape' })).toHaveFocus()
+        expect(screen.getByRole('button', { name: 'landscape' })).toHaveFocus(),
       )
     })
 
@@ -197,17 +197,17 @@ describe('AgentSkillsScreen', () => {
 
       expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute(
         'aria-busy',
-        'true'
+        'true',
       )
       expect(screen.getByRole('textbox', { name: 'Name' })).toBeDisabled()
       expect(
-        screen.getByRole('textbox', { name: 'When to use' })
+        screen.getByRole('textbox', { name: 'When to use' }),
       ).toBeDisabled()
       expect(
-        screen.getByRole('textbox', { name: 'Instructions' })
+        screen.getByRole('textbox', { name: 'Instructions' }),
       ).toBeDisabled()
       expect(
-        screen.getByRole('button', { name: 'Back to skills' })
+        screen.getByRole('button', { name: 'Back to skills' }),
       ).toBeDisabled()
       expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
       await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -216,7 +216,7 @@ describe('AgentSkillsScreen', () => {
       save.resolve(updated)
 
       expect(
-        await screen.findByRole('button', { name: 'landscape' })
+        await screen.findByRole('button', { name: 'landscape' }),
       ).toBeVisible()
     })
 
@@ -226,12 +226,12 @@ describe('AgentSkillsScreen', () => {
 
       await user.type(
         screen.getByRole('textbox', { name: 'Instructions' }),
-        '{Enter}'
+        '{Enter}',
       )
 
       expect(publishSkillPack).not.toHaveBeenCalled()
       expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue(
-        'Instructions\n'
+        'Instructions\n',
       )
     })
 
@@ -239,14 +239,14 @@ describe('AgentSkillsScreen', () => {
       ['Instructions', 'Control'],
       ['Instructions', 'Meta'],
       ['Instructions', 'Alt'],
-      ['When to use', 'Meta']
+      ['When to use', 'Meta'],
     ])(
       'keeps Enter with %s held down in %s from reaching the app-wide shortcuts that run the workflow',
       async ([field, modifier], { onTestFinished }) => {
         const appWideShortcuts = vi.fn()
         window.addEventListener('keydown', appWideShortcuts)
         onTestFinished(() =>
-          window.removeEventListener('keydown', appWideShortcuts)
+          window.removeEventListener('keydown', appWideShortcuts),
         )
         const { user } = mount()
         await openLandscapeForm(user)
@@ -255,10 +255,10 @@ describe('AgentSkillsScreen', () => {
         await user.keyboard(`{${modifier}>}{Enter}{/${modifier}}`)
 
         const enterPresses = appWideShortcuts.mock.calls.filter(
-          ([event]) => event.key === 'Enter'
+          ([event]) => event.key === 'Enter',
         )
         expect(enterPresses).toEqual([])
-      }
+      },
     )
 
     it('saves from Enter in When to use without adding a line break', async () => {
@@ -272,7 +272,7 @@ describe('AgentSkillsScreen', () => {
       expect(publishSkillPack).toHaveBeenCalledWith({
         name: 'landscape',
         description: 'Compose a landscape',
-        body: 'Instructions'
+        body: 'Instructions',
       })
       expect(whenToUse).toHaveValue('Compose a landscape')
 
@@ -289,7 +289,7 @@ describe('AgentSkillsScreen', () => {
 
       expect(publishSkillPack).not.toHaveBeenCalled()
       expect(
-        screen.getByRole('textbox', { name: 'Instructions' })
+        screen.getByRole('textbox', { name: 'Instructions' }),
       ).toHaveAccessibleDescription('Instructions are required')
       expect(whenToUse).toHaveValue('Compose a landscape')
     })
@@ -301,20 +301,20 @@ describe('AgentSkillsScreen', () => {
       await replaceField(
         user,
         'When to use',
-        '\nCompose a\nlandscape\n\nwith clouds\n'
+        '\nCompose a\nlandscape\n\nwith clouds\n',
       )
 
       await waitFor(() =>
         expect(
-          screen.getByRole('textbox', { name: 'When to use' })
-        ).toHaveValue('Compose a landscape with clouds')
+          screen.getByRole('textbox', { name: 'When to use' }),
+        ).toHaveValue('Compose a landscape with clouds'),
       )
     })
 
     it.for([
       ['a tab', 'Compose a\tlandscape'],
       ['a line separator', 'Compose a\u2028landscape'],
-      ['a next-line character', 'Compose a\u0085landscape']
+      ['a next-line character', 'Compose a\u0085landscape'],
     ])(
       'turns %s in pasted text into a space in When to use',
       async ([, pasted]) => {
@@ -325,10 +325,10 @@ describe('AgentSkillsScreen', () => {
 
         await waitFor(() =>
           expect(
-            screen.getByRole('textbox', { name: 'When to use' })
-          ).toHaveValue('Compose a landscape')
+            screen.getByRole('textbox', { name: 'When to use' }),
+          ).toHaveValue('Compose a landscape'),
         )
-      }
+      },
     )
   })
 
@@ -340,8 +340,8 @@ describe('AgentSkillsScreen', () => {
         'When to use',
         '😀'.repeat(1025),
         'do it',
-        'When to use must be 1024 characters or less'
-      ]
+        'When to use must be 1024 characters or less',
+      ],
     ])(
       'sends nothing and moves focus to %s when it is invalid: "$3"',
       async ([label, description, body, message]) => {
@@ -359,9 +359,9 @@ describe('AgentSkillsScreen', () => {
         await waitFor(() => expect(input).toHaveFocus())
         expect(publishSkillPack).not.toHaveBeenCalled()
         expect(
-          screen.getByRole('textbox', { name: 'Instructions' })
+          screen.getByRole('textbox', { name: 'Instructions' }),
         ).toHaveValue(body)
-      }
+      },
     )
 
     it('updates the live body byte count without showing a limit number', async () => {
@@ -378,7 +378,7 @@ describe('AgentSkillsScreen', () => {
 
     it('shows a 400 refusal on one line without the 409 framing, keeps the input and allows another try', async () => {
       vi.mocked(publishSkillPack).mockRejectedValueOnce(
-        new SkillPacksApiError('body is 10241 bytes; the limit is 10240', 400)
+        new SkillPacksApiError('body is 10241 bytes; the limit is 10240', 400),
       )
       const { user } = mount()
       await openLandscapeForm(user)
@@ -390,7 +390,7 @@ describe('AgentSkillsScreen', () => {
       expect(alert).toHaveTextContent('body is 10241 bytes; the limit is 10240')
       expect(alert).not.toHaveTextContent("This change can't be saved")
       expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue(
-        'Updated instructions'
+        'Updated instructions',
       )
       expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
 
@@ -400,7 +400,7 @@ describe('AgentSkillsScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
       expect(
-        await screen.findByRole('button', { name: 'landscape' })
+        await screen.findByRole('button', { name: 'landscape' }),
       ).toBeVisible()
     })
 
@@ -415,13 +415,13 @@ describe('AgentSkillsScreen', () => {
 
       await screen.findByRole('alert')
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus()
+        expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus(),
       )
     })
 
     it('shows a neutral refusal title, the verbatim server message, and hint on 409 while keeping the input', async () => {
       vi.mocked(publishSkillPack).mockRejectedValueOnce(
-        new SkillPacksApiError('total size 25601 exceeds 25600 by 1', 409)
+        new SkillPacksApiError('total size 25601 exceeds 25600 by 1', 409),
       )
       const { user } = mount()
       await openLandscapeForm(user)
@@ -433,16 +433,16 @@ describe('AgentSkillsScreen', () => {
       expect(alert).toHaveTextContent("This change can't be saved")
       expect(alert).toHaveTextContent('total size 25601 exceeds 25600 by 1')
       expect(alert).toHaveTextContent(
-        'Shorten it, or delete another skill to make room.'
+        'Shorten it, or delete another skill to make room.',
       )
       expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue(
-        'Keep the horizon level'
+        'Keep the horizon level',
       )
     })
 
     it('says skills are unavailable and closes the form when the routes answer 404', async () => {
       vi.mocked(publishSkillPack).mockRejectedValueOnce(
-        new SkillPacksApiError('missing', 404)
+        new SkillPacksApiError('missing', 404),
       )
       const { user } = mount()
       await openLandscapeForm(user)
@@ -450,7 +450,7 @@ describe('AgentSkillsScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
       expect(
-        await screen.findByText("Skills aren't available right now.")
+        await screen.findByText("Skills aren't available right now."),
       ).toBeVisible()
       expect(screen.queryByRole('textbox')).toBeNull()
     })
@@ -480,10 +480,10 @@ describe('AgentSkillsScreen', () => {
         expect(screen.queryByText('Discard unsaved changes?')).toBeNull()
         await waitFor(() =>
           expect(
-            screen.getByRole('button', { name: 'landscape' })
-          ).toHaveFocus()
+            screen.getByRole('button', { name: 'landscape' }),
+          ).toHaveFocus(),
         )
-      }
+      },
     )
 
     it.for(['Back to skills', 'Cancel'])(
@@ -500,10 +500,10 @@ describe('AgentSkillsScreen', () => {
 
         await screen.findByRole('heading', { name: 'Edit skill' })
         expect(
-          screen.getByRole('textbox', { name: 'When to use' })
+          screen.getByRole('textbox', { name: 'When to use' }),
         ).toHaveValue('Compose a landscape and more')
         expect(screen.getByRole('textbox', { name: 'Name' })).toBeDisabled()
-      }
+      },
     )
 
     it('drops the draft changes of a skill that is typed back to its saved text', async () => {
@@ -537,7 +537,7 @@ describe('AgentSkillsScreen', () => {
     it('removes the draft changes when the save happens before the draft was written again', async () => {
       const updated = {
         ...LANDSCAPE,
-        body: 'Old draft and saved text'
+        body: 'Old draft and saved text',
       }
       const { user } = mount()
       await openLandscapeForm(user)
@@ -565,13 +565,13 @@ describe('AgentSkillsScreen', () => {
 
       save.resolve(updated)
       await vi.waitFor(() =>
-        expect(useSkillPacksStore().packs).toContainEqual(updated)
+        expect(useSkillPacksStore().packs).toContainEqual(updated),
       )
       vi.mocked(listSkillPacks).mockResolvedValue([updated])
       mount()
 
       expect(
-        await screen.findByRole('list', { name: 'Your skills' })
+        await screen.findByRole('list', { name: 'Your skills' }),
       ).toBeVisible()
       expect(screen.queryByText('Draft changes')).toBeNull()
     })
@@ -581,7 +581,7 @@ describe('AgentSkillsScreen', () => {
       await openLandscapeForm(user)
       await fillField(user, 'When to use', ' and clouds')
       vi.mocked(publishSkillPack).mockRejectedValueOnce(
-        new SkillPacksApiError('The server is busy', 503)
+        new SkillPacksApiError('The server is busy', 503),
       )
       await user.click(screen.getByRole('button', { name: 'Save' }))
       await screen.findByText('The server is busy')
@@ -629,7 +629,7 @@ describe('AgentSkillsScreen', () => {
       await screen.findByRole('list', { name: 'Your skills' })
       expect(telemetry.trackAgentSkillSaved).toHaveBeenCalledExactlyOnceWith({
         mode: 'edit',
-        outcome: 'saved'
+        outcome: 'saved',
       })
       const keys = Object.keys(telemetry.trackAgentSkillSaved.mock.calls[0][0])
       expect(keys).toHaveLength(2)
@@ -638,7 +638,7 @@ describe('AgentSkillsScreen', () => {
 
     it('reports the failure outcome with only mode/outcome keys when saving fails', async () => {
       vi.mocked(publishSkillPack).mockRejectedValueOnce(
-        new SkillPacksApiError('total size 25601 exceeds 25600 by 1', 409)
+        new SkillPacksApiError('total size 25601 exceeds 25600 by 1', 409),
       )
       const { user } = mount()
       await openLandscapeForm(user)
@@ -648,8 +648,8 @@ describe('AgentSkillsScreen', () => {
       await waitFor(() =>
         expect(telemetry.trackAgentSkillSaved).toHaveBeenCalledExactlyOnceWith({
           mode: 'edit',
-          outcome: 'budget_full'
-        })
+          outcome: 'budget_full',
+        }),
       )
       const keys = Object.keys(telemetry.trackAgentSkillSaved.mock.calls[0][0])
       expect(keys).toHaveLength(2)
@@ -689,7 +689,7 @@ describe('AgentSkillsScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
       expect(
-        await screen.findByRole('button', { name: 'landscape' })
+        await screen.findByRole('button', { name: 'landscape' }),
       ).toBeVisible()
     })
   })

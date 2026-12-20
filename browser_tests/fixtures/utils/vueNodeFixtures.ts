@@ -12,6 +12,7 @@ export class VueNodeFixture {
   public readonly header: Locator
   public readonly title: Locator
   public readonly titleEditor: TitleEditor
+  public readonly inputSlots: Locator
   public readonly body: Locator
   public readonly pinIndicator: Locator
   public readonly collapseButton: Locator
@@ -30,6 +31,7 @@ export class VueNodeFixture {
     this.header = locator.locator('[data-testid^="node-header-"]')
     this.title = locator.getByTestId('node-title')
     this.titleEditor = new TitleEditor(locator)
+    this.inputSlots = locator.locator('.lg-slot--input')
     this.body = locator.locator('[data-testid^="node-body-"]')
     this.pinIndicator = locator.getByTestId(TestIds.node.pinIndicator)
     this.collapseButton = locator.getByTestId('node-collapse-button')
@@ -42,7 +44,7 @@ export class VueNodeFixture {
     this.priceBadge = locator.getByTestId('node-badge-group-credits')
     this.stateOutline = locator.getByTestId('node-state-outline-overlay')
     this.executionOutline = this.stateOutline.and(
-      locator.page().locator('.border-primary')
+      locator.page().locator('.border-primary'),
     )
     const bottomRight = locator.getByRole('button', { name: 'bottom-right' })
     this.resize = { bottomRight }
@@ -58,6 +60,21 @@ export class VueNodeFixture {
     await this.titleEditor.setTitle(value)
   }
 
+  async renameInputSlot(label: string, newLabel: string): Promise<void> {
+    await this.inputSlots.getByText(label, { exact: true }).dblclick()
+    const editor = this.inputSlots.getByRole('textbox')
+    await editor.fill(newLabel)
+    await editor.press('Enter')
+  }
+
+  async doubleClickBody(): Promise<void> {
+    const header = await this.header.boundingBox()
+    if (!header) throw new Error('Node header not found')
+    await this.root.dblclick({
+      position: { x: header.width / 3, y: header.height + 8 },
+    })
+  }
+
   async select() {
     await this.header.click()
   }
@@ -69,7 +86,7 @@ export class VueNodeFixture {
   async expectFocusOutline(visible: boolean): Promise<void> {
     await expect(this.stateOutline).toHaveCSS(
       'outline-style',
-      visible ? 'auto' : 'none'
+      visible ? 'auto' : 'none',
     )
   }
 
@@ -79,10 +96,10 @@ export class VueNodeFixture {
       .poll(() =>
         image.evaluate((img: HTMLImageElement) => ({
           filename: new URL(img.src, document.baseURI).searchParams.get(
-            'filename'
+            'filename',
           ),
-          loaded: img.complete && img.naturalWidth > 0
-        }))
+          loaded: img.complete && img.naturalWidth > 0,
+        })),
       )
       .toEqual({ filename, loaded: true })
   }
@@ -117,12 +134,12 @@ export class VueNodeFixture {
       typeof nameOrLocator === 'string'
         ? slotLocators
             .filter({
-              has: this.root.page().getByText(nameOrLocator, { exact: true })
+              has: this.root.page().getByText(nameOrLocator, { exact: true }),
             })
             .or(
               this.root
                 .locator('.lg-slot')
-                .and(this.root.getByLabel(nameOrLocator, { exact: true }))
+                .and(this.root.getByLabel(nameOrLocator, { exact: true })),
             )
         : slotLocators.filter({ has: nameOrLocator })
     return filteredLocator.getByTestId('slot-connection-dot')
@@ -143,7 +160,7 @@ export class VueNodeFixture {
   /** Locator for the widget row whose control is labeled `name`. */
   widgetRow(name: string): Locator {
     return this.root.getByTestId('node-widget').filter({
-      has: this.locator.page().getByLabel(name, { exact: true })
+      has: this.locator.page().getByLabel(name, { exact: true }),
     })
   }
 
@@ -159,7 +176,7 @@ export class VueNodeFixture {
         return Math.abs(
           textarea.clientHeight -
             padding -
-            lines * Number.parseFloat(style.lineHeight)
+            lines * Number.parseFloat(style.lineHeight),
         )
       }, lines)
   }
@@ -167,7 +184,7 @@ export class VueNodeFixture {
   /** Client-pixel distance between each rendered slot dot's center and the link endpoint `getInputPos`/`getOutputPos` gives it, read in one task. */
   async slotEndpointDeviations(): Promise<Record<string, number>> {
     const nodeId = toNodeId(
-      (await this.root.getAttribute('data-node-id')) ?? ''
+      (await this.root.getAttribute('data-node-id')) ?? '',
     )
     return this.root.evaluate((nodeElement, nodeId) => {
       const canvas = window.app!.canvas
@@ -175,7 +192,7 @@ export class VueNodeFixture {
       const canvasRect = canvas.canvas.getBoundingClientRect()
       const deviations: Record<string, number> = {}
       for (const dot of nodeElement.querySelectorAll<HTMLElement>(
-        '[data-slot-key]'
+        '[data-slot-key]',
       )) {
         const key = dot.dataset.slotKey!
         const match = /-(in|out)-(\d+)$/.exec(key)
@@ -183,11 +200,13 @@ export class VueNodeFixture {
         if (!match || rect.width === 0) continue
         const index = Number(match[2])
         const [x, y] = canvas.ds.convertOffsetToCanvas(
-          match[1] === 'in' ? node.getInputPos(index) : node.getOutputPos(index)
+          match[1] === 'in'
+            ? node.getInputPos(index)
+            : node.getOutputPos(index),
         )
         deviations[key] = Math.hypot(
           x + canvasRect.left - (rect.left + rect.width / 2),
-          y + canvasRect.top - (rect.top + rect.height / 2)
+          y + canvasRect.top - (rect.top + rect.height / 2),
         )
       }
       return deviations
@@ -208,13 +227,13 @@ export class VueNodeFixture {
   async resizeFromCorner(
     corner: CompassCorners,
     deltaX: number,
-    deltaY: number
+    deltaY: number,
   ): Promise<void> {
     await this.dragHandle(
       this.getResizeHandle(corner),
       deltaX,
       deltaY,
-      corner === 'NW' ? { x: 1, y: 1 } : undefined
+      corner === 'NW' ? { x: 1, y: 1 } : undefined,
     )
   }
 
@@ -223,7 +242,7 @@ export class VueNodeFixture {
     handle: Locator,
     deltaX: number,
     deltaY: number,
-    position?: { x: number; y: number }
+    position?: { x: number; y: number },
   ): Promise<void> {
     await handle.hover({ position })
     const box = await handle.boundingBox()
@@ -237,7 +256,7 @@ export class VueNodeFixture {
     await page.mouse.move(startX, startY)
     await page.mouse.down()
     await page.mouse.move(startX + deltaX, startY + deltaY, {
-      steps: 5
+      steps: 5,
     })
     await page.mouse.up()
   }

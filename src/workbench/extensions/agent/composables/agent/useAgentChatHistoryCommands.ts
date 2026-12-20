@@ -11,12 +11,12 @@ import type { ToastId } from '@/types/toastId'
 
 import {
   agentRequestFailureFingerprint,
-  describeAgentRequestFailure
+  describeAgentRequestFailure,
 } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
 import type { AgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import {
   isLoopbackOnlyRefusal,
-  rateLimitReporting
+  rateLimitReporting,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
@@ -69,7 +69,7 @@ export function useAgentChatHistoryCommands({
   workflowIds,
   provisionalTitles,
   surfaceError,
-  leaveDeletedChat
+  leaveDeletedChat,
 }: AgentChatHistoryCommandsOptions) {
   const { t } = useI18n()
   const toast = useToast()
@@ -87,7 +87,7 @@ export function useAgentChatHistoryCommands({
     reportError(new Error('Agent thread list ended before its last page'), {
       surface: 'agent',
       errorType: 'agent_thread_list_load_failed',
-      tags: { reason }
+      tags: { reason },
     })
     if (announce) {
       warnedIncompleteReasons.add(reason)
@@ -97,7 +97,7 @@ export function useAgentChatHistoryCommands({
       'thread_list_load_failed',
       'pre_acceptance',
       announce ? 'toast' : 'none',
-      { retryable: false }
+      { retryable: false },
     )
   }
 
@@ -124,9 +124,9 @@ export function useAgentChatHistoryCommands({
           tags: diagnostics,
           fingerprint: agentRequestFailureFingerprint(
             'agent_thread_list_load_failed',
-            diagnostics
+            diagnostics,
           ),
-          ...rateLimitReporting(error)
+          ...rateLimitReporting(error),
         })
         const loopbackOnly = isLoopbackOnlyRefusal(error)
         if (loopbackOnly) {
@@ -140,10 +140,10 @@ export function useAgentChatHistoryCommands({
           loopbackOnly ? 'inline_notice' : uiTreatment,
           {
             retryable: isRetryableRequestFailure(error, false),
-            diagnostics
-          }
+            diagnostics,
+          },
         )
-      }
+      },
     })
 
   async function refreshHistory(
@@ -181,7 +181,7 @@ export function useAgentChatHistoryCommands({
 
   function forgetChatLocally(
     id: string,
-    { discardLiveThread = true }: { discardLiveThread?: boolean } = {}
+    { discardLiveThread = true }: { discardLiveThread?: boolean } = {},
   ): void {
     dismissDeleteFailureToast(id)
     session.forgetChat(id)
@@ -189,7 +189,7 @@ export function useAgentChatHistoryCommands({
       for (const clientMessageId of session.discardThread(id)) {
         composerStore.clearPendingSendDraft(clientMessageId)
         composerStore.releaseRetainedAssets(
-          pendingAssetOwnerKey(clientMessageId)
+          pendingAssetOwnerKey(clientMessageId),
         )
       }
     }
@@ -217,8 +217,8 @@ export function useAgentChatHistoryCommands({
           toast.dismiss(toastId)
           if (!isCurrentToast || history.isDeleted(id)) return
           retry()
-        }
-      }
+        },
+      },
     })
   }
 
@@ -243,14 +243,14 @@ export function useAgentChatHistoryCommands({
         tags: diagnostics,
         fingerprint: agentRequestFailureFingerprint(
           'agent_thread_delete_failed',
-          diagnostics
-        )
+          diagnostics,
+        ),
       })
       notifyDeleteChatFailed(id, retry)
     },
     onFallbackRefresh: () => {
       void refreshHistory('none')
-    }
+    },
   })
 
   // A deleted cloud workflow takes its chats with it.
@@ -270,17 +270,17 @@ export function useAgentChatHistoryCommands({
         bindingStore.unbindWorkflow(deletedWorkflowId)
         for (const deleted of history.dropByWorkflow(deletedWorkflowId)) {
           forgetChatLocally(deleted.id, {
-            discardLiveThread: deleted.id !== session.threadId()
+            discardLiveThread: deleted.id !== session.threadId(),
           })
         }
         const remembered = openChats.recall(deletedWorkflowId)
         if (remembered !== undefined) {
           forgetChatLocally(remembered, {
-            discardLiveThread: remembered !== session.threadId()
+            discardLiveThread: remembered !== session.threadId(),
           })
         }
       })
-    })
+    }),
   )
 
   return {
@@ -290,6 +290,6 @@ export function useAgentChatHistoryCommands({
     hasCompleteCoverage,
     renameCurrentChat,
     renameChat,
-    deleteChat
+    deleteChat,
   }
 }

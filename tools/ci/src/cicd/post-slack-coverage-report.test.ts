@@ -4,7 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -30,7 +30,7 @@ if [[ -n "\${CURL_FAILS:-}" ]]; then
 fi
 printf '%s' "$SLACK_RESPONSE"
 `,
-    { mode: 0o755 }
+    { mode: 0o755 },
   )
 
   return {
@@ -47,12 +47,12 @@ printf '%s' "$SLACK_RESPONSE"
           SLACK_RESPONSE: response,
           SLACK_PAYLOAD: PAYLOAD,
           SLACK_BOT_TOKEN: 'xoxb-test',
-          ...(channel === undefined ? {} : { SLACK_CHANNEL_ID: channel })
-        }
+          ...(channel === undefined ? {} : { SLACK_CHANNEL_ID: channel }),
+        },
       })
       return {
         status: result.status,
-        output: `${result.stdout}${result.stderr}`
+        output: `${result.stdout}${result.stderr}`,
       }
     },
     postedBody(): unknown {
@@ -61,7 +61,7 @@ printf '%s' "$SLACK_RESPONSE"
     },
     [Symbol.dispose]() {
       rmSync(root, { recursive: true, force: true })
-    }
+    },
   }
 }
 
@@ -76,7 +76,7 @@ describe('post-slack-coverage-report.sh', () => {
     expect(fixture.postedBody()).toEqual({
       text: 'Coverage improved!',
       blocks: [],
-      channel: 'C0NEWCHANNEL'
+      channel: 'C0NEWCHANNEL',
     })
   })
 
@@ -90,7 +90,7 @@ describe('post-slack-coverage-report.sh', () => {
     expect(result.status).toBe(0)
     expect(fixture.postedBody()).toMatchObject({ channel: 'C0AP09LKRDZ' })
     expect(result.output).toContain(
-      '::warning::Repository variable COVERAGE_SLACK_CHANNEL_ID is unset'
+      '::warning::Repository variable COVERAGE_SLACK_CHANNEL_ID is unset',
     )
   })
 
@@ -102,7 +102,7 @@ describe('post-slack-coverage-report.sh', () => {
     ['{"ok":false,"error":"not_in_channel"}', 'not_in_channel'],
     ['{"ok":false,"error":"invalid_auth"}', 'invalid_auth'],
     ['<html>502 Bad Gateway</html>', '<html>502 Bad Gateway</html>'],
-    ['', 'empty response']
+    ['', 'empty response'],
   ])('fails on a 200 that answers %s', ([response, reported]) => {
     using fixture = slackFixture()
 
@@ -110,7 +110,7 @@ describe('post-slack-coverage-report.sh', () => {
 
     expect(result.status).toBe(1)
     expect(result.output).toContain(
-      `::error::Slack rejected the coverage report: ${reported}`
+      `::error::Slack rejected the coverage report: ${reported}`,
     )
   })
 
@@ -121,7 +121,7 @@ describe('post-slack-coverage-report.sh', () => {
 
     expect(result.status).toBe(1)
     expect(result.output).toContain(
-      '::error::Could not reach Slack to post the coverage report.'
+      '::error::Could not reach Slack to post the coverage report.',
     )
   })
 })

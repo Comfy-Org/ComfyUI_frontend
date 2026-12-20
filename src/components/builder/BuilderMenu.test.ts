@@ -16,7 +16,7 @@ vi.mock(import('@/composables/useAppMode'))
 vi.mock(import('@/composables/useErrorHandling'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { rootGraph: { extra: {} } }
+  app: { rootGraph: { extra: {} } },
 }))
 
 const i18n = createI18n({
@@ -26,12 +26,12 @@ const i18n = createI18n({
     en: {
       builderMenu: {
         enterAppMode: 'Enter app mode',
-        exitAppBuilder: 'Exit app builder'
+        exitAppBuilder: 'Exit app builder',
       },
       g: { save: 'Save' },
-      linearMode: { appModeToolbar: { appBuilder: 'App builder' } }
-    }
-  }
+      linearMode: { appModeToolbar: { appBuilder: 'App builder' } },
+    },
+  },
 })
 
 describe('BuilderMenu', () => {
@@ -59,7 +59,7 @@ describe('BuilderMenu', () => {
     const error = new Error('save failed')
     rejectSave(error)
     await waitFor(() =>
-      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(error)
+      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(error),
     )
     expect(screen.getByRole('menu')).toBeVisible()
 
@@ -68,7 +68,7 @@ describe('BuilderMenu', () => {
 
     await user.click(screen.getByRole('menuitem', { name: 'Save' }))
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
   })
 })

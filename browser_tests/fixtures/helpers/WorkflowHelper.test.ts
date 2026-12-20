@@ -16,9 +16,9 @@ describe('WorkflowHelper draft workflows', () => {
     workflow = new WorkflowHelper(
       fromPartial<ComfyPage>({
         page: {
-          evaluate: vi.fn(async (callback: () => unknown) => callback())
-        }
-      })
+          evaluate: vi.fn(async (callback: () => unknown) => callback()),
+        },
+      }),
     )
   })
 
@@ -27,8 +27,8 @@ describe('WorkflowHelper draft workflows', () => {
       ...booleanWorkflow,
       nodes: booleanWorkflow.nodes.map((node) => ({
         ...node,
-        widgets_values: [false]
-      }))
+        widgets_values: [false],
+      })),
     }
     localStorage.setItem('Comfy.Workflow.DraftIndex.v2:ws-1', 'not a payload')
     localStorage.setItem('unrelated', 'not JSON')
@@ -36,20 +36,20 @@ describe('WorkflowHelper draft workflows', () => {
       'Comfy.Workflow.Draft.v2:ws-1:original',
       JSON.stringify({
         data: JSON.stringify(booleanWorkflow),
-        updatedAt: 1
-      } satisfies DraftPayloadV2)
+        updatedAt: 1,
+      } satisfies DraftPayloadV2),
     )
     localStorage.setItem(
       'Comfy.Workflow.Draft.v2:ws-2:edited',
       JSON.stringify({
         data: JSON.stringify(editedWorkflow),
-        updatedAt: 2
-      } satisfies DraftPayloadV2)
+        updatedAt: 2,
+      } satisfies DraftPayloadV2),
     )
 
     expect(await workflow.getDraftWorkflows()).toEqual([
       booleanWorkflow,
-      editedWorkflow
+      editedWorkflow,
     ])
   })
 
@@ -70,9 +70,9 @@ describe('WorkflowHelper draft workflows', () => {
       name: 'workflow',
       rawPayload: JSON.stringify({
         data: 'not JSON',
-        updatedAt: 1
-      } satisfies DraftPayloadV2)
-    }
+        updatedAt: 1,
+      } satisfies DraftPayloadV2),
+    },
   ])('rejects malformed $name JSON', async ({ rawPayload }) => {
     localStorage.setItem('Comfy.Workflow.Draft.v2:ws-1:invalid', rawPayload)
 
@@ -82,7 +82,7 @@ describe('WorkflowHelper draft workflows', () => {
   it.for([
     { name: 'payload', rawPayload: 'null' },
     { name: 'payload data', rawPayload: '{"data":false}' },
-    { name: 'workflow', rawPayload: '{"data":"null"}' }
+    { name: 'workflow', rawPayload: '{"data":"null"}' },
   ])('rejects a wrong-shaped $name', async ({ rawPayload }) => {
     localStorage.setItem('Comfy.Workflow.Draft.v2:ws-1:invalid', rawPayload)
 

@@ -4,7 +4,7 @@ import type {
   configureErrorReporter as realConfigureErrorReporter,
   flushErrorReports as realFlushErrorReports,
   markErrorReported as realMarkErrorReported,
-  reportError as realReportError
+  reportError as realReportError,
 } from '@comfyorg/telemetry/reportError'
 
 export const reportError = vi.fn<typeof realReportError>()

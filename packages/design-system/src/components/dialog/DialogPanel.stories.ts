@@ -23,8 +23,8 @@ const meta: Meta<typeof DialogPanel> = {
           <Button variant="destructive" size="lg">Leave</Button>
         </template>
       </DialogPanel>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta

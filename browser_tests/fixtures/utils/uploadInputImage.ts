@@ -6,7 +6,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 export async function uploadInputImage(
   comfyPage: ComfyPage,
   name: string,
-  buffer: Buffer
+  buffer: Buffer,
 ) {
   const response = await comfyPage.page.request.post(
     `${comfyPage.url}/api/upload/image`,
@@ -14,9 +14,9 @@ export async function uploadInputImage(
       multipart: {
         image: { name, mimeType: 'image/png', buffer },
         overwrite: 'true',
-        type: 'input'
-      }
-    }
+        type: 'input',
+      },
+    },
   )
   expect(response.ok()).toBe(true)
 }

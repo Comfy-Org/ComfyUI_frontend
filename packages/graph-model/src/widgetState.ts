@@ -5,7 +5,7 @@ import type { WidgetValue } from './widgetValue'
 export interface WidgetState<
   TValue = WidgetValue,
   TType extends string = string,
-  TOptions extends IWidgetOptions = IWidgetOptions
+  TOptions extends IWidgetOptions = IWidgetOptions,
 > extends Pick<
   IBaseWidget<TValue, TType, TOptions>,
   | 'name'
@@ -23,7 +23,7 @@ export interface WidgetState<
 export type WidgetStateInit<
   TValue = WidgetValue,
   TType extends string = string,
-  TOptions extends IWidgetOptions = IWidgetOptions
+  TOptions extends IWidgetOptions = IWidgetOptions,
 > = Omit<WidgetState<TValue, TType, TOptions>, 'nodeId' | 'name' | 'y'> & {
   name?: string
   y?: number

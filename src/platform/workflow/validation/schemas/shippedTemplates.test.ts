@@ -9,7 +9,7 @@ const TEMPLATES_DIR = process.env.COMFYUI_TEMPLATES_DIR
 const NON_WORKFLOW_ASSETS = new Set([
   'fuse_options.json',
   'index_logo.json',
-  'index.schema.json'
+  'index.schema.json',
 ])
 
 interface KnownUnloadable {
@@ -65,7 +65,7 @@ function readCorpus(dir: string): Corpus {
 }
 
 async function validationError(
-  graph: Record<string, unknown>
+  graph: Record<string, unknown>,
 ): Promise<string | null> {
   let error = ''
   const validated = await validateComfyWorkflow(graph, (detail) => {
@@ -88,7 +88,7 @@ describe.skipIf(!TEMPLATES_DIR)('shipped workflow templates', () => {
   it('every file that looks like a template is readable as a graph', () => {
     expect(
       corpus.unreadable,
-      'a malformed template would otherwise be dropped silently instead of failing'
+      'a malformed template would otherwise be dropped silently instead of failing',
     ).toEqual([])
   })
 
@@ -102,21 +102,21 @@ describe.skipIf(!TEMPLATES_DIR)('shipped workflow templates', () => {
         const error = await validationError(graph)
         if (error)
           failures.push(
-            `${file} (saved by ${savedBy(graph)}): ${firstLine(error)}`
+            `${file} (saved by ${savedBy(graph)}): ${firstLine(error)}`,
           )
       }
       expect(
         failures,
-        'fix the template or list it in KNOWN_UNLOADABLE'
+        'fix the template or list it in KNOWN_UNLOADABLE',
       ).toEqual([])
-    }
+    },
   )
 
   it('no entry in the known-unloadable list has been fixed, or started failing for a new reason', async () => {
     const present = new Set(corpus.templates.map(({ file }) => file))
     const stale: string[] = []
     for (const [file, { reason, matches }] of Object.entries(
-      KNOWN_UNLOADABLE
+      KNOWN_UNLOADABLE,
     )) {
       if (!present.has(file)) {
         stale.push(`${file} is no longer shipped (${reason})`)
@@ -137,17 +137,17 @@ describe.skipIf(!TEMPLATES_DIR)('shipped workflow templates', () => {
       const unmatched = issues.filter((issue) => !matches.test(issue))
       if (unmatched.length === issues.length) {
         stale.push(
-          `${file} no longer fails for the recorded reason (${reason}); it now fails with: ${firstLine(error)}`
+          `${file} no longer fails for the recorded reason (${reason}); it now fails with: ${firstLine(error)}`,
         )
       } else if (unmatched.length > 0) {
         stale.push(
-          `${file} still fails for the recorded reason (${reason}) but a new issue is layered on top: ${firstLine(unmatched.join('; '))}`
+          `${file} still fails for the recorded reason (${reason}) but a new issue is layered on top: ${firstLine(unmatched.join('; '))}`,
         )
       }
     }
     expect(
       stale,
-      'remove fixed entries from KNOWN_UNLOADABLE, or update the recorded reason if a new regression is layered on top'
+      'remove fixed entries from KNOWN_UNLOADABLE, or update the recorded reason if a new regression is layered on top',
     ).toEqual([])
   })
 })

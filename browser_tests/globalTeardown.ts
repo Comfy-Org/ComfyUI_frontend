@@ -19,7 +19,7 @@ export default async function globalTeardown() {
     const mcr = MCR({
       outputDir: COVERAGE_OUTPUT_DIR,
       reports: [['lcovonly', { file: 'coverage.lcov' }], ['text-summary']],
-      sourceFilter: coverageSourceFilter
+      sourceFilter: coverageSourceFilter,
     })
     await mcr.generate()
   }

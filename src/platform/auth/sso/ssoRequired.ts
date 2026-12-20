@@ -4,7 +4,7 @@ import type { SsoRequiredTrigger } from '@comfyorg/account-core/telemetry'
 import {
   isAccountOutsideOrganizationRefusal,
   isSsoRequiredRefusal,
-  ssoRequiredOrganizationId
+  ssoRequiredOrganizationId,
 } from '@comfyorg/account-core/sso'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -12,12 +12,12 @@ import { t } from '@/i18n'
 import type { SsoRequiredContext } from '@/platform/auth/sso/ssoRequiredContext'
 import {
   ACCOUNT_OUTSIDE_ORGANIZATION_DIALOG_KEY,
-  SSO_REQUIRED_DIALOG_KEY
+  SSO_REQUIRED_DIALOG_KEY,
 } from '@/platform/auth/sso/ssoRequiredDialogKey'
 import { presentInline } from '@/platform/auth/sso/ssoRequiredInline'
 import {
   abandonSsoFlow,
-  trackSsoRequiredShown
+  trackSsoRequiredShown,
 } from '@/platform/auth/sso/ssoTelemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -32,15 +32,15 @@ import { useDialogStore } from '@/stores/dialogStore'
  */
 export function presentSsoRequired(
   trigger: SsoRequiredTrigger,
-  context: SsoRequiredContext = {}
+  context: SsoRequiredContext = {},
 ): boolean {
   if (!useFeatureFlags().flags.ssoEnabled) return false
   const dialogStore = useDialogStore()
   const known = {
     ...omitBy(context, (value) => value === undefined),
     ...('organizationId' in context && {
-      organizationId: context.organizationId
-    })
+      organizationId: context.organizationId,
+    }),
   }
   if (presentInline(known, trigger)) return true
   void import('@/platform/auth/sso/SsoRequiredDialogContent.vue')
@@ -48,7 +48,7 @@ export function presentSsoRequired(
       if (dialogStore.isDialogOpen(SSO_REQUIRED_DIALOG_KEY)) {
         dialogStore.updateDialog({
           key: SSO_REQUIRED_DIALOG_KEY,
-          contentProps: known
+          contentProps: known,
         })
         return
       }
@@ -59,17 +59,17 @@ export function presentSsoRequired(
         props: known,
         dialogComponentProps: {
           headless: true,
-          onClose: abandonSsoFlow
-        }
+          onClose: abandonSsoFlow,
+        },
       })
     })
     .catch((error: unknown) => {
       reportError(error, {
         surface: 'auth',
-        errorType: 'failure_loading_sso_required_dialog'
+        errorType: 'failure_loading_sso_required_dialog',
       })
       useToast().error(t('auth.sso.required.title'), {
-        description: t('auth.sso.required.body')
+        description: t('auth.sso.required.body'),
       })
     })
   return true
@@ -87,17 +87,17 @@ function presentAccountOutsideOrganization(): boolean {
         key: ACCOUNT_OUTSIDE_ORGANIZATION_DIALOG_KEY,
         component,
         dialogComponentProps: {
-          headless: true
-        }
+          headless: true,
+        },
       })
     })
     .catch((error: unknown) => {
       reportError(error, {
         surface: 'auth',
-        errorType: 'failure_loading_sso_outside_organization_dialog'
+        errorType: 'failure_loading_sso_outside_organization_dialog',
       })
       useToast().error(t('auth.sso.outsideOrganization.title'), {
-        description: t('auth.sso.outsideOrganization.body')
+        description: t('auth.sso.outsideOrganization.body'),
       })
     })
   return true
@@ -111,7 +111,7 @@ export function presentForRefusal(status: number, body: unknown): boolean {
   return (
     isSsoRequiredRefusal(status, body) &&
     presentSsoRequired('api_key', {
-      organizationId: ssoRequiredOrganizationId(body)
+      organizationId: ssoRequiredOrganizationId(body),
     })
   )
 }

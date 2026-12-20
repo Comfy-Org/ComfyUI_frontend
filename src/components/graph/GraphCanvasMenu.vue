@@ -55,7 +55,8 @@
           :class="
             cn(
               'size-8 p-0',
-              settingStore.get('Comfy.Minimap.Visible') && 'not-active:bg-muted'
+              settingStore.get('Comfy.Minimap.Visible') &&
+                'not-active:bg-muted',
             )
           "
           @click="onMinimapToggleClick"
@@ -69,7 +70,7 @@
           :class="
             cn(
               'size-8 p-0',
-              linkVisibilityMode !== 'hideHidden' && 'not-active:bg-muted'
+              linkVisibilityMode !== 'hideHidden' && 'not-active:bg-muted',
             )
           "
           :aria-label="linkVisibilityLabel"
@@ -118,19 +119,19 @@ const linkVisibilityMode = computed(getLinkVisibilityMode)
 const linkVisibilityIcon: Record<LinkVisibilityMode, string> = {
   hideHidden: 'icon-[lucide--route]',
   showAll: 'icon-[lucide--scan-eye]',
-  hideAll: 'icon-[lucide--route-off]'
+  hideAll: 'icon-[lucide--route-off]',
 }
 
 // Computed properties for command text
 const fitViewCommandText = computed(() =>
   formatKeySequence(
-    commandStore.getCommand('Comfy.Canvas.FitView')
-  ).toUpperCase()
+    commandStore.getCommand('Comfy.Canvas.FitView'),
+  ).toUpperCase(),
 )
 const minimapCommandText = computed(() =>
   formatKeySequence(
-    commandStore.getCommand('Comfy.Canvas.ToggleMinimap')
-  ).toUpperCase()
+    commandStore.getCommand('Comfy.Canvas.ToggleMinimap'),
+  ).toUpperCase(),
 )
 
 // Computed properties for tooltip and aria-label texts
@@ -147,7 +148,7 @@ const minimapLabel = computed(() => {
   return shortcut ? `${label} (${shortcut})` : label
 })
 const linkVisibilityLabel = computed(() =>
-  t(`graphCanvasMenu.linkVisibility.${linkVisibilityMode.value}`)
+  t(`graphCanvasMenu.linkVisibility.${linkVisibilityMode.value}`),
 )
 onMounted(() => {
   canvasStore.initScaleSync()
@@ -159,7 +160,7 @@ onMounted(() => {
 const onMinimapToggleClick = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'graph_menu_minimap_toggle_clicked',
-    element_group: 'graph_menu'
+    element_group: 'graph_menu',
   })
   void commandStore.execute('Comfy.Canvas.ToggleMinimap')
 }
@@ -170,7 +171,7 @@ const onMinimapToggleClick = () => {
 const onLinkVisibilityToggleClick = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'graph_menu_hide_links_toggle_clicked',
-    element_group: 'graph_menu'
+    element_group: 'graph_menu',
   })
   void commandStore.execute('Comfy.Canvas.CycleLinkVisibility')
 }

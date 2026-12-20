@@ -1,9 +1,13 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
-import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
+import {
+  mockViewFiles,
+  transparentPng,
+} from '@e2e/fixtures/utils/viewFileMocks'
 
 declare global {
   interface Window {
@@ -35,10 +39,10 @@ const IMAGE_ASSET: Asset = {
   mime_type: 'image/png',
   preview_url: `/api/view?filename=${PREVIEW_FILENAME}&type=output`,
   created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString()
+  updated_at: new Date().toISOString(),
 }
 const IMAGE_ROW_NAME = 'output_list-001'
-// ADR-ASSETS-DRAG-DROP-0035: the drag URI names the asset's file, never its
+// ADR-ASSETS-DRAG-DROP-asset-card-drag-uses-file-url: the drag URI names the asset's file, never its
 // preview, so it resolves through the assets-API content endpoint.
 const ASSET_CONTENT_PATH = `/api/assets/${IMAGE_ASSET.id}/content`
 
@@ -59,20 +63,28 @@ const test = comfyPageFixture.extend<{
           return route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(makeAssetsResponse([]))
+            body: JSON.stringify(makeAssetsResponse([])),
           })
         }
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(makeAssetsResponse([IMAGE_ASSET]))
+          body: JSON.stringify(makeAssetsResponse([IMAGE_ASSET])),
         })
       })
-      await mockViewFiles(page, { [PREVIEW_FILENAME]: {} })
+      const contentPattern = `**${ASSET_CONTENT_PATH}**`
+      await page.route(contentPattern, (route) =>
+        route.fulfill({ contentType: 'image/png', body: transparentPng }),
+      )
+      await mockViewFiles(page, {
+        [PREVIEW_FILENAME]: {},
+        [IMAGE_ASSET.name]: {},
+      })
       await use()
+      await page.unroute(contentPattern)
       await page.unroute(pattern)
     },
-    { auto: true }
+    { auto: true },
   ],
   stubInputFiles: [
     async ({ page }, use) => {
@@ -81,19 +93,19 @@ const test = comfyPageFixture.extend<{
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify([])
-        })
+          body: JSON.stringify([]),
+        }),
       )
       await use()
       await page.unroute(pattern)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 test.describe('Assets list view thumbnail drag', { tag: '@cloud' }, () => {
   test('dragging a list row thumbnail does not throw NotSupportedError', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -108,7 +120,7 @@ test.describe('Assets list view thumbnail drag', { tag: '@cloud' }, () => {
     const thumbnail = row.locator('img')
     await expect(thumbnail).toBeVisible()
     const box = await thumbnail.boundingBox()
-    if (!box) throw new Error('list row thumbnail has no layout box')
+    assert(box, 'list row thumbnail has no layout box')
 
     using consoleErrors = collectConsoleErrors(comfyPage.page)
 
@@ -121,28 +133,28 @@ test.describe('Assets list view thumbnail drag', { tag: '@cloud' }, () => {
           window.__lastDragStartPayload = dt
             ? {
                 types: Array.from(dt.types),
-                uriList: dt.getData('text/uri-list')
+                uriList: dt.getData('text/uri-list'),
               }
             : null
         },
-        { once: true }
+        { once: true },
       )
     })
 
     await comfyPage.page.mouse.move(
       box.x + box.width / 2,
-      box.y + box.height / 2
+      box.y + box.height / 2,
     )
     await comfyPage.page.mouse.down()
     await comfyPage.page.mouse.move(box.x + box.width + 200, box.y + 40, {
-      steps: 10
+      steps: 10,
     })
     await comfyPage.page.mouse.up()
 
     await expect.poll(() => consoleErrors.errors).toEqual([])
 
     const dragStartPayload = await comfyPage.page.evaluate(
-      () => window.__lastDragStartPayload
+      () => window.__lastDragStartPayload,
     )
     expect(dragStartPayload).not.toBeNull()
     expect(dragStartPayload?.types).toContain('application/x-comfy-asset-info')

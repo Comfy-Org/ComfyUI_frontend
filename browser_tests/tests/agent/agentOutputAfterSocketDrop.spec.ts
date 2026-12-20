@@ -12,7 +12,7 @@ test.describe(
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
     test('shows the output on its node once the socket reconnects', async ({
-      rig: { harness, execution }
+      rig: { harness, execution },
     }) => {
       const jobId = 'agent-exec-server-run-pm-2123'
 
@@ -24,7 +24,7 @@ test.describe(
       await test.step('the run finishes without a frame, then the socket drops', async () => {
         await execution.recordCompletedJob(jobId, {
           nodeId: String(SOURCE_NODE_ID),
-          filename: OUTPUT_FILENAME
+          filename: OUTPUT_FILENAME,
         })
         harness.hostSocket.send(runSuccessFrameFor(jobId))
         const connectionsBeforeDrop = harness.hostSocket.comfyConnectionCount()
@@ -40,5 +40,5 @@ test.describe(
         await expect(nodeImage).toHaveAttribute('src', OUTPUT_SRC)
       })
     })
-  }
+  },
 )

@@ -30,7 +30,7 @@ const { asset } = defineProps<{
 }>()
 
 const { textContent } = useTextFileContent(() => ({
-  url: asset.preview_url || asset.src
+  url: asset.preview_url || asset.src,
 }))
 
 const snippet = computed(() => textContent.value.slice(0, MAX_SNIPPET_LENGTH))

@@ -26,7 +26,7 @@ import type { TableSortDirection } from './tableUtils'
 const { class: className } = defineProps<{ class?: HTMLAttributes['class'] }>()
 
 const direction = defineModel<TableSortDirection | null>('direction', {
-  default: null
+  default: null,
 })
 
 function toggle() {

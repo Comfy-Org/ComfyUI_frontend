@@ -34,7 +34,7 @@ export class LocalWidgetWrites {
       (op) =>
         isTopLevelSetWidget(op) &&
         this.lift(registerKey(op.node_id, op.widget), op.value) &&
-        this.turnedAway.delete(registerKey(op.node_id, op.widget))
+        this.turnedAway.delete(registerKey(op.node_id, op.widget)),
     )
   }
 
@@ -79,7 +79,7 @@ function isTopLevelSetWidget(op: GraphOperation): op is SetWidgetOp {
 }
 
 function topLevelSetWidgetOps(
-  operations: readonly GraphOperation[]
+  operations: readonly GraphOperation[],
 ): SetWidgetOp[] {
   return operations.filter(isTopLevelSetWidget)
 }

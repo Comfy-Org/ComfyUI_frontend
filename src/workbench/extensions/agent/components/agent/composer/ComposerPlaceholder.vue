@@ -20,7 +20,7 @@ const placeholderHint = computed(() => {
     :class="
       cn(
         'pointer-events-none z-10 col-start-1 row-start-1 self-start p-3 font-inter text-[14px]/5 font-normal text-muted-foreground',
-        !visible && 'invisible'
+        !visible && 'invisible',
       )
     "
   >

@@ -13,7 +13,7 @@ test.describe(
     test('switches the panel to the template tab without a load-failure toast while the turn keeps running', async ({
       turnLock,
       page,
-      toast
+      toast,
     }) => {
       const templates = new AgentTemplates(page)
       const topbar = new Topbar(page)
@@ -41,10 +41,10 @@ test.describe(
         await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
         await expect(turnLock.stopButton).toBeVisible()
         await expect(turnLock.userBubbles).toHaveText([
-          'add an audio output node'
+          'add an audio output node',
         ])
         await expect(turnLock.workingRow).toBeVisible()
       })
     })
-  }
+  },
 )

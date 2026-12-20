@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import type {
   CreateTopupCheckoutResponse,
   CreateTopupQuoteRequest,
-  TopupQuoteResponse
+  TopupQuoteResponse,
 } from '@comfyorg/ingest-types'
 
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
@@ -25,8 +25,8 @@ async function serveQuote(page: Page, served: ServedFact) {
         amount_cents,
         credits: Math.round(amount_cents * 2.11),
         expires_at: '2099-01-01T00:00:00Z',
-        ...(served === 'absent' ? {} : { hosted_checkout_required: served })
-      } satisfies TopupQuoteResponse
+        ...(served === 'absent' ? {} : { hosted_checkout_required: served }),
+      } satisfies TopupQuoteResponse,
     })
   })
 }
@@ -34,13 +34,15 @@ async function serveQuote(page: Page, served: ServedFact) {
 async function serveCheckout(page: Page) {
   await page.route('**/api/billing/topup/checkout', (route) =>
     route.fulfill({
-      json: { checkout_url: CHECKOUT_URL } satisfies CreateTopupCheckoutResponse
-    })
+      json: {
+        checkout_url: CHECKOUT_URL,
+      } satisfies CreateTopupCheckoutResponse,
+    }),
   )
   await page
     .context()
     .route(CHECKOUT_URL, (route) =>
-      route.fulfill({ contentType: 'text/html', body: 'checkout' })
+      route.fulfill({ contentType: 'text/html', body: 'checkout' }),
     )
 }
 
@@ -66,7 +68,7 @@ test.describe(
   { tag: '@ui' },
   () => {
     test('a quote requiring hosted checkout shows the pre-tax amount and the tax rows', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       const dialog = await openWithTwentyDollars(page, true)
@@ -80,10 +82,10 @@ test.describe(
         await expect(dialog.openedSummary).not.toContainText('4,220')
         await expect(dialog.openedSummary).toContainText('Subtotal$20.00')
         await expect(dialog.openedSummary).toContainText(
-          'Estimated taxShown on Stripe'
+          'Estimated taxShown on Stripe',
         )
         await expect(dialog.openedSummary).toContainText(
-          'Total due$20.00 + tax'
+          'Total due$20.00 + tax',
         )
         await expect(dialog.openedSummary).not.toContainText('Amount')
         await expect(dialog.root.getByText(TAX_NOTE)).toBeVisible()
@@ -94,14 +96,14 @@ test.describe(
         await dialog.reopenButton.click()
         await expect(await reopened).toHaveURL(CHECKOUT_URL)
         await expect(dialog.openedSummary).toContainText(
-          'Total due$20.00 + tax'
+          'Total due$20.00 + tax',
         )
         await expect(dialog.root.getByText(TAX_NOTE)).toBeVisible()
       })
     })
 
     test('on a 390 px phone the tax summary fits and the note sits between Total due and the buttons', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       await page.setViewportSize({ width: 390, height: 844 })
@@ -115,7 +117,7 @@ test.describe(
       await expect(totalDue).toContainText('Total due$20.00 + tax')
       await expect(note).toHaveText(TAX_NOTE)
       await expect(
-        dialog.root.getByRole('button', { name: /tax/i })
+        dialog.root.getByRole('button', { name: /tax/i }),
       ).toHaveCount(0)
 
       const card = await dialog.root
@@ -130,27 +132,27 @@ test.describe(
       expect(reopenBox).not.toBeNull()
       expect(
         card!.x,
-        'dialog starts inside the viewport'
+        'dialog starts inside the viewport',
       ).toBeGreaterThanOrEqual(0)
       expect(
         card!.x + card!.width,
-        'dialog ends inside the viewport'
+        'dialog ends inside the viewport',
       ).toBeLessThanOrEqual(390)
       expect(noteBox!.y, 'note sits below Total due').toBeGreaterThanOrEqual(
-        totalBox!.y + totalBox!.height
+        totalBox!.y + totalBox!.height,
       )
       expect(
         noteBox!.y + noteBox!.height,
-        'note sits above the footer buttons'
+        'note sits above the footer buttons',
       ).toBeLessThanOrEqual(reopenBox!.y)
       expect(
         await note.evaluate((el) => el.scrollWidth <= el.clientWidth),
-        'note wraps instead of overflowing'
+        'note wraps instead of overflowing',
       ).toBe(true)
     })
 
     test('on a short landscape phone the footer stays on screen and the tax note scrolls into view', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       await page.setViewportSize({ width: 844, height: 390 })
@@ -167,7 +169,7 @@ test.describe(
 
     for (const served of [false, 'absent'] as const) {
       test(`a quote with hosted_checkout_required ${served} keeps the paid-at-checkout copy`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         const page = comfyPage.page
         const dialog = await openWithTwentyDollars(page, served)
@@ -184,5 +186,5 @@ test.describe(
         await expect(dialog.root.getByText(TAX_NOTE)).toBeHidden()
       })
     }
-  }
+  },
 )

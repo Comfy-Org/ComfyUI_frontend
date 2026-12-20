@@ -7,8 +7,8 @@ import { useJobHistorySidebarTab } from '@/platform/queue/sidebar/useJobHistoryS
 vi.mock<unknown>(
   import('@/platform/queue/sidebar/JobHistorySidebarTab.vue'),
   () => ({
-    default: {}
-  })
+    default: {},
+  }),
 )
 
 describe('useJobHistorySidebarTab', () => {

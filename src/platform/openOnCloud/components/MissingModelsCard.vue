@@ -107,18 +107,18 @@ import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudW
 import MissingModelRow from '@/platform/openOnCloud/components/MissingModelRow.vue'
 import {
   modelKey,
-  useLocalModelUploadStore
+  useLocalModelUploadStore,
 } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import type {
   LocalModelUploadFailure,
-  MissingModel
+  MissingModel,
 } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import DeploymentDialogFrame from '@/platform/workspace/components/DeploymentDialogFrame.vue'
 
 const {
   models,
   signedIn,
-  recovering = false
+  recovering = false,
 } = defineProps<{
   models: MissingModel[]
   signedIn: boolean
@@ -133,14 +133,14 @@ const SECONDARY_COPY: Record<Footer, string> = {
   uploading: 'openOnCloud.missingModels.cancelUpload',
   signIn: 'g.cancel',
   upload: 'g.cancel',
-  close: 'g.close'
+  close: 'g.close',
 }
 
 const PRIMARY_COPY: Record<Footer, string> = {
   uploading: 'openOnCloud.missingModels.hide',
   signIn: 'openOnCloud.missingModels.signInToUpload',
   upload: 'openOnCloud.missingModels.upload',
-  close: 'g.close'
+  close: 'g.close',
 }
 
 const FAILURE_COPY: Partial<Record<LocalModelUploadFailure, string>> = {
@@ -154,7 +154,7 @@ const FAILURE_COPY: Partial<Record<LocalModelUploadFailure, string>> = {
   unsupportedType: 'openOnCloud.missingModels.folderUnsupported',
   accountChanged: 'openOnCloud.missingModels.accountChanged',
   confirmationPending: 'openOnCloud.missingModels.confirmationPending',
-  storagePending: 'openOnCloud.missingModels.storagePending'
+  storagePending: 'openOnCloud.missingModels.storagePending',
 }
 
 const { t } = useI18n()
@@ -181,14 +181,14 @@ watch(
       flags.openOnCloudModelUploadEnabled,
       signedIn,
       models,
-      owner.value
+      owner.value,
     ] as const,
   () => {
     if (!flags.openOnCloudModelUploadEnabled) return
     uploads.reset(models, { freshVerdict: !recovering })
     if (signedIn) void uploads.prepare(models)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
@@ -197,62 +197,62 @@ watch(
   (accountChanged) => {
     if (accountChanged && signedIn && flags.openOnCloudModelUploadEnabled)
       void uploads.prepare(models)
-  }
+  },
 )
 
 const isPrepared = computed(
   () =>
     flags.openOnCloudModelUploadEnabled &&
     signedIn &&
-    uploadFolders.value !== null
+    uploadFolders.value !== null,
 )
 const canOfferNewFiles = computed(
-  () => isPrepared.value && models.length > 0 && models.every(uploads.canTake)
+  () => isPrepared.value && models.length > 0 && models.every(uploads.canTake),
 )
 const finishOnly = computed(
-  () => signedIn && uploads.canFinish(models) && !uploads.canSendAll(models)
+  () => signedIn && uploads.canFinish(models) && !uploads.canSendAll(models),
 )
 const canOffer = computed(() => finishOnly.value || canOfferNewFiles.value)
 const needsConfirmation = computed(
   () =>
     models.length > 0 &&
-    models.every((model) => uploads.pickOf(model).status === 'stored')
+    models.every((model) => uploads.pickOf(model).status === 'stored'),
 )
 
 const copy = computed(() => {
   if (finishOnly.value)
     return {
       title: 'openOnCloud.missingModels.confirmationTitle',
-      description: 'openOnCloud.missingModels.confirmationDescription'
+      description: 'openOnCloud.missingModels.confirmationDescription',
     }
   if (!flags.openOnCloudModelUploadEnabled)
     return {
       title: 'openOnCloud.missingModels.title',
-      description: 'openOnCloud.missingModels.unavailable'
+      description: 'openOnCloud.missingModels.unavailable',
     }
   if (!signedIn)
     return {
       title: 'openOnCloud.missingModels.title',
-      description: 'openOnCloud.missingModels.signedOut'
+      description: 'openOnCloud.missingModels.signedOut',
     }
   if (!isPrepared.value)
     return {
       title: 'openOnCloud.missingModels.title',
-      description: 'openOnCloud.missingModels.preparing'
+      description: 'openOnCloud.missingModels.preparing',
     }
   if (needsConfirmation.value)
     return {
       title: 'openOnCloud.missingModels.confirmationTitle',
-      description: 'openOnCloud.missingModels.confirmationDescription'
+      description: 'openOnCloud.missingModels.confirmationDescription',
     }
   if (canOffer.value)
     return {
       title: 'openOnCloud.missingModels.uploadTitle',
-      description: 'openOnCloud.missingModels.chooseFiles'
+      description: 'openOnCloud.missingModels.chooseFiles',
     }
   return {
     title: 'openOnCloud.missingModels.title',
-    description: 'openOnCloud.missingModels.unavailable'
+    description: 'openOnCloud.missingModels.unavailable',
   }
 })
 
@@ -269,7 +269,7 @@ const canRecheck = computed(
     !recovering &&
     !needsConfirmation.value &&
     isPrepared.value &&
-    !uploads.isUploading
+    !uploads.isUploading,
 )
 const canReselectUnconfirmedFiles = computed(() => {
   const current = upload.value
@@ -279,18 +279,18 @@ const canReselectUnconfirmedFiles = computed(() => {
     !!current.unconfirmedModels?.length &&
     current.unconfirmedModels.every(
       (model) =>
-        uploads.sizeOf(model) !== undefined && !uploads.blockedBy(model)
+        uploads.sizeOf(model) !== undefined && !uploads.blockedBy(model),
     )
   )
 })
 const showSecondary = computed(
-  () => footer.value !== 'uploading' || uploads.canCancel
+  () => footer.value !== 'uploading' || uploads.canCancel,
 )
 const uploadButtonId = computed(() =>
-  footer.value === 'upload' ? 'missing-models-upload' : undefined
+  footer.value === 'upload' ? 'missing-models-upload' : undefined,
 )
 const uploadDisabled = computed(
-  () => footer.value === 'upload' && !uploads.canUpload(models)
+  () => footer.value === 'upload' && !uploads.canUpload(models),
 )
 const primaryCopy = computed(() => {
   const current = upload.value
@@ -314,7 +314,7 @@ const progressText = computed(() => {
   if (!current.canCancel) return t('assetBrowser.fileUpload.saving')
   return t('openOnCloud.missingModels.progress', {
     sent: formatSize(current.sent),
-    total: formatSize(current.total)
+    total: formatSize(current.total),
   })
 })
 
@@ -322,7 +322,7 @@ const totalSize = computed(() => {
   if (!canOffer.value) return ''
   const bytes = models.reduce(
     (sum, model) => sum + (uploads.sizeOf(model) ?? 0),
-    0
+    0,
   )
   return bytes > 0 ? formatSize(bytes) : ''
 })

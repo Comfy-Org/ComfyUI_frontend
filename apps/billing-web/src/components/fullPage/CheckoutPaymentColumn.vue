@@ -5,18 +5,18 @@ import { useI18n } from 'vue-i18n'
 
 import type {
   SavedPaymentMethod,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import type {
   StripePaymentCopy,
-  StripePaymentPhase
+  StripePaymentPhase,
 } from '@comfyorg/account-ui/billing/stripe'
 import { StripePaymentForm } from '@comfyorg/account-ui/billing/stripe'
 
 import type {
   CheckoutPage,
   PaymentTab,
-  RailView
+  RailView,
 } from '@/checkout/checkoutPage'
 import type { KeepSubscriptionCopy } from '@/checkout/keepSubscription'
 import type { PlanPurchase } from '@/checkout/summaryLedger'
@@ -49,7 +49,7 @@ const {
   purchase = 'subscribe',
   savesCardOffSession = false,
   optionBelow = false,
-  requiresBillingAddress = false
+  requiresBillingAddress = false,
 } = defineProps<{
   page: Extract<CheckoutPage, { kind: 'resolving' | 'capture' | 'waiting' }>
   charge?: CheckoutCharge
@@ -71,7 +71,7 @@ const {
 const emit = defineEmits<{
   phase: [phase: StripePaymentPhase]
   billingAddressChange: [
-    address: StripeAddressElementChangeEvent['value']['address'] | undefined
+    address: StripeAddressElementChangeEvent['value']['address'] | undefined,
   ]
   pay: [choice: PayChoice]
   retryElement: []
@@ -125,12 +125,12 @@ const payContext = computed<PayContext>(() => {
     ...(reactivation === 'not_required' || keepSubscription === undefined
       ? {}
       : { consent: { state: reactivation, copy: keepSubscription } }),
-    termsBelow: optionBelow
+    termsBelow: optionBelow,
   }
 })
 
 const tabbed = computed(() =>
-  view.value?.kind === 'tabs' ? view.value : undefined
+  view.value?.kind === 'tabs' ? view.value : undefined,
 )
 
 /** The card form stays mounted behind the Saved tab; only the shown pay action carries the phase. */
@@ -147,13 +147,13 @@ const elementLive = computed(() => {
 const formMounted = computed(() => elementLive.value && charge !== undefined)
 const savedPayId = useId()
 const savedPayTarget = computed(() =>
-  requiresBillingAddress ? savedPayId : undefined
+  requiresBillingAddress ? savedPayId : undefined,
 )
 const showSavedPay = computed(
   () =>
     requiresBillingAddress &&
     tabbed.value?.tab === 'saved' &&
-    tabbed.value.saved === 'ready'
+    tabbed.value.saved === 'ready',
 )
 const addressOnly = computed(() => requiresBillingAddress && !formShown.value)
 const canSubmit = computed(() => canPay && formShown.value)
@@ -179,7 +179,7 @@ const offerReplacement = computed(() => {
 const outcomeBesideColumn = computed(() =>
   tabbed.value?.tab === 'saved' || elementLive.value
     ? undefined
-    : payContext.value.outcome
+    : payContext.value.outcome,
 )
 
 const tabsLocked = computed(() => locked.value || tokenizing.value)
@@ -191,7 +191,7 @@ const copy = computed<StripePaymentCopy>(() => ({
   updateAddress: t('checkout.updateAddress'),
   alipayRenewalNote: t('checkout.alipayRenewalNote'),
   unavailable: t('checkout.unavailable'),
-  genericError: t('checkout.genericError')
+  genericError: t('checkout.genericError'),
 }))
 </script>
 
@@ -271,7 +271,7 @@ const copy = computed<StripePaymentCopy>(() => ({
           @pay-saved="
             emit('pay', {
               savedMethodId: $event,
-              methodType: methodTypeOf($event)
+              methodType: methodTypeOf($event),
             })
           "
           @retry-saved="emit('retrySaved')"

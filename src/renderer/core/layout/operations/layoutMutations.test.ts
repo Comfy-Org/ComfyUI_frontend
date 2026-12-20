@@ -18,7 +18,7 @@ function seedNode(
   nodeId: NodeId,
   [x, y]: [number, number],
   [width, height]: [number, number],
-  zIndex: number
+  zIndex: number,
 ) {
   layoutStore.applyOperation({
     type: 'createNode',
@@ -30,10 +30,10 @@ function seedNode(
       size: { width, height },
       zIndex,
       visible: true,
-      bounds: { x, y, width, height }
+      bounds: { x, y, width, height },
     },
     timestamp: Date.now(),
-    source: LayoutSource.Canvas
+    source: LayoutSource.Canvas,
   })
 }
 
@@ -59,8 +59,8 @@ describe('moveNode', () => {
     expect(layoutStore.getNodeLayoutRef(GRAPH, NODE_1).value?.position).toEqual(
       {
         x: 100,
-        y: 200
-      }
+        y: 200,
+      },
     )
   })
 })
@@ -97,19 +97,19 @@ describe('batchMoveNodes', () => {
     const { batchMoveNodes } = useLayoutMutations(LayoutSource.Canvas)
     batchMoveNodes(GRAPH, [
       { nodeId: NODE_1, position: { x: 50, y: 60 } },
-      { nodeId: NODE_2, position: { x: 70, y: 80 } }
+      { nodeId: NODE_2, position: { x: 70, y: 80 } },
     ])
     expect(layoutStore.getNodeLayoutRef(GRAPH, NODE_1).value?.position).toEqual(
       {
         x: 50,
-        y: 60
-      }
+        y: 60,
+      },
     )
     expect(layoutStore.getNodeLayoutRef(GRAPH, NODE_2).value?.position).toEqual(
       {
         x: 70,
-        y: 80
-      }
+        y: 80,
+      },
     )
   })
 
@@ -118,7 +118,7 @@ describe('batchMoveNodes', () => {
     batchMoveNodes(GRAPH, [{ nodeId: NODE_1, position: { x: 50, y: 60 } }])
     expect(layoutStore.getNodeLayoutRef(GRAPH, NODE_1).value?.size).toEqual({
       width: 200,
-      height: 100
+      height: 100,
     })
   })
 
@@ -126,14 +126,14 @@ describe('batchMoveNodes', () => {
     const { batchMoveNodes } = useLayoutMutations(LayoutSource.Canvas)
     batchMoveNodes(GRAPH, [
       { nodeId: MISSING_NODE, position: { x: 0, y: 0 } },
-      { nodeId: NODE_1, position: { x: 50, y: 60 } }
+      { nodeId: NODE_1, position: { x: 50, y: 60 } },
     ])
     expect(layoutStore.getNodeLayoutRef(GRAPH, MISSING_NODE).value).toBeNull()
     expect(layoutStore.getNodeLayoutRef(GRAPH, NODE_1).value?.position).toEqual(
       {
         x: 50,
-        y: 60
-      }
+        y: 60,
+      },
     )
   })
 
@@ -143,7 +143,7 @@ describe('batchMoveNodes', () => {
     onTestFinished(stop)
 
     useLayoutMutations(LayoutSource.Canvas).batchMoveNodes(GRAPH, [
-      { nodeId: NODE_1, position: { x: 50, y: 60 } }
+      { nodeId: NODE_1, position: { x: 50, y: 60 } },
     ])
     await vi.waitFor(() => expect(sources).not.toHaveLength(0))
 
@@ -154,7 +154,7 @@ describe('batchMoveNodes', () => {
 describe('bringNodeToFront', () => {
   it('gives the node a higher z-index than all other nodes', () => {
     const { setNodeZIndex, bringNodeToFront } = useLayoutMutations(
-      LayoutSource.Canvas
+      LayoutSource.Canvas,
     )
     setNodeZIndex(GRAPH, NODE_2, 10)
     bringNodeToFront(GRAPH, NODE_1)
@@ -165,7 +165,7 @@ describe('bringNodeToFront', () => {
 
   it('gives the node a higher z-index when all nodes start at the same level', () => {
     const { setNodeZIndex, bringNodeToFront } = useLayoutMutations(
-      LayoutSource.Canvas
+      LayoutSource.Canvas,
     )
     setNodeZIndex(GRAPH, NODE_1, 5)
     setNodeZIndex(GRAPH, NODE_2, 5)
@@ -177,7 +177,7 @@ describe('bringNodeToFront', () => {
 
   it('remains frontmost when the already-leading node is brought to front again', () => {
     const { setNodeZIndex, bringNodeToFront } = useLayoutMutations(
-      LayoutSource.Canvas
+      LayoutSource.Canvas,
     )
     setNodeZIndex(GRAPH, NODE_1, 20)
     setNodeZIndex(GRAPH, NODE_2, 5)
@@ -200,11 +200,11 @@ describe('setNodeOrder', () => {
     useLayoutMutations(LayoutSource.Canvas).setNodeOrder(
       root,
       siblingNode.id,
-      'front'
+      'front',
     )
 
     expect(layoutStore.getNodeLayout(root.id, siblingNode.id)?.zIndex).toBe(
-      before
+      before,
     )
   })
 
@@ -217,13 +217,13 @@ describe('setNodeOrder', () => {
       graphId: graph.id,
       nodeId: first.id,
       timestamp: Date.now(),
-      source: LayoutSource.Canvas
+      source: LayoutSource.Canvas,
     })
 
     useLayoutMutations(LayoutSource.Canvas).setNodeOrder(
       graph,
       first.id,
-      'front'
+      'front',
     )
 
     expect(graph._nodes).toEqual([first, second])
@@ -239,7 +239,7 @@ describe('setNodeOrder', () => {
       useLayoutMutations(LayoutSource.Canvas).setNodeOrder(
         graph,
         first.id,
-        order
+        order,
       )
 
       expect(graph._nodes).toEqual([first, second])
@@ -248,6 +248,6 @@ describe('setNodeOrder', () => {
         layoutStore.getNodeLayout(graph.id, second.id)?.zIndex ?? 0
       if (order === 'front') expect(firstZ).toBeGreaterThan(secondZ)
       else expect(firstZ).toBeLessThan(secondZ)
-    }
+    },
   )
 })

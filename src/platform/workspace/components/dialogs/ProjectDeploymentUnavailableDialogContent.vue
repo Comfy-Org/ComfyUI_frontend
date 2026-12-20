@@ -12,7 +12,7 @@
         $t(
           'deploymentSwitcher.projectNoTargets',
           { project: projectName },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       }}
     </p>

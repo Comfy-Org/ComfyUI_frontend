@@ -28,7 +28,7 @@ watch(
     if (!canvas) return
     onCleanup(onCanvasFrame(canvas, 'present', () => present(canvas)))
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function present(canvas: LGraphCanvas) {

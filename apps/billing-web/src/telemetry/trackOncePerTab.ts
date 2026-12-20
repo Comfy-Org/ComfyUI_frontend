@@ -30,7 +30,7 @@ function claimReport(name: string): boolean {
  */
 export function trackOncePerTab(
   event: BillingTelemetryEvent,
-  occurrence?: string
+  occurrence?: string,
 ): void {
   const name = getBillingTelemetryEventName(event)
   if (claimReport(occurrence === undefined ? name : `${name}:${occurrence}`)) {

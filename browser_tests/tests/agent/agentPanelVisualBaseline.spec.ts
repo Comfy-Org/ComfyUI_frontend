@@ -13,29 +13,29 @@ test.describe(
     test.use({
       viewport: { width: 1280, height: 800 },
       deviceScaleFactor: 1,
-      locale: 'en-US'
+      locale: 'en-US',
     })
 
     test('renders the idle panel with an empty composer', async ({
-      agentPanel
+      agentPanel,
     }) => {
       await agentPanel.open()
       await expect(agentPanel.composer).toBeVisible()
       await expect(agentPanel.composer).toBeEmpty()
 
       await expect(
-        agentPanel.root.getByRole('note', { name: 'Free use notice' })
+        agentPanel.root.getByRole('note', { name: 'Free use notice' }),
       ).toBeVisible()
       await expect(agentPanel.root.getByText(/^Hello/)).toBeVisible()
       await expect(
         agentPanel.root.getByRole('button', {
-          name: enMessages.agent.suggestedPrompts.treatment.cloud[0]
-        })
+          name: enMessages.agent.suggestedPrompts.treatment.cloud[0],
+        }),
       ).toBeVisible()
 
       await expectElementScreenshot(agentPanel.root, 'agent-panel-idle.png', {
-        maxDiffPixels: 100
+        maxDiffPixels: 100,
       })
     })
-  }
+  },
 )

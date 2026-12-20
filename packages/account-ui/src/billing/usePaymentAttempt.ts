@@ -16,12 +16,12 @@ import type {
   EmbeddedChallengePort,
   HostPaymentStep,
   PaymentProjection,
-  PendingBillingOperation
+  PendingBillingOperation,
 } from '@comfyorg/account-core/billing'
 import {
   driveEmbeddedChallenge,
   isTerminal,
-  projectPaymentStep
+  projectPaymentStep,
 } from '@comfyorg/account-core/billing'
 
 import type { BillingClient } from './billingClient'
@@ -61,7 +61,7 @@ export interface PaymentAttempt {
 }
 
 function continuationKey(
-  state: BillingOperationState | undefined
+  state: BillingOperationState | undefined,
 ): string | undefined {
   if (state?.phase !== 'pending') return undefined
   if (state.presentation === 'hosted') {
@@ -77,7 +77,7 @@ function continuationKey(
 /** A non-card method finishes its challenge on the provider's site. */
 function leavesForProvider(
   state: PendingBillingOperation,
-  method: CheckoutMethodKind | undefined
+  method: CheckoutMethodKind | undefined,
 ): boolean {
   return (
     state.challenge?.status === 'required' &&
@@ -89,14 +89,14 @@ function leavesForProvider(
 export function usePaymentAttempt(
   kind: BillingOperationKind,
   client: Pick<BillingClient, 'lifecycle'>,
-  navigation: PaymentNavigation
+  navigation: PaymentNavigation,
 ): PaymentAttempt {
   const {
     openUrl,
     navigationMode = 'new_tab',
     challengePort,
     autoContinue = () => true,
-    methodKind = () => undefined
+    methodKind = () => undefined,
   } = navigation
   const tracked = useBillingOperation({ kind }, client)
   const dismissedId = ref<string>()
@@ -110,25 +110,25 @@ export function usePaymentAttempt(
       : state
   })
   const projection = computed(() =>
-    projectPaymentStep(operation.value, hostStep.value)
+    projectPaymentStep(operation.value, hostStep.value),
   )
 
   function openHostedStep(
     state: PendingBillingOperation,
-    method: CheckoutMethodKind | undefined
+    method: CheckoutMethodKind | undefined,
   ) {
     if (state.actionUrl === undefined) return
     client.lifecycle.reportHostedStepOpened(
       state.id,
       navigationMode === 'redirect' ? 'redirect' : 'new_tab',
-      method
+      method,
     )
     openUrl(state.actionUrl, navigationMode)
   }
 
   function driveChallenge(
     state: PendingBillingOperation,
-    method: CheckoutMethodKind | undefined
+    method: CheckoutMethodKind | undefined,
   ) {
     if (challengePort === undefined) return
     if (leavesForProvider(state, method)) {
@@ -157,7 +157,7 @@ export function usePaymentAttempt(
         autoContinue(state)
       )
         continueVerification()
-    }
+    },
   )
 
   return {
@@ -175,6 +175,6 @@ export function usePaymentAttempt(
       if (state !== undefined && isTerminal(state)) dismissedId.value = state.id
       hostStep.value = 'select'
     },
-    continueVerification
+    continueVerification,
   }
 }

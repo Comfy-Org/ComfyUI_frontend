@@ -25,6 +25,6 @@ const { section } = defineProps<{
 
 const { flags } = useFeatureFlags()
 const statusBanner = computed(() =>
-  flags.billingNewUxEnabled ? BillingStatusBanner : BillingStatusBannerLegacy
+  flags.billingNewUxEnabled ? BillingStatusBanner : BillingStatusBannerLegacy,
 )
 </script>

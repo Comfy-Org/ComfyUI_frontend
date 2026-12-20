@@ -8,7 +8,7 @@ const defaults: ReturnType<typeof realUseErrorHandling> = {
     (action) =>
     async (...args) =>
       action(...args),
-  toastErrorHandler: vi.fn()
+  toastErrorHandler: vi.fn(),
 }
 
 const errorHandling = { ...defaults }

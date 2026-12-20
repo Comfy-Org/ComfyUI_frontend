@@ -19,7 +19,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const VirtualGridStub = defineComponent({
@@ -27,12 +27,12 @@ const VirtualGridStub = defineComponent({
   props: {
     items: {
       type: [Array, Object],
-      default: () => []
-    }
+      default: () => [],
+    },
   },
   methods: { pagedItems },
   template:
-    '<div><slot v-for="item in pagedItems(items)" :key="item.id" name="item" :item="item" /></div>'
+    '<div><slot v-for="item in pagedItems(items)" :key="item.id" name="item" :item="item" /></div>',
 })
 
 const AssetsListItemStub = defineComponent({
@@ -51,31 +51,31 @@ const AssetsListItemStub = defineComponent({
     stackIndicatorLabel: { type: String, default: '' },
     stackExpanded: { type: Boolean, default: false },
     progressTotalPercent: { type: Number, default: undefined },
-    progressCurrentPercent: { type: Number, default: undefined }
+    progressCurrentPercent: { type: Number, default: undefined },
   },
   template: `<div
     class="assets-list-item-stub"
     :data-preview-url="previewUrl"
     :data-is-video-preview="isVideoPreview"
     data-testid="assets-list-item"
-  ><button data-testid="preview-click-trigger" @click="$emit('preview-click')" /><slot /><slot name="actions" /></div>`
+  ><button data-testid="preview-click-trigger" @click="$emit('preview-click')" /><slot /><slot name="actions" /></div>`,
 })
 
 const buildAsset = (id: string, name: string): AssetItem =>
   fromPartial({
     id,
     name,
-    tags: []
+    tags: [],
   })
 
 const buildOutputItem = (asset: AssetItem): OutputStackListItem => ({
   id: asset.id,
-  asset
+  asset,
 })
 
 function renderListView(
   assetItems: OutputStackListItem[] = [],
-  props: Record<string, unknown> = {}
+  props: Record<string, unknown> = {},
 ) {
   return render(AssetsSidebarListView, {
     props: {
@@ -84,15 +84,15 @@ function renderListView(
       isSelected: () => false,
       isStackExpanded: () => false,
       toggleStack: async () => {},
-      ...props
+      ...props,
     },
     global: {
       plugins: [i18n],
       stubs: {
         VirtualGrid: VirtualGridStub,
-        AssetsListItem: AssetsListItemStub
-      }
-    }
+        AssetsListItem: AssetsListItemStub,
+      },
+    },
   })
 }
 
@@ -101,7 +101,7 @@ describe('AssetsSidebarListView', () => {
     const videoAsset = {
       ...buildAsset('video-asset', 'clip.mp4'),
       preview_url: '/api/view/clip.mp4',
-      user_metadata: {}
+      user_metadata: {},
     } satisfies AssetItem
 
     const { container } = renderListView([buildOutputItem(videoAsset)])
@@ -112,7 +112,7 @@ describe('AssetsSidebarListView', () => {
 
     expect(assetListItem).toBeDefined()
     expect(assetListItem.getAttribute('data-preview-url')).toBe(
-      '/api/view/clip.mp4'
+      '/api/view/clip.mp4',
     )
     expect(assetListItem.getAttribute('data-is-video-preview')).toBe('true')
   })
@@ -121,7 +121,7 @@ describe('AssetsSidebarListView', () => {
     const textAsset = {
       ...buildAsset('text-asset', 'notes.txt'),
       preview_url: '/api/view/notes.txt',
-      user_metadata: {}
+      user_metadata: {},
     } satisfies AssetItem
 
     const { container } = renderListView([buildOutputItem(textAsset)])
@@ -139,17 +139,17 @@ describe('AssetsSidebarListView', () => {
     const imageAsset = {
       ...buildAsset('image-asset', 'image.png'),
       preview_url: '/api/view/image.png',
-      user_metadata: {}
+      user_metadata: {},
     } satisfies AssetItem
 
     const onPreviewAsset = vi.fn()
     const { container } = renderListView([buildOutputItem(imageAsset)], {
-      'onPreview-asset': onPreviewAsset
+      'onPreview-asset': onPreviewAsset,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const trigger = container.querySelector(
-      '[data-testid="preview-click-trigger"]'
+      '[data-testid="preview-click-trigger"]',
     )!
     // oxlint-disable-next-line testing-library/prefer-user-event
     await fireEvent.click(trigger)
@@ -161,12 +161,12 @@ describe('AssetsSidebarListView', () => {
     const imageAsset = {
       ...buildAsset('image-asset-dbl', 'image.png'),
       preview_url: '/api/view/image.png',
-      user_metadata: {}
+      user_metadata: {},
     } satisfies AssetItem
 
     const onPreviewAsset = vi.fn()
     const { container } = renderListView([buildOutputItem(imageAsset)], {
-      'onPreview-asset': onPreviewAsset
+      'onPreview-asset': onPreviewAsset,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
@@ -186,7 +186,7 @@ describe('AssetsSidebarListView', () => {
       tags: ['output'],
       display_name: 'Clip',
       preview_url: '/api/view?filename=clip.mp4&type=output&subfolder=',
-      user_metadata: {}
+      user_metadata: {},
     } satisfies AssetItem
 
     function renderDraggableRow() {
@@ -197,7 +197,7 @@ describe('AssetsSidebarListView', () => {
 
     function dispatchDragStart(
       row: Element,
-      init: { ctrlKey?: boolean; metaKey?: boolean } = {}
+      init: { ctrlKey?: boolean; metaKey?: boolean } = {},
     ) {
       const dataTransfer = new DataTransfer()
       const add = vi
@@ -205,13 +205,13 @@ describe('AssetsSidebarListView', () => {
         .mockImplementation(() => null)
       const event = new DragEvent('dragstart', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       // happy-dom's DragEvent ignores dataTransfer/modifier init, so set them here.
       Object.defineProperties(event, {
         dataTransfer: { value: dataTransfer, configurable: true },
         ctrlKey: { value: init.ctrlKey ?? false, configurable: true },
-        metaKey: { value: init.metaKey ?? false, configurable: true }
+        metaKey: { value: init.metaKey ?? false, configurable: true },
       })
       row.dispatchEvent(event)
       return { event, add }
@@ -234,9 +234,9 @@ describe('AssetsSidebarListView', () => {
           media_kind: 'video',
           preview_url: undefined,
           media_url:
-            'http://localhost:3000/api/view?filename=clip.mp4&type=output&subfolder='
+            'http://localhost:3000/api/view?filename=clip.mp4&type=output&subfolder=',
         }),
-        MIME_ASSET_INFO
+        MIME_ASSET_INFO,
       )
     })
 
@@ -245,7 +245,7 @@ describe('AssetsSidebarListView', () => {
 
       expect(add).toHaveBeenCalledWith(
         'http://localhost:3000/api/view?filename=clip.mp4&type=output&subfolder=',
-        'text/uri-list'
+        'text/uri-list',
       )
     })
 
@@ -253,34 +253,34 @@ describe('AssetsSidebarListView', () => {
       'cancels the drag while $modifier is held, matching the grid card',
       ({ modifier }) => {
         const { event, add } = dispatchDragStart(renderDraggableRow(), {
-          [modifier]: true
+          [modifier]: true,
         })
 
         expect(event.defaultPrevented).toBe(true)
         expect(add).not.toHaveBeenCalled()
-      }
+      },
     )
   })
 
   for (const [label, keys] of [
     ['Enter', '{Enter}'],
-    ['Space', '{ }']
+    ['Space', '{ }'],
   ] as const) {
     it(`does not select a focused asset with ${label} (#16308: missing keyboard handler)`, async () => {
       const user = userEvent.setup()
       const imageAsset = {
         ...buildAsset(`image-asset-${label}`, 'image.png'),
-        user_metadata: {}
+        user_metadata: {},
       } satisfies AssetItem
       const onSelectAsset = vi.fn()
 
       renderListView([buildOutputItem(imageAsset)], {
         selectableAssets: [imageAsset],
-        'onSelect-asset': onSelectAsset
+        'onSelect-asset': onSelectAsset,
       })
 
       const item = screen.getByRole('button', {
-        name: 'image.png - image asset'
+        name: 'image.png - image asset',
       })
       item.focus()
       expect(item).toHaveFocus()
@@ -295,22 +295,22 @@ describe('AssetsSidebarListView', () => {
     const user = userEvent.setup()
     const imageAsset = {
       ...buildAsset('image-asset-actions', 'image.png'),
-      user_metadata: {}
+      user_metadata: {},
     } satisfies AssetItem
     const onSelectAsset = vi.fn()
 
     renderListView([buildOutputItem(imageAsset)], {
       selectableAssets: [imageAsset],
-      'onSelect-asset': onSelectAsset
+      'onSelect-asset': onSelectAsset,
     })
 
     const item = screen.getByRole('button', {
-      name: 'image.png - image asset'
+      name: 'image.png - image asset',
     })
     await user.hover(item)
 
     const actionsButton = await screen.findByRole('button', {
-      name: 'More options'
+      name: 'More options',
     })
     actionsButton.focus()
     expect(actionsButton).toHaveFocus()

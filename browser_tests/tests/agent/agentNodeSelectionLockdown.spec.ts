@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -20,7 +21,7 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
 
     test('hides the canvas info overlay while node selection mode is active', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       function showInfo() {
         return comfyPage.page.evaluate(() => window.app!.canvas.show_info)
@@ -45,7 +46,7 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
 
     test('hides the floating queue overlay while node selection mode is active', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       const { overlay } = comfyPage.queuePanel
 
@@ -73,8 +74,8 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
     test.use({
       initialSettings: {
         'Comfy.Queue.QPOV2': true,
-        'Comfy.Queue.ShowRunProgressBar': true
-      }
+        'Comfy.Queue.ShowRunProgressBar': true,
+      },
     })
 
     test(
@@ -82,8 +83,8 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
       {
         annotation: {
           type: 'issue',
-          description: 'https://comfy-org.sentry.io/issues/7787677594/'
-        }
+          description: 'https://comfy-org.sentry.io/issues/7787677594/',
+        },
       },
       async ({ agentPanel, comfyMouse, comfyPage }) => {
         const { actionbar } = comfyPage
@@ -92,12 +93,12 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
         await test.step('undock and re-dock the run bar', async () => {
           await comfyMouse.dragElementBy(actionbar.dragHandle, {
             x: -200,
-            y: 200
+            y: 200,
           })
           await expect.poll(() => actionbar.isDocked()).toBe(false)
           await comfyMouse.dragElementBy(actionbar.dragHandle, {
             x: 200,
-            y: -200
+            y: -200,
           })
           await expect.poll(() => actionbar.isDocked()).toBe(true)
         })
@@ -115,26 +116,26 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
           await expect(actionBars).toHaveAttribute('aria-hidden', 'false')
           await expect(actionbar.queueButton.primaryButton).toBeVisible()
         })
-      }
+      },
     )
   })
 
   for (const [location, gutterMargin] of [
     ['left', 'margin-left'],
-    ['right', 'margin-right']
+    ['right', 'margin-right'],
   ] as const) {
     test.describe(`${location} floating sidebar`, () => {
       test.use({
         initialSettings: {
           'Comfy.Sidebar.Location': location,
           'Comfy.Sidebar.Size': 'small',
-          'Comfy.Sidebar.Style': 'floating'
-        }
+          'Comfy.Sidebar.Style': 'floating',
+        },
       })
 
       test('collapses the floating sidebar without leaving its gutter', async ({
         agentPanel,
-        comfyPage
+        comfyPage,
       }) => {
         const toolbar = comfyPage.menu.sideToolbar
 
@@ -179,21 +180,21 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
 
     test('keeps panning and zooming available while picking without dropping the picked node', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       const node = comfyPage.vueNodes
         .getNodeByTitle('CLIP Text Encode (Prompt)')
         .first()
       const selectedNodeReference = agentPanel.root.getByRole('button', {
-        name: /Remove CLIP Text Encode \(Prompt\) #\d+ reference/
+        name: /Remove CLIP Text Encode \(Prompt\) #\d+ reference/,
       })
 
       await test.step('create and select a node while picking', async () => {
         await comfyPage.nodeOps.clearGraph()
         await comfyPage.nodeOps.addNode('CLIPTextEncode', undefined, {
           x: 200,
-          y: 200
+          y: 200,
         })
         await expect(node).toBeVisible()
         await agentPanel.enterNodeSelectionMode()
@@ -207,10 +208,10 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
       const offsetBefore = await comfyPage.canvasOps.getOffset()
       const scaleBefore = await comfyPage.canvasOps.getScale()
       const nodeBox = await node.boundingBox()
-      if (!nodeBox) throw new Error('node is not rendered')
+      assert(nodeBox, 'node is not rendered')
       const emptyCanvasSpot = {
         x: nodeBox.x + nodeBox.width / 2,
-        y: nodeBox.y + nodeBox.height + 120
+        y: nodeBox.y + nodeBox.height + 120,
       }
 
       await test.step('dragging empty canvas pans the viewport', async () => {
@@ -236,7 +237,7 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
 
     test('keeps Vue node widgets read-only while picking and still selects the clicked node', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       const node = comfyPage.vueNodes
@@ -251,7 +252,7 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
         await comfyPage.nodeOps.clearGraph()
         await comfyPage.nodeOps.addNode('CLIPTextEncode', undefined, {
           x: 200,
-          y: 200
+          y: 200,
         })
         await expect(node).toBeVisible()
         await prompt.click()
@@ -269,8 +270,8 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
         await expect(node).toHaveAttribute('data-emphasized', 'true')
         await expect(
           agentPanel.root.getByRole('button', {
-            name: /Remove CLIP Text Encode \(Prompt\) #\d+ reference/
-          })
+            name: /Remove CLIP Text Encode \(Prompt\) #\d+ reference/,
+          }),
         ).toBeVisible()
         await expect.poll(selectOnly).toBe(true)
       })

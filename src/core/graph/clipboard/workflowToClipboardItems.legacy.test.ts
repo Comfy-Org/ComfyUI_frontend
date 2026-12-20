@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest'
 
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import type {
   ExportedSubgraph,
-  ISerialisedGraph
+  ISerialisedGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { createUuidv4 } from '@/utils/uuid'
 
@@ -29,8 +29,8 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
       inputs: [{ name: 'model', type: 'MODEL', link: null, slot_index: null }],
       outputs: [
         { name: 'MODEL', type: 'MODEL', links: null, slot_index: null },
-        { name: 'CLIP', type: 'CLIP', links: [], slot_index: 1 }
-      ]
+        { name: 'CLIP', type: 'CLIP', links: [], slot_index: 1 },
+      ],
     })
     const child = fromAny<ExportedSubgraph, unknown>({
       id: createUuidv4(),
@@ -40,7 +40,7 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
         lastGroupId: 0,
         lastNodeId: 0,
         lastLinkId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       name: 'Legacy subgraph',
       inputNode: { id: SUBGRAPH_INPUT_ID, bounding: [0, 0, 75, 100] },
@@ -52,9 +52,9 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
           id: createUuidv4(),
           name: 'model',
           type: 'MODEL',
-          slot_index: null
-        }
-      ]
+          slot_index: null,
+        },
+      ],
     })
     const workflow = fromAny<ISerialisedGraph, unknown>({
       id: createUuidv4(),
@@ -62,7 +62,7 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
       nodes: [legacyNode(1), legacyNode(2)],
       groups: [],
       links: [],
-      definitions: { subgraphs: [child] }
+      definitions: { subgraphs: [child] },
     })
     const before = structuredClone(workflow)
 
@@ -71,12 +71,12 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
     const node = items.nodes?.[0]
     expect(node?.outputs?.map((output) => output.slot_index)).toEqual([
       undefined,
-      1
+      1,
     ])
     expect(node?.inputs?.[0]).not.toHaveProperty('slot_index')
     expect(node).not.toHaveProperty('color')
     expect(items.subgraphs?.[0]?.nodes?.[0]?.outputs?.[0]).not.toHaveProperty(
-      'slot_index'
+      'slot_index',
     )
     expect(items.subgraphs?.[0]?.inputs?.[0]).not.toHaveProperty('slot_index')
     expect(workflow).toEqual(before)

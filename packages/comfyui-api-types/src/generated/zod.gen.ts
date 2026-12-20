@@ -8,7 +8,7 @@ import * as z from 'zod'
 export const zPromptResponse = z.object({
   node_errors: z.record(z.string(), z.unknown()).optional(),
   number: z.number().optional(),
-  prompt_id: z.uuid().optional()
+  prompt_id: z.uuid().optional(),
 })
 
 /**
@@ -22,7 +22,7 @@ export const zPromptRequest = z.object({
   prompt: z.record(z.string(), z.unknown()),
   workflow_id: z.string().optional(),
   workflow_metadata: z.record(z.string(), z.string()).optional(),
-  workflow_version_id: z.string().optional()
+  workflow_version_id: z.string().optional(),
 })
 
 /**
@@ -36,7 +36,7 @@ export const zPromptErrorResponse = z.record(z.string(), z.unknown())
 export const zModelFile = z.object({
   name: z.string(),
   pathIndex: z.int(),
-  size: z.int().gte(0)
+  size: z.int().gte(0),
 })
 
 /**
@@ -45,11 +45,11 @@ export const zModelFile = z.object({
 export const zErrorResponse = z.object({
   code: z.string(),
   details: z.record(z.string(), z.unknown()).optional(),
-  message: z.string()
+  message: z.string(),
 })
 
 export const zGetModelsInFolderPath = z.object({
-  folder: z.string()
+  folder: z.string(),
 })
 
 /**
@@ -64,7 +64,7 @@ export const zGetFeaturesResponse = z.object({
   agent: z
     .object({
       reason: z.string().optional(),
-      state: z.enum(['starting', 'ready', 'failed'])
+      state: z.enum(['starting', 'ready', 'failed']),
     })
     .optional(),
   deploy_to_cloud: z.boolean().optional(),
@@ -72,11 +72,11 @@ export const zGetFeaturesResponse = z.object({
     .object({
       allowance: z.int(),
       remaining: z.int(),
-      used: z.int()
+      used: z.int(),
     })
     .optional(),
   max_upload_size: z.int().optional(),
-  supports_preview_metadata: z.boolean().optional()
+  supports_preview_metadata: z.boolean().optional(),
 })
 
 export const zExecutePromptBody = zPromptRequest

@@ -11,7 +11,7 @@ const {
   saved,
   methods,
   payTarget,
-  locked = false
+  locked = false,
 } = defineProps<{
   saved: 'loading' | 'ready' | 'failed'
   methods: readonly SavedPaymentMethod[]
@@ -31,7 +31,7 @@ const chosenMethodId = computed(
   () =>
     methods.find((method) => method.id === pickedMethodId.value)?.id ??
     methods.find((method) => method.is_default)?.id ??
-    methods[0]?.id
+    methods[0]?.id,
 )
 
 function pay() {

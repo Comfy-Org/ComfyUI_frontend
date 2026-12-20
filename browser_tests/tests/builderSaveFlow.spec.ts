@@ -1,13 +1,14 @@
+import assert from 'node:assert/strict'
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import type { AppModeHelper } from '@e2e/fixtures/helpers/AppModeHelper'
 import type { BuilderSaveAsHelper } from '@e2e/fixtures/helpers/BuilderSaveAsHelper'
 import {
   builderSaveAs,
   openWorkflowFromSidebar,
-  setupBuilder
+  setupBuilder,
 } from '@e2e/fixtures/utils/builderTestUtils'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 
@@ -18,7 +19,7 @@ import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 async function reSaveAs(
   appMode: AppModeHelper,
   workflowName: string,
-  viewType: 'App' | 'Node graph'
+  viewType: 'App' | 'Node graph',
 ) {
   await appMode.footer.openSaveAsFromChevron()
   await expect(appMode.saveAs.nameInput).toBeVisible()
@@ -27,7 +28,7 @@ async function reSaveAs(
 
 async function dismissSuccessDialog(
   saveAs: BuilderSaveAsHelper,
-  button: 'close' | 'dismiss' = 'close'
+  button: 'close' | 'dismiss' = 'close',
 ) {
   const btn = button === 'close' ? saveAs.closeButton : saveAs.dismissButton
   await btn.click()
@@ -36,7 +37,7 @@ async function dismissSuccessDialog(
 
 test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   test.use({
-    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true }
+    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true },
   })
 
   test('Save as dialog appears for unsaved workflow', async ({ comfyPage }) => {
@@ -51,14 +52,14 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('Save as dialog allows entering filename and saving', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setupBuilder(comfyPage)
     await builderSaveAs(comfyPage.appMode, `${Date.now()} builder-save`, 'App')
   })
 
   test('Save as dialog disables save when filename is empty', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { saveAs } = comfyPage.appMode
     await setupBuilder(comfyPage)
@@ -120,7 +121,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('Save button directly saves for previously saved workflow', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { footer, saveAs } = comfyPage.appMode
     await setupBuilder(comfyPage)
@@ -141,7 +142,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('Split button chevron opens save-as for saved workflow', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { footer, saveAs } = comfyPage.appMode
     await setupBuilder(comfyPage)
@@ -156,7 +157,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('Save button width is consistent across all states', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
     await comfyPage.workflow.loadWorkflow('default')
@@ -166,8 +167,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
     // State 1: Disabled "Save as" (no outputs selected)
     await expect(appMode.footer.saveAsButton).toBeVisible()
     const disabledBox = await appMode.footer.saveAsButton.boundingBox()
-    if (!disabledBox)
-      throw new Error('saveAsButton boundingBox returned null while visible')
+    assert(disabledBox, 'saveAsButton boundingBox returned null while visible')
     const disabledWidth = disabledBox.width
 
     // Select I/O to enable the button
@@ -179,7 +179,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
     // State 2: Enabled "Save as" (unsaved, has outputs)
     await expect
       .poll(
-        async () => (await appMode.footer.saveAsButton.boundingBox())?.width
+        async () => (await appMode.footer.saveAsButton.boundingBox())?.width,
       )
       .toBe(disabledWidth)
 
@@ -194,7 +194,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('Connect output popover appears when no outputs selected', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
     await fitToViewInstant(comfyPage)
@@ -203,12 +203,12 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
     await comfyPage.appMode.footer.saveAsButton.click()
 
     await expect(
-      comfyPage.page.getByText('Connect an output', { exact: false })
+      comfyPage.page.getByText('Connect an output', { exact: false }),
     ).toBeVisible()
   })
 
   test('save as app produces correct extension and linearMode', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setupBuilder(comfyPage)
     await builderSaveAs(comfyPage.appMode, `${Date.now()} app-ext`, 'App')
@@ -223,13 +223,13 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('save as node graph produces correct extension and linearMode', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setupBuilder(comfyPage)
     await builderSaveAs(
       comfyPage.appMode,
       `${Date.now()} graph-ext`,
-      'Node graph'
+      'Node graph',
     )
 
     await expect(async () => {
@@ -256,13 +256,13 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('save as node graph View App button enters app mode', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setupBuilder(comfyPage)
     await builderSaveAs(
       comfyPage.appMode,
       `${Date.now()} graph-view`,
-      'Node graph'
+      'Node graph',
     )
 
     await comfyPage.appMode.saveAs.viewAppButton.click()
@@ -274,13 +274,13 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('save as node graph Exit builder exits builder mode', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setupBuilder(comfyPage)
     await builderSaveAs(
       comfyPage.appMode,
       `${Date.now()} graph-exit`,
-      'Node graph'
+      'Node graph',
     )
 
     await comfyPage.appMode.saveAs.exitBuilderButton.click()
@@ -290,7 +290,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('save as with different mode does not modify the original workflow', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
     await setupBuilder(comfyPage)
@@ -321,7 +321,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('save as with same name and same mode overwrites in place', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
     const name = `${Date.now()} overwrite`
@@ -350,7 +350,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('save as with same name but different mode creates a new file', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
     const name = `${Date.now()} mode-change`
@@ -392,7 +392,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   })
 
   test('save as node graph workflow reloads in node graph mode', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const name = `${Date.now()} reload-graph`
     await setupBuilder(comfyPage)

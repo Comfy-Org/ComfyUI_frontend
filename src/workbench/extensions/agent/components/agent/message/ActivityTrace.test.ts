@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { i18n } from '@/i18n'
 import type {
   ActivityPart,
-  ToolPart
+  ToolPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
 import ActivityTrace from './ActivityTrace.vue'
@@ -12,7 +12,7 @@ import ActivityTrace from './ActivityTrace.vue'
 function renderTrace(parts: ActivityPart[]) {
   return render(ActivityTrace, {
     props: { parts },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -20,13 +20,13 @@ describe('ActivityTrace', () => {
   it('BE-24672: says the reasoning was shortened where the stored thinking stops being whole', () => {
     renderTrace([
       { type: 'thinking', text: 'Round one.', state: 'done' },
-      { type: 'thinking', text: 'Round two…', state: 'done', truncated: true }
+      { type: 'thinking', text: 'Round two…', state: 'done', truncated: true },
     ])
 
     const notices = screen.getAllByTestId('agent-thinking-shortened')
     expect(notices).toHaveLength(1)
     expect(notices[0].textContent).toBe(
-      'Reasoning shortened: the rest was too long to save.'
+      'Reasoning shortened: the rest was too long to save.',
     )
   })
 
@@ -38,7 +38,7 @@ describe('ActivityTrace', () => {
 
   describe('download progress', () => {
     function downloading(
-      progress: { downloadBytes?: number; downloadTotalBytes?: number } = {}
+      progress: { downloadBytes?: number; downloadTotalBytes?: number } = {},
     ): ToolPart {
       return {
         type: 'tool',
@@ -46,7 +46,7 @@ describe('ActivityTrace', () => {
         name: 'bash',
         download: 'flux1-dev.safetensors',
         state: 'streaming',
-        ...progress
+        ...progress,
       }
     }
 
@@ -57,10 +57,10 @@ describe('ActivityTrace', () => {
 
     it('shows a whole percent once the size is known', () => {
       renderTrace([
-        downloading({ downloadBytes: 2_500, downloadTotalBytes: 10_000 })
+        downloading({ downloadBytes: 2_500, downloadTotalBytes: 10_000 }),
       ])
       expect(
-        screen.getByText('Downloading flux1-dev.safetensors (25%)')
+        screen.getByText('Downloading flux1-dev.safetensors (25%)'),
       ).toBeTruthy()
     })
 
@@ -69,29 +69,29 @@ describe('ActivityTrace', () => {
       {
         downloadBytes: 990_791_918_021_509,
         downloadTotalBytes: Number.MAX_SAFE_INTEGER,
-        percent: 10
-      }
+        percent: 10,
+      },
     ])(
       'shows exactly $percent% for $downloadBytes of $downloadTotalBytes bytes',
       ({ downloadBytes, downloadTotalBytes, percent }) => {
         renderTrace([downloading({ downloadBytes, downloadTotalBytes })])
         expect(
-          screen.getByText(`Downloading flux1-dev.safetensors (${percent}%)`)
+          screen.getByText(`Downloading flux1-dev.safetensors (${percent}%)`),
         ).toBeTruthy()
-      }
+      },
     )
 
     it('refreshes an existing streaming row as bytes arrive', async () => {
       const { rerender } = renderTrace([
-        downloading({ downloadBytes: 2_500, downloadTotalBytes: 10_000 })
+        downloading({ downloadBytes: 2_500, downloadTotalBytes: 10_000 }),
       ])
       await rerender({
         parts: [
-          downloading({ downloadBytes: 7_500, downloadTotalBytes: 10_000 })
-        ]
+          downloading({ downloadBytes: 7_500, downloadTotalBytes: 10_000 }),
+        ],
       })
       expect(
-        screen.getByText('Downloading flux1-dev.safetensors (75%)')
+        screen.getByText('Downloading flux1-dev.safetensors (75%)'),
       ).toBeTruthy()
     })
 
@@ -99,18 +99,18 @@ describe('ActivityTrace', () => {
       renderTrace([
         downloading({
           downloadBytes: 5 * 1024 * 1024,
-          downloadTotalBytes: 23 * 1024 * 1024 * 1024
-        })
+          downloadTotalBytes: 23 * 1024 * 1024 * 1024,
+        }),
       ])
       expect(
-        screen.getByText('Downloading flux1-dev.safetensors (5 MB)')
+        screen.getByText('Downloading flux1-dev.safetensors (5 MB)'),
       ).toBeTruthy()
     })
 
     it('shows the size received while the total is unknown', () => {
       renderTrace([downloading({ downloadBytes: 3 * 1024 * 1024 })])
       expect(
-        screen.getByText('Downloading flux1-dev.safetensors (3 MB)')
+        screen.getByText('Downloading flux1-dev.safetensors (3 MB)'),
       ).toBeTruthy()
     })
 
@@ -119,8 +119,8 @@ describe('ActivityTrace', () => {
         {
           ...downloading({ downloadBytes: 10, downloadTotalBytes: 10 }),
           state: 'done',
-          ok: true
-        }
+          ok: true,
+        },
       ])
       expect(screen.getByText('Downloaded flux1-dev.safetensors')).toBeTruthy()
     })

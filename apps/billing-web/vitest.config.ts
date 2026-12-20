@@ -10,8 +10,8 @@ export default defineConfig({
   plugins: [vue()],
   resolve: {
     alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url))
-    }
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
   },
   test: {
     include: ['src/**/*.test.ts'],
@@ -25,14 +25,14 @@ export default defineConfig({
     setupFiles: [
       '../../vitest.console.setup.ts',
       '../../vitest.network.setup.ts',
-      './src/test/setup.ts'
+      './src/test/setup.ts',
     ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
       reportsDirectory: './coverage',
       include: ['src/**/*.{ts,vue}'],
-      exclude: ['src/**/*.test.ts', 'src/main.ts', 'src/test/**']
-    }
-  }
+      exclude: ['src/**/*.test.ts', 'src/main.ts', 'src/test/**'],
+    },
+  },
 })

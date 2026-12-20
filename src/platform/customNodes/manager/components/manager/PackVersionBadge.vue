@@ -14,7 +14,7 @@
             cn(
               'gap-1 rounded-2xl py-1 text-xs font-normal',
               fill && 'bg-muted px-1.5',
-              isDisabled && 'cursor-not-allowed opacity-60'
+              isDisabled && 'cursor-not-allowed opacity-60',
             )
           "
           :aria-haspopup="!isDisabled"
@@ -64,7 +64,7 @@ const TRUNCATED_HASH_LENGTH = 7
 const {
   nodePack,
   isSelected,
-  fill = true
+  fill = true,
 } = defineProps<{
   nodePack: components['schemas']['Node']
   isSelected: boolean
@@ -77,14 +77,14 @@ const versionAnchor =
   useTemplateRef<InstanceType<typeof Button>>('versionAnchor')
 
 usePopoverViewportDismiss(isVersionSelectorOpen, () =>
-  unrefElement(versionAnchor)
+  unrefElement(versionAnchor),
 )
 
 const managerStore = useComfyManagerStore()
 
 const isInstalled = computed(() => managerStore.isPackInstalled(nodePack?.id))
 const isDisabled = computed(
-  () => isInstalled.value && !managerStore.isPackEnabled(nodePack?.id)
+  () => isInstalled.value && !managerStore.isPackEnabled(nodePack?.id),
 )
 
 const installedVersion = computed(() => {
@@ -110,6 +110,6 @@ watch(
     if (wasSelected && !isSelected) {
       closeVersionSelector()
     }
-  }
+  },
 )
 </script>

@@ -12,7 +12,7 @@ const savedAddress = {
   city: 'San Francisco',
   state: 'CA',
   postal_code: '94105',
-  country: 'US'
+  country: 'US',
 }
 
 function addressForCheckout(saved: boolean, embedded: boolean) {
@@ -42,16 +42,16 @@ async function enterAddress(
   embedded: boolean,
   summary: Locator,
   pay: Locator,
-  postalCode: Locator
+  postalCode: Locator,
 ) {
   if (saved) {
     await expect(page.getByText('123 Market St')).toBeVisible()
     await expect(postalCode).toBeHidden()
     await expect(
-      page.getByRole('button', { name: 'Update', exact: true })
+      page.getByRole('button', { name: 'Update', exact: true }),
     ).toBeVisible()
     await expect(
-      page.getByRole('button', { name: 'Use this address' })
+      page.getByRole('button', { name: 'Use this address' }),
     ).toHaveCount(0)
   } else if (embedded) {
     await expect(postalCode).toHaveValue('94105')
@@ -82,23 +82,23 @@ for (const variant of ['full_page', 'embedded']) {
                 city: 'Portland',
                 state: 'OR',
                 postal_code: '00000',
-                country: 'US'
+                country: 'US',
               },
               '94105': {
                 line1: '123 Market St',
                 city: 'San Francisco',
                 state: 'CA',
                 postal_code: '94105',
-                country: 'US'
+                country: 'US',
               },
               '97201': {
                 line1: '123 Main St',
                 city: 'Portland',
                 state: 'OR',
                 postal_code: '97201',
-                country: 'US'
-              }
-            }
+                country: 'US',
+              },
+            },
           })
         })
         cloud.scenario.checkoutUi = variant
@@ -123,28 +123,28 @@ for (const variant of ['full_page', 'embedded']) {
             seat_summary: {
               seat_count: 1,
               total_cost_cents: 2000,
-              total_credits_cents: 2000
-            }
+              total_credits_cents: 2000,
+            },
           },
           amount_due_cents: 2000,
           cost_today_cents: 2000,
           cost_next_period_cents: 2000,
-          subtotal_cents: 2000
+          subtotal_cents: 2000,
         }
         let expired = false
         if (saved) {
           cloud.reply('POST', '/billing/subscribe', () => {
             if (expired)
               return {
-                body: { billing_op_id: 'op_subscribe', status: 'subscribed' }
+                body: { billing_op_id: 'op_subscribe', status: 'subscribed' },
               }
             expired = true
             return {
               status: 400,
               body: {
                 code: 'SUBSCRIPTION_QUOTE_STALE',
-                message: 'Quote expired'
-              }
+                message: 'Quote expired',
+              },
             }
           })
         }
@@ -156,13 +156,13 @@ for (const variant of ['full_page', 'embedded']) {
             return {
               body: {
                 ...cloud.scenario.preview,
-                billing_address_prefill: prefill
-              }
+                billing_address_prefill: prefill,
+              },
             }
           if (address.postal_code === '00000')
             return {
               status: 400,
-              body: { code: 'INVALID_REQUEST', message: 'Invalid tax address' }
+              body: { code: 'INVALID_REQUEST', message: 'Invalid tax address' },
             }
           const promo = request.promotion_code
           const tax = address.state === 'CA' ? 173 : 0
@@ -186,11 +186,11 @@ for (const variant of ['full_page', 'embedded']) {
                     {
                       kind: 'promotion',
                       code: promo,
-                      amount_off_cents: discount
-                    }
+                      amount_off_cents: discount,
+                    },
                   ]
-                : []
-            }
+                : [],
+            },
           }
         })
         const releaseQuote = await holdTaxQuote(page)
@@ -200,7 +200,7 @@ for (const variant of ['full_page', 'embedded']) {
           : page.getByRole('region', { name: 'Order summary' })
         const pay = page.getByRole('button', { name: 'Pay and subscribe' })
         const postalCode = page.getByRole('textbox', {
-          name: 'Billing postal code'
+          name: 'Billing postal code',
         })
         try {
           await enterAddress(page, saved, embedded, summary, pay, postalCode)
@@ -213,13 +213,13 @@ for (const variant of ['full_page', 'embedded']) {
         await expect(summary).toContainText('Total due today$21.73')
         await expect(summary).toContainText(/\$20\s*USD\s*\/ mo/)
         expect(
-          cloud.requests.filter((r) => r.path === '/billing/subscribe')
+          cloud.requests.filter((r) => r.path === '/billing/subscribe'),
         ).toHaveLength(0)
         await expect(pay).toBeEnabled()
         await pay.scrollIntoViewIfNeeded()
         await page.screenshot({
           path: testInfo.outputPath(name + '-taxed.png'),
-          fullPage: true
+          fullPage: true,
         })
         if (saved) {
           await page
@@ -233,7 +233,7 @@ for (const variant of ['full_page', 'embedded']) {
         await expect(summary).toContainText('Pending tax calculation')
         await postalCode.fill('00000')
         await expect(page.getByRole('alert')).toContainText(
-          'We couldn’t calculate tax'
+          'We couldn’t calculate tax',
         )
         await expect(pay).toBeDisabled()
         await expect(summary).not.toContainText('Tax$0.00')
@@ -245,7 +245,7 @@ for (const variant of ['full_page', 'embedded']) {
         await pay.scrollIntoViewIfNeeded()
         await page.screenshot({
           path: testInfo.outputPath(name + '-zero.png'),
-          fullPage: true
+          fullPage: true,
         })
         if (!embedded)
           await page.getByRole('button', { name: 'Add promo code' }).click()
@@ -255,13 +255,13 @@ for (const variant of ['full_page', 'embedded']) {
         await pay.scrollIntoViewIfNeeded()
         await page.screenshot({
           path: testInfo.outputPath(name + '-discount.png'),
-          fullPage: true
+          fullPage: true,
         })
         await pay.click()
         await expect
           .poll(
             () =>
-              cloud.requests.find((r) => r.path === '/billing/subscribe')?.body
+              cloud.requests.find((r) => r.path === '/billing/subscribe')?.body,
           )
           .toMatchObject({
             quote_id: 'quote_portland_discount',
@@ -269,18 +269,18 @@ for (const variant of ['full_page', 'embedded']) {
             promotion_code: 'LAUNCH20',
             ...(saved
               ? { saved_payment_method_id: 'pm_e2e' }
-              : { confirmation_token: 'ctok_e2e_fake' })
+              : { confirmation_token: 'ctok_e2e_fake' }),
           })
         if (saved) {
           if (embedded)
             await expect(
               page.getByText(
-                'Your quote changed. Review the updated amount and try again.'
-              )
+                'Your quote changed. Review the updated amount and try again.',
+              ),
             ).toBeVisible()
           else
             await expect(page.getByRole('alert')).toContainText(
-              'The price has updated'
+              'The price has updated',
             )
           await expect(summary).toContainText('Total due today$17.00')
           const payments = () =>
@@ -293,13 +293,13 @@ for (const variant of ['full_page', 'embedded']) {
               quote_id: 'quote_repriced',
               quote_version: 2,
               promotion_code: 'LAUNCH20',
-              saved_payment_method_id: 'pm_e2e'
+              saved_payment_method_id: 'pm_e2e',
             })
           expect(payments().at(1)?.idempotencyKey).not.toBe(
-            payments()[0].idempotencyKey
+            payments()[0].idempotencyKey,
           )
         }
-      }
+      },
     )
   }
 }

@@ -6,7 +6,7 @@ import { useServerConfigStore } from '@/stores/serverConfigStore'
 
 const dummyFormItem: FormItem = {
   name: '',
-  type: 'text'
+  type: 'text',
 }
 
 describe('useServerConfigStore', () => {
@@ -30,13 +30,13 @@ describe('useServerConfigStore', () => {
         ...dummyFormItem,
         id: 'test.config1',
         defaultValue: 'default1',
-        category: ['Test']
+        category: ['Test'],
       },
       {
         ...dummyFormItem,
         id: 'test.config2',
-        defaultValue: 'default2'
-      }
+        defaultValue: 'default2',
+      },
     ]
 
     store.loadServerConfig(configs, {})
@@ -52,12 +52,12 @@ describe('useServerConfigStore', () => {
         ...dummyFormItem,
         id: 'test.config1',
         defaultValue: 'default1',
-        category: ['Test']
-      }
+        category: ['Test'],
+      },
     ]
 
     store.loadServerConfig(configs, {
-      'test.config1': 'custom1'
+      'test.config1': 'custom1',
     })
 
     expect(store.serverConfigs).toHaveLength(1)
@@ -70,19 +70,19 @@ describe('useServerConfigStore', () => {
         ...dummyFormItem,
         id: 'test.config1',
         defaultValue: 'default1',
-        category: ['Test']
+        category: ['Test'],
       },
       {
         ...dummyFormItem,
         id: 'test.config2',
         defaultValue: 'default2',
-        category: ['Other']
+        category: ['Other'],
       },
       {
         ...dummyFormItem,
         id: 'test.config3',
-        defaultValue: 'default3'
-      }
+        defaultValue: 'default3',
+      },
     ]
 
     store.loadServerConfig(configs, {})
@@ -98,18 +98,18 @@ describe('useServerConfigStore', () => {
       {
         ...dummyFormItem,
         id: 'test.config1',
-        defaultValue: 'default1'
+        defaultValue: 'default1',
       },
       {
         ...dummyFormItem,
         id: 'test.config2',
-        defaultValue: 'default2'
-      }
+        defaultValue: 'default2',
+      },
     ]
 
     store.loadServerConfig(configs, {
       'test.config1': 'custom1',
-      'test.config2': 'default2'
+      'test.config2': 'default2',
     })
 
     expect(Object.keys(store.serverConfigValues)).toHaveLength(2)
@@ -123,18 +123,18 @@ describe('useServerConfigStore', () => {
         ...dummyFormItem,
         id: 'test.config1',
         defaultValue: 'default1',
-        getValue: (value: ServerConfigValue) => ({ customArg: value })
+        getValue: (value: ServerConfigValue) => ({ customArg: value }),
       },
       {
         ...dummyFormItem,
         id: 'test.config2',
-        defaultValue: 'default2'
-      }
+        defaultValue: 'default2',
+      },
     ]
 
     store.loadServerConfig(configs, {
       'test.config1': 'custom1',
-      'test.config2': 'custom2'
+      'test.config2': 'custom2',
     })
 
     expect(Object.keys(store.launchArgs)).toHaveLength(2)
@@ -147,18 +147,18 @@ describe('useServerConfigStore', () => {
       {
         ...dummyFormItem,
         id: 'test.config1',
-        defaultValue: 'default1'
+        defaultValue: 'default1',
       },
       {
         ...dummyFormItem,
         id: 'test.config2',
-        defaultValue: 'default2'
-      }
+        defaultValue: 'default2',
+      },
     ]
 
     store.loadServerConfig(configs, {
       'test.config1': 'custom1',
-      'test.config2': 'default2'
+      'test.config2': 'default2',
     })
 
     expect(Object.keys(store.launchArgs)).toHaveLength(1)
@@ -171,19 +171,19 @@ describe('useServerConfigStore', () => {
       { ...dummyFormItem, id: 'test.config1', defaultValue: 'default1' },
       { ...dummyFormItem, id: 'test.config2', defaultValue: 'default2' },
       { ...dummyFormItem, id: 'test.config3', defaultValue: 'default3' },
-      { ...dummyFormItem, id: 'test.config4', defaultValue: null }
+      { ...dummyFormItem, id: 'test.config4', defaultValue: null },
     ]
 
     store.loadServerConfig(configs, {
       'test.config1': undefined,
       'test.config2': null,
       'test.config3': '',
-      'test.config4': 0
+      'test.config4': 0,
     })
 
     expect(Object.keys(store.launchArgs)).toEqual([
       'test.config3',
-      'test.config4'
+      'test.config4',
     ])
     expect(Object.values(store.launchArgs)).toEqual(['', '0'])
     expect(store.serverConfigById['test.config3'].value).toBe('')
@@ -192,7 +192,7 @@ describe('useServerConfigStore', () => {
       undefined,
       undefined,
       '',
-      0
+      0,
     ])
   })
 
@@ -202,12 +202,12 @@ describe('useServerConfigStore', () => {
         {
           ...dummyFormItem,
           id: 'test.config1',
-          defaultValue: 0
-        }
+          defaultValue: 0,
+        },
       ],
       {
-        'test.config1': true
-      }
+        'test.config1': true,
+      },
     )
     expect(store.launchArgs['test.config1']).toBe('')
     expect(store.commandLineArgs).toBe('--test.config1')
@@ -219,12 +219,12 @@ describe('useServerConfigStore', () => {
         {
           ...dummyFormItem,
           id: 'test.config1',
-          defaultValue: 1
-        }
+          defaultValue: 1,
+        },
       ],
       {
-        'test.config1': 123
-      }
+        'test.config1': 123,
+      },
     )
     expect(store.launchArgs['test.config1']).toBe('123')
     expect(store.commandLineArgs).toBe('--test.config1 123')
@@ -236,12 +236,12 @@ describe('useServerConfigStore', () => {
         {
           ...dummyFormItem,
           id: 'test.config1',
-          defaultValue: 1
-        }
+          defaultValue: 1,
+        },
       ],
       {
-        'test.config1': null
-      }
+        'test.config1': null,
+      },
     )
     expect(Object.keys(store.launchArgs)).toHaveLength(0)
   })
@@ -251,17 +251,17 @@ describe('useServerConfigStore', () => {
       {
         ...dummyFormItem,
         id: 'test.config1',
-        defaultValue: 'default1'
+        defaultValue: 'default1',
       },
       {
         ...dummyFormItem,
         id: 'test.config2',
-        defaultValue: 'default2'
-      }
+        defaultValue: 'default2',
+      },
     ]
 
     store.loadServerConfig(configs, {
-      'test.config1': 'initial1'
+      'test.config1': 'initial1',
     })
 
     // Initially no modified configs

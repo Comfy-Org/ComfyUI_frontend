@@ -140,7 +140,7 @@ import {
   DropdownMenuItemIndicator,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSubTrigger
+  DropdownMenuSubTrigger,
 } from 'reka-ui'
 import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
 import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
@@ -152,15 +152,15 @@ import { useI18n } from 'vue-i18n'
 import { menuItemClass } from '@comfyorg/design-system/lib/menu/menuStyles'
 import {
   dateFilterOptions,
-  mediaTypeFilterOptions
+  mediaTypeFilterOptions,
 } from '@/platform/assets/mediaAssetFilterOptions'
 import type { MediaAssetDateFilter } from '@comfyorg/assets-core/media'
 
 const dateFilter = defineModel<MediaAssetDateFilter>('dateFilter', {
-  required: true
+  required: true,
 })
 const mediaTypeFilters = defineModel<string[]>('mediaTypeFilters', {
-  required: true
+  required: true,
 })
 
 const { t } = useI18n()
@@ -170,16 +170,16 @@ const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase())
 const isSearching = computed(() => normalizedQuery.value.length > 0)
 const matchingMediaTypes = computed(() =>
   mediaTypeFilterOptions.filter((filter) =>
-    t(filter.label).toLowerCase().includes(normalizedQuery.value)
-  )
+    t(filter.label).toLowerCase().includes(normalizedQuery.value),
+  ),
 )
 const matchingDates = computed(() =>
   dateFilterOptions.filter((filter) =>
-    t(filter.label).toLowerCase().includes(normalizedQuery.value)
-  )
+    t(filter.label).toLowerCase().includes(normalizedQuery.value),
+  ),
 )
 const hasSearchResults = computed(
-  () => matchingMediaTypes.value.length > 0 || matchingDates.value.length > 0
+  () => matchingMediaTypes.value.length > 0 || matchingDates.value.length > 0,
 )
 
 onMounted(() => {
@@ -189,7 +189,7 @@ onMounted(() => {
 function toggleMediaType(type: string) {
   if (mediaTypeFilters.value.includes(type)) {
     mediaTypeFilters.value = mediaTypeFilters.value.filter(
-      (filter) => filter !== type
+      (filter) => filter !== type,
     )
   } else {
     mediaTypeFilters.value = [...mediaTypeFilters.value, type]
@@ -238,8 +238,8 @@ function getSearchResults() {
   return menu
     ? Array.from(
         menu.querySelectorAll<HTMLElement>(
-          '[role="menuitemcheckbox"], [role="menuitemradio"]'
-        )
+          '[role="menuitemcheckbox"], [role="menuitemradio"]',
+        ),
       )
     : []
 }

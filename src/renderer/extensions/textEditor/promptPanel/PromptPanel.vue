@@ -74,7 +74,7 @@ import {
   getWidgetTextareaAttributes,
   isWidgetAttached,
   isWidgetReadOnly,
-  useSetWidgetValue
+  useSetWidgetValue,
 } from '@/composables/graph/widgetValue'
 import PromptEditor from '@/renderer/extensions/textEditor/promptPanel/PromptEditor.vue'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -97,13 +97,13 @@ const setWidgetValue = useSetWidgetValue()
 
 const promptlessNode = ref<LGraphNode | null>(null)
 const editing = computed(() =>
-  promptlessNode.value ? null : promptPanelStore.target
+  promptlessNode.value ? null : promptPanelStore.target,
 )
 
 const panelIcon = computed(() =>
   settingStore.get('Comfy.Sidebar.Location') === 'right'
     ? 'icon-[lucide--panel-left]'
-    : 'icon-[lucide--panel-right]'
+    : 'icon-[lucide--panel-right]',
 )
 
 const selectedNode = computed(() => {
@@ -116,7 +116,7 @@ function isEditablePrompt(node: LGraphNode, widget: IBaseWidget) {
     getComponent(widget.type) === getComponent('textarea') &&
     !widget.hidden &&
     !node.inputs.some(
-      (input) => input.widget?.name === widget.name && input.link != null
+      (input) => input.widget?.name === widget.name && input.link != null,
     )
   )
 }
@@ -130,12 +130,12 @@ watch(
       return
     }
     const widget = node.widgets?.find((candidate) =>
-      isEditablePrompt(node, candidate)
+      isEditablePrompt(node, candidate),
     )
     promptlessNode.value = widget ? null : node
     if (widget) promptPanelStore.follow({ node, widget })
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 let closeFocusView: (() => void) | undefined
@@ -157,13 +157,13 @@ function openFocusView({ node, widget }: PromptPanelTarget) {
         return
       }
       setWidgetValue(node, widget, text)
-    }
+    },
   })
 }
 
 watch(
   () => promptPanelStore.target,
-  () => closeFocusView?.()
+  () => closeFocusView?.(),
 )
 onBeforeUnmount(() => closeFocusView?.())
 </script>

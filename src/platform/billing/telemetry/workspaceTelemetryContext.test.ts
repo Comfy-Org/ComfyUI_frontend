@@ -18,7 +18,7 @@ import { syncWorkspaceTelemetryContext } from './workspaceTelemetryContext'
 const rum = vi.hoisted(() => ({
   addAction: vi.fn(),
   setGlobalContextProperty: vi.fn(),
-  removeGlobalContextProperty: vi.fn()
+  removeGlobalContextProperty: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@datadog/browser-rum'), () => ({ datadogRum: rum }))
@@ -26,17 +26,17 @@ vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/billing/api/billingApi'))
 vi.mock<unknown>(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 vi.mock<unknown>(import('@/platform/distribution/types'), () => ({
-  isCloud: true
+  isCloud: true,
 }))
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingReadRail'),
   () => ({
     useBillingReadRail: () => null,
-    provideBillingSdkStore: () => {}
-  })
+    provideBillingSdkStore: () => {},
+  }),
 )
 
 beforeEach(() => {
@@ -47,28 +47,28 @@ const sharedPersonalWorkspace = {
   id: 'owner-personal-team-plan',
   type: 'personal',
   role: 'member',
-  subscription_tier: 'TEAM'
+  subscription_tier: 'TEAM',
 } as const
 
 const ownTeamWorkspace = {
   id: 'own-team',
   type: 'team',
   role: 'owner',
-  subscription_tier: null
+  subscription_tier: null,
 } as const
 
 function selectWorkspace(
-  workspace: typeof sharedPersonalWorkspace | typeof ownTeamWorkspace | null
+  workspace: typeof sharedPersonalWorkspace | typeof ownTeamWorkspace | null,
 ): void {
   Object.assign(useTeamWorkspaceStore(), {
     activeWorkspaceId: workspace?.id ?? null,
-    activeWorkspace: workspace
+    activeWorkspace: workspace,
   })
 }
 
 function rumContext(): Record<string, unknown> {
   return Object.fromEntries(
-    rum.setGlobalContextProperty.mock.calls.slice(-2) as [string, unknown][]
+    rum.setGlobalContextProperty.mock.calls.slice(-2) as [string, unknown][],
   )
 }
 
@@ -88,7 +88,7 @@ describe('syncWorkspaceTelemetryContext', () => {
     webSessionUser.value = {
       id: 'member-user',
       email: 'member@example.com',
-      emailVerified: true
+      emailVerified: true,
     }
     selectWorkspace(sharedPersonalWorkspace)
     const scope = effectScope()
@@ -99,9 +99,9 @@ describe('syncWorkspaceTelemetryContext', () => {
         id: 'owner-personal-team-plan',
         type: 'personal',
         role: 'member',
-        tier: 'TEAM'
+        tier: 'TEAM',
       },
-      auth: { rail: 'web_session' }
+      auth: { rail: 'web_session' },
     })
 
     webSessionUser.value = undefined
@@ -110,7 +110,7 @@ describe('syncWorkspaceTelemetryContext', () => {
 
     expect(rumContext()).toEqual({
       workspace: { id: 'own-team', type: 'team', role: 'owner', tier: null },
-      auth: { rail: 'token' }
+      auth: { rail: 'token' },
     })
 
     scope.stop()
@@ -143,24 +143,24 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
       type: 'personal' | 'team'
       role: 'owner' | 'member'
       subscription_tier: string | null
-    }>
+    }>,
   ): void {
     Object.assign(useTeamWorkspaceStore(), {
       workspaces,
       activeWorkspaceId: selectedId,
-      activeWorkspace: workspaces.find(({ id }) => id === selectedId)
+      activeWorkspace: workspaces.find(({ id }) => id === selectedId),
     })
   }
 
   function capabilitiesResponse(
-    resolvedWorkspaceId: string
+    resolvedWorkspaceId: string,
   ): BillingCapabilitiesResponse {
     return {
       auto_top_up_enabled: false,
       billing_web_checkout_ui: 'full_page',
       resolved_for: {
         user_id: 'canonical-user-1',
-        workspace_id: resolvedWorkspaceId
+        workspace_id: resolvedWorkspaceId,
       },
       capabilities: {
         can_subscribe_self_serve: false,
@@ -189,28 +189,28 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
         can_run_workflows: false,
         can_set_budgets: false,
         can_set_hard_caps: false,
-        can_upgrade: false
+        can_upgrade: false,
       },
       rollout_defaults_applied: {
         can_downgrade_to_personal: false,
         can_subscribe_self_serve: false,
-        can_top_up: false
+        can_top_up: false,
       },
       revision: 1,
-      expires_at: '2099-01-01T00:00:00Z'
+      expires_at: '2099-01-01T00:00:00Z',
     }
   }
 
   function scopeMismatchActions(): unknown[][] {
     return rum.addAction.mock.calls.filter(
-      ([name]) => name === 'workspace_scope_mismatch'
+      ([name]) => name === 'workspace_scope_mismatch',
     )
   }
 
   beforeEach(() => {
     Object.assign(useAuthStore(), {
       userId: 'firebase-user-1',
-      currentUser: { uid: 'firebase-user-1' }
+      currentUser: { uid: 'firebase-user-1' },
     })
     const registry = new TelemetryRegistry()
     registry.registerProvider(new DatadogRumTelemetryProvider())
@@ -228,24 +228,24 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
     webSessionUser.value = {
       id: 'member-user',
       email: 'member@example.com',
-      emailVerified: true
+      emailVerified: true,
     }
     selectWorkspace('owner-personal-team-plan', [
       {
         id: 'member-own-personal',
         type: 'personal',
         role: 'owner',
-        subscription_tier: 'FREE'
+        subscription_tier: 'FREE',
       },
       {
         id: 'owner-personal-team-plan',
         type: 'personal',
         role: 'member',
-        subscription_tier: 'TEAM'
-      }
+        subscription_tier: 'TEAM',
+      },
     ])
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-      capabilitiesResponse('member-own-personal')
+      capabilitiesResponse('member-own-personal'),
     )
     const billingCapabilities = mount()
 
@@ -262,9 +262,9 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
           workspace_tier: 'TEAM',
           auth_rail: 'web_session',
           resolved_workspace_id: 'member-own-personal',
-          resolved_workspace_type: 'personal'
-        }
-      ]
+          resolved_workspace_type: 'personal',
+        },
+      ],
     ])
   })
 
@@ -274,11 +274,11 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
         id: 'team-dedupe',
         type: 'team',
         role: 'member',
-        subscription_tier: null
-      }
+        subscription_tier: null,
+      },
     ])
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValue(
-      capabilitiesResponse('elsewhere-dedupe')
+      capabilitiesResponse('elsewhere-dedupe'),
     )
     const billingCapabilities = mount()
 
@@ -294,9 +294,9 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
           workspace_id: 'team-dedupe',
           auth_rail: 'token',
           resolved_workspace_id: 'elsewhere-dedupe',
-          resolved_workspace_type: 'unknown'
-        })
-      ]
+          resolved_workspace_type: 'unknown',
+        }),
+      ],
     ])
   })
 
@@ -306,11 +306,11 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
         id: 'team-matching',
         type: 'team',
         role: 'owner',
-        subscription_tier: null
-      }
+        subscription_tier: null,
+      },
     ])
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-      capabilitiesResponse('team-matching')
+      capabilitiesResponse('team-matching'),
     )
     const billingCapabilities = mount()
 
@@ -326,14 +326,14 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
         id: 'team-before-switch',
         type: 'team',
         role: 'member',
-        subscription_tier: null
+        subscription_tier: null,
       },
       {
         id: 'team-after-switch',
         type: 'team',
         role: 'member',
-        subscription_tier: null
-      }
+        subscription_tier: null,
+      },
     ] as const
     selectWorkspace('team-before-switch', [...workspaces])
     let settleFirstRead!: (value: BillingCapabilitiesResponse) => void
@@ -342,7 +342,7 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
         () =>
           new Promise<BillingCapabilitiesResponse>((resolve) => {
             settleFirstRead = resolve
-          })
+          }),
       )
       .mockResolvedValueOnce(capabilitiesResponse('team-after-switch'))
     const billingCapabilities = mount()
@@ -351,7 +351,7 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
     selectWorkspace('team-after-switch', [...workspaces])
     await nextTick()
     await vi.waitFor(() =>
-      expect(billingCapabilities.snapshotAuthoritative.value).toBe(true)
+      expect(billingCapabilities.snapshotAuthoritative.value).toBe(true),
     )
     settleFirstRead(capabilitiesResponse('team-after-switch'))
     await firstInitialization

@@ -11,7 +11,7 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 function message(
-  overrides: Partial<ModelDownloadData> = {}
+  overrides: Partial<ModelDownloadData> = {},
 ): ModelDownloadData {
   return {
     status: 'downloading',
@@ -24,7 +24,7 @@ function message(
     progress: 0.3448,
     prompt_id: 'job-1',
     workflow_id: 'wf-1',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -50,7 +50,7 @@ describe('useJobModelDownloadStore', () => {
       count: 1,
       bytesDownloaded: 52428800,
       bytesTotal: 152043520,
-      progress: 0.3448
+      progress: 0.3448,
     })
     expect(store.downloadFor('job-2')?.name).toBe('other.safetensors')
   })
@@ -64,14 +64,14 @@ describe('useJobModelDownloadStore', () => {
       dispatch(message({ status, bytes_downloaded: 152043520, progress: 1 }))
 
       expect(store.downloadFor('job-1')).toBeUndefined()
-    }
+    },
   )
 
   it.for([
     'execution_start',
     'execution_success',
     'execution_error',
-    'execution_interrupted'
+    'execution_interrupted',
   ] as const)('ends the download on %s for that job only', (type) => {
     const store = useJobModelDownloadStore()
     dispatch(message())
@@ -91,8 +91,8 @@ describe('useJobModelDownloadStore', () => {
           prompt_id: 'job-1',
           node: '1',
           value: 7,
-          max: 10
-        })
+          max: 10,
+        }),
     },
     {
       type: 'progress_state',
@@ -105,11 +105,11 @@ describe('useJobModelDownloadStore', () => {
               max: 10,
               state: 'running',
               node_id: '1',
-              prompt_id: 'job-1'
-            }
-          }
-        })
-    }
+              prompt_id: 'job-1',
+            },
+          },
+        }),
+    },
   ])(
     'ends the download on $type for that job when execution_start was missed',
     ({ send }) => {
@@ -122,7 +122,7 @@ describe('useJobModelDownloadStore', () => {
 
       expect(store.downloadFor('job-1')).toBeUndefined()
       expect(store.downloadFor('job-2')).toBeDefined()
-    }
+    },
   )
 
   it('updates a consumer created before the download events', () => {
@@ -138,7 +138,7 @@ describe('useJobModelDownloadStore', () => {
 
     api.dispatchCustomEvent('execution_start', {
       prompt_id: 'job-1',
-      timestamp: 1
+      timestamp: 1,
     })
     expect(progress.value).toBeUndefined()
   })
@@ -168,7 +168,7 @@ describe('useJobModelDownloadStore', () => {
     const store = useJobModelDownloadStore()
     const detail = {
       ...omit(message(), ['dir', 'workflow_id']),
-      eta_seconds: 12
+      eta_seconds: 12,
     }
 
     const apiEvents: EventTarget = api
@@ -184,10 +184,10 @@ describe('useJobModelDownloadStore', () => {
     const malformed: unknown = { prompt_id: 'job-1' }
     const apiEvents: EventTarget = api
     apiEvents.dispatchEvent(
-      new CustomEvent('model_download', { detail: malformed })
+      new CustomEvent('model_download', { detail: malformed }),
     )
     apiEvents.dispatchEvent(
-      new CustomEvent('model_download', { detail: malformed })
+      new CustomEvent('model_download', { detail: malformed }),
     )
 
     expect(store.downloadFor('job-1')).toBeUndefined()
@@ -195,8 +195,8 @@ describe('useJobModelDownloadStore', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        errorType: 'error_parsing_model_download_message'
-      })
+        errorType: 'error_parsing_model_download_message',
+      }),
     )
   })
 })

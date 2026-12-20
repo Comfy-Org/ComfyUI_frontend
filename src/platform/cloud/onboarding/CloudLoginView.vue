@@ -153,15 +153,15 @@ const {
   switchToSsoForm,
   switchToSocialLogin,
   signInWithGoogle,
-  signInWithGithub
+  signInWithGithub,
 } = useCloudAuthPage({
   successSummary: 'Login Completed',
-  defaultRedirect: () => ({ name: 'cloud-user-check' })
+  defaultRedirect: () => ({ name: 'cloud-user-check' }),
 })
 
 const ssoError = readSsoError(route.query.sso_error)
 const ssoErrorKey = computed(
-  () => flags.ssoEnabled && ssoError && SSO_ERROR_MESSAGE_KEY[ssoError]
+  () => flags.ssoEnabled && ssoError && SSO_ERROR_MESSAGE_KEY[ssoError],
 )
 
 if (flags.ssoEnabled && ssoError) {
@@ -174,7 +174,7 @@ const signInWithEmail = async (values: SignInData) => {
   if (flags.ssoEnabled && (await trySso(values.email, 'email-sign-in'))) return
   const credential = await authActions.signInWithEmail(
     values.email,
-    values.password
+    values.password,
   )
   if (credential) await onAuthSuccess(credential)
 }

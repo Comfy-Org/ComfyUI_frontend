@@ -21,13 +21,13 @@ const personalWorkspace: WorkspaceState = {
   members: [],
   pendingInvites: [],
   membersLoaded: true,
-  pendingInvitesLoaded: true
+  pendingInvitesLoaded: true,
 }
 
 function mockWorkspace({
   workspaces,
   isSwitching = false,
-  switchSucceeds = true
+  switchSucceeds = true,
 }: {
   workspaces: WorkspaceState[]
   isSwitching?: boolean
@@ -49,27 +49,27 @@ describe('useWorkspaceCreditsSource', () => {
       name: 'is active once the switch lands in place',
       isSwitching: false,
       switchSucceeds: true,
-      expected: 'active'
+      expected: 'active',
     },
     {
       name: 'is reloading while the switch reloads the page',
       isSwitching: true,
       switchSucceeds: true,
-      expected: 'reloading'
+      expected: 'reloading',
     },
     {
       name: 'fails when the switch fails',
       isSwitching: false,
       switchSucceeds: false,
-      expected: 'failed'
-    }
+      expected: 'failed',
+    },
   ])(
     'switching to the personal workspace $name',
     async ({ isSwitching, switchSucceeds, expected }) => {
       const { switchWorkspace } = mockWorkspace({
         workspaces: [personalWorkspace],
         isSwitching,
-        switchSucceeds
+        switchSucceeds,
       })
 
       const outcome =
@@ -77,7 +77,7 @@ describe('useWorkspaceCreditsSource', () => {
 
       expect(switchWorkspace).toHaveBeenCalledWith('ws-personal')
       expect(outcome).toBe(expected)
-    }
+    },
   )
 
   it('stays in place when there is no personal workspace', async () => {
@@ -93,7 +93,7 @@ describe('useWorkspaceCreditsSource', () => {
   it('fails without switching when the workspaces cannot load', async () => {
     const { switchWorkspace } = mockWorkspace({ workspaces: [] })
     vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValue(
-      new Error('workspace list failed')
+      new Error('workspace list failed'),
     )
 
     const outcome =

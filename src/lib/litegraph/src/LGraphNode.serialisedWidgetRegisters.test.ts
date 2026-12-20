@@ -5,7 +5,7 @@ import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 
 function serializedNode(
-  widgets: readonly { name: string; value: TWidgetValue }[]
+  widgets: readonly { name: string; value: TWidgetValue }[],
 ): ISerialisedNode {
   const graph = new LGraph()
   const node = new LGraphNode('test')
@@ -31,7 +31,7 @@ function addIntWidget(node: LGraphNode): IBaseWidget {
     type: 'number',
     value: 1024,
     y: 0,
-    options: { min: 1024, max: 2048, step2: 128, precision: 0 }
+    options: { min: 1024, max: 2048, step2: 128, precision: 0 },
   })
 }
 
@@ -59,7 +59,7 @@ describe('serialised widget registers', () => {
       node.configure({
         ...node.serialize(),
         widgets_values: [2048],
-        widgets_values_named: { target_resolution: '1536' }
+        widgets_values_named: { target_resolution: '1536' },
       })
 
       expect(widget.value).toBe(1536)
@@ -69,7 +69,7 @@ describe('serialised widget registers', () => {
   describe('a widget named __proto__', () => {
     it('lands as an own key rather than through the inherited setter', () => {
       const named = serializedNode([
-        { name: '__proto__', value: 'kept' }
+        { name: '__proto__', value: 'kept' },
       ]).widgets_values_named!
 
       expect(Object.hasOwn(named, '__proto__')).toBe(true)
@@ -78,7 +78,7 @@ describe('serialised widget registers', () => {
 
     it('does not replace the register object’s prototype', () => {
       const named = serializedNode([
-        { name: '__proto__', value: { replaced: true } }
+        { name: '__proto__', value: { replaced: true } },
       ]).widgets_values_named!
 
       expect(Object.getPrototypeOf(named)).toBe(Object.prototype)
@@ -87,7 +87,7 @@ describe('serialised widget registers', () => {
 
     it('survives the JSON round trip a saved workflow makes', () => {
       const saved = JSON.parse(
-        JSON.stringify(serializedNode([{ name: '__proto__', value: 'kept' }]))
+        JSON.stringify(serializedNode([{ name: '__proto__', value: 'kept' }])),
       ) as ISerialisedNode
 
       expect(Object.hasOwn(saved.widgets_values_named!, '__proto__')).toBe(true)
@@ -96,7 +96,7 @@ describe('serialised widget registers', () => {
     it('restores its saved value instead of falling back to the default', () => {
       LiteGraph.namedValuesRestore = true
       const saved = JSON.parse(
-        JSON.stringify(serializedNode([{ name: '__proto__', value: 'kept' }]))
+        JSON.stringify(serializedNode([{ name: '__proto__', value: 'kept' }])),
       ) as ISerialisedNode
 
       const graph = new LGraph()
@@ -112,7 +112,7 @@ describe('serialised widget registers', () => {
   describe('register independence', () => {
     it('gives each register its own clone of an object value', () => {
       const serialized = serializedNode([
-        { name: 'config', value: { nested: { depth: 1 } } }
+        { name: 'config', value: { nested: { depth: 1 } } },
       ])
       const positional = serialized.widgets_values as Record<
         string,
@@ -140,7 +140,7 @@ describe('serialised widget registers', () => {
       node.addWidget('custom', 'counter', { nth: 0 }, () => undefined, {})
       Object.defineProperty(node.widgets![0], 'value', {
         get: () => ({ nth: ++reads }),
-        configurable: true
+        configurable: true,
       })
 
       const serialized = node.serialize()
@@ -148,7 +148,7 @@ describe('serialised widget registers', () => {
       // Two reads would give the registers different values, and they have
       // always been equal by construction.
       expect(serialized.widgets_values_named!['counter']).toEqual(
-        serialized.widgets_values![0]
+        serialized.widgets_values![0],
       )
       expect(reads).toBe(1)
     })
@@ -182,7 +182,7 @@ describe('serialised widget registers', () => {
         'skipped',
         'b',
         () => undefined,
-        {}
+        {},
       )
       skipped.serialize = false
 
@@ -190,7 +190,7 @@ describe('serialised widget registers', () => {
 
       expect(serialized.widgets_values).toEqual(['a'])
       expect(Object.hasOwn(serialized.widgets_values_named!, 'skipped')).toBe(
-        false
+        false,
       )
     })
   })

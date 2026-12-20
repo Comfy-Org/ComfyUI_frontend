@@ -21,18 +21,18 @@ const STATUS_PRESENTATION: Partial<Record<string, PackStatusPresentation>> = {
   NodeVersionStatusPending: { label: 'pending', severity: 'warning' },
   NodeVersionStatusDeleted: { label: 'deleted', severity: 'warning' },
   NodeVersionStatusFlagged: { label: 'flagged', severity: 'warning' },
-  NodeVersionStatusBanned: { label: 'banned', severity: 'error' }
+  NodeVersionStatusBanned: { label: 'banned', severity: 'error' },
 } satisfies Record<PackStatusType, PackStatusPresentation>
 
 const UNKNOWN_PRESENTATION: PackStatusPresentation = {
   label: 'unknown',
-  severity: 'secondary'
+  severity: 'secondary',
 }
 
 export function resolvePackStatusPresentation({
   statusType,
   hasCompatibilityIssues = false,
-  importFailed = false
+  importFailed = false,
 }: {
   statusType: string
   hasCompatibilityIssues?: boolean
@@ -54,7 +54,7 @@ export function resolvePackStatusPresentation({
 export function isVerifiedVersion({
   packStatus,
   versionStatus,
-  hasConflict
+  hasConflict,
 }: {
   packStatus: PackStatus | undefined
   versionStatus: PackStatusType | undefined

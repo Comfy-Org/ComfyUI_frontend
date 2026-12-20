@@ -4,7 +4,7 @@ import { watch } from 'vue'
 import { useTelemetry } from '@comfyorg/telemetry'
 
 export function useAutoTopUpCardViewed(
-  renderedStatus: () => AutoTopUpCardStatus | undefined
+  renderedStatus: () => AutoTopUpCardStatus | undefined,
 ) {
   let reportedStatus: AutoTopUpCardStatus | undefined
 
@@ -17,9 +17,9 @@ export function useAutoTopUpCardViewed(
         operation: 'auto_top_up_card',
         stage: 'viewed',
         outcome: 'pending',
-        status
+        status,
       })
     },
-    { immediate: true }
+    { immediate: true },
   )
 }

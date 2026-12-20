@@ -15,19 +15,19 @@ import type {
   Dictionary,
   INodeFlags,
   ISlotType,
-  WhenNullish
+  WhenNullish,
 } from '@comfyorg/graph-model/interfaces'
 import type {
   PointTuple as Point,
   Rect,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { distance, isInsideRectangle, overlapBounding } from './measure'
 import { SubgraphIONodeBase } from './subgraph/SubgraphIONodeBase'
 import { SubgraphSlot } from './subgraph/SubgraphSlotBase'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import {
   LGraphEventMode,
@@ -35,7 +35,7 @@ import {
   LinkRenderType,
   NodeSlotType,
   RenderShape,
-  TitleMode
+  TitleMode,
 } from '@comfyorg/graph-model/globalEnums'
 import { createUuidv4 } from '@/utils/uuid'
 import type { GraphOrSubgraph } from '@comfyorg/graph-model/entityRegistry'
@@ -382,7 +382,7 @@ export class LiteGraphGlobal {
    * @see alwaysRepeatWarnings By default, will not repeat identical messages.
    */
   onDeprecationWarning: ((message: string, source?: object) => void)[] = [
-    console.warn
+    console.warn,
   ]
 
   /**
@@ -495,14 +495,14 @@ export class LiteGraphGlobal {
     // Debug / helpers
     get InputIndicators() {
       return InputIndicators
-    }
+    },
   }
 
   onNodeTypeRegistered?(type: string, base_class: typeof LGraphNode): void
   onNodeTypeReplaced?(
     type: string,
     base_class: typeof LGraphNode,
-    prev: unknown
+    prev: unknown,
   ): void
 
   /**
@@ -549,7 +549,7 @@ export class LiteGraphGlobal {
     // warnings
     if (base_class.prototype.onPropertyChange)
       console.warn(
-        `LiteGraph node class ${type} has onPropertyChange method, it must be called onPropertyChanged with d at the end`
+        `LiteGraph node class ${type} has onPropertyChange method, it must be called onPropertyChanged with d at the end`,
       )
 
     // TODO one would want to know input and output :: this would allow through registerNodeAndSlotType to get all the slots types
@@ -583,7 +583,7 @@ export class LiteGraphGlobal {
   registerNodeAndSlotType(
     type: LGraphNode,
     slot_type: ISlotType,
-    out?: boolean
+    out?: boolean,
   ): void {
     out ||= false
     const class_type = type.constructor.type
@@ -637,7 +637,7 @@ export class LiteGraphGlobal {
   createNode(
     type: string,
     title?: string,
-    options?: CreateNodeOptions
+    options?: CreateNodeOptions,
   ): LGraphNode | null {
     return createLegacyNode(this, type, title, options)
   }
@@ -728,7 +728,7 @@ export class LiteGraphGlobal {
   /** @deprecated Prefer {@link structuredClone} */
   cloneObject<T extends object | undefined | null>(
     obj: T,
-    target?: T
+    target?: T,
   ): WhenNullish<T, null> {
     if (obj == null) return null as WhenNullish<T, null>
 
@@ -804,7 +804,7 @@ export class LiteGraphGlobal {
     oDOM: Node | null,
     sEvIn: string,
     fCall: (e: Event) => boolean | void,
-    capture = false
+    capture = false,
   ): void {
     if (!oDOM || !sEvIn || typeof fCall !== 'function') return
 
@@ -816,7 +816,7 @@ export class LiteGraphGlobal {
     if (sMethod == 'pointer' && !Reflect.has(window, 'PointerEvent')) {
       console.warn("sMethod=='pointer' && !window.PointerEvent")
       console.warn(
-        `Converting pointer[${sEvent}] : down move up cancel enter TO touchstart touchmove touchend, etc ..`
+        `Converting pointer[${sEvent}] : down move up cancel enter TO touchstart touchmove touchend, etc ..`,
       )
       switch (sEvent) {
         case 'down': {
@@ -846,7 +846,7 @@ export class LiteGraphGlobal {
         // case "over": case "out": not used at now
         default: {
           console.warn(
-            `PointerEvent not available in this browser ? The event ${sEvent} would not be called`
+            `PointerEvent not available in this browser ? The event ${sEvent} would not be called`,
           )
         }
       }
@@ -884,7 +884,7 @@ export class LiteGraphGlobal {
     oDOM: Node | null,
     sEvent: string,
     fCall: (e: Event) => boolean | void,
-    capture = false
+    capture = false,
   ): void {
     if (!oDOM || !sEvent || typeof fCall !== 'function') return
 
@@ -903,7 +903,7 @@ export class LiteGraphGlobal {
           oDOM.removeEventListener(
             this.pointerevents_method + sEvent,
             fCall,
-            capture
+            capture,
           )
           return
         }
@@ -919,7 +919,7 @@ export class LiteGraphGlobal {
           return oDOM.removeEventListener(
             this.pointerevents_method + sEvent,
             fCall,
-            capture
+            capture,
           )
         }
         return oDOM.removeEventListener(sEvent, fCall, capture)
@@ -938,10 +938,10 @@ export class LiteGraphGlobal {
   distance = distance
 
   colorToString(
-    c: [number, number, number] | [number, number, number, number]
+    c: [number, number, number] | [number, number, number, number],
   ): string {
     return `rgba(${Math.round(c[0] * 255).toFixed()},${Math.round(
-      c[1] * 255
+      c[1] * 255,
     ).toFixed()},${Math.round(c[2] * 255).toFixed()},${
       c.length == 4 ? c[3].toFixed(2) : '1.0'
     })`
@@ -1015,7 +1015,7 @@ export class LiteGraphGlobal {
 
   closeAllContextMenus(ref_window: Window = window): void {
     const elements = [
-      ...ref_window.document.querySelectorAll('.litecontextmenu')
+      ...ref_window.document.querySelectorAll('.litecontextmenu'),
     ]
     if (!elements.length) return
 
@@ -1030,7 +1030,7 @@ export class LiteGraphGlobal {
 
   extendClass(
     target: Record<string, unknown> & { prototype?: object },
-    origin: Record<string, unknown> & { prototype?: object }
+    origin: Record<string, unknown> & { prototype?: object },
   ): void {
     for (const i in origin) {
       // copy class properties
@@ -1072,10 +1072,10 @@ declare module '@comfyorg/graph-model/entityRegistry' {
 }
 
 function allowCallWithoutNew<T extends new (...args: never[]) => object>(
-  constructor: T
+  constructor: T,
 ): T {
   return new Proxy(constructor, {
     apply: (target, _thisArg, args: ConstructorParameters<T>) =>
-      new target(...args)
+      new target(...args),
   })
 }

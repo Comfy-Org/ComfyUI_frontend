@@ -10,7 +10,7 @@ import {
   ref,
   shallowReactive,
   toValue,
-  watch
+  watch,
 } from 'vue'
 import type { EffectScope } from 'vue'
 
@@ -21,19 +21,19 @@ import { deploymentDownloads } from '@/platform/workspace/stores/deploymentLibra
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   mapInputFileToAssetItem,
-  unflattenOutputAssets
+  unflattenOutputAssets,
 } from '@/platform/assets/adapters/outputAssetMappers'
 import type {
   AssetItem,
   AssetResponse,
   ModelBrowserAsset,
-  TagsOperationResult
+  TagsOperationResult,
 } from '@comfyorg/assets-core/schema'
 import {
   useAssetsQuery,
   invalidateAll as invalidateAllQueries,
   loadNewAll,
-  refreshAll
+  refreshAll,
 } from '@/platform/assets/composables/useAssetsQuery'
 import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -42,7 +42,7 @@ import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   getAssetCategories,
-  getAssetFilename
+  getAssetFilename,
 } from '@comfyorg/assets-core/metadata'
 import { assetService } from '@/platform/assets/services/assetService'
 import type { AssetPaginationOptions } from '@/platform/assets/services/assetService'
@@ -59,14 +59,14 @@ import { isAbortError } from '@/utils/typeGuardUtil'
 const IMAGE_COMPARE_COPY_PREFIXES = ['comfy.compare.', 'rgthree.compare.']
 
 export function withoutImageCompareCopies(
-  assets: readonly AssetItem[]
+  assets: readonly AssetItem[],
 ): AssetItem[] {
   return assets.filter(
     (asset) =>
       !asset.tags.includes('temp') ||
       !IMAGE_COMPARE_COPY_PREFIXES.some((prefix) =>
-        asset.name.startsWith(prefix)
-      )
+        asset.name.startsWith(prefix),
+      ),
   )
 }
 
@@ -76,8 +76,8 @@ export function withoutImageCompareCopies(
 async function fetchInputFilesFromAPI(): Promise<AssetItem[]> {
   const response = await fetch(api.internalURL('/files/input'), {
     headers: {
-      'Comfy-User': api.user
-    }
+      'Comfy-User': api.user,
+    },
   })
 
   if (!response.ok) {
@@ -86,7 +86,7 @@ async function fetchInputFilesFromAPI(): Promise<AssetItem[]> {
 
   const filenames: string[] = await response.json()
   return filenames.map((name, index) =>
-    mapInputFileToAssetItem(name, index, 'input')
+    mapInputFileToAssetItem(name, index, 'input'),
   )
 }
 
@@ -119,7 +119,7 @@ export const useAssetsStore = defineStore('assets', () => {
   const {
     state: rawInputAssets,
     isLoading: inputLoading,
-    execute: executeUpdateInputs
+    execute: executeUpdateInputs,
   } = useAsyncState(fetchInputFiles, [], {
     immediate: false,
     resetOnExecute: false,
@@ -127,7 +127,7 @@ export const useAssetsStore = defineStore('assets', () => {
       if (!isAbortError(err)) {
         console.error('Error fetching input assets:', err)
       }
-    }
+    },
   })
 
   const historyInputs: PagedList<AssetItem> = {
@@ -138,7 +138,7 @@ export const useAssetsStore = defineStore('assets', () => {
     isLoading: inputLoading,
     items: rawInputAssets,
     loadMore: async () => false,
-    loadNew: async () => undefined
+    loadNew: async () => undefined,
   }
 
   function useHistoryAssets(): [PagedList<AssetItem>, PagedList<AssetItem>] {
@@ -158,7 +158,7 @@ export const useAssetsStore = defineStore('assets', () => {
           if (!jobId || previousItems?.includes(asset)) continue
           void resolveOutputAssetItems(metadata, {
             createdAt: asset.created_at,
-            fallbackItems: currentAssetsCache[jobId]
+            fallbackItems: currentAssetsCache[jobId],
           }).then((assets) => {
             if (toValue(history.items).includes(asset)) {
               currentAssetsCache[jobId] = assets
@@ -166,14 +166,14 @@ export const useAssetsStore = defineStore('assets', () => {
           })
         }
       },
-      { immediate: true }
+      { immediate: true },
     )
     const flatOutputs = new WrappedList(history, (items) =>
       items.flatMap((asset) => {
         const jobId = getOutputAssetMetadata(asset.user_metadata)?.jobId
         if (!jobId) return [asset]
         return resolvedAssetsCache.value[jobId] ?? [asset]
-      })
+      }),
     )
     return [history, flatOutputs]
   }
@@ -194,28 +194,28 @@ export const useAssetsStore = defineStore('assets', () => {
           inputAssets.value = useAssetsQuery({ tags_any: ['input'] })
           flatOutputAssets.value = new WrappedList(
             useAssetsQuery({ tags_any: ['output', 'temp'] }),
-            withoutImageCompareCopies
+            withoutImageCompareCopies,
           )
           outputAssets.value = new WrappedList(
             flatOutputAssets.value,
-            unflattenOutputAssets
+            unflattenOutputAssets,
           )
           allAssets.value = new WrappedList(
             useAssetsQuery({ tags_any: ['input', 'output', 'temp'] }),
-            withoutImageCompareCopies
+            withoutImageCompareCopies,
           )
         } else {
           inputAssets.value = historyInputs
           ;[outputAssets.value, flatOutputAssets.value] = useHistoryAssets()
           allAssets.value = new WrappedList(
             flatOutputAssets.value,
-            (outputItems) => [...toValue(historyInputs.items), ...outputItems]
+            (outputItems) => [...toValue(historyInputs.items), ...outputItems],
           )
           void executeUpdateInputs()
         }
       })
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   async function loadOutputAsset(assetId: string): Promise<boolean> {
@@ -254,7 +254,7 @@ export const useAssetsStore = defineStore('assets', () => {
         await outputAssets.value.loadNew()
         await inputAssets.value.loadNew()
       }
-    }
+    },
   )
 
   /**
@@ -334,23 +334,23 @@ export const useAssetsStore = defineStore('assets', () => {
 
     const mergedAssets = computed<ModelBrowserAsset[]>(() => {
       const release = Array.from(
-        modelStateByCategory.value.get('tag:models')?.assets.values() ?? []
+        modelStateByCategory.value.get('tag:models')?.assets.values() ?? [],
       )
       const library = Array.from(
-        modelStateByCategory.value.get(libraryCategory)?.assets.values() ?? []
+        modelStateByCategory.value.get(libraryCategory)?.assets.values() ?? [],
       ).sort(
         (a, b) =>
           Date.parse(b.created_at) - Date.parse(a.created_at) ||
-          (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
+          (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
       )
       const keyFor = (category: string, asset: AssetItem) =>
         JSON.stringify([category, asset.loader_path ?? getAssetFilename(asset)])
       const releaseKeys = new Set(
         release.flatMap((asset) =>
           getAssetCategories(asset, flags.supportsModelTypeTags).map(
-            (category) => keyFor(category, asset)
-          )
-        )
+            (category) => keyFor(category, asset),
+          ),
+        ),
       )
       const releaseIds = new Set(release.map((asset) => asset.id))
       const libraryKeys = new Set<string>()
@@ -359,7 +359,7 @@ export const useAssetsStore = defineStore('assets', () => {
         const filename = asset.loader_path ?? getAssetFilename(asset)
         const categories = getAssetCategories(
           asset,
-          flags.supportsModelTypeTags
+          flags.supportsModelTypeTags,
         )
         const browserCategories = categories.filter((category) => {
           const key = keyFor(category, asset)
@@ -371,7 +371,7 @@ export const useAssetsStore = defineStore('assets', () => {
         })
         if (browserCategories.length === 0) return []
         browserCategories.forEach((category) =>
-          libraryKeys.add(keyFor(category, asset))
+          libraryKeys.add(keyFor(category, asset)),
         )
         return [
           {
@@ -379,8 +379,8 @@ export const useAssetsStore = defineStore('assets', () => {
             isWorkspaceLibrary: true,
             ...(browserCategories.length < categories.length
               ? { browserCategories }
-              : {})
-          }
+              : {}),
+          },
         ]
       })
       return [...release, ...visibleLibrary]
@@ -403,7 +403,7 @@ export const useAssetsStore = defineStore('assets', () => {
       [
         () => workspaceStore.workspaceId,
         () => workspaceStore.identityGeneration,
-        () => currentProjectId()
+        () => currentProjectId(),
       ],
       () => {
         for (const controller of abortByCategory.values()) controller.abort()
@@ -413,17 +413,17 @@ export const useAssetsStore = defineStore('assets', () => {
         assetsArrayCache.clear()
         modelStateByCategory.value.clear()
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
 
     watch(
       () => flags.runtimeLibraryModelsEnabled,
       () => invalidateCategory(libraryCategory),
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
 
     function createState(
-      existingAssets?: Map<string, AssetItem>
+      existingAssets?: Map<string, AssetItem>,
     ): ModelPaginationState {
       const assets = new Map(existingAssets)
       return reactive({
@@ -431,7 +431,7 @@ export const useAssetsStore = defineStore('assets', () => {
         offset: 0,
         nextCursor: undefined,
         hasMore: true,
-        isLoading: true
+        isLoading: true,
       })
     }
 
@@ -495,7 +495,7 @@ export const useAssetsStore = defineStore('assets', () => {
       const category = resolveCategory(key)
       if (!category) return false
       return sourceCategories(category).some(
-        (source) => modelStateByCategory.value.get(source)?.isLoading ?? false
+        (source) => modelStateByCategory.value.get(source)?.isLoading ?? false,
       )
     }
 
@@ -511,7 +511,7 @@ export const useAssetsStore = defineStore('assets', () => {
       const category = resolveCategory(key)
       if (!category) return false
       return sourceCategories(category).some(
-        (source) => modelStateByCategory.value.get(source)?.hasMore ?? false
+        (source) => modelStateByCategory.value.get(source)?.hasMore ?? false,
       )
     }
 
@@ -536,7 +536,7 @@ export const useAssetsStore = defineStore('assets', () => {
     async function updateModelsForCategory(
       category: string,
       fetcher: (options: AssetPaginationOptions) => Promise<AssetResponse>,
-      { restart = false }: ModelRefreshOptions = {}
+      { restart = false }: ModelRefreshOptions = {},
     ): Promise<void> {
       if (!restart && pendingPromiseByCategory.has(category)) {
         return pendingPromiseByCategory.get(category)!
@@ -575,13 +575,13 @@ export const useAssetsStore = defineStore('assets', () => {
                 ? {
                     limit: MODEL_BATCH_SIZE,
                     after,
-                    signal: controller.signal
+                    signal: controller.signal,
                   }
                 : {
                     limit: MODEL_BATCH_SIZE,
                     offset: state.offset,
-                    signal: controller.signal
-                  }
+                    signal: controller.signal,
+                  },
             )
 
             if (controller.signal.aborted || isStale(category, state)) return
@@ -643,7 +643,7 @@ export const useAssetsStore = defineStore('assets', () => {
             if (category === libraryCategory) {
               reportError(err, {
                 surface: 'assets',
-                errorType: 'error_loading_workspace_library_models'
+                errorType: 'error_loading_workspace_library_models',
               })
             }
             state.error = err instanceof Error ? err : new Error(String(err))
@@ -663,7 +663,7 @@ export const useAssetsStore = defineStore('assets', () => {
 
         if (walkCompleted) {
           const staleIds = [...state.assets.keys()].filter(
-            (id) => !seenIds.has(id)
+            (id) => !seenIds.has(id),
           )
           for (const id of staleIds) {
             state.assets.delete(id)
@@ -676,7 +676,7 @@ export const useAssetsStore = defineStore('assets', () => {
       }
 
       const promise = loadBatches().then(() =>
-        replacementBySupersededFetch.get(controller)
+        replacementBySupersededFetch.get(controller),
       )
       if (supersededFetch) {
         replacementBySupersededFetch.set(supersededFetch, promise)
@@ -703,7 +703,7 @@ export const useAssetsStore = defineStore('assets', () => {
      */
     async function updateModelsForNodeType(
       nodeType: string,
-      options?: ModelRefreshOptions
+      options?: ModelRefreshOptions,
     ): Promise<void> {
       const category = modelToNodeStore.getCategoryForNodeType(nodeType)
       if (!category) return
@@ -711,7 +711,7 @@ export const useAssetsStore = defineStore('assets', () => {
       await updateModelsForCategory(
         category,
         (opts) => assetService.getAssetsPageForNodeType(nodeType, opts),
-        options
+        options,
       )
     }
 
@@ -722,7 +722,7 @@ export const useAssetsStore = defineStore('assets', () => {
      */
     async function updateModelsForTag(
       tag: string,
-      options?: ModelRefreshOptions
+      options?: ModelRefreshOptions,
     ): Promise<void> {
       const category = `tag:${tag}`
       await Promise.all(
@@ -732,9 +732,9 @@ export const useAssetsStore = defineStore('assets', () => {
             source === libraryCategory
               ? (opts) => assetService.getWorkspaceLibraryAssetsPage(opts)
               : (opts) => assetService.getAssetsPageByTag(tag, true, opts),
-            options
-          )
-        )
+            options,
+          ),
+        ),
       )
     }
 
@@ -762,7 +762,7 @@ export const useAssetsStore = defineStore('assets', () => {
     function updateAssetInCache(
       assetId: string,
       updates: Partial<AssetItem>,
-      cacheKey?: string
+      cacheKey?: string,
     ) {
       const category = cacheKey ? resolveCategory(cacheKey) : undefined
       if (cacheKey && !category) return
@@ -788,27 +788,27 @@ export const useAssetsStore = defineStore('assets', () => {
     async function updateAssetMetadata(
       asset: AssetItem,
       userMetadata: Record<string, unknown>,
-      cacheKey?: string
+      cacheKey?: string,
     ) {
       const originalMetadata = asset.user_metadata
       updateAssetInCache(asset.id, { user_metadata: userMetadata }, cacheKey)
 
       try {
         const updatedAsset = await assetService.updateAsset(asset.id, {
-          user_metadata: userMetadata
+          user_metadata: userMetadata,
         })
         updateAssetInCache(asset.id, updatedAsset, cacheKey)
         return true
       } catch (error) {
         reportError(error, {
           surface: 'assets',
-          errorType: 'error_updating_asset_metadata'
+          errorType: 'error_updating_asset_metadata',
         })
         toast.error(t('assetBrowser.modelInfo.saveFailed'))
         updateAssetInCache(
           asset.id,
           { user_metadata: originalMetadata },
-          cacheKey
+          cacheKey,
         )
         return false
       }
@@ -823,7 +823,7 @@ export const useAssetsStore = defineStore('assets', () => {
     async function updateAssetTags(
       asset: AssetItem,
       newTags: string[],
-      cacheKey?: string
+      cacheKey?: string,
     ) {
       const originalTags = asset.tags
       const tagsToAdd = difference(newTags, originalTags)
@@ -839,7 +839,7 @@ export const useAssetsStore = defineStore('assets', () => {
         if (tagsToRemove.length > 0) {
           removeResult = await assetService.removeAssetTags(
             asset.id,
-            tagsToRemove
+            tagsToRemove,
           )
           removedTagsOnServer = removeResult.removed ?? tagsToRemove
         }
@@ -856,7 +856,7 @@ export const useAssetsStore = defineStore('assets', () => {
       } catch (error) {
         reportError(error, {
           surface: 'assets',
-          errorType: 'error_updating_asset_tags'
+          errorType: 'error_updating_asset_tags',
         })
         toast.error(t('assetBrowser.modelInfo.saveFailed'))
         updateAssetInCache(asset.id, { tags: originalTags }, cacheKey)
@@ -867,7 +867,7 @@ export const useAssetsStore = defineStore('assets', () => {
           } catch (compensationError) {
             console.error(
               'Failed to restore tags after partial failure; invalidating cache to force refetch:',
-              compensationError
+              compensationError,
             )
             const categoriesToInvalidate = new Set<string>()
             const resolved = cacheKey ? resolveCategory(cacheKey) : undefined
@@ -876,7 +876,7 @@ export const useAssetsStore = defineStore('assets', () => {
             }
             for (const [
               category,
-              state
+              state,
             ] of modelStateByCategory.value.entries()) {
               if (state.assets.has(asset.id)) {
                 categoriesToInvalidate.add(category)
@@ -913,7 +913,7 @@ export const useAssetsStore = defineStore('assets', () => {
       invalidateCategory,
       updateAssetMetadata,
       updateAssetTags,
-      invalidateModelsForCategory
+      invalidateModelsForCategory,
     }
   }
 
@@ -929,7 +929,7 @@ export const useAssetsStore = defineStore('assets', () => {
     invalidateCategory,
     updateAssetMetadata,
     updateAssetTags,
-    invalidateModelsForCategory
+    invalidateModelsForCategory,
   } = getModelState()
 
   // Watch for completed downloads and refresh model caches
@@ -944,33 +944,33 @@ export const useAssetsStore = defineStore('assets', () => {
 
       const firstProviderOfEachCategory = new Set(
         uniqBy(providers, (provider) =>
-          modelToNodeStore.getCategoryForNodeType(provider.nodeDef.name)
-        )
+          modelToNodeStore.getCategoryForNodeType(provider.nodeDef.name),
+        ),
       )
       const nodeTypeUpdates = providers.map((provider) =>
         updateModelsForNodeType(provider.nodeDef.name, {
-          restart: firstProviderOfEachCategory.has(provider)
-        }).then(() => provider.nodeDef.name)
+          restart: firstProviderOfEachCategory.has(provider),
+        }).then(() => provider.nodeDef.name),
       )
 
       const tagUpdates = [
         updateModelsForTag(modelType, { restart: true }),
-        updateModelsForTag('models', { restart: true })
+        updateModelsForTag('models', { restart: true }),
       ]
 
       const results = await Promise.allSettled([
         ...nodeTypeUpdates,
-        ...tagUpdates
+        ...tagUpdates,
       ])
 
       for (const result of results) {
         if (result.status === 'rejected') {
           console.error(
-            `Failed to refresh model cache for provider: ${result.reason}`
+            `Failed to refresh model cache for provider: ${result.reason}`,
           )
         }
       }
-    }
+    },
   )
 
   return {
@@ -1005,6 +1005,6 @@ export const useAssetsStore = defineStore('assets', () => {
     invalidateCategory,
     updateAssetMetadata,
     updateAssetTags,
-    invalidateModelsForCategory
+    invalidateModelsForCategory,
   }
 })

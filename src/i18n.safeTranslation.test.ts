@@ -14,19 +14,19 @@ beforeEach(() => {
 describe('st', () => {
   it('returns the fallback when the key is not found', () => {
     expect(st('safeTranslationTest.missing', 'Fallback value')).toBe(
-      'Fallback value'
+      'Fallback value',
     )
   })
 
   it('uses compiled translations for valid locale messages', () => {
     i18n.global.mergeLocaleMessage('en', {
       safeTranslationTest: {
-        valid: 'Translated value'
-      }
+        valid: 'Translated value',
+      },
     })
 
     expect(st('safeTranslationTest.valid', 'Fallback value')).toBe(
-      'Translated value'
+      'Translated value',
     )
   })
 
@@ -35,12 +35,12 @@ describe('st', () => {
 
     i18n.global.mergeLocaleMessage('en', {
       safeTranslationTest: {
-        invalidLinkedFormat: message
-      }
+        invalidLinkedFormat: message,
+      },
     })
 
     expect(
-      st('safeTranslationTest.invalidLinkedFormat', 'Fallback value')
+      st('safeTranslationTest.invalidLinkedFormat', 'Fallback value'),
     ).toBe(message)
   })
 })
@@ -49,12 +49,12 @@ describe('stRaw', () => {
   it('returns raw locale messages for valid keys', () => {
     i18n.global.mergeLocaleMessage('en', {
       safeTranslationTest: {
-        rawValue: 'Raw value'
-      }
+        rawValue: 'Raw value',
+      },
     })
 
     expect(stRaw('safeTranslationTest.rawValue', 'Fallback value')).toBe(
-      'Raw value'
+      'Raw value',
     )
   })
 
@@ -63,18 +63,18 @@ describe('stRaw', () => {
 
     i18n.global.mergeLocaleMessage('en', {
       safeTranslationTest: {
-        rawSyntax: message
-      }
+        rawSyntax: message,
+      },
     })
 
     expect(stRaw('safeTranslationTest.rawSyntax', 'Fallback value')).toBe(
-      message
+      message,
     )
   })
 
   it('returns the fallback when the key is not found', () => {
     expect(stRaw('safeTranslationTest.rawMissing', 'Fallback value')).toBe(
-      'Fallback value'
+      'Fallback value',
     )
   })
 })

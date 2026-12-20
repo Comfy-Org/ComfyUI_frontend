@@ -3,7 +3,7 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import {
   getColumnDisplayValue,
-  systemStatsColumns
+  systemStatsColumns,
 } from '@/components/common/systemStatsColumns'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { t } from '@/i18n'

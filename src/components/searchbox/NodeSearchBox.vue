@@ -113,7 +113,7 @@ import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSear
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
-import type { OptionFilterWithValue } from '@/utils/rankedSearch'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
 
 import SearchFilterChip from '@/components/common/SearchFilterChip.vue'
 
@@ -122,7 +122,7 @@ const { t } = useI18n()
 const telemetry = useTelemetry()
 
 const enableNodePreview = computed(() =>
-  settingStore.get('Comfy.NodeSearchBoxImpl.NodePreview')
+  settingStore.get('Comfy.NodeSearchBoxImpl.NodePreview'),
 )
 
 const { filters, searchLimit = 64 } = defineProps<{
@@ -139,10 +139,10 @@ const inputId = `comfy-vue-node-search-box-input-${Math.random()}`
 const hoveredSuggestion = ref<ComfyNodeDefImpl | null>(null)
 const currentQuery = ref('')
 const searchLabel = computed(() =>
-  t('g.searchPlaceholder', { subject: t('g.nodes') })
+  t('g.searchPlaceholder', { subject: t('g.nodes') }),
 )
 const placeholder = computed(() =>
-  filters.length === 0 ? searchLabel.value : ''
+  filters.length === 0 ? searchLabel.value : '',
 )
 
 const nodeDefStore = useNodeDefStore()
@@ -156,9 +156,9 @@ const suggestions = computed(() =>
         ...nodeDefStore.nodeSearchService.searchNode(
           searchedQuery.value,
           filters,
-          { limit: searchLimit }
-        )
-      ]
+          { limit: searchLimit },
+        ),
+      ],
 )
 
 useSearchQueryTracking('node_modal', currentQuery, suggestions)
@@ -183,7 +183,7 @@ const emit = defineEmits<{
 function onAddNode(nodeDef: ComfyNodeDefImpl, event?: MouseEvent) {
   telemetry?.trackNodeSearchResultSelected({
     node_type: nodeDef.name,
-    last_query: currentQuery.value
+    last_query: currentQuery.value,
   })
   emit('addNode', nodeDef, event)
 }
@@ -210,14 +210,14 @@ onMounted(() => {
   })
 })
 const onAddFilter = (
-  filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>
+  filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>,
 ) => {
   filterVisible.value = false
   emit('addFilter', filterAndValue)
 }
 const onRemoveFilter = async (
   event: Event,
-  filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>
+  filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>,
 ) => {
   event.stopPropagation()
   event.preventDefault()

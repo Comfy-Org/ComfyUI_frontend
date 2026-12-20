@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   LGraph,
   LGraphNode,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -14,17 +14,17 @@ import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 const { WORKFLOW_A, WORKFLOW_B } = vi.hoisted(() => ({
   WORKFLOW_A: 'workflows/a.json',
-  WORKFLOW_B: 'workflows/b.json'
+  WORKFLOW_B: 'workflows/b.json',
 }))
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
   isAnimatedOutput: vi.fn(() => false),
   isVideoNode: vi.fn(() => false),
-  resolveNode: vi.fn()
+  resolveNode: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
-  executionIdToNodeLocatorId: vi.fn((_rootGraph: unknown, id: string) => id)
+  executionIdToNodeLocatorId: vi.fn((_rootGraph: unknown, id: string) => id),
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -60,7 +60,7 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
 
   beforeEach(() => {
     vi.spyOn(URL, 'createObjectURL').mockImplementation(
-      () => `blob:mock/${++urlCounter}`
+      () => `blob:mock/${++urlCounter}`,
     )
     revokeObjectURL = vi
       .spyOn(URL, 'revokeObjectURL')
@@ -69,7 +69,7 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
     app.nodePreviewImages = {}
     useWorkflowStore().activeWorkflow = fromPartial({ path: WORKFLOW_A })
     Object.assign(useWorkflowStore(), {
-      openWorkflows: [{ path: WORKFLOW_A }, { path: WORKFLOW_B }]
+      openWorkflows: [{ path: WORKFLOW_A }, { path: WORKFLOW_B }],
     })
   })
 
@@ -189,8 +189,8 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
     beforeEach(() => {
       vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(
         fromPartial<LGraph>({
-          subgraphs: new Map([[KEPT_SUBGRAPH, fromPartial<Subgraph>({})]])
-        })
+          subgraphs: new Map([[KEPT_SUBGRAPH, fromPartial<Subgraph>({})]]),
+        }),
       )
     })
 
@@ -210,7 +210,7 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
 
       expect(store.nodePreviewImages).toEqual({
         '5': [rootUrl],
-        [keptLocator]: [keptUrl]
+        [keptLocator]: [keptUrl],
       })
       expect(app.nodePreviewImages).toEqual(store.nodePreviewImages)
       expect(revokeObjectURL).toHaveBeenCalledWith(otherUrl)
@@ -232,7 +232,7 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
 
       expect(store.nodePreviewImages).toEqual({
         '5': [sharedUrl],
-        [keptLocator]: [sharedUrl]
+        [keptLocator]: [sharedUrl],
       })
       expect(revokeObjectURL).not.toHaveBeenCalledWith(sharedUrl)
 

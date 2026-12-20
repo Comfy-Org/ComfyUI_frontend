@@ -19,9 +19,9 @@ export function devShareSnapshots(dir: string): Plugin {
             res.setHeader('Cache-Control', 'no-cache')
             res.end(body)
           },
-          () => next()
+          () => next(),
         )
       })
-    }
+    },
   }
 }
