@@ -330,6 +330,36 @@ describe('hidden link visibility during slot drags', () => {
     expect(captureCanvasState).not.toHaveBeenCalled()
   })
 
+  it('captures a second workflow disconnect before the old slot scope closes', () => {
+    const f = createFixture()
+    const store = useWorkflowStore()
+    const oldCapture = vi.fn()
+    store.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: { captureCanvasState: oldCapture },
+    })
+    const modifiers = { ctrlKey: true, altKey: true }
+    f.slot(f.target, 'input').drag(1, modifiers)
+
+    const graph = new LGraph()
+    const source = new LGraphNode('Source')
+    const target = new LGraphNode('Target')
+    source.addOutput('out', 'MODEL')
+    target.addInput('in', 'MODEL')
+    graph.add(source)
+    graph.add(target)
+    const link = createTestLink(graph, source, 0, target, 0)
+    f.canvas.setGraph(graph)
+    const captureCanvasState = vi.fn()
+    store.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: { captureCanvasState },
+    })
+    f.slot(target, 'input').down(2, modifiers)
+    window.dispatchEvent(new Event('blur'))
+    expect(graph.getLink(link.id)).toBeUndefined()
+    expect(oldCapture).not.toHaveBeenCalled()
+    expect(captureCanvasState).toHaveBeenCalledTimes(1)
+  })
+
   it('allows an input disconnect on retry after another pending press ends', () => {
     const f = createFixture()
     f.slot(f.source).down(1)

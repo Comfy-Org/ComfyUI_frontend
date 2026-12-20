@@ -799,13 +799,14 @@ export function useSlotLinkInteraction({
     if (!canStartLinkDrag(linkConnector)) {
       if (
         disconnectWorkflow &&
-        !getLinkPress(linkConnector)?.capturesDisconnect
+        !getLinkPress(linkConnector)?.capturesDisconnect?.()
       )
         disconnectWorkflow.changeTracker.captureCanvasState()
       return
     }
     linkPress = trackLinkPress(linkConnector, () => adapter.reset(), {
-      capturesDisconnect: !!disconnectWorkflow,
+      capturesDisconnect: () =>
+        disconnectWorkflow === useWorkflowStore().activeWorkflow,
     })
     activeAdapter = adapter
     raf.cancel()
