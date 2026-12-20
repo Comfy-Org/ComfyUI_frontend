@@ -1,7 +1,10 @@
+import type { ComfyMouse } from '@e2e/fixtures/ComfyMouse'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import { CanvasModeSelector } from '@e2e/fixtures/components/CanvasModeSelector'
 import { getMiddlePoint } from '@e2e/fixtures/utils/litegraphUtils'
 
 for (const { renderer, tag } of [
@@ -43,31 +46,93 @@ for (const { renderer, tag } of [
   )
 }
 
+async function startSpacePan(comfyPage: ComfyPage, comfyMouse: ComfyMouse) {
+  await comfyPage.workflow.loadWorkflow('links/device_scale_link_drop')
+  const source = await comfyPage.nodeOps.getNodeRefById(1)
+  const output = await source.getOutput(0)
+  const start = await output.getPosition()
+  const { page } = comfyPage
+  const state = () =>
+    page.evaluate(() => {
+      const canvas = window.app!.canvas
+      return {
+        connecting: canvas.linkConnector.isConnecting,
+        readOnly: canvas.read_only,
+        panning: canvas.dragging_canvas,
+      }
+    })
+
+  await comfyMouse.move(start)
+  await comfyMouse.drag({ x: start.x + 60, y: start.y })
+  await page.keyboard.down('Space')
+  await expect
+    .poll(state)
+    .toEqual({ connecting: true, readOnly: true, panning: true })
+  return state
+}
+
+test.describe(
+  'window blur after a canvas mode choice',
+  { tag: '@canvas' },
+  () => {
+    test.use({ initialSettings: { 'Comfy.Graph.CanvasMenu': true } })
+
+    test('keeps Toggle Lock after Space release and blur', async ({
+      comfyPage,
+      comfyMouse,
+    }) => {
+      const state = await startSpacePan(comfyPage, comfyMouse)
+      await comfyPage.command.executeCommand('Comfy.Canvas.ToggleLock')
+      await expect
+        .poll(state)
+        .toMatchObject({ connecting: true, readOnly: true })
+      await comfyPage.page.keyboard.up('Space')
+      await expect
+        .poll(state)
+        .toMatchObject({ connecting: true, readOnly: true })
+      await comfyPage.page.evaluate(() =>
+        window.dispatchEvent(new Event('blur')),
+      )
+      await expect
+        .poll(state)
+        .toEqual({ connecting: false, readOnly: true, panning: false })
+      await comfyMouse.drop()
+    })
+
+    for (const [mode, readOnly] of [
+      ['Hand', true],
+      ['Select', false],
+    ] as const) {
+      test(`keeps the ${mode} choice on blur while Space is held`, async ({
+        comfyPage,
+        comfyMouse,
+      }) => {
+        const state = await startSpacePan(comfyPage, comfyMouse)
+        const { page } = comfyPage
+        const selector = new CanvasModeSelector(page)
+        await selector.trigger.press('Enter')
+        await selector.menu
+          .getByRole('menuitemradio', { name: mode })
+          .press('Enter')
+        await expect(selector.menu).toBeHidden()
+        await expect.poll(state).toMatchObject({ connecting: true, readOnly })
+        await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+        await expect
+          .poll(state)
+          .toEqual({ connecting: false, readOnly, panning: false })
+        await page.keyboard.up('Space')
+        await comfyMouse.drop()
+      })
+    }
+  },
+)
+
 test(
   'window blur restores editing during a Space-panned link drag before keyup',
   { tag: ['@canvas'] },
   async ({ comfyPage, comfyMouse }) => {
-    await comfyPage.workflow.loadWorkflow('links/device_scale_link_drop')
-    const source = await comfyPage.nodeOps.getNodeRefById(1)
-    const output = await source.getOutput(0)
-    const start = await output.getPosition()
+    const state = await startSpacePan(comfyPage, comfyMouse)
     const { page } = comfyPage
-    const state = () =>
-      page.evaluate(() => {
-        const canvas = window.app!.canvas
-        return {
-          connecting: canvas.linkConnector.isConnecting,
-          readOnly: canvas.read_only,
-          panning: canvas.dragging_canvas,
-        }
-      })
-
-    await comfyMouse.move(start)
-    await comfyMouse.drag({ x: start.x + 60, y: start.y })
-    await page.keyboard.down('Space')
-    await expect
-      .poll(state)
-      .toEqual({ connecting: true, readOnly: true, panning: true })
     await page.evaluate(() => window.dispatchEvent(new Event('blur')))
     await expect
       .poll(state)

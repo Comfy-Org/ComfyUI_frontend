@@ -1,4 +1,5 @@
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
@@ -15,6 +16,8 @@ import {
   LGraph,
   LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { app } from '@/scripts/app'
@@ -243,6 +246,24 @@ describe('hidden link visibility during slot drags', () => {
       expect(f.graph.getLink(f.otherLink.id)).toBeUndefined()
     },
   )
+
+  it('records an independent input disconnect even if the original drag blurs', () => {
+    const f = createFixture()
+    const captureCanvasState = vi.fn()
+    useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: { captureCanvasState },
+    })
+    f.slot(f.source).drag(1)
+    const pending = f.canvas.linkConnector.renderLinks.at(0)
+    assert.exists(pending)
+    f.slot(f.otherTarget, 'input').down(2, { ctrlKey: true, altKey: true })
+    expect(f.graph.getLink(f.otherLink.id)).toBeUndefined()
+    expect(f.canvas.linkConnector.renderLinks.at(0)).toBe(pending)
+    expect(captureCanvasState).toHaveBeenCalledTimes(1)
+    window.dispatchEvent(new Event('blur'))
+    expect(f.canvas.linkConnector.isConnecting).toBe(false)
+    expect(captureCanvasState).toHaveBeenCalledTimes(1)
+  })
 
   it('keeps the input connected when another press is waiting for movement', () => {
     const f = createFixture()

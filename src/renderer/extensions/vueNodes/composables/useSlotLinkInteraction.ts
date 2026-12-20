@@ -782,11 +782,15 @@ export function useSlotLinkInteraction({
     }
 
     const { linkConnector } = adapter
-    if (shouldBreakExistingInputLink) {
-      if (!canDisconnectSlot(linkConnector)) return
-      resolvedNode?.disconnectInput(index, true)
+    if (shouldBreakExistingInputLink && !canDisconnectSlot(linkConnector))
+      return
+    const disconnected =
+      shouldBreakExistingInputLink && resolvedNode?.disconnectInput(index, true)
+    if (!canStartLinkDrag(linkConnector)) {
+      if (disconnected)
+        useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+      return
     }
-    if (!canStartLinkDrag(linkConnector)) return
     linkPress = trackLinkPress(linkConnector, () => adapter.reset())
     activeAdapter = adapter
     raf.cancel()
