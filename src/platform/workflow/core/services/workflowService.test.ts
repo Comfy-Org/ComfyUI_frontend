@@ -85,6 +85,7 @@ import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
 import { getFromPngBuffer } from '@/scripts/metadata/png'
 import { useDialogService } from '@/services/dialogService'
+import { markGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -1195,6 +1196,65 @@ describe('useWorkflowService', () => {
       expect(app.activateRootGraph).not.toHaveBeenCalled()
       expect(app.loadGraphData).not.toHaveBeenCalled()
       expect(useWorkflowStore().activeWorkflow?.path).toBe(previous.path)
+    })
+  })
+
+  describe('openWorkflow API format', () => {
+    const apiPrompt = {
+      '1': {
+        class_type: 'EmptyLatentImage',
+        inputs: { width: 512, height: 512, batch_size: 1 },
+      },
+    }
+
+    function createApiWorkflow() {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/api-format.json',
+      })
+      workflow.changeTracker.activeState =
+        apiPrompt as unknown as ComfyWorkflowJSON
+      return workflow
+    }
+
+    it('imports the API prompt into the workflow instead of configuring its raw data', async () => {
+      const workflow = createApiWorkflow()
+
+      await expect(useWorkflowService().openWorkflow(workflow)).resolves.toBe(
+        true,
+      )
+
+      expect(app.loadApiJson).toHaveBeenCalledWith(apiPrompt, workflow, {
+        deferWarnings: true,
+        workflowNavigationId: expect.any(Number),
+      })
+      expect(app.loadGraphData).not.toHaveBeenCalled()
+    })
+
+    it('returns false when the presented API import fails', async () => {
+      const workflow = createApiWorkflow()
+      vi.mocked(app.loadApiJson).mockRejectedValueOnce(
+        markGraphLoadFailurePresented(new Error('import failed')),
+      )
+
+      await expect(useWorkflowService().openWorkflow(workflow)).resolves.toBe(
+        false,
+      )
+    })
+
+    it('returns false and forwards the guard when the import is superseded', async () => {
+      const workflow = createApiWorkflow()
+      const isCurrent = () => true
+      vi.mocked(app.loadApiJson).mockResolvedValueOnce(false)
+
+      await expect(
+        useWorkflowService().openWorkflow(workflow, { isCurrent }),
+      ).resolves.toBe(false)
+
+      expect(app.loadApiJson).toHaveBeenCalledWith(apiPrompt, workflow, {
+        deferWarnings: true,
+        workflowNavigationId: expect.any(Number),
+        isCurrent,
+      })
     })
   })
 

@@ -3074,6 +3074,63 @@ describe('ComfyApp', () => {
       ).toEqual(['beforeLoadGraph', 'afterConfigureGraph', 'afterLoadGraph'])
     })
 
+    it('binds an API JSON import to the supplied workflow', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflow = new ComfyWorkflow({
+        path: 'workflows/api-format.json',
+        modified: 0,
+        size: 0,
+      })
+
+      await app.loadApiJson({}, workflow)
+
+      expect(mockWorkflowService.beforeLoadNewGraph).toHaveBeenCalledWith(true)
+      expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
+        'afterConfigureGraph',
+        [],
+        { graph, workflow },
+      )
+      expect(mockWorkflowService.afterLoadNewGraph).toHaveBeenLastCalledWith(
+        workflow,
+        expect.any(Object),
+        graph,
+        undefined,
+        undefined,
+      )
+    })
+
+    it('cancels a superseded API JSON import after beforeLoadGraph', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflow = new ComfyWorkflow({
+        path: 'workflows/api-format.json',
+        modified: 0,
+        size: 0,
+      })
+      let current = true
+      mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
+        async () => {
+          current = false
+          return []
+        },
+      )
+
+      const outcome = await app.loadApiJson({}, workflow, {
+        isCurrent: () => current,
+      })
+
+      expect(outcome).toBe(false)
+      expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
+      expect(mockWorkflowService.afterLoadNewGraph).not.toHaveBeenCalled()
+      expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
+        'onGraphLoadError',
+        expect.objectContaining({ name: 'AbortError' }),
+      )
+    })
+
     it('loads API JSON as a new workflow when no file name is given', async () => {
       await useRealWorkflowService()
       const workflowStore = useWorkflowStore()

@@ -7,6 +7,7 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -81,6 +82,7 @@ import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { useDialogService } from '@/services/dialogService'
+import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -123,6 +125,12 @@ export function writeWorkflowDraftLineage(
 function linearModeToAppMode(linearMode: unknown): AppMode | null {
   if (typeof linearMode !== 'boolean') return null
   return linearMode ? 'app' : 'graph'
+}
+
+function parseApiWorkflow(graphData: ComfyWorkflowJSON | undefined) {
+  if (!graphData || Object.keys(graphData).length === 0) return undefined
+  const parsed = zComfyApiWorkflow.safeParse(graphData)
+  return parsed.success ? parsed.data : undefined
 }
 
 function adoptRootGraphId(
@@ -928,6 +936,21 @@ export const useWorkflowService = () => {
     }
     const loadAtTurn = async () => {
       try {
+        const apiWorkflow = parseApiWorkflow(queued)
+        if (apiWorkflow) {
+          const outcome = await useApp()
+            .loadApiJson(apiWorkflow, workflow, {
+              deferWarnings: true,
+              workflowNavigationId: navigationIntentId,
+              ...(isCurrent && { isCurrent }),
+            })
+            .catch((error: unknown) =>
+              isGraphLoadFailurePresented(error)
+                ? false
+                : Promise.reject(error),
+            )
+          return outcome !== false
+        }
         return await useApp().loadGraphData(queued, true, true, workflow, {
           checkForRerouteMigration: false,
           deferWarnings: true,
