@@ -124,6 +124,7 @@ import {
   getLinkPress,
 } from './canvas/bindLinkDrag'
 import { isBreakLinkClick } from './canvas/breakLinkClick'
+import { createCanvasEditing } from './canvas/canvasEditing'
 import {
   findRerouteAtPoint,
   getNodeOrSlotOwnerOnPos,
@@ -750,8 +751,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this._setCursor(cursor)
   }
 
-  private _spaceKeyHeld: { draggingCanvas: boolean; readOnly: boolean } | null =
-    null
+  private _spaceKeyHeld: { draggingCanvas: boolean } | null = null
+  readonly editing = createCanvasEditing(this, () => this._updateCursorStyle())
 
   // #region Legacy accessors
   /** @deprecated @inheritdoc {@link LGraphCanvasState.readOnly} */
@@ -760,35 +761,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   set read_only(value: boolean) {
-    if (this._spaceKeyHeld) this._spaceKeyHeld.readOnly = value
-    if (this._dragZoomStart) this._dragZoomStart.readOnly = value
-    this._setReadOnly(value)
-  }
-
-  private _suspendedReadOnly?: boolean
-
-  get editingSuspended(): boolean {
-    return this._suspendedReadOnly !== undefined
-  }
-
-  set editingSuspended(suspended: boolean) {
-    if (suspended === this.editingSuspended) return
-    const readOnly = this._suspendedReadOnly ?? this.read_only
-    this._suspendedReadOnly = suspended ? readOnly : undefined
-    this._setReadOnly(readOnly)
-  }
-
-  private _setReadOnly(value: boolean): void {
-    if (this.editingSuspended) {
-      this._suspendedReadOnly = value
-      value = true
-    }
-    const changed = this.state.readOnly !== value
-    this.state.readOnly = value
-    this._updateCursorStyle()
-    if (changed) {
-      this.dispatchEvent('litegraph:read-only-changed', { readOnly: value })
-    }
+    this.editing.request(value)
   }
 
   /**
@@ -1278,11 +1251,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /** If true, enable drag zoom. Ctrl+Shift+Drag Up/Down: zoom canvas. */
   dragZoomEnabled: boolean = false
-  /** The start position of the drag zoom and original read-only state. */
+  /** The start position and scale of the drag zoom. */
   private _dragZoomStart: {
     pos: Point
     scale: number
-    readOnly: boolean
   } | null = null
 
   /** If true, enable live selection during drag. Nodes are selected/deselected in real-time. */
@@ -2372,12 +2344,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this._dragZoomStart = {
         pos: [e.x, e.y],
         scale: this.ds.scale,
-        readOnly:
-          this._spaceKeyHeld?.readOnly ??
-          this._suspendedReadOnly ??
-          this.read_only,
       }
-      this._setReadOnly(true)
+      this.editing.beginGesture()
       return
     }
 
@@ -3233,10 +3201,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   private _finishDragZoom(): void {
-    const start = this._dragZoomStart
-    if (!start) return
+    if (!this._dragZoomStart) return
     this._dragZoomStart = null
-    if (!this._spaceKeyHeld) this._setReadOnly(start.readOnly)
+    if (!this._spaceKeyHeld) this.editing.endGesture()
   }
 
   /**
@@ -4009,7 +3976,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (press) delete press.onBlur
       this._spaceKeyHeld = null
       if (held) {
-        if (!this._dragZoomStart) this._setReadOnly(held.readOnly)
+        if (!this._dragZoomStart) this.editing.endGesture()
         this.dragging_canvas = held.draggingCanvas && this.pointer.isDown
         if (
           this.pointer.isDown &&
@@ -4034,12 +4001,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         const press = getLinkPress(this.linkConnector)
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
-          readOnly:
-            this._dragZoomStart?.readOnly ??
-            this._suspendedReadOnly ??
-            this.read_only,
         }
-        this._setReadOnly(true)
+        this.editing.beginGesture()
         if (press) {
           press.onBlur = () => {
             const held = this._spaceKeyHeld
@@ -4047,7 +4010,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             this._spaceKeyHeld = null
             this._dragZoomStart = null
             this.dragging_canvas = false
-            this._setReadOnly(held.readOnly)
+            this.editing.endGesture()
           }
         }
         this._autoPan?.stop()

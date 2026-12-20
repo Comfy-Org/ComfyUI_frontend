@@ -345,8 +345,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     leavingActive: ComfyWorkflow | null,
     discardedDrafts: ReadonlyMap<string, string>,
   ): Promise<boolean> {
-    const canvas = currentCanvas()
-    if (canvas) canvas.editingSuspended = true
+    const resumeEditing = currentCanvas()?.editing.suspend()
     setProjectSwitching(true)
     try {
       const holding = await holdBlankTab()
@@ -376,7 +375,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       return true
     } finally {
       setProjectSwitching(false)
-      if (canvas) canvas.editingSuspended = false
+      resumeEditing?.()
     }
   }
 
