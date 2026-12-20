@@ -1615,7 +1615,7 @@
   },
   "src/composables/node/usePromotedPreviews.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 2
+      "count": 1
     }
   },
   "src/composables/node/useWatchWidget.test.ts": {
@@ -4351,7 +4351,7 @@
   },
   "src/renderer/glsl/useGLSLPreview.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 7
+      "count": 6
     }
   },
   "src/renderer/glsl/useGLSLRenderer.ts": {
