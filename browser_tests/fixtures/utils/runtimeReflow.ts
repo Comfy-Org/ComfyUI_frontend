@@ -24,7 +24,7 @@ interface ReflowNodeUnderTest {
  * test can assert on the height delta after triggering runtime growth.
  */
 export async function addReflowNodeAndMeasure(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<ReflowNodeUnderTest> {
   const nodeId = await addRuntimeReflowNode(comfyPage)
   await fitToViewInstant(comfyPage)

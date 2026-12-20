@@ -3,7 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
@@ -50,7 +50,7 @@ export function useCreateWorkspaceUrlLoader() {
     router.replace({ query: newQuery }).catch((error) => {
       console.warn(
         '[useCreateWorkspaceUrlLoader] Failed to clean URL params:',
-        error
+        error,
       )
     })
     clearPreservedQuery(NAMESPACE)
@@ -60,12 +60,12 @@ export function useCreateWorkspaceUrlLoader() {
     } catch (error) {
       console.error(
         '[useCreateWorkspaceUrlLoader] Failed to open create workspace dialog:',
-        error
+        error,
       )
     }
   }
 
   return {
-    loadCreateWorkspaceFromUrl
+    loadCreateWorkspaceFromUrl,
   }
 }

@@ -18,11 +18,11 @@ const i18n = createI18n({
           translate: 'Translate',
           rotate: 'Rotate',
           scale: 'Scale',
-          reset: 'Reset Transform'
-        }
-      }
-    }
-  }
+          reset: 'Reset Transform',
+        },
+      },
+    },
+  },
 })
 
 function makeConfig(overrides: Partial<GizmoConfig> = {}): GizmoConfig {
@@ -32,7 +32,7 @@ function makeConfig(overrides: Partial<GizmoConfig> = {}): GizmoConfig {
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -44,11 +44,11 @@ function renderComponent(initial: Partial<GizmoConfig> = {}) {
       gizmoConfig: gizmoConfig.value,
       'onUpdate:gizmoConfig': (v: GizmoConfig | undefined) => {
         if (v) gizmoConfig.value = v
-      }
+      },
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
   return { ...utils, gizmoConfig, user: userEvent.setup() }
@@ -95,7 +95,7 @@ describe('GizmoControls', () => {
   it.for([
     ['Translate', 'translate'],
     ['Rotate', 'rotate'],
-    ['Scale', 'scale']
+    ['Scale', 'scale'],
   ] as const)(
     'sets mode to %s and emits setGizmoMode when clicked',
     async ([label, mode]) => {
@@ -105,13 +105,13 @@ describe('GizmoControls', () => {
 
       expect(gizmoConfig.value.mode).toBe(mode)
       expect(emitted().setGizmoMode).toEqual([[mode]])
-    }
+    },
   )
 
   it('emits resetGizmoTransform without mutating config on reset click', async () => {
     const { user, gizmoConfig, emitted } = renderComponent({
       enabled: true,
-      mode: 'rotate'
+      mode: 'rotate',
     })
 
     await user.click(screen.getByRole('button', { name: 'Reset Transform' }))
@@ -138,8 +138,8 @@ describe('GizmoControls', () => {
     const { emitted } = render(GizmoControls, {
       props: { gizmoConfig: undefined },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     await user.click(screen.getByRole('button', { name: 'Gizmo' }))

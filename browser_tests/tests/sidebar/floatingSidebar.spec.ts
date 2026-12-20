@@ -12,14 +12,14 @@ for (const location of ['left', 'right'] as const) {
   const locationSettings = {
     'Comfy.Graph.CanvasMenu': true,
     'Comfy.Sidebar.Location': location,
-    'Comfy.Sidebar.Size': 'small'
+    'Comfy.Sidebar.Size': 'small',
   }
 
   test.describe(`${location} floating sidebar`, { tag: ['@ui'] }, () => {
     test.use({ initialSettings: locationSettings })
 
     test('keeps the top menu in place when switched to floating', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const toolbar = comfyPage.menu.sideToolbar
       const neighbor =
@@ -31,14 +31,16 @@ for (const location of ['left', 'right'] as const) {
       const readLayout = async () => {
         const [toolbarBox, neighborBox] = await Promise.all([
           toolbar.boundingBox(),
-          neighbor.boundingBox()
+          neighbor.boundingBox(),
         ])
         if (!toolbarBox || !neighborBox) return null
         return {
           toolbar: toolbarBox,
           neighbor: neighborBox,
           toolbarInnerEdge:
-            location === 'left' ? toolbarBox.x + toolbarBox.width : toolbarBox.x
+            location === 'left'
+              ? toolbarBox.x + toolbarBox.width
+              : toolbarBox.x,
         }
       }
 
@@ -49,7 +51,7 @@ for (const location of ['left', 'right'] as const) {
       assert(connected, 'Connected layout not ready')
       expect(connected.toolbar).toMatchObject({
         x: location === 'left' ? 0 : viewport.width - 56,
-        width: 56
+        width: 56,
       })
 
       await comfyPage.settings.setSetting('Comfy.Sidebar.Style', 'floating')
@@ -61,12 +63,12 @@ for (const location of ['left', 'right'] as const) {
           if (!floating) return null
           return {
             neighbor: floating.neighbor,
-            toolbarInnerEdge: floating.toolbarInnerEdge
+            toolbarInnerEdge: floating.toolbarInnerEdge,
           }
         })
         .toEqual({
           neighbor: connected.neighbor,
-          toolbarInnerEdge: connected.toolbarInnerEdge
+          toolbarInnerEdge: connected.toolbarInnerEdge,
         })
     })
 
@@ -74,16 +76,16 @@ for (const location of ['left', 'right'] as const) {
       test.use({
         initialSettings: {
           ...locationSettings,
-          'Comfy.Sidebar.Style': 'floating'
-        }
+          'Comfy.Sidebar.Style': 'floating',
+        },
       })
 
       test('sits one canvas gutter from the window edge and on the top menu edge', async ({
         comfyPage,
-        canvasMenu
+        canvasMenu,
       }) => {
         const group = comfyPage.menu.sideToolbar.getByTestId(
-          TestIds.sidebar.topGroup
+          TestIds.sidebar.topGroup,
         )
         const toggle = comfyPage.appMode.workflowActions.viewModeToggle
 
@@ -91,7 +93,7 @@ for (const location of ['left', 'right'] as const) {
           const [groupBox, toggleBox, menuBox] = await Promise.all([
             group.boundingBox(),
             toggle.boundingBox(),
-            canvasMenu.root.boundingBox()
+            canvasMenu.root.boundingBox(),
           ])
           const viewport = comfyPage.page.viewportSize()
           if (!groupBox || !toggleBox || !menuBox || !viewport) {
@@ -115,15 +117,15 @@ test.describe('floating sidebar panel style', { tag: ['@ui'] }, () => {
   test.use({
     initialSettings: {
       'Comfy.Sidebar.Size': 'small',
-      'Comfy.Sidebar.Style': 'floating'
-    }
+      'Comfy.Sidebar.Style': 'floating',
+    },
   })
 
   test('shares the floating panel style of the view mode toggle, full bleed', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const group = comfyPage.menu.sideToolbar.getByTestId(
-      TestIds.sidebar.topGroup
+      TestIds.sidebar.topGroup,
     )
     const toggle = comfyPage.appMode.workflowActions.viewModeToggle
     await expect(group).toBeVisible()
@@ -131,7 +133,7 @@ test.describe('floating sidebar panel style', { tag: ['@ui'] }, () => {
 
     const [groupStyle, toggleStyle] = await Promise.all([
       readPanelStyle(group),
-      readPanelStyle(toggle)
+      readPanelStyle(toggle),
     ])
     expect(groupStyle).toEqual({ ...toggleStyle, padding: '0px' })
   })

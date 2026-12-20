@@ -71,7 +71,7 @@ import Button from '@comfyorg/design-system/button/Button'
 const backgroundColor = defineModel<string>('backgroundColor')
 const showGrid = defineModel<boolean>('showGrid')
 const backgroundRenderMode = defineModel<'tiled' | 'panorama'>(
-  'backgroundRenderMode'
+  'backgroundRenderMode',
 )
 
 defineProps<{

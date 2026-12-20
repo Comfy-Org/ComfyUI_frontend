@@ -6,7 +6,7 @@ import { expect, mergeTests } from '@playwright/test'
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import type {
   NodeError,
-  PromptFailureResponse
+  PromptFailureResponse,
 } from '@comfyorg/api-client/types'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
@@ -14,7 +14,7 @@ import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
   interceptClipboardWrite,
-  getClipboardText
+  getClipboardText,
 } from '@e2e/fixtures/utils/clipboardSpy'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { REDACTED } from '@/platform/telemetry/redact'
@@ -23,11 +23,11 @@ const test = mergeTests(comfyPageFixture, webSocketFixture)
 
 async function triggerConfigureError(
   comfyPage: ComfyPage,
-  message = 'Error on configure!'
+  message = 'Error on configure!',
 ) {
   await comfyPage.page.evaluate((msg: string) => {
     const graphPrototype: { configure: () => void } = Object.getPrototypeOf(
-      window.graph!
+      window.graph!,
     )
     graphPrototype.configure = () => {
       throw new Error(msg)
@@ -51,30 +51,30 @@ test.describe('Error dialog', () => {
   test.use({
     initialSettings: {
       'Comfy.UseNewMenu': 'Disabled',
-      'Comfy.RightSidePanel.ShowErrorsTab': false
-    }
+      'Comfy.RightSidePanel.ShowErrorsTab': false,
+    },
   })
 
   test.beforeEach(async ({ context }) => {
     await context.route('https://github.com/**/issues**', (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+      route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
     )
     await context.route(
       'https://comfysupport.portal.usepylon.com/**',
       (route) =>
-        route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
     )
   })
 
   test('Should display an error dialog when graph configure fails', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const errorDialog = await triggerConfigureError(comfyPage)
     await expect(errorDialog).toBeVisible()
   })
 
   test('Should display an error dialog when prompt execution fails', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(async () => {
       const app = window.app!
@@ -90,14 +90,14 @@ test.describe('Error dialog', () => {
   test('Should display error message body', async ({ comfyPage }) => {
     const errorDialog = await triggerConfigureError(
       comfyPage,
-      'Test error message body'
+      'Test error message body',
     )
     await expect(errorDialog).toBeVisible()
     await expect(errorDialog).toContainText('Test error message body')
   })
 
   test('Should show report section when "Show Report" is clicked', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const errorDialog = await triggerConfigureError(comfyPage)
     await expect(errorDialog).toBeVisible()
@@ -109,16 +109,16 @@ test.describe('Error dialog', () => {
     await expect(reportPre).toBeVisible()
     await expect(reportPre).toHaveText(/\S/)
     await expect(
-      errorDialog.getByTestId(TestIds.dialogs.errorDialogShowReport)
+      errorDialog.getByTestId(TestIds.dialogs.errorDialogShowReport),
     ).toBeHidden()
   })
 
   test('Should copy report to clipboard when "Copy to Clipboard" is clicked', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const errorDialog = await triggerConfigureError(
       comfyPage,
-      `Load failed: token=example'credential; password="sample private value`
+      `Load failed: token=example'credential; password="sample private value`,
     )
     await expect(errorDialog).toBeVisible()
 
@@ -127,7 +127,7 @@ test.describe('Error dialog', () => {
 
     const report = errorDialog.locator('pre')
     await expect(report).toContainText(
-      `Load failed: token=${REDACTED}; password="${REDACTED}"`
+      `Load failed: token=${REDACTED}; password="${REDACTED}"`,
     )
     await expect(report).not.toContainText("example'credential")
     await expect(report).not.toContainText('sample private value')
@@ -142,13 +142,13 @@ test.describe('Error dialog', () => {
   })
 
   test('Should open GitHub issues search when "Find Issues" is clicked', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const errorDialog = await triggerConfigureError(comfyPage)
     await expect(errorDialog).toBeVisible()
 
     const popup = await waitForPopupNavigation(comfyPage.page, () =>
-      errorDialog.getByTestId(TestIds.dialogs.errorDialogFindIssues).click()
+      errorDialog.getByTestId(TestIds.dialogs.errorDialogFindIssues).click(),
     )
 
     const url = new URL(popup.url())
@@ -159,25 +159,27 @@ test.describe('Error dialog', () => {
   })
 
   test('Should open the Report a Bug form when "Help Fix This" is clicked', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const errorDialog = await triggerConfigureError(comfyPage)
     await expect(errorDialog).toBeVisible()
 
     const popup = await waitForPopupNavigation(comfyPage.page, () =>
-      errorDialog.getByTestId(TestIds.dialogs.errorDialogContactSupport).click()
+      errorDialog
+        .getByTestId(TestIds.dialogs.errorDialogContactSupport)
+        .click(),
     )
 
     const url = new URL(popup.url())
     expect(url.origin + url.pathname).toBe(
-      'https://comfysupport.portal.usepylon.com/forms/report-a-bug'
+      'https://comfysupport.portal.usepylon.com/forms/report-a-bug',
     )
 
     await popup.close()
   })
 
   test('Should display extension file hint when available', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(() => {
       const error = new Error('Extension error!')
@@ -191,10 +193,10 @@ test.describe('Error dialog', () => {
     await expect(errorDialog).toBeVisible()
 
     await expect(
-      errorDialog.getByText('/extensions/my-custom-extension/main.js')
+      errorDialog.getByText('/extensions/my-custom-extension/main.js'),
     ).toBeVisible()
     await expect(
-      errorDialog.getByText('This may be due to the following script')
+      errorDialog.getByText('This may be due to the following script'),
     ).toBeVisible()
   })
 
@@ -203,8 +205,8 @@ test.describe('Error dialog', () => {
       window.app!.extensionManager.dialog.showErrorDialog(
         'Something went wrong',
         {
-          title: 'Custom Error Title'
-        }
+          title: 'Custom Error Title',
+        },
       )
     })
 
@@ -214,16 +216,16 @@ test.describe('Error dialog', () => {
     await expect(errorDialog.getByText('Custom Error Title')).toBeVisible()
     await expect(errorDialog.getByText('Something went wrong')).toBeVisible()
     await expect(
-      comfyPage.page.getByRole('dialog', { name: 'Custom Error Title' })
+      comfyPage.page.getByRole('dialog', { name: 'Custom Error Title' }),
     ).toBeVisible()
   })
 
   test('Should display default title when no title provided', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(() => {
       window.app!.extensionManager.dialog.showErrorDialog(
-        'A simple string error'
+        'A simple string error',
       )
     })
 
@@ -233,36 +235,36 @@ test.describe('Error dialog', () => {
     await expect(errorDialog.getByText('Unknown Error')).toBeVisible()
     await expect(errorDialog.getByText('A simple string error')).toBeVisible()
     await expect(
-      comfyPage.page.getByRole('dialog', { name: 'Unknown Error' })
+      comfyPage.page.getByRole('dialog', { name: 'Unknown Error' }),
     ).toBeVisible()
   })
 
   for (const title of ['', '   ']) {
     test(`Should fall back to the default title for the blank title ${JSON.stringify(title)}`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.evaluate((title) => {
         window.app!.extensionManager.dialog.showErrorDialog('Details', {
-          title
+          title,
         })
       }, title)
 
       await expect(
-        comfyPage.page.getByRole('dialog', { name: 'An error occurred' })
+        comfyPage.page.getByRole('dialog', { name: 'An error occurred' }),
       ).toBeVisible()
     })
   }
 
   test('Should name a reopened dialog after its new title', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(() => {
       window.app!.extensionManager.dialog.showErrorDialog('Details', {
-        title: 'First Error'
+        title: 'First Error',
       })
     })
     const firstDialog = comfyPage.page.getByRole('dialog', {
-      name: 'First Error'
+      name: 'First Error',
     })
     await expect(firstDialog).toBeVisible()
     await firstDialog.getByRole('button', { name: 'Close' }).click()
@@ -270,11 +272,11 @@ test.describe('Error dialog', () => {
 
     await comfyPage.page.evaluate(() => {
       window.app!.extensionManager.dialog.showErrorDialog('Details', {
-        title: 'Second Error'
+        title: 'Second Error',
       })
     })
     await expect(
-      comfyPage.page.getByRole('dialog', { name: 'Second Error' })
+      comfyPage.page.getByRole('dialog', { name: 'Second Error' }),
     ).toBeVisible()
   })
 
@@ -284,7 +286,7 @@ test.describe('Error dialog', () => {
     })
 
     test('preserves HTTP diagnostics when validation details are not text', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const response: PromptErrorResponse = {
         node_errors: {
@@ -296,16 +298,16 @@ test.describe('Error dialog', () => {
                 type: 'required_input_missing',
                 message: 'Required input is missing',
                 details: 42,
-                extra_info: { input_name: 'positive' }
-              }
-            ]
-          }
-        }
+                extra_info: { input_name: 'positive' },
+              },
+            ],
+          },
+        },
       }
       await comfyPage.page.route(
         '**/api/prompt',
         (route) => route.fulfill({ status: 400, json: response }),
-        { times: 1 }
+        { times: 1 },
       )
       await comfyPage.command.executeCommand('Comfy.QueuePrompt')
 
@@ -313,7 +315,7 @@ test.describe('Error dialog', () => {
       await expect(dialog).toContainText('Required input is missing: 42')
       await dialog.getByTestId(TestIds.dialogs.errorDialogShowReport).click()
       await expect(dialog.locator('pre')).toContainText(
-        'Required input is missing: 42'
+        'Required input is missing: 42',
       )
     })
 
@@ -324,10 +326,10 @@ test.describe('Error dialog', () => {
           type: 'required_input_missing',
           message: 'Required input is missing',
           details: 'positive',
-          extra_info: { input_name: 'positive' }
+          extra_info: { input_name: 'positive' },
         },
         summary: 'Required input slots have no connection feeding them.',
-        details: 'KSampler (#3) is missing a required input: positive'
+        details: 'KSampler (#3) is missing a required input: positive',
       },
       {
         name: 'incompatible connection',
@@ -339,13 +341,13 @@ test.describe('Error dialog', () => {
           extra_info: {
             input_name: 'positive',
             input_config: ['CONDITIONING'],
-            received_type: 'STRING'
-          }
+            received_type: 'STRING',
+          },
         },
         summary:
           'Connected nodes are using incompatible input and output types.',
         details:
-          "KSampler (#3)'s positive input expects CONDITIONING, but the connected output is STRING."
+          "KSampler (#3)'s positive input expects CONDITIONING, but the connected output is STRING.",
       },
       {
         name: 'invalid dropdown value',
@@ -355,13 +357,13 @@ test.describe('Error dialog', () => {
           details: "sampler_name: 'retired_sampler' not in ['euler', 'heun']",
           extra_info: {
             input_name: 'sampler_name',
-            received_value: 'retired_sampler'
-          }
+            received_value: 'retired_sampler',
+          },
         },
         summary: 'Some input values are not available for this node.',
         details:
-          "The value retired_sampler for KSampler (#3)'s sampler_name is not available."
-      }
+          "The value retired_sampler for KSampler (#3)'s sampler_name is not available.",
+      },
     ] satisfies {
       name: string
       error: NodeError['errors'][number]
@@ -374,35 +376,35 @@ test.describe('Error dialog', () => {
             '3': {
               class_type: 'KSampler',
               dependent_outputs: [],
-              errors: [scenario.error]
-            }
+              errors: [scenario.error],
+            },
           })
         })
 
         test('explains the rejected input after running the workflow', async ({
-          comfyPage
+          comfyPage,
         }, testInfo) => {
           await comfyPage.command.executeCommand('Comfy.QueuePrompt')
 
           const errorDialog = comfyPage.page.getByTestId(
-            TestIds.dialogs.errorDialog
+            TestIds.dialogs.errorDialog,
           )
           await expect(
             errorDialog.getByRole('heading', {
-              name: 'Prompt validation failed'
-            })
+              name: 'Prompt validation failed',
+            }),
           ).toBeVisible()
           await expect(
             comfyPage.page.getByRole('dialog', {
-              name: 'Prompt validation failed'
-            })
+              name: 'Prompt validation failed',
+            }),
           ).toBeVisible()
           await expect(errorDialog).toContainText(scenario.summary)
           await expect(errorDialog).toContainText(scenario.details)
           await expect(errorDialog.locator('pre')).toBeHidden()
           await testInfo.attach(scenario.name, {
             body: await errorDialog.screenshot(),
-            contentType: 'image/png'
+            contentType: 'image/png',
           })
         })
       })
@@ -414,23 +416,23 @@ test.describe('Error dialog', () => {
         error: {
           type: 'prompt_no_outputs',
           message: 'Prompt has no outputs',
-          details: ''
+          details: '',
         },
         title: 'Prompt has no outputs',
         message:
-          'The workflow does not contain any output nodes (e.g. Save Image, Preview Image) to produce a result.'
+          'The workflow does not contain any output nodes (e.g. Save Image, Preview Image) to produce a result.',
       },
       {
         name: 'unknown prompt error',
         error: {
           type: 'custom_backend_error',
           message: 'Custom backend refused the workflow',
-          details: 'The remote scheduler is unavailable.'
+          details: 'The remote scheduler is unavailable.',
         },
         title: 'Prompt execution failed',
         message:
-          'Custom backend refused the workflow: The remote scheduler is unavailable.'
-      }
+          'Custom backend refused the workflow: The remote scheduler is unavailable.',
+      },
     ] satisfies {
       name: string
       error: PromptFailureResponse['error']
@@ -441,30 +443,30 @@ test.describe('Error dialog', () => {
         test.beforeEach(async ({ comfyPage }) => {
           const response: PromptFailureResponse = {
             error: scenario.error,
-            node_errors: {}
+            node_errors: {},
           }
           await comfyPage.page.route(
             '**/api/prompt',
             (route) => route.fulfill({ status: 400, json: response }),
-            { times: 1 }
+            { times: 1 },
           )
         })
 
         test('explains the failed prompt after running the workflow', async ({
-          comfyPage
+          comfyPage,
         }, testInfo) => {
           await comfyPage.command.executeCommand('Comfy.QueuePrompt')
 
           const errorDialog = comfyPage.page.getByTestId(
-            TestIds.dialogs.errorDialog
+            TestIds.dialogs.errorDialog,
           )
           await expect(
-            errorDialog.getByRole('heading', { name: scenario.title })
+            errorDialog.getByRole('heading', { name: scenario.title }),
           ).toBeVisible()
           await expect(errorDialog).toContainText(scenario.message)
           await testInfo.attach(scenario.name, {
             body: await errorDialog.screenshot(),
-            contentType: 'image/png'
+            contentType: 'image/png',
           })
         })
       })
@@ -475,14 +477,14 @@ test.describe('Error dialog', () => {
         name: 'GPU out of memory',
         rawMessage: 'CUDA out of memory. Tried to allocate 512.00 MiB.',
         message:
-          'Not enough GPU memory. Try reducing image resolution or batch size and run again.'
+          'Not enough GPU memory. Try reducing image resolution or batch size and run again.',
       },
       {
         name: 'unknown execution error',
         rawMessage:
           'Custom sampler failed: scheduler implementation unavailable.',
-        message: 'Node threw an error during execution.'
-      }
+        message: 'Node threw an error during execution.',
+      },
     ]) {
       test.describe(scenario.name, () => {
         test.beforeEach(async ({ comfyPage }) => {
@@ -491,7 +493,7 @@ test.describe('Error dialog', () => {
 
         test('explains the execution failure and preserves its report', async ({
           comfyPage,
-          getWebSocket
+          getWebSocket,
         }, testInfo) => {
           const ws = await getWebSocket()
           const execution = new ExecutionHelper(comfyPage, ws)
@@ -507,31 +509,31 @@ test.describe('Error dialog', () => {
                 executed: [],
                 exception_type: 'RuntimeError',
                 exception_message: scenario.rawMessage,
-                traceback: ['RuntimeError: sampler execution failed']
-              } satisfies ExecutionErrorWsMessage
-            })
+                traceback: ['RuntimeError: sampler execution failed'],
+              } satisfies ExecutionErrorWsMessage,
+            }),
           )
 
           const errorDialog = comfyPage.page.getByTestId(
-            TestIds.dialogs.errorDialog
+            TestIds.dialogs.errorDialog,
           )
           await expect(
             errorDialog.getByRole('heading', {
               name: 'KSampler (#3)',
-              exact: true
-            })
+              exact: true,
+            }),
           ).toBeVisible()
           await expect(
             comfyPage.page.getByRole('dialog', {
               name: 'KSampler (#3)',
-              exact: true
-            })
+              exact: true,
+            }),
           ).toBeVisible()
           await expect(errorDialog).toContainText(scenario.message)
           await expect(errorDialog).toContainText(scenario.rawMessage)
           await testInfo.attach(scenario.name, {
             body: await errorDialog.screenshot(),
-            contentType: 'image/png'
+            contentType: 'image/png',
           })
 
           await errorDialog
@@ -539,10 +541,10 @@ test.describe('Error dialog', () => {
             .click()
           const report = errorDialog.locator('pre')
           await expect(report).toContainText(
-            `**Exception Message:** ${scenario.rawMessage}`
+            `**Exception Message:** ${scenario.rawMessage}`,
           )
           await expect(report).toContainText(
-            'RuntimeError: sampler execution failed'
+            'RuntimeError: sampler execution failed',
           )
           await expect(report).not.toContainText(scenario.message)
           await errorDialog

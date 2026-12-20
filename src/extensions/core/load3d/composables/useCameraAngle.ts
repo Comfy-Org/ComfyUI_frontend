@@ -3,29 +3,29 @@ import type { MaybeRef } from 'vue'
 
 import {
   createSceneHoverHandlers,
-  useViewportNodeWiring
+  useViewportNodeWiring,
 } from '@/extensions/core/load3d/composables/useViewportNodeWiring'
 import { CameraAngleViewport } from '@comfyorg/viewport3d/cameraAngle/CameraAngleViewport'
 import {
   clampState,
   describeCameraAngle,
-  roundState
+  roundState,
 } from '@comfyorg/viewport3d/cameraAngle/cameraAngleMath'
 import {
   CAMERA_ANGLE_WIDGET_NAMES,
-  DEFAULT_CAMERA_ANGLE_STATE
+  DEFAULT_CAMERA_ANGLE_STATE,
 } from '@comfyorg/viewport3d/cameraAngle/types'
 import type {
   CameraAngleField,
   CameraAngleState,
   CameraAngleViewMode,
-  SubjectFaceLabels
+  SubjectFaceLabels,
 } from '@comfyorg/viewport3d/cameraAngle/types'
 import {
   readStateFromWidgets,
   readViewMode,
   writeStateToWidgets,
-  writeViewMode
+  writeViewMode,
 } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
 import type { NodeWithWidgets } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
 import { t } from '@/i18n'
@@ -45,7 +45,7 @@ export interface UseCameraAngleOptions {
 
 export function useCameraAngle(
   nodeRef: MaybeRef<LGraphNode | undefined>,
-  options: UseCameraAngleOptions = {}
+  options: UseCameraAngleOptions = {},
 ) {
   const wiring = useViewportNodeWiring()
   let viewport: CameraAngleViewport | null = null
@@ -60,7 +60,7 @@ export function useCameraAngle(
   const subjectImageUrl = useWidgetInputImageUrl(
     rawNode,
     IMAGE_INPUT_NAME,
-    () => options.renderedNodeId?.() ?? rawNode()?.id ?? UNASSIGNED_NODE_ID
+    () => options.renderedNodeId?.() ?? rawNode()?.id ?? UNASSIGNED_NODE_ID,
   )
 
   const initialize = (container: HTMLElement): void => {
@@ -77,7 +77,7 @@ export function useCameraAngle(
         onStateChange: (next) => {
           state.value = roundState(next)
           writeStateToWidgets(target, next)
-        }
+        },
       })
       viewport.setViewMode(viewMode.value)
       viewport.setPreviewVisible(previewVisible.value)
@@ -87,7 +87,7 @@ export function useCameraAngle(
         viewport.applyState(state.value)
       })
       wiring.wireNode(raw, {
-        viewport: () => viewport?.viewport
+        viewport: () => viewport?.viewport,
       })
       void viewport.setImage(subjectImageUrl.value)
     } catch (error) {
@@ -104,7 +104,7 @@ export function useCameraAngle(
   }
 
   const { handleMouseEnter, handleMouseLeave } = createSceneHoverHandlers(
-    () => viewport?.viewport
+    () => viewport?.viewport,
   )
 
   const setViewMode = (mode: CameraAngleViewMode): void => {
@@ -142,6 +142,6 @@ export function useCameraAngle(
     state,
     viewMode,
     previewVisible,
-    prompt
+    prompt,
   }
 }

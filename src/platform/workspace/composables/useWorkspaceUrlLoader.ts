@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 
@@ -29,7 +29,7 @@ const NAMESPACE = PRESERVED_QUERY_NAMESPACES.WORKSPACE
  * value), so it's classified `invalid` directly here instead.
  */
 function readWorkspaceLinkFromQuery(
-  query: LocationQueryRaw
+  query: LocationQueryRaw,
 ): WorkspaceLinkRead | undefined {
   const raw = query.workspace
   if (raw === undefined) return undefined
@@ -61,7 +61,7 @@ export function useWorkspaceUrlLoader() {
   const toast = useToast()
   const { switchWorkspace } = useWorkspaceSwitch()
   const { activeWorkspace, workspaceName } = storeToRefs(
-    useTeamWorkspaceStore()
+    useTeamWorkspaceStore(),
   )
 
   function notifyStayed() {
@@ -69,8 +69,8 @@ export function useWorkspaceUrlLoader() {
       t(
         'workspace.deepLinkStayed',
         { workspaceName: workspaceName.value },
-        { escapeParameter: false }
-      )
+        { escapeParameter: false },
+      ),
     )
   }
 
@@ -79,7 +79,7 @@ export function useWorkspaceUrlLoader() {
    * re-trigger this loader on the same link. */
   async function stripParam(
     query: LocationQueryRaw,
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ) {
     if (isCurrent?.() === false) return
     const cleanQuery = { ...query }
@@ -101,7 +101,7 @@ export function useWorkspaceUrlLoader() {
    * on the still-live page and get baked into the URL the reload re-fetches.
    */
   async function loadWorkspaceFromUrl(
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
     if (isCurrent?.() === false) return false
     hydratePreservedQuery(NAMESPACE)
@@ -133,7 +133,7 @@ export function useWorkspaceUrlLoader() {
   async function switchFromLink(
     query: LocationQueryRaw,
     workspaceId: string,
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
     await stripParam(query, isCurrent)
     if (await switchWorkspace(workspaceId, isCurrent)) return true
@@ -142,6 +142,6 @@ export function useWorkspaceUrlLoader() {
   }
 
   return {
-    loadWorkspaceFromUrl
+    loadWorkspaceFromUrl,
   }
 }

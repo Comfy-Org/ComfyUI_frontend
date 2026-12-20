@@ -48,14 +48,14 @@ const { flags } = useFeatureFlags()
 const {
   workspaceName: teamWorkspaceName,
   initState,
-  isInPersonalWorkspace
+  isInPersonalWorkspace,
 } = storeToRefs(useTeamWorkspaceStore())
 const { activeSummary } = storeToRefs(useWorkspaceBillingStateStore())
 
 const showWorkspaceSkeleton = computed(
-  () => isCloud && initState.value === 'loading'
+  () => isCloud && initState.value === 'loading',
 )
 const showWorkspaceIcon = computed(
-  () => initState.value === 'ready' && !isInPersonalWorkspace.value
+  () => initState.value === 'ready' && !isInPersonalWorkspace.value,
 )
 </script>

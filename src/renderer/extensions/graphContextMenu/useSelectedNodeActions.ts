@@ -67,6 +67,6 @@ export function useSelectedNodeActions() {
     toggleNodeCollapse,
     toggleNodePin,
     toggleNodeBypass,
-    runBranch
+    runBranch,
   }
 }

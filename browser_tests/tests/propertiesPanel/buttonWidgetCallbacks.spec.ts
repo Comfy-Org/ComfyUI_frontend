@@ -12,14 +12,14 @@ async function setupButtonWidget(comfyPage: ComfyPage) {
   await comfyPage.page.route(CHECKPOINTS_ROUTE, async (route) => {
     await route.fulfill({
       body: JSON.stringify(['checkpoint.safetensors']),
-      status: 200
+      status: 200,
     })
   })
   await comfyPage.nodeOps.clearGraph()
   const initialRequest = comfyPage.page.waitForRequest(CHECKPOINTS_ROUTE)
   const node = await comfyPage.nodeOps.addNode(NODE_TYPE, undefined, {
     x: 300,
-    y: 200
+    y: 200,
   })
   await initialRequest
   await comfyPage.vueNodes.selectNode(String(node.id))
@@ -28,7 +28,7 @@ async function setupButtonWidget(comfyPage: ComfyPage) {
   await comfyPage.actionbar.propertiesButton.click()
   await expect(panel.root).toBeVisible()
   await expect(panel.panelTitle).toContainText(
-    'Remote Widget Node With Refresh Button'
+    'Remote Widget Node With Refresh Button',
   )
   return panel
 }
@@ -43,19 +43,19 @@ test.describe(
         comfyPage.page.waitForRequest(CHECKPOINTS_ROUTE),
         panel.contentArea
           .getByRole('button', { name: 'refresh', exact: true })
-          .click()
+          .click(),
       ])
     })
 
     test('invokes the callback from Favorited Inputs', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = await setupButtonWidget(comfyPage)
       const refreshRow = panel.root.locator('.widget-item', {
         has: comfyPage.page.getByRole('button', {
           name: 'refresh',
-          exact: true
-        })
+          exact: true,
+        }),
       })
       await refreshRow
         .getByTestId(TestIds.subgraphEditor.widgetActionsMenuButton)
@@ -72,8 +72,8 @@ test.describe(
         comfyPage.page.waitForRequest(CHECKPOINTS_ROUTE),
         panel.contentArea
           .getByRole('button', { name: 'refresh', exact: true })
-          .click()
+          .click(),
       ])
     })
-  }
+  },
 )

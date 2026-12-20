@@ -5,7 +5,7 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useChartWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useChartWidget'
 import type {
   ChartInputSpec,
-  InputSpec
+  InputSpec,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 
 function createMockNode(): {
@@ -21,7 +21,7 @@ function createMockNode(): {
         name,
         value,
         options: typeof options === 'string' ? { property: options } : options,
-        y: 0
+        y: 0,
       } as IBaseWidget
       node.widgets ??= []
       node.widgets.push(widget)
@@ -31,7 +31,7 @@ function createMockNode(): {
 }
 
 function createChartSpec(
-  overrides: Partial<ChartInputSpec> = {}
+  overrides: Partial<ChartInputSpec> = {},
 ): ChartInputSpec {
   return { type: 'CHART', name: 'chart', ...overrides }
 }
@@ -43,7 +43,7 @@ describe('useChartWidget', () => {
 
     const widget = useChartWidget()(
       node,
-      createChartSpec({ chartType: 'bar', data })
+      createChartSpec({ chartType: 'bar', data }),
     )
 
     expect(addWidget).toHaveBeenCalledWith(
@@ -51,7 +51,7 @@ describe('useChartWidget', () => {
       'chart',
       data,
       expect.any(Function),
-      { serialize: true, type: 'bar' }
+      { serialize: true, type: 'bar' },
     )
     expect(widget.value).toBe(data)
   })
@@ -62,7 +62,7 @@ describe('useChartWidget', () => {
 
     const widget = useChartWidget()(
       node,
-      createChartSpec({ options: { type: 'bar', data } })
+      createChartSpec({ options: { type: 'bar', data } }),
     )
 
     expect(addWidget).toHaveBeenCalledWith(
@@ -70,7 +70,7 @@ describe('useChartWidget', () => {
       'chart',
       data,
       expect.any(Function),
-      { serialize: true, type: 'bar' }
+      { serialize: true, type: 'bar' },
     )
     expect(widget.value).toBe(data)
   })
@@ -85,7 +85,7 @@ describe('useChartWidget', () => {
       'chart',
       {},
       expect.any(Function),
-      { serialize: true, type: 'line' }
+      { serialize: true, type: 'line' },
     )
     expect(widget.type).toBe('chart')
   })
@@ -95,7 +95,7 @@ describe('useChartWidget', () => {
     const inputSpec = { type: 'STRING', name: 'chart' } as unknown as InputSpec
 
     expect(() => useChartWidget()(node, inputSpec)).toThrow(
-      'Invalid input spec for chart widget'
+      'Invalid input spec for chart widget',
     )
   })
 })

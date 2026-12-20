@@ -29,7 +29,7 @@ export const SYSTEM_NODE_DEFS: Record<string, ComfyNodeDefV1> = {
     output_is_list: [false],
     output_node: false,
     python_module: 'nodes',
-    description: 'Primitive values like numbers, strings, and booleans.'
+    description: 'Primitive values like numbers, strings, and booleans.',
   },
   Reroute: {
     name: 'Reroute',
@@ -41,7 +41,7 @@ export const SYSTEM_NODE_DEFS: Record<string, ComfyNodeDefV1> = {
     output_is_list: [false],
     output_node: false,
     python_module: 'nodes',
-    description: 'Reroute the connection to another node.'
+    description: 'Reroute the connection to another node.',
   },
   Note: {
     name: 'Note',
@@ -49,14 +49,14 @@ export const SYSTEM_NODE_DEFS: Record<string, ComfyNodeDefV1> = {
     category: 'utilities',
     input: {
       required: { text: ['STRING', { multiline: true }] },
-      optional: {}
+      optional: {},
     },
     output: [],
     output_name: [],
     output_is_list: [],
     output_node: false,
     python_module: 'nodes',
-    description: 'Node that add notes to your project'
+    description: 'Node that add notes to your project',
   },
   MarkdownNote: {
     name: 'MarkdownNote',
@@ -64,7 +64,7 @@ export const SYSTEM_NODE_DEFS: Record<string, ComfyNodeDefV1> = {
     category: 'utilities',
     input: {
       required: { text: ['STRING', { multiline: true }] },
-      optional: {}
+      optional: {},
     },
     output: [],
     output_name: [],
@@ -72,8 +72,8 @@ export const SYSTEM_NODE_DEFS: Record<string, ComfyNodeDefV1> = {
     output_node: false,
     python_module: 'nodes',
     description:
-      'Node that add notes to your project. Reformats text as markdown.'
-  }
+      'Node that add notes to your project. Reformats text as markdown.',
+  },
 }
 
 interface BuildNodeDefTreeOptions {
@@ -86,7 +86,7 @@ interface BuildNodeDefTreeOptions {
 
 export function buildNodeDefTree(
   nodeDefs: ComfyNodeDefImpl[],
-  options: BuildNodeDefTreeOptions = {}
+  options: BuildNodeDefTreeOptions = {},
 ): TreeNode<ComfyNodeDefImpl> {
   const { pathExtractor } = options
   const defaultPathExtractor = (nodeDef: ComfyNodeDefImpl) =>
@@ -105,7 +105,7 @@ export function createDummyFolderNodeDef(folderPath: string): ComfyNodeDefImpl {
     output: [],
     output_name: [],
     output_is_list: [],
-    output_node: false
+    output_node: false,
   })
 }
 
@@ -155,8 +155,8 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
   const nodeDefsByName = ref<Record<string, ComfyNodeDefImpl>>({})
   const nodeDefsByDisplayName = computed(() =>
     Object.fromEntries(
-      Object.values(nodeDefsByName.value).map((d) => [d.display_name, d])
-    )
+      Object.values(nodeDefsByName.value).map((d) => [d.display_name, d]),
+    ),
   )
   const showDeprecated = ref(false)
   const showExperimental = ref(false)
@@ -188,7 +188,7 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
   // Blueprints first for discoverability in the node library sidebar
   const nodeDefs = computed(() => [
     ...blueprintNodeDefs.value.values(),
-    ...Object.values(nodeDefsByName.value)
+    ...Object.values(nodeDefsByName.value),
   ])
   const nodeDataTypes = computed(() => {
     const types = new Set<string>()
@@ -211,11 +211,11 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
 
   const visibleNodeDefs = computed(() => {
     return nodeDefs.value.filter((nodeDef) =>
-      nodeDefFilters.value.every((filter) => filter.predicate(nodeDef))
+      nodeDefFilters.value.every((filter) => filter.predicate(nodeDef)),
     )
   })
   const nodeSearchService = computed(
-    () => new NodeSearchService(visibleNodeDefs.value)
+    () => new NodeSearchService(visibleNodeDefs.value),
   )
   const nodeTree = computed(() => buildNodeDefTree(visibleNodeDefs.value))
 
@@ -259,7 +259,7 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
 
   function getInputSpecForWidget(
     node: LGraphNode,
-    widgetName: string
+    widgetName: string,
   ): InputSpecV2 | undefined {
     if (!node.isSubgraphNode()) {
       const nodeDef = fromLGraphNode(node)
@@ -270,13 +270,13 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
       const resolved = resolveDynamicInputSpec(
         nodeDef.input,
         widgetName,
-        (name) => node.widgets?.find((widget) => widget.name === name)?.value
+        (name) => node.widgets?.find((widget) => widget.name === name)?.value,
       )
       return (
         resolved &&
         transformInputSpecV1ToV2(resolved.spec, {
           name: widgetName,
-          isOptional: resolved.isOptional
+          isOptional: resolved.isOptional,
         })
       )
     }
@@ -289,18 +289,18 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
     const resolution = resolveConcretePromotedWidget(
       node,
       source.nodeId,
-      source.widgetName
+      source.widgetName,
     )
     if (resolution.status !== 'resolved') return undefined
     return getInputSpecForWidget(
       resolution.resolved.node,
-      resolution.resolved.widget.name
+      resolution.resolved.widget.name,
     )
   }
 
   function getDynamicComboSelectionForInput(
     node: LGraphNode,
-    inputName: string
+    inputName: string,
   ): DynamicComboSelection | undefined {
     const separator = inputName.indexOf('.')
     if (separator <= 0 || inputName.indexOf('.', separator + 1) !== -1)
@@ -339,21 +339,21 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
       id: 'core.deprecated',
       name: t('nodeFilters.hideDeprecated'),
       description: t('nodeFilters.hideDeprecatedDescription'),
-      predicate: (nodeDef) => showDeprecated.value || !nodeDef.deprecated
+      predicate: (nodeDef) => showDeprecated.value || !nodeDef.deprecated,
     })
 
     registerNodeDefFilter({
       id: 'core.experimental',
       name: t('nodeFilters.hideExperimental'),
       description: t('nodeFilters.hideExperimentalDescription'),
-      predicate: (nodeDef) => showExperimental.value || !nodeDef.experimental
+      predicate: (nodeDef) => showExperimental.value || !nodeDef.experimental,
     })
 
     registerNodeDefFilter({
       id: 'core.dev_only',
       name: t('nodeFilters.hideDevOnly'),
       description: t('nodeFilters.hideDevOnlyDescription'),
-      predicate: (nodeDef) => showDevOnly.value || !nodeDef.dev_only
+      predicate: (nodeDef) => showDevOnly.value || !nodeDef.dev_only,
     })
 
     registerNodeDefFilter({
@@ -362,7 +362,7 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
       description: t('nodeFilters.hideRerouteNodeDescription'),
       predicate: (nodeDef) =>
         nodeDef.name !== 'Reroute' ||
-        !settingStore.get('LiteGraph.Reroute.PreferLinkReroutes')
+        !settingStore.get('LiteGraph.Reroute.PreferLinkReroutes'),
     })
 
     registerNodeDefFilter({
@@ -373,7 +373,7 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
         return !(
           nodeDef.category === 'subgraph' && nodeDef.python_module === 'nodes'
         )
-      }
+      },
     })
   }
 
@@ -387,7 +387,7 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
         const nodeDef = getNodeDefByName(nodeName)
         return nodeDef ? [nodeDef] : []
       })
-      .slice(0, TOP_NODE_DEF_LIMIT)
+      .slice(0, TOP_NODE_DEF_LIMIT),
   )
 
   return {
@@ -418,6 +418,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
     getDynamicComboSelectionForInput,
     registerNodeDefFilter,
     unregisterNodeDefFilter,
-    topNodeDefs
+    topNodeDefs,
   }
 })

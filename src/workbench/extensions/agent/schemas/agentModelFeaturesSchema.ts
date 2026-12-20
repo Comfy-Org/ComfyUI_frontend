@@ -2,27 +2,27 @@ import type {
   AgentFeatureSelection,
   AgentFeatures,
   AgentModelSelection,
-  AgentModelSelectionSaved
+  AgentModelSelectionSaved,
 } from '@comfyorg/ingest-types'
 import {
   zAgentFeatures,
   zAgentModelSelection,
   zAgentModelSelectionDisabled,
   zAgentModelSelectionSaved,
-  zAgentModelUnavailable
+  zAgentModelUnavailable,
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
 export type {
   AgentFeatureSelection as AgentModelFeatureSelection,
   AgentModelSelection,
-  AgentModelSelectionSaved
+  AgentModelSelectionSaved,
 }
 export {
   zAgentModelSelection,
   zAgentModelSelectionDisabled,
   zAgentModelSelectionSaved,
-  zAgentModelUnavailable
+  zAgentModelUnavailable,
 }
 
 export type AgentModelFeatureGroup = NonNullable<
@@ -30,7 +30,7 @@ export type AgentModelFeatureGroup = NonNullable<
 >[number]
 
 export const zAgentModelFeatures = zAgentFeatures.extend({
-  max_age_s: z.number().optional()
+  max_age_s: z.number().optional(),
 })
 
 export type AgentModelFeatures = z.infer<typeof zAgentModelFeatures>

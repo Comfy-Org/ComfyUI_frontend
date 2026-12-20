@@ -12,7 +12,7 @@ interface UseAbsolutePositionReturn {
 }
 
 export function useAbsolutePosition(
-  options: { useTransform?: boolean } = {}
+  options: { useTransform?: boolean } = {},
 ): UseAbsolutePositionReturn {
   const { useTransform = false } = options
 
@@ -26,10 +26,10 @@ export function useAbsolutePosition(
     [
       () => settingStore.get('Comfy.Sidebar.Location'),
       () => settingStore.get('Comfy.Sidebar.Size'),
-      () => settingStore.get('Comfy.UseNewMenu')
+      () => settingStore.get('Comfy.UseNewMenu'),
     ],
     () => updateCanvasPosition(),
-    { flush: 'post' }
+    { flush: 'post' },
   )
 
   const style = ref<CSSProperties>({})
@@ -52,14 +52,14 @@ export function useAbsolutePosition(
           left: `${left}px`,
           top: `${top}px`,
           width: `${width}px`,
-          height: `${height}px`
+          height: `${height}px`,
         }
       : {
           position: 'fixed',
           left: `${left}px`,
           top: `${top}px`,
           width: `${width * scale}px`,
-          height: `${height * scale}px`
+          height: `${height * scale}px`,
         }
   }
 
@@ -74,6 +74,6 @@ export function useAbsolutePosition(
 
   return {
     style,
-    updatePosition
+    updatePosition,
   }
 }

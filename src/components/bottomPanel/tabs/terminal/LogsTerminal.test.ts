@@ -20,14 +20,14 @@ const terminalMock = vi.hoisted(() => ({
   hasSelection: vi.fn(() => false),
   getSelection: vi.fn(() => ''),
   selectAll: vi.fn(),
-  clearSelection: vi.fn()
+  clearSelection: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@/composables/bottomPanelTabs/useTerminal'), () => ({
   useTerminal: vi.fn(() => ({
     terminal: terminalMock,
-    useAutoSize: vi.fn(() => ({ resize: vi.fn() }))
-  }))
+    useAutoSize: vi.fn(() => ({ resize: vi.fn() })),
+  })),
 }))
 
 vi.mock(
@@ -43,10 +43,10 @@ vi.mock(
           const root = ref<HTMLElement | undefined>(undefined)
           emit('created', useTerminal(root), root)
           return () => null
-        }
-      })
+        },
+      }),
     }
-  }
+  },
 )
 
 const i18n = createI18n({
@@ -58,17 +58,17 @@ const i18n = createI18n({
         loadError:
           'Unable to load logs, please ensure you have updated your ComfyUI backend.',
         resyncError:
-          'Unable to resync logs after the backend reconnected. Reopen the console to retry.'
-      }
-    }
-  }
+          'Unable to resync logs after the backend reconnected. Reopen the console to retry.',
+      },
+    },
+  },
 })
 
 const renderLogsTerminal = () =>
   render(LogsTerminal, {
     global: {
-      plugins: [getActivePinia()!, i18n]
-    }
+      plugins: [getActivePinia()!, i18n],
+    },
   })
 
 const deferredRawLogs = () => {
@@ -78,7 +78,7 @@ const deferredRawLogs = () => {
     (res, rej) => {
       resolve = res
       reject = rej
-    }
+    },
   )
   return { promise, resolve, reject }
 }
@@ -88,7 +88,7 @@ describe('LogsTerminal', () => {
     api.clientId = 'test-client'
     vi.mocked(api.getRawLogs).mockResolvedValue({
       entries: [{ t: '00:00:00', m: 'log line\n' }],
-      size: { cols: 80, row: 24 }
+      size: { cols: 80, row: 24 },
     })
     useExecutionStore().clientId = 'test-client'
   })
@@ -146,7 +146,7 @@ describe('LogsTerminal', () => {
 
     vi.mocked(api.getRawLogs).mockImplementationOnce(async () => ({
       entries: [{ t: '00:00:00', m: 'fresh\n' }],
-      size: { cols: 80, row: 24 }
+      size: { cols: 80, row: 24 },
     }))
     api.dispatchCustomEvent('reconnected')
     await vi.waitFor(() => {
@@ -155,7 +155,7 @@ describe('LogsTerminal', () => {
 
     first.resolve({
       entries: [{ t: '00:00:00', m: 'stale\n' }],
-      size: { cols: 80, row: 24 }
+      size: { cols: 80, row: 24 },
     })
     await nextTick()
     await nextTick()
@@ -175,7 +175,7 @@ describe('LogsTerminal', () => {
 
     vi.mocked(api.getRawLogs).mockImplementationOnce(async () => ({
       entries: [{ t: '00:00:00', m: 'fresh\n' }],
-      size: { cols: 80, row: 24 }
+      size: { cols: 80, row: 24 },
     }))
     api.dispatchCustomEvent('reconnected')
     await vi.waitFor(() => {
@@ -185,7 +185,7 @@ describe('LogsTerminal', () => {
 
     mount.resolve({
       entries: [{ t: '00:00:00', m: 'stale-mount\n' }],
-      size: { cols: 80, row: 24 }
+      size: { cols: 80, row: 24 },
     })
     await nextTick()
     await nextTick()
@@ -205,7 +205,7 @@ describe('LogsTerminal', () => {
 
     await vi.waitFor(() => {
       expect(
-        screen.getByTestId('terminal-error-message').textContent
+        screen.getByTestId('terminal-error-message').textContent,
       ).toContain('Unable to resync logs')
     })
   })
@@ -217,7 +217,7 @@ describe('LogsTerminal', () => {
 
     await vi.waitFor(() => {
       expect(
-        screen.getByTestId('terminal-error-message').textContent
+        screen.getByTestId('terminal-error-message').textContent,
       ).toContain('Unable to load logs')
     })
   })
@@ -227,14 +227,14 @@ describe('LogsTerminal', () => {
       .mockRejectedValueOnce(new Error('initial fail'))
       .mockResolvedValueOnce({
         entries: [{ t: '00:00:00', m: 'recovered\n' }],
-        size: { cols: 80, row: 24 }
+        size: { cols: 80, row: 24 },
       })
 
     renderLogsTerminal()
 
     await vi.waitFor(() => {
       expect(
-        screen.getByTestId('terminal-error-message').textContent
+        screen.getByTestId('terminal-error-message').textContent,
       ).toContain('Unable to load logs')
     })
 
@@ -277,7 +277,7 @@ describe('LogsTerminal', () => {
     unmount()
     pending.resolve({
       entries: [{ t: '00:00:00', m: 'late\n' }],
-      size: { cols: 80, row: 24 }
+      size: { cols: 80, row: 24 },
     })
     await nextTick()
     await nextTick()

@@ -15,20 +15,20 @@ test.describe('Network isolation', { tag: '@smoke' }, () => {
 
   test('retains page mock precedence and intercepts the first popup request', async ({
     page,
-    context
+    context,
   }) => {
     await context.route('https://network-test.invalid/**', (route) =>
-      route.fulfill({ contentType: 'text/html', body: 'context mock' })
+      route.fulfill({ contentType: 'text/html', body: 'context mock' }),
     )
     await page.route('https://network-test.invalid/**', (route) =>
-      route.fulfill({ body: 'page mock' })
+      route.fulfill({ body: 'page mock' }),
     )
     expect(
       await page.evaluate(() =>
         fetch('https://network-test.invalid/data').then((response) =>
-          response.text()
-        )
-      )
+          response.text(),
+        ),
+      ),
     ).toBe('page mock')
 
     const popupPromise = context.waitForEvent('page')
@@ -55,37 +55,37 @@ test.describe('Network isolation', { tag: '@smoke' }, () => {
           }
           socket.onerror = () => reject(new Error('Backend WebSocket failed'))
         }),
-      url.toString()
+      url.toString(),
     )
     expect(JSON.parse(message)).toMatchObject({ type: 'status' })
   })
 
   test('blocks service worker registration', async ({ page, context }) => {
     await page.route('**/network-test-sw.js', (route) =>
-      route.fulfill({ contentType: 'application/javascript', body: '' })
+      route.fulfill({ contentType: 'application/javascript', body: '' }),
     )
     await expect(
       page.evaluate(() =>
-        navigator.serviceWorker.register('/network-test-sw.js')
-      )
+        navigator.serviceWorker.register('/network-test-sw.js'),
+      ),
     ).resolves.toBeUndefined()
     expect(context.serviceWorkers()).toHaveLength(0)
   })
 
   test('fails the owning test even when an external fetch error is caught', async ({
-    page
+    page,
   }) => {
     expect(
       await page.evaluate(() =>
         fetch('https://network-test.invalid/data').then(
           () => 'loaded',
-          () => 'blocked'
-        )
-      )
+          () => 'blocked',
+        ),
+      ),
     ).toBe('blocked')
     test.fail(
       true,
-      'The network fixture must report the blocked request at teardown'
+      'The network fixture must report the blocked request at teardown',
     )
   })
 
@@ -96,17 +96,17 @@ test.describe('Network isolation', { tag: '@smoke' }, () => {
           new Promise<void>((resolve) => {
             const socket = new WebSocket('wss://network-test.invalid/socket')
             socket.onclose = () => resolve()
-          })
-      )
+          }),
+      ),
     ).resolves.toBeUndefined()
     test.fail(
       true,
-      'The network fixture must report the blocked WebSocket at teardown'
+      'The network fixture must report the blocked WebSocket at teardown',
     )
   })
 
   test('mocks ajax.googleapis.com model-viewer on context', async ({
-    context
+    context,
   }) => {
     const url =
       'https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js'
@@ -114,33 +114,33 @@ test.describe('Network isolation', { tag: '@smoke' }, () => {
     expect(
       await isolated.evaluate(
         (target) => fetch(target).then((response) => response.text()),
-        url
-      )
+        url,
+      ),
     ).toBe('')
     await isolated.close()
   })
 
   test('fails the owning test for an unmocked popup', async ({
     page,
-    context
+    context,
   }) => {
     const failedRequest = context.waitForEvent('requestfailed', {
       predicate: (request) =>
-        request.url() === 'https://network-test.invalid/popup'
+        request.url() === 'https://network-test.invalid/popup',
     })
     await page.evaluate(() => window.open('https://network-test.invalid/popup'))
     expect((await failedRequest).failure()?.errorText).toContain(
-      'ERR_BLOCKED_BY_CLIENT'
+      'ERR_BLOCKED_BY_CLIENT',
     )
     test.fail(
       true,
-      'The network fixture must report the blocked popup at teardown'
+      'The network fixture must report the blocked popup at teardown',
     )
   })
 
   test('guards every API verb, including context.request', async ({
     request,
-    context
+    context,
   }) => {
     for (const method of [
       'get',
@@ -149,17 +149,17 @@ test.describe('Network isolation', { tag: '@smoke' }, () => {
       'patch',
       'delete',
       'head',
-      'fetch'
+      'fetch',
     ] as const) {
       for (const api of [request, context.request]) {
         await expect(
-          api[method]('https://network-test.invalid/api')
+          api[method]('https://network-test.invalid/api'),
         ).rejects.toThrow('Unexpected external request')
       }
     }
     test.fail(
       true,
-      'The network fixture must report caught API errors at teardown'
+      'The network fixture must report caught API errors at teardown',
     )
   })
 })
@@ -169,7 +169,7 @@ for (const [name, fixture] of [
   ['localAuthFixture', localAuthFixture],
   ['templateApiFixture', templateApiFixture],
   ['workspaceRailAuthFixture', workspaceRailAuthFixture],
-  ['apiKeyAuthFixture', apiKeyAuthFixture]
+  ['apiKeyAuthFixture', apiKeyAuthFixture],
 ] as const) {
   fixture(
     `${name} reports external requests at teardown`,
@@ -182,14 +182,14 @@ for (const [name, fixture] of [
         await page.evaluate(() =>
           fetch('https://network-test.invalid/data').then(
             () => 'loaded',
-            () => 'blocked'
-          )
-        )
+            () => 'blocked',
+          ),
+        ),
       ).toBe('blocked')
       fixture.fail(
         true,
-        'The fixture must report the blocked request at teardown'
+        'The fixture must report the blocked request at teardown',
       )
-    }
+    },
   )
 }

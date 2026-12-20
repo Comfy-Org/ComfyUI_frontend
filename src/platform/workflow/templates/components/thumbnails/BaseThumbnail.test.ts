@@ -6,13 +6,13 @@ import BaseThumbnail from '@/platform/workflow/templates/components/thumbnails/B
 
 describe('BaseThumbnail', () => {
   function renderThumbnail(
-    props: Partial<ComponentProps<typeof BaseThumbnail>> = {}
+    props: Partial<ComponentProps<typeof BaseThumbnail>> = {},
   ) {
     return render(BaseThumbnail, {
       props: props,
       slots: {
-        default: '<img src="/test.jpg" alt="test" />'
-      }
+        default: '<img src="/test.jpg" alt="test" />',
+      },
     })
   }
 
@@ -45,7 +45,7 @@ describe('BaseThumbnail', () => {
     await fireEvent.error(img)
     expect(screen.getByRole('img')).toHaveAttribute(
       'src',
-      '/assets/images/default-template.png'
+      '/assets/images/default-template.png',
     )
   })
 })

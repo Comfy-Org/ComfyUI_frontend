@@ -15,7 +15,7 @@ test.describe('Menu', { tag: '@ui' }, () => {
         type: 'custom',
         render: (el) => {
           el.innerHTML = '<div>Custom search tab</div>'
-        }
+        },
       })
     })
     await expect(comfyPage.menu.buttons).toHaveCount(initialChildrenCount + 1)
@@ -44,8 +44,8 @@ test.describe('Menu', { tag: '@ui' }, () => {
       await expect(
         workflowActions.menu.getByRole('menuitem', {
           name: 'Export (Workflow Image)',
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await comfyPage.page.keyboard.press('Escape')
 
@@ -56,7 +56,7 @@ test.describe('Menu', { tag: '@ui' }, () => {
     })
 
     test('An outside click dismisses the menu and switches workflow', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { topbar } = comfyPage.menu
       const workflowName = `tempWorkflow-${test.info().title}`
@@ -74,19 +74,19 @@ test.describe('Menu', { tag: '@ui' }, () => {
 
   test.describe('Topbar submmenus', () => {
     test('@mobile Items fully visible on mobile screen width', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const menu = await comfyPage.menu.topbar.openTopbarMenu()
       const topLevelMenuItem = menu.getByRole('menuitem').first()
       await expect
         .poll(() =>
-          topLevelMenuItem.evaluate((el) => el.scrollWidth > el.clientWidth)
+          topLevelMenuItem.evaluate((el) => el.scrollWidth > el.clientWidth),
         )
         .toBe(false)
     })
 
     test('Clicking on active state items does not close menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { topbar } = comfyPage.menu
       const menu = await topbar.openTopbarMenu()
@@ -125,7 +125,7 @@ test.describe('Menu', { tag: '@ui' }, () => {
         .getByText('Ctrl + s', { exact: true })
       await expect(saveKeybinding).toHaveCount(1)
       await expect(
-        topbar.getMenuItem('Export (Workflow Image)', submenu)
+        topbar.getMenuItem('Export (Workflow Image)', submenu),
       ).toBeVisible()
     })
 
@@ -139,15 +139,15 @@ test.describe('Menu', { tag: '@ui' }, () => {
               label: 'foo-command',
               function: () => {
                 throw new Error('foo!')
-              }
-            }
+              },
+            },
           ],
           menuCommands: [
             {
               path: ['ext'],
-              commands: ['foo']
-            }
-          ]
+              commands: ['foo'],
+            },
+          ],
         })
       })
       await comfyPage.menu.topbar.triggerTopbarCommand(['ext', 'foo-command'])
@@ -155,7 +155,7 @@ test.describe('Menu', { tag: '@ui' }, () => {
     })
 
     test('Can navigate Theme menu and switch between Dark and Light themes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { topbar } = comfyPage.menu
 
@@ -170,7 +170,7 @@ test.describe('Menu', { tag: '@ui' }, () => {
       const {
         submenu: themeSubmenu,
         darkTheme: darkThemeItem,
-        lightTheme: lightThemeItem
+        lightTheme: lightThemeItem,
       } = await topbar.getThemeMenuItems()
 
       await expect(darkThemeItem).toBeVisible()
@@ -184,7 +184,7 @@ test.describe('Menu', { tag: '@ui' }, () => {
         await expect(menu).toBeVisible()
         await expect(themeSubmenu).toBeVisible()
         await expect(
-          lightThemeItem.getByTestId('menu-item-indicator')
+          lightThemeItem.getByTestId('menu-item-indicator'),
         ).not.toHaveClass(/invisible/)
       }).toPass({ timeout: 5000 })
 
@@ -211,10 +211,10 @@ test.describe('Menu', { tag: '@ui' }, () => {
         await expect(menu).toBeVisible()
         await expect(themeItems2.submenu).toBeVisible()
         await expect(
-          themeItems2.darkTheme.getByTestId('menu-item-indicator')
+          themeItems2.darkTheme.getByTestId('menu-item-indicator'),
         ).not.toHaveClass(/invisible/)
         await expect(
-          themeItems2.lightTheme.getByTestId('menu-item-indicator')
+          themeItems2.lightTheme.getByTestId('menu-item-indicator'),
         ).toHaveClass(/invisible/)
       }).toPass({ timeout: 5000 })
 
@@ -232,12 +232,12 @@ test.describe('Menu', { tag: '@ui' }, () => {
   })
 
   test('Toggles the focused Nodes 2.0 row with Enter and Space', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { topbar } = comfyPage.menu
     await topbar.openTopbarMenu()
     const nodes2Toggle = comfyPage.page.getByRole('menuitemcheckbox', {
-      name: 'Nodes 2.0'
+      name: 'Nodes 2.0',
     })
 
     await topbar.menuRoot.focus()
@@ -265,7 +265,7 @@ test.describe('Menu', { tag: '@ui' }, () => {
   // ['Bottom', 'Top']
   ;['Top'].forEach(async (position) => {
     test(`Can migrate deprecated menu positions (${position})`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.UseNewMenu', position)
       await expect
@@ -277,7 +277,7 @@ test.describe('Menu', { tag: '@ui' }, () => {
       test.use({ initialSettings: { 'Comfy.UseNewMenu': position } })
 
       test(`Can migrate deprecated menu positions on initial load (${position})`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await expect
           .poll(() => comfyPage.settings.getSetting('Comfy.UseNewMenu'))

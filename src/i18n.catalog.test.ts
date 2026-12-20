@@ -16,7 +16,7 @@ describe('locale keys referenced from source', () => {
     ['g.selected'],
     ['toastMessages.extraResourcesUploadFailed'],
     ['assetBrowser.downloadFailed'],
-    ['menuLabels.Paste with Connect']
+    ['menuLabels.Paste with Connect'],
   ])('%s resolves instead of echoing the key path', ([key]) => {
     expect(te(key)).toBe(true)
     expect(t(key)).not.toBe(key)
@@ -24,7 +24,7 @@ describe('locale keys referenced from source', () => {
 
   it('interpolates the asset name into assetBrowser.downloadFailed', () => {
     expect(
-      t('assetBrowser.downloadFailed', { name: 'sd_xl_base.safetensors' })
+      t('assetBrowser.downloadFailed', { name: 'sd_xl_base.safetensors' }),
     ).toContain('sd_xl_base.safetensors')
   })
 })
@@ -38,6 +38,6 @@ describe('main.json', () => {
     'leaves %s to the generated catalog',
     ([namespace]) => {
       expect(mainMessages).not.toHaveProperty(namespace)
-    }
+    },
   )
 })

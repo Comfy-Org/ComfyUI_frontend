@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from 'vitest'
 import type { AgentMessages } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   toTurnId,
-  zAgentMessages
+  zAgentMessages,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { normalizeAgentTranscript } from './agentTranscript'
 
@@ -12,7 +12,7 @@ const row = (
   role: AgentMessages[number]['role'],
   turnId: string,
   text: string,
-  id: string
+  id: string,
 ): AgentMessages[number] => ({
   id,
   thread_id: 'thread-1',
@@ -20,7 +20,7 @@ const row = (
   role,
   status: 'complete',
   turn_id: turnId,
-  content: { text }
+  content: { text },
 })
 
 describe('normalizeAgentTranscript', () => {
@@ -30,14 +30,14 @@ describe('normalizeAgentTranscript', () => {
       text: 'Use [A](workflow://wf-a)[Use the saved skill /portrait](skill://portrait?description=Use%20defaults)[B](workflow://wf-b) today',
       workflow_references: [
         { workflow_id: 'wf-a', name: 'A' },
-        { workflow_id: 'wf-b', name: 'B' }
-      ]
+        { workflow_id: 'wf-b', name: 'B' },
+      ],
     }
     const transcript = normalizeAgentTranscript([message])
     expect(transcript.userTexts.get(toTurnId('turn-a'))).toBe('Use  today')
     expect(transcript.userWorkflowReferences.get(toTurnId('turn-a'))).toEqual([
       { id: 'wf-a', name: 'A', textOffset: 4 },
-      { id: 'wf-b', name: 'B', textOffset: 4 }
+      { id: 'wf-b', name: 'B', textOffset: 4 },
     ])
     expect(transcript).toMatchObject({
       userSkillReferences: new Map([
@@ -47,10 +47,10 @@ describe('normalizeAgentTranscript', () => {
             name: 'portrait',
             description: 'Use defaults',
             textOffset: 4,
-            workflowIndex: 1
-          }
-        ]
-      ])
+            workflowIndex: 1,
+          },
+        ],
+      ]),
     })
   })
 
@@ -60,42 +60,42 @@ describe('normalizeAgentTranscript', () => {
       text: 'Copy [A](workflow://wf-a) into [B](workflow://wf-b).',
       workflow_references: [
         { workflow_id: 'wf-a', name: 'A' },
-        { workflow_id: 'wf-b', name: 'B', unavailable: true }
-      ]
+        { workflow_id: 'wf-b', name: 'B', unavailable: true },
+      ],
     }
     const transcript = normalizeAgentTranscript([message])
 
     expect(transcript.userTexts.get(toTurnId('turn-a'))).toBe('Copy  into .')
     expect(transcript.userWorkflowReferences.get(toTurnId('turn-a'))).toEqual([
       { id: 'wf-a', name: 'A', textOffset: 5 },
-      { id: 'wf-b', name: 'B', unavailable: true, textOffset: 11 }
+      { id: 'wf-b', name: 'B', unavailable: true, textOffset: 11 },
     ])
   })
 
   it('ignores empty workflow ids when restoring the latest target', () => {
     const target = {
       ...row(1, 'user', 'turn-a', 'Edit A', 'row-1'),
-      workflow_id: 'wf-a'
+      workflow_id: 'wf-a',
     }
     const detached = {
       ...row(2, 'user', 'turn-b', 'Hello', 'row-2'),
-      workflow_id: ''
+      workflow_id: '',
     }
     expect(
-      normalizeAgentTranscript([detached]).latestWorkflowId
+      normalizeAgentTranscript([detached]).latestWorkflowId,
     ).toBeUndefined()
     expect(normalizeAgentTranscript([target, detached]).latestWorkflowId).toBe(
-      'wf-a'
+      'wf-a',
     )
   })
 
   it('restores the latest workflow target from an assistant row when no user row exists', () => {
     const assistant = {
       ...row(1, 'assistant', 'turn-agent', 'Want me to wire it up?', 'row-1'),
-      workflow_id: 'wf-agent-started'
+      workflow_id: 'wf-agent-started',
     }
     expect(normalizeAgentTranscript([assistant]).latestWorkflowId).toBe(
-      'wf-agent-started'
+      'wf-agent-started',
     )
   })
   it('orders rows by sequence and groups them by stable turn identity', () => {
@@ -103,30 +103,30 @@ describe('normalizeAgentTranscript', () => {
       row(4, 'assistant', 'turn-b', 'Second reply', 'row-4'),
       row(2, 'assistant', 'turn-a', 'First reply', 'row-2'),
       row(1, 'user', 'turn-a', 'First prompt', 'row-1'),
-      row(3, 'user', 'turn-b', 'Second prompt', 'row-3')
+      row(3, 'user', 'turn-b', 'Second prompt', 'row-3'),
     ])
 
     expect(transcript.messages.map((message) => message.id)).toEqual([
       'turn-a',
-      'turn-b'
+      'turn-b',
     ])
     expect(transcript.userTexts.get(toTurnId('turn-a'))).toBe('First prompt')
     expect(transcript.messages[0].parts).toEqual([
-      { type: 'text', text: 'First reply', state: 'done' }
+      { type: 'text', text: 'First reply', state: 'done' },
     ])
     expect(transcript.rowIds).toEqual(
-      new Set(['row-1', 'row-2', 'row-3', 'row-4'])
+      new Set(['row-1', 'row-2', 'row-3', 'row-4']),
     )
   })
 
   it('keeps message identity stable when persisted row ids change', () => {
     const first = normalizeAgentTranscript([
       row(1, 'user', 'turn-a', 'Prompt', 'user-row-v1'),
-      row(2, 'assistant', 'turn-a', 'Reply', 'assistant-row-v1')
+      row(2, 'assistant', 'turn-a', 'Reply', 'assistant-row-v1'),
     ])
     const refreshed = normalizeAgentTranscript([
       row(1, 'user', 'turn-a', 'Prompt', 'user-row-v2'),
-      row(2, 'assistant', 'turn-a', 'Reply', 'assistant-row-v2')
+      row(2, 'assistant', 'turn-a', 'Reply', 'assistant-row-v2'),
     ])
 
     expect(refreshed.messages[0].id).toBe(first.messages[0].id)
@@ -139,9 +139,9 @@ describe('normalizeAgentTranscript', () => {
     const messages = zAgentMessages.parse([
       {
         ...row(2, 'tool', 'turn-a', '', 'row-2'),
-        content: { result: { nodeCount: 2 } }
+        content: { result: { nodeCount: 2 } },
       },
-      userOnly
+      userOnly,
     ])
 
     const transcript = normalizeAgentTranscript(messages)
@@ -152,8 +152,8 @@ describe('normalizeAgentTranscript', () => {
         role: 'assistant',
         parts: [],
         thinking: false,
-        streaming: false
-      }
+        streaming: false,
+      },
     ])
     expect(transcript.userTexts.get(toTurnId('turn-a'))).toBe('Prompt')
     expect(transcript.assistantTurnIds).toEqual(new Set())
@@ -163,12 +163,12 @@ describe('normalizeAgentTranscript', () => {
   it('keeps a streaming assistant row pending even without a run approval ask', () => {
     const streamingRow = {
       ...row(2, 'assistant', 'turn-a', 'Partial reply', 'assistant-row'),
-      status: 'streaming' as const
+      status: 'streaming' as const,
     }
 
     const transcript = normalizeAgentTranscript([
       row(1, 'user', 'turn-a', 'Prompt', 'user-row'),
-      streamingRow
+      streamingRow,
     ])
 
     assert.exists(transcript.pending)
@@ -176,7 +176,7 @@ describe('normalizeAgentTranscript', () => {
     expect(transcript.pending.message).toBe(transcript.messages[0])
     expect(transcript.messages[0]).toMatchObject({
       streaming: true,
-      parts: [{ type: 'text', text: 'Partial reply', state: 'done' }]
+      parts: [{ type: 'text', text: 'Partial reply', state: 'done' }],
     })
   })
 
@@ -184,12 +184,12 @@ describe('normalizeAgentTranscript', () => {
     const transcript = normalizeAgentTranscript([
       row(3, 'assistant', 'turn-a', 'Second', 'row-3'),
       row(1, 'user', 'turn-a', 'Prompt', 'row-1'),
-      row(2, 'assistant', 'turn-a', 'First', 'row-2')
+      row(2, 'assistant', 'turn-a', 'First', 'row-2'),
     ])
 
     expect(transcript.messages[0].parts).toEqual([
       { type: 'text', text: 'First', state: 'done' },
-      { type: 'text', text: 'Second', state: 'done' }
+      { type: 'text', text: 'Second', state: 'done' },
     ])
   })
 
@@ -199,8 +199,8 @@ describe('normalizeAgentTranscript', () => {
       text: 'check this image',
       attachments: ['ComfyUI_00002_.png'],
       attachment_refs: [
-        { name: 'ComfyUI_00002_.png', id: 'asset-1', kind: 'image' }
-      ]
+        { name: 'ComfyUI_00002_.png', id: 'asset-1', kind: 'image' },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -210,8 +210,8 @@ describe('normalizeAgentTranscript', () => {
         name: 'ComfyUI_00002_.png',
         ref: 'ComfyUI_00002_.png',
         id: 'asset-1',
-        kind: 'image'
-      }
+        kind: 'image',
+      },
     ])
   })
 
@@ -219,13 +219,13 @@ describe('normalizeAgentTranscript', () => {
     const message = row(1, 'user', 'turn-a', 'check this image', 'row-1')
     message.content = {
       text: 'check this image',
-      attachment_refs: [{ name: 'ComfyUI_00002_.png', kind: 'image' }]
+      attachment_refs: [{ name: 'ComfyUI_00002_.png', kind: 'image' }],
     }
 
     const transcript = normalizeAgentTranscript([message])
 
     expect(transcript.userAttachments.get(toTurnId('turn-a'))).toEqual([
-      { name: 'ComfyUI_00002_.png', ref: 'ComfyUI_00002_.png', kind: 'image' }
+      { name: 'ComfyUI_00002_.png', ref: 'ComfyUI_00002_.png', kind: 'image' },
     ])
   })
 
@@ -233,7 +233,7 @@ describe('normalizeAgentTranscript', () => {
     const message = row(1, 'user', 'turn-a', 'no attachment', 'row-1')
     message.content = {
       attachments: [],
-      attachment_refs: [{ name: 'stale.png', kind: 'image' }]
+      attachment_refs: [{ name: 'stale.png', kind: 'image' }],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -251,9 +251,9 @@ describe('normalizeAgentTranscript', () => {
           name: 'content-hash',
           display_name: 'Beach photo.png',
           id: 'asset-1',
-          kind: 'image'
-        }
-      ]
+          kind: 'image',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -263,8 +263,8 @@ describe('normalizeAgentTranscript', () => {
         name: 'Beach photo.png',
         ref: 'content-hash',
         id: 'asset-1',
-        kind: 'image'
-      }
+        kind: 'image',
+      },
     ])
   })
 
@@ -281,9 +281,9 @@ describe('normalizeAgentTranscript', () => {
       content: { attachments: [null, 17, 'first.png', 'second.mp4'] },
       expected: [
         { name: 'first.png', ref: 'first.png' },
-        { name: 'second.mp4', ref: 'second.mp4' }
-      ]
-    }
+        { name: 'second.mp4', ref: 'second.mp4' },
+      ],
+    },
   ])(
     'ignores malformed attachment metadata: $content',
     ({ content, expected }) => {
@@ -293,14 +293,14 @@ describe('normalizeAgentTranscript', () => {
       const transcript = normalizeAgentTranscript([message])
 
       expect(transcript.userAttachments.get(toTurnId('turn-a'))).toEqual(
-        expected
+        expected,
       )
-    }
+    },
   )
 
   it.for([
     [null, false, {}, { name: 17 }, { name: 'fallback.jpg' }],
-    { name: 'not-an-array.png' }
+    { name: 'not-an-array.png' },
   ])(
     'rejects malformed generated attachment_refs at the API boundary: %j',
     (attachmentRefs) => {
@@ -308,11 +308,11 @@ describe('normalizeAgentTranscript', () => {
         zAgentMessages.safeParse([
           {
             ...row(1, 'user', 'turn-a', '', 'row-1'),
-            content: { attachment_refs: attachmentRefs }
-          }
-        ]).success
+            content: { attachment_refs: attachmentRefs },
+          },
+        ]).success,
       ).toBe(false)
-    }
+    },
   )
 
   it.for([
@@ -322,17 +322,17 @@ describe('normalizeAgentTranscript', () => {
       expected: [
         { name: 'poster.png', ref: 'poster.png' },
         { name: 'clip.mp4', ref: 'clip.mp4' },
-        { name: 'score.mp3', ref: 'score.mp3' }
-      ]
+        { name: 'score.mp3', ref: 'score.mp3' },
+      ],
     },
     {
       label: 'the same filename twice, uncollapsed',
       attachments: ['crop.png', 'crop.png'],
       expected: [
         { name: 'crop.png', ref: 'crop.png' },
-        { name: 'crop.png', ref: 'crop.png' }
-      ]
-    }
+        { name: 'crop.png', ref: 'crop.png' },
+      ],
+    },
   ])('restores $label', ({ attachments, expected }) => {
     const message = row(1, 'user', 'turn-a', 'use these', 'row-1')
     message.content = { text: 'use these', attachments }
@@ -350,7 +350,7 @@ describe('normalizeAgentTranscript', () => {
 
     expect(transcript.userTexts.get(toTurnId('turn-a'))).toBe('')
     expect(transcript.userAttachments.get(toTurnId('turn-a'))).toEqual([
-      { name: 'silent.png', ref: 'silent.png' }
+      { name: 'silent.png', ref: 'silent.png' },
     ])
   })
 
@@ -362,11 +362,11 @@ describe('normalizeAgentTranscript', () => {
       withFile,
       row(2, 'assistant', 'turn-a', 'Got it', 'row-2'),
       row(3, 'user', 'turn-b', 'second', 'row-3'),
-      row(4, 'assistant', 'turn-b', 'Sure', 'row-4')
+      row(4, 'assistant', 'turn-b', 'Sure', 'row-4'),
     ])
 
     expect(transcript.userAttachments).toEqual(
-      new Map([['turn-a', [{ name: 'only-here.png', ref: 'only-here.png' }]]])
+      new Map([['turn-a', [{ name: 'only-here.png', ref: 'only-here.png' }]]]),
     )
   })
 
@@ -378,13 +378,13 @@ describe('normalizeAgentTranscript', () => {
       message.content = {
         text: 'check this clip',
         attachments: [bareDigest],
-        attachment_refs: [{ name: bareDigest, id: 'asset-42', kind: 'video' }]
+        attachment_refs: [{ name: bareDigest, id: 'asset-42', kind: 'video' }],
       }
 
       const transcript = normalizeAgentTranscript([message])
 
       expect(transcript.userAttachments.get(toTurnId('turn-a'))).toEqual([
-        expect.objectContaining({ id: 'asset-42', kind: 'video' })
+        expect.objectContaining({ id: 'asset-42', kind: 'video' }),
       ])
     })
 
@@ -393,13 +393,13 @@ describe('normalizeAgentTranscript', () => {
       message.content = {
         text: 'check this clip',
         attachments: [' clip.dat '],
-        attachment_refs: [{ name: 'clip.dat', id: 'asset-7', kind: 'video' }]
+        attachment_refs: [{ name: 'clip.dat', id: 'asset-7', kind: 'video' }],
       }
 
       const transcript = normalizeAgentTranscript([message])
 
       expect(transcript.userAttachments.get(toTurnId('turn-a'))).toEqual([
-        { name: ' clip.dat ', ref: ' clip.dat ', id: 'asset-7', kind: 'video' }
+        { name: ' clip.dat ', ref: ' clip.dat ', id: 'asset-7', kind: 'video' },
       ])
     })
 
@@ -410,7 +410,7 @@ describe('normalizeAgentTranscript', () => {
       const transcript = normalizeAgentTranscript([message])
 
       expect(transcript.userAttachments.get(toTurnId('turn-a'))).toEqual([
-        { name: 'real.png', ref: 'real.png' }
+        { name: 'real.png', ref: 'real.png' },
       ])
     })
   })
@@ -425,9 +425,9 @@ describe('normalizeAgentTranscript', () => {
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
           status: 'success',
-          duration_ms: 420
-        }
-      ]
+          duration_ms: 420,
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -439,27 +439,27 @@ describe('normalizeAgentTranscript', () => {
         name: 'search_nodes',
         state: 'done',
         ok: true,
-        durationMs: 420
+        durationMs: 420,
       },
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
   it.for([
     ['non-string text', { text: 42 }],
-    ['a null tool_call_id', { text: 'Final round.', tool_call_id: null }]
+    ['a null tool_call_id', { text: 'Final round.', tool_call_id: null }],
   ] as const)(
     'rejects persisted thinking with %s at the API boundary',
     ([, thinking]) => {
       const input: unknown = [
         {
           ...row(1, 'assistant', 'turn-a', 'Done', 'row-1'),
-          content: { text: 'Done', thinking: [thinking] }
-        }
+          content: { text: 'Done', thinking: [thinking] },
+        },
       ]
 
       expect(zAgentMessages.safeParse(input).success).toBe(false)
-    }
+    },
   )
 
   it('skips blank persisted thinking and keeps an entry whose call is missing after the calls', () => {
@@ -469,16 +469,16 @@ describe('normalizeAgentTranscript', () => {
       thinking: [
         { text: '   ' },
         { text: 'Looking it up.', tool_call_id: 'call-1' },
-        { text: 'The audit row is gone.', tool_call_id: 'call-missing' }
+        { text: 'The audit row is gone.', tool_call_id: 'call-missing' },
       ],
       tool_calls: [
         {
           id: 'audit-row-uuid-1',
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
-          status: 'success'
-        }
-      ]
+          status: 'success',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -488,22 +488,22 @@ describe('normalizeAgentTranscript', () => {
         type: 'thinking',
         text: 'Looking it up.',
         state: 'done',
-        toolCallId: 'call-1'
+        toolCallId: 'call-1',
       },
       {
         type: 'tool',
         callId: 'call-1',
         name: 'search_nodes',
         state: 'done',
-        ok: true
+        ok: true,
       },
       {
         type: 'thinking',
         text: 'The audit row is gone.',
         state: 'done',
-        toolCallId: 'call-missing'
+        toolCallId: 'call-missing',
       },
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -514,8 +514,8 @@ describe('normalizeAgentTranscript', () => {
       thinking: [
         { text: 'Whole round.' },
         { text: 'Cut round…', truncated: true },
-        { text: 'Not cut.', truncated: false }
-      ]
+        { text: 'Not cut.', truncated: false },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -524,7 +524,7 @@ describe('normalizeAgentTranscript', () => {
       { type: 'thinking', text: 'Whole round.', state: 'done' },
       { type: 'thinking', text: 'Cut round…', state: 'done', truncated: true },
       { type: 'thinking', text: 'Not cut.', state: 'done' },
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -535,24 +535,24 @@ describe('normalizeAgentTranscript', () => {
       thinking: [
         { text: 'Round one.', tool_call_id: 'call-missing' },
         { text: 'Round two.', tool_call_id: 'call-2' },
-        { text: 'Final round.' }
+        { text: 'Final round.' },
       ],
       tool_calls: [
         {
           id: 'audit-row-uuid-2',
           tool_call_id: 'call-2',
           tool_name: 'add_node',
-          status: 'success'
-        }
-      ]
+          status: 'success',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
 
     expect(
       transcript.messages[0].parts.map((part) =>
-        part.type === 'thinking' ? part.text : part.type
-      )
+        part.type === 'thinking' ? part.text : part.type,
+      ),
     ).toEqual(['Round one.', 'Round two.', 'tool', 'Final round.', 'text'])
   })
 
@@ -565,17 +565,17 @@ describe('normalizeAgentTranscript', () => {
           tool_call_id: 'call-1',
           tool_name: 'load_skill',
           status: 'success',
-          skill: 'comfy-director'
-        }
-      ]
+          skill: 'comfy-director',
+        },
+      ],
     }
 
     const parsed = zAgentMessages.parse([message])
 
     expect(normalizeAgentTranscript(parsed).messages[0].parts[0]).toMatchObject(
       {
-        skill: 'comfy-director'
-      }
+        skill: 'comfy-director',
+      },
     )
   })
 
@@ -588,9 +588,9 @@ describe('normalizeAgentTranscript', () => {
           tool_call_id: 'call-1',
           tool_name: 'load_skill',
           status: 'success',
-          skill: null
-        }
-      ]
+          skill: null,
+        },
+      ],
     }
 
     const parsed = zAgentMessages.parse([message])
@@ -601,7 +601,7 @@ describe('normalizeAgentTranscript', () => {
       name: 'load_skill',
       state: 'done',
       ok: true,
-      durationMs: undefined
+      durationMs: undefined,
     })
   })
 
@@ -614,9 +614,9 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-row-uuid-1',
           tool_call_id: 'provider-call-1',
           tool_name: 'search_nodes',
-          status: 'success'
-        }
-      ]
+          status: 'success',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -627,9 +627,9 @@ describe('normalizeAgentTranscript', () => {
         callId: 'provider-call-1',
         name: 'search_nodes',
         state: 'done',
-        ok: true
+        ok: true,
       },
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -638,14 +638,18 @@ describe('normalizeAgentTranscript', () => {
     message.content = {
       text: 'Done',
       tool_calls: [
-        { id: 'audit-row-uuid-1', tool_name: 'search_nodes', status: 'success' }
-      ]
+        {
+          id: 'audit-row-uuid-1',
+          tool_name: 'search_nodes',
+          status: 'success',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
 
     expect(transcript.messages[0].parts).toEqual([
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -655,7 +659,7 @@ describe('normalizeAgentTranscript', () => {
     const transcript = normalizeAgentTranscript([message])
 
     expect(transcript.messages[0].parts).toEqual([
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -668,15 +672,15 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-1',
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
-          status: 'success'
+          status: 'success',
         },
         {
           id: 'audit-2',
           tool_call_id: 'call-2',
           tool_name: 'add_node',
-          status: 'error'
-        }
-      ]
+          status: 'error',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -687,16 +691,16 @@ describe('normalizeAgentTranscript', () => {
         callId: 'call-1',
         name: 'search_nodes',
         state: 'done',
-        ok: true
+        ok: true,
       },
       {
         type: 'tool',
         callId: 'call-2',
         name: 'add_node',
         state: 'done',
-        ok: false
+        ok: false,
       },
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -708,9 +712,9 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-1',
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
-          status: 'running'
-        }
-      ]
+          status: 'running',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -727,9 +731,9 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-1',
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
-          status: 'running'
-        }
-      ]
+          status: 'running',
+        },
+      ],
     }
     message.pending_ask = {
       message_id: 'row-1',
@@ -740,7 +744,7 @@ describe('normalizeAgentTranscript', () => {
       options: [],
       min_selections: 1,
       max_selections: 1,
-      allow_other: false
+      allow_other: false,
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -750,8 +754,8 @@ describe('normalizeAgentTranscript', () => {
         type: 'runApproval',
         askId: 'ask-1',
         workflowId: 'workflow-1',
-        workflowName: undefined
-      }
+        workflowName: undefined,
+      },
     ])
     expect(transcript.pending?.messageId).toBe('row-1')
   })
@@ -763,31 +767,31 @@ describe('normalizeAgentTranscript', () => {
     prompt: 'Which style?',
     options: [
       { id: 'oil', label: 'Oil' },
-      { id: 'ink', label: 'Ink', description: 'Fine lines' }
+      { id: 'ink', label: 'Ink', description: 'Fine lines' },
     ],
     min_selections: 1,
     max_selections: 2,
-    allow_other: true
+    allow_other: true,
   })
 
   it.for([
     {
       name: 'an ask_user card',
       ask: pendingAsk('ask_user'),
-      part: expect.objectContaining({ type: 'askUser', askId: 'ask-1' })
+      part: expect.objectContaining({ type: 'askUser', askId: 'ask-1' }),
     },
     {
       name: 'a notice for an unknown kind',
       ask: pendingAsk('something_new'),
-      part: { type: 'askUnavailable', askId: 'ask-1' }
-    }
+      part: { type: 'askUnavailable', askId: 'ask-1' },
+    },
   ])('restores $name and keeps the turn live', ({ ask, part }) => {
     const message = row(1, 'assistant', 'turn-a', '', 'row-1')
 
     const transcript = normalizeAgentTranscript(
       zAgentMessages.parse([
-        { ...message, status: 'streaming', pending_ask: ask }
-      ])
+        { ...message, status: 'streaming', pending_ask: ask },
+      ]),
     )
 
     expect(transcript.messages[0].parts).toEqual([part])
@@ -802,12 +806,12 @@ describe('normalizeAgentTranscript', () => {
     const transcript = normalizeAgentTranscript(
       zAgentMessages.parse([
         { ...first, status: 'streaming', pending_ask: pendingAsk('ask_user') },
-        { ...second, status: 'streaming', pending_ask: pendingAsk('ask_user') }
-      ])
+        { ...second, status: 'streaming', pending_ask: pendingAsk('ask_user') },
+      ]),
     )
 
     expect(
-      transcript.messages[0].parts.filter((part) => part.type === 'askUser')
+      transcript.messages[0].parts.filter((part) => part.type === 'askUser'),
     ).toHaveLength(1)
   })
 
@@ -815,10 +819,10 @@ describe('normalizeAgentTranscript', () => {
     const asked = row(1, 'assistant', 'turn-a', '', 'row-1')
     const transcript = normalizeAgentTranscript([
       zAgentMessages.parse([
-        { ...asked, status: 'streaming', pending_ask: pendingAsk('ask_user') }
+        { ...asked, status: 'streaming', pending_ask: pendingAsk('ask_user') },
       ])[0],
       row(2, 'user', 'turn-b', 'next', 'row-2'),
-      row(3, 'assistant', 'turn-b', 'all done', 'row-3')
+      row(3, 'assistant', 'turn-b', 'all done', 'row-3'),
     ])
 
     expect(transcript.messages[0].parts).toEqual([])
@@ -849,7 +853,7 @@ describe('normalizeAgentTranscript', () => {
 
     const transcript = normalizeAgentTranscript([
       live,
-      row(2, 'user', 'turn-b', 'next', 'row-2')
+      row(2, 'user', 'turn-b', 'next', 'row-2'),
     ])
 
     expect(transcript.pending?.messageId).toBe('row-1')
@@ -863,13 +867,13 @@ describe('normalizeAgentTranscript', () => {
     const transcript = normalizeAgentTranscript([
       stale,
       row(2, 'user', 'turn-b', 'next', 'row-2'),
-      row(3, 'assistant', 'turn-b', 'all done', 'row-3')
+      row(3, 'assistant', 'turn-b', 'all done', 'row-3'),
     ])
 
     expect(transcript.pending).toBeUndefined()
     expect(transcript.messages.map((message) => message.streaming)).toEqual([
       false,
-      false
+      false,
     ])
   })
 
@@ -882,13 +886,13 @@ describe('normalizeAgentTranscript', () => {
 
     const transcript = normalizeAgentTranscript([
       started,
-      row(2, 'assistant', 'turn-a', 'all done', 'row-2')
+      row(2, 'assistant', 'turn-a', 'all done', 'row-2'),
     ])
 
     expect(transcript.pending).toBeUndefined()
     expect(transcript.messages[0].streaming).toBe(false)
     expect(transcript.messages[0].parts).toEqual([
-      { type: 'text', text: 'all done', state: 'done' }
+      { type: 'text', text: 'all done', state: 'done' },
     ])
   })
 
@@ -903,14 +907,14 @@ describe('normalizeAgentTranscript', () => {
       options: [],
       min_selections: 1,
       max_selections: 1,
-      allow_other: false
+      allow_other: false,
     }
     const second = row(2, 'assistant', 'turn-a', '', 'row-2')
     second.status = 'streaming'
     second.pending_ask = {
       ...first.pending_ask,
       message_id: 'row-2',
-      ask_id: 'ask-latest'
+      ask_id: 'ask-latest',
     }
     const latest = row(3, 'assistant', 'turn-a', '', 'row-3')
     latest.status = 'streaming'
@@ -919,7 +923,7 @@ describe('normalizeAgentTranscript', () => {
 
     expect(transcript.pending?.message.streaming).toBe(true)
     expect(transcript.messages[0].parts).toEqual([
-      expect.objectContaining({ askId: 'ask-latest' })
+      expect.objectContaining({ askId: 'ask-latest' }),
     ])
   })
 
@@ -938,13 +942,13 @@ describe('normalizeAgentTranscript', () => {
       options: [],
       min_selections: 1,
       max_selections: 1,
-      allow_other: false
+      allow_other: false,
     }
 
     const transcript = normalizeAgentTranscript([
       asked,
       row(2, 'user', 'turn-b', 'next', 'row-2'),
-      row(3, 'assistant', 'turn-b', 'all done', 'row-3')
+      row(3, 'assistant', 'turn-b', 'all done', 'row-3'),
     ])
 
     expect(transcript.pending).toBeUndefined()
@@ -962,9 +966,9 @@ describe('normalizeAgentTranscript', () => {
             id: 'audit-1',
             tool_call_id: 'call-1',
             tool_name: 'search_nodes',
-            status
-          }
-        ]
+            status,
+          },
+        ],
       }
 
       const transcript = normalizeAgentTranscript([message])
@@ -974,9 +978,9 @@ describe('normalizeAgentTranscript', () => {
         callId: 'call-1',
         name: 'search_nodes',
         state: 'done',
-        ok: status === 'success'
+        ok: status === 'success',
       })
-    }
+    },
   )
 
   it.for([-1])(
@@ -991,9 +995,9 @@ describe('normalizeAgentTranscript', () => {
             tool_call_id: 'call-1',
             tool_name: 'search_nodes',
             status: 'success',
-            duration_ms: durationMs
-          }
-        ]
+            duration_ms: durationMs,
+          },
+        ],
       }
 
       const transcript = normalizeAgentTranscript([message])
@@ -1003,9 +1007,9 @@ describe('normalizeAgentTranscript', () => {
         callId: 'call-1',
         name: 'search_nodes',
         state: 'done',
-        ok: true
+        ok: true,
       })
-    }
+    },
   )
 
   it.for([NaN, Infinity, -Infinity, 420.5, null])(
@@ -1020,17 +1024,17 @@ describe('normalizeAgentTranscript', () => {
             tool_call_id: 'call-1',
             tool_name: 'search_nodes',
             status: 'success',
-            duration_ms: duration
-          }
-        ]
+            duration_ms: duration,
+          },
+        ],
       }
 
       const transcript = normalizeAgentTranscript([message])
 
       expect(transcript.messages[0].parts).toEqual([
-        { type: 'text', text: 'Done', state: 'done' }
+        { type: 'text', text: 'Done', state: 'done' },
       ])
-    }
+    },
   )
 
   it('accepts an integer duration_ms from the generated contract', () => {
@@ -1043,9 +1047,9 @@ describe('normalizeAgentTranscript', () => {
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
           status: 'success',
-          duration_ms: 421
-        }
-      ]
+          duration_ms: 421,
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -1056,7 +1060,7 @@ describe('normalizeAgentTranscript', () => {
       name: 'search_nodes',
       state: 'done',
       ok: true,
-      durationMs: 421
+      durationMs: 421,
     })
   })
 
@@ -1069,15 +1073,15 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-1',
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
-          status: 'ok'
-        }
-      ]
+          status: 'ok',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
 
     expect(transcript.messages[0].parts).toEqual([
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -1090,22 +1094,22 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-1',
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
-          status: 'success'
+          status: 'success',
         },
         {
           id: 'audit-2',
           tool_call_id: 'call-2',
           tool_name: 'add_node',
-          status: 'success'
+          status: 'success',
         },
         {
           id: 'audit-3',
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
           status: 'success',
-          duration_ms: 420
-        }
-      ]
+          duration_ms: 420,
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -1117,16 +1121,16 @@ describe('normalizeAgentTranscript', () => {
         name: 'search_nodes',
         state: 'done',
         ok: true,
-        durationMs: 420
+        durationMs: 420,
       },
       {
         type: 'tool',
         callId: 'call-2',
         name: 'add_node',
         state: 'done',
-        ok: true
+        ok: true,
       },
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -1135,28 +1139,28 @@ describe('normalizeAgentTranscript', () => {
     ['non-object entries', { tool_calls: [null, 17, 'a-string'] }],
     [
       'an entry without an id',
-      { tool_calls: [{ tool_name: 'no_id', status: 'success' }] }
+      { tool_calls: [{ tool_name: 'no_id', status: 'success' }] },
     ],
     [
       'an entry without a tool name',
       {
         tool_calls: [
-          { id: 'call-1', tool_call_id: 'call-1', status: 'success' }
-        ]
-      }
+          { id: 'call-1', tool_call_id: 'call-1', status: 'success' },
+        ],
+      },
     ],
-    ['an empty list', { tool_calls: [] }]
+    ['an empty list', { tool_calls: [] }],
   ])('ignores malformed tool_calls metadata: %s', ([, content]) => {
     const message = row(1, 'assistant', 'turn-a', 'Done', 'row-1')
     message.content = {
       text: 'Done',
-      ...content
+      ...content,
     }
 
     const transcript = normalizeAgentTranscript([message])
 
     expect(transcript.messages[0].parts).toEqual([
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -1168,9 +1172,9 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-1',
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
-          status: 'success'
-        }
-      ]
+          status: 'success',
+        },
+      ],
     }
     const second = row(2, 'assistant', 'turn-a', 'Done', 'row-2')
     second.content = {
@@ -1181,49 +1185,9 @@ describe('normalizeAgentTranscript', () => {
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
           status: 'error',
-          duration_ms: 900
-        }
-      ]
-    }
-
-    const transcript = normalizeAgentTranscript([first, second])
-
-    expect(transcript.messages[0].parts).toEqual([
-      {
-        type: 'tool',
-        callId: 'call-1',
-        name: 'search_nodes',
-        state: 'done',
-        ok: true
-      },
-      { type: 'text', text: 'Done', state: 'done' }
-    ])
-  })
-
-  it('upgrades a stale clamped-failure part when a later row in the turn settles the same call', () => {
-    const first = row(1, 'assistant', 'turn-a', '', 'row-1')
-    first.content = {
-      tool_calls: [
-        {
-          id: 'audit-1',
-          tool_call_id: 'call-1',
-          tool_name: 'search_nodes',
-          status: 'running'
-        }
-      ]
-    }
-    const second = row(2, 'assistant', 'turn-a', 'Done', 'row-2')
-    second.content = {
-      text: 'Done',
-      tool_calls: [
-        {
-          id: 'audit-2',
-          tool_call_id: 'call-1',
-          tool_name: 'search_nodes',
-          status: 'success',
-          duration_ms: 900
-        }
-      ]
+          duration_ms: 900,
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([first, second])
@@ -1235,9 +1199,49 @@ describe('normalizeAgentTranscript', () => {
         name: 'search_nodes',
         state: 'done',
         ok: true,
-        durationMs: 900
       },
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
+    ])
+  })
+
+  it('upgrades a stale clamped-failure part when a later row in the turn settles the same call', () => {
+    const first = row(1, 'assistant', 'turn-a', '', 'row-1')
+    first.content = {
+      tool_calls: [
+        {
+          id: 'audit-1',
+          tool_call_id: 'call-1',
+          tool_name: 'search_nodes',
+          status: 'running',
+        },
+      ],
+    }
+    const second = row(2, 'assistant', 'turn-a', 'Done', 'row-2')
+    second.content = {
+      text: 'Done',
+      tool_calls: [
+        {
+          id: 'audit-2',
+          tool_call_id: 'call-1',
+          tool_name: 'search_nodes',
+          status: 'success',
+          duration_ms: 900,
+        },
+      ],
+    }
+
+    const transcript = normalizeAgentTranscript([first, second])
+
+    expect(transcript.messages[0].parts).toEqual([
+      {
+        type: 'tool',
+        callId: 'call-1',
+        name: 'search_nodes',
+        state: 'done',
+        ok: true,
+        durationMs: 900,
+      },
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -1249,9 +1253,9 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-1',
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
-          status: 'success'
-        }
-      ]
+          status: 'success',
+        },
+      ],
     }
     const second = row(2, 'assistant', 'turn-a', 'Done', 'row-2')
     second.status = 'streaming'
@@ -1262,9 +1266,9 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-2',
           tool_call_id: 'call-1',
           tool_name: 'search_nodes',
-          status: 'running'
-        }
-      ]
+          status: 'running',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([first, second])
@@ -1275,9 +1279,9 @@ describe('normalizeAgentTranscript', () => {
         callId: 'call-1',
         name: 'search_nodes',
         state: 'done',
-        ok: true
+        ok: true,
       },
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -1290,15 +1294,15 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-row-uuid-1',
           tool_call_id: '',
           tool_name: 'search_nodes',
-          status: 'success'
-        }
-      ]
+          status: 'success',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
 
     expect(transcript.messages[0].parts).toContainEqual(
-      expect.objectContaining({ callId: 'audit-row-uuid-1' })
+      expect.objectContaining({ callId: 'audit-row-uuid-1' }),
     )
   })
 
@@ -1311,21 +1315,21 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-1',
           tool_call_id: '',
           tool_name: 'search_nodes',
-          status: 'success'
+          status: 'success',
         },
         {
           id: 'audit-2',
           tool_call_id: '',
           tool_name: 'add_node',
-          status: 'success'
-        }
-      ]
+          status: 'success',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
 
     expect(
-      transcript.messages[0].parts.filter((part) => part.type === 'tool')
+      transcript.messages[0].parts.filter((part) => part.type === 'tool'),
     ).toHaveLength(2)
   })
 
@@ -1337,9 +1341,9 @@ describe('normalizeAgentTranscript', () => {
         {
           id: 'audit-row-uuid-1',
           tool_name: 'search_nodes',
-          status: 'running'
-        }
-      ]
+          status: 'running',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
@@ -1356,15 +1360,15 @@ describe('normalizeAgentTranscript', () => {
           id: 'audit-row-uuid-1',
           tool_call_id: null,
           tool_name: 'search_nodes',
-          status: 'success'
-        }
-      ]
+          status: 'success',
+        },
+      ],
     }
 
     const transcript = normalizeAgentTranscript([message])
 
     expect(transcript.messages[0].parts).toEqual([
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -1374,23 +1378,23 @@ describe('normalizeAgentTranscript', () => {
       id: 'audit-1',
       tool_call_id: 'call-1',
       tool_name: 'search_nodes',
-      status: null
-    }
+      status: null,
+    },
   ])(
     'drops a persisted tool call with missing or null status: $status',
     (toolCall) => {
       const message = row(1, 'assistant', 'turn-a', 'Done', 'row-1')
       message.content = {
         text: 'Done',
-        tool_calls: [toolCall]
+        tool_calls: [toolCall],
       }
 
       const transcript = normalizeAgentTranscript([message])
 
       expect(transcript.messages[0].parts).toEqual([
-        { type: 'text', text: 'Done', state: 'done' }
+        { type: 'text', text: 'Done', state: 'done' },
       ])
-    }
+    },
   )
 
   it('does not fail the whole history load through zAgentMessages.parse() when one tool-call entry is malformed (regression for agent_history_load_failed)', () => {
@@ -1409,7 +1413,7 @@ describe('normalizeAgentTranscript', () => {
         role: 'user',
         status: 'complete',
         turn_id: 'turn-a',
-        content: { text: 'Search for upscalers' }
+        content: { text: 'Search for upscalers' },
       },
       {
         id: 'row-2',
@@ -1428,11 +1432,11 @@ describe('normalizeAgentTranscript', () => {
               id: 'audit-good',
               tool_call_id: 'call-good',
               tool_name: 'search_nodes',
-              status: 'success'
-            }
-          ]
-        }
-      }
+              status: 'success',
+            },
+          ],
+        },
+      },
     ]
 
     let parsed: AgentMessages | undefined
@@ -1445,7 +1449,7 @@ describe('normalizeAgentTranscript', () => {
 
     // The whole history loaded: both turns' content is present.
     expect(transcript.userTexts.get(toTurnId('turn-a'))).toBe(
-      'Search for upscalers'
+      'Search for upscalers',
     )
     // Only the malformed entry degraded -- the valid sibling tool call and
     // the reply text still rendered.
@@ -1455,9 +1459,9 @@ describe('normalizeAgentTranscript', () => {
         callId: 'call-good',
         name: 'search_nodes',
         state: 'done',
-        ok: true
+        ok: true,
       },
-      { type: 'text', text: 'Done', state: 'done' }
+      { type: 'text', text: 'Done', state: 'done' },
     ])
   })
 
@@ -1471,9 +1475,9 @@ describe('normalizeAgentTranscript', () => {
         {
           workflow_id: 'wf-unavailable',
           name: 'My upscaler',
-          unavailable: true
-        }
-      ]
+          unavailable: true,
+        },
+      ],
     }
     const latest = row(3, 'user', 'turn-b', 'Now edit B', 'row-3')
     latest.workflow_id = 'wf-target-b'
@@ -1481,7 +1485,7 @@ describe('normalizeAgentTranscript', () => {
     const transcript = normalizeAgentTranscript([
       latest,
       row(2, 'assistant', 'turn-a', 'Done', 'row-2'),
-      first
+      first,
     ])
 
     expect(transcript).toMatchObject({ latestWorkflowId: 'wf-target-b' })
@@ -1491,10 +1495,10 @@ describe('normalizeAgentTranscript', () => {
           'turn-a',
           [
             { id: 'wf-reference', name: 'Reference' },
-            { id: 'wf-unavailable', name: 'My upscaler', unavailable: true }
-          ]
-        ]
-      ])
+            { id: 'wf-unavailable', name: 'My upscaler', unavailable: true },
+          ],
+        ],
+      ]),
     })
   })
 })

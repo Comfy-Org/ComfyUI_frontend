@@ -6,7 +6,7 @@ import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
 import {
   formatNumericWidgetValue,
   precisionOption,
-  snapSteppedValue
+  snapSteppedValue,
 } from '@/lib/litegraph/src/utils/numericWidget'
 import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -15,13 +15,13 @@ import {
   useWidgetBorderStyle,
   widgetLabel,
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
   INPUT_EXCLUDED_PROPS,
-  filterWidgetProps
+  filterWidgetProps,
 } from '@/utils/widgetPropFilter'
 
 import WidgetLayoutFieldLabel from './layout/WidgetLayoutFieldLabel.vue'
@@ -47,7 +47,7 @@ const displayValue = computed(() => {
   return formatNumericWidgetValue(value, precision.value, {
     locale: locale.value,
     useGrouping: useGrouping.value,
-    trimZeros: trimZeros.value
+    trimZeros: trimZeros.value,
   })
 })
 
@@ -55,7 +55,7 @@ const displayGroupSeparator = computed(
   () =>
     new Intl.NumberFormat(locale.value)
       .formatToParts(1111111)
-      .find(({ type }) => type === 'group')?.value
+      .find(({ type }) => type === 'group')?.value,
 )
 
 function parseValue(raw: string): number | undefined {
@@ -85,7 +85,7 @@ const disabled = computed(() => options.value.disabled ?? false)
 
 const precision = computed(() => precisionOption(options.value.precision))
 const trimZeros = computed(() =>
-  useSettingStore().get('Comfy.TrimFloatTrailingZeros')
+  useSettingStore().get('Comfy.TrimFloatTrailingZeros'),
 )
 
 const step = useNumberStepCalculation(options, precision)
@@ -118,7 +118,7 @@ const inputAttrs = computed(() => ({
   'aria-valuemin': filteredProps.value.min,
   'aria-valuemax': filteredProps.value.max,
   role: 'spinbutton',
-  tabindex: 0
+  tabindex: 0,
 }))
 </script>
 

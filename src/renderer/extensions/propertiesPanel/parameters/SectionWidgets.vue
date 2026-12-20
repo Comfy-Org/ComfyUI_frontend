@@ -8,7 +8,7 @@ import {
   provide,
   ref,
   shallowRef,
-  watchEffect
+  watchEffect,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -47,7 +47,7 @@ const {
   showNodeName = false,
   host,
   enableEmptyState = false,
-  tooltip
+  tooltip,
 } = defineProps<{
   label?: string
   host?: SubgraphNode
@@ -108,7 +108,7 @@ function setDraggableState() {
 watchDebounced(
   [localWidgets, () => isDraggable, collapse],
   () => setDraggableState(),
-  { debounce: 100 }
+  { debounce: 100 },
 )
 onMounted(setDraggableState)
 onBeforeUnmount(() => draggableList.value?.dispose())
@@ -129,7 +129,7 @@ const getNodeParentGroup = inject(GetNodeParentGroupKey, null)
 const isEmpty = computed(() => localWidgets.value.length === 0)
 
 const displayLabel = computed(
-  () => label ?? (node ? node.title : t('rightSidePanel.inputs'))
+  () => label ?? (node ? node.title : t('rightSidePanel.inputs')),
 )
 
 const targetNode = computed<LGraphNode | null>(() => {
@@ -138,7 +138,7 @@ const targetNode = computed<LGraphNode | null>(() => {
 
   const firstNodeId = localWidgets.value[0].node.id
   const allSameNode = localWidgets.value.every(
-    ({ node }) => node.id === firstNodeId
+    ({ node }) => node.id === firstNodeId,
   )
 
   return allSameNode ? localWidgets.value[0].node : null
@@ -151,7 +151,7 @@ const errorTarget = computed(() => {
   return {
     node,
     graph,
-    diagnostics: executionErrorStore.diagnosticsFor(graph.rootGraph)
+    diagnostics: executionErrorStore.diagnosticsFor(graph.rootGraph),
   }
 })
 
@@ -183,7 +183,7 @@ const nodeHasError = computed(() => {
 const showSeeError = computed(
   () =>
     nodeHasError.value &&
-    useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')
+    useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab'),
 )
 
 const parentGroup = computed<LGraphGroup | null>(() => {
@@ -192,7 +192,7 @@ const parentGroup = computed<LGraphGroup | null>(() => {
 })
 
 const canShowLocateButton = computed(
-  () => showLocateButton && targetNode.value !== null
+  () => showLocateButton && targetNode.value !== null,
 )
 
 function handleLocateNode() {
@@ -200,7 +200,7 @@ function handleLocateNode() {
 
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'right_side_panel_locate_node_clicked',
-    element_group: 'right_side_panel_nodes'
+    element_group: 'right_side_panel_nodes',
   })
 
   const graphNode = canvasStore.canvas.graph?.getNodeById(targetNode.value.id)
@@ -220,7 +220,7 @@ function navigateToErrorTab() {
 function handleResetAllWidgets() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'right_side_panel_reset_all_parameters_clicked',
-    element_group: 'right_side_panel_nodes'
+    element_group: 'right_side_panel_nodes',
   })
 
   for (const { widget, node: widgetNode } of widgetsProp) {
@@ -235,7 +235,7 @@ function handleResetAllWidgets() {
 function handleWidgetValueUpdate(
   widgetNode: LGraphNode,
   widget: IBaseWidget,
-  newValue: WidgetValue
+  newValue: WidgetValue,
 ) {
   if (newValue === undefined) return
   setWidgetValue(widgetNode, widget, newValue)
@@ -244,14 +244,14 @@ function handleWidgetValueUpdate(
 function handleWidgetReset(
   widgetNode: LGraphNode,
   widget: IBaseWidget,
-  newValue: WidgetValue
+  newValue: WidgetValue,
 ) {
   setWidgetValue(widgetNode, widget, newValue)
 }
 
 defineExpose({
   widgetsContainer,
-  rootElement
+  rootElement,
 })
 </script>
 

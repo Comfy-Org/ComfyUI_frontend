@@ -9,7 +9,7 @@ describe('commandStore', () => {
       const store = useCommandStore()
       store.registerCommand({
         id: 'test.command',
-        function: vi.fn()
+        function: vi.fn(),
       })
       expect(store.isRegistered('test.command')).toBe(true)
     })
@@ -23,7 +23,7 @@ describe('commandStore', () => {
       store.registerCommand({ id: 'dup', function: replacementFn })
 
       expect(console.warn).toHaveBeenCalledWith(
-        'Command dup already registered'
+        'Command dup already registered',
       )
       vi.mocked(console.warn).mockRestore()
 
@@ -61,7 +61,7 @@ describe('commandStore', () => {
     it('throws for unregistered command', async () => {
       const store = useCommandStore()
       await expect(store.execute('missing')).rejects.toThrow(
-        'Command missing not found'
+        'Command missing not found',
       )
     })
 
@@ -80,7 +80,7 @@ describe('commandStore', () => {
         id: 'err.test',
         function: () => {
           throw error
-        }
+        },
       })
       const handler = vi.fn()
       await store.execute('err.test', { errorHandler: handler })
@@ -97,11 +97,11 @@ describe('commandStore', () => {
           synchronous: () => {
             throw error
           },
-          asynchronous: () => Promise.reject(error)
+          asynchronous: () => Promise.reject(error),
         }
         store.registerCommand({
           id: 'failing.command',
-          function: actions[failure]
+          function: actions[failure],
         })
 
         await store.execute('failing.command')
@@ -110,15 +110,15 @@ describe('commandStore', () => {
           expect.objectContaining({
             kind: 'error',
             title: 'Error',
-            description: 'Command failed'
-          })
+            description: 'Command failed',
+          }),
         ])
-      }
+      },
     )
 
     it.for([
       { selectOnly: false, calls: 1 },
-      { selectOnly: true, calls: 0 }
+      { selectOnly: true, calls: 0 },
     ])(
       'executes graph mutations $calls times while selectOnly=$selectOnly',
       async ({ selectOnly, calls }) => {
@@ -128,18 +128,18 @@ describe('commandStore', () => {
         store.registerCommand({
           id: 'graph.mutation',
           function: fn,
-          mutatesGraph: true
+          mutatesGraph: true,
         })
 
         await store.execute('graph.mutation')
 
         expect(fn).toHaveBeenCalledTimes(calls)
-      }
+      },
     )
 
     it.for([
       { selectOnlyAtDispatch: true, selectOnlyBeforeResume: false, calls: 0 },
-      { selectOnlyAtDispatch: false, selectOnlyBeforeResume: true, calls: 1 }
+      { selectOnlyAtDispatch: false, selectOnlyBeforeResume: true, calls: 1 },
     ])(
       'decides at dispatch: selectOnly=$selectOnlyAtDispatch then $selectOnlyBeforeResume before the promise resumes runs $calls times',
       async ({ selectOnlyAtDispatch, selectOnlyBeforeResume, calls }) => {
@@ -150,7 +150,7 @@ describe('commandStore', () => {
         store.registerCommand({
           id: 'graph.mutation',
           function: fn,
-          mutatesGraph: true
+          mutatesGraph: true,
         })
 
         const execution = store.execute('graph.mutation')
@@ -158,7 +158,7 @@ describe('commandStore', () => {
         await execution
 
         expect(fn).toHaveBeenCalledTimes(calls)
-      }
+      },
     )
 
     it('evaluates conditional graph mutation capabilities at dispatch', async () => {
@@ -168,7 +168,7 @@ describe('commandStore', () => {
       store.registerCommand({
         id: 'conditional.mutation',
         function: fn,
-        mutatesGraph: () => false
+        mutatesGraph: () => false,
       })
 
       await store.execute('conditional.mutation')
@@ -214,7 +214,7 @@ describe('commandStore', () => {
       store.setCommandGate(gate)
 
       await expect(store.execute('missing')).rejects.toThrow(
-        'Command missing not found'
+        'Command missing not found',
       )
       expect(gate).not.toHaveBeenCalled()
     })
@@ -234,8 +234,8 @@ describe('commandStore', () => {
         name: 'test-ext',
         commands: [
           { id: 'ext.cmd1', function: vi.fn(), label: 'Cmd 1' },
-          { id: 'ext.cmd2', function: vi.fn(), label: 'Cmd 2' }
-        ]
+          { id: 'ext.cmd2', function: vi.fn(), label: 'Cmd 2' },
+        ],
       })
       expect(store.isRegistered('ext.cmd1')).toBe(true)
       expect(store.isRegistered('ext.cmd2')).toBe(true)
@@ -256,7 +256,7 @@ describe('commandStore', () => {
       store.registerCommand({
         id: 'label.fn',
         function: vi.fn(),
-        label: () => 'Dynamic'
+        label: () => 'Dynamic',
       })
       expect(store.getCommand('label.fn').label).toBe('Dynamic')
     })
@@ -266,7 +266,7 @@ describe('commandStore', () => {
       store.registerCommand({
         id: 'tip.fn',
         function: vi.fn(),
-        tooltip: () => 'Dynamic tip'
+        tooltip: () => 'Dynamic tip',
       })
       expect(store.getCommand('tip.fn').tooltip).toBe('Dynamic tip')
     })
@@ -277,7 +277,7 @@ describe('commandStore', () => {
         id: 'mbl.explicit',
         function: vi.fn(),
         label: 'Label',
-        menubarLabel: 'Menu Label'
+        menubarLabel: 'Menu Label',
       })
       expect(store.getCommand('mbl.explicit').menubarLabel).toBe('Menu Label')
     })
@@ -287,7 +287,7 @@ describe('commandStore', () => {
       store.registerCommand({
         id: 'mbl.default',
         function: vi.fn(),
-        label: 'My Label'
+        label: 'My Label',
       })
       expect(store.getCommand('mbl.default').menubarLabel).toBe('My Label')
     })

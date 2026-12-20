@@ -44,7 +44,7 @@ interface AgentQueuedSendOptions {
 }
 
 function canRetryPendingFailure(
-  failure: PendingSendFailure | undefined
+  failure: PendingSendFailure | undefined,
 ): boolean {
   if (!failure || failure.retryable === false) return false
   if (failure.kind === 'disowned' || failure.kind === 'target_unavailable')
@@ -67,7 +67,7 @@ export function useAgentQueuedSend({
   currentChatReady,
   selectedTargetPath,
   savingReferenceFor,
-  deferCapture
+  deferCapture,
 }: AgentQueuedSendOptions) {
   const conversationStore = useAgentConversationStore()
   const promptQueueStore = useAgentPromptQueueStore()
@@ -97,8 +97,8 @@ export function useAgentQueuedSend({
           workflowReferences: item.references,
           expectedText: parsed.text,
           expectedSkillName: parsed.skillReference?.name,
-          knownTurnIds: conversationStore.knownUserTurnIds()
-        }
+          knownTurnIds: conversationStore.knownUserTurnIds(),
+        },
       )
       try {
         const outcome = await dispatch.sendTurn(
@@ -110,12 +110,12 @@ export function useAgentQueuedSend({
             clientMessageId,
             inputMethod: 'typed',
             starterPrompt: null,
-            skillCount: promptSkillCount(item.prompt)
+            skillCount: promptSkillCount(item.prompt),
           },
           undefined,
           () =>
             promptQueueStore.runningId === item.id &&
-            chatDrafts.draftGeneration.value === startGeneration
+            chatDrafts.draftGeneration.value === startGeneration,
         )
         if (
           outcome === 'withdrawn' &&
@@ -127,14 +127,14 @@ export function useAgentQueuedSend({
         drafts.releasePendingSendUnlessHeld(clientMessageId)
       }
     },
-    deferCapture
+    deferCapture,
   })
   watch(
     [busy, chatDrafts.draftKey],
     ([isNowBusy, key], [wasBusy, previousKey]) => {
       if (!isNowBusy && (wasBusy || key !== previousKey))
         void settleActiveAndPump()
-    }
+    },
   )
   void until(currentChatReady)
     .toBe(true)
@@ -167,13 +167,13 @@ export function useAgentQueuedSend({
     const retryClientMessageId = uuidv4()
     const retried = conversationStore.retryPendingSend(
       clientMessageId,
-      retryClientMessageId
+      retryClientMessageId,
     )
     if (!retried) return
     drafts.transferPendingSend(
       clientMessageId,
       retryClientMessageId,
-      retried.origin.kind === 'thread' ? retried.origin.threadId : null
+      retried.origin.kind === 'thread' ? retried.origin.threadId : null,
     )
     await dispatch.dispatchRetry(retryClientMessageId, retried)
   }

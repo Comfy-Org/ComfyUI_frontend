@@ -12,12 +12,12 @@ import SlotConnectionDot from './SlotConnectionDot.vue'
 const defaultSlot: INodeSlot = {
   name: 'output',
   type: 'IMAGE',
-  boundingRect: [0, 0, 0, 0]
+  boundingRect: [0, 0, 0, 0],
 }
 
 function renderDot(slotData?: INodeSlot) {
   return render(SlotConnectionDot, {
-    props: { slotData }
+    props: { slotData },
   })
 }
 
@@ -33,7 +33,7 @@ describe('SlotConnectionDot', () => {
   it('renders rounded square for GRID shape', () => {
     renderDot({
       ...defaultSlot,
-      shape: RenderShape.GRID
+      shape: RenderShape.GRID,
     })
 
     const dot = screen.getByTestId('slot-dot')
@@ -45,12 +45,12 @@ describe('SlotConnectionDot', () => {
   it('identifies the visual dot as the measured slot element', () => {
     const slotKey = slotId(toNodeId('node-with-hyphen'), 'input', 2)
     render(SlotConnectionDot, {
-      props: { slotData: defaultSlot, slotKey }
+      props: { slotData: defaultSlot, slotKey },
     })
 
     expect(screen.getByTestId('slot-dot')).toHaveAttribute(
       'data-slot-key',
-      slotKey
+      slotKey,
     )
   })
 })

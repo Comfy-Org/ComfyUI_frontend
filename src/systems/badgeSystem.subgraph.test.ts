@@ -5,7 +5,7 @@ import { nextTick } from 'vue'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -14,7 +14,7 @@ import { graphCreditsBadges, nodeBadges } from './badgeSystem'
 
 function defaultDisplayPrice(
   _node: LGraphNode,
-  overrides?: ReadonlyMap<string, unknown>
+  overrides?: ReadonlyMap<string, unknown>,
 ): string {
   return String(overrides?.get('prompt') ?? '$0.05/Run')
 }
@@ -28,8 +28,8 @@ vi.mock<unknown>(import('@/composables/node/useNodePricing'), () => ({
     hasDynamicPricing: pricingMocks.hasDynamicPricing,
     getRelevantWidgetNames: () => ['prompt'],
     getInputNames: () => [],
-    getInputGroupPrefixes: () => []
-  })
+    getInputGroupPrefixes: () => [],
+  }),
 }))
 
 class ApiNode extends LGraphNode {
@@ -49,7 +49,7 @@ describe('badge derivation subgraph credits aggregation', () => {
     const rootGraph = new LGraph()
     const subgraph = createTestSubgraph({
       rootGraph,
-      inputs: [{ name: 'input', type: '*' }]
+      inputs: [{ name: 'input', type: '*' }],
     })
     const wrapper = createTestSubgraphNode(subgraph, { id: 100 })
     rootGraph.add(wrapper)
@@ -135,13 +135,13 @@ describe('badge derivation subgraph credits aggregation', () => {
       'prompt',
       'first',
       () => undefined,
-      {}
+      {},
     )
     addInner(apiNode, 11)
     const id = widget.widgetId
     assert.exists(id, 'Missing inner widget id')
     getNodeDisplayPrice.mockImplementation(() =>
-      String(useWidgetValueStore().getWidget(id)?.value)
+      String(useWidgetValueStore().getWidget(id)?.value),
     )
     expect(wrapperCredits()).toEqual(['first'])
 
@@ -161,7 +161,7 @@ describe('badge derivation subgraph credits aggregation', () => {
 
       expect(graphCreditsBadges(rootGraph)).toEqual([
         { nodeId: toNodeId(11), price: '$0.05/Run', title: 'inner-api' },
-        { nodeId: toNodeId(2), price: '$0.05/Run', title: 'root-api' }
+        { nodeId: toNodeId(2), price: '$0.05/Run', title: 'root-api' },
       ])
     })
 

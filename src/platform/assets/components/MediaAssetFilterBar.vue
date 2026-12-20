@@ -6,12 +6,12 @@
         :clear-label="$t('g.clear')"
         :accessible-label="
           $t('g.searchPlaceholder', {
-            subject: $t('sideToolbar.labels.assets')
+            subject: $t('sideToolbar.labels.assets'),
           })
         "
         :placeholder="
           $t('g.searchPlaceholder', {
-            subject: $t('sideToolbar.labels.assets')
+            subject: $t('sideToolbar.labels.assets'),
           })
         "
       />
@@ -61,7 +61,7 @@
           class="size-4 rounded-sm p-0"
           :aria-label="
             $t('sideToolbar.mediaAssets.removeFilter', {
-              label: chip.label
+              label: chip.label,
             })
           "
           @click="removeFilter(chip.key)"
@@ -86,7 +86,7 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import {
   dateFilterOptions,
-  mediaTypeFilterOptions
+  mediaTypeFilterOptions,
 } from '@/platform/assets/mediaAssetFilterOptions'
 import type { MediaAssetDateFilter } from '@comfyorg/assets-core/media'
 
@@ -99,7 +99,7 @@ import type { MediaAssetViewMode } from './mediaAssetViewOptions'
 const {
   showFilters,
   showSortOptions,
-  showGenerationTimeSort = false
+  showGenerationTimeSort = false,
 } = defineProps<{
   showFilters: boolean
   showSortOptions: boolean
@@ -110,10 +110,10 @@ const searchQuery = defineModel<string>('searchQuery', { required: true })
 const sortBy = defineModel<SortBy>('sortBy', { required: true })
 const viewMode = defineModel<MediaAssetViewMode>('viewMode', { required: true })
 const dateFilter = defineModel<MediaAssetDateFilter>('dateFilter', {
-  required: true
+  required: true,
 })
 const mediaTypeFilters = defineModel<string[]>('mediaTypeFilters', {
-  required: true
+  required: true,
 })
 
 const { t } = useI18n()
@@ -125,13 +125,13 @@ function labelFor(options: { value: string; label: string }[], value: string) {
 const filterChips = computed(() => {
   const chips = mediaTypeFilters.value.map((value) => ({
     key: `media:${value}`,
-    label: labelFor(mediaTypeFilterOptions, value)
+    label: labelFor(mediaTypeFilterOptions, value),
   }))
 
   if (dateFilter.value) {
     chips.push({
       key: 'date',
-      label: labelFor(dateFilterOptions, dateFilter.value)
+      label: labelFor(dateFilterOptions, dateFilter.value),
     })
   }
 
@@ -148,7 +148,7 @@ function removeFilter(key: string) {
 
   const mediaType = key.slice('media:'.length)
   mediaTypeFilters.value = mediaTypeFilters.value.filter(
-    (value) => value !== mediaType
+    (value) => value !== mediaType,
   )
 }
 

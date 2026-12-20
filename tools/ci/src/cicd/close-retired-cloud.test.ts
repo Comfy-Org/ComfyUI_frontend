@@ -9,12 +9,14 @@ const workflow = z
   .object({
     jobs: z.object({
       close: z.object({
-        steps: z.array(z.object({ with: z.object({ script: z.string() }) }))
-      })
-    })
+        steps: z.array(z.object({ with: z.object({ script: z.string() }) })),
+      }),
+    }),
   })
   .parse(
-    parse(readFileSync('.github/workflows/pr-close-retired-cloud.yaml', 'utf8'))
+    parse(
+      readFileSync('.github/workflows/pr-close-retired-cloud.yaml', 'utf8'),
+    ),
   )
 
 it.for([
@@ -27,18 +29,18 @@ it.for([
   { base: 'backport-12543-cloud/1.44', state: 'open', closes: false },
   { base: 'core/1.60', state: 'open', closes: false },
   { base: 'main', state: 'open', closes: false },
-  { base: 'cloud/1.60', state: 'closed', closes: false }
+  { base: 'cloud/1.60', state: 'closed', closes: false },
 ])('closes=$closes for live $state PR targeting $base', async (scenario) => {
   const update = vi.fn()
   const github = {
     rest: {
       pulls: {
         get: async () => ({
-          data: { state: scenario.state, base: { ref: scenario.base } }
+          data: { state: scenario.state, base: { ref: scenario.base } },
         }),
-        update
-      }
-    }
+        update,
+      },
+    },
   }
 
   await runInNewContext(
@@ -48,9 +50,9 @@ it.for([
       context: {
         repo: { owner: 'Comfy-Org', repo: 'ComfyUI_frontend' },
         issue: { number: 123 },
-        payload: { pull_request: { base: { ref: 'cloud/1.60' } } }
-      }
-    }
+        payload: { pull_request: { base: { ref: 'cloud/1.60' } } },
+      },
+    },
   )
 
   expect(update.mock.calls).toEqual(
@@ -61,10 +63,10 @@ it.for([
               owner: 'Comfy-Org',
               repo: 'ComfyUI_frontend',
               pull_number: 123,
-              state: 'closed'
-            }
-          ]
+              state: 'closed',
+            },
+          ],
         ]
-      : []
+      : [],
   )
 })

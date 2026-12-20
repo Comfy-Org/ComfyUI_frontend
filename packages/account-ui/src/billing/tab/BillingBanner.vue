@@ -12,7 +12,7 @@
             ? 'sm:flex-row sm:items-center sm:gap-2'
             : '@2xl:flex-row @2xl:items-center @2xl:gap-2',
           look.roomy ? 'p-4' : 'p-3',
-          classes?.panel
+          classes?.panel,
         )
       "
     >
@@ -21,7 +21,7 @@
           cn(
             'flex min-w-0 flex-1 flex-col',
             look.roomy ? 'gap-1' : 'gap-2',
-            classes?.text
+            classes?.text,
           )
         "
       >
@@ -32,7 +32,7 @@
                 look.muted
                   ? 'icon-[lucide--circle-alert] text-muted-foreground'
                   : 'icon-[lucide--triangle-alert] text-warning',
-                classes?.icon
+                classes?.icon,
               )
             "
             aria-hidden="true"
@@ -47,7 +47,7 @@
             cn(
               'm-0 text-sm text-muted-foreground',
               look.windowBreakpoint ? 'sm:pl-6' : '@2xl:pl-6',
-              classes?.body
+              classes?.body,
             )
           "
         >
@@ -83,7 +83,7 @@
           :class="
             cn(
               'flex w-full flex-wrap gap-2 *:flex-1',
-              look.windowBreakpoint ? 'sm:w-auto' : '@2xl:w-auto'
+              look.windowBreakpoint ? 'sm:w-auto' : '@2xl:w-auto',
             )
           "
         >
@@ -122,7 +122,7 @@ import { billingBannerLook } from './billingBannerView'
 import type {
   BillingBannerAction,
   BillingBannerCopy,
-  BillingBannerView
+  BillingBannerView,
 } from './billingBannerView'
 
 type ActionVariant = 'inverted' | 'secondary'
@@ -132,7 +132,7 @@ const {
   copy,
   loading = false,
   addCreditsVariant = 'secondary',
-  classes
+  classes,
 } = defineProps<{
   view: BillingBannerView
   copy: Pick<BillingBannerCopy, 'dismiss' | 'actions'>
@@ -156,6 +156,6 @@ const look = computed(() => billingBannerLook(view))
 const size = computed(() => (look.value.roomy ? 'lg' : 'md'))
 
 const actionVariant = computed<ActionVariant>(() =>
-  look.value.action === 'addCredits' ? addCreditsVariant : 'inverted'
+  look.value.action === 'addCredits' ? addCreditsVariant : 'inverted',
 )
 </script>

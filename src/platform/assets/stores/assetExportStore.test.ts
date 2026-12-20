@@ -15,12 +15,12 @@ beforeEach(() => {
 
 vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
   assetService: {
-    getExportDownloadUrl: vi.fn().mockResolvedValue({ url: '/export.zip' })
-  }
+    getExportDownloadUrl: vi.fn().mockResolvedValue({ url: '/export.zip' }),
+  },
 }))
 
 vi.mock<unknown>(import('@/i18n'), () => ({
-  t: (key: string) => key
+  t: (key: string) => key,
 }))
 
 /**
@@ -29,7 +29,7 @@ vi.mock<unknown>(import('@/i18n'), () => ({
  * tests pin, so the schema has to be in the path under test.
  */
 function createExportTaskResponse(
-  overrides: Partial<TaskResponse> = {}
+  overrides: Partial<TaskResponse> = {},
 ): TaskResponse {
   return {
     id: '1396cc07-bab2-4f12-9b54-741f83f9224c',
@@ -43,14 +43,14 @@ function createExportTaskResponse(
       export_name: 'bundle.zip',
       assets_total: 3,
       assets_attempted: 3,
-      assets_failed: 0
+      assets_failed: 0,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
 function createExportMessage(
-  overrides: Partial<AssetExportWsMessage> = {}
+  overrides: Partial<AssetExportWsMessage> = {},
 ): AssetExportWsMessage {
   return {
     task_id: '1396cc07-bab2-4f12-9b54-741f83f9224c',
@@ -62,7 +62,7 @@ function createExportMessage(
     bytes_processed: 300,
     progress: 0.3,
     status: 'running',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -83,7 +83,7 @@ describe('useAssetExportStore polling', () => {
   it('reconciles an export from a task result of its own shape', async () => {
     const store = useAssetExportStore()
     vi.mocked(api.fetchApi).mockResolvedValue(
-      Response.json(createExportTaskResponse())
+      Response.json(createExportTaskResponse()),
     )
     dispatch(createExportMessage())
 
@@ -92,7 +92,7 @@ describe('useAssetExportStore polling', () => {
     expect(store.finishedExports[0]).toMatchObject({
       status: 'completed',
       exportName: 'bundle.zip',
-      assetsTotal: 3
+      assetsTotal: 3,
     })
   })
 
@@ -100,8 +100,8 @@ describe('useAssetExportStore polling', () => {
     const store = useAssetExportStore()
     vi.mocked(api.fetchApi).mockResolvedValue(
       Response.json(
-        createExportTaskResponse({ status: 'cancelled', result: undefined })
-      )
+        createExportTaskResponse({ status: 'cancelled', result: undefined }),
+      ),
     )
     dispatch(createExportMessage())
     expect(store.activeExports).toHaveLength(1)
@@ -124,8 +124,8 @@ describe('useAssetExportStore polling', () => {
     const store = useAssetExportStore()
     vi.mocked(api.fetchApi).mockResolvedValue(
       Response.json(
-        createExportTaskResponse({ status: 'cancelled', result: undefined })
-      )
+        createExportTaskResponse({ status: 'cancelled', result: undefined }),
+      ),
     )
     dispatch(createExportMessage())
     await vi.advanceTimersByTimeAsync(10_000)
@@ -145,7 +145,7 @@ describe('useAssetExportStore polling', () => {
 
     expect(store.finishedExports[0]).toMatchObject({
       status: 'failed',
-      error: 'Unknown task status: future-status'
+      error: 'Unknown task status: future-status',
     })
   })
 
@@ -158,24 +158,24 @@ describe('useAssetExportStore polling', () => {
         createExportMessage({
           task_id: 'task-1',
           status,
-          progress: status === 'completed' ? 1 : 0.3
-        })
+          progress: status === 'completed' ? 1 : 0.3,
+        }),
       )
 
       dispatchUnknown({
         ...createExportMessage({ task_id: 'task-1' }),
-        status: 'future-status'
+        status: 'future-status',
       })
 
       expect(store.exportList[0].status).toBe(status)
       expect(store.exportList[0].error).toBeUndefined()
-    }
+    },
   )
 
   it('settles an export when its task row has been purged', async () => {
     const store = useAssetExportStore()
     vi.mocked(api.fetchApi).mockResolvedValue(
-      new Response(null, { status: 404 })
+      new Response(null, { status: 404 }),
     )
     dispatch(createExportMessage())
 
@@ -186,7 +186,7 @@ describe('useAssetExportStore polling', () => {
 
     expect(store.finishedExports[0]).toMatchObject({
       status: 'failed',
-      error: 'progressToast.taskUnavailable'
+      error: 'progressToast.taskUnavailable',
     })
   })
 
@@ -209,7 +209,7 @@ describe('useAssetExportStore polling', () => {
   it('keeps completion terminal when fetching the download URL fails', async () => {
     const store = useAssetExportStore()
     vi.mocked(assetService.getExportDownloadUrl).mockRejectedValueOnce(
-      new Error('signed URL failed')
+      new Error('signed URL failed'),
     )
     dispatch(createExportMessage({ status: 'completed', progress: 1 }))
     await vi.advanceTimersByTimeAsync(0)
@@ -218,7 +218,7 @@ describe('useAssetExportStore polling', () => {
 
     expect(store.finishedExports[0]).toMatchObject({
       status: 'completed',
-      downloadError: 'signed URL failed'
+      downloadError: 'signed URL failed',
     })
     expect(store.activeExports).toHaveLength(0)
   })
@@ -264,7 +264,7 @@ describe('useAssetExportStore polling', () => {
     vi.mocked(api.fetchApi).mockImplementation(async () => {
       await responseReady
       return Response.json(
-        createExportTaskResponse({ status: 'running', result: undefined })
+        createExportTaskResponse({ status: 'running', result: undefined }),
       )
     })
     dispatch(createExportMessage())
@@ -286,18 +286,18 @@ describe('assetExportStore triggerDownload', () => {
       name: 'a server-relative URL under the API base',
       url: '/api/view?filename=e.zip&type=temp&subfolder=exports',
       expected:
-        'http://localhost:3000/comfy/api/view?filename=e.zip&type=temp&subfolder=exports'
+        'http://localhost:3000/comfy/api/view?filename=e.zip&type=temp&subfolder=exports',
     },
     {
       name: 'an absolute signed URL unchanged',
       url: 'https://storage.example.com/exports/e.zip?signature=abc',
-      expected: 'https://storage.example.com/exports/e.zip?signature=abc'
+      expected: 'https://storage.example.com/exports/e.zip?signature=abc',
     },
     {
       name: 'a document-relative URL under the document base',
       url: 'exports/e.zip',
-      expected: new URL('exports/e.zip', document.baseURI).href
-    }
+      expected: new URL('exports/e.zip', document.baseURI).href,
+    },
   ])('downloads $name', async ({ url, expected }) => {
     const originalBase = api.api_base
     api.api_base = '/comfy'
@@ -307,7 +307,7 @@ describe('assetExportStore triggerDownload', () => {
     vi.mocked(assetService.getExportDownloadUrl).mockResolvedValue({ url })
     const clickedHrefs: string[] = []
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-      this: HTMLAnchorElement
+      this: HTMLAnchorElement,
     ) {
       clickedHrefs.push(this.href)
     })
@@ -325,24 +325,24 @@ describe('assetExportStore triggerDownload', () => {
     { name: 'a non-HTTP URL', url: 'javascript:alert(1)' },
     {
       name: 'a protocol-relative URL',
-      url: '//storage.example.com/exports/e.zip?signature=abc'
+      url: '//storage.example.com/exports/e.zip?signature=abc',
     },
     {
       name: 'a backslash-prefixed authority URL',
-      url: '\\\\storage.example.com/exports/e.zip?signature=abc'
+      url: '\\\\storage.example.com/exports/e.zip?signature=abc',
     },
     {
       name: 'a mixed backslash authority URL',
-      url: '\\/storage.example.com/exports/e.zip?signature=abc'
+      url: '\\/storage.example.com/exports/e.zip?signature=abc',
     },
     { name: 'a malformed HTTP URL', url: 'http://' },
     { name: 'a malformed IPv6 URL', url: 'https://[' },
     { name: 'a slash-backslash authority URL', url: '/\\evil.com/x' },
     { name: 'an empty URL', url: '' },
-    { name: 'a whitespace-only URL', url: '   ' }
+    { name: 'a whitespace-only URL', url: '   ' },
   ])('rejects $name', async ({ url }) => {
     vi.mocked(assetService.getExportDownloadUrl).mockResolvedValue({
-      url
+      url,
     })
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
     const store = useAssetExportStore()
@@ -353,7 +353,7 @@ describe('assetExportStore triggerDownload', () => {
 
     expect(click).not.toHaveBeenCalled()
     expect(store.exportList[0].downloadError).toBe(
-      'exportToast.unsupportedDownloadUrl'
+      'exportToast.unsupportedDownloadUrl',
     )
   })
 })

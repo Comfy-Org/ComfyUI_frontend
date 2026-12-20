@@ -16,7 +16,7 @@ describe('ToggleGroup', () => {
         <ToggleGroup v-model="value" type="single" :allow-empty="false">
           <ToggleGroupItem value="one">One</ToggleGroupItem>
           <ToggleGroupItem value="two">Two</ToggleGroupItem>
-        </ToggleGroup>`
+        </ToggleGroup>`,
     })
 
     render(Harness)

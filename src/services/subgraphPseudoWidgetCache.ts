@@ -6,7 +6,7 @@ export interface SubgraphPseudoWidget {
 }
 
 export interface SubgraphPseudoWidgetNode<
-  TWidget extends SubgraphPseudoWidget
+  TWidget extends SubgraphPseudoWidget,
 > {
   id: string | number
   widgets?: TWidget[]
@@ -14,7 +14,7 @@ export interface SubgraphPseudoWidgetNode<
 
 interface SubgraphPseudoWidgetCacheEntry<
   TNode extends SubgraphPseudoWidgetNode<TWidget>,
-  TWidget extends SubgraphPseudoWidget
+  TWidget extends SubgraphPseudoWidget,
 > {
   sourceNodeId: NodeId
   sourceWidgetName: string
@@ -23,7 +23,7 @@ interface SubgraphPseudoWidgetCacheEntry<
 
 export interface SubgraphPseudoWidgetCache<
   TNode extends SubgraphPseudoWidgetNode<TWidget>,
-  TWidget extends SubgraphPseudoWidget
+  TWidget extends SubgraphPseudoWidget,
 > {
   promotions: readonly PromotedWidgetSource[]
   entries: SubgraphPseudoWidgetCacheEntry<TNode, TWidget>[]
@@ -32,7 +32,7 @@ export interface SubgraphPseudoWidgetCache<
 
 interface ResolveSubgraphPseudoWidgetCacheArgs<
   TNode extends SubgraphPseudoWidgetNode<TWidget>,
-  TWidget extends SubgraphPseudoWidget
+  TWidget extends SubgraphPseudoWidget,
 > {
   cache: SubgraphPseudoWidgetCache<TNode, TWidget> | null
   promotions: readonly PromotedWidgetSource[]
@@ -42,7 +42,7 @@ interface ResolveSubgraphPseudoWidgetCacheArgs<
 
 interface ResolveSubgraphPseudoWidgetCacheResult<
   TNode extends SubgraphPseudoWidgetNode<TWidget>,
-  TWidget extends SubgraphPseudoWidget
+  TWidget extends SubgraphPseudoWidget,
 > {
   cache: SubgraphPseudoWidgetCache<TNode, TWidget>
   nodes: TNode[]
@@ -51,7 +51,7 @@ interface ResolveSubgraphPseudoWidgetCacheResult<
 function isPseudoPromotion<TWidget extends SubgraphPseudoWidget>(
   widgetName: string,
   widgets: TWidget[] | undefined,
-  isPreviewPseudoWidget: (widget: TWidget) => boolean
+  isPreviewPseudoWidget: (widget: TWidget) => boolean,
 ): boolean {
   const widget = widgets?.find((candidate) => candidate.name === widgetName)
   if (widget) return isPreviewPseudoWidget(widget)
@@ -60,11 +60,11 @@ function isPseudoPromotion<TWidget extends SubgraphPseudoWidget>(
 
 function isCacheStillValid<
   TNode extends SubgraphPseudoWidgetNode<TWidget>,
-  TWidget extends SubgraphPseudoWidget
+  TWidget extends SubgraphPseudoWidget,
 >(
   cache: SubgraphPseudoWidgetCache<TNode, TWidget>,
   getNodeById: (nodeId: NodeId) => TNode | undefined,
-  isPreviewPseudoWidget: (widget: TWidget) => boolean
+  isPreviewPseudoWidget: (widget: TWidget) => boolean,
 ): boolean {
   return cache.entries.every((entry) => {
     const currentNode = getNodeById(entry.sourceNodeId)
@@ -72,16 +72,16 @@ function isCacheStillValid<
     return isPseudoPromotion(
       entry.sourceWidgetName,
       currentNode.widgets,
-      isPreviewPseudoWidget
+      isPreviewPseudoWidget,
     )
   })
 }
 
 export function resolveSubgraphPseudoWidgetCache<
   TNode extends SubgraphPseudoWidgetNode<TWidget>,
-  TWidget extends SubgraphPseudoWidget
+  TWidget extends SubgraphPseudoWidget,
 >(
-  args: ResolveSubgraphPseudoWidgetCacheArgs<TNode, TWidget>
+  args: ResolveSubgraphPseudoWidgetCacheArgs<TNode, TWidget>,
 ): ResolveSubgraphPseudoWidgetCacheResult<TNode, TWidget> {
   const { cache, promotions, getNodeById, isPreviewPseudoWidget } = args
 
@@ -99,7 +99,7 @@ export function resolveSubgraphPseudoWidgetCache<
       !isPseudoPromotion(
         promotion.sourceWidgetName,
         node.widgets,
-        isPreviewPseudoWidget
+        isPreviewPseudoWidget,
       )
     )
       return []
@@ -109,10 +109,10 @@ export function resolveSubgraphPseudoWidgetCache<
   const nextCache: SubgraphPseudoWidgetCache<TNode, TWidget> = {
     promotions,
     entries,
-    nodes: entries.map((entry) => entry.node)
+    nodes: entries.map((entry) => entry.node),
   }
   return {
     cache: nextCache,
-    nodes: nextCache.nodes
+    nodes: nextCache.nodes,
   }
 }

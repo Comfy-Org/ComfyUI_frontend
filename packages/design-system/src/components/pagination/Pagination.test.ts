@@ -23,8 +23,8 @@ describe('Pagination', () => {
           next-label="Next"
           :format-page-label="(page) => 'Page ' + page"
           :items-per-page-options="[25, 50, 100]"
-        />`
-      })
+        />`,
+      }),
     )
 
     await user.click(screen.getByRole('button', { name: 'Page 10' }))

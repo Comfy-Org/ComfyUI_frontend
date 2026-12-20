@@ -9,7 +9,7 @@ import { SliderWidget } from '@/lib/litegraph/src/widgets/SliderWidget'
 import {
   createMockCanvas,
   createMockCanvasPointerEvent,
-  createMockCanvasRenderingContext2D
+  createMockCanvasRenderingContext2D,
 } from '@/utils/__tests__/canvasTestUtils'
 
 function createKnob(node: LGraphNode) {
@@ -19,16 +19,16 @@ function createKnob(node: LGraphNode) {
       name: 'test',
       value: 1,
       options: { min: 0, max: 10, step2: 1 },
-      y: 0
+      y: 0,
     },
-    node
+    node,
   )
 }
 
 function restoreWidgetValue(
   node: LGraphNode,
   widget: IBaseWidget,
-  value: TWidgetValue
+  value: TWidgetValue,
 ) {
   node.addCustomWidget(widget)
   node.configure({
@@ -39,7 +39,7 @@ function restoreWidgetValue(
     flags: {},
     order: 0,
     mode: 0,
-    widgets_values: [value]
+    widgets_values: [value],
   } satisfies ISerialisedNode)
 }
 
@@ -53,10 +53,10 @@ const cases = [
           name: 'test',
           value: 1,
           options: { min: 0, max: 10, step2: 1 },
-          y: 0
+          y: 0,
         },
-        node
-      )
+        node,
+      ),
   },
   {
     name: 'gradient slider',
@@ -67,20 +67,20 @@ const cases = [
           name: 'test',
           value: 1,
           options: { min: 0, max: 10, step2: 1 },
-          y: 0
+          y: 0,
         },
-        node
-      )
+        node,
+      ),
   },
   {
     name: 'knob',
-    create: createKnob
-  }
+    create: createKnob,
+  },
 ]
 
 const valueCases: [TWidgetValue, string][] = [
   [Object.create(null), 'NaN'],
-  [null, '0']
+  [null, '0'],
 ]
 
 describe('numeric widget rendering', () => {
@@ -93,14 +93,14 @@ describe('numeric widget rendering', () => {
       const gradient = { addColorStop: vi.fn() }
       const ctx = createMockCanvasRenderingContext2D({
         createRadialGradient: vi.fn(() => gradient),
-        createConicGradient: vi.fn(() => gradient)
+        createConicGradient: vi.fn(() => gradient),
       })
 
       expect(() => widget.drawWidget(ctx, { width: 200 })).not.toThrow()
       expect(ctx.fillText).toHaveBeenCalledWith(
         expect.stringContaining(expected),
         expect.any(Number),
-        expect.any(Number)
+        expect.any(Number),
       )
     }
   })
@@ -115,11 +115,11 @@ describe('numeric widget rendering', () => {
         e: createMockCanvasPointerEvent(0, 0, {
           movementX: 16,
           movementY: 0,
-          shiftKey: false
+          shiftKey: false,
         }),
         node,
-        canvas: createMockCanvas()
-      })
+        canvas: createMockCanvas(),
+      }),
     ).not.toThrow()
     expect(widget.value).toBe(1)
   })

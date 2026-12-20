@@ -65,7 +65,7 @@ import DeviceInfo from '@/components/common/DeviceInfo.vue'
 import type { SystemStatsColumn } from '@/components/common/systemStatsColumns'
 import {
   getColumnDisplayValue,
-  systemStatsColumns
+  systemStatsColumns,
 } from '@/components/common/systemStatsColumns'
 import Button from '@comfyorg/design-system/button/Button'
 import Tabs from '@comfyorg/design-system/tabs/Tabs'

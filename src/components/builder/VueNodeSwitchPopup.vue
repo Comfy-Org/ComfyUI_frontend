@@ -57,7 +57,7 @@ function dismiss() {
   if (dontShowAgain.value) {
     settingStore.setInBackground(
       'Comfy.AppBuilder.VueNodeSwitchDismissed',
-      true
+      true,
     )
   }
   appModeStore.showVueNodeSwitchPopup = false

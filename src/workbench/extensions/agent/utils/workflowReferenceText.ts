@@ -1,6 +1,6 @@
 import type {
   WorkflowReference,
-  WorkflowReferenceMetadata
+  WorkflowReferenceMetadata,
 } from '@/workbench/extensions/agent/types/workflowReference'
 import { workflowReferenceParts } from './workflowReferenceParts'
 
@@ -10,7 +10,7 @@ function workflowReferenceUrl(id: string): string {
 
 export function serializeWorkflowReferences(
   text: string,
-  references: WorkflowReference[]
+  references: WorkflowReference[],
 ): string {
   return workflowReferenceParts(text, references)
     .map((part) => {
@@ -23,19 +23,19 @@ export function serializeWorkflowReferences(
 
 export function parseWorkflowReferences(
   content: string,
-  references: WorkflowReferenceMetadata[]
+  references: WorkflowReferenceMetadata[],
 ): { text: string; references: WorkflowReference[] } {
   const remaining = new Map(
     references.map((reference) => [
       workflowReferenceUrl(reference.id),
-      { ...reference, textOffset: 0 }
-    ])
+      { ...reference, textOffset: 0 },
+    ]),
   )
   const positioned: WorkflowReference[] = []
   let text = ''
   let offset = 0
   for (const match of content.matchAll(
-    /\[((?:\\.|[^\]\\])*)\]\((workflow:\/\/[^\s)]+)\)/g
+    /\[((?:\\.|[^\]\\])*)\]\((workflow:\/\/[^\s)]+)\)/g,
   )) {
     const reference = remaining.get(match[2])
     if (!reference) continue
@@ -43,14 +43,14 @@ export function parseWorkflowReferences(
     positioned.push({
       ...reference,
       name: match[1].replace(/\\([\\[\]])/g, '$1'),
-      textOffset: text.length
+      textOffset: text.length,
     })
     remaining.delete(match[2])
     offset = match.index + match[0].length
   }
   return {
     text: text + content.slice(offset),
-    references: [...remaining.values(), ...positioned]
+    references: [...remaining.values(), ...positioned],
   }
 }
 
@@ -70,7 +70,7 @@ export interface ExpectedPendingUserTurn {
 
 function normalizePersistedTurnText(
   text: string,
-  workflowReferences: readonly WorkflowReference[]
+  workflowReferences: readonly WorkflowReference[],
 ): string {
   if (workflowReferences.length === 0) return text
   return parseWorkflowReferences(
@@ -78,18 +78,18 @@ function normalizePersistedTurnText(
     workflowReferences.map(({ id, name, unavailable }) => ({
       id,
       name,
-      unavailable
-    }))
+      unavailable,
+    })),
   ).text
 }
 
 export function matchesHydratedUserTurn(
   expected: ExpectedPendingUserTurn,
-  turn: HydratedUserTurn
+  turn: HydratedUserTurn,
 ): boolean {
   const persistedText = normalizePersistedTurnText(
     turn.text,
-    expected.workflowReferences
+    expected.workflowReferences,
   )
   if (persistedText !== expected.text) return false
   if (turn.skillName !== expected.skillName) return false

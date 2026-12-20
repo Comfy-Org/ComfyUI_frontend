@@ -20,7 +20,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 function renderComponent() {
   vi.mocked(useBillingContext).mockReturnValue({
     ...useBillingContext(),
-    tier: computed(() => 'STANDARD')
+    tier: computed(() => 'STANDARD'),
   })
 
   return render(SubscribeButton, {
@@ -29,11 +29,11 @@ function renderComponent() {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
+          messages: { en: enMessages },
         }),
-        getActivePinia()!
-      ]
-    }
+        getActivePinia()!,
+      ],
+    },
   })
 }
 
@@ -45,7 +45,7 @@ describe('SubscribeButton', () => {
 
     expect(useTelemetry()!.trackSubscription).toHaveBeenCalledExactlyOnceWith(
       'subscribe_clicked',
-      { current_tier: 'standard', reason: 'subscribe_now_button' }
+      { current_tier: 'standard', reason: 'subscribe_now_button' },
     )
   })
 })

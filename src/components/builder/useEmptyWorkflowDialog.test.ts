@@ -15,9 +15,9 @@ vi.mock(
   () => {
     const templateSelectorDialog = { show: vi.fn(), hide: vi.fn() }
     return {
-      useWorkflowTemplateSelectorDialog: () => templateSelectorDialog
+      useWorkflowTemplateSelectorDialog: () => templateSelectorDialog,
     }
-  }
+  },
 )
 
 function showDialog() {
@@ -34,7 +34,7 @@ function showDialog() {
 
 function closeTemplateSelector() {
   const [, templateOptions] = vi.mocked(
-    useWorkflowTemplateSelectorDialog().show
+    useWorkflowTemplateSelectorDialog().show,
   ).mock.calls[0]
   templateOptions?.afterClose?.()
 }

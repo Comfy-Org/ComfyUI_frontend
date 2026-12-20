@@ -11,33 +11,33 @@ import type { ComponentWidget } from '@/types/domWidget'
 import MultiSelectWidget from './MultiSelectWidget.vue'
 
 function makeWidget(
-  inputSpec: Partial<ComboInputSpec>
+  inputSpec: Partial<ComboInputSpec>,
 ): ComponentWidget<string[]> {
   return {
     name: 'multi',
     inputSpec: {
       type: 'COMBO',
       name: 'multi',
-      ...inputSpec
-    } as ComboInputSpec
+      ...inputSpec,
+    } as ComboInputSpec,
   } as unknown as ComponentWidget<string[]>
 }
 
 function renderWidget(
   inputSpec: Partial<ComboInputSpec>,
-  initialValue: string[] = []
+  initialValue: string[] = [],
 ) {
   const value = ref(initialValue)
   const widget = makeWidget(inputSpec)
   const Harness = defineComponent({
     components: { MultiSelectWidget },
     setup: () => ({ value, widget }),
-    template: '<MultiSelectWidget v-model="value" :widget="widget" />'
+    template: '<MultiSelectWidget v-model="value" :widget="widget" />',
   })
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
 
   return { ...render(Harness, { global: { plugins: [i18n] } }), value }
@@ -46,24 +46,24 @@ function renderWidget(
 describe('MultiSelectWidget', () => {
   it.for([
     { chip: true, expectedTexts: ['Alpha', 'Beta'] },
-    { chip: false, expectedTexts: ['Alpha, Beta'] }
+    { chip: false, expectedTexts: ['Alpha, Beta'] },
   ])(
     'renders selected values as chips only when the schema sets chip=$chip',
     ({ chip, expectedTexts }) => {
       renderWidget(
         {
           options: ['Alpha', 'Beta'],
-          multi_select: { chip }
+          multi_select: { chip },
         },
-        ['Alpha', 'Beta']
+        ['Alpha', 'Beta'],
       )
 
       expect(
         screen
           .getAllByText(/^(Alpha|Beta|Alpha, Beta)$/)
-          .map((element) => element.textContent)
+          .map((element) => element.textContent),
       ).toEqual(expectedTexts)
-    }
+    },
   )
 
   it('commits selected option values to the widget model', async () => {
@@ -71,9 +71,9 @@ describe('MultiSelectWidget', () => {
     const { value } = renderWidget(
       {
         options: ['a', 'b'],
-        multi_select: { placeholder: 'Pick items' }
+        multi_select: { placeholder: 'Pick items' },
       },
-      ['a']
+      ['a'],
     )
 
     await user.click(screen.getByRole('button', { name: 'Pick items' }))

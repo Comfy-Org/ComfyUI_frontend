@@ -5,12 +5,12 @@ import { resetCompositorStateWidgets } from '@/renderer/extensions/layerEditor/c
 import {
   clearCompositorLayers,
   clearCompositorPreviewOverride,
-  setCompositorLayers
+  setCompositorLayers,
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type {
   NodeExecutionOutput,
-  NodeOutputWith
+  NodeOutputWith,
 } from '@comfyorg/api-client/executionTypes'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -32,11 +32,11 @@ function isImageCompositor(node: LGraphNode): boolean {
 
 function applyCompositorLayers(
   node: LGraphNode,
-  output: ImageCompositorOutput | undefined
+  output: ImageCompositorOutput | undefined,
 ): void {
   const kept = (output?.compositor_layers ?? []).flatMap(
     ({ filename, subfolder = '', type = 'temp' }, index) =>
-      filename ? [{ layer: { filename, subfolder, type }, index }] : []
+      filename ? [{ layer: { filename, subfolder, type }, index }] : [],
   )
   const layers = kept.map(({ layer }) => layer)
   const rawBboxes = output?.compositor_bboxes
@@ -48,7 +48,7 @@ function applyCompositorLayers(
     layers,
     output?.compositor_inputs,
     bboxes,
-    output?.compositor_canvas?.[0]
+    output?.compositor_canvas?.[0],
   )
 }
 
@@ -56,7 +56,7 @@ export const imageCompositorExtension: ComfyExtension = {
   name: 'Comfy.ImageCompositor',
 
   onNodeOutputsUpdated(
-    nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
+    nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>,
   ) {
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return
@@ -93,5 +93,5 @@ export const imageCompositorExtension: ComfyExtension = {
       onRemoved?.call(this)
       clearCompositorLayers(node)
     }
-  }
+  },
 }

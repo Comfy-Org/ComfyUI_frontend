@@ -43,8 +43,8 @@ const test = mergeTests(agentTest, workflowSelectionTest)
 const zDraftContent = z
   .object({
     nodes: z.array(
-      z.object({ id: z.union([z.string(), z.number()]) }).passthrough()
-    )
+      z.object({ id: z.union([z.string(), z.number()]) }).passthrough(),
+    ),
   })
   .passthrough()
 
@@ -59,7 +59,7 @@ test.describe(
 
     test('names the tab as selected-but-unbound and carries its canvas', async ({
       page,
-      workflowSelection
+      workflowSelection,
     }) => {
       test.setTimeout(30_000)
 
@@ -74,7 +74,7 @@ test.describe(
         const accepted: AgentTurnAccepted = {
           thread_id: '2f1d9c4a-6b3e-4a70-8c15-9d0e7f2a3b41',
           message_id: '5c7e1a2b-8d4f-4e93-a016-3b8c5d9e0f12',
-          workflow_id: 'b3e5d7f9-1a2c-4d6e-8f01-2a3b4c5d6e7f'
+          workflow_id: 'b3e5d7f9-1a2c-4d6e-8f01-2a3b4c5d6e7f',
         }
         return route.fulfill({ ...jsonRoute(accepted), status: 202 })
       })
@@ -94,7 +94,7 @@ test.describe(
         await page
           .getByRole('button', {
             name: enMessages.sideToolbar.newBlankWorkflow,
-            exact: true
+            exact: true,
           })
           .click()
         await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (2)')
@@ -115,7 +115,7 @@ test.describe(
 
       // What the user can point at on the tab they are looking at.
       const onScreenNodeIds = await page.evaluate(() =>
-        window.app!.graph.nodes.map((node) => String(node.id)).toSorted()
+        window.app!.graph.nodes.map((node) => String(node.id)).toSorted(),
       )
       expect(onScreenNodeIds).toEqual([addedId])
 
@@ -128,12 +128,12 @@ test.describe(
       await test.step('the turn says a tab is selected, it just has no id yet', () => {
         expect(
           posted[0].workflow_id ?? null,
-          'a tab the user never saved has no cloud workflow id to name'
+          'a tab the user never saved has no cloud workflow id to name',
         ).toBeNull()
         expect(posted[0].current_tab).toBeUndefined()
         expect(
           posted[0].current_tab_unbound,
-          'without this the server presents the turn as having no workflow selected'
+          'without this the server presents the turn as having no workflow selected',
         ).toBe(true)
       })
 
@@ -141,13 +141,13 @@ test.describe(
         const content = posted[0].draft?.content
         expect(
           content,
-          'an unbound target sent without its draft mints an empty workflow'
+          'an unbound target sent without its draft mints an empty workflow',
         ).toBeTruthy()
         const { nodes } = zDraftContent.parse(content)
         expect(nodes.map((node) => String(node.id)).toSorted()).toEqual(
-          onScreenNodeIds
+          onScreenNodeIds,
         )
       })
     })
-  }
+  },
 )

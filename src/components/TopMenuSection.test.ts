@@ -12,7 +12,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import type { DetachedWindowAPI } from 'happy-dom'
 import { computed, defineComponent, h, nextTick, onMounted, ref } from 'vue'
@@ -37,7 +37,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { DEPLOYMENT_LISTING_EXTENSIONS_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import {
   loadedEvent,
-  reduceDeploymentPick
+  reduceDeploymentPick,
 } from '@/platform/workspace/deploymentPickState'
 import { openDeployCustomNodesDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -58,17 +58,17 @@ import { useManagerState } from '@/platform/customNodes/manager/composables/useM
 vi.mock(import('firebase/auth'))
 
 const mockData = vi.hoisted(() => ({
-  setShowConflictRedDot: (_value: boolean) => {}
+  setShowConflictRedDot: (_value: boolean) => {},
 }))
 
 const managerSurveyDialog = vi.hoisted(() => ({
   show: vi.fn(),
-  hide: vi.fn()
+  hide: vi.fn(),
 }))
 
 vi.mock(
   import('@/platform/customNodes/manager/composables/dialogs/useManagerSurveyDialog'),
-  () => ({ useManagerSurveyDialog: () => managerSurveyDialog })
+  () => ({ useManagerSurveyDialog: () => managerSurveyDialog }),
 )
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
@@ -81,13 +81,13 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   get isDesktop() {
     return distribution.isDesktop
   },
-  isNightly: false
+  isNightly: false,
 }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(
   import('@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'),
-  () => ({ openDeployToComfyApiDialog: vi.fn(async () => {}) })
+  () => ({ openDeployToComfyApiDialog: vi.fn(async () => {}) }),
 )
 
 vi.mock<unknown>(
@@ -101,10 +101,10 @@ vi.mock<unknown>(
 
     return {
       useConflictAcknowledgment: () => ({
-        shouldShowRedDot: shouldShowConflictRedDot
-      })
+        shouldShowRedDot: shouldShowConflictRedDot,
+      }),
     }
-  }
+  },
 )
 
 vi.mock<unknown>(
@@ -112,7 +112,7 @@ vi.mock<unknown>(
 
   () => {
     const managerState = {
-      shouldShowExtensionsButton: computed(() => true)
+      shouldShowExtensionsButton: computed(() => true),
     }
 
     return {
@@ -121,16 +121,16 @@ vi.mock<unknown>(
           managerState.shouldShowExtensionsButton = computed(() => true)
         })
         return managerState
-      })
+      }),
     }
-  }
+  },
 )
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/platform/workspace/openCustomDeploymentDialog'))
 
 vi.mock(
-  import('@/platform/customNodes/manager/composables/dialogs/useManagerDialog')
+  import('@/platform/customNodes/manager/composables/dialogs/useManagerDialog'),
 )
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -144,7 +144,7 @@ type WrapperOptions = {
 function createWrapper({
   pinia = getActivePinia()!,
   stubs = {},
-  attachTo
+  attachTo,
 }: WrapperOptions = {}) {
   Object.assign(useReleaseStore(pinia), { shouldShowRedDot: true })
   const i18n = createI18n({
@@ -157,17 +157,17 @@ function createWrapper({
             viewJobHistory: 'View job history',
             expandCollapsedQueue: 'Expand collapsed queue',
             activeJobsShort: '{count} active | {count} active',
-            clearQueueTooltip: 'Clear queue'
-          }
+            clearQueueTooltip: 'Clear queue',
+          },
         },
         rightSidePanel: {
-          togglePanel: 'Toggle properties panel'
+          togglePanel: 'Toggle properties panel',
         },
         deployToComfyApi: {
-          buttonLabel: 'Deploy to Comfy API'
-        }
-      }
-    }
+          buttonLabel: 'Deploy to Comfy API',
+        },
+      },
+    },
   })
 
   const user = userEvent.setup()
@@ -181,23 +181,23 @@ function createWrapper({
         QueueInlineProgressSummary: true,
         QueueNotificationBannerHost: true,
         CurrentUserButton: {
-          template: '<div data-testid="current-user-button" />'
+          template: '<div data-testid="current-user-button" />',
         },
         LoginButton: { template: '<div data-testid="login-button" />' },
         ContextMenu: {
           name: 'ContextMenu',
           props: ['model'],
           template:
-            '<div data-testid="context-menu" :data-model="JSON.stringify(model)"><slot /></div>'
+            '<div data-testid="context-menu" :data-model="JSON.stringify(model)"><slot /></div>',
         },
-        ...stubs
-      }
-    }
+        ...stubs,
+      },
+    },
   }
 
   if (attachTo) {
     renderOptions.container = attachTo.appendChild(
-      document.createElement('div')
+      document.createElement('div'),
     )
   }
 
@@ -208,7 +208,7 @@ function createWrapper({
 
 function getLegacyCommandsContainer(container: Element): HTMLElement {
   const legacyContainer = container.querySelector(
-    '[data-testid="legacy-topbar-container"]'
+    '[data-testid="legacy-topbar-container"]',
   )
   if (!(legacyContainer instanceof HTMLElement)) {
     throw new Error('Expected legacy commands container to be present')
@@ -221,7 +221,7 @@ function createJob(id: string, status: JobStatus): JobListItem {
     id,
     status,
     create_time: 0,
-    priority: 0
+    priority: 0,
   }
 }
 
@@ -237,7 +237,7 @@ function createComfyActionbarStub(actionbarTarget: HTMLElement) {
         emit('update:progressTarget', actionbarTarget)
       })
       return () => h('div')
-    }
+    },
   })
 }
 
@@ -251,7 +251,7 @@ describe('TopMenuSection', () => {
       const pinia = getActivePinia()!
       const settingStore = useSettingStore(pinia)
       vi.mocked(settingStore.get).mockImplementation((key) =>
-        key === 'Comfy.UI.TabBarLayout' ? 'Legacy' : undefined
+        key === 'Comfy.UI.TabBarLayout' ? 'Legacy' : undefined,
       )
       return createWrapper({ pinia })
     }
@@ -270,7 +270,7 @@ describe('TopMenuSection', () => {
       Object.assign(useFeatureFlags().flags, { billingNewUxEnabled: true })
       createLegacyTabBarWrapper()
       expect(
-        screen.queryByTestId('current-user-button')
+        screen.queryByTestId('current-user-button'),
       ).not.toBeInTheDocument()
       expect(screen.queryByTestId('login-button')).not.toBeInTheDocument()
     })
@@ -280,7 +280,7 @@ describe('TopMenuSection', () => {
         createLegacyTabBarWrapper()
         expect(screen.getByTestId('login-button')).toBeInTheDocument()
         expect(
-          screen.queryByTestId('current-user-button')
+          screen.queryByTestId('current-user-button'),
         ).not.toBeInTheDocument()
       })
 
@@ -298,7 +298,7 @@ describe('TopMenuSection', () => {
     queueStore.pendingTasks = [createTask('pending-1', 'pending')]
     queueStore.runningTasks = [
       createTask('running-1', 'in_progress'),
-      createTask('running-2', 'in_progress')
+      createTask('running-2', 'in_progress'),
     ]
 
     await nextTick()
@@ -322,14 +322,14 @@ describe('TopMenuSection', () => {
       pinia,
       stubs: {
         ErrorOverlay: {
-          template: '<div data-testid="error-overlay" />'
-        }
-      }
+          template: '<div data-testid="error-overlay" />',
+        },
+      },
     })
 
     expect(screen.getByTestId('top-menu-actionbars')).toHaveAttribute(
       'aria-hidden',
-      'true'
+      'true',
     )
     expect(screen.queryByTestId('error-overlay')).toBeNull()
   })
@@ -338,12 +338,12 @@ describe('TopMenuSection', () => {
     const { user } = createWrapper()
 
     await user.click(
-      screen.getByRole('button', { name: 'Toggle properties panel' })
+      screen.getByRole('button', { name: 'Toggle properties panel' }),
     )
 
     expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
       button_id: 'right_side_panel_opened',
-      element_group: 'top_menu'
+      element_group: 'top_menu',
     })
   })
 
@@ -352,20 +352,20 @@ describe('TopMenuSection', () => {
       name: 'opens on the errors tab',
       erroredGraph: 'on screen',
       pickErroredGraph: (shown: LGraph) => shown,
-      tab: 'errors'
+      tab: 'errors',
     },
     {
       name: 'keeps the last tab',
       erroredGraph: 'not on screen',
       pickErroredGraph: () => app.rootGraph,
-      tab: 'settings'
-    }
+      tab: 'settings',
+    },
   ])(
     'when the graph $erroredGraph has errors, the panel button $name',
     async ({ pickErroredGraph, tab }) => {
       const pinia = getActivePinia()!
       vi.mocked(useSettingStore(pinia).get).mockImplementation(
-        (key) => key === 'Comfy.RightSidePanel.ShowErrorsTab' || undefined
+        (key) => key === 'Comfy.RightSidePanel.ShowErrorsTab' || undefined,
       )
       const shown = createTestRootGraph()
       useCanvasStore(pinia).currentGraph = shown
@@ -374,26 +374,26 @@ describe('TopMenuSection', () => {
         {
           type: 'prompt_outputs_failed_validation',
           message: 'Prompt outputs failed validation',
-          details: ''
-        }
+          details: '',
+        },
       )
       const propertiesPanelStore = usePropertiesPanelStore(pinia)
       propertiesPanelStore.activeTab = 'settings'
       const { user } = createWrapper({ pinia })
 
       await user.click(
-        screen.getByRole('button', { name: 'Toggle properties panel' })
+        screen.getByRole('button', { name: 'Toggle properties panel' }),
       )
 
       expect(propertiesPanelStore.activeTab).toBe(tab)
-    }
+    },
   )
 
   it('hides queue progress overlay when QPO V2 is enabled', async () => {
     const pinia = getActivePinia()!
     const settingStore = useSettingStore(pinia)
     vi.mocked(settingStore.get).mockImplementation((key) =>
-      key === 'Comfy.Queue.QPOV2' ? true : undefined
+      key === 'Comfy.Queue.QPOV2' ? true : undefined,
     )
     const { container } = createWrapper({ pinia })
 
@@ -407,7 +407,7 @@ describe('TopMenuSection', () => {
     const pinia = getActivePinia()!
     const settingStore = useSettingStore(pinia)
     vi.mocked(settingStore.get).mockImplementation((key) =>
-      key === 'Comfy.Queue.QPOV2' ? false : undefined
+      key === 'Comfy.Queue.QPOV2' ? false : undefined,
     )
     const { user } = createWrapper({ pinia })
     const commandStore = useCommandStore(pinia)
@@ -415,7 +415,7 @@ describe('TopMenuSection', () => {
     await user.click(screen.getByTestId('queue-overlay-toggle'))
 
     expect(commandStore.execute).toHaveBeenCalledWith(
-      'Comfy.Queue.ToggleOverlay'
+      'Comfy.Queue.ToggleOverlay',
     )
   })
 
@@ -423,7 +423,7 @@ describe('TopMenuSection', () => {
     const pinia = getActivePinia()!
     const settingStore = useSettingStore(pinia)
     vi.mocked(settingStore.get).mockImplementation((key) =>
-      key === 'Comfy.Queue.QPOV2' ? true : undefined
+      key === 'Comfy.Queue.QPOV2' ? true : undefined,
     )
     const { user } = createWrapper({ pinia })
     const sidebarTabStore = useSidebarTabStore(pinia)
@@ -437,7 +437,7 @@ describe('TopMenuSection', () => {
     const pinia = getActivePinia()!
     const settingStore = useSettingStore(pinia)
     vi.mocked(settingStore.get).mockImplementation((key) =>
-      key === 'Comfy.Queue.QPOV2' ? true : undefined
+      key === 'Comfy.Queue.QPOV2' ? true : undefined,
     )
     const { user } = createWrapper({ pinia })
     const sidebarTabStore = useSidebarTabStore(pinia)
@@ -454,7 +454,7 @@ describe('TopMenuSection', () => {
     const configureSettings = (
       pinia: Pinia,
       qpoV2Enabled: boolean,
-      showRunProgressBar = true
+      showRunProgressBar = true,
     ) => {
       const settingStore = useSettingStore(pinia)
       vi.mocked(settingStore.get).mockImplementation((key) => {
@@ -474,7 +474,7 @@ describe('TopMenuSection', () => {
       await nextTick()
 
       expect(
-        container.querySelector('queue-inline-progress-summary-stub')
+        container.querySelector('queue-inline-progress-summary-stub'),
       ).not.toBeNull()
     })
 
@@ -487,7 +487,7 @@ describe('TopMenuSection', () => {
       await nextTick()
 
       expect(
-        container.querySelector('queue-inline-progress-summary-stub')
+        container.querySelector('queue-inline-progress-summary-stub'),
       ).toBeNull()
     })
 
@@ -500,7 +500,7 @@ describe('TopMenuSection', () => {
       await nextTick()
 
       expect(
-        container.querySelector('queue-inline-progress-summary-stub')
+        container.querySelector('queue-inline-progress-summary-stub'),
       ).toBeNull()
     })
 
@@ -514,7 +514,7 @@ describe('TopMenuSection', () => {
       await nextTick()
 
       expect(
-        container.querySelector('queue-inline-progress-summary-stub')
+        container.querySelector('queue-inline-progress-summary-stub'),
       ).toBeNull()
     })
 
@@ -534,8 +534,8 @@ describe('TopMenuSection', () => {
         attachTo: document.body,
         stubs: {
           ComfyActionbar: ComfyActionbarStub,
-          QueueInlineProgressSummary: false
-        }
+          QueueInlineProgressSummary: false,
+        },
       })
 
       try {
@@ -569,13 +569,13 @@ describe('TopMenuSection', () => {
       await nextTick()
 
       expect(
-        container.querySelector('queue-notification-banner-host-stub')
+        container.querySelector('queue-notification-banner-host-stub'),
       ).not.toBeNull()
     })
 
     it.for([
       { isActionBarsHidden: false, rendered: true },
-      { isActionBarsHidden: true, rendered: false }
+      { isActionBarsHidden: true, rendered: false },
     ])(
       'renders the queue progress overlay: $rendered when action bars hidden is $isActionBarsHidden',
       async ({ isActionBarsHidden, rendered }) => {
@@ -587,14 +587,14 @@ describe('TopMenuSection', () => {
         await nextTick()
 
         expect(
-          container.querySelector('queue-progress-overlay-stub') !== null
+          container.querySelector('queue-progress-overlay-stub') !== null,
         ).toBe(rendered)
-      }
+      },
     )
 
     it.for([
       { isActionBarsHidden: false, hidden: false },
-      { isActionBarsHidden: true, hidden: true }
+      { isActionBarsHidden: true, hidden: true },
     ])(
       'keeps the queue notification banner host mounted and hidden=$hidden when action bars hidden is $isActionBarsHidden',
       async ({ isActionBarsHidden, hidden }) => {
@@ -606,11 +606,11 @@ describe('TopMenuSection', () => {
         await nextTick()
 
         const host = container.querySelector(
-          'queue-notification-banner-host-stub'
+          'queue-notification-banner-host-stub',
         )
         assert.exists(host, 'banner host is not mounted')
         expect(host.classList.contains('hidden')).toBe(hidden)
-      }
+      },
     )
 
     it('renders queue notification banners when QPO V2 is disabled', async () => {
@@ -622,7 +622,7 @@ describe('TopMenuSection', () => {
       await nextTick()
 
       expect(
-        container.querySelector('queue-notification-banner-host-stub')
+        container.querySelector('queue-notification-banner-host-stub'),
       ).not.toBeNull()
     })
 
@@ -635,10 +635,10 @@ describe('TopMenuSection', () => {
 
       const html = container.innerHTML
       const inlineSummaryIndex = html.indexOf(
-        'queue-inline-progress-summary-stub'
+        'queue-inline-progress-summary-stub',
       )
       const queueBannerIndex = html.indexOf(
-        'queue-notification-banner-host-stub'
+        'queue-notification-banner-host-stub',
       )
 
       expect(inlineSummaryIndex).toBeGreaterThan(-1)
@@ -662,18 +662,18 @@ describe('TopMenuSection', () => {
         attachTo: document.body,
         stubs: {
           ComfyActionbar: ComfyActionbarStub,
-          QueueNotificationBannerHost: true
-        }
+          QueueNotificationBannerHost: true,
+        },
       })
 
       try {
         await nextTick()
 
         expect(
-          actionbarTarget.querySelector('queue-notification-banner-host-stub')
+          actionbarTarget.querySelector('queue-notification-banner-host-stub'),
         ).toBeNull()
         expect(
-          container.querySelector('queue-notification-banner-host-stub')
+          container.querySelector('queue-notification-banner-host-stub'),
         ).not.toBeNull()
       } finally {
         unmount()
@@ -686,7 +686,7 @@ describe('TopMenuSection', () => {
     const { container } = createWrapper()
     const menuEl = container.querySelector('[data-testid="context-menu"]')
     const model = JSON.parse(
-      menuEl?.getAttribute('data-model') ?? '[]'
+      menuEl?.getAttribute('data-model') ?? '[]',
     ) as MenuItem[]
     expect(model[0]?.label).toBe('Clear queue')
     expect(model[0]?.disabled).toBe(true)
@@ -701,7 +701,7 @@ describe('TopMenuSection', () => {
 
     const menuEl = container.querySelector('[data-testid="context-menu"]')
     const model = JSON.parse(
-      menuEl?.getAttribute('data-model') ?? '[]'
+      menuEl?.getAttribute('data-model') ?? '[]',
     ) as MenuItem[]
     expect(model[0]?.disabled).toBe(false)
   })
@@ -723,26 +723,26 @@ describe('TopMenuSection', () => {
       listing: 'was served',
       state: reduceDeploymentPick(
         { phase: 'idle' },
-        loadedEvent({ builds_visible: true, items: [], pick_required: false })
+        loadedEvent({ builds_visible: true, items: [], pick_required: false }),
       ),
       pitchCount: 1,
-      surveyCount: 0
+      surveyCount: 0,
     },
     {
       listing: 'was served without Build names',
       state: reduceDeploymentPick(
         { phase: 'idle' },
-        loadedEvent({ builds_visible: false, items: [], pick_required: false })
+        loadedEvent({ builds_visible: false, items: [], pick_required: false }),
       ),
       pitchCount: 1,
-      surveyCount: 0
+      surveyCount: 0,
     },
     {
       listing: 'refused this account',
       state: { phase: 'hidden' },
       pitchCount: 0,
-      surveyCount: 1
-    }
+      surveyCount: 1,
+    },
   ] as const)(
     'on Comfy Cloud, Extensions chooses between the custom deployment pitch and the survey when the deployments listing $listing',
     async ({ state, pitchCount, surveyCount }) => {
@@ -755,18 +755,18 @@ describe('TopMenuSection', () => {
       const { user } = createWrapper()
 
       await user.click(
-        screen.getByRole('button', { name: 'menu.manageExtensions' })
+        screen.getByRole('button', { name: 'menu.manageExtensions' }),
       )
 
       await waitFor(() =>
         expect(
           vi.mocked(openDeployCustomNodesDialog).mock.calls.length +
-            managerSurveyDialog.show.mock.calls.length
-        ).toBe(1)
+            managerSurveyDialog.show.mock.calls.length,
+        ).toBe(1),
       )
       expect(openDeployCustomNodesDialog).toHaveBeenCalledTimes(pitchCount)
       expect(managerSurveyDialog.show).toHaveBeenCalledTimes(surveyCount)
-    }
+    },
   )
 
   it('on Comfy Cloud, Extensions opens the survey when the deployments listing has not answered in time', async () => {
@@ -777,13 +777,13 @@ describe('TopMenuSection', () => {
       vi.useRealTimers()
     })
     vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     createWrapper()
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
     await user.click(
-      screen.getByRole('button', { name: 'menu.manageExtensions' })
+      screen.getByRole('button', { name: 'menu.manageExtensions' }),
     )
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_EXTENSIONS_WAIT_MS)
 
@@ -808,10 +808,10 @@ describe('TopMenuSection', () => {
     await nextTick()
 
     expect(
-      screen.getByRole('button', { name: 'menu.manageExtensions' })
+      screen.getByRole('button', { name: 'menu.manageExtensions' }),
     ).toBeInTheDocument()
     expect(container.querySelector('.actionbar-container')).not.toHaveClass(
-      'w-0'
+      'w-0',
     )
   })
 
@@ -830,7 +830,7 @@ describe('TopMenuSection', () => {
       { origin: 'http://comfy-box.local:8188', count: 0 },
       { origin: 'http://[::1]:8188', count: 0 },
       { origin: 'https://localhost:8188', count: 0 },
-      { origin: 'https://comfy.example.com', count: 0 }
+      { origin: 'https://comfy.example.com', count: 0 },
     ])(
       'renders $count Cloud button when ComfyUI is served from $origin',
       ({ origin, count }) => {
@@ -840,9 +840,9 @@ describe('TopMenuSection', () => {
         createWrapper({ stubs: { FreeTierQuota: true, CloudButton: true } })
 
         expect(document.querySelectorAll('cloud-button-stub')).toHaveLength(
-          count
+          count,
         )
-      }
+      },
     )
 
     it.for([
@@ -853,7 +853,7 @@ describe('TopMenuSection', () => {
         },
         leave: () => {
           distribution.isDesktop = false
-        }
+        },
       },
       {
         host: 'a Desktop 2 host serving a localhost build',
@@ -862,8 +862,8 @@ describe('TopMenuSection', () => {
         },
         leave: () => {
           delete window.__comfyDesktop2
-        }
-      }
+        },
+      },
     ])(
       'renders the Cloud button on $host when Open on Cloud is enabled',
       ({ enter, leave }) => {
@@ -875,7 +875,7 @@ describe('TopMenuSection', () => {
         createWrapper({ stubs: { FreeTierQuota: true } })
 
         expect(screen.getByTestId('cloud-button')).toBeInTheDocument()
-      }
+      },
     )
 
     it('hides the Cloud button on Desktop when ComfyUI is served from a LAN address', () => {
@@ -906,25 +906,25 @@ describe('TopMenuSection', () => {
 
     it.for([
       { openOnCloudEnabled: false, cloud: 0, deploy: 1 },
-      { openOnCloudEnabled: true, cloud: 1, deploy: 0 }
+      { openOnCloudEnabled: true, cloud: 1, deploy: 0 },
     ])(
       'renders $cloud Cloud and $deploy deploy buttons when the Open on Cloud gate is $openOnCloudEnabled',
       ({ openOnCloudEnabled, cloud, deploy }) => {
         servedFrom('http://127.0.0.1:8188')
         Object.assign(useFeatureFlags().flags, {
           openOnCloudEnabled,
-          deployToCloud: true
+          deployToCloud: true,
         })
 
         createWrapper({ stubs: { FreeTierQuota: true, CloudButton: true } })
 
         expect(document.querySelectorAll('cloud-button-stub')).toHaveLength(
-          cloud
+          cloud,
         )
         expect(
-          screen.queryAllByRole('button', { name: 'Deploy to Comfy API' })
+          screen.queryAllByRole('button', { name: 'Deploy to Comfy API' }),
         ).toHaveLength(deploy)
-      }
+      },
     )
 
     it('keeps active upload progress and finish-only recovery during rollback', async () => {
@@ -932,7 +932,7 @@ describe('TopMenuSection', () => {
       const { flags } = useFeatureFlags()
       Object.assign(flags, {
         openOnCloudEnabled: true,
-        openOnCloudModelUploadEnabled: true
+        openOnCloudModelUploadEnabled: true,
       })
       const uploads = useLocalModelUploadStore()
       const models = [{ folder: 'loras', name: 'accepted.safetensors' }]
@@ -941,13 +941,13 @@ describe('TopMenuSection', () => {
         sent: 5,
         total: 10,
         models,
-        canCancel: true
+        canCancel: true,
       }
       createWrapper({ stubs: { FreeTierQuota: true } })
 
       Object.assign(flags, {
         openOnCloudEnabled: false,
-        openOnCloudModelUploadEnabled: false
+        openOnCloudModelUploadEnabled: false,
       })
       await nextTick()
       expect(screen.getByTestId('cloud-button-upload-progress')).toBeVisible()
@@ -969,14 +969,14 @@ describe('TopMenuSection', () => {
 
     it.for([
       { when: 'when the server allows it', deployToCloud: true, count: 1 },
-      { when: 'otherwise', deployToCloud: false, count: 0 }
+      { when: 'otherwise', deployToCloud: false, count: 0 },
     ])('renders $count deploy button $when', ({ deployToCloud, count }) => {
       Object.assign(useFeatureFlags().flags, { deployToCloud })
 
       createWrapper({ stubs: { FreeTierQuota: true } })
 
       expect(
-        screen.queryAllByRole('button', { name: 'Deploy to Comfy API' })
+        screen.queryAllByRole('button', { name: 'Deploy to Comfy API' }),
       ).toHaveLength(count)
     })
 
@@ -984,18 +984,18 @@ describe('TopMenuSection', () => {
       enableDeployButton()
       const { user } = createWrapper()
       const deploy = screen.getByRole('button', {
-        name: 'Deploy to Comfy API'
+        name: 'Deploy to Comfy API',
       })
 
       expect(
         deploy.compareDocumentPosition(
-          screen.getByRole('button', { name: 'Toggle properties panel' })
-        ) & Node.DOCUMENT_POSITION_FOLLOWING
+          screen.getByRole('button', { name: 'Toggle properties panel' }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
       await user.click(deploy)
 
       expect(openDeployToComfyApiDialog).toHaveBeenCalledExactlyOnceWith({
-        deploysInstallation: true
+        deploysInstallation: true,
       })
     })
 
@@ -1004,12 +1004,12 @@ describe('TopMenuSection', () => {
       const { user } = createWrapper()
 
       await user.click(
-        screen.getByRole('button', { name: 'Deploy to Comfy API' })
+        screen.getByRole('button', { name: 'Deploy to Comfy API' }),
       )
 
       expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
         button_id: 'run_bar_deploy_clicked',
-        element_group: 'top_menu'
+        element_group: 'top_menu',
       })
     })
 
@@ -1030,7 +1030,7 @@ describe('TopMenuSection', () => {
       await nextTick()
 
       expect(container.querySelector('.actionbar-container')).not.toHaveClass(
-        'w-0'
+        'w-0',
       )
     })
   })
@@ -1041,20 +1041,20 @@ describe('TopMenuSection', () => {
         action: 'hides',
         where: 'a named project',
         projectId: 'proj-studio',
-        count: 0
+        count: 0,
       },
       {
         action: 'offers',
         where: 'the default project',
         projectId: 'proj-default',
-        count: 1
+        count: 1,
       },
       {
         action: 'offers',
         where: 'Projects unavailable',
         projectId: null,
-        count: 1
-      }
+        count: 1,
+      },
     ] as const)(
       '$action Share on Cloud in $where',
       async ({ projectId, count }) => {
@@ -1065,7 +1065,7 @@ describe('TopMenuSection', () => {
         })
         if (projectId) {
           vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-            listProjectsByRole.owner
+            listProjectsByRole.owner,
           )
           const store = useProjectsStore()
           await store.load()
@@ -1075,9 +1075,9 @@ describe('TopMenuSection', () => {
         createWrapper({ stubs: { FreeTierQuota: true } })
 
         expect(
-          screen.queryAllByRole('button', { name: 'actionbar.shareTooltip' })
+          screen.queryAllByRole('button', { name: 'actionbar.shareTooltip' }),
         ).toHaveLength(count)
-      }
+      },
     )
   })
 
@@ -1103,7 +1103,7 @@ describe('TopMenuSection', () => {
 
     const { container, unmount } = createWrapper({
       pinia,
-      attachTo: document.body
+      attachTo: document.body,
     })
 
     try {

@@ -9,7 +9,7 @@ import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewpor
 
 import type {
   PointTuple as Point,
-  ReadOnlyRect
+  ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type {
@@ -17,7 +17,7 @@ import type {
   LGraphCanvas,
   LGraphGroup,
   LGraphNode,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { resolveSelectable } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { useSelectionStore } from '@/core/selection/selectionStore'
@@ -33,7 +33,7 @@ let promoteRecommendedWidgets: (subgraphNode: SubgraphNode) => void
 
 /** Called by `promotionUtils` when it loads; it imports this store. */
 export function providePromoteRecommendedWidgets(
-  promote: (subgraphNode: SubgraphNode) => void
+  promote: (subgraphNode: SubgraphNode) => void,
 ): void {
   promoteRecommendedWidgets = promote
 }
@@ -42,7 +42,7 @@ export const useTitleEditorStore = defineStore('titleEditor', () => {
   const titleEditorTarget = shallowRef<LGraphNode | LGraphGroup | null>(null)
 
   return {
-    titleEditorTarget
+    titleEditorTarget,
   }
 })
 
@@ -56,7 +56,7 @@ function belowNodePickingBanner(viewport: ReadOnlyRect): ReadOnlyRect {
     x,
     y + NODE_PICKING_BANNER_CLEARANCE,
     width,
-    height - NODE_PICKING_BANNER_CLEARANCE
+    height - NODE_PICKING_BANNER_CLEARANCE,
   ]
 }
 
@@ -80,7 +80,7 @@ export const useCanvasStore = defineStore('canvas', () => {
     get: () => isAppMode.value,
     set: (val: boolean) => {
       setMode(val ? 'app' : 'graph')
-    }
+    },
   })
   const isReadOnly = ref(false)
 
@@ -141,7 +141,7 @@ export const useCanvasStore = defineStore('canvas', () => {
   const currentGraph = shallowRef<LGraph | null>(null)
   const rootGraph = computed(() => currentGraph.value?.rootGraph ?? null)
   const rootGraphId = computed(() =>
-    rootGraph.value ? toRootGraphId(rootGraph.value.id) : undefined
+    rootGraph.value ? toRootGraphId(rootGraph.value.id) : undefined,
   )
   onScopeDispose(provideViewedRootGraph(() => rootGraph.value))
   const isInSubgraph = ref(false)
@@ -157,11 +157,11 @@ export const useCanvasStore = defineStore('canvas', () => {
     const selected = [...currentCanvas.selectedItems]
     const bounds = createPositionBounds(
       selected.length ? selected : (currentCanvas.graph?.nodes ?? []),
-      40
+      40,
     )
     if (bounds) {
       currentCanvas.animateToBounds(bounds, {
-        viewport: belowNodePickingBanner(visibleCanvasViewport(currentCanvas))
+        viewport: belowNodePickingBanner(visibleCanvasViewport(currentCanvas)),
       })
     }
   }
@@ -184,7 +184,7 @@ export const useCanvasStore = defineStore('canvas', () => {
 
   const selectedNodeIds = computed<Set<NodeId>>(
     () =>
-      new Set(selectedItems.value.filter(isLGraphNode).map((item) => item.id))
+      new Set(selectedItems.value.filter(isLGraphNode).map((item) => item.id)),
   )
 
   whenever(
@@ -198,7 +198,7 @@ export const useCanvasStore = defineStore('canvas', () => {
         'node:before-removed',
         (e: CustomEvent<{ node: LGraphNode }>) => {
           newCanvas.deselect(e.detail.node, { notify: false })
-        }
+        },
       )
 
       isReadOnly.value = newCanvas.read_only
@@ -208,7 +208,7 @@ export const useCanvasStore = defineStore('canvas', () => {
         'litegraph:read-only-changed',
         (event: CustomEvent<{ readOnly: boolean }>) => {
           isReadOnly.value = event.detail.readOnly
-        }
+        },
       )
 
       useEventListener(
@@ -218,7 +218,7 @@ export const useCanvasStore = defineStore('canvas', () => {
           const newGraph = event.detail.newGraph ?? newCanvas.graph // TODO: Ambiguous Graph
           currentGraph.value = newGraph
           isInSubgraph.value = Boolean(newCanvas.subgraph)
-        }
+        },
       )
 
       useEventListener(newCanvas.canvas, 'subgraph-opened', () => {
@@ -229,7 +229,7 @@ export const useCanvasStore = defineStore('canvas', () => {
         newCanvas.canvas,
         'subgraph-converted',
         (e: CustomEvent<{ subgraphNode: SubgraphNode }>) =>
-          promoteRecommendedWidgets(e.detail.subgraphNode)
+          promoteRecommendedWidgets(e.detail.subgraphNode),
       )
 
       useEventListener(
@@ -242,10 +242,10 @@ export const useCanvasStore = defineStore('canvas', () => {
             const mutations = useLayoutMutations(LayoutSource.Canvas)
             mutations.setNodeOrder(graph, e.detail.nodeId, 'front')
           }
-        }
+        },
       )
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -266,6 +266,6 @@ export const useCanvasStore = defineStore('canvas', () => {
     isGhostPlacing,
     isPickingNodes,
     startNodePicking,
-    stopNodePicking
+    stopNodePicking,
   }
 })

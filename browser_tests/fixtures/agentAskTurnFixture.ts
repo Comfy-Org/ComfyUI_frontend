@@ -7,7 +7,7 @@ import { zAgentAnswerRequest } from '@comfyorg/ingest-types/zod'
 import type {
   AgentAskServerFrame,
   AgentError,
-  AgentRunMode
+  AgentRunMode,
 } from '@comfyorg/ingest-types'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -21,7 +21,7 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   ASK_WORKFLOW_ID,
   answerPath,
-  askTurnIds
+  askTurnIds,
 } from '@e2e/fixtures/data/agent/agentAskFrames'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
@@ -63,12 +63,12 @@ async function startAskTurn(
   page: Page,
   prompt: string,
   storedMode: AgentRunMode['mode'],
-  { objectInfo, settings, features }: AskTurnOptions = {}
+  { objectInfo, settings, features }: AskTurnOptions = {},
 ): Promise<AskTurn> {
   const hostSocket = new AgentFollowerHostSocket(
     page,
     ASK_WORKFLOW_ID,
-    new HostDoc(ASK_WORKFLOW_ID, SEED, CATALOG)
+    new HostDoc(ASK_WORKFLOW_ID, SEED, CATALOG),
   )
   const send = (frame: AgentWsEvent | AgentAskServerFrame | HostFrame) =>
     hostSocket.send(frame)
@@ -76,27 +76,27 @@ async function startAskTurn(
 
   const runMode: AgentRunMode = { mode: storedMode, credit_limit: null }
   await page.route('**/api/agent/run-mode', (route) =>
-    route.fulfill(jsonRoute(runMode))
+    route.fulfill(jsonRoute(runMode)),
   )
   await page.route('**/api/agent/threads/*/asks/*/answer', (route) => {
     const request = route.request()
     const body: unknown = request.postDataJSON()
     answerCalls.push({
       path: decodeURIComponent(new URL(request.url()).pathname),
-      body
+      body,
     })
     const { selected } = zAgentAnswerRequest.parse(body)
     return route.fulfill(jsonRoute({ status: 'answered', selected }))
   })
   await page.route('**/api/agent/threads?*', (route) =>
-    route.fulfill(jsonRoute(emptyAgentThreadList()))
+    route.fulfill(jsonRoute(emptyAgentThreadList())),
   )
   await page.route('**/api/agent/threads/*/messages', (route) => {
     if (route.request().method() === 'POST') {
       return route.fulfill({
         status: 202,
         contentType: 'application/json',
-        body: JSON.stringify({ ...askTurnIds, workflow_id: ASK_WORKFLOW_ID })
+        body: JSON.stringify({ ...askTurnIds, workflow_id: ASK_WORKFLOW_ID }),
       })
     }
     return route.fulfill(jsonRoute([]))
@@ -106,7 +106,7 @@ async function startAskTurn(
   await bootAgentApp(page, true, {
     settings: { 'Comfy.Graph.CanvasInfo': false, ...settings },
     ...(features && { features }),
-    ...(objectInfo && { objectInfo })
+    ...(objectInfo && { objectInfo }),
   })
 
   // The app bridge is available before startup has finished loading the graph.
@@ -122,7 +122,7 @@ async function startAskTurn(
   await expect(page.getByTestId('integrated-tab-bar-actions')).toHaveAttribute(
     'data-agent-gate-settled',
     'true',
-    { timeout: 8_000 }
+    { timeout: 8_000 },
   )
   await new AgentPanel(page).open(30_000)
 
@@ -157,8 +157,8 @@ async function startAskTurn(
         route.fulfill({
           status,
           contentType: 'application/json',
-          body: JSON.stringify({ error: 'refused' } satisfies AgentError)
-        })
+          body: JSON.stringify({ error: 'refused' } satisfies AgentError),
+        }),
       )
     },
     questionCard,
@@ -166,7 +166,7 @@ async function startAskTurn(
       const card = questionCard(prompt)
       await card.getByRole('radio', { name: option }).click()
       await card.getByRole('button', { name: enMessages.g.submit }).click()
-    }
+    },
   }
 }
 
@@ -174,12 +174,12 @@ export const agentAskTest = agentTest.extend<{
   startAskTurn: (
     prompt: string,
     storedMode: AgentRunMode['mode'],
-    options?: AskTurnOptions
+    options?: AskTurnOptions,
   ) => Promise<AskTurn>
 }>({
   startAskTurn: async ({ page }, use) => {
     await use((prompt, storedMode, options) =>
-      startAskTurn(page, prompt, storedMode, options)
+      startAskTurn(page, prompt, storedMode, options),
     )
-  }
+  },
 })

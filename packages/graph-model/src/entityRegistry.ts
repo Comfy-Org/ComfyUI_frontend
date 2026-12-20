@@ -5,7 +5,7 @@ export interface LitegraphEntityRegistry {}
 
 type RegisteredEntity<
   K extends PropertyKey,
-  Fallback = never
+  Fallback = never,
 > = K extends keyof LitegraphEntityRegistry
   ? LitegraphEntityRegistry[K]
   : Fallback

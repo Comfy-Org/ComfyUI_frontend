@@ -15,7 +15,7 @@ describe('value control after queueing', () => {
       'value',
       1,
       () => seen.push(isAutomaticWidgetWrite()),
-      { min: 0, max: 100, step2: 1 }
+      { min: 0, max: 100, step2: 1 },
     )
     const control = addValueControlWidget(node, target, 'increment')
     target.linkedWidgets = [control]

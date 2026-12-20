@@ -4,7 +4,7 @@
     :class="
       cn(
         'lg-node flex w-[350px] touch-none flex-col rounded-2xl border border-solid border-node-border bg-node pb-1 text-xs text-node-foreground outline-2 outline-transparent contain-layout contain-style',
-        position
+        position,
       )
     "
   >
@@ -36,7 +36,7 @@ import { computed, watch } from 'vue'
 
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import { LGraphEventMode, RenderShape } from '@/lib/litegraph/src/litegraph'
 import NodeHeader from '@/renderer/extensions/vueNodes/components/NodeHeader.vue'
@@ -62,7 +62,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 const {
   nodeDef,
   position = 'absolute',
-  widgetValues
+  widgetValues,
 } = defineProps<{
   nodeDef: ComfyNodeDefV2
   position?: 'absolute' | 'relative'
@@ -79,8 +79,8 @@ const previewInputs = computed<INodeInputSlot[]>(() =>
       type: input.type,
       shape: input.isOptional ? RenderShape.HollowCircle : undefined,
       boundingRect: [0, 0, 0, 0],
-      link: null
-    }))
+      link: null,
+    })),
 )
 
 const previewOutputs = computed<INodeOutputSlot[]>(() =>
@@ -90,15 +90,15 @@ const previewOutputs = computed<INodeOutputSlot[]>(() =>
         name: output,
         type: output,
         boundingRect: [0, 0, 0, 0],
-        links: []
+        links: [],
       }
     }
     return {
       ...output,
       boundingRect: [0, 0, 0, 0],
-      links: []
+      links: [],
     }
-  })
+  }),
 )
 
 const nodeData = computed<NodeState>(() => ({
@@ -108,28 +108,28 @@ const nodeData = computed<NodeState>(() => ({
   type: nodeDef.name,
   mode: LGraphEventMode.ALWAYS,
   flags: {
-    collapsed: false
+    collapsed: false,
   },
   inputs: previewInputs.value,
   outputs: previewOutputs.value,
-  properties: {}
+  properties: {},
 }))
 
 const widgetInputs = computed(() =>
   Object.entries(nodeDef.inputs || {}).filter(([, input]) =>
-    widgetStore.inputIsWidget(input)
-  )
+    widgetStore.inputIsWidget(input),
+  ),
 )
 
 const resolvedWidgetValues = computed(() =>
   Object.fromEntries(
     (widgetValues ?? []).flatMap(({ selector, value }) => {
       const input = widgetInputs.value.find(([name]) =>
-        matchesWidgetName(name, selector)
+        matchesWidgetName(name, selector),
       )
       return input ? [[input[0], value]] : []
-    })
-  )
+    }),
+  ),
 )
 
 const previewGraphId = createUuidv4()
@@ -160,9 +160,9 @@ const previewWidgetEntries = computed(() =>
         type,
         value,
         values,
-        spec: input
+        spec: input,
       }
-    })
+    }),
 )
 
 watch(
@@ -173,7 +173,7 @@ watch(
       store.registerWidget(id, { type, value, options: { values } }, { spec })
     onCleanup(() => store.clearGraph(previewGraphId))
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const previewWidgets = computed<WidgetGridItem[]>(() =>
@@ -185,7 +185,7 @@ const previewWidgets = computed<WidgetGridItem[]>(() =>
     name,
     type,
     value,
-    spec
-  }))
+    spec,
+  })),
 )
 </script>

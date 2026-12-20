@@ -12,7 +12,7 @@ import { workspaceRailAuthFixture as test } from '@e2e/fixtures/workspaceRailAut
  */
 test.describe('Local credits surfaces on the workspace billing rail', () => {
   test('lets an unsubscribed workspace owner reach the top-up dialog', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
     const topUpDialog = new TopUpCreditsDialog(page)
@@ -23,10 +23,10 @@ test.describe('Local credits surfaces on the workspace billing rail', () => {
     await popover.getByTestId('credits-menu-item').hover()
     await expect(page.getByTestId('add-credits-button')).toBeVisible()
     await expect(
-      popover.getByTestId('upgrade-to-add-credits-button')
+      popover.getByTestId('upgrade-to-add-credits-button'),
     ).toHaveCount(0)
     await expect(
-      popover.getByRole('button', { name: 'Subscribe', exact: true })
+      popover.getByRole('button', { name: 'Subscribe', exact: true }),
     ).toHaveCount(0)
 
     await page.getByTestId('add-credits-button').click()
@@ -42,11 +42,11 @@ test.describe('Local credits surfaces on the workspace billing rail', () => {
     const settingsDialog = comfyPage.settingDialog
     await settingsDialog.waitForVisible()
     const settingsAddCredits = settingsDialog.contentArea.getByRole('button', {
-      name: 'Add credits'
+      name: 'Add credits',
     })
     await expect(settingsAddCredits).toBeVisible()
     await expect(
-      settingsDialog.contentArea.getByText('Upgrade to add credits')
+      settingsDialog.contentArea.getByText('Upgrade to add credits'),
     ).toHaveCount(0)
     await settingsAddCredits.click()
     await expect(topUpDialog.heading).toBeVisible()

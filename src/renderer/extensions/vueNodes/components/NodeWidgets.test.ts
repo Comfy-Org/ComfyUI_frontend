@@ -27,26 +27,26 @@ const WidgetStub = {
   name: 'WidgetStub',
   props: ['widgetId', 'nodeId', 'nodeType', 'modelValue', 'invalid'],
   template:
-    '<div class="widget-stub" :data-node-type="nodeType" :data-widget-id="widgetId" :aria-invalid="invalid || undefined">{{ nodeType }}</div>'
+    '<div class="widget-stub" :data-node-type="nodeType" :data-widget-id="widgetId" :aria-invalid="invalid || undefined">{{ nodeType }}</div>',
 }
 
 const AppInputStub = {
   props: ['widgetId', 'name', 'enable'],
   template:
-    '<div class="app-input-stub" :data-entity-id="widgetId" :data-enable="enable"><slot /></div>'
+    '<div class="app-input-stub" :data-entity-id="widgetId" :data-enable="enable"><slot /></div>',
 }
 
 vi.mock(
   import('@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'),
   () => ({
     getComponent: () => WidgetStub,
-    shouldExpand: () => false
-  })
+    shouldExpand: () => false,
+  }),
 )
 
 function createMockNodeData(
   nodeType = 'TestNode',
-  id: NodeId = toNodeId(1)
+  id: NodeId = toNodeId(1),
 ): NodeState {
   return {
     id,
@@ -57,7 +57,7 @@ function createMockNodeData(
     flags: {},
     inputs: [],
     outputs: [],
-    properties: {}
+    properties: {},
   }
 }
 
@@ -67,12 +67,12 @@ function registerWidgetState(
     type?: string
     value?: unknown
     options?: Record<string, unknown>
-  } = {}
+  } = {},
 ) {
   useWidgetValueStore().registerWidget(id, {
     type: init.type ?? 'combo',
     value: init.value ?? 'value',
-    options: init.options ?? {}
+    options: init.options ?? {},
   })
 }
 
@@ -80,7 +80,7 @@ function renderComponent({
   nodeData,
   widgetIds,
   processedWidgetModel,
-  setupStores
+  setupStores,
 }: ComponentProps<typeof NodeWidgets> & {
   setupStores?: () => void
 }) {
@@ -91,18 +91,18 @@ function renderComponent({
     props: {
       nodeData,
       widgetIds,
-      processedWidgetModel
+      processedWidgetModel,
     },
     global: {
       plugins: [pinia],
       stubs: {
         InputSlot: true,
-        AppInput: AppInputStub
+        AppInput: AppInputStub,
       },
       mocks: {
-        $t: (key: string) => key
-      }
-    }
+        $t: (key: string) => key,
+      },
+    },
   })
 }
 
@@ -118,13 +118,13 @@ describe('NodeWidgets', () => {
       const { container } = renderComponent({
         nodeData,
         widgetIds: [id],
-        setupStores: () => registerWidgetState(id)
+        setupStores: () => registerWidgetState(id),
       })
 
       const stub = container.querySelector('.widget-stub')
       expect(stub).not.toBeNull()
       expect(stub!.getAttribute('data-node-type')).toBe(
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
     })
 
@@ -132,7 +132,7 @@ describe('NodeWidgets', () => {
       const id = widgetId(GRAPH_ID, toNodeId(1), 'test_widget')
       const { container } = renderComponent({
         widgetIds: [id],
-        setupStores: () => registerWidgetState(id)
+        setupStores: () => registerWidgetState(id),
       })
 
       expect(container.querySelectorAll('.widget-stub')).toHaveLength(0)
@@ -140,7 +140,7 @@ describe('NodeWidgets', () => {
 
     it('renders no widgets when no widget ids are registered or passed', () => {
       const { container } = renderComponent({
-        nodeData: createMockNodeData('CheckpointLoaderSimple')
+        nodeData: createMockNodeData('CheckpointLoaderSimple'),
       })
 
       expect(container.querySelectorAll('.widget-stub')).toHaveLength(0)
@@ -152,7 +152,7 @@ describe('NodeWidgets', () => {
       const { container } = renderComponent({
         nodeData,
         widgetIds: [id],
-        setupStores: () => registerWidgetState(id)
+        setupStores: () => registerWidgetState(id),
       })
 
       const stub = container.querySelector('.widget-stub')
@@ -166,7 +166,7 @@ describe('NodeWidgets', () => {
     const id = widgetId(GRAPH_ID, nodeId, 'test_widget')
     const { container } = renderComponent({
       nodeData: createMockNodeData('TestNode', nodeId),
-      setupStores: () => registerWidgetState(id)
+      setupStores: () => registerWidgetState(id),
     })
 
     expect(container.querySelectorAll('.lg-node-widget')).toHaveLength(1)
@@ -176,12 +176,12 @@ describe('NodeWidgets', () => {
     const duplicateEntityId = widgetId(
       GRAPH_ID,
       toNodeId('5e0670b8-ea2c-4fb6-8b73-a1100a2d4f8f:19'),
-      'string_a'
+      'string_a',
     )
     const distinctEntityId = widgetId(
       GRAPH_ID,
       toNodeId('5e0670b8-ea2c-4fb6-8b73-a1100a2d4f8f:20'),
-      'string_a'
+      'string_a',
     )
     const nodeData = createMockNodeData('SubgraphNode')
 
@@ -191,7 +191,7 @@ describe('NodeWidgets', () => {
       setupStores: () => {
         registerWidgetState(duplicateEntityId, { type: 'text' })
         registerWidgetState(distinctEntityId, { type: 'text' })
-      }
+      },
     })
 
     expect(container.querySelectorAll('.lg-node-widget')).toHaveLength(2)
@@ -207,9 +207,9 @@ describe('NodeWidgets', () => {
       setupStores: () => {
         registerWidgetState(id, {
           type: 'combo',
-          options: { hidden: true }
+          options: { hidden: true },
         })
-      }
+      },
     })
 
     expect(container.querySelectorAll('.lg-node-widget')).toHaveLength(0)
@@ -226,12 +226,12 @@ describe('NodeWidgets', () => {
       setupStores: () => {
         registerWidgetState(seedAEntityId, { type: 'text' })
         registerWidgetState(seedBEntityId, { type: 'text' })
-      }
+      },
     })
 
     const appInputElements = container.querySelectorAll('.app-input-stub')
     const ids = Array.from(appInputElements).map((el) =>
-      el.getAttribute('data-entity-id')
+      el.getAttribute('data-entity-id'),
     )
 
     expect(ids).toStrictEqual([seedAEntityId, seedBEntityId])
@@ -247,7 +247,7 @@ describe('NodeWidgets', () => {
       value: 'supplied',
       visible: true,
       vueComponent: WidgetStub,
-      widgetId: suppliedId
+      widgetId: suppliedId,
     })
 
     const { container } = renderComponent({
@@ -256,9 +256,9 @@ describe('NodeWidgets', () => {
       processedWidgetModel: {
         processedWidgets: [suppliedWidget],
         nodeType: 'SuppliedNode',
-        canSelectInputs: true
+        canSelectInputs: true,
       },
-      setupStores: () => registerWidgetState(fallbackId, { type: 'text' })
+      setupStores: () => registerWidgetState(fallbackId, { type: 'text' }),
     })
 
     const appInput = container.querySelector('.app-input-stub')
@@ -266,7 +266,7 @@ describe('NodeWidgets', () => {
     expect(appInput).toHaveAttribute('data-enable', 'true')
     expect(container.querySelector('.widget-stub')).toHaveAttribute(
       'data-node-type',
-      'SuppliedNode'
+      'SuppliedNode',
     )
   })
 
@@ -287,20 +287,20 @@ describe('NodeWidgets', () => {
                 type: 'value_not_in_list',
                 message: 'seed is invalid',
                 details: '',
-                extra_info: { input_name: 'seed' }
-              }
+                extra_info: { input_name: 'seed' },
+              },
             ],
             class_type: 'TestNode',
-            dependent_outputs: []
-          }
+            dependent_outputs: [],
+          },
         })
         registerWidgetState(id, { type: 'text' })
-      }
+      },
     })
 
     expect(container.querySelector('.widget-stub')).toHaveAttribute(
       'aria-invalid',
-      'true'
+      'true',
     )
   })
 })

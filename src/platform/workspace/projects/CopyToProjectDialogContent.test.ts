@@ -24,13 +24,13 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
-  spy: true
+  spy: true,
 })
 vi.mock(import('@/platform/workspace/projects/openCopiedWorkflow'), () => ({
-  openCopiedWorkflow: vi.fn()
+  openCopiedWorkflow: vi.fn(),
 }))
 vi.mock(import('@/platform/workspace/projects/workflowCopyApi'), () => ({
-  workflowCopyApi: { findMirror: vi.fn(), fork: vi.fn() }
+  workflowCopyApi: { findMirror: vi.fn(), fork: vi.fn() },
 }))
 
 const i18n = createI18n({
@@ -38,7 +38,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const mirror: WorkflowResponse = {
@@ -47,7 +47,7 @@ const mirror: WorkflowResponse = {
   latest_version: 3,
   created_at: '2026-01-01T00:00:00Z',
   created_by: 'u-alice',
-  updated_at: '2026-01-01T00:00:00Z'
+  updated_at: '2026-01-01T00:00:00Z',
 }
 
 async function renderDialog(list = listProjectsByRole.owner) {
@@ -56,7 +56,7 @@ async function renderDialog(list = listProjectsByRole.owner) {
   const user = userEvent.setup()
   render(CopyToProjectDialogContent, {
     props: { workflowName: 'relight', mirrorName: 'portraits/relight' },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { user }
 }
@@ -82,7 +82,7 @@ describe('CopyToProjectDialogContent', () => {
     await user.click(copyButton())
 
     await waitFor(() =>
-      expect(workflowCopyApi.fork).toHaveBeenCalledWith(mirror, 'proj-studio')
+      expect(workflowCopyApi.fork).toHaveBeenCalledWith(mirror, 'proj-studio'),
     )
     expect(workflowCopyApi.findMirror).toHaveBeenCalledWith('portraits/relight')
     expect(useToast().toasts).toEqual([
@@ -92,15 +92,15 @@ describe('CopyToProjectDialogContent', () => {
         actions: [
           expect.objectContaining({
             label: 'projects.copy.openCopy',
-            onClick: expect.any(Function)
-          })
-        ]
-      })
+            onClick: expect.any(Function),
+          }),
+        ],
+      }),
     ])
     expect(useProjectsStore().selectedProject?.id).toBe('proj-default')
     expect(openCopiedWorkflow).not.toHaveBeenCalled()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'copy-to-project'
+      key: 'copy-to-project',
     })
   })
 
@@ -119,8 +119,8 @@ describe('CopyToProjectDialogContent', () => {
       expect(openCopiedWorkflow).toHaveBeenCalledWith(
         'proj-studio',
         { ...mirror, id: 'wf-2' },
-        copiedToast.id
-      )
+        copiedToast.id,
+      ),
     )
   })
 
@@ -131,7 +131,7 @@ describe('CopyToProjectDialogContent', () => {
     expect(screen.getByText('projects.copy.noProjectsMessage')).toBeVisible()
     expect(screen.queryByText('projects.copy.intro')).not.toBeInTheDocument()
     expect(
-      screen.queryByText('projects.copy.notCopiedHeading')
+      screen.queryByText('projects.copy.notCopiedHeading'),
     ).not.toBeInTheDocument()
   })
 
@@ -143,8 +143,8 @@ describe('CopyToProjectDialogContent', () => {
 
     await waitFor(() =>
       expect(useToast().toasts).toEqual([
-        expect.objectContaining({ title: 'projects.copy.notSynced' })
-      ])
+        expect.objectContaining({ title: 'projects.copy.notSynced' }),
+      ]),
     )
     expect(workflowCopyApi.fork).not.toHaveBeenCalled()
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
@@ -152,7 +152,7 @@ describe('CopyToProjectDialogContent', () => {
 
   it('stays open with the error when the copy is refused', async () => {
     vi.mocked(workflowCopyApi.fork).mockRejectedValueOnce(
-      new WorkspaceApiError('You do not have access to this workflow', 403)
+      new WorkspaceApiError('You do not have access to this workflow', 403),
     )
     const { user } = await renderDialog()
 
@@ -161,9 +161,9 @@ describe('CopyToProjectDialogContent', () => {
     await waitFor(() =>
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
-          title: 'You do not have access to this workflow'
-        })
-      ])
+          title: 'You do not have access to this workflow',
+        }),
+      ]),
     )
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
     expect(copyButton()).toBeEnabled()
@@ -180,32 +180,32 @@ describe('CopyToProjectDialogContent', () => {
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(failure, {
         errorType: 'failure_copying_workflow',
-        surface: 'workspace'
-      })
+        surface: 'workspace',
+      }),
     )
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ title: 'Network Error' })
+      expect.objectContaining({ title: 'Network Error' }),
     ])
   })
 
   it('forks the project workflow id directly without calling findMirror when sourceWorkflow is provided', async () => {
     vi.mocked(projectsApi.list).mockResolvedValueOnce(
-      structuredClone(listProjectsByRole.owner)
+      structuredClone(listProjectsByRole.owner),
     )
     await useProjectsStore().load()
     vi.mocked(projectWorkflowsApi.fork).mockResolvedValueOnce({
       ...mirror,
       id: 'wf-studio-copy',
-      project_id: 'proj-studio'
+      project_id: 'proj-studio',
     })
     const user = userEvent.setup()
     render(CopyToProjectDialogContent, {
       props: {
         workflowName: 'foo',
         mirrorName: 'foo',
-        sourceWorkflow: { id: 'wf-studio-foo', latestVersion: 4 }
+        sourceWorkflow: { id: 'wf-studio-foo', latestVersion: 4 },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await user.click(copyButton())
@@ -214,8 +214,8 @@ describe('CopyToProjectDialogContent', () => {
       expect(projectWorkflowsApi.fork).toHaveBeenCalledWith(
         'wf-studio-foo',
         { source_version: 4 },
-        'proj-studio'
-      )
+        'proj-studio',
+      ),
     )
     expect(workflowCopyApi.findMirror).not.toHaveBeenCalled()
     expect(workflowCopyApi.fork).not.toHaveBeenCalled()
@@ -223,7 +223,7 @@ describe('CopyToProjectDialogContent', () => {
 
   it('refreshes the workflow list after copying into the currently selected project', async () => {
     vi.mocked(projectsApi.list).mockResolvedValueOnce(
-      structuredClone(listProjectsByRole.owner)
+      structuredClone(listProjectsByRole.owner),
     )
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -234,7 +234,7 @@ describe('CopyToProjectDialogContent', () => {
     vi.mocked(projectWorkflowsApi.fork).mockResolvedValueOnce({
       ...mirror,
       id: 'wf-studio-copy',
-      project_id: 'proj-studio'
+      project_id: 'proj-studio',
     })
     try {
       const user = userEvent.setup()
@@ -242,9 +242,9 @@ describe('CopyToProjectDialogContent', () => {
         props: {
           workflowName: 'foo',
           mirrorName: 'foo',
-          sourceWorkflow: { id: 'wf-studio-foo', latestVersion: 4 }
+          sourceWorkflow: { id: 'wf-studio-foo', latestVersion: 4 },
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       await user.click(copyButton())
@@ -257,7 +257,7 @@ describe('CopyToProjectDialogContent', () => {
 
   it('closes the dialog, reports the error, and avoids a failed toast or event when a post-copy step throws', async () => {
     vi.mocked(projectsApi.list).mockResolvedValueOnce(
-      structuredClone(listProjectsByRole.owner)
+      structuredClone(listProjectsByRole.owner),
     )
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -271,7 +271,7 @@ describe('CopyToProjectDialogContent', () => {
     vi.mocked(projectWorkflowsApi.fork).mockResolvedValueOnce({
       ...mirror,
       id: 'wf-studio-copy',
-      project_id: 'proj-studio'
+      project_id: 'proj-studio',
     })
     try {
       const user = userEvent.setup()
@@ -279,31 +279,31 @@ describe('CopyToProjectDialogContent', () => {
         props: {
           workflowName: 'foo',
           mirrorName: 'foo',
-          sourceWorkflow: { id: 'wf-studio-foo', latestVersion: 4 }
+          sourceWorkflow: { id: 'wf-studio-foo', latestVersion: 4 },
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       await user.click(copyButton())
 
       await waitFor(() =>
         expect(closeSpy).toHaveBeenCalledWith({
-          key: COPY_TO_PROJECT_DIALOG_KEY
-        })
+          key: COPY_TO_PROJECT_DIALOG_KEY,
+        }),
       )
       expect(useToast().toasts).toEqual([])
       expect(reportError).toHaveBeenCalledExactlyOnceWith(toastError, {
         errorType: 'failure_copying_workflow',
-        surface: 'workspace'
+        surface: 'workspace',
       })
       expect(
-        useTelemetry()!.trackProjectsEvent
+        useTelemetry()!.trackProjectsEvent,
       ).toHaveBeenCalledExactlyOnceWith({
         name: 'projects:workflow_copied',
         properties: {
           outcome: 'succeeded',
-          destination_is_default: false
-        }
+          destination_is_default: false,
+        },
       })
     } finally {
       setSelectedProjectId(undefined)

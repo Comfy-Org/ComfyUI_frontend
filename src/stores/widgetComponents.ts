@@ -1,18 +1,18 @@
 import {
   useOutputNameStore,
-  useSubgraphInputNameStore
+  useSubgraphInputNameStore,
 } from './outputNameStore'
 import { useWidgetFolderLockStore } from './widgetFolderLockStore'
 import { useWidgetHeightStore } from './widgetHeightStore'
 
 export const widgetComponentStores = [
   useWidgetFolderLockStore,
-  useWidgetHeightStore
+  useWidgetHeightStore,
 ]
 
 export const nodeComponentStores = [
   ...widgetComponentStores,
-  useOutputNameStore
+  useOutputNameStore,
 ]
 
 export function useWidgetComponents() {
@@ -21,7 +21,7 @@ export function useWidgetComponents() {
 
   function prepareNode(
     properties: Parameters<(typeof stores)[number]['adoptNode']>[2],
-    incoming: Parameters<(typeof stores)[number]['adoptNode']>[2]
+    incoming: Parameters<(typeof stores)[number]['adoptNode']>[2],
   ) {
     for (const { wireKey } of nodeStores) {
       if (!Object.hasOwn(incoming, wireKey)) delete properties[wireKey]
@@ -84,6 +84,6 @@ export function useWidgetComponents() {
     keep,
     move,
     clearNode,
-    clearGraph
+    clearGraph,
   }
 }

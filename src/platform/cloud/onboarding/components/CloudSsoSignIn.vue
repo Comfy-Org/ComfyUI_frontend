@@ -43,7 +43,7 @@ import Message from '@comfyorg/design-system/message/Message'
 import { readSsoHint } from '@/platform/auth/session/ssoReentryStorage'
 import {
   CLOUD_AUTH_FIELD_CLASS,
-  CLOUD_AUTH_LABEL_CLASS
+  CLOUD_AUTH_LABEL_CLASS,
 } from '@/platform/cloud/onboarding/constants/authClasses'
 import type { SsoSignInState } from '@/platform/cloud/onboarding/sso/ssoSignInState'
 import { isSsoBusy } from '@/platform/cloud/onboarding/sso/ssoSignInState'
@@ -53,7 +53,7 @@ const FEEDBACK: Partial<
 > = {
   'not-sso': { key: 'auth.sso.notSso', severity: 'info' },
   'invalid-email': { key: 'auth.sso.invalidEmail', severity: 'error' },
-  unavailable: { key: 'auth.sso.unavailable', severity: 'error' }
+  unavailable: { key: 'auth.sso.unavailable', severity: 'error' },
 }
 
 const { state } = defineProps<{ state: SsoSignInState }>()

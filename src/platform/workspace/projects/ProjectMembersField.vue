@@ -12,7 +12,7 @@
         :anchor-class="
           cn(
             'h-auto min-h-10 flex-wrap gap-1',
-            pendingMembers.length > 0 && 'pl-9'
+            pendingMembers.length > 0 && 'pl-9',
           )
         "
         :input-class="
@@ -160,14 +160,14 @@ import { chipKeyOutcome } from '@/platform/workspace/projects/chipKeyboard'
 import {
   DEFAULT_PROJECT_ROLE,
   projectRoleOptions,
-  toProjectRole
+  toProjectRole,
 } from '@/platform/workspace/projects/projectRoles'
 
 const {
   candidates,
   ownerName,
   ownerEmail,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   candidates: { id: string; name: string; email: string }[]
   ownerName: string
@@ -194,26 +194,26 @@ function chipDomId(memberId: string) {
 const roleOptions = computed(() =>
   projectRoleOptions.map(({ key, value }) => ({
     name: t(`projects.members.roles.${key}`),
-    value
-  }))
+    value,
+  })),
 )
 
 const byId = computed(
-  () => new Map(candidates.map((candidate) => [candidate.id, candidate]))
+  () => new Map(candidates.map((candidate) => [candidate.id, candidate])),
 )
 
 const addedMembers = computed(() =>
   members.value.flatMap(({ user_id, role }) => {
     const candidate = byId.value.get(user_id)
     return candidate ? [{ ...candidate, role }] : []
-  })
+  }),
 )
 
 const pendingMembers = computed(() =>
   pendingIds.value.flatMap((id) => {
     const candidate = byId.value.get(id)
     return candidate ? [candidate] : []
-  })
+  }),
 )
 
 const matches = computed(() => {
@@ -223,7 +223,7 @@ const matches = computed(() => {
     ({ id, name, email }) =>
       !taken.has(id) &&
       (name.toLowerCase().includes(needle) ||
-        email.toLowerCase().includes(needle))
+        email.toLowerCase().includes(needle)),
   )
 })
 
@@ -252,7 +252,7 @@ function onSearchKeydown(event: KeyboardEvent) {
   const outcome = chipKeyOutcome(
     pendingIds.value,
     highlightedId.value,
-    event.key
+    event.key,
   )
   highlightedId.value = outcome.highlighted
   if (outcome.kind === 'ignored') return
@@ -296,7 +296,7 @@ function removePending(id: string, event: Event) {
   pendingIds.value = pendingIds.value.filter((pendingId) => pendingId !== id)
   if (isKeyboardClick(event)) {
     void focusAfterRemoval(
-      nextId && `[data-pending-id="${CSS.escape(nextId)}"] button`
+      nextId && `[data-pending-id="${CSS.escape(nextId)}"] button`,
     )
   }
 }
@@ -329,7 +329,7 @@ function setRole(id: string, value: string | number | undefined) {
   members.value = members.value.map((member) =>
     member.user_id === id
       ? { ...member, role: toProjectRole(value) ?? member.role }
-      : member
+      : member,
   )
 }
 
@@ -337,12 +337,12 @@ function remove(id: string, event: Event) {
   if (disabled) return
   const nextId = idAfter(
     addedMembers.value.map((member) => member.id),
-    id
+    id,
   )
   members.value = members.value.filter((member) => member.user_id !== id)
   if (isKeyboardClick(event)) {
     void focusAfterRemoval(
-      nextId && `${memberRowSelector(nextId)} [data-member-remove]`
+      nextId && `${memberRowSelector(nextId)} [data-member-remove]`,
     )
   }
 }

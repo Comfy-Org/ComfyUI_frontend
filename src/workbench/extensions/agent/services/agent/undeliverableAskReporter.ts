@@ -47,7 +47,7 @@ export function createUndeliverableAskReporter() {
     report(
       data: AgentAskData,
       reason: UndeliverableAskReason,
-      context: UndeliverableAskContext = {}
+      context: UndeliverableAskContext = {},
     ): void {
       if (reportedAskIds.has(data.ask_id)) return
       reportedAskIds.add(data.ask_id)
@@ -70,7 +70,7 @@ export function createUndeliverableAskReporter() {
             ask_kind: data.kind,
             departed_by: departure?.by,
             has_active_turn: context.hasActiveTurn,
-            background_turn_count: context.backgroundTurnCount
+            background_turn_count: context.backgroundTurnCount,
           },
           context: {
             askId: data.ask_id,
@@ -78,9 +78,9 @@ export function createUndeliverableAskReporter() {
             threadId: data.thread_id,
             messageId: data.message_id,
             activeThreadId: context.activeThreadId,
-            activeTurnId: context.activeTurnId
-          }
-        }
+            activeTurnId: context.activeTurnId,
+          },
+        },
       )
     },
     /** Says whether an ask reported as lost still reached the user. */
@@ -93,11 +93,11 @@ export function createUndeliverableAskReporter() {
         errorType: 'agent_undeliverable_approval_ask_shown',
         level: 'warning',
         tags: { reason: lost.reason },
-        context: { askId, msSinceLost: Date.now() - lost.lostAt }
+        context: { askId, msSinceLost: Date.now() - lost.lostAt },
       })
     },
     reset(): void {
       reportedAskIds.clear()
-    }
+    },
   }
 }

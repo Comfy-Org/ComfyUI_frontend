@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
@@ -10,11 +10,11 @@ test.describe('Workflow tabs - canvas ownership', { tag: '@canvas' }, () => {
   })
 
   test('Repaints and persists the workflow opened after a store-only activation', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'issue',
-      description: 'https://linear.app/comfyorg/issue/PM-875'
+      description: 'https://linear.app/comfyorg/issue/PM-875',
     })
 
     await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(7)
@@ -27,7 +27,7 @@ test.describe('Workflow tabs - canvas ownership', { tag: '@canvas' }, () => {
       const workflowStore = (window.app!.extensionManager as WorkspaceStore)
         .workflow
       const target = workflowStore.openWorkflows.find((workflow) =>
-        workflow.path.includes('workflow-a')
+        workflow.path.includes('workflow-a'),
       )
       if (!target) throw new Error('workflow-a is not open')
       await workflowStore.openWorkflow(target)

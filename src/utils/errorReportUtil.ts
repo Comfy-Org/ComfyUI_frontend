@@ -5,7 +5,7 @@ import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   sanitizeArgv,
   sanitizeDiagnosticText,
-  sanitizeSecrets
+  sanitizeSecrets,
 } from '@/platform/telemetry/redact'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -41,8 +41,8 @@ function renderSource(source: ReportSource, render: () => string): string {
       new Error(`Could not render diagnostic report section: ${source}`),
       {
         surface: 'platform',
-        errorType: 'error_rendering_diagnostic_report_source'
-      }
+        errorType: 'error_rendering_diagnostic_report_source',
+      },
     )
     return SOURCE_UNAVAILABLE
   }
@@ -60,7 +60,7 @@ export function generateErrorReport(error: ErrorReportData): string {
       'json',
       serialized.length > MAX_JSON_LENGTH
         ? 'Workflow too large. Please manually upload the workflow from local file system.'
-        : serialized
+        : serialized,
     )
   })
   const system = renderSource('system', () => {
@@ -86,9 +86,9 @@ export function generateErrorReport(error: ErrorReportData): string {
       'text',
       truncate(
         sanitizeDiagnosticText(error.traceback || 'No stack trace available'),
-        MAX_SECTION_CHARS
-      )
-    )
+        MAX_SECTION_CHARS,
+      ),
+    ),
   )
 
   const explanation =
@@ -121,9 +121,9 @@ ${renderSource(
   - **VRAM Free:** ${device.vram_free}
   - **Torch VRAM Total:** ${device.torch_vram_total}
   - **Torch VRAM Free:** ${device.torch_vram_free}
-`
+`,
       )
-      .join('\n') ?? SOURCE_UNAVAILABLE
+      .join('\n') ?? SOURCE_UNAVAILABLE,
 )}
 ## Logs
 ${logs}

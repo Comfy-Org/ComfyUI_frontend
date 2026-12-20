@@ -81,7 +81,7 @@ describe('flatAndCategorizeSelectedItems', () => {
     const result = flatAndCategorizeSelectedItems([
       testNode1,
       testGroup1,
-      testNode3
+      testNode3,
     ])
 
     expect(result.all).toContain(testNode1)
@@ -113,13 +113,13 @@ describe('flatAndCategorizeSelectedItems', () => {
       pos: [0, 0],
       boundingRect: [0, 0, 100, 100],
       move: vi.fn(),
-      snapToGrid: () => false
+      snapToGrid: () => false,
     }
 
     const result = flatAndCategorizeSelectedItems([
       testNode1,
       unknownItem,
-      testGroup1
+      testGroup1,
     ])
 
     expect(result.nodes).toEqual([testNode1])

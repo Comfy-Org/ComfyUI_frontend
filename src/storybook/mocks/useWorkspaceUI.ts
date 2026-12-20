@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 
 import type {
   WorkspaceRole,
-  WorkspaceType
+  WorkspaceType,
 } from '@/platform/workspace/api/workspaceApi'
 
 export interface WorkspaceUIMockState {
@@ -12,7 +12,7 @@ export interface WorkspaceUIMockState {
 
 const defaultState: WorkspaceUIMockState = {
   workspaceType: 'team',
-  workspaceRole: 'owner'
+  workspaceRole: 'owner',
 }
 
 const state = ref<WorkspaceUIMockState>({ ...defaultState })
@@ -31,7 +31,7 @@ export function useWorkspaceUI() {
         state.value.workspaceRole === 'member',
       canViewPendingInvites:
         state.value.workspaceType === 'team' &&
-        state.value.workspaceRole === 'owner'
-    }))
+        state.value.workspaceRole === 'owner',
+    })),
   }
 }

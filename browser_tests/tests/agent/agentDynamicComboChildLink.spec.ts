@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 
 import {
   CHILD,
-  dynamicComboChildLinkTest as test
+  dynamicComboChildLinkTest as test,
 } from '@e2e/fixtures/agentDynamicComboChildLinkFixture'
 
 test.describe(
@@ -12,7 +12,7 @@ test.describe(
     test.describe.configure({ timeout: 60_000 })
 
     test('reaches the document the agent reads, and so does its removal', async ({
-      dynamicComboChildLink
+      dynamicComboChildLink,
     }) => {
       await test.step("the agent selects 'match size', growing the child on the canvas only", async () => {
         dynamicComboChildLink.selectMatchSize()
@@ -44,5 +44,5 @@ test.describe(
       expect(dynamicComboChildLink.projectedLinkIds()).toEqual([])
       expect(dynamicComboChildLink.humanOpFailures()).toEqual([])
     })
-  }
+  },
 )

@@ -38,7 +38,7 @@ const {
   open,
   jobId = null,
   workflowId,
-  referenceElement = null
+  referenceElement = null,
 } = defineProps<{
   open: boolean
   jobId?: string | null

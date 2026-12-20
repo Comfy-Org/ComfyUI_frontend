@@ -33,11 +33,11 @@ test.describe(
   () => {
     test.use({
       conversationCase: 'agent-rec-text-only-answer',
-      humanOpsHost: 'apply'
+      humanOpsHost: 'apply',
     })
 
     test('a node placed through the search box is still selectable after a browser reload', async ({
-      agentConversation
+      agentConversation,
     }, testInfo) => {
       test.setTimeout(120_000)
 
@@ -48,14 +48,14 @@ test.describe(
           const added =
             await agentConversation.addNoteThroughSearchBox(PLACEMENT)
           await expect(
-            agentConversation.vueNodes.getNodeLocator(added)
+            agentConversation.vueNodes.getNodeLocator(added),
           ).toBeVisible()
           const outcomes = await agentConversation.waitForHumanOps(1)
           expect(
-            outcomes.filter((outcome) => outcome.outcome === 'rejected')
+            outcomes.filter((outcome) => outcome.outcome === 'rejected'),
           ).toEqual([])
           expect(
-            outcomes.some((outcome) => outcome.outcome === 'applied')
+            outcomes.some((outcome) => outcome.outcome === 'applied'),
           ).toBe(true)
           expect(agentConversation.placementWasGhosted).toBe(true)
           return added
@@ -63,13 +63,13 @@ test.describe(
 
       await test.step('neither the live canvas nor the document kept the flag', async () => {
         await expect(
-          agentConversation.vueNodes.getNodeLocator(nodeId)
+          agentConversation.vueNodes.getNodeLocator(nodeId),
         ).not.toHaveAttribute('data-ghost')
         await expect
           .poll(() => agentConversation.hostNode(nodeId))
           .toBeDefined()
         expect(
-          agentConversation.hostNode(nodeId)?.flags ?? {}
+          agentConversation.hostNode(nodeId)?.flags ?? {},
         ).not.toHaveProperty('ghost')
       })
 
@@ -97,7 +97,7 @@ test.describe(
     })
 
     test('a node the agent adds carrying a ghost flag is not handed back as a ghost', async ({
-      agentConversation
+      agentConversation,
     }, testInfo) => {
       test.setTimeout(120_000)
 
@@ -109,10 +109,10 @@ test.describe(
             await agentConversation.addNoteThroughSearchBox(PLACEMENT)
           const outcomes = await agentConversation.waitForHumanOps(1)
           expect(
-            outcomes.filter((outcome) => outcome.outcome === 'rejected')
+            outcomes.filter((outcome) => outcome.outcome === 'rejected'),
           ).toEqual([])
           expect(
-            outcomes.some((outcome) => outcome.outcome === 'applied')
+            outcomes.some((outcome) => outcome.outcome === 'applied'),
           ).toBe(true)
           expect(agentConversation.placementWasGhosted).toBe(true)
           return added
@@ -142,16 +142,16 @@ test.describe(
               ...source,
               id: replacementId,
               pos,
-              flags: { ...source.flags, ghost: true }
-            }
-          }
+              flags: { ...source.flags, ghost: true },
+            },
+          },
         ])
         expect(agentConversation.hostNode(replacementId)?.flags).toHaveProperty(
           'ghost',
-          true
+          true,
         )
         await expect(
-          agentConversation.vueNodes.getNodeLocator(replacementId)
+          agentConversation.vueNodes.getNodeLocator(replacementId),
         ).toBeVisible()
       })
 
@@ -166,5 +166,5 @@ test.describe(
         await expect(node).toHaveAttribute('data-emphasized', 'true')
       })
     })
-  }
+  },
 )

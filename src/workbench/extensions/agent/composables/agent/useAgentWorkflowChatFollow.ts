@@ -65,13 +65,13 @@ type FollowDeps = {
   refreshCloudWorkflowListing: () => Promise<CloudWorkflowRefreshOutcome>
   refreshHistory: (
     uiTreatment?: 'error_overlay' | 'none',
-    workflowId?: string
+    workflowId?: string,
   ) => Promise<ThreadListing['status'] | 'superseded'>
   isHistoryComplete?: (workflowId: string) => boolean
   loadThread: (
     threadId: string,
     isCurrent: () => boolean,
-    options: { keepOpenChatUntilLoaded: boolean }
+    options: { keepOpenChatUntilLoaded: boolean },
   ) => Promise<boolean>
   isThreadMissing?: (threadId: string) => boolean
   showBlankChat: () => void
@@ -79,7 +79,7 @@ type FollowDeps = {
   trackChatOpenFailed?: (reason: AgentChatOpenFailureReason) => void
   restoreThreadWorkflow: (
     workflowId: string | undefined,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ) => Promise<boolean> | boolean
   adoptWorkflowTarget: (workflow: ComfyWorkflow, workflowId: string) => void
   adoptRestoredWorkflowTab: (workflowId: string) => void
@@ -87,7 +87,7 @@ type FollowDeps = {
 
 function requestedState(
   state: FollowState,
-  event: Extract<FollowEvent, { type: 'requested' }>
+  event: Extract<FollowEvent, { type: 'requested' }>,
 ): FollowState {
   const generation = state.generation + 1
   return event.heldBack
@@ -97,13 +97,13 @@ function requestedState(
         generation,
         workflow: event.workflow,
         list: 'hidden',
-        opening: null
+        opening: null,
       }
 }
 
 function listChangedState(
   state: FollowState,
-  event: Extract<FollowEvent, { type: 'list_changed' }>
+  event: Extract<FollowEvent, { type: 'list_changed' }>,
 ): FollowState {
   if (state.status !== 'following' || state.generation !== event.generation)
     return state
@@ -112,7 +112,7 @@ function listChangedState(
 
 function openingStartedState(
   state: FollowState,
-  event: Extract<FollowEvent, { type: 'opening_started' }>
+  event: Extract<FollowEvent, { type: 'opening_started' }>,
 ): FollowState {
   if (state.status !== 'following' || state.generation !== event.generation)
     return state
@@ -121,7 +121,7 @@ function openingStartedState(
 
 function openingFailedState(
   state: FollowState,
-  event: Extract<FollowEvent, { type: 'opening_failed' }>
+  event: Extract<FollowEvent, { type: 'opening_failed' }>,
 ): FollowState {
   if (state.status !== 'following' || state.generation !== event.generation)
     return state
@@ -130,7 +130,7 @@ function openingFailedState(
 
 function openingDoneState(
   state: FollowState,
-  event: Extract<FollowEvent, { type: 'opening_done' }>
+  event: Extract<FollowEvent, { type: 'opening_done' }>,
 ): FollowState {
   return state.status === 'following' && state.generation === event.generation
     ? { status: 'idle', generation: state.generation }
@@ -144,12 +144,12 @@ function abandonedState(state: FollowState): FollowState {
 }
 
 function describeLanding(
-  followed: Extract<FollowState, { status: 'following' }>
+  followed: Extract<FollowState, { status: 'following' }>,
 ): FollowLanding | null {
   if (followed.list === 'hidden' || followed.opening !== null) return null
   return {
     workflowName: followed.workflow.filename,
-    status: followed.list
+    status: followed.list,
   }
 }
 
@@ -182,7 +182,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
 
   function consumeRejectedOpening(
     generation: number,
-    threadId: string
+    threadId: string,
   ): boolean {
     if (
       rejectedOpening?.generation !== generation ||
@@ -195,7 +195,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
 
   function isConfirmedForWorkflow(
     threadId: string,
-    workflowId: string
+    workflowId: string,
   ): boolean {
     return deps
       .chatsFor(workflowId)
@@ -205,7 +205,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
   function chatBelongsToOtherWorkflow(
     threadId: string,
     expectedWorkflowId: string,
-    sessionWorkflowId?: string
+    sessionWorkflowId?: string,
   ): boolean {
     if (sessionWorkflowId !== undefined)
       return sessionWorkflowId !== expectedWorkflowId
@@ -230,7 +230,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
 
   function canOpen(
     operation: FollowOperation,
-    ignoreDraftGate = false
+    ignoreDraftGate = false,
   ): boolean {
     if (!isCurrent(operation) || deps.currentThreadId() !== null) return false
     return ignoreDraftGate || !deps.userEngaged()
@@ -239,7 +239,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
   function isOpeningWanted(
     operation: FollowOperation,
     threadId: string,
-    ignoreDraftGate = false
+    ignoreDraftGate = false,
   ): boolean {
     if (!isCurrent(operation)) return false
     const activeThreadId = deps.currentThreadId()
@@ -252,7 +252,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
   }
 
   async function lookUpWorkflow(
-    workflow: ComfyWorkflow
+    workflow: ComfyWorkflow,
   ): Promise<WorkflowLookup> {
     const existing = deps.cloudIdFor(workflow)
     if (existing !== undefined) return { status: 'found', workflowId: existing }
@@ -266,33 +266,33 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
   async function openFollowedChat(
     operation: FollowOperation,
     opening: Opening,
-    isStillWanted: () => boolean
+    isStillWanted: () => boolean,
   ): Promise<OpeningOutcome> {
     rejectedOpening = null
     dispatch({
       type: 'opening_started',
       generation: operation.generation,
-      opening
+      opening,
     })
     const opened = await deps.loadThread(opening.threadId, isStillWanted, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     const rejected = consumeRejectedOpening(
       operation.generation,
-      opening.threadId
+      opening.threadId,
     )
     if (!isStillWanted()) return 'settled'
     if (rejected) {
       dispatch({
         type: 'opening_failed',
-        generation: operation.generation
+        generation: operation.generation,
       })
       return 'mismatched'
     }
     if (!opened) {
       dispatch({
         type: 'opening_failed',
-        generation: operation.generation
+        generation: operation.generation,
       })
       return 'failed'
     }
@@ -302,7 +302,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
   }
 
   function rememberedChat(
-    workflow: ComfyWorkflow
+    workflow: ComfyWorkflow,
   ): { threadId: string; workflowId: string } | undefined {
     const workflowId = deps.cloudIdFor(workflow)
     if (workflowId === undefined) return undefined
@@ -319,19 +319,19 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     dispatch({
       type: 'list_changed',
       generation: operation.generation,
-      list
+      list,
     })
   }
 
   function showFailed(
     operation: FollowOperation,
-    reason: AgentChatOpenFailureReason
+    reason: AgentChatOpenFailureReason,
   ): void {
     const before = state.value
     dispatch({
       type: 'list_changed',
       generation: operation.generation,
-      list: 'failed'
+      list: 'failed',
     })
     const after = state.value
     if (
@@ -344,14 +344,14 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
 
   function nextCandidateChat(
     workflowId: string,
-    excludedThreadIds: ReadonlySet<string>
+    excludedThreadIds: ReadonlySet<string>,
   ): ChatSession | undefined {
     return deps
       .chatsFor(workflowId)
       .find(
         (chat) =>
           !excludedThreadIds.has(chat.id) &&
-          !chatBelongsToOtherWorkflow(chat.id, workflowId, chat.workflowId)
+          !chatBelongsToOtherWorkflow(chat.id, workflowId, chat.workflowId),
       )
   }
 
@@ -361,7 +361,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     excluded: Set<string>,
     mismatched: Set<string>,
     complete: boolean,
-    ignoreDraftGate = false
+    ignoreDraftGate = false,
   ): Promise<void> {
     for (
       let candidate = nextCandidateChat(workflowId, excluded);
@@ -375,7 +375,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
       const outcome = await openFollowedChat(
         operation,
         { threadId: candidate.id, workflowId },
-        () => isOpeningWanted(operation, candidate.id, ignoreDraftGate)
+        () => isOpeningWanted(operation, candidate.id, ignoreDraftGate),
       )
       if (outcome === 'settled') return
       if (outcome === 'mismatched') {
@@ -395,20 +395,20 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
         (chat) =>
           !mismatched.has(chat.id) &&
           !chatBelongsToOtherWorkflow(chat.id, workflowId, chat.workflowId) &&
-          !deps.isThreadMissing?.(chat.id)
+          !deps.isThreadMissing?.(chat.id),
       )
     if (complete && !hasUnconfirmed)
       dispatch({ type: 'opening_done', generation: operation.generation })
     else
       showFailed(
         operation,
-        complete ? 'chat_unconfirmed' : 'history_incomplete'
+        complete ? 'chat_unconfirmed' : 'history_incomplete',
       )
   }
 
   function isRefreshComplete(
     outcome: ThreadListing['status'] | 'superseded',
-    workflowId: string
+    workflowId: string,
   ): boolean {
     return (
       outcome === 'complete' ||
@@ -424,7 +424,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     excluded: Set<string>,
     mismatched: Set<string>,
     refreshing: Promise<ThreadListing['status'] | 'superseded'>,
-    ignoreDraftGate: boolean
+    ignoreDraftGate: boolean,
   ): Promise<void> {
     excluded.add(missingThreadId)
     showList(operation, 'loading')
@@ -436,7 +436,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
       excluded,
       mismatched,
       isRefreshComplete(refreshOutcome, workflowId),
-      ignoreDraftGate
+      ignoreDraftGate,
     )
   }
 
@@ -445,10 +445,10 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     workflowId: string,
     failedThreadId?: string,
     ignoreDraftGate = false,
-    mismatched = new Set<string>()
+    mismatched = new Set<string>(),
   ): Promise<void> {
     const excluded = new Set(
-      failedThreadId === undefined ? [] : [failedThreadId]
+      failedThreadId === undefined ? [] : [failedThreadId],
     )
     const candidate = nextCandidateChat(workflowId, excluded)
     if (candidate === undefined)
@@ -457,7 +457,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
         workflowId,
         failedThreadId,
         ignoreDraftGate,
-        mismatched
+        mismatched,
       )
     if (!canOpen(operation, ignoreDraftGate)) {
       retireIfCurrent(operation)
@@ -467,7 +467,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     const outcome = await openFollowedChat(
       operation,
       { threadId: candidate.id, workflowId },
-      () => isOpeningWanted(operation, candidate.id, ignoreDraftGate)
+      () => isOpeningWanted(operation, candidate.id, ignoreDraftGate),
     )
     if (outcome === 'settled') return
     if (outcome === 'mismatched') mismatched.add(candidate.id)
@@ -482,7 +482,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
       excluded,
       mismatched,
       refreshing,
-      ignoreDraftGate
+      ignoreDraftGate,
     )
   }
 
@@ -495,10 +495,10 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     workflowId: string,
     failedThreadId?: string,
     ignoreDraftGate = false,
-    mismatched = new Set<string>()
+    mismatched = new Set<string>(),
   ): Promise<void> {
     const excluded = new Set(
-      failedThreadId === undefined ? [] : [failedThreadId]
+      failedThreadId === undefined ? [] : [failedThreadId],
     )
     showList(operation, 'loading')
     const outcome = await deps.refreshHistory('none', workflowId)
@@ -509,7 +509,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
       excluded,
       mismatched,
       isRefreshComplete(outcome, workflowId),
-      ignoreDraftGate
+      ignoreDraftGate,
     )
   }
 
@@ -524,7 +524,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     operation: FollowOperation,
     failedThreadId?: string,
     ignoreDraftGate = false,
-    mismatched = new Set<string>()
+    mismatched = new Set<string>(),
   ): Promise<void> {
     if (!canOpen(operation, ignoreDraftGate)) {
       retireIfCurrent(operation)
@@ -553,29 +553,29 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
         workflowId,
         failedThreadId,
         ignoreDraftGate,
-        mismatched
+        mismatched,
       )
     await landOnFreshChats(
       operation,
       workflowId,
       failedThreadId,
       ignoreDraftGate,
-      mismatched
+      mismatched,
     )
   }
 
   async function openRemembered(
     operation: FollowOperation,
-    remembered: Opening
+    remembered: Opening,
   ): Promise<{ threadId: string; mismatched: boolean } | null> {
     const outcome = await openFollowedChat(operation, remembered, () =>
-      isOpeningWanted(operation, remembered.threadId)
+      isOpeningWanted(operation, remembered.threadId),
     )
     if (outcome === 'settled') return null
     deps.forgetOpenChat(remembered.threadId)
     return {
       threadId: remembered.threadId,
-      mismatched: outcome === 'mismatched'
+      mismatched: outcome === 'mismatched',
     }
   }
 
@@ -638,7 +638,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
 
   function restoreChatWorkflow(
     workflowId: string | undefined,
-    navigationCurrent: () => boolean
+    navigationCurrent: () => boolean,
   ): Promise<boolean> | boolean {
     const followed = state.value
     if (
@@ -651,12 +651,12 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
       workflowId !== followed.opening.workflowId &&
       !isConfirmedForWorkflow(
         followed.opening.threadId,
-        followed.opening.workflowId
+        followed.opening.workflowId,
       )
     ) {
       rejectedOpening = {
         generation: followed.generation,
-        threadId: followed.opening.threadId
+        threadId: followed.opening.threadId,
       }
       return false
     }
@@ -680,7 +680,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     state.value.opening !== null &&
     state.value.workflow.path === deps.activeWorkflow()?.path
       ? state.value.workflow.filename
-      : undefined
+      : undefined,
   )
 
   return {
@@ -692,6 +692,6 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     activeWorkflowChanged,
     userEngagementChanged,
     isOpeningThread,
-    restoreChatWorkflow
+    restoreChatWorkflow,
   }
 }

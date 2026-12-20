@@ -9,12 +9,12 @@ export function seedRequiredInputMissingNodeError(
   store: ExecutionErrorStore,
   rootGraphId: RootGraphId,
   executionId: NodeExecutionId,
-  inputName: string
+  inputName: string,
 ): void {
   store.recordNodeErrors(rootGraphId, {
     [executionId]: nodeError(
       [validationError('required_input_missing', inputName, {}, 'Missing', '')],
-      'TestNode'
-    )
+      'TestNode',
+    ),
   })
 }

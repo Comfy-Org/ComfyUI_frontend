@@ -4,7 +4,7 @@ import { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import { setRevealedLinks } from '@/lib/litegraph/src/canvas/linkRevealState'
 import {
   isRerouteVisibleForLinkDrag,
-  resolvePointerTarget
+  resolvePointerTarget,
 } from '@/renderer/extensions/vueNodes/composables/useSlotLinkInteraction'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -32,7 +32,7 @@ describe('isRerouteVisibleForLinkDrag', () => {
     assert.exists(tail, 'Missing floating tail')
     expect(targets[1].disconnectInput(0, true)).toBe(true)
     useLinkPresentationStore().patch(graphScopeOf(graph), hidden.id, {
-      hidden: true
+      hidden: true,
     })
 
     expect(shared.floatingLinkIds.size).toBe(1)

@@ -9,11 +9,11 @@ import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGrap
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type {
   MissingNodeType,
-  NodeReplacement
+  NodeReplacement,
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import {
   collectAllNodes,
-  getExecutionIdByNode
+  getExecutionIdByNode,
 } from '@/utils/graphTraversalUtil'
 import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { getCoreEquivalent } from './coreEquivalentAllowlist'
@@ -23,20 +23,20 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 function replacementFieldsFor(replacement: NodeReplacement | null) {
   return {
     isReplaceable: replacement !== null,
-    replacement: replacement ?? undefined
+    replacement: replacement ?? undefined,
   }
 }
 
 export function missingNodeReplacementFields(
   type: string,
-  saved?: Parameters<typeof getCoreEquivalent>[0] | null
+  saved?: Parameters<typeof getCoreEquivalent>[0] | null,
 ) {
   const candidate = saved ? getCoreEquivalent(saved) : null
   return {
     editorReplacementCandidate: candidate ?? undefined,
     ...replacementFieldsFor(
-      useNodeReplacementStore().resolveMissingNodeReplacement(type, candidate)
-    )
+      useNodeReplacementStore().resolveMissingNodeReplacement(type, candidate),
+    ),
   }
 }
 
@@ -44,7 +44,7 @@ function withCurrentReplacement(nodeType: MissingNodeType): MissingNodeType {
   if (typeof nodeType === 'string') return nodeType
   const replacement = useNodeReplacementStore().resolveMissingNodeReplacement(
     nodeType.type,
-    nodeType.editorReplacementCandidate
+    nodeType.editorReplacementCandidate,
   )
   return { ...nodeType, ...replacementFieldsFor(replacement) }
 }
@@ -81,7 +81,7 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
       type: originalType,
       nodeId: executionId ?? String(node.id),
       cnrId,
-      ...missingNodeReplacementFields(originalType, node.last_serialization)
+      ...missingNodeReplacementFields(originalType, node.last_serialization),
     })
   }
 
@@ -112,7 +112,7 @@ export function refreshMissingNodeReplacements(): void {
     const pending = workflow.pendingWarnings?.missingNodeTypes
     if (!pending) continue
     updatePendingWarnings(workflow, {
-      missingNodeTypes: pending.map(withCurrentReplacement)
+      missingNodeTypes: pending.map(withCurrentReplacement),
     })
   }
 }

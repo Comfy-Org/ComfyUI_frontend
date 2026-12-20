@@ -25,7 +25,7 @@ export interface FollowerSessionRegistry<T> {
 
 /** Owns one session: created on the first claim, disposed on the last release. */
 export function createFollowerSessionRegistry<T>(
-  create: () => { session: T; dispose: () => void }
+  create: () => { session: T; dispose: () => void },
 ): FollowerSessionRegistry<T> {
   const holders = new Map<string | null, Set<object>>()
   let entry: { session: T; dispose: () => void } | null = null
@@ -54,7 +54,7 @@ export function createFollowerSessionRegistry<T>(
         assert(
           totalHolders() === 0,
           `minted a follower session while holders were already recorded — the registry owns one session per document and never mints a second replica for it, see ${ADR} Decision 3`,
-          { holders: totalHolders(), documentId }
+          { holders: totalHolders(), documentId },
         )
         minting = true
         try {
@@ -76,7 +76,7 @@ export function createFollowerSessionRegistry<T>(
           if (released) {
             assert(
               false,
-              `released the same follower session lease twice — a lease handle is released once; a repeat release must not decrement the holder count, see ${ADR} Decision 1`
+              `released the same follower session lease twice — a lease handle is released once; a repeat release must not decrement the holder count, see ${ADR} Decision 1`,
             )
             return
           }
@@ -86,7 +86,7 @@ export function createFollowerSessionRegistry<T>(
           holders.get(documentId)?.delete(handle)
           if (holders.get(documentId)?.size === 0) holders.delete(documentId)
           if (totalHolders() === 0) disposeEntry()
-        }
+        },
       }
     },
     heldDocumentIds() {
@@ -100,6 +100,6 @@ export function createFollowerSessionRegistry<T>(
     },
     destroy() {
       disposeEntry()
-    }
+    },
   }
 }

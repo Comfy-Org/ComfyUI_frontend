@@ -88,12 +88,12 @@ import { computed } from 'vue'
 
 import type {
   BillingAuthenticationState,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 
 import type {
   BillingAddressChange,
-  StripePaymentPhase
+  StripePaymentPhase,
 } from '#/billing/stripe/stripePaymentPhase'
 import CheckoutButton from './CheckoutButton.vue'
 import CheckoutPaymentForm from './CheckoutPaymentForm.vue'
@@ -120,7 +120,7 @@ const {
   embeddedCheckoutEnabled,
   reconciliationOperationId,
   authenticationState,
-  authenticationError
+  authenticationError,
 } = defineProps<{
   payAction: CheckoutPayAction
   collectAddress: boolean
@@ -145,12 +145,12 @@ const {
 const formQuote = computed(() =>
   payAction === 'form' || (collectAddress && payAction === 'pay')
     ? previewData
-    : null
+    : null,
 )
 const paymentFormKey = computed(() =>
   collectAddress
     ? 'address'
-    : `${formQuote.value?.quote_id}:${formQuote.value?.quote_version}`
+    : `${formQuote.value?.quote_id}:${formQuote.value?.quote_version}`,
 )
 
 const emit = defineEmits<{

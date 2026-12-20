@@ -38,9 +38,9 @@ const handleConflictInfoClick = () => {
   window.open(
     buildDocsUrl('/troubleshooting/custom-node-issues', {
       campaign: 'node_conflict_footer',
-      includeLocale: true
+      includeLocale: true,
     }),
-    '_blank'
+    '_blank',
   )
 }
 const handleButtonClick = () => {

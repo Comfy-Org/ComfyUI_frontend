@@ -6,7 +6,7 @@ import { createI18n } from 'vue-i18n'
 
 import {
   clearRootLinkReveals,
-  isLinkRevealed
+  isLinkRevealed,
 } from '@/lib/litegraph/src/canvas/linkRevealState'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { app } from '@/scripts/app'
@@ -14,7 +14,7 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -30,14 +30,14 @@ vi.mock(
     useSlotLinkInteraction: () => ({
       onClick: vi.fn(),
       onDoubleClick: vi.fn(),
-      onPointerDown: vi.fn()
-    })
-  })
+      onPointerDown: vi.fn(),
+    }),
+  }),
 )
 
 const SCOPE = {
   rootGraphId: toRootGraphId('root-a'),
-  owningGraphId: toOwningGraphId('root-a')
+  owningGraphId: toOwningGraphId('root-a'),
 }
 
 beforeEach(() => {
@@ -52,7 +52,7 @@ afterEach(() => {
 describe('slot reveal error recovery', () => {
   it.for([
     ['input', InputSlot],
-    ['output', OutputSlot]
+    ['output', OutputSlot],
   ] as const)(
     'clears the hovered %s slot reveal on a descendant render error',
     async ([, Component]) => {
@@ -71,7 +71,7 @@ describe('slot reveal error recovery', () => {
         originSlot: 0,
         targetNodeId: toNodeId(2),
         targetSlot: 0,
-        type: 'MODEL'
+        type: 'MODEL',
       })
       useLinkPresentationStore().patch(SCOPE, linkId, { hidden: true })
 
@@ -82,19 +82,19 @@ describe('slot reveal error recovery', () => {
           slotData: {
             name: 'model',
             type: 'MODEL',
-            boundingRect: [0, 0, 0, 0]
-          }
+            boundingRect: [0, 0, 0, 0],
+          },
         },
         global: {
           plugins: [
             createI18n({
               legacy: false,
               locale: 'en',
-              messages: { en: enMessages }
-            })
+              messages: { en: enMessages },
+            }),
           ],
-          stubs: { SlotConnectionDot }
-        }
+          stubs: { SlotConnectionDot },
+        },
       })
       await user.hover(screen.getByText('Connection dot'))
       expect(isLinkRevealed(SCOPE.rootGraphId, linkId)).toBe(true)
@@ -107,6 +107,6 @@ describe('slot reveal error recovery', () => {
       expect(isLinkRevealed(SCOPE.rootGraphId, linkId)).toBe(false)
       expect(app.canvas.setDirty).toHaveBeenCalledWith(false, true)
       expect(console.error).toHaveBeenCalledWith(error)
-    }
+    },
   )
 })

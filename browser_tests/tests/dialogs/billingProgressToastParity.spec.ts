@@ -7,7 +7,7 @@ import type {
   Plan,
   PreviewSubscribeResponse,
   SavedPaymentMethod,
-  SubscribeResponse
+  SubscribeResponse,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
@@ -15,7 +15,7 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import {
   cloudAppExpect,
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { CancelSubscriptionDialog } from '@e2e/fixtures/components/CancelSubscriptionDialog'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
@@ -46,7 +46,7 @@ function annualPlan(
   tier: Plan['tier'],
   priceCents: number,
   creditsCents: number,
-  decision: Pick<Plan, 'action' | 'denied_reason'>
+  decision: Pick<Plan, 'action' | 'denied_reason'>,
 ): Plan {
   return {
     ...decision,
@@ -60,8 +60,8 @@ function annualPlan(
     seat_summary: {
       seat_count: 1,
       total_cost_cents: priceCents,
-      total_credits_cents: creditsCents
-    }
+      total_credits_cents: creditsCents,
+    },
   }
 }
 
@@ -70,19 +70,19 @@ const STANDARD_ANNUAL_PLAN = annualPlan(
   'STANDARD',
   19_200,
   4_200,
-  { action: 'none', denied_reason: 'same_plan' }
+  { action: 'none', denied_reason: 'same_plan' },
 )
 const CREATOR_ANNUAL_PLAN = annualPlan(
   'creator-annual',
   'CREATOR',
   33_600,
   7_400,
-  { action: 'change' }
+  { action: 'change' },
 )
 
 const PLAN_CATALOG = {
   current_plan_slug: 'standard-annual',
-  plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN]
+  plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN],
 } satisfies BillingPlansResponse
 
 const UPGRADE_QUOTE = {
@@ -94,7 +94,7 @@ const UPGRADE_QUOTE = {
   cost_next_period_cents: CREATOR_ANNUAL_PLAN.price_cents,
   credits_today_cents: CREATOR_ANNUAL_PLAN.credits_cents,
   credits_next_period_cents: CREATOR_ANNUAL_PLAN.credits_cents,
-  new_plan: CREATOR_ANNUAL_PLAN
+  new_plan: CREATOR_ANNUAL_PLAN,
 } satisfies PreviewSubscribeResponse
 
 const ACTIVE_STANDARD = {
@@ -112,7 +112,7 @@ const ACTIVE_STANDARD = {
   scheduled_change: null,
   next_charge: null,
   max_seats: 1,
-  occupied_seats: 1
+  occupied_seats: 1,
 } satisfies BillingStatusResponse
 
 const SAVED_CARD = {
@@ -120,31 +120,31 @@ const SAVED_CARD = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: true
+  is_default: true,
 } satisfies SavedPaymentMethod
 
 const PROCESSING_OPERATION = {
   id: OPERATION_ID,
   status: 'pending',
-  started_at: '2026-09-21T00:00:00Z'
+  started_at: '2026-09-21T00:00:00Z',
 } satisfies BillingOpStatusResponse
 
 const VERIFICATION_OPERATION = {
   ...PROCESSING_OPERATION,
-  action_url: HOSTED_PAYMENT_URL
+  action_url: HOSTED_PAYMENT_URL,
 } satisfies BillingOpStatusResponse
 
 /** A checkout whose hosted tab was closed before a card was entered. */
 const PARKED_OPERATION = {
   ...PROCESSING_OPERATION,
-  phase: 'awaiting_payment_method'
+  phase: 'awaiting_payment_method',
 } satisfies BillingOpStatusResponse
 
 const SETTLED_OPERATION = {
   id: OPERATION_ID,
   status: 'succeeded',
   started_at: '2026-09-21T00:00:00Z',
-  completed_at: '2026-09-21T00:00:05Z'
+  completed_at: '2026-09-21T00:00:05Z',
 } satisfies BillingOpStatusResponse
 
 /** A stand-in backend whose next read reflects what the test moved it to. */
@@ -166,9 +166,9 @@ async function setupToastParity(
     operation = PROCESSING_OPERATION,
     subscribeResponse = {
       billing_op_id: OPERATION_ID,
-      status: 'pending_payment'
-    }
-  }: ToastSetup
+      status: 'pending_payment',
+    },
+  }: ToastSetup,
 ): Promise<BillingServer> {
   const ws = workspace('personal', 'owner')
   const server: BillingServer = { status, operation }
@@ -183,38 +183,40 @@ async function setupToastParity(
       member({
         email: CLOUD_SELF_EMAIL,
         role: 'owner',
-        is_original_owner: true
-      })
+        is_original_owner: true,
+      }),
     ],
     features: {
-      billing_control_enabled: true
+      billing_control_enabled: true,
     } satisfies RemoteConfig,
-    billingCapabilities: createWorkspaceBillingCapabilities(ws)
+    billingCapabilities: createWorkspaceBillingCapabilities(ws),
   })
 
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/billing/status', (route) =>
-    route.fulfill(jsonRoute(server.status))
+    route.fulfill(jsonRoute(server.status)),
   )
   await page.route('**/api/billing/plans', (route) =>
-    route.fulfill(jsonRoute(PLAN_CATALOG))
+    route.fulfill(jsonRoute(PLAN_CATALOG)),
   )
   await page.route('**/api/billing/payment-methods', (route) =>
-    route.fulfill(jsonRoute([SAVED_CARD]))
+    route.fulfill(jsonRoute([SAVED_CARD])),
   )
   await page.route('**/api/billing/preview-subscribe', (route) =>
-    route.fulfill(jsonRoute(UPGRADE_QUOTE))
+    route.fulfill(jsonRoute(UPGRADE_QUOTE)),
   )
   await page.route('**/api/billing/subscribe', (route) =>
-    route.fulfill(jsonRoute(subscribeResponse))
+    route.fulfill(jsonRoute(subscribeResponse)),
   )
   await page.route('**/api/billing/subscription/cancel', (route) =>
-    route.fulfill(jsonRoute({ billing_op_id: OPERATION_ID, status: 'pending' }))
+    route.fulfill(
+      jsonRoute({ billing_op_id: OPERATION_ID, status: 'pending' }),
+    ),
   )
   await page.route(`**/api/billing/ops/${OPERATION_ID}`, (route) =>
-    route.fulfill(jsonRoute(server.operation))
+    route.fulfill(jsonRoute(server.operation)),
   )
 
   return server
@@ -236,7 +238,7 @@ function operationRead(page: Page) {
 async function confirmCreatorUpgrade(page: Page) {
   await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
   await cloudAppExpect(
-    page.getByRole('heading', { name: 'Confirm your upgrade' })
+    page.getByRole('heading', { name: 'Confirm your upgrade' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Confirm upgrade' }).click()
 }
@@ -250,13 +252,13 @@ test.describe('Billing progress toast parity', { tag: '@cloud' }, () => {
   test.describe('on the SDK rail', () => {
     test('announces a processing subscribe and clears it once it settles', async ({
       page,
-      toast
+      toast,
     }) => {
       const server = await setupToastParity(page, {})
 
       await confirmCreatorUpgrade(page)
       const processingToast = toast.toastLoadings.filter({
-        hasText: SUBSCRIPTION_PROCESSING
+        hasText: SUBSCRIPTION_PROCESSING,
       })
       await expect(processingToast).toBeVisible()
 
@@ -269,36 +271,36 @@ test.describe('Billing progress toast parity', { tag: '@cloud' }, () => {
 
     test('asks for verification while a subscribe waits on the hosted payment page', async ({
       page,
-      toast
+      toast,
     }) => {
       await setupToastParity(page, {
         operation: VERIFICATION_OPERATION,
         subscribeResponse: {
           billing_op_id: OPERATION_ID,
           status: 'needs_payment_method',
-          payment_method_url: HOSTED_PAYMENT_URL
-        }
+          payment_method_url: HOSTED_PAYMENT_URL,
+        },
       })
 
       await confirmCreatorUpgrade(page)
 
       await expect(
-        toast.toastWarnings.filter({ hasText: SUBSCRIPTION_ACTION_REQUIRED })
+        toast.toastWarnings.filter({ hasText: SUBSCRIPTION_ACTION_REQUIRED }),
       ).toBeVisible()
       await expect(toast.withText(SUBSCRIPTION_PROCESSING)).toBeHidden()
     })
 
     test('stays quiet after a reload finds the subscribe parked on a payment method', async ({
       page,
-      toast
+      toast,
     }) => {
       await setupToastParity(page, {
         operation: PARKED_OPERATION,
         status: {
           ...ACTIVE_STANDARD,
           pending_billing_op_id: OPERATION_ID,
-          pending_billing_op_type: 'subscription'
-        }
+          pending_billing_op_type: 'subscription',
+        },
       })
 
       const firstRead = operationRead(page)
@@ -313,22 +315,22 @@ test.describe('Billing progress toast parity', { tag: '@cloud' }, () => {
 
     for (const { parked, operation } of [
       { parked: false, operation: PROCESSING_OPERATION },
-      { parked: true, operation: PARKED_OPERATION }
+      { parked: true, operation: PARKED_OPERATION },
     ]) {
       test(`${parked ? 'hides' : 'shows'} the setting-up panel in Settings for a ${parked ? 'parked' : 'processing'} subscribe after a reload`, async ({
-        page
+        page,
       }) => {
         await setupToastParity(page, {
           operation,
           status: {
             ...ACTIVE_STANDARD,
             pending_billing_op_id: OPERATION_ID,
-            pending_billing_op_type: 'subscription'
-          }
+            pending_billing_op_type: 'subscription',
+          },
         })
 
         const adopted = page.waitForResponse(
-          `**/api/billing/ops/${OPERATION_ID}`
+          `**/api/billing/ops/${OPERATION_ID}`,
         )
         await page.goto(`${APP_URL}/?settings=plan-credits`)
         await waitForCloudApp(page)
@@ -336,17 +338,17 @@ test.describe('Billing progress toast parity', { tag: '@cloud' }, () => {
 
         const settings = page.getByRole('dialog')
         await expect(
-          settings.getByText(ACTIVE_STANDARD_PLAN_NAME).first()
+          settings.getByText(ACTIVE_STANDARD_PLAN_NAME).first(),
         ).toBeVisible({ visible: parked })
         await expect(settings.getByText(SUBSCRIPTION_PROCESSING)).toHaveCount(
-          parked ? 0 : 1
+          parked ? 0 : 1,
         )
       })
     }
 
     test('asks again for verification after a reload finds the subscribe still waiting', async ({
       page,
-      toast
+      toast,
     }) => {
       await setupToastParity(page, {
         operation: VERIFICATION_OPERATION,
@@ -354,8 +356,8 @@ test.describe('Billing progress toast parity', { tag: '@cloud' }, () => {
           ...ACTIVE_STANDARD,
           pending_billing_op_id: OPERATION_ID,
           pending_billing_op_type: 'subscription',
-          action_url: HOSTED_PAYMENT_URL
-        }
+          action_url: HOSTED_PAYMENT_URL,
+        },
       })
 
       const actionRequired = toast.withText(SUBSCRIPTION_ACTION_REQUIRED)
@@ -371,20 +373,20 @@ test.describe('Billing progress toast parity', { tag: '@cloud' }, () => {
 
     test('announces a processing top-up found at boot and clears it once it settles', async ({
       page,
-      toast
+      toast,
     }) => {
       const server = await setupToastParity(page, {
         status: {
           ...ACTIVE_STANDARD,
           pending_billing_op_id: OPERATION_ID,
-          pending_billing_op_type: 'topup'
-        }
+          pending_billing_op_type: 'topup',
+        },
       })
       await page.goto(APP_URL)
       await waitForCloudApp(page)
 
       const processingToast = toast.toastLoadings.filter({
-        hasText: TOPUP_PROCESSING
+        hasText: TOPUP_PROCESSING,
       })
       await expect(processingToast).toBeVisible()
 

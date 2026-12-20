@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 
 import type {
   LogEntry,
-  LogsWsMessage
+  LogsWsMessage,
 } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -29,7 +29,7 @@ type TerminalLike = {
  *   - unmount mid-fetch never writes to a disposed terminal
  */
 export function useLogsTerminal(
-  terminal: Readonly<Ref<TerminalLike | undefined>>
+  terminal: Readonly<Ref<TerminalLike | undefined>>,
 ) {
   const { t } = useI18n()
   const { setSubscribed } = useLogSubscriptionStore()

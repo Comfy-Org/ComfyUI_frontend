@@ -15,7 +15,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 describe('useGroupMenuOptions.getGroupColorOptions', () => {
@@ -29,12 +29,12 @@ describe('useGroupMenuOptions.getGroupColorOptions', () => {
         const { getGroupColorOptions } = useGroupMenuOptions()
         submenu = getGroupColorOptions(group, () => {}).submenu ?? []
         return () => null
-      }
+      },
     })
     render(Wrapper, { global: { plugins: [i18n] } })
 
     const paleBlueOption = submenu.find(
-      (option) => option.label === 'color.pale_blue'
+      (option) => option.label === 'color.pale_blue',
     )
     expect(paleBlueOption).toBeDefined()
 

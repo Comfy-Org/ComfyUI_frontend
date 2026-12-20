@@ -7,7 +7,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   reconcileProjectDeploymentOnSwitch,
-  snapshotDeploymentPick
+  snapshotDeploymentPick,
 } from '@/platform/workspace/projects/reconcileProjectDeployment'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
@@ -23,7 +23,7 @@ export function useProjectSelectionEffects(): void {
     (workspaceId) => {
       if (workspaceId) void projectsStore.load()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   watch(
@@ -40,8 +40,8 @@ export function useProjectSelectionEffects(): void {
       void reconcileProjectDeploymentOnSwitch(
         workspaceId,
         projectId,
-        snapshotDeploymentPick()
+        snapshotDeploymentPick(),
       )
-    }
+    },
   )
 }

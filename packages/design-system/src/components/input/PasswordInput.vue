@@ -11,7 +11,7 @@ const {
   class: className,
   disabled = false,
   hidePasswordLabel,
-  showPasswordLabel
+  showPasswordLabel,
 } = defineProps<{
   hidePasswordLabel: string
   showPasswordLabel: string

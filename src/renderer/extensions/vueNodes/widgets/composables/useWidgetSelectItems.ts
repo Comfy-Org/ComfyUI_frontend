@@ -11,17 +11,17 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
 import {
   filterItemByBaseModels,
-  filterItemByOwnership
+  filterItemByOwnership,
 } from '@comfyorg/assets-core/filtering'
 import {
   getAssetBaseModels,
   getAssetDisplayName,
   getAssetFilename,
-  getOutputSubfolder
+  getOutputSubfolder,
 } from '@comfyorg/assets-core/metadata'
 import type {
   FilterOption,
-  OwnershipOption
+  OwnershipOption,
 } from '@comfyorg/assets-core/filtering'
 import type { FormDropdownItem } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
 import type { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
@@ -31,7 +31,7 @@ import { resolvePreviewUrl } from '@/platform/assets/utils/assetPreviewUtil'
 import type { AssetKind } from '@/types/widgetTypes'
 import {
   createAnnotatedPath,
-  parseAnnotatedPath
+  parseAnnotatedPath,
 } from '@/utils/createAnnotatedPath'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 import { hdrPreviewAssetUrl, isHdrImageUrl } from '@/utils/hdrFormatUtil'
@@ -53,7 +53,7 @@ function getMediaUrl(
   filename: string,
   type: string,
   assetKind: AssetKind | undefined,
-  subfolder?: string
+  subfolder?: string,
 ): string {
   if (!['image', 'video', 'audio'].includes(assetKind ?? '')) return ''
   const params = new URLSearchParams({ filename, type })
@@ -70,7 +70,7 @@ function assetRoot(asset: AssetItem): 'input' | 'output' | 'temp' | undefined {
 
 function getAnnotatedValueMediaUrl(
   value: string,
-  assetKind: AssetKind | undefined
+  assetKind: AssetKind | undefined,
 ): string {
   const { filepath } = parseAnnotatedPath(value)
   if (
@@ -106,7 +106,7 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     return new Set(
       missingMediaStore
         .missingMediaCandidatesFor(rootGraphId)
-        ?.map((c) => c.name) ?? []
+        ?.map((c) => c.name) ?? [],
     )
   })
 
@@ -118,12 +118,12 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     return [
       { name: t('g.all'), value: 'all' },
       { name: t('sideToolbar.labels.imported'), value: 'inputs' },
-      { name: t('sideToolbar.labels.generated'), value: 'outputs' }
+      { name: t('sideToolbar.labels.generated'), value: 'outputs' },
     ]
   })
 
   const { ownershipOptions, availableBaseModels } = useAssetFilterOptions(
-    () => assetData?.assets.value ?? []
+    () => assetData?.assets.value ?? [],
   )
 
   const baseModelOptions = computed<FilterOption[]>(() => {
@@ -166,7 +166,7 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
           ? ''
           : getAnnotatedValueMediaUrl(currentValue, kind),
       name: currentValue,
-      label: getDisplayLabel(currentValue, labelFn)
+      label: getDisplayLabel(currentValue, labelFn),
     }
   })
 
@@ -180,8 +180,8 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
       isCloud ? (asset.hash ?? asset.name) : asset.name,
       {
         rootFolder,
-        subfolder: getOutputSubfolder(asset)
-      }
+        subfolder: getOutputSubfolder(asset),
+      },
     )
   }
 
@@ -201,11 +201,11 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
             ? asset.preview_id
               ? hdrPreviewAssetUrl(asset.preview_id)
               : ([asset.thumbnail_url, asset.preview_url].find(
-                  (url) => url && !isHdrImageUrl(url)
+                  (url) => url && !isHdrImageUrl(url),
                 ) ?? '')
             : asset.preview_url || getAnnotatedValueMediaUrl(name, kind),
       is_immutable: asset.is_immutable,
-      base_models: getAssetBaseModels(asset)
+      base_models: getAssetBaseModels(asset),
     }
   }
   const assetItems = computed<FormDropdownItem[]>(() => {
@@ -217,16 +217,16 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     filterItemByBaseModels(
       filterItemByOwnership(
         assetItems.value,
-        toValue(options.ownershipSelected)
+        toValue(options.ownershipSelected),
       ),
-      toValue(options.baseModelSelected)
-    )
+      toValue(options.baseModelSelected),
+    ),
   )
 
   const availableItems = computed<FormDropdownItem[]>(() => {
     if (toValue(options.isAssetMode) && assetData) {
       return filteredAssetItems.value.filter(
-        (item) => !missingMediaValues.value.has(item.name)
+        (item) => !missingMediaValues.value.has(item.name),
       )
     }
     const targetKind = toValue(options.assetKind)
@@ -257,7 +257,7 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     if (currentValue === undefined) return new Set()
 
     const item = pagedItems(dropdownItems.value).find(
-      (item) => item.name === currentValue
+      (item) => item.name === currentValue,
     )
     return item ? new Set([item.id]) : new Set()
   })
@@ -267,6 +267,6 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     filterOptions,
     ownershipOptions,
     baseModelOptions,
-    selectedSet
+    selectedSet,
   }
 }

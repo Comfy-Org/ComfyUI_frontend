@@ -19,7 +19,7 @@ const {
   payloadId,
   createMemoryBackend,
   hydrateWith,
-  seedLegacyDraft
+  seedLegacyDraft,
 } = createIndexedDbDraftHarness(localStorage)
 
 vi.mock(import('@/scripts/api'))
@@ -67,12 +67,12 @@ function seedOtherWorkspaceDraft(path: string, data: string): void {
       v: 2,
       updatedAt: 1000,
       order: [draftKey],
-      entries: { [draftKey]: meta }
-    })
+      entries: { [draftKey]: meta },
+    }),
   )
   localStorage.setItem(
     `${StorageKeys.prefixes.draftPayload}${OTHER}:${draftKey}`,
-    JSON.stringify({ data, updatedAt: 1000 })
+    JSON.stringify({ data, updatedAt: 1000 }),
   )
 }
 
@@ -82,15 +82,15 @@ function legacySnapshot(): Record<string, string | null> {
       .filter(
         (key) =>
           key.startsWith(StorageKeys.prefixes.draftPayload) ||
-          key.startsWith(StorageKeys.prefixes.draftIndex)
+          key.startsWith(StorageKeys.prefixes.draftIndex),
       )
-      .map((key) => [key, localStorage.getItem(key)])
+      .map((key) => [key, localStorage.getItem(key)]),
   )
 }
 
 function v3IndexKeys(): string[] {
   return Object.keys(localStorage).filter((key) =>
-    key.startsWith(StorageKeys.prefixes.draftIndexV3)
+    key.startsWith(StorageKeys.prefixes.draftIndexV3),
   )
 }
 
@@ -183,14 +183,14 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(backend.update).not.toHaveBeenCalledWith(
       payloadId('workflows/a.json'),
       expect.any(Function),
-      null
+      null,
     )
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
     expect(v3IndexKeys()).toEqual([])
     expect(data.size).toBe(0)
     expect(legacySnapshot()).toEqual(before)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
-      BIG
+      BIG,
     )
   })
 
@@ -216,7 +216,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
 
     expect(freed).toBe(true)
     expect(reportedErrorTypes()).toContain(
-      'workflow_draft_localstorage_write_failed'
+      'workflow_draft_localstorage_write_failed',
     )
     expect(localStorage.getItem(freedKey)).toBeNull()
     expect(localStorage.getItem(V3_INDEX_KEY)).not.toBeNull()
@@ -250,9 +250,9 @@ describe('IndexedDB draft migration with a full localStorage', () => {
         updatedAt: 3000,
         entries: {
           ...legacy.entries,
-          [hashPath('workflows/b.json')]: { ...entryB, updatedAt: 3000 }
-        }
-      })
+          [hashPath('workflows/b.json')]: { ...entryB, updatedAt: 3000 },
+        },
+      }),
     )
     writeAsOlderTab(keyB, JSON.stringify({ data: 'edited', updatedAt: 3000 }))
     copy.release()
@@ -283,7 +283,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
     expect(localStorage.getItem(V2_INDEX_KEY)).toBe(cachedByOlderTab)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')?.data).toBe(
-      'b'
+      'b',
     )
 
     useWorkflowDraftStoreV2().removeDraft('workflows/b.json')
@@ -306,7 +306,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(localStorage.getItem(key)).not.toBeNull()
     vi.mocked(localStorage.setItem).getMockImplementation()!(
       V2_INDEX_KEY,
-      JSON.stringify({ v: 2, updatedAt: 3000, order: [], entries: {} })
+      JSON.stringify({ v: 2, updatedAt: 3000, order: [], entries: {} }),
     )
     localStorage.removeItem(key)
     copy.release()
@@ -342,8 +342,8 @@ describe('IndexedDB draft migration with a full localStorage', () => {
         v: 2,
         updatedAt: 3000,
         order: [draftKey],
-        entries: { [draftKey]: { ...meta, updatedAt: 3000 } }
-      })
+        entries: { [draftKey]: { ...meta, updatedAt: 3000 } },
+      }),
     )
     writeAsOlderTab(key, JSON.stringify({ data: 'r', updatedAt: 3000 }))
     copy.release()
@@ -364,7 +364,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     const key = `${V2_PAYLOAD_PREFIX}${draftKey}`
     localStorage.setItem(
       StorageKeys.draftIndexV3(OTHER),
-      JSON.stringify({ v: 2, updatedAt: 1000, order: [], entries: {} })
+      JSON.stringify({ v: 2, updatedAt: 1000, order: [], entries: {} }),
     )
     capLocalStorageAtCurrentUsage()
     const { data, backend, holdNextWrite } = createMemoryBackend()
@@ -381,8 +381,8 @@ describe('IndexedDB draft migration with a full localStorage', () => {
         v: 2,
         updatedAt: 3000,
         order: [draftKey],
-        entries: { [draftKey]: { ...meta, updatedAt: 3000 } }
-      })
+        entries: { [draftKey]: { ...meta, updatedAt: 3000 } },
+      }),
     )
     writeAsOlderTab(key, JSON.stringify({ data: 'r', updatedAt: 3000 }))
     write.release()
@@ -397,7 +397,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     installLocks(undefined)
     localStorage.setItem(
       StorageKeys.draftIndexV3(OTHER),
-      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} })
+      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} }),
     )
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
     const before = legacySnapshot()
@@ -412,7 +412,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
   it('leaves no IndexedDB copy behind when a later migration cannot make room', async () => {
     localStorage.setItem(
       StorageKeys.draftIndexV3(OTHER),
-      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} })
+      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} }),
     )
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
     const before = legacySnapshot()
@@ -430,13 +430,13 @@ describe('IndexedDB draft migration with a full localStorage', () => {
   function seedUnrelatedV3Index(): void {
     localStorage.setItem(
       StorageKeys.draftIndexV3('unrelated'),
-      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} })
+      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} }),
     )
   }
 
   function otherWorkspaceLegacy(): Record<string, string | null> {
     return Object.fromEntries(
-      Object.entries(legacySnapshot()).filter(([key]) => key.includes(OTHER))
+      Object.entries(legacySnapshot()).filter(([key]) => key.includes(OTHER)),
     )
   }
 
@@ -459,13 +459,13 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(data.has(`${OTHER}:${hashPath('workflows/o.json')}`)).toBe(false)
     expect(legacySnapshot()).toEqual(otherBefore)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
-      BIG
+      BIG,
     )
 
     await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
     expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
-      BIG
+      BIG,
     )
   })
 
@@ -494,7 +494,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(localStorage.getItem(StorageKeys.draftIndexV3(OTHER))).toBeNull()
     expect(data.has(otherId)).toBe(false)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
-      BIG
+      BIG,
     )
   })
 
@@ -542,7 +542,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     const foreign = { data: '{"foreign":true}', updatedAt: 1000 }
     capLocalStorageAtCurrentUsage()
     const { data, backend } = createMemoryBackend({
-      seed: [[payloadId('workflows/a.json'), foreign]]
+      seed: [[payloadId('workflows/a.json'), foreign]],
     })
 
     await hydrateWith(backend)
@@ -580,12 +580,12 @@ describe('IndexedDB draft migration with a full localStorage', () => {
         v: 2,
         updatedAt: 1000,
         order: [draftKey],
-        entries: { [draftKey]: meta }
-      })
+        entries: { [draftKey]: meta },
+      }),
     )
     localStorage.setItem(
       `${StorageKeys.prefixes.draftPayload}${scope}:${draftKey}`,
-      JSON.stringify({ data, updatedAt: 1000 })
+      JSON.stringify({ data, updatedAt: 1000 }),
     )
   }
 
@@ -598,7 +598,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
 
   it.for([
     ['large', 'short'],
-    ['short', 'large']
+    ['short', 'large'],
   ])(
     'migrates when there is room for exactly one index (%s workspace first)',
     async (order) => {
@@ -613,23 +613,23 @@ describe('IndexedDB draft migration with a full localStorage', () => {
       expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
       for (const scope of order)
         expect(data.get(`${scope}:${hashPath('workflows/w.json')}`)?.data).toBe(
-          drafts[scope]
+          drafts[scope],
         )
       expect(Object.keys(legacySnapshot())).toEqual([])
-    }
+    },
   )
 
   it.for([
     ['a', 'b', 'c'],
     ['c', 'b', 'a'],
-    ['b', 'a', 'c']
+    ['b', 'a', 'c'],
   ])(
     'pools room across three workspaces in any order (%s, %s, %s)',
     async (order) => {
       const drafts: Record<string, string> = {
         a: 'a'.repeat(300),
         b: 'b'.repeat(1000),
-        c: 'c'.repeat(520)
+        c: 'c'.repeat(520),
       }
       for (const scope of order)
         seedWorkspace(scope, 'workflows/w.json', drafts[scope])
@@ -641,16 +641,16 @@ describe('IndexedDB draft migration with a full localStorage', () => {
       expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
       for (const scope of order)
         expect(data.get(`${scope}:${hashPath('workflows/w.json')}`)?.data).toBe(
-          drafts[scope]
+          drafts[scope],
         )
       expect(v3IndexKeys()).toHaveLength(3)
-    }
+    },
   )
 
   it.for([
     ['a', 'b', 'c'],
     ['c', 'b', 'a'],
-    ['b', 'a', 'c']
+    ['b', 'a', 'c'],
   ])(
     'pools room across workspaces when a v3 index exists (%s, %s, %s)',
     async (order) => {
@@ -658,7 +658,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
       const drafts: Record<string, string> = {
         a: 'a'.repeat(300),
         b: 'b'.repeat(1000),
-        c: 'c'.repeat(520)
+        c: 'c'.repeat(520),
       }
       for (const scope of order)
         seedWorkspace(scope, 'workflows/w.json', drafts[scope])
@@ -670,10 +670,10 @@ describe('IndexedDB draft migration with a full localStorage', () => {
       expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
       for (const scope of order)
         expect(data.get(`${scope}:${hashPath('workflows/w.json')}`)?.data).toBe(
-          drafts[scope]
+          drafts[scope],
         )
       expect(v3IndexKeys()).toHaveLength(4)
       expect(Object.keys(legacySnapshot())).toEqual([])
-    }
+    },
   )
 })

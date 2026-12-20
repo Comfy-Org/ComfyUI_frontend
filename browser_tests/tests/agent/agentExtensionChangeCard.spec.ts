@@ -16,22 +16,22 @@ test.describe(
         await agentConversation.runTurns()
 
         const card = agentConversation.panel.getByTestId(
-          'agent-extension-change'
+          'agent-extension-change',
         )
         await expect(card).toHaveCount(1)
         await expect(card).toContainText(
-          'Turned off the node pack comfy-cushions'
+          'Turned off the node pack comfy-cushions',
         )
         await expect(card).toContainText('Created by agent')
         await expect(card).toContainText(
-          'This takes effect after ComfyUI restarts.'
+          'This takes effect after ComfyUI restarts.',
         )
         await expect(
-          agentConversation.panel.getByText('I turned off comfy-cushions.')
+          agentConversation.panel.getByText('I turned off comfy-cushions.'),
         ).toBeVisible()
 
         await expectElementScreenshot(card, 'agent-extension-change-card.png')
-      }
+      },
     )
-  }
+  },
 )

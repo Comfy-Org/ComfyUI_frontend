@@ -13,7 +13,7 @@ import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/sh
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
@@ -22,12 +22,12 @@ import {
   isSignedOutPreview,
   opensAsAppForGuest,
   rememberGuestShareFiles,
-  takeGuestReturn
+  takeGuestReturn,
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import {
   markSharedGraphLoaded,
   removeShareSnapshot,
-  showSharedGraph
+  showSharedGraph,
 } from '@/platform/cloud/signedOutPreview/shareSnapshot'
 import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
 import { useApp } from '@/scripts/appInstance'
@@ -68,7 +68,7 @@ export function useSharedWorkflowUrlLoader() {
     hydratePreservedQuery(SHARE_NAMESPACE)
     const mergedQuery = mergePreservedQueryIntoQuery(
       SHARE_NAMESPACE,
-      route.query
+      route.query,
     )
 
     if (mergedQuery) {
@@ -90,12 +90,12 @@ export function useSharedWorkflowUrlLoader() {
   }
 
   function showOpenSharedWorkflowDialog(
-    shareId: string
+    shareId: string,
   ): Promise<DialogResult> {
     function setOpeningAction(openingAction: OpeningAction) {
       dialogStore.updateDialog({
         key: OPEN_SHARED_WORKFLOW_DIALOG_KEY,
-        contentProps: { openingAction }
+        contentProps: { openingAction },
       })
     }
 
@@ -117,18 +117,18 @@ export function useSharedWorkflowUrlLoader() {
           onCancel: () => {
             resolve({ action: 'cancel' })
             dialogStore.closeDialog({ key: OPEN_SHARED_WORKFLOW_DIALOG_KEY })
-          }
+          },
         },
         dialogComponentProps: {
-          onClose: () => resolve({ action: 'cancel' })
-        }
+          onClose: () => resolve({ action: 'cancel' }),
+        },
       })
     })
   }
 
   async function openWithoutDialog(
     shareId: string,
-    action: OpeningAction
+    action: OpeningAction,
   ): Promise<DialogResult> {
     try {
       const payload = await workflowShareService.getSharedWorkflow(shareId)
@@ -138,7 +138,7 @@ export function useSharedWorkflowUrlLoader() {
       reportError(error, {
         surface: 'platform',
         errorType: 'error_loading_signed_out_shared_workflow',
-        context: { shareId }
+        context: { shareId },
       })
       toast.error(t('g.error'), { description: t('shareWorkflow.loadFailed') })
       return { action: 'cancel' }
@@ -147,7 +147,7 @@ export function useSharedWorkflowUrlLoader() {
 
   function chooseOpening(
     shareId: string,
-    returningGuest: boolean
+    returningGuest: boolean,
   ): Promise<DialogResult> {
     if (isSignedOutPreview()) return openWithoutDialog(shareId, 'open-only')
     if (returningGuest) return openWithoutDialog(shareId, 'copy-and-open')
@@ -155,23 +155,23 @@ export function useSharedWorkflowUrlLoader() {
   }
 
   async function importNonOwnedAssets(
-    payload: SharedWorkflowPayload
+    payload: SharedWorkflowPayload,
   ): Promise<boolean> {
     const nonOwnedAssets = payload.assets.filter((a) => !a.in_library)
     if (nonOwnedAssets.length === 0) return true
     try {
       await workflowShareService.importPublishedAssets(
         nonOwnedAssets.map((a) => a.id),
-        payload.shareId
+        payload.shareId,
       )
       return true
     } catch (importError) {
       console.error(
         '[useSharedWorkflowUrlLoader] Failed to import assets:',
-        importError
+        importError,
       )
       toast.error(t('g.error'), {
-        description: t('openSharedWorkflow.importFailed')
+        description: t('openSharedWorkflow.importFailed'),
       })
       return false
     }
@@ -179,12 +179,12 @@ export function useSharedWorkflowUrlLoader() {
 
   function showLoadedWorkflow(
     workflowJson: SharedWorkflowPayload['workflowJson'],
-    returningGuest: boolean
+    returningGuest: boolean,
   ): boolean {
     if (
       opensAsAppForGuest(workflowJson, {
         narrowScreen: narrowScreen.value,
-        returningGuest
+        returningGuest,
       })
     ) {
       setMode('app')
@@ -211,7 +211,7 @@ export function useSharedWorkflowUrlLoader() {
 
     if (!isValidShareId(shareParam)) {
       console.warn(
-        `[useSharedWorkflowUrlLoader] Invalid share parameter format: ${shareParam}`
+        `[useSharedWorkflowUrlLoader] Invalid share parameter format: ${shareParam}`,
       )
       toast.error(t('g.error'), { description: t('shareWorkflow.loadFailed') })
       clearShareIntent()
@@ -222,7 +222,7 @@ export function useSharedWorkflowUrlLoader() {
       share_id: shareParam,
       is_authenticated: isLoggedIn.value,
       view_mode: mode.value,
-      is_app_mode: isAppMode.value
+      is_app_mode: isAppMode.value,
     })
 
     const returningGuest = takeGuestReturn(shareParam)
@@ -254,8 +254,8 @@ export function useSharedWorkflowUrlLoader() {
           {
             openSource: 'shared_url',
             shareId: payload.shareId,
-            initiator: 'user'
-          }
+            initiator: 'user',
+          },
         )
         if (loaded !== false) markSharedGraphLoaded()
         showingSharedGraph =
@@ -264,10 +264,10 @@ export function useSharedWorkflowUrlLoader() {
       } catch (error) {
         console.error(
           '[useSharedWorkflowUrlLoader] Failed to load workflow graph:',
-          error
+          error,
         )
         toast.error(t('g.error'), {
-          description: t('shareWorkflow.loadFailed')
+          description: t('shareWorkflow.loadFailed'),
         })
         clearShareIntent()
         return 'failed'
@@ -282,6 +282,6 @@ export function useSharedWorkflowUrlLoader() {
   }
 
   return {
-    loadSharedWorkflowFromUrl
+    loadSharedWorkflowFromUrl,
   }
 }

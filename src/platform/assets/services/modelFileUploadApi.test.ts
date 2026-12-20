@@ -13,7 +13,7 @@ const SIGNED_URL = 'https://storage.example.com/temp/model-uploads/x?sig=1'
 const SIGNED_HEADERS = {
   'Content-Type': 'application/octet-stream',
   'x-goog-content-length-range': '0,12',
-  'x-goog-if-generation-match': '0'
+  'x-goog-if-generation-match': '0',
 }
 
 class StorageRequest {
@@ -26,7 +26,7 @@ class StorageRequest {
   range: string | null = null
   aborted = false
   upload: { onprogress: ((event: { loaded: number }) => void) | null } = {
-    onprogress: null
+    onprogress: null,
   }
   onload: (() => void) | null = null
   onerror: (() => void) | null = null
@@ -71,7 +71,7 @@ class StorageRequest {
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -81,7 +81,7 @@ const started = {
   method: 'PUT',
   headers: SIGNED_HEADERS,
   expires_at: '2026-10-29T15:30:00Z',
-  max_size_bytes: 2147483648
+  max_size_bytes: 2147483648,
 }
 
 function serverAnswers(...answers: Array<Response | Error | 'never'>) {
@@ -90,7 +90,7 @@ function serverAnswers(...answers: Array<Response | Error | 'never'>) {
     calls.push({
       route,
       method: options?.method,
-      body: JSON.parse(String(options?.body))
+      body: JSON.parse(String(options?.body)),
     })
     const answer =
       answers.shift() ?? json(500, { code: 'INTERNAL', message: 'x' })
@@ -98,7 +98,7 @@ function serverAnswers(...answers: Array<Response | Error | 'never'>) {
     if (answer !== 'never') return Promise.resolve(answer)
     return new Promise((_resolve, reject) => {
       options?.signal?.addEventListener('abort', () =>
-        reject(new DOMException('Aborted', 'AbortError'))
+        reject(new DOMException('Aborted', 'AbortError')),
       )
     })
   })
@@ -124,7 +124,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
     const result = modelFileUploadApi.uploadModelFile(file, {
       tags,
       signal,
-      onProgress
+      onProgress,
     })
     return { result, onProgress }
   }
@@ -133,21 +133,21 @@ describe('modelFileUploadApi.uploadModelFile', () => {
     {
       label: 'the start request',
       answers: () => ['never' as const],
-      requests: 1
+      requests: 1,
     },
     {
       label: 'the start response body',
       answers: () => [new Response(new ReadableStream(), { status: 201 })],
-      requests: 1
+      requests: 1,
     },
     {
       label: 'the fallback start request',
       answers: () => [
         json(403, { code: 'FEATURE_DISABLED', message: 'not enabled' }),
-        'never' as const
+        'never' as const,
       ],
-      requests: 2
-    }
+      requests: 2,
+    },
   ])(
     'lets the user retry when $label stalls',
     async ({ answers, requests }) => {
@@ -158,7 +158,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
         tags,
         signal: new AbortController().signal,
         onProgress: vi.fn(),
-        startTimeoutMs: 20_000
+        startTimeoutMs: 20_000,
       })
 
       await vi.waitFor(() => expect(calls).toHaveLength(requests))
@@ -166,11 +166,11 @@ describe('modelFileUploadApi.uploadModelFile', () => {
 
       await expect(result).resolves.toMatchObject({
         ok: false,
-        reason: 'failed'
+        reason: 'failed',
       })
       expect(calls).toHaveLength(requests)
       expect(StorageRequest.sent).toHaveLength(0)
-    }
+    },
   )
 
   it('cancels while the upload grant is pending without sending file bytes', async () => {
@@ -181,7 +181,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
       tags,
       signal: controller.signal,
       onProgress: vi.fn(),
-      canSendBytes
+      canSendBytes,
     })
 
     await vi.waitFor(() => expect(canSendBytes).toHaveBeenCalledOnce())
@@ -196,8 +196,8 @@ describe('modelFileUploadApi.uploadModelFile', () => {
     {
       reply: () =>
         json(403, { code: 'FEATURE_DISABLED', message: 'not enabled' }),
-      label: 'a fallback refusal'
-    }
+      label: 'a fallback refusal',
+    },
   ])(
     'sends no bytes or new session request when rollback follows $label',
     async ({ reply }) => {
@@ -212,7 +212,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
         signal: new AbortController().signal,
         onProgress: vi.fn(),
         request,
-        canStartTransfer: () => allowTransfer
+        canStartTransfer: () => allowTransfer,
       })
       expect(request).toHaveBeenCalledOnce()
 
@@ -221,11 +221,11 @@ describe('modelFileUploadApi.uploadModelFile', () => {
 
       await expect(result).resolves.toEqual({
         ok: false,
-        reason: 'featureDisabled'
+        reason: 'featureDisabled',
       })
       expect(request).toHaveBeenCalledOnce()
       expect(StorageRequest.sent).toHaveLength(0)
-    }
+    },
   )
 
   it('stops resumable file bytes when the grant cannot be verified for the next chunk', async () => {
@@ -234,13 +234,13 @@ describe('modelFileUploadApi.uploadModelFile', () => {
       .mockResolvedValueOnce(true)
       .mockResolvedValue(false)
     const calls = serverAnswers(
-      json(201, { ...started, upload_mode: 'resumable', chunk_size_bytes: 5 })
+      json(201, { ...started, upload_mode: 'resumable', chunk_size_bytes: 5 }),
     )
     const result = modelFileUploadApi.uploadModelFile(file, {
       tags,
       signal: new AbortController().signal,
       onProgress: vi.fn(),
-      canSendBytes
+      canSendBytes,
     })
     const first = await storageRequest()
     expect(first.headers['Content-Range']).toBe('bytes 0-4/12')
@@ -249,7 +249,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
 
     await expect(result).resolves.toEqual({
       ok: false,
-      reason: 'featureDisabled'
+      reason: 'featureDisabled',
     })
     expect(StorageRequest.sent).toHaveLength(1)
     expect(calls.map(({ route }) => route)).toEqual(['/assets/uploads'])
@@ -258,7 +258,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
   it('keeps one PUT with signed headers when the server omits upload_mode', async () => {
     const calls = serverAnswers(
       json(201, started),
-      json(202, { task_id: TASK_ID, status: 'created' })
+      json(202, { task_id: TASK_ID, status: 'created' }),
     )
     const { result, onProgress } = upload()
 
@@ -281,8 +281,8 @@ describe('modelFileUploadApi.uploadModelFile', () => {
           size_bytes: file.size,
           resumable: true,
           tags,
-          upload_analytics: { client: 'editor' }
-        }
+          upload_analytics: { client: 'editor' },
+        },
       },
       {
         route: `/assets/uploads/${UPLOAD_ID}/complete`,
@@ -290,9 +290,9 @@ describe('modelFileUploadApi.uploadModelFile', () => {
         body: {
           filename: file.name,
           tags,
-          upload_analytics: { client: 'editor' }
-        }
-      }
+          upload_analytics: { client: 'editor' },
+        },
+      },
     ])
   })
 
@@ -302,12 +302,12 @@ describe('modelFileUploadApi.uploadModelFile', () => {
       vi.spyOn(file, 'size', 'get').mockReturnValue(size)
       const headers = {
         ...SIGNED_HEADERS,
-        'x-goog-content-length-range': `0,${size}`
+        'x-goog-content-length-range': `0,${size}`,
       }
       const calls = serverAnswers(
         json(403, { code: 'FEATURE_DISABLED', message: 'not enabled' }),
         json(201, { ...started, headers }),
-        json(202, { task_id: TASK_ID, status: 'created' })
+        json(202, { task_id: TASK_ID, status: 'created' }),
       )
       const { result } = upload()
 
@@ -326,8 +326,8 @@ describe('modelFileUploadApi.uploadModelFile', () => {
             size_bytes: size,
             resumable: true,
             tags,
-            upload_analytics: { client: 'editor' }
-          }
+            upload_analytics: { client: 'editor' },
+          },
         },
         {
           route: '/assets/uploads',
@@ -337,8 +337,8 @@ describe('modelFileUploadApi.uploadModelFile', () => {
             size_bytes: size,
             resumable: false,
             tags,
-            upload_analytics: { client: 'editor' }
-          }
+            upload_analytics: { client: 'editor' },
+          },
         },
         {
           route: `/assets/uploads/${UPLOAD_ID}/complete`,
@@ -346,11 +346,11 @@ describe('modelFileUploadApi.uploadModelFile', () => {
           body: {
             filename: file.name,
             tags,
-            upload_analytics: { client: 'editor' }
-          }
-        }
+            upload_analytics: { client: 'editor' },
+          },
+        },
       ])
-    }
+    },
   )
 
   it("reports the server's size limit when a file over 2 GiB is refused resumable mode", async () => {
@@ -359,18 +359,18 @@ describe('modelFileUploadApi.uploadModelFile', () => {
     const calls = serverAnswers(
       json(403, {
         code: 'FEATURE_DISABLED',
-        message: 'Resumable model uploads are not enabled'
+        message: 'Resumable model uploads are not enabled',
       }),
       json(400, {
         code: 'FILE_TOO_LARGE',
-        message: 'Files can be up to 2 GB.'
-      })
+        message: 'Files can be up to 2 GB.',
+      }),
     )
 
     await expect(upload().result).resolves.toEqual({
       ok: false,
       reason: 'tooLarge',
-      message: 'Files can be up to 2 GB.'
+      message: 'Files can be up to 2 GB.',
     })
     expect(calls).toEqual([
       {
@@ -381,8 +381,8 @@ describe('modelFileUploadApi.uploadModelFile', () => {
           size_bytes: size,
           resumable: true,
           tags,
-          upload_analytics: { client: 'editor' }
-        }
+          upload_analytics: { client: 'editor' },
+        },
       },
       {
         route: '/assets/uploads',
@@ -392,9 +392,9 @@ describe('modelFileUploadApi.uploadModelFile', () => {
           size_bytes: size,
           resumable: false,
           tags,
-          upload_analytics: { client: 'editor' }
-        }
-      }
+          upload_analytics: { client: 'editor' },
+        },
+      },
     ])
     expect(StorageRequest.sent).toHaveLength(0)
   })
@@ -402,30 +402,30 @@ describe('modelFileUploadApi.uploadModelFile', () => {
   it.for([
     {
       code: 'FEATURE_DISABLED',
-      expected: { ok: false, reason: 'featureDisabled' }
+      expected: { ok: false, reason: 'featureDisabled' },
     },
     {
       code: 'PRIVATE_MODELS_DISABLED',
-      expected: { ok: false, reason: 'privateModelsDisabled' }
-    }
+      expected: { ok: false, reason: 'privateModelsDisabled' },
+    },
   ])(
     'stops when the single-PUT start also refuses $code',
     async ({ code, expected }) => {
       const calls = serverAnswers(
         json(403, { code: 'FEATURE_DISABLED', message: 'not enabled' }),
-        json(403, { code, message: 'not enabled' })
+        json(403, { code, message: 'not enabled' }),
       )
 
       await expect(upload().result).resolves.toMatchObject(expected)
       expect(calls).toHaveLength(2)
       expect(StorageRequest.sent).toHaveLength(0)
-    }
+    },
   )
 
   it('cancels while waiting for the single-PUT start', async () => {
     serverAnswers(
       json(403, { code: 'FEATURE_DISABLED', message: 'not enabled' }),
-      'never'
+      'never',
     )
     const controller = new AbortController()
     const { result } = upload(controller.signal)
@@ -442,7 +442,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
       refusal: 'the file type',
       status: 400,
       body: { code: 'UNSUPPORTED_FILE_TYPE', message: 'not safetensors' },
-      expected: { ok: false, reason: 'unsupportedFile' }
+      expected: { ok: false, reason: 'unsupportedFile' },
     },
     {
       refusal: 'the file size, with its limit message',
@@ -451,27 +451,27 @@ describe('modelFileUploadApi.uploadModelFile', () => {
       expected: {
         ok: false,
         reason: 'tooLarge',
-        message: 'Files can be up to 2 GB.'
-      }
+        message: 'Files can be up to 2 GB.',
+      },
     },
     {
       refusal: 'the model folder',
       status: 400,
       body: { code: 'UNSUPPORTED_MODEL_TYPE', message: 'not stored' },
-      expected: { ok: false, reason: 'unsupportedType' }
+      expected: { ok: false, reason: 'unsupportedType' },
     },
     {
       refusal: 'a plan without private models',
       status: 403,
       body: { code: 'PRIVATE_MODELS_DISABLED', message: 'from the server' },
-      expected: { ok: false, reason: 'privateModelsDisabled' }
+      expected: { ok: false, reason: 'privateModelsDisabled' },
     },
     {
       refusal: 'a plan it could not read',
       status: 503,
       body: { code: 'PRIVATE_MODELS_UNAVAILABLE', message: 'from the server' },
-      expected: { ok: false, reason: 'planUnavailable' }
-    }
+      expected: { ok: false, reason: 'planUnavailable' },
+    },
   ])(
     'sends no bytes when the start call refuses $refusal',
     async ({ status, body, expected }) => {
@@ -479,13 +479,13 @@ describe('modelFileUploadApi.uploadModelFile', () => {
 
       await expect(upload().result).resolves.toEqual(expected)
       expect(StorageRequest.sent).toHaveLength(0)
-    }
+    },
   )
 
   it('says the model type is refused when the finish call refuses it', async () => {
     serverAnswers(
       json(201, started),
-      json(400, { code: 'UNSUPPORTED_MODEL_TYPE', message: 'not stored' })
+      json(400, { code: 'UNSUPPORTED_MODEL_TYPE', message: 'not stored' }),
     )
     const { result } = upload()
 
@@ -493,7 +493,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
 
     await expect(result).resolves.toEqual({
       ok: false,
-      reason: 'unsupportedType'
+      reason: 'unsupportedType',
     })
   })
 
@@ -503,7 +503,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
     [403, 'FEATURE_DISABLED', 'featureDisabled'],
     [403, 'PRIVATE_MODELS_DISABLED', 'privateModelsDisabled'],
     [503, 'PRIVATE_MODELS_UNAVAILABLE', 'planUnavailable'],
-    [400, 'UNSUPPORTED_FILE_TYPE', 'unsupportedFile']
+    [400, 'UNSUPPORTED_FILE_TYPE', 'unsupportedFile'],
   ] as const)(
     'stops when the finish call answers %s %s',
     async ([status, code, reason]) => {
@@ -513,13 +513,13 @@ describe('modelFileUploadApi.uploadModelFile', () => {
       ;(await storageRequest()).finish(200)
 
       await expect(result).resolves.toEqual({ ok: false, reason })
-    }
+    },
   )
 
   it('finishes the same upload when storage already holds its object', async () => {
     const calls = serverAnswers(
       json(201, started),
-      json(202, { task_id: TASK_ID, status: 'created' })
+      json(202, { task_id: TASK_ID, status: 'created' }),
     )
     const { result } = upload()
 
@@ -529,17 +529,17 @@ describe('modelFileUploadApi.uploadModelFile', () => {
     expect(StorageRequest.sent).toHaveLength(1)
     expect(calls.map((call) => call.route)).toEqual([
       '/assets/uploads',
-      `/assets/uploads/${UPLOAD_ID}/complete`
+      `/assets/uploads/${UPLOAD_ID}/complete`,
     ])
   })
 
   it('sends every route through the given request instead of this server', async () => {
     const answers = [
       json(201, started),
-      json(202, { task_id: TASK_ID, status: 'created' })
+      json(202, { task_id: TASK_ID, status: 'created' }),
     ]
     const request = vi.fn((_route: string, _init: RequestInit) =>
-      Promise.resolve(answers.shift()!)
+      Promise.resolve(answers.shift()!),
     )
     const onCompleting = vi.fn()
     const result = modelFileUploadApi.uploadModelFile(file, {
@@ -547,7 +547,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
       signal: new AbortController().signal,
       onProgress: vi.fn(),
       onCompleting,
-      request
+      request,
     })
 
     ;(await storageRequest()).finish(200)
@@ -555,11 +555,11 @@ describe('modelFileUploadApi.uploadModelFile', () => {
     await expect(result).resolves.toEqual({ ok: true, taskId: TASK_ID })
     expect(request.mock.calls.map(([route]) => route)).toEqual([
       '/assets/uploads',
-      `/assets/uploads/${UPLOAD_ID}/complete`
+      `/assets/uploads/${UPLOAD_ID}/complete`,
     ])
     expect(onCompleting).toHaveBeenCalledOnce()
     expect(onCompleting.mock.invocationCallOrder[0]).toBeLessThan(
-      request.mock.invocationCallOrder[1]
+      request.mock.invocationCallOrder[1],
     )
     expect(api.fetchApi).not.toHaveBeenCalled()
   })
@@ -577,13 +577,13 @@ describe('modelFileUploadApi.uploadModelFile', () => {
             new ReadableStream({
               start(controller) {
                 init.signal?.addEventListener('abort', () =>
-                  controller.error(init.signal?.reason)
+                  controller.error(init.signal?.reason),
                 )
-              }
+              },
             }),
-            { status: 202 }
-          )
-        )
+            { status: 202 },
+          ),
+        ),
       )
       .mockResolvedValueOnce(json(202, { task_id: TASK_ID, status: 'created' }))
     const onCompleting = vi.fn()
@@ -593,7 +593,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
       onProgress: vi.fn(),
       onCompleting,
       completionTimeoutMs: 20_000,
-      request
+      request,
     }
     const result = modelFileUploadApi.uploadModelFile(file, options)
     ;(await storageRequest()).finish(200)
@@ -604,13 +604,13 @@ describe('modelFileUploadApi.uploadModelFile', () => {
     await expect(
       modelFileUploadApi.uploadModelFile(file, {
         ...options,
-        resumeFrom: onCompleting.mock.calls[0][0]
-      })
+        resumeFrom: onCompleting.mock.calls[0][0],
+      }),
     ).resolves.toEqual({ ok: true, taskId: TASK_ID })
     expect(request.mock.calls.map(([route]) => route)).toEqual([
       '/assets/uploads',
       completeRoute,
-      completeRoute
+      completeRoute,
     ])
     expect(StorageRequest.sent).toHaveLength(1)
   })
@@ -619,7 +619,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
     const message = 'Your workspace has used its 1 TB of model storage.'
     serverAnswers(
       json(201, started),
-      json(403, { code: 'MODEL_STORAGE_LIMIT_REACHED', message })
+      json(403, { code: 'MODEL_STORAGE_LIMIT_REACHED', message }),
     )
     const { result } = upload()
     ;(await storageRequest()).finish(200)
@@ -627,7 +627,7 @@ describe('modelFileUploadApi.uploadModelFile', () => {
     await expect(result).resolves.toEqual({
       ok: false,
       reason: 'storageLimit',
-      message
+      message,
     })
   })
 
@@ -702,7 +702,7 @@ const resumable = {
   headers: {},
   upload_mode: 'resumable',
   chunk_size_bytes: 8,
-  max_size_bytes: 26_843_545_600
+  max_size_bytes: 26_843_545_600,
 }
 
 describe('resumable model transfers', () => {
@@ -720,7 +720,7 @@ describe('resumable model transfers', () => {
       tags,
       signal,
       onProgress,
-      onReconnecting
+      onReconnecting,
     })
     return { result, onProgress, onReconnecting }
   }
@@ -728,7 +728,7 @@ describe('resumable model transfers', () => {
   function start() {
     return serverAnswers(
       json(201, resumable),
-      json(202, { task_id: TASK_ID, status: 'created' })
+      json(202, { task_id: TASK_ID, status: 'created' }),
     )
   }
 
@@ -764,7 +764,7 @@ describe('resumable model transfers', () => {
 
     await expect(result).resolves.toEqual({ ok: true, taskId: TASK_ID })
     expect(await new Blob([held, resumed.body, last.body]).text()).toBe(
-      'twelve bytes'
+      'twelve bytes',
     )
     expect(onProgress).toHaveBeenLastCalledWith(12)
     expect(calls.at(-1)?.route).toBe(`/assets/uploads/${UPLOAD_ID}/complete`)
@@ -797,7 +797,7 @@ describe('resumable model transfers', () => {
 
       await expect(result).resolves.toEqual({ ok: true, taskId: TASK_ID })
       expect(calls.at(-1)?.route).toBe(`/assets/uploads/${UPLOAD_ID}/complete`)
-    }
+    },
   )
 
   it.for([408, 429, 500, 503])(
@@ -811,7 +811,7 @@ describe('resumable model transfers', () => {
       expect(query.headers['Content-Range']).toBe('bytes */12')
       query.finish(412)
       await expect(result).resolves.toEqual({ ok: true, taskId: TASK_ID })
-    }
+    },
   )
 
   it('retries a stalled status query and resumes from the held bytes', async () => {
@@ -888,7 +888,7 @@ describe('resumable model transfers', () => {
 
     await expect(result).resolves.toEqual({ ok: true, taskId: TASK_ID })
     expect(await new Blob([held, resumed.body, last.body]).text()).toBe(
-      'twelve bytes'
+      'twelve bytes',
     )
   })
 
@@ -924,10 +924,10 @@ describe('resumable model transfers', () => {
       ;(await storageRequest()).finish(status)
       await expect(result).resolves.toEqual({
         ok: false,
-        reason: 'sessionExpired'
+        reason: 'sessionExpired',
       })
       expect(calls).toHaveLength(1)
-    }
+    },
   )
 
   it.for(['bytes=0-12', 'bytes=3-7', 'unreadable'])(
@@ -938,10 +938,10 @@ describe('resumable model transfers', () => {
       ;(await storageRequest()).finish(308, range)
       await expect(result).resolves.toMatchObject({
         ok: false,
-        reason: 'failed'
+        reason: 'failed',
       })
       expect(calls).toHaveLength(1)
-    }
+    },
   )
 
   it('stops an active piece when canceled', async () => {
@@ -999,14 +999,14 @@ describe('model upload reports', () => {
     return modelFileUploadApi.uploadModelFile(file, {
       tags,
       signal,
-      onProgress: vi.fn()
+      onProgress: vi.fn(),
     })
   }
 
   function finishing(start: object) {
     return serverAnswers(
       json(201, { ...start, upload_analytics_version: 1 }),
-      json(202, { task_id: TASK_ID, status: 'created' })
+      json(202, { task_id: TASK_ID, status: 'created' }),
     )
   }
 
@@ -1027,7 +1027,7 @@ describe('model upload reports', () => {
 
     await expect(result).resolves.toEqual({ ok: true, taskId: TASK_ID })
     expect(calls[0].body).toMatchObject({
-      upload_analytics: { client: 'editor' }
+      upload_analytics: { client: 'editor' },
     })
     expect(calls.at(-1)).toEqual({
       route: `/assets/uploads/${UPLOAD_ID}/complete`,
@@ -1035,8 +1035,8 @@ describe('model upload reports', () => {
       body: {
         filename: file.name,
         tags,
-        upload_analytics: { client: 'editor', resumed: false }
-      }
+        upload_analytics: { client: 'editor', resumed: false },
+      },
     })
     expect(calls).toHaveLength(2)
   })
@@ -1052,27 +1052,27 @@ describe('model upload reports', () => {
 
     await expect(result).resolves.toEqual({ ok: true, taskId: TASK_ID })
     expect(calls.at(-1)?.body).toMatchObject({
-      upload_analytics: { client: 'editor', resumed: true }
+      upload_analytics: { client: 'editor', resumed: true },
     })
   })
 
   it.for([
     {
       recovery: 'a status query with no held range restarts at zero',
-      answers: ['fail', 'wait', [308, null], [308, 'bytes=0-7'], [200, null]]
+      answers: ['fail', 'wait', [308, null], [308, 'bytes=0-7'], [200, null]],
     },
     {
       recovery: 'storage holds part of a piece without a status query',
       answers: [
         [308, 'bytes=0-2'],
         [308, 'bytes=0-10'],
-        [200, null]
-      ]
+        [200, null],
+      ],
     },
     {
       recovery: 'a status query finds the whole file',
-      answers: ['fail', 'wait', [200, null]]
-    }
+      answers: ['fail', 'wait', [200, null]],
+    },
   ] as const)(
     'does not call it a resume when $recovery',
     async ({ answers }) => {
@@ -1091,9 +1091,9 @@ describe('model upload reports', () => {
 
       await expect(result).resolves.toEqual({ ok: true, taskId: TASK_ID })
       expect(calls.at(-1)?.body).toMatchObject({
-        upload_analytics: { client: 'editor', resumed: false }
+        upload_analytics: { client: 'editor', resumed: false },
       })
-    }
+    },
   )
 
   it('leaves resume unknown for a single PUT', async () => {
@@ -1105,7 +1105,7 @@ describe('model upload reports', () => {
     expect(calls.at(-1)?.body).toEqual({
       filename: file.name,
       tags,
-      upload_analytics: { client: 'editor' }
+      upload_analytics: { client: 'editor' },
     })
   })
 
@@ -1115,35 +1115,35 @@ describe('model upload reports', () => {
       start: resumable,
       storage: [404, null],
       expected: { ok: false, reason: 'sessionExpired' },
-      report: { reason: 'session_expired', resumed: false }
+      report: { reason: 'session_expired', resumed: false },
     },
     {
       failure: 'storage answers an unreadable range',
       start: resumable,
       storage: [308, 'bytes=3-7'],
       expected: { ok: false, reason: 'failed' },
-      report: { reason: 'unknown', resumed: false }
+      report: { reason: 'unknown', resumed: false },
     },
     {
       failure: 'storage refuses a single PUT',
       start: started,
       storage: [403, null],
       expected: { ok: false, reason: 'failed' },
-      report: { reason: 'http' }
+      report: { reason: 'http' },
     },
     {
       failure: 'the connection drops during a single PUT',
       start: started,
       storage: 'fail',
       expected: { ok: false, reason: 'failed' },
-      report: { reason: 'network' }
-    }
+      report: { reason: 'network' },
+    },
   ] as const)(
     'reports one failure when $failure',
     async ({ start, storage, expected, report }) => {
       const calls = serverAnswers(
         json(201, { ...start, upload_analytics_version: 1 }),
-        noContent()
+        noContent(),
       )
       const result = upload()
       const request = await storageRequest()
@@ -1159,16 +1159,16 @@ describe('model upload reports', () => {
           client: 'editor',
           size_bytes: file.size,
           model_folder: 'loras',
-          ...report
-        }
+          ...report,
+        },
       })
-    }
+    },
   )
 
   it('carries an observed resume into a later failure report', async () => {
     const calls = serverAnswers(
       json(201, { ...resumable, upload_analytics_version: 1 }),
-      noContent()
+      noContent(),
     )
     const result = upload()
     ;(await storageRequest()).fail()
@@ -1179,15 +1179,15 @@ describe('model upload reports', () => {
     await expect(result).resolves.toMatchObject({ ok: false, reason: 'failed' })
     expect(eventsCalls(calls)).toEqual([
       expect.objectContaining({
-        body: expect.objectContaining({ reason: 'http', resumed: true })
-      })
+        body: expect.objectContaining({ reason: 'http', resumed: true }),
+      }),
     ])
   })
 
   it('reports a cancel on its own request without changing the result', async () => {
     const calls = serverAnswers(
       json(201, { ...resumable, upload_analytics_version: 1 }),
-      noContent()
+      noContent(),
     )
     const controller = new AbortController()
     const result = upload(controller.signal)
@@ -1204,9 +1204,9 @@ describe('model upload reports', () => {
           size_bytes: file.size,
           model_folder: 'loras',
           reason: 'canceled',
-          resumed: false
-        }
-      }
+          resumed: false,
+        },
+      },
     ])
     const report = lastRequest()
     expect(report.route).toBe(EVENTS_ROUTE)
@@ -1219,7 +1219,7 @@ describe('model upload reports', () => {
     ;(await storageRequest()).finish(404)
     await expect(failed).resolves.toEqual({
       ok: false,
-      reason: 'sessionExpired'
+      reason: 'sessionExpired',
     })
 
     const controller = new AbortController()
@@ -1230,21 +1230,21 @@ describe('model upload reports', () => {
 
     expect(calls.map((call) => call.route)).toEqual([
       '/assets/uploads',
-      '/assets/uploads'
+      '/assets/uploads',
     ])
   })
 
   it('returns the failure at once while the report hangs, then gives the report up', async () => {
     serverAnswers(
       json(201, { ...resumable, upload_analytics_version: 1 }),
-      'never'
+      'never',
     )
     const result = upload()
     ;(await storageRequest()).finish(404)
 
     await expect(result).resolves.toEqual({
       ok: false,
-      reason: 'sessionExpired'
+      reason: 'sessionExpired',
     })
     const report = lastRequest()
     expect(report.route).toBe(EVENTS_ROUTE)
@@ -1258,14 +1258,14 @@ describe('model upload reports', () => {
   it('returns the original failure when the report is refused', async () => {
     const calls = serverAnswers(
       json(201, { ...resumable, upload_analytics_version: 1 }),
-      new TypeError('Failed to fetch')
+      new TypeError('Failed to fetch'),
     )
     const result = upload()
     ;(await storageRequest()).finish(404)
 
     await expect(result).resolves.toEqual({
       ok: false,
-      reason: 'sessionExpired'
+      reason: 'sessionExpired',
     })
     expect(eventsCalls(calls)).toHaveLength(1)
   })

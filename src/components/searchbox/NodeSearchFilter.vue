@@ -35,7 +35,7 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type {
   OptionFilter,
-  OptionFilterWithValue
+  OptionFilterWithValue,
 } from '@/platform/searchRanking/rankedSearch'
 
 const nodeDefStore = useNodeDefStore()
@@ -44,20 +44,20 @@ const selectedFilterName = ref(filters.value[0]?.name)
 const selectedFilter = computed<
   OptionFilter<ComfyNodeDefImpl, string> | undefined
 >(() =>
-  filters.value.find((filter) => filter.name === selectedFilterName.value)
+  filters.value.find((filter) => filter.name === selectedFilterName.value),
 )
 const filterValues = computed(() =>
   (selectedFilter.value?.optionSearch.data ?? []).map((value) => ({
     name: value,
-    value
-  }))
+    value,
+  })),
 )
 const selectedFilterValue = ref<string>('')
 
 const emit = defineEmits<{
   (
     event: 'addFilter',
-    filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>
+    filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>,
   ): void
 }>()
 
@@ -78,7 +78,7 @@ const submit = () => {
   }
   emit('addFilter', {
     filterDef: selectedFilter.value,
-    value: selectedFilterValue.value
+    value: selectedFilterValue.value,
   })
 }
 </script>

@@ -8,16 +8,16 @@ import { useAgentSendGateStore } from './agentSendGateStore'
 import {
   INITIAL_MODEL_SELECTION_STATE,
   reduceModelSelection,
-  resolveTurnModelSelection
+  resolveTurnModelSelection,
 } from './modelSelectionState'
 
 vi.mock(import('@/scripts/api'))
 const region = vi.hoisted(() => ({
   inChina: false,
-  pending: undefined as Promise<boolean> | undefined
+  pending: undefined as Promise<boolean> | undefined,
 }))
 vi.mock(import('@comfyorg/account-ui/auth/regionProbe'), () => ({
-  isInChina: vi.fn(() => region.pending ?? Promise.resolve(region.inChina))
+  isInChina: vi.fn(() => region.pending ?? Promise.resolve(region.inChina)),
 }))
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
 
@@ -26,12 +26,12 @@ const fetchApi = vi.mocked(api.fetchApi)
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
 function dialFeatures(
-  overrides: Partial<AgentModelFeatures> = {}
+  overrides: Partial<AgentModelFeatures> = {},
 ): AgentModelFeatures {
   return {
     max_age_s: 300,
@@ -43,36 +43,36 @@ function dialFeatures(
         kind: 'option',
         label: 'Default',
         description: 'Recommended, high intelligence',
-        send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+        send: { model_id: 'opus-5-5-v1', option_id: 'default' },
       },
       {
         id: 'fast',
         kind: 'option',
         label: 'Fast',
         description: '90% cheaper',
-        send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' }
+        send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' },
       },
       {
         id: 'sonnet-5-5',
         kind: 'model',
         label: 'Claude Sonnet 5.5',
-        send: { model_id: 'sonnet-5-5-v1', option_id: 'sonnet-5-5' }
-      }
+        send: { model_id: 'sonnet-5-5-v1', option_id: 'sonnet-5-5' },
+      },
     ],
-    ...overrides
+    ...overrides,
   }
 }
 
 describe('resolveTurnModelSelection', () => {
   it('omits model_selection when idle, Default, unavailable, cold error, or switching to another thread', () => {
     expect(resolveTurnModelSelection(INITIAL_MODEL_SELECTION_STATE)).toBe(
-      undefined
+      undefined,
     )
 
     const readyDefault = reduceModelSelection(INITIAL_MODEL_SELECTION_STATE, {
       type: 'load_succeeded',
       threadId: null,
-      features: dialFeatures()
+      features: dialFeatures(),
     })
     expect(resolveTurnModelSelection(readyDefault)).toBeUndefined()
 
@@ -80,44 +80,44 @@ describe('resolveTurnModelSelection', () => {
       type: 'load_succeeded',
       threadId: null,
       features: dialFeatures({
-        selected: { selection: 'fast', source: 'saved_default' }
-      })
+        selected: { selection: 'fast', source: 'saved_default' },
+      }),
     })
     expect(resolveTurnModelSelection(readyFast)).toEqual({
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     })
 
     const loadingOtherThread = reduceModelSelection(readyFast, {
       type: 'load_started',
-      threadId: 'thread-1'
+      threadId: 'thread-1',
     })
     expect(resolveTurnModelSelection(loadingOtherThread)).toBeUndefined()
 
     const unavailableState = reduceModelSelection(readyFast, {
       type: 'load_unavailable',
-      threadId: null
+      threadId: null,
     })
     expect(resolveTurnModelSelection(unavailableState)).toBeUndefined()
 
     const coldErrorState = reduceModelSelection(INITIAL_MODEL_SELECTION_STATE, {
       type: 'load_retryable_error',
-      threadId: null
+      threadId: null,
     })
     expect(resolveTurnModelSelection(coldErrorState)).toBeUndefined()
 
     const warmErrorState = reduceModelSelection(readyFast, {
       type: 'load_retryable_error',
-      threadId: null
+      threadId: null,
     })
     expect(resolveTurnModelSelection(warmErrorState)).toBeUndefined()
 
     const fallbackState = reduceModelSelection(readyFast, {
-      type: 'fallback_to_default'
+      type: 'fallback_to_default',
     })
     expect(fallbackState).toMatchObject({
       phase: 'ready',
-      data: { selectedId: 'default', selectionSource: 'default' }
+      data: { selectedId: 'default', selectionSource: 'default' },
     })
     expect(resolveTurnModelSelection(fallbackState)).toBeUndefined()
   })
@@ -127,17 +127,17 @@ describe('resolveTurnModelSelection', () => {
       type: 'load_succeeded',
       threadId: 'thread-1',
       features: dialFeatures({
-        selected: { selection: 'fast', source: 'thread' }
-      })
+        selected: { selection: 'fast', source: 'thread' },
+      }),
     })
     expect(resolveTurnModelSelection(readyFast)).toEqual({
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     })
 
     const backToDefault = reduceModelSelection(readyFast, {
       type: 'selection_saved',
-      selectionId: 'default'
+      selectionId: 'default',
     })
     expect(resolveTurnModelSelection(backToDefault)).toBeUndefined()
   })
@@ -159,7 +159,7 @@ describe('agentModelSelectionStore', () => {
 
     expect(fetchApi).toHaveBeenCalledWith(
       '/agent/features',
-      expect.objectContaining({ method: 'GET' })
+      expect.objectContaining({ method: 'GET' }),
     )
     expect(store.phase).toBe('ready')
     expect(store.hasModels).toBe(true)
@@ -173,9 +173,9 @@ describe('agentModelSelectionStore', () => {
       jsonResponse(
         200,
         dialFeatures({
-          selected: { selection: 'sonnet-5-5', source: 'thread' }
-        })
-      )
+          selected: { selection: 'sonnet-5-5', source: 'thread' },
+        }),
+      ),
     )
     const store = useAgentModelSelectionStore()
 
@@ -183,7 +183,7 @@ describe('agentModelSelectionStore', () => {
 
     expect(fetchApi).toHaveBeenCalledWith(
       '/agent/features?thread_id=thread-42',
-      expect.objectContaining({ method: 'GET' })
+      expect.objectContaining({ method: 'GET' }),
     )
     expect(store.phase).toBe('ready')
     expect(store.threadId).toBe('thread-42')
@@ -191,11 +191,11 @@ describe('agentModelSelectionStore', () => {
     expect(store.selectionSource).toBe('thread')
     expect(store.turnModelSelection).toEqual({
       model_id: 'sonnet-5-5-v1',
-      option_id: 'sonnet-5-5'
+      option_id: 'sonnet-5-5',
     })
     expect(store.turnModelSelectionForThread('thread-42')).toEqual({
       model_id: 'sonnet-5-5-v1',
-      option_id: 'sonnet-5-5'
+      option_id: 'sonnet-5-5',
     })
     expect(store.turnModelSelectionForThread('thread-other')).toBeUndefined()
     expect(store.turnModelSelectionForThread(null)).toBeUndefined()
@@ -207,25 +207,25 @@ describe('agentModelSelectionStore', () => {
       'enabled: false without selections',
       () =>
         jsonResponse(200, {
-          enabled: false
-        })
+          enabled: false,
+        }),
     ],
     [
       'enabled: false with empty selections',
       () =>
         jsonResponse(200, {
           enabled: false,
-          selections: []
-        })
+          selections: [],
+        }),
     ],
     [
       'empty selections',
       () =>
         jsonResponse(200, {
           enabled: true,
-          selections: []
-        })
-    ]
+          selections: [],
+        }),
+    ],
   ] as const)(
     'falls back to unavailable with no override on %s',
     async ([, buildResponse]) => {
@@ -238,7 +238,7 @@ describe('agentModelSelectionStore', () => {
       expect(store.hasModels).toBe(false)
       expect(store.selections).toEqual([])
       expect(store.turnModelSelection).toBeUndefined()
-    }
+    },
   )
 
   it('loads minimal OpenAPI features with unknown fields, missing option_id, and unknown selected.source', async () => {
@@ -250,17 +250,17 @@ describe('agentModelSelectionStore', () => {
           {
             id: 'default',
             label: 'Default',
-            send: { model_id: 'opus-5-5-v1' }
+            send: { model_id: 'opus-5-5-v1' },
           },
           {
             id: 'fast',
             label: 'Fast',
             send: { model_id: 'deepseek-v4.1-flash-v1' },
-            future_field: true
-          }
+            future_field: true,
+          },
         ],
-        future_root: 'ok'
-      })
+        future_root: 'ok',
+      }),
     )
     const store = useAgentModelSelectionStore()
 
@@ -271,13 +271,13 @@ describe('agentModelSelectionStore', () => {
     expect(store.selectedId).toBe('fast')
     expect(store.selectionSource).toBe('workspace_override')
     expect(store.turnModelSelection).toEqual({
-      model_id: 'deepseek-v4.1-flash-v1'
+      model_id: 'deepseek-v4.1-flash-v1',
     })
   })
 
   it('hides models on schema parse failure without throwing', async () => {
     fetchApi.mockResolvedValueOnce(
-      jsonResponse(200, { enabled: 'not-a-boolean' })
+      jsonResponse(200, { enabled: 'not-a-boolean' }),
     )
     const store = useAgentModelSelectionStore()
 
@@ -295,23 +295,23 @@ describe('agentModelSelectionStore', () => {
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'fast', source: 'thread' }
-          })
-        )
+            selected: { selection: 'fast', source: 'thread' },
+          }),
+        ),
       )
       .mockResolvedValueOnce(
         new Response('{not-json', {
           status: 200,
-          headers: { 'Content-Type': 'application/json' }
-        })
+          headers: { 'Content-Type': 'application/json' },
+        }),
       )
       .mockResolvedValueOnce(
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'sonnet-5-5', source: 'thread' }
-          })
-        )
+            selected: { selection: 'sonnet-5-5', source: 'thread' },
+          }),
+        ),
       )
     const store = useAgentModelSelectionStore()
 
@@ -351,18 +351,18 @@ describe('agentModelSelectionStore', () => {
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'fast', source: 'thread' }
-          })
-        )
+            selected: { selection: 'fast', source: 'thread' },
+          }),
+        ),
       )
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce(
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'sonnet-5-5', source: 'thread' }
-          })
-        )
+            selected: { selection: 'sonnet-5-5', source: 'thread' },
+          }),
+        ),
       )
     const store = useAgentModelSelectionStore()
 
@@ -384,7 +384,7 @@ describe('agentModelSelectionStore', () => {
   it('treats 503 as a retryable error instead of unavailable and recovers on retry', async () => {
     fetchApi
       .mockResolvedValueOnce(
-        jsonResponse(503, { error: 'temporarily unavailable' })
+        jsonResponse(503, { error: 'temporarily unavailable' }),
       )
       .mockResolvedValueOnce(jsonResponse(200, dialFeatures()))
     const store = useAgentModelSelectionStore()
@@ -427,13 +427,13 @@ describe('agentModelSelectionStore', () => {
     expect(store.selectionSource).toBe('saved_default')
     expect(store.turnModelSelection).toEqual({
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     })
     const prefCall = fetchApi.mock.calls.at(-1)
     expect(prefCall?.[0]).toBe('/agent/model-preference')
     expect(JSON.parse(String(prefCall?.[1]?.body))).toEqual({
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     })
 
     store.adoptThread('thread-9')
@@ -447,7 +447,7 @@ describe('agentModelSelectionStore', () => {
     expect(threadCall?.[0]).toBe('/agent/threads/thread-9/model-selection')
     expect(JSON.parse(String(threadCall?.[1]?.body))).toEqual({
       model_id: 'sonnet-5-5-v1',
-      option_id: 'sonnet-5-5'
+      option_id: 'sonnet-5-5',
     })
 
     expect(await store.save('default')).toEqual({ status: 'saved' })
@@ -470,7 +470,7 @@ describe('agentModelSelectionStore', () => {
     function preferencePuts() {
       return fetchApi.mock.calls.filter(
         ([route, init]) =>
-          route === '/agent/model-preference' && init?.method === 'PUT'
+          route === '/agent/model-preference' && init?.method === 'PUT',
       )
     }
 
@@ -485,7 +485,7 @@ describe('agentModelSelectionStore', () => {
       expect(store.selectionSource).toBe('saved_default')
       expect(store.turnModelSelection).toEqual({
         model_id: 'deepseek-v4.1-flash-v1',
-        option_id: 'fast'
+        option_id: 'fast',
       })
       expect(preferencePuts()).toHaveLength(1)
     })
@@ -508,8 +508,8 @@ describe('agentModelSelectionStore', () => {
       expect(
         preferencePuts().map(
           ([, init]) =>
-            (JSON.parse(String(init?.body)) as { option_id: string }).option_id
-        )
+            (JSON.parse(String(init?.body)) as { option_id: string }).option_id,
+        ),
       ).toEqual(['sonnet-5-5'])
     })
 
@@ -536,8 +536,8 @@ describe('agentModelSelectionStore', () => {
       region.inChina = true
       mockPreferenceRoutes(
         dialFeatures({
-          selected: { selection: 'default', source: 'saved_default' }
-        })
+          selected: { selection: 'default', source: 'saved_default' },
+        }),
       )
       const store = useAgentModelSelectionStore()
 
@@ -564,7 +564,7 @@ describe('agentModelSelectionStore', () => {
       const features = dialFeatures()
       mockPreferenceRoutes({
         ...features,
-        selections: features.selections?.filter((o) => o.id !== 'fast')
+        selections: features.selections?.filter((o) => o.id !== 'fast'),
       })
       const store = useAgentModelSelectionStore()
       await store.load(null)
@@ -611,7 +611,7 @@ describe('agentModelSelectionStore', () => {
     expect(store.selectionSource).toBe('thread')
     expect(fetchApi).toHaveBeenCalledWith(
       '/agent/threads/thread-adopted/model-selection',
-      expect.objectContaining({ method: 'PUT' })
+      expect.objectContaining({ method: 'PUT' }),
     )
   })
 
@@ -623,9 +623,9 @@ describe('agentModelSelectionStore', () => {
           kind: 'option',
           label: 'Default',
           description: 'Recommended, high intelligence',
-          send: { model_id: 'opus-5-5-v1', option_id: 'default' }
-        }
-      ]
+          send: { model_id: 'opus-5-5-v1', option_id: 'default' },
+        },
+      ],
     })
     fetchApi
       .mockResolvedValueOnce(jsonResponse(200, dialFeatures()))
@@ -647,16 +647,16 @@ describe('agentModelSelectionStore', () => {
   it.for([
     {
       name: 'late 200 save response',
-      buildPutResponse: () => jsonResponse(200, { selection: 'fast' })
+      buildPutResponse: () => jsonResponse(200, { selection: 'fast' }),
     },
     {
       name: 'late 422 model_unavailable refusal',
       buildPutResponse: () =>
         jsonResponse(422, {
           code: 'model_unavailable',
-          error: 'the requested model is not available'
-        })
-    }
+          error: 'the requested model is not available',
+        }),
+    },
   ])(
     'ignores a $name from a previous thread after switching threads',
     async ({ buildPutResponse }) => {
@@ -666,16 +666,16 @@ describe('agentModelSelectionStore', () => {
           return jsonResponse(
             200,
             dialFeatures({
-              selected: { selection: 'default', source: 'thread' }
-            })
+              selected: { selection: 'default', source: 'thread' },
+            }),
           )
         }
         if (route === '/agent/features?thread_id=thread-b') {
           return jsonResponse(
             200,
             dialFeatures({
-              selected: { selection: 'sonnet-5-5', source: 'thread' }
-            })
+              selected: { selection: 'sonnet-5-5', source: 'thread' },
+            }),
           )
         }
         if (
@@ -700,7 +700,7 @@ describe('agentModelSelectionStore', () => {
       expect(fetchApi).not.toHaveBeenCalled()
       expect(store.threadId).toBe('thread-b')
       expect(store.selectedId).toBe('sonnet-5-5')
-    }
+    },
   )
 
   it('applies a deferred refresh result (including enabled: false) when an overlapping save fails with HTTP 500', async () => {
@@ -711,19 +711,19 @@ describe('agentModelSelectionStore', () => {
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'fast', source: 'thread' }
-          })
-        )
+            selected: { selection: 'fast', source: 'thread' },
+          }),
+        ),
       )
       .mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolveRefresh = resolve
-        })
+        }),
       )
       .mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolvePut = resolve
-        })
+        }),
       )
 
     const store = useAgentModelSelectionStore()
@@ -733,7 +733,7 @@ describe('agentModelSelectionStore', () => {
     const saving = store.save('sonnet-5-5')
 
     resolveRefresh(
-      jsonResponse(200, { schema: 1, enabled: false, selections: [] })
+      jsonResponse(200, { schema: 1, enabled: false, selections: [] }),
     )
     await refreshing
 
@@ -753,12 +753,12 @@ describe('agentModelSelectionStore', () => {
       .mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolveRefresh = resolve
-        })
+        }),
       )
       .mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolvePut = resolve
-        })
+        }),
       )
 
     const store = useAgentModelSelectionStore()
@@ -783,32 +783,32 @@ describe('agentModelSelectionStore', () => {
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'fast', source: 'thread' }
-          })
-        )
+            selected: { selection: 'fast', source: 'thread' },
+          }),
+        ),
       )
       .mockResolvedValueOnce(
-        jsonResponse(503, { error: 'temporarily unavailable' })
+        jsonResponse(503, { error: 'temporarily unavailable' }),
       )
       .mockResolvedValueOnce(
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'sonnet-5-5', source: 'thread' }
-          })
-        )
+            selected: { selection: 'sonnet-5-5', source: 'thread' },
+          }),
+        ),
       )
 
     const store = useAgentModelSelectionStore()
     await store.load('thread-1')
     expect(store.turnModelSelection).toEqual({
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     })
 
     await store.handleTurnModelUnavailable('thread-1', {
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     })
     expect(store.phase).toBe('error')
     expect(store.hasModels).toBe(false)
@@ -820,7 +820,7 @@ describe('agentModelSelectionStore', () => {
     expect(store.selectedId).toBe('sonnet-5-5')
     expect(store.turnModelSelection).toEqual({
       model_id: 'sonnet-5-5-v1',
-      option_id: 'sonnet-5-5'
+      option_id: 'sonnet-5-5',
     })
   })
 
@@ -830,24 +830,24 @@ describe('agentModelSelectionStore', () => {
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'fast', source: 'thread' }
-          })
-        )
+            selected: { selection: 'fast', source: 'thread' },
+          }),
+        ),
       )
       .mockResolvedValueOnce(
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'fast', source: 'thread' }
-          })
-        )
+            selected: { selection: 'fast', source: 'thread' },
+          }),
+        ),
       )
 
     const store = useAgentModelSelectionStore()
     await store.load('thread-1')
     await store.handleTurnModelUnavailable('thread-1', {
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     })
 
     expect(store.phase).toBe('ready')
@@ -861,9 +861,9 @@ describe('agentModelSelectionStore', () => {
       jsonResponse(
         200,
         dialFeatures({
-          selected: { selection: 'sonnet-5-5', source: 'thread' }
-        })
-      )
+          selected: { selection: 'sonnet-5-5', source: 'thread' },
+        }),
+      ),
     )
 
     const store = useAgentModelSelectionStore()
@@ -872,13 +872,13 @@ describe('agentModelSelectionStore', () => {
 
     await store.handleTurnModelUnavailable('thread-1', {
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     })
     expect(fetchApi).not.toHaveBeenCalled()
     expect(store.selectedId).toBe('sonnet-5-5')
     expect(store.turnModelSelection).toEqual({
       model_id: 'sonnet-5-5-v1',
-      option_id: 'sonnet-5-5'
+      option_id: 'sonnet-5-5',
     })
   })
 
@@ -917,14 +917,14 @@ describe('agentModelSelectionStore', () => {
     resolveFirstPut(
       jsonResponse(422, {
         code: 'model_selection_disabled',
-        error: 'disabled'
-      })
+        error: 'disabled',
+      }),
     )
     expect(await firstSave).toEqual({ status: 'disabled' })
     expect(store.selectedId).toBe('sonnet-5-5')
     expect(store.turnModelSelection).toEqual({
       model_id: 'sonnet-5-5-v1',
-      option_id: 'sonnet-5-5'
+      option_id: 'sonnet-5-5',
     })
   })
 
@@ -934,18 +934,18 @@ describe('agentModelSelectionStore', () => {
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'fast', source: 'thread' }
-          })
-        )
+            selected: { selection: 'fast', source: 'thread' },
+          }),
+        ),
       )
       .mockResolvedValueOnce(
         jsonResponse(422, {
           code: 'model_selection_disabled',
-          error: 'model selection is not enabled for this caller'
-        })
+          error: 'model selection is not enabled for this caller',
+        }),
       )
       .mockResolvedValueOnce(
-        jsonResponse(503, { error: 'temporarily unavailable' })
+        jsonResponse(503, { error: 'temporarily unavailable' }),
       )
 
     const store = useAgentModelSelectionStore()
@@ -962,17 +962,17 @@ describe('agentModelSelectionStore', () => {
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'fast', source: 'thread' }
-          })
-        )
+            selected: { selection: 'fast', source: 'thread' },
+          }),
+        ),
       )
       .mockResolvedValueOnce(
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'sonnet-5-5', source: 'thread' }
-          })
-        )
+            selected: { selection: 'sonnet-5-5', source: 'thread' },
+          }),
+        ),
       )
     const store = useAgentModelSelectionStore()
 
@@ -992,15 +992,15 @@ describe('agentModelSelectionStore', () => {
       .mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolveThreadA = resolve
-        })
+        }),
       )
       .mockResolvedValueOnce(
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'sonnet-5-5', source: 'thread' }
-          })
-        )
+            selected: { selection: 'sonnet-5-5', source: 'thread' },
+          }),
+        ),
       )
     const store = useAgentModelSelectionStore()
 
@@ -1012,9 +1012,9 @@ describe('agentModelSelectionStore', () => {
       jsonResponse(
         200,
         dialFeatures({
-          selected: { selection: 'fast', source: 'thread' }
-        })
-      )
+          selected: { selection: 'fast', source: 'thread' },
+        }),
+      ),
     )
     await loadingA
 
@@ -1052,7 +1052,7 @@ describe('agentModelSelectionStore', () => {
       .mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolveSave = resolve
-        })
+        }),
       )
     const store = useAgentModelSelectionStore()
     await store.load('thread-1')
@@ -1070,7 +1070,7 @@ describe('agentModelSelectionStore', () => {
     expect(store.selectedId).toBe('fast')
     expect(store.turnModelSelectionForThread('thread-1')).toEqual({
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     })
   })
 
@@ -1083,30 +1083,30 @@ describe('agentModelSelectionStore', () => {
           kind: 'option',
           label: 'Default',
           description: 'Recommended, high intelligence',
-          send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+          send: { model_id: 'opus-5-5-v1', option_id: 'default' },
         },
         {
           id: 'sonnet-5-5',
           kind: 'model',
           label: 'Claude Sonnet 5.5',
-          send: { model_id: 'sonnet-5-5-v1', option_id: 'sonnet-5-5' }
-        }
-      ]
+          send: { model_id: 'sonnet-5-5-v1', option_id: 'sonnet-5-5' },
+        },
+      ],
     })
     fetchApi
       .mockResolvedValueOnce(
         jsonResponse(
           200,
           dialFeatures({
-            selected: { selection: 'sonnet-5-5', source: 'saved_default' }
-          })
-        )
+            selected: { selection: 'sonnet-5-5', source: 'saved_default' },
+          }),
+        ),
       )
       .mockResolvedValueOnce(
         jsonResponse(422, {
           code: 'model_unavailable',
-          error: 'the requested model is not available'
-        })
+          error: 'the requested model is not available',
+        }),
       )
       .mockResolvedValueOnce(jsonResponse(200, refreshed))
     const store = useAgentModelSelectionStore()
@@ -1115,7 +1115,7 @@ describe('agentModelSelectionStore', () => {
     expect(await store.save('fast')).toEqual({ status: 'unavailable' })
     expect(store.selections.map((option) => option.id)).toEqual([
       'default',
-      'sonnet-5-5'
+      'sonnet-5-5',
     ])
     expect(store.selectedId).toBe('default')
     expect(store.selectionSource).toBe('default')
@@ -1125,11 +1125,11 @@ describe('agentModelSelectionStore', () => {
       .mockResolvedValueOnce(
         jsonResponse(422, {
           code: 'model_selection_disabled',
-          error: 'model selection is not enabled for this caller'
-        })
+          error: 'model selection is not enabled for this caller',
+        }),
       )
       .mockResolvedValueOnce(
-        jsonResponse(200, { schema: 1, enabled: false, selections: [] })
+        jsonResponse(200, { schema: 1, enabled: false, selections: [] }),
       )
 
     expect(await store.save('default')).toEqual({ status: 'disabled' })
@@ -1162,8 +1162,8 @@ describe('agentModelSelectionStore', () => {
     resolveFirst(
       jsonResponse(
         200,
-        dialFeatures({ selected: { selection: 'fast', source: 'thread' } })
-      )
+        dialFeatures({ selected: { selection: 'fast', source: 'thread' } }),
+      ),
     )
     await initialLoad
 
@@ -1179,9 +1179,9 @@ describe('agentModelSelectionStore', () => {
       jsonResponse(
         200,
         dialFeatures({
-          selected: { selection: 'sonnet-5-5', source: 'thread' }
-        })
-      )
+          selected: { selection: 'sonnet-5-5', source: 'thread' },
+        }),
+      ),
     )
     await switchLoad
     expect(store.phase).toBe('ready')
@@ -1195,7 +1195,7 @@ describe('agentModelSelectionStore', () => {
       let resolvePut!: (r: Response) => void
       let resolveReload!: (r: Response) => void
       const refreshed = dialFeatures({
-        selected: { selection: 'sonnet-5-5', source: 'thread' }
+        selected: { selection: 'sonnet-5-5', source: 'thread' },
       })
       fetchApi
         .mockResolvedValueOnce(jsonResponse(200, dialFeatures()))
@@ -1223,6 +1223,6 @@ describe('agentModelSelectionStore', () => {
 
       expect(store.phase).toBe('ready')
       expect(store.selectedId).toBe('sonnet-5-5')
-    }
+    },
   )
 })

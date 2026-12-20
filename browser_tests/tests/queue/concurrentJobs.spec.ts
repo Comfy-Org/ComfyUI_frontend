@@ -2,13 +2,13 @@ import { mergeTests } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import {
   createRouteMockJob,
-  jobsRouteFixture
+  jobsRouteFixture,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
@@ -27,7 +27,7 @@ test.describe('Concurrent jobs', { tag: ['@vue-nodes', '@ui'] }, () => {
   test('follows one focused job across tabs while every job reports progress', async ({
     comfyPage,
     getWebSocket,
-    jobsRoutes
+    jobsRoutes,
   }) => {
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
     const { queuePanel } = comfyPage
@@ -50,9 +50,9 @@ test.describe('Concurrent jobs', { tag: ['@vue-nodes', '@ui'] }, () => {
           create_time: Date.now(),
           execution_end_time: undefined,
           preview_output: undefined,
-          outputs_count: 0
-        })
-      )
+          outputs_count: 0,
+        }),
+      ),
     })
     execution.executionStart(jobB1)
     execution.executionStart(jobA)

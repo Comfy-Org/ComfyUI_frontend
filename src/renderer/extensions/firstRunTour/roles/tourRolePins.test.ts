@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   CURATED_TEMPLATE_IDS,
-  FALLBACK_TEMPLATE_IDS
+  FALLBACK_TEMPLATE_IDS,
 } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
 import { MEDIA_KIND_BY_SINK_TYPE, TOUR_ROLE_PINS } from './tourRolePins'
 
@@ -21,7 +21,7 @@ describe('TOUR_ROLE_PINS', () => {
 
     expect(
       unpinned,
-      'an offered card with no pins resolves no roles, so its tour has nothing to spotlight'
+      'an offered card with no pins resolves no roles, so its tour has nothing to spotlight',
     ).toEqual([])
   })
 
@@ -30,24 +30,24 @@ describe('TOUR_ROLE_PINS', () => {
     ([, pins]) => {
       expect(
         MEDIA_KIND_BY_SINK_TYPE[pins.sink.type],
-        `${pins.sink.type} is not in MEDIA_KIND_BY_SINK_TYPE, so the drift guard cannot tell what it emits`
+        `${pins.sink.type} is not in MEDIA_KIND_BY_SINK_TYPE, so the drift guard cannot tell what it emits`,
       ).toBeDefined()
 
       expect(
         pins.mediaKind,
-        `${pins.sink.type} emits ${MEDIA_KIND_BY_SINK_TYPE[pins.sink.type]}, so claiming ${pins.mediaKind} sends the result card looking for the wrong element`
+        `${pins.sink.type} emits ${MEDIA_KIND_BY_SINK_TYPE[pins.sink.type]}, so claiming ${pins.mediaKind} sends the result card looking for the wrong element`,
       ).toBe(MEDIA_KIND_BY_SINK_TYPE[pins.sink.type])
-    }
+    },
   )
 
   it.for(entries)('%s pins each role to a distinct node', ([, pins]) => {
     const ids = [pins.source?.id, pins.prompt?.id, pins.sink.id].filter(
-      (id): id is number => id !== undefined
+      (id): id is number => id !== undefined,
     )
 
     expect(
       new Set(ids).size,
-      'two roles on one node means one of them is spotlighting the wrong thing'
+      'two roles on one node means one of them is spotlighting the wrong thing',
     ).toBe(ids.length)
   })
 })

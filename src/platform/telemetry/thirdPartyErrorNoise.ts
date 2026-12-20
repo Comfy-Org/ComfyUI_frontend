@@ -45,7 +45,7 @@ function exceptionTypeFrom(value: unknown): unknown {
 
 const VENDOR_SCRIPT_PATHS = [
   /\/assets\/in-app-plugin-[\w-]+\.js(?:[?#]|$)/,
-  /^https?:\/\/www\.googletagmanager\.com\/gtm\.js(?:[?#]|$)/
+  /^https?:\/\/www\.googletagmanager\.com\/gtm\.js(?:[?#]|$)/,
 ]
 
 const STORAGE_ACCESS_DENIED =
@@ -99,7 +99,7 @@ function isVendorStorageError(exception: unknown): boolean {
  */
 export function sentryThirdPartyErrorFilter(
   event: ErrorEvent,
-  hint: EventHint
+  hint: EventHint,
 ): ErrorEvent | null {
   try {
     if (
@@ -157,9 +157,9 @@ export function tagSentryNonFirstPartyOrigin(event: ErrorEvent): ErrorEvent {
         ...event.tags,
         error_origin: origin.origin,
         ...(origin.origin === 'extension' && {
-          extension: origin.extension
-        })
-      }
+          extension: origin.extension,
+        }),
+      },
     }
   } catch {
     return event

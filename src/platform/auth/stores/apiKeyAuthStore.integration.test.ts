@@ -30,8 +30,8 @@ vi.mock(
     ({
       DISTRIBUTION: 'cloud',
       isCloud: true,
-      isDesktop: false
-    }) as const
+      isDesktop: false,
+    }) as const,
 )
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -46,14 +46,14 @@ describe('API key authentication initialization', () => {
   beforeEach(() => {
     localStorage.clear()
     respondToFetch(CUSTOMERS_URL, () =>
-      Response.json({ id: 'test-customer-id' })
+      Response.json({ id: 'test-customer-id' }),
     )
 
     vi.mocked(firebaseAuth.onAuthStateChanged).mockImplementation(
       (_, callback) => {
         ;(callback as (user: User | null) => void)(null)
         return vi.fn()
-      }
+      },
     )
     vi.mocked(firebaseAuth.onIdTokenChanged).mockReturnValue(vi.fn())
   })
@@ -61,10 +61,10 @@ describe('API key authentication initialization', () => {
   const customerResponse = (id: string) => Response.json({ id })
 
   const waitForCustomer = (
-    apiKeyStore: ReturnType<typeof useApiKeyAuthStore>
+    apiKeyStore: ReturnType<typeof useApiKeyAuthStore>,
   ) =>
     vi.waitFor(() =>
-      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' })
+      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' }),
     )
 
   const settleQueuedTasks = () => new Promise((resolve) => setTimeout(resolve))
@@ -78,7 +78,7 @@ describe('API key authentication initialization', () => {
       () =>
         new Promise<Response>((resolve, reject) => {
           settleLookup = { resolve, reject }
-        })
+        }),
     )
     localStorage.setItem('comfy_api_key', 'key-a')
     useAuthStore()
@@ -101,9 +101,9 @@ describe('API key authentication initialization', () => {
       expect.stringContaining('/customers'),
       expect.objectContaining({
         headers: expect.objectContaining({
-          'X-API-KEY': 'persisted-api-key'
-        })
-      })
+          'X-API-KEY': 'persisted-api-key',
+        }),
+      }),
     )
   })
 
@@ -122,11 +122,11 @@ describe('API key authentication initialization', () => {
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'warning',
-        title: 'API Key saved for this session only'
-      })
+        title: 'API Key saved for this session only',
+      }),
     )
     await vi.waitFor(() =>
-      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' })
+      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' }),
     )
   })
 
@@ -142,11 +142,11 @@ describe('API key authentication initialization', () => {
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'warning',
-        title: 'API Key saved for this session only'
-      })
+        title: 'API Key saved for this session only',
+      }),
     )
     await vi.waitFor(() =>
-      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' })
+      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' }),
     )
   })
 
@@ -166,8 +166,8 @@ describe('API key authentication initialization', () => {
       expect.objectContaining({
         kind: 'warning',
         description:
-          'Your browser could not save it, so the key will be cleared when you reload.'
-      })
+          'Your browser could not save it, so the key will be cleared when you reload.',
+      }),
     )
     await waitForCustomer(apiKeyStore)
   })
@@ -189,8 +189,8 @@ describe('API key authentication initialization', () => {
       expect.objectContaining({
         kind: 'warning',
         description:
-          'Your browser could not save it. After you reload, your previously saved key will be used again.'
-      })
+          'Your browser could not save it. After you reload, your previously saved key will be used again.',
+      }),
     )
     await waitForCustomer(apiKeyStore)
   })
@@ -207,7 +207,7 @@ describe('API key authentication initialization', () => {
     await apiKeyStore.storeApiKey('key-b')
 
     expect(useToast().toasts.at(-1)).toEqual(
-      expect.objectContaining({ kind: 'warning' })
+      expect.objectContaining({ kind: 'warning' }),
     )
     expect(localStorage.getItem('comfy_api_key')).toBeNull()
     await waitForCustomer(apiKeyStore)
@@ -229,8 +229,8 @@ describe('API key authentication initialization', () => {
       expect.objectContaining({
         kind: 'warning',
         description:
-          'Your browser could not save it, so the key will be cleared when you reload.'
-      })
+          'Your browser could not save it, so the key will be cleared when you reload.',
+      }),
     )
     await waitForCustomer(apiKeyStore)
   })
@@ -249,8 +249,8 @@ describe('API key authentication initialization', () => {
     expect(useToast().toasts.at(-1)).toEqual(
       expect.objectContaining({
         kind: 'warning',
-        title: 'API Key saved for this session only'
-      })
+        title: 'API Key saved for this session only',
+      }),
     )
   })
 
@@ -262,8 +262,8 @@ describe('API key authentication initialization', () => {
       new StorageEvent('storage', {
         key: 'comfy_api_key',
         newValue: 'other-tab-key',
-        storageArea: localStorage
-      })
+        storageArea: localStorage,
+      }),
     )
 
     expect(apiKeyStore.getApiKey()).toBe('other-tab-key')
@@ -279,8 +279,8 @@ describe('API key authentication initialization', () => {
       new StorageEvent('storage', {
         key: 'comfy_api_key',
         newValue: 'replacement-key',
-        storageArea: localStorage
-      })
+        storageArea: localStorage,
+      }),
     )
     await nextTick()
     await fetchHistory(jobsFetch)
@@ -298,8 +298,8 @@ describe('API key authentication initialization', () => {
       new StorageEvent('storage', {
         key: 'comfy_api_key',
         newValue: 'session-value',
-        storageArea: sessionStorage
-      })
+        storageArea: sessionStorage,
+      }),
     )
     expect(apiKeyStore.getApiKey()).toBe('key-a')
 
@@ -307,8 +307,8 @@ describe('API key authentication initialization', () => {
       new StorageEvent('storage', {
         key: 'comfy_api_key',
         newValue: null,
-        storageArea: localStorage
-      })
+        storageArea: localStorage,
+      }),
     )
     expect(apiKeyStore.getApiKey()).toBeNull()
   })
@@ -328,7 +328,7 @@ describe('API key authentication initialization', () => {
 
     expect(localStorage.getItem('comfy_api_key')).toBe('key-b')
     expect(useToast().toasts.at(-1)).toEqual(
-      expect.objectContaining({ kind: 'success' })
+      expect.objectContaining({ kind: 'success' }),
     )
     await waitForCustomer(apiKeyStore)
   })
@@ -342,7 +342,7 @@ describe('API key authentication initialization', () => {
 
     expect(localStorage.getItem('comfy_api_key')).toBeNull()
     expect(useToast().toasts.at(-1)).toEqual(
-      expect.objectContaining({ kind: 'success' })
+      expect.objectContaining({ kind: 'success' }),
     )
   })
 
@@ -360,8 +360,8 @@ describe('API key authentication initialization', () => {
     expect(useToast().toasts.at(-1)).toEqual(
       expect.objectContaining({
         kind: 'warning',
-        title: 'API Key cleared for this session only'
-      })
+        title: 'API Key cleared for this session only',
+      }),
     )
   })
 
@@ -382,8 +382,8 @@ describe('API key authentication initialization', () => {
         kind: 'warning',
         title: 'API Key cleared for this session only',
         description:
-          'Your browser is blocking site storage. A key saved earlier may be used again if you re-enable storage.'
-      })
+          'Your browser is blocking site storage. A key saved earlier may be used again if you re-enable storage.',
+      }),
     )
     expect(localStorage.getItem('comfy_api_key')).toBe('key-a')
   })
@@ -411,8 +411,8 @@ describe('API key authentication initialization', () => {
         kind: 'warning',
         title: 'API Key cleared for this session only',
         description:
-          'Your browser is blocking site storage. A key saved earlier may be used again if you re-enable storage.'
-      })
+          'Your browser is blocking site storage. A key saved earlier may be used again if you re-enable storage.',
+      }),
     )
   })
 
@@ -430,8 +430,8 @@ describe('API key authentication initialization', () => {
       expect.objectContaining({
         kind: 'warning',
         description:
-          "Your browser is blocking site storage, so this key won't be kept after you reload. A key saved earlier may be used again if you re-enable storage."
-      })
+          "Your browser is blocking site storage, so this key won't be kept after you reload. A key saved earlier may be used again if you re-enable storage.",
+      }),
     )
     await waitForCustomer(apiKeyStore)
   })
@@ -450,8 +450,8 @@ describe('API key authentication initialization', () => {
       expect.objectContaining({
         kind: 'warning',
         description:
-          'Your browser is blocking site storage. A key saved earlier may be used again if you re-enable storage.'
-      })
+          'Your browser is blocking site storage. A key saved earlier may be used again if you re-enable storage.',
+      }),
     )
   })
 
@@ -484,7 +484,7 @@ describe('API key authentication initialization', () => {
     expect(reportError).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'Storage driver failed' }),
-      expect.objectContaining({ errorType: 'api_key_storage_failed' })
+      expect.objectContaining({ errorType: 'api_key_storage_failed' }),
     )
   })
 
@@ -496,7 +496,7 @@ describe('API key authentication initialization', () => {
     void apiKeyStore.storeApiKey('key-b')
 
     await vi.waitFor(() =>
-      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' })
+      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' }),
     )
     await settleQueuedTasks()
 
@@ -504,8 +504,8 @@ describe('API key authentication initialization', () => {
     expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining('/customers'),
       expect.objectContaining({
-        headers: expect.objectContaining({ 'X-API-KEY': 'key-b' })
-      })
+        headers: expect.objectContaining({ 'X-API-KEY': 'key-b' }),
+      }),
     )
   })
 
@@ -514,7 +514,7 @@ describe('API key authentication initialization', () => {
 
     await apiKeyStore.storeApiKey('key-b')
     await vi.waitFor(() =>
-      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' })
+      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' }),
     )
 
     resolve(customerResponse('stale-customer-id'))
@@ -529,7 +529,7 @@ describe('API key authentication initialization', () => {
 
     await apiKeyStore.storeApiKey('key-b')
     await vi.waitFor(() =>
-      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' })
+      expect(apiKeyStore.currentUser).toEqual({ id: 'test-customer-id' }),
     )
 
     reject(new Error('stale lookup failed'))

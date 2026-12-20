@@ -16,7 +16,7 @@ describe('slot label reactivity (regression #16642)', () => {
       name: 'out',
       type: 'STRING',
       links: [],
-      boundingRect: new Float64Array(4)
+      boundingRect: new Float64Array(4),
     }
     node.outputs[0] = output
     expect(outLabel.value).toBeUndefined()

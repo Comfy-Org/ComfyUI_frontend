@@ -13,7 +13,7 @@
           'flex h-8 justify-start gap-0 overflow-hidden px-[calc(var(--breadcrumb-item-margin)+var(--breadcrumb-item-padding))] py-0 text-inherit select-none [font:inherit] hover:bg-transparent',
           isRoot && 'pl-(--breadcrumb-item-padding)',
           isActive && 'gap-1 text-foreground',
-          menuOpen && 'bg-accent text-foreground hover:bg-accent'
+          menuOpen && 'bg-accent text-foreground hover:bg-accent',
         )
       "
       @click="handleClick"
@@ -101,7 +101,7 @@ const nodeDefStore = useNodeDefStore()
 const hasMissingNodes = computed(
   () =>
     isMissingWarningVisible('nodes') &&
-    graphHasMissingNodes(useApp().rootGraph, nodeDefStore.nodeDefsByName)
+    graphHasMissingNodes(useApp().rootGraph, nodeDefStore.nodeDefsByName),
 )
 
 const { t } = useI18n()
@@ -116,7 +116,7 @@ const labelRef = ref<HTMLSpanElement>()
 
 const rename = async (
   newName: string | null | undefined,
-  initialName: string
+  initialName: string,
 ) => {
   if (newName && newName !== initialName) {
     item.updateTitle?.(newName)
@@ -128,7 +128,7 @@ const rename = async (
         const suffix = getWorkflowSuffix(workflowStore.activeWorkflow.suffix)
         await workflowService.renameWorkflow(
           workflowStore.activeWorkflow,
-          `${workflowStore.activeWorkflow.directory}/${ensureWorkflowSuffix(newName, suffix)}`
+          `${workflowStore.activeWorkflow.directory}/${ensureWorkflowSuffix(newName, suffix)}`,
         )
       } catch (error) {
         console.error(error)

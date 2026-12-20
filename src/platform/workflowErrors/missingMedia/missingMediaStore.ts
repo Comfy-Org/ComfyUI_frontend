@@ -17,7 +17,7 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
 
   /** Candidates to display; `null` while the missing media warning is off. */
   function visibleMissingMediaCandidatesFor(
-    rootGraphId: RootGraphId
+    rootGraphId: RootGraphId,
   ): MissingMediaCandidate[] | null {
     return isMissingWarningVisible('media')
       ? candidates.candidatesFor(rootGraphId)
@@ -25,10 +25,10 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
   }
 
   function actionableMissingMediaCandidates(
-    rootGraphId: RootGraphId
+    rootGraphId: RootGraphId,
   ): MissingMediaCandidate[] {
     return (visibleMissingMediaCandidatesFor(rootGraphId) ?? []).filter(
-      isActionable
+      isActionable,
     )
   }
 
@@ -42,14 +42,16 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
 
   function missingMediaNodeIds(rootGraphId: RootGraphId): Set<string> {
     return new Set(
-      actionableMissingMediaCandidates(rootGraphId).map((m) => String(m.nodeId))
+      actionableMissingMediaCandidates(rootGraphId).map((m) =>
+        String(m.nodeId),
+      ),
     )
   }
 
   function isWidgetMissingMedia(
     rootGraphId: RootGraphId,
     nodeId: NodeExecutionId,
-    widgetName: string
+    widgetName: string,
   ): boolean {
     return (
       isMissingWarningVisible('media') &&
@@ -75,6 +77,6 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
     clearMissingMedia: candidates.clear,
     restartVerification: candidates.restartVerification,
     endVerification: candidates.endVerification,
-    abortVerification: candidates.abortVerification
+    abortVerification: candidates.abortVerification,
   }
 })
