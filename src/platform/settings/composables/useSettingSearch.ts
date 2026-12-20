@@ -1,16 +1,16 @@
-import { computed, ref, watch } from 'vue'
-
-import { createTermMatcher } from '@/platform/searchRanking/termSearch'
-import { st } from '@/i18n'
 import { getSettingInfo } from '@comfyorg/settings-core/settingStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import type {
   ISettingGroup,
   SettingParams,
 } from '@comfyorg/settings-core/types'
+import { computed, ref, watch } from 'vue'
+
+import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
+import { st } from '@/i18n'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import type { TreeNode } from '@/types/treeExplorerTypes'
 import { normalizeI18nKey } from '@/utils/formatUtil'
-import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 
 export type SettingTreeNode = TreeNode<SettingParams>
 

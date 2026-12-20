@@ -1,5 +1,4 @@
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
-
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'

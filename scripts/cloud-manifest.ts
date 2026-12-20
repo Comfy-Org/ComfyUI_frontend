@@ -2,9 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { posix, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { parse } from 'yaml'
-
+import { isMainModule } from '@comfyorg/ci/isMainModule'
 import { zComfyNodeDef } from '@comfyorg/object-info-parser'
+import { parse } from 'yaml'
 
 import type {
   CloudManifest,
@@ -14,7 +14,6 @@ import type {
 import { assertCloudEntry } from '../browser_tests/fixtures/customNode/manifest'
 import type { RawNodeDef } from '../browser_tests/fixtures/customNode/typePairing'
 import { packOf } from '../browser_tests/fixtures/customNode/typePairing'
-import { isMainModule } from '@comfyorg/ci/isMainModule'
 
 export interface SupportedNodesPack {
   name: string

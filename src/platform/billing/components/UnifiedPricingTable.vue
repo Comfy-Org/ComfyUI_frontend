@@ -452,25 +452,36 @@
 </template>
 
 <script setup lang="ts">
-import Badge from '@comfyorg/design-system/badge/Badge'
-import PricingTierHeading from '@/platform/billing/components/PricingTierHeading.vue'
-import Card from '@comfyorg/design-system/card/Card'
 import {
-  BILLING_ACTION_NAME,
-  planCtaActionName,
-} from '@/platform/billing/utils/billingActionNames'
+  getStopDiscountedMonthlyUsd,
+  mapApiTeamCreditStops,
+} from '@comfyorg/account-ui/billing/catalog'
+import type { Plan } from '@comfyorg/billing-core'
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
+import Card from '@comfyorg/design-system/card/Card'
+import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
+import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import type { PlanAction } from '@comfyorg/ingest-types'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { I18nT, useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import CreditSlider from '@/platform/billing/components/credit-slider/CreditSlider.vue'
-import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
-import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import PricingTierHeading from '@/platform/billing/components/PricingTierHeading.vue'
 import SignupPaymentNotice from '@/platform/billing/components/SignupPaymentNotice.vue'
+import { formatSubscriptionDate } from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { useScheduledPlanChange } from '@/platform/billing/composables/useScheduledPlanChange'
 import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
+import {
+  DEFAULT_TEAM_PLAN_STOP_INDEX,
+  TEAM_PLAN_CREDIT_STOPS,
+} from '@/platform/billing/subscription/constants/teamPlanCreditStops'
+import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import {
   ENTERPRISE_URL,
   TIER_PRICING,
@@ -482,25 +493,14 @@ import type {
   TierKey,
   TierPricing,
 } from '@/platform/billing/subscription/constants/tierPricing'
-import {
-  getStopDiscountedMonthlyUsd,
-  mapApiTeamCreditStops,
-} from '@comfyorg/account-ui/billing/catalog'
-import {
-  DEFAULT_TEAM_PLAN_STOP_INDEX,
-  TEAM_PLAN_CREDIT_STOPS,
-} from '@/platform/billing/subscription/constants/teamPlanCreditStops'
-import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
+import {
+  BILLING_ACTION_NAME,
+  planCtaActionName,
+} from '@/platform/billing/utils/billingActionNames'
 import { isCloud } from '@/platform/distribution/types'
-import type { Plan } from '@comfyorg/billing-core'
-import { formatSubscriptionDate } from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
-import { useScheduledPlanChange } from '@/platform/billing/composables/useScheduledPlanChange'
-import { buildSupportUrl } from '@/platform/support/config'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { productLink } from '@/platform/links/productLink'
+import { buildSupportUrl } from '@/platform/support/config'
 
 type CheckoutTierKey = Exclude<TierKey, 'free' | 'founder'>
 

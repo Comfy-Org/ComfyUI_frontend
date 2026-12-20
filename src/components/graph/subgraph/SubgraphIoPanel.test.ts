@@ -1,11 +1,17 @@
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
-import { getActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import {
+  connectGetter,
+  getOutputLabels,
+  setOutputName,
+} from '@/core/graph/namedOutputs/namedOutputs'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -13,11 +19,6 @@ import {
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
-import {
-  connectGetter,
-  getOutputLabels,
-  setOutputName,
-} from '@/core/graph/namedOutputs/namedOutputs'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import { useDialogService } from '@/services/dialogService'
@@ -25,7 +26,6 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 import { testI18n } from '@/utils/__tests__/testI18n'
 import { isSubgraph } from '@/utils/typeGuardUtil'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import SubgraphIoPanel from './SubgraphIoPanel.vue'
 

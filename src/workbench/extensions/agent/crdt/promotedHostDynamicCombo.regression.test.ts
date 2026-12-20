@@ -1,3 +1,10 @@
+import { mint } from '@comfyorg/comfy-multi-player'
+import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   afterEach,
   assert,
@@ -8,6 +15,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
+import * as Y from 'yjs'
 
 import { promoteWidget } from '@/core/graph/subgraph/promotionUtils'
 import {
@@ -23,16 +31,6 @@ import {
 import type { LGraph, Positionable } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useLitegraphService } from '@/services/litegraphService'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import * as Y from 'yjs'
-
-import { mint } from '@comfyorg/comfy-multi-player'
-import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'

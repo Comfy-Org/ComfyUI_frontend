@@ -129,21 +129,21 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
-import { useToast } from '@/components/ui/toast/toastStore'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { downloadFile } from '@/base/common/downloadUtil'
+import { useToast } from '@/components/ui/toast/toastStore'
 import {
   MEDIA_LOAD_TIMEOUT,
   videoFailureMessageKey,
 } from '@/composables/node/useNodeImage'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
-import { useTelemetry } from '@comfyorg/telemetry'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { cn } from '@comfyorg/tailwind-utils'
 
 interface VideoPreviewProps {
   /** Array of video URLs to display */

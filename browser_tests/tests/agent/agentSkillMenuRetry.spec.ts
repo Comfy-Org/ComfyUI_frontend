@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import {
   agentSkillMenuRetryTest as test,
   SKILL_NAME,
 } from '@e2e/fixtures/agentSkillMenuRetryFixture'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe(
   'Agent skill menu recovery',

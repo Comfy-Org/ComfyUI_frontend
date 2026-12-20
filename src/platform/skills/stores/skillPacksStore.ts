@@ -1,20 +1,18 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { isComfyAgentReady } from '@/platform/remoteConfig/comfyAgentFeature'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { api } from '@/scripts/api'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
-
+import { skillFetchReporting } from '@/platform/skills/api/skillPacksReporting'
 import {
   isLoopbackOnlyRefusal,
   listSkillPacks,
   SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import type { SkillPack } from '@/platform/skills/types'
-import { skillFetchReporting } from '@/platform/skills/api/skillPacksReporting'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
 
 const AGENT_EXPERIENCE_FLAG = 'agent-in-app-experience'
 const SKILL_PACKS_FLAG = 'agent-skill-packs'

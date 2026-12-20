@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import ProjectCustomBuildField from '@/platform/workspace/projects/ProjectCustomBuildField.vue'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import ProjectCustomBuildField from '@/platform/workspace/projects/ProjectCustomBuildField.vue'
 
 const Host = defineComponent({
   components: { ProjectCustomBuildField },

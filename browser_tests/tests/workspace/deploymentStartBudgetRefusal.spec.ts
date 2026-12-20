@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import {
@@ -10,6 +8,7 @@ import {
 } from '@e2e/fixtures/data/deploymentListing'
 import { bootCloudWithBuilds } from '@e2e/fixtures/utils/customBuildOfferCloud'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 const cases = [
   {

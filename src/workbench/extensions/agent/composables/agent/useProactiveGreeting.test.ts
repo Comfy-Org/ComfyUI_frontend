@@ -1,10 +1,11 @@
 import type { AgentUsageStatusResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ProactiveGreetingEnrolledMetadata } from '@comfyorg/telemetry/types'
-import { effectScope, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
 
 import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types/proactiveGreeting'
+
 import { useProactiveGreeting } from './useProactiveGreeting'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))

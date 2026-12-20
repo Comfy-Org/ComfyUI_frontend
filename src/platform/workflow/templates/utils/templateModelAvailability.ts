@@ -1,5 +1,6 @@
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
+
 import { resolveModelOption } from '@/platform/workflowErrors/missingModel/modelReplacements'
 
 type TemplateModelInventoryEntry = {

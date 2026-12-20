@@ -1,9 +1,9 @@
+import { getAssetType } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { CreateAssetExportData } from '@comfyorg/ingest-types'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { getAssetType } from '@comfyorg/assets-core/metadata'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 
 export function hasGroupedAssetOutputs(assets: AssetItem[]): boolean {
   return assets.some((asset) => {

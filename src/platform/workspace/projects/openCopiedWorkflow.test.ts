@@ -1,3 +1,4 @@
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -6,20 +7,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { openCopiedWorkflow } from '@/platform/workspace/projects/openCopiedWorkflow'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   clearProjectWorkflowMeta,
   setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const openWorkflowMock = vi.fn()

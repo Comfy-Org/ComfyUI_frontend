@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
+import type { Locator, Page } from '@playwright/test'
 
 const EDITOR_TEST_ID = 'text-editor-dialog-textarea'
 

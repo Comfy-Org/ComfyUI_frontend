@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
-
 import BillingAutoTopUpBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingAutoTopUpBanner.vue'
 
 function renderBanner(kind: 'autoTopUpFailed' | 'autoTopUpOff') {

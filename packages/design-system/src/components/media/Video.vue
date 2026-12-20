@@ -43,13 +43,11 @@
 </template>
 
 <script setup lang="ts">
-import { usePreferredReducedMotion } from '@vueuse/core'
-import { computed, ref, useTemplateRef, watchEffect } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
 import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsClass'
+import { cn } from '@comfyorg/tailwind-utils'
+import { usePreferredReducedMotion } from '@vueuse/core'
+import { computed, ref, useTemplateRef, watchEffect } from 'vue'
 
 const {
   sources = [],

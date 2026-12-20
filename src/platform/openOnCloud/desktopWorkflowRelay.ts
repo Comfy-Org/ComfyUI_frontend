@@ -1,5 +1,6 @@
-import { z } from 'zod'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zGetFeaturesResponse } from '@comfyorg/ingest-types/zod'
+import { z } from 'zod'
 
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
@@ -16,7 +17,6 @@ import {
 } from '@/platform/openOnCloud/localHandoffProtocol'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { api } from '@/scripts/api'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 const zRelayRecord = z.object({
   destination: z.url().refine((value) => {

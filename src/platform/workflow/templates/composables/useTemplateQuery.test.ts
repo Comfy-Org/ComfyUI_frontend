@@ -3,9 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
-import type { CatalogTemplatesPage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
-import { useSystemStatsStore } from '@/stores/systemStatsStore'
-import { api } from '@/scripts/api'
 import {
   nextTemplateQueryState,
   useTemplateQuery,
@@ -16,6 +13,9 @@ import type {
   TemplateQueryEvent,
   TemplateQueryState,
 } from '@/platform/workflow/templates/composables/useTemplateQuery'
+import type { CatalogTemplatesPage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
+import { api } from '@/scripts/api'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 const mocks = vi.hoisted(() => ({
   source: 'catalog' as 'catalog' | 'static',

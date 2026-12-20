@@ -1,9 +1,10 @@
+import type { ShellLayoutMetadata } from '@comfyorg/telemetry/types'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
-import type { ShellLayoutMetadata } from '@comfyorg/telemetry/types'
 import { getActionbarDockState } from './getActionbarDockState'
 
 type ShellLayoutMode = Pick<

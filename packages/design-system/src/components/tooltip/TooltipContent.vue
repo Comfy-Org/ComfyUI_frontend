@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { TooltipContentEmits, TooltipContentProps } from 'reka-ui'
 import {
   TooltipArrow,
@@ -9,8 +10,6 @@ import {
 } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
 import { computed, onUpdated, ref, useTemplateRef, watch } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 defineOptions({ inheritAttrs: false })
 

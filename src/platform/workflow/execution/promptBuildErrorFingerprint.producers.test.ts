@@ -1,6 +1,7 @@
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { assert, beforeEach, describe, expect, it } from 'vitest'
 
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ExecutableLGraphNode,
   ExecutionId,
@@ -11,7 +12,6 @@ import {
   LGraphEventMode,
   LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createTestSubgraph,
   createTestSubgraphNode,

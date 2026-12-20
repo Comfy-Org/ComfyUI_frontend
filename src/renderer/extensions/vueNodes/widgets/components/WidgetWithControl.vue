@@ -1,13 +1,12 @@
 <script setup lang="ts" generic="T extends WidgetValue">
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed } from 'vue'
 import type { Component } from 'vue'
 
-import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
-
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { widgetControl } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import ValueControlButton from './ValueControlButton.vue'
 import ValueControlPopover from './ValueControlPopover.vue'

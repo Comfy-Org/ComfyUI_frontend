@@ -1,6 +1,3 @@
-import type { Locator } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import workflow from '@e2e/assets/subgraphs/agent-promoted-reorder.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -17,6 +14,8 @@ import { dragByIndex } from '@e2e/fixtures/utils/dragAndDrop'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Locator } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 interface PromotedInputs {
   labels: Locator

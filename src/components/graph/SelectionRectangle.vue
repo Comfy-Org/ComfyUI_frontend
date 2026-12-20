@@ -9,7 +9,6 @@
 
 <script setup lang="ts">
 import type { CompactRect } from '@comfyorg/shared-frontend-utils/geometry'
-
 import { computed, ref, watch } from 'vue'
 
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'

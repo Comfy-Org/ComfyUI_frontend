@@ -7,23 +7,23 @@
  */
 
 import QuickLRU from '@alloc/quick-lru'
-
+import type { TaskOutput } from '@comfyorg/api-client/executionTypes'
+import {
+  extractApiPrompt,
+  extractWorkflow,
+} from '@comfyorg/api-client/jobs/fetchJobs'
 import type {
   JobDetail,
   JobOutputAsset,
 } from '@comfyorg/api-client/jobs/jobTypes'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import {
-  extractApiPrompt,
-  extractWorkflow,
-} from '@comfyorg/api-client/jobs/fetchJobs'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import type { TaskOutput } from '@comfyorg/api-client/executionTypes'
-import { api } from '@/scripts/api'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { findResultIndexByUrl } from '@/utils/resultItemUrl'
 import { filterPreviewableResults } from '@comfyorg/api-client/results/resultItem'
 import { parseTaskOutput } from '@comfyorg/api-client/results/resultItemParsing'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+
+import { api } from '@/scripts/api'
+import { findResultIndexByUrl } from '@/utils/resultItemUrl'
 
 const MAX_TASK_CACHE_SIZE = 50
 const MAX_JOB_DETAIL_CACHE_SIZE = 50

@@ -66,23 +66,23 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import MenuContent from '@comfyorg/design-system/menu/MenuContent'
+import MenuItem from '@comfyorg/design-system/menu/MenuItem'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { RunOnCloudTelemetryEvent } from '@comfyorg/telemetry/types'
 import { storeToRefs } from 'pinia'
 import { DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import MenuContent from '@comfyorg/design-system/menu/MenuContent'
-import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { RunOnCloudTelemetryEvent } from '@comfyorg/telemetry/types'
-import ProgressRing from '@/platform/openOnCloud/components/ProgressRing.vue'
 import type {
   CloudCheckFailureReason,
   CloudWorkflowBlocker,
 } from '@/platform/openOnCloud/cloudWorkflowCheck'
+import ProgressRing from '@/platform/openOnCloud/components/ProgressRing.vue'
 import {
   closeRunOnCloudDialog,
   openRunOnCloudDialog,

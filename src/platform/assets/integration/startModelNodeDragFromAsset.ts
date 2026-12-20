@@ -1,7 +1,7 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { NodeAddSource } from '@comfyorg/telemetry/types'
 
 import { startModelLoaderDrag } from '@/composables/node/startModelLoaderDrag'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { resolveModelNodeFromAsset } from '@/platform/assets/integration/resolveModelNodeFromAsset'
 import type { ResolveModelNodeError } from '@/platform/assets/integration/resolveModelNodeFromAsset'
 

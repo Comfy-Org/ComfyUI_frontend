@@ -1,22 +1,21 @@
-import type { CatalogTemplate } from '@comfyorg/ingest-types'
-import { zUploadImageResponse } from '@comfyorg/ingest-types/zod'
-import { z } from 'zod'
-
 import {
   combineAbortSignals,
   createTimeoutSignal,
   throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
+import { zTemplateInput } from '@comfyorg/api-client/templateSchema'
+import { isWidgetValue } from '@comfyorg/graph-model/widgets'
+import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import type {
   ComfyNode,
   ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
-import { isWidgetValue } from '@comfyorg/graph-model/widgets'
-import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
+import type { CatalogTemplate } from '@comfyorg/ingest-types'
+import { zUploadImageResponse } from '@comfyorg/ingest-types/zod'
+import { z } from 'zod'
+
 import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
 import { api } from '@/scripts/api'
-
-import { zTemplateInput } from '@comfyorg/api-client/templateSchema'
 
 const INPUT_BASE =
   'https://raw.githubusercontent.com/Comfy-Org/workflow_templates/'

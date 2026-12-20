@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import {
   agentSkillSearchTest as test,
   LOADER_SKILL,
   SAMPLER_SKILL,
 } from '@e2e/fixtures/agentSkillSearchFixture'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe(
   'Agent skill menu search',

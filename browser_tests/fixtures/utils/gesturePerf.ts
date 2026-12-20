@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { findCenterNodeGrip } from '@e2e/fixtures/helpers/PanZoomPerfHelper'
 import { nodeGraphPosition } from '@e2e/fixtures/utils/nodeGraphPosition'
+import { expect } from '@playwright/test'
 
 const GESTURES = 8
 const PAUSE_MS = 600

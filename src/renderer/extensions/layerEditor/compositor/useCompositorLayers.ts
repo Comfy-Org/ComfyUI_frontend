@@ -1,11 +1,11 @@
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { CompositorBBox } from '@comfyorg/layer-editor/persistence/compositorLayerState'
 import type { CompactSize } from '@comfyorg/shared-frontend-utils/geometry'
 import { reactive } from 'vue'
 
-import type { CompositorBBox } from '@comfyorg/layer-editor/persistence/compositorLayerState'
-import type { ImageFileRef } from '@/renderer/extensions/layerEditor/compositor/compositorPaths'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { ImageFileRef } from '@/renderer/extensions/layerEditor/compositor/compositorPaths'
 import { isSubgraph } from '@/utils/typeGuardUtil'
 
 type CompositorNodeRef = Pick<LGraphNode, 'id' | 'graph'>

@@ -1,4 +1,5 @@
 import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
+
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
 type MenuSource = () => (IContextMenuValue | null)[]

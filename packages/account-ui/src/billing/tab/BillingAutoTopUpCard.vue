@@ -97,8 +97,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type {
   AutoTopUpCardAction,
   AutoTopUpCardState,
@@ -109,12 +107,14 @@ import { isAutoTopUpNotAvailable } from '@comfyorg/account-core/billing'
 import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import CheckoutButton from '#/billing/checkout/CheckoutButton.vue'
-import BillingBannerActionButton from './BillingBannerActionButton.vue'
-import BillingAutoTopUpLines from './BillingAutoTopUpLines.vue'
+
 import { autoTopUpCardView } from './autoTopUpCardView'
 import type { AutoTopUpCardCopy, AutoTopUpViewKey } from './autoTopUpCardView'
+import BillingAutoTopUpLines from './BillingAutoTopUpLines.vue'
+import BillingBannerActionButton from './BillingBannerActionButton.vue'
 
 type ActionVariant = ButtonVariants['variant']
 
