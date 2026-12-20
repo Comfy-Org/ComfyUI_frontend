@@ -13,7 +13,7 @@ import DockedAgentPanel from './DockedAgentPanel.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(
-  import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment')
+  import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'),
 )
 
 vi.mock(import('@/workbench/extensions/agent/AgentPanelRoot.vue'), () => {
@@ -26,7 +26,7 @@ describe('DockedAgentPanel chunk-load failure', () => {
     vi.mocked(reportError).mockClear()
     vi.spyOn(useAgentRunModeStore(), 'load').mockResolvedValue()
     vi.mocked(useProactiveGreetingAssignment).mockReturnValue(
-      computed(() => undefined)
+      computed(() => undefined),
     )
   })
 
@@ -38,22 +38,22 @@ describe('DockedAgentPanel chunk-load failure', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: enMessages }
+      messages: { en: enMessages },
     })
     render(DockedAgentPanel, {
-      global: { plugins: [i18n], config: { errorHandler: () => {} } }
+      global: { plugins: [i18n], config: { errorHandler: () => {} } },
     })
 
     await screen.findByText('The agent panel failed to load.')
     screen.getByRole('complementary', { name: 'Comfy Agent' })
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        cause: new Error('agent panel chunk failed to load')
+        cause: new Error('agent panel chunk failed to load'),
       }),
       {
         surface: 'agent',
-        errorType: 'agent_panel_load_failure'
-      }
+        errorType: 'agent_panel_load_failure',
+      },
     )
   })
 })

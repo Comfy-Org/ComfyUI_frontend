@@ -15,7 +15,7 @@ function reportPanel(
   node: SubgraphInputNode | SubgraphOutputNode,
   width: number,
   height: number,
-  portCenters: [number, number][] = []
+  portCenters: [number, number][] = [],
 ) {
   layoutStore.reportContentSize(node.subgraph.id, node.id, { width, height })
   layoutStore.updateNodeSlotOffsets(
@@ -24,8 +24,8 @@ function reportPanel(
     portCenters.map(([x, y], index) => ({
       index,
       type: node.slotDirection,
-      bounds: { x: x - 12, y: y - 12, width: 24, height: 24 }
-    }))
+      bounds: { x: x - 12, y: y - 12, width: 24, height: 24 },
+    })),
   )
 }
 
@@ -36,7 +36,7 @@ describe('subgraph IO renderer measurements', () => {
     graph.inputNode.pos = [100, 200]
     const canvas = new LGraphCanvas(document.createElement('canvas'), graph, {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
     const interior = new LGraphNode('Interior')
     graph.add(interior)
@@ -47,14 +47,14 @@ describe('subgraph IO renderer measurements', () => {
       deltaX: 0,
       deltaY: 0,
       safeOffsetX: 150,
-      safeOffsetY: 220
+      safeOffsetY: 220,
     })
 
     graph.inputNode.arrange()
 
     expect(resolvePointerTarget(canvas, graph, event, interior)).toEqual({
       kind: 'subgraphIO',
-      ioNode: graph.inputNode
+      ioNode: graph.inputNode,
     })
   })
 
@@ -69,7 +69,7 @@ describe('subgraph IO renderer measurements', () => {
     reportPanel(node, 320, 400, [
       [320, 40],
       [320, 72],
-      [320, 140]
+      [320, 140],
     ])
 
     node.arrange()
@@ -77,7 +77,7 @@ describe('subgraph IO renderer measurements', () => {
     expect(node.allSlots.map((slot) => [...slot.pos])).toEqual([
       [228, 240],
       [228, 272],
-      [228, 340]
+      [228, 340],
     ])
     expect([...node.boundingRect]).toEqual([-92, 200, 320, 400])
     expect(node.asSerialisable().bounding).toEqual(savedBounds)
@@ -91,7 +91,7 @@ describe('subgraph IO renderer measurements', () => {
     node.size = [128, 100]
     reportPanel(node, 180, 90, [
       [0, 30],
-      [0, 66]
+      [0, 66],
     ])
 
     node.arrange()
@@ -99,7 +99,7 @@ describe('subgraph IO renderer measurements', () => {
     expect([...node.boundingRect]).toEqual([100, 200, 180, 90])
     expect(node.allSlots.map((slot) => [...slot.pos])).toEqual([
       [100, 230],
-      [100, 266]
+      [100, 266],
     ])
     expect(graph.getIoNodeOnPos(95, 230)).toBe(node)
     expect(graph.getIoNodeOnPos(95, 248)).toBeUndefined()
@@ -121,7 +121,7 @@ describe('subgraph IO renderer measurements', () => {
     const graph = createTestSubgraph()
     const canvas = new LGraphCanvas(document.createElement('canvas'), graph, {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
     useCanvasStore().canvas = canvas
     const panel = document.createElement('div')
@@ -130,8 +130,8 @@ describe('subgraph IO renderer measurements', () => {
       useSubgraphIoLayout(
         () => graph.inputNode,
         computed(() => panel),
-        () => graph.inputNode.allSlots
-      )
+        () => graph.inputNode.allSlots,
+      ),
     )
     await nextTick()
     graph.inputNode.pos = [100, 200]
@@ -148,8 +148,8 @@ describe('subgraph IO renderer measurements', () => {
     const graph = createTestSubgraph({
       inputs: [
         { name: 'a', type: 'INT' },
-        { name: 'b', type: 'INT' }
-      ]
+        { name: 'b', type: 'INT' },
+      ],
     })
     graph.inputNode.pos = [0, 0]
     const panel = document.createElement('div')
@@ -167,8 +167,8 @@ describe('subgraph IO renderer measurements', () => {
       useSubgraphIoLayout(
         () => graph.inputNode,
         computed(() => panel),
-        () => slots.value
-      )
+        () => slots.value,
+      ),
     )
     await nextTick()
     expect(graph.inputNode.slots.map((slot) => slot.pos[1])).toEqual([15, 45])

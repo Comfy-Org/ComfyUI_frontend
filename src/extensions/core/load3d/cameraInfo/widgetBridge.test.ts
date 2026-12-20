@@ -5,10 +5,10 @@ import { readStateFromWidgets, writeWidgetValue } from './widgetBridge'
 import type { NodeWithWidgets } from './widgetBridge'
 
 function nodeWithWidgets(
-  values: Record<string, unknown>
+  values: Record<string, unknown>,
 ): NodeWithWidgets & { widgets: { name: string; value: unknown }[] } {
   return {
-    widgets: Object.entries(values).map(([name, value]) => ({ name, value }))
+    widgets: Object.entries(values).map(([name, value]) => ({ name, value })),
   }
 }
 
@@ -29,7 +29,7 @@ describe('readStateFromWidgets', () => {
       camera_type: 'perspective',
       'mode.yaw': 25,
       'mode.pitch': 40,
-      'mode.distance': 7
+      'mode.distance': 7,
     })
 
     const state = readStateFromWidgets(node)
@@ -52,7 +52,7 @@ describe('readStateFromWidgets', () => {
       'mode.quat_x': 0,
       'mode.quat_y': 0,
       'mode.quat_z': 0,
-      'mode.quat_w': 1
+      'mode.quat_w': 1,
     })
 
     const state = readStateFromWidgets(node)
@@ -67,7 +67,7 @@ describe('readStateFromWidgets', () => {
     const node = nodeWithWidgets({
       fov: 'not-a-number',
       mode: 'invalid-mode',
-      camera_type: 42
+      camera_type: 42,
     })
 
     const state = readStateFromWidgets(node)
@@ -80,7 +80,7 @@ describe('readStateFromWidgets', () => {
   it('rejects non-finite numbers (NaN / Infinity)', () => {
     const node = nodeWithWidgets({
       'mode.yaw': Number.NaN,
-      'mode.distance': Number.POSITIVE_INFINITY
+      'mode.distance': Number.POSITIVE_INFINITY,
     })
 
     const state = readStateFromWidgets(node)
@@ -98,7 +98,7 @@ describe('readStateFromWidgets', () => {
       'mode.quat_x': 0,
       'mode.quat_y': 0,
       'mode.quat_z': 0,
-      'mode.quat_w': 1
+      'mode.quat_w': 1,
     })
 
     const state = readStateFromWidgets(node)

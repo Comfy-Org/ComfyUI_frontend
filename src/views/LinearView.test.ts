@@ -31,11 +31,11 @@ vi.mock(
         docked: computed(() => true),
         DockedAgentPanel: defineComponent({
           name: 'DockedAgentPanel',
-          setup: () => () => h('div', { 'data-testid': 'docked-agent-panel' })
-        })
-      })
+          setup: () => () => h('div', { 'data-testid': 'docked-agent-panel' }),
+        }),
+      }),
     }
-  }
+  },
 )
 
 function setViewport(width: number) {
@@ -58,7 +58,7 @@ const baseStubs = {
   DockedAgentPanel: {
     props: { hasOpaqueNeighbor: Boolean },
     template:
-      '<div data-testid="docked-agent-panel" :data-has-opaque-neighbor="String(hasOpaqueNeighbor)" />'
+      '<div data-testid="docked-agent-panel" :data-has-opaque-neighbor="String(hasOpaqueNeighbor)" />',
   },
   MobileDisplay: leafStub('mobile-display'),
   AppBuilder: leafStub('app-builder'),
@@ -70,7 +70,7 @@ const baseStubs = {
   WorkflowTabs: leafStub('workflow-tabs'),
   LinearControls: leafStub('linear-controls'),
   LinearPreview: leafStub('linear-preview'),
-  LinearProgressBar: leafStub('linear-progress-bar')
+  LinearProgressBar: leafStub('linear-progress-bar'),
 }
 
 function renderView(overrides: Partial<ViewState> = {}) {
@@ -80,21 +80,21 @@ function renderView(overrides: Partial<ViewState> = {}) {
     isArrangeMode: false,
     activeTab: null,
     hasOutputs: false,
-    ...overrides
+    ...overrides,
   }
   useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
     activeMode: state.isArrangeMode
       ? 'builder:arrange'
       : state.isBuilderMode
         ? 'builder:inputs'
-        : 'app'
+        : 'app',
   })
   useSettingStore().settingValues['Comfy.Sidebar.Location'] =
     state.sidebarLocation
   Object.assign(useSidebarTabStore(), { activeSidebarTab: state.activeTab })
   Object.assign(useAppModeStore(), { hasOutputs: state.hasOutputs })
   return render(LinearView, {
-    global: { stubs: baseStubs }
+    global: { stubs: baseStubs },
   })
 }
 
@@ -102,12 +102,12 @@ const sampleTab: SidebarTabExtension = {
   id: 'assets',
   title: 'Assets',
   type: 'custom',
-  render: () => {}
+  render: () => {},
 }
 
 function expectRenderedBefore(first: HTMLElement, second: HTMLElement) {
   expect(
-    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
 }
 
@@ -139,7 +139,7 @@ describe('LinearView', () => {
 
     expectRenderedBefore(
       screen.getByTestId('linear-preview'),
-      screen.getByTestId('docked-agent-panel')
+      screen.getByTestId('docked-agent-panel'),
     )
   })
 
@@ -147,14 +147,14 @@ describe('LinearView', () => {
     renderView({
       sidebarLocation: 'left',
       activeTab: sampleTab,
-      hasOutputs: true
+      hasOutputs: true,
     })
 
     expect(screen.getByTestId('side-toolbar')).toBeInTheDocument()
     expect(screen.getByTestId('app-mode-toolbar')).toBeInTheDocument()
     expectRenderedBefore(
       screen.getByTestId('extension-slot'),
-      screen.getByTestId('linear-controls')
+      screen.getByTestId('linear-controls'),
     )
   })
 
@@ -162,12 +162,12 @@ describe('LinearView', () => {
     renderView({
       sidebarLocation: 'right',
       activeTab: sampleTab,
-      hasOutputs: true
+      hasOutputs: true,
     })
 
     expectRenderedBefore(
       screen.getByTestId('linear-controls'),
-      screen.getByTestId('extension-slot')
+      screen.getByTestId('extension-slot'),
     )
   })
 
@@ -183,7 +183,7 @@ describe('LinearView', () => {
     renderView({
       sidebarLocation: 'left',
       isBuilderMode: true,
-      isArrangeMode: true
+      isArrangeMode: true,
     })
 
     expect(screen.getByTestId('app-builder')).toBeInTheDocument()
@@ -195,7 +195,7 @@ describe('LinearView', () => {
     renderView({
       sidebarLocation: 'right',
       isBuilderMode: true,
-      isArrangeMode: true
+      isArrangeMode: true,
     })
 
     expect(screen.getByTestId('app-builder')).toBeInTheDocument()
@@ -207,7 +207,7 @@ describe('LinearView', () => {
 
     expect(screen.getByTestId('docked-agent-panel')).toHaveAttribute(
       'data-has-opaque-neighbor',
-      'true'
+      'true',
     )
   })
 

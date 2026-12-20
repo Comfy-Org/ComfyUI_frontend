@@ -24,7 +24,7 @@ async function appliedFrameCount(page: Page): Promise<number> {
     .nth(1)
   const applied = Number.parseInt(
     (await outcomesCell.innerText()).split('/')[1] ?? '',
-    10
+    10,
   )
   return Number.isNaN(applied) ? -1 : applied
 }
@@ -46,8 +46,8 @@ const MARKER_ADD: RecordedGraphOperation = {
     inputs: [{ link: null, name: 'clip', type: 'CLIP' }],
     outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: [] }],
     properties: {},
-    widgets_values: [null]
-  }
+    widgets_values: [null],
+  },
 }
 
 async function recordMountedNodes(page: Page): Promise<void> {
@@ -82,7 +82,7 @@ async function recordMountedNodes(page: Page): Promise<void> {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ['data-node-id']
+      attributeFilter: ['data-node-id'],
     })
     window.__mountedNodeObserver = observer
   })
@@ -99,7 +99,7 @@ async function mountedNodeIds(page: Page): Promise<string[]> {
     const mounted = window.__mountedNodeIds
     if (!mounted)
       throw new Error(
-        'window.__mountedNodeIds is absent: recordMountedNodes() never ran, or a navigation wiped it'
+        'window.__mountedNodeIds is absent: recordMountedNodes() never ran, or a navigation wiped it',
       )
     return [...mounted].sort()
   })
@@ -112,7 +112,7 @@ test.describe(
     test.use({
       conversationCase: CASE,
       replayTiming: 'recorded',
-      telemetryEnabled: true
+      telemetryEnabled: true,
     })
 
     test.beforeEach(async ({ page }) => enableCrdtDebugPanel(page))
@@ -120,7 +120,7 @@ test.describe(
     test('leaves the canvas empty of the node the same turn put on it', async ({
       agentConversation,
       hostTelemetryWithoutBuildStamp,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       const added = agentConversation.addedNodeIds()
@@ -135,15 +135,15 @@ test.describe(
             ({ event, properties }) =>
               event === 'app:agent_graph_projection' &&
               typeof properties.removed_count === 'number' &&
-              properties.removed_count > 0
-          )
+              properties.removed_count > 0,
+          ),
         )
         .toBeTruthy()
 
       await expect
         .poll(() => mountedNodeIds(page), {
           message:
-            'positive control: the added nodes mounted, so an empty canvas proves the clear landed (PM-1755)'
+            'positive control: the added nodes mounted, so an empty canvas proves the clear landed (PM-1755)',
         })
         .toEqual(expect.arrayContaining([...added]))
       await stopRecordingMountedNodes(page)
@@ -151,13 +151,13 @@ test.describe(
       await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
       for (const id of added)
         await expect(agentConversation.vueNodes.getNodeLocator(id)).toHaveCount(
-          0
+          0,
         )
     })
 
     test('is still empty after the user leaves the tab and comes back', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       const added = agentConversation.addedNodeIds()
@@ -170,7 +170,7 @@ test.describe(
       await expect
         .poll(() => mountedNodeIds(page), {
           message:
-            'positive control: the added nodes mounted, so an empty canvas proves the clear landed (PM-1755)'
+            'positive control: the added nodes mounted, so an empty canvas proves the clear landed (PM-1755)',
         })
         .toEqual(expect.arrayContaining([...added]))
       await stopRecordingMountedNodes(page)
@@ -188,7 +188,7 @@ test.describe(
       await expect
         .poll(() => agentConversation.subscribeCount(), {
           message:
-            "returning re-subscribes the follower, replaying the bound document over the tab's snapshot; at least one more, since the blank tab may still subscribe late"
+            "returning re-subscribes the follower, replaying the bound document over the tab's snapshot; at least one more, since the blank tab may still subscribe late",
         })
         .toBeGreaterThanOrEqual(subscribes + 1)
 
@@ -197,20 +197,20 @@ test.describe(
         .toBeGreaterThanOrEqual(appliedFrames + 1)
       for (const id of added)
         await expect(agentConversation.vueNodes.getNodeLocator(id)).toHaveCount(
-          0
+          0,
         )
       await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
 
       agentConversation.pushHostOps([MARKER_ADD])
       await expect(
-        agentConversation.vueNodes.getNodeLocator(String(MARKER_NODE_ID))
+        agentConversation.vueNodes.getNodeLocator(String(MARKER_NODE_ID)),
       ).toBeVisible()
 
       for (const id of added)
         await expect(agentConversation.vueNodes.getNodeLocator(id)).toHaveCount(
-          0
+          0,
         )
       await expect(agentConversation.vueNodes.nodes).toHaveCount(1)
     })
-  }
+  },
 )

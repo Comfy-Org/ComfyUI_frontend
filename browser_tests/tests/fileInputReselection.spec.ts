@@ -4,7 +4,7 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 test.describe('File input same-file reselection', () => {
   test('should allow uploading the same file twice via LoadImage node', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('nodes/load_image_with_ksampler')
 
@@ -16,7 +16,7 @@ test.describe('File input same-file reselection', () => {
 
     const firstUpload = comfyPage.page.waitForResponse(
       (resp) => resp.url().includes('/upload/') && resp.status() === 200,
-      { timeout: 10_000 }
+      { timeout: 10_000 },
     )
     const firstChooser = comfyPage.page.waitForEvent('filechooser')
     await uploadWidget.click()
@@ -27,13 +27,13 @@ test.describe('File input same-file reselection', () => {
 
     await expect
       .poll(() => fileWidget.getValue(), {
-        message: 'First upload should set widget value'
+        message: 'First upload should set widget value',
       })
       .toContain('test_upload_image')
 
     const secondUpload = comfyPage.page.waitForResponse(
       (resp) => resp.url().includes('/upload/') && resp.status() === 200,
-      { timeout: 10_000 }
+      { timeout: 10_000 },
     )
     const secondChooser = comfyPage.page.waitForEvent('filechooser')
     await uploadWidget.click()
@@ -45,7 +45,7 @@ test.describe('File input same-file reselection', () => {
     await expect
       .poll(() => fileWidget.getValue(), {
         message:
-          'Second upload of the same file should still set widget value; a hidden input keeping the previous value would not fire onchange'
+          'Second upload of the same file should still set widget value; a hidden input keeping the previous value would not fire onchange',
       })
       .toContain('test_upload_image')
   })

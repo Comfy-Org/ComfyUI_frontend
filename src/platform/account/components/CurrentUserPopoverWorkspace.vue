@@ -271,7 +271,7 @@ import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   canDesktopHostSwitchWorkspace,
-  isDesktopHostSignedIn
+  isDesktopHostSignedIn,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 
 import { useExternalLink } from '@/composables/useExternalLink'
@@ -302,10 +302,10 @@ const {
   initState,
   workspaceName,
   isInPersonalWorkspace: isPersonalWorkspace,
-  activeWorkspace
+  activeWorkspace,
 } = storeToRefs(workspaceStore)
 const activeWorkspaceSummary = computed(() =>
-  activeWorkspace.value ? billingState.getSummary(activeWorkspace.value) : null
+  activeWorkspace.value ? billingState.getSummary(activeWorkspace.value) : null,
 )
 const { permissions, canReactivatePlan, canOpenPricingSurface } = useAccountUI()
 const {
@@ -314,21 +314,21 @@ const {
   hasResolvedCapabilities,
   canSubscribeSelfServe,
   canViewWorkspaceUsage,
-  paymentRecoveryAvailable
+  paymentRecoveryAvailable,
 } = useBillingCapabilities()
 const { updatePayment, reportShownWhile, isUpdatingPayment } =
   usePaymentRecoveryDialog()
 reportShownWhile(
   'workspace_popover',
   paymentRecoveryAvailable,
-  () => !accountActionsOnly
+  () => !accountActionsOnly,
 )
 const addCredits = computed(() =>
   addCreditsAvailability({
     resolved: hasResolvedCapabilities.value,
     canTopUp: canTopUp.value,
-    denial: topUpDenial.value
-  })
+    denial: topUpDenial.value,
+  }),
 )
 const refusalReasonId = useId()
 
@@ -341,7 +341,7 @@ const { accountActionsOnly = false } = defineProps<{
 }>()
 
 const { payment: processingPayment } = useProcessingTopupPayment(
-  () => !accountActionsOnly
+  () => !accountActionsOnly,
 )
 
 const { buildDocsUrl, docsPaths } = useExternalLink()
@@ -351,10 +351,10 @@ const {
   userEmail,
   userPhotoUrl,
   handleSignOut,
-  isApiKeyLogin
+  isApiKeyLogin,
 } = useCurrentUser()
 const isDesktopHostWorkspaceFixed = computed(
-  () => isDesktopHostSignedIn() && !canDesktopHostSwitchWorkspace()
+  () => isDesktopHostSignedIn() && !canDesktopHostSwitchWorkspace(),
 )
 const settingsDialog = useSettingsDialog()
 const { showTopUpCreditsDialog } = useBillingDialogs()
@@ -366,10 +366,10 @@ const {
   balance,
   balanceReadFailed,
   isLoading,
-  fetchBalance
+  fetchBalance,
 } = useBillingContext()
 const isBalanceUnavailable = computed(
-  () => balanceReadFailed.value && !isLoading.value && !balance.value
+  () => balanceReadFailed.value && !isLoading.value && !balance.value,
 )
 
 const isCancelled = computed(() => subscription.value?.isCancelled ?? false)
@@ -393,25 +393,25 @@ const displayedCredits = computed(() => {
     locale: locale.value,
     numberOptions: {
       minimumFractionDigits: 0,
-      maximumFractionDigits: 2
-    }
+      maximumFractionDigits: 2,
+    },
   })
 })
 
 const showPlansAndPricing = canOpenPricingSurface
 const showLocalPlansAndCredits = computed(
-  () => !isCloud && permissions.value.canManageSubscription
+  () => !isCloud && permissions.value.canManageSubscription,
 )
 const hasDelinquentSubscription = computed(
   () =>
     (billingStatus.value === 'payment_failed' ||
       billingStatus.value === 'paused') &&
-    Boolean(subscription.value?.planSlug)
+    Boolean(subscription.value?.planSlug),
 )
 const showManagePlan = computed(
   () =>
     permissions.value.canManageSubscription &&
-    (canAccessSubscriptionFeatures.value || hasDelinquentSubscription.value)
+    (canAccessSubscriptionFeatures.value || hasDelinquentSubscription.value),
 )
 
 const showSubscribeAction = computed(
@@ -423,7 +423,7 @@ const showSubscribeAction = computed(
       (!canAccessSubscriptionFeatures.value &&
         !hasDelinquentSubscription.value &&
         canSubscribeSelfServe.value &&
-        canTopUp.value))
+        canTopUp.value)),
 )
 
 const handleOpenUserSettings = () => {
@@ -459,7 +459,7 @@ const handleOpenPlanCreditsSettings = () => {
 const handleTopUp = () => {
   useTelemetry()?.trackAddApiCreditButtonClicked({ source: 'avatar_menu' })
   showTopUpCreditsDialog({
-    source: paymentIntentSourceForAddCreditsClick('avatar_menu')
+    source: paymentIntentSourceForAddCreditsClick('avatar_menu'),
   })
   emit('close')
 }
@@ -468,16 +468,16 @@ const handleOpenPartnerNodesInfo = () => {
   window.open(
     buildDocsUrl(docsPaths.partnerNodesPricing, {
       campaign: 'user_menu',
-      includeLocale: true
+      includeLocale: true,
     }),
-    '_blank'
+    '_blank',
   )
   emit('close')
 }
 
 const handleLogout = async () => {
-  await handleSignOut()
   emit('close')
+  await handleSignOut()
 }
 
 const handleCreateWorkspace = () => {

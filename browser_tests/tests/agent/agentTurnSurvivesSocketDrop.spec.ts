@@ -7,7 +7,7 @@ import {
   POST_RECONNECT_TEXT,
   TURN_DONE_EVENT,
   TURN_IN_PROGRESS_MESSAGE,
-  agentTurnLockTest as test
+  agentTurnLockTest as test,
 } from '@e2e/fixtures/agentTurnLockFixture'
 
 test.describe.configure({ timeout: 120_000 })
@@ -25,7 +25,7 @@ test.describe(
     })
 
     test('keeps rendering the turn after the socket reconnects', async ({
-      turnLock
+      turnLock,
     }) => {
       const reconnected = await turnLock.dropSocket()
 
@@ -37,7 +37,7 @@ test.describe(
     })
 
     test('keeps the turn marked as running after the socket reconnects', async ({
-      turnLock
+      turnLock,
     }) => {
       await expect(turnLock.stopButton).toBeVisible()
       await expect(turnLock.workSummary).toHaveCount(0)
@@ -50,7 +50,7 @@ test.describe(
     })
 
     test('restores persisted text and tool work when the socket misses completion', async ({
-      turnLock
+      turnLock,
     }) => {
       await turnLock.dropSocket()
       turnLock.finishTurnOnServer()
@@ -63,7 +63,7 @@ test.describe(
     })
 
     test('queues a follow-up draft when Enter is pressed during an active turn without posting a second request', async ({
-      turnLock
+      turnLock,
     }) => {
       const nextDraft = 'make the output warmer'
       await turnLock.composer.fill(nextDraft)
@@ -77,7 +77,7 @@ test.describe(
     })
 
     test('does not reject the next message after the socket reconnects', async ({
-      turnLock
+      turnLock,
     }) => {
       const nextPrompt = 'are you still there?'
 
@@ -113,7 +113,7 @@ test.describe(
         await expect(
           turnLock.panel
             .getByRole('alert')
-            .filter({ hasText: TURN_IN_PROGRESS_MESSAGE })
+            .filter({ hasText: TURN_IN_PROGRESS_MESSAGE }),
         ).toHaveCount(0)
         expect(turnLock.rejectedPosts()).toBe(0)
       })
@@ -121,7 +121,7 @@ test.describe(
 
     test('positive control: summarises a turn that ends normally', async ({
       turnLock,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       await expect(turnLock.workSummary).toHaveCount(0)
 
@@ -133,7 +133,7 @@ test.describe(
 
     test("keeps the turn running while raw Web Audio decoding, not the product's player, runs alongside it", async ({
       turnLock,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       const ws = await getAgentSocket()
       await turnLock.decodeAudioLikeAPreview()
@@ -144,5 +144,5 @@ test.describe(
       turnLock.push(ws, POST_RECONNECT_EVENT)
       await expect(turnLock.panel.getByText(POST_RECONNECT_TEXT)).toBeVisible()
     })
-  }
+  },
 )

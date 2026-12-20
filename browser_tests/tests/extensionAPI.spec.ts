@@ -14,15 +14,15 @@ test.describe('Topbar commands', () => {
           {
             id: 'foo',
             label: 'foo-command',
-            function: () => {}
-          }
+            function: () => {},
+          },
         ],
         menuCommands: [
           {
             path: ['ext'],
-            commands: ['foo']
-          }
-        ]
+            commands: ['foo'],
+          },
+        ],
       })
     })
     await comfyPage.command.mockCommand('foo')
@@ -32,7 +32,7 @@ test.describe('Topbar commands', () => {
   })
 
   test('Should not allow register command defined in other extension', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.command.registerCommand('foo', () => alert(1))
     await comfyPage.page.evaluate(() => {
@@ -41,9 +41,9 @@ test.describe('Topbar commands', () => {
         menuCommands: [
           {
             path: ['ext'],
-            commands: ['foo']
-          }
-        ]
+            commands: ['foo'],
+          },
+        ],
       })
     })
 
@@ -59,15 +59,15 @@ test.describe('Topbar commands', () => {
         commands: [
           {
             id: 'TestCommand',
-            function: () => {}
-          }
+            function: () => {},
+          },
         ],
         keybindings: [
           {
             combo: { key: 'k' },
-            commandId: 'TestCommand'
-          }
-        ]
+            commandId: 'TestCommand',
+          },
+        ],
       })
     })
     await comfyPage.command.mockCommand('TestCommand')
@@ -91,14 +91,14 @@ test.describe('Topbar commands', () => {
               defaultValue: 'Hello, world!',
               onChange: () => {
                 window.changeCount = (window.changeCount ?? 0) + 1
-              }
-            }
-          ]
+              },
+            },
+          ],
         })
       })
       await expect
         .poll(() => comfyPage.page.evaluate(() => window.changeCount), {
-          message: 'onChange fires once when the setting is first added'
+          message: 'onChange fires once when the setting is first added',
         })
         .toBe(1)
       await expect
@@ -126,9 +126,9 @@ test.describe('Topbar commands', () => {
               defaultValue: false,
               onChange: () => {
                 window.changeCount = (window.changeCount ?? 0) + 1
-              }
-            }
-          ]
+              },
+            },
+          ],
         })
       })
 
@@ -161,51 +161,51 @@ test.describe('Topbar commands', () => {
         {
           config: {
             type: 'boolean',
-            defaultValue: true
+            defaultValue: true,
           },
-          selector: 'button[role="switch"]'
+          selector: 'button[role="switch"]',
         },
         {
           config: {
             type: 'number',
-            defaultValue: 10
+            defaultValue: 10,
           },
-          selector: 'input[inputmode="decimal"]'
+          selector: 'input[inputmode="decimal"]',
         },
         {
           config: {
             type: 'slider',
-            defaultValue: 10
+            defaultValue: 10,
           },
-          selector: '[data-slot="slider"]'
+          selector: '[data-slot="slider"]',
         },
         {
           config: {
             type: 'combo',
             defaultValue: 'foo',
-            options: ['foo', 'bar', 'baz']
+            options: ['foo', 'bar', 'baz'],
           },
-          selector: '[role="combobox"]'
+          selector: '[role="combobox"]',
         },
         {
           config: {
             type: 'text',
-            defaultValue: 'Hello'
+            defaultValue: 'Hello',
           },
-          selector: 'input'
+          selector: 'input',
         },
         {
           config: {
             type: 'color',
-            defaultValue: '#000000'
+            defaultValue: '#000000',
           },
-          selector: '.color-picker-wrapper > button'
-        }
+          selector: '.color-picker-wrapper > button',
+        },
       ] as const
 
       for (const { config, selector } of testCases) {
         test(`${config.type} component should respect disabled attr`, async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.page.evaluate((config) => {
             window.app!.registerExtension({
@@ -215,9 +215,9 @@ test.describe('Topbar commands', () => {
                   id: 'Comfy.TestSetting' as ArbitraryExtensionSettingId,
                   name: 'Test',
                   attrs: { disabled: true },
-                  ...config
-                }
-              ]
+                  ...config,
+                },
+              ],
             })
           }, config)
 
@@ -245,9 +245,9 @@ test.describe('Topbar commands', () => {
             {
               label: 'Test Badge',
               url: 'https://example.com',
-              icon: 'pi pi-box'
-            }
-          ]
+              icon: 'pi pi-box',
+            },
+          ],
         })
       })
 
@@ -265,7 +265,7 @@ test.describe('Topbar commands', () => {
         void window
           .app!.extensionManager.dialog.prompt({
             title: 'Test Prompt',
-            message: 'Test Prompt Message'
+            message: 'Test Prompt Message',
           })
           .then((value: string | null) => {
             ;(window as unknown as Record<string, unknown>)['value'] = value
@@ -276,20 +276,20 @@ test.describe('Topbar commands', () => {
       await expect
         .poll(() =>
           comfyPage.page.evaluate(
-            () => (window as unknown as Record<string, unknown>)['value']
-          )
+            () => (window as unknown as Record<string, unknown>)['value'],
+          ),
         )
         .toBe('Hello, world!')
     })
 
     test('Should allow showing a confirmation dialog', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.evaluate(() => {
         void window
           .app!.extensionManager.dialog.confirm({
             title: 'Test Confirm',
-            message: 'Test Confirm Message'
+            message: 'Test Confirm Message',
           })
           .then((value: boolean | null) => {
             ;(window as unknown as Record<string, unknown>)['value'] = value
@@ -300,48 +300,52 @@ test.describe('Topbar commands', () => {
       await expect
         .poll(() =>
           comfyPage.page.evaluate(
-            () => (window as unknown as Record<string, unknown>)['value']
-          )
+            () => (window as unknown as Record<string, unknown>)['value'],
+          ),
         )
         .toBe(true)
     })
 
-    test('Should center a native legacy modal over Settings and let it take clicks', async ({
-      comfyPage
-    }) => {
-      await comfyPage.settingDialog.open()
-      await comfyPage.page.evaluate(() => {
-        const dialog = document.createElement('dialog')
-        dialog.className = 'comfy-dialog comfyui-dialog comfy-modal'
-        dialog.style.display = 'flex'
-        const option = document.createElement('input')
-        option.type = 'checkbox'
-        option.setAttribute('aria-label', 'Extension option')
-        dialog.append(option)
-        document.body.append(dialog)
-        dialog.showModal()
+    for (const className of ['comfy-dialog comfyui-dialog comfy-modal', '']) {
+      test(`Should center a native ${className ? 'legacy' : 'extension-owned'} modal over Settings and let it take clicks`, async ({
+        comfyPage,
+      }) => {
+        await comfyPage.settingDialog.open()
+        await comfyPage.page.evaluate((className) => {
+          const dialog = document.createElement('dialog')
+          dialog.className = className
+          dialog.style.display = 'flex'
+          const option = document.createElement('input')
+          option.type = 'checkbox'
+          option.setAttribute('aria-label', 'Extension option')
+          dialog.append(option)
+          document.body.append(dialog)
+          dialog.showModal()
+        }, className)
+        const option = comfyPage.page.getByRole('checkbox', {
+          name: 'Extension option',
+        })
+        const dialog = comfyPage.page
+          .getByRole('dialog')
+          .filter({ has: option })
+
+        await expect
+          .poll(() =>
+            dialog.evaluate((element) => {
+              const bounds = element.getBoundingClientRect()
+              return Math.max(
+                Math.abs(bounds.x + bounds.width / 2 - window.innerWidth / 2),
+                Math.abs(bounds.y + bounds.height / 2 - window.innerHeight / 2),
+              )
+            }),
+          )
+          .toBeLessThan(1)
+
+        await option.click()
+
+        await expect(option).toBeChecked()
       })
-      const option = comfyPage.page.getByRole('checkbox', {
-        name: 'Extension option'
-      })
-      const dialog = comfyPage.page.getByRole('dialog').filter({ has: option })
-
-      await expect
-        .poll(() =>
-          dialog.evaluate((element) => {
-            const bounds = element.getBoundingClientRect()
-            return Math.max(
-              Math.abs(bounds.x + bounds.width / 2 - window.innerWidth / 2),
-              Math.abs(bounds.y + bounds.height / 2 - window.innerHeight / 2)
-            )
-          })
-        )
-        .toBeLessThan(1)
-
-      await option.click()
-
-      await expect(option).toBeChecked()
-    })
+    }
 
     test('Should allow dismissing a dialog', async ({ comfyPage }) => {
       await comfyPage.page.evaluate(() => {
@@ -349,7 +353,7 @@ test.describe('Topbar commands', () => {
         void window
           .app!.extensionManager.dialog.confirm({
             title: 'Test Confirm',
-            message: 'Test Confirm Message'
+            message: 'Test Confirm Message',
           })
           .then((value: boolean | null) => {
             ;(window as unknown as Record<string, unknown>)['value'] = value
@@ -360,8 +364,8 @@ test.describe('Topbar commands', () => {
       await expect
         .poll(() =>
           comfyPage.page.evaluate(
-            () => (window as unknown as Record<string, unknown>)['value']
-          )
+            () => (window as unknown as Record<string, unknown>)['value'],
+          ),
         )
         .toBeNull()
     })
@@ -371,7 +375,7 @@ test.describe('Topbar commands', () => {
     test.use({ initialSettings: { 'Comfy.Canvas.SelectionToolbox': true } })
 
     test('Should allow adding commands to selection toolbox', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.evaluate(() => {
         window.app!.registerExtension({
@@ -381,10 +385,10 @@ test.describe('Topbar commands', () => {
               id: 'test.selection.command',
               label: 'Test Command',
               icon: 'pi pi-star',
-              function: () => {}
-            }
+              function: () => {},
+            },
           ],
-          getSelectionToolboxCommands: () => ['test.selection.command']
+          getSelectionToolboxCommands: () => ['test.selection.command'],
         })
       })
       await comfyPage.command.mockCommand('test.selection.command')
@@ -392,13 +396,13 @@ test.describe('Topbar commands', () => {
       await comfyPage.nodeOps.selectNodes(['CLIP Text Encode (Prompt)'])
 
       const toolboxButton = comfyPage.page.locator(
-        '.selection-toolbox button:has(.pi-star)'
+        '.selection-toolbox button:has(.pi-star)',
       )
       await toolboxButton.click()
 
       await expect
         .poll(() =>
-          comfyPage.command.getExecutionCount('test.selection.command')
+          comfyPage.command.getExecutionCount('test.selection.command'),
         )
         .toBe(1)
     })

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 const PACKAGE_JSON = join(
   dirname(fileURLToPath(import.meta.url)),
   '..',
-  'package.json'
+  'package.json',
 )
 
 const PUBLISHED_ALONGSIDE = ['@comfyorg/ingest-types']
@@ -20,7 +20,7 @@ interface Specifiers {
 
 const readSpecifiers = (): Required<Specifiers> => {
   const { dependencies = {}, peerDependencies = {} }: Specifiers = JSON.parse(
-    readFileSync(PACKAGE_JSON, 'utf8')
+    readFileSync(PACKAGE_JSON, 'utf8'),
   )
   return { dependencies, peerDependencies }
 }
@@ -41,7 +41,7 @@ describe('publish boundary', () => {
     const { dependencies, peerDependencies } = readSpecifiers()
 
     const privatelyOwned = INSTANCE_SHARED_WITH_CONSUMER.filter(
-      (name) => name in dependencies || !(name in peerDependencies)
+      (name) => name in dependencies || !(name in peerDependencies),
     )
 
     expect(privatelyOwned).toEqual([])

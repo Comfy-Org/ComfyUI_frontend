@@ -5,7 +5,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -34,27 +34,27 @@ async function seedOneThread(page: Parameters<typeof bootAgentApp>[0]) {
         status: 'active',
         title: SEEDED_TITLE,
         updated_at: SEEDED_AT,
-        workflow_id: ''
-      }
-    ]
+        workflow_id: '',
+      },
+    ],
   } satisfies AgentThreadListResponse
 
   await page.route('**/agent/threads?*', (route) =>
-    route.fulfill(jsonRoute(response))
+    route.fulfill(jsonRoute(response)),
   )
 }
 
 test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
   test('the rename editor survives the dropdown close focus restore', async ({
     page,
-    agentFlagEnabled
+    agentFlagEnabled,
   }) => {
     await seedOneThread(page)
     await bootAgentApp(page, agentFlagEnabled)
 
     const openButton = page.getByRole('button', {
       name: OPEN_AGENT_LABEL,
-      exact: true
+      exact: true,
     })
     await expect(openButton).toBeVisible()
     const agentPanel = new AgentPanel(page)
@@ -62,10 +62,10 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
 
     await expect(
       page.getByTestId('docked-agent-panel'),
-      'the docked shell renders before the async root, so a later failure points at the root'
+      'the docked shell renders before the async root, so a later failure points at the root',
     ).toBeVisible()
     await expect(page.locator('#agent-panel-root')).toBeVisible({
-      timeout: PANEL_MOUNT_TIMEOUT
+      timeout: PANEL_MOUNT_TIMEOUT,
     })
 
     await page.getByRole('button', { name: SHOW_HISTORY_LABEL }).click()
@@ -73,7 +73,7 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
     const row = agentPanel.historyRecentRegion.getByText(SEEDED_TITLE)
     await expect(
       row,
-      'positive anchor: if this fails the threads mock is wrong, and the run says nothing about the focus race'
+      'positive anchor: if this fails the threads mock is wrong, and the run says nothing about the focus race',
     ).toBeVisible()
 
     await agentPanel.historyRecentRegion
@@ -89,19 +89,19 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
 
     await expect(
       editor,
-      'still mounted: cancelRename on blur unmounts it, so stolen focus shows here first'
+      'still mounted: cancelRename on blur unmounts it, so stolen focus shows here first',
     ).toBeVisible()
 
     await expect(
       editor,
-      'focus is on the editor, not the menu trigger it was restored to'
+      'focus is on the editor, not the menu trigger it was restored to',
     ).toBeFocused()
 
     await test.step('the editor is usable, not merely present: typing lands and Enter commits', async () => {
       await editor.fill('Renamed by fence')
       await editor.press('Enter')
       await expect(
-        agentPanel.historyRecentRegion.getByText('Renamed by fence')
+        agentPanel.historyRecentRegion.getByText('Renamed by fence'),
       ).toBeVisible()
       await expect(editor).toHaveCount(0)
     })

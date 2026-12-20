@@ -12,13 +12,13 @@ vi.mock(
   import('@/platform/customNodes/manager/composables/nodePack/useInstalledPacks'),
 
   () => ({
-    useInstalledPacks: vi.fn()
-  })
+    useInstalledPacks: vi.fn(),
+  }),
 )
 
 vi.mock(import('semver'), () => ({
   compare: vi.fn(),
-  valid: vi.fn()
+  valid: vi.fn(),
 }))
 
 const mockUseInstalledPacks = vi.mocked(useInstalledPacks)
@@ -29,7 +29,7 @@ const mockSemverValid = vi.mocked(valid)
 type InstalledPacksReturn = ReturnType<typeof useInstalledPacks>
 
 function createMockInstalledPacksReturn(
-  overrides: Partial<InstalledPacksReturn> = {}
+  overrides: Partial<InstalledPacksReturn> = {},
 ): InstalledPacksReturn {
   return {
     installedPacks: ref([]),
@@ -39,7 +39,7 @@ function createMockInstalledPacksReturn(
     startFetchInstalled: vi.fn(),
     installedPacksWithVersions: ref([]),
     filterInstalledPack: vi.fn(),
-    ...overrides
+    ...overrides,
   } as Partial<InstalledPacksReturn> as InstalledPacksReturn
 }
 
@@ -49,7 +49,7 @@ function mountUpdateAvailableNodes() {
     setup() {
       result = useUpdateAvailableNodes()
       return () => null
-    }
+    },
   })
 
   if (!result) throw new Error('Failed to mount update-available nodes')
@@ -61,23 +61,23 @@ describe('useUpdateAvailableNodes', () => {
     {
       id: 'pack-1',
       name: 'Outdated Pack',
-      latest_version: { version: '2.0.0' }
+      latest_version: { version: '2.0.0' },
     } as components['schemas']['Node'],
     {
       id: 'pack-2',
       name: 'Up to Date Pack',
-      latest_version: { version: '1.0.0' }
+      latest_version: { version: '1.0.0' },
     } as components['schemas']['Node'],
     {
       id: 'pack-3',
       name: 'Nightly Pack',
-      latest_version: { version: '1.5.0' }
+      latest_version: { version: '1.5.0' },
     } as components['schemas']['Node'],
     {
       id: 'pack-4',
       name: 'No Latest Version',
-      latest_version: undefined
-    } as components['schemas']['Node']
+      latest_version: undefined,
+    } as components['schemas']['Node'],
   ]
 
   const mockStartFetchInstalled = vi.fn()
@@ -86,7 +86,7 @@ describe('useUpdateAvailableNodes', () => {
     vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(true)
     vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(true)
     vi.mocked(
-      useComfyManagerStore().getInstalledPackVersion
+      useComfyManagerStore().getInstalledPackVersion,
     ).mockImplementation((id) => {
       switch (id) {
         case 'pack-1':
@@ -118,8 +118,8 @@ describe('useUpdateAvailableNodes', () => {
 
     mockUseInstalledPacks.mockReturnValue(
       createMockInstalledPacksReturn({
-        startFetchInstalled: mockStartFetchInstalled
-      })
+        startFetchInstalled: mockStartFetchInstalled,
+      }),
     )
   })
 
@@ -128,8 +128,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref(mockInstalledPacks),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { updateAvailableNodePacks } = mountUpdateAvailableNodes()
@@ -142,8 +142,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[1]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { updateAvailableNodePacks } = mountUpdateAvailableNodes()
@@ -155,8 +155,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[2]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { updateAvailableNodePacks } = mountUpdateAvailableNodes()
@@ -168,8 +168,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[3]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { updateAvailableNodePacks } = mountUpdateAvailableNodes()
@@ -182,8 +182,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref(mockInstalledPacks),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { updateAvailableNodePacks } = mountUpdateAvailableNodes()
@@ -203,8 +203,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[0]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { hasUpdateAvailable } = mountUpdateAvailableNodes()
@@ -216,8 +216,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[1]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { hasUpdateAvailable } = mountUpdateAvailableNodes()
@@ -237,8 +237,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref(mockInstalledPacks),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       mountUpdateAvailableNodes()
@@ -250,8 +250,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           isLoading: ref(true),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       mountUpdateAvailableNodes()
@@ -265,8 +265,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           isLoading: ref(true),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { isLoading } = mountUpdateAvailableNodes()
@@ -279,8 +279,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           error: ref(testError),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { error } = mountUpdateAvailableNodes()
@@ -295,8 +295,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: installedPacksRef,
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { updateAvailableNodePacks, hasUpdateAvailable } =
@@ -318,14 +318,14 @@ describe('useUpdateAvailableNodes', () => {
       vi.mocked(useComfyManagerStore().isPackEnabled).mockImplementation(
         (id) => {
           return id !== 'pack-1'
-        }
+        },
       )
 
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[0], mockInstalledPacks[1]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { updateAvailableNodePacks, enabledUpdateAvailableNodePacks } =
@@ -341,8 +341,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[0]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { updateAvailableNodePacks, enabledUpdateAvailableNodePacks } =
@@ -359,14 +359,14 @@ describe('useUpdateAvailableNodes', () => {
       vi.mocked(useComfyManagerStore().isPackEnabled).mockImplementation(
         (id) => {
           return id !== 'pack-1'
-        }
+        },
       )
 
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[0]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { hasDisabledUpdatePacks } = mountUpdateAvailableNodes()
@@ -378,8 +378,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[0]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { hasDisabledUpdatePacks } = mountUpdateAvailableNodes()
@@ -391,8 +391,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[1]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { hasDisabledUpdatePacks } = mountUpdateAvailableNodes()
@@ -408,8 +408,8 @@ describe('useUpdateAvailableNodes', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[0]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { hasUpdateAvailable } = mountUpdateAvailableNodes()
@@ -421,14 +421,14 @@ describe('useUpdateAvailableNodes', () => {
       vi.mocked(useComfyManagerStore().isPackEnabled).mockImplementation(
         (id) => {
           return id === 'pack-1'
-        }
+        },
       )
 
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
           installedPacks: ref([mockInstalledPacks[0]]),
-          startFetchInstalled: mockStartFetchInstalled
-        })
+          startFetchInstalled: mockStartFetchInstalled,
+        }),
       )
 
       const { hasUpdateAvailable } = mountUpdateAvailableNodes()

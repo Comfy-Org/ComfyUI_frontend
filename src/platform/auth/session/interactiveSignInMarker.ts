@@ -10,7 +10,7 @@ const zMarker = z.object({ uid: z.string(), at: z.number() })
 export function markInteractiveSignIn(uid: string): void {
   safeSessionStorage.setItem(
     STORAGE_KEY,
-    JSON.stringify({ uid, at: Date.now() })
+    JSON.stringify({ uid, at: Date.now() }),
   )
 }
 
@@ -37,7 +37,7 @@ export function hasPendingInteractiveSignIn(): boolean {
 
 export function takeInteractiveSignIn(
   uid: string,
-  { keepUntilConfirmed = false }: { keepUntilConfirmed?: boolean } = {}
+  { keepUntilConfirmed = false }: { keepUntilConfirmed?: boolean } = {},
 ): boolean {
   const marker = readFreshMarker()
   if (!keepUntilConfirmed) clearInteractiveSignIn()

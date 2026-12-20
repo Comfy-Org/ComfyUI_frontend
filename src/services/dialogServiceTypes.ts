@@ -5,14 +5,14 @@ import type { ConfirmationDialogType } from '@/components/dialog/content/confirm
 import type {
   DowngradeToPersonalResult,
   SubscriptionDialogOptions,
-  TopUpCreditsDialogOptions
+  TopUpCreditsDialogOptions,
 } from '@/platform/billing/composables/types'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import type { WorkspaceRole } from '@/platform/workspace/api/workspaceApi'
 import type {
   DialogComponentProps,
   DialogInstance,
-  ShowDialogOptions
+  ShowDialogOptions,
 } from '@/stores/dialogStore'
 
 interface BaseConfirmOptions {
@@ -33,7 +33,13 @@ export type ConfirmOptions = BaseConfirmOptions &
         confirmLabel?: string
       }
     | {
-        type?: Exclude<ConfirmationDialogType, 'dirtyClose'>
+        type: 'discardClose'
+        denyLabel?: never
+        /** Defaults to `g.close`. */
+        confirmLabel?: string
+      }
+    | {
+        type?: Exclude<ConfirmationDialogType, 'dirtyClose' | 'discardClose'>
         denyLabel?: never
         confirmLabel?: never
       }
@@ -55,7 +61,7 @@ export interface CoreDialogService {
   showExecutionErrorDialog(executionError: ExecutionErrorDialogInput): void
   showErrorDialog(
     error: unknown,
-    options?: { title?: string; reportType?: string }
+    options?: { title?: string; reportType?: string },
   ): void
   prompt(options: {
     title: string
@@ -77,7 +83,7 @@ export interface CoreDialogService {
   showSmallLayoutDialog(
     options: Omit<ShowDialogOptions, 'dialogComponentProps'> & {
       dialogComponentProps?: Omit<DialogComponentProps, 'pt'>
-    }
+    },
   ): DialogInstance
 }
 
@@ -86,17 +92,17 @@ export interface ExtensionDialogService extends CoreDialogService {
   showSignInDialog(): Promise<boolean>
   showUpdatePasswordDialog(): Promise<DialogInstance>
   showTopUpCreditsDialog(
-    options?: TopUpCreditsDialogOptions
+    options?: TopUpCreditsDialogOptions,
   ): Promise<DialogInstance | undefined>
   showSubscriptionRequiredDialog(
-    options?: SubscriptionDialogOptions
+    options?: SubscriptionDialogOptions,
   ): Promise<void>
   showBillingComingSoonDialog(): DialogInstance
   showCancelSubscriptionDialog(
     cancelAt?: string,
     flowAlreadyOpened?: boolean,
     isScopeCurrent?: () => boolean,
-    flowAlreadyConfirmed?: boolean
+    flowAlreadyConfirmed?: boolean,
   ): Promise<DialogInstance | false>
   showCancelSubscriptionFlow(cancelAt?: string): Promise<void>
   showDowngradeToPersonalDialog(options: {
@@ -109,10 +115,10 @@ export interface ExtensionDialogService extends CoreDialogService {
     workspaceName?: string
   }): Promise<DialogInstance>
   showCreateWorkspaceDialog(
-    onConfirm?: (name: string) => void | Promise<void>
+    onConfirm?: (name: string) => void | Promise<void>,
   ): Promise<DialogInstance>
   showTeamWorkspacesDialog(
-    onConfirm?: (name: string) => void | Promise<void>
+    onConfirm?: (name: string) => void | Promise<void>,
   ): Promise<DialogInstance>
   showLeaveWorkspaceDialog(): Promise<DialogInstance>
   showEditWorkspaceDialog(): Promise<DialogInstance>

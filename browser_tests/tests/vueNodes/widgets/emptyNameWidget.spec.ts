@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -15,7 +15,7 @@ test.describe(
       await comfyPage.nodeOps.clearGraph()
       await comfyPage.nodeOps.addNode(HOST_NODE_TITLE, undefined, {
         x: 400,
-        y: 200
+        y: 200,
       })
       await comfyPage.page.evaluate(() => {
         graph!.nodes[0].addWidget('text', '', '', () => {})
@@ -23,7 +23,7 @@ test.describe(
     })
 
     test('renders schema widgets despite an un-keyable sibling', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = comfyPage.vueNodes.getNodeByTitle(HOST_NODE_TITLE)
       await expect(node).toBeVisible()
@@ -37,8 +37,8 @@ test.describe(
             }, HOST_NODE_TYPE),
           {
             message:
-              'the empty-name widget must be on the node, or this passes vacuously'
-          }
+              'the empty-name widget must be on the node, or this passes vacuously',
+          },
         )
         .toBe(true)
 
@@ -49,5 +49,5 @@ test.describe(
       await expect(node.getByLabel('steps', { exact: true })).toBeVisible()
       await expect(node.getByLabel('cfg', { exact: true })).toBeVisible()
     })
-  }
+  },
 )

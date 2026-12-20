@@ -1,15 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createPromotedMediaRuntime,
-  seedMediaNodeDefs
+  seedMediaNodeDefs,
 } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 
 import {
   scanAllMediaCandidates,
-  scanNodeMediaCandidates
+  scanNodeMediaCandidates,
 } from './missingMediaScan'
 
 beforeEach(() => {
@@ -20,7 +20,7 @@ describe('scanNodeMediaCandidates — promoted host widgets', () => {
   it('reports a missing promoted media value through the editable host widget', () => {
     const {
       rootGraph: graph,
-      hosts: [host]
+      hosts: [host],
     } = createPromotedMediaRuntime()
 
     const result = scanNodeMediaCandidates(graph, host)
@@ -31,10 +31,10 @@ describe('scanNodeMediaCandidates — promoted host widgets', () => {
       nodeType: 'LoadImage',
       widgetName: 'outer_image',
       name: 'missing-host.png',
-      isMissing: true
+      isMissing: true,
     })
     expect(result[0].promotedSources).toEqual([
-      { executionId: '65:42', widgetName: 'image' }
+      { executionId: '65:42', widgetName: 'image' },
     ])
   })
 
@@ -42,14 +42,14 @@ describe('scanNodeMediaCandidates — promoted host widgets', () => {
     const {
       rootGraph: graph,
       hosts: [host],
-      sourceNodes: [sourceNode]
+      sourceNodes: [sourceNode],
     } = createPromotedMediaRuntime()
 
     expect.soft(scanNodeMediaCandidates(graph, host)).toEqual([
       expect.objectContaining({
         nodeId: '65',
-        widgetName: 'outer_image'
-      })
+        widgetName: 'outer_image',
+      }),
     ])
     sourceNode.mode = LGraphEventMode.BYPASS
 
@@ -60,14 +60,14 @@ describe('scanNodeMediaCandidates — promoted host widgets', () => {
     const {
       rootGraph: graph,
       hosts: [host],
-      sourceNodes: [sourceNode]
+      sourceNodes: [sourceNode],
     } = createPromotedMediaRuntime()
 
     expect.soft(scanNodeMediaCandidates(graph, host)).toEqual([
       expect.objectContaining({
         nodeId: '65',
-        widgetName: 'outer_image'
-      })
+        widgetName: 'outer_image',
+      }),
     ])
     sourceNode.mode = LGraphEventMode.NEVER
 
@@ -77,7 +77,7 @@ describe('scanNodeMediaCandidates — promoted host widgets', () => {
   it('does not report a linked interior media widget as an editable candidate', () => {
     const {
       rootGraph: graph,
-      sourceNodes: [sourceNode]
+      sourceNodes: [sourceNode],
     } = createPromotedMediaRuntime()
 
     const result = scanNodeMediaCandidates(graph, sourceNode)
@@ -90,14 +90,14 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
   it('reports nothing when the host input is itself fed from the parent graph', () => {
     const {
       rootGraph,
-      hosts: [host]
+      hosts: [host],
     } = createPromotedMediaRuntime()
 
     const upstream = new LGraphNode('ImageSource')
     upstream.addOutput('image', 'COMBO')
     rootGraph.add(upstream)
     const link = upstream.connect(0, host, 0)
-    if (!link) throw new Error('Expected a link into the promoted host input')
+    assert.exists(link, 'Expected a link into the promoted host input')
 
     expect(scanAllMediaCandidates(rootGraph)).toEqual([])
   })
@@ -106,7 +106,7 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
     const { rootGraph: graph } = createPromotedMediaRuntime({
       hostValue: 'leaf-option.png',
       sourceValue: 'leaf-option.png',
-      sourceOptions: ['leaf-option.png']
+      sourceOptions: ['leaf-option.png'],
     })
 
     expect(scanAllMediaCandidates(graph)).toEqual([
@@ -114,14 +114,14 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
         nodeId: '65',
         widgetName: 'outer_image',
         name: 'leaf-option.png',
-        isMissing: false
-      })
+        isMissing: false,
+      }),
     ])
   })
 
   it('uses a valid host value even when the linked interior value is stale', () => {
     const { rootGraph: graph } = createPromotedMediaRuntime({
-      hostValue: 'valid.png'
+      hostValue: 'valid.png',
     })
 
     const result = scanAllMediaCandidates(graph)
@@ -131,8 +131,8 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
         nodeId: '65',
         widgetName: 'outer_image',
         name: 'valid.png',
-        isMissing: false
-      })
+        isMissing: false,
+      }),
     ])
   })
 
@@ -149,8 +149,8 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
         promotedSources: [{ executionId: '65:42', widgetName: 'image' }],
         mediaType: 'image',
         name: 'missing-host.png',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
   })
 
@@ -163,7 +163,7 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
     expect(result[0]).toMatchObject({
       nodeId: '65',
       nodeType: 'LoadImage',
-      widgetName: 'outer_image'
+      widgetName: 'outer_image',
     })
   })
 
@@ -177,19 +177,19 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
       {
         nodeId: '65',
         widgetName: 'outer_image',
-        promotedSources: [{ executionId: '65:42', widgetName: 'image' }]
+        promotedSources: [{ executionId: '65:42', widgetName: 'image' }],
       },
       {
         nodeId: '66',
         widgetName: 'outer_image',
-        promotedSources: [{ executionId: '66:42', widgetName: 'image' }]
-      }
+        promotedSources: [{ executionId: '66:42', widgetName: 'image' }],
+      },
     ])
   })
 
   it('reports one host candidate for three active promoted consumers', () => {
     const { rootGraph: graph } = createPromotedMediaRuntime({
-      sourceIds: [42, 43, 44]
+      sourceIds: [42, 43, 44],
     })
 
     const result = scanAllMediaCandidates(graph)
@@ -198,7 +198,7 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
     expect(result[0]).toMatchObject({
       nodeId: '65',
       widgetName: 'outer_image',
-      nodeType: 'LoadImage'
+      nodeType: 'LoadImage',
     })
   })
 
@@ -207,32 +207,32 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
       caseName: 'first consumer bypassed keeps host',
       consumerIndexes: [0],
       mode: LGraphEventMode.BYPASS,
-      keepsHost: true
+      keepsHost: true,
     },
     {
       caseName: 'middle consumer bypassed keeps host',
       consumerIndexes: [1],
       mode: LGraphEventMode.BYPASS,
-      keepsHost: true
+      keepsHost: true,
     },
     {
       caseName: 'all consumers bypassed removes host',
       consumerIndexes: [0, 1, 2],
       mode: LGraphEventMode.BYPASS,
-      keepsHost: false
+      keepsHost: false,
     },
     {
       caseName: 'all consumers never removes host',
       consumerIndexes: [0, 1, 2],
       mode: LGraphEventMode.NEVER,
-      keepsHost: false
-    }
+      keepsHost: false,
+    },
   ] as const)('$caseName', ({ caseName, consumerIndexes, mode, keepsHost }) => {
     const { rootGraph: graph, sourceNodes } = createPromotedMediaRuntime({
-      sourceIds: [42, 43, 44]
+      sourceIds: [42, 43, 44],
     })
     const hostCandidate = [
-      expect.objectContaining({ nodeId: '65', widgetName: 'outer_image' })
+      expect.objectContaining({ nodeId: '65', widgetName: 'outer_image' }),
     ]
     expect
       .soft(scanAllMediaCandidates(graph), `${caseName}: active baseline`)
@@ -243,9 +243,9 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
           promotedSources: [
             { executionId: '65:42', widgetName: 'image' },
             { executionId: '65:43', widgetName: 'image' },
-            { executionId: '65:44', widgetName: 'image' }
-          ]
-        })
+            { executionId: '65:44', widgetName: 'image' },
+          ],
+        }),
       ])
     for (const index of consumerIndexes) {
       sourceNodes[index].mode = mode
@@ -260,8 +260,8 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
           .filter((node) => node.mode === LGraphEventMode.ALWAYS)
           .map((node) => ({
             executionId: `65:${node.id}`,
-            widgetName: 'image'
-          }))
+            widgetName: 'image',
+          })),
       )
     }
   })
@@ -269,10 +269,10 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
   it('keeps one outer host candidate when the last nested branch is bypassed', () => {
     const {
       rootGraph: graph,
-      intermediateHosts: [, lastInnerHost]
+      intermediateHosts: [, lastInnerHost],
     } = createPromotedMediaRuntime({
       sourceIds: [42, 43],
-      depth: 2
+      depth: 2,
     })
     lastInnerHost.mode = LGraphEventMode.BYPASS
 
@@ -283,8 +283,8 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
         nodeId: '65',
         widgetName: 'outer_image',
         nodeType: 'LoadImage',
-        promotedSources: [{ executionId: '65:77:42', widgetName: 'image' }]
-      })
+        promotedSources: [{ executionId: '65:77:42', widgetName: 'image' }],
+      }),
     ])
   })
 
@@ -293,7 +293,7 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
       hostValue: 'host-only.png',
       hostOptions: ['host-only.png'],
       sourceValue: 'host-only.png',
-      sourceOptions: ['leaf-option.png']
+      sourceOptions: ['leaf-option.png'],
     })
 
     expect(scanAllMediaCandidates(graph)).toEqual([
@@ -301,8 +301,8 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
         nodeId: '65',
         widgetName: 'outer_image',
         name: 'host-only.png',
-        isMissing: false
-      })
+        isMissing: false,
+      }),
     ])
   })
 
@@ -311,7 +311,7 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
       hostValue: 'leaf-only.png',
       hostOptions: ['host-option.png'],
       sourceValue: 'leaf-only.png',
-      sourceOptions: ['leaf-only.png']
+      sourceOptions: ['leaf-only.png'],
     })
 
     expect(scanAllMediaCandidates(graph)).toEqual([
@@ -319,8 +319,8 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
         nodeId: '65',
         widgetName: 'outer_image',
         name: 'leaf-only.png',
-        isMissing: true
-      })
+        isMissing: true,
+      }),
     ])
   })
 })

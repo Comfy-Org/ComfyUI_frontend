@@ -14,7 +14,7 @@ test.describe('Load3D LOD', { tag: '@vue-nodes' }, () => {
         .toBeGreaterThan(0)
 
       const initialWidth = await load3d.canvas.evaluate(
-        (el: HTMLCanvasElement) => el.width
+        (el: HTMLCanvasElement) => el.width,
       )
 
       await comfyPage.page.evaluate(() => {
@@ -27,6 +27,6 @@ test.describe('Load3D LOD', { tag: '@vue-nodes' }, () => {
       await expect
         .poll(() => load3d.canvas.evaluate((el: HTMLCanvasElement) => el.width))
         .toBeGreaterThan(initialWidth)
-    }
+    },
   )
 })

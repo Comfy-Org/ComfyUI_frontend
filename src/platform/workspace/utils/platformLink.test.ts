@@ -7,11 +7,11 @@ import {
   platformLinkRel,
   platformLinkWindowFeatures,
   platformSurfaceLink,
-  tagPlatformUrl
+  tagPlatformUrl,
 } from './platformLink'
 
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org',
 }))
 
 const TAGS = 'utm_source=comfyui&utm_medium=app'
@@ -30,25 +30,25 @@ describe('platformLink', () => {
     {
       distribution: 'localhost',
       source: 'comfyui',
-      rel: 'noopener noreferrer'
+      rel: 'noopener noreferrer',
     },
     {
       distribution: 'desktop',
       source: 'comfy_desktop',
-      rel: 'noopener noreferrer'
+      rel: 'noopener noreferrer',
     },
-    { distribution: 'cloud', source: 'comfy_cloud', rel: 'noopener' }
+    { distribution: 'cloud', source: 'comfy_cloud', rel: 'noopener' },
   ] as const)(
     'names the $distribution build, and only Cloud sends a referrer',
     ({ distribution, source, rel }) => {
       vi.stubGlobal('__DISTRIBUTION__', distribution)
 
       expect(platformLink('/profile/usage')).toBe(
-        `https://platform.comfy.org/profile/usage?utm_source=${source}&utm_medium=app`
+        `https://platform.comfy.org/profile/usage?utm_source=${source}&utm_medium=app`,
       )
       expect(platformLinkRel()).toBe(rel)
       expect(platformLinkWindowFeatures()).toBe(rel.replace(' ', ','))
-    }
+    },
   )
 
   it('names Desktop when a local build runs inside the Desktop host', () => {
@@ -59,7 +59,7 @@ describe('platformLink', () => {
 
   it('names the surface the link sits on and never sets a campaign', () => {
     const url = new URL(
-      platformSurfaceLink('/profile/builds', 'deployment-switcher')
+      platformSurfaceLink('/profile/builds', 'deployment-switcher'),
     )
 
     expect(url.searchParams.get('utm_content')).toBe('deployment-switcher')
@@ -69,17 +69,17 @@ describe('platformLink', () => {
   it('carries a hand-off id as correlation_id on a surface link and a tagged URL', () => {
     expect(
       new URL(
-        platformSurfaceLink('/profile/deploy', 'deploy-setup-card', 'hand-1')
-      ).searchParams.get('correlation_id')
+        platformSurfaceLink('/profile/deploy', 'deploy-setup-card', 'hand-1'),
+      ).searchParams.get('correlation_id'),
     ).toBe('hand-1')
     expect(
       new URL(
         tagPlatformUrl(
           'https://platform.comfy.org/profile/builds/new?bundle=b-1',
           'deploy-installation-button',
-          'hand-2'
-        )
-      ).searchParams.get('correlation_id')
+          'hand-2',
+        ),
+      ).searchParams.get('correlation_id'),
     ).toBe('hand-2')
   })
 
@@ -87,7 +87,7 @@ describe('platformLink', () => {
     setActiveWorkspace('ws_team-1')
 
     expect(platformLink('/profile/usage')).toBe(
-      `https://platform.comfy.org/profile/usage?${TAGS}&workspace=ws_team-1`
+      `https://platform.comfy.org/profile/usage?${TAGS}&workspace=ws_team-1`,
     )
   })
 
@@ -95,7 +95,7 @@ describe('platformLink', () => {
     setActiveWorkspace('ws_team-1')
 
     const url = new URL(
-      platformLink('/profile/usage?tab=a&workspace=stale&utm_source=stale')
+      platformLink('/profile/usage?tab=a&workspace=stale&utm_source=stale'),
     )
 
     expect(url.searchParams.getAll('workspace')).toEqual(['ws_team-1'])
@@ -107,26 +107,26 @@ describe('platformLink', () => {
     setActiveWorkspace('bad/id')
 
     expect(platformLink('/profile/usage')).toBe(
-      `https://platform.comfy.org/profile/usage?${TAGS}`
+      `https://platform.comfy.org/profile/usage?${TAGS}`,
     )
   })
 
   it.for([
     {
       workspace: 'ws_team-1',
-      expected: `https://platform.comfy.org/profile/usage?${TAGS}&correlation_id=journey-1&workspace=ws_team-1`
+      expected: `https://platform.comfy.org/profile/usage?${TAGS}&correlation_id=journey-1&workspace=ws_team-1`,
     },
     {
       workspace: null,
-      expected: `https://platform.comfy.org/profile/usage?${TAGS}&correlation_id=journey-1`
-    }
+      expected: `https://platform.comfy.org/profile/usage?${TAGS}&correlation_id=journey-1`,
+    },
   ])(
     'carries the correlation id with workspace $workspace',
     ({ workspace, expected }) => {
       setActiveWorkspace(workspace)
 
       expect(platformLink('/profile/usage', 'journey-1')).toBe(expected)
-    }
+    },
   )
 })
 
@@ -135,10 +135,10 @@ describe('tagPlatformUrl', () => {
     expect(
       tagPlatformUrl(
         'https://platform.comfy.org/billing/handoff?intent=billing#token=secret',
-        'deploy-installation-button'
-      )
+        'deploy-installation-button',
+      ),
     ).toBe(
-      `https://platform.comfy.org/billing/handoff?intent=billing&${TAGS}&utm_content=deploy-installation-button#token=secret`
+      `https://platform.comfy.org/billing/handoff?intent=billing&${TAGS}&utm_content=deploy-installation-button#token=secret`,
     )
   })
 

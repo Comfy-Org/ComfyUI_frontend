@@ -31,7 +31,7 @@ const { paymentRecoveryLock, refreshCapabilities, showPaymentRecoveryDialog } =
   usePaymentRecoveryDialog()
 
 const isSalesManagedPlan = computed(() =>
-  isSalesManagedTier(subscription.value?.tier)
+  isSalesManagedTier(subscription.value?.tier),
 )
 let billingRefreshRequest: Promise<void> | null = null
 let refreshBillingOnFocus = false
@@ -53,7 +53,7 @@ function refreshStaleBillingState() {
   billingRefreshRequest = Promise.allSettled([
     fetchStatus(),
     fetchBalance(),
-    refreshCapabilities()
+    refreshCapabilities(),
   ]).then(() => undefined)
   void billingRefreshRequest.finally(() => {
     billingRefreshRequest = null

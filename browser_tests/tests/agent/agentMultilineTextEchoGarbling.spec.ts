@@ -17,7 +17,7 @@ test.describe(
       test.use({ conversationCase: CASE, humanOpsHost: 'apply' })
 
       test('a keystroke after the turn still round-trips through the CRDT host', async ({
-        agentConversation
+        agentConversation,
       }) => {
         test.setTimeout(90_000)
         await agentConversation.runTurns()
@@ -36,15 +36,15 @@ test.describe(
         const outcomes = await agentConversation.waitForHumanOps(1)
 
         expect(
-          outcomes.filter((outcome) => outcome.outcome === 'rejected')
+          outcomes.filter((outcome) => outcome.outcome === 'rejected'),
         ).toEqual([])
         await expect
           .poll(
             () => agentConversation.hostWidgetValue(TEXT_NODE_ID, TEXT_WIDGET),
             {
               message:
-                'the document moved, so the round trip is real; polled because the outcome wait counts every human op, not this widget'
-            }
+                'the document moved, so the round trip is real; polled because the outcome wait counts every human op, not this widget',
+            },
           )
           .toBe(`${AGENT_VALUE}!`)
         await expect(field).toHaveValue(`${AGENT_VALUE}!`)
@@ -55,7 +55,7 @@ test.describe(
       test.use({ conversationCase: CASE, humanOpsHost: 'hold' })
 
       test('typing mid-prompt survives the late echo of an earlier keystroke', async ({
-        agentConversation
+        agentConversation,
       }, testInfo) => {
         test.setTimeout(90_000)
         await agentConversation.runTurns()
@@ -75,7 +75,7 @@ test.describe(
 
         expect(
           agentConversation.heldHumanOpCount(),
-          "nothing is held before the first keystroke, so the one held op later can only be X's"
+          "nothing is held before the first keystroke, so the one held op later can only be X's",
         ).toBe(0)
         await field.press('X')
         await expect(field).toHaveValue(`${head}X${tail}`)
@@ -85,18 +85,18 @@ test.describe(
         await expect.poll(() => agentConversation.heldHumanOpCount()).toBe(1)
         expect(
           agentConversation.releaseHeldHumanOps(),
-          "X's op is released while Y's is still queued, so the release is an echo of the older keystroke"
+          "X's op is released while Y's is still queued, so the release is an echo of the older keystroke",
         ).toBe(1)
 
         expect(
           agentConversation.hostWidgetValue(TEXT_NODE_ID, TEXT_WIDGET),
-          'the echo is stale: the host has X but is still a keystroke behind the live field'
+          'the echo is stale: the host has X but is still a keystroke behind the live field',
         ).toBe(`${head}X${tail}`)
 
         await agentConversation.waitForPendingFrames(
           BARRIER_NODE_ID,
           BARRIER_WIDGET,
-          'released echo applied'
+          'released echo applied',
         )
 
         await field.press('Z')
@@ -106,19 +106,19 @@ test.describe(
           body: [
             `typed:    ${typed}`,
             `rendered: ${await field.inputValue()}`,
-            `echo:     ${head}X${tail}`
+            `echo:     ${head}X${tail}`,
           ].join('\n'),
-          contentType: 'text/plain'
+          contentType: 'text/plain',
         })
         await testInfo.attach('multiline-widget-after-echo.png', {
           body: await agentConversation.vueNodes
             .getNodeLocator(TEXT_NODE_ID)
             .screenshot(),
-          contentType: 'image/png'
+          contentType: 'image/png',
         })
 
         await expect(field).toHaveValue(typed)
       })
     })
-  }
+  },
 )

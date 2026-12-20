@@ -14,7 +14,7 @@ export function useAuthDialogs() {
   const dialogStore = useDialogStore()
 
   async function showApiNodesSignInDialog(
-    apiNodeNames: string[]
+    apiNodeNames: string[],
   ): Promise<boolean> {
     const { default: ApiNodesSignInContent } = await lazyApiNodesSignInContent()
 
@@ -27,13 +27,13 @@ export function useAuthDialogs() {
         props: {
           apiNodeNames,
           onLogin: () => showSignInDialog().then((result) => resolve(result)),
-          onCancel: () => resolve(false)
+          onCancel: () => resolve(false),
         },
         dialogComponentProps: {
           headless: true,
           closable: true,
-          onRemoved: () => resolve(false)
-        }
+          onRemoved: () => resolve(false),
+        },
       })
     }).then((result) => {
       dialogStore.closeDialog({ key })
@@ -52,13 +52,13 @@ export function useAuthDialogs() {
         component: SignInContent,
         headerComponent: ComfyOrgHeader,
         props: {
-          onSuccess: () => resolve(true)
+          onSuccess: () => resolve(true),
         },
         dialogComponentProps: {
           size: 'fit',
           closable: true,
-          onRemoved: () => resolve(false)
-        }
+          onRemoved: () => resolve(false),
+        },
       })
     }).then((result) => {
       dialogStore.closeDialog({ key: 'global-signin' })
@@ -77,17 +77,17 @@ export function useAuthDialogs() {
       props: {
         requestSignIn: showSignInDialog,
         onSuccess: () =>
-          dialogStore.closeDialog({ key: 'global-update-password' })
+          dialogStore.closeDialog({ key: 'global-update-password' }),
       },
       dialogComponentProps: {
-        size: 'fit'
-      }
+        size: 'fit',
+      },
     })
   }
 
   return {
     showApiNodesSignInDialog,
     showSignInDialog,
-    showUpdatePasswordDialog
+    showUpdatePasswordDialog,
   }
 }

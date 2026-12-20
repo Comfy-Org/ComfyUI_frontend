@@ -23,7 +23,7 @@ export function reportResourceLoadError(url: string, tagName: string): void {
   reportError(new Error(`Resource load failed: ${url}`), {
     surface: 'platform',
     errorType: 'resource_load_error',
-    tags: { tag_name: tagName }
+    tags: { tag_name: tagName },
   })
 }
 
@@ -35,7 +35,7 @@ export function reportPreloadError(error: Error): void {
       url: info.url,
       fileType: info.fileType,
       chunkName: info.chunkName,
-      message: info.message
+      message: info.message,
     })
     return
   }
@@ -45,13 +45,13 @@ export function reportPreloadError(error: Error): void {
     errorType: 'vite_preload_error',
     tags: {
       file_type: info.fileType,
-      chunk_name: info.chunkName ?? undefined
+      chunk_name: info.chunkName ?? undefined,
     },
     context: {
       url: info.url,
       fileType: info.fileType,
-      chunkName: info.chunkName
-    }
+      chunkName: info.chunkName,
+    },
   })
 }
 

@@ -2,7 +2,7 @@ import type { App } from 'vue'
 import {
   browserApiErrorsIntegration,
   eventFiltersIntegration,
-  init as sentryInit
+  init as sentryInit,
 } from '@sentry/vue'
 import type {
   Breadcrumb,
@@ -10,15 +10,17 @@ import type {
   ErrorEvent,
   Event,
   EventHint,
-  Exception
+  Exception,
 } from '@sentry/vue'
+
+import { DISTRIBUTION } from '@/platform/distribution/types'
 
 import { sentryBeforeSend } from './sentryBeforeSend'
 import { capRepeatedSentryEvent } from './sentryRepeatCap'
 import {
   REDACTION_SENTINEL,
   redactTelemetryUrls,
-  redactTelemetryValues
+  redactTelemetryValues,
 } from '@comfyorg/telemetry/redactTelemetryUrls'
 
 type SentryOptions = NonNullable<Parameters<typeof sentryInit>[0]>
@@ -51,15 +53,15 @@ function redactSharedSentryEventFields(event: Event): void {
   }
   if (event.fingerprint) {
     event.fingerprint = event.fingerprint.map((part) =>
-      redactTelemetryUrls(part)
+      redactTelemetryUrls(part),
     )
   }
   if (event.tags) {
     event.tags = Object.fromEntries(
       Object.entries(event.tags).map(([key, value]) => [
         redactTelemetryUrls(key),
-        typeof value === 'string' ? redactTelemetryUrls(value) : value
-      ])
+        typeof value === 'string' ? redactTelemetryUrls(value) : value,
+      ]),
     )
   }
   event.extra = redactTelemetryValues(event.extra)
@@ -88,15 +90,15 @@ function redactSentryQueryString(query: SentryQueryString): SentryQueryString {
   if (Array.isArray(query)) {
     return query.map(([key, value]) => [
       redactTelemetryUrls(key),
-      value && REDACTION_SENTINEL
+      value && REDACTION_SENTINEL,
     ])
   }
   if (!query) return query
   return Object.fromEntries(
     Object.entries(query).map(([key, value]) => [
       redactTelemetryUrls(key),
-      value && REDACTION_SENTINEL
-    ])
+      value && REDACTION_SENTINEL,
+    ]),
   )
 }
 
@@ -108,8 +110,8 @@ function redactSentryContexts(contexts: Contexts | undefined): Contexts {
   return Object.fromEntries(
     Object.entries(contexts ?? {}).map(([key, context]) => [
       key,
-      context ? redactTelemetryValues(context) : context
-    ])
+      context ? redactTelemetryValues(context) : context,
+    ]),
   )
 }
 
@@ -119,7 +121,7 @@ function redactSentryBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
     message: breadcrumb.message
       ? redactTelemetryUrls(breadcrumb.message)
       : breadcrumb.message,
-    data: redactTelemetryValues(breadcrumb.data)
+    data: redactTelemetryValues(breadcrumb.data),
   }
 }
 
@@ -140,7 +142,7 @@ function redactSpanAttributes(attributes: SentrySpan['data']): void {
       attributes[key] = redactTelemetryUrls(value)
     } else if (Array.isArray(value)) {
       attributes[key] = value.map((item) =>
-        typeof item === 'string' ? redactTelemetryUrls(item) : item
+        typeof item === 'string' ? redactTelemetryUrls(item) : item,
       ) as typeof value
     }
   }
@@ -158,7 +160,7 @@ function redactSentryException(exception: Exception): void {
 const SENTRY_ENVIRONMENT_BY_HOSTNAME = new Map<string, string>([
   ['cloud.comfy.org', 'production'],
   ['stagingcloud.comfy.org', 'staging'],
-  ['testcloud.comfy.org', 'test']
+  ['testcloud.comfy.org', 'test'],
 ])
 
 export function resolveSentryEnvironment(hostname: string): string | undefined {
@@ -166,6 +168,16 @@ export function resolveSentryEnvironment(hostname: string): string | undefined {
     SENTRY_ENVIRONMENT_BY_HOSTNAME.get(hostname) ??
     (hostname.endsWith('.testenvs.comfy.org') ? 'preview' : undefined)
   )
+}
+
+function localHostTags(): Record<string, string> {
+  return {
+    distribution: DISTRIBUTION,
+    desktop_host: String(
+      'electronAPI' in window || window.__comfyDesktop2 !== undefined,
+    ),
+    os_platform: navigator.platform || 'unknown',
+  }
 }
 
 const RESOURCE_TIMING_BUFFER_SIZE = 1000
@@ -179,7 +191,7 @@ export function initSentry({
   app,
   dsn,
   enabled,
-  isCloud
+  isCloud,
 }: {
   app: App
   dsn: string
@@ -192,6 +204,12 @@ export function initSentry({
     dsn,
     enabled,
     release: __COMFYUI_FRONTEND_VERSION__,
+    initialScope: {
+      tags: {
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
+        ...(isCloud ? {} : localHostTags()),
+      },
+    },
     environment: isCloud
       ? resolveSentryEnvironment(window.location.hostname)
       : undefined,
@@ -206,12 +224,12 @@ export function initSentry({
     denyUrls: [/^(?:chrome|moz|safari(?:-web)?|ms-browser)-extension:\/\//],
     ...(isCloud
       ? {
-          integrations: [browserApiErrorsIntegration({ eventTarget: false })]
+          integrations: [browserApiErrorsIntegration({ eventTarget: false })],
         }
       : {
           integrations: [eventFiltersIntegration()],
           autoSessionTracking: false,
-          defaultIntegrations: false
-        })
+          defaultIntegrations: false,
+        }),
   })
 }

@@ -2,7 +2,7 @@ import type {
   CreateSecretRequest,
   SecretListResponse,
   SecretProvidersResponse,
-  SecretResponse
+  SecretResponse,
 } from '@comfyorg/ingest-types'
 import type { Page, Route } from '@playwright/test'
 
@@ -12,7 +12,7 @@ import type { SettingDialog } from '@e2e/fixtures/components/SettingDialog'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 export const SECRETS_BOOT_FEATURES = {
-  user_secrets_enabled: true
+  user_secrets_enabled: true,
 } satisfies RemoteConfig
 
 export const SECRETS_BOOT_SETTINGS = { 'Comfy.TutorialCompleted': true }
@@ -24,14 +24,14 @@ interface SecretsBackend {
 
 export async function mockSecretsBackend(
   page: Page,
-  providerIds: string[]
+  providerIds: string[],
 ): Promise<SecretsBackend> {
   const backend: SecretsBackend = { createRequests: [], store: [] }
   let idSeq = 0
 
   const respondList = (route: Route) =>
     route.fulfill(
-      jsonRoute({ data: backend.store } satisfies SecretListResponse)
+      jsonRoute({ data: backend.store } satisfies SecretListResponse),
     )
 
   await page.route('**/api/secrets**', async (route) => {
@@ -46,8 +46,8 @@ export async function mockSecretsBackend(
     if (pathname.endsWith('/secrets/providers')) {
       return route.fulfill(
         jsonRoute({
-          data: providerIds.map((id) => ({ id }))
-        } satisfies SecretProvidersResponse)
+          data: providerIds.map((id) => ({ id })),
+        } satisfies SecretProvidersResponse),
       )
     }
 
@@ -70,13 +70,13 @@ export async function mockSecretsBackend(
         name: body.name,
         provider: body.provider,
         created_at: '2026-07-08T00:00:00Z',
-        updated_at: '2026-07-08T00:00:00Z'
+        updated_at: '2026-07-08T00:00:00Z',
       }
       backend.store.push(created)
       return route.fulfill({
         status: 201,
         contentType: 'application/json',
-        body: JSON.stringify(created)
+        body: JSON.stringify(created),
       })
     }
 
@@ -91,11 +91,11 @@ export async function openSecretsPanel(settingDialog: SettingDialog) {
   await settingDialog.open()
 
   const providersResolved = page.waitForResponse((r) =>
-    r.url().includes('/api/secrets/providers')
+    r.url().includes('/api/secrets/providers'),
   )
   const listResolved = page.waitForResponse(
     (r) =>
-      /\/api\/secrets(\?|$)/.test(r.url()) && r.request().method() === 'GET'
+      /\/api\/secrets(\?|$)/.test(r.url()) && r.request().method() === 'GET',
   )
 
   await settingDialog.category('Secrets').click()

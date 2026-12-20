@@ -5,7 +5,7 @@ import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import {
   agentTest as test,
   bootAgentApp,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -20,7 +20,7 @@ const MESSAGE_ID = '1f6c3a92-7b48-4e05-9c2d-3a8b5e7f1002'
 const EMPTY_DOCUMENT_VECTOR = 'AA=='
 
 const CATALOG: WidgetCatalog = {
-  types: { MarkdownNote: { widget_order: ['text'] } }
+  types: { MarkdownNote: { widget_order: ['text'] } },
 }
 const SEED: WorkflowJSON = { nodes: [], links: [] }
 
@@ -29,14 +29,14 @@ test.describe(
   { tag: ['@cloud', '@agent'] },
   () => {
     test('keeps the agent connection the panel was only hiding', async ({
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
       const host = new HostDoc(WORKFLOW_ID, SEED, CATALOG)
       const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
 
       await page.route('**/api/agent/threads?*', (route) =>
-        route.fulfill(jsonRoute(emptyAgentThreadList()))
+        route.fulfill(jsonRoute(emptyAgentThreadList())),
       )
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() === 'POST') {
@@ -46,8 +46,8 @@ test.describe(
             body: JSON.stringify({
               thread_id: THREAD_ID,
               message_id: MESSAGE_ID,
-              workflow_id: WORKFLOW_ID
-            })
+              workflow_id: WORKFLOW_ID,
+            }),
           })
         }
         return route.fulfill(jsonRoute([]))
@@ -55,7 +55,7 @@ test.describe(
       await hostSocket.install()
 
       await bootAgentApp(page, true, {
-        settings: { 'Comfy.Graph.CanvasInfo': false }
+        settings: { 'Comfy.Graph.CanvasInfo': false },
       })
 
       const agentPanel = new AgentPanel(page)
@@ -68,7 +68,7 @@ test.describe(
 
         await agentPanel.sendMessage('Add a note to the canvas.')
         await expect(
-          panel.getByText('Add a note to the canvas.').first()
+          panel.getByText('Add a note to the canvas.').first(),
         ).toBeVisible()
 
         hostSocket.send({
@@ -77,8 +77,8 @@ test.describe(
             workflow_id: WORKFLOW_ID,
             name: 'Unsaved Workflow',
             thread_id: THREAD_ID,
-            message_id: MESSAGE_ID
-          }
+            message_id: MESSAGE_ID,
+          },
         })
         await expect.poll(() => hostSocket.subscribeCount()).toBe(1)
       })
@@ -91,7 +91,7 @@ test.describe(
         await agentPanel.open(30_000)
         await expect(panel).toBeVisible()
         await expect(
-          panel.getByRole('textbox', { name: AGENT_COMPOSER_LABEL })
+          panel.getByRole('textbox', { name: AGENT_COMPOSER_LABEL }),
         ).toBeEditable()
       })
 
@@ -106,7 +106,7 @@ test.describe(
             () =>
               hostSocket
                 .clientDocFrames()
-                .filter((frame) => frame.type === 'doc_subscribe').length
+                .filter((frame) => frame.type === 'doc_subscribe').length,
           )
           .toBe(2)
         const subscribes = hostSocket
@@ -116,11 +116,11 @@ test.describe(
         expect(subscribes[1].stateVector).not.toBeNull()
         expect(
           subscribes[1].stateVector,
-          'the reopened panel asked for a delta, not a whole-document cold seed'
+          'the reopened panel asked for a delta, not a whole-document cold seed',
         ).not.toBe(EMPTY_DOCUMENT_VECTOR)
         expect(subscribes[1].stateVector).not.toBe(subscribes[0].stateVector)
         expect(hostSocket.refusedSubscribeCount()).toBe(0)
       })
     })
-  }
+  },
 )

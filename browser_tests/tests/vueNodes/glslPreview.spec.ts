@@ -4,7 +4,7 @@ import { mergeTests } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyPageFixture,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { getPromotedWidgetNames } from '@e2e/fixtures/utils/promotedWidgets'
@@ -26,7 +26,7 @@ const RED_SHADER = [
   'layout(location = 0) out vec4 fragColor0;',
   'void main() {',
   '    fragColor0 = vec4(1.0, 0.0, 0.0, 1.0);',
-  '}'
+  '}',
 ].join('\n')
 
 const FLOAT_RED_SHADER = [
@@ -36,15 +36,15 @@ const FLOAT_RED_SHADER = [
   'layout(location = 0) out vec4 fragColor0;',
   'void main() {',
   '    fragColor0 = vec4(u_float0, 0.0, 0.0, 1.0);',
-  '}'
+  '}',
 ].join('\n')
 
 async function waitForImageDecoded(image: Locator): Promise<void> {
   await expect
     .poll(() =>
       image.evaluate(
-        (el: HTMLImageElement) => el.complete && el.naturalWidth > 0
-      )
+        (el: HTMLImageElement) => el.complete && el.naturalWidth > 0,
+      ),
     )
     .toBe(true)
 }
@@ -59,20 +59,20 @@ class GLSLShaderNode {
   constructor(
     private readonly comfyPage: ComfyPage,
     readonly nodeId: string,
-    readonly title: string
+    readonly title: string,
   ) {
     this.node = comfyPage.vueNodes.getNodeLocator(nodeId)
     this.previewImage = this.node.locator('img[src^="blob:"]')
     this.shaderTextbox = this.node.getByRole('textbox', {
-      name: 'fragment_shader'
+      name: 'fragment_shader',
     })
     this.widthInput = this.node.getByRole('spinbutton', {
       name: 'width',
-      exact: true
+      exact: true,
     })
     this.heightInput = this.node.getByRole('spinbutton', {
       name: 'height',
-      exact: true
+      exact: true,
     })
   }
 
@@ -80,7 +80,7 @@ class GLSLShaderNode {
     const exec = new ExecutionHelper(this.comfyPage, ws)
     const jobId = await exec.run()
     exec.executed(jobId, this.nodeId, {
-      images: [{ filename: 'glsl_test.png', subfolder: '', type: 'output' }]
+      images: [{ filename: 'glsl_test.png', subfolder: '', type: 'output' }],
     })
     exec.executionSuccess(jobId)
   }
@@ -92,7 +92,7 @@ class GLSLShaderNode {
   async getPreviewNaturalSize(): Promise<{ width: number; height: number }> {
     return this.previewImage.evaluate((el: HTMLImageElement) => ({
       width: el.naturalWidth,
-      height: el.naturalHeight
+      height: el.naturalHeight,
     }))
   }
 
@@ -100,7 +100,7 @@ class GLSLShaderNode {
     await this.comfyPage.vueNodes.selectComboOption(
       this.title,
       'size_mode',
-      option
+      option,
     )
   }
 
@@ -111,13 +111,13 @@ class GLSLShaderNode {
 
   async expectEveryPixelToBe(
     expected: [number, number, number, number],
-    tolerance = 1
+    tolerance = 1,
   ): Promise<void> {
     await waitForImageDecoded(this.previewImage)
     const mismatch = await this.previewImage.evaluate(
       (
         img: HTMLImageElement,
-        args: { exp: [number, number, number, number]; tol: number }
+        args: { exp: [number, number, number, number]; tol: number },
       ) => {
         const canvas = document.createElement('canvas')
         canvas.width = img.naturalWidth
@@ -130,14 +130,14 @@ class GLSLShaderNode {
             if (Math.abs(data[i + c] - args.exp[c]) > args.tol) {
               return {
                 index: i / 4,
-                actual: [data[i], data[i + 1], data[i + 2], data[i + 3]]
+                actual: [data[i], data[i + 1], data[i + 2], data[i + 3]],
               }
             }
           }
         }
         return null
       },
-      { exp: expected, tol: tolerance }
+      { exp: expected, tol: tolerance },
     )
     const message = mismatch
       ? `expected every pixel ≈ [${expected.join(',')}] ±${tolerance}; pixel ${mismatch.index} was [${mismatch.actual.join(',')}]`
@@ -149,16 +149,16 @@ class GLSLShaderNode {
 async function dropImageOntoLoadImage(
   comfyPage: ComfyPage,
   nodeId: string,
-  filename: string
+  filename: string,
 ): Promise<void> {
   const node = comfyPage.vueNodes.getNodeLocator(nodeId)
   const box = await node.boundingBox()
   expect(
     box,
-    `LoadImage node ${nodeId} must have a bounding box`
+    `LoadImage node ${nodeId} must have a bounding box`,
   ).not.toBeNull()
   await comfyPage.dragDrop.dragAndDropFile(filename, {
-    dropPosition: { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }
+    dropPosition: { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 },
   })
   const preview = node.locator('.image-preview img')
   await expect(preview).toBeVisible()
@@ -173,7 +173,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('renders a blob preview into the node after execution', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
@@ -192,7 +192,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('refreshes the preview when the fragment shader is edited', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
@@ -211,7 +211,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('custom size_mode controls rendered resolution', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
@@ -241,7 +241,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('live-updates the preview when size_mode is toggled', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
@@ -273,7 +273,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('live-updates the preview when width or height widget changes', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
@@ -317,7 +317,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('logs a compile failure then recovers when shader becomes valid again', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
@@ -325,7 +325,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       const compileFailure = comfyPage.page.waitForEvent('console', {
         predicate: (msg) =>
           msg.type() === 'warning' &&
-          msg.text().includes('[GLSL] shader compilation failed')
+          msg.text().includes('[GLSL] shader compilation failed'),
       })
 
       await glsl.simulateExecutionOutput(ws)
@@ -348,13 +348,13 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('refreshes preview when upstream PrimitiveFloat value changes', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
       const floatValueInput = comfyPage.vueNodes.getWidgetByName(
         PRIMITIVE_FLOAT_NODE_TITLE,
-        'value'
+        'value',
       )
 
       await glsl.shaderTextbox.fill(FLOAT_RED_SHADER)
@@ -383,7 +383,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('uses upstream image dimensions', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
@@ -391,7 +391,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       await dropImageOntoLoadImage(
         comfyPage,
         LOAD_IMAGE_NODE_ID,
-        'image64x64.webp'
+        'image64x64.webp',
       )
 
       await glsl.simulateExecutionOutput(ws)
@@ -403,7 +403,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('ensures shaders are correctly executed', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
@@ -411,7 +411,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       await dropImageOntoLoadImage(
         comfyPage,
         LOAD_IMAGE_NODE_ID,
-        'image64x64.webp'
+        'image64x64.webp',
       )
       await glsl.shaderTextbox.fill(RED_SHADER)
       await glsl.simulateExecutionOutput(ws)
@@ -431,13 +431,13 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('refreshes preview when upstream PrimitiveInt value changes', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
       const intValueInput = comfyPage.vueNodes.getWidgetByName(
         PRIMITIVE_INT_NODE_TITLE,
-        'value'
+        'value',
       )
 
       await glsl.simulateExecutionOutput(ws)
@@ -465,7 +465,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('upstream PrimitiveBoolean value flows through as the u_bool0 uniform', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
@@ -501,13 +501,13 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test('renders a GLSL blob preview on the outer subgraph node', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const subgraph = new GLSLShaderNode(
         comfyPage,
         SUBGRAPH_NODE_ID,
-        'GLSL Subgraph'
+        'GLSL Subgraph',
       )
 
       await subgraph.simulateExecutionOutput(ws)
@@ -522,19 +522,19 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(
-        'nodes/glsl_shader_subgraph_with_float'
+        'nodes/glsl_shader_subgraph_with_float',
       )
     })
 
     test('extracts uniform sources from inner upstream widgets', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const subgraph = new GLSLShaderNode(
         comfyPage,
         SUBGRAPH_NODE_ID,
-        'GLSL Subgraph With Float'
+        'GLSL Subgraph With Float',
       )
 
       await subgraph.simulateExecutionOutput(ws)
@@ -550,25 +550,25 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
 
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(
-        'nodes/glsl_shader_subgraph_with_float'
+        'nodes/glsl_shader_subgraph_with_float',
       )
     })
 
     test('reflects promoted host widget edits in the preview (#13875)', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const subgraph = new GLSLShaderNode(
         comfyPage,
         SUBGRAPH_NODE_ID,
-        SUBGRAPH_TITLE
+        SUBGRAPH_TITLE,
       )
 
       await test.step('promote the interior float value onto the host node', async () => {
         await comfyPage.vueNodes.enterSubgraph(SUBGRAPH_NODE_ID)
         const interiorFloat = comfyPage.vueNodes.getNodeByTitle(
-          PRIMITIVE_FLOAT_NODE_TITLE
+          PRIMITIVE_FLOAT_NODE_TITLE,
         )
         await comfyPage.subgraph.promoteWidget(interiorFloat, 'value')
         await comfyPage.subgraph.exitViaBreadcrumb()
@@ -584,7 +584,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       await test.step('editing the promoted host widget re-renders the preview', async () => {
         const input = comfyPage.vueNodes.getWidgetByName(
           SUBGRAPH_TITLE,
-          'value'
+          'value',
         )
         await expect(input).toBeVisible()
         await input.fill('0')

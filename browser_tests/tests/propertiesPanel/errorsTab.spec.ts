@@ -16,17 +16,17 @@ test.describe('Errors tab - common', { tag: '@ui' }, () => {
       await expect(panel.errorsTabIcon).toBeVisible()
       await expect(
         panel.errorsTabIcon,
-        'missing resources alone are setup warnings, not blocking errors'
+        'missing resources alone are setup warnings, not blocking errors',
       ).toHaveAccessibleName('Setup required')
     })
 
     test('Should not show Errors tab when setting is disabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
       await comfyPage.settings.setSetting(
         'Comfy.RightSidePanel.ShowErrorsTab',
-        false
+        false,
       )
       await comfyPage.actionbar.propertiesButton.click()
 
@@ -37,13 +37,13 @@ test.describe('Errors tab - common', { tag: '@ui' }, () => {
 
   test.describe('Search and filter', () => {
     test('Should keep execution errors matching the search query', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/execution_error')
       await comfyPage.command.executeCommand('Comfy.QueuePrompt')
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await errorOverlay
@@ -52,7 +52,7 @@ test.describe('Errors tab - common', { tag: '@ui' }, () => {
       await expect(errorOverlay).toBeHidden()
 
       const runtimePanel = comfyPage.page.getByTestId(
-        TestIds.dialogs.runtimeErrorPanel
+        TestIds.dialogs.runtimeErrorPanel,
       )
       await expect(runtimePanel).toBeVisible()
 

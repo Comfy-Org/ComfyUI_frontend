@@ -11,18 +11,18 @@ test.describe(
   () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-dynamic-combo-promoted-child'
+        'subgraphs/subgraph-dynamic-combo-promoted-child',
       )
     })
 
     test('survives a workflow load', async ({ comfyPage }) => {
       const multiplier = comfyPage.vueNodes.getWidgetRowByLabel(
         'Resize Image Subgraph',
-        'scale_multiplier'
+        'scale_multiplier',
       )
       await expect(multiplier).toBeVisible()
       await expect(
-        comfyPage.vueNodes.getInputNumberControls(multiplier).input
+        comfyPage.vueNodes.getInputNumberControls(multiplier).input,
       ).toHaveValue('4.00')
 
       await expect
@@ -41,14 +41,14 @@ test.describe(
             [...window.app!.graph.links.values()]
               .map(
                 (link) =>
-                  `${link.origin_id}:${link.origin_slot}->${link.target_id}:${link.target_slot}`
+                  `${link.origin_id}:${link.origin_slot}->${link.target_id}:${link.target_slot}`,
               )
-              .sort()
-          )
+              .sort(),
+          ),
         )
         .toEqual(['1:0->66:0', '66:0->67:0'])
     })
-  }
+  },
 )
 
 test.describe(
@@ -61,7 +61,7 @@ test.describe(
       COMBO,
       `${COMBO}.width`,
       `${COMBO}.height`,
-      `${COMBO}.crop`
+      `${COMBO}.crop`,
     ]
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -69,7 +69,7 @@ test.describe(
     })
 
     test('moves its option inputs to the subgraph node until it is disconnected', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const resizeNode = await comfyPage.nodeOps.getNodeRefById(INTERIOR_ID)
       await resizeNode.click('title')
@@ -112,8 +112,8 @@ test.describe(
         await expect(interiorCombo.trigger).toHaveText('scale dimensions')
         await expect(
           comfyPage.vueNodes.getInputNumberControls(
-            comfyPage.vueNodes.getWidgetRowByLabel(interior, 'width')
-          ).input
+            comfyPage.vueNodes.getWidgetRowByLabel(interior, 'width'),
+          ).input,
         ).toHaveValue('512')
 
         await comfyPage.subgraph.exitViaBreadcrumb()
@@ -123,5 +123,5 @@ test.describe(
           .toEqual([COMBO])
       })
     })
-  }
+  },
 )

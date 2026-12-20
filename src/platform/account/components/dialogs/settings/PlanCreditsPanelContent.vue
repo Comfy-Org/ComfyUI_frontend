@@ -11,7 +11,7 @@
             'flex w-full gap-3',
             isHeaderCollapsed
               ? 'min-w-0 flex-1 flex-row items-center gap-9'
-              : 'mb-4 flex-col @2xl:flex-row @2xl:items-center @2xl:gap-9'
+              : 'mb-4 flex-col @2xl:flex-row @2xl:items-center @2xl:gap-9',
           )
         "
       >
@@ -73,7 +73,7 @@ const { t } = useI18n()
 const { permissions } = useBillingUI()
 
 const canSeeInvoices = computed(
-  () => isCloud && permissions.value.canManageSubscription
+  () => isCloud && permissions.value.canManageSubscription,
 )
 
 const tabs = computed<{ key: View; label: string }[]>(() => [
@@ -83,10 +83,10 @@ const tabs = computed<{ key: View; label: string }[]>(() => [
     ? [
         {
           key: 'invoices' as const,
-          label: t('workspacePanel.planCredits.tabs.invoices')
-        }
+          label: t('workspacePanel.planCredits.tabs.invoices'),
+        },
       ]
-    : [])
+    : []),
 ])
 
 const activeView = ref<View>('overview')

@@ -29,10 +29,10 @@ function unrelatedPrompts(count: number) {
 function recordUnrelatedSkips(
   tracker: Tracker,
   count: number,
-  skipped: unknown
+  skipped: unknown,
 ) {
   unrelatedPrompts(count).forEach((promptId) =>
-    tracker.recordSubmissionSkips(promptId, skipped)
+    tracker.recordSubmissionSkips(promptId, skipped),
   )
 }
 
@@ -49,7 +49,7 @@ function recordVisibleOutput(
   tracker: Tracker,
   promptId: string,
   nodeId: number,
-  output: ResultItem
+  output: ResultItem,
 ) {
   tracker.recordCachedNodes(promptId, [])
   tracker.recordOutput(promptId, nodeId, { images: [output] })
@@ -59,7 +59,7 @@ function recordVisibleOutput(
 function recordVisibleOutputs(tracker: Tracker, count: number) {
   const outputs = Array.from({ length: count }, (_, index) => ({
     ...image,
-    filename: `other-${index}.png`
+    filename: `other-${index}.png`,
   }))
   outputs.forEach((output) => {
     tracker.recordOutput('own', 2, { images: [output] })
@@ -83,7 +83,7 @@ describe('Run to visible persisted image', () => {
         duration_ms: 1,
         surface: 'vue_graph',
         output_kind: 'persisted_image',
-        execution_mode: 'cloud'
+        execution_mode: 'cloud',
       },
       {
         phase: 'resolved',
@@ -92,8 +92,8 @@ describe('Run to visible persisted image', () => {
         surface: 'vue_graph',
         output_kind: 'persisted_image',
         execution_mode: 'cloud',
-        outcome: 'submission_failed'
-      }
+        outcome: 'submission_failed',
+      },
     ])
   })
 
@@ -118,14 +118,14 @@ describe('Run to visible persisted image', () => {
     expect(emit.mock.calls.map(([event]) => event)).toEqual([
       expect.objectContaining({
         phase: 'started',
-        started_at_unix_ms: performance.timeOrigin
+        started_at_unix_ms: performance.timeOrigin,
       }),
       expect.objectContaining({
         phase: 'resolved',
         started_at_unix_ms: performance.timeOrigin,
         outcome: 'submission_failed',
-        duration_ms: 30
-      })
+        duration_ms: 30,
+      }),
     ])
   })
 
@@ -155,7 +155,7 @@ describe('Run to visible persisted image', () => {
     attempt.accept('late')
 
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 })
+      expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 }),
     )
   })
 
@@ -168,7 +168,7 @@ describe('Run to visible persisted image', () => {
       vi.advanceTimersByTime(120_000)
 
       expect(emit).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('rechecks the remaining SaveImage targets when late skips narrow a completed Run', () => {
@@ -179,12 +179,12 @@ describe('Run to visible persisted image', () => {
     tracker.observeExecutionCompleted('partially-skipped')
     vi.advanceTimersByTime(35)
     tracker.recordSubmissionSkips('partially-skipped', {
-      '7': { dependent_outputs: ['2'] }
+      '7': { dependent_outputs: ['2'] },
     })
 
     expect(emit).toHaveBeenCalledTimes(2)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'cache_only', duration_ms: 35 })
+      expect.objectContaining({ outcome: 'cache_only', duration_ms: 35 }),
     )
   })
 
@@ -193,7 +193,7 @@ describe('Run to visible persisted image', () => {
     attempt.beginSubmission(['1'])
     vi.advanceTimersByTime(50)
     tracker.recordSubmissionSkips('skipped', {
-      '7': { dependent_outputs: ['1'] }
+      '7': { dependent_outputs: ['1'] },
     })
     vi.advanceTimersByTime(120_000)
     attempt.accept('skipped')
@@ -213,7 +213,7 @@ describe('Run to visible persisted image', () => {
     attempt.accept('late')
 
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible', duration_ms: 40 })
+      expect.objectContaining({ outcome: 'visible', duration_ms: 40 }),
     )
   })
 
@@ -238,8 +238,8 @@ describe('Run to visible persisted image', () => {
     expect(emit).toHaveBeenLastCalledWith(
       expect.objectContaining({
         outcome: 'queue_status_unknown',
-        duration_ms: 120_000
-      })
+        duration_ms: 120_000,
+      }),
     )
   })
 
@@ -265,8 +265,8 @@ describe('Run to visible persisted image', () => {
     expect(emit).toHaveBeenLastCalledWith(
       expect.objectContaining({
         outcome: 'queue_status_unknown',
-        duration_ms: 120_000
-      })
+        duration_ms: 120_000,
+      }),
     )
   })
 
@@ -287,14 +287,14 @@ describe('Run to visible persisted image', () => {
     expect(emit).toHaveBeenLastCalledWith(
       expect.objectContaining({
         outcome: 'queue_status_unknown',
-        duration_ms: 120_000
-      })
+        duration_ms: 120_000,
+      }),
     )
   })
 
   it.for([
     [0, 1],
-    [1, 0]
+    [1, 0],
   ] as const)(
     'preserves cancellation-time uncertainty for overlapping checks in response order %j',
     async ([firstResponse, secondResponse]) => {
@@ -316,11 +316,11 @@ describe('Run to visible persisted image', () => {
       expect(emit).toHaveBeenLastCalledWith(
         expect.objectContaining({
           outcome: 'queue_status_unknown',
-          duration_ms: 120_000
-        })
+          duration_ms: 120_000,
+        }),
       )
       expect(emit).toHaveBeenCalledTimes(2)
-    }
+    },
   )
 
   it('stops watching previews at the deadline while an ambiguous clear is checked', async () => {
@@ -354,8 +354,8 @@ describe('Run to visible persisted image', () => {
       expect.objectContaining({
         phase: 'resolved',
         outcome: 'queue_status_unknown',
-        duration_ms: 120_000
-      })
+        duration_ms: 120_000,
+      }),
     )
   })
 
@@ -396,7 +396,7 @@ describe('Run to visible persisted image', () => {
 
     attempt.accept('unacknowledged')
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 })
+      expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 }),
     )
   })
 
@@ -418,14 +418,14 @@ describe('Run to visible persisted image', () => {
     expect(emit.mock.calls.map(([event]) => event)).toEqual([
       expect.objectContaining({
         phase: 'started',
-        started_at_unix_ms: performance.timeOrigin
+        started_at_unix_ms: performance.timeOrigin,
       }),
       expect.objectContaining({
         phase: 'resolved',
         started_at_unix_ms: performance.timeOrigin,
         outcome: 'visible',
-        duration_ms: 40
-      })
+        duration_ms: 40,
+      }),
     ])
   })
 
@@ -446,7 +446,7 @@ describe('Run to visible persisted image', () => {
     tracker.observeVisibleImage(own)
     expect(emit).toHaveBeenCalledTimes(2)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible', duration_ms: 25 })
+      expect.objectContaining({ outcome: 'visible', duration_ms: 25 }),
     )
   })
 
@@ -463,7 +463,10 @@ describe('Run to visible persisted image', () => {
     tracker.observeVisibleImage(recovered)
     expect(emit).toHaveBeenCalledTimes(2)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'freshness_unknown', duration_ms: 40 })
+      expect.objectContaining({
+        outcome: 'freshness_unknown',
+        duration_ms: 40,
+      }),
     )
   })
 
@@ -476,7 +479,7 @@ describe('Run to visible persisted image', () => {
     tracker.recordOutput('own', 1, { images: [recovered] })
     tracker.observeVisibleImage(recovered)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible' })
+      expect.objectContaining({ outcome: 'visible' }),
     )
   })
 
@@ -489,7 +492,7 @@ describe('Run to visible persisted image', () => {
     tracker.recordCachedNodes('own', [])
     tracker.observeVisibleImage(recovered)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible' })
+      expect.objectContaining({ outcome: 'visible' }),
     )
   })
 
@@ -504,7 +507,7 @@ describe('Run to visible persisted image', () => {
     expect(emit).not.toHaveBeenCalled()
     tracker.observeExecutionCompleted('own')
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'cache_only' })
+      expect.objectContaining({ outcome: 'cache_only' }),
     )
   })
 
@@ -519,7 +522,7 @@ describe('Run to visible persisted image', () => {
     tracker.recordCachedNodes('own', ['1', '2'])
     expect(emit).toHaveBeenCalledTimes(2)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'cache_only', duration_ms: 20 })
+      expect.objectContaining({ outcome: 'cache_only', duration_ms: 20 }),
     )
   })
 
@@ -534,7 +537,7 @@ describe('Run to visible persisted image', () => {
     tracker.recordCachedNodes('own', ['1', '2'])
     expect(emit).toHaveBeenCalledTimes(2)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'cache_only', duration_ms: 20 })
+      expect.objectContaining({ outcome: 'cache_only', duration_ms: 20 }),
     )
   })
 
@@ -548,7 +551,7 @@ describe('Run to visible persisted image', () => {
     attempt.accept('own')
 
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'cache_only', duration_ms: 30 })
+      expect.objectContaining({ outcome: 'cache_only', duration_ms: 30 }),
     )
   })
 
@@ -564,7 +567,10 @@ describe('Run to visible persisted image', () => {
     attempt.accept('own')
 
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'freshness_unknown', duration_ms: 10 })
+      expect.objectContaining({
+        outcome: 'freshness_unknown',
+        duration_ms: 10,
+      }),
     )
   })
 
@@ -576,7 +582,7 @@ describe('Run to visible persisted image', () => {
     tracker.recordOutput('own', 1, { images: [resumed] })
     tracker.observeVisibleImage(resumed)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'freshness_unknown' })
+      expect.objectContaining({ outcome: 'freshness_unknown' }),
     )
   })
 
@@ -588,7 +594,7 @@ describe('Run to visible persisted image', () => {
     tracker.recordOutput('own', 2, { images: [{ ...image }] })
     tracker.observeExecutionCompleted('own')
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'cache_only' })
+      expect.objectContaining({ outcome: 'cache_only' }),
     )
   })
 
@@ -605,7 +611,7 @@ describe('Run to visible persisted image', () => {
     tracker.observeVisibleImage(submitted)
     attempt.accept('own')
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible', duration_ms: 35 })
+      expect.objectContaining({ outcome: 'visible', duration_ms: 35 }),
     )
   })
 
@@ -629,7 +635,7 @@ describe('Run to visible persisted image', () => {
     tracker.observeVisibleImage(image)
     expect(emit).toHaveBeenCalledTimes(2)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 })
+      expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 }),
     )
   })
 
@@ -642,7 +648,7 @@ describe('Run to visible persisted image', () => {
     attempt.accept('own')
 
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible', duration_ms: 25 })
+      expect.objectContaining({ outcome: 'visible', duration_ms: 25 }),
     )
   })
 
@@ -655,7 +661,7 @@ describe('Run to visible persisted image', () => {
     attempt.accept('own')
 
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible', duration_ms: 25 })
+      expect.objectContaining({ outcome: 'visible', duration_ms: 25 }),
     )
   })
 
@@ -664,8 +670,8 @@ describe('Run to visible persisted image', () => {
     {
       node: 'skipped SaveImage',
       saveImages: ['1', '2'],
-      nodeErrors: { '7': { dependent_outputs: ['2'] } }
-    }
+      nodeErrors: { '7': { dependent_outputs: ['2'] } },
+    },
   ])(
     'keeps an eligible early output after multiple images from one $node',
     ({ saveImages, nodeErrors }) => {
@@ -681,9 +687,9 @@ describe('Run to visible persisted image', () => {
       attempt.accept('own', nodeErrors)
 
       expect(emit).toHaveBeenLastCalledWith(
-        expect.objectContaining({ outcome: 'visible', duration_ms: 30 })
+        expect.objectContaining({ outcome: 'visible', duration_ms: 30 }),
       )
-    }
+    },
   )
 
   it('keeps timing when only another prompt loses skip evidence', () => {
@@ -697,7 +703,7 @@ describe('Run to visible persisted image', () => {
     attempt.accept('own')
 
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible' })
+      expect.objectContaining({ outcome: 'visible' }),
     )
   })
 
@@ -707,16 +713,16 @@ describe('Run to visible persisted image', () => {
       const { tracker, emit, attempt } = setup()
       attempt.beginSubmission(['1'])
       tracker.recordSubmissionSkips('own', {
-        '7': { dependent_outputs: ['1'] }
+        '7': { dependent_outputs: ['1'] },
       })
       recordUnrelatedSkips(tracker, otherPrompts, {
-        '8': { dependent_outputs: ['2'] }
+        '8': { dependent_outputs: ['2'] },
       })
       attempt.accept('own')
       vi.advanceTimersByTime(120_000)
 
       expect(emit).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('retains an early SaveImage skip after unrelated skip frames fill the buffer', () => {
@@ -741,7 +747,7 @@ describe('Run to visible persisted image', () => {
     tracker.observeVisibleImage(image)
     expect(emit).toHaveBeenCalledTimes(2)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible' })
+      expect.objectContaining({ outcome: 'visible' }),
     )
   })
 
@@ -753,12 +759,12 @@ describe('Run to visible persisted image', () => {
     tracker.recordOutput('own', 1, null)
     tracker.recordOutput('own', 1, { images: 'not-an-array' })
     tracker.recordOutput('own', 1, {
-      images: [null, { type: 'output', filename: 3 }, image]
+      images: [null, { type: 'output', filename: 3 }, image],
     })
     expect(emit).not.toHaveBeenCalled()
     tracker.observeVisibleImage(image)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible' })
+      expect.objectContaining({ outcome: 'visible' }),
     )
   })
 
@@ -778,7 +784,7 @@ describe('Run to visible persisted image', () => {
     tracker.mirrorImageOrigins([fresh], [mirror])
     tracker.observeVisibleImage(mirror)
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'visible' })
+      expect.objectContaining({ outcome: 'visible' }),
     )
   })
 
@@ -788,9 +794,9 @@ describe('Run to visible persisted image', () => {
       cached: [1, 2],
       events: [
         { phase: 'started' },
-        { phase: 'resolved', outcome: 'cache_only' }
-      ]
-    }
+        { phase: 'resolved', outcome: 'cache_only' },
+      ],
+    },
   ])(
     'requires every submitted SaveImage node to be cached before resolving cache-only ($cached)',
     ({ cached, events }) => {
@@ -801,9 +807,9 @@ describe('Run to visible persisted image', () => {
       expect(emit).not.toHaveBeenCalled()
       tracker.observeExecutionCompleted('own')
       expect(emit.mock.calls.map(([event]) => event)).toEqual(
-        events.map((event) => expect.objectContaining(event))
+        events.map((event) => expect.objectContaining(event)),
       )
-    }
+    },
   )
 
   it.for(['execution_failed', 'cancelled'] as const)(
@@ -819,8 +825,8 @@ describe('Run to visible persisted image', () => {
       vi.advanceTimersByTime(120_000)
       expect(emit).toHaveBeenCalledTimes(2)
       expect(emit).toHaveBeenLastCalledWith(
-        expect.objectContaining({ outcome })
+        expect.objectContaining({ outcome }),
       )
-    }
+    },
   )
 })

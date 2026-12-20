@@ -9,8 +9,8 @@ test.describe('DOM Widget', { tag: '@widget' }, () => {
   test('Collapsed multiline textarea is not visible', async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node', {
       nodes: {
-        1: { flags: { collapsed: true } }
-      }
+        1: { flags: { collapsed: true } },
+      },
     })
     const textareaWidget = comfyPage.page.locator('.comfy-multiline-input')
     await expect(textareaWidget).toBeHidden()
@@ -41,7 +41,7 @@ test.describe('DOM Widget', { tag: '@widget' }, () => {
       await comfyPage.command.executeCommand('Workspace.ToggleFocusMode')
       await expect(comfyPage.menu.sideToolbar).toBeHidden()
       await expectElementScreenshot(comfyPage.canvas, 'focus-mode-on.png')
-    }
+    },
   )
 
   test('Copy node with DOM widget by dragging + alt', async ({ comfyPage }) => {
@@ -50,7 +50,7 @@ test.describe('DOM Widget', { tag: '@widget' }, () => {
 
     await comfyPage.page.mouse.move(
       textEncodeNode1Title.x,
-      textEncodeNode1Title.y
+      textEncodeNode1Title.y,
     )
     await comfyPage.page.keyboard.down('Alt')
     await comfyPage.page.mouse.down()
@@ -60,7 +60,7 @@ test.describe('DOM Widget', { tag: '@widget' }, () => {
 
     await expect(
       comfyPage.domWidgets,
-      'interim LGraphNode objects created during the copy must not add DOM widgets'
+      'interim LGraphNode objects created during the copy must not add DOM widgets',
     ).toHaveCount(initialCount + 1)
   })
 })

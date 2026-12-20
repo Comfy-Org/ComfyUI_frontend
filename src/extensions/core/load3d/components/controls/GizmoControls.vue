@@ -21,7 +21,7 @@
         :class="
           cn(
             'rounded-full',
-            gizmoMode === 'translate' && 'ring-2 ring-white/50'
+            gizmoMode === 'translate' && 'ring-2 ring-white/50',
           )
         "
         :aria-label="t('load3d.gizmo.translate')"
@@ -80,7 +80,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import type {
   GizmoConfig,
-  GizmoMode
+  GizmoMode,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import { cn } from '@comfyorg/tailwind-utils'
 

@@ -13,16 +13,16 @@ const mockShow = vi.fn()
 beforeEach(() => {
   mockGetConflictsForPackageByID = vi.fn()
   Object.assign(useConflictDetectionStore(), {
-    getConflictsForPackageByID: mockGetConflictsForPackageByID
+    getConflictsForPackageByID: mockGetConflictsForPackageByID,
   })
 })
 vi.mock<unknown>(
   import('@/platform/customNodes/manager/composables/dialogs/useImportFailedNodeDialog'),
   () => ({
     useImportFailedNodeDialog: () => ({
-      show: mockShow
-    })
-  })
+      show: mockShow,
+    }),
+  }),
 )
 
 describe('useImportFailedDetection', () => {
@@ -54,14 +54,14 @@ describe('useImportFailedDetection', () => {
         {
           type: 'comfyui_version',
           current_value: 'current',
-          required_value: 'required'
+          required_value: 'required',
         },
         {
           type: 'frontend_version',
           current_value: 'current',
-          required_value: 'required'
-        }
-      ]
+          required_value: 'required',
+        },
+      ],
     })
 
     const { importFailed } = useImportFailedDetection('test-package')
@@ -80,14 +80,14 @@ describe('useImportFailedDetection', () => {
         {
           type: 'import_failed',
           current_value: 'current',
-          required_value: 'Error details'
+          required_value: 'Error details',
         },
         {
           type: 'comfyui_version',
           current_value: 'current',
-          required_value: 'required'
-        }
-      ]
+          required_value: 'required',
+        },
+      ],
     })
 
     const { importFailed } = useImportFailedDetection('test-package')
@@ -107,13 +107,13 @@ describe('useImportFailedDetection', () => {
         {
           type: 'import_failed',
           current_value: 'current',
-          required_value: 'Error details'
-        }
-      ]
+          required_value: 'Error details',
+        },
+      ],
     })
 
     const { importFailed } = useImportFailedDetection(
-      computed(() => packageId.value)
+      computed(() => packageId.value),
     )
 
     expect(importFailed.value).toBe(true)
@@ -129,13 +129,13 @@ describe('useImportFailedDetection', () => {
       {
         type: 'import_failed' as const,
         current_value: 'current',
-        required_value: 'Error 1'
+        required_value: 'Error 1',
       },
       {
         type: 'import_failed' as const,
         current_value: 'current',
-        required_value: 'Error 2'
-      }
+        required_value: 'Error 2',
+      },
     ]
 
     vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(true)
@@ -149,9 +149,9 @@ describe('useImportFailedDetection', () => {
         {
           type: 'comfyui_version',
           current_value: 'current',
-          required_value: 'required'
-        }
-      ]
+          required_value: 'required',
+        },
+      ],
     })
 
     const { importFailedInfo } = useImportFailedDetection('test-package')
@@ -164,8 +164,8 @@ describe('useImportFailedDetection', () => {
       {
         type: 'import_failed' as const,
         current_value: 'current',
-        required_value: 'Error details'
-      }
+        required_value: 'Error details',
+      },
     ]
 
     vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(true)
@@ -174,7 +174,7 @@ describe('useImportFailedDetection', () => {
       package_name: 'Test Package',
       has_conflict: true,
       is_compatible: false,
-      conflicts: importFailedConflicts
+      conflicts: importFailedConflicts,
     })
 
     const { showImportFailedDialog } = useImportFailedDetection('test-package')
@@ -188,14 +188,14 @@ describe('useImportFailedDetection', () => {
           package_name: 'Test Package',
           conflicts: expect.arrayContaining([
             expect.objectContaining({
-              type: 'import_failed'
-            })
-          ])
-        })
+              type: 'import_failed',
+            }),
+          ]),
+        }),
       ]),
       dialogComponentProps: {
-        onClose: undefined
-      }
+        onClose: undefined,
+      },
     })
   })
 

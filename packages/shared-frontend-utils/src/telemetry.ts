@@ -3,7 +3,7 @@ export type DeployEnv = 'prod-v2' | 'stg-v2' | 'test-v2'
 export const COMFY_RUM_APPLICATION = {
   clientToken: 'pub7704486e5b64eb4ff6f62891cda45559',
   applicationId: '041a9897-5516-4b1f-a245-1a9aa6895488',
-  site: 'us5.datadoghq.com'
+  site: 'us5.datadoghq.com',
 } as const
 
 export const COMFY_RUM_SESSION_PERSISTENCE: (
@@ -20,7 +20,7 @@ export const COMFY_POSTHOG_OPTIONS = {
   capture_pageview: 'history_change',
   capture_pageleave: false,
   persistence: 'localStorage+cookie',
-  person_profiles: 'identified_only'
+  person_profiles: 'identified_only',
 } as const
 
 export const REPORTED_ERROR_PREFIX = '[Reported error]: '
@@ -28,7 +28,7 @@ export const REPORTED_ERROR_PREFIX = '[Reported error]: '
 const EXTENSION_ERROR_MESSAGES = [
   'Invalid call to runtime.sendMessage(). Tab not found.',
   '[messaging] In this JS context, only one listener can be setup for',
-  "Failed to execute 'readText' on 'Clipboard': Document is not focused."
+  "Failed to execute 'readText' on 'Clipboard': Document is not focused.",
 ]
 
 const ERROR_MESSAGE_PREFIX =
@@ -40,7 +40,7 @@ const RUM_NOISE_HOSTS = [
   'browser-intake-us5-datadoghq.com',
   'e2.sy-d.io',
   'google-analytics.com',
-  'googletagmanager.com'
+  'googletagmanager.com',
 ]
 
 export function isThirdPartyErrorNoise(message?: string): boolean {
@@ -81,14 +81,14 @@ const SENSITIVE_TEXT_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\b\w+_secret_\w+/g, '[token]'],
   [
     /(^|[^\w.%+-])[\w.%+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi,
-    '$1[email]'
-  ]
+    '$1[email]',
+  ],
 ]
 
 export function redactSensitiveText(text: string): string {
   return SENSITIVE_TEXT_PATTERNS.reduce(
     (redacted, [pattern, replacement]) =>
       redacted.replace(pattern, replacement),
-    text.replace(URL_PATTERN, stripUrlQuery)
+    text.replace(URL_PATTERN, stripUrlQuery),
   )
 }

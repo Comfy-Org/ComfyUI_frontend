@@ -24,20 +24,20 @@ const workloadCells = [
     label: 'dense',
     metric: 'dom-widget-order-dense-n200-w200-i120',
     nodeCount: 200,
-    widgetCount: 200
+    widgetCount: 200,
   },
   {
     label: 'sparse',
     metric: 'dom-widget-order-sparse-n1000-w20-i120',
     nodeCount: 1_000,
-    widgetCount: 20
-  }
+    widgetCount: 20,
+  },
 ] as const
 
 test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
   for (const cell of workloadCells) {
     test(`${cell.label}: N=${cell.nodeCount}, W=${cell.widgetCount}`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
 
@@ -72,14 +72,14 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
             element.style.width = '160px'
             element.style.height = '24px'
             node.addDOMWidget(`perf-widget-${index}`, 'perf', element, {
-              serialize: false
+              serialize: false,
             })
             widgetNodeIndexes.push(index)
           }
 
           if (widgetNodeIndexes.length !== widgetCount) {
             throw new Error(
-              `Expected ${widgetCount} widgets, created ${widgetNodeIndexes.length}`
+              `Expected ${widgetCount} widgets, created ${widgetNodeIndexes.length}`,
             )
           }
 
@@ -88,7 +88,7 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
             interactions,
             nodeCount,
             widgetCount,
-            widgetNodeIndexes
+            widgetNodeIndexes,
           }
 
           app.canvas.setDirty(true, true)
@@ -97,19 +97,19 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
         {
           interactions: INTERACTIONS,
           nodeCount: cell.nodeCount,
-          widgetCount: cell.widgetCount
-        }
+          widgetCount: cell.widgetCount,
+        },
       )
 
       expect(identity).toEqual({
         interactions: INTERACTIONS,
         nodeCount: cell.nodeCount,
-        widgetCount: cell.widgetCount
+        widgetCount: cell.widgetCount,
       })
 
       await comfyPage.idleFrames(10)
       await expect(
-        comfyPage.page.locator('[data-perf-dom-widget="true"]')
+        comfyPage.page.locator('[data-perf-dom-widget="true"]'),
       ).toHaveCount(cell.widgetCount)
 
       await comfyPage.page.evaluate(() => {
@@ -136,7 +136,7 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
         }
 
         const widgetNodes = state.widgetNodeIndexes.map(
-          (nodeIndex) => app.graph.nodes[nodeIndex]
+          (nodeIndex) => app.graph.nodes[nodeIndex],
         )
 
         state.counter.enabled = true
@@ -150,7 +150,7 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
             for (const node of widgetNodes) node.pos[0] += delta
             app.canvas.onDrawForeground?.(
               app.canvas.ctx,
-              app.canvas.visible_area
+              app.canvas.visible_area,
             )
           }
         } finally {
@@ -173,10 +173,10 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
 
       expect(
         indexOfCalls,
-        '#16029 baseline: one graph-order scan per visible widget per update'
+        '#16029 baseline: one graph-order scan per visible widget per update',
       ).toBe(cell.widgetCount * INTERACTIONS)
       console.log(
-        `${cell.metric}: indexOf=${indexOfCalls}, task=${measurement.taskDurationMs.toFixed(0)}ms, style=${measurement.styleRecalcs}/${measurement.styleRecalcDurationMs.toFixed(0)}ms, layout=${measurement.layouts}/${measurement.layoutDurationMs.toFixed(0)}ms, frame-p95=${measurement.p95FrameDurationMs.toFixed(1)}ms`
+        `${cell.metric}: indexOf=${indexOfCalls}, task=${measurement.taskDurationMs.toFixed(0)}ms, style=${measurement.styleRecalcs}/${measurement.styleRecalcDurationMs.toFixed(0)}ms, layout=${measurement.layouts}/${measurement.layoutDurationMs.toFixed(0)}ms, frame-p95=${measurement.p95FrameDurationMs.toFixed(1)}ms`,
       )
     })
   }

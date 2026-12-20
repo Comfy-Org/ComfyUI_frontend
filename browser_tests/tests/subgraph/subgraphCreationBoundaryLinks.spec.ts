@@ -13,10 +13,10 @@ const SUBGRAPH_LINKS_EXPECTED = {
     '5:0->HOST:3',
     '6:0->HOST:1',
     '7:0->HOST:2',
-    'HOST:0->9:0'
+    'HOST:0->9:0',
   ],
   incompatibleHostInputLinks: [],
-  incompatibleHostOutputLinks: []
+  incompatibleHostOutputLinks: [],
 } as const
 
 test(
@@ -30,14 +30,14 @@ test(
       const vaeDecode = await comfyPage.vueNodes.getFixtureByTitle('VAE Decode')
       await expect(
         vaeDecode.header,
-        'VAE Decode starts past the right edge of the canvas; without fit view its title click misses'
+        'VAE Decode starts past the right edge of the canvas; without fit view its title click misses',
       ).toBeInViewport({ ratio: 1 })
 
       await comfyPage.vueNodes.selectNodes(['3', '8'])
       await expect
         .poll(() => comfyPage.nodeOps.getSelectedNodeIds(), {
           message:
-            'both nodes must be selected, or the conversion under test is not the one being asserted'
+            'both nodes must be selected, or the conversion under test is not the one being asserted',
         })
         .toEqual(['3', '8'])
     })
@@ -58,5 +58,5 @@ test(
         .poll(() => comfyPage.subgraph.getBoundaryLinkSnapshot())
         .toEqual(SUBGRAPH_LINKS_EXPECTED)
     })
-  }
+  },
 )

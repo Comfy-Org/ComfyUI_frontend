@@ -7,14 +7,14 @@ export const CURATED_TEMPLATE_IDS = [
   'image_krea2_turbo_t2i',
   'image_z_image_turbo',
   'video_ltx2_3_i2v',
-  'video_wan2_2_14B_i2v'
+  'video_wan2_2_14B_i2v',
 ] as const
 
 export const FALLBACK_TEMPLATE_IDS = [
   'templates-image_to_real',
   'image_qwen_image_edit_2509',
   'flux_fill_inpaint_example',
-  'video_ltx2_i2v_distilled'
+  'video_ltx2_i2v_distilled',
 ] as const
 
 export function resolveCuratedTemplates<T extends TemplateInfo>(
@@ -23,7 +23,7 @@ export function resolveCuratedTemplates<T extends TemplateInfo>(
     enhancedTemplates: T[]
     catalogTemplateList?: T[]
   },
-  count: number
+  count: number,
 ): T[] {
   const resolve = (ids: readonly string[]) =>
     ids
@@ -35,11 +35,11 @@ export function resolveCuratedTemplates<T extends TemplateInfo>(
         ...resolve(CURATED_TEMPLATE_IDS),
         ...resolve(FALLBACK_TEMPLATE_IDS),
         ...store.enhancedTemplates,
-        ...(store.catalogTemplateList ?? [])
+        ...(store.catalogTemplateList ?? []),
       ],
-      (template) => template.name
+      (template) => template.name,
     ),
-    count
+    count,
   )
 }
 
@@ -58,35 +58,35 @@ export const tutorialCards: readonly TutorialCard[] = [
     titleKey: 'gettingStarted.tutorials.interfaceOverview',
     url: productLink(
       'https://docs.comfy.org/interface/overview',
-      'getting_started_tutorials'
+      'getting_started_tutorials',
     ),
-    thumbnailTemplate: 'image_z_image_turbo'
+    thumbnailTemplate: 'image_z_image_turbo',
   },
   {
     id: 'text-to-image',
     titleKey: 'gettingStarted.tutorials.textToImage',
     url: productLink(
       'https://docs.comfy.org/tutorials/basic/text-to-image',
-      'getting_started_tutorials'
+      'getting_started_tutorials',
     ),
-    thumbnailTemplate: 'video_ltx2_3_i2v'
+    thumbnailTemplate: 'video_ltx2_3_i2v',
   },
   {
     id: 'image-to-image',
     titleKey: 'gettingStarted.tutorials.imageToImage',
     url: productLink(
       'https://docs.comfy.org/tutorials/basic/image-to-image',
-      'getting_started_tutorials'
+      'getting_started_tutorials',
     ),
-    thumbnailTemplate: 'video_wan2_2_14B_i2v'
+    thumbnailTemplate: 'video_wan2_2_14B_i2v',
   },
   {
     id: 'inpaint',
     titleKey: 'gettingStarted.tutorials.inpaint',
     url: productLink(
       'https://docs.comfy.org/tutorials/basic/inpaint',
-      'getting_started_tutorials'
+      'getting_started_tutorials',
     ),
-    thumbnailTemplate: 'image_krea2_turbo_t2i'
-  }
+    thumbnailTemplate: 'image_krea2_turbo_t2i',
+  },
 ]

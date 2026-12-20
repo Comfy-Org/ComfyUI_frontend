@@ -33,7 +33,7 @@ export type MentionPickerEvent =
 
 function sectionForQuery(
   state: MentionPickerState,
-  trigger: QueryChangedEvent['trigger']
+  trigger: QueryChangedEvent['trigger'],
 ): MentionSection {
   if (trigger === '/') return 'skills'
   return state.status === 'open' && state.section !== 'skills'
@@ -44,7 +44,7 @@ function sectionForQuery(
 function initialActiveIndex(
   section: MentionSection,
   query: string,
-  firstMatchIndex: number
+  firstMatchIndex: number,
 ): number {
   if (section === 'skills') return query === '' ? -1 : firstMatchIndex
   return query !== '' || section === 'root' ? Math.max(0, firstMatchIndex) : 0
@@ -53,7 +53,7 @@ function initialActiveIndex(
 function movedActiveIndex(
   activeIndex: number,
   direction: 1 | -1,
-  disabled: readonly boolean[]
+  disabled: readonly boolean[],
 ): number {
   const count = disabled.length
   const from = activeIndex < 0 && direction < 0 ? 0 : activeIndex
@@ -66,7 +66,7 @@ function movedActiveIndex(
 
 function openForQuery(
   state: MentionPickerState,
-  event: QueryChangedEvent
+  event: QueryChangedEvent,
 ): OpenMentionPickerState {
   const section = sectionForQuery(state, event.trigger)
   return {
@@ -74,13 +74,17 @@ function openForQuery(
     section,
     start: event.start,
     query: event.query,
-    activeIndex: initialActiveIndex(section, event.query, event.firstMatchIndex)
+    activeIndex: initialActiveIndex(
+      section,
+      event.query,
+      event.firstMatchIndex,
+    ),
   }
 }
 
 export function transitionMentionPicker(
   state: MentionPickerState,
-  event: MentionPickerEvent
+  event: MentionPickerEvent,
 ): MentionPickerState {
   if (event.type === 'closed') return { status: 'closed' }
   if (event.type === 'queryChanged') return openForQuery(state, event)
@@ -96,7 +100,7 @@ export function transitionMentionPicker(
         ? {
             ...state,
             section: 'root',
-            activeIndex: Math.max(0, event.firstMatchIndex)
+            activeIndex: Math.max(0, event.firstMatchIndex),
           }
         : state
     case 'highlighted':
@@ -107,8 +111,8 @@ export function transitionMentionPicker(
         activeIndex: movedActiveIndex(
           state.activeIndex,
           event.direction,
-          event.disabled
-        )
+          event.disabled,
+        ),
       }
   }
 }

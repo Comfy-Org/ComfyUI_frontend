@@ -2,17 +2,17 @@ import type {
   HasBoundingRect,
   PointTuple as Point,
   ReadOnlyRect,
-  Rect
+  Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   Alignment,
   LinkDirection,
-  hasFlag
+  hasFlag,
 } from '@comfyorg/graph-model/globalEnums'
 
 export function distance(a: Readonly<Point>, b: Readonly<Point>): number {
   return Math.sqrt(
-    (b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])
+    (b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]),
   )
 }
 
@@ -26,14 +26,14 @@ export function isInRectangle(
   left: number,
   top: number,
   width: number,
-  height: number
+  height: number,
 ): boolean {
   return x >= left && x < left + width && y >= top && y < top + height
 }
 
 export function isPointInRect(
   point: Readonly<Point>,
-  rect: ReadOnlyRect
+  rect: ReadOnlyRect,
 ): boolean {
   return (
     point[0] >= rect[0] &&
@@ -63,7 +63,7 @@ export function isInsideRectangle(
   left: number,
   top: number,
   width: number,
-  height: number
+  height: number,
 ): boolean {
   return left < x && left + width > x && top < y && top + height > y
 }
@@ -79,14 +79,14 @@ export function overlapBounding(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
     : true
 }
 
-export function getCentre(rect: ReadOnlyRect): Point {
+export function getCenter(rect: ReadOnlyRect): Point {
   return [rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5]
 }
 
-export function containsCentre(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
-  const centreX = b[0] + b[2] * 0.5
-  const centreY = b[1] + b[3] * 0.5
-  return isInRect(centreX, centreY, a)
+export function containsCenter(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
+  const centerX = b[0] + b[2] * 0.5
+  const centerY = b[1] + b[3] * 0.5
+  return isInRect(centerX, centerY, a)
 }
 
 export function containsRect(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
@@ -110,7 +110,7 @@ export function containsRect(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
 export function addDirectionalOffset(
   amount: number,
   direction: LinkDirection,
-  out: Point
+  out: Point,
 ): void {
   switch (direction) {
     case LinkDirection.LEFT:
@@ -131,7 +131,7 @@ export function addDirectionalOffset(
 export function rotateLink(
   offset: Point,
   from: LinkDirection,
-  to: LinkDirection
+  to: LinkDirection,
 ): void {
   let x: number
   let y: number
@@ -189,7 +189,7 @@ export function getOrientation(
   lineStart: Readonly<Point>,
   lineEnd: Readonly<Point>,
   x: number,
-  y: number
+  y: number,
 ): number {
   return (
     (lineEnd[1] - lineStart[1]) * (x - lineEnd[0]) -
@@ -203,7 +203,7 @@ export function findPointOnCurve(
   b: Readonly<Point>,
   controlA: Readonly<Point>,
   controlB: Readonly<Point>,
-  t: number = 0.5
+  t: number = 0.5,
 ): void {
   const iT = 1 - t
 
@@ -218,7 +218,7 @@ export function findPointOnCurve(
 
 export function createBounds(
   objects: Iterable<HasBoundingRect>,
-  padding: number = 10
+  padding: number = 10,
 ): ReadOnlyRect | null {
   const bounds: Rect = [Infinity, Infinity, -Infinity, -Infinity]
 
@@ -235,14 +235,14 @@ export function createBounds(
     bounds[0] - padding,
     bounds[1] - padding,
     bounds[2] - bounds[0] + 2 * padding,
-    bounds[3] - bounds[1] + 2 * padding
+    bounds[3] - bounds[1] + 2 * padding,
   ]
 }
 
 export function snapPoint(
   pos: Point | Rect,
   snapTo: number,
-  method: 'round' | 'ceil' | 'floor' = 'round'
+  method: 'round' | 'ceil' | 'floor' = 'round',
 ): boolean {
   if (!snapTo) return false
 
@@ -270,13 +270,13 @@ export function alignToContainer(
   rect: Rect,
   anchors: Alignment,
   [containerX, containerY, containerWidth, containerHeight]: ReadOnlyRect,
-  [insetX, insetY]: Readonly<Point> = [0, 0]
+  [insetX, insetY]: Readonly<Point> = [0, 0],
 ): Rect {
   if (hasFlag(anchors, Alignment.Left)) {
     rect[0] = containerX + insetX
   } else if (hasFlag(anchors, Alignment.Right)) {
     rect[0] = containerX + containerWidth - insetX - rect[2]
-  } else if (hasFlag(anchors, Alignment.Centre)) {
+  } else if (hasFlag(anchors, Alignment.Center)) {
     rect[0] = containerX + containerWidth * 0.5 - rect[2] * 0.5
   }
 
@@ -294,13 +294,13 @@ export function alignOutsideContainer(
   rect: Rect,
   anchors: Alignment,
   [otherX, otherY, otherWidth, otherHeight]: ReadOnlyRect,
-  [outsetX, outsetY]: Readonly<Point> = [0, 0]
+  [outsetX, outsetY]: Readonly<Point> = [0, 0],
 ): Rect {
   if (hasFlag(anchors, Alignment.Left)) {
     rect[0] = otherX - outsetX - rect[2]
   } else if (hasFlag(anchors, Alignment.Right)) {
     rect[0] = otherX + otherWidth + outsetX
-  } else if (hasFlag(anchors, Alignment.Centre)) {
+  } else if (hasFlag(anchors, Alignment.Center)) {
     rect[0] = otherX + otherWidth * 0.5 - rect[2] * 0.5
   }
 

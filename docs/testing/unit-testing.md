@@ -26,8 +26,8 @@ import { useServerLogs } from '@/platform/customNodes/manager/services/useServer
 // Mock dependencies
 vi.mock(import('@/scripts/api'), () => ({
   api: {
-    subscribeLogs: vi.fn()
-  }
+    subscribeLogs: vi.fn(),
+  },
 }))
 
 describe('useServerLogs', () => {
@@ -41,9 +41,9 @@ describe('useServerLogs', () => {
       new CustomEvent('logs', {
         detail: {
           type: 'logs',
-          entries: [{ m: 'Log message' }]
-        }
-      })
+          entries: [{ m: 'Log message' }],
+        },
+      }),
     )
 
     // Must wait for Vue reactivity to update
@@ -134,8 +134,8 @@ vi.mock(import('@/scripts/api'), () => ({
   api: {
     subscribeLogs: vi.fn(),
     addEventListener: vi.fn(),
-    removeEventListener: vi.fn()
-  }
+    removeEventListener: vi.fn(),
+  },
 }))
 
 it('should subscribe to logs API', () => {
@@ -162,7 +162,7 @@ vi.mock(import('es-toolkit/compat'), () => ({
     // Add cancel method that debounced functions have
     mockDebounced.cancel = vi.fn()
     return mockDebounced
-  })
+  }),
 }))
 
 describe('Function using debounce', () => {
@@ -232,8 +232,8 @@ import { validateComfyNodeDef } from '@comfyorg/object-info-parser'
 const EXAMPLE_NODE_DEF: ComfyNodeDef = {
   input: {
     required: {
-      ckpt_name: [['model1.safetensors', 'model2.ckpt'], {}]
-    }
+      ckpt_name: [['model1.safetensors', 'model2.ckpt'], {}],
+    },
   },
   output: ['MODEL', 'CLIP', 'VAE'],
   output_is_list: [false, false, false],
@@ -245,7 +245,7 @@ const EXAMPLE_NODE_DEF: ComfyNodeDef = {
   category: 'loaders',
   output_node: false,
   experimental: false,
-  deprecated: false
+  deprecated: false,
 }
 
 it('should validate node definition', () => {
@@ -281,8 +281,8 @@ vi.mock(import('@/path/to/composable'), () => {
     useMyComposable: () => ({
       doSomething,
       isLoading,
-      error
-    })
+      error,
+    }),
   }
 })
 

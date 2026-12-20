@@ -5,7 +5,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import {
   holdAgentTabTitlePrefixUntil,
-  setAgentTabTitlePrefix
+  setAgentTabTitlePrefix,
 } from '@/workbench/extensions/agent/services/agent/agentTabTitlePrefix'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
@@ -16,7 +16,7 @@ interface AgentTabSignalsOptions {
 }
 
 export function useAgentTabSignals({
-  onIdentityChange
+  onIdentityChange,
 }: AgentTabSignalsOptions) {
   const { t } = useI18n()
   const conversationStore = useAgentConversationStore()
@@ -31,13 +31,13 @@ export function useAgentTabSignals({
   watch(
     () => conversationStore.turnTabs,
     (tabs) => tabActivity.setAgentTurnTabs(tabs),
-    { immediate: true, flush: 'sync' }
+    { immediate: true, flush: 'sync' },
   )
   watch(
     () =>
       conversationStore.awaitingApproval ? t('g.agentInputNeededShort') : null,
     setAgentTabTitlePrefix,
-    { immediate: true, flush: 'sync' }
+    { immediate: true, flush: 'sync' },
   )
   watch(
     () => conversationStore.pendingAskIds,
@@ -48,10 +48,10 @@ export function useAgentTabSignals({
           askHoldUntil.set(
             askId,
             conversationStore.askExpiresAtMs(askId) ??
-              now + UNWATCHED_ASK_TITLE_HOLD_MS
+              now + UNWATCHED_ASK_TITLE_HOLD_MS,
           )
     },
-    { immediate: true, flush: 'sync' }
+    { immediate: true, flush: 'sync' },
   )
 
   function clearTurnSignals(): void {
@@ -64,7 +64,7 @@ export function useAgentTabSignals({
     else
       holdAgentTabTitlePrefixUntil(
         Math.max(...askHoldUntil.values()),
-        onIdentityChange
+        onIdentityChange,
       )
   }
 

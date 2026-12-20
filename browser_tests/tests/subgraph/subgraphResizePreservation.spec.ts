@@ -25,7 +25,7 @@ test.describe(
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },
   () => {
     test('Promoting a widget preserves a user-resized subgraph node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
       await fitViewToNodes(comfyPage)
@@ -47,7 +47,7 @@ test.describe(
     })
 
     test('Un-promoting a widget preserves a user-resized subgraph node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
       await fitViewToNodes(comfyPage)
@@ -73,7 +73,7 @@ test.describe(
     })
 
     test('Opening the properties panel does not shrink a user-resized subgraph node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
       await fitViewToNodes(comfyPage)
@@ -94,7 +94,7 @@ test.describe(
     })
 
     test('Promoting and demoting multiple widgets in sequence preserves the resized size', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
       await fitViewToNodes(comfyPage)
@@ -128,7 +128,7 @@ test.describe(
     })
 
     test('Manually resizing still works normally after a promotion', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
       await fitViewToNodes(comfyPage)
@@ -148,7 +148,7 @@ test.describe(
       expect(box?.width).toBeGreaterThan(boxBeforeResize.width)
       expect(box?.height).toBeGreaterThan(boxBeforeResize.height)
     })
-  }
+  },
 )
 
 test.describe(
@@ -156,10 +156,10 @@ test.describe(
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },
   () => {
     test('Demoting a nested promotion does not shrink a user-resized outer host', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-nested-promotion'
+        'subgraphs/subgraph-nested-promotion',
       )
       await fitViewToNodes(comfyPage)
 
@@ -173,7 +173,7 @@ test.describe(
         nodePos,
         nodeSize,
         scaleKeepingEnterButtonInViewport,
-        scaleKeepingEnterButtonInViewport
+        scaleKeepingEnterButtonInViewport,
       )
       const resizedSize = await outerHost.getSize()
       expect(resizedSize.width).toBeGreaterThan(nodeSize.width)
@@ -192,5 +192,5 @@ test.describe(
       const finalSize = await outerHost.getSize()
       expect(finalSize.height).toBeCloseTo(resizedSize.height, 0)
     })
-  }
+  },
 )

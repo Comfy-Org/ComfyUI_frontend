@@ -4,7 +4,7 @@ import { expect } from '@playwright/test'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type {
   DocResetFrame,
-  WorkflowListResponse
+  WorkflowListResponse,
 } from '@comfyorg/ingest-types'
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 
@@ -12,12 +12,12 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   STALE_AFTER_MS,
-  SUBSCRIBE_CATCHUP_GRACE_MS
+  SUBSCRIBE_CATCHUP_GRACE_MS,
 } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -34,7 +34,7 @@ const THREAD_ID = 'd4c5b6a7-8e9f-4a1b-9c2d-3e4f5a6b7c8d'
 const MESSAGE_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5e'
 
 const CATALOG: WidgetCatalog = {
-  types: { MarkdownNote: { widget_order: ['text'] } }
+  types: { MarkdownNote: { widget_order: ['text'] } },
 }
 const RESET_LINEAGE_NODE_ID = 3
 const SEED: WorkflowJSON = {
@@ -50,7 +50,7 @@ const SEED: WorkflowJSON = {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: ['first node']
+      widgets_values: ['first node'],
     },
     {
       id: 2,
@@ -63,10 +63,10 @@ const SEED: WorkflowJSON = {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: ['second node']
-    }
+      widgets_values: ['second node'],
+    },
   ],
-  links: []
+  links: [],
 }
 
 const SEND_LABEL = enMessages.agent.send
@@ -75,19 +75,19 @@ const REPORTED_RUN_DURATION_MS = 15_386
 async function expectNodeSurvivedReset(page: Page): Promise<void> {
   await expect(
     page.locator('[data-node-id="1"][data-identity-probe="before-reset"]'),
-    'the reset alone kept the stamped element; only a fresh element loses the unmanaged probe attribute'
+    'the reset alone kept the stamped element; only a fresh element loses the unmanaged probe attribute',
   ).toBeVisible()
 }
 
 async function expectNodeSurvivedReplacement(page: Page): Promise<void> {
   await expect(
-    page.locator('[data-node-id="1"][data-identity-probe="before-reset"]')
+    page.locator('[data-node-id="1"][data-identity-probe="before-reset"]'),
   ).toBeVisible()
 }
 
 async function driveThroughDocReset(
   page: Page,
-  dropCatchUpAfterReset: (resubscribeCountAfterReset: number) => boolean
+  dropCatchUpAfterReset: (resubscribeCountAfterReset: number) => boolean,
 ): Promise<{
   vueNodes: VueNodeHelpers
   send: (frame: AgentWsEvent | HostFrame) => void
@@ -109,7 +109,7 @@ async function driveThroughDocReset(
   const send = (frame: AgentWsEvent | HostFrame): void => hostSocket.send(frame)
 
   await page.route('**/api/agent/threads?*', (route) =>
-    route.fulfill(jsonRoute(emptyAgentThreadList()))
+    route.fulfill(jsonRoute(emptyAgentThreadList())),
   )
   await page.route('**/api/agent/threads/*/messages', (route) => {
     if (route.request().method() === 'POST') {
@@ -119,22 +119,22 @@ async function driveThroughDocReset(
         body: JSON.stringify({
           thread_id: THREAD_ID,
           message_id: MESSAGE_ID,
-          workflow_id: WORKFLOW_ID
-        })
+          workflow_id: WORKFLOW_ID,
+        }),
       })
     }
     return route.fulfill(jsonRoute([]))
   })
   await page.route('**/api/agent/threads/*/asks/*/answer', (route) =>
-    route.fulfill(jsonRoute({ ok: true }))
+    route.fulfill(jsonRoute({ ok: true })),
   )
   await hostSocket.install()
 
   await bootAgentApp(page, true, {
     settings: {
       'Comfy.VueNodes.Enabled': true,
-      'Comfy.Graph.CanvasInfo': false
-    }
+      'Comfy.Graph.CanvasInfo': false,
+    },
   })
   await loadSeedIntoActiveTab(page, SEED)
 
@@ -145,7 +145,7 @@ async function driveThroughDocReset(
   await page.route('**/api/userdata/*', (route) => {
     const request = route.request()
     const path = decodeURIComponent(
-      new URL(request.url()).pathname.split('/userdata/')[1]
+      new URL(request.url()).pathname.split('/userdata/')[1],
     )
     if (request.method() !== 'POST' || !path.startsWith('workflows/'))
       return route.fallback()
@@ -153,7 +153,7 @@ async function driveThroughDocReset(
     const saved: UserDataFullInfo = {
       path,
       modified: Date.now(),
-      size: request.postDataBuffer()?.length ?? 0
+      size: request.postDataBuffer()?.length ?? 0,
     }
     return route.fulfill(jsonRoute(saved))
   })
@@ -169,15 +169,15 @@ async function driveThroughDocReset(
                 created_at: '2026-09-01T00:00:00Z',
                 updated_at: '2026-09-01T00:00:00Z',
                 created_by: 'test-user-e2e',
-                latest_version: 1
-              }
+                latest_version: 1,
+              },
             ],
       pagination: {
         has_more: false,
         limit: 100,
         offset: 0,
-        total: savedName === undefined ? 0 : 1
-      }
+        total: savedName === undefined ? 0 : 1,
+      },
     }
     return route.fulfill(jsonRoute(workflows))
   })
@@ -195,8 +195,8 @@ async function driveThroughDocReset(
       workflow_id: WORKFLOW_ID,
       name: 'Unsaved Workflow',
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
 
   await expect(vueNodes.getNodeLocator('1')).toBeVisible()
@@ -210,8 +210,8 @@ async function driveThroughDocReset(
       status: 'success',
       duration_ms: 40,
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
   send({
     type: 'agent_tool_call',
@@ -221,8 +221,8 @@ async function driveThroughDocReset(
       status: 'success',
       duration_ms: 220,
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
 
   await page.evaluate((nodeId) => {
@@ -238,8 +238,8 @@ async function driveThroughDocReset(
       workflow_id: WORKFLOW_ID,
       seq: 2,
       lineage_seq: 2,
-      actor: 'system:mint'
-    }
+      actor: 'system:mint',
+    },
   } satisfies DocResetFrame)
   host.apply([
     {
@@ -256,11 +256,11 @@ async function driveThroughDocReset(
         inputs: [],
         outputs: [],
         properties: {},
-        widgets_values: ['added after the reset']
+        widgets_values: ['added after the reset'],
       },
       node_id: RESET_LINEAGE_NODE_ID,
-      class_type: 'MarkdownNote'
-    }
+      class_type: 'MarkdownNote',
+    },
   ])
 
   await expect(vueNodes.getNodeLocator('1')).toBeVisible()
@@ -286,8 +286,8 @@ async function driveRunTurnDroppingEveryCatchUpAfterReset(page: Page): Promise<{
       status: 'success',
       duration_ms: 180,
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
 
   await page.clock.install()
@@ -300,8 +300,8 @@ async function driveRunTurnDroppingEveryCatchUpAfterReset(page: Page): Promise<{
       status: 'success',
       duration_ms: REPORTED_RUN_DURATION_MS,
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
   send({
     type: 'agent_tool_call',
@@ -311,16 +311,16 @@ async function driveRunTurnDroppingEveryCatchUpAfterReset(page: Page): Promise<{
       status: 'success',
       duration_ms: 90,
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
   send({
     type: 'agent_message_delta',
-    data: { delta: 'Done.', thread_id: THREAD_ID, message_id: MESSAGE_ID }
+    data: { delta: 'Done.', thread_id: THREAD_ID, message_id: MESSAGE_ID },
   })
   send({
     type: 'agent_message_done',
-    data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null }
+    data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
   })
 
   const panel = page.locator('#agent-panel-root')
@@ -330,7 +330,7 @@ async function driveRunTurnDroppingEveryCatchUpAfterReset(page: Page): Promise<{
     vueNodes,
     setDropCatchUp: (value: boolean) => {
       dropCatchUp = value
-    }
+    },
   }
 }
 
@@ -339,7 +339,7 @@ async function driveRunTurnThroughTransientCatchUpDrop(page: Page): Promise<{
 }> {
   const { vueNodes } = await driveThroughDocReset(
     page,
-    (resubscribeCountAfterReset) => resubscribeCountAfterReset === 1
+    (resubscribeCountAfterReset) => resubscribeCountAfterReset === 1,
   )
   return { vueNodes }
 }
@@ -351,7 +351,7 @@ test.describe(
     test.describe.configure({ timeout: 60_000 })
 
     test('keeps the two-node canvas through a run whose post-reset catch-up never arrives', async ({
-      page
+      page,
     }) => {
       const { vueNodes } =
         await driveRunTurnDroppingEveryCatchUpAfterReset(page)
@@ -359,22 +359,22 @@ test.describe(
       await expect(vueNodes.getNodeLocator('1')).toBeVisible()
       await expect(vueNodes.getNodeLocator('2')).toBeVisible()
       await expect(
-        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID))
+        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID)),
       ).toHaveCount(0)
     })
 
     test('recovers once the passive stale-probe forces a real resubscribe', async ({
-      page
+      page,
     }) => {
       const { vueNodes, setDropCatchUp } =
         await driveRunTurnDroppingEveryCatchUpAfterReset(page)
 
       setDropCatchUp(false)
       await page.clock.fastForward(
-        STALE_AFTER_MS - REPORTED_RUN_DURATION_MS + 1_000
+        STALE_AFTER_MS - REPORTED_RUN_DURATION_MS + 1_000,
       )
       await expect(
-        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID))
+        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID)),
       ).toBeVisible()
       await expect(vueNodes.getNodeLocator('1')).toBeVisible()
       await expect(vueNodes.getNodeLocator('2')).toBeVisible()
@@ -382,7 +382,7 @@ test.describe(
     })
 
     test('PM-1406 fix: a one-off dropped catch-up recovers via the active probe, well before the run completes', async ({
-      page
+      page,
     }) => {
       const { vueNodes } = await driveRunTurnThroughTransientCatchUpDrop(page)
 
@@ -392,11 +392,11 @@ test.describe(
       })
 
       await expect(
-        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID))
+        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID)),
       ).toBeVisible()
       await expect(vueNodes.getNodeLocator('1')).toBeVisible()
       await expect(vueNodes.getNodeLocator('2')).toBeVisible()
       await expectNodeSurvivedReplacement(page)
     })
-  }
+  },
 )

@@ -6,7 +6,7 @@ import { useExecutionStore } from '@/stores/executionStore'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 export const useNodeExecutionState = (
-  nodeLocatorIdMaybe: MaybeRefOrGetter<NodeLocatorId | undefined>
+  nodeLocatorIdMaybe: MaybeRefOrGetter<NodeLocatorId | undefined>,
 ) => {
   const locatorId = computed(() => toValue(nodeLocatorIdMaybe) ?? '')
   const { nodeLocationProgressStates, isIdle } =
@@ -18,7 +18,7 @@ export const useNodeExecutionState = (
   })
 
   const executing = computed(
-    () => !isIdle.value && progressState.value?.state === 'running'
+    () => !isIdle.value && progressState.value?.state === 'running',
   )
 
   const progress = computed(() => {
@@ -42,6 +42,6 @@ export const useNodeExecutionState = (
     progress,
     progressPercentage,
     progressState,
-    executionState
+    executionState,
   }
 }

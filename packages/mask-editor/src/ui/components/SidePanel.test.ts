@@ -10,8 +10,8 @@ type ToolManager = ReturnType<typeof useToolManager>
 vi.mock<unknown>(import('./SettingsPanelContainer.vue'), () => ({
   default: {
     name: 'SettingsPanelContainerStub',
-    template: '<div data-testid="settings-panel-stub">settings</div>'
-  }
+    template: '<div data-testid="settings-panel-stub">settings</div>',
+  },
 }))
 
 vi.mock<unknown>(import('./ImageLayerSettingsPanel.vue'), () => ({
@@ -19,8 +19,8 @@ vi.mock<unknown>(import('./ImageLayerSettingsPanel.vue'), () => ({
     name: 'ImageLayerSettingsPanelStub',
     props: ['toolManager'],
     template:
-      '<div data-testid="image-layer-stub">image-layer:{{ toolManager?.tag ?? "none" }}</div>'
-  }
+      '<div data-testid="image-layer-stub">image-layer:{{ toolManager?.tag ?? "none" }}</div>',
+  },
 }))
 
 describe('SidePanel', () => {
@@ -37,7 +37,7 @@ describe('SidePanel', () => {
     render(SidePanel, { props: { toolManager } })
 
     expect(screen.getByTestId('image-layer-stub').textContent).toContain(
-      'my-tool-manager'
+      'my-tool-manager',
     )
   })
 

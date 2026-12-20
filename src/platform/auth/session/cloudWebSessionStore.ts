@@ -1,7 +1,7 @@
 import { createEventHook, until } from '@vueuse/core'
 import {
   awaitWithAbort,
-  createTimeoutSignal
+  createTimeoutSignal,
 } from '@comfyorg/api-client/abortSignal'
 import { zGetUserResponse } from '@comfyorg/ingest-types/zod'
 import type { User } from 'firebase/auth'
@@ -13,7 +13,7 @@ import type {
   WebSessionAccountChange,
   WebSessionIdentity,
   WebSessionIdentityState,
-  WebSessionSharedMessage
+  WebSessionSharedMessage,
 } from '@comfyorg/account-core/webSessionIdentity'
 import type {
   WebSession,
@@ -21,28 +21,28 @@ import type {
   WebSessionErrorCode,
   WebSessionFailure,
   WebSessionOptions,
-  WebSessionResult
+  WebSessionResult,
 } from '@comfyorg/account-core/webSession'
 import type { RequestAuthorizer } from '@comfyorg/account-core/requestAuth'
 import { createRequestAuthorizer } from '@comfyorg/account-core/requestAuth'
 import type {
   SessionTokenFailure,
-  SessionTokenResult
+  SessionTokenResult,
 } from '@comfyorg/account-core/sessionTokenMint'
 import {
   createSessionTokenMint,
-  SessionTokenError
+  SessionTokenError,
 } from '@comfyorg/account-core/sessionTokenMint'
 import {
   classifyWebSessionFailure,
   readWebSession,
-  revokeAllWebSessions
+  revokeAllWebSessions,
 } from '@comfyorg/account-core/webSession'
 import { createWebSessionIdentity } from '@comfyorg/account-core/webSessionIdentity'
 import { webSessionTelemetryHooks } from '@comfyorg/account-core/telemetry'
 import {
   createWebCrossTabRefreshPort,
-  createWebVisibilityPort
+  createWebVisibilityPort,
 } from '@comfyorg/account-core/web'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -53,7 +53,7 @@ import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import {
   endSsoFlow,
-  trackSsoSignInCompleted
+  trackSsoSignInCompleted,
 } from '@/platform/auth/sso/ssoTelemetry'
 import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
 import { webSessionUser } from '@/platform/auth/session/webSessionUser'
@@ -61,25 +61,25 @@ import { getDesktopInstallId } from '@/platform/auth/session/desktopInstallId'
 import {
   clearInteractiveSignIn,
   markInteractiveSignIn,
-  takeInteractiveSignIn
+  takeInteractiveSignIn,
 } from '@/platform/auth/session/interactiveSignInMarker'
 import {
   forgetSsoHint,
   isSsoSession,
-  rememberSignedInSession
+  rememberSignedInSession,
 } from '@/platform/auth/session/ssoReentryStorage'
 import type { WebSessionRequestScope } from '@comfyorg/api-client/webSessionFetch'
 import {
   fetchOnWebSession,
   provideWebSessionRequests,
-  WebSessionTokenError
+  WebSessionTokenError,
 } from '@comfyorg/api-client/webSessionFetch'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   abortWorkflowStorageAuthFence,
-  fenceWorkflowStorageForAuthState
+  fenceWorkflowStorageForAuthState,
 } from '@/platform/workflow/persistence/base/storageIO'
 import type { WorkflowStorageAuthFence } from '@/platform/workflow/persistence/base/storageIO'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -103,11 +103,11 @@ export type WebSessionEnd =
 const BOOTING_PHASES: ReadonlySet<Phase> = new Set([
   'idle',
   'reading',
-  'restoring'
+  'restoring',
 ])
 const UNDECIDED_PHASES: ReadonlySet<Phase> = new Set([
   ...BOOTING_PHASES,
-  'retry_wait'
+  'retry_wait',
 ])
 const RECONNECTING_AFTER_MS = 10_000
 
@@ -125,7 +125,7 @@ const TOKEN_FAILURE_COPY: Readonly<
   CSRF_STALE: 'auth.webSession.token.refused',
   WORKSPACE_ACCESS_DENIED: 'auth.webSession.token.workspaceDenied',
   SESSION_REQUEST_REFUSED: 'auth.webSession.token.refused',
-  SSO_REQUIRED: 'auth.webSession.token.refused'
+  SSO_REQUIRED: 'auth.webSession.token.refused',
 }
 
 export function webSessionFailureMessage(code: WebSessionErrorCode): string {
@@ -137,12 +137,12 @@ export function webSessionFailureMessage(code: WebSessionErrorCode): string {
 
 const LIFECYCLE_RACES: ReadonlySet<WebSessionErrorCode> = new Set([
   'NO_SESSION',
-  'IDENTITY_CHANGED'
+  'IDENTITY_CHANGED',
 ])
 
 async function whenSettled(
   identity: WebSessionIdentity,
-  unsettled: ReadonlySet<Phase>
+  unsettled: ReadonlySet<Phase>,
 ): Promise<void> {
   let stop = () => {}
   await new Promise<void>((resolve) => {
@@ -160,9 +160,9 @@ function resetForAccountChange(change: WebSessionAccountChange): void {
   if (change.reason !== 'user_changed') return
   useToast().info(t('auth.accountChanged.title'), {
     description: t('auth.accountChanged.detail', {
-      email: change.session.user.email
+      email: change.session.user.email,
     }),
-    duration: 8000
+    duration: 8000,
   })
 }
 
@@ -176,13 +176,13 @@ const LINKED_FIREBASE_UID_KEY = 'Comfy.WebSession.LinkedFirebaseUid'
 
 async function resolveCloudUser(
   proof: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<{ id: string } | WebSessionFailure> {
   const response = await fetch(api.apiURL('/user'), {
     credentials: 'omit',
     cache: 'no-store',
     headers: { Authorization: `Bearer ${proof}` },
-    signal
+    signal,
   })
   const body: unknown = await response.json().catch(() => undefined)
   if (!response.ok) return classifyWebSessionFailure(response.status, body)
@@ -196,12 +196,12 @@ function sessionOptions(): WebSessionOptions {
   return {
     apiBaseUrl: api.apiURL(''),
     fetchImpl: (input, init) => fetch(input, init),
-    timeoutMs: SESSION_REQUEST_TIMEOUT_MS
+    timeoutMs: SESSION_REQUEST_TIMEOUT_MS,
   }
 }
 
 export async function readsSignedInWebSession({
-  requireSso = false
+  requireSso = false,
 }: { requireSso?: boolean } = {}): Promise<boolean> {
   const result = await readWebSession(sessionOptions())
   return (
@@ -211,7 +211,7 @@ export async function readsSignedInWebSession({
 
 function createCloudIdentity(
   rememberedUserId: RememberedLogin['currentUserId'],
-  onAccountChanged: (change: WebSessionAccountChange) => void
+  onAccountChanged: (change: WebSessionAccountChange) => void,
 ): WebSessionIdentity {
   const visibility = createWebVisibilityPort()
   const crossTab = createWebCrossTabRefreshPort<WebSessionSharedMessage>()
@@ -229,21 +229,21 @@ function createCloudIdentity(
           return user
             ? awaitWithAbort(
                 user.getIdToken(),
-                createTimeoutSignal(SESSION_REQUEST_TIMEOUT_MS)
+                createTimeoutSignal(SESSION_REQUEST_TIMEOUT_MS),
               )
             : null
         },
         signOutLocally: async () => {
           if (firebaseIdentity.currentUser()) await firebaseIdentity.signOut()
-        }
-      }
+        },
+      },
     },
     origin: window.location.origin,
     onAccountChanged: (change) => {
       if (change.reason === 'user_changed' || change.outcome === 'revoked') {
         currentAuthFence = {
           epoch: change.epoch,
-          owner: fenceWorkflowStorageForAuthState()
+          owner: fenceWorkflowStorageForAuthState(),
         }
       }
       onAccountChanged(change)
@@ -253,7 +253,7 @@ function createCloudIdentity(
         surface: 'auth',
         errorType: 'failure_signing_out_revoked_web_session_locally',
         level: 'error',
-        tags: { outcome: 'degraded' }
+        tags: { outcome: 'degraded' },
       })
       if (currentAuthFence?.epoch === epoch) {
         abortWorkflowStorageAuthFence(currentAuthFence.owner)
@@ -261,11 +261,11 @@ function createCloudIdentity(
       }
     },
     ...webSessionTelemetryHooks((event) =>
-      useTelemetry()?.trackWebSessionEvent(event)
+      useTelemetry()?.trackWebSessionEvent(event),
     ),
     ...(visibility && {
-      heartbeat: { visibility, ...(crossTab && { crossTab }) }
-    })
+      heartbeat: { visibility, ...(crossTab && { crossTab }) },
+    }),
   })
 }
 
@@ -291,7 +291,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
   const signedOutElsewhere = createEventHook()
   const state = shallowRef<WebSessionIdentityState>({ phase: 'idle' })
   const signedInUser = computed(() =>
-    state.value.phase === 'signed_in' ? state.value.session.user : undefined
+    state.value.phase === 'signed_in' ? state.value.session.user : undefined,
   )
 
   watch(
@@ -300,19 +300,19 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
       JSON.stringify([signedInUser.value.id, selectedWorkspaceId()]),
     (socketScope) => {
       if (socketScope) void api.reconnectSocket()
-    }
+    },
   )
 
   watch(
     () => signedInUser.value?.id,
     (userId) => {
       if (userId) useWorkspaceAuthStore().clearUnifiedContext()
-    }
+    },
   )
 
   const reconnecting = shallowRef(false)
   const readsFailing = computed(
-    () => 'failures' in state.value && state.value.failures > 0
+    () => 'failures' in state.value && state.value.failures > 0,
   )
 
   watch(readsFailing, (failing) => {
@@ -333,7 +333,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
 
   async function signInWithVerifiedProof(
     session: WebSessionIdentity,
-    signIn: InteractiveSignIn
+    signIn: InteractiveSignIn,
   ): Promise<WebSessionResult> {
     const isCurrent = () => creating?.signIn === signIn
     const signal = createTimeoutSignal(SESSION_REQUEST_TIMEOUT_MS)
@@ -345,7 +345,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     }
     const cloudId = user.id
     const result = await session.signedIn(async () => proof, {
-      expectedUserId: cloudId
+      expectedUserId: cloudId,
     })
     if (result.status === 'ok' && isCurrent()) {
       rememberVerifiedIdentity(signIn.uid, cloudId)
@@ -370,7 +370,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
   }
 
   async function verifyRememberedUserId(
-    sessionUserId: string | null
+    sessionUserId: string | null,
   ): Promise<string | null | undefined> {
     const user = firebaseIdentity.currentUser()
     if (!user) return null
@@ -390,7 +390,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     const signal = createTimeoutSignal(SESSION_REQUEST_TIMEOUT_MS)
     const verified = await awaitWithAbort(
       user.getIdToken().then((proof) => resolveCloudUser(proof, signal)),
-      signal
+      signal,
     ).catch(() => undefined)
     if (firebaseIdentity.currentUser()?.uid !== user.uid) return undefined
     if (verified && 'id' in verified) {
@@ -403,7 +403,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
 
   async function createSession(
     session: WebSessionIdentity,
-    signIn: InteractiveSignIn
+    signIn: InteractiveSignIn,
   ): Promise<WebSessionResult | null> {
     const pending = (
       needsWorkspaceAccountChoice()
@@ -420,7 +420,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     reportError(new Error('Web session creation failed'), {
       surface: 'auth',
       errorType: 'session_cookie_creation_failure',
-      level: 'warning'
+      level: 'warning',
     })
     return result
   }
@@ -431,7 +431,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
   }
 
   async function confirmedInteractiveSignIn(
-    firebaseUid: string
+    firebaseUid: string,
   ): Promise<boolean> {
     const creation = creating
     if (creation?.signIn.uid !== firebaseUid) return false
@@ -445,14 +445,14 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
 
   async function bootAfter(
     session: WebSessionIdentity,
-    signIn: InteractiveSignIn | null
+    signIn: InteractiveSignIn | null,
   ): Promise<void> {
     const user = firebaseIdentity.currentUser()
     const reloaded =
       !signIn &&
       user &&
       takeInteractiveSignIn(user.uid, {
-        keepUntilConfirmed: needsWorkspaceAccountChoice()
+        keepUntilConfirmed: needsWorkspaceAccountChoice(),
       })
     const interactive =
       signIn ??
@@ -484,11 +484,11 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     })
     const mint = createSessionTokenMint({
       ...sessionOptions(),
-      getSession: currentSession
+      getSession: currentSession,
     })
     const authorize = createRequestAuthorizer({
       getWorkspaceToken: mint.getWorkspaceToken,
-      getInstallId: getDesktopInstallId
+      getInstallId: getDesktopInstallId,
     })
     releaseRequests = provideWebSessionRequests({
       refreshSession: async () => {
@@ -501,7 +501,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
       ingestHeaders: async ({ session, workspaceId }, method) => {
         const { headers } = await authorize(
           { kind: 'session', session },
-          { target: 'ingest', method, workspaceId }
+          { target: 'ingest', method, workspaceId },
         )
         return headers
       },
@@ -513,7 +513,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
         try {
           const { headers } = await authorize(
             { kind: 'session', session },
-            { target: 'resource', method: 'POST' }
+            { target: 'resource', method: 'POST' },
           )
           return headers
         } catch (error) {
@@ -527,7 +527,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
               surface: 'auth',
               errorType: 'auth_session_token_mint_failure',
               level: 'warning',
-              tags: { code: failure.code, http_status: failure.httpStatus }
+              tags: { code: failure.code, http_status: failure.httpStatus },
             })
           }
           if (failure.code === 'SSO_REQUIRED') {
@@ -535,10 +535,10 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
           }
           throw new WebSessionTokenError(
             error,
-            webSessionFailureMessage(failure.code)
+            webSessionFailureMessage(failure.code),
           )
         }
-      }
+      },
     })
     ready = whenSettled(session, BOOTING_PHASES)
     decidedForRequests = whenSettled(session, UNDECIDED_PHASES)
@@ -596,7 +596,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
       surface: 'auth',
       errorType: 'auth_session_cookie_delete_failed',
       level: 'error',
-      tags: { failure_code: result.code, outcome: 'degraded' }
+      tags: { failure_code: result.code, outcome: 'degraded' },
     })
   }
 
@@ -614,7 +614,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
   }
 
   function staleScopeFailure(
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ): SessionTokenFailure | undefined {
     if (!currentSession()) {
       return { status: 'error', code: 'NO_SESSION', retryable: false }
@@ -625,7 +625,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
 
   function settleScopedToken(
     scope: WebSessionRequestScope,
-    result: SessionTokenResult
+    result: SessionTokenResult,
   ): SessionTokenResult {
     const stale = staleScopeFailure(scope)
     if (stale) return stale
@@ -635,7 +635,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
 
   function dropRefusedWorkspace(
     { workspaceId }: WebSessionRequestScope,
-    result: SessionTokenResult
+    result: SessionTokenResult,
   ): void {
     if (
       workspaceId !== undefined &&
@@ -654,12 +654,12 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     return {
       session,
       epoch: identity.getEpoch(),
-      ...(workspaceId && { workspaceId })
+      ...(workspaceId && { workspaceId }),
     }
   }
 
   async function refreshFor(
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ): Promise<WebSessionRequestScope | undefined> {
     const next = await identity?.refresh(scope.session.user.id)
     if (next?.phase !== 'signed_in' || next.session === scope.session) return
@@ -671,7 +671,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     url: string,
     init: RequestInit,
     scope: WebSessionRequestScope,
-    authorize: RequestAuthorizer
+    authorize: RequestAuthorizer,
   ): Promise<Response> {
     return fetchOnWebSession(url, init, scope, {
       authorize,
@@ -681,13 +681,13 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
       ssoRequired: ({ session }) =>
         presentSsoRequired('session_refused', { email: session.user.email }),
       retriesLapsedSession:
-        useFeatureFlags().flags.webSessionLapseRecoveryEnabled
+        useFeatureFlags().flags.webSessionLapseRecoveryEnabled,
     })
   }
 
   async function whenDecided(): Promise<'signed_in' | 'signed_out'> {
     await until(state).toMatch(
-      ({ phase }) => phase === 'signed_in' || phase === 'signed_out'
+      ({ phase }) => phase === 'signed_in' || phase === 'signed_out',
     )
     return state.value.phase === 'signed_in' ? 'signed_in' : 'signed_out'
   }
@@ -718,6 +718,6 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     onSignedOutElsewhere: signedOutElsewhere.on,
     signedInInteractively,
     signOut,
-    revokeAllSessions
+    revokeAllSessions,
   }
 })

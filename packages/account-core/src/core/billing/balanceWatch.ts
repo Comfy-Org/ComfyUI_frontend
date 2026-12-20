@@ -1,7 +1,7 @@
 import type { CreditsReader } from './credits'
 
 export const BALANCE_WATCH_RETRY_GAPS_MS = [
-  0, 2_000, 5_000, 10_000, 20_000
+  0, 2_000, 5_000, 10_000, 20_000,
 ] as const
 
 export const BALANCE_WATCH_LIFETIME_MS = 15 * 60_000
@@ -91,6 +91,6 @@ export function createBalanceWatch(options: BalanceWatchOptions): BalanceWatch {
       void run()
     },
     stop: () => finish('stopped'),
-    outcome
+    outcome,
   }
 }

@@ -6,7 +6,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope, markRaw, nextTick, ref } from 'vue'
 
@@ -18,12 +18,12 @@ import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
   bindCanvasTracker,
-  resetCanvasTrackerForTest
+  resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -49,7 +49,7 @@ describe('gap gestures with workflow history', () => {
 
   const firstBar = () => {
     const bar = computeGapBars(
-      detectSelectionGrid(useSelectionGrid().measure())
+      detectSelectionGrid(useSelectionGrid().measure()),
     )[0]
     assert.exists(bar)
     return bar
@@ -70,7 +70,7 @@ describe('gap gestures with workflow history', () => {
     canvasStore.canvas = fromPartial<LGraphCanvas>({
       graph,
       setDirty: vi.fn(),
-      deselect: vi.fn()
+      deselect: vi.fn(),
     })
     canvasStore.currentGraph = graph
     setCanvasSelection([a, b])
@@ -78,7 +78,7 @@ describe('gap gestures with workflow history', () => {
       ConstructorParameters<typeof ChangeTracker>[0]
     >({ path: '/test/gaps.json', graph })
     tracker = markRaw(
-      new ChangeTracker(workflow, zComfyWorkflow.parse(graph.serialize()))
+      new ChangeTracker(workflow, zComfyWorkflow.parse(graph.serialize())),
     )
     useWorkflowStore().activeWorkflow = fromPartial({ changeTracker: tracker })
     tracker.captureCanvasState()
@@ -89,11 +89,11 @@ describe('gap gestures with workflow history', () => {
     const documentEvents = new EventTarget()
     vi.spyOn(window, 'addEventListener').mockImplementation(
       (type, listener, options) =>
-        events.addEventListener(type, listener, options)
+        events.addEventListener(type, listener, options),
     )
     vi.spyOn(document, 'addEventListener').mockImplementation(
       (type, listener, options) =>
-        documentEvents.addEventListener(type, listener, options)
+        documentEvents.addEventListener(type, listener, options),
     )
     vi.spyOn(LGraphCanvas.prototype, 'processMouseUp')
     vi.spyOn(LGraphCanvas.prototype, 'prompt')
@@ -147,9 +147,9 @@ describe('gap gestures with workflow history', () => {
 
       expect([...b.pos]).toEqual([233, 0])
       expect(tracker.undoQueue.map((state) => state.nodes[1].pos)).toEqual([
-        [230, 0]
+        [230, 0],
       ])
-    }
+    },
   )
 
   it('does not adopt a preview when an earlier capture finishes squashing', async () => {
@@ -180,7 +180,7 @@ describe('gap gestures with workflow history', () => {
 
       expect([...b.pos]).toEqual([230, 0])
       expect(tracker.undoQueue).toEqual([])
-    }
+    },
   )
 
   it('restores raw positions even when the drawn bounds change during the drag', () => {
@@ -236,14 +236,14 @@ describe('gap gestures with workflow history', () => {
         vi.advanceTimersToNextFrame()
       },
       savedPosition: [230, 0],
-      history: []
+      history: [],
     },
     {
       gesture: 'nudge',
       start: () => session.nudge(firstBar(), 1),
       savedPosition: [231, 0],
-      history: [[230, 0]]
-    }
+      history: [[230, 0]],
+    },
   ])(
     'settles a live $gesture before saving',
     ({ start, savedPosition, history }) => {
@@ -253,11 +253,11 @@ describe('gap gestures with workflow history', () => {
       expect([...b.pos]).toEqual(savedPosition)
       expect(tracker.activeState.nodes[1].pos).toEqual(savedPosition)
       expect(tracker.undoQueue.map((state) => state.nodes[1].pos)).toEqual(
-        history
+        history,
       )
       expect(session.drag.value).toBeNull()
       expect(session.commitNudges()).toBe(false)
-    }
+    },
   )
 
   it.for([
@@ -267,12 +267,12 @@ describe('gap gestures with workflow history', () => {
         session.start(firstBar())
         session.preview(10)
         vi.advanceTimersToNextFrame()
-      }
+      },
     },
     {
       gesture: 'nudge',
-      start: () => session.nudge(firstBar(), 1)
-    }
+      start: () => session.nudge(firstBar(), 1),
+    },
   ])('discards a live $gesture before undo', async ({ start }) => {
     vi.mocked(app.loadGraphData).mockImplementation(async (state) => {
       const restored = zComfyWorkflow.parse(state)
@@ -314,7 +314,7 @@ describe('gap gestures with workflow history', () => {
 
     expect([...b.pos]).toEqual([240, 0])
     expect(tracker.undoQueue.map((state) => state.nodes[1].pos)).toEqual([
-      [230, 0]
+      [230, 0],
     ])
     expect(tracker.activeState.nodes[1].pos).toEqual([240, 0])
   })
@@ -366,7 +366,7 @@ describe('gap gestures with workflow history', () => {
     vi.advanceTimersToNextFrame()
     expect([...b.pos]).toEqual([240, 0])
     events.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'z', ctrlKey: true })
+      new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }),
     )
     session.commit()
     await vi.advanceTimersByTimeAsync(17)
@@ -378,7 +378,7 @@ describe('gap gestures with workflow history', () => {
     const source = new ComfyWorkflow({
       path: 'workflows/source.json',
       modified: 1,
-      size: 10
+      size: 10,
     })
     source.changeTracker = tracker
     const scope = effectScope()

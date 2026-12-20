@@ -9,7 +9,7 @@ import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import {
   LGraphNode,
   isOverNodeInput,
-  isOverNodeOutput
+  isOverNodeOutput,
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -53,7 +53,7 @@ interface MockCanvas {
 const mockIsOverNodeInput = vi.hoisted(() => vi.fn<HitTest>())
 const mockIsOverNodeOutput = vi.hoisted(() => vi.fn<HitTest>())
 const mockIsDOMWidget = vi.hoisted(() =>
-  vi.fn<(widget: MockWidget) => boolean>()
+  vi.fn<(widget: MockWidget) => boolean>(),
 )
 const mockCanvas = vi.hoisted((): MockCanvas => ({
   mouse: [100, 80],
@@ -61,24 +61,24 @@ const mockCanvas = vi.hoisted((): MockCanvas => ({
   graph: { getNodeOnPos: vi.fn(() => mockCanvas.node_over) },
   linkConnector: { isConnecting: false },
   node_over: null,
-  getWidgetAtCursor: vi.fn<() => MockWidget | null>()
+  getWidgetAtCursor: vi.fn<() => MockWidget | null>(),
 }))
 
 const mockApp = vi.hoisted(() => ({
   canvas: mockCanvas as MockCanvas | undefined,
   get canvasOrUndefined() {
     return this.canvas
-  }
+  },
 }))
 
 vi.mock(import('@/lib/litegraph/src/litegraph'), { spy: true })
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: mockApp
+  app: mockApp,
 }))
 
 vi.mock<unknown>(import('@/scripts/domWidget'), () => ({
-  isDOMWidget: mockIsDOMWidget
+  isDOMWidget: mockIsDOMWidget,
 }))
 
 const jsonTooltip =
@@ -97,17 +97,17 @@ const sam3DetectNodeDef: ComfyNodeDef = {
         'STRING',
         {
           tooltip: jsonTooltip,
-          forceInput: true
-        }
-      ]
-    }
+          forceInput: true,
+        },
+      ],
+    },
   },
   output: ['MASK'],
   output_name: ['masks'],
   output_tooltips: [jsonTooltip],
   output_node: false,
   deprecated: false,
-  experimental: false
+  experimental: false,
 }
 
 function createSam3Node(): MockNode {
@@ -116,7 +116,7 @@ function createSam3Node(): MockNode {
     flags: {},
     pos: [0, 0],
     inputs: [{ name: 'positive_coords' }],
-    constructor: {}
+    constructor: {},
   }
 }
 
@@ -126,19 +126,19 @@ function mergeOutputTooltipMessage(tooltip: string | null) {
       SAM3_Detect: {
         outputs: {
           0: {
-            tooltip
-          }
-        }
-      }
-    }
+            tooltip,
+          },
+        },
+      },
+    },
   })
 }
 
 function mergeInputTooltipMessage(tooltip: string | null) {
   i18n.global.mergeLocaleMessage('en', {
     nodeDefs: {
-      SAM3_Detect: { inputs: { positive_coords: { tooltip } } }
-    }
+      SAM3_Detect: { inputs: { positive_coords: { tooltip } } },
+    },
   })
 }
 
@@ -166,7 +166,7 @@ describe('NodeTooltip', () => {
           default:
             return undefined as Settings[K]
         }
-      }
+      },
     )
 
     mockApp.canvas = mockCanvas
@@ -193,9 +193,9 @@ describe('NodeTooltip', () => {
     mergeCustomNodesI18n({
       en: {
         nodeDefs: {
-          SAM3_Detect: { description: 'Localized description' }
-        }
-      }
+          SAM3_Detect: { description: 'Localized description' },
+        },
+      },
     })
     mockCanvas.graph_mouse[1] = -1
 
@@ -219,7 +219,7 @@ describe('NodeTooltip', () => {
       await vi.advanceTimersByTimeAsync(3000)
 
       expect(screen.queryByText(jsonTooltip)).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('requires a long press for canvas hints on touch and hides them on release', async () => {
@@ -239,7 +239,7 @@ describe('NodeTooltip', () => {
 
     await user.pointer({ keys: '[TouchA>]', target: canvas })
     await vi.advanceTimersByTimeAsync(
-      appTooltipProviderDefaults.delayDuration - 1
+      appTooltipProviderDefaults.delayDuration - 1,
     )
     expect(screen.queryByText(jsonTooltip)).not.toBeInTheDocument()
     await vi.advanceTimersByTimeAsync(1)
@@ -262,11 +262,11 @@ describe('NodeTooltip', () => {
       await user.pointer({
         keys: '[TouchA>]',
         target: canvas,
-        coords: { clientX: 100, clientY: 80 }
+        coords: { clientX: 100, clientY: 80 },
       })
       await user.pointer({
         pointerName: 'TouchA',
-        coords: { clientX: 130, clientY: 80 }
+        coords: { clientX: 130, clientY: 80 },
       })
     } finally {
       window.removeEventListener('error', onError)
@@ -292,7 +292,7 @@ describe('NodeTooltip', () => {
   it.for([
     { elapsed: 0, movement: 1, hintCount: 0 },
     { elapsed: 1500, movement: 1, hintCount: 0 },
-    { elapsed: 0, movement: 0, hintCount: 1 }
+    { elapsed: 0, movement: 0, hintCount: 1 },
   ])(
     'shows $hintCount touch widget hints after moving $movement px at $elapsed ms',
     async ({ elapsed, movement, hintCount }) => {
@@ -302,7 +302,7 @@ describe('NodeTooltip', () => {
       const widget = node.addWidget('number', 'steps', 20, () => {}, {})
       vi.mocked(mockCanvas.getWidgetAtCursor).mockReturnValue({
         name: 'steps',
-        tooltip: 'Widget hint'
+        tooltip: 'Widget hint',
       })
       render(NodeTooltip)
       const canvas = document.createElement('canvas')
@@ -311,18 +311,18 @@ describe('NodeTooltip', () => {
       await user.pointer({
         keys: '[TouchA>]',
         target: canvas,
-        coords: { clientX: 100, clientY: 80 }
+        coords: { clientX: 100, clientY: 80 },
       })
       mockCanvas.node_widget = [node, widget]
       await vi.advanceTimersByTimeAsync(elapsed)
       await user.pointer({
         pointerName: 'TouchA',
-        coords: { clientX: 100 + movement, clientY: 80 }
+        coords: { clientX: 100 + movement, clientY: 80 },
       })
       await vi.advanceTimersByTimeAsync(1600)
 
       expect(screen.queryAllByText('Widget hint')).toHaveLength(hintCount)
-    }
+    },
   )
 
   it('shows input slot JSON tooltips without i18n placeholder errors', async () => {
@@ -345,7 +345,7 @@ describe('NodeTooltip', () => {
 
   it('shows widget JSON tooltips without i18n placeholder errors', async () => {
     vi.mocked(mockCanvas.getWidgetAtCursor).mockReturnValue({
-      name: 'positive_coords'
+      name: 'positive_coords',
     })
 
     await renderAndHoverCanvas()

@@ -9,17 +9,17 @@ import NodeOutputsExportDialog from './NodeOutputsExportDialog.vue'
 const items = [
   { name: 'shot_001.exr', thumbnailUrl: '/api/view?filename=shot_001.exr' },
   { name: 'shot_002.exr', thumbnailUrl: '/api/view?filename=shot_002.exr' },
-  { name: 'shot_003.exr', thumbnailUrl: '/api/view?filename=shot_003.exr' }
+  { name: 'shot_003.exr', thumbnailUrl: '/api/view?filename=shot_003.exr' },
 ]
 
 function renderDialog(
-  dialogItems: { name: string; thumbnailUrl?: string }[] = items
+  dialogItems: { name: string; thumbnailUrl?: string }[] = items,
 ) {
   const onExport = vi.fn<(selectedIndices: number[]) => void>()
   const onCancel = vi.fn<() => void>()
   render(NodeOutputsExportDialog, {
     props: { items: dialogItems, onExport, onCancel },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { onExport, onCancel, user: userEvent.setup() }
 }
@@ -75,18 +75,18 @@ describe('NodeOutputsExportDialog', () => {
 
     expect(screen.getAllByTestId('output-thumbnail')).toHaveLength(2)
     expect(screen.getAllByTestId('output-thumbnail-placeholder')).toHaveLength(
-      1
+      1,
     )
   })
 
   it('shows a placeholder for an output with no thumbnail', () => {
     renderDialog([
       { name: 'shot_001.exr' },
-      { name: 'shot_002.png', thumbnailUrl: '/api/view?filename=shot_002.png' }
+      { name: 'shot_002.png', thumbnailUrl: '/api/view?filename=shot_002.png' },
     ])
 
     expect(screen.getAllByTestId('output-thumbnail-placeholder')).toHaveLength(
-      1
+      1,
     )
   })
 

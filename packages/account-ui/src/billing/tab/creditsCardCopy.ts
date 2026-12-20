@@ -28,7 +28,7 @@ export interface CreditsCardCopy {
 
 const WHOLE: Intl.NumberFormatOptions = {
   minimumFractionDigits: 0,
-  maximumFractionDigits: 0
+  maximumFractionDigits: 0,
 }
 
 export function centsToCredits(cents: number): number {
@@ -42,7 +42,7 @@ export function formatWholeCredits(credits: number, locale: string): string {
 export function pendingUsageLine(
   cents: number | undefined,
   copy: Pick<CreditsCardCopy, 'pendingUsage'>,
-  locale: string
+  locale: string,
 ): string | undefined {
   const credits = centsToCredits(cents ?? 0)
   if (credits > 0) {
@@ -78,7 +78,7 @@ export function planDateLine(
   plan: PlanCreditsState,
   copy: PlanDateCopy,
   locale: string,
-  cadence: 'monthly' | 'yearly' | null = null
+  cadence: 'monthly' | 'yearly' | null = null,
 ): string {
   if (plan.planDate.kind === 'afterPayment') return copy.refillsAfterPayment
   const date = plan.planDate.date
@@ -92,7 +92,7 @@ export function planDateLine(
 
 export function splitPlanOfPool(
   template: string,
-  total: string
+  total: string,
 ): { before: string; after: string } {
   const [before = '', after = ''] = template
     .replaceAll('{total}', total)

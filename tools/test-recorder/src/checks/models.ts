@@ -21,7 +21,7 @@ export async function checkModels(port = 8188): Promise<CheckResult> {
   try {
     const res = await fetch(
       `http://localhost:${port}/object_info/CheckpointLoaderSimple`,
-      { signal: AbortSignal.timeout(5000) }
+      { signal: AbortSignal.timeout(5000) },
     )
     if (!res.ok) {
       console.error(`Status ${res.status}`)
@@ -43,7 +43,7 @@ export async function checkModels(port = 8188): Promise<CheckResult> {
       'recorded clicks then fail with "intercepts pointer events".',
       '',
       'Either install a checkpoint, or start your recording from',
-      '(empty canvas) or a workflow that needs no models.'
+      '(empty canvas) or a workflow that needs no models.',
     ])
     return { name: NAME, ok: false, optional: true }
   } catch {

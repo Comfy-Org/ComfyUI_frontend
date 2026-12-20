@@ -5,7 +5,7 @@ import type {
   NodeGroupingStrategy,
   NodeOrganizationOptions,
   NodeSection,
-  NodeSortStrategy
+  NodeSortStrategy,
 } from '@/types/nodeOrganizationTypes'
 import { NodeSourceType } from '@/types/nodeSource'
 import type { TreeNode } from '@/types/treeExplorerTypes'
@@ -37,7 +37,7 @@ class NodeOrganizationService {
       label: 'sideToolbar.nodeLibraryTab.groupStrategies.category',
       icon: 'icon-[lucide--folder]',
       description: 'sideToolbar.nodeLibraryTab.groupStrategies.categoryDesc',
-      getNodePath: categoryPathExtractor
+      getNodePath: categoryPathExtractor,
     },
     {
       id: 'module',
@@ -63,7 +63,7 @@ class NodeOrganizationService {
         }
 
         return [...parts, nodeDef.name]
-      }
+      },
     },
     {
       id: 'source',
@@ -80,8 +80,8 @@ class NodeOrganizationService {
         } else {
           return ['Unknown', nodeDef.name]
         }
-      }
-    }
+      },
+    },
   ]
 
   private readonly sortingStrategies: NodeSortStrategy[] = [
@@ -90,7 +90,7 @@ class NodeOrganizationService {
       label: 'sideToolbar.nodeLibraryTab.sortBy.original',
       icon: 'icon-[lucide--arrow-down-up]',
       description: 'sideToolbar.nodeLibraryTab.sortBy.originalDesc',
-      compare: () => 0
+      compare: () => 0,
     },
     {
       id: 'alphabetical',
@@ -98,8 +98,8 @@ class NodeOrganizationService {
       icon: 'icon-[lucide--arrow-down-a-z]',
       description: 'sideToolbar.nodeLibraryTab.sortBy.alphabeticalDesc',
       compare: (a: ComfyNodeDefImpl, b: ComfyNodeDefImpl) =>
-        a.display_name.localeCompare(b.display_name)
-    }
+        a.display_name.localeCompare(b.display_name),
+    },
   ]
 
   getGroupingStrategies(): NodeGroupingStrategy[] {
@@ -124,13 +124,13 @@ class NodeOrganizationService {
       comfyBlueprints,
       partnerNodes,
       comfyNodes,
-      extensions
+      extensions,
     } = this.classifyNodes(nodes)
 
     const blueprintTree = this.buildBlueprintTree(
       myBlueprints,
       comfyBlueprints,
-      categoryPathExtractor
+      categoryPathExtractor,
     )
 
     const sections: NodeSection[] = []
@@ -142,8 +142,8 @@ class NodeOrganizationService {
       sections.push({
         category: 'comfyNodes',
         tree: buildNodeDefTree(comfyNodes, {
-          pathExtractor: categoryPathExtractor
-        })
+          pathExtractor: categoryPathExtractor,
+        }),
       })
     }
     if (partnerNodes.length > 0) {
@@ -151,17 +151,17 @@ class NodeOrganizationService {
         category: 'partnerNodes',
         tree: unwrapTreeRoot(
           buildNodeDefTree(partnerNodes, {
-            pathExtractor: categoryPathExtractor
-          })
-        )
+            pathExtractor: categoryPathExtractor,
+          }),
+        ),
       })
     }
     if (extensions.length > 0) {
       sections.push({
         category: 'extensions',
         tree: buildNodeDefTree(extensions, {
-          pathExtractor: categoryPathExtractor
-        })
+          pathExtractor: categoryPathExtractor,
+        }),
       })
     }
 
@@ -202,34 +202,34 @@ class NodeOrganizationService {
       comfyBlueprints,
       partnerNodes,
       comfyNodes,
-      extensions
+      extensions,
     }
   }
 
   private buildBlueprintTree(
     myBlueprints: ComfyNodeDefImpl[],
     comfyBlueprints: ComfyNodeDefImpl[],
-    pathExtractor: (nodeDef: ComfyNodeDefImpl) => string[]
+    pathExtractor: (nodeDef: ComfyNodeDefImpl) => string[],
   ): TreeNode<ComfyNodeDefImpl> {
     const children: TreeNode<ComfyNodeDefImpl>[] = []
     if (myBlueprints.length > 0) {
       const tree = unwrapTreeRoot(
-        buildNodeDefTree(myBlueprints, { pathExtractor })
+        buildNodeDefTree(myBlueprints, { pathExtractor }),
       )
       children.push({
         key: 'root/my-blueprints',
         label: t('sideToolbar.nodeLibraryTab.sections.myBlueprints'),
-        children: tree.children
+        children: tree.children,
       })
     }
     if (comfyBlueprints.length > 0) {
       const tree = unwrapTreeRoot(
-        buildNodeDefTree(comfyBlueprints, { pathExtractor })
+        buildNodeDefTree(comfyBlueprints, { pathExtractor }),
       )
       children.push({
         key: 'root/comfy-blueprints',
         label: t('sideToolbar.nodeLibraryTab.sections.comfyBlueprints'),
-        children: tree.children
+        children: tree.children,
       })
     }
     return { key: 'root', label: '', children }
@@ -237,7 +237,7 @@ class NodeOrganizationService {
 
   organizeNodes(
     nodes: ComfyNodeDefImpl[],
-    options: NodeOrganizationOptions = {}
+    options: NodeOrganizationOptions = {},
   ): TreeNode<ComfyNodeDefImpl> {
     const { groupBy = DEFAULT_GROUPING_ID, sortBy = DEFAULT_SORTING_ID } =
       options
@@ -259,7 +259,7 @@ class NodeOrganizationService {
         : [...nodes].sort(sortingStrategy.compare)
 
     const tree = buildNodeDefTree(sortedNodes, {
-      pathExtractor: groupingStrategy.getNodePath
+      pathExtractor: groupingStrategy.getNodePath,
     })
 
     if (sortBy === 'alphabetical') {

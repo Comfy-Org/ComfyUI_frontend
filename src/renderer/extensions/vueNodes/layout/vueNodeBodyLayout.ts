@@ -11,7 +11,7 @@ export const VUE_NODE_BODY = {
   paddingBottom: 12,
   gap: 4,
   slotRowHeight: 20,
-  widgetRowHeight: 24
+  widgetRowHeight: 24,
 } as const
 
 interface SlotBlock {
@@ -71,7 +71,7 @@ function growableControlSizing(row: ControlRow): WidgetSizing {
     minWidth: 0,
     ...declared,
     kind: 'growable',
-    minHeight: Math.max(declaredMin, row.contentHeight ?? 0)
+    minHeight: Math.max(declaredMin, row.contentHeight ?? 0),
   }
 }
 
@@ -91,7 +91,7 @@ function itemSizing(item: BodyItem, tokens: ThemeTokens): WidgetSizing {
         height:
           Math.max(item.inputs.length, item.outputs.length) *
             VUE_NODE_BODY.slotRowHeight +
-          themePx(tokens, 'node-slot-block-margin-bottom')
+          themePx(tokens, 'node-slot-block-margin-bottom'),
       }
     case 'socket':
       return { kind: 'fixed', height: VUE_NODE_BODY.slotRowHeight }
@@ -110,10 +110,10 @@ function isWidgetRow(item: BodyItem | undefined): item is WidgetRow {
 
 function overlap(
   item: BodyItem,
-  neighbour: BodyItem | undefined,
-  tokens: ThemeTokens
+  neighbor: BodyItem | undefined,
+  tokens: ThemeTokens,
 ) {
-  return item.kind === 'socket' && isWidgetRow(neighbour)
+  return item.kind === 'socket' && isWidgetRow(neighbor)
     ? themePx(tokens, 'node-socket-row-overlap')
     : 0
 }
@@ -130,19 +130,19 @@ function anchorsOf(
   item: BodyItem,
   row: PlacedBodyRow,
   width: number,
-  tokens: ThemeTokens
+  tokens: ThemeTokens,
 ) {
   const slotInset = themePx(tokens, 'node-slot-inset')
   const inputs: [number, Point2D][] = []
   const outputs: [number, Point2D][] = []
   if (item.kind === 'slots') {
-    const centre = (index: number) =>
+    const center = (index: number) =>
       row.y + (index + 0.5) * VUE_NODE_BODY.slotRowHeight
     item.inputs.forEach((slot, i) =>
-      inputs.push([slot, { x: slotInset, y: centre(i) }])
+      inputs.push([slot, { x: slotInset, y: center(i) }]),
     )
     item.outputs.forEach((slot, i) =>
-      outputs.push([slot, { x: width - slotInset, y: centre(i) }])
+      outputs.push([slot, { x: width - slotInset, y: center(i) }]),
     )
   } else if (item.kind !== 'media' && item.input !== undefined) {
     inputs.push([item.input, { x: slotInset, y: row.y + row.height / 2 }])
@@ -154,14 +154,14 @@ export function layoutVueNodeBody(
   width: number,
   bodyHeight: number,
   items: readonly BodyItem[],
-  tokens: ThemeTokens
+  tokens: ThemeTokens,
 ): VueNodeBodyLayout {
   const sizings: WidgetSizing[] = []
   items.forEach((item, index) => {
     if (index > 0)
       sizings.push({
         kind: 'fixed',
-        height: gapBetween(items[index - 1], item, tokens)
+        height: gapBetween(items[index - 1], item, tokens),
       })
     sizings.push(itemSizing(item, tokens))
   })
@@ -169,7 +169,7 @@ export function layoutVueNodeBody(
   const allocated = layoutNodeBody(
     bodyHeight - paddingBottom,
     paddingTop,
-    sizings
+    sizings,
   )
   const placed = allocated.rows.filter((_, index) => index % 2 === 0)
   const minimum = layoutNodeBody(0, paddingTop, sizings)
@@ -192,6 +192,6 @@ export function layoutVueNodeBody(
     inputs,
     outputs,
     minBodyHeight: minimum.contentHeight + paddingBottom,
-    slack: allocated.contentHeight - minimum.contentHeight - mediaGrowth
+    slack: allocated.contentHeight - minimum.contentHeight - mediaGrowth,
   }
 }

@@ -1,13 +1,13 @@
 import type {
   SizedExtents as SpatialBounds,
-  PositionedRect as PositionedNode
+  PositionedRect as PositionedNode,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { calculatePositionExtents } from '@/utils/positionBounds'
 
 export type { PositionedRect as PositionedNode } from '@comfyorg/shared-frontend-utils/geometry'
 
 export function calculateNodeBounds(
-  nodes: PositionedNode[]
+  nodes: PositionedNode[],
 ): SpatialBounds | null {
   const extents = calculatePositionExtents(nodes)
   if (!extents) return null
@@ -19,14 +19,14 @@ export function calculateNodeBounds(
     maxX,
     maxY,
     width: maxX - minX,
-    height: maxY - minY
+    height: maxY - minY,
   }
 }
 
 export function enforceMinimumBounds(
   bounds: SpatialBounds,
   minWidth: number = 2500,
-  minHeight: number = 2000
+  minHeight: number = 2000,
 ): SpatialBounds {
   let { minX, minY, maxX, maxY, width, height } = bounds
 
@@ -51,7 +51,7 @@ export function calculateMinimapScale(
   bounds: SpatialBounds,
   viewportWidth: number,
   viewportHeight: number,
-  padding: number = 0.9
+  padding: number = 0.9,
 ): number {
   if (bounds.width === 0 || bounds.height === 0) {
     return 1

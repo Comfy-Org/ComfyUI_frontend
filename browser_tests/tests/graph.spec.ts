@@ -9,7 +9,7 @@ test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
 test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
   test('Fix link input slots after the input order is swapped', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('inputs/input_order_swap')
     await expect
@@ -22,9 +22,9 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
           const input = target?.inputs[link.target_slot]
           return {
             inputName: input?.name,
-            inputLinkId: target?.getInputLink(link.target_slot)?.id
+            inputLinkId: target?.getInputLink(link.target_slot)?.id,
           }
-        }, toLinkId(1))
+        }, toLinkId(1)),
       )
       .toEqual({ inputName: 'text', inputLinkId: toLinkId(1) })
   })
@@ -36,7 +36,7 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
   })
 
   test('Deduplicates links without breaking connections on slot-drift workflow', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await test.step('Load workflow with slot-drifted duplicate links', async () => {
       await comfyPage.workflow.loadWorkflow('links/duplicate_links_slot_drift')
@@ -45,20 +45,20 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
     const nodeIds = {
       switchCfg: toNodeId(120),
       ksampler85: toNodeId(85),
-      ksampler86: toNodeId(86)
+      ksampler86: toNodeId(86),
     } as const
 
     function evaluateGraph() {
       return comfyPage.page.evaluate((nodeIds) => {
         function findCfgInputByNameSinceWidgetConversionShiftsSlots<
-          T extends { name: string }
+          T extends { name: string },
         >(inputs: readonly T[]) {
           return inputs.find((input) => input.name === 'cfg')
         }
 
         function isLinkValid(
           links: ReadonlyMap<unknown, unknown>,
-          linkId: unknown
+          linkId: unknown,
         ) {
           return linkId != null && links.has(linkId)
         }
@@ -66,12 +66,12 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
         function countDuplicateLinks(
           links: Iterable<{ origin_id: unknown; target_id: unknown }>,
           originId: string,
-          targetId: string
+          targetId: string,
         ) {
           return [...links].filter(
             (link) =>
               String(link.origin_id) === originId &&
-              String(link.target_id) === targetId
+              String(link.target_id) === targetId,
           ).length
         }
 
@@ -86,10 +86,10 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
           return { error: 'Required nodes not found' }
 
         const cfgInput85 = findCfgInputByNameSinceWidgetConversionShiftsSlots(
-          ksampler85.inputs
+          ksampler85.inputs,
         )
         const cfgInput86 = findCfgInputByNameSinceWidgetConversionShiftsSlots(
-          ksampler86.inputs
+          ksampler86.inputs,
         )
         const cfg85Linked = cfgInput85?.link != null
         const cfg86Linked = cfgInput86?.link != null
@@ -106,8 +106,8 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
           cfgLinkToNode85Count: countDuplicateLinks(
             subgraph.links.values(),
             '120',
-            '85'
-          )
+            '85',
+          ),
         }
       }, nodeIds)
     }
@@ -125,9 +125,9 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
             cfgLinkToNode85Count: 1,
             switchOutputLinkIds: expect.arrayContaining([
               r.cfg85LinkId,
-              r.cfg86LinkId
-            ])
-          })
+              r.cfg86LinkId,
+            ]),
+          }),
         )
       }).toPass({ timeout: 5000 })
     })

@@ -31,7 +31,7 @@ function makeAsset(spec: AssetSpec): AssetItem {
       spec.createTime !== undefined
         ? new Date(spec.createTime).toISOString()
         : undefined,
-    user_metadata: userMetadata
+    user_metadata: userMetadata,
   })
 }
 
@@ -45,7 +45,7 @@ describe('useMediaAssetFiltering', () => {
       const assets = ref<AssetItem[]>([
         makeAsset({ id: 'a', name: 'a.png' }),
         makeAsset({ id: 'b', name: 'b.mp4' }),
-        makeAsset({ id: 'c', name: 'c.glb' })
+        makeAsset({ id: 'c', name: 'c.glb' }),
       ])
       const { filteredAssets } = useMediaAssetFiltering(assets)
 
@@ -57,7 +57,7 @@ describe('useMediaAssetFiltering', () => {
         makeAsset({ id: 'img', name: 'img.png' }),
         makeAsset({ id: 'vid', name: 'vid.mp4' }),
         makeAsset({ id: 'aud', name: 'aud.wav' }),
-        makeAsset({ id: '3d', name: 'model.glb' })
+        makeAsset({ id: '3d', name: 'model.glb' }),
       ])
       const { mediaTypeFilters, filteredAssets } =
         useMediaAssetFiltering(assets)
@@ -70,7 +70,7 @@ describe('useMediaAssetFiltering', () => {
       const assets = ref<AssetItem[]>([
         makeAsset({ id: 'img', name: 'img.png' }),
         makeAsset({ id: 'vid', name: 'vid.mp4' }),
-        makeAsset({ id: 'aud', name: 'aud.wav' })
+        makeAsset({ id: 'aud', name: 'aud.wav' }),
       ])
       const { mediaTypeFilters, filteredAssets } =
         useMediaAssetFiltering(assets)
@@ -82,7 +82,7 @@ describe('useMediaAssetFiltering', () => {
     it("normalizes '3D' filename detection to lowercase '3d' for filter match", () => {
       const assets = ref<AssetItem[]>([
         makeAsset({ id: 'img', name: 'img.png' }),
-        makeAsset({ id: 'mesh', name: 'mesh.glb' })
+        makeAsset({ id: 'mesh', name: 'mesh.glb' }),
       ])
       const { mediaTypeFilters, filteredAssets } =
         useMediaAssetFiltering(assets)
@@ -94,7 +94,7 @@ describe('useMediaAssetFiltering', () => {
     it('excludes unsupported media kinds (e.g. text) when any filter is active', () => {
       const assets = ref<AssetItem[]>([
         makeAsset({ id: 'img', name: 'img.png' }),
-        makeAsset({ id: 'doc', name: 'notes.txt' })
+        makeAsset({ id: 'doc', name: 'notes.txt' }),
       ])
       const { mediaTypeFilters, filteredAssets } =
         useMediaAssetFiltering(assets)
@@ -117,14 +117,14 @@ describe('useMediaAssetFiltering', () => {
         makeAsset({
           id: 'before',
           name: 'before.png',
-          createTime: midnight - 1
+          createTime: midnight - 1,
         }),
         makeAsset({
           id: 'midnight',
           name: 'midnight.png',
-          createTime: midnight
+          createTime: midnight,
         }),
-        makeAsset({ id: 'later', name: 'later.png', createTime: now })
+        makeAsset({ id: 'later', name: 'later.png', createTime: now }),
       ])
       const filtering = useMediaAssetFiltering(assets)
 
@@ -135,7 +135,7 @@ describe('useMediaAssetFiltering', () => {
 
     it.for([
       { filter: 'week' as const, days: 7 },
-      { filter: 'month' as const, days: 30 }
+      { filter: 'month' as const, days: 30 },
     ])('includes the exact $days-day boundary', ({ filter, days }) => {
       const boundary = now - days * 86_400_000
       const assets = ref<AssetItem[]>([
@@ -143,9 +143,9 @@ describe('useMediaAssetFiltering', () => {
         makeAsset({
           id: 'boundary',
           name: 'boundary.png',
-          createTime: boundary
+          createTime: boundary,
         }),
-        makeAsset({ id: 'recent', name: 'recent.png', createTime: now })
+        makeAsset({ id: 'recent', name: 'recent.png', createTime: now }),
       ])
       const filtering = useMediaAssetFiltering(assets)
 
@@ -153,7 +153,7 @@ describe('useMediaAssetFiltering', () => {
 
       expect(ids(filtering.filteredAssets.value)).toEqual([
         'recent',
-        'boundary'
+        'boundary',
       ])
     })
 
@@ -163,13 +163,13 @@ describe('useMediaAssetFiltering', () => {
         makeAsset({
           id: 'last-year',
           name: 'last-year.png',
-          createTime: yearStart - 1
+          createTime: yearStart - 1,
         }),
         makeAsset({
           id: 'year-start',
           name: 'year-start.png',
-          createTime: yearStart
-        })
+          createTime: yearStart,
+        }),
       ])
       const filtering = useMediaAssetFiltering(assets)
 
@@ -182,7 +182,7 @@ describe('useMediaAssetFiltering', () => {
       const imported = makeAsset({
         id: 'imported',
         name: 'imported.png',
-        createTime: now
+        createTime: now,
       })
       imported.user_metadata = {}
       const assets = ref<AssetItem[]>([
@@ -190,8 +190,8 @@ describe('useMediaAssetFiltering', () => {
         makeAsset({
           id: 'old-output',
           name: 'old-output.png',
-          createTime: now - 31 * 86_400_000
-        })
+          createTime: now - 31 * 86_400_000,
+        }),
       ])
       const filtering = useMediaAssetFiltering(assets)
 
@@ -210,7 +210,7 @@ describe('useMediaAssetFiltering', () => {
       const assets = ref<AssetItem[]>([
         makeAsset({ id: 'old', name: 'a.png', createTime: t1 }),
         makeAsset({ id: 'mid', name: 'b.png', createTime: t2 }),
-        makeAsset({ id: 'new', name: 'c.png', createTime: t3 })
+        makeAsset({ id: 'new', name: 'c.png', createTime: t3 }),
       ])
       const { filteredAssets } = useMediaAssetFiltering(assets)
 
@@ -221,7 +221,7 @@ describe('useMediaAssetFiltering', () => {
       const assets = ref<AssetItem[]>([
         makeAsset({ id: 'new', name: 'c.png', createTime: t3 }),
         makeAsset({ id: 'old', name: 'a.png', createTime: t1 }),
-        makeAsset({ id: 'mid', name: 'b.png', createTime: t2 })
+        makeAsset({ id: 'mid', name: 'b.png', createTime: t2 }),
       ])
       const { sortBy, filteredAssets } = useMediaAssetFiltering(assets)
 
@@ -233,7 +233,7 @@ describe('useMediaAssetFiltering', () => {
       const assets = ref<AssetItem[]>([
         makeAsset({ id: 'fast', name: 'a.png', executionSeconds: 3 }),
         makeAsset({ id: 'slow', name: 'b.png', executionSeconds: 10 }),
-        makeAsset({ id: 'mid', name: 'c.png', executionSeconds: 5 })
+        makeAsset({ id: 'mid', name: 'c.png', executionSeconds: 5 }),
       ])
       const { sortBy, filteredAssets } = useMediaAssetFiltering(assets)
 
@@ -245,7 +245,7 @@ describe('useMediaAssetFiltering', () => {
       const assets = ref<AssetItem[]>([
         makeAsset({ id: 'fast', name: 'a.png', executionSeconds: 3 }),
         makeAsset({ id: 'slow', name: 'b.png', executionSeconds: 10 }),
-        makeAsset({ id: 'mid', name: 'c.png', executionSeconds: 5 })
+        makeAsset({ id: 'mid', name: 'c.png', executionSeconds: 5 }),
       ])
       const { sortBy, filteredAssets } = useMediaAssetFiltering(assets)
 
@@ -272,13 +272,13 @@ describe('useMediaAssetFiltering', () => {
         makeAsset({
           id: 'display-z',
           name: 'a.png',
-          displayName: 'Zebra'
+          displayName: 'Zebra',
         }),
         makeAsset({
           id: 'display-a',
           name: 'z.png',
-          displayName: 'apple'
-        })
+          displayName: 'apple',
+        }),
       ])
     }
 
@@ -291,7 +291,7 @@ describe('useMediaAssetFiltering', () => {
       expect(ids(filteredAssets.value)).toEqual([
         'display-a',
         'fallback',
-        'display-z'
+        'display-z',
       ])
       expect(ids(assets.value)).toEqual(['fallback', 'display-z', 'display-a'])
     })
@@ -304,7 +304,7 @@ describe('useMediaAssetFiltering', () => {
       expect(ids(filteredAssets.value)).toEqual([
         'display-z',
         'fallback',
-        'display-a'
+        'display-a',
       ])
     })
 
@@ -315,38 +315,38 @@ describe('useMediaAssetFiltering', () => {
           makeAsset({
             id: 'case-first',
             name: 'z-case.png',
-            displayName: 'ALPHA'
+            displayName: 'ALPHA',
           }),
           makeAsset({
             id: 'case-second',
             name: 'a-case.png',
-            displayName: 'alpha'
-          })
+            displayName: 'alpha',
+          }),
         ])
         const { sortBy, filteredAssets } = useMediaAssetFiltering(assets)
 
         sortBy.value = direction
 
         expect(ids(filteredAssets.value)).toEqual(['case-first', 'case-second'])
-      }
+      },
     )
 
     it.for([
       ['az', ['file-2', 'file-10']],
-      ['za', ['file-10', 'file-2']]
+      ['za', ['file-10', 'file-2']],
     ] as const)(
       'sorts numeric filenames naturally when sorting %s',
       ([direction, expected]) => {
         const assets = ref<AssetItem[]>([
           makeAsset({ id: 'file-10', name: 'file_10.png' }),
-          makeAsset({ id: 'file-2', name: 'file_2.png' })
+          makeAsset({ id: 'file-2', name: 'file_2.png' }),
         ])
         const { sortBy, filteredAssets } = useMediaAssetFiltering(assets)
 
         sortBy.value = direction
 
         expect(ids(filteredAssets.value)).toEqual(expected)
-      }
+      },
     )
   })
 
@@ -358,7 +358,7 @@ describe('useMediaAssetFiltering', () => {
       const assets = ref<AssetItem[]>([
         makeAsset({ id: 'img-old', name: 'a.png', createTime: t1 }),
         makeAsset({ id: 'vid', name: 'b.mp4', createTime: t2 }),
-        makeAsset({ id: 'img-new', name: 'c.png', createTime: t3 })
+        makeAsset({ id: 'img-new', name: 'c.png', createTime: t3 }),
       ])
       const { mediaTypeFilters, sortBy, filteredAssets } =
         useMediaAssetFiltering(assets)
@@ -376,18 +376,18 @@ describe('useMediaAssetFiltering', () => {
         makeAsset({
           id: 'recent-image',
           name: 'recent.png',
-          createTime: now
+          createTime: now,
         }),
         makeAsset({
           id: 'old-image',
           name: 'old.png',
-          createTime: now - 31 * 86_400_000
+          createTime: now - 31 * 86_400_000,
         }),
         makeAsset({
           id: 'recent-video',
           name: 'recent.mp4',
-          createTime: now - 1
-        })
+          createTime: now - 1,
+        }),
       ])
       const filtering = useMediaAssetFiltering(assets)
 
@@ -398,11 +398,31 @@ describe('useMediaAssetFiltering', () => {
     })
   })
 
+  describe('assets that arrive sorted', () => {
+    it('keeps their order, also when a search matches some better than others', async () => {
+      const assets = ref<AssetItem[]>([
+        makeAsset({ id: 'typo', name: 'forrest.png', createTime: 1 }),
+        makeAsset({ id: 'other', name: 'city.png', createTime: 3 }),
+        makeAsset({ id: 'exact', name: 'forest.png', createTime: 2 }),
+      ])
+      const { searchQuery, filteredAssets } = useMediaAssetFiltering(assets, {
+        isSorted: true,
+      })
+      expect(ids(filteredAssets.value)).toEqual(['typo', 'other', 'exact'])
+
+      searchQuery.value = 'forest'
+
+      await vi.waitFor(() =>
+        expect(ids(filteredAssets.value)).toEqual(['typo', 'exact']),
+      )
+    })
+  })
+
   describe('state lifetime', () => {
     it('preserves applied filters across consumer remounts', () => {
       const assets = ref<AssetItem[]>([
         makeAsset({ id: 'image', name: 'image.png' }),
-        makeAsset({ id: 'video', name: 'video.mp4' })
+        makeAsset({ id: 'video', name: 'video.mp4' }),
       ])
       const firstScope = effectScope()
       const first = firstScope.run(() => useMediaAssetFiltering(assets))!

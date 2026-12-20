@@ -7,17 +7,17 @@ const SETTINGS_STORAGE_KEY = 'Comfy.PreservedQuery.settings'
 
 test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
   test('cloud build redirects unauthenticated users to login', async ({
-    page
+    page,
   }) => {
     await page.goto(APP_URL)
     await expect(
       page,
-      '/cloud/login exists only in the cloud distribution; OSS tree-shakes it'
+      '/cloud/login exists only in the cloud distribution; OSS tree-shakes it',
     ).toHaveURL(/\/cloud\/login/, { timeout: 10_000 })
   })
 
   test('preserves share auth attribution before redirecting logged-out users', async ({
-    page
+    page,
   }) => {
     await page.goto(new URL('/?share=abc', APP_URL).toString())
 
@@ -26,14 +26,14 @@ test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
       .poll(() =>
         page.evaluate(
           (key) => sessionStorage.getItem(key),
-          SHARE_AUTH_STORAGE_KEY
-        )
+          SHARE_AUTH_STORAGE_KEY,
+        ),
       )
       .toBe(JSON.stringify({ share: 'abc' }))
   })
 
   test('preserves the settings deep link before redirecting logged-out users', async ({
-    page
+    page,
   }) => {
     await page.goto(new URL('/?settings=plan-credits', APP_URL).toString())
 
@@ -42,8 +42,8 @@ test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
       .poll(() =>
         page.evaluate(
           (key) => sessionStorage.getItem(key),
-          SETTINGS_STORAGE_KEY
-        )
+          SETTINGS_STORAGE_KEY,
+        ),
       )
       .toBe(JSON.stringify({ settings: 'plan-credits' }))
   })
@@ -55,7 +55,7 @@ test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
   })
 
   test('unknown paths redirect to cloud login instead of hanging on splash screen', async ({
-    page
+    page,
   }) => {
     await page.goto(APP_URL)
     await expect(page).toHaveURL(/\/cloud\/login/, { timeout: 10_000 })
@@ -66,7 +66,7 @@ test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
     })
     await expect(
       page,
-      'the catch-all route redirects to /, then the auth guard sends the user to /cloud/login'
+      'the catch-all route redirects to /, then the auth guard sends the user to /cloud/login',
     ).toHaveURL(/\/cloud\/login/, { timeout: 10_000 })
   })
 })

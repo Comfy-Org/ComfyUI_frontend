@@ -5,7 +5,7 @@ import type {
   BillingOpStatusResponse,
   BillingPlansResponse,
   PaymentPortalResponse,
-  ResubscribeResponse
+  ResubscribeResponse,
 } from '@comfyorg/ingest-types'
 
 import type { BillingStatusResponse } from '@comfyorg/billing-core'
@@ -21,7 +21,7 @@ import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
   mockWorkspaceList,
   mockWorkspaceTokenMint,
-  workspace
+  workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
@@ -37,14 +37,14 @@ const SIX_ROW_CATALOG_SO_REACTIVATE_CAN_NAME_THE_RESUMED_PLAN = {
       ['standard-monthly', 'STANDARD', 'MONTHLY', 4_000, 4_200],
       ['standard-annual', 'STANDARD', 'ANNUAL', 38_400, 4_200],
       ['creator-monthly', 'CREATOR', 'MONTHLY', 8_000, 7_400],
-      ['creator-annual', 'CREATOR', 'ANNUAL', 76_800, 7_400]
+      ['creator-annual', 'CREATOR', 'ANNUAL', 76_800, 7_400],
     ] as const
   ).map(([slug, tier, duration, priceCents, monthlyCredits]) =>
-    createPlan({ slug, tier, duration, priceCents, monthlyCredits })
-  )
+    createPlan({ slug, tier, duration, priceCents, monthlyCredits }),
+  ),
 } satisfies BillingPlansResponse
 
-const CANCELLED_STATUS: BillingStatusResponse = {
+const CANCELED_STATUS: BillingStatusResponse = {
   is_active: true,
   has_funds: true,
   subscription_status: 'canceled',
@@ -58,7 +58,7 @@ const CANCELLED_STATUS: BillingStatusResponse = {
   scheduled_change: null,
   next_charge: null,
   plan_slug: 'pro-monthly',
-  renewal_date: '2099-02-20T10:00:00Z'
+  renewal_date: '2099-02-20T10:00:00Z',
 }
 
 interface LifecycleRoutes {
@@ -76,19 +76,19 @@ async function mockCloudBoot(page: Page): Promise<LifecycleRoutes> {
 
   await page.route('**/api/features', (r) => r.fulfill(jsonRoute({})))
   await page.route('**/api/system_stats', (r) =>
-    r.fulfill(jsonRoute(mockSystemStats))
+    r.fulfill(jsonRoute(mockSystemStats)),
   )
   await page.route('**/api/users', (r) =>
     r.fulfill(
       jsonRoute({
         storage: 'server',
         migrated: true,
-        users: { 'test-user-e2e': 'E2E Test User' }
-      })
-    )
+        users: { 'test-user-e2e': 'E2E Test User' },
+      }),
+    ),
   )
   await page.route('**/api/settings', (r) =>
-    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/userdata**', (r) => r.fulfill(jsonRoute([])))
   await page.route('**/api/extensions', (r) => r.fulfill(jsonRoute([])))
@@ -101,27 +101,27 @@ async function mockCloudBoot(page: Page): Promise<LifecycleRoutes> {
   await mockWorkspaceList(page, [workspace('personal', 'owner')])
 
   await page.route('**/api/billing/status', (r) =>
-    r.fulfill(jsonRoute(CANCELLED_STATUS))
+    r.fulfill(jsonRoute(CANCELED_STATUS)),
   )
   await page.route('**/api/billing/balance', (r) =>
     r.fulfill(
       jsonRoute({
         amount_micros: 0,
-        currency: 'usd'
-      } satisfies BillingBalanceResponse)
-    )
+        currency: 'usd',
+      } satisfies BillingBalanceResponse),
+    ),
   )
   await page.route('**/api/billing/plans', (r) =>
     r.fulfill(
-      jsonRoute(SIX_ROW_CATALOG_SO_REACTIVATE_CAN_NAME_THE_RESUMED_PLAN)
-    )
+      jsonRoute(SIX_ROW_CATALOG_SO_REACTIVATE_CAN_NAME_THE_RESUMED_PLAN),
+    ),
   )
   await page.route('**/api/billing/capabilities', (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
     return r.fulfill(
       jsonRoute(
-        createWorkspaceBillingCapabilities(workspace('personal', 'owner'))
-      )
+        createWorkspaceBillingCapabilities(workspace('personal', 'owner')),
+      ),
     )
   })
 
@@ -139,8 +139,8 @@ async function mockCloudBoot(page: Page): Promise<LifecycleRoutes> {
     await r.fulfill(
       jsonRoute({
         billing_op_id: 'op-resubscribe-1',
-        status: 'pending'
-      } satisfies ResubscribeResponse)
+        status: 'pending',
+      } satisfies ResubscribeResponse),
     )
   })
   await page.route('**/api/billing/payment-portal', async (r) => {
@@ -155,7 +155,7 @@ async function mockCloudBoot(page: Page): Promise<LifecycleRoutes> {
       return
     }
     await r.fulfill(
-      jsonRoute({ url: PROVIDER_PORTAL_URL } satisfies PaymentPortalResponse)
+      jsonRoute({ url: PROVIDER_PORTAL_URL } satisfies PaymentPortalResponse),
     )
   })
   await page.route('**/api/billing/ops/**', (r) =>
@@ -164,9 +164,9 @@ async function mockCloudBoot(page: Page): Promise<LifecycleRoutes> {
         id: 'op-resubscribe-1',
         status: 'succeeded',
         started_at: '2026-09-20T00:00:00Z',
-        completed_at: '2026-09-20T00:00:05Z'
-      } satisfies BillingOpStatusResponse)
-    )
+        completed_at: '2026-09-20T00:00:05Z',
+      } satisfies BillingOpStatusResponse),
+    ),
   )
 
   return {
@@ -177,7 +177,7 @@ async function mockCloudBoot(page: Page): Promise<LifecycleRoutes> {
     },
     refusePortal: () => {
       portalNotFound = true
-    }
+    },
   }
 }
 
@@ -187,7 +187,7 @@ interface AppBootOptions {
 
 async function bootApp(
   page: Page,
-  { blockPopups = false }: AppBootOptions = {}
+  { blockPopups = false }: AppBootOptions = {},
 ) {
   await new CloudAuthHelper(page).mockAuth()
   await page.addInitScript((refuseEveryOpen: boolean) => {
@@ -207,10 +207,10 @@ async function bootApp(
               },
               set href(destination: string) {
                 recordDestination(destination)
-              }
+              },
             }
           : Reflect.get(target, property),
-      set: () => true
+      set: () => true,
     })
     window.open = (url, _target, features) => {
       if (url) recordDestination(String(url))
@@ -220,7 +220,7 @@ async function bootApp(
   }, blockPopups)
   await page.goto(APP_URL)
   await page.waitForFunction(() => !!window.app?.extensionManager, null, {
-    timeout: 45_000
+    timeout: 45_000,
   })
 }
 
@@ -253,7 +253,7 @@ test.describe(
   () => {
     test.describe('resubscribe', () => {
       test('issues through the SDK transport while the rail is on', async ({
-        page
+        page,
       }) => {
         test.setTimeout(60_000)
         const routes = await mockCloudBoot(page)
@@ -267,12 +267,12 @@ test.describe(
         expect(billingClient(issued)).toBe('sdk')
         expect(sdkOnlyIdempotencyKey(issued)).toBeTruthy()
         expect(issued.postDataJSON()).toMatchObject({
-          idempotency_key: sdkOnlyIdempotencyKey(issued)
+          idempotency_key: sdkOnlyIdempotencyKey(issued),
         })
       })
 
       test('falls back to the legacy call when the SDK route answers 404', async ({
-        page
+        page,
       }) => {
         test.setTimeout(60_000)
         const routes = await mockCloudBoot(page)
@@ -293,7 +293,7 @@ test.describe(
 
     test.describe('payment portal', () => {
       test('issues through the SDK transport, and carries no idempotency key by design', async ({
-        page
+        page,
       }) => {
         test.setTimeout(60_000)
         const routes = await mockCloudBoot(page)
@@ -307,13 +307,13 @@ test.describe(
         expect(billingClient(issued)).toBe('sdk')
         expect(
           sdkOnlyIdempotencyKey(issued),
-          'openPaymentPortal is a plain POST outside the operation lifecycle, so it carries no key on either rail'
+          'openPaymentPortal is a plain POST outside the operation lifecycle, so it carries no key on either rail',
         ).toBeUndefined()
         await expect.poll(() => openedUrls(page)).toContain(PROVIDER_PORTAL_URL)
       })
 
       test('falls back to the legacy call when the SDK route answers 404', async ({
-        page
+        page,
       }) => {
         test.setTimeout(60_000)
         const routes = await mockCloudBoot(page)
@@ -332,7 +332,7 @@ test.describe(
 
       test('mints no portal session when the browser refuses the tab', async ({
         page,
-        toast
+        toast,
       }) => {
         test.setTimeout(60_000)
         const routes = await mockCloudBoot(page)
@@ -343,14 +343,14 @@ test.describe(
 
         await expect(
           toast.withText(
-            "Couldn't open the billing page. Allow pop-ups for this site and try again."
-          )
+            "Couldn't open the billing page. Allow pop-ups for this site and try again.",
+          ),
         ).toBeVisible()
         expect(
           routes.portalRequests,
-          'the portal tab is reserved before any session is minted, so a refused reservation asks neither transport'
+          'the portal tab is reserved before any session is minted, so a refused reservation asks neither transport',
         ).toHaveLength(0)
       })
     })
-  }
+  },
 )

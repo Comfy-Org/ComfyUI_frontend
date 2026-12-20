@@ -13,22 +13,22 @@ interface BuilderSetupResult {
 }
 
 type PrepareBuilderGraph = (
-  ksampler: NodeReference
+  ksampler: NodeReference,
 ) => Promise<BuilderSetupResult>
 
 export async function setupBuilder(
   comfyPage: ComfyPage,
-  prepareGraph?: PrepareBuilderGraph
+  prepareGraph?: PrepareBuilderGraph,
 ): Promise<void>
 export async function setupBuilder(
   comfyPage: ComfyPage,
   prepareGraph: undefined,
-  ksamplerWidgetNames: string[]
+  ksamplerWidgetNames: string[],
 ): Promise<void>
 export async function setupBuilder(
   comfyPage: ComfyPage,
   prepareGraph?: PrepareBuilderGraph,
-  widgetNames?: string[]
+  widgetNames?: string[],
 ): Promise<void> {
   const { appMode } = comfyPage
   await comfyPage.workflow.loadWorkflow('default')
@@ -52,7 +52,7 @@ export async function setupBuilder(
 }
 
 export async function setupSubgraphBuilder(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<void> {
   await setupBuilder(comfyPage, async (ksampler) => {
     await ksampler.click('title')
@@ -61,7 +61,7 @@ export async function setupSubgraphBuilder(
 
     return {
       inputNodeTitle: 'New Subgraph',
-      widgetNames: ['seed']
+      widgetNames: ['seed'],
     }
   })
 }
@@ -69,7 +69,7 @@ export async function setupSubgraphBuilder(
 export async function builderSaveAs(
   appMode: AppModeHelper,
   workflowName: string,
-  viewType: 'App' | 'Node graph' = 'App'
+  viewType: 'App' | 'Node graph' = 'App',
 ) {
   await appMode.footer.saveAsButton.click()
   await comfyExpect(appMode.saveAs.nameInput).toBeVisible()
@@ -79,7 +79,7 @@ export async function builderSaveAs(
 
 export async function openWorkflowFromSidebar(
   comfyPage: ComfyPage,
-  name: string
+  name: string,
 ) {
   await comfyPage.workflow.loadWorkflow('default')
   await comfyPage.nextFrame()
@@ -98,7 +98,7 @@ export async function openWorkflowFromSidebar(
 
 export async function saveAndReopenInAppMode(
   comfyPage: ComfyPage,
-  workflowName: string
+  workflowName: string,
 ) {
   await comfyPage.menu.topbar.saveWorkflow(workflowName)
   await comfyPage.menu.topbar.closeWorkflowTab(workflowName)
@@ -114,7 +114,7 @@ export async function saveAndReopenInAppMode(
 export async function saveCloseAndReopenInBuilder(
   comfyPage: ComfyPage,
   appMode: AppModeHelper,
-  workflowName: string
+  workflowName: string,
 ) {
   await appMode.steps.goToPreview()
   await builderSaveAs(appMode, workflowName)

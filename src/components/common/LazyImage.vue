@@ -46,7 +46,7 @@ const {
   containerClass = '',
   imageClass = '',
   imageStyle,
-  rootMargin = '300px'
+  rootMargin = '300px',
 } = defineProps<{
   src: string
   alt?: string
@@ -72,8 +72,8 @@ useIntersectionObserver(
   },
   {
     rootMargin,
-    threshold: 0.1
-  }
+    threshold: 0.1,
+  },
 )
 
 const shouldLoad = computed(() => isIntersecting.value)
@@ -105,7 +105,7 @@ watch(
       hasError.value = false
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const onImageLoad = () => {

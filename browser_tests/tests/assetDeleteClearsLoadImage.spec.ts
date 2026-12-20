@@ -5,14 +5,14 @@ import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   STABLE_CHECKPOINT,
-  STABLE_INPUT_IMAGE
+  STABLE_INPUT_IMAGE,
 } from '@e2e/fixtures/data/assetFixtures'
 
 const DROPPED_FILE = 'image64x64.webp'
 const TARGET_ASSET: Asset = {
   ...STABLE_INPUT_IMAGE,
   name: DROPPED_FILE,
-  mime_type: 'image/webp'
+  mime_type: 'image/webp',
 }
 const SEEDED_ASSETS: Asset[] = [STABLE_CHECKPOINT, TARGET_ASSET]
 const TARGET_CARD_TEXT = TARGET_ASSET.name.replace(/\.[^.]+$/, '')
@@ -47,7 +47,7 @@ function parseTagParam(value: string | null): string[] {
 async function registerAssetMocks(
   page: Page,
   assets: Asset[],
-  deleteCalls: string[]
+  deleteCalls: string[],
 ): Promise<void> {
   await page.route(/\/api\/assets(?:\?.*)?$/, (route: Route) => {
     if (route.request().method() !== 'GET') return route.fallback()
@@ -56,12 +56,12 @@ async function registerAssetMocks(
     const body: ListAssetsResponse = {
       assets: filtered,
       total: filtered.length,
-      has_more: false
+      has_more: false,
     }
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     })
   })
 
@@ -95,9 +95,9 @@ const baseTest = comfyPageFixture.extend<{ assetMock: AssetMockApi }>({
     await use({
       get deleteCalls() {
         return state.deleteCalls
-      }
+      },
     })
-  }
+  },
 })
 
 baseTest.describe(
@@ -115,13 +115,13 @@ baseTest.describe(
         const { x, y } = await loadImageNode.getPosition()
         await comfyPage.dragDrop.dragAndDropFile(DROPPED_FILE, {
           dropPosition: { x, y },
-          waitForUpload: true
+          waitForUpload: true,
         })
         const imageWidget = await loadImageNode.getWidget(0)
         await expect
           .poll(() => imageWidget.getValue(), {
             message:
-              'the drop set the widget to the asset name the deletion flow matches against'
+              'the drop set the widget to the asset name the deletion flow matches against',
           })
           .toBe(DROPPED_FILE)
 
@@ -138,7 +138,7 @@ baseTest.describe(
             await expect
               .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
               .toBe(false)
-          }
+          },
         )
 
         const sidebar = comfyPage.menu.assetsTab
@@ -148,7 +148,7 @@ baseTest.describe(
             await sidebar.open({ waitForAssets: false })
             await sidebar.switchToImported()
             await sidebar.waitForAssets(1)
-          }
+          },
         )
         await sidebar.rightClickAsset(TARGET_CARD_TEXT)
 
@@ -171,14 +171,14 @@ baseTest.describe(
                 const node = window.app!.graph.getNodeById(nodeId)
                 return node?.imgs?.length ?? 0
               }, loadImageNode.id),
-            { message: 'the preview cache was cleared' }
+            { message: 'the preview cache was cleared' },
           )
           .toBe(0)
 
         await expect
           .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
           .toBe(true)
-      }
+      },
     )
-  }
+  },
 )

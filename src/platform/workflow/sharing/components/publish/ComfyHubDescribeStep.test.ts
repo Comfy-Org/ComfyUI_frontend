@@ -12,9 +12,9 @@ vi.mock<unknown>(
   import('@/platform/workflow/sharing/services/comfyHubService'),
   () => ({
     useComfyHubService: () => ({
-      fetchTagLabels: mockFetchTagLabels
-    })
-  })
+      fetchTagLabels: mockFetchTagLabels,
+    }),
+  }),
 )
 
 import ComfyHubDescribeStep from './ComfyHubDescribeStep.vue'
@@ -25,7 +25,7 @@ async function flushPromises() {
 
 function renderStep(
   props: Partial<InstanceType<typeof ComfyHubDescribeStep>['$props']> = {},
-  callbacks: Record<string, ReturnType<typeof vi.fn>> = {}
+  callbacks: Record<string, ReturnType<typeof vi.fn>> = {},
 ) {
   return render(ComfyHubDescribeStep, {
     props: {
@@ -33,18 +33,18 @@ function renderStep(
       description: 'Workflow description',
       tags: [],
       ...props,
-      ...callbacks
+      ...callbacks,
     },
     global: {
       plugins: [
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: { g: { removeTagNamed: 'Remove {tag}' } } }
-        })
+          messages: { en: { g: { removeTagNamed: 'Remove {tag}' } } },
+        }),
       ],
       mocks: {
-        $t: (key: string) => key
+        $t: (key: string) => key,
       },
       stubs: {
         TagsInput: {
@@ -53,27 +53,27 @@ function renderStep(
           props: {
             modelValue: {
               type: Array,
-              default: () => []
+              default: () => [],
             },
-            disabled: Boolean
-          }
+            disabled: Boolean,
+          },
         },
         TagsInputItem: {
           template:
             '<button data-testid="tag-item" :data-value="value" type="button"><slot /></button>',
-          props: ['value']
+          props: ['value'],
         },
         TagsInputItemText: {
-          template: '<span data-testid="tag-item-text" />'
+          template: '<span data-testid="tag-item-text" />',
         },
         TagsInputItemDelete: {
-          template: '<button data-testid="tag-item-delete" type="button" />'
+          template: '<button data-testid="tag-item-delete" type="button" />',
         },
         TagsInputInput: {
-          template: '<input data-testid="tags-input-input" />'
-        }
-      }
-    }
+          template: '<input data-testid="tags-input-input" />',
+        },
+      },
+    },
   })
 }
 
@@ -86,14 +86,14 @@ describe('ComfyHubDescribeStep', () => {
       {},
       {
         'onUpdate:name': onUpdateName,
-        'onUpdate:description': onUpdateDescription
-      }
+        'onUpdate:description': onUpdateDescription,
+      },
     )
     await flushPromises()
 
     const nameInput = screen.getByTestId('publish-name-input')
     const descInput = screen.getByRole('textbox', {
-      name: 'comfyHubPublish.workflowDescription'
+      name: 'comfyHubPublish.workflowDescription',
     })
 
     await userEvent.clear(nameInput)
@@ -114,8 +114,8 @@ describe('ComfyHubDescribeStep', () => {
     const suggestionValues = Array.from(
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       container.querySelectorAll(
-        '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]'
-      )
+        '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]',
+      ),
     ).map((el) => el.getAttribute('data-value'))
 
     expect(suggestionValues).toEqual(apiTags)
@@ -129,8 +129,8 @@ describe('ComfyHubDescribeStep', () => {
     const suggestionValues = Array.from(
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       container.querySelectorAll(
-        '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]'
-      )
+        '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]',
+      ),
     ).map((el) => el.getAttribute('data-value'))
 
     expect(suggestionValues).toHaveLength(10)
@@ -146,7 +146,7 @@ describe('ComfyHubDescribeStep', () => {
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const suggestionButtons = container.querySelectorAll(
-      '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]'
+      '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]',
     )
 
     await userEvent.click(suggestionButtons[0])
@@ -163,8 +163,8 @@ describe('ComfyHubDescribeStep', () => {
     const suggestionValues = Array.from(
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       container.querySelectorAll(
-        '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]'
-      )
+        '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]',
+      ),
     ).map((el) => el.getAttribute('data-value'))
 
     expect(suggestionValues).not.toContain('Alpha')
@@ -178,19 +178,19 @@ describe('ComfyHubDescribeStep', () => {
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const defaultSuggestions = container.querySelectorAll(
-      '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]'
+      '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]',
     )
     expect(defaultSuggestions).toHaveLength(10)
     expect(container.textContent).toContain('comfyHubPublish.showMoreTags')
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'comfyHubPublish.showMoreTags' })
+      screen.getByRole('button', { name: 'comfyHubPublish.showMoreTags' }),
     )
     await nextTick()
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const allSuggestions = container.querySelectorAll(
-      '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]'
+      '[data-testid="tags-input"][data-disabled="true"] [data-testid="tag-item"]',
     )
     expect(allSuggestions).toHaveLength(COMFY_HUB_TAG_OPTIONS.length)
     expect(container.textContent).toContain('comfyHubPublish.showLessTags')

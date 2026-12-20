@@ -1,7 +1,7 @@
 import type { CurrentWorkspaceResponse } from '@comfyorg/ingest-types'
 import {
   zCurrentWorkspaceResponse,
-  zErrorResponse
+  zErrorResponse,
 } from '@comfyorg/ingest-types/zod'
 import type { User } from 'firebase/auth'
 import { computed, shallowRef, watch } from 'vue'
@@ -9,7 +9,7 @@ import { computed, shallowRef, watch } from 'vue'
 import type {
   BillingScope,
   BillingScopeSource,
-  CredentialedWebSession
+  CredentialedWebSession,
 } from '@comfyorg/account-core/billing'
 import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import { createRequestAuthorizer } from '@comfyorg/account-core/requestAuth'
@@ -18,11 +18,11 @@ import type { SessionErrorCode } from '@comfyorg/account-core/session'
 import type {
   WebSession,
   WebSessionFailure,
-  WebSessionOptions
+  WebSessionOptions,
 } from '@comfyorg/account-core/webSession'
 import {
   createWebSession,
-  readWebSession
+  readWebSession,
 } from '@comfyorg/account-core/webSession'
 import type { WebSessionIdentityState } from '@comfyorg/account-core/webSessionIdentity'
 import { createWebSessionIdentity } from '@comfyorg/account-core/webSessionIdentity'
@@ -30,7 +30,7 @@ import { createWebSessionIdentity } from '@comfyorg/account-core/webSessionIdent
 import type {
   SessionEstablishment,
   SessionRefusal,
-  SignInPort
+  SignInPort,
 } from '@/auth/useSignInController'
 import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import { billingWebTelemetry } from '@/telemetry/billingWebTelemetry'
@@ -48,7 +48,7 @@ type WorkspaceResolution =
 
 const REFUSALS: Readonly<Partial<Record<string, SessionErrorCode>>> = {
   workspace_access_denied: 'ACCESS_DENIED',
-  workspace_id_invalid: 'WORKSPACE_NOT_FOUND'
+  workspace_id_invalid: 'WORKSPACE_NOT_FOUND',
 }
 
 async function refusalCode(response: Response): Promise<SessionErrorCode> {
@@ -58,7 +58,7 @@ async function refusalCode(response: Response): Promise<SessionErrorCode> {
 }
 
 function establishmentOf(
-  resolution: WorkspaceResolution
+  resolution: WorkspaceResolution,
 ): SessionEstablishment {
   return resolution.status === 'ok'
     ? { status: 'ok' }
@@ -75,7 +75,7 @@ function creationRefusal(failure: WebSessionFailure): SessionRefusal {
     code:
       failure.httpStatus === 401
         ? 'INVALID_FIREBASE_TOKEN'
-        : 'TOKEN_EXCHANGE_FAILED'
+        : 'TOKEN_EXCHANGE_FAILED',
   }
 }
 
@@ -96,7 +96,7 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
       const response = await deps.fetchImpl(input, init)
       if (init?.method === 'GET') sessionLive = response.ok
       return response
-    }
+    },
   }
   const firebaseUser = async () => {
     const identity = await deps.loadFirebase()
@@ -112,14 +112,14 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
           sessionLive ? null : ((await firebaseUser())?.uid ?? null),
         getProof: async () =>
           (await (await firebaseUser())?.getIdToken()) ?? null,
-        signOutLocally: async () => (await deps.loadFirebase())?.signOut()
-      }
+        signOutLocally: async () => (await deps.loadFirebase())?.signOut(),
+      },
     },
-    ...webSessionTelemetryHooks(billingWebTelemetry.trackWebSessionEvent)
+    ...webSessionTelemetryHooks(billingWebTelemetry.trackWebSessionEvent),
   })
   const authorize = createRequestAuthorizer({
     getWorkspaceToken: () =>
-      Promise.reject(new Error('billing-web never mints a workspace token'))
+      Promise.reject(new Error('billing-web never mints a workspace token')),
   })
 
   const state = shallowRef<WebSessionIdentityState>(identity.getState())
@@ -130,16 +130,16 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
 
   async function fetchWorkspace(
     current: WebSession,
-    binding: string | undefined
+    binding: string | undefined,
   ): Promise<WorkspaceResolution> {
     try {
       const auth = await authorize(
         { kind: 'session', session: current },
-        { target: 'ingest', method: 'GET', workspaceId: binding }
+        { target: 'ingest', method: 'GET', workspaceId: binding },
       )
       const response = await deps.fetchImpl(
         `${deps.apiBaseUrl}/workspaces/current`,
-        { ...auth, cache: 'no-store' }
+        { ...auth, cache: 'no-store' },
       )
       if (!response.ok) {
         return { status: 'error', code: await refusalCode(response) }
@@ -155,13 +155,13 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
 
   async function sessionGet(
     url: string,
-    init: RequestInit
+    init: RequestInit,
   ): Promise<Response | undefined> {
     const current = state.value
     if (current.phase !== 'signed_in') return undefined
     const auth = await authorize(
       { kind: 'session', session: current.session },
-      { target: 'ingest', method: 'GET' }
+      { target: 'ingest', method: 'GET' },
     )
     return deps.fetchImpl(url, { ...init, ...auth })
   }
@@ -175,7 +175,7 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
     if (binding !== resolvedBinding) workspace.value = undefined
     const outcome: Promise<WorkspaceResolution> = fetchWorkspace(
       current.session,
-      binding
+      binding,
     ).then((result) => {
       if (resolving !== outcome) return resolving ?? result
       if (state.value !== current) {
@@ -224,7 +224,7 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
           resolve(phase)
           queueMicrotask(() => stop())
         },
-        { immediate: true, flush: 'sync' }
+        { immediate: true, flush: 'sync' },
       )
     })
   }
@@ -248,7 +248,7 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
     const resolved = workspace.value
     return {
       status: 'error',
-      code: resolved?.status === 'error' ? resolved.code : 'NOT_AUTHENTICATED'
+      code: resolved?.status === 'error' ? resolved.code : 'NOT_AUTHENTICATED',
     }
   }
 
@@ -261,13 +261,13 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
     return {
       userId: current.session.user.id,
       workspaceId: resolved.workspace.id,
-      role: resolved.workspace.role ?? 'member'
+      role: resolved.workspace.role ?? 'member',
     }
   })
 
   const scopeSource: BillingScopeSource = {
     getScope: () => scope.value,
-    subscribe: (listener) => watch(scope, () => listener(), { flush: 'sync' })
+    subscribe: (listener) => watch(scope, () => listener(), { flush: 'sync' }),
   }
 
   const webSession: CredentialedWebSession = {
@@ -275,21 +275,21 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
     getSession: () =>
       state.value.phase === 'signed_in' ? state.value.session : undefined,
     readSession: ({ expectedUserId, signal }) =>
-      readWebSession({ ...session, signal }, { expectedUserId })
+      readWebSession({ ...session, signal }, { expectedUserId }),
   }
 
   const signInPort: SignInPort = {
     user: computed(() =>
-      state.value.phase === 'signed_in' ? state.value.session.user : null
+      state.value.phase === 'signed_in' ? state.value.session.user : null,
     ),
     failure: computed(() =>
       workspace.value?.status === 'error'
         ? { code: workspace.value.code }
-        : creationFailure.value
+        : creationFailure.value,
     ),
     loadIdentity: async () =>
       (await settledPhase()) === 'signed-out' ? deps.loadFirebase() : undefined,
-    establish
+    establish,
   }
 
   return {
@@ -307,7 +307,7 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
       return userId !== undefined && resolved?.status === 'ok'
         ? { uid: userId, workspace: resolved.workspace }
         : undefined
-    })
+    }),
   }
 }
 

@@ -1,5 +1,5 @@
 export function registerRefreshOnReturn(
-  refresh: (returned: Event) => Promise<unknown>
+  refresh: (returned: Event) => Promise<unknown>,
 ): () => void {
   let away = true
   let inFlight = false

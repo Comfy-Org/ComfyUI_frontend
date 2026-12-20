@@ -1,6 +1,6 @@
 import {
   findOutputAsset,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 import { api } from '@/scripts/api'
 import { getFilenameDetails, getPathDetails } from '@/utils/formatUtil'
@@ -16,7 +16,7 @@ function preserveExtension(name: string, filename: string): string {
 async function displayFilename(asset: ReplyAsset): Promise<string> {
   const fallback = preserveExtension(
     asset.label ?? asset.filename,
-    asset.filename
+    asset.filename,
   )
   if (!isAssetPreviewSupported()) return fallback
   const record = await findOutputAsset(asset.filename).catch(() => undefined)
@@ -25,7 +25,7 @@ async function displayFilename(asset: ReplyAsset): Promise<string> {
 }
 
 export async function resolveReplyAssetDownload(
-  asset: ReplyAsset
+  asset: ReplyAsset,
 ): Promise<FetchedAssetDownload> {
   const candidate = new URL(asset.url, window.location.origin)
   const apiBase = new URL(api.apiURL(''), window.location.origin)
@@ -42,6 +42,6 @@ export async function resolveReplyAssetDownload(
       : (url) => fetch(url, { credentials: 'omit' }),
     mode: 'fetch',
     preferResponseFilename: false,
-    surface: 'agent_reply'
+    surface: 'agent_reply',
   }
 }

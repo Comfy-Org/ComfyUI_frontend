@@ -2,7 +2,7 @@ import type {
   PanZoom as DragAndScaleState,
   PointTuple as Point,
   ReadOnlyRect,
-  Rect
+  Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { readBrowserDpr } from '@/renderer/core/canvas/canvasViewport'
 
@@ -27,7 +27,7 @@ export class DragAndScale {
   state: DragAndScaleState
   lastState: DragAndScaleState = {
     offset: [0, 0],
-    scale: 0
+    scale: 0,
   }
 
   max_scale: number
@@ -64,7 +64,7 @@ export class DragAndScale {
   constructor(element: HTMLCanvasElement) {
     this.state = {
       offset: [0, 0],
-      scale: 1
+      scale: 1,
     }
     this.max_scale = DEFAULT_MAX_SCALE
     this.min_scale = DEFAULT_MIN_SCALE
@@ -138,7 +138,7 @@ export class DragAndScale {
   convertOffsetToCanvas(pos: Point): Point {
     return [
       (pos[0] + this.offset[0]) * this.scale,
-      (pos[1] + this.offset[1]) * this.scale
+      (pos[1] + this.offset[1]) * this.scale,
     ]
   }
 
@@ -160,7 +160,7 @@ export class DragAndScale {
   changeScale(
     value: number,
     zooming_center?: Point,
-    roundToScaleOne = true
+    roundToScaleOne = true,
   ): void {
     if (value < this.min_scale) {
       value = this.min_scale
@@ -174,7 +174,7 @@ export class DragAndScale {
 
     const normalizedCenter: Point = [
       zooming_center[0] - rect.x,
-      zooming_center[1] - rect.y
+      zooming_center[1] - rect.y,
     ]
     const center = this.convertCanvasToOffset(normalizedCenter)
     this.scale = value
@@ -194,7 +194,7 @@ export class DragAndScale {
 
   fitToBounds(
     bounds: ReadOnlyRect,
-    { zoom = 0.75, viewport }: { zoom?: number; viewport?: ReadOnlyRect } = {}
+    { zoom = 0.75, viewport }: { zoom?: number; viewport?: ReadOnlyRect } = {},
   ): void {
     this.stopAnimation()
     const frame = this.framingViewport(viewport)
@@ -203,9 +203,9 @@ export class DragAndScale {
       framingTarget(bounds, frame, {
         zoom,
         scale: this.scale,
-        maxScale: this.max_scale
+        maxScale: this.max_scale,
       }),
-      this.state
+      this.state,
     )
   }
 
@@ -215,7 +215,7 @@ export class DragAndScale {
   animateToBounds(
     bounds: ReadOnlyRect,
     setDirty: () => void,
-    { duration = 350, zoom = 0.75, viewport }: AnimationOptions = {}
+    { duration = 350, zoom = 0.75, viewport }: AnimationOptions = {},
   ): void {
     if (!(duration > 0)) throw new RangeError('Duration must be greater than 0')
 
@@ -231,16 +231,16 @@ export class DragAndScale {
       startScale: this.scale,
       startCentre: [
         anchor[0] / this.scale - this.offset[0],
-        anchor[1] / this.scale - this.offset[1]
+        anchor[1] / this.scale - this.offset[1],
       ],
       targetCentre: [bounds[0] + bounds[2] * 0.5, bounds[1] + bounds[3] * 0.5],
       target: framingTarget(bounds, frame, {
         zoom,
         scale: this.scale,
-        maxScale: this.max_scale
+        maxScale: this.max_scale,
       }),
       written: cloneState(this.state),
-      setDirty
+      setDirty,
     }
   }
 
@@ -252,13 +252,13 @@ export class DragAndScale {
       return this.stopAnimation()
     const progress = Math.min(
       (now - transition.startTime) / transition.duration,
-      1
+      1,
     )
     copyState(
       progress < 1
         ? cameraAt(transition, easeInOutQuad(progress))
         : transition.target,
-      this.state
+      this.state,
     )
     copyState(this.state, transition.written)
     if (progress >= 1) this.stopAnimation()
@@ -292,23 +292,23 @@ function framingTarget(
   {
     zoom,
     scale: currentScale,
-    maxScale
-  }: { zoom: number; scale: number; maxScale: number }
+    maxScale,
+  }: { zoom: number; scale: number; maxScale: number },
 ): DragAndScaleState {
   const scale =
     zoom > 0
       ? Math.min(
           (zoom * vw) / Math.max(bounds[2], 300),
           (zoom * vh) / Math.max(bounds[3], 300),
-          maxScale
+          maxScale,
         )
       : currentScale
   return {
     scale,
     offset: [
       (vx + vw * 0.5) / scale - bounds[0] - bounds[2] * 0.5,
-      (vy + vh * 0.5) / scale - bounds[1] - bounds[3] * 0.5
-    ]
+      (vy + vh * 0.5) / scale - bounds[1] - bounds[3] * 0.5,
+    ],
   }
 }
 
@@ -325,18 +325,24 @@ type CameraTransition = {
 }
 
 function cameraAt(
-  { anchor, startScale, startCentre, targetCentre, target }: CameraTransition,
-  t: number
+  {
+    anchor,
+    startScale,
+    startCentre: startCenter,
+    targetCentre: targetCenter,
+    target,
+  }: CameraTransition,
+  t: number,
 ): DragAndScaleState {
   const scale = startScale * (target.scale / startScale) ** t
   return {
     scale,
     offset: [
       anchor[0] / scale -
-        (startCentre[0] + (targetCentre[0] - startCentre[0]) * t),
+        (startCenter[0] + (targetCenter[0] - startCenter[0]) * t),
       anchor[1] / scale -
-        (startCentre[1] + (targetCentre[1] - startCentre[1]) * t)
-    ]
+        (startCenter[1] + (targetCenter[1] - startCenter[1]) * t),
+    ],
   }
 }
 

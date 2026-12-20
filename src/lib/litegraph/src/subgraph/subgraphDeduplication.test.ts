@@ -1,6 +1,6 @@
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import { assert, describe, expect, it } from 'vitest'
 
@@ -16,7 +16,7 @@ import type {
   ISerialisedGroup,
   ISerialisedNode,
   SerialisableLLink,
-  SerialisableReroute
+  SerialisableReroute,
 } from '@comfyorg/graph-model/serialisation'
 
 import {
@@ -26,7 +26,7 @@ import {
   deduplicateSubgraphRerouteIds,
   normalizeSubgraphDefinitionIds,
   normalizeSubgraphDefinitions,
-  topologicalSortSubgraphs
+  topologicalSortSubgraphs,
 } from './subgraphDeduplication'
 
 type NestedExportedSubgraph = Omit<
@@ -39,7 +39,7 @@ type NestedExportedSubgraph = Omit<
 
 function makeSubgraph(
   id: string,
-  nodeTypes: string[] = []
+  nodeTypes: string[] = [],
 ): NestedExportedSubgraph {
   return {
     id,
@@ -57,16 +57,16 @@ function makeSubgraph(
       mode: 0,
       inputs: [],
       outputs: [],
-      properties: {}
+      properties: {},
     })),
     inputNode: { id: SUBGRAPH_INPUT_ID, bounding: [0, 0, 100, 100] },
-    outputNode: { id: SUBGRAPH_OUTPUT_ID, bounding: [0, 0, 100, 100] }
+    outputNode: { id: SUBGRAPH_OUTPUT_ID, bounding: [0, 0, 100, 100] },
   }
 }
 
 function findSubgraph(
   subgraphs: NestedExportedSubgraph[],
-  name: string
+  name: string,
 ): NestedExportedSubgraph {
   const subgraph = subgraphs.find((candidate) => candidate.name === name)
   if (!subgraph) throw new Error(`Missing subgraph fixture: ${name}`)
@@ -120,7 +120,7 @@ describe('normalizeSubgraphDefinitionIds', () => {
     const normalizedChild = findSubgraph(result.subgraphs, 'legacy-child')
     const normalizedGrandchild = findSubgraph(
       result.subgraphs,
-      'legacy-grandchild'
+      'legacy-grandchild',
     )
     const normalizedParent = findSubgraph(result.subgraphs, 'parent')
 
@@ -149,10 +149,10 @@ describe('normalizeSubgraphDefinitionIds', () => {
     const parent = makeSubgraph('parent', [
       'legacy-sibling-a',
       'legacy-sibling-b',
-      'legacy-sibling-c'
+      'legacy-sibling-c',
     ])
     parent.definitions = {
-      subgraphs: [siblingA, siblingB, siblingC]
+      subgraphs: [siblingA, siblingB, siblingC],
     }
 
     const result = normalizeSubgraphDefinitionIds([parent])
@@ -164,15 +164,15 @@ describe('normalizeSubgraphDefinitionIds', () => {
         'parent',
         'legacy-sibling-a',
         'legacy-sibling-b',
-        'legacy-sibling-c'
-      ])
+        'legacy-sibling-c',
+      ]),
     )
 
     const normalizedParent = findSubgraph(result.subgraphs, 'parent')
     const siblingIds = [
       'legacy-sibling-a',
       'legacy-sibling-b',
-      'legacy-sibling-c'
+      'legacy-sibling-c',
     ].map((name) => findSubgraph(result.subgraphs, name).id)
     expect(new Set(siblingIds).size).toBe(3)
     expect(siblingIds).not.toContain('legacy-sibling-a')
@@ -214,7 +214,7 @@ describe('topologicalSortSubgraphs', () => {
       inner,
       outer,
       b,
-      a
+      a,
     ])
   })
 
@@ -242,7 +242,7 @@ describe('topologicalSortSubgraphs', () => {
 function reroute(
   id: number,
   parentId?: number,
-  linkIds: number[] = []
+  linkIds: number[] = [],
 ): SerialisableReroute {
   return { id, parentId, pos: [0, 0], linkIds }
 }
@@ -255,7 +255,7 @@ function chainedLink(id: number, parentId?: number): SerialisableLLink {
     target_id: 2,
     target_slot: 0,
     type: 'INT',
-    parentId: parentId === undefined ? undefined : toRerouteId(parentId)
+    parentId: parentId === undefined ? undefined : toRerouteId(parentId),
   }
 }
 
@@ -264,7 +264,7 @@ function freshState(lastRerouteId = 0): LGraphState {
     lastGroupId: 0,
     lastNodeId: 0,
     lastLinkId: toLinkId(0),
-    lastRerouteId: toRerouteId(lastRerouteId)
+    lastRerouteId: toRerouteId(lastRerouteId),
   }
 }
 
@@ -283,11 +283,11 @@ describe('deduplicateSubgraphNodeIds', () => {
     const result = deduplicateSubgraphNodeIds(
       [first, second],
       new Set([1]),
-      state
+      state,
     )
 
     expect(
-      result.subgraphs.map((subgraph) => subgraph.nodes?.map(({ id }) => id))
+      result.subgraphs.map((subgraph) => subgraph.nodes?.map(({ id }) => id)),
     ).toEqual([[4, 2], [3]])
   })
 
@@ -317,11 +317,11 @@ describe('deduplicateSubgraphLinkIds', () => {
     subgraph.links = [chainedLink(1)]
     subgraph.inputs = [{ id: 'input', name: 'in', type: 'INT', linkIds: [1] }]
     subgraph.outputs = [
-      { id: 'output', name: 'out', type: 'INT', linkIds: [1] }
+      { id: 'output', name: 'out', type: 'INT', linkIds: [1] },
     ]
     subgraph.reroutes = [reroute(1, undefined, [1])]
     subgraph.extra = {
-      linkExtensions: [{ id: toLinkId(1), parentId: toRerouteId(1) }]
+      linkExtensions: [{ id: toLinkId(1), parentId: toRerouteId(1) }],
     }
     const state = freshState()
 
@@ -349,6 +349,63 @@ describe('deduplicateSubgraphLinkIds', () => {
 })
 
 describe('normalizeSubgraphDefinitions', () => {
+  it('normalizes tuple links before deduplication and keeps object link metadata', () => {
+    const subgraph = makeSubgraph('sg')
+    const objectLink = {
+      id: 5,
+      origin_id: SUBGRAPH_INPUT_ID,
+      origin_slot: 0,
+      target_id: 12,
+      target_slot: 1,
+      type: 'IMAGE',
+      parentId: 4,
+      hidden: true,
+      label: 'Image',
+    }
+    subgraph.reroutes = [reroute(4, undefined, [3])]
+    const saved = {
+      ...subgraph,
+      links: [
+        [1, SUBGRAPH_INPUT_ID, 0, 10, 0, 'IMAGE'],
+        [2, SUBGRAPH_INPUT_ID, 0, 11, 0, 'IMAGE'],
+        objectLink,
+      ],
+    }
+
+    const [normalized] = normalizeSubgraphDefinitions(
+      [saved as ExportedSubgraph],
+      {
+        nodeIds: new Set(),
+        groupIds: new Set(),
+        linkIds: new Set([2]),
+        rerouteIds: new Set(),
+      },
+      freshState(),
+    ).subgraphs
+
+    expect(normalized.links).toEqual([
+      {
+        id: 1,
+        origin_id: SUBGRAPH_INPUT_ID,
+        origin_slot: 0,
+        target_id: 10,
+        target_slot: 0,
+        type: 'IMAGE',
+      },
+      {
+        id: expect.any(Number),
+        origin_id: SUBGRAPH_INPUT_ID,
+        origin_slot: 0,
+        target_id: 11,
+        target_slot: 0,
+        type: 'IMAGE',
+      },
+      objectLink,
+    ])
+    expect(normalized.links?.[1].id).not.toBe(2)
+    expect(saved.links[1]).toEqual([2, SUBGRAPH_INPUT_ID, 0, 11, 0, 'IMAGE'])
+  })
+
   it('maps repeated legacy definition IDs and their references to one UUID', () => {
     const first = makeSubgraph('legacy-id')
     first.name = 'first'
@@ -363,10 +420,10 @@ describe('normalizeSubgraphDefinitions', () => {
         nodeIds: new Set(),
         groupIds: new Set(),
         linkIds: new Set(),
-        rerouteIds: new Set()
+        rerouteIds: new Set(),
       },
       freshState(),
-      [rootNode]
+      [rootNode],
     )
     const normalizedLegacyId = result.subgraphs[0].id
 
@@ -391,9 +448,9 @@ describe('normalizeSubgraphDefinitions', () => {
         nodeIds: new Set(),
         groupIds: new Set(),
         linkIds: new Set(),
-        rerouteIds: new Set()
+        rerouteIds: new Set(),
       },
-      freshState()
+      freshState(),
     ).subgraphs[0]
 
     expect(result.links).toHaveLength(1)
@@ -416,9 +473,9 @@ describe('normalizeSubgraphDefinitions', () => {
         nodeIds: new Set([toNodeId(1)]),
         groupIds: new Set(),
         linkIds: new Set(),
-        rerouteIds: new Set()
+        rerouteIds: new Set(),
       },
-      state
+      state,
     )
 
     assert.exists(result.subgraphs[0].nodes)
@@ -438,9 +495,9 @@ describe('normalizeSubgraphDefinitions', () => {
         nodeIds: new Set(),
         groupIds: new Set(),
         linkIds: new Set([1]),
-        rerouteIds: new Set()
+        rerouteIds: new Set(),
       },
-      state
+      state,
     )
 
     assert.exists(result.subgraphs[0].links)
@@ -453,9 +510,9 @@ describe('normalizeSubgraphDefinitions', () => {
         nodeIds: new Set(),
         groupIds: new Set(),
         linkIds: new Set([1, 2]),
-        rerouteIds: new Set()
+        rerouteIds: new Set(),
       },
-      state
+      state,
     )
     assert.exists(next.subgraphs[0].links)
     expect(next.subgraphs[0].links[0].id).toBe(toLinkId(3))
@@ -467,7 +524,7 @@ describe('normalizeSubgraphDefinitions', () => {
     const rootNode = makeSubgraph('root', ['sg']).nodes[0]
     rootNode.properties = {
       proxyWidgets: [['1', 'seed']],
-      previewExposures: [{ sourceNodeId: '1' }]
+      previewExposures: [{ sourceNodeId: '1' }],
     }
 
     const result = normalizeSubgraphDefinitions(
@@ -476,10 +533,10 @@ describe('normalizeSubgraphDefinitions', () => {
         nodeIds: new Set([toNodeId(1)]),
         groupIds: new Set(),
         linkIds: new Set(),
-        rerouteIds: new Set()
+        rerouteIds: new Set(),
       },
       freshState(),
-      [rootNode]
+      [rootNode],
     )
     assert.exists(result.subgraphs[0].nodes)
     assert.exists(result.rootNodes)
@@ -487,7 +544,7 @@ describe('normalizeSubgraphDefinitions', () => {
 
     expect(result.rootNodes[0].properties).toEqual({
       proxyWidgets: [[String(remappedId), 'seed']],
-      previewExposures: [{ sourceNodeId: String(remappedId) }]
+      previewExposures: [{ sourceNodeId: String(remappedId) }],
     })
   })
 })

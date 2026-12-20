@@ -2,7 +2,7 @@ import type {
   LGraphNode,
   LLink,
   SubgraphInput,
-  SubgraphOutput
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
 
 import type { LinkId } from '@comfyorg/graph-model/linkId'
@@ -11,7 +11,7 @@ import type { OptionalProps } from '@comfyorg/graph-model/interfaces'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { createArrayMutationView } from '@/lib/litegraph/src/infrastructure/createMutationView'
@@ -32,7 +32,7 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
   /** @deprecated */
   get links(): LinkId[] | null {
     warnDeprecated(
-      'output.links is deprecated. Read connectivity via node.isOutputConnected(slot) / node.getOutputNodes(slot); mutate via node.connect() / node.disconnectOutput().'
+      'output.links is deprecated. Read connectivity via node.isOutputConnected(slot) / node.getOutputNodes(slot); mutate via node.connect() / node.disconnectOutput().',
     )
     this.synchronizeLegacyLinks()
     return this.legacyLinkIds.length || this.legacyLinksPresent
@@ -42,7 +42,7 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
 
   set links(value: readonly LinkId[] | null) {
     warnDeprecated(
-      'Assignment to output.links is deprecated; removals disconnect through the link store. Add links via node.connect().'
+      'Assignment to output.links is deprecated; removals disconnect through the link store. Add links via node.connect().',
     )
     this.legacyLinksPresent = value !== null
     this.legacyLinkIds.splice(0, this.legacyLinkIds.length, ...(value ?? []))
@@ -86,13 +86,13 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
   get collapsedPos(): Readonly<Point> {
     return [
       this._node._collapsed_width ?? LiteGraph.NODE_COLLAPSED_WIDTH,
-      LiteGraph.NODE_TITLE_HEIGHT * -0.5
+      LiteGraph.NODE_TITLE_HEIGHT * -0.5,
     ]
   }
 
   constructor(
     slot: OptionalProps<INodeOutputSlot, 'boundingRect'>,
-    node: LGraphNode
+    node: LGraphNode,
   ) {
     const { links: legacyLinks, ...rest } = slot
     super(rest, node)
@@ -104,13 +104,13 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
         value: createArrayMutationView(
           legacyLinkIds,
           () => this.commitLegacyLinks(),
-          () => this.synchronizeLegacyLinks()
-        )
+          () => this.synchronizeLegacyLinks(),
+        ),
       },
       legacyLinksPresent: {
         value: Array.isArray(legacyLinks),
-        writable: true
-      }
+        writable: true,
+      },
     })
 
     this._data = slot._data
@@ -118,7 +118,7 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
   }
 
   override isValidTarget(
-    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
+    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput,
   ): boolean {
     if ('link' in fromSlot) {
       return LiteGraph.isValidConnection(this.type, fromSlot.type)
@@ -139,7 +139,7 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
 
   override draw(
     ctx: CanvasRenderingContext2D,
-    options: Omit<IDrawOptions, 'doStroke' | 'labelPosition'>
+    options: Omit<IDrawOptions, 'doStroke' | 'labelPosition'>,
   ) {
     const { textAlign, strokeStyle } = ctx
     ctx.textAlign = 'right'
@@ -148,7 +148,7 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
     super.draw(ctx, {
       ...options,
       labelPosition: LabelPosition.Left,
-      doStroke: true
+      doStroke: true,
     })
 
     ctx.textAlign = textAlign
@@ -160,7 +160,7 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
     return {
       ...super.toJSON(),
       links: this._serialiseLinkIds(ids),
-      slot_index: this.slot_index
+      slot_index: this.slot_index,
     }
   }
 }

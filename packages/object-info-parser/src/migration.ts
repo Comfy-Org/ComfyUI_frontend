@@ -1,20 +1,20 @@
 import type {
   ComfyNodeDef as ComfyNodeDefV2,
   InputSpec as InputSpecV2,
-  OutputSpec as OutputSpecV2
+  OutputSpec as OutputSpecV2,
 } from '#/schemas/nodeDefSchemaV2'
 import type {
   ComfyNodeDef as ComfyNodeDefV1,
-  InputSpec as InputSpecV1
+  InputSpec as InputSpecV1,
 } from '#/schemas/nodeDefSchema'
 import {
   getComboSpecComboOptions,
   isComboInputSpec,
-  isComboInputSpecV1
+  isComboInputSpecV1,
 } from '#/schemas/nodeDefSchema'
 
 export function transformNodeDefV1ToV2(
-  nodeDefV1: ComfyNodeDefV1
+  nodeDefV1: ComfyNodeDefV1,
 ): ComfyNodeDefV2 {
   const inputs: Record<string, InputSpecV2> = {}
 
@@ -22,7 +22,7 @@ export function transformNodeDefV1ToV2(
     Object.entries(nodeDefV1.input.required).forEach(([name, inputSpecV1]) => {
       inputs[name] = transformInputSpecV1ToV2(inputSpecV1, {
         name,
-        isOptional: false
+        isOptional: false,
       })
     })
   }
@@ -31,7 +31,7 @@ export function transformNodeDefV1ToV2(
     Object.entries(nodeDefV1.input.optional).forEach(([name, inputSpecV1]) => {
       inputs[name] = transformInputSpecV1ToV2(inputSpecV1, {
         name,
-        isOptional: true
+        isOptional: true,
       })
     })
   }
@@ -46,7 +46,7 @@ export function transformNodeDefV1ToV2(
           name: nodeDefV1.output_name?.[index] || `output_${index}`,
           type: Array.isArray(outputType) ? 'COMBO' : outputType,
           is_list: nodeDefV1.output_is_list?.[index] || false,
-          tooltip: nodeDefV1.output_tooltips?.[index]
+          tooltip: nodeDefV1.output_tooltips?.[index],
         }
 
         if (Array.isArray(outputType)) {
@@ -71,7 +71,7 @@ export function transformNodeDefV1ToV2(
     output_node: nodeDefV1.output_node,
     python_module: nodeDefV1.python_module,
     deprecated: nodeDefV1.deprecated,
-    experimental: nodeDefV1.experimental
+    experimental: nodeDefV1.experimental,
   }
 }
 
@@ -80,7 +80,7 @@ export function transformInputSpecV1ToV2(
   kwargs: {
     name: string
     isOptional?: boolean
-  }
+  },
 ): InputSpecV2 {
   const { name, isOptional = false } = kwargs
 
@@ -89,7 +89,7 @@ export function transformInputSpecV1ToV2(
   const baseProps = {
     name,
     isOptional,
-    ...options
+    ...options,
   }
 
   if (isComboInputSpec(inputSpecV1)) {
@@ -98,7 +98,7 @@ export function transformInputSpecV1ToV2(
       ...baseProps,
       options: isComboInputSpecV1(inputSpecV1)
         ? inputSpecV1[0]
-        : getComboSpecComboOptions(inputSpecV1)
+        : getComboSpecComboOptions(inputSpecV1),
     }
   } else if (inputSpecV1[0] === 'CHART') {
     const { type, ...chartOptions } = options
@@ -113,7 +113,7 @@ export function transformInputSpecV1ToV2(
       name,
       isOptional,
       ...chartOptions,
-      chartType
+      chartType,
     }
   } else if (
     inputSpecV1[0] === 'COMFY_DYNAMICCOMBO_V3' &&
@@ -122,23 +122,23 @@ export function transformInputSpecV1ToV2(
     return {
       type: 'COMFY_DYNAMICCOMBO_V3',
       ...baseProps,
-      options: []
+      options: [],
     }
   } else if (typeof inputSpecV1[0] === 'string') {
     return {
       type: inputSpecV1[0],
-      ...baseProps
+      ...baseProps,
     }
   }
 
   return {
     type: 'UNKNOWN',
-    ...baseProps
+    ...baseProps,
   }
 }
 
 export function transformInputSpecV2ToV1(
-  inputSpecV2: InputSpecV2
+  inputSpecV2: InputSpecV2,
 ): InputSpecV1 {
   return [inputSpecV2.type, inputSpecV2]
 }

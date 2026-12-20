@@ -1,7 +1,7 @@
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { setupBuilder } from '@e2e/fixtures/utils/builderTestUtils'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
@@ -23,7 +23,7 @@ async function setupDynamicComboBuilder(comfyPage: ComfyPage) {
 
 test.describe('App Mode Pruning', { tag: ['@ui'] }, () => {
   test.use({
-    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true }
+    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true },
   })
 
   test('prunes deleted outputs', async ({ comfyPage }) => {
@@ -38,14 +38,14 @@ test.describe('App Mode Pruning', { tag: ['@ui'] }, () => {
     await appMode.footer.exitBuilder()
     await comfyPage.vueNodes.deleteNode(SAVE_IMAGE_NODE_ID)
     await expect(
-      comfyPage.vueNodes.getNodeLocator(SAVE_IMAGE_NODE_ID)
+      comfyPage.vueNodes.getNodeLocator(SAVE_IMAGE_NODE_ID),
     ).not.toBeAttached()
 
     await appMode.enterBuilder()
     await appMode.steps.goToOutputs()
     await expect(
       appMode.outputPlaceholder,
-      're-entering the builder pruned the stale SaveImage output'
+      're-entering the builder pruned the stale SaveImage output',
     ).toBeVisible()
 
     await appMode.footer.saveAsButton.click()
@@ -53,7 +53,7 @@ test.describe('App Mode Pruning', { tag: ['@ui'] }, () => {
   })
 
   test('does not prune missing widgets when node still exists for dynamic widgets', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
 
@@ -65,7 +65,7 @@ test.describe('App Mode Pruning', { tag: ['@ui'] }, () => {
       comfyPage.vueNodes.selectComboOption(
         RESIZE_NODE_TITLE,
         'resize_type',
-        'scale by multiplier'
+        'scale by multiplier',
       ))
 
     await appMode.enterBuilder()

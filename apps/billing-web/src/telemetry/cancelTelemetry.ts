@@ -1,7 +1,7 @@
 import type {
   BillingPlansData,
   BillingTelemetryEvent,
-  SubscriptionCommandResult
+  SubscriptionCommandResult,
 } from '@comfyorg/account-core/billing'
 import { isAnnualDuration } from '@comfyorg/account-ui/billing/checkout'
 
@@ -9,16 +9,16 @@ import { outcomeOfCommandResult } from '@/telemetry/attemptTelemetry'
 import { billingWebTelemetry } from '@/telemetry/billingWebTelemetry'
 import { checkoutTierOf } from '@/telemetry/subscriptionCheckoutTelemetry'
 
-export type CancelledPlan = Pick<
+export type CanceledPlan = Pick<
   BillingPlansData['plans'][number],
   'tier' | 'duration'
 >
 
 export function createCancelFlowTelemetry({
   plan,
-  track = billingWebTelemetry.trackBillingEvent
+  track = billingWebTelemetry.trackBillingEvent,
 }: {
-  readonly plan: () => CancelledPlan | undefined
+  readonly plan: () => CanceledPlan | undefined
   readonly track?: (event: BillingTelemetryEvent) => void
 }) {
   let open = false
@@ -30,7 +30,7 @@ export function createCancelFlowTelemetry({
       billing_client: 'sdk',
       current_tier: current && checkoutTierOf(current.tier),
       cycle:
-        current && (isAnnualDuration(current.duration) ? 'yearly' : 'monthly')
+        current && (isAnnualDuration(current.duration) ? 'yearly' : 'monthly'),
     } as const
   }
 
@@ -46,7 +46,7 @@ export function createCancelFlowTelemetry({
       track({ ...describe(), stage: 'abandoned', outcome: 'pending' })
     },
     async confirm(
-      command: () => Promise<SubscriptionCommandResult>
+      command: () => Promise<SubscriptionCommandResult>,
     ): Promise<SubscriptionCommandResult> {
       open = false
       const result = await command()
@@ -56,9 +56,9 @@ export function createCancelFlowTelemetry({
           ...describe(),
           stage: 'failed',
           outcome: 'failure',
-          ...outcome.failure
+          ...outcome.failure,
         })
       return result
-    }
+    },
   }
 }

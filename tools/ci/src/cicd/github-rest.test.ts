@@ -14,7 +14,7 @@ function responding(...outcomes: Outcome[]) {
     if (outcome instanceof Error) return Promise.reject(outcome)
     const [status, headers] = Array.isArray(outcome) ? outcome : [outcome, {}]
     return Promise.resolve(
-      new Response(JSON.stringify(BODY), { status, headers })
+      new Response(JSON.stringify(BODY), { status, headers }),
     )
   })
   return fetchMock
@@ -31,7 +31,7 @@ describe('fetchGitHubJson', () => {
     ['a transport failure', new TypeError('fetch failed')],
     ['a secondary rate limit', 429],
     ['a primary rate limit', [403, { 'x-ratelimit-remaining': '0' }]],
-    ['a 403 asking us to wait', [403, { 'retry-after': '0' }]]
+    ['a 403 asking us to wait', [403, { 'retry-after': '0' }]],
   ])('retries past %s', async ([, first]) => {
     const fetchMock = responding(first, 200)
 
@@ -42,7 +42,7 @@ describe('fetchGitHubJson', () => {
   it.for<[label: string, only: Outcome]>([
     ['a missing commit', 404],
     ['a forbidden read', 403],
-    ['a rejected query', 422]
+    ['a rejected query', 422],
   ])('raises %s without retrying', async ([, only]) => {
     const fetchMock = responding(only, 200)
 
@@ -54,7 +54,7 @@ describe('fetchGitHubJson', () => {
     const fetchMock = responding(500, 503, 500)
 
     await expect(fetchGitHubJson(PATH, NO_DELAY)).rejects.toThrow(
-      'GitHub returned 500'
+      'GitHub returned 500',
     )
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
@@ -65,7 +65,7 @@ describe('fetchGitHubJson', () => {
     vi.stubEnv('GITHUB_TOKEN', '')
 
     await expect(fetchGitHubJson(PATH, NO_DELAY)).rejects.toThrow(
-      'GH_TOKEN is required'
+      'GH_TOKEN is required',
     )
     expect(fetchMock).not.toHaveBeenCalled()
   })

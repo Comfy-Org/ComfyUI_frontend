@@ -10,13 +10,13 @@ import type {
   PreviewSubscribeInput,
   SubscribeInput,
   BillingStatusReadOptions,
-  CreditsReadOptions
+  CreditsReadOptions,
 } from '@comfyorg/account-core/billing'
 import {
   BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
   BILLING_OPERATION_TELEMETRY_EVENT,
   toBillingTelemetryEvent,
-  validateActionUrl
+  validateActionUrl,
 } from '@comfyorg/account-core/billing'
 import { until, useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
@@ -38,18 +38,18 @@ import type {
   BillingStatusResponse,
   CreateTopupResponse,
   PreviewSubscribeResponse,
-  SavedPaymentMethod
+  SavedPaymentMethod,
 } from '@comfyorg/billing-core'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 import { refreshBilling } from '@/platform/billing/billingRefresh'
 import type {
   ProgressToast,
-  ProgressToastKind
+  ProgressToastKind,
 } from '@/platform/billing/customerAttention'
 import {
   isParkedCheckout,
   needsCustomerAttention,
-  progressToastKind
+  progressToastKind,
 } from '@/platform/billing/customerAttention'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { provideBillingSdkStore } from '@/platform/billing/composables/useBillingReadRail'
@@ -71,40 +71,42 @@ import { projectOperationRecord } from './operationRecordView'
 import type {
   SettledCommand,
   SettledSubscribeResponse,
-  SubscriptionRailOutcome
+  SubscriptionRailOutcome,
 } from './subscriptionOperationView'
 import {
   projectCancelOperationResult,
   projectPaymentPortalResult,
   projectPreviewSubscribeResult,
   projectSubscribeResult,
-  projectSubscriptionResult
+  projectSubscriptionResult,
 } from './subscriptionOperationView'
 import type {
   HostedCheckoutSession,
-  TopupQuoteFacts
+  OpenedTopupPurchase,
+  TopupQuoteFacts,
 } from './topupOperationView'
 import {
   declineDetail,
   projectHostedTopupCheckoutResult,
   projectTopupOperation,
-  projectTopupResult
+  projectTopupPurchaseReceipt,
+  projectTopupResult,
 } from './topupOperationView'
 import { createWebSessionBillingSession } from './webSessionBillingSession'
 
 const PROGRESS_SUMMARY = {
   topup: {
     processing: 'billingOperation.topupProcessing',
-    action: 'billingOperation.topupActionRequired'
+    action: 'billingOperation.topupActionRequired',
   },
   subscription: {
     processing: 'billingOperation.subscriptionProcessing',
-    action: 'billingOperation.subscriptionActionRequired'
-  }
+    action: 'billingOperation.subscriptionActionRequired',
+  },
 } as const satisfies Record<string, Record<ProgressToastKind, string>>
 
 const FRICTION_EVENT_NAMES: ReadonlySet<string> = new Set(
-  Object.values(BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT)
+  Object.values(BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT),
 )
 
 function isFrictionEvent(event: BillingOperationTelemetryEvent): boolean {
@@ -136,12 +138,12 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
       return {
         session,
         scopeSource: session,
-        workspaceId: requests.workspaceId
+        workspaceId: requests.workspaceId,
       }
     }
     return {
       session: workspaceAuthStore.getUnifiedSessionClient(),
-      workspaceId: () => workspaceAuthStore.getUnifiedMintWorkspaceId()
+      workspaceId: () => workspaceAuthStore.getUnifiedMintWorkspaceId(),
     }
   }
 
@@ -151,7 +153,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     fetchImpl: fetchWithRetry,
     pointerStorage: safeSessionStorage,
     hostedDestination: () => flags.hostedBillingDestination,
-    onTelemetry: reportTelemetry
+    onTelemetry: reportTelemetry,
   })
 
   sdk.lifecycle.subscribe((state) => {
@@ -169,17 +171,17 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   const topupViews = computed(() =>
     operations.value
       .filter((state) => !dismissed.value.has(state.id))
-      .flatMap((state) => projectTopupOperation(state) ?? [])
+      .flatMap((state) => projectTopupOperation(state) ?? []),
   )
   const isAddingCredits = computed(() =>
     topupViews.value.some(
       (view) =>
         view.status === 'pending' &&
-        view.authenticationState !== 'failed_retryable'
-    )
+        view.authenticationState !== 'failed_retryable',
+    ),
   )
   const topupActionOperation = computed(() =>
-    topupViews.value.find(needsCustomerAttention)
+    topupViews.value.find(needsCustomerAttention),
   )
 
   const hostedActionUrl = (state: BillingOperationState): string | undefined =>
@@ -188,16 +190,16 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   const subscriptionActionUrl = computed(
     () =>
       operations.value.flatMap((state) =>
-        state.kind === 'subscription' ? (hostedActionUrl(state) ?? []) : []
-      )[0] ?? null
+        state.kind === 'subscription' ? (hostedActionUrl(state) ?? []) : [],
+      )[0] ?? null,
   )
 
   const operationRecords = computed(() =>
-    operations.value.flatMap((state) => projectOperationRecord(state) ?? [])
+    operations.value.flatMap((state) => projectOperationRecord(state) ?? []),
   )
 
   const hasPendingOperations = computed(() =>
-    operationRecords.value.some((record) => record.status === 'pending')
+    operationRecords.value.some((record) => record.status === 'pending'),
   )
 
   const isSettingUp = computed(() =>
@@ -208,8 +210,8 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
         record.authenticationState !== 'requires_action' &&
         record.authenticationState !== 'failed_retryable' &&
         !isParkedCheckout(record) &&
-        record.workspaceId === workspaceStore.activeWorkspaceId
-    )
+        record.workspaceId === workspaceStore.activeWorkspaceId,
+    ),
   )
 
   const subscriptionActionOperation = computed(() =>
@@ -217,8 +219,8 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
       (record) =>
         record.kind === 'subscription' &&
         record.workspaceId === workspaceStore.activeWorkspaceId &&
-        needsCustomerAttention(record)
-    )
+        needsCustomerAttention(record),
+    ),
   )
 
   function getOperation(opId: string): BillingOperationRecordView | undefined {
@@ -239,14 +241,14 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     useTelemetry()?.trackBillingEvent(
       toBillingTelemetryEvent(
         event,
-        getCheckoutJourneyPaymentIntentSource(event.billing_op_id)
-      )
+        getCheckoutJourneyPaymentIntentSource(event.billing_op_id),
+      ),
     )
   }
 
   async function withCallerStart<T>(
     kind: BillingOperationKind,
-    run: () => Promise<T>
+    run: () => Promise<T>,
   ): Promise<T> {
     callerStarted.add(kind)
     try {
@@ -264,7 +266,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     clearProgressToast(state.id)
     closedProgressToasts.delete(state.id)
     dismissed.value = new Set(
-      [...dismissed.value].filter((id) => id !== state.id)
+      [...dismissed.value].filter((id) => id !== state.id),
     )
     if (state.phase === 'timed_out') {
       toast.error(t('billingOperation.topupTimeout'))
@@ -274,11 +276,11 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
 
   function syncProgressToast(
     state: PendingBillingOperation,
-    kind: keyof typeof PROGRESS_SUMMARY
+    kind: keyof typeof PROGRESS_SUMMARY,
   ) {
     const progress = progressToastKind({
       actionUrl: state.actionUrl,
-      phase: state.serverPhase
+      phase: state.serverPhase,
     })
     const current = progressToasts.get(state.id)
     if (current?.kind === progress) return
@@ -346,8 +348,8 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
           if (isHostedStepOwed(state.id, actionUrl)) {
             openHostedStep(state.id, actionUrl)
           }
-        }
-      }
+        },
+      },
     })
   }
 
@@ -355,19 +357,19 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     if (state.phase === 'succeeded') {
       await Promise.allSettled([
         refreshBilling('account'),
-        billingCapabilities.refresh()
+        billingCapabilities.refresh(),
       ])
       useDialogStore().closeDialog({ key: 'top-up-credits' })
       useSettingsDialog().show(isCloud ? 'workspace' : 'credits')
       toast.success(t('billingOperation.topupSuccess'), {
-        duration: 5000
+        duration: 5000,
       })
       return
     }
     if (state.phase === 'failed') {
       toast.error(t('billingOperation.topupFailed'), {
         description: declineDetail(state.declineReason),
-        duration: 7000
+        duration: 7000,
       })
     }
   }
@@ -376,7 +378,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     if (state.phase === 'succeeded') {
       await refreshAfterSubscriptionChange()
       toast.success(t('billingOperation.subscriptionSuccess'), {
-        duration: 5000
+        duration: 5000,
       })
       return
     }
@@ -387,13 +389,13 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     if (state.phase === 'failed') {
       toast.error(t('billingOperation.subscriptionFailed'), {
         description: declineDetail(state.declineReason),
-        duration: 7000
+        duration: 7000,
       })
     }
   }
 
   async function createTopup(
-    amountCents: number
+    amountCents: number,
   ): Promise<CreateTopupResponse | undefined> {
     const result = await sdk.topup.createTopupCheckout({ amountCents })
     if (result.status === 'ok') void billingCapabilities.refresh()
@@ -402,50 +404,73 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
 
   async function quoteTopup(
     amountCents: number,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<TopupQuoteFacts | null> {
     const quoted = await sdk.topup.quoteTopup({ amountCents, signal })
     if (quoted.status !== 'ok') return null
-    const { credits, paymentMethodConfigurationId, balanceAfter } = quoted.value
-    const paymentConfigured = paymentMethodConfigurationId !== undefined
-    return balanceAfter === undefined
-      ? { credits, paymentConfigured }
-      : { credits, paymentConfigured, balanceAfter }
+    const {
+      credits,
+      paymentMethodConfigurationId,
+      balanceAfter,
+      hostedCheckoutRequired,
+    } = quoted.value
+    return {
+      credits,
+      paymentConfigured: paymentMethodConfigurationId !== undefined,
+      ...(balanceAfter === undefined ? {} : { balanceAfter }),
+      ...(hostedCheckoutRequired === undefined
+        ? {}
+        : { hostedCheckoutRequired }),
+    }
+  }
+
+  async function readTopupPurchaseReceipt(
+    purchaseId: string,
+    signal: AbortSignal,
+  ) {
+    const read = await sdk.topup.readTopupPurchase(purchaseId, signal)
+    return read.status === 'ok' && read.value.purchaseId === purchaseId
+      ? projectTopupPurchaseReceipt(read.value)
+      : undefined
   }
 
   async function openTopupPurchase(
     amountCents: number,
     signal: AbortSignal,
-    autoTopUp: TopupAutoTopUpSettings | undefined
-  ): Promise<string | undefined> {
+    autoTopUp: TopupAutoTopUpSettings | undefined,
+  ): Promise<OpenedTopupPurchase | undefined> {
     const opened = await sdk.topup.createTopupPurchase({
       amountCents,
       signal,
-      ...(autoTopUp === undefined ? {} : { autoTopUp })
+      ...(autoTopUp === undefined ? {} : { autoTopUp }),
     })
-    return opened.status === 'ok' ? opened.value.purchaseId : undefined
+    if (opened.status !== 'ok') return undefined
+    return {
+      purchaseId: opened.value.purchaseId,
+      offersEnrollment: Boolean(opened.value.autoTopUpConsentToken?.trim()),
+    }
   }
 
   async function createHostedTopupCheckout(
     amountCents: number,
     returnUrl: string,
     signal?: AbortSignal,
-    autoTopUp?: TopupAutoTopUpSettings
+    autoTopUp?: TopupAutoTopUpSettings,
   ): Promise<HostedCheckoutSession> {
     return projectHostedTopupCheckoutResult(
       await sdk.topup.createHostedTopupCheckout({
         amountCents,
         returnUrl,
         ...(signal === undefined ? {} : { signal }),
-        ...(autoTopUp === undefined ? {} : { autoTopUp })
-      })
+        ...(autoTopUp === undefined ? {} : { autoTopUp }),
+      }),
     )
   }
 
   const subscriptionRouteAvailable = shallowRef(true)
 
   async function onSubscriptionRoute<T>(
-    run: () => Promise<SubscriptionRailOutcome<T>>
+    run: () => Promise<SubscriptionRailOutcome<T>>,
   ): Promise<SubscriptionRailOutcome<T>> {
     if (!subscriptionRouteAvailable.value) return { status: 'unavailable' }
     const outcome = await run()
@@ -457,7 +482,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
 
   async function runSubscriptionCommand<T>(
     command: () => Promise<SubscriptionRailOutcome<T>>,
-    refresh: () => Promise<void>
+    refresh: () => Promise<void>,
   ): Promise<SubscriptionRailOutcome<T>> {
     const outcome = await onSubscriptionRoute(command)
     if (outcome.status === 'ok') await refresh()
@@ -467,14 +492,14 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   async function refreshAfterCancel(): Promise<void> {
     await Promise.allSettled([
       refreshBilling('account'),
-      billingCapabilities.refresh()
+      billingCapabilities.refresh(),
     ])
   }
 
   async function refreshAfterSubscriptionChange(): Promise<void> {
     await Promise.allSettled([
       refreshBilling('subscription'),
-      billingCapabilities.refresh()
+      billingCapabilities.refresh(),
     ])
   }
 
@@ -485,55 +510,55 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
       runSubscriptionCommand(
         async () =>
           projectSubscriptionResult(await sdk.commands.cancelSubscription()),
-        refreshAfterCancel
-      )
+        refreshAfterCancel,
+      ),
     )
   }
 
   function resubscribe(): Promise<SubscriptionRailOutcome<SettledCommand>> {
     return runSubscriptionCommand(
       async () => projectSubscriptionResult(await sdk.commands.resubscribe()),
-      refreshAfterSubscriptionChange
+      refreshAfterSubscriptionChange,
     )
   }
 
   function subscribe(
     input: SubscribeInput,
-    { callerStarted: announced = false }: { callerStarted?: boolean } = {}
+    { callerStarted: announced = false }: { callerStarted?: boolean } = {},
   ): Promise<SubscriptionRailOutcome<SettledSubscribeResponse>> {
     const run = () =>
       runSubscriptionCommand(
         async () => projectSubscribeResult(await sdk.commands.subscribe(input)),
-        refreshAfterSubscriptionChange
+        refreshAfterSubscriptionChange,
       )
     return announced ? withCallerStart('subscription', run) : run()
   }
 
   async function previewSubscribe(
-    input: PreviewSubscribeInput
+    input: PreviewSubscribeInput,
   ): Promise<SubscriptionRailOutcome<PreviewSubscribeResponse>> {
     return onSubscriptionRoute(async () =>
-      projectPreviewSubscribeResult(await sdk.commands.previewSubscribe(input))
+      projectPreviewSubscribeResult(await sdk.commands.previewSubscribe(input)),
     )
   }
 
   async function openPaymentPortal(
-    returnUrl: string
+    returnUrl: string,
   ): Promise<SubscriptionRailOutcome<string>> {
     const outcome = await onSubscriptionRoute(async () =>
       projectPaymentPortalResult(
-        await sdk.commands.openPaymentPortal({ returnUrl })
-      )
+        await sdk.commands.openPaymentPortal({ returnUrl }),
+      ),
     )
     if (outcome.status === 'ok') sdk.paymentMethods.invalidate()
     return outcome
   }
 
   async function cancelOperation(
-    opId: string
+    opId: string,
   ): Promise<SubscriptionRailOutcome> {
     return projectCancelOperationResult(
-      await sdk.commands.cancelOperation(opId)
+      await sdk.commands.cancelOperation(opId),
     )
   }
 
@@ -543,7 +568,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   }
 
   async function recoverPendingOperation(
-    opId: string
+    opId: string,
   ): Promise<BillingOperationRecordView | undefined> {
     const adopted = await sdk.lifecycle.recover()
     if (adopted.status === 'error' || adopted.value?.id !== opId) {
@@ -551,12 +576,12 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     }
     const record = computed(() => getOperation(opId))
     return until(record).toMatch(
-      (view) => view === undefined || view.status !== 'pending'
+      (view) => view === undefined || view.status !== 'pending',
     )
   }
 
   async function readStatus(
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ): Promise<BillingResult<BillingStatusResponse>> {
     const result = await sdk.status.read(options)
     if (result.status === 'error') return result
@@ -567,7 +592,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   }
 
   async function readBalance(
-    options?: CreditsReadOptions
+    options?: CreditsReadOptions,
   ): Promise<BillingResult<BillingBalanceResponse>> {
     const result = await sdk.credits.read(options)
     return result.status === 'ok'
@@ -585,7 +610,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   }
 
   async function readCapabilities(
-    options: CapabilitiesReadOptions
+    options: CapabilitiesReadOptions,
   ): Promise<BillingResult<BillingCapabilitiesRead>> {
     const result = await sdk.capabilities.read(options)
     return result.status === 'ok'
@@ -608,14 +633,14 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   }
 
   async function readEvents(
-    options?: BillingEventsReadOptions
+    options?: BillingEventsReadOptions,
   ): Promise<BillingResult<BillingEventsResponse>> {
     const result = await sdk.events.read(options)
     if (result.status === 'error') return result
     const { events, page, limit, total, totalPages } = result.value
     return {
       status: 'ok',
-      value: { events: [...events], page, limit, total, totalPages }
+      value: { events: [...events], page, limit, total, totalPages },
     }
   }
 
@@ -636,6 +661,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     createTopup,
     createHostedTopupCheckout,
     openTopupPurchase,
+    readTopupPurchaseReceipt,
     quoteTopup,
     subscribe,
     previewSubscribe,
@@ -651,7 +677,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     readPaymentMethods,
     savedPaymentMethodsSnapshot,
     readEvents,
-    dismissOperation
+    dismissOperation,
   }
 })
 

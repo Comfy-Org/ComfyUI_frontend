@@ -5,7 +5,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 
 const MockComponent = defineComponent({
   name: 'MockComponent',
-  template: '<div>Mock</div>'
+  template: '<div>Mock</div>',
 })
 
 const MockContentPropsComponent = defineComponent({
@@ -13,10 +13,10 @@ const MockContentPropsComponent = defineComponent({
   props: {
     openingAction: {
       type: String,
-      default: null
-    }
+      default: null,
+    },
   },
-  template: '<div>Mock</div>'
+  template: '<div>Mock</div>',
 })
 
 describe('dialogStore', () => {
@@ -27,31 +27,31 @@ describe('dialogStore', () => {
       store.showDialog({
         key: 'low-priority',
         component: MockComponent,
-        priority: 0
+        priority: 0,
       })
 
       store.showDialog({
         key: 'high-priority',
         component: MockComponent,
-        priority: 10
+        priority: 10,
       })
 
       store.showDialog({
         key: 'medium-priority',
         component: MockComponent,
-        priority: 5
+        priority: 5,
       })
 
       store.showDialog({
         key: 'no-priority',
-        component: MockComponent
+        component: MockComponent,
       })
 
       expect(store.dialogStack.map((d) => d.key)).toEqual([
         'high-priority',
         'medium-priority',
         'no-priority',
-        'low-priority'
+        'low-priority',
       ])
     })
 
@@ -61,19 +61,19 @@ describe('dialogStore', () => {
       store.showDialog({
         key: 'priority-2',
         component: MockComponent,
-        priority: 2
+        priority: 2,
       })
 
       store.showDialog({
         key: 'priority-1',
         component: MockComponent,
-        priority: 1
+        priority: 1,
       })
 
       store.showDialog({
         key: 'priority-0',
         component: MockComponent,
-        priority: 0
+        priority: 0,
       })
 
       store.riseDialog({ key: 'priority-0' })
@@ -81,7 +81,7 @@ describe('dialogStore', () => {
       expect(store.dialogStack.map((d) => d.key)).toEqual([
         'priority-2',
         'priority-1',
-        'priority-0'
+        'priority-0',
       ])
 
       store.riseDialog({ key: 'priority-1' })
@@ -89,7 +89,7 @@ describe('dialogStore', () => {
       expect(store.dialogStack.map((d) => d.key)).toEqual([
         'priority-2',
         'priority-1',
-        'priority-0'
+        'priority-0',
       ])
     })
 
@@ -99,18 +99,18 @@ describe('dialogStore', () => {
       store.showDialog({
         key: 'manager-progress',
         component: MockComponent,
-        priority: 10
+        priority: 10,
       })
 
       store.showDialog({
         key: 'dialog-2',
         component: MockComponent,
-        priority: 0
+        priority: 0,
       })
 
       store.showDialog({
         key: 'dialog-3',
-        component: MockComponent
+        component: MockComponent,
       })
 
       expect(store.dialogStack[0].key).toBe('manager-progress')
@@ -118,7 +118,7 @@ describe('dialogStore', () => {
       expect(store.dialogStack.map((d) => d.key)).toEqual([
         'manager-progress',
         'dialog-3',
-        'dialog-2'
+        'dialog-2',
       ])
     })
   })
@@ -129,7 +129,7 @@ describe('dialogStore', () => {
 
       store.showDialog({
         key: 'test-dialog',
-        component: MockComponent
+        component: MockComponent,
       })
 
       expect(store.dialogStack).toHaveLength(1)
@@ -149,7 +149,7 @@ describe('dialogStore', () => {
       store.showDialog({
         key: 'test-dialog',
         component: MockComponent,
-        dialogComponentProps: { onClose, onRemoved }
+        dialogComponentProps: { onClose, onRemoved },
       })
 
       store.closeDialog({ key: 'test-dialog' })
@@ -164,7 +164,7 @@ describe('dialogStore', () => {
       store.showDialog({
         key: 'reusable-dialog',
         component: MockComponent,
-        title: 'Original Title'
+        title: 'Original Title',
       })
 
       expect(store.dialogStack).toHaveLength(1)
@@ -173,7 +173,7 @@ describe('dialogStore', () => {
       store.showDialog({
         key: 'reusable-dialog',
         component: MockComponent,
-        title: 'New Title'
+        title: 'New Title',
       })
 
       expect(store.dialogStack).toHaveLength(1)
@@ -190,13 +190,13 @@ describe('dialogStore', () => {
         key: 'evicted-dialog',
         component: MockComponent,
         priority: 10,
-        dialogComponentProps: { onClose, onRemoved }
+        dialogComponentProps: { onClose, onRemoved },
       })
 
       for (let i = 0; i < 9; i++) {
         store.showDialog({
           key: `filler-${i}`,
-          component: MockComponent
+          component: MockComponent,
         })
       }
 
@@ -204,7 +204,7 @@ describe('dialogStore', () => {
 
       store.showDialog({
         key: 'overflow-dialog',
-        component: MockComponent
+        component: MockComponent,
       })
 
       expect(onRemoved).toHaveBeenCalledTimes(1)
@@ -218,7 +218,7 @@ describe('dialogStore', () => {
       const onRemoved = vi.fn(() => {
         store.showDialog({
           key: 'reentrant-dialog',
-          component: MockComponent
+          component: MockComponent,
         })
       })
 
@@ -226,19 +226,19 @@ describe('dialogStore', () => {
         key: 'evicted-dialog',
         component: MockComponent,
         priority: 10,
-        dialogComponentProps: { onRemoved }
+        dialogComponentProps: { onRemoved },
       })
 
       for (let i = 0; i < 9; i++) {
         store.showDialog({
           key: `filler-${i}`,
-          component: MockComponent
+          component: MockComponent,
         })
       }
 
       store.showDialog({
         key: 'overflow-dialog',
-        component: MockComponent
+        component: MockComponent,
       })
 
       expect(onRemoved).toHaveBeenCalledTimes(1)
@@ -254,7 +254,7 @@ describe('dialogStore', () => {
         store.showDialog({
           key: 'target',
           component: MockComponent,
-          dialogComponentProps: { onRemoved: replacementRemoved }
+          dialogComponentProps: { onRemoved: replacementRemoved },
         })
       })
 
@@ -268,8 +268,8 @@ describe('dialogStore', () => {
             for (let i = 0; i < 10; i++) {
               store.showDialog({ key: `filler-${i}`, component: MockComponent })
             }
-          }
-        }
+          },
+        },
       })
 
       store.closeDialog({ key: 'target' })
@@ -279,7 +279,7 @@ describe('dialogStore', () => {
       expect(store.isDialogOpen('target')).toBe(true)
       expect(
         store.activeKey,
-        'Escape must reach the reopened dialog, not the filler behind it'
+        'Escape must reach the reopened dialog, not the filler behind it',
       ).toBe('target')
     })
 
@@ -290,21 +290,21 @@ describe('dialogStore', () => {
       for (let i = 0; i < 9; i++) {
         store.showDialog({
           key: `filler-${i}`,
-          component: MockComponent
+          component: MockComponent,
         })
       }
 
       store.showDialog({
         key: 'front-most-dialog',
         component: MockComponent,
-        dialogComponentProps: { onRemoved }
+        dialogComponentProps: { onRemoved },
       })
 
       expect(store.dialogStack[0].key).toBe('front-most-dialog')
 
       store.showDialog({
         key: 'overflow-dialog',
-        component: MockComponent
+        component: MockComponent,
       })
 
       expect(onRemoved).toHaveBeenCalledTimes(1)
@@ -320,21 +320,21 @@ describe('dialogStore', () => {
         key: 'updatable-dialog',
         component: MockContentPropsComponent,
         props: { openingAction: null },
-        dialogComponentProps: { dismissOnPointerDownOutside: true }
+        dialogComponentProps: { dismissOnPointerDownOutside: true },
       })
 
       const updated = store.updateDialog({
         key: 'updatable-dialog',
         contentProps: { openingAction: 'copy-and-open' },
-        dialogComponentProps: { dismissOnPointerDownOutside: false }
+        dialogComponentProps: { dismissOnPointerDownOutside: false },
       })
 
       expect(updated).toBe(true)
       expect(store.dialogStack[0].contentProps).toMatchObject({
-        openingAction: 'copy-and-open'
+        openingAction: 'copy-and-open',
       })
       expect(
-        store.dialogStack[0].dialogComponentProps.dismissOnPointerDownOutside
+        store.dialogStack[0].dialogComponentProps.dismissOnPointerDownOutside,
       ).toBe(false)
     })
   })

@@ -6,7 +6,7 @@ export class BaseDialog {
 
   constructor(
     public readonly page: Page,
-    testIdOrRoot?: string | Locator
+    testIdOrRoot?: string | Locator,
   ) {
     this.root =
       typeof testIdOrRoot === 'string'

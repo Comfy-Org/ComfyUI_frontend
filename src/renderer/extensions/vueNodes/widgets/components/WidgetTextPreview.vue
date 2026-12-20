@@ -43,7 +43,7 @@
         cn(
           WidgetInputBaseClass,
           'size-full min-h-0 resize-none font-mono text-(length:--comfy-textarea-font-size) leading-normal',
-          'overflow-y-auto'
+          'overflow-y-auto',
         )
       "
       data-capture-wheel="true"
@@ -67,13 +67,13 @@ import { api } from '@/scripts/api'
 import { downloadFile } from '@/base/common/downloadUtil'
 import type {
   NodeOutputWith,
-  ResultItem
+  ResultItem,
 } from '@comfyorg/api-client/executionTypes'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   stripGraphPrefix,
-  useWidgetValueStore
+  useWidgetValueStore,
 } from '@/stores/widgetValueStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
@@ -108,7 +108,7 @@ const nodeOutputStore = useNodeOutputStore()
 const { nodeToNodeLocatorId } = useWorkflowStore()
 
 const localNodeId = computed(() =>
-  nodeId === undefined ? null : stripGraphPrefix(nodeId)
+  nodeId === undefined ? null : stripGraphPrefix(nodeId),
 )
 
 const showMarkdown = computed<boolean>(() => {
@@ -116,7 +116,7 @@ const showMarkdown = computed<boolean>(() => {
   if (!graphId || localNodeId.value === null) return false
   return (
     widgetValueStore.getWidget(
-      toWidgetId(graphId, localNodeId.value, MODE_WIDGET_NAME)
+      toWidgetId(graphId, localNodeId.value, MODE_WIDGET_NAME),
     )?.value === true
   )
 })
@@ -137,7 +137,7 @@ const downloadUrl = computed(() => {
   const params = new URLSearchParams({
     filename: file.filename,
     subfolder: file.subfolder ?? '',
-    type: file.type ?? 'output'
+    type: file.type ?? 'output',
   })
   return api.apiURL(`/view?${params}`)
 })

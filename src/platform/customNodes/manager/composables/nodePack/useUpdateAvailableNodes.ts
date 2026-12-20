@@ -23,7 +23,7 @@ export const useUpdateAvailableNodes = () => {
 
   const enabledUpdateAvailableNodePacks = computed(() => {
     return updateAvailableNodePacks.value.filter((pack) =>
-      comfyManagerStore.isPackEnabled(pack.id)
+      comfyManagerStore.isPackEnabled(pack.id),
     )
   })
 
@@ -50,6 +50,6 @@ export const useUpdateAvailableNodes = () => {
     hasUpdateAvailable,
     hasDisabledUpdatePacks,
     isLoading,
-    error
+    error,
   }
 }

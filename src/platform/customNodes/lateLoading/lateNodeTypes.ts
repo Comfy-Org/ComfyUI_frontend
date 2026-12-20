@@ -5,7 +5,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 export const graphsAwaitingNodeTypes = new WeakSet<LGraph>()
 
 export function markOpenGraphsAwaitingNodeTypes({
-  except
+  except,
 }: { except?: LGraph } = {}): void {
   for (const workflow of useWorkflowStore().openWorkflows) {
     if (workflow.graph && workflow.graph !== except)

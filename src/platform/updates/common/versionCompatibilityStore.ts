@@ -33,10 +33,11 @@ export const useVersionCompatibilityStore = defineStore(
 
     const frontendVersion = computed(() => config.app_version)
     const backendVersion = computed(
-      () => systemStatsStore.systemStats?.system.comfyui_version ?? ''
+      () => systemStatsStore.systemStats?.system.comfyui_version ?? '',
     )
     const requiredFrontendVersion = computed(
-      () => systemStatsStore.systemStats?.system.required_frontend_version ?? ''
+      () =>
+        systemStatsStore.systemStats?.system.required_frontend_version ?? '',
     )
 
     const isFrontendOutdated = computed(() => {
@@ -59,7 +60,7 @@ export const useVersionCompatibilityStore = defineStore(
         out.push({
           name: pkg.name,
           installed: pkg.installed,
-          required: pkg.required
+          required: pkg.required,
         })
       }
       return out
@@ -85,7 +86,7 @@ export const useVersionCompatibilityStore = defineStore(
           (a, b) =>
             a.name.localeCompare(b.name) ||
             a.installed.localeCompare(b.installed) ||
-            a.required.localeCompare(b.required)
+            a.required.localeCompare(b.required),
         )
         .map((pkg) => `${pkg.name}@${pkg.installed}->${pkg.required}`)
         .join(',')
@@ -104,9 +105,9 @@ export const useVersionCompatibilityStore = defineStore(
               return {}
             }
           },
-          write: (value: Record<string, number>) => JSON.stringify(value)
-        }
-      }
+          write: (value: Record<string, number>) => JSON.stringify(value),
+        },
+      },
     )
 
     const isDismissed = computed(() => {
@@ -119,7 +120,7 @@ export const useVersionCompatibilityStore = defineStore(
     })
 
     const warningsDisabled = computed(() =>
-      settingStore.get('Comfy.VersionCompatibility.DisableWarnings')
+      settingStore.get('Comfy.VersionCompatibility.DisableWarnings'),
     )
 
     const shouldShowWarning = computed(() => {
@@ -135,7 +136,7 @@ export const useVersionCompatibilityStore = defineStore(
         return {
           type: 'outdated' as const,
           frontendVersion: frontendVersion.value,
-          requiredVersion: requiredFrontendVersion.value
+          requiredVersion: requiredFrontendVersion.value,
         }
       }
       return null
@@ -145,8 +146,8 @@ export const useVersionCompatibilityStore = defineStore(
       outdatedComfyPackages.value.map((pkg) => ({
         name: pkg.name,
         installedVersion: pkg.installed,
-        requiredVersion: pkg.required
-      }))
+        requiredVersion: pkg.required,
+      })),
     )
 
     async function checkVersionCompatibility() {
@@ -184,7 +185,7 @@ export const useVersionCompatibilityStore = defineStore(
       isFrontendNewer,
       checkVersionCompatibility,
       dismissWarning,
-      initialize
+      initialize,
     }
-  }
+  },
 )

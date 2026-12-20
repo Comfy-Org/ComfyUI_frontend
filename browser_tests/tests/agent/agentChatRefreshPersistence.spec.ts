@@ -17,7 +17,7 @@ test(
   { tag: ['@cloud', '@ui'] },
   async ({ page, promptHistory }) => {
     await expect(
-      page.getByTestId('integrated-tab-bar-actions')
+      page.getByTestId('integrated-tab-bar-actions'),
     ).toHaveAttribute('data-agent-gate-settled', 'true', { timeout: 8_000 })
     await new AgentPanel(page).open()
     const panel = page.locator('#agent-panel-root')
@@ -25,7 +25,7 @@ test(
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
     await expect(panel).toBeVisible()
@@ -38,7 +38,7 @@ test(
       .click()
     await expect.poll(() => promptHistory.requests.length).toBe(1)
     await expect(panel.getByTestId('user-message-bubble')).toHaveText([
-      firstMessage
+      firstMessage,
     ])
 
     await test.step('stop the first turn, which never gets agent_message_done without a socket, so Send returns', async () => {
@@ -46,7 +46,7 @@ test(
         .getByRole('button', { name: enMessages.agent.stop, exact: true })
         .click()
       await expect(
-        panel.getByRole('button', { name: enMessages.agent.send, exact: true })
+        panel.getByRole('button', { name: enMessages.agent.send, exact: true }),
       ).toBeVisible()
     })
 
@@ -58,7 +58,7 @@ test(
     await expect.poll(() => promptHistory.requests.length).toBe(2)
     await expect(panel.getByTestId('user-message-bubble')).toHaveText([
       firstMessage,
-      secondMessage
+      secondMessage,
     ])
 
     const beforeReload = await panel
@@ -67,13 +67,13 @@ test(
     const historyReadsBeforeReload = promptHistory.historyReads()
     const persistedThreadId = await page.evaluate(
       (threadKey) => localStorage.getItem(threadKey),
-      THREAD_KEY
+      THREAD_KEY,
     )
     expect(persistedThreadId).not.toBeNull()
 
     await page.reload()
     await expect(
-      page.getByTestId('integrated-tab-bar-actions')
+      page.getByTestId('integrated-tab-bar-actions'),
     ).toHaveAttribute('data-agent-gate-settled', 'true', { timeout: 30_000 })
     await expect
       .poll(() => promptHistory.historyReads())
@@ -84,41 +84,41 @@ test(
     await expect(
       page.getByRole('button', {
         name: enMessages.agent.entryButton,
-        exact: true
-      })
+        exact: true,
+      }),
     ).toHaveAttribute('aria-pressed', 'true')
 
     await expect(
       reopenedPanel.getByTestId('user-message-bubble'),
-      'same rows in the same order, not merely the same count'
+      'same rows in the same order, not merely the same count',
     ).toHaveText(beforeReload, { timeout: 30_000 })
     await expect(
-      reopenedPanel.getByTestId('user-message-bubble').nth(0)
+      reopenedPanel.getByTestId('user-message-bubble').nth(0),
     ).toHaveText(firstMessage)
     await expect(
-      reopenedPanel.getByTestId('user-message-bubble').nth(1)
+      reopenedPanel.getByTestId('user-message-bubble').nth(1),
     ).toHaveText(secondMessage)
     await expect(
-      reopenedPanel.getByTestId('user-message-bubble').nth(1)
+      reopenedPanel.getByTestId('user-message-bubble').nth(1),
     ).toBeInViewport()
     const scrollContainer = reopenedPanel.getByTestId(
-      TestIds.agent.conversationScroll
+      TestIds.agent.conversationScroll,
     )
     await expect
       .poll(() =>
         scrollContainer.evaluate(
-          (element) => element.scrollHeight > element.clientHeight
-        )
+          (element) => element.scrollHeight > element.clientHeight,
+        ),
       )
       .toBe(true)
     await expect
       .poll(() =>
         scrollContainer.evaluate((element) =>
           Math.abs(
-            element.scrollHeight - element.scrollTop - element.clientHeight
-          )
-        )
+            element.scrollHeight - element.scrollTop - element.clientHeight,
+          ),
+        ),
       )
       .toBeLessThanOrEqual(1)
-  }
+  },
 )

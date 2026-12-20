@@ -10,7 +10,7 @@ declare global {
 
 test.describe('Concurrent confirm dialogs', () => {
   test('settles both promises when two confirmations are requested at once', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(() => {
       window.__confirmOutcomes = []
@@ -26,7 +26,7 @@ test.describe('Concurrent confirm dialogs', () => {
         .confirm({
           title: 'Second',
           type: 'default',
-          message: 'second request'
+          message: 'second request',
         })
         .then(record('second'))
     })
@@ -39,7 +39,7 @@ test.describe('Concurrent confirm dialogs', () => {
 
     await expect(
       root,
-      'the queued second confirmation takes the freed dialog key instead of being lost'
+      'the queued second confirmation takes the freed dialog key instead of being lost',
     ).toContainText('second request')
 
     await reject.click()
@@ -48,7 +48,7 @@ test.describe('Concurrent confirm dialogs', () => {
     await expect
       .poll(() => comfyPage.page.evaluate(() => window.__confirmOutcomes), {
         message:
-          'cancel settles through onRemoved, the hook the queue releases on'
+          'cancel settles through onRemoved, the hook the queue releases on',
       })
       .toEqual(['first:true', 'second:null'])
   })

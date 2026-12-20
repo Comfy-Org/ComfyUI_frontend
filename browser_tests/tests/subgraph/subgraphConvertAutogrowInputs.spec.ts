@@ -1,15 +1,15 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as baseTest
+  comfyPageFixture as baseTest,
 } from '@e2e/fixtures/ComfyPage'
 import {
   BYTEDANCE_REFERENCE_NODE_TYPE,
   REFERENCE_IMAGES_PREFIX,
-  byteDanceReferenceNodeDef
+  byteDanceReferenceNodeDef,
 } from '@e2e/fixtures/data/byteDanceReferenceNodeDef'
 import {
   getConnectedInputs,
-  getInputNames
+  getInputNames,
 } from '@e2e/fixtures/utils/nodeInputLinks'
 import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -26,7 +26,7 @@ const REFERENCE_IMAGE_SLOTS = [
   IMAGE_1,
   IMAGE_2,
   IMAGE_3,
-  TRAILING_EMPTY_AUTOGROW_SLOT
+  TRAILING_EMPTY_AUTOGROW_SLOT,
 ]
 
 const BLEND_NODE_ID = '3'
@@ -38,14 +38,14 @@ const test = baseTest.extend({
       page,
       (objectInfo) => {
         objectInfo[BYTEDANCE_REFERENCE_NODE_TYPE] = byteDanceReferenceNodeDef
-      }
+      },
     )
     try {
       await use(page)
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 })
 
 test.describe(
@@ -57,12 +57,12 @@ test.describe(
     test.describe('plain multi-input node', () => {
       test.beforeEach(async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/plain-multi-image-inputs'
+          'subgraphs/plain-multi-image-inputs',
         )
       })
 
       test('keeps every link when its sources become a subgraph', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.nodeOps.selectNodes(['Load Image'])
         const subgraphNodeId =
@@ -70,11 +70,11 @@ test.describe(
 
         await expect
           .poll(() =>
-            getConnectedInputs(comfyPage, BLEND_NODE_ID, BLEND_INPUT_PREFIX)
+            getConnectedInputs(comfyPage, BLEND_NODE_ID, BLEND_INPUT_PREFIX),
           )
           .toEqual([
             { name: 'image1', originNodeId: subgraphNodeId },
-            { name: 'image2', originNodeId: subgraphNodeId }
+            { name: 'image2', originNodeId: subgraphNodeId },
           ])
       })
     })
@@ -82,46 +82,50 @@ test.describe(
     test.describe('autogrow input group', () => {
       test.beforeEach(async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/autogrow-reference-images'
+          'subgraphs/autogrow-reference-images',
         )
       })
 
       test('loads with both reference images connected', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await expect
           .poll(() =>
             getConnectedInputs(
               comfyPage,
               REFERENCE_NODE_ID,
-              REFERENCE_IMAGES_PREFIX
-            )
+              REFERENCE_IMAGES_PREFIX,
+            ),
           )
           .toEqual([
             { name: IMAGE_1, originNodeId: '18' },
             { name: IMAGE_2, originNodeId: '19' },
-            { name: IMAGE_3, originNodeId: '20' }
+            { name: IMAGE_3, originNodeId: '20' },
           ])
 
         await expect
           .poll(() =>
-            getInputNames(comfyPage, REFERENCE_NODE_ID, REFERENCE_IMAGES_PREFIX)
+            getInputNames(
+              comfyPage,
+              REFERENCE_NODE_ID,
+              REFERENCE_IMAGES_PREFIX,
+            ),
           )
           .toEqual(REFERENCE_IMAGE_SLOTS)
       })
 
       test('keeps every link when its sources become a subgraph, not only the first (PM-1496)', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.nodeOps.selectNodes([
           IMAGE_1_SOURCE,
           IMAGE_2_SOURCE,
-          IMAGE_3_SOURCE
+          IMAGE_3_SOURCE,
         ])
         expect(await comfyPage.nodeOps.getSelectedNodeIds()).toEqual([
           '18',
           '19',
-          '20'
+          '20',
         ])
         const subgraphNodeId =
           await comfyPage.subgraph.convertSelectionToSubgraph()
@@ -131,18 +135,22 @@ test.describe(
             getConnectedInputs(
               comfyPage,
               REFERENCE_NODE_ID,
-              REFERENCE_IMAGES_PREFIX
-            )
+              REFERENCE_IMAGES_PREFIX,
+            ),
           )
           .toEqual([
             { name: IMAGE_1, originNodeId: subgraphNodeId },
             { name: IMAGE_2, originNodeId: subgraphNodeId },
-            { name: IMAGE_3, originNodeId: subgraphNodeId }
+            { name: IMAGE_3, originNodeId: subgraphNodeId },
           ])
 
         await expect
           .poll(() =>
-            getInputNames(comfyPage, REFERENCE_NODE_ID, REFERENCE_IMAGES_PREFIX)
+            getInputNames(
+              comfyPage,
+              REFERENCE_NODE_ID,
+              REFERENCE_IMAGES_PREFIX,
+            ),
           )
           .toEqual(REFERENCE_IMAGE_SLOTS)
       })
@@ -164,7 +172,7 @@ test.describe(
                 }
                 graph.unpackSubgraph(subgraphNode)
                 const referenceNode = graph.nodes.find(
-                  (node) => node.type === 'ByteDance2ReferenceNode'
+                  (node) => node.type === 'ByteDance2ReferenceNode',
                 )
                 if (!referenceNode)
                   throw new Error('Reference node was not unpacked')
@@ -184,7 +192,7 @@ test.describe(
               getConnectedInputs(
                 comfyPage,
                 unpackedReferenceNodeId,
-                REFERENCE_IMAGES_PREFIX
+                REFERENCE_IMAGES_PREFIX,
               )
 
             await expect
@@ -194,12 +202,12 @@ test.describe(
               expect.arrayContaining([
                 { name: IMAGE_1, originNodeId: String(image1Source.id) },
                 { name: IMAGE_2, originNodeId: String(image2Source.id) },
-                { name: IMAGE_3, originNodeId: String(image3Source.id) }
-              ])
+                { name: IMAGE_3, originNodeId: String(image3Source.id) },
+              ]),
             )
           })
-        }
+        },
       )
     })
-  }
+  },
 )

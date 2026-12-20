@@ -4,7 +4,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
@@ -18,7 +18,7 @@ test.describe(
   { tag: ['@cloud', '@agent', '@ui'] },
   () => {
     test('preserves the stored preference while the flag is off', async ({
-      page
+      page,
     }) => {
       await page.addInitScript((key) => {
         localStorage.setItem(key, 'true')
@@ -27,27 +27,27 @@ test.describe(
 
       const actions = page.getByTestId('integrated-tab-bar-actions')
       await expect(actions).toHaveAttribute('data-agent-gate-settled', 'true', {
-        timeout: 8_000
+        timeout: 8_000,
       })
       await expect(
-        page.getByRole('button', { name: OPEN_AGENT_LABEL, exact: true })
+        page.getByRole('button', { name: OPEN_AGENT_LABEL, exact: true }),
       ).toHaveCount(0)
       await expect(page.getByTestId('docked-agent-panel')).toHaveCount(0)
       await expect
         .poll(() =>
-          page.evaluate((key) => localStorage.getItem(key), OPEN_STORAGE_KEY)
+          page.evaluate((key) => localStorage.getItem(key), OPEN_STORAGE_KEY),
         )
         .toBe('true')
     })
 
     test('persists open and closed state and keeps the entry button pressed while open', async ({
-      page
+      page,
     }) => {
       await bootAgentApp(page, true)
 
       const openButton = page.getByRole('button', {
         name: OPEN_AGENT_LABEL,
-        exact: true
+        exact: true,
       })
       const panel = page.getByTestId('docked-agent-panel')
 
@@ -55,34 +55,34 @@ test.describe(
       await new AgentPanel(page).open()
       await expect(panel).toBeVisible()
       await expect(
-        page.getByRole('button', { name: OPEN_AGENT_LABEL, exact: true })
+        page.getByRole('button', { name: OPEN_AGENT_LABEL, exact: true }),
       ).toHaveAttribute('aria-pressed', 'true')
       await expect
         .poll(() =>
-          page.evaluate((key) => localStorage.getItem(key), OPEN_STORAGE_KEY)
+          page.evaluate((key) => localStorage.getItem(key), OPEN_STORAGE_KEY),
         )
         .toBe('true')
 
       await panel.getByRole('button', { name: enMessages.g.close }).click()
       await expect(panel).toHaveCount(0)
       await expect(
-        page.getByRole('button', { name: OPEN_AGENT_LABEL, exact: true })
+        page.getByRole('button', { name: OPEN_AGENT_LABEL, exact: true }),
       ).toBeVisible()
       await expect
         .poll(() =>
-          page.evaluate((key) => localStorage.getItem(key), OPEN_STORAGE_KEY)
+          page.evaluate((key) => localStorage.getItem(key), OPEN_STORAGE_KEY),
         )
         .toBe('false')
     })
 
     test('supports keyboard activation and returns one complementary landmark', async ({
-      page
+      page,
     }) => {
       await bootAgentApp(page, true)
 
       const openButton = page.getByRole('button', {
         name: OPEN_AGENT_LABEL,
-        exact: true
+        exact: true,
       })
       const panel = page.getByTestId('docked-agent-panel')
       await new AgentPanel(page).open()
@@ -94,7 +94,7 @@ test.describe(
       await expect(panel).toHaveAttribute('role', 'complementary')
       await expect(panel).toHaveAttribute(
         'aria-labelledby',
-        'agent-panel-title'
+        'agent-panel-title',
       )
       await expect(page.locator('#agent-panel-title')).toHaveCount(1)
       await expect(page.getByRole('complementary')).toHaveCount(1)
@@ -118,7 +118,7 @@ test.describe(
       })
 
       test('waits for a delayed open without clicking again', async ({
-        page
+        page,
       }) => {
         const agentPanel = new AgentPanel(page)
         await agentPanel.openButton.evaluate((button: HTMLElement) => {
@@ -127,10 +127,10 @@ test.describe(
             'click',
             () => {
               button.dataset.testClickCount = String(
-                Number(button.dataset.testClickCount) + 1
+                Number(button.dataset.testClickCount) + 1,
               )
             },
-            true
+            true,
           )
 
           let delayed = false
@@ -150,19 +150,19 @@ test.describe(
 
         await expect(agentPanel.openButton).toHaveAttribute(
           'data-test-click-count',
-          '2'
+          '2',
         )
       })
 
       test('rejects with the caller timeout while an open stays pending', async ({
-        page
+        page,
       }) => {
         const agentPanel = new AgentPanel(page)
         await agentPanel.openButton.evaluate((button) => {
           button.addEventListener(
             'click',
             (event) => event.stopImmediatePropagation(),
-            true
+            true,
           )
         })
 
@@ -170,7 +170,7 @@ test.describe(
       })
 
       test('drops its click when activation opens the panel just before it lands', async ({
-        page
+        page,
       }) => {
         const agentPanel = new AgentPanel(page)
         await agentPanel.openButton.evaluate((button: HTMLElement) => {
@@ -178,17 +178,17 @@ test.describe(
           button.dataset.testActivationClickCount = '0'
           button.addEventListener('click', (event) => {
             button.dataset.testClickCount = String(
-              Number(button.dataset.testClickCount) + 1
+              Number(button.dataset.testClickCount) + 1,
             )
             if (!event.isTrusted) {
               button.dataset.testActivationClickCount = String(
-                Number(button.dataset.testActivationClickCount) + 1
+                Number(button.dataset.testActivationClickCount) + 1,
               )
             }
           })
           button.addEventListener('pointerdown', () => button.click(), {
             capture: true,
-            once: true
+            once: true,
           })
         })
 
@@ -196,17 +196,17 @@ test.describe(
 
         await expect(agentPanel.openButton).toHaveAttribute(
           'data-test-click-count',
-          '1'
+          '1',
         )
         await expect(agentPanel.openButton).toHaveAttribute(
           'data-test-activation-click-count',
-          '1'
+          '1',
         )
       })
     })
 
     test('keeps the dock within the viewport and its documented width cap', async ({
-      page
+      page,
     }) => {
       await bootAgentApp(page, true)
 
@@ -230,7 +230,7 @@ test.describe(
     })
 
     test('shrinks a maximized panel to stay inside a narrowed window', async ({
-      page
+      page,
     }) => {
       await page.setViewportSize({ width: 1600, height: 900 })
       await bootAgentApp(page, true)
@@ -253,16 +253,16 @@ test.describe(
 
       await expect(
         panel.getByRole('button', { name: enMessages.agent.minimize }),
-        'still maximized, so the header offers minimize rather than maximize'
+        'still maximized, so the header offers minimize rather than maximize',
       ).toBeVisible()
     })
 
     test('keeps the canvas toolbar clear of the sidebar as the panel squeezes it', async ({
-      page
+      page,
     }) => {
       await page.setViewportSize({
         width: VIEWPORT_WIDTH_LEAVING_CANVAS_NARROWER_THAN_TOOLBAR,
-        height: 900
+        height: 900,
       })
       await bootAgentApp(page, true)
 
@@ -274,7 +274,7 @@ test.describe(
         .click()
 
       const toolbar = page.getByRole('toolbar', {
-        name: enMessages.graphCanvasMenu.canvasToolbar
+        name: enMessages.graphCanvasMenu.canvasToolbar,
       })
       const sideToolbar = page.getByTestId('side-toolbar')
       await expect(toolbar).toBeVisible()
@@ -285,14 +285,14 @@ test.describe(
       expect(sideToolbarBox).not.toBeNull()
 
       expect(toolbarBox!.x).toBeGreaterThanOrEqual(
-        sideToolbarBox!.x + sideToolbarBox!.width - 1
+        sideToolbarBox!.x + sideToolbarBox!.width - 1,
       )
       expect(
         toolbarBox!.width,
-        'position alone passes a toolbar squeezed to nothing; its end controls must survive'
+        'position alone passes a toolbar squeezed to nothing; its end controls must survive',
       ).toBeGreaterThan(64)
       await expect(
-        toolbar.getByRole('button', { name: enMessages.zoomControls.label })
+        toolbar.getByRole('button', { name: enMessages.zoomControls.label }),
       ).toBeVisible()
       await toolbar
         .getByRole('button', { name: enMessages.graphCanvasMenu.fitView })
@@ -306,23 +306,23 @@ test.describe(
       await expect(page.getByTestId('docked-agent-panel')).toBeVisible()
       await expect
         .poll(() =>
-          page.evaluate((key) => localStorage.getItem(key), OPEN_STORAGE_KEY)
+          page.evaluate((key) => localStorage.getItem(key), OPEN_STORAGE_KEY),
         )
         .toBe('true')
 
       await page.reload()
       await expect(
-        page.getByTestId('integrated-tab-bar-actions')
+        page.getByTestId('integrated-tab-bar-actions'),
       ).toHaveAttribute('data-agent-gate-settled', 'true', { timeout: 8_000 })
       await expect(page.getByTestId('docked-agent-panel')).toBeVisible()
       await expect(
-        page.getByRole('button', { name: OPEN_AGENT_LABEL, exact: true })
+        page.getByRole('button', { name: OPEN_AGENT_LABEL, exact: true }),
       ).toHaveAttribute('aria-pressed', 'true')
     })
 
     test('keeps one Agent panel mounted while switching workflow tabs', async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }) => {
       await bootAgentApp(page, agentFlagEnabled)
 
@@ -340,5 +340,5 @@ test.describe(
       await expect(panel).toHaveCount(1)
       await expect(panel).toBeVisible()
     })
-  }
+  },
 )

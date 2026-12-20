@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import type {
   ConflictDetail,
-  ConflictDetectionResult
+  ConflictDetectionResult,
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 import {
   consolidateConflictsByPackage,
   createBannedConflict,
   createPendingConflict,
-  evaluateCompatibility
+  evaluateCompatibility,
 } from '@/platform/customNodes/manager/utils/conflictUtils'
 
 describe('conflictUtils', () => {
@@ -17,7 +17,7 @@ describe('conflictUtils', () => {
       comfyui_version: '0.3.0',
       frontend_version: '1.0.0',
       os: 'darwin',
-      accelerator: 'mps'
+      accelerator: 'mps',
     }
 
     it('emits conflicts in canonical order when all six checks fail', () => {
@@ -28,9 +28,9 @@ describe('conflictUtils', () => {
           supported_os: ['Linux'],
           supported_accelerators: ['CUDA'],
           isBanned: true,
-          isPending: true
+          isPending: true,
         },
-        incompatibleEnv
+        incompatibleEnv,
       )
 
       expect(conflicts.map((conflict) => conflict.type)).toEqual([
@@ -39,7 +39,7 @@ describe('conflictUtils', () => {
         'os',
         'accelerator',
         'banned',
-        'pending'
+        'pending',
       ])
     })
 
@@ -49,25 +49,25 @@ describe('conflictUtils', () => {
         supported_comfyui_frontend_version: undefined,
         supported_os: undefined,
         supported_accelerators: undefined,
-        isPending: false
+        isPending: false,
       }
 
       const withoutBan = evaluateCompatibility(
         { ...compatibleInput, isBanned: false },
-        incompatibleEnv
+        incompatibleEnv,
       )
       expect(withoutBan).toEqual([])
 
       const withBan = evaluateCompatibility(
         { ...compatibleInput, isBanned: true },
-        incompatibleEnv
+        incompatibleEnv,
       )
       expect(withBan).toEqual([
         {
           type: 'banned',
           current_value: 'installed',
-          required_value: 'not_banned'
-        }
+          required_value: 'not_banned',
+        },
       ])
     })
 
@@ -79,14 +79,14 @@ describe('conflictUtils', () => {
           supported_os: undefined,
           supported_accelerators: undefined,
           isBanned: false,
-          isPending: false
+          isPending: false,
         },
         {
           comfyui_version: undefined,
           frontend_version: undefined,
           os: undefined,
-          accelerator: undefined
-        }
+          accelerator: undefined,
+        },
       )
 
       expect(conflicts).toEqual([])
@@ -100,14 +100,14 @@ describe('conflictUtils', () => {
           supported_os: ['Linux'],
           supported_accelerators: ['CUDA'],
           isBanned: false,
-          isPending: false
+          isPending: false,
         },
         {
           comfyui_version: undefined,
           frontend_version: undefined,
           os: undefined,
-          accelerator: undefined
-        }
+          accelerator: undefined,
+        },
       )
 
       expect(conflicts.map((c) => c.type)).toEqual(['os', 'accelerator'])
@@ -120,7 +120,7 @@ describe('conflictUtils', () => {
       expect(result).toEqual({
         type: 'banned',
         current_value: 'installed',
-        required_value: 'not_banned'
+        required_value: 'not_banned',
       })
     })
 
@@ -141,7 +141,7 @@ describe('conflictUtils', () => {
       expect(result).toEqual({
         type: 'pending',
         current_value: 'installed',
-        required_value: 'not_pending'
+        required_value: 'not_pending',
       })
     })
 
@@ -163,10 +163,10 @@ describe('conflictUtils', () => {
           package_name: 'mypack@1_0_3',
           package_id: 'mypack@1_0_3',
           conflicts: [
-            { type: 'os', current_value: 'Windows', required_value: 'Linux' }
+            { type: 'os', current_value: 'Windows', required_value: 'Linux' },
           ],
           has_conflict: true,
-          is_compatible: false
+          is_compatible: false,
         },
         {
           package_name: 'mypack',
@@ -175,12 +175,12 @@ describe('conflictUtils', () => {
             {
               type: 'comfyui_version',
               current_value: '1.0.0',
-              required_value: '>=2.0.0'
-            }
+              required_value: '>=2.0.0',
+            },
           ],
           has_conflict: true,
-          is_compatible: false
-        }
+          is_compatible: false,
+        },
       ]
 
       const result = consolidateConflictsByPackage(conflicts)
@@ -196,7 +196,7 @@ describe('conflictUtils', () => {
       const duplicateConflict: ConflictDetail = {
         type: 'os',
         current_value: 'Windows',
-        required_value: 'Linux'
+        required_value: 'Linux',
       }
 
       const conflicts: ConflictDetectionResult[] = [
@@ -205,15 +205,15 @@ describe('conflictUtils', () => {
           package_id: 'pack',
           conflicts: [duplicateConflict],
           has_conflict: true,
-          is_compatible: false
+          is_compatible: false,
         },
         {
           package_name: 'pack@version',
           package_id: 'pack@version',
           conflicts: [duplicateConflict],
           has_conflict: true,
-          is_compatible: false
-        }
+          is_compatible: false,
+        },
       ]
 
       const result = consolidateConflictsByPackage(conflicts)
@@ -229,8 +229,8 @@ describe('conflictUtils', () => {
           package_id: 'compatible-pack',
           conflicts: [],
           has_conflict: false,
-          is_compatible: true
-        }
+          is_compatible: true,
+        },
       ]
 
       const result = consolidateConflictsByPackage(conflicts)
@@ -252,10 +252,10 @@ describe('conflictUtils', () => {
           package_name: 'mynode@1_0_0',
           package_id: 'mynode@1_0_0',
           conflicts: [
-            { type: 'os', current_value: 'Windows', required_value: 'Linux' }
+            { type: 'os', current_value: 'Windows', required_value: 'Linux' },
           ],
           has_conflict: true,
-          is_compatible: false
+          is_compatible: false,
         },
         {
           package_name: 'mynode@2_0_0',
@@ -264,11 +264,11 @@ describe('conflictUtils', () => {
             {
               type: 'accelerator',
               current_value: 'CPU',
-              required_value: 'CUDA'
-            }
+              required_value: 'CUDA',
+            },
           ],
           has_conflict: true,
-          is_compatible: false
+          is_compatible: false,
         },
         {
           package_name: 'mynode',
@@ -277,12 +277,12 @@ describe('conflictUtils', () => {
             {
               type: 'comfyui_version',
               current_value: '1.0.0',
-              required_value: '>=2.0.0'
-            }
+              required_value: '>=2.0.0',
+            },
           ],
           has_conflict: true,
-          is_compatible: false
-        }
+          is_compatible: false,
+        },
       ]
 
       const result = consolidateConflictsByPackage(conflicts)
@@ -293,17 +293,17 @@ describe('conflictUtils', () => {
       expect(result[0].conflicts).toContainEqual({
         type: 'os',
         current_value: 'Windows',
-        required_value: 'Linux'
+        required_value: 'Linux',
       })
       expect(result[0].conflicts).toContainEqual({
         type: 'accelerator',
         current_value: 'CPU',
-        required_value: 'CUDA'
+        required_value: 'CUDA',
       })
       expect(result[0].conflicts).toContainEqual({
         type: 'comfyui_version',
         current_value: '1.0.0',
-        required_value: '>=2.0.0'
+        required_value: '>=2.0.0',
       })
     })
   })

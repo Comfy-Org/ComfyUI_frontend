@@ -82,7 +82,7 @@ export class StrokeProcessor {
     const { points, remainder } = resampleSegment(
       densePoints,
       this.spacing,
-      this.remainder
+      this.remainder,
     )
 
     this.remainder = remainder

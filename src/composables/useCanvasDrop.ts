@@ -41,7 +41,7 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
           const pos: Point = [...basePos]
           pos[1] += LiteGraph.NODE_TITLE_HEIGHT
           withNodeAddSource('sidebar_drag', () =>
-            litegraphService.addNodeOnGraph(nodeDef, { pos })
+            litegraphService.addNodeOnGraph(nodeDef, { pos }),
           )
         } else if (node.data instanceof ComfyModelDef) {
           const model = node.data
@@ -51,7 +51,7 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
           let targetGraphNode: LGraphNode | null = null
           if (nodeAtPos) {
             const providers = modelToNodeStore.getAllNodeProviders(
-              model.directory
+              model.directory,
             )
             for (const provider of providers) {
               if (provider.nodeDef.name === nodeAtPos.comfyClass) {
@@ -64,7 +64,7 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
             const provider = modelToNodeStore.getNodeProvider(model.directory)
             if (provider) {
               targetGraphNode = withNodeAddSource('sidebar_drag', () =>
-                litegraphService.addNodeOnGraph(provider.nodeDef, { pos })
+                litegraphService.addNodeOnGraph(provider.nodeDef, { pos }),
               )
               targetProvider = provider
             }
@@ -72,7 +72,7 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
           if (targetGraphNode && targetProvider) {
             const { key } = targetProvider
             const widget = targetGraphNode.widgets?.find((widget) =>
-              matchesWidgetName(widget.name, key)
+              matchesWidgetName(widget.name, key),
             )
             if (widget) {
               widget.value = model.file_name
@@ -83,6 +83,6 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
           await workflowService.insertWorkflow(workflow, { position: basePos })
         }
       }
-    }
+    },
   })
 }

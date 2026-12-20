@@ -4,7 +4,7 @@ import { resolveOverrideWithRequirements } from '@/utils/featureFlagOverrideRequ
 const FF_PREFIX = 'ff:'
 
 export function getDevOverride<T>(
-  flagKey: string & { readonly valueType?: T }
+  flagKey: string & { readonly valueType?: T },
 ): T | undefined {
   if (!import.meta.env.DEV) return undefined
   return resolveOverrideWithRequirements(flagKey, readStoredOverride) as

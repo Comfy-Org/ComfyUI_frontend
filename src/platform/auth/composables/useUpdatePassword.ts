@@ -25,7 +25,7 @@ export function useUpdatePassword(requestSignIn: () => Promise<boolean>) {
       const confirmed = await dialogService.confirm({
         title: t('auth.reauthRequired.title'),
         message: t('auth.reauthRequired.message'),
-        type: 'default'
+        type: 'default',
       })
 
       if (!confirmed) {
@@ -37,7 +37,7 @@ export function useUpdatePassword(requestSignIn: () => Promise<boolean>) {
       if (await requestSignIn()) {
         await retry(...args)
       }
-    }
+    },
   }
 
   return wrapWithErrorHandlingAsync(
@@ -45,11 +45,11 @@ export function useUpdatePassword(requestSignIn: () => Promise<boolean>) {
       await authStore.updatePassword(newPassword)
       toast.success(t('auth.passwordUpdate.success'), {
         description: t('auth.passwordUpdate.successDetail'),
-        duration: 5000
+        duration: 5000,
       })
     },
     reportError,
     undefined,
-    [reauthenticationRecovery]
+    [reauthenticationRecovery],
   )
 }

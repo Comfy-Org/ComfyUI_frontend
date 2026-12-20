@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import type { CoachStep } from './onboardingTours'
 import { reduceTour } from './tourState'
@@ -11,10 +11,10 @@ const STEPS: CoachStep[] = [
   { kind: 'spotlight', name: 'one', placement: 'center' },
   { kind: 'spotlight', name: 'two', placement: 'center' },
   { kind: 'spotlight', name: 'three', placement: 'center' },
-  { kind: 'spotlight', name: 'four', placement: 'center' }
+  { kind: 'spotlight', name: 'four', placement: 'center' },
 ]
 const LATE_STEPS: CoachStep[] = [
-  { kind: 'spotlight', name: 'late', placement: 'center' }
+  { kind: 'spotlight', name: 'late', placement: 'center' },
 ]
 
 const STATES = {
@@ -26,7 +26,7 @@ const STATES = {
     tour: 'appMode',
     run: RUN,
     steps: STEPS,
-    fromIdx: 0
+    fromIdx: 0,
   },
   entering: {
     phase: 'entering',
@@ -34,9 +34,15 @@ const STATES = {
     run: RUN,
     steps: STEPS,
     fromIdx: 1,
-    toIdx: 2
+    toIdx: 2,
   },
-  showing: { phase: 'showing', tour: 'appMode', run: RUN, steps: STEPS, idx: 3 }
+  showing: {
+    phase: 'showing',
+    tour: 'appMode',
+    run: RUN,
+    steps: STEPS,
+    idx: 3,
+  },
 } as const satisfies Record<string, TourState>
 
 const EVENTS = {
@@ -48,7 +54,7 @@ const EVENTS = {
   targetAwaited: { type: 'targetAwaited', run: RUN, fromIdx: 3 },
   stepEntering: { type: 'stepEntering', run: RUN, toIdx: 2 },
   stepShown: { type: 'stepShown', run: RUN, idx: 1 },
-  ended: { type: 'ended', run: RUN }
+  ended: { type: 'ended', run: RUN },
 } as const satisfies Record<string, TourEvent>
 
 type PhaseName = keyof typeof STATES
@@ -64,7 +70,7 @@ const TRANSITIONS: Record<PhaseName, Record<EventName, PhaseName | null>> = {
     targetAwaited: null,
     stepEntering: null,
     stepShown: null,
-    ended: null
+    ended: null,
   },
   committed: {
     committed: null,
@@ -75,7 +81,7 @@ const TRANSITIONS: Record<PhaseName, Record<EventName, PhaseName | null>> = {
     targetAwaited: null,
     stepEntering: null,
     stepShown: null,
-    ended: null
+    ended: null,
   },
   resolving: {
     committed: null,
@@ -86,7 +92,7 @@ const TRANSITIONS: Record<PhaseName, Record<EventName, PhaseName | null>> = {
     targetAwaited: null,
     stepEntering: null,
     stepShown: null,
-    ended: 'idle'
+    ended: 'idle',
   },
   waiting: {
     committed: null,
@@ -97,7 +103,7 @@ const TRANSITIONS: Record<PhaseName, Record<EventName, PhaseName | null>> = {
     targetAwaited: 'waiting',
     stepEntering: 'entering',
     stepShown: null,
-    ended: 'idle'
+    ended: 'idle',
   },
   entering: {
     committed: null,
@@ -108,7 +114,7 @@ const TRANSITIONS: Record<PhaseName, Record<EventName, PhaseName | null>> = {
     targetAwaited: 'waiting',
     stepEntering: 'entering',
     stepShown: 'showing',
-    ended: 'idle'
+    ended: 'idle',
   },
   showing: {
     committed: null,
@@ -119,8 +125,8 @@ const TRANSITIONS: Record<PhaseName, Record<EventName, PhaseName | null>> = {
     targetAwaited: 'waiting',
     stepEntering: 'entering',
     stepShown: null,
-    ended: 'idle'
-  }
+    ended: 'idle',
+  },
 }
 
 const phases = Object.keys(STATES) as PhaseName[]
@@ -146,7 +152,7 @@ describe('reduceTour', () => {
     const after = reduceTour(STATES.committed, asking)
     expect(
       after,
-      'a reservation that cannot be cashed in stops the tour it was taken for'
+      'a reservation that cannot be cashed in stops the tour it was taken for',
     ).toMatchObject({ phase: 'resolving', run: RUN })
   })
 
@@ -182,7 +188,7 @@ describe('reduceTour', () => {
 
   it('records both ends of the journey it is entering on', () => {
     const after = reduceTour(STATES.showing, EVENTS.stepEntering)
-    if (after.phase !== 'entering') throw new Error(`entered ${after.phase}`)
+    assert(after.phase === 'entering', `entered ${after.phase}`)
     expect(after.fromIdx).toBe(STATES.showing.idx)
     expect(after.toIdx).toBe(EVENTS.stepEntering.toIdx)
   })
@@ -194,10 +200,10 @@ describe('reduceTour', () => {
 
   it('holds the awaited step on the one already shown', () => {
     const after = reduceTour(STATES.showing, EVENTS.targetAwaited)
-    if (after.phase !== 'waiting') throw new Error(`entered ${after.phase}`)
+    assert(after.phase === 'waiting', `entered ${after.phase}`)
     expect(
       after.fromIdx,
-      'blanking the card while a target is awaited reads as the tour dying'
+      'blanking the card while a target is awaited reads as the tour dying',
     ).toBe(EVENTS.targetAwaited.fromIdx)
   })
 

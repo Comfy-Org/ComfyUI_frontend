@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
@@ -16,7 +17,7 @@ const THREE_D_ASSET: Asset = {
   preview_id: PREVIEW_UUID_SO_MEDIA_3D_TOP_RENDERS_ITS_IMG,
   preview_url: `/api/view?filename=${PREVIEW_FILENAME}&type=output`,
   created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString()
+  updated_at: new Date().toISOString(),
 }
 const THREE_D_CARD_BASENAME = 'output_3d-001'
 
@@ -37,20 +38,20 @@ const test = comfyPageFixture.extend<{
           return route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(makeAssetsResponse([]))
+            body: JSON.stringify(makeAssetsResponse([])),
           })
         }
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(makeAssetsResponse([THREE_D_ASSET]))
+          body: JSON.stringify(makeAssetsResponse([THREE_D_ASSET])),
         })
       })
       await mockViewFiles(page, { [PREVIEW_FILENAME]: {} })
       await use()
       await page.unroute(pattern)
     },
-    { auto: true }
+    { auto: true },
   ],
   stubInputFiles: [
     async ({ page }, use) => {
@@ -59,14 +60,14 @@ const test = comfyPageFixture.extend<{
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify([])
-        })
+          body: JSON.stringify([]),
+        }),
       )
       await use()
       await page.unroute(pattern)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 test.describe(
@@ -74,7 +75,7 @@ test.describe(
   { tag: '@cloud' },
   () => {
     test('dragging the 3D thumbnail image does not throw NotSupportedError', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.assetsTab
       await tab.open()
@@ -84,25 +85,25 @@ test.describe(
       const thumbnail = card.locator('img')
       await expect(thumbnail).toBeVisible()
       const box = await thumbnail.boundingBox()
-      if (!box) throw new Error('3D asset thumbnail has no layout box')
+      assert(box, '3D asset thumbnail has no layout box')
 
       using consoleErrors = collectConsoleErrors(comfyPage.page)
 
       await comfyPage.page.mouse.move(
         box.x + box.width / 2,
-        box.y + box.height / 2
+        box.y + box.height / 2,
       )
       await comfyPage.page.mouse.down()
       await comfyPage.page.mouse.move(box.x + box.width + 40, box.y + 40, {
-        steps: 10
+        steps: 10,
       })
       await comfyPage.page.mouse.up()
       await comfyPage.nextFrame()
 
       const notSupportedErrors = consoleErrors.errors.filter((error) =>
-        error.includes('NotSupportedError')
+        error.includes('NotSupportedError'),
       )
       expect(notSupportedErrors).toEqual([])
     })
-  }
+  },
 )

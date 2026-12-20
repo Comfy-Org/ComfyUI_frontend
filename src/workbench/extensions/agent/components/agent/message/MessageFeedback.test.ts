@@ -13,7 +13,7 @@ vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
   isAssetPreviewSupported: () => false,
-  findOutputAsset: async () => undefined
+  findOutputAsset: async () => undefined,
 }))
 
 const markdownSource = '# Title\n\n**bold** move'
@@ -22,7 +22,7 @@ function renderFeedback(assets?: ReplyAsset[], markdown = markdownSource) {
   const user = userEvent.setup()
   const utils = render(MessageFeedback, {
     props: { markdown, assets },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { user, ...utils }
 }
@@ -36,7 +36,7 @@ describe('MessageFeedback', () => {
         observe() {}
         unobserve() {}
         disconnect() {}
-      }
+      },
     )
     vi.mocked(api.fetchApi).mockReset()
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -64,11 +64,11 @@ describe('MessageFeedback', () => {
     expect(emitted('feedback')).toEqual([['up'], ['down']])
     expect(screen.getByRole('button', { name: 'Helpful' })).toHaveAttribute(
       'aria-pressed',
-      'false'
+      'false',
     )
     expect(screen.getByRole('button', { name: 'Not helpful' })).toHaveAttribute(
       'aria-pressed',
-      'true'
+      'true',
     )
   })
 
@@ -81,9 +81,9 @@ describe('MessageFeedback', () => {
       await user.hover(action)
 
       expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-        label
+        label,
       )
-    }
+    },
   )
 
   it('the primary Copy action copies rendered plain text without opening a menu', async () => {
@@ -113,7 +113,7 @@ describe('MessageFeedback', () => {
     await user.click(copy)
 
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'Copied'
+      'Copied',
     )
   })
 
@@ -137,13 +137,13 @@ describe('MessageFeedback', () => {
     renderFeedback()
 
     expect(
-      screen.queryByRole('button', { name: 'Download assets' })
+      screen.queryByRole('button', { name: 'Download assets' }),
     ).not.toBeInTheDocument()
   })
 
   it('downloads every reply asset from the download action', async () => {
     vi.mocked(api.fetchApi).mockImplementation(
-      async () => new Response(new Blob(['x']))
+      async () => new Response(new Blob(['x'])),
     )
     const createObjectURL = vi.fn(() => 'blob:mock')
     const revokeObjectURL = vi.fn()
@@ -154,23 +154,23 @@ describe('MessageFeedback', () => {
       {
         url: `${origin}/api/view?filename=a.png`,
         filename: 'a.png',
-        kind: 'image'
+        kind: 'image',
       },
       {
         url: `${origin}/api/view?filename=mesh.glb`,
         filename: 'mesh.glb',
-        kind: '3D'
-      }
+        kind: '3D',
+      },
     ])
 
     await user.click(screen.getByRole('button', { name: 'Download assets' }))
 
     await waitFor(() => expect(api.fetchApi).toHaveBeenCalledTimes(2))
     expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=a.png', {
-      onAuthCredential: expect.any(Function)
+      onAuthCredential: expect.any(Function),
     })
     expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=mesh.glb', {
-      onAuthCredential: expect.any(Function)
+      onAuthCredential: expect.any(Function),
     })
     await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledTimes(2))
   })
@@ -191,13 +191,13 @@ describe('MessageFeedback', () => {
       {
         url: `${origin}/api/view?filename=a.png`,
         filename: 'a.png',
-        kind: 'image'
+        kind: 'image',
       },
       {
         url: `${origin}/api/view?filename=b.png`,
         filename: 'b.png',
-        kind: 'image'
-      }
+        kind: 'image',
+      },
     ])
     const download = screen.getByRole('button', { name: 'Download assets' })
 
@@ -205,8 +205,8 @@ describe('MessageFeedback', () => {
 
     await waitFor(() =>
       expect(useToast().error).toHaveBeenCalledWith('Error', {
-        description: '1 download failed'
-      })
+        description: '1 download failed',
+      }),
     )
     await waitFor(() => expect(download).toBeEnabled())
 

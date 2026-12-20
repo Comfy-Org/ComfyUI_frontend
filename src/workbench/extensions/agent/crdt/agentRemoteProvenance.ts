@@ -2,7 +2,7 @@ let liveAgentTurn = false
 
 export function withLiveAgentTurnWrites<T>(
   { isLiveAgentTurn }: { isLiveAgentTurn: boolean },
-  fn: () => T
+  fn: () => T,
 ): T {
   const previous = liveAgentTurn
   liveAgentTurn = isLiveAgentTurn

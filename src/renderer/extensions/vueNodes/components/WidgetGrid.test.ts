@@ -10,7 +10,7 @@ import {
   nextTick,
   ref,
   shallowRef,
-  watchEffect
+  watchEffect,
 } from 'vue'
 import type { Component } from 'vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -56,10 +56,10 @@ class TestResizeObserver implements ResizeObserver {
         [
           fromPartial<ResizeObserverEntry>({
             target: element,
-            borderBoxSize: [{ blockSize, inlineSize: 0 }]
-          })
+            borderBoxSize: [{ blockSize, inlineSize: 0 }],
+          }),
         ],
-        this
+        this,
       )
     }
   }
@@ -71,17 +71,17 @@ vi.mock(
     useSlotLinkInteraction: () => ({
       onClick: vi.fn(),
       onDoubleClick: vi.fn(),
-      onPointerDown: vi.fn()
-    })
-  })
+      onPointerDown: vi.fn(),
+    }),
+  }),
 )
 
 const WidgetStub = markRaw(
   defineComponent({
     props: { invalid: Boolean },
     template:
-      '<div data-testid="widget-wrapper"><input data-testid="widget-control" :aria-invalid="invalid || undefined" /></div>'
-  })
+      '<div data-testid="widget-wrapper"><input data-testid="widget-control" :aria-invalid="invalid || undefined" /></div>',
+  }),
 )
 
 it.for([false, true])(
@@ -96,61 +96,61 @@ it.for([false, true])(
       label: grouped ? 'LoRA #1 model' : 'File',
       get hasError() {
         return error.value
-      }
+      },
     }
     const header = registeredRow(
       {
         name: 'loras.0',
         type: 'dynamic_group_row',
         value: undefined,
-        label: 'LoRA #1'
+        label: 'LoRA #1',
       },
-      WidgetDynamicGroupRow
+      WidgetDynamicGroupRow,
     )
     const { unmount } = renderGrid(grouped ? [header, row] : [row], false)
     expect(screen.getByTestId('widget-control')).not.toHaveAttribute(
-      'aria-invalid'
+      'aria-invalid',
     )
 
     missing.value = true
     await nextTick()
     expect(screen.getByTestId('widget-control')).toHaveAttribute(
       'aria-invalid',
-      'true'
+      'true',
     )
 
     missing.value = false
     await nextTick()
     expect(screen.getByTestId('widget-control')).not.toHaveAttribute(
-      'aria-invalid'
+      'aria-invalid',
     )
     unmount()
-  }
+  },
 )
 
 const AttrsDroppingWidgetStub = defineComponent({
   inheritAttrs: false,
-  template: '<div><input data-testid="widget-control" /></div>'
+  template: '<div><input data-testid="widget-control" /></div>',
 })
 
 const InputSlotStub = defineComponent({
   props: {
     index: { type: Number, required: true },
     slotData: { type: Object, required: true },
-    standalone: { type: Boolean, default: false }
+    standalone: { type: Boolean, default: false },
   },
   template:
-    '<div data-testid="input-slot" :data-index="index" :data-name="slotData.name" :data-standalone="standalone" />'
+    '<div data-testid="input-slot" :data-index="index" :data-name="slotData.name" :data-standalone="standalone" />',
 })
 
 const AppInputStub = defineComponent({
   props: {
-    name: { type: String, required: true }
+    name: { type: String, required: true },
   },
   template: `
     <div data-testid="app-input" :data-widget-name="name"><slot /></div>
     <span data-testid="app-input-sibling" />
-  `
+  `,
 })
 
 function registeredRow(
@@ -158,7 +158,7 @@ function registeredRow(
     name: string
     type: string
   },
-  vueComponent: Component
+  vueComponent: Component,
 ): WidgetGridItem {
   return {
     renderKey: init.name,
@@ -169,7 +169,7 @@ function registeredRow(
     value: init.value,
     label: init.label,
     disabled: init.disabled,
-    vueComponent: markRaw(vueComponent)
+    vueComponent: markRaw(vueComponent),
   }
 }
 
@@ -183,10 +183,10 @@ function widget(name: string, type: string, index: number): WidgetGridItem {
       index,
       linked: false,
       promoted: false,
-      type: 'FLOAT'
+      type: 'FLOAT',
     },
     visible: true,
-    vueComponent: WidgetStub
+    vueComponent: WidgetStub,
   }
 }
 
@@ -196,18 +196,18 @@ function renderGrid(processedWidgets: WidgetGridItem[], syncLayout = true) {
       nodeId: toNodeId(1),
       nodeType: 'TestNode',
       syncLayout,
-      processedWidgets
+      processedWidgets,
     },
     global: {
       plugins: [
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: { g: { inputTooltip: 'Input: {name}' } } }
-        })
+          messages: { en: { g: { inputTooltip: 'Input: {name}' } } },
+        }),
       ],
-      stubs: { AppInput: AppInputStub }
-    }
+      stubs: { AppInput: AppInputStub },
+    },
   })
 }
 
@@ -218,25 +218,25 @@ function renderBodyGrid(processedWidgets: WidgetGridItem[], syncLayout = true) {
     slotItems: shallowRef(),
     widgetItems,
     rowOf: () => ({ y: 40, height: 57 }),
-    reportContentHeight
+    reportContentHeight,
   }
   const result = render(WidgetGrid, {
     props: {
       nodeId: toNodeId(1),
       nodeType: 'TestNode',
       syncLayout,
-      processedWidgets
+      processedWidgets,
     },
     global: {
       plugins: [testI18n],
       provide: { [vueNodeBodyKey]: body },
-      stubs: { AppInput: AppInputStub }
-    }
+      stubs: { AppInput: AppInputStub },
+    },
   })
   return {
     ...result,
     bodyItems: () => widgetItems.value?.(),
-    reportContentHeight
+    reportContentHeight,
   }
 }
 
@@ -247,7 +247,7 @@ describe('WidgetGrid', () => {
     useCanvasStore().canvas = fromPartial({
       canvas: document.createElement('canvas'),
       graph: fromPartial({ rootGraph: { id: 'widget-grid-graph' } }),
-      setDirty: vi.fn()
+      setDirty: vi.fn(),
     })
     useCanvasStore().linearMode = false
     layoutStore.resetForTests()
@@ -263,24 +263,24 @@ describe('WidgetGrid', () => {
           {
             ...widget('size', 'unknown', 0),
             label: 'Width & "Height"',
-            sizing: { kind: 'growable', minHeight: 60, minWidth: 0 }
-          }
-        ]
+            sizing: { kind: 'growable', minHeight: 60, minWidth: 0 },
+          },
+        ],
       },
       global: {
         plugins: [testI18n],
         provide: {
           [growableRegionsKey]: {
             heightOf: () => undefined,
-            handle: computed(() => ({ start: vi.fn(), reset: vi.fn() }))
-          }
+            handle: computed(() => ({ start: vi.fn(), reset: vi.fn() })),
+          },
         },
-        stubs: { AppInput: AppInputStub }
-      }
+        stubs: { AppInput: AppInputStub },
+      },
     })
 
     expect(
-      screen.getByRole('separator', { name: 'Resize Width & "Height" height' })
+      screen.getByRole('separator', { name: 'Resize Width & "Height" height' }),
     ).toBeInTheDocument()
   })
 
@@ -289,7 +289,7 @@ describe('WidgetGrid', () => {
     renderGrid([
       {
         ...widget('seed', 'textarea', 0),
-        sizing: { kind: 'fixed', height: 23 }
+        sizing: { kind: 'fixed', height: 23 },
       },
       {
         ...widget('text', 'unknown', 1),
@@ -297,10 +297,10 @@ describe('WidgetGrid', () => {
           return {
             kind: 'growable' as const,
             minHeight: minHeight.value,
-            minWidth: 0
+            minWidth: 0,
           }
-        }
-      }
+        },
+      },
     ])
 
     const [fixedRow, declaredRow] = screen.getAllByTestId('node-widget')
@@ -317,7 +317,7 @@ describe('WidgetGrid', () => {
   it('hands its rows to the node body, as a socket once a connection hides the control', async () => {
     const sizing = { kind: 'fixed' as const, height: 24 }
     const { bodyItems, rerender } = renderBodyGrid([
-      { ...widget('width', 'number', 0), sizing }
+      { ...widget('width', 'number', 0), sizing },
     ])
 
     expect(bodyItems()).toEqual([
@@ -327,8 +327,8 @@ describe('WidgetGrid', () => {
         input: 0,
         growable: false,
         sizing,
-        userHeight: undefined
-      }
+        userHeight: undefined,
+      },
     ])
 
     await rerender({
@@ -336,9 +336,9 @@ describe('WidgetGrid', () => {
         {
           ...widget('width', 'number', 0),
           visible: false,
-          suppressedByConnection: true
-        }
-      ]
+          suppressedByConnection: true,
+        },
+      ],
     })
 
     expect(bodyItems()).toEqual([{ kind: 'socket', key: 'width', input: 0 }])
@@ -348,8 +348,8 @@ describe('WidgetGrid', () => {
     renderBodyGrid([
       {
         ...widget('text', 'unknown', 0),
-        sizing: { kind: 'growable', minHeight: 30, minWidth: 0 }
-      }
+        sizing: { kind: 'growable', minHeight: 30, minWidth: 0 },
+      },
     ])
 
     expect(screen.getByTestId('node-widget').style.height).toBe('57px')
@@ -357,7 +357,7 @@ describe('WidgetGrid', () => {
 
   it('reports the content height of a control that declares no sizing, until it detaches', async () => {
     const { reportContentHeight } = renderBodyGrid([
-      widget('width', 'number', 0)
+      widget('width', 'number', 0),
     ])
     await nextTick()
     const observer = observers.find(({ elements }) => elements.size > 0)
@@ -382,7 +382,7 @@ describe('WidgetGrid', () => {
   it('restores controls when disconnected', async () => {
     const item = widget('prompt', 'text', 0)
     const { rerender } = renderGrid([
-      { ...item, visible: false, suppressedByConnection: true }
+      { ...item, visible: false, suppressedByConnection: true },
     ])
     expect(screen.queryByTestId('widget-control')).not.toBeInTheDocument()
 
@@ -395,7 +395,7 @@ describe('WidgetGrid', () => {
   it.for([
     { label: 'LoRA #1 model', displayed: 'model', first: 0 },
     { label: 'My model', displayed: 'My model', first: 0 },
-    { label: 'LoRA #1 model', displayed: 'LoRA #1 model', first: 1 }
+    { label: 'LoRA #1 model', displayed: 'LoRA #1 model', first: 1 },
   ])(
     'displays $displayed while keeping the accessible name $label',
     ({ label, displayed, first }) => {
@@ -405,9 +405,9 @@ describe('WidgetGrid', () => {
             name: 'loras.0',
             type: 'dynamic_group_row',
             value: undefined,
-            label: 'LoRA #1'
+            label: 'LoRA #1',
           },
-          WidgetDynamicGroupRow
+          WidgetDynamicGroupRow,
         ),
         registeredRow(
           {
@@ -415,18 +415,18 @@ describe('WidgetGrid', () => {
             type: 'combo',
             value: 'A',
             label,
-            options: { values: ['A', 'B'] }
+            options: { values: ['A', 'B'] },
           },
-          WidgetSelectDefault
-        )
+          WidgetSelectDefault,
+        ),
       ]
       renderGrid(items.slice(first), false)
 
       expect(
-        screen.getByTestId('widget-layout-field-label').textContent.trim()
+        screen.getByTestId('widget-layout-field-label').textContent.trim(),
       ).toBe(displayed)
       expect(screen.getByRole('combobox', { name: label })).toBeVisible()
-    }
+    },
   )
 
   it.for([0, 1])(
@@ -445,14 +445,14 @@ describe('WidgetGrid', () => {
                   type: 'dynamic_group_row',
                   value: undefined,
                   label: `LoRA #${index + 1}`,
-                  disabled: rows.value.length <= min
+                  disabled: rows.value.length <= min,
                 },
-                WidgetDynamicGroupRow
+                WidgetDynamicGroupRow,
               ),
               renderKey: `${id}-header`,
               updateHandler: () => {
                 rows.value = rows.value.filter((row) => row !== id)
-              }
+              },
             },
             {
               ...registeredRow(
@@ -461,22 +461,22 @@ describe('WidgetGrid', () => {
                   type: 'combo',
                   value: id,
                   label: 'Model',
-                  options: { values: ['A', 'B', 'C'] }
+                  options: { values: ['A', 'B', 'C'] },
                 },
-                WidgetSelectDefault
+                WidgetSelectDefault,
               ),
-              renderKey: `${id}-model`
-            }
+              renderKey: `${id}-model`,
+            },
           ]),
           registeredRow(
             {
               name: 'loras.$add',
               type: 'button',
               value: undefined,
-              label: 'Add LoRA'
+              label: 'Add LoRA',
             },
-            WidgetButton
-          )
+            WidgetButton,
+          ),
         ]
       })
       const Host = defineComponent({
@@ -484,40 +484,40 @@ describe('WidgetGrid', () => {
           h(WidgetGrid, {
             processedWidgets: items.value,
             nodeType: 'TestNode',
-            syncLayout: false
-          })
+            syncLayout: false,
+          }),
       })
       render(Host, {
         global: {
           plugins: [testI18n],
-          stubs: { AppInput: AppInputStub, InputSlot: InputSlotStub }
-        }
+          stubs: { AppInput: AppInputStub, InputSlot: InputSlotStub },
+        },
       })
 
       for (const index of [1, 2, 3]) {
         const group = screen.getByRole('group', { name: `LoRA #${index}` })
         expect(
-          within(group).getByRole('combobox', { name: 'Model' })
+          within(group).getByRole('combobox', { name: 'Model' }),
         ).toBeInTheDocument()
       }
       screen.getByRole('button', { name: 'Remove LoRA #2' }).focus()
       await user.keyboard('{Enter}')
       expect(
-        screen.getByRole('button', { name: 'Remove LoRA #2' })
+        screen.getByRole('button', { name: 'Remove LoRA #2' }),
       ).toHaveFocus()
       expect(
-        screen.queryByRole('group', { name: 'LoRA #3' })
+        screen.queryByRole('group', { name: 'LoRA #3' }),
       ).not.toBeInTheDocument()
       await user.keyboard('{Enter}')
       if (min === 0) {
         expect(
-          screen.getByRole('button', { name: 'Remove LoRA #1' })
+          screen.getByRole('button', { name: 'Remove LoRA #1' }),
         ).toHaveFocus()
         await user.keyboard('{Enter}')
       }
       expect(screen.getByRole('button', { name: 'Add LoRA' })).toHaveFocus()
       expect(screen.queryAllByRole('group')).toHaveLength(min)
-    }
+    },
   )
 
   it('rings advanced widgets on the node but not where the same widget renders alone', () => {
@@ -526,9 +526,9 @@ describe('WidgetGrid', () => {
         name: 'cfg',
         type: 'number',
         value: 7,
-        options: { advanced: true }
+        options: { advanced: true },
       },
-      WidgetInputNumberInput
+      WidgetInputNumberInput,
     )
     assert.exists(row.widgetId)
     const { unmount } = renderGrid([row], false)
@@ -537,11 +537,11 @@ describe('WidgetGrid', () => {
 
     render(WidgetInputNumberInput, {
       props: { widgetId: row.widgetId, modelValue: 7 },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
 
     expect(screen.getByTestId('widget-number-row')).not.toHaveClass(
-      'ring-primary'
+      'ring-primary',
     )
   })
 
@@ -552,9 +552,9 @@ describe('WidgetGrid', () => {
         ...widget('seed', 'number', 0),
         tooltipText: 'Widget value',
         vueComponent: markRaw(
-          defineAsyncComponent(async () => AttrsDroppingWidgetStub)
-        )
-      }
+          defineAsyncComponent(async () => AttrsDroppingWidgetStub),
+        ),
+      },
     ]
     render(
       () =>
@@ -562,18 +562,18 @@ describe('WidgetGrid', () => {
           h(WidgetGrid, {
             nodeId: toNodeId(1),
             nodeType: 'TestNode',
-            processedWidgets
+            processedWidgets,
           }),
-          h(SharedNodeTooltip)
+          h(SharedNodeTooltip),
         ]),
       {
         global: {
           stubs: {
             AppInput: AppInputStub,
-            InputSlot: InputSlotStub
-          }
-        }
-      }
+            InputSlot: InputSlotStub,
+          },
+        },
+      },
     )
 
     await user.hover(await screen.findByTestId('widget-control'))
@@ -581,10 +581,10 @@ describe('WidgetGrid', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Widget value')
     expect(screen.getByTestId('tooltip-content')).toHaveAttribute(
       'data-side',
-      'top'
+      'top',
     )
     await waitFor(() =>
-      expect(screen.getByTestId('tooltip-content').style.animation).toBe('')
+      expect(screen.getByTestId('tooltip-content').style.animation).toBe(''),
     )
   })
 
@@ -592,19 +592,19 @@ describe('WidgetGrid', () => {
     {
       part: 'previous',
       expected: /^Checkpoint$/,
-      hovered: () => screen.getByRole('button', { name: /Previous/ })
+      hovered: () => screen.getByRole('button', { name: /Previous/ }),
     },
     {
       part: 'number input',
       expected: /^Steps Row tip$/,
-      hovered: () => screen.getByRole('spinbutton')
-    }
+      hovered: () => screen.getByRole('spinbutton'),
+    },
   ])(
     'shows $expected over the $part of a widget whose label is truncated',
     async ({ expected, hovered }) => {
       vi.useFakeTimers({ shouldAdvanceTime: false })
       vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(0, 0, 1, 20)
+        new DOMRect(0, 0, 1, 20),
       )
       const processedWidgets = [
         {
@@ -614,19 +614,19 @@ describe('WidgetGrid', () => {
               type: 'combo',
               value: 'B',
               label: 'Checkpoint',
-              options: { values: ['A', 'B', 'C'] }
+              options: { values: ['A', 'B', 'C'] },
             },
-            WidgetSelectDefault
+            WidgetSelectDefault,
           ),
-          tooltipText: ''
+          tooltipText: '',
         },
         {
           ...registeredRow(
             { name: 'steps', type: 'number', value: 20, label: 'Steps' },
-            WidgetInputNumberInput
+            WidgetInputNumberInput,
           ),
-          tooltipText: 'Row tip'
-        }
+          tooltipText: 'Row tip',
+        },
       ]
       render(
         () =>
@@ -634,16 +634,16 @@ describe('WidgetGrid', () => {
             h(WidgetGrid, {
               nodeId: toNodeId(1),
               nodeType: 'TestNode',
-              processedWidgets
+              processedWidgets,
             }),
-            h(SharedNodeTooltip)
+            h(SharedNodeTooltip),
           ]),
         {
           global: {
             plugins: [testI18n],
-            stubs: { AppInput: AppInputStub, InputSlot: InputSlotStub }
-          }
-        }
+            stubs: { AppInput: AppInputStub, InputSlot: InputSlotStub },
+          },
+        },
       )
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
@@ -652,7 +652,7 @@ describe('WidgetGrid', () => {
 
       expect(screen.getByRole('tooltip')).toHaveTextContent(expected)
       expect(screen.queryByTitle('Checkpoint')).toBeNull()
-    }
+    },
   )
 
   it('passes execution errors to the widget control API', () => {
@@ -660,20 +660,20 @@ describe('WidgetGrid', () => {
       props: {
         nodeId: toNodeId(1),
         nodeType: 'TestNode',
-        processedWidgets: [{ ...widget('seed', 'string', 0), hasError: true }]
+        processedWidgets: [{ ...widget('seed', 'string', 0), hasError: true }],
       },
       global: {
-        stubs: { AppInput: AppInputStub, InputSlot: InputSlotStub }
-      }
+        stubs: { AppInput: AppInputStub, InputSlot: InputSlotStub },
+      },
     })
 
     expect(screen.getByTestId('widget-control')).toHaveAttribute(
       'aria-invalid',
-      'true'
+      'true',
     )
     expect(screen.getByTestId('widget-wrapper')).toHaveAttribute(
       'aria-invalid',
-      'true'
+      'true',
     )
     expect(screen.getByTestId('app-input')).not.toHaveAttribute('aria-invalid')
   })
@@ -684,23 +684,23 @@ describe('WidgetGrid', () => {
         ...widget('value_1', 'text', 0),
         label: 'duration',
         visible: false,
-        suppressedByConnection: true
+        suppressedByConnection: true,
       },
       {
         ...widget('hidden_no_slot', 'text', 1),
         visible: false,
         suppressedByConnection: true,
-        slotMetadata: undefined
+        slotMetadata: undefined,
       },
       {
         ...widget('hidden_by_extension', 'text', 2),
-        visible: false
+        visible: false,
       },
       {
         ...widget('hidden_converted', 'converted-widget', 4),
-        visible: false
+        visible: false,
       },
-      widget('steps', 'number', 3)
+      widget('steps', 'number', 3),
     ])
 
     expect(screen.getByText('duration')).toBeVisible()
@@ -715,7 +715,7 @@ describe('WidgetGrid', () => {
     expect(
       screen
         .getAllByTestId('app-input')
-        .map((element) => element.dataset.widgetName)
+        .map((element) => element.dataset.widgetName),
     ).toEqual(['steps'])
   })
 })

@@ -10,8 +10,8 @@ RuleTester.it = it
 const ruleTester = new RuleTester({
   languageOptions: {
     parser: vueParser,
-    parserOptions: { ecmaVersion: 'latest', sourceType: 'module' }
-  }
+    parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+  },
 })
 
 const filename = 'Fixture.vue'
@@ -35,12 +35,18 @@ ruleTester.run(
   <pre> x </pre>
   <!-- fallow-ignore-next-line css-token-drift -->
   <i class="icon-[lucide--x]" />
+  <div
+    :class="[
+      // fallow-ignore-next-line css-token-drift
+      'max-h-[min(64rem,calc(100dvh-3rem))]',
+    ]"
+  />
 </template>
 <script setup lang="ts">
 // script comments belong to comfy/no-comments
 </script>
-`
-      }
+`,
+      },
     ],
     invalid: [
       {
@@ -50,12 +56,13 @@ ruleTester.run(
 <template>
   <!-- Header -->
   <div :class="/* a note */ cls" />
+  <div :class="/* @vue-ignore */ cls" />
   <!-- eslint-disable-next-line vue/no-v-html -- trusted markup -->
   <div v-html="html" />
 </template>
 `,
-        errors: Array.from({ length: 4 }, () => ({ messageId: 'template' }))
-      }
-    ]
-  }
+        errors: Array.from({ length: 5 }, () => ({ messageId: 'template' })),
+      },
+    ],
+  },
 )

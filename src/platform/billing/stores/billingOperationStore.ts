@@ -3,7 +3,7 @@ import type {
   BillingTelemetryEvent,
   BillingTelemetryFailure,
   SubscriptionCheckoutTier,
-  SubscriptionCheckoutType
+  SubscriptionCheckoutType,
 } from '@comfyorg/account-core/billing'
 import { customerCanActHere } from '@comfyorg/account-core/billing'
 import { useEventListener } from '@vueuse/core'
@@ -23,26 +23,26 @@ import { billingApi } from '@/platform/billing/api/billingApi'
 import type {
   BillingAuthenticationState,
   BillingOperationPhase,
-  BillingRecoveryAction
+  BillingRecoveryAction,
 } from '@comfyorg/billing-core'
 import { refreshBilling } from '@/platform/billing/billingRefresh'
 import type {
   ProgressToast,
-  ProgressToastKind
+  ProgressToastKind,
 } from '@/platform/billing/customerAttention'
 import {
   isBlockedOnCustomerPhase,
   isParkedCheckout,
   legacyOperationActionHold,
   needsCustomerAttention,
-  progressToastKind
+  progressToastKind,
 } from '@/platform/billing/customerAttention'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import {
   clearCheckoutJourney,
   getActiveCheckoutJourney,
-  getCheckoutJourneyPaymentIntentSource
+  getCheckoutJourneyPaymentIntentSource,
 } from '@/platform/billing/utils/checkoutJourney'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -61,12 +61,12 @@ const FAILURE_DETAIL_CODES: [string, string[]][] = [
   ['billingOperation.incorrectCvcDetail', ['incorrect_cvc', 'invalid_cvc']],
   [
     'billingOperation.incorrectNumberDetail',
-    ['incorrect_number', 'invalid_number']
+    ['incorrect_number', 'invalid_number'],
   ],
   ['billingOperation.noPaymentMethodDetail', ['reset_now_no_payment_method']],
   [
     'billingOperation.topupMethodIncompatibleDetail',
-    ['topup_currency_incompatible']
+    ['topup_currency_incompatible'],
   ],
   [
     'billingOperation.authenticationFailedDetail',
@@ -76,12 +76,12 @@ const FAILURE_DETAIL_CODES: [string, string[]][] = [
       'payment_intent_authentication_failure',
       'payment_not_completed',
       'payment_method_customer_decline',
-      'payment_intent_payment_attempt_expired'
-    ]
+      'payment_intent_payment_attempt_expired',
+    ],
   ],
   [
     'billingOperation.processingErrorDetail',
-    ['processing_error', 'issuer_not_available', 'try_again_later']
+    ['processing_error', 'issuer_not_available', 'try_again_later'],
   ],
   [
     'billingOperation.paymentDeclinedDetail',
@@ -111,15 +111,15 @@ const FAILURE_DETAIL_CODES: [string, string[]][] = [
       'upgrade_invoice_payment_failed',
       'team_credit_raise_payment_declined',
       'reset_now_payment_declined',
-      'reset_now_invoice_payment_failed'
-    ]
-  ]
+      'reset_now_invoice_payment_failed',
+    ],
+  ],
 ]
 
 const FAILURE_DETAIL_KEYS = new Map(
   FAILURE_DETAIL_CODES.flatMap(([key, codes]) =>
-    codes.map((code) => [code, key] as const)
-  )
+    codes.map((code) => [code, key] as const),
+  ),
 )
 
 function trackLegacyBillingEvent(event: BillingTelemetryEvent) {
@@ -210,7 +210,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
   })
 
   const hasPendingOperations = computed(() =>
-    [...operations.value.values()].some((op) => op.status === 'pending')
+    [...operations.value.values()].some((op) => op.status === 'pending'),
   )
 
   const isSettingUp = computed(() =>
@@ -221,8 +221,8 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         op.authenticationState !== 'failed_retryable' &&
         !isParkedCheckout(op) &&
         op.type === 'subscription' &&
-        op.workspaceId === workspaceStore.activeWorkspaceId
-    )
+        op.workspaceId === workspaceStore.activeWorkspaceId,
+    ),
   )
 
   const isAddingCredits = computed(() =>
@@ -232,8 +232,8 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         op.authenticationState !== 'failed_retryable' &&
         !op.dismissed &&
         op.type === 'topup' &&
-        op.workspaceId === workspaceStore.activeWorkspaceId
-    )
+        op.workspaceId === workspaceStore.activeWorkspaceId,
+    ),
   )
 
   const subscriptionActionOperation = computed(() =>
@@ -241,8 +241,8 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       (op) =>
         op.type === 'subscription' &&
         op.workspaceId === workspaceStore.activeWorkspaceId &&
-        needsCustomerAttention(op)
-    )
+        needsCustomerAttention(op),
+    ),
   )
 
   const topupActionOperation = computed(() =>
@@ -251,8 +251,8 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         op.type === 'topup' &&
         op.workspaceId === workspaceStore.activeWorkspaceId &&
         !op.dismissed &&
-        needsCustomerAttention(op)
-    )
+        needsCustomerAttention(op),
+    ),
   )
 
   function getOperation(opId: string) {
@@ -262,7 +262,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
   function syncProgressToast(
     opId: string,
     type: PaymentOperationType,
-    kind: ProgressToastKind | undefined
+    kind: ProgressToastKind | undefined,
   ) {
     const previous = progressToasts.get(opId)
     if (previous?.kind === kind) return
@@ -299,7 +299,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
 
   function announceStart(
     operation: BillingOperation,
-    metadata: StartOperationMetadata | undefined
+    metadata: StartOperationMetadata | undefined,
   ) {
     if (!isPaymentOperation(operation.type)) return
     if (metadata?.resumed && operation.actionUrl === null) {
@@ -309,13 +309,13 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     syncProgressToast(
       operation.opId,
       operation.type,
-      progressToastKind(operation)
+      progressToastKind(operation),
     )
   }
 
   function syncProgressToastAfterRead(
     before: BillingOperation,
-    after: BillingOperation
+    after: BillingOperation,
   ) {
     if (
       isPaymentOperation(after.type) &&
@@ -329,7 +329,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
 
   function syncProgressToastOnChange(
     before: BillingOperation,
-    after: BillingOperation
+    after: BillingOperation,
   ) {
     if (!isPaymentOperation(after.type)) return
     const kind = progressToastKind(after)
@@ -353,7 +353,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
 
   function adoptPaymentMethodUrl(
     operation: BillingOperation,
-    paymentMethodUrl: string | null
+    paymentMethodUrl: string | null,
   ) {
     if (
       !paymentMethodUrl ||
@@ -367,7 +367,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       ...operation,
       actionUrl: paymentMethodUrl,
       paymentMethodUrl,
-      authenticationRequiredSeen: true
+      authenticationRequiredSeen: true,
     }
     operations.value = new Map(operations.value).set(operation.opId, updated)
     syncProgressToastAfterRead(operation, updated)
@@ -377,7 +377,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     opId: string,
     type: OperationType,
     metadata: StartOperationMetadata | undefined,
-    initialActionUrl: string | undefined
+    initialActionUrl: string | undefined,
   ): BillingOperation {
     const paymentMethodUrl = validateActionUrl(metadata?.paymentMethodUrl)
     const actionUrl = validateActionUrl(initialActionUrl) ?? paymentMethodUrl
@@ -406,7 +406,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         getCheckoutJourneyPaymentIntentSource(opId),
       phase: null,
       downgradeToPersonal: metadata?.downgradeToPersonal,
-      dismissed: false
+      dismissed: false,
     }
     return operation
   }
@@ -415,13 +415,13 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     opId: string,
     type: OperationType,
     metadata?: StartOperationMetadata,
-    initialActionUrl?: string
+    initialActionUrl?: string,
   ): Promise<BillingOperation> {
     const existing = operations.value.get(opId)
     if (existing && existing.status !== 'timeout') {
       adoptPaymentMethodUrl(
         existing,
-        validateActionUrl(metadata?.paymentMethodUrl)
+        validateActionUrl(metadata?.paymentMethodUrl),
       )
       return terminalPromises.get(opId) ?? Promise.resolve(existing)
     }
@@ -431,7 +431,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       opId,
       type,
       metadata,
-      initialActionUrl
+      initialActionUrl,
     )
 
     generations.set(opId, Symbol(opId))
@@ -443,7 +443,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         operation: 'operation',
         stage: 'started',
         outcome: 'pending',
-        operation_type: type
+        operation_type: type,
       })
     }
 
@@ -511,7 +511,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       if (response.status === 'failed') {
         handleFailure(opId, response.error_message ?? null, {
           action: response.recovery_action,
-          retryable: response.retryable
+          retryable: response.retryable,
         })
         return
       }
@@ -527,7 +527,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       updateOperationActionUrl(
         opId,
         validateActionUrl(response.action_url),
-        response.authentication_deadline
+        response.authentication_deadline,
       )
       scheduleNextPoll(opId)
     } catch {
@@ -563,7 +563,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
 
   function isParkedAwaitingCustomer(
     operation: BillingOperation,
-    waitedWithoutActionMs: number
+    waitedWithoutActionMs: number,
   ): boolean {
     if (!isWaitingOnCustomer(operation)) return false
     return (
@@ -593,12 +593,12 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     pausePolling(opId)
     const nextInterval = isParkedAwaitingCustomer(
       operation,
-      trackWaitWithoutAction(operation)
+      trackWaitWithoutAction(operation),
     )
       ? ACTION_REQUIRED_INTERVAL_MS
       : Math.min(
           (intervals.get(opId) ?? INITIAL_INTERVAL_MS) * BACKOFF_MULTIPLIER,
-          MAX_INTERVAL_MS
+          MAX_INTERVAL_MS,
         )
     intervals.set(opId, nextInterval)
 
@@ -636,7 +636,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     operations.value = new Map(operations.value).set(opId, {
       ...operation,
       ...patch,
-      ...(settled && { paymentMethodUrl: null })
+      ...(settled && { paymentMethodUrl: null }),
     })
   }
 
@@ -654,7 +654,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
 
   function updateOperationPhase(
     opId: string,
-    phase: BillingOperationPhase | null
+    phase: BillingOperationPhase | null,
   ) {
     const operation = operations.value.get(opId)
     if (
@@ -668,7 +668,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       ...operation,
       phase,
       blockedOnCustomerSeen:
-        operation.blockedOnCustomerSeen || isBlockedOnCustomerPhase(phase)
+        operation.blockedOnCustomerSeen || isBlockedOnCustomerPhase(phase),
     }
     operations.value = new Map(operations.value).set(opId, updated)
     syncProgressToastOnChange(operation, updated)
@@ -676,7 +676,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
 
   function keptPaymentMethodUrl(
     operation: BillingOperation,
-    polledActionUrl: string | null
+    polledActionUrl: string | null,
   ): string | null {
     const keeps =
       polledActionUrl === null && operation.phase === 'awaiting_payment_method'
@@ -686,7 +686,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
   function updateOperationActionUrl(
     opId: string,
     actionUrl: string | null,
-    authenticationDeadline?: string
+    authenticationDeadline?: string,
   ) {
     const operation = operations.value.get(opId)
     if (!operation || operation.status !== 'pending') return
@@ -698,7 +698,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       paymentMethodUrl,
       authenticationDeadline,
       authenticationRequiredSeen:
-        operation.authenticationRequiredSeen || shownUrl !== null
+        operation.authenticationRequiredSeen || shownUrl !== null,
     }
     operations.value = new Map(operations.value).set(opId, updated)
     syncProgressToastAfterRead(operation, updated)
@@ -723,7 +723,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         reportError(error, {
           surface: 'billing',
           errorType: 'failure_tracking_billing_operation_success_telemetry',
-          context: { billing_op_id: opId }
+          context: { billing_op_id: opId },
         })
       }
 
@@ -733,19 +733,19 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       if (operation.type === 'subscription') {
         await Promise.allSettled([
           refreshBilling('subscription'),
-          capabilities.refresh()
+          capabilities.refresh(),
         ])
       } else {
         await Promise.allSettled([
           refreshBilling('account'),
-          capabilities.refresh()
+          capabilities.refresh(),
         ])
       }
 
       if (operation.type === 'cancel') {
         if (operation.workspaceId) {
           useWorkspaceBillingStateStore().updateSummary(operation.workspaceId, {
-            isSubscribed: false
+            isSubscribed: false,
           })
         }
         return
@@ -766,7 +766,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       reportError(error, {
         surface: 'billing',
         errorType: 'failure_handling_billing_operation_success',
-        context: { billing_op_id: opId }
+        context: { billing_op_id: opId },
       })
       throw error
     } finally {
@@ -788,7 +788,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       cycle: operation.cycle,
       checkout_type: operation.checkoutType,
       payment_intent_source: operation.paymentIntentSource,
-      duration_ms: operationDurationMs
+      duration_ms: operationDurationMs,
     })
 
     if (
@@ -805,7 +805,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         checkout_type: operation.checkoutType,
         payment_intent_source: operation.paymentIntentSource,
         billing_op_id: opId,
-        duration_ms: durationMs
+        duration_ms: durationMs,
       })
       if (!operation.downgradeToPersonal) {
         telemetry?.trackMonthlySubscriptionSucceeded({
@@ -813,7 +813,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
           cycle: operation.cycle,
           checkout_type: operation.checkoutType,
           payment_intent_source: operation.paymentIntentSource,
-          billing_op_id: opId
+          billing_op_id: opId,
         })
       }
     } else if (
@@ -826,7 +826,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         outcome: 'success',
         billing_op_id: opId,
         payment_intent_source: operation.paymentIntentSource,
-        duration_ms: now - operation.businessAttemptStartedAt
+        duration_ms: now - operation.businessAttemptStartedAt,
       })
     }
     if (operation.downgradeToPersonal) {
@@ -838,7 +838,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         member_removal_failures:
           operation.downgradeToPersonal.memberRemovalFailures,
         target_tier: operation.downgradeToPersonal.targetTier,
-        duration_ms: now - operation.downgradeToPersonal.startedAt
+        duration_ms: now - operation.downgradeToPersonal.startedAt,
       })
     }
   }
@@ -846,7 +846,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
   function handleFailure(
     opId: string,
     errorMessage: string | null,
-    recovery?: FailureRecovery
+    recovery?: FailureRecovery,
   ) {
     const operation = operations.value.get(opId)
     if (!operation) return
@@ -858,7 +858,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     const detail = billingFailureDetail(
       operation.type,
       errorMessage,
-      chargesACard ? recovery : undefined
+      chargesACard ? recovery : undefined,
     )
 
     updateOperationStatus(opId, 'failed', detail ?? defaultMessage)
@@ -870,7 +870,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       : categorizePollFailure(
           operation.type,
           errorMessage,
-          Boolean(operation.downgradeToPersonal)
+          Boolean(operation.downgradeToPersonal),
         )
     trackLegacyBillingEvent({
       operation: 'operation',
@@ -883,7 +883,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       checkout_type: operation.checkoutType,
       payment_intent_source: operation.paymentIntentSource,
       failure_category: failureCategory,
-      duration_ms: now - operation.operationStartedAt
+      duration_ms: now - operation.operationStartedAt,
     })
     if (
       operation.type === 'subscription' &&
@@ -899,7 +899,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         payment_intent_source: operation.paymentIntentSource,
         billing_op_id: opId,
         failure_category: failureCategory,
-        duration_ms: now - operation.businessAttemptStartedAt
+        duration_ms: now - operation.businessAttemptStartedAt,
       })
     } else if (
       operation.type === 'topup' &&
@@ -912,7 +912,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         billing_op_id: opId,
         payment_intent_source: operation.paymentIntentSource,
         failure_category: failureCategory,
-        duration_ms: now - operation.businessAttemptStartedAt
+        duration_ms: now - operation.businessAttemptStartedAt,
       })
     }
     if (operation.downgradeToPersonal) {
@@ -925,14 +925,14 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
           operation.downgradeToPersonal.memberRemovalFailures,
         target_tier: operation.downgradeToPersonal.targetTier,
         failure_category: failureCategory,
-        duration_ms: now - operation.downgradeToPersonal.startedAt
+        duration_ms: now - operation.downgradeToPersonal.startedAt,
       })
     }
 
     if (isPaymentOperation(operation.type) && !superseded) {
       toast.error(defaultMessage, {
         description: detail ?? undefined,
-        duration: 7000
+        duration: 7000,
       })
     }
 
@@ -948,7 +948,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       canRetryAuthentication: false,
       isAuthenticating: false,
       errorMessage: null,
-      actionUrl: null
+      actionUrl: null,
     })
     cleanup(opId)
 
@@ -964,7 +964,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       checkout_type: operation.checkoutType,
       payment_intent_source: operation.paymentIntentSource,
       failure_category: 'reconciliation_needed',
-      duration_ms: now - operation.operationStartedAt
+      duration_ms: now - operation.operationStartedAt,
     })
     if (
       operation.type === 'subscription' &&
@@ -980,7 +980,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         payment_intent_source: operation.paymentIntentSource,
         billing_op_id: opId,
         failure_category: 'reconciliation_needed',
-        duration_ms: now - operation.businessAttemptStartedAt
+        duration_ms: now - operation.businessAttemptStartedAt,
       })
     } else if (
       operation.type === 'topup' &&
@@ -993,7 +993,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         billing_op_id: opId,
         payment_intent_source: operation.paymentIntentSource,
         failure_category: 'reconciliation_needed',
-        duration_ms: now - operation.businessAttemptStartedAt
+        duration_ms: now - operation.businessAttemptStartedAt,
       })
     }
     if (operation.downgradeToPersonal) {
@@ -1006,7 +1006,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
           operation.downgradeToPersonal.memberRemovalFailures,
         target_tier: operation.downgradeToPersonal.targetTier,
         failure_category: 'reconciliation_needed',
-        duration_ms: now - operation.downgradeToPersonal.startedAt
+        duration_ms: now - operation.downgradeToPersonal.startedAt,
       })
     }
     resolveTerminal(opId)
@@ -1033,7 +1033,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       checkout_type: operation.checkoutType,
       payment_intent_source: operation.paymentIntentSource,
       failure_category: 'poll_timeout',
-      duration_ms: now - operation.operationStartedAt
+      duration_ms: now - operation.operationStartedAt,
     })
     if (
       operation.type === 'subscription' &&
@@ -1049,7 +1049,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         payment_intent_source: operation.paymentIntentSource,
         billing_op_id: opId,
         failure_category: 'poll_timeout',
-        duration_ms: now - operation.businessAttemptStartedAt
+        duration_ms: now - operation.businessAttemptStartedAt,
       })
     } else if (
       operation.type === 'topup' &&
@@ -1062,7 +1062,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         billing_op_id: opId,
         payment_intent_source: operation.paymentIntentSource,
         failure_category: 'poll_timeout',
-        duration_ms: now - operation.businessAttemptStartedAt
+        duration_ms: now - operation.businessAttemptStartedAt,
       })
     }
     if (operation.downgradeToPersonal) {
@@ -1075,7 +1075,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
           operation.downgradeToPersonal.memberRemovalFailures,
         target_tier: operation.downgradeToPersonal.targetTier,
         failure_category: 'poll_timeout',
-        duration_ms: now - operation.downgradeToPersonal.startedAt
+        duration_ms: now - operation.downgradeToPersonal.startedAt,
       })
     }
 
@@ -1089,7 +1089,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
   function categorizePollFailure(
     type: OperationType,
     errorMessage: string | null,
-    isZeroPaymentOperation: boolean
+    isZeroPaymentOperation: boolean,
   ): BillingTelemetryFailure['failure_category'] {
     if (!isPaymentOperation(type) || isZeroPaymentOperation)
       return 'api_rejected'
@@ -1111,7 +1111,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
   function billingFailureDetail(
     type: OperationType,
     errorMessage: string | null,
-    recovery?: FailureRecovery
+    recovery?: FailureRecovery,
   ) {
     const detailKey = errorMessage && FAILURE_DETAIL_KEYS.get(errorMessage)
     if (detailKey) return t(detailKey)
@@ -1125,7 +1125,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       return t(
         recovery.retryable === false
           ? 'billingOperation.authenticatePaymentBlockedDetail'
-          : 'billingOperation.authenticatePaymentDetail'
+          : 'billingOperation.authenticatePaymentDetail',
       )
     }
     if (type === 'subscription')
@@ -1156,7 +1156,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
   function updateOperationStatus(
     opId: string,
     status: OperationStatus,
-    errorMessage: string | null
+    errorMessage: string | null,
   ) {
     const operation = operations.value.get(opId)
     if (!operation) return
@@ -1169,7 +1169,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       paymentMethodUrl: null,
       authenticationState: null,
       canRetryAuthentication: false,
-      isAuthenticating: false
+      isAuthenticating: false,
     }
     operations.value = new Map(operations.value).set(opId, updated)
   }
@@ -1216,6 +1216,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     getOperation,
     startOperation,
     clearOperation,
-    dismissOperation
+    dismissOperation,
   }
 })

@@ -4,12 +4,12 @@ import type {
   Asset,
   ListAssetsResponse,
   SeedAssetsResponse,
-  UpdateAssetData
+  UpdateAssetData,
 } from '@comfyorg/ingest-types'
 import {
   generateModels,
   generateInputFiles,
-  generateOutputAssets
+  generateOutputAssets,
 } from '@e2e/fixtures/data/assetFixtures'
 
 interface MutationRecord {
@@ -48,7 +48,7 @@ function addAssets(config: AssetConfig, newAssets: Asset[]): AssetConfig {
 }
 export function withModels(
   countOrAssets: number | Asset[],
-  category: 'checkpoints' | 'loras' | 'vae' | 'embeddings' = 'checkpoints'
+  category: 'checkpoints' | 'loras' | 'vae' | 'embeddings' = 'checkpoints',
 ): AssetOperator {
   return (config) => {
     const assets =
@@ -70,7 +70,7 @@ export function withInputFiles(countOrAssets: number | Asset[]): AssetOperator {
 }
 
 export function withOutputAssets(
-  countOrAssets: number | Asset[]
+  countOrAssets: number | Asset[],
 ): AssetOperator {
   return (config) => {
     const assets =
@@ -90,7 +90,7 @@ export function withPagination(options: PaginationOptions): AssetOperator {
 }
 
 export function withUploadResponse(
-  response: Record<string, unknown>
+  response: Record<string, unknown>,
 ): AssetOperator {
   return (config) => ({ ...config, uploadResponse: response })
 }
@@ -106,7 +106,7 @@ export class AssetHelper {
 
   constructor(
     private readonly page: Page,
-    config: AssetConfig = emptyConfig()
+    config: AssetConfig = emptyConfig(),
   ) {
     this.store = new Map(config.assets)
     this.paginationOptions = config.pagination
@@ -133,7 +133,7 @@ export class AssetHelper {
           method,
           url: route.request().url(),
           body,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         })
       }
 
@@ -162,12 +162,12 @@ export class AssetHelper {
 
   async mockError(
     statusCode: number,
-    error: string = 'Internal Server Error'
+    error: string = 'Internal Server Error',
   ): Promise<void> {
     const handler = async (route: Route) => {
       return route.fulfill({
         status: statusCode,
-        json: { error }
+        json: { error },
       })
     }
 
@@ -177,7 +177,7 @@ export class AssetHelper {
   }
   async fetch(
     path: string,
-    init?: { method?: string; headers?: Record<string, string>; body?: string }
+    init?: { method?: string; headers?: Record<string, string>; body?: string },
   ): Promise<{ status: number; body: unknown }> {
     return this.page.evaluate(
       async ([fetchUrl, fetchInit]) => {
@@ -191,14 +191,14 @@ export class AssetHelper {
         }
         return { status: res.status, body }
       },
-      [path, init] as const
+      [path, init] as const,
     )
   }
 
   configure(...operators: AssetOperator[]): void {
     const config = operators.reduce<AssetConfig>(
       (cfg, op) => op(cfg),
-      emptyConfig()
+      emptyConfig(),
     )
     this.store = new Map(config.assets)
     this.paginationOptions = config.pagination
@@ -240,7 +240,7 @@ export class AssetHelper {
       assets: page,
       total: this.paginationOptions?.total ?? this.store.size,
       has_more: this.paginationOptions?.hasMore ?? end < filtered.length,
-      next_cursor
+      next_cursor,
     }
     return route.fulfill({ json: response })
   }
@@ -255,7 +255,7 @@ export class AssetHelper {
   private handleUpdateAsset(
     route: Route,
     path: string,
-    body: UpdateAssetData['body'] | null
+    body: UpdateAssetData['body'] | null,
   ) {
     const id = path.split('/').pop()!
     const asset = this.store.get(id)
@@ -263,7 +263,7 @@ export class AssetHelper {
       const updated = {
         ...asset,
         ...body,
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
       }
       this.store.set(id, updated)
       return route.fulfill({ json: updated })
@@ -283,7 +283,7 @@ export class AssetHelper {
       name: 'uploaded_file.safetensors',
       tags: ['models', 'checkpoints'],
       created_at: new Date().toISOString(),
-      created_new: true
+      created_new: true,
     }
     return route.fulfill({ status: 201, json: response })
   }
@@ -299,8 +299,8 @@ export class AssetHelper {
       json: {
         task_id: 'download-task-001',
         status: 'created',
-        message: 'Download started'
-      }
+        message: 'Download started',
+      },
     })
   }
 
@@ -316,14 +316,14 @@ export class AssetHelper {
   }
   private getFilteredAssets(
     includeTags: string[],
-    excludeTags: string[]
+    excludeTags: string[],
   ): Asset[] {
     const assets = [...this.store.values()]
 
     return assets.filter(
       (asset) =>
         includeTags.every((tag) => (asset.tags ?? []).includes(tag)) &&
-        excludeTags.every((tag) => !(asset.tags ?? []).includes(tag))
+        excludeTags.every((tag) => !(asset.tags ?? []).includes(tag)),
     )
   }
 }
@@ -343,7 +343,7 @@ export function createAssetHelper(
 ): AssetHelper {
   const config = operators.reduce<AssetConfig>(
     (cfg, op) => op(cfg),
-    emptyConfig()
+    emptyConfig(),
   )
   return new AssetHelper(page, config)
 }

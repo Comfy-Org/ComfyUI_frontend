@@ -1,6 +1,7 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
@@ -8,22 +9,22 @@ import { assetPath } from '@e2e/fixtures/utils/paths'
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://example.com/image.png', (route) =>
-    route.fulfill({ path: assetPath('image32x32.webp') })
+    route.fulfill({ path: assetPath('image32x32.webp') }),
   )
   await page.route('https://example.com/video.webm', (route) =>
-    route.fulfill({ path: assetPath('video/video-preview-wide.webm') })
+    route.fulfill({ path: assetPath('video/video-preview-wide.webm') }),
   )
 })
 
 async function openSelectionToolboxHelp(
   comfyPage: ComfyPage,
-  name = 'Node Info'
+  name = 'Node Info',
 ) {
   await expect(comfyPage.selectionToolbox).toBeVisible()
 
   const helpButton = comfyPage.selectionToolbox.getByRole('button', {
     name,
-    exact: true
+    exact: true,
   })
   await expect(helpButton).toBeVisible()
   await helpButton.click()
@@ -42,9 +43,10 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
 
       const ksamplerNodes =
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
-      if (ksamplerNodes.length === 0) {
-        throw new Error('No KSampler nodes found in the workflow')
-      }
+      assert(
+        ksamplerNodes.length !== 0,
+        'No KSampler nodes found in the workflow',
+      )
 
       await comfyPage.nodeOps.selectNodeWithPan(ksamplerNodes[0])
 
@@ -61,7 +63,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       await expect(comfyPage.menu.nodeLibraryTab.nodeLibraryTree).toBeVisible()
 
       await comfyPage.menu.nodeLibraryTab.nodeLibrarySearchBoxInput.fill(
-        'KSampler'
+        'KSampler',
       )
 
       const ksamplerNode = comfyPage.menu.nodeLibraryTab.getNode('KSampler')
@@ -70,7 +72,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       await ksamplerNode.hover()
 
       const helpButton = ksamplerNode.getByRole('button', {
-        name: /learn more/i
+        name: /learn more/i,
       })
       await expect(helpButton).toBeVisible()
       await helpButton.click()
@@ -81,20 +83,20 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
     })
 
     test('Should show node library tab when clicking back from help page', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.menu.nodeLibraryTab.open()
 
       await expect(comfyPage.menu.nodeLibraryTab.nodeLibraryTree).toBeVisible()
 
       await comfyPage.menu.nodeLibraryTab.nodeLibrarySearchBoxInput.fill(
-        'KSampler'
+        'KSampler',
       )
 
       const ksamplerNode = comfyPage.menu.nodeLibraryTab.getNode('KSampler')
       await ksamplerNode.hover()
       const helpButton = ksamplerNode.getByRole('button', {
-        name: /learn more/i
+        name: /learn more/i,
       })
       await helpButton.click()
 
@@ -106,7 +108,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
 
       await expect(comfyPage.menu.nodeLibraryTab.nodeLibraryTree).toBeVisible()
       await expect(
-        comfyPage.menu.nodeLibraryTab.nodeLibrarySearchBoxInput
+        comfyPage.menu.nodeLibraryTab.nodeLibrarySearchBoxInput,
       ).toBeVisible()
 
       await expect(helpPage.locator('.node-help-content')).toBeHidden()
@@ -117,12 +119,12 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
     test.use({
       initialSettings: {
         'Comfy.NodeLibrary.NewDesign': false,
-        'Comfy.Canvas.SelectionToolbox': true
-      }
+        'Comfy.Canvas.SelectionToolbox': true,
+      },
     })
 
     test('Should display loading state while fetching help', async ({
-      comfyPage
+      comfyPage,
     }) => {
       let releaseResponse = () => {}
       const responseGate = new Promise<void>((resolve) => {
@@ -132,7 +134,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
         await responseGate
         await route.fulfill({
           status: 200,
-          body: '# Test Help Content\nThis is test help content.'
+          body: '# Test Help Content\nThis is test help content.',
         })
       })
 
@@ -144,7 +146,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       const helpPage = await openSelectionToolboxHelp(comfyPage)
       try {
         await expect(
-          helpPage.getByRole('progressbar', { name: 'Loading' })
+          helpPage.getByRole('progressbar', { name: 'Loading' }),
         ).toBeVisible()
       } finally {
         releaseResponse()
@@ -154,12 +156,12 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
     })
 
     test('Should display fallback content when help file not found', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.route('**/docs/**/*.md', async (route) => {
         await route.fulfill({
           status: 404,
-          body: 'Not Found'
+          body: 'Not Found',
         })
       })
 
@@ -175,7 +177,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
     })
 
     test('Should render markdown with images correctly', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.route('**/docs/KSampler/en.md', async (route) => {
         await route.fulfill({
@@ -187,7 +189,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
 
 ## Parameters
 - **steps**: Number of steps
-`
+`,
         })
       })
 
@@ -203,18 +205,18 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       await expect(relativeImage).toBeVisible()
       await expect(relativeImage).toHaveAttribute(
         'src',
-        /.*\/docs\/KSampler\/example\.jpg/
+        /.*\/docs\/KSampler\/example\.jpg/,
       )
 
       const externalImage = helpPage.locator('img[alt="External Image"]')
       await expect(externalImage).toHaveAttribute(
         'src',
-        'https://example.com/image.png'
+        'https://example.com/image.png',
       )
     })
 
     test('Should render video elements with source tags in markdown', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.route('**/docs/KSampler/en.md', async (route) => {
         await route.fulfill({
@@ -228,7 +230,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
   <source src="video.mp4" type="video/mp4">
   <source src="https://example.com/video.webm" type="video/webm">
 </video>
-`
+`,
         })
       })
 
@@ -243,7 +245,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       await expect(relativeVideo).toBeVisible()
       await expect(relativeVideo).toHaveAttribute(
         'src',
-        /.*\/docs\/KSampler\/demo\.mp4/
+        /.*\/docs\/KSampler\/demo\.mp4/,
       )
       await expect(relativeVideo).toHaveAttribute('controls', '')
       await expect(relativeVideo).toHaveAttribute('autoplay', '')
@@ -254,15 +256,15 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       const relativeVideoSource = helpPage.locator('source[src*="video.mp4"]')
       await expect(relativeVideoSource).toHaveAttribute(
         'src',
-        /.*\/docs\/KSampler\/video\.mp4/
+        /.*\/docs\/KSampler\/video\.mp4/,
       )
 
       const externalVideoSource = helpPage.locator(
-        'source[src="https://example.com/video.webm"]'
+        'source[src="https://example.com/video.webm"]',
       )
       await expect(externalVideoSource).toHaveAttribute(
         'src',
-        'https://example.com/video.webm'
+        'https://example.com/video.webm',
       )
     })
 
@@ -280,7 +282,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
 <!-- Safe content -->
 <video src="safe.mp4" controls></video>
 <img src="safe.jpg" alt="Safe Image">
-`
+`,
         })
       })
 
@@ -317,12 +319,12 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
         initialSettings: {
           'Comfy.NodeLibrary.NewDesign': false,
           'Comfy.Canvas.SelectionToolbox': true,
-          'Comfy.Locale': 'ja'
-        }
+          'Comfy.Locale': 'ja',
+        },
       })
 
       test('Should handle locale-specific documentation', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.page.route('**/docs/KSampler/ja.md', async (route) => {
           await route.fulfill({
@@ -330,7 +332,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
             body: `# KSamplerノード
 
 これは日本語のドキュメントです。
-`
+`,
           })
         })
 
@@ -340,7 +342,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
             body: `# KSampler Node
 
 This is English documentation.
-`
+`,
           })
         })
 
@@ -385,12 +387,12 @@ This is English documentation.
     })
 
     test('Should update help content when switching between nodes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.route('**/docs/KSampler/en.md', async (route) => {
         await route.fulfill({
           status: 200,
-          body: '# KSampler Help\n\nThis is KSampler documentation.'
+          body: '# KSampler Help\n\nThis is KSampler documentation.',
         })
       })
 
@@ -399,9 +401,9 @@ This is English documentation.
         async (route) => {
           await route.fulfill({
             status: 200,
-            body: '# Checkpoint Loader Help\n\nThis is Checkpoint Loader documentation.'
+            body: '# Checkpoint Loader Help\n\nThis is Checkpoint Loader documentation.',
           })
-        }
+        },
       )
 
       await comfyPage.workflow.loadWorkflow('default')
@@ -416,13 +418,13 @@ This is English documentation.
       await expect(helpPage).toContainText('This is KSampler documentation')
 
       const checkpointNodes = await comfyPage.nodeOps.getNodeRefsByType(
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
       await comfyPage.nodeOps.selectNodeWithPan(checkpointNodes[0])
 
       await expect(helpPage).toContainText('Checkpoint Loader Help')
       await expect(helpPage).toContainText(
-        'This is Checkpoint Loader documentation'
+        'This is Checkpoint Loader documentation',
       )
       await expect(helpPage).not.toContainText('KSampler documentation')
     })

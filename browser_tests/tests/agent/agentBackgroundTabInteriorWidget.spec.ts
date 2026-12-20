@@ -10,7 +10,7 @@ import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
@@ -20,7 +20,7 @@ import {
   AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
   AGENT_SUBGRAPH_WORKFLOW_ID,
   agentSubgraphHostDoc,
-  agentSubgraphNodeDefs
+  agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
@@ -48,7 +48,7 @@ function documentInteriorText(host: HostDoc): unknown {
 async function openBoundWorkflow(
   page: Page,
   agentFlagEnabled: boolean,
-  hostSocket: AgentFollowerHostSocket
+  hostSocket: AgentFollowerHostSocket,
 ): Promise<void> {
   await page.setViewportSize({ width: 1920, height: 1280 })
   await bootAgentApp(page, agentFlagEnabled, {
@@ -59,10 +59,10 @@ async function openBoundWorkflow(
       await mockAgentTurnApi(page, {
         message_id: '25474000-0000-4000-8000-000000000002',
         thread_id: '25474000-0000-4000-8000-000000000003',
-        workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID
+        workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
       })
       await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
-    }
+    },
   })
   await loadSeedIntoActiveTab(page, subgraphWorkflow)
   const agentPanel = new AgentPanel(page)
@@ -100,7 +100,7 @@ function armLateInteriorWrite(page: Page, value: string): Promise<void> {
         window.__lateInteriorWriteFired = true
       })
     },
-    { interiorId: INTERIOR_ID, value }
+    { interiorId: INTERIOR_ID, value },
   )
 }
 
@@ -116,7 +116,7 @@ test.describe(
   () => {
     test('reaches the intended interior node in the shared document', async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }) => {
       test.setTimeout(90_000)
       const host = agentSubgraphHostDoc()
@@ -124,7 +124,7 @@ test.describe(
         page,
         AGENT_SUBGRAPH_WORKFLOW_ID,
         host,
-        'hold'
+        'hold',
       )
       await hostSocket.install()
       const nodes = new VueNodeHelpers(page)
@@ -140,7 +140,7 @@ test.describe(
         await topbar.newWorkflowButton.click()
         await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
         expect(
-          await page.evaluate(() => window.__lateInteriorWriteFired === true)
+          await page.evaluate(() => window.__lateInteriorWriteFired === true),
         ).toBe(true)
       })
 
@@ -152,8 +152,8 @@ test.describe(
               .filter(({ op }) => op === 'set_widget')
               .map((op) => ({
                 node_id: 'node_id' in op ? String(op.node_id) : null,
-                path: 'path' in op ? op.path : undefined
-              }))
+                path: 'path' in op ? op.path : undefined,
+              })),
           )
           .toEqual([{ node_id: INTERIOR_ID, path: [HOST_ID, INTERIOR_ID] }])
       })
@@ -164,7 +164,7 @@ test.describe(
         expect(
           hostSocket
             .humanOpOutcomes()
-            .filter(({ outcome }) => outcome === 'rejected')
+            .filter(({ outcome }) => outcome === 'rejected'),
         ).toEqual([])
         expect(documentInteriorText(host)).toBe(EDITED_TEXT)
       })
@@ -175,9 +175,9 @@ test.describe(
         await expect(
           nodes
             .getNodeLocator(HOST_ID)
-            .getByRole('textbox', { name: 'text', exact: true })
+            .getByRole('textbox', { name: 'text', exact: true }),
         ).toHaveValue(EDITED_TEXT)
       })
     })
-  }
+  },
 )

@@ -21,7 +21,7 @@ test.describe(
     })
 
     test('retains the live canvas while catching up after document frames stop', async ({
-      page
+      page,
     }) => {
       const retainedNodeId = 7_010_101
       const missedNodeId = 7_010_102
@@ -53,14 +53,14 @@ test.describe(
         await expect(agent.node(retainedNodeId)).toBeVisible()
         await expect(agent.node(retainedNodeId)).toHaveAttribute(
           'data-stall-identity',
-          'retained'
+          'retained',
         )
         await expect(agent.vueNodes.emphasizedNodes).toHaveCount(1)
         await expect(agent.node(retainedNodeId)).toHaveAttribute(
           'data-emphasized',
-          'true'
+          'true',
         )
       })
     })
-  }
+  },
 )

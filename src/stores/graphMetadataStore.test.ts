@@ -22,7 +22,7 @@ describe(useGraphMetadataStore, () => {
     expect(store.get(second)).toMatchObject({
       revision: 3,
       config: { links_ontop: true },
-      extra: { workflowRendererVersion: 'Vue' }
+      extra: { workflowRendererVersion: 'Vue' },
     })
     expect(store.get(first)).not.toBe(metadata)
   })

@@ -16,7 +16,7 @@ const { class: className, ...restProps } = defineProps<
     :class="
       cn(
         'flex cursor-default items-center justify-center py-1 text-muted-foreground',
-        className
+        className,
       )
     "
   >

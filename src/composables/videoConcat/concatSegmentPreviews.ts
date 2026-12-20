@@ -12,8 +12,8 @@ const zSegmentPreview = z
     z.object({
       filename: z.string(),
       subfolder: z.string().default(''),
-      type: resultItemType
-    })
+      type: resultItemType,
+    }),
   ])
   .transform(([name, source, file]) => ({ name, source, ...file }))
 
@@ -35,18 +35,18 @@ function executionIdOf(node: LGraphNode): string | undefined {
 
 export function segmentPreviewUrl(
   previews: readonly SegmentPreview[],
-  source: { node: LGraphNode; slot?: number } | undefined
+  source: { node: LGraphNode; slot?: number } | undefined,
 ): string | undefined {
   const executionId = source && executionIdOf(source.node)
   if (!source || !executionId) return undefined
   const preview = previews.find(
     ({ source: origin }) =>
       origin?.[0] === executionId &&
-      (source.slot === undefined || origin[1] === source.slot)
+      (source.slot === undefined || origin[1] === source.slot),
   )
   if (!preview) return undefined
   const { filename, subfolder, type } = preview
   return api.apiURL(
-    `/view?${new URLSearchParams({ filename, subfolder, type })}`
+    `/view?${new URLSearchParams({ filename, subfolder, type })}`,
   )
 }

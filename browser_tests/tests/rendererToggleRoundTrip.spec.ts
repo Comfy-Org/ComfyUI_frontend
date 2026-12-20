@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
@@ -10,8 +10,8 @@ const VUE_EDIT_TITLE = 'Load Checkpoint'
 async function getSerializedNodePositions(comfyPage: ComfyPage) {
   return comfyPage.page.evaluate(() =>
     Object.fromEntries(
-      window.app!.graph.nodes.map((node) => [String(node.id), [...node.pos]])
-    )
+      window.app!.graph.nodes.map((node) => [String(node.id), [...node.pos]]),
+    ),
   )
 }
 
@@ -23,7 +23,7 @@ async function getPosition(comfyPage: ComfyPage, title: string) {
 function expectSamePositionAcrossToggle(
   actual: [number, number],
   expected: [number, number],
-  label: string
+  label: string,
 ) {
   expect(actual[0], `${label} x`).toBeCloseTo(expected[0], 1)
   expect(actual[1], `${label} y`).toBeCloseTo(expected[1], 1)
@@ -35,7 +35,7 @@ test.describe(
   () => {
     test('edits made in each renderer survive the toggle and a round trip', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       test.slow()
       await comfyPage.menu.topbar.setVueNodesEnabled(false)
@@ -47,7 +47,7 @@ test.describe(
       const legacyEdited = await getPosition(comfyPage, LEGACY_EDIT_TITLE)
       expect(
         legacyEdited,
-        'precondition: legacy drag should move the node, or survival proves nothing'
+        'precondition: legacy drag should move the node, or survival proves nothing',
       ).not.toEqual(legacyBefore)
 
       await comfyPage.menu.topbar.setVueNodesEnabled(true)
@@ -55,7 +55,7 @@ test.describe(
       expectSamePositionAcrossToggle(
         await getPosition(comfyPage, LEGACY_EDIT_TITLE),
         legacyEdited,
-        'legacy edit after switching to Nodes 2.0'
+        'legacy edit after switching to Nodes 2.0',
       )
 
       const vueBefore = await getPosition(comfyPage, VUE_EDIT_TITLE)
@@ -63,19 +63,19 @@ test.describe(
       await comfyMouse.dragElementBy(vueNode.header, { x: -60, y: 80 })
       const vueEdited = await getPosition(comfyPage, VUE_EDIT_TITLE)
       expect(vueEdited, 'Nodes 2.0 drag should move the node').not.toEqual(
-        vueBefore
+        vueBefore,
       )
 
       await comfyPage.menu.topbar.setVueNodesEnabled(false)
       expectSamePositionAcrossToggle(
         await getPosition(comfyPage, LEGACY_EDIT_TITLE),
         legacyEdited,
-        'legacy edit after switching back'
+        'legacy edit after switching back',
       )
       expectSamePositionAcrossToggle(
         await getPosition(comfyPage, VUE_EDIT_TITLE),
         vueEdited,
-        'Nodes 2.0 edit after switching back'
+        'Nodes 2.0 edit after switching back',
       )
 
       const beforeRoundTrip = await getSerializedNodePositions(comfyPage)
@@ -85,9 +85,9 @@ test.describe(
       await expect
         .poll(() => getSerializedNodePositions(comfyPage), {
           message:
-            'every node, not only the two edited, keeps its position across save and reload'
+            'every node, not only the two edited, keeps its position across save and reload',
         })
         .toEqual(beforeRoundTrip)
     })
-  }
+  },
 )

@@ -1,29 +1,30 @@
 import type {
   BillingRequest,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
 import type {
   BillingScope,
   BillingScopeContext,
-  BillingScopeSource
+  BillingScopeSource,
 } from './billingScope'
 import { createBillingScopeTracker } from './billingScope'
 import type { ParsedBillingBody, ValidatedBillingResponse } from './sharedRead'
 import {
   matchesScopedRead,
   readValidatedBillingResponse,
-  releaseOnAbort
+  releaseOnAbort,
 } from './sharedRead'
 
 export interface ScopedReadOptions {
   readonly signal?: AbortSignal
+  readonly forceRefresh?: boolean
 }
 
 export interface ScopedReaderDefinition<
   TData,
   TSnapshot,
-  TOptions extends ScopedReadOptions
+  TOptions extends ScopedReadOptions,
 > {
   readonly transport: BillingTransport
   readonly scopeSource: BillingScopeSource
@@ -31,17 +32,17 @@ export interface ScopedReaderDefinition<
   readonly parse: (body: unknown) => ParsedBillingBody<TData>
   readonly project: (
     response: ValidatedBillingResponse<TData>,
-    scope: BillingScope
+    scope: BillingScope,
   ) => BillingResult<TSnapshot>
   readonly timeoutMs?: (options: TOptions | undefined) => number | undefined
   readonly cached?: (
     snapshot: TSnapshot | undefined,
     scope: BillingScope,
-    options: TOptions | undefined
+    options: TOptions | undefined,
   ) => TSnapshot | undefined
   readonly publish?: (
     value: TSnapshot,
-    fenced: boolean
+    fenced: boolean,
   ) => TSnapshot | undefined
 }
 
@@ -49,15 +50,25 @@ export interface ScopedReader<TSnapshot, TOptions extends ScopedReadOptions> {
   readonly read: (options?: TOptions) => Promise<BillingResult<TSnapshot>>
   readonly getSnapshot: () => TSnapshot | undefined
   readonly setSnapshot: (snapshot: TSnapshot | undefined) => void
-  readonly fenceInFlight: (options?: { readonly detach?: boolean }) => void
+  readonly fenceInFlight: () => void
   readonly dispose: () => void
+}
+
+interface PendingRead {
+  fenced: boolean
+  decided: boolean
+  readonly successors: PendingRead[]
+}
+
+function overruled(pending: PendingRead): boolean {
+  return pending.successors.some((successor) => successor.decided)
 }
 
 interface InFlightRead<TSnapshot> {
   readonly context: BillingScopeContext
   readonly route: string
   readonly promise: Promise<BillingResult<TSnapshot>>
-  readonly pending: { fenced: boolean }
+  readonly pending: PendingRead
 }
 
 function publishAsRead<TSnapshot>(value: TSnapshot): TSnapshot {
@@ -67,9 +78,9 @@ function publishAsRead<TSnapshot>(value: TSnapshot): TSnapshot {
 export function createScopedReader<
   TData,
   TSnapshot,
-  TOptions extends ScopedReadOptions
+  TOptions extends ScopedReadOptions,
 >(
-  definition: ScopedReaderDefinition<TData, TSnapshot, TOptions>
+  definition: ScopedReaderDefinition<TData, TSnapshot, TOptions>,
 ): ScopedReader<TSnapshot, TOptions> {
   const {
     transport,
@@ -79,7 +90,7 @@ export function createScopedReader<
     project,
     timeoutMs,
     cached,
-    publish = publishAsRead
+    publish = publishAsRead,
   } = definition
 
   const resolveRoute: (options: TOptions | undefined) => string =
@@ -87,6 +98,7 @@ export function createScopedReader<
 
   let snapshot: TSnapshot | undefined
   let inFlight: InFlightRead<TSnapshot> | undefined
+  const unsettled = new Set<InFlightRead<TSnapshot>>()
   const lifetime = { disposed: false }
   const scopeTracker = createBillingScopeTracker(scopeSource, () => {
     snapshot = undefined
@@ -96,18 +108,18 @@ export function createScopedReader<
   async function request(
     scope: BillingScope,
     options: TOptions | undefined,
-    resolvedRoute: string
+    resolvedRoute: string,
   ): Promise<BillingResult<TSnapshot>> {
     const budget = timeoutMs?.(options)
     const billingRequest: BillingRequest = {
       method: 'GET',
       route: resolvedRoute,
-      ...(budget === undefined ? {} : { timeoutMs: budget })
+      ...(budget === undefined ? {} : { timeoutMs: budget }),
     }
     const response = await readValidatedBillingResponse(
       transport,
       billingRequest,
-      parse
+      parse,
     )
     if (response.status === 'error') return response
 
@@ -116,18 +128,21 @@ export function createScopedReader<
 
   function publishSettled(
     value: TSnapshot,
-    fenced: boolean
+    pending: PendingRead,
   ): BillingResult<TSnapshot> {
-    const published = publish(value, fenced)
-    if (published !== undefined) snapshot = published
+    const published = publish(value, pending.fenced)
+    if (published !== undefined && !overruled(pending)) {
+      snapshot = published
+      pending.decided = true
+    }
     return { status: 'ok', value: published ?? value }
   }
 
   async function settle(
     context: BillingScopeContext,
-    pending: { fenced: boolean },
+    pending: PendingRead,
     options: TOptions | undefined,
-    resolvedRoute: string
+    resolvedRoute: string,
   ): Promise<BillingResult<TSnapshot>> {
     const result = await request(context.scope, options, resolvedRoute)
     if (lifetime.disposed || !scopeTracker.isCurrent(context)) {
@@ -135,13 +150,83 @@ export function createScopedReader<
     }
 
     if (result.status !== 'ok') {
-      if (result.code === 'ACCESS_DENIED' && !pending.fenced) {
+      const deniedNow =
+        result.code === 'ACCESS_DENIED' &&
+        !pending.fenced &&
+        !overruled(pending)
+      if (deniedNow) {
         snapshot = undefined
+        pending.decided = true
       }
       return result
     }
 
-    return publishSettled(result.value, pending.fenced)
+    return publishSettled(result.value, pending)
+  }
+
+  function inFlightFor(
+    context: BillingScopeContext,
+    resolvedRoute: string,
+  ): InFlightRead<TSnapshot> | undefined {
+    return matchesScopedRead(inFlight, context) &&
+      inFlight.route === resolvedRoute
+      ? inFlight
+      : undefined
+  }
+
+  function retire(
+    context: BillingScopeContext,
+    resolvedRoute: string,
+    successor: PendingRead,
+  ): void {
+    for (const attempt of unsettled) {
+      if (
+        matchesScopedRead(attempt, context) &&
+        attempt.route === resolvedRoute
+      ) {
+        attempt.pending.successors.push(successor)
+      }
+    }
+  }
+
+  function join(
+    context: BillingScopeContext,
+    resolvedRoute: string,
+    forceRefresh: boolean,
+  ): Promise<BillingResult<TSnapshot>> | undefined {
+    if (forceRefresh) return undefined
+    const previous = inFlightFor(context, resolvedRoute)
+    return previous !== undefined && !previous.pending.fenced
+      ? previous.promise
+      : undefined
+  }
+
+  function issue(
+    context: BillingScopeContext,
+    options: TOptions | undefined,
+    resolvedRoute: string,
+  ): Promise<BillingResult<TSnapshot>> {
+    const pending: PendingRead = {
+      fenced: false,
+      decided: false,
+      successors: [],
+    }
+    retire(context, resolvedRoute, pending)
+    const attempt: InFlightRead<TSnapshot> = {
+      context,
+      route: resolvedRoute,
+      promise: settle(context, pending, options, resolvedRoute),
+      pending,
+    }
+
+    inFlight = attempt
+    unsettled.add(attempt)
+    const release = () => {
+      unsettled.delete(attempt)
+      if (inFlight === attempt) inFlight = undefined
+    }
+    attempt.promise.then(release, release)
+    return attempt.promise
   }
 
   async function read(options?: TOptions): Promise<BillingResult<TSnapshot>> {
@@ -152,33 +237,17 @@ export function createScopedReader<
       return { status: 'error', code: 'NOT_AUTHENTICATED' }
     }
 
-    const served = cached?.(snapshot, context.scope, options)
+    const forceRefresh = options?.forceRefresh === true
+    const served = forceRefresh
+      ? undefined
+      : cached?.(snapshot, context.scope, options)
     if (served !== undefined) return { status: 'ok', value: served }
 
     const resolvedRoute = resolveRoute(options)
-
-    if (
-      matchesScopedRead(inFlight, context) &&
-      inFlight.route === resolvedRoute
-    ) {
-      return releaseOnAbort(inFlight.promise, options?.signal)
-    }
-
-    const pending = { fenced: false }
-    const attempt: InFlightRead<TSnapshot> = {
-      context,
-      route: resolvedRoute,
-      promise: settle(context, pending, options, resolvedRoute),
-      pending
-    }
-
-    inFlight = attempt
-    const release = () => {
-      if (inFlight === attempt) inFlight = undefined
-    }
-    attempt.promise.then(release, release)
-
-    return releaseOnAbort(attempt.promise, options?.signal)
+    const shared =
+      join(context, resolvedRoute, forceRefresh) ??
+      issue(context, options, resolvedRoute)
+    return releaseOnAbort(shared, options?.signal)
   }
 
   return {
@@ -187,16 +256,14 @@ export function createScopedReader<
     setSnapshot: (next) => {
       snapshot = next
     },
-    fenceInFlight: (fenceOptions) => {
-      if (inFlight === undefined) return
-      inFlight.pending.fenced = true
-      if (fenceOptions?.detach === true) inFlight = undefined
+    fenceInFlight: () => {
+      for (const attempt of unsettled) attempt.pending.fenced = true
     },
     dispose: () => {
       lifetime.disposed = true
       snapshot = undefined
       inFlight = undefined
       scopeTracker.dispose()
-    }
+    },
   }
 }

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
 const reportSchema = z.object({
-  diagnostics: z.array(z.object({ code: z.string().optional() }))
+  diagnostics: z.array(z.object({ code: z.string().optional() })),
 })
 
 function isolationRules(filename: string) {
@@ -16,9 +16,9 @@ function isolationRules(filename: string) {
       '--config',
       path.resolve('.oxlintrc.json'),
       '--format=json',
-      filename
+      filename,
     ],
-    { encoding: 'utf8' }
+    { encoding: 'utf8' },
   )
   expect(result.error).toBeUndefined()
   const { diagnostics } = reportSchema.parse(JSON.parse(result.stdout))
@@ -31,7 +31,7 @@ describe('browser network isolation lint rules', () => {
   it.for([
     [
       "import { test as base } from '@playwright/test'",
-      'no-restricted-imports'
+      'no-restricted-imports',
     ],
     ["import * as playwright from '@playwright/test'", 'no-restricted-imports'],
     ["export { test } from '@playwright/test'", 'no-restricted-imports'],
@@ -40,12 +40,12 @@ describe('browser network isolation lint rules', () => {
     ["import { expect } from '@playwright/test'", null],
     [
       "import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'",
-      null
+      null,
     ],
-    ['route.fallback()', null]
+    ['route.fallback()', null],
   ] as const)('%s', ([source, rule]) => {
     const directory = mkdtempSync(
-      path.resolve('browser_tests/fixtures/__network_policy_')
+      path.resolve('browser_tests/fixtures/__network_policy_'),
     )
     try {
       const filename = path.join(directory, 'fixture.ts')
@@ -58,7 +58,7 @@ describe('browser network isolation lint rules', () => {
 
   it('allows the policy boundary to import Playwright and continue requests', () => {
     expect(
-      isolationRules('browser_tests/fixtures/networkIsolationFixture.ts')
+      isolationRules('browser_tests/fixtures/networkIsolationFixture.ts'),
     ).toEqual([])
   })
 })

@@ -19,7 +19,7 @@ export interface Deadline {
 export function deadlineAfter(
   ms: number,
   wallNow: number,
-  monotonicNow: number = performance.now()
+  monotonicNow: number = performance.now(),
 ): Deadline {
   return { wall: wallNow + ms, monotonic: monotonicNow + ms }
 }
@@ -27,13 +27,13 @@ export function deadlineAfter(
 export function remainingMs(deadline: Deadline, wallNow: number): number {
   return Math.min(
     deadline.wall - wallNow,
-    deadline.monotonic - performance.now()
+    deadline.monotonic - performance.now(),
   )
 }
 
 export function clocksDivergedSince(
   deadline: Deadline,
-  wallNow: number
+  wallNow: number,
 ): boolean {
   const offsetThen = deadline.wall - deadline.monotonic
   const offsetNow = wallNow - performance.now()

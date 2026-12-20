@@ -5,6 +5,6 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 export async function mockEmptyAgentThreadList(page: Page): Promise<void> {
   await page.route('**/api/agent/threads?*', (route) =>
-    route.fulfill(jsonRoute(emptyAgentThreadList()))
+    route.fulfill(jsonRoute(emptyAgentThreadList())),
   )
 }

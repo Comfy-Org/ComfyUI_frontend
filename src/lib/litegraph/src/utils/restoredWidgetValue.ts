@@ -23,7 +23,7 @@ function coerceBooleanString(value: string): boolean | string {
 
 export function coerceRestoredWidgetValue(
   widget: Pick<IBaseWidget, 'type' | 'options'>,
-  value: TWidgetValue
+  value: TWidgetValue,
 ): TWidgetValue {
   if (typeof value !== 'string') return value
   switch (widget.type) {

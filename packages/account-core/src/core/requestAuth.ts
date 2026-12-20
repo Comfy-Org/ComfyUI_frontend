@@ -22,12 +22,12 @@ export interface RequestAuthorization {
 
 export type RequestAuthorizer = (
   principal: RequestPrincipal,
-  input: RequestAuthInput
+  input: RequestAuthInput,
 ) => Promise<RequestAuthorization>
 
 export interface RequestAuthOptions {
   readonly getWorkspaceToken: (
-    workspaceId: string | undefined
+    workspaceId: string | undefined,
   ) => Promise<string>
   readonly getInstallId?: () => string | null | undefined
 }
@@ -39,7 +39,7 @@ const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS'])
 function sessionHeaders(
   session: WebSession,
   { method, workspaceId }: RequestAuthInput,
-  installId?: string | null
+  installId?: string | null,
 ): Record<string, string> {
   return {
     'X-Comfy-Client': COMFY_CLIENT,
@@ -49,24 +49,24 @@ function sessionHeaders(
       : { 'X-Comfy-Workspace-ID': workspaceId }),
     ...(SAFE_METHODS.has(method.toUpperCase())
       ? {}
-      : { 'X-CSRF-Token': session.csrfToken })
+      : { 'X-CSRF-Token': session.csrfToken }),
   }
 }
 
 export function createRequestAuthorizer({
   getWorkspaceToken,
-  getInstallId
+  getInstallId,
 }: RequestAuthOptions): RequestAuthorizer {
   return async function authorize(
     principal,
-    input
+    input,
   ): Promise<RequestAuthorization> {
     switch (principal.kind) {
       case 'apiKey':
         return { headers: { 'X-API-KEY': principal.apiKey } }
       case 'firebase':
         return {
-          headers: { Authorization: `Bearer ${await principal.getIdToken()}` }
+          headers: { Authorization: `Bearer ${await principal.getIdToken()}` },
         }
       case 'session':
         if (input.target === 'resource') {
@@ -75,7 +75,7 @@ export function createRequestAuthorizer({
         }
         return {
           headers: sessionHeaders(principal.session, input, getInstallId?.()),
-          credentials: 'include'
+          credentials: 'include',
         }
     }
   }

@@ -16,14 +16,14 @@ describe('useColorsWidget', () => {
     useColorsWidget()(node, {
       type: 'COLORS',
       name: 'palette',
-      default: ['#fff']
+      default: ['#fff'],
     })
     expect(node.addWidget).toHaveBeenCalledWith(
       'colors',
       'palette',
       ['#fff'],
       null,
-      { hideInPanel: true }
+      { hideInPanel: true },
     )
   })
 
@@ -31,7 +31,7 @@ describe('useColorsWidget', () => {
     const node = mockNode()
     useColorsWidget()(node, { type: 'COLORS', name: 'palette' })
     expect(node.addWidget).toHaveBeenCalledWith('colors', 'palette', [], null, {
-      hideInPanel: true
+      hideInPanel: true,
     })
   })
 
@@ -41,7 +41,7 @@ describe('useColorsWidget', () => {
     useColorsWidget()(node, {
       type: 'COLORS',
       name: 'palette',
-      default: shared
+      default: shared,
     })
     expect(node.addWidget.mock.calls[0][2]).not.toBe(shared)
   })

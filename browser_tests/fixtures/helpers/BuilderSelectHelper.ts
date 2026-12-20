@@ -23,7 +23,7 @@ export class BuilderSelectHelper {
     this.inputItems = this.page.getByTestId(TestIds.builder.ioItem)
     this.inputItemTitles = this.page.getByTestId(TestIds.builder.ioItemTitle)
     this.previewWidgetLabels = this.page.getByTestId(
-      TestIds.builder.widgetLabel
+      TestIds.builder.widgetLabel,
     )
   }
 
@@ -34,7 +34,7 @@ export class BuilderSelectHelper {
   getInputItemMenu(title: string): Locator {
     return this.inputItems
       .filter({
-        has: this.inputItemTitles.getByText(title, { exact: true })
+        has: this.inputItemTitles.getByText(title, { exact: true }),
       })
       .getByTestId(TestIds.builder.widgetActionsMenu)
   }
@@ -116,7 +116,7 @@ export class BuilderSelectHelper {
   getInputItemSubtitle(title: string): Locator {
     return this.inputItems
       .filter({
-        has: this.inputItemTitles.getByText(title, { exact: true })
+        has: this.inputItemTitles.getByText(title, { exact: true }),
       })
       .getByTestId(TestIds.builder.ioItemSubtitle)
   }
@@ -139,7 +139,7 @@ export class BuilderSelectHelper {
     const nodeRef = nodeRefs[0]
     await nodeRef.centerOnNode()
     const nodeLocator = this.comfyPage.vueNodes.getNodeLocator(
-      String(nodeRef.id)
+      String(nodeRef.id),
     )
     // oxlint-disable-next-line playwright/no-force-option
     await nodeLocator.click({ force: true })

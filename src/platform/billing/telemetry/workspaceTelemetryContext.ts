@@ -19,7 +19,7 @@ export function getWorkspaceTelemetryContext():
     workspace_role: workspace.role,
     workspace_tier:
       useWorkspaceBillingStateStore().activeSummary?.subscriptionTier ?? null,
-    auth_rail: webSessionUser.value ? 'web_session' : 'token'
+    auth_rail: webSessionUser.value ? 'web_session' : 'token',
   }
 }
 
@@ -27,14 +27,14 @@ export function syncWorkspaceTelemetryContext(): void {
   watch(
     getWorkspaceTelemetryContext,
     (context) => useTelemetry()?.setWorkspaceContext(context),
-    { immediate: true }
+    { immediate: true },
   )
   onScopeDispose(() => useTelemetry()?.setWorkspaceContext(undefined))
 }
 
 export function reportWorkspaceScopeMismatch(
   requestedWorkspaceId: string,
-  resolvedWorkspaceId: string
+  resolvedWorkspaceId: string,
 ): void {
   const context = getWorkspaceTelemetryContext()
   if (context?.workspace_id !== requestedWorkspaceId) return
@@ -43,11 +43,11 @@ export function reportWorkspaceScopeMismatch(
   reportedScopeMismatches.add(key)
 
   const resolved = useWorkspaceIdentity().workspaces.find(
-    (workspace) => workspace.id === resolvedWorkspaceId
+    (workspace) => workspace.id === resolvedWorkspaceId,
   )
   useTelemetry()?.trackWorkspaceScopeMismatch({
     ...context,
     resolved_workspace_id: resolvedWorkspaceId,
-    resolved_workspace_type: resolved?.type ?? 'unknown'
+    resolved_workspace_type: resolved?.type ?? 'unknown',
   })
 }

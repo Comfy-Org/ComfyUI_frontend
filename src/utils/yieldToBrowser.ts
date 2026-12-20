@@ -13,7 +13,7 @@ function yieldToBrowser(): Promise<void> {
 
 export async function launchYielding<T>(
   items: Iterable<T>,
-  launch: (item: T) => Promise<unknown>
+  launch: (item: T) => Promise<unknown>,
 ): Promise<void> {
   const launched: Promise<unknown>[] = []
   for (const item of items) {

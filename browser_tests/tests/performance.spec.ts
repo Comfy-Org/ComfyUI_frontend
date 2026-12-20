@@ -5,7 +5,7 @@ import { expect } from '@playwright/test'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   logMeasurement,
-  recordMeasurement
+  recordMeasurement,
 } from '@e2e/fixtures/utils/perfReporter'
 import { expectPngsToMatch } from '@e2e/fixtures/utils/pngComparison'
 import { alignCanvasWithExport } from '@e2e/fixtures/utils/workflowImageExport'
@@ -24,12 +24,12 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     const m = await comfyPage.perf.stopMeasuring('canvas-idle')
     recordMeasurement(m)
     console.log(
-      `Canvas idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts`
+      `Canvas idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts`,
     )
   })
 
   test('canvas mouse interaction style recalculations', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
     await comfyPage.perf.startMeasuring()
@@ -41,14 +41,14 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     for (let i = 0; i < 100; i++) {
       await comfyPage.page.mouse.move(
         box.x + (box.width * i) / 100,
-        box.y + (box.height * (i % 3)) / 3
+        box.y + (box.height * (i % 3)) / 3,
       )
     }
 
     const m = await comfyPage.perf.stopMeasuring('canvas-mouse-sweep')
     recordMeasurement(m)
     console.log(
-      `Mouse sweep: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts`
+      `Mouse sweep: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts`,
     )
   })
 
@@ -63,7 +63,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     for (let i = 0; i < 20; i++) {
       await comfyPage.page.mouse.click(
         box.x + box.width / 3 + (i % 5) * 30,
-        box.y + box.height / 3 + (i % 4) * 30
+        box.y + box.height / 3 + (i % 4) * 30,
       )
       await comfyPage.nextFrame()
     }
@@ -84,12 +84,12 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     const m = await comfyPage.perf.stopMeasuring('subgraph-idle')
     recordMeasurement(m)
     console.log(
-      `Subgraph idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts`
+      `Subgraph idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts`,
     )
   })
 
   test('subgraph mouse interaction style recalculations', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('subgraphs/nested-subgraph')
     await comfyPage.perf.startMeasuring()
@@ -101,14 +101,14 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     for (let i = 0; i < 100; i++) {
       await comfyPage.page.mouse.move(
         box.x + (box.width * i) / 100,
-        box.y + (box.height * (i % 3)) / 3
+        box.y + (box.height * (i % 3)) / 3,
       )
     }
 
     const m = await comfyPage.perf.stopMeasuring('subgraph-mouse-sweep')
     recordMeasurement(m)
     console.log(
-      `Subgraph mouse sweep: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts`
+      `Subgraph mouse sweep: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts`,
     )
   })
 
@@ -123,7 +123,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     const m = await comfyPage.perf.stopMeasuring('large-graph-idle')
     recordMeasurement(m)
     console.log(
-      `Large graph idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts`
+      `Large graph idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts`,
     )
   })
 
@@ -149,7 +149,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     const m = await comfyPage.perf.stopMeasuring('large-graph-pan')
     recordMeasurement(m)
     console.log(
-      `Large graph pan: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.taskDurationMs.toFixed(1)}ms task`
+      `Large graph pan: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.taskDurationMs.toFixed(1)}ms task`,
     )
   })
 
@@ -177,7 +177,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     for (let i = 0; i < 60; i++) {
       await comfyPage.page.mouse.move(
         nodePos.x + 40 + i * 4,
-        nodePos.y + 10 + i * 2
+        nodePos.y + 10 + i * 2,
       )
       await comfyPage.nextFrame()
     }
@@ -193,11 +193,11 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     }, nodePos.id)
     expect(
       movedX,
-      'the measured interaction must be a node drag, not a canvas pan'
+      'the measured interaction must be a node drag, not a canvas pan',
     ).not.toBeCloseTo(nodePos.graphX, 0)
 
     console.log(
-      `Legacy node drag: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.taskDurationMs.toFixed(1)}ms task`
+      `Legacy node drag: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.taskDurationMs.toFixed(1)}ms task`,
     )
   })
 
@@ -228,7 +228,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     const m = await comfyPage.perf.stopMeasuring('large-graph-zoom')
     recordMeasurement(m)
     console.log(
-      `Large graph zoom: ${m.layouts} layouts, ${m.layoutDurationMs.toFixed(1)}ms layout, ${m.frameDurationMs.toFixed(1)}ms/frame, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`
+      `Large graph zoom: ${m.layouts} layouts, ${m.layoutDurationMs.toFixed(1)}ms layout, ${m.frameDurationMs.toFixed(1)}ms/frame, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`,
     )
   })
 
@@ -245,12 +245,12 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       'layouts',
       'taskDurationMs',
       'heapDeltaBytes',
-      'domNodes'
+      'domNodes',
     ])
   })
 
   test('subgraph DOM widget clipping during node selection', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('subgraphs/nested-subgraph')
     await comfyPage.perf.startMeasuring()
@@ -262,7 +262,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     for (let i = 0; i < 20; i++) {
       await comfyPage.page.mouse.click(
         box.x + box.width / 3 + (i % 5) * 30,
-        box.y + box.height / 3 + (i % 4) * 30
+        box.y + box.height / 3 + (i % 4) * 30,
       )
       await comfyPage.nextFrame()
     }
@@ -288,7 +288,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     const m = await comfyPage.perf.stopMeasuring('canvas-zoom-sweep')
     recordMeasurement(m)
     console.log(
-      `Zoom sweep: ${m.layouts} layouts, ${m.frameDurationMs.toFixed(1)}ms/frame, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`
+      `Zoom sweep: ${m.layouts} layouts, ${m.frameDurationMs.toFixed(1)}ms/frame, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`,
     )
   })
 
@@ -309,7 +309,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     const m = await comfyPage.perf.stopMeasuring('minimap-idle')
     recordMeasurement(m)
     console.log(
-      `Minimap idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`
+      `Minimap idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`,
     )
   })
 
@@ -328,7 +328,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
         const file = await download
 
         const m = await comfyPage.perf.stopMeasuring(
-          'vue-large-graph-export-workflow-image'
+          'vue-large-graph-export-workflow-image',
         )
         recordMeasurement(m)
         logMeasurement('Vue large graph workflow image export', m, [
@@ -337,7 +337,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
           'scriptDurationMs',
           'styleRecalcs',
           'layouts',
-          'domNodes'
+          'domNodes',
         ])
 
         await test.step('far-edge node matches the exported pixels', async () => {
@@ -347,12 +347,12 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
           const framed = await alignCanvasWithExport(
             comfyPage,
             exported,
-            await farNode.getBounding()
+            await farNode.getBounding(),
           )
           const live = await comfyPage.page.screenshot({ clip: framed.clip })
           await testInfo.attach('large-workflow.png', {
             body: exported,
-            contentType: 'image/png'
+            contentType: 'image/png',
           })
           await expectPngsToMatch(
             comfyPage.page,
@@ -360,7 +360,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
             'far-edge-node',
             framed.exported,
             live,
-            { maxDiffPixelRatio: 0.001 }
+            { maxDiffPixelRatio: 0.001 },
           )
         })
       })
@@ -376,7 +376,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       const m = await comfyPage.perf.stopMeasuring('vue-large-graph-idle')
       recordMeasurement(m)
       console.log(
-        `Vue large graph idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.domNodes} DOM nodes`
+        `Vue large graph idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.domNodes} DOM nodes`,
       )
     })
 
@@ -400,7 +400,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       const m = await comfyPage.perf.stopMeasuring('vue-large-graph-pan')
       recordMeasurement(m)
       console.log(
-        `Vue large graph pan: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.frameDurationMs.toFixed(1)}ms/frame, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`
+        `Vue large graph pan: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.frameDurationMs.toFixed(1)}ms/frame, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`,
       )
     })
 
@@ -439,7 +439,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       }
 
       const measurement = await comfyPage.perf.stopMeasuring(
-        'vue-node-resize-workload'
+        'vue-node-resize-workload',
       )
       recordMeasurement(measurement)
 
@@ -462,7 +462,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       if (!box) throw new Error('Canvas bounding box not available')
       await comfyPage.page.mouse.move(
         box.x + box.width / 2,
-        box.y + box.height / 2
+        box.y + box.height / 2,
       )
       for (let i = 0; i < 20; i++) {
         await comfyPage.page.mouse.wheel(0, 100)
@@ -481,7 +481,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       const m = await comfyPage.perf.stopMeasuring('vue-zoom-out-idle')
       recordMeasurement(m)
       console.log(
-        `Vue zoom out idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.frameDurationMs.toFixed(1)}ms/frame`
+        `Vue zoom out idle: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.frameDurationMs.toFixed(1)}ms/frame`,
       )
     })
   })
@@ -508,23 +508,23 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       await comfyPage.vueNodes.enterSubgraph()
       await expect(
         comfyPage.vueNodes.nodes,
-        'entering unmounts the root nodes and mounts all 80 interior nodes synchronously, the cost under measurement'
+        'entering unmounts the root nodes and mounts all 80 interior nodes synchronously, the cost under measurement',
       ).toHaveCount(80)
       await comfyPage.idleFrames(30)
 
       const m = await comfyPage.perf.stopMeasuring('subgraph-transition-enter')
       recordMeasurement(m)
       console.log(
-        `Subgraph enter (80 nodes): ${m.taskDurationMs.toFixed(0)}ms task, ${m.layouts} layouts, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`
+        `Subgraph enter (80 nodes): ${m.taskDurationMs.toFixed(0)}ms task, ${m.layouts} layouts, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`,
       )
-    }
+    },
   )
 
   test('workflow execution', async ({ comfyPage }) => {
     const gpuFreePrimitiveStringToPreviewAnyWorkflow =
       'execution/partial_execution'
     await comfyPage.workflow.loadWorkflow(
-      gpuFreePrimitiveStringToPreviewAnyWorkflow
+      gpuFreePrimitiveStringToPreviewAnyWorkflow,
     )
     await comfyPage.perf.startMeasuring()
 
@@ -533,14 +533,14 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     const outputNode = await comfyPage.nodeOps.getNodeRefById(1)
     await expect
       .poll(async () => (await outputNode.getWidget(0)).getValue(), {
-        timeout: 10000
+        timeout: 10000,
       })
       .toBe('foo')
 
     const m = await comfyPage.perf.stopMeasuring('workflow-execution')
     recordMeasurement(m)
     console.log(
-      `Workflow execution: ${m.durationMs.toFixed(0)}ms total, ${m.layouts} layouts, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`
+      `Workflow execution: ${m.durationMs.toFixed(0)}ms total, ${m.layouts} layouts, TBT=${m.totalBlockingTimeMs.toFixed(0)}ms`,
     )
   })
 })

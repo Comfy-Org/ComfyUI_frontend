@@ -4,6 +4,7 @@ import { assetPath } from '@e2e/fixtures/utils/paths'
 import { load3dTest as test } from '@e2e/fixtures/helpers/Load3DFixtures'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { takeLiveResourceCensus } from '@e2e/fixtures/utils/liveResourceCensus'
 
 test.describe('Load3D', { tag: '@vue-nodes' }, () => {
   test(
@@ -29,16 +30,16 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
 
       await expect(load3d.getUploadButton('upload 3d model')).toBeVisible()
       await expect(
-        load3d.getUploadButton('upload extra resources')
+        load3d.getUploadButton('upload extra resources'),
       ).toBeVisible()
       await expect(load3d.getUploadButton('clear')).toBeVisible()
 
       await expect(load3d.menuButton).toBeVisible()
 
       await expectElementScreenshot(load3d.node, 'load3d-empty-node.png', {
-        maxDiffPixelRatio: 0.05
+        maxDiffPixelRatio: 0.05,
       })
-    }
+    },
   )
 
   test(
@@ -58,9 +59,9 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       await expectElementScreenshot(
         load3d.node,
         'load3d-controls-menu-open.png',
-        { maxDiffPixelRatio: 0.05 }
+        { maxDiffPixelRatio: 0.05 },
       )
-    }
+    },
   )
 
   test(
@@ -78,14 +79,14 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
               | Record<string, string>
               | undefined
             return config?.backgroundColor
-          }, toNodeId(1))
+          }, toNodeId(1)),
         )
         .toBe('#cc3333')
 
       await expectElementScreenshot(load3d.node, 'load3d-red-background.png', {
-        maxDiffPixelRatio: 0.05
+        maxDiffPixelRatio: 0.05,
       })
-    }
+    },
   )
 
   test(
@@ -93,7 +94,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
     { tag: '@smoke' },
     async ({ load3d }) => {
       await expect(load3d.recordingButton).toBeVisible()
-    }
+    },
   )
 
   test(
@@ -102,7 +103,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
     async ({ comfyPage, load3d }) => {
       const uploadResponsePromise = comfyPage.page.waitForResponse(
         (resp) => resp.url().includes('/upload/') && resp.status() === 200,
-        { timeout: 15000 }
+        { timeout: 15000 },
       )
 
       const fileChooserPromise = comfyPage.page.waitForEvent('filechooser')
@@ -120,9 +121,9 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       await expectElementScreenshot(
         load3d.node,
         'load3d-uploaded-cube-obj.png',
-        { maxDiffPixelRatio: 0.1 }
+        { maxDiffPixelRatio: 0.1 },
       )
-    }
+    },
   )
 
   test(
@@ -133,13 +134,13 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       expect(canvasBox, 'Canvas bounding box should exist').not.toBeNull()
       const dropPosition = {
         x: canvasBox!.x + canvasBox!.width / 2,
-        y: canvasBox!.y + canvasBox!.height / 2
+        y: canvasBox!.y + canvasBox!.height / 2,
       }
 
       await comfyPage.dragDrop.dragAndDropFile('cube.obj', {
         dropPosition,
         preserveNativePropagation: true,
-        waitForUpload: true
+        waitForUpload: true,
       })
 
       await load3d.waitForModelLoaded()
@@ -150,14 +151,14 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       await expectElementScreenshot(
         load3d.node,
         'load3d-dropped-cube-obj.png',
-        { maxDiffPixelRatio: 0.1 }
+        { maxDiffPixelRatio: 0.1 },
       )
-    }
+    },
   )
 
   test('Shows model statistics over the viewport while a model is loaded', async ({
     comfyPage,
-    load3d
+    load3d,
   }) => {
     await expect(load3d.node.getByRole('term')).toHaveCount(0)
 
@@ -171,12 +172,12 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       await expect(load3d.node.getByRole('term')).toHaveText([
         'Vertices',
         'Edges',
-        'Triangles'
+        'Triangles',
       ])
       await expect(load3d.node.getByRole('definition')).toHaveText([
         '8',
         '18',
-        '12'
+        '12',
       ])
     })
 
@@ -189,12 +190,12 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
 
   test('Clicking the clear button keeps its saved value', async ({
     comfyPage,
-    load3d
+    load3d,
   }) => {
     const savedClearValue = async () => {
       const workflow = await comfyPage.workflow.getExportedWorkflow()
       const named = workflow.nodes.find(
-        (node) => node.id === 1
+        (node) => node.id === 1,
       )?.widgets_values_named
       return new Map(Object.entries(named ?? {})).get('clear')
     }
@@ -215,19 +216,19 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       const readBackgroundImage = async () => {
         const properties =
           await node.getProperty<Record<string, { backgroundImage?: string }>>(
-            'properties'
+            'properties',
           )
         return properties['Scene Config']?.backgroundImage ?? ''
       }
 
       expect(
         await readBackgroundImage(),
-        'Scene Config.backgroundImage should start empty'
+        'Scene Config.backgroundImage should start empty',
       ).toBe('')
 
       await test.step('Upload an image via file picker', async () => {
         const uploadResponse = comfyPage.page.waitForResponse(
-          (resp) => resp.url().includes('/upload/') && resp.status() === 200
+          (resp) => resp.url().includes('/upload/') && resp.status() === 200,
         )
         const fileChooser = comfyPage.page.waitForEvent('filechooser')
         await load3d.uploadBackgroundImageButton.click()
@@ -242,7 +243,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       await expectElementScreenshot(
         load3d.node,
         'load3d-background-image-tiled.png',
-        { maxDiffPixelRatio: 0.05 }
+        { maxDiffPixelRatio: 0.05 },
       )
 
       await test.step('Toggling panorama mode updates Scene Config.backgroundRenderMode', async () => {
@@ -259,7 +260,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
         await expectElementScreenshot(
           load3d.node,
           'load3d-background-image-panorama.png',
-          { maxDiffPixelRatio: 0.05 }
+          { maxDiffPixelRatio: 0.05 },
         )
       })
 
@@ -269,7 +270,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
         await expect(load3d.removeBackgroundImageButton).toHaveCount(0)
         await expect(load3d.panoramaModeButton).toHaveCount(0)
       })
-    }
+    },
   )
 
   test(
@@ -282,36 +283,85 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       const readShowGrid = async () => {
         const properties =
           await node.getProperty<Record<string, { showGrid?: boolean }>>(
-            'properties'
+            'properties',
           )
         return properties['Scene Config']?.showGrid
       }
 
       expect(
         await readShowGrid(),
-        'Load3D workflow should start with grid visible (true or undefined)'
+        'Load3D workflow should start with grid visible (true or undefined)',
       ).not.toBe(false)
       await expectElementScreenshot(load3d.node, 'load3d-grid-visible.png', {
-        maxDiffPixelRatio: 0.05
+        maxDiffPixelRatio: 0.05,
       })
 
       await load3d.gridToggleButton.click()
       await expect.poll(readShowGrid).toBe(false)
       await expectElementScreenshot(load3d.node, 'load3d-grid-hidden.png', {
-        maxDiffPixelRatio: 0.05
+        maxDiffPixelRatio: 0.05,
       })
 
       await load3d.gridToggleButton.click()
       await expect.poll(readShowGrid).toBe(true)
       await expectElementScreenshot(load3d.node, 'load3d-grid-visible.png', {
-        maxDiffPixelRatio: 0.05
+        maxDiffPixelRatio: 0.05,
       })
-    }
+    },
+  )
+
+  test(
+    'Deleting the node releases its viewport workers and keyboard listeners',
+    { tag: '@node' },
+    async ({ comfyPage }) => {
+      await comfyPage.nodeOps.clearGraph()
+      const census = () => takeLiveResourceCensus(comfyPage.page)
+
+      const mountAndDeleteViewport = async () => {
+        const idle = await census()
+        const nodeRef = await comfyPage.nodeOps.addNode('Load3D')
+        await nodeRef.centerOnNode()
+        const node = comfyPage.vueNodes.getNodeLocator(String(nodeRef.id))
+        await expect(node.locator('canvas')).toBeVisible()
+        await expect(async () => {
+          const now = await census()
+          expect(now.workers).toBeGreaterThan(idle.workers)
+          expect(now.documentKeydownListeners).toBeGreaterThan(
+            idle.documentKeydownListeners,
+          )
+        }).toPass({ timeout: 5000 })
+        const mounted = await census()
+
+        await comfyPage.vueNodes.deleteNode(String(nodeRef.id))
+        await expect(node).toHaveCount(0)
+        return mounted
+      }
+
+      const warmedUp =
+        await test.step('Warm up with one viewport', async () => {
+          const mounted = await mountAndDeleteViewport()
+          await expect(async () => {
+            const now = await census()
+            expect(now.workers).toBeLessThan(mounted.workers)
+            expect(now.documentKeydownListeners).toBeLessThan(
+              mounted.documentKeydownListeners,
+            )
+          }).toPass({ timeout: 5000 })
+          return census()
+        })
+
+      for (const cycle of [1, 2, 3]) {
+        await test.step(`Viewport ${cycle} leaves nothing behind`, async () => {
+          await mountAndDeleteViewport()
+          await expect.poll(census).toEqual(warmedUp)
+        })
+      }
+    },
   )
 
   test('Recording controls collapse into a duration chip with a menu after a recording', async ({
     comfyPage,
-    load3d
+    load3d,
   }) => {
     await expect(load3d.recordingButton).toBeVisible()
     await expect(load3d.stopRecordingButton).toHaveCount(0)
@@ -349,7 +399,7 @@ test.describe('Load3D silent 404 on missing output model', () => {
     { tag: '@vue-nodes' },
     async ({ comfyPage }) => {
       await comfyPage.page.route('**/view?**', (route) =>
-        route.fulfill({ status: 404, body: 'Not Found' })
+        route.fulfill({ status: 404, body: 'Not Found' }),
       )
 
       await test.step("load a Preview3D whose Last Time Model File takes the loadFolder 'output', silentOnNotFound path", async () => {
@@ -359,9 +409,9 @@ test.describe('Load3D silent 404 on missing output model', () => {
       })
 
       await expect(comfyPage.toast.withText('Error loading model')).toHaveCount(
-        0
+        0,
       )
-    }
+    },
   )
 
   test(
@@ -369,7 +419,7 @@ test.describe('Load3D silent 404 on missing output model', () => {
     { tag: '@vue-nodes' },
     async ({ comfyPage }) => {
       await comfyPage.page.route('**/view?**', (route) =>
-        route.fulfill({ status: 500, body: 'Internal Server Error' })
+        route.fulfill({ status: 500, body: 'Internal Server Error' }),
       )
 
       const responsePromise = comfyPage.page.waitForResponse('**/view?**')
@@ -378,23 +428,23 @@ test.describe('Load3D silent 404 on missing output model', () => {
 
       await expect
         .poll(() => comfyPage.toast.withText('Error loading model').count(), {
-          timeout: 10000
+          timeout: 10000,
         })
         .toBeGreaterThan(0)
-    }
+    },
   )
 })
 
 test.describe('Load3D initialization failure', () => {
   test('Surfaces a toast when the THREE.WebGLRenderer cannot be created', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(() => {
       const proto = HTMLCanvasElement.prototype as {
         getContext: (
           this: HTMLCanvasElement,
           type: string,
-          options?: unknown
+          options?: unknown,
         ) => unknown
       }
       const original = proto.getContext
@@ -406,7 +456,7 @@ test.describe('Load3D initialization failure', () => {
     await comfyPage.workflow.loadWorkflow('3d/load3d_node')
 
     await expect(
-      comfyPage.toast.withText('Failed to initialize 3D Viewer')
+      comfyPage.toast.withText('Failed to initialize 3D Viewer'),
     ).not.toHaveCount(0)
   })
 })

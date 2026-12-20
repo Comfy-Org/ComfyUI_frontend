@@ -43,7 +43,7 @@ const credits = (count: number) =>
       <span class="tabular-nums">
         {{
           t('checkout.fullPage.ending.receipt.creditsAddedLine', {
-            count: credits(creditsAdded)
+            count: credits(creditsAdded),
           })
         }}
       </span>

@@ -42,12 +42,12 @@ const FAILURE_MESSAGE_KEY = {
   offline: 'deployToComfyApi.bundleUnavailable',
   busy: 'deployToComfyApi.bundleBusy',
   unavailable: 'deployToComfyApi.bundleUnavailable',
-  invalid_request: 'deployToComfyApi.bundleRejected'
+  invalid_request: 'deployToComfyApi.bundleRejected',
 } satisfies Record<BundleFailureReason, string>
 
 const REPORTED_REASONS: ReadonlySet<BundleFailureReason> = new Set([
   'unavailable',
-  'invalid_request'
+  'invalid_request',
 ])
 
 export function useInstallationDeploy() {
@@ -90,7 +90,7 @@ export function useInstallationDeploy() {
       return {
         ok: true,
         header: { Authorization: `Bearer ${workspace.token}` },
-        owner
+        owner,
       }
     }
     if (authStore.isAuthenticated) return { ok: false, reason: 'unauthorized' }
@@ -118,7 +118,7 @@ export function useInstallationDeploy() {
       reportError(cause ?? reason, {
         errorType: 'error_creating_installation_bundle',
         surface: 'platform',
-        context: { reason }
+        context: { reason },
       })
     }
     toast.error(t(FAILURE_MESSAGE_KEY[reason]))
@@ -150,8 +150,8 @@ export function useInstallationDeploy() {
       url: tagPlatformUrl(
         bundle.url,
         'deploy-installation-button',
-        correlationId
-      )
+        correlationId,
+      ),
     }
   }
 

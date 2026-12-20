@@ -2,7 +2,7 @@ import { v4 as uuidv4 } from 'uuid'
 
 import type {
   AgentComposerDropReason,
-  AgentInputMethod
+  AgentInputMethod,
 } from '@comfyorg/telemetry/types'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
@@ -11,7 +11,7 @@ import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type {
   PendingSentAttachment,
-  UserAttachment
+  UserAttachment,
 } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import { promptSkillCount } from '@/workbench/extensions/agent/utils/composerPrompt'
@@ -45,7 +45,7 @@ interface UseAgentDraftSubmissionOptions {
     references: WorkflowReference[],
     meta: SubmissionMeta,
     releaseGate: () => void,
-    target: ComfyWorkflow
+    target: ComfyWorkflow,
   ) => Promise<DraftSendOutcome>
 }
 
@@ -61,19 +61,19 @@ export function pendingAssetOwnerKey(clientMessageId: string): string {
 }
 
 function toSentAttachments(
-  attachments: readonly ComposerAttachment[]
+  attachments: readonly ComposerAttachment[],
 ): PendingSentAttachment[] {
   return attachments.map(({ ref, name, previewUrl, mediaUrl, mediaKind }) => ({
     ref,
     name,
     previewUrl,
     mediaUrl,
-    mediaKind
+    mediaKind,
   }))
 }
 
 function toUserAttachments(
-  attachments: readonly ComposerAttachment[]
+  attachments: readonly ComposerAttachment[],
 ): UserAttachment[] {
   return attachments.map(({ name, previewUrl, mediaUrl, ref, mediaKind }) => ({
     name,
@@ -82,7 +82,7 @@ function toUserAttachments(
     ref,
     ...(mediaKind === 'image' || mediaKind === 'video' || mediaKind === 'audio'
       ? { kind: mediaKind }
-      : {})
+      : {}),
   }))
 }
 
@@ -100,7 +100,7 @@ export type DirectSubmissionOutcome =
   | 'failed'
 
 export function useAgentDraftSubmission(
-  options: UseAgentDraftSubmissionOptions
+  options: UseAgentDraftSubmissionOptions,
 ) {
   const composer = useAgentComposerStore()
   const conversation = useAgentConversationStore()
@@ -109,7 +109,7 @@ export function useAgentDraftSubmission(
   function keepWithdrawnReference(
     reference: GateHoldSnapshot['prompt']['references'][number],
     targetInstanceId: string | null,
-    snapshot: GateHoldSnapshot
+    snapshot: GateHoldSnapshot,
   ): boolean {
     if (reference.kind === 'workflow')
       return reference.id !== options.editableWorkflowId()
@@ -117,7 +117,7 @@ export function useAgentDraftSubmission(
       return (
         targetInstanceId === snapshot.targetInstanceId &&
         snapshot.nodes.some(
-          (node) => selectedNodeKey(node) === selectedNodeKey(reference.node)
+          (node) => selectedNodeKey(node) === selectedNodeKey(reference.node),
         )
       )
     return true
@@ -125,7 +125,7 @@ export function useAgentDraftSubmission(
 
   function canRestoreOnScreen(
     expectedRevision: number | undefined,
-    external = false
+    external = false,
   ): boolean {
     if (external && composer.hasDraft) return false
     const revisionMatches =
@@ -137,7 +137,7 @@ export function useAgentDraftSubmission(
   function withdrawSubmission(
     clientMessageId: string,
     snapshot?: GateHoldSnapshot,
-    expectedRevision?: number
+    expectedRevision?: number,
   ): boolean {
     const pending = conversation.takePendingSend(clientMessageId)
     composer.clearPendingSendDraft(clientMessageId)
@@ -148,7 +148,7 @@ export function useAgentDraftSubmission(
     if (!conversation.isOriginOnScreen(pending.origin)) {
       composer.restoreKeptDraftSnapshot(
         draftKeyForOrigin(pending.origin),
-        snapshot
+        snapshot,
       )
       composer.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
       return true
@@ -162,14 +162,14 @@ export function useAgentDraftSubmission(
       {
         text: snapshot.prompt.text,
         references: snapshot.prompt.references.filter((reference) =>
-          keepWithdrawnReference(reference, targetInstanceId, snapshot)
-        )
+          keepWithdrawnReference(reference, targetInstanceId, snapshot),
+        ),
       },
-      snapshot.attachments
+      snapshot.attachments,
     )
     composer.restoreSubmissionMeta(
       snapshot.promptOrigin,
-      snapshot.starterPrompt
+      snapshot.starterPrompt,
     )
     if (targetInstanceId === snapshot.targetInstanceId) {
       if (
@@ -186,7 +186,7 @@ export function useAgentDraftSubmission(
 
   function validateSubmissionTarget(
     text: string,
-    attachments: ComposerAttachment[]
+    attachments: ComposerAttachment[],
   ): ComfyWorkflow | null {
     const target = options.target()
     const reject = (reason: AgentComposerDropReason) => {
@@ -206,7 +206,7 @@ export function useAgentDraftSubmission(
     text: string,
     attachments: ComposerAttachment[],
     references: WorkflowReference[],
-    target: ComfyWorkflow
+    target: ComfyWorkflow,
   ) {
     options.onSubmit()
     const prompt = composer.prompt
@@ -238,7 +238,7 @@ export function useAgentDraftSubmission(
       targetTabInstanceId: target.instanceId,
       tab: { status: 'known', workflowInstanceId: target.instanceId },
       inputMethod,
-      starterPrompt
+      starterPrompt,
     })
     const snapshot: GateHoldSnapshot = {
       prompt,
@@ -246,13 +246,13 @@ export function useAgentDraftSubmission(
       nodes,
       targetInstanceId: target.instanceId,
       promptOrigin: inputMethod,
-      starterPrompt
+      starterPrompt,
     }
     const gateId = composer.startGateHold(clientMessageId, snapshot, {
       tabPath: options.activeTabPath?.() ?? target.path,
       expectedText: pending.text,
       expectedSkillName: pending.skillReference?.name,
-      knownTurnIds: conversation.knownUserTurnIds()
+      knownTurnIds: conversation.knownUserTurnIds(),
     })
     return {
       clientMessageId,
@@ -265,13 +265,13 @@ export function useAgentDraftSubmission(
       nodes,
       inputMethod,
       starterPrompt,
-      skillCount
+      skillCount,
     }
   }
 
   function stageDirectSubmission(
     input: DirectSubmissionInput,
-    target: ComfyWorkflow
+    target: ComfyWorkflow,
   ): ReturnType<typeof stageSubmission> {
     options.onSubmit()
     selection.exit()
@@ -292,7 +292,7 @@ export function useAgentDraftSubmission(
       targetTabInstanceId: target.instanceId,
       tab: { status: 'known', workflowInstanceId: target.instanceId },
       inputMethod: input.inputMethod,
-      starterPrompt: null
+      starterPrompt: null,
     })
     const snapshot: GateHoldSnapshot = {
       prompt: { text: input.text, references: [] },
@@ -301,14 +301,14 @@ export function useAgentDraftSubmission(
       targetInstanceId: target.instanceId,
       promptOrigin: input.inputMethod,
       starterPrompt: null,
-      external: true
+      external: true,
     }
     const gateId = composer.startExternalGateHold(clientMessageId, snapshot, {
       tabPath: options.activeTabPath?.() ?? target.path,
       text: input.text,
       workflowReferences: [],
       expectedText: pending.text,
-      knownTurnIds: conversation.knownUserTurnIds()
+      knownTurnIds: conversation.knownUserTurnIds(),
     })
     return {
       clientMessageId,
@@ -321,27 +321,27 @@ export function useAgentDraftSubmission(
       nodes,
       inputMethod: input.inputMethod,
       starterPrompt: null,
-      skillCount: 0
+      skillCount: 0,
     }
   }
 
   function settleSubmissionOutcome(
     outcome: DraftSendOutcome,
-    staged: ReturnType<typeof stageSubmission>
+    staged: ReturnType<typeof stageSubmission>,
   ): DirectSubmissionOutcome {
     composer.releaseGateHold(staged.gateId)
     if (outcome === 'withdrawn') {
       const restored = withdrawSubmission(
         staged.clientMessageId,
         staged.snapshot,
-        staged.gateRevision
+        staged.gateRevision,
       )
       return restored ? 'withdrawn' : 'withdrawn_unrestored'
     }
     if (!conversation.getPendingSend(staged.clientMessageId)) {
       composer.clearPendingSendDraft(staged.clientMessageId)
       composer.releaseRetainedAssets(
-        pendingAssetOwnerKey(staged.clientMessageId)
+        pendingAssetOwnerKey(staged.clientMessageId),
       )
       return outcome
     }
@@ -351,7 +351,7 @@ export function useAgentDraftSubmission(
 
   async function runStagedSubmission(
     text: string,
-    staged: ReturnType<typeof stageSubmission>
+    staged: ReturnType<typeof stageSubmission>,
   ): Promise<DirectSubmissionOutcome> {
     let outcome: DraftSendOutcome = 'failed'
     let settled: DirectSubmissionOutcome
@@ -366,10 +366,10 @@ export function useAgentDraftSubmission(
           clientMessageId: staged.clientMessageId,
           inputMethod: staged.inputMethod,
           starterPrompt: staged.starterPrompt,
-          skillCount: staged.skillCount
+          skillCount: staged.skillCount,
         },
         () => composer.releaseGateHold(staged.gateId),
-        staged.target
+        staged.target,
       )
     } catch (error) {
       threw = true
@@ -389,7 +389,7 @@ export function useAgentDraftSubmission(
   async function submit(
     text: string,
     attachments: ComposerAttachment[],
-    references: WorkflowReference[] = []
+    references: WorkflowReference[] = [],
   ): Promise<boolean> {
     const target = validateSubmissionTarget(text, attachments)
     if (target === null) return false
@@ -398,7 +398,7 @@ export function useAgentDraftSubmission(
   }
 
   async function submitDirect(
-    input: DirectSubmissionInput
+    input: DirectSubmissionInput,
   ): Promise<DirectSubmissionOutcome> {
     const target = validateSubmissionTarget(input.text, [])
     if (target === null) return 'rejected'

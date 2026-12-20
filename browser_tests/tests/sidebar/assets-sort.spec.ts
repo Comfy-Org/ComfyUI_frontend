@@ -7,7 +7,7 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 const JOB_UUIDS: Record<string, string> = {
   'job-001': '00000000-0000-4000-a000-000000000001',
   'job-002': '00000000-0000-4000-a000-000000000002',
-  'job-003': '00000000-0000-4000-a000-000000000003'
+  'job-003': '00000000-0000-4000-a000-000000000003',
 }
 
 interface JobSpec {
@@ -20,7 +20,7 @@ interface JobSpec {
 const JOBS_WITH_MISALIGNED_SORT_AXES: JobSpec[] = [
   { id: 'job-001', filename: 'apple.png', createTime: 1000, durationSec: 5 },
   { id: 'job-002', filename: 'Zebra.png', createTime: 2000, durationSec: 10 },
-  { id: 'job-003', filename: 'Banana.png', createTime: 3000, durationSec: 3 }
+  { id: 'job-003', filename: 'Banana.png', createTime: 3000, durationSec: 3 },
 ]
 
 const REPRESENTATIVE_CREATED_AFTER_EXTRA_MS = 1
@@ -38,7 +38,7 @@ const CLOUD_ASSETS: Asset[] = JOBS_WITH_MISALIGNED_SORT_AXES.flatMap((spec) => {
       preview_url: `/api/view?filename=${spec.id}_extra.png&type=output`,
       created_at: new Date(spec.createTime).toISOString(),
       updated_at: new Date(spec.createTime).toISOString(),
-      user_metadata: { executionTimeInSeconds: spec.durationSec }
+      user_metadata: { executionTimeInSeconds: spec.durationSec },
     },
     {
       id: `${spec.id}-asset-0`,
@@ -49,20 +49,20 @@ const CLOUD_ASSETS: Asset[] = JOBS_WITH_MISALIGNED_SORT_AXES.flatMap((spec) => {
       can_modify: true,
       preview_url: `/api/view?filename=${spec.filename}&type=output`,
       created_at: new Date(
-        spec.createTime + REPRESENTATIVE_CREATED_AFTER_EXTRA_MS
+        spec.createTime + REPRESENTATIVE_CREATED_AFTER_EXTRA_MS,
       ).toISOString(),
       updated_at: new Date(
-        spec.createTime + REPRESENTATIVE_CREATED_AFTER_EXTRA_MS
+        spec.createTime + REPRESENTATIVE_CREATED_AFTER_EXTRA_MS,
       ).toISOString(),
-      user_metadata: { executionTimeInSeconds: spec.durationSec }
-    }
+      user_metadata: { executionTimeInSeconds: spec.durationSec },
+    },
   ]
 })
 
 const CARD_BASENAME_BY_JOB_ID: Record<string, string> = {
   'job-001': 'apple',
   'job-002': 'Zebra',
-  'job-003': 'Banana'
+  'job-003': 'Banana',
 }
 
 async function expectAssetOrder(items: Locator, jobIds: string[]) {
@@ -86,13 +86,13 @@ const test = comfyPageFixture.extend<{
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(makeAssetsResponse(CLOUD_ASSETS))
-        })
+          body: JSON.stringify(makeAssetsResponse(CLOUD_ASSETS)),
+        }),
       )
       await use()
       await page.unroute(pattern)
     },
-    { auto: true }
+    { auto: true },
   ],
   stubInputFiles: [
     async ({ page }, use) => {
@@ -101,19 +101,19 @@ const test = comfyPageFixture.extend<{
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify([])
-        })
+          body: JSON.stringify([]),
+        }),
       )
       await use()
       await page.unroute(pattern)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   test('Settings menu exposes all six sort options in cloud mode', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -130,20 +130,20 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   })
 
   test('Default order is newest first (descending create_time)', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
     await tab.waitForAssets(JOBS_WITH_MISALIGNED_SORT_AXES.length)
 
     await expect(tab.assetCards.nth(0)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-003']
+      CARD_BASENAME_BY_JOB_ID['job-003'],
     )
     await expect(tab.assetCards.nth(1)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-002']
+      CARD_BASENAME_BY_JOB_ID['job-002'],
     )
     await expect(tab.assetCards.nth(2)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-001']
+      CARD_BASENAME_BY_JOB_ID['job-001'],
     )
   })
 
@@ -156,24 +156,24 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
     await tab.sortOldestFirst.click()
 
     await expect(tab.assetCards.nth(0)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-001']
+      CARD_BASENAME_BY_JOB_ID['job-001'],
     )
     await expect(tab.assetCards.nth(1)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-002']
+      CARD_BASENAME_BY_JOB_ID['job-002'],
     )
     await expect(tab.assetCards.nth(2)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-003']
+      CARD_BASENAME_BY_JOB_ID['job-003'],
     )
   })
 
   test('Name sorting orders output stacks in both grid and list views', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
     await tab.waitForAssets(JOBS_WITH_MISALIGNED_SORT_AXES.length)
     await expect(
-      comfyPage.page.getByRole('button', { name: 'See more outputs' })
+      comfyPage.page.getByRole('button', { name: 'See more outputs' }),
     ).toHaveCount(JOBS_WITH_MISALIGNED_SORT_AXES.length)
 
     await tab.openSettingsMenu()
@@ -182,7 +182,7 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
 
     await tab.listViewOption.click()
     await expect(tab.listViewItems).toHaveCount(
-      JOBS_WITH_MISALIGNED_SORT_AXES.length
+      JOBS_WITH_MISALIGNED_SORT_AXES.length,
     )
     await expectAssetOrder(tab.listViewItems, ['job-001', 'job-003', 'job-002'])
 
@@ -194,7 +194,7 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   })
 
   test('"Longest first" puts the slowest job at the top', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -204,18 +204,18 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
     await tab.sortLongestFirst.click()
 
     await expect(tab.assetCards.nth(0)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-002']
+      CARD_BASENAME_BY_JOB_ID['job-002'],
     )
     await expect(tab.assetCards.nth(1)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-001']
+      CARD_BASENAME_BY_JOB_ID['job-001'],
     )
     await expect(tab.assetCards.nth(2)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-003']
+      CARD_BASENAME_BY_JOB_ID['job-003'],
     )
   })
 
   test('"Fastest first" puts the quickest job at the top', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -225,18 +225,18 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
     await tab.sortFastestFirst.click()
 
     await expect(tab.assetCards.nth(0)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-003']
+      CARD_BASENAME_BY_JOB_ID['job-003'],
     )
     await expect(tab.assetCards.nth(1)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-001']
+      CARD_BASENAME_BY_JOB_ID['job-001'],
     )
     await expect(tab.assetCards.nth(2)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-002']
+      CARD_BASENAME_BY_JOB_ID['job-002'],
     )
   })
 
   test('Sort persists when the search input is edited', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -249,10 +249,10 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
     await tab.searchInput.fill('')
 
     await expect(tab.assetCards.nth(0)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-001']
+      CARD_BASENAME_BY_JOB_ID['job-001'],
     )
     await expect(tab.assetCards.nth(2)).toContainText(
-      CARD_BASENAME_BY_JOB_ID['job-003']
+      CARD_BASENAME_BY_JOB_ID['job-003'],
     )
   })
 })

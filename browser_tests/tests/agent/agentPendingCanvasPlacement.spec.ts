@@ -7,7 +7,7 @@ import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 const zDraftContent = z.object({
-  nodes: z.array(z.object({ type: z.string() }))
+  nodes: z.array(z.object({ type: z.string() })),
 })
 
 test.describe(
@@ -16,13 +16,13 @@ test.describe(
   () => {
     test.use({
       initialSettings: { 'Comfy.NodeSearchBoxImpl.FollowCursor': true },
-      objectInfo: 'server'
+      objectInfo: 'server',
     })
 
     for (const method of ['pointer', 'programmatic focus'] as const) {
       test(`keeps the node when the composer is reached by ${method}`, async ({
         agentPanel,
-        comfyPage
+        comfyPage,
       }) => {
         const posted: AgentPostMessageRequest[] = []
         await comfyPage.page.route(
@@ -31,10 +31,10 @@ test.describe(
             const request = route.request()
             if (request.method() === 'POST')
               posted.push(
-                zAgentPostMessageRequest.parse(request.postDataJSON())
+                zAgentPostMessageRequest.parse(request.postDataJSON()),
               )
             return route.fallback()
-          }
+          },
         )
         await comfyPage.workflow.newBlankWorkflow()
         await comfyPage.newTabStart.dismiss()
@@ -75,5 +75,5 @@ test.describe(
         expect(await node.boundingBox()).toEqual(placed)
       })
     }
-  }
+  },
 )

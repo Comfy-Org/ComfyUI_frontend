@@ -22,13 +22,13 @@ vi.mock(import('firebase/auth'))
 
 vi.mock(import('@/composables/usePragmaticDragAndDrop'), () => ({
   usePragmaticDraggable: vi.fn(),
-  usePragmaticDroppable: vi.fn()
+  usePragmaticDroppable: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@/composables/useWorkflowActionsMenu'), () => ({
   useWorkflowActionsMenu: () => ({
-    menuItems: { value: [] }
-  })
+    menuItems: { value: [] },
+  }),
 }))
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
@@ -38,9 +38,9 @@ vi.mock<unknown>(
 
   () => ({
     useWorkflowThumbnail: () => ({
-      getThumbnail: vi.fn(() => null)
-    })
-  })
+      getThumbnail: vi.fn(() => null),
+    }),
+  }),
 )
 
 type WorkflowTabProps = ComponentProps<typeof WorkflowTab>
@@ -48,7 +48,7 @@ type WorkflowTabProps = ComponentProps<typeof WorkflowTab>
 const statusAriaLabels: Record<WorkflowExecutionStatus, string> = {
   running: 'Running',
   completed: 'Completed',
-  failed: 'Failed'
+  failed: 'Failed',
 }
 
 const agentAriaLabels = {
@@ -56,7 +56,7 @@ const agentAriaLabels = {
   agentWorkingAndWorkflowRunning: enMessages.g.agentWorkingAndWorkflowRunning,
   agentFinishedUnseen: enMessages.g.agentFinishedUnseen,
   agentNeedsApproval: enMessages.g.agentNeedsApproval,
-  agentEditNotSent: enMessages.g.agentEditNotSent
+  agentEditNotSent: enMessages.g.agentEditNotSent,
 }
 
 const popoverStatusLabels = enMessages.sideToolbar.workflowTab.status
@@ -69,15 +69,15 @@ const i18n = createI18n({
       g: {
         close: 'Close',
         ...statusAriaLabels,
-        ...agentAriaLabels
+        ...agentAriaLabels,
       },
       sideToolbar: {
         workflowTab: {
-          status: popoverStatusLabels
-        }
-      }
-    }
-  }
+          status: popoverStatusLabels,
+        },
+      },
+    },
+  },
 })
 
 type WorkflowOption = WorkflowTabProps['workflowOption']
@@ -93,7 +93,7 @@ function makeWorkflowOption(overrides: WorkflowOverrides = {}): WorkflowOption {
     isModified: false,
     activeMode: 'graph',
     changeTracker: null,
-    ...overrides
+    ...overrides,
   })
   return { value: 'test-key', workflow: markRaw(workflow) }
 }
@@ -104,7 +104,7 @@ function renderTab({
   activeWorkflowPath,
   otherOpenWorkflows = [],
   compact = false,
-  triggerId
+  triggerId,
 }: {
   workflowOption?: WorkflowOption
   activeWorkflowKey?: string
@@ -121,7 +121,7 @@ function renderTab({
 
   useWorkflowStore().activeWorkflow = fromPartial({
     key: activeWorkflowKey,
-    path: resolvedActiveWorkflowPath
+    path: resolvedActiveWorkflowPath,
   })
   useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'off'
   const rendered = render(
@@ -134,14 +134,14 @@ function renderTab({
               isFirst: false,
               isLast: false,
               compact,
-              triggerId
-            })
-          )
-        )
+              triggerId,
+            }),
+          ),
+        ),
     ),
     {
-      global: { plugins: [i18n] }
-    }
+      global: { plugins: [i18n] },
+    },
   )
   const workflowStore = useWorkflowStore()
   for (const workflow of [workflowOption.workflow, ...otherOpenWorkflows])
@@ -199,7 +199,7 @@ describe('WorkflowTab - hover preview and execution status', () => {
   it('lists every applicable status in the hover preview of an inactive tab', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     vi.mocked(useExecutionStore().getWorkflowStatus).mockReturnValue(
-      'completed'
+      'completed',
     )
     renderTab({ workflowOption: makeWorkflowOption({ isModified: true }) })
     useWorkflowTabActivityStore().markModified('/workflows/test.json')
@@ -213,11 +213,11 @@ describe('WorkflowTab - hover preview and execution status', () => {
     expect(
       within(statuses)
         .getAllByRole('listitem')
-        .map((item) => item.textContent)
+        .map((item) => item.textContent),
     ).toEqual([
       popoverStatusLabels.agentReplied,
       popoverStatusLabels.runFinished,
-      popoverStatusLabels.unsavedChanges
+      popoverStatusLabels.unsavedChanges,
     ])
   })
 
@@ -225,10 +225,10 @@ describe('WorkflowTab - hover preview and execution status', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderTab({
       workflowOption: makeWorkflowOption({ isModified: true }),
-      activeWorkflowKey: 'test-key'
+      activeWorkflowKey: 'test-key',
     })
     useWorkflowTabActivityStore().setAgentTurnTabs([
-      { path: '/workflows/test.json', awaitingApproval: false }
+      { path: '/workflows/test.json', awaitingApproval: false },
     ])
     await nextTick()
 
@@ -238,14 +238,14 @@ describe('WorkflowTab - hover preview and execution status', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('test.json')).toBeVisible()
     expect(
-      within(dialog).queryByTestId('workflow-tab-popover-statuses')
+      within(dialog).queryByTestId('workflow-tab-popover-statuses'),
     ).toBeNull()
   })
 
   it('opens the concurrent-status preview on keyboard focus of an inactive tab and closes on focus-out', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     vi.mocked(useExecutionStore().getWorkflowStatus).mockReturnValue(
-      'completed'
+      'completed',
     )
     renderTab({ workflowOption: makeWorkflowOption({ isModified: true }) })
     useWorkflowTabActivityStore().markModified('/workflows/test.json')
@@ -256,7 +256,7 @@ describe('WorkflowTab - hover preview and execution status', () => {
     try {
       const trigger = screen.getByRole('tab')
       expect(trigger).toHaveAccessibleDescription(
-        `${popoverStatusLabels.agentReplied}, ${popoverStatusLabels.runFinished}, ${popoverStatusLabels.unsavedChanges}`
+        `${popoverStatusLabels.agentReplied}, ${popoverStatusLabels.runFinished}, ${popoverStatusLabels.unsavedChanges}`,
       )
 
       await user.tab()
@@ -270,11 +270,11 @@ describe('WorkflowTab - hover preview and execution status', () => {
       expect(
         within(within(dialog).getByTestId('workflow-tab-popover-statuses'))
           .getAllByRole('listitem')
-          .map((item) => item.textContent)
+          .map((item) => item.textContent),
       ).toEqual([
         popoverStatusLabels.agentReplied,
         popoverStatusLabels.runFinished,
-        popoverStatusLabels.unsavedChanges
+        popoverStatusLabels.unsavedChanges,
       ])
 
       await user.tab()
@@ -319,7 +319,7 @@ describe('WorkflowTab - hover preview and execution status', () => {
 
     useWorkflowStore().activeWorkflow = fromPartial({
       key: workflowOption.workflow.key,
-      path: workflowOption.workflow.path
+      path: workflowOption.workflow.path,
     })
     await nextTick()
     await vi.advanceTimersByTimeAsync(100)
@@ -340,10 +340,10 @@ describe('WorkflowTab - hover preview and execution status', () => {
 
     renderTab({
       workflowOption: makeWorkflowOption({ isModified: true }),
-      activeWorkflowKey: 'test-key'
+      activeWorkflowKey: 'test-key',
     })
     useWorkflowTabActivityStore().setAgentTurnTabs([
-      { path: '/workflows/test.json', awaitingApproval: false }
+      { path: '/workflows/test.json', awaitingApproval: false },
     ])
     await nextTick()
 
@@ -363,9 +363,9 @@ describe('WorkflowTab - hover preview and execution status', () => {
 
       renderTab({ workflowOption })
       expect(
-        screen.getByRole('img', { name: statusAriaLabels[status] })
+        screen.getByRole('img', { name: statusAriaLabels[status] }),
       ).toBeTruthy()
-    }
+    },
   )
 
   it('does not badge the active tab with its own execution status', () => {
@@ -378,21 +378,21 @@ describe('WorkflowTab - hover preview and execution status', () => {
 
   it('shows a gray unsaved dot on an inactive unsaved workflow and a white dot on the active tab', () => {
     const inactive = renderTab({
-      workflowOption: makeWorkflowOption({ isPersisted: false })
+      workflowOption: makeWorkflowOption({ isPersisted: false }),
     })
     expect(screen.getByText('test.json')).not.toHaveClass('italic')
     expect(screen.getByTestId('workflow-dirty-indicator')).toHaveClass(
-      'bg-muted-foreground'
+      'bg-muted-foreground',
     )
     expect(screen.queryByTestId('workflow-tab-status')).toBeNull()
     inactive.unmount()
 
     renderTab({
       workflowOption: makeWorkflowOption({ isModified: true }),
-      activeWorkflowKey: 'test-key'
+      activeWorkflowKey: 'test-key',
     })
     expect(screen.getByTestId('workflow-dirty-indicator')).toHaveClass(
-      'bg-foreground'
+      'bg-foreground',
     )
   })
 
@@ -413,13 +413,13 @@ describe('WorkflowTab - hover preview and execution status', () => {
   it('shows the left status and the right unsaved dot together', () => {
     const workflowOption = makeWorkflowOption({ isPersisted: false })
     vi.mocked(useExecutionStore().getWorkflowStatus).mockReturnValue(
-      'completed'
+      'completed',
     )
 
     renderTab({ workflowOption })
 
     expect(
-      screen.getByRole('img', { name: statusAriaLabels.completed })
+      screen.getByRole('img', { name: statusAriaLabels.completed }),
     ).toBeVisible()
     expect(screen.getByTestId('workflow-dirty-indicator')).toBeVisible()
   })
@@ -442,15 +442,15 @@ describe('WorkflowTab - unified left status slot', () => {
   it('renders the active workflow tab busy state and announces filename first', async () => {
     renderTab({ activeWorkflowKey: 'test-key' })
     useWorkflowTabActivityStore().setAgentTurnTabs([
-      { path, awaitingApproval: false }
+      { path, awaitingApproval: false },
     ])
     await nextTick()
 
     expect(
-      screen.getByRole('img', { name: agentAriaLabels.agentWorking })
+      screen.getByRole('img', { name: agentAriaLabels.agentWorking }),
     ).toHaveAttribute('data-status', 'busy')
     expect(screen.getByRole('tab')).toHaveAccessibleName(
-      `test.json ${agentAriaLabels.agentWorking}`
+      `test.json ${agentAriaLabels.agentWorking}`,
     )
   })
 
@@ -458,15 +458,15 @@ describe('WorkflowTab - unified left status slot', () => {
     vi.mocked(useExecutionStore().getWorkflowStatus).mockReturnValue('running')
     renderTab()
     useWorkflowTabActivityStore().setAgentTurnTabs([
-      { path, awaitingApproval: false }
+      { path, awaitingApproval: false },
     ])
     await nextTick()
 
     expect(screen.getAllByTestId('workflow-tab-status')).toHaveLength(1)
     expect(
       screen.getByRole('img', {
-        name: agentAriaLabels.agentWorkingAndWorkflowRunning
-      })
+        name: agentAriaLabels.agentWorkingAndWorkflowRunning,
+      }),
     ).toHaveAttribute('data-status', 'busy')
   })
 
@@ -480,13 +480,13 @@ describe('WorkflowTab - unified left status slot', () => {
 
     expect(screen.getAllByTestId('workflow-tab-status')).toHaveLength(1)
     expect(
-      screen.getByRole('img', { name: agentAriaLabels.agentNeedsApproval })
+      screen.getByRole('img', { name: agentAriaLabels.agentNeedsApproval }),
     ).toHaveAttribute('data-status', 'waiting')
 
     activity.setAgentTurnTabs([{ path, awaitingApproval: false }])
     await nextTick()
     expect(
-      screen.getByRole('img', { name: statusAriaLabels.failed })
+      screen.getByRole('img', { name: statusAriaLabels.failed }),
     ).toHaveAttribute('data-status', 'failed')
   })
 
@@ -499,13 +499,13 @@ describe('WorkflowTab - unified left status slot', () => {
 
     expect(screen.getAllByTestId('workflow-tab-status')).toHaveLength(1)
     expect(
-      screen.getByRole('img', { name: agentAriaLabels.agentEditNotSent })
+      screen.getByRole('img', { name: agentAriaLabels.agentEditNotSent }),
     ).toHaveAttribute('data-status', 'waiting')
 
     activity.setAgentTurnTabs([{ path, awaitingApproval: true }])
     await nextTick()
     expect(
-      screen.getByRole('img', { name: agentAriaLabels.agentNeedsApproval })
+      screen.getByRole('img', { name: agentAriaLabels.agentNeedsApproval }),
     ).toBeInTheDocument()
 
     activity.setAgentTurnTabs([])
@@ -516,7 +516,7 @@ describe('WorkflowTab - unified left status slot', () => {
 
   it('shows unseen blue dot ahead of completed green check, and clears when seen', async () => {
     vi.mocked(useExecutionStore().getWorkflowStatus).mockReturnValue(
-      'completed'
+      'completed',
     )
     renderTab()
     const activity = useWorkflowTabActivityStore()
@@ -525,13 +525,13 @@ describe('WorkflowTab - unified left status slot', () => {
 
     expect(screen.getAllByTestId('workflow-tab-status')).toHaveLength(1)
     expect(
-      screen.getByRole('img', { name: agentAriaLabels.agentFinishedUnseen })
+      screen.getByRole('img', { name: agentAriaLabels.agentFinishedUnseen }),
     ).toHaveAttribute('data-status', 'unseen')
 
     activity.markSeen(path)
     await nextTick()
     expect(
-      screen.getByRole('img', { name: statusAriaLabels.completed })
+      screen.getByRole('img', { name: statusAriaLabels.completed }),
     ).toHaveAttribute('data-status', 'completed')
   })
 
@@ -544,7 +544,7 @@ describe('WorkflowTab - unified left status slot', () => {
     await nextTick()
 
     expect(screen.getByTestId('workflow-tab').innerHTML).not.toContain(
-      'icon-[comfy--comfy-c]'
+      'icon-[comfy--comfy-c]',
     )
   })
 
@@ -566,22 +566,22 @@ describe('WorkflowTab - close button', () => {
   it('hides Close until hover when the active tab has unsaved changes, and keeps Close visible when saved', () => {
     const unsaved = renderTab({
       workflowOption: makeWorkflowOption({ isPersisted: false }),
-      activeWorkflowKey: 'test-key'
+      activeWorkflowKey: 'test-key',
     })
     expect(screen.getByTestId('workflow-dirty-indicator')).toBeVisible()
     expect(screen.getByTestId('close-workflow-button')).toHaveClass(
       'invisible',
-      'group-hover/tab:visible'
+      'group-hover/tab:visible',
     )
     unsaved.unmount()
 
     renderTab({
       workflowOption: makeWorkflowOption({ isPersisted: true }),
-      activeWorkflowKey: 'test-key'
+      activeWorkflowKey: 'test-key',
     })
     expect(screen.getByTestId('close-workflow-button')).toHaveClass('visible')
     expect(screen.getByTestId('close-workflow-button')).not.toHaveClass(
-      'invisible'
+      'invisible',
     )
   })
 
@@ -589,15 +589,15 @@ describe('WorkflowTab - close button', () => {
     vi.mocked(useExecutionStore().getWorkflowStatus).mockReturnValue('running')
     renderTab({
       workflowOption: makeWorkflowOption({ isPersisted: false }),
-      compact: true
+      compact: true,
     })
 
     expect(
-      screen.getByRole('img', { name: statusAriaLabels.running })
+      screen.getByRole('img', { name: statusAriaLabels.running }),
     ).toBeVisible()
     expect(screen.getByTestId('workflow-dirty-indicator')).toBeVisible()
     expect(screen.getByTestId('close-workflow-button')).toHaveClass(
-      'group-hover/tab:visible'
+      'group-hover/tab:visible',
     )
   })
 
@@ -608,7 +608,7 @@ describe('WorkflowTab - close button', () => {
 
     expect(useWorkflowService().closeWorkflows).toHaveBeenCalledWith(
       [expect.objectContaining({ key: 'test-key' })],
-      expect.objectContaining({ initiator: 'user' })
+      expect.objectContaining({ initiator: 'user' }),
     )
     expect(useWorkflowService().closeWorkflow).not.toHaveBeenCalled()
   })
@@ -617,8 +617,8 @@ describe('WorkflowTab - close button', () => {
     renderTab({
       workflowOption: makeWorkflowOption({
         path: 'workflows/Unsaved Workflow.json',
-        filename: 'Unsaved Workflow'
-      })
+        filename: 'Unsaved Workflow',
+      }),
     })
 
     const tab = screen.getByRole('tab')
@@ -627,7 +627,7 @@ describe('WorkflowTab - close button', () => {
 
   it('applies an explicit triggerId to the rendered tab button', () => {
     renderTab({
-      triggerId: 'workflow-tab-trigger-custom-0'
+      triggerId: 'workflow-tab-trigger-custom-0',
     })
 
     const tab = screen.getByRole('tab')
@@ -640,7 +640,7 @@ describe('WorkflowTab - compact', () => {
     renderTab({
       workflowOption: makeWorkflowOption({ initialMode: 'app' }),
       activeWorkflowKey: 'test-key',
-      compact: true
+      compact: true,
     })
 
     expect(screen.getByTestId('workflow-mode-icon')).toBeVisible()

@@ -34,7 +34,7 @@ const REVIEW_VALUE_FLAGS = new Set([
   '-F',
   '--body-file',
   '-R',
-  '--repo'
+  '--repo',
 ])
 const API_VALUE_FLAGS = new Set([
   '-X',
@@ -53,7 +53,7 @@ const API_VALUE_FLAGS = new Set([
   '--hostname',
   '-p',
   '--preview',
-  '--cache'
+  '--cache',
 ])
 const API_FIELD_FLAGS = new Set(['-f', '--raw-field', '-F', '--field'])
 
@@ -89,7 +89,7 @@ function unquote(token: string): string {
 
 function parseFlags(
   tokens: readonly string[],
-  valueFlags: ReadonlySet<string>
+  valueFlags: ReadonlySet<string>,
 ): { positionals: string[]; flags: [string, string | undefined][] } {
   const positionals: string[] = []
   const flags: [string, string | undefined][] = []
@@ -106,7 +106,7 @@ function parseFlags(
 
 function flagValue(
   flags: readonly [string, string | undefined][],
-  names: readonly string[]
+  names: readonly string[],
 ): string | undefined {
   return flags.find(([name]) => names.includes(name))?.[1]
 }
@@ -120,14 +120,14 @@ function reviewApproval(args: readonly string[]): Approval | undefined {
   const url = pr === undefined ? null : PR_URL.exec(pr)
   return {
     pr,
-    repo: url?.[1] ?? flagValue(flags, ['-R', '--repo'])
+    repo: url?.[1] ?? flagValue(flags, ['-R', '--repo']),
   }
 }
 
 function apiApproval(
   args: readonly string[],
   command: string,
-  readInput: (file: string) => string
+  readInput: (file: string) => string,
 ): Approval | undefined {
   const { positionals, flags } = parseFlags(args, API_VALUE_FLAGS)
   const endpoint = REVIEWS_ENDPOINT.exec(positionals.at(0) ?? '')
@@ -135,7 +135,7 @@ function apiApproval(
   const input = flagValue(flags, ['--input'])
   const approves =
     flags.some(
-      ([name, value]) => API_FIELD_FLAGS.has(name) && value === 'event=APPROVE'
+      ([name, value]) => API_FIELD_FLAGS.has(name) && value === 'event=APPROVE',
     ) ||
     (input !== undefined &&
       APPROVE_PAYLOAD.test(input === '-' ? command : readInput(input)))
@@ -146,7 +146,7 @@ function apiApproval(
 
 export function classifyApproval(
   command: string,
-  readInput: (file: string) => string
+  readInput: (file: string) => string,
 ): Approval | undefined {
   for (const tokens of shellSegments(command)) {
     const start = tokens.findIndex((token) => !/^\w+=/.test(token))
@@ -167,7 +167,7 @@ const commandSchema = z.object({ command: z.string() })
 const pullRequestSchema = z.object({
   url: z.string(),
   headRefOid: z.string(),
-  baseRefOid: z.string()
+  baseRefOid: z.string(),
 })
 
 const ALLOW: HookDecision = { kind: 'allow' }
@@ -177,10 +177,10 @@ const isGuardedRepo = (repo: string) => repo.toLowerCase() === GUARDED_REPO
 export function approvalDecision(
   diff: string,
   textAtHead: (file: string) => string,
-  lint: SnapshotLint = lintSnapshot
+  lint: SnapshotLint = lintSnapshot,
 ): HookDecision {
   const rangesByFile = new Map(
-    [...changedRanges(diff)].filter(([file]) => isGatedPath(file))
+    [...changedRanges(diff)].filter(([file]) => isGatedPath(file)),
   )
   if (rangesByFile.size === 0) return ALLOW
   const review = reviewSnapshot(rangesByFile, textAtHead, lint)
@@ -191,8 +191,8 @@ export function approvalDecision(
         kind: 'block',
         report: findingsReport(
           review.findings,
-          'Approval blocked until these are resolved.'
-        )
+          'Approval blocked until these are resolved.',
+        ),
       }
 }
 
@@ -201,7 +201,7 @@ function run(program: string, args: string[], cwd: string): string {
     cwd,
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
-    stdio: ['ignore', 'pipe', 'pipe']
+    stdio: ['ignore', 'pipe', 'pipe'],
   })
 }
 
@@ -225,9 +225,9 @@ function pullRequestDiff(head: string, base: string): string {
         '--no-tags',
         '--no-write-fetch-head',
         GUARDED_REMOTE,
-        ...missing
+        ...missing,
       ],
-      repoRoot
+      repoRoot,
     )
   }
   const mergeBase = run('git', ['merge-base', base, head], repoRoot).trim()
@@ -242,9 +242,9 @@ function pullRequestDiff(head: string, base: string): string {
       '--no-ext-diff',
       '--diff-filter=ACMR',
       mergeBase,
-      head
+      head,
     ],
-    repoRoot
+    repoRoot,
   )
 }
 
@@ -257,22 +257,22 @@ function viewPullRequest(approval: Approval, cwd: string) {
       ...(approval.pr === undefined ? [] : [approval.pr]),
       ...(approval.repo === undefined ? [] : ['--repo', approval.repo]),
       '--json',
-      'url,headRefOid,baseRefOid'
+      'url,headRefOid,baseRefOid',
     ],
-    cwd
+    cwd,
   )
   return pullRequestSchema.parse(JSON.parse(json))
 }
 
 export function decideApproval(
   event: HookEvent,
-  lint: SnapshotLint = lintSnapshot
+  lint: SnapshotLint = lintSnapshot,
 ): HookDecision {
   const command = commandSchema.safeParse(event.tool_input).data?.command
   if (command === undefined) return ALLOW
   const cwd = event.cwd ?? process.cwd()
   const approval = classifyApproval(command, (file) =>
-    readFileSync(path.resolve(cwd, file), 'utf8')
+    readFileSync(path.resolve(cwd, file), 'utf8'),
   )
   if (!approval) return ALLOW
   if (approval.repo !== undefined && !isGuardedRepo(approval.repo)) return ALLOW
@@ -284,7 +284,7 @@ export function decideApproval(
   return approvalDecision(
     pullRequestDiff(pr.headRefOid, pr.baseRefOid),
     (file) => run('git', ['show', `${pr.headRefOid}:${file}`], repoRoot),
-    lint
+    lint,
   )
 }
 

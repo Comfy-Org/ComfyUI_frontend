@@ -5,7 +5,7 @@ import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 
 import type {
   AgentFollowerHostSocket,
-  ExecutionHostFrame
+  ExecutionHostFrame,
 } from '@e2e/fixtures/agentFollowerHostSocket'
 import { AssetsHelper, createMockJob } from '@e2e/fixtures/helpers/AssetsHelper'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
@@ -27,7 +27,7 @@ export class AgentExecutionHelper {
 
   constructor(
     private readonly page: Page,
-    private readonly hostSocket: AgentFollowerHostSocket
+    private readonly hostSocket: AgentFollowerHostSocket,
   ) {
     this.assets = new AssetsHelper(page)
   }
@@ -46,17 +46,17 @@ export class AgentExecutionHelper {
         preview_output: null,
         outputs_count: null,
         execution_start_time: null,
-        execution_end_time: null
+        execution_end_time: null,
       })
       const response: PromptResponse = {
         prompt_id: jobId,
         number: this.jobCounter,
-        node_errors: {}
+        node_errors: {},
       }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(response)
+        body: JSON.stringify(response),
       })
     })
   }
@@ -70,7 +70,7 @@ export class AgentExecutionHelper {
       throw new Error(
         `No run registered for "${jobId}", so its ${frame.type} frame ` +
           `would be dropped unobserved. Submit it through the /prompt ` +
-          `route or enqueueServerRun() before sending execution frames.`
+          `route or enqueueServerRun() before sending execution frames.`,
       )
     }
     if (!this.addressedJobs.has(jobId)) return
@@ -99,7 +99,7 @@ export class AgentExecutionHelper {
       preview_output: null,
       outputs_count: null,
       execution_start_time: null,
-      execution_end_time: null
+      execution_end_time: null,
     })
   }
 
@@ -110,18 +110,18 @@ export class AgentExecutionHelper {
       preview_output: null,
       outputs_count: null,
       execution_start_time: Date.now(),
-      execution_end_time: null
+      execution_end_time: null,
     })
     this.unicast(jobId, {
       type: 'execution_start',
-      data: { prompt_id: jobId, timestamp: Date.now() }
+      data: { prompt_id: jobId, timestamp: Date.now() },
     })
     this.status(1)
   }
 
   async completeJob(
     jobId: string,
-    { nodeId, filename }: { nodeId: string; filename: string }
+    { nodeId, filename }: { nodeId: string; filename: string },
   ): Promise<void> {
     await this.recordCompletedJob(jobId, { nodeId, filename })
     this.unicast(jobId, {
@@ -130,19 +130,19 @@ export class AgentExecutionHelper {
         prompt_id: jobId,
         node: nodeId,
         display_node: nodeId,
-        output: { images: [{ filename, subfolder: '', type: 'output' }] }
-      }
+        output: { images: [{ filename, subfolder: '', type: 'output' }] },
+      },
     })
     this.unicast(jobId, {
       type: 'execution_success',
-      data: { prompt_id: jobId, timestamp: Date.now() }
+      data: { prompt_id: jobId, timestamp: Date.now() },
     })
     this.status(0)
   }
 
   deliverOutput(
     jobId: string,
-    { nodeId, filename }: { nodeId: string; filename: string }
+    { nodeId, filename }: { nodeId: string; filename: string },
   ): void {
     this.viewFiles[filename] = {}
     this.unicast(jobId, {
@@ -151,25 +151,25 @@ export class AgentExecutionHelper {
         prompt_id: jobId,
         node: nodeId,
         display_node: nodeId,
-        output: { images: [{ filename, subfolder: '', type: 'output' }] }
-      }
+        output: { images: [{ filename, subfolder: '', type: 'output' }] },
+      },
     })
   }
 
   async recordCompletedJob(
     jobId: string,
-    { nodeId, filename }: { nodeId: string; filename: string }
+    { nodeId, filename }: { nodeId: string; filename: string },
   ): Promise<void> {
     this.viewFiles[filename] = {}
     const output = { filename, subfolder: '', type: 'output' as const }
     const job = createMockJob({
       id: jobId,
-      preview_output: { ...output, nodeId, mediaType: 'images' }
+      preview_output: { ...output, nodeId, mediaType: 'images' },
     })
     await this.upsertJob(job)
     await this.assets.mockJobDetail(jobId, {
       ...job,
-      outputs: { [nodeId]: { images: [output] } }
+      outputs: { [nodeId]: { images: [output] } },
     })
   }
 
@@ -178,8 +178,8 @@ export class AgentExecutionHelper {
     {
       nodeId,
       nodeType = 'KSampler',
-      message
-    }: { nodeId: string; nodeType?: string; message: string }
+      message,
+    }: { nodeId: string; nodeType?: string; message: string },
   ): Promise<void> {
     const error = {
       prompt_id: jobId,
@@ -191,7 +191,7 @@ export class AgentExecutionHelper {
       exception_type: 'RuntimeError',
       traceback: [`RuntimeError: ${message}`],
       current_inputs: {},
-      current_outputs: {}
+      current_outputs: {},
     }
     await this.upsertJob({
       id: jobId,
@@ -200,7 +200,7 @@ export class AgentExecutionHelper {
       outputs_count: null,
       execution_start_time: Date.now() - 1000,
       execution_end_time: Date.now(),
-      execution_error: error
+      execution_error: error,
     })
     this.unicast(jobId, { type: 'execution_error', data: error })
     this.status(0)
@@ -211,8 +211,8 @@ export class AgentExecutionHelper {
     {
       nodeId,
       value = 5,
-      max = 20
-    }: { nodeId: string; value?: number; max?: number }
+      max = 20,
+    }: { nodeId: string; value?: number; max?: number },
   ): Promise<void> {
     await this.startJob(jobId)
     this.unicast(jobId, {
@@ -227,17 +227,17 @@ export class AgentExecutionHelper {
             prompt_id: jobId,
             state: 'running',
             value,
-            max
-          }
-        }
-      }
+            max,
+          },
+        },
+      },
     })
   }
 
   status(queueRemaining: number): void {
     this.hostSocket.sendExecution({
       type: 'status',
-      data: { status: { exec_info: { queue_remaining: queueRemaining } } }
+      data: { status: { exec_info: { queue_remaining: queueRemaining } } },
     })
   }
 
@@ -245,7 +245,7 @@ export class AgentExecutionHelper {
     job: Partial<RawJobListItem> & {
       id: string
       status?: RawJobListItem['status']
-    }
+    },
   ): Promise<void> {
     const existing = this.jobs.get(job.id)
     const merged: RawJobListItem = {
@@ -254,7 +254,7 @@ export class AgentExecutionHelper {
       outputs_count: null,
       ...existing,
       ...job,
-      status: job.status ?? existing?.status ?? 'pending'
+      status: job.status ?? existing?.status ?? 'pending',
     }
     this.jobs.set(job.id, merged)
     await this.assets.mockOutputHistory([...this.jobs.values()])

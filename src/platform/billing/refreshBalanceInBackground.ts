@@ -6,7 +6,7 @@ const REPORT_INTERVAL_MS = 5 * 60_000
 let lastReportedAt = Number.NEGATIVE_INFINITY
 
 export function refreshBalanceInBackground(
-  fetchBalance: () => Promise<unknown>
+  fetchBalance: () => Promise<unknown>,
 ): Promise<void> {
   return fetchBalance().then(
     () => undefined,
@@ -18,8 +18,8 @@ export function refreshBalanceInBackground(
         surface: 'billing',
         errorType: 'error_refreshing_balance',
         level: 'warning',
-        ...transientReadReporting(error)
+        ...transientReadReporting(error),
       })
-    }
+    },
   )
 }

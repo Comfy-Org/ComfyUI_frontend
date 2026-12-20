@@ -7,7 +7,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-reexports', noReexports, {
   valid: [
     {
@@ -22,8 +22,8 @@ export function d() {}
 export default b
 export type { Contract } from '@comfyorg/ingest-types'
 export * from 'vue'
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -38,8 +38,8 @@ export * as ns from './ns'
         { messageId: 'reexport' },
         { messageId: 'reexport' },
         { messageId: 'reexport' },
-        { messageId: 'reexport' }
-      ]
+        { messageId: 'reexport' },
+      ],
     },
     {
       name: 'an imported binding exported again, by name or as the default',
@@ -52,8 +52,8 @@ export default c
       errors: [
         { messageId: 'reexport' },
         { messageId: 'reexport' },
-        { messageId: 'reexport' }
-      ]
-    }
-  ]
+        { messageId: 'reexport' },
+      ],
+    },
+  ],
 })

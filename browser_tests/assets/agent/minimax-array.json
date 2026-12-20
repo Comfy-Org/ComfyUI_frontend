@@ -1,0 +1,23 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MiniMaxH3MotionContext",
+      "pos": [80, 80],
+      "size": [300, 110],
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [17, 42]
+    },
+    {
+      "id": 2,
+      "type": "UnrelatedNote",
+      "pos": [80, 240],
+      "size": [300, 110],
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": ["original"]
+    }
+  ],
+  "links": []
+}

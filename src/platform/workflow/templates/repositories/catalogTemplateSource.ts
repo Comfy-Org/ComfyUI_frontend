@@ -2,13 +2,13 @@ import { z } from 'zod'
 
 import {
   combineAbortSignals,
-  createTimeoutSignal
+  createTimeoutSignal,
 } from '@comfyorg/api-client/abortSignal'
 import type { ListCatalogTemplatesData } from '@comfyorg/ingest-types'
 import {
   zCatalogTemplatesFullList,
   zCatalogTemplatesPage,
-  zListCatalogTemplatesQuery
+  zListCatalogTemplatesQuery,
 } from '@comfyorg/ingest-types/zod'
 import { until } from '@vueuse/core'
 
@@ -34,7 +34,7 @@ export function catalogTemplatesUsageSource() {
 export function serverHasTemplateCatalog(): boolean | undefined {
   if (isCloud) return false
   return api.getServerFeature<boolean | undefined>(
-    ServerFeatureFlag.TEMPLATE_CATALOG
+    ServerFeatureFlag.TEMPLATE_CATALOG,
   )
 }
 
@@ -43,15 +43,15 @@ export async function refreshTemplateCatalog(): Promise<
 > {
   try {
     const response = await api.fetchApi('/templates/refresh', {
-      method: 'POST'
+      method: 'POST',
     })
     return response.ok
       ? { ok: true }
       : {
           ok: false,
           error: new Error(
-            `Template catalog refresh failed with HTTP ${response.status}`
-          )
+            `Template catalog refresh failed with HTTP ${response.status}`,
+          ),
         }
   } catch (error) {
     return { ok: false, error }
@@ -91,11 +91,11 @@ export type CatalogTemplatesFullList = z.output<
 >
 
 export function catalogDistribution(
-  serverOs: () => string | undefined
+  serverOs: () => string | undefined,
 ): EndpointQuery['distribution'] {
   if (isCloud) return undefined
   const parsed = zListCatalogTemplatesQuery.shape.distribution.safeParse(
-    templateDistributions(serverOs)
+    templateDistributions(serverOs),
   )
   return parsed.success ? parsed.data : undefined
 }
@@ -118,7 +118,7 @@ function listOrigin(headers: Headers): CatalogListOrigin {
   return {
     source: source.success ? source.data : 'catalog',
     fetchedAt: fetchedAt > 0 ? fetchedAt : undefined,
-    snapshotId: headers.get('X-Catalog-Snapshot') ?? undefined
+    snapshotId: headers.get('X-Catalog-Snapshot') ?? undefined,
   }
 }
 
@@ -152,7 +152,7 @@ async function fetchCatalog<T>(
   query: Record<string, unknown>,
   schema: z.ZodType<T>,
   signal: AbortSignal,
-  timeoutMs = TIMEOUT_MS
+  timeoutMs = TIMEOUT_MS,
 ): Promise<
   | { ok: true; value: T; headers: Headers }
   | { ok: false; failure: CatalogFetchFailure }
@@ -172,8 +172,8 @@ async function fetchCatalog<T>(
       {
         credentials: 'omit',
         headers: { 'Comfy-Usage-Source': catalogTemplatesUsageSource() },
-        signal: combineAbortSignals([signal, timeout])
-      }
+        signal: combineAbortSignals([signal, timeout]),
+      },
     )
   } catch {
     return stopped() ?? { ok: false, failure: { reason: 'offline' } }
@@ -184,8 +184,8 @@ async function fetchCatalog<T>(
       failure: {
         reason: 'http',
         status: response.status,
-        retryAfterMs: retryAfterMs(response.headers.get('Retry-After'))
-      }
+        retryAfterMs: retryAfterMs(response.headers.get('Retry-After')),
+      },
     }
   }
   let body: unknown
@@ -204,20 +204,20 @@ export async function fetchCatalogTemplatePage(
   query: CatalogTemplateQuery,
   locale: CatalogLocale,
   signal: AbortSignal,
-  timeoutMs?: number
+  timeoutMs?: number,
 ): Promise<CatalogFetchResult<CatalogTemplatesPage>> {
   const result = await fetchCatalog(
     { ...query, surface: SURFACE, locale },
     zCatalogTemplatesPage,
     signal,
-    timeoutMs
+    timeoutMs,
   )
   return result.ok ? { ok: true, value: result.value } : result
 }
 
 export async function fetchCatalogTemplateIndex(
   locale: CatalogLocale,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<
   | { ok: true; value: CatalogTemplatesFullList; origin: CatalogListOrigin }
   | { ok: false; failure: CatalogFetchFailure }
@@ -225,7 +225,7 @@ export async function fetchCatalogTemplateIndex(
   const result = await fetchCatalog(
     { surface: SURFACE, view: 'full', locale },
     zCatalogTemplatesFullList,
-    signal
+    signal,
   )
   return result.ok
     ? { ok: true, value: result.value, origin: listOrigin(result.headers) }

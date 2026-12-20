@@ -21,7 +21,7 @@ export interface ApiAuthProvider {
     init: RequestInit,
     retryOn401: boolean,
     retrySignalLifecycle?: RetrySignalLifecycle,
-    retryPolicy?: RetryPolicy
+    retryPolicy?: RetryPolicy,
   ): Promise<Response>
 }
 
@@ -30,5 +30,5 @@ export const anonymousApiAuthProvider: ApiAuthProvider = {
   getAuthHeader: async () => null,
   getAuthToken: async () => undefined,
   shouldRetryOn401: async () => false,
-  fetch: (input, init) => fetch(input, init)
+  fetch: (input, init) => fetch(input, init),
 }

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 const sdk = vi.hoisted(() => ({ browserPopupRedirectResolver: {} }))
 
 vi.mock<unknown>(import('firebase/auth'), () => ({
-  browserPopupRedirectResolver: sdk.browserPopupRedirectResolver
+  browserPopupRedirectResolver: sdk.browserPopupRedirectResolver,
 }))
 
 describe('the popup watch on a resolver it cannot extend', () => {
@@ -14,7 +14,7 @@ describe('the popup watch on a resolver it cannot extend', () => {
 
     expect(watchedPopupRedirectResolver).toBe(sdk.browserPopupRedirectResolver)
     await expect(
-      runWatchedPopup({}, async () => 'signed-in', { onAbandoned })
+      runWatchedPopup({}, async () => 'signed-in', { onAbandoned }),
     ).resolves.toBe('signed-in')
     expect(onAbandoned).not.toHaveBeenCalled()
   })

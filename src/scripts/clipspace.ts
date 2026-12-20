@@ -25,7 +25,7 @@ export const clipspace: {
   current: null,
   invalidateHandler: null,
   returnNode: null,
-  maskEditorIsOpened: null
+  maskEditorIsOpened: null,
 }
 
 export function copyToClipspace(node: LGraphNode) {
@@ -34,7 +34,7 @@ export function copyToClipspace(node: LGraphNode) {
     widgets = node.widgets.map(({ type, name, value }) => ({
       type,
       name,
-      value
+      value,
     }))
   }
 
@@ -69,7 +69,7 @@ export function copyToClipspace(node: LGraphNode) {
     selectedIndex: selectedIndex,
     img_paste_mode: 'selected',
     paintedIndex: paintedIndex,
-    combinedIndex: combinedIndex
+    combinedIndex: combinedIndex,
   }
 
   clipspace.returnNode = null
@@ -102,7 +102,7 @@ export function pasteFromClipspace(node: LGraphNode) {
     if (clipspace.current.imgs && node.imgs) {
       if (clipspace.current['img_paste_mode'] == 'selected') {
         const selectedPreview = clipspace.current.imgs.at(
-          clipspace.current.selectedIndex
+          clipspace.current.selectedIndex,
         )
         if (clipspace.current.selectedIndex >= 0 && selectedPreview) {
           const img = new Image()
@@ -154,7 +154,7 @@ export function pasteFromClipspace(node: LGraphNode) {
       if (clipspace.current.widgets) {
         clipspace.current.widgets.forEach(({ type, name, value }) => {
           const prop = node.widgets?.find(
-            (obj) => obj.type === type && obj.name === name
+            (obj) => obj.type === type && obj.name === name,
           )
           if (prop && prop.type != 'button') {
             const valueObj = value as Record<string, unknown> | undefined

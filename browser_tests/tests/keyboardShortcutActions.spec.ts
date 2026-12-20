@@ -1,11 +1,11 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
   test('Ctrl+Z undoes and Ctrl+Shift+Z redoes the last graph change', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const initialNodeCount = await comfyPage.nodeOps.getNodeCount()
 
@@ -36,22 +36,22 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
   })
 
   test('A second Ctrl+Shift+Z past the end of the history changes nothing', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const everyNodePosition = () =>
       comfyPage.page.evaluate(() =>
         Object.fromEntries(
           window.app!.graph.nodes.map((node) => [
             String(node.id),
-            [...node.pos]
-          ])
-        )
+            [...node.pos],
+          ]),
+        ),
       )
 
     const before = await everyNodePosition()
     expect(
       Object.keys(before).length,
-      'Default graph should have nodes'
+      'Default graph should have nodes',
     ).toBeGreaterThan(0)
 
     const node = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
@@ -67,7 +67,7 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
     await expect
       .poll(everyNodePosition, {
         message:
-          'control: the first redo restores the move, proving the keystroke reaches the app'
+          'control: the first redo restores the move, proving the keystroke reaches the app',
       })
       .toEqual(moved)
 
@@ -75,14 +75,14 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
     await comfyPage.nextFrame()
     expect(
       await everyNodePosition(),
-      'Redo past the end must be a no-op'
+      'Redo past the end must be a no-op',
     ).toEqual(moved)
 
     await comfyPage.page.keyboard.press('ControlOrMeta+z')
     await expect
       .poll(everyNodePosition, {
         message:
-          'one undo lands on the pre-drag state, so the no-op redo pushed no history entry'
+          'one undo lands on the pre-drag state, so the no-op redo pushed no history entry',
       })
       .toEqual(before)
   })
@@ -96,7 +96,7 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
   })
 
   test('Ctrl+, opens and Escape closes settings dialog', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const settingsDialog = comfyPage.page.getByTestId('settings-dialog')
 
@@ -117,7 +117,7 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
   test('Delete key removes selected nodes', async ({ comfyPage }) => {
     const initialNodeCount = await comfyPage.nodeOps.getNodeCount()
     expect(initialNodeCount, 'Default graph should have nodes').toBeGreaterThan(
-      0
+      0,
     )
 
     await comfyPage.nodeOps.selectNodes(['KSampler'])
@@ -134,7 +134,7 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
 
     const totalNodes = await comfyPage.nodeOps.getNodeCount()
     const selectedNodes = await comfyPage.page.evaluate(
-      () => Object.keys(window.app!.canvas.selected_nodes).length
+      () => Object.keys(window.app!.canvas.selected_nodes).length,
     )
 
     expect(selectedNodes).toBe(totalNodes)

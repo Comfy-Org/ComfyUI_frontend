@@ -10,7 +10,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useRegistrySearchGateway } from '@/services/gateway/registrySearchGateway'
 import type {
   SearchPacksOutcome,
-  SearchPacksResult
+  SearchPacksResult,
 } from '@/types/searchServiceTypes'
 import { useInstalledPacks } from '@/platform/customNodes/manager/composables/nodePack/useInstalledPacks'
 import { useWorkflowPacks } from '@/platform/customNodes/manager/composables/nodePack/useWorkflowPacks'
@@ -25,7 +25,7 @@ vi.mock(import('@/services/gateway/registrySearchGateway'), () => {
     searchPacks:
       vi.fn<ReturnType<typeof useRegistrySearchGateway>['searchPacks']>(),
     clearSearchCache: vi.fn(),
-    resetCircuits: vi.fn()
+    resetCircuits: vi.fn(),
   }
   return { useRegistrySearchGateway: () => gateway }
 })
@@ -38,10 +38,10 @@ vi.mock<unknown>(
     const service = {
       listInstalledPacks: vi.fn(async () => ({})),
       isLoading: ref(false),
-      error: ref<string | null>(null)
+      error: ref<string | null>(null),
     }
     return { useComfyManagerService: () => service }
-  }
+  },
 )
 
 vi.mock(
@@ -56,10 +56,12 @@ vi.mock(
       installedPacksWithVersions: computed(() => []),
       startFetchInstalled: vi.fn(async () => {}),
       filterInstalledPack: (packs: NodePack[]) =>
-        packs.filter((pack) => installed.value.some(({ id }) => id === pack.id))
+        packs.filter((pack) =>
+          installed.value.some(({ id }) => id === pack.id),
+        ),
     }
     return { useInstalledPacks: () => installedPacks }
-  }
+  },
 )
 
 vi.mock(
@@ -72,10 +74,10 @@ vi.mock(
       workflowPacks: ref<NodePack[]>([]),
       unresolvedNodeNames: ref<string[]>([]),
       startFetchWorkflowPacks: vi.fn(async () => {}),
-      filterWorkflowPack: (packs: NodePack[]) => packs
+      filterWorkflowPack: (packs: NodePack[]) => packs,
     }
     return { useWorkflowPacks: () => workflowPacks }
-  }
+  },
 )
 
 const { default: ManagerDialog } = await import('./ManagerDialog.vue')
@@ -86,7 +88,7 @@ const BaseModalLayoutStub = defineComponent({
   setup(_, { slots }) {
     return () =>
       h('div', [slots.header?.(), slots.contentFilter?.(), slots.content?.()])
-  }
+  },
 })
 
 const LOAD_MORE = 'Scroll to the end'
@@ -94,26 +96,26 @@ const LOAD_MORE = 'Scroll to the end'
 const VirtualGridStub = defineComponent({
   props: {
     items: { type: Array as PropType<NodePack[]>, required: true },
-    onLoadMore: { type: Function as PropType<() => unknown>, required: true }
+    onLoadMore: { type: Function as PropType<() => unknown>, required: true },
   },
   setup(props) {
     return () =>
       h('div', [
         h(
           'ul',
-          props.items.map((pack) => h('li', pack.name))
+          props.items.map((pack) => h('li', pack.name)),
         ),
-        h('button', { onClick: () => props.onLoadMore() }, LOAD_MORE)
+        h('button', { onClick: () => props.onLoadMore() }, LOAD_MORE),
       ])
-  }
+  },
 })
 
 const SingleSelectStub = defineComponent({
   props: {
     options: {
       type: Array as PropType<{ name: string; value: string }[]>,
-      required: true
-    }
+      required: true,
+    },
   },
   emits: ['update:modelValue'],
   setup(props, { emit }) {
@@ -124,41 +126,41 @@ const SingleSelectStub = defineComponent({
           h(
             'button',
             { onClick: () => emit('update:modelValue', option.value) },
-            option.name
-          )
-        )
+            option.name,
+          ),
+        ),
       )
-  }
+  },
 })
 
 const succeeded = (
   nodePacks: NodePack[],
   rawResultsEmpty: boolean,
-  hasMore = false
+  hasMore = false,
 ): SearchPacksOutcome => ({
   ok: true,
-  result: { nodePacks, querySuggestions: [], hasMore, rawResultsEmpty }
+  result: { nodePacks, querySuggestions: [], hasMore, rawResultsEmpty },
 })
 
 const failed = (message: string): SearchPacksOutcome => ({
   ok: false,
-  cause: new Error(message)
+  cause: new Error(message),
 })
 
 const LORA_MANAGER: NodePack = {
   id: 'comfyui-lora-manager',
-  name: 'LoRA Manager'
+  name: 'LoRA Manager',
 }
 
 function renderDialog(
   initialTab: ManagerTab = ManagerTab.All,
-  initialPackId?: string
+  initialPackId?: string,
 ) {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
   render(ManagerDialog, {
     props: { initialTab, initialPackId, onClose: vi.fn() },
@@ -174,9 +176,9 @@ function renderDialog(
         GridSkeleton: true,
         PackInstallButton: true,
         PackUpdateButton: true,
-        UnresolvedNodesMessage: true
-      }
-    }
+        UnresolvedNodesMessage: true,
+      },
+    },
   })
   return { user, searchBox: screen.getByPlaceholderText('Search') }
 }
@@ -193,7 +195,7 @@ describe('ManagerDialog legacy-manager tip', () => {
   it('shows the tip once, above the results, when a ComfyUI-Manager search finds nothing', async () => {
     useNewManagerUI()
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      succeeded([], true)
+      succeeded([], true),
     )
     const { user, searchBox } = renderDialog()
 
@@ -203,13 +205,13 @@ describe('ManagerDialog legacy-manager tip', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(TIP)
     expect(screen.getAllByText(TIP, { exact: false })).toHaveLength(1)
     expect(
-      screen.getByText(enMessages.manager.tryDifferentSearch)
+      screen.getByText(enMessages.manager.tryDifferentSearch),
     ).toBeInTheDocument()
   })
 
   it('hides the tip in the legacy manager UI', async () => {
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      succeeded([], true)
+      succeeded([], true),
     )
     const { user, searchBox } = renderDialog()
 
@@ -227,7 +229,7 @@ describe('ManagerDialog legacy-manager tip', () => {
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolveSearch = resolve
-        })
+        }),
       )
       .mockResolvedValue(succeeded([], false))
     const { user, searchBox } = renderDialog()
@@ -246,7 +248,7 @@ describe('ManagerDialog legacy-manager tip', () => {
   it('hides the tip while a ComfyUI-Manager search waits behind results for an earlier query', async () => {
     useNewManagerUI()
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      succeeded([{ id: 'comfyui-kjnodes', name: 'ComfyUI-KJNodes' }], true)
+      succeeded([{ id: 'comfyui-kjnodes', name: 'ComfyUI-KJNodes' }], true),
     )
     const { user, searchBox } = renderDialog()
     await user.type(searchBox, 'kijai/comfyui-kjnodes')
@@ -270,12 +272,12 @@ describe('ManagerDialog legacy-manager tip', () => {
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolveNodesSearch = resolve
-        })
+        }),
       )
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolvePacksSearch = resolve
-        })
+        }),
       )
       .mockResolvedValue(succeeded([], false))
     const { user, searchBox } = renderDialog()
@@ -286,10 +288,10 @@ describe('ManagerDialog legacy-manager tip', () => {
     await user.type(searchBox, 'comfyui-manager')
     await settleSearch()
     await user.click(
-      screen.getByRole('button', { name: enMessages.manager.filter.nodePack })
+      screen.getByRole('button', { name: enMessages.manager.filter.nodePack }),
     )
     resolveNodesSearch(
-      succeeded([{ id: 'nodes-mode-pack', name: 'Nodes Mode Pack' }], true)
+      succeeded([{ id: 'nodes-mode-pack', name: 'Nodes Mode Pack' }], true),
     )
     await settleSearch()
 
@@ -299,12 +301,12 @@ describe('ManagerDialog legacy-manager tip', () => {
       'comfyui-manager',
       expect.objectContaining({
         pageNumber: 0,
-        restrictSearchableAttributes: ['name', 'description']
-      })
+        restrictSearchableAttributes: ['name', 'description'],
+      }),
     ])
 
     resolvePacksSearch(
-      succeeded([{ id: 'comfyui-manager', name: 'ComfyUI-Manager' }], false)
+      succeeded([{ id: 'comfyui-manager', name: 'ComfyUI-Manager' }], false),
     )
     await settleSearch()
 
@@ -320,7 +322,7 @@ describe('ManagerDialog legacy-manager tip', () => {
       useWorkflowPacks().unresolvedNodeNames.value = []
     })
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      succeeded([], true)
+      succeeded([], true),
     )
     const { user, searchBox } = renderDialog(ManagerTab.Unresolved)
 
@@ -332,13 +334,13 @@ describe('ManagerDialog legacy-manager tip', () => {
 
   it.for([
     { tab: ManagerTab.AllInstalled, tipCount: 1 },
-    { tab: ManagerTab.All, tipCount: 0 }
+    { tab: ManagerTab.All, tipCount: 0 },
   ])(
     'shows the tip $tipCount time(s) on the $tab tab when registry hits for a ComfyUI-Manager search exist',
     async ({ tab, tipCount }) => {
       useNewManagerUI()
       vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-        succeeded([LORA_MANAGER], false)
+        succeeded([LORA_MANAGER], false),
       )
       const { user, searchBox } = renderDialog(tab)
 
@@ -346,20 +348,20 @@ describe('ManagerDialog legacy-manager tip', () => {
       await settleSearch()
 
       expect(screen.queryAllByText(TIP, { exact: false })).toHaveLength(
-        tipCount
+        tipCount,
       )
-    }
+    },
   )
 
   it.for([
     'ltdrdata/ComfyUI-Manager',
-    'https://github.com/ltdrdata/ComfyUI-Manager'
+    'https://github.com/ltdrdata/ComfyUI-Manager',
   ])(
     'hides the tip when a rewrite of %s shows the ComfyUI-Manager pack',
     async (query) => {
       useNewManagerUI()
       vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-        succeeded([{ id: 'comfyui-manager', name: 'ComfyUI-Manager' }], true)
+        succeeded([{ id: 'comfyui-manager', name: 'ComfyUI-Manager' }], true),
       )
       const { user, searchBox } = renderDialog()
 
@@ -368,7 +370,7 @@ describe('ManagerDialog legacy-manager tip', () => {
 
       expect(screen.getByText('ComfyUI-Manager')).toBeInTheDocument()
       expect(screen.queryByText(TIP, { exact: false })).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
@@ -376,20 +378,20 @@ describe('ManagerDialog legacy-manager tip', () => {
       tab: ManagerTab.AllInstalled,
       installedInCustomNodes: false,
       shownPacks: 0,
-      tipCount: 1
+      tipCount: 1,
     },
     {
       tab: ManagerTab.AllInstalled,
       installedInCustomNodes: true,
       shownPacks: 1,
-      tipCount: 0
+      tipCount: 0,
     },
     {
       tab: ManagerTab.All,
       installedInCustomNodes: false,
       shownPacks: 1,
-      tipCount: 0
-    }
+      tipCount: 0,
+    },
   ])(
     'shows the tip $tipCount time(s) on the $tab tab when the search found the ComfyUI-Manager pack and it is installed in custom_nodes: $installedInCustomNodes',
     async ({ tab, installedInCustomNodes, shownPacks, tipCount }) => {
@@ -402,7 +404,7 @@ describe('ManagerDialog legacy-manager tip', () => {
         installedPacks.value = []
       })
       vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-        succeeded([{ id: 'comfyui-manager', name: 'ComfyUI-Manager' }], false)
+        succeeded([{ id: 'comfyui-manager', name: 'ComfyUI-Manager' }], false),
       )
       const { user, searchBox } = renderDialog(tab)
 
@@ -411,9 +413,9 @@ describe('ManagerDialog legacy-manager tip', () => {
 
       expect(screen.queryAllByText('ComfyUI-Manager')).toHaveLength(shownPacks)
       expect(screen.queryAllByText(TIP, { exact: false })).toHaveLength(
-        tipCount
+        tipCount,
       )
-    }
+    },
   )
 
   it('hides the tip on the installed tab while the installed packs load', async () => {
@@ -424,7 +426,7 @@ describe('ManagerDialog legacy-manager tip', () => {
       isLoading.value = false
     })
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      succeeded([LORA_MANAGER], false)
+      succeeded([LORA_MANAGER], false),
     )
     const { user, searchBox } = renderDialog(ManagerTab.AllInstalled)
 
@@ -442,7 +444,7 @@ describe('ManagerDialog legacy-manager tip', () => {
       error.value = null
     })
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      succeeded([LORA_MANAGER], false)
+      succeeded([LORA_MANAGER], false),
     )
     const { user, searchBox } = renderDialog(ManagerTab.AllInstalled)
 
@@ -450,7 +452,7 @@ describe('ManagerDialog legacy-manager tip', () => {
     await settleSearch()
 
     expect(
-      screen.getByText(enMessages.manager.errorConnecting)
+      screen.getByText(enMessages.manager.errorConnecting),
     ).toBeInTheDocument()
     expect(screen.queryByText(TIP, { exact: false })).not.toBeInTheDocument()
   })
@@ -458,7 +460,7 @@ describe('ManagerDialog legacy-manager tip', () => {
   it('hides the tip on the installed tab while more result pages can still load', async () => {
     useNewManagerUI()
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      succeeded([LORA_MANAGER], false, true)
+      succeeded([LORA_MANAGER], false, true),
     )
     const { user, searchBox } = renderDialog(ManagerTab.AllInstalled)
 
@@ -472,16 +474,16 @@ describe('ManagerDialog legacy-manager tip', () => {
 describe('ManagerDialog opening listing', () => {
   it('settles on the empty state when the opening listing finds no packs', async () => {
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      succeeded([], true)
+      succeeded([], true),
     )
     renderDialog()
     await settleSearch()
 
     expect(
-      screen.getByText(enMessages.manager.noResultsFound)
+      screen.getByText(enMessages.manager.noResultsFound),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: enMessages.g.retry })
+      screen.queryByRole('button', { name: enMessages.g.retry }),
     ).not.toBeInTheDocument()
   })
 })
@@ -489,13 +491,13 @@ describe('ManagerDialog opening listing', () => {
 describe('ManagerDialog failed search', () => {
   function expectRegistryErrorState() {
     expect(
-      screen.getByText(enMessages.manager.errorConnecting)
+      screen.getByText(enMessages.manager.errorConnecting),
     ).toBeInTheDocument()
     expect(
-      screen.getByText(enMessages.manager.tryAgainLater)
+      screen.getByText(enMessages.manager.tryAgainLater),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText(enMessages.manager.noResultsFound)
+      screen.queryByText(enMessages.manager.noResultsFound),
     ).not.toBeInTheDocument()
   }
 
@@ -514,7 +516,7 @@ describe('ManagerDialog failed search', () => {
 
   it('says the registry could not be reached when the opening listing fails', async () => {
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      failed('search unavailable')
+      failed('search unavailable'),
     )
     renderDialog()
     await settleSearch()
@@ -526,7 +528,7 @@ describe('ManagerDialog failed search', () => {
     vi.mocked(useRegistrySearchGateway().searchPacks)
       .mockResolvedValueOnce(failed('search unavailable'))
       .mockResolvedValue(
-        succeeded([{ id: 'gguf-pack', name: 'GGUF Pack' }], false)
+        succeeded([{ id: 'gguf-pack', name: 'GGUF Pack' }], false),
       )
     const { user } = renderDialog()
     await settleSearch()
@@ -537,13 +539,13 @@ describe('ManagerDialog failed search', () => {
     expect(useRegistrySearchGateway().resetCircuits).toHaveBeenCalledOnce()
     expect(screen.getByText('GGUF Pack')).toBeInTheDocument()
     expect(
-      screen.queryByText(enMessages.manager.errorConnecting)
+      screen.queryByText(enMessages.manager.errorConnecting),
     ).not.toBeInTheDocument()
   })
 
   it('hides a failed listing from another tab while a typed query waits to be searched', async () => {
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      failed('search unavailable')
+      failed('search unavailable'),
     )
     const { user, searchBox } = renderDialog(ManagerTab.AllInstalled)
     await settleSearch()
@@ -551,7 +553,7 @@ describe('ManagerDialog failed search', () => {
     await user.type(searchBox, 'g')
 
     expect(
-      screen.queryByText(enMessages.manager.errorConnecting)
+      screen.queryByText(enMessages.manager.errorConnecting),
     ).not.toBeInTheDocument()
   })
 
@@ -562,7 +564,7 @@ describe('ManagerDialog failed search', () => {
       installedPacks.value = []
     })
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      failed('search unavailable')
+      failed('search unavailable'),
     )
     const { user, searchBox } = renderDialog(ManagerTab.AllInstalled)
     await settleSearch()
@@ -572,32 +574,32 @@ describe('ManagerDialog failed search', () => {
 
     expect(screen.getByText('Installed Pack')).toBeInTheDocument()
     expect(
-      screen.queryByText(enMessages.manager.errorConnecting)
+      screen.queryByText(enMessages.manager.errorConnecting),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByText(enMessages.manager.noResultsFound)
+      screen.queryByText(enMessages.manager.noResultsFound),
     ).not.toBeInTheDocument()
   })
 
   it.for([
     { tab: ManagerTab.AllInstalled, reports: 0 },
-    { tab: ManagerTab.All, reports: 1 }
+    { tab: ManagerTab.All, reports: 1 },
   ])(
     'reports a failed opening listing $reports time(s) on the $tab tab',
     async ({ tab, reports }) => {
       vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-        failed('search unavailable')
+        failed('search unavailable'),
       )
       renderDialog(tab)
       await settleSearch()
 
       expect(reportError).toHaveBeenCalledTimes(reports)
-    }
+    },
   )
 
   it('shows loading rather than no results while an edit after a failed search waits to be searched', async () => {
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      failed('search unavailable')
+      failed('search unavailable'),
     )
     const { user, searchBox } = renderDialog()
     await settleSearch()
@@ -605,10 +607,10 @@ describe('ManagerDialog failed search', () => {
     await user.type(searchBox, 'g')
 
     expect(
-      screen.queryByText(enMessages.manager.noResultsFound)
+      screen.queryByText(enMessages.manager.noResultsFound),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByText(enMessages.manager.errorConnecting)
+      screen.queryByText(enMessages.manager.errorConnecting),
     ).not.toBeInTheDocument()
   })
 })
@@ -633,40 +635,40 @@ describe('ManagerDialog failed next page', () => {
 
     expect(screen.getByText('GGUF One')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(
-      enMessages.manager.loadMoreFailed
+      enMessages.manager.loadMoreFailed,
     )
     expect(
-      screen.queryByText(enMessages.manager.errorConnecting)
+      screen.queryByText(enMessages.manager.errorConnecting),
     ).not.toBeInTheDocument()
   })
 
   it('offers a retry instead of an empty state when the tab filters out every loaded pack', async () => {
     vi.mocked(
-      useComfyManagerService().listInstalledPacks
+      useComfyManagerService().listInstalledPacks,
     ).mockResolvedValueOnce({
-      'gguf-1': { cnr_id: 'gguf-1', ver: '1.0.0', enabled: true }
+      'gguf-1': { cnr_id: 'gguf-1', ver: '1.0.0', enabled: true },
     })
 
     await renderUntilSecondPageFails(ManagerTab.NotInstalled)
 
     expect(screen.queryByText('GGUF One')).not.toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(
-      enMessages.manager.loadMoreFailed
+      enMessages.manager.loadMoreFailed,
     )
     expect(
-      screen.getByRole('button', { name: enMessages.g.retry })
+      screen.getByRole('button', { name: enMessages.g.retry }),
     ).toBeInTheDocument()
   })
 
   it('keeps the grid instead of an empty state while a retry loads on a tab that filters out every loaded pack', async () => {
     vi.mocked(
-      useComfyManagerService().listInstalledPacks
+      useComfyManagerService().listInstalledPacks,
     ).mockResolvedValueOnce({
-      'gguf-1': { cnr_id: 'gguf-1', ver: '1.0.0', enabled: true }
+      'gguf-1': { cnr_id: 'gguf-1', ver: '1.0.0', enabled: true },
     })
     const user = await renderUntilSecondPageFails(ManagerTab.NotInstalled)
     vi.mocked(useRegistrySearchGateway().searchPacks).mockReturnValueOnce(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
 
     await user.click(screen.getByRole('button', { name: enMessages.g.retry }))
@@ -678,15 +680,15 @@ describe('ManagerDialog failed next page', () => {
   it('holds the legacy-manager tip while the failed page may hold the match', async () => {
     useManagerState().isNewManagerUI = computed(() => true)
     vi.mocked(
-      useComfyManagerService().listInstalledPacks
+      useComfyManagerService().listInstalledPacks,
     ).mockResolvedValueOnce({
-      'gguf-1': { cnr_id: 'gguf-1', ver: '1.0.0', enabled: true }
+      'gguf-1': { cnr_id: 'gguf-1', ver: '1.0.0', enabled: true },
     })
     vi.mocked(useRegistrySearchGateway().searchPacks).mockImplementation(
       async (_query, { pageNumber }) =>
         pageNumber === 0
           ? succeeded([FIRST_PACK], false, true)
-          : failed('search unavailable')
+          : failed('search unavailable'),
     )
     const { user, searchBox } = renderDialog(ManagerTab.NotInstalled)
 
@@ -696,7 +698,7 @@ describe('ManagerDialog failed next page', () => {
     await settleSearch()
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      enMessages.manager.loadMoreFailed
+      enMessages.manager.loadMoreFailed,
     )
     expect(screen.queryByText(TIP, { exact: false })).not.toBeInTheDocument()
   })
@@ -704,14 +706,14 @@ describe('ManagerDialog failed next page', () => {
   it('returns focus to Retry when the retried page fails again', async () => {
     const user = await renderUntilSecondPageFails()
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValueOnce(
-      failed('search unavailable')
+      failed('search unavailable'),
     )
 
     await user.click(screen.getByRole('button', { name: enMessages.g.retry }))
     await settleSearch()
 
     expect(
-      screen.getByRole('button', { name: enMessages.g.retry })
+      screen.getByRole('button', { name: enMessages.g.retry }),
     ).toHaveFocus()
   })
 
@@ -721,7 +723,7 @@ describe('ManagerDialog failed next page', () => {
     vi.mocked(useRegistrySearchGateway().searchPacks).mockReturnValueOnce(
       new Promise((resolve) => {
         failRetry = () => resolve(failed('search unavailable'))
-      })
+      }),
     )
 
     await user.click(screen.getByRole('button', { name: enMessages.g.retry }))
@@ -736,20 +738,20 @@ describe('ManagerDialog failed next page', () => {
   it('appends the failed page below the loaded packs when retried', async () => {
     const user = await renderUntilSecondPageFails()
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValueOnce(
-      succeeded([SECOND_PACK], false)
+      succeeded([SECOND_PACK], false),
     )
 
     await user.click(screen.getByRole('button', { name: enMessages.g.retry }))
     await settleSearch()
 
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(
-      ['GGUF One', 'GGUF Two']
+      ['GGUF One', 'GGUF Two'],
     )
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(
       vi
         .mocked(useRegistrySearchGateway().searchPacks)
-        .mock.calls.map(([, params]) => params.pageNumber)
+        .mock.calls.map(([, params]) => params.pageNumber),
     ).toEqual([0, 1, 1])
   })
 })
@@ -762,7 +764,7 @@ describe('ManagerDialog search analytics tags', () => {
 
   it('tags only the search the user typed, not the listing shown on open', async () => {
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      succeeded([], false)
+      succeeded([], false),
     )
     const { user, searchBox } = renderDialog()
     await settleSearch()
@@ -772,13 +774,13 @@ describe('ManagerDialog search analytics tags', () => {
 
     expect(searchedTags()).toEqual([
       ['', undefined],
-      ['gguf', ['user']]
+      ['gguf', ['user']],
     ])
   })
 
   it('leaves the deep-link pack search untagged until the user edits it', async () => {
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      succeeded([], false)
+      succeeded([], false),
     )
     const { user, searchBox } = renderDialog(ManagerTab.All, 'comfyui-kjnodes')
     await settleSearch()
@@ -788,13 +790,13 @@ describe('ManagerDialog search analytics tags', () => {
 
     expect(searchedTags()).toEqual([
       ['comfyui-kjnodes', undefined],
-      ['comfyui-kjnodes2', ['user']]
+      ['comfyui-kjnodes2', ['user']],
     ])
   })
 
   it('leaves the deep-link pack search untagged after an edit that was undone before it searched', async () => {
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      succeeded([], false)
+      succeeded([], false),
     )
     const { user, searchBox } = renderDialog(ManagerTab.All, 'comfyui-kjnodes')
     await settleSearch()
@@ -806,7 +808,7 @@ describe('ManagerDialog search analytics tags', () => {
 
     expect(searchedTags()).toEqual([
       ['comfyui-kjnodes', undefined],
-      ['comfyui-kjnodes', undefined]
+      ['comfyui-kjnodes', undefined],
     ])
   })
 })

@@ -18,8 +18,8 @@ describe('useWorkspaceDialogs', () => {
         visible: true,
         component: TeamWorkspacesDialogContent,
         contentProps: { onConfirm },
-        dialogComponentProps: { headless: true }
-      }
+        dialogComponentProps: { headless: true },
+      },
     ])
   })
 })

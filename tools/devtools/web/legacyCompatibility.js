@@ -3,7 +3,7 @@ import { app } from '../../scripts/app.js'
 const moods = {
   grumpy: { face: '(>_<)', fill: '#77F' },
   chill: { face: '(-_-)', fill: '#7F7' },
-  hyped: { face: '(^o^)', fill: '#F77' }
+  hyped: { face: '(^o^)', fill: '#F77' },
 }
 
 function moodForValue(value) {
@@ -45,7 +45,7 @@ function legacyWidget(node, inputName, _inputData) {
     options: {},
     type: 'DEVTOOLS.LEGACYWIDGET',
     value: 0,
-    y: 0
+    y: 0,
   }
   node.widgets.push(widget)
   return { widget }
@@ -76,7 +76,7 @@ app.registerExtension({
         }
         break
     }
-  }
+  },
 })
 
 function addPauseButton(node) {
@@ -93,13 +93,13 @@ function addPauseButton(node) {
       held.delete(String(node.id))
       node.properties.resumed = true
       node.setDirtyCanvas(true, true)
-    }
+    },
   }
   Object.defineProperty(button, 'disabled', {
     configurable: true,
     enumerable: true,
     get: () => !held.has(String(node.id)),
-    set: () => {}
+    set: () => {},
   })
   node.widgets = [button]
   node.setSize(node.computeSize())
@@ -123,10 +123,10 @@ function reorderRefModWidgets(node) {
   const schemaOrder = [...node.widgets]
   const showInfo = node.widgets.find((widget) => widget.name === 'show_info')
   const mods = Array.from({ length: 8 }, (_, index) =>
-    node.widgets.find((widget) => widget.name === `mod_${index + 1}`)
+    node.widgets.find((widget) => widget.name === `mod_${index + 1}`),
   )
   const strengths = Array.from({ length: 8 }, (_, index) =>
-    node.widgets.find((widget) => widget.name === `strength_${index + 1}`)
+    node.widgets.find((widget) => widget.name === `strength_${index + 1}`),
   )
   const serialize = node.serialize
   const configure = node.configure
@@ -156,7 +156,7 @@ function reorderRefModWidgets(node) {
   }
   node.widgets = [
     ...mods.flatMap((mod, index) => [mod, strengths[index]]),
-    showInfo
+    showInfo,
   ]
   for (const widget of [...mods.slice(1), ...strengths.slice(1)])
     widget.hidden = true
@@ -178,7 +178,7 @@ function installPreviewBridgeSetter(node) {
         node.properties.registeredMaskPath = value
         previewId = '$preview-after-mask'
       })
-    }
+    },
   })
 }
 
@@ -196,7 +196,7 @@ if (
     add: [],
     remove: [],
     stackedAfterChange: [],
-    safeOnNodeAdded: []
+    safeOnNodeAdded: [],
   }
   window.__legacyGraphInstancePatches = fired
   const safelyHookedGraphs = new WeakSet()
@@ -237,7 +237,7 @@ if (
           return previous.call(this, item, ...args)
         }
       }
-    }
+    },
   })
 
   app.registerExtension({
@@ -251,7 +251,7 @@ if (
           return previous.apply(this, args)
         }
       }
-    }
+    },
   })
 
   app.registerExtension({
@@ -262,7 +262,7 @@ if (
         fired.clear++
         return previous.call(app.graph)
       }
-    }
+    },
   })
 
   app.registerExtension({
@@ -285,7 +285,7 @@ if (
             'beforeChange',
             'afterChange',
             'add',
-            'remove'
+            'remove',
           ]) {
             next[name] = graph[name]
           }
@@ -305,7 +305,7 @@ if (
     },
     afterLoadGraph() {
       hookGraphOnce(app.graph)
-    }
+    },
   })
 }
 
@@ -319,7 +319,7 @@ function addPretendMediaTabs(node) {
 
   function replaceCardboardPreview(slot) {
     const previous = node.widgets.find(
-      (widget) => widget.name === '$$pk_cardboard_preview'
+      (widget) => widget.name === '$$pk_cardboard_preview',
     )
     if (previous) {
       previous.onRemove?.()
@@ -335,7 +335,7 @@ function addPretendMediaTabs(node) {
       card.textContent = `Potato applauds: ${slot}`
     })
     node.addDOMWidget('$$pk_cardboard_preview', 'string', card, {
-      serialize: false
+      serialize: false,
     })
   }
 
@@ -353,7 +353,7 @@ function addPretendMediaTabs(node) {
   for (const [slot, label] of [
     ['I1', 'I1: imaginary cat'],
     ['V1', 'V1: stunt potato'],
-    ['ALL', 'ALL: chaos mode']
+    ['ALL', 'ALL: chaos mode'],
   ]) {
     const button = document.createElement('button')
     button.type = 'button'
@@ -366,7 +366,7 @@ function addPretendMediaTabs(node) {
   }
 
   const tabs = node.addDOMWidget('$$pk_media_tabs', 'string', bar, {
-    serialize: false
+    serialize: false,
   })
   node.widgets.splice(node.widgets.indexOf(tabs), 1)
   node.widgets.unshift(tabs)
@@ -375,7 +375,7 @@ function addPretendMediaTabs(node) {
   preview.textContent = 'Forbidden potato preview: canvas only, test only.'
   node.addDOMWidget('$$pk_media_preview', 'string', preview, {
     serialize: false,
-    surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
+    surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' },
   })
   selectSlot('I1')
 }

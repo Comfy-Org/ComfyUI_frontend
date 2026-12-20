@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
@@ -10,8 +10,8 @@ test.describe(
     annotation: {
       type: 'issue',
       description:
-        'FE-853: widget editing collapsed a user-resized subgraph node to its minimum size'
-    }
+        'FE-853: widget editing collapsed a user-resized subgraph node to its minimum size',
+    },
   },
   () => {
     test.use({ initialSettings: { 'Comfy.Canvas.SelectionToolbox': true } })
@@ -21,11 +21,11 @@ test.describe(
     })
 
     test('retains a manual resize when Edit Subgraph Widgets is clicked', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { nodeRef, node, size } = await comfyPage.nodeOps.growNodeByDrag(
         'New Subgraph',
-        { x: 250, y: 250 }
+        { x: 250, y: 250 },
       )
 
       await comfyPage.subgraph.editor.openFromSelectionToolbox(node.root)
@@ -45,23 +45,23 @@ test.describe(
       await expect(
         comfyPage.page.getByRole('menuitem', {
           name: 'Promote Widget: steps',
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
     })
 
     test('retains a manual resize when an interior widget is promoted', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { nodeRef, size } = await comfyPage.nodeOps.growNodeByDrag(
         'New Subgraph',
-        { x: 250, y: 250 }
+        { x: 250, y: 250 },
       )
 
       await comfyPage.vueNodes.enterSubgraph(String(nodeRef.id))
       await comfyPage.subgraph.promoteWidget(
         comfyPage.vueNodes.getNodeByTitle('KSampler'),
-        'steps'
+        'steps',
       )
       await comfyPage.subgraph.exitViaBreadcrumb()
 
@@ -70,8 +70,8 @@ test.describe(
           () => comfyPage.subgraph.getPromotedWidgetOrder(String(nodeRef.id)),
           {
             message:
-              'steps must be promoted, or the size assertions pass without exercising the bug'
-          }
+              'steps must be promoted, or the size assertions pass without exercising the bug',
+          },
         )
         .toContain('steps')
 
@@ -79,8 +79,8 @@ test.describe(
       expect(sizeAfter.width).toBeCloseTo(size.width, 0)
       expect(
         sizeAfter.height,
-        'a promoted widget may raise the minimum height; only shrinking below the user size is a regression'
+        'a promoted widget may raise the minimum height; only shrinking below the user size is a regression',
       ).toBeGreaterThanOrEqual(size.height)
     })
-  }
+  },
 )

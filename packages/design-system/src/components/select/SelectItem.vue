@@ -31,7 +31,7 @@ const {
         'data-[state=checked]:bg-muted',
         'data-[state=checked]:hover:bg-muted',
         'data-disabled:pointer-events-none data-disabled:opacity-50',
-        className
+        className,
       )
     "
   >
@@ -43,7 +43,7 @@ const {
       :class="
         cn(
           'flex shrink-0 items-center justify-center',
-          reserveIndicator ? 'w-4' : 'empty:hidden'
+          reserveIndicator ? 'w-4' : 'empty:hidden',
         )
       "
     >

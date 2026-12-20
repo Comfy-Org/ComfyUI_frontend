@@ -43,7 +43,7 @@ async function submitTurn(agentPanel: AgentPanel, text: string) {
 
 test.describe('Agent harness smoke', { tag: '@agent-harness' }, () => {
   test('one unmocked turn streams a reply the backend completes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(180_000)
     const { doneMessageIds } = collectAgentFrames(comfyPage.page)
@@ -53,13 +53,13 @@ test.describe('Agent harness smoke', { tag: '@agent-harness' }, () => {
     const panel = await agentPanel.open()
     await submitTurn(
       agentPanel,
-      `Reply with one short sentence acknowledging this session. Nonce: ${nonce}`
+      `Reply with one short sentence acknowledging this session. Nonce: ${nonce}`,
     )
 
     const assistantText = panel.getByTestId('markdown-stream').last()
     await expect(
       assistantText,
-      'assistant text marks the turn as started; Stop is too transient to observe on a fast turn'
+      'assistant text marks the turn as started; Stop is too transient to observe on a fast turn',
     ).toBeVisible({ timeout: 30_000 })
     await expect
       .poll(() => doneMessageIds, { timeout: 150_000 })
@@ -69,7 +69,7 @@ test.describe('Agent harness smoke', { tag: '@agent-harness' }, () => {
   })
 
   test('lands an agent-added node on the canvas over the agent socket', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(180_000)
     const { docUpdates, doneMessageIds } = collectAgentFrames(comfyPage.page)
@@ -84,7 +84,7 @@ test.describe('Agent harness smoke', { tag: '@agent-harness' }, () => {
 
     await submitTurn(
       agentPanel,
-      `Add one ${nodeClass} node to the canvas. Nonce: ${nonce}`
+      `Add one ${nodeClass} node to the canvas. Nonce: ${nonce}`,
     )
 
     await expect

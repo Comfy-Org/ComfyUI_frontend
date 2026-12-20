@@ -2,7 +2,7 @@ import type {
   BillingDeclineReason,
   BillingOperationState,
   BillingRecoveryAction,
-  PendingBillingOperation
+  PendingBillingOperation,
 } from './operationState'
 
 export type PaymentStep =
@@ -32,18 +32,18 @@ export interface PaymentProjection {
 
 const PROCESSING_REASONS: ReadonlySet<PaymentReasonKey> = new Set([
   'processing_error',
-  'generic'
+  'generic',
 ])
 
 const RECOVERY_ACTIONS: Readonly<Record<BillingRecoveryAction, true>> = {
   retry: true,
   replace_payment_method: true,
   authenticate_payment: true,
-  contact_support: true
+  contact_support: true,
 }
 
 function knownRecoveryAction(
-  action: string | undefined
+  action: string | undefined,
 ): BillingRecoveryAction | undefined {
   return action !== undefined && isRecoveryAction(action) ? action : undefined
 }
@@ -68,7 +68,7 @@ export function awaitsHostedAction(state: PendingBillingOperation): boolean {
 
 function projectPending(
   state: PendingBillingOperation,
-  hostStep: HostPaymentStep
+  hostStep: HostPaymentStep,
 ): PaymentProjection {
   const base = { operationId: state.id, noChargeConfirmed: false } as const
   if (hostStep === 'canceled') return { ...base, step: 'canceled' }
@@ -81,18 +81,18 @@ function projectPending(
       ...base,
       step: stepForReason(reason),
       reasonKey: reason,
-      ...(recoveryAction === undefined ? {} : { recoveryAction })
+      ...(recoveryAction === undefined ? {} : { recoveryAction }),
     }
   }
   return {
     ...base,
-    step: awaitsVerification(state) ? 'verifying' : 'preview'
+    step: awaitsVerification(state) ? 'verifying' : 'preview',
   }
 }
 
 export function projectPaymentStep(
   operation: BillingOperationState | undefined,
-  hostStep: HostPaymentStep
+  hostStep: HostPaymentStep,
 ): PaymentProjection {
   if (operation === undefined) {
     return { step: hostStep, noChargeConfirmed: false }
@@ -111,7 +111,7 @@ export function projectPaymentStep(
         ...base,
         step: stepForReason(operation.declineReason),
         reasonKey: operation.declineReason,
-        ...(recoveryAction === undefined ? {} : { recoveryAction })
+        ...(recoveryAction === undefined ? {} : { recoveryAction }),
       }
     }
     case 'reconciliation_needed':

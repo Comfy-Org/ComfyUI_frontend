@@ -33,7 +33,7 @@ describe('pickHandleAtPointer', () => {
       new THREE.Vector2(0, 0),
       camera,
       [handle],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBe('yaw')
   })
@@ -46,7 +46,7 @@ describe('pickHandleAtPointer', () => {
       nearMissNdc,
       camera,
       [handle],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBe('pitch')
   })
@@ -58,7 +58,7 @@ describe('pickHandleAtPointer', () => {
       new THREE.Vector2(0.5, 0.5),
       camera,
       [handle],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBeNull()
   })
@@ -71,7 +71,7 @@ describe('pickHandleAtPointer', () => {
       new THREE.Vector2(0.01, -0.04),
       camera,
       [far, near],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBe('yaw')
   })
@@ -83,7 +83,7 @@ describe('pickHandleAtPointer', () => {
       new THREE.Vector2(0, 0),
       camera,
       [behind],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBeNull()
   })
@@ -94,7 +94,7 @@ describe('pickHandleAtPointer', () => {
       new THREE.Vector2(0, 0),
       camera,
       [],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBeNull()
   })

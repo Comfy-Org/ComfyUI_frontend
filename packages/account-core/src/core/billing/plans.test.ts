@@ -7,14 +7,14 @@ import {
   authenticated,
   credential,
   fakeTransport,
-  httpOk
+  httpOk,
 } from './__fixtures__/billingTestFixtures'
 import type { SessionFake } from './__fixtures__/billingTestFixtures'
 
 function fakeSession(snapshot: SessionSnapshot = authenticated(credential())) {
   const fake: SessionFake = {
     getSnapshot: () => snapshot,
-    subscribe: () => () => {}
+    subscribe: () => () => {},
   }
   return { scopeSource: sessionBillingScopeSource(fake) }
 }
@@ -29,10 +29,10 @@ const PLAN = {
   seat_summary: {
     seat_count: 1,
     total_cost_cents: 2000,
-    total_credits_cents: 2000
+    total_credits_cents: 2000,
   },
   slug: 'creator_monthly',
-  tier: 'CREATOR'
+  tier: 'CREATOR',
 }
 
 const CATALOG = { current_plan_slug: 'free', plans: [PLAN] }
@@ -45,7 +45,7 @@ describe('createPlansReader', () => {
     const result = await createPlansReader({
       transport,
       scopeSource,
-      now: () => 1_700
+      now: () => 1_700,
     }).read()
 
     expect(calls).toHaveLength(1)
@@ -59,7 +59,7 @@ describe('createPlansReader', () => {
     expect(result.value.scope).toEqual({
       userId: 'uid-1',
       workspaceId: 'ws-1',
-      role: 'owner'
+      role: 'owner',
     })
   })
 
@@ -68,7 +68,7 @@ describe('createPlansReader', () => {
     const { transport, calls } = fakeTransport([httpOk(CATALOG)])
 
     await createPlansReader({ transport, scopeSource }).read({
-      timeoutMs: 5_000
+      timeoutMs: 5_000,
     })
 
     expect(calls[0].timeoutMs).toBe(5_000)
@@ -87,17 +87,17 @@ describe('createPlansReader', () => {
               {
                 key: 'shortRuntime',
                 status: 'available',
-                text: 'Short runtime'
+                text: 'Short runtime',
               },
               {
                 key: 'futureFeature',
                 status: 'available',
-                text: 'Future feature'
-              }
-            ]
-          }
-        ]
-      })
+                text: 'Future feature',
+              },
+            ],
+          },
+        ],
+      }),
     ])
 
     const result = await createPlansReader({ transport, scopeSource }).read()
@@ -108,27 +108,27 @@ describe('createPlansReader', () => {
       {
         key: 'shortRuntime',
         status: 'available',
-        text: 'Short runtime'
-      }
+        text: 'Short runtime',
+      },
     ])
   })
 
   it.for([
     {
       served: { billing_op_id: 'op-signup', reason: 'payment_required' },
-      kept: { billing_op_id: 'op-signup', reason: 'payment_required' }
+      kept: { billing_op_id: 'op-signup', reason: 'payment_required' },
     },
     {
       served: { billing_op_id: 'op-signup', reason: 'future_reason' },
-      kept: undefined
+      kept: undefined,
     },
-    { served: undefined, kept: undefined }
+    { served: undefined, kept: undefined },
   ])(
     'keeps only a recognized signup payment recovery ($served.reason) without rejecting the catalog',
     async ({ served, kept }) => {
       const { scopeSource } = fakeSession()
       const { transport } = fakeTransport([
-        httpOk({ ...CATALOG, subscription_payment_recovery: served })
+        httpOk({ ...CATALOG, subscription_payment_recovery: served }),
       ])
 
       const result = await createPlansReader({ transport, scopeSource }).read()
@@ -136,6 +136,6 @@ describe('createPlansReader', () => {
       assert(result.status === 'ok')
       expect(result.value.data.plans[0].slug).toBe('creator_monthly')
       expect(result.value.data.subscription_payment_recovery).toEqual(kept)
-    }
+    },
   )
 })

@@ -26,21 +26,21 @@ const DEFAULT_THRESHOLD = 3
 const DEFAULT_DELAY_MS = 5000
 
 export function useSurveyEligibility(
-  config: MaybeRefOrGetter<FeatureSurveyConfig>
+  config: MaybeRefOrGetter<FeatureSurveyConfig>,
 ) {
   const state = useSafeLocalStorage<SurveyState>(STORAGE_KEY, {
     optedOut: false,
-    seenSurveys: {}
+    seenSurveys: {},
   })
   const resolvedConfig = computed(() => toValue(config))
 
   const { useCount } = useFeatureUsageTracker(resolvedConfig.value.featureId)
 
   const threshold = computed(
-    () => resolvedConfig.value.triggerThreshold ?? DEFAULT_THRESHOLD
+    () => resolvedConfig.value.triggerThreshold ?? DEFAULT_THRESHOLD,
   )
   const delayMs = computed(
-    () => resolvedConfig.value.delayMs ?? DEFAULT_DELAY_MS
+    () => resolvedConfig.value.delayMs ?? DEFAULT_DELAY_MS,
   )
   const isSurveyEnabled = computed(() => resolvedConfig.value.enabled ?? true)
 
@@ -49,7 +49,7 @@ export function useSurveyEligibility(
   const hasReachedThreshold = computed(() => useCount.value >= threshold.value)
 
   const hasSeenSurvey = computed(
-    () => !!state.value.seenSurveys[resolvedConfig.value.featureId]
+    () => !!state.value.seenSurveys[resolvedConfig.value.featureId],
   )
 
   const isInGlobalCooldown = computed(() => {
@@ -83,7 +83,7 @@ export function useSurveyEligibility(
   function resetState() {
     state.value = {
       optedOut: false,
-      seenSurveys: {}
+      seenSurveys: {},
     }
   }
 
@@ -92,6 +92,6 @@ export function useSurveyEligibility(
     delayMs,
     markSurveyShown,
     optOut,
-    resetState
+    resetState,
   }
 }

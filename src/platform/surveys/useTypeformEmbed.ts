@@ -20,7 +20,7 @@ export function isTypeformIdValid(id: string | undefined | null): boolean {
 }
 
 const loadTypeformScript = createScriptLoader(TYPEFORM_SRC, () =>
-  typeof window.tf?.load === 'function' ? window.tf : null
+  typeof window.tf?.load === 'function' ? window.tf : null,
 )
 
 function ensureScriptLoaded(): Promise<TypeformGlobal> {
@@ -29,12 +29,12 @@ function ensureScriptLoaded(): Promise<TypeformGlobal> {
 
 export function useTypeformEmbed(
   typeformRef: Ref<HTMLElement | null>,
-  typeformIdInput: MaybeRefOrGetter<string | undefined>
+  typeformIdInput: MaybeRefOrGetter<string | undefined>,
 ) {
   const typeformError = ref(false)
 
   const isValidTypeformId = computed(() =>
-    isTypeformIdValid(toValue(typeformIdInput))
+    isTypeformIdValid(toValue(typeformIdInput)),
   )
 
   whenever(typeformRef, async () => {
@@ -55,6 +55,6 @@ export function useTypeformEmbed(
 
   return {
     typeformError,
-    isValidTypeformId
+    isValidTypeformId,
   }
 }

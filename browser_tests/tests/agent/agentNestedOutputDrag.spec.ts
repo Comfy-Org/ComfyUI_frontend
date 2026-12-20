@@ -5,11 +5,11 @@ import { AssetsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import {
   MULTI_OUTPUT_FIRST,
   MULTI_OUTPUT_JOB_ID,
-  MULTI_OUTPUT_SECOND
+  MULTI_OUTPUT_SECOND,
 } from '@e2e/fixtures/data/assetFixtures'
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 
 test.describe(
@@ -24,21 +24,21 @@ test.describe(
             await route.fulfill({
               status: 200,
               contentType: 'application/json',
-              body: JSON.stringify({ assets: [], total: 0, has_more: false })
-            })
+              body: JSON.stringify({ assets: [], total: 0, has_more: false }),
+            }),
         ))
 
       await bootAgentApp(page, agentFlagEnabled, {
         assets: {
           assets: [MULTI_OUTPUT_FIRST, MULTI_OUTPUT_SECOND],
           total: 2,
-          has_more: false
-        }
+          has_more: false,
+        },
       })
     })
 
     test('attaches the nested output that was dragged, not the card representative', async ({
-      page
+      page,
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -51,7 +51,7 @@ test.describe(
 
       await expect(
         assets.listRowByName(MULTI_OUTPUT_SECOND.name),
-        "collapsed, the job is one row showing its last previewable output as the card's representative"
+        "collapsed, the job is one row showing its last previewable output as the card's representative",
       ).toBeVisible()
       await expect(assets.listRowByName(MULTI_OUTPUT_FIRST.name)).toHaveCount(0)
 
@@ -63,13 +63,13 @@ test.describe(
       await nestedRow.dragTo(agentPanel.root)
 
       await expect(
-        agentPanel.attachmentChip(MULTI_OUTPUT_FIRST.name)
+        agentPanel.attachmentChip(MULTI_OUTPUT_FIRST.name),
       ).toBeVisible()
       await expect(
         agentPanel.attachmentChip(MULTI_OUTPUT_SECOND.name),
-        'attaching the representative instead of the dragged row is the reported failure, which a bare count would miss'
+        'attaching the representative instead of the dragged row is the reported failure, which a bare count would miss',
       ).toHaveCount(0)
       await expect(agentPanel.attachmentChips).toHaveCount(1)
     })
-  }
+  },
 )

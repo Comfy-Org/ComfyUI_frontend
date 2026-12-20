@@ -8,7 +8,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 async function isMultiUser(url: string): Promise<boolean> {
   try {
     const res = await fetch(`${url}/api/users`, {
-      signal: AbortSignal.timeout(3000)
+      signal: AbortSignal.timeout(3000),
     })
     if (!res.ok) return false
     const body: unknown = await res.json()
@@ -22,7 +22,7 @@ export async function checkBackend(port = 8188): Promise<CheckResult> {
   const url = `http://localhost:${port}`
   try {
     const res = await fetch(`${url}/system_stats`, {
-      signal: AbortSignal.timeout(3000)
+      signal: AbortSignal.timeout(3000),
     })
     if (res.ok) {
       if (await isMultiUser(url)) {
@@ -40,7 +40,7 @@ export async function checkBackend(port = 8188): Promise<CheckResult> {
         '',
         'FIX: stop the backend and restart it with:',
         '',
-        '  python main.py --multi-user'
+        '  python main.py --multi-user',
       ]
       alert('Backend is not running in multi-user mode', instructions)
       return {
@@ -48,7 +48,7 @@ export async function checkBackend(port = 8188): Promise<CheckResult> {
         ok: true,
         optional: true,
         version: url,
-        installInstructions: instructions
+        installInstructions: instructions,
       }
     }
     console.error(`Status ${res.status}`)
@@ -64,12 +64,12 @@ export async function checkBackend(port = 8188): Promise<CheckResult> {
     '',
     '  python main.py --multi-user',
     '',
-    '⚠️  The --multi-user flag is REQUIRED for parallel test support.'
+    '⚠️  The --multi-user flag is REQUIRED for parallel test support.',
   ]
   info(instructions)
   return {
     name: 'ComfyUI backend',
     ok: false,
-    installInstructions: instructions
+    installInstructions: instructions,
   }
 }

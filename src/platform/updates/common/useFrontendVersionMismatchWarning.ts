@@ -10,7 +10,7 @@ interface UseFrontendVersionMismatchWarningOptions {
 }
 
 export function useFrontendVersionMismatchWarning(
-  options: UseFrontendVersionMismatchWarningOptions = {}
+  options: UseFrontendVersionMismatchWarningOptions = {},
 ) {
   const { immediate = false } = options
   const { t } = useI18n()
@@ -21,7 +21,7 @@ export function useFrontendVersionMismatchWarning(
 
   const emitAlert = (detail: string) => {
     toast.warning(t('g.versionMismatchWarning'), {
-      description: t('g.versionMismatchUpdateInstructions', { detail })
+      description: t('g.versionMismatchUpdateInstructions', { detail }),
     })
   }
 
@@ -36,8 +36,8 @@ export function useFrontendVersionMismatchWarning(
       emitAlert(
         t('g.frontendOutdated', {
           frontendVersion: message.frontendVersion,
-          requiredVersion: message.requiredVersion
-        })
+          requiredVersion: message.requiredVersion,
+        }),
       )
     }
 
@@ -46,8 +46,8 @@ export function useFrontendVersionMismatchWarning(
         t('g.comfyPackageOutdated', {
           name: pkg.name,
           installedVersion: pkg.installedVersion,
-          requiredVersion: pkg.requiredVersion
-        })
+          requiredVersion: pkg.requiredVersion,
+        }),
       )
     }
 
@@ -67,7 +67,7 @@ export function useFrontendVersionMismatchWarning(
       () => {
         showWarning()
       },
-      { immediate: true }
+      { immediate: true },
     )
   })
 
@@ -79,11 +79,11 @@ export function useFrontendVersionMismatchWarning(
   return {
     showWarning,
     shouldShowWarning: computed(
-      () => versionCompatibilityStore.shouldShowWarning
+      () => versionCompatibilityStore.shouldShowWarning,
     ),
     dismissWarning: versionCompatibilityStore.dismissWarning,
     hasVersionMismatch: computed(
-      () => versionCompatibilityStore.hasVersionMismatch
-    )
+      () => versionCompatibilityStore.hasVersionMismatch,
+    ),
   }
 }

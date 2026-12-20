@@ -7,7 +7,7 @@ import { filterOutputNodes, isOutputNode } from '@/utils/nodeFilterUtil'
 describe('nodeFilterUtil', () => {
   const createMockNode = (
     id: number,
-    isOutputNode: boolean = false
+    isOutputNode: boolean = false,
   ): LGraphNode => {
     class MockNode extends LGraphNode {
       static override nodeData = isOutputNode ? { output_node: true } : {}
@@ -29,7 +29,7 @@ describe('nodeFilterUtil', () => {
         createMockNode(1, false),
         createMockNode(2, true),
         createMockNode(3, false),
-        createMockNode(4, true)
+        createMockNode(4, true),
       ]
 
       const result = filterOutputNodes(nodes)
@@ -41,7 +41,7 @@ describe('nodeFilterUtil', () => {
       const nodes = [
         createMockNode(1, true),
         createMockNode(2, true),
-        createMockNode(3, true)
+        createMockNode(3, true),
       ]
 
       const result = filterOutputNodes(nodes)
@@ -53,7 +53,7 @@ describe('nodeFilterUtil', () => {
       const nodes = [
         createMockNode(1, false),
         createMockNode(2, false),
-        createMockNode(3, false)
+        createMockNode(3, false),
       ]
 
       const result = filterOutputNodes(nodes)
@@ -88,7 +88,7 @@ describe('nodeFilterUtil', () => {
         createMockNode(2, true),
         createMockNode(3, false),
         createMockNode(4, true),
-        createMockNode(5, false)
+        createMockNode(5, false),
       ]
 
       const result = selectedNodes.filter(isOutputNode)

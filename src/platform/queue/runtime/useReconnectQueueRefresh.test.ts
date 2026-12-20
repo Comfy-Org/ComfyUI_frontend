@@ -13,7 +13,7 @@ function makeJob(id: string, status: JobListItem['status']): JobListItem {
     create_time: 0,
     update_time: 0,
     last_state_update: 0,
-    priority: 0
+    priority: 0,
   }
 }
 
@@ -34,7 +34,7 @@ describe('useReconnectQueueRefresh', () => {
   it('forwards running+pending job ids to clearActiveJobIfStale', async () => {
     vi.mocked(api.getQueue).mockResolvedValue({
       Running: [makeJob('run-1', 'in_progress')],
-      Pending: [makeJob('pend-1', 'pending'), makeJob('pend-2', 'pending')]
+      Pending: [makeJob('pend-1', 'pending'), makeJob('pend-2', 'pending')],
     })
     const executionStore = useExecutionStore()
     const clearSpy = vi
@@ -46,7 +46,7 @@ describe('useReconnectQueueRefresh', () => {
 
     expect(clearSpy).toHaveBeenCalledTimes(1)
     expect(clearSpy).toHaveBeenCalledWith(
-      new Set(['run-1', 'pend-1', 'pend-2'])
+      new Set(['run-1', 'pend-1', 'pend-2']),
     )
   })
 
@@ -66,7 +66,7 @@ describe('useReconnectQueueRefresh', () => {
     vi.mocked(api.getQueue)
       .mockResolvedValueOnce({
         Running: [makeJob('run-1', 'in_progress')],
-        Pending: []
+        Pending: [],
       })
       .mockRejectedValueOnce(new Error('network down'))
     const executionStore = useExecutionStore()
@@ -85,11 +85,11 @@ describe('useReconnectQueueRefresh', () => {
     const image = {
       filename: 'out.png',
       subfolder: '',
-      type: 'output' as const
+      type: 'output' as const,
     }
     const finishedJob = {
       ...makeJob('job-1', 'completed'),
-      outputs: { '9': { images: [image] } }
+      outputs: { '9': { images: [image] } },
     }
 
     function followRun(jobId: string) {
@@ -112,8 +112,8 @@ describe('useReconnectQueueRefresh', () => {
             'executed',
             'execution_success',
             'execution_error',
-            'execution_interrupted'
-          ].includes(type)
+            'execution_interrupted',
+          ].includes(type),
         )
     }
 
@@ -125,7 +125,7 @@ describe('useReconnectQueueRefresh', () => {
 
       expect(api.getJobDetail).toHaveBeenCalledWith(
         'job-1',
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
       expect(replayedExecutionFrames()).toEqual([
         [
@@ -134,13 +134,13 @@ describe('useReconnectQueueRefresh', () => {
             node: '9',
             display_node: '9',
             output: { images: [image] },
-            prompt_id: 'job-1'
-          }
+            prompt_id: 'job-1',
+          },
         ],
         [
           'execution_success',
-          { prompt_id: 'job-1', timestamp: expect.any(Number) }
-        ]
+          { prompt_id: 'job-1', timestamp: expect.any(Number) },
+        ],
       ])
     })
 
@@ -150,18 +150,18 @@ describe('useReconnectQueueRefresh', () => {
         ...makeJob('job-1', 'completed'),
         outputs: {
           '15.0.0.3': { images: [image] },
-          '9': { images: [image] }
+          '9': { images: [image] },
         },
         execution_meta: {
           '15.0.0.3': {
             node_id: '15.0.0.3',
             display_node: '15',
             parent_node: '15',
-            real_node_id: '5'
+            real_node_id: '5',
           },
           '9': { node_id: '9', display_node: '9' },
-          '4': null
-        }
+          '4': null,
+        },
       })
 
       await useReconnectQueueRefresh()()
@@ -170,8 +170,8 @@ describe('useReconnectQueueRefresh', () => {
         ['executed', expect.objectContaining({ node: '9', display_node: '9' })],
         [
           'executed',
-          expect.objectContaining({ node: '15.0.0.3', display_node: '15' })
-        ]
+          expect.objectContaining({ node: '15.0.0.3', display_node: '15' }),
+        ],
       ])
     })
 
@@ -180,8 +180,8 @@ describe('useReconnectQueueRefresh', () => {
       ['malformed metadata', 'not-an-object'],
       [
         'metadata without a display node',
-        { '15.0.0.3': { node_id: '15.0.0.3' } }
-      ]
+        { '15.0.0.3': { node_id: '15.0.0.3' } },
+      ],
     ] as const)(
       'falls back to the output key when the job detail has %s',
       async ([, executionMeta]) => {
@@ -189,7 +189,7 @@ describe('useReconnectQueueRefresh', () => {
         vi.mocked(api.getJobDetail).mockResolvedValue({
           ...makeJob('job-1', 'completed'),
           outputs: { '15.0.0.3': { images: [image] } },
-          execution_meta: executionMeta
+          execution_meta: executionMeta,
         })
 
         await useReconnectQueueRefresh()()
@@ -199,11 +199,11 @@ describe('useReconnectQueueRefresh', () => {
             'executed',
             expect.objectContaining({
               node: '15.0.0.3',
-              display_node: '15.0.0.3'
-            })
-          ]
+              display_node: '15.0.0.3',
+            }),
+          ],
         ])
-      }
+      },
     )
 
     it('replays a display node output before the expanded output, as live', async () => {
@@ -218,9 +218,9 @@ describe('useReconnectQueueRefresh', () => {
           '17:15.0.0.3': {
             node_id: '17:15.0.0.3',
             display_node: '17:15',
-            parent_node: '17:15'
-          }
-        }
+            parent_node: '17:15',
+          },
+        },
       })
 
       await useReconnectQueueRefresh()()
@@ -231,17 +231,17 @@ describe('useReconnectQueueRefresh', () => {
           expect.objectContaining({
             node: '17:15',
             display_node: '17:15',
-            output: own
-          })
+            output: own,
+          }),
         ],
         [
           'executed',
           expect.objectContaining({
             node: '17:15.0.0.3',
             display_node: '17:15',
-            output: child
-          })
-        ]
+            output: child,
+          }),
+        ],
       ])
     })
 
@@ -250,13 +250,13 @@ describe('useReconnectQueueRefresh', () => {
       vi.mocked(api.getJobDetail).mockResolvedValue({
         ...makeJob('job-1', 'completed'),
         outputs: { '7': { images: [image] } },
-        execution_meta: { '7': { node_id: '4', display_node: '4' } }
+        execution_meta: { '7': { node_id: '4', display_node: '4' } },
       })
 
       await useReconnectQueueRefresh()()
 
       expect(replayedExecutedFrames()).toEqual([
-        ['executed', expect.objectContaining({ node: '7', display_node: '7' })]
+        ['executed', expect.objectContaining({ node: '7', display_node: '7' })],
       ])
     })
 
@@ -265,13 +265,13 @@ describe('useReconnectQueueRefresh', () => {
       vi.mocked(api.getJobDetail).mockResolvedValue({
         ...makeJob('job-1', 'completed'),
         outputs: { '7': { images: [image] } },
-        execution_meta: { '7': { node_id: '7', display_node: ':' } }
+        execution_meta: { '7': { node_id: '7', display_node: ':' } },
       })
 
       await useReconnectQueueRefresh()()
 
       expect(replayedExecutedFrames()).toEqual([
-        ['executed', expect.objectContaining({ node: '7', display_node: '7' })]
+        ['executed', expect.objectContaining({ node: '7', display_node: '7' })],
       ])
     })
 
@@ -280,13 +280,13 @@ describe('useReconnectQueueRefresh', () => {
       vi.mocked(api.getJobDetail).mockResolvedValue({
         ...makeJob('job-1', 'completed'),
         outputs: { '0': { images: [image] } },
-        execution_meta: [{ display_node: '9' }]
+        execution_meta: [{ display_node: '9' }],
       })
 
       await useReconnectQueueRefresh()()
 
       expect(replayedExecutedFrames()).toEqual([
-        ['executed', expect.objectContaining({ node: '0', display_node: '0' })]
+        ['executed', expect.objectContaining({ node: '0', display_node: '0' })],
       ])
     })
 
@@ -299,7 +299,7 @@ describe('useReconnectQueueRefresh', () => {
 
       expect(replayedExecutionFrames().map(([type]) => type)).toEqual([
         'executed',
-        'execution_success'
+        'execution_success',
       ])
       expect(executionStore.activeJobId).toBeNull()
       expect(executionStore.queuedJobs).toEqual({})
@@ -311,8 +311,8 @@ describe('useReconnectQueueRefresh', () => {
         {
           ...makeJob('job-1', 'completed'),
           outputs_count: 1,
-          preview_output: { ...image, nodeId: '9', mediaType: 'images' }
-        }
+          preview_output: { ...image, nodeId: '9', mediaType: 'images' },
+        },
       ])
 
       await useReconnectQueueRefresh()()
@@ -322,9 +322,9 @@ describe('useReconnectQueueRefresh', () => {
           'executed',
           expect.objectContaining({
             node: '9',
-            output: { images: [expect.objectContaining(image)] }
-          })
-        ]
+            output: { images: [expect.objectContaining(image)] },
+          }),
+        ],
       ])
     })
 
@@ -340,9 +340,9 @@ describe('useReconnectQueueRefresh', () => {
             type: 'output',
             nodeId: '9',
             mediaType: 'text',
-            content: 'hello'
-          }
-        }
+            content: 'hello',
+          },
+        },
       ])
 
       await useReconnectQueueRefresh()()
@@ -359,21 +359,21 @@ describe('useReconnectQueueRefresh', () => {
           {
             ...makeJob('job-1', 'completed'),
             outputs_count: outputsCount,
-            preview_output: { ...image, nodeId: '9', mediaType: 'images' }
-          }
+            preview_output: { ...image, nodeId: '9', mediaType: 'images' },
+          },
         ])
 
         await useReconnectQueueRefresh()()
 
         expect(replayedExecutedFrames()).toEqual([])
-      }
+      },
     )
 
     it('leaves a run that is still going to the live socket', async () => {
       followRun('job-1')
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [makeJob('job-1', 'in_progress')],
-        Pending: []
+        Pending: [],
       })
 
       await useReconnectQueueRefresh()()
@@ -394,8 +394,8 @@ describe('useReconnectQueueRefresh', () => {
           node_type: 'SaveImage',
           exception_message: 'disk full',
           exception_type: 'OSError',
-          traceback: ['trace']
-        }
+          traceback: ['trace'],
+        },
       })
 
       await useReconnectQueueRefresh()()
@@ -412,9 +412,9 @@ describe('useReconnectQueueRefresh', () => {
             exception_message: 'disk full',
             exception_type: 'OSError',
             traceback: ['trace'],
-            timestamp: expect.any(Number)
-          })
-        ]
+            timestamp: expect.any(Number),
+          }),
+        ],
       ])
       expect(executionStore.queuedJobs).toEqual({})
     })
@@ -426,8 +426,8 @@ describe('useReconnectQueueRefresh', () => {
         '72': {
           class_type: 'CheckpointLoaderSimple',
           dependent_outputs: ['75'],
-          errors: [{ type: 'value_not_in_list', message: 'Value not in list' }]
-        }
+          errors: [{ type: 'value_not_in_list', message: 'Value not in list' }],
+        },
       }
       vi.mocked(api.getJobDetail).mockResolvedValue({
         ...finishedJob,
@@ -438,8 +438,8 @@ describe('useReconnectQueueRefresh', () => {
           exception_message: 'Prompt outputs failed validation.',
           exception_type: 'ValidationError',
           traceback: [],
-          node_errors: nodeErrors
-        }
+          node_errors: nodeErrors,
+        },
       })
 
       await useReconnectQueueRefresh()()
@@ -447,8 +447,8 @@ describe('useReconnectQueueRefresh', () => {
       expect(replayedExecutionFrames()).toEqual([
         [
           'execution_error',
-          expect.objectContaining({ node_errors: nodeErrors })
-        ]
+          expect.objectContaining({ node_errors: nodeErrors }),
+        ],
       ])
     })
 
@@ -457,7 +457,7 @@ describe('useReconnectQueueRefresh', () => {
       executionStore.queuedJobs['job-1'] = { nodes: {} }
       vi.mocked(api.getJobDetail).mockResolvedValue({
         ...finishedJob,
-        status: 'failed'
+        status: 'failed',
       })
 
       await useReconnectQueueRefresh()()
@@ -469,9 +469,9 @@ describe('useReconnectQueueRefresh', () => {
             prompt_id: 'job-1',
             exception_message:
               'The job failed while the live connection was unavailable.',
-            exception_type: ''
-          })
-        ]
+            exception_type: '',
+          }),
+        ],
       ])
     })
 
@@ -480,7 +480,7 @@ describe('useReconnectQueueRefresh', () => {
       executionStore.queuedJobs['job-1'] = { nodes: {} }
       vi.mocked(api.getJobDetail).mockResolvedValue({
         ...finishedJob,
-        status: 'cancelled'
+        status: 'cancelled',
       })
 
       await useReconnectQueueRefresh()()
@@ -493,9 +493,9 @@ describe('useReconnectQueueRefresh', () => {
             timestamp: expect.any(Number),
             node_id: '',
             node_type: '',
-            executed: []
-          }
-        ]
+            executed: [],
+          },
+        ],
       ])
       expect(executionStore.queuedJobs).toEqual({})
     })
@@ -517,7 +517,7 @@ describe('useReconnectQueueRefresh', () => {
       followRun('job-1')
       vi.mocked(api.getJobDetail).mockImplementation(async (jobId) => ({
         ...finishedJob,
-        id: jobId
+        id: jobId,
       }))
       const refresh = useReconnectQueueRefresh()
 
@@ -526,7 +526,7 @@ describe('useReconnectQueueRefresh', () => {
 
       expect(replayedExecutedFrames()).toEqual([
         ['executed', expect.objectContaining({ prompt_id: 'job-0' })],
-        ['executed', expect.objectContaining({ prompt_id: 'job-1' })]
+        ['executed', expect.objectContaining({ prompt_id: 'job-1' })],
       ])
       expect(executionStore.queuedJobs).toEqual({})
     })
@@ -543,7 +543,7 @@ describe('useReconnectQueueRefresh', () => {
       await useReconnectQueueRefresh()()
 
       expect(replayedExecutedFrames()).toEqual([
-        ['executed', expect.objectContaining({ prompt_id: 'job-1' })]
+        ['executed', expect.objectContaining({ prompt_id: 'job-1' })],
       ])
       expect(executionStore.activeJobId).toBe('job-new')
       expect(Object.keys(executionStore.queuedJobs)).toContain('job-new')
@@ -551,7 +551,7 @@ describe('useReconnectQueueRefresh', () => {
 
     it.for([
       { name: 'the recovered run is adopted', activeJobId: 'job-1' },
-      { name: 'the active run ends', activeJobId: null }
+      { name: 'the active run ends', activeJobId: null },
     ])('still restores output when $name during refresh', async (scenario) => {
       followRun('job-1')
       const executionStore = useExecutionStore()
@@ -563,7 +563,7 @@ describe('useReconnectQueueRefresh', () => {
       await useReconnectQueueRefresh()()
 
       expect(replayedExecutedFrames()).toEqual([
-        ['executed', expect.objectContaining({ prompt_id: 'job-1' })]
+        ['executed', expect.objectContaining({ prompt_id: 'job-1' })],
       ])
     })
 
@@ -572,8 +572,8 @@ describe('useReconnectQueueRefresh', () => {
         {
           ...makeJob('someone-else', 'completed'),
           outputs_count: 1,
-          preview_output: { ...image, nodeId: '9', mediaType: 'images' }
-        }
+          preview_output: { ...image, nodeId: '9', mediaType: 'images' },
+        },
       ])
 
       await useReconnectQueueRefresh()()
@@ -599,20 +599,20 @@ describe('useReconnectQueueRefresh', () => {
     it('falls back to the history preview when the detail carries no outputs', async () => {
       followRun('job-1')
       vi.mocked(api.getJobDetail).mockResolvedValue(
-        makeJob('job-1', 'completed')
+        makeJob('job-1', 'completed'),
       )
       vi.mocked(api.getHistory).mockResolvedValue([
         {
           ...makeJob('job-1', 'completed'),
           outputs_count: 1,
-          preview_output: { ...image, nodeId: '9', mediaType: 'images' }
-        }
+          preview_output: { ...image, nodeId: '9', mediaType: 'images' },
+        },
       ])
 
       await useReconnectQueueRefresh()()
 
       expect(replayedExecutedFrames()).toEqual([
-        ['executed', expect.objectContaining({ node: '9' })]
+        ['executed', expect.objectContaining({ node: '9' })],
       ])
     })
 
@@ -620,7 +620,7 @@ describe('useReconnectQueueRefresh', () => {
       const executionStore = useExecutionStore()
       executionStore.queuedJobs['job-0'] = { nodes: {} }
       vi.mocked(api.getHistory).mockResolvedValue([
-        { ...makeJob('job-0', 'completed'), outputs_count: 3 }
+        { ...makeJob('job-0', 'completed'), outputs_count: 3 },
       ])
 
       await useReconnectQueueRefresh()()
@@ -634,7 +634,7 @@ describe('useReconnectQueueRefresh', () => {
       vi.mocked(api.getQueue)
         .mockResolvedValueOnce({
           Running: [makeJob('job-1', 'in_progress')],
-          Pending: []
+          Pending: [],
         })
         .mockResolvedValue({ Running: [], Pending: [] })
       vi.mocked(api.getJobDetail).mockResolvedValue(finishedJob)
@@ -643,7 +643,7 @@ describe('useReconnectQueueRefresh', () => {
       await Promise.all([refresh(), refresh()])
 
       expect(replayedExecutedFrames()).toEqual([
-        ['executed', expect.objectContaining({ prompt_id: 'job-1' })]
+        ['executed', expect.objectContaining({ prompt_id: 'job-1' })],
       ])
       expect(useExecutionStore().activeJobId).toBeNull()
       expect(api.getQueue).toHaveBeenCalledTimes(2)
@@ -662,7 +662,7 @@ describe('useReconnectQueueRefresh', () => {
       await useReconnectQueueRefresh()()
 
       expect(replayedExecutedFrames()).toEqual([
-        ['executed', expect.objectContaining({ prompt_id: 'job-1' })]
+        ['executed', expect.objectContaining({ prompt_id: 'job-1' })],
       ])
       expect(executionStore.activeJobId).toBe('job-2')
     })
@@ -673,17 +673,17 @@ describe('useReconnectQueueRefresh', () => {
       followRun('job-1')
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [makeJob('job-1', 'in_progress')],
-        Pending: []
+        Pending: [],
       })
       vi.mocked(api.getJobDetail).mockResolvedValue({
         ...finishedJob,
-        id: 'job-0'
+        id: 'job-0',
       })
 
       await useReconnectQueueRefresh()()
 
       expect(replayedExecutedFrames()).toEqual([
-        ['executed', expect.objectContaining({ prompt_id: 'job-0' })]
+        ['executed', expect.objectContaining({ prompt_id: 'job-0' })],
       ])
       expect(executionStore.activeJobId).toBe('job-1')
       expect(Object.keys(executionStore.queuedJobs)).toEqual(['job-1'])
@@ -706,7 +706,7 @@ describe('useReconnectQueueRefresh', () => {
       const queueStore = useQueueStore()
       vi.mocked(api.getQueue).mockResolvedValueOnce({
         Running: [makeJob('job-1', 'in_progress')],
-        Pending: []
+        Pending: [],
       })
       await queueStore.update()
       followRun('job-1')
@@ -718,9 +718,9 @@ describe('useReconnectQueueRefresh', () => {
               answerStaleFetch = () =>
                 resolve({
                   Running: [makeJob('job-1', 'in_progress')],
-                  Pending: []
+                  Pending: [],
                 })
-            })
+            }),
         )
         .mockResolvedValue({ Running: [], Pending: [] })
       vi.mocked(api.getJobDetail).mockResolvedValue(finishedJob)
@@ -731,7 +731,7 @@ describe('useReconnectQueueRefresh', () => {
       await Promise.all([staleFetch, refreshed])
 
       expect(replayedExecutedFrames()).toEqual([
-        ['executed', expect.objectContaining({ prompt_id: 'job-1' })]
+        ['executed', expect.objectContaining({ prompt_id: 'job-1' })],
       ])
       expect(useExecutionStore().activeJobId).toBeNull()
     })
@@ -777,7 +777,7 @@ describe('useReconnectQueueRefresh', () => {
         await refreshed
 
         expect(replayedExecutedFrames()).toEqual([
-          ['executed', expect.objectContaining({ prompt_id: 'job-1' })]
+          ['executed', expect.objectContaining({ prompt_id: 'job-1' })],
         ])
       })
 
@@ -787,23 +787,23 @@ describe('useReconnectQueueRefresh', () => {
           follow: (jobId: string) => {
             useExecutionStore().queuedJobs[jobId] = { nodes: {} }
           },
-          expectedActiveJobId: null
+          expectedActiveJobId: null,
         },
         {
           name: 'the active run the server lists nowhere',
           follow: followRun,
-          expectedActiveJobId: 'job-0'
+          expectedActiveJobId: 'job-0',
         },
         {
           name: 'the active run history still lists',
           follow: (jobId: string) => {
             followRun(jobId)
             vi.mocked(api.getHistory).mockResolvedValue([
-              { ...makeJob(jobId, 'completed'), outputs_count: 3 }
+              { ...makeJob(jobId, 'completed'), outputs_count: 3 },
             ])
           },
-          expectedActiveJobId: 'job-0'
-        }
+          expectedActiveJobId: 'job-0',
+        },
       ])(
         'stops following $name only after it stays unreadable across three reconnects',
         async ({ follow, expectedActiveJobId }) => {
@@ -825,7 +825,7 @@ describe('useReconnectQueueRefresh', () => {
           await third
           expect(executionStore.queuedJobs).toEqual({})
           expect(executionStore.activeJobId).toBeNull()
-        }
+        },
       )
     })
   })

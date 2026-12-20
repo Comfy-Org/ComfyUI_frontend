@@ -4,7 +4,7 @@ export function codeForHttpStatus(
   response: Pick<
     BillingHttpResponse,
     'httpStatus' | 'authenticationRetrySkipped' | 'authenticationNotRenewable'
-  >
+  >,
 ): BillingErrorCode {
   const status = response.httpStatus
   if (status === 401 && response.authenticationRetrySkipped) {

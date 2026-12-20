@@ -7,7 +7,7 @@ import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -45,10 +45,10 @@ const nodeDef: ComfyNodeDef = {
   output_name: ['STRING'],
   input: {
     required: {
-      [WIDGET_NAME]: ['STRING', { default: 'definition default' }]
-    }
+      [WIDGET_NAME]: ['STRING', { default: 'definition default' }],
+    },
   },
-  input_order: { required: [WIDGET_NAME] }
+  input_order: { required: [WIDGET_NAME] },
 }
 
 const markerDef: ComfyNodeDef = {
@@ -62,14 +62,14 @@ const markerDef: ComfyNodeDef = {
   output_is_list: [false],
   output_name: ['STRING'],
   input: {},
-  input_order: {}
+  input_order: {},
 }
 
 const catalog: WidgetCatalog = {
   types: {
     [NODE_TYPE]: { widget_order: [WIDGET_NAME, WIDGET_NAME] },
-    [MARKER_TYPE]: { widget_order: [] }
-  }
+    [MARKER_TYPE]: { widget_order: [] },
+  },
 }
 
 function deliveryBarrierAdd(nodeId: number): RecordedGraphOperation {
@@ -89,8 +89,8 @@ function deliveryBarrierAdd(nodeId: number): RecordedGraphOperation {
       inputs: [],
       outputs: [{ name: 'STRING', type: 'STRING', links: [] }],
       properties: {},
-      widgets_values: []
-    }
+      widgets_values: [],
+    },
   }
 }
 
@@ -112,25 +112,25 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'STRING', type: 'STRING', links: [] }],
       properties: {},
-      widgets_values: [FIRST_OCCURRENCE_VALUE, SECOND_OCCURRENCE_VALUE]
-    }
+      widgets_values: [FIRST_OCCURRENCE_VALUE, SECOND_OCCURRENCE_VALUE],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 async function pinASecondWidgetUnderTheSameName(
-  page: Parameters<typeof bootAgentApp>[0]
+  page: Parameters<typeof bootAgentApp>[0],
 ): Promise<void> {
   await page.waitForFunction(
     (nodeTypeName) =>
       window.LiteGraph?.registered_node_types[nodeTypeName]?.prototype !==
       undefined,
     NODE_TYPE,
-    { timeout: 15_000 }
+    { timeout: 15_000 },
   )
   await page.evaluate(
     ({ nodeTypeName, widgetName }) => {
@@ -143,16 +143,16 @@ async function pinASecondWidgetUnderTheSameName(
           'string',
           'second',
           'second default',
-          () => {}
+          () => {},
         )
         Object.defineProperty(second, 'name', {
           value: widgetName,
           writable: false,
-          configurable: false
+          configurable: false,
         })
       }
     },
-    { nodeTypeName: NODE_TYPE, widgetName: WIDGET_NAME }
+    { nodeTypeName: NODE_TYPE, widgetName: WIDGET_NAME },
   )
 }
 
@@ -161,7 +161,7 @@ test.describe(
   { tag: ['@cloud', '@agent', '@vue-nodes', '@widget'] },
   () => {
     test('addresses the occurrence it kept and refuses the one it cannot', async ({
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
@@ -170,7 +170,7 @@ test.describe(
         page,
         WORKFLOW_ID,
         host,
-        'apply'
+        'apply',
       )
       await hostSocket.install()
 
@@ -181,10 +181,10 @@ test.describe(
           await mockAgentTurnApi(page, {
             thread_id: THREAD_ID,
             message_id: MESSAGE_ID,
-            workflow_id: WORKFLOW_ID
+            workflow_id: WORKFLOW_ID,
           })
           await mockWorkflowPersistence(page, WORKFLOW_ID)
-        }
+        },
       })
 
       await test.step('pin a second same-name widget before the follower builds the node from the document', () =>
@@ -207,7 +207,7 @@ test.describe(
         await expect(agentPanel.root.getByText('hello').first()).toBeVisible()
         hostSocket.send({
           type: 'agent_message_done',
-          data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+          data: { message_id: MESSAGE_ID, thread_id: THREAD_ID },
         })
         await hostSocket.waitForSubscribe()
       })
@@ -233,14 +233,14 @@ test.describe(
               node_id: NODE_ID,
               widget: WIDGET_NAME,
               widget_occurrence: 1,
-              value: SECOND_OCCURRENCE_REWRITE
+              value: SECOND_OCCURRENCE_REWRITE,
             },
-            deliveryBarrierAdd(MARKER_WRITE_NODE_ID)
-          ])
+            deliveryBarrierAdd(MARKER_WRITE_NODE_ID),
+          ]),
         )
 
         await expect(
-          vueNodes.getNodeLocator(String(MARKER_WRITE_NODE_ID))
+          vueNodes.getNodeLocator(String(MARKER_WRITE_NODE_ID)),
         ).toBeVisible()
         await expect(duplicateInputs).toHaveValue(FIRST_OCCURRENCE_VALUE)
       })
@@ -256,7 +256,7 @@ test.describe(
         await expect
           .poll(() => widgetsUnderTest(host), {
             message:
-              'lossless on both document registers: the typed value claims occurrence 0 and the unaddressable register stays intact'
+              'lossless on both document registers: the typed value claims occurrence 0 and the unaddressable register stays intact',
           })
           .toEqual([TYPED_VALUE, SECOND_OCCURRENCE_REWRITE])
       })
@@ -268,15 +268,15 @@ test.describe(
             node_id: NODE_ID,
             widget: WIDGET_NAME,
             widget_occurrence: 1,
-            value: SECOND_OCCURRENCE_MISSED
+            value: SECOND_OCCURRENCE_MISSED,
           },
-          deliveryBarrierAdd(MARKER_MISSED_NODE_ID)
+          deliveryBarrierAdd(MARKER_MISSED_NODE_ID),
         ])
 
         await hostSocket.disconnect()
 
         await expect(
-          vueNodes.getNodeLocator(String(MARKER_MISSED_NODE_ID))
+          vueNodes.getNodeLocator(String(MARKER_MISSED_NODE_ID)),
         ).toBeVisible({ timeout: 30_000 })
         await expect
           .poll(() => widgetsUnderTest(host))
@@ -284,5 +284,5 @@ test.describe(
         await expect(duplicateInputs).toHaveValue(TYPED_VALUE)
       })
     })
-  }
+  },
 )

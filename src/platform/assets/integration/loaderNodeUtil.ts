@@ -1,6 +1,6 @@
 import {
   getMediaTypeFromFilename,
-  isHdrImageFilename
+  isHdrImageFilename,
 } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 export function detectNodeTypeFromFilename(filename: string): {

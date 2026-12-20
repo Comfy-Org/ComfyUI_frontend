@@ -26,19 +26,19 @@ function filenameKind(url: URL): ImageLoadFailureMetadata['filename_kind'] {
 }
 
 function abandonOnUnload(
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<Pick<ImageLoadFailureMetadata, 'probe_outcome'>> {
   return new Promise((resolve) => {
     window.addEventListener(
       'pagehide',
       () => resolve({ probe_outcome: 'probe_abandoned' }),
-      { once: true, signal }
+      { once: true, signal },
     )
   })
 }
 
 async function probeStatus(
-  src: string
+  src: string,
 ): Promise<Pick<ImageLoadFailureMetadata, 'status' | 'probe_outcome'>> {
   if (probesIssued >= MAX_PROBES_PER_PAGE) {
     return { probe_outcome: 'probe_capped' }
@@ -51,7 +51,7 @@ async function probeStatus(
       credentials: 'include',
       headers: { Range: 'bytes=0-0' },
       redirect: 'manual',
-      signal: createTimeoutSignal(PROBE_TIMEOUT_MS)
+      signal: createTimeoutSignal(PROBE_TIMEOUT_MS),
     })
     if (response.type === 'opaqueredirect') {
       return { probe_outcome: 'probe_redirected' }
@@ -63,13 +63,13 @@ async function probeStatus(
       probe_outcome:
         error instanceof DOMException && error.name === 'TimeoutError'
           ? 'probe_timeout'
-          : 'probe_failed'
+          : 'probe_failed',
     }
   }
 }
 
 export async function describeImageLoadFailure(
-  src: string
+  src: string,
 ): Promise<ImageLoadFailureMetadata> {
   const base: ImageLoadFailureMetadata = {
     source: 'node_image_preview',
@@ -77,7 +77,7 @@ export async function describeImageLoadFailure(
     online: navigator.onLine,
     resource_kind: 'not_api_view',
     filename_kind: 'none',
-    probe_outcome: 'probe_blocked'
+    probe_outcome: 'probe_blocked',
   }
 
   if (!src.trim()) return { ...base, probe_outcome: 'invalid_src' }
@@ -93,7 +93,7 @@ export async function describeImageLoadFailure(
     ...base,
     resource_kind: resourceKind(url),
     filename_kind: filenameKind(url),
-    same_origin: url.origin === window.location.origin
+    same_origin: url.origin === window.location.origin,
   }
 
   if (!shape.same_origin) return shape
@@ -104,8 +104,8 @@ export async function describeImageLoadFailure(
       ...shape,
       ...(await Promise.race([
         probeStatus(src),
-        abandonOnUnload(settled.signal)
-      ]))
+        abandonOnUnload(settled.signal),
+      ])),
     }
   } finally {
     settled.abort()

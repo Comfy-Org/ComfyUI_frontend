@@ -1,7 +1,7 @@
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   QuadNodeDebugInfo,
-  SpatialIndexDebugInfo
+  SpatialIndexDebugInfo,
 } from '@/types/spatialIndex'
 
 interface QuadTreeItem<T> {
@@ -29,7 +29,7 @@ class QuadNode<T> {
     bounds: Bounds,
     depth: number = 0,
     maxDepth: number = 5,
-    maxItems: number = 4
+    maxItems: number = 4,
   ) {
     this.bounds = bounds
     this.depth = depth
@@ -83,7 +83,7 @@ class QuadNode<T> {
 
   query(
     searchBounds: Bounds,
-    found: QuadTreeItem<T>[] = []
+    found: QuadTreeItem<T>[] = [],
   ): QuadTreeItem<T>[] {
     if (!this.intersects(searchBounds)) {
       return found
@@ -114,31 +114,31 @@ class QuadNode<T> {
         { x, y, width: halfWidth, height: halfHeight },
         this.depth + 1,
         this.maxDepth,
-        this.maxItems
+        this.maxItems,
       ),
       new QuadNode<T>(
         { x: x + halfWidth, y, width: halfWidth, height: halfHeight },
         this.depth + 1,
         this.maxDepth,
-        this.maxItems
+        this.maxItems,
       ),
       new QuadNode<T>(
         { x, y: y + halfHeight, width: halfWidth, height: halfHeight },
         this.depth + 1,
         this.maxDepth,
-        this.maxItems
+        this.maxItems,
       ),
       new QuadNode<T>(
         {
           x: x + halfWidth,
           y: y + halfHeight,
           width: halfWidth,
-          height: halfHeight
+          height: halfHeight,
         },
         this.depth + 1,
         this.maxDepth,
-        this.maxItems
-      )
+        this.maxItems,
+      ),
     ]
 
     this.divided = true
@@ -188,7 +188,7 @@ class QuadNode<T> {
       depth: this.depth,
       itemCount: this.items.length,
       divided: this.divided,
-      children: this.children?.map((child) => child.getDebugInfo())
+      children: this.children?.map((child) => child.getDebugInfo()),
     }
   }
 }
@@ -202,14 +202,14 @@ export class QuadTree<T> {
     this.options = {
       maxDepth: options.maxDepth ?? 5,
       maxItemsPerNode: options.maxItemsPerNode ?? 4,
-      minNodeSize: options.minNodeSize ?? 50
+      minNodeSize: options.minNodeSize ?? 50,
     }
 
     this.root = new QuadNode<T>(
       bounds,
       0,
       this.options.maxDepth,
-      this.options.maxItemsPerNode
+      this.options.maxItemsPerNode,
     )
   }
 
@@ -257,7 +257,7 @@ export class QuadTree<T> {
       this.root['bounds'],
       0,
       this.options.maxDepth,
-      this.options.maxItemsPerNode
+      this.options.maxItemsPerNode,
     )
     this.itemMap.clear()
   }
@@ -269,7 +269,7 @@ export class QuadTree<T> {
   getDebugInfo(): SpatialIndexDebugInfo {
     return {
       size: this.size,
-      tree: this.root.getDebugInfo()
+      tree: this.root.getDebugInfo(),
     }
   }
 }
