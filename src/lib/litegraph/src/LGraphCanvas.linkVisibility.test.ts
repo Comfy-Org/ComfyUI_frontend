@@ -168,6 +168,33 @@ describe('LGraphCanvas link visibility interactions', () => {
       void item.callback?.call(fromPartial({}))
     }
 
+    it('keeps the original slot entries above the link entries', () => {
+      const { canvas, source, menu } = createFanOut()
+      vi.spyOn(source, 'getSlotInPosition').mockReturnValue({
+        slot: 0,
+        output: source.outputs[0],
+        link_pos: [0, 0],
+      })
+
+      canvas.processContextMenu(source, event)
+
+      expect(
+        menu.mock.lastCall?.[0].map((option) =>
+          typeof option === 'object' && option ? option.content : option,
+        ),
+      ).toEqual([
+        'Disconnect Links',
+        'Rename Slot',
+        null,
+        'Go to a linked node',
+        'Hide Links',
+        'Name Output',
+        'Connect to Input',
+        'Make Setter',
+        'Remove Name',
+      ])
+    })
+
     it('hides every link leaving an output slot', () => {
       const { canvas, source, link, sibling, menu, hiddenIds } = createFanOut()
 

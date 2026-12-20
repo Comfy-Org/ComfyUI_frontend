@@ -7909,15 +7909,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       } else {
         const { graph } = node
         const slotMenu = getSlotMenuSource(this)
-        if (graph && slotMenu) {
-          menu_info.push(
-            ...slotMenu(graph, {
-              node,
-              slot: slot.slot,
-              direction: slot.output ? 'output' : 'input',
-            }),
-          )
-        }
+        const appEntries =
+          graph &&
+          slotMenu?.(graph, {
+            node,
+            slot: slot.slot,
+            direction: slot.output ? 'output' : 'input',
+          })
+        if (appEntries) menu_info.push(...appEntries.leading)
 
         const _slot = slot.input || slot.output
         if (!_slot)
@@ -7941,6 +7940,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         if (node.getExtraSlotMenuOptions) {
           menu_info.push(...node.getExtraSlotMenuOptions(slot))
         }
+
+        if (appEntries?.trailing.length)
+          menu_info.push(null, ...appEntries.trailing)
       }
       options.title = String(
         (slot.input ? slot.input.type : slot.output?.type) || '*',
