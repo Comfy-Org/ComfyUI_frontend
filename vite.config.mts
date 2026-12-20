@@ -576,9 +576,9 @@ export default defineConfig({
         {
           tag: 'script',
           children: `globalThis.__COMFYUI_FRONTEND_COMMIT__=${JSON.stringify(GIT_COMMIT)}`,
-          injectTo: 'head-prepend'
-        }
-      ]
+          injectTo: 'head-prepend',
+        },
+      ],
     },
     // Exclude proprietary fonts from non-cloud builds
     {
