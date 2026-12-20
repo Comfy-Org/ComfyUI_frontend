@@ -1,4 +1,4 @@
-# ADR-NODE-PREVIEW-0068: Preview display is a widget component
+# ADR-NODE-PREVIEW-preview-display-is-a-widget-component: Preview display is a widget component
 
 Date: 2026-11-17
 
@@ -13,9 +13,8 @@ want to size it before the first run, and to switch it off on nodes whose
 previews they do not need. The only existing control is
 `node.hideOutputImages`, which extensions set and users cannot change.
 
-A user-sized preview height is already durable widget intent under the canonical
-preview name (ADR-WIDGET-LAYOUT-0057), and widget components share one lifecycle
-and persistence contract (ADR-WIDGET-COMPONENTS-0058).
+A user-sized preview height already uses a widget component under the canonical
+preview name. Widget components share one [lifecycle and persistence contract](WIDGET-COMPONENTS-shared-component-lifecycle-and-persistence.md).
 
 ## Decision
 
@@ -52,7 +51,7 @@ the previews it exposes. Neither renderer draws the zone of a collapsed node.
   cannot express `hidden`, and clearing the height would also discard the size
   the user chose.
 - A node property outside the component registry would need its own rename,
-  removal, copy, and snapshot rules, which ADR-WIDGET-COMPONENTS-0058 exists to
+  removal, copy, and snapshot rules, which the widget-component contract exists to
   prevent.
 
 ## Consequences

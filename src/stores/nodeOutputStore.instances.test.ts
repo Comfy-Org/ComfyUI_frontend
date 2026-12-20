@@ -430,8 +430,12 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     const interior = new LGraphNode('SaveImage')
     interior.id = toNodeId(10)
     definition.add(interior)
-    for (const id of [toNodeId(5), toNodeId('insert:op:root:node:6')])
-      rootGraph.add(createTestSubgraphNode(definition, { id }))
+    rootGraph.add(createTestSubgraphNode(definition, { id: toNodeId(5) }))
+    rootGraph.add(
+      createTestSubgraphNode(definition, {
+        id: toNodeId('insert:op:root:node:6'),
+      }),
+    )
     Object.assign(app, { rootGraph })
     const idleRun = tryNormalizeNodeExecutionId('insert:op:root:node:6:10')
     assert(idleRun)

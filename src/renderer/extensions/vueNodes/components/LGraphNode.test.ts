@@ -584,8 +584,16 @@ describe('LGraphNode', () => {
     { hideOutputImages: undefined, chosen: undefined, previewCount: 0 },
     { hideOutputImages: true, chosen: undefined, previewCount: 0 },
     { hideOutputImages: false, chosen: undefined, previewCount: 1 },
-    { hideOutputImages: true, chosen: 'shown' as const, previewCount: 1 },
-    { hideOutputImages: false, chosen: 'hidden' as const, previewCount: 0 },
+    {
+      hideOutputImages: true,
+      chosen: { mode: 'shown' as const },
+      previewCount: 1,
+    },
+    {
+      hideOutputImages: false,
+      chosen: { mode: 'hidden' as const },
+      previewCount: 0,
+    },
   ])(
     'renders $previewCount default previews with hideOutputImages=$hideOutputImages and display $chosen',
     ({ hideOutputImages, chosen, previewCount }) => {
@@ -603,11 +611,10 @@ describe('LGraphNode', () => {
         widgets: [{ name: 'custom_widget', type: 'custom' }],
         onDrawBackground: vi.fn(),
       }
-      if (chosen)
-        useWidgetPreviewDisplayStore().set(
-          widgetId('graph-test', mockNodeData.id, CANVAS_IMAGE_PREVIEW_WIDGET),
-          { mode: chosen },
-        )
+      useWidgetPreviewDisplayStore().set(
+        widgetId('graph-test', mockNodeData.id, CANVAS_IMAGE_PREVIEW_WIDGET),
+        chosen,
+      )
       seedNodeOutputs([{ filename: 'comparison.png', type: 'temp' }])
 
       renderLGraphNode({ nodeData: { ...mockNodeData, graphId: 'graph-test' } })

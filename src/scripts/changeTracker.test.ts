@@ -2735,16 +2735,18 @@ describe('ChangeTracker', () => {
       const imageFor = (filename: string) => ({
         images: [{ filename, subfolder: '', type: 'output' as const }],
       })
-      for (const [node, filename] of [
-        ['5:10', 'five.png'],
-        ['6:10', 'six.png'],
-      ])
-        api.dispatchCustomEvent('executed', {
-          prompt_id: 'job-a',
-          node,
-          display_node: node,
-          output: imageFor(filename),
-        })
+      api.dispatchCustomEvent('executed', {
+        prompt_id: 'job-a',
+        node: '5:10',
+        display_node: '5:10',
+        output: imageFor('five.png'),
+      })
+      api.dispatchCustomEvent('executed', {
+        prompt_id: 'job-a',
+        node: '6:10',
+        display_node: '6:10',
+        output: imageFor('six.png'),
+      })
 
       useWorkflowStore().activeWorkflow = fromPartial({
         changeTracker: background,
@@ -2780,13 +2782,18 @@ describe('ChangeTracker', () => {
       vi.spyOn(window, 'addEventListener').mockImplementation(() => {})
       vi.spyOn(document, 'addEventListener').mockImplementation(() => {})
       ChangeTracker.init()
-      for (const output of [{ text: ['earlier'] }, null])
-        api.dispatchCustomEvent('executed', {
-          prompt_id: 'job-a',
-          node: '3',
-          display_node: '3',
-          output,
-        })
+      api.dispatchCustomEvent('executed', {
+        prompt_id: 'job-a',
+        node: '3',
+        display_node: '3',
+        output: { text: ['earlier'] },
+      })
+      api.dispatchCustomEvent('executed', {
+        prompt_id: 'job-a',
+        node: '3',
+        display_node: '3',
+        output: null,
+      })
 
       useWorkflowStore().activeWorkflow = fromPartial({
         changeTracker: background,

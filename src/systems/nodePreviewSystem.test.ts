@@ -173,12 +173,9 @@ describe(activityInside, () => {
     rootGraph.add(host)
     Object.assign(app, { rootGraph })
     const store = useNodeOutputStore()
-    for (const id of [
-      executionId(5),
-      executionId(5, 10),
-      executionId(5, 10, 20),
-    ])
-      store.setNodePreviewsByExecutionId(id, ['blob:old'])
+    store.setNodePreviewsByExecutionId(executionId(5), ['blob:old'])
+    store.setNodePreviewsByExecutionId(executionId(5, 10), ['blob:old'])
+    store.setNodePreviewsByExecutionId(executionId(5, 10, 20), ['blob:old'])
 
     store.revokePreviewsByExecutionId(executionId(5, 10, 20))
     vi.runAllTimers()
@@ -240,44 +237,50 @@ describe(previewDisplay, () => {
     chosen: PreviewDisplay
     extensionHides: boolean
     display: PreviewDisplay
+    exposedDisplay: PreviewDisplay
   }>([
     {
       when: 'nobody chose',
       chosen: 'auto',
       extensionHides: false,
       display: 'auto',
+      exposedDisplay: 'auto',
     },
     {
       when: 'an extension hides output images',
       chosen: 'auto',
       extensionHides: true,
       display: 'hidden',
+      exposedDisplay: 'hidden',
     },
     {
       when: 'the user reserves a zone on a node an extension hides',
       chosen: 'shown',
       extensionHides: true,
       display: 'shown',
+      exposedDisplay: 'hidden',
     },
     {
       when: 'the user hides the preview',
       chosen: 'hidden',
       extensionHides: false,
       display: 'hidden',
+      exposedDisplay: 'auto',
     },
-  ])('is $display when $when', ({ chosen, extensionHides, display }) => {
-    const graph = createTestRootGraph()
-    const node = new LGraphNode('Preview')
-    graph.add(node)
-    node.hideOutputImages = extensionHides
+  ])(
+    'is $display when $when',
+    ({ chosen, extensionHides, display, exposedDisplay }) => {
+      const graph = createTestRootGraph()
+      const node = new LGraphNode('Preview')
+      graph.add(node)
+      node.hideOutputImages = extensionHides
 
-    setPreviewDisplay(node, chosen)
+      setPreviewDisplay(node, chosen)
 
-    expect(previewDisplay(node)).toBe(display)
-    expect(previewDisplay(node, 'exposed preview')).toBe(
-      extensionHides ? 'hidden' : 'auto',
-    )
-  })
+      expect(previewDisplay(node)).toBe(display)
+      expect(previewDisplay(node, 'exposed preview')).toBe(exposedDisplay)
+    },
+  )
 
   it("keeps a subgraph node's own display when the user removes its first exposed preview", () => {
     const rootGraph = createTestRootGraph()

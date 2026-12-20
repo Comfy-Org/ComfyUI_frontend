@@ -1,4 +1,4 @@
-# ADR-NODE-OUTPUTS-0067: Subgraph Node Outputs Are Kept Per Instance
+# ADR-NODE-OUTPUTS-subgraph-node-outputs-are-kept-per-instance: Subgraph Node Outputs Are Kept Per Instance
 
 Date: 2026-11-17
 
@@ -124,9 +124,9 @@ Setting a key therefore updates only the locator entry. Deleting a key, or
 replacing `app.nodeOutputs`, also deletes the instance groups of the locators
 it removes.
 
-## Relation to ADR-WIDGET-COMPONENTS-0058
+## Relation to widget components
 
-Widget components are durable data owned by a widget. On node removal,
+[Widget components](WIDGET-COMPONENTS-shared-component-lifecycle-and-persistence.md) are durable data owned by a widget. On node removal,
 `clearNodeOwnedStoreState` copies them into the node's detached metadata and
 then clears the live copies, so undo and paste restore them.
 
@@ -141,9 +141,9 @@ The clearing runs from the `remove_node` intent rather than from
 graph, and `LGraph` imports it, so importing `nodeOutputStore` there creates an
 import cycle through the workflow store.
 
-## Relation to ADR-GRAPH-DOCUMENT-0026
+## Relation to the frontend document model
 
-ADR-GRAPH-DOCUMENT-0026 keys runtime state by document session uid,
+[The frontend document model](GRAPH-DOCUMENT-frontend-document-model.md) keys runtime state by document session uid,
 `${uid}:${locator}`. The uid answers which document; this decision answers
 which instance within a document. They compose: when the uid lands, both layers
 move under it, giving `${uid}:${locator}` and `${uid}:${executionId}`.
